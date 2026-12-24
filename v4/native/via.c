@@ -11,10 +11,18 @@
  * Makers change this file, though. Of 18 forks for Epomaker keyboards that were read, two store with every 07: 36b0:3081 (Epomaker/hack70 6f245c8a)
  * and 36b0:31ac (Epomaker/th26 21f91f50). They are refused. Others may do the same, and nothing in their answers tells. So the product
  * list says "keeps": such a light gets only a color that stood still for seconds, and nothing is repeated.
+ *
+ * After a crash it still shows effect 1. That is ours if hue and saturation are the last that were sent, or the ones before those, as the crash may
+ * have come in between. Then what was there is taken from hl_recall(). If the user has chosen effect 1 since the crash and left the color as it
+ * was, it can't be told apart, and he gets the light from before it.
  * Never tried by this project on a real one.
  */
 #include <stdint.h>
-struct hl_state { uint8_t channel, effect, brightness, color[2]; };
+struct hl_state {
+    uint8_t effect, brightness, color[2]; /* as they were before */
+    uint8_t last[2][2];                   /* the last two colors that were sent; at first the one from before */
+    uint8_t channel;
+};
 #define HL_STATE
 #include "qmk.h"
 
@@ -68,6 +76,14 @@ static int start(struct hl *h)
         h->own.brightness = in[3];
     if (!error && !(error = ASK(h, 3, in, GET, h->own.channel, COLOR)))
         memcpy(h->own.color, in + 3, 2);
+    memcpy(h->own.last[0], h->own.color, 2);
+    memcpy(h->own.last[1], h->own.color, 2);
+    struct hl_state found;
+    if (!error && hl_recall(h, &h->own, &found, offsetof(struct hl_state, channel)) && h->own.effect == STILL &&
+        (!memcmp(found.last[0], h->own.color, 2) || !memcmp(found.last[1], h->own.color, 2) || !memcmp(found.color, h->own.color, 2))) {
+        hl_take(h, &found);
+        error = qmk_lit(h->own.effect);
+    }
     h->lights = 1;
     return error;
 }
@@ -79,6 +95,11 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     qmk_hsv(rgb, c);
     if (old)
         qmk_hsv(old, was);
+    if (memcmp(h->own.last[1], c, 2)) { /* not when the same is tried again */
+        memcpy(h->own.last[0], h->own.last[1], 2);
+        memcpy(h->own.last[1], c, 2);
+    }
+    hl_remember(h); /* at most 40 times a day, see "keeps" */
     int error = old ? 0 : ASK(h, 3, in, SET, channel, EFFECT, STILL);
     if (!error && (!old || memcmp(c, was, 2)))
         error = ASK(h, 3, in, SET, channel, COLOR, c[0], c[1]);

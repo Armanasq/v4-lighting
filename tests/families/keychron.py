@@ -100,6 +100,20 @@ def part(light, rgb):
     return [new for new, was in zip(lit(rgb), old) if new != was]
 
 
+def instead(*lines):
+    """The answers, but other ones to these questions."""
+    return [line for line in ANSWERS if line.split()[1] not in {new.split()[1] for new in lines}] + list(lines)
+
+
+# After a crash: effect 23, type 0, the colors and the brightness of the last frame, here colors(LIGHTS) of families_check.py. The brightness is read again
+# in the closing, and then it is the old one.
+SHOWN = lit(bytes(v for i in range(LIGHTS) for v in (1 + i % 251, 1 + i * 7 % 241, 1 + (i // 251 * 50 + i * 13) % 239)))
+CRASHED = instead(says((8, 3, 2), 8, 3, 2, PER_KEY), says((8, 3, 1), 8, 3, 1, SHOWN[-1][1][4]), says((0xA8, 7), 0xA8, 7, 0, 0),
+                  *(says((0xA8, 9, *some[1][3:5]), 0xA8, 9, 0, *some[1][5:5 + 3 * some[1][4]]) for some in SHOWN[:-1]))
+BACK = CLOSING.index(o(7, 3, 1, BRIGHT)) + 1
+# Per-key colors too, but of another type than ours and than the one before: somebody has chosen that since.
+OTHERWISE = {"answers": instead(says((8, 3, 2), 8, 3, 2, PER_KEY), says((8, 3, 1), 8, 3, 1, 90), says((0xA8, 7), 0xA8, 7, 0, 2)), "frame": frame,
+             "closing": [o(0xA8, 8, 2)] + [packet(first, COLORS) for first in FIRSTS] + [o(7, 3, 1, 90), o(8, 3, 1), o(7, 3, 2, PER_KEY), o(7, 3, 1, 90), o(8, 3, 1)]}
 COLOR = (10, 20, 30)
 NEVER = [
     o(0xA8, 2), o(9, 3), o(9, 3, 1), o(9, 2),                                                 # save

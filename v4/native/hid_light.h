@@ -64,7 +64,7 @@ static const struct hl_family FAMILY;
 struct hl {
     int fd, lights, version, drawn;
     int steady; /* start() may set it: this one of the family's devices is not to get FAMILY.again */
-    int begun; /* a frame was sent, perhaps only in part, since it was opened or given back */
+    int begun; /* a frame was sent, perhaps only in part, since it was opened or given back, or one from before is still shown (hl_take) */
     int opening;
     struct timespec opened;
     int outputs[HL_OUTPUTS]; /* of a hub: the lights on each output, as the user said, or all 0. start() may fill it */
@@ -72,7 +72,7 @@ struct hl {
     struct timespec last_report, last_frame, last_sent;
     pthread_mutex_t lock;
     struct hl *next;
-    const void *before; /* what hl_draw() writes to the file `memory` before the first report, `kept` bytes */
+    void *before; /* what hl_draw() writes to the file `memory` before the first report, `kept` bytes */
     size_t kept;
     char memory[512];
     uint8_t shown[HL_LIGHTS * 3];
@@ -244,7 +244,7 @@ static inline void hl_drop(struct hl *h)
  * a night's sleep. `before` is what has to be given back. If a file has it from then, it is read into `found`, and the result is 1.
  * The family has to see whether the device still shows what this driver set; if not, what the device says now counts.
  * Without XDG_RUNTIME_DIR, as for a service, there is no memory. A restart of the computer empties it. */
-static inline int hl_recall(struct hl *h, const void *before, void *found, size_t size)
+static inline int hl_recall(struct hl *h, void *before, void *found, size_t size)
 {
     char place[200] = "";
     const char *folder = getenv("XDG_RUNTIME_DIR");
@@ -265,6 +265,13 @@ static inline int hl_recall(struct hl *h, const void *before, void *found, size_
     if (file >= 0)
         close(file);
     return whole;
+}
+
+/* The device still shows what this driver set: `found` is what has to be given back, also if no frame comes. */
+static inline void hl_take(struct hl *h, const void *found)
+{
+    memcpy(h->before, found, h->kept);
+    h->begun = 1;
 }
 
 /* A file that can't be written costs the memory, not the light. */
@@ -425,7 +432,7 @@ static int hl_draw(struct hl *h, const uint8_t *rgb, size_t length)
 /* Show one color for each light, 3 bytes of RGB. */
 int hl_frame(struct hl *h, const uint8_t *rgb, size_t length) { HL_LOCKED(h, hl_draw(h, rgb, length)); }
 
-/* Of a family whose start() only asks, a device that got no frame gets nothing here either. */
+/* Of a family whose start() only asks, a device that got no frame and shows none from before gets nothing here either. */
 static int hl_back(struct hl *h)
 {
     int error = h->begun || !FAMILY.asks ? FAMILY.release(h) : 0;

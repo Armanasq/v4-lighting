@@ -16,12 +16,16 @@
  * QMKKeychronController.cpp, sends the same. Never tried by this project on a real one.
  *
  * The firmware does not check the number of a light, so a wrong one would write behind its array: allowed() does.
+ * After a crash it still shows effect 23 with type 0, or with the type from before if the crash came between the two messages. All of it is then
+ * taken from hl_recall(). If the user has chosen just that himself since the crash, it can't be told apart, and he gets the light from before it.
+ * One gap: after a crash between the last messages of release() a keyboard darker than 96 of 255 has its own effect, but its brightness can be off.
  * It has one brightness for all lights. So the brightest light is right, darker ones have the right hue and saturation but are too bright.
  */
 #include <stdint.h>
 enum { TOLD = 255 }; /* a light has one byte, and FF is none */
 struct hl_state {
-    uint8_t effect, brightness, type, ours, colors[TOLD][3], key[TOLD], has[TOLD]; /* ours: its effect was set to 23 */
+    uint8_t effect, brightness, type, colors[TOLD][3]; /* as they were before */
+    uint8_t ours, key[TOLD], has[TOLD];                /* ours: its effect was set to 23 */
 };
 #define HL_STATE
 #include "qmk.h"
@@ -115,6 +119,11 @@ static int start(struct hl *h)
         int count = h->lights - first < PACKET ? h->lights - first : PACKET;
         error = OWN(h, in, COLORS, (uint8_t)first, (uint8_t)count);
         memcpy(h->own.colors[first], in + 3, (size_t)count * 3);
+    }
+    struct hl_state found;
+    if (!error && hl_recall(h, &h->own, &found, offsetof(struct hl_state, ours)) && h->own.effect == PER_KEY && (h->own.type == STILL || h->own.type == found.type)) {
+        hl_take(h, &found);
+        error = qmk_lit(h->own.effect);
     }
     return error ? error : keys(h);
 }
