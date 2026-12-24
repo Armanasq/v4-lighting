@@ -16,5 +16,6 @@
   "BanlanX",
   "SPLED"
  ],
- "license": "MIT"
+ "license": "MIT",
+ "warn": "This controller may store each color in a memory that wears out, so it gets one still color, and at most 40 changes a day."
 }

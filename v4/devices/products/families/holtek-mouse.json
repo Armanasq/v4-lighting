@@ -14,5 +14,6 @@
  "sources": [
   "docs/MSI_M99_CAPTURE.md"
  ],
- "note": ""
+ "note": "",
+ "warn": "This mouse stores each color in a memory that wears out, so it gets one still color and only a few changes."
 }
