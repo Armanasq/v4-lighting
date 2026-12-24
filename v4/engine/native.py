@@ -248,7 +248,7 @@ class Engine:
         numbers = {device.id: number for number, device in enumerate(devices)}
 
         def near(values, most=FARTHEST):
-            return [min(max(value, -most), most) for value in values]
+            return [min(max(value, -most), most) for value in values] if values and max(max(values), -min(values)) > most else values
         # Where the lights are for the effects, {device id: [[(x, y, z), ...] of each light]}, and at which of them waves count: `middles`, or
         # for the only light of a device anywhere on a way, {device id: [(x, y, z), ...]}
         self.points, self.ways = {}, {}
@@ -270,9 +270,10 @@ class Engine:
                 more = around.get(device.id, ())
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where), len(more)))
                 for point in (*where, *more):
-                    points.extend(near(point[-2:], FARTHEST * (4 if room else 1)))  # the walls of a room lie in a row in the picture
+                    points.extend(point[-2:])
                     if room:
-                        real.extend(near(point[:3] if len(point) > 2 else (*point, 0.)))
+                        real.extend(point[:3] if len(point) > 2 else (*point, 0.))
+        points, real = near(points, FARTHEST * (4 if room else 1)), near(real)  # the walls of a room lie in a row in the picture
         layout = _Layout((_Device * len(boxes))(*boxes), (_Led * len(leds))(*leds), (c_double * len(points))(*points),
                          len(boxes), len(leds), len(points) // 2, 0, *(desk or (0, 0, 0, 0)),
                          (c_double * len(real))(*real) if room else None)

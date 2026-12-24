@@ -254,21 +254,21 @@ def fitting(where):
     a device with more than POINTS - 4 points, which leaves no room for corners, is as large as itself."""
     devices, places, area, *_, lifted, _, at = (*where, None)[:9]
     parts, used = [[]], 0
-    lights = {d.id: [[point[-2:] for point in light] for light in (at or {}).get(d.id) or lifted.get(d.id) or [p for _, p in scene.on_desk(d, places[d.id])]] for d in devices}
+    counts = {device.id: sum(len(led.points) for led in device.leds) + len(where[7].get(device.id, ())) for device in devices}
     for device in devices:
-        count = sum(map(len, lights[device.id])) + len(where[7].get(device.id, ()))
-        if parts[-1] and (len(parts[-1]) > native.DEVICES - 3 or used + count > native.POINTS - 4):  # and the mesh, and these corners
+        if parts[-1] and (len(parts[-1]) > native.DEVICES - 3 or used + counts[device.id] > native.POINTS - 4):  # and the mesh, and these corners
             parts.append([])
             used = 0
         parts[-1].append(device)
-        used += count
+        used += counts[device.id]
     if len(parts) == 1:
         return [where]
+    lights = {d.id: [[point[-2:] for point in light] for light in (at or {}).get(d.id) or lifted.get(d.id) or [p for _, p in scene.on_desk(d, places[d.id])]] for d in devices}
     middles = [(tuple(sum(v) / len(light) for v in zip(*light)), all(area[0] <= x <= area[2] and area[1] <= y <= area[3] for x, y in light))
                for found in lights.values() for light in found]
     corners = [(edge(x for (x, _), _ in some), edge(y for (_, y), _ in some)) for some in (middles, [one for one in middles if one[1]]) if some for edge in (min, max)]
     rest = scene.Device(CORNERS, "Corners", "other", 0., 0., 1, len(corners), tuple(scene.Led(0, i, (point,)) for i, point in enumerate(corners)))
-    return [([*part, rest] if sum(len(light) for d in part for light in lights[d.id]) <= native.POINTS - 4 else part, {**places, rest.id: scene.Place()}, *where[2:])
+    return [([*part, rest] if sum(counts[d.id] for d in part) <= native.POINTS - 4 else part, {**places, rest.id: scene.Place()}, *where[2:])
             for part in parts]
 
 
