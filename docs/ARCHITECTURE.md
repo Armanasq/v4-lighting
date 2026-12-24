@@ -45,6 +45,7 @@ tests/
   qmk_check.py       the drivers for QMK keyboards against the keyboards' own firmware, compiled into the test
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
+  start_check.py     from a fresh download to working lights: setup, building, first start, saving, in namespaces without network or devices
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
