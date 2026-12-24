@@ -1,0 +1,27 @@
+import QtQuick
+import QtQuick.Effects
+// An effect to pick. Its picture is subdued until it is pointed at, so that the device itself stays the brightest thing.
+Item {
+    id: root
+    property string what
+    property int number: 0
+    property string name
+    property string note
+    property bool on: false
+    signal picked()
+    readonly property bool hot: over.hovered || activeFocus
+    Accessible.role: Accessible.Button; Accessible.name: name; Accessible.description: note; Accessible.checked: on; Accessible.focusable: true
+    Accessible.onPressAction: picked()
+    activeFocusOnTab: true
+    Keys.onReturnPressed: picked(); Keys.onSpacePressed: picked()
+    RectangularShadow { visible: root.on || root.hot; anchors.fill: glass; radius: 9; blur: root.on ? 20 : 12; color: root.on ? "#55ffcf7a" : "#33ffffff" }
+    Rectangle {
+        id: glass
+        width: parent.width; height: parent.height - 26; radius: 9; color: "#050608"
+        border.width: root.on || root.hot ? 2 : 1; border.color: root.on ? T.lamp : root.hot ? "#d5d8e0" : "#2affffff"
+        Preview { anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot ? 0 : 1; Behavior on calm { NumberAnimation { duration: 160 } } }
+    }
+    Txt { y: parent.height - 22; width: parent.width; text: root.name; size: 14; strong: root.on; color: root.on ? T.lamp : root.hot ? T.text : T.muted }
+    HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+    TapHandler { onTapped: root.picked() }
+}

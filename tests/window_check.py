@@ -1,0 +1,443 @@
+#!/usr/bin/env python3
+"""Check of the window (v4/window): the real window, service and driver, clicked with a mouse, down to the bytes that
+simulated devices get. In four sections that run at the same time.
+
+    /usr/bin/python3 tests/window_check.py [section ...]          V4_SHOTS=/some/folder also saves screenshots
+
+Controls are found by the name that a screen reader says, so a control without a name can't pass. It does not show how
+the window looks on a real graphics card, nor that Orca reads it well, and it does not run on Windows. Needs Qt for
+Python as v4/system/qt.py finds it, xvfb, xdotool, dbus-run-session and cc.
+
+Pass criteria, written before the first run. Known answers: 006CB3 is the color of Ice Blue in the README. The V4 has
+W A S D at row 2 column 4 and row 3 columns 3, 4, 5, and H at row 3 column 8 (OpenRGB's razer_blackwidow_v4_layout). At
+b percent a color value v is v * b / 100, rounded.
+looks
+  opens     the window starts the service by itself, and the live colors on the keyboard page are the bytes it got
+  choose    a click on Ice Blue in the list of profiles: 006CB3 on all lights of the keyboard and on the mousepad
+  dim       the middle of the brightness slider: 50 %, and 6C B3 become 36 5A everywhere
+  one       the slider of the mousepad at its middle: 1B 2D there, the keyboard keeps 36 5A. Undo twice: all is back
+  own       the mousepad switched off sync, then red put on the keyboard: the mousepad stays 006CB3
+  back      switched on again: red as well
+  hue       with Ice Blue every colored pixel of the device's picture and of the light around it has the hue of 006CB3
+            and while Synced Rainbow moves all of them have one hue. The hue is taken from amounts of light, value ^ 2.2,
+            because there the white light of the room on the keys does not change it: 220.2 degrees for 006CB3. The
+            median is within 2 degrees, and less than 1 in 1000 of the pixels is more than 10 away (dark ones have only
+            8 bits). With the glow as it was before (it wrapped around above 255) this fails with 1 in 10
+  links     the simulated keyboard and mousepad are on USB for the system and say so; the mouse and the laptop's
+            lights without a driver say why they are not lit; a light the system does not list never says USB
+  off       the power button gives both devices back (spectrum effect), and a second click lights them again
+  kept      looks.json holds what was clicked; closing the window leaves the lights on
+keys
+  effect    "Movement" keys and the effect One color with FF0000: exactly the four lights above are red in the bytes
+  undo      one Undo per step takes that back
+  press     with Water Drop, a click on H: the first lit frame is brightest at row 3 column 8
+  drag      a slider dragged over 20 places is one undo step
+  speed     the seconds of the wave at its lowest and highest: the color at H turns about as often as the slider says
+  keyboard  without a mouse: Tab reaches the effects, Return puts one on, Escape goes back to all gear
+program
+  opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
+  quit      --quit ends the window and the service within 5 s
+  private   the serial numbers of the devices are neither in the window nor in status.log
+sizes
+  fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
+            own, no control lies outside the window or over another one in the bar at the top, and everything that can
+            be clicked has a name and is 24 pixels or larger, except single lights, which have the size of the drawing
+In all sections: Qt and QML report no problem.
+"""
+import json, os, re, shutil, signal, subprocess, sys, tempfile, time
+from pathlib import Path
+
+import smoke_test as smoke
+from smoke_test import check, wait
+
+SECTIONS = ("looks", "keys", "program", "sizes")
+ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
+NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
+W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
+
+
+def display(width=1920, height=1080):
+    r, w = os.pipe()
+    smoke.spawn("Xvfb", "-displayfd", w, "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp", pass_fds=[w], stderr=subprocess.DEVNULL)
+    os.environ.update(DISPLAY=":" + os.read(r, 16).decode().strip(), QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1", NO_AT_BRIDGE="1")
+    os.environ.pop("WAYLAND_DISPLAY", None)
+
+
+class Bytes:
+    """What the simulated devices got last."""
+    def __init__(self):
+        self.folders = smoke.fake_lights()
+
+    def frame(self, name):
+        """{(row, column): color} of the last complete picture."""
+        found = {}
+        for r in reversed(smoke.reports(self.folders[name])[-80:]):
+            if r[6:8] == b"\x0f\3" and r[10] not in found:
+                found[r[10]] = r[13:]
+        return {(row, c): tuple(data[3 * c:3 * c + 3]) for row, data in found.items() for c in range(23 if name == "keyboard" else 1)
+                if name == "pad" or c or row > 5}
+
+    def all(self, name, color):
+        return set(self.frame(name).values()) == {color}
+
+    def released(self):
+        ends = [smoke.reports(folder)[-1] for folder in self.folders.values()]
+        return all(r[6:8] == b"\x0f\2" and r[10] == 3 for r in ends)
+
+
+class Window:
+    """The window in this process, clicked and read by the names of its controls."""
+    def __init__(self, size=(1440, 900)):
+        sys.path.insert(0, str(smoke.APP))
+        from v4.system import qt
+        qt.load()
+        from PySide6 import QtCore, QtGui, QtTest
+        self.core, self.gui, self.test = QtCore, QtGui, QtTest.QTest
+        self.problems = []
+        QtCore.qInstallMessageHandler(lambda kind, where, text: self.problems.append(text) if not NOISE.search(text) else None)
+        from v4.window import app
+        QtGui.QAccessible.setActive(True)
+        self.app = app.application()
+        self.view, self.bridge = app.window()
+        self.view.resize(*size)
+        self.view.show()
+        self.view.requestActivate()  # there is no window manager to do it
+        self.spin(1)
+
+    def spin(self, seconds=.25, condition=None):
+        """Run the window. With a condition: until it is true, and whether it was."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            start = time.monotonic()
+            self.bridge.tick()
+            self.app.processEvents()
+            if condition and condition():
+                return True
+            time.sleep(max(0, .025 - (time.monotonic() - start)))
+        return False
+
+    def controls(self):
+        """[(name, role, rectangle in the window, interface)] of what is visible, as a screen reader gets it."""
+        found, corner = [], self.view.mapToGlobal(self.core.QPoint(0, 0))
+        waiting = [self.gui.QAccessible.queryAccessibleInterface(self.view)]
+        while waiting:
+            face = waiting.pop(0)
+            for child in map(face.child, range(face.childCount())):
+                if child and child.isValid() and not child.state().invisible:
+                    found.append((child.text(self.gui.QAccessible.Name), child.role(), child.rect().translated(-corner), child))
+                    waiting.append(child)
+        return found
+
+    def rect(self, name, last=False):
+        found = [rect for text, _, rect, _ in self.controls() if text == name or text.startswith(name + ", ")]
+        if not found:
+            raise LookupError(f"nothing is called {name!r}: {sorted({text for text, *_ in self.controls() if text})[:80]}")
+        return found[-1 if last else 0]
+
+    def click(self, name, across=.5, last=False, seconds=.3, shift=False):
+        r = self.rect(name, last)
+        point = self.core.QPoint(round(r.x() + across * r.width()), r.center().y())
+        self.test.mouseMove(self.view, point)
+        self.spin(.05)
+        self.test.mouseClick(self.view, self.core.Qt.LeftButton, self.core.Qt.ShiftModifier if shift else self.core.Qt.NoModifier, point)
+        self.spin(seconds)
+
+    def key(self, name):
+        self.test.keyClick(self.view, getattr(self.core.Qt, "Key_" + name))
+        self.spin(.05)
+
+    def shot(self, name):
+        if os.environ.get("V4_SHOTS"):
+            self.view.grabWindow().save(f"{os.environ['V4_SHOTS']}/{name}.png")
+
+    def quiet(self):
+        check("messages", not self.problems, "; ".join(dict.fromkeys(self.problems))[:600] or "none from Qt")
+
+
+def hues(w, rect):
+    """The hues in degrees of the colored pixels in a part of the window."""
+    import numpy as np
+    image = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888)
+    data = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width() * 3].reshape(image.height(), -1, 3)
+    scale = image.width() / w.view.width()
+    x, y, right, bottom = (round(v * scale) for v in (rect.x(), rect.y(), rect.x() + rect.width(), rect.y() + rect.height()))
+    p = data[y:bottom, x:right].reshape(-1, 3).astype(float)
+    p = p[(p.max(1) > 60) & (p.max(1) - p.min(1) > .35 * p.max(1))] ** 2.2
+    high, spread = p.max(1), p.max(1) - p.min(1)
+    r, g, b = p.T
+    return np.where(high == r, (g - b) / spread % 6, np.where(high == g, (b - r) / spread + 2, (r - g) / spread + 4)) * 60
+
+
+def looks():
+    lights = Bytes()
+    for folder, name in ((lights.folders["keyboard"], "Razer Razer BlackWidow V4"), (lights.folders["pad"], "Razer Razer Goliathus Extended Chroma")):
+        with open(folder / "device/uevent", "a") as file:
+            file.write(f"HID_NAME={name}\n")
+    for node, number, name in (("hidraw20", "000004D9:0000A31C", "E-Signal USB Gaming Mouse"), ("hidraw21", "00001038:00001146", "SteelSeries ALC"),
+                               ("hidraw22", "00001038:0000113A", "SteelSeries KLC")):
+        folder = smoke.TMP / "hid" / node / "device"
+        folder.mkdir(parents=True)
+        (folder / "uevent").write_text(f"HID_ID=0003:{number}\nHID_NAME={name}\nHID_PHYS=usb-b-{node}/input0\n")
+    display()
+    w = Window()
+    known = w.spin(12, lambda: lights.frame("keyboard") and lights.frame("pad") and w.bridge.frame and w.bridge.frame["ready"])
+    w.spin(1)
+    w.shot("gear")
+    w.click("Open BlackWidow V4", seconds=1)
+    w.shot("device")
+    w.click("All gear")
+    check("opens", known, f"{len(lights.frame('keyboard'))} lights of the keyboard, {w.bridge.status['text']}")
+
+    def choose(name):
+        w.click("Profile " + w.bridge.current)
+        w.shot("profiles")
+        w.click(name)
+    import numpy as np
+    found = {d["id"]: d for d in w.bridge.devicesFound}
+    on_usb = all(d["link"] == "USB" for d in found.values()) and len(found) == 5
+    dark = {id: d["note"] for id, d in found.items() if not d["lit"]}
+    check("links", on_usb and len(dark) == 3 and all(dark.values()) and w.bridge._link("sp:1") == "Connection not known", f"{sorted((d['name'], d['link']) for d in found.values())}")
+    moving = [hues(w, w.rect("Open BlackWidow V4")) for _ in range(4) if not w.spin(1.1)]
+    def far(h, middle):
+        """Of 1000 pixels, how many are not this hue."""
+        return 1000 * float((np.abs((h - middle + 180) % 360 - 180) > 10).mean())
+    spread = [far(h, np.median(h)) for h in moving]
+    choose("Ice Blue")
+    both = w.spin(3, lambda: lights.all("keyboard", ICE) and lights.all("pad", ICE))
+    check("choose", both, f"keyboard {set(lights.frame('keyboard').values())}, pad {lights.frame('pad')}")
+    w.spin(1)
+    still = np.concatenate([hues(w, w.rect(f"Open {name}")) for name in ("BlackWidow V4", "Goliathus Extended Chroma")])
+    check("hue", len(still) > 20000 and abs(np.median(still) - 220.2) < 2 and max(far(still, 220.2), *spread) < 1,
+          f"{len(still)} pixels, median {np.median(still):.1f}, far off {far(still, 220.2):.2f} in 1000, moving {', '.join(f'{s:.2f}' for s in spread)}")
+    w.click("Brightness of all lights")
+    good = w.spin(3, lambda: lights.all("keyboard", HALF) and lights.all("pad", HALF))
+    check("dim", good and w.bridge.brightness == 50, f"{w.bridge.brightness} %, keyboard {set(lights.frame('keyboard').values())}")
+    w.click("Brightness of Goliathus Extended Chroma")
+    good = w.spin(3, lambda: lights.all("pad", (0, 0x1B, 0x2D)) and lights.all("keyboard", HALF))
+    w.click(f"Undo: {w.bridge.undoText}"), w.click(f"Undo: {w.bridge.undoText}")
+    undone = w.spin(3, lambda: lights.all("pad", ICE) and lights.all("keyboard", ICE))
+    check("one", good and undone, f"pad {lights.frame('pad')}, keyboard {set(lights.frame('keyboard').values())}, undone {undone}")
+
+    syncs = "Goliathus Extended Chroma in sync with the desk"
+    w.click(syncs)
+    alone = w.bridge.store.data["devices"].get("1532:0c02", {}).get("mode") == "own"
+    w.click("Open BlackWidow V4", seconds=1)
+    w.click("Color 1")
+    w.shot("color")
+    w.click("Color as a number")
+    for key in ("End", *["Backspace"] * 7):
+        w.key(key)
+    for letter in "FF0000":
+        w.key(letter)
+    w.key("Return")
+    w.key("Escape")
+    red = w.spin(3, lambda: lights.all("keyboard", (255, 0, 0)))
+    check("own", alone and red and lights.all("pad", ICE), f"keyboard {set(lights.frame('keyboard').values())}, pad {lights.frame('pad')}")
+    w.click("All gear")
+    w.click(syncs)
+    check("back", w.spin(3, lambda: lights.all("pad", (255, 0, 0))), f"pad {lights.frame('pad')}")
+
+    w.click("Turn the lights off")
+    gone = w.spin(3, lights.released)
+    w.shot("off")
+    w.click("Turn the lights on")
+    check("off", gone and w.spin(5, lambda: lights.all("keyboard", (255, 0, 0)) and not lights.released()), f"given back {gone}")
+    saved = json.loads((smoke.APP / "looks.json").read_text())
+    from v4.core import ipc
+    w.view.close()
+    time.sleep(1)
+    running = ipc.single_instance("Controller") is None
+    check("kept", running and saved["showing"]["look"] == "Ice Blue" and saved["devices"]["1532:0c02"]["mode"] == "flow", f"service still running: {running}")
+    w.quiet()
+
+
+def keys():
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE))
+    w.click("Open BlackWidow V4", seconds=.6)
+    w.click("W A S D")
+    w.click("One color")
+    w.click("Color 1")
+    w.click("Color as a number")
+    for key in ("End", *["Backspace"] * 7, *"FF0000", "Return", "Escape"):
+        w.key(key)
+    w.shot("wasd")
+
+    def red():
+        return {place for place, color in lights.frame("keyboard").items() if color == (255, 0, 0)}
+    good = w.spin(3, lambda: red() == {W, A, S, D}) and lights.frame("keyboard")[H] == ICE
+    check("effect", good, f"red at {sorted(red())}, H {lights.frame('keyboard')[H]}")
+    for _ in range(2):
+        w.click(f"Undo: {w.bridge.undoText}")
+    w.shot("undone")
+    check("undo", w.spin(3, lambda: lights.all("keyboard", ICE)), f"next would be {w.bridge.undoText!r}")
+
+    before = w.bridge.store.data["revision"]
+    r = w.rect("Brightness of all lights")
+    at = [w.core.QPoint(r.x() + round(r.width() * (.8 - .03 * i)), r.center().y()) for i in range(20)]
+    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, at[0])
+    for point in at:
+        w.test.mouseMove(w.view, point)
+        w.spin(.03)
+    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, at[-1])
+    w.spin(.2)
+    steps, low = w.bridge.store.data["revision"] - before, w.bridge.brightness
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("drag", steps > 10 and low < 30 and w.bridge.brightness == 100, f"{steps} edits down to {low} %, after one undo {w.bridge.brightness} %")
+
+    w.click("Profile " + w.bridge.current)
+    w.click("Water Drop", seconds=1.5)
+    keyboard = lights.folders["keyboard"]
+    (keyboard / "sent").write_bytes(b"")
+    w.click("H key", seconds=0)
+    first = {}
+
+    def lit():
+        first.update({k: v for k, v in lights.frame("keyboard").items() if sum(v)} if not first else {})
+        return bool(first)
+    w.spin(2, lit)
+    best = max(first, key=lambda place: sum(first[place]), default=None)
+    check("press", best == H, f"brightest at {best} of {len(first)} lit")
+    w.shot("drop")
+
+    w.click("All")
+    w.click("Profile " + w.bridge.current)
+    w.click("Ice Blue")
+    w.click("Cycle", last=True)
+    turns = {}
+    for name, across in (("slow", .3), ("fast", .9)):
+        w.click("Speed", across)
+        w.spin(1)
+        seconds, last, count, start = next(p["value"] for p in w.bridge.chosen["parameters"] if p["name"] == "seconds"), None, 0, time.monotonic()
+        while time.monotonic() - start < 6:
+            w.spin(.03)
+            color = lights.frame("keyboard").get(H, (0, 0, 0))
+            count, last = count + bool(last and last[0] <= last[1] and color[0] > color[1]), color
+        turns[name] = seconds, count
+    slow, fast = turns["slow"], turns["fast"]
+    check("speed", abs(fast[1] - 6 / fast[0]) <= 1.2 and abs(slow[1] - 6 / slow[0]) <= 1.2, f"seconds a turn and turns in 6 s: {turns}")
+
+    names = []
+    for _ in range(120):
+        w.key("Tab")
+        names += [text for text, _, _, face in w.controls() if face.state().focused][-1:]
+        if names and names[-1] == "Plasma":
+            break
+    w.key("Return")
+    w.spin(.3)
+    put = w.bridge.chosen["pattern"]
+    w.key("Escape")
+    w.spin(.3)
+    check("keyboard", put == "plasma" and not w.bridge.page, f"{len(set(names))} controls on the way, effect {put}")
+    w.quiet()
+
+
+def program():
+    lights = Bytes()
+    display()
+
+    def titles():
+        return subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "^V4 Lighting$"], capture_output=True, text=True).stdout.split()
+    first = smoke.app(stderr=open(smoke.TMP / "errors.txt", "w"))
+    shown = wait(titles, 15)
+    wait(lambda: lights.frame("keyboard"), 10)
+    second = smoke.app()
+    ended = wait(lambda: second.poll() is not None, 5)
+    check("opens", shown and ended and first.poll() is None and len(titles()) == 1, f"{len(titles())} windows, the second ended with {second.poll()}")
+    time.sleep(1)
+    log = (smoke.APP / "status.log").read_text()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--quit"], check=True, timeout=10)
+    gone = wait(lambda: first.poll() is not None, 5)
+    sys.path.insert(0, str(smoke.APP))
+    from v4.core import ipc
+    check("quit", gone and wait(lambda: ipc.single_instance("Controller"), 5) and wait(lights.released, 2), f"window ended with {first.poll()}")
+    errors = [line for line in (smoke.TMP / "errors.txt").read_text().splitlines() if not NOISE.search(line)]
+    check("messages", not errors, "; ".join(errors)[:600] or "nothing printed")
+    w = Window()
+    w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"])
+    facts = json.dumps(w.bridge.frame["devices"])
+    words = json.dumps([text for text, *_ in w.controls()])
+    w.click("Open BlackWidow V4", seconds=.6)
+    words += json.dumps([text for text, *_ in w.controls()])
+    secret = re.compile("TESTKEYBOARD01|TESTPAD02")
+    check("private", secret.search(facts) and not secret.search(words + log + (smoke.APP / "status.log").read_text()), f"{len(words)} characters of names")
+    w.quiet()
+
+
+def sizes():
+    Bytes()
+    display()
+    w = Window((1100, 700))
+    w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"])
+    roles = w.gui.QAccessible
+    clickable = (roles.Button, roles.CheckBox, roles.RadioButton, roles.Slider, roles.EditableText, roles.Dial)
+    wrong = []
+
+    def texts(item):
+        for child in item.childItems():
+            if child.isVisible():
+                yield child
+                yield from texts(child)
+
+    def look(where):
+        w.spin(.4)
+        w.shot("sizes-" + where.replace(" ", "-"))
+        width, height = w.view.width(), w.view.height()
+        for item in texts(w.view.contentItem()):
+            if item.property("truncated"):
+                wrong.append(f"{where}: {item.property('text')!r} is cut off")
+        all_ = w.controls()
+        for name, role, rect, face in all_:
+            if role in clickable and face.state().focusable:
+                if not name:
+                    wrong.append(f"{where}: a control without a name at {rect.x()}, {rect.y()}")
+                if min(rect.width(), rect.height()) < 24 and not re.search(" key$|^Side light", name):  # keys have the size of the drawing
+                    wrong.append(f"{where}: {name!r} is {rect.width()}x{rect.height()}")
+                if rect.y() < 60 and any(r is not rect and n != name and r.y() < 60 and r.intersects(rect) for n, o, r, f in all_ if o in clickable):
+                    wrong.append(f"{where}: {name!r} lies over another control")
+                if rect.x() < 0 or rect.right() > width:
+                    wrong.append(f"{where}: {name!r} is outside")
+    for size in ((1100, 700), (1440, 900), (1920, 1080)):
+        w.view.resize(*size)
+        look(f"gear {size[0]}")
+        for name in ("BlackWidow V4", "Goliathus Extended Chroma"):
+            w.click("Open " + name, seconds=.4)
+            look(f"{name.split()[0]} {size[0]}")
+            for tab in ("When you type", "When idle", "Base", "From sound"):
+                w.click(tab)
+                look(f"{name.split()[0]} {tab} {size[0]}")
+            w.click("All gear")
+    check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else "3 sizes, 3 pages, 4 tabs")
+    w.quiet()
+
+
+def main(names):
+    bus = Path(tempfile.mkdtemp(prefix="v4window-")) / "bus.conf"  # a bus that can't start services
+    bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
+                   '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
+    begin, failed = time.monotonic(), []
+    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, __file__, name], text=True, stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, env={**os.environ, "V4_PRIVATE_BUS": "1"})) for name in names or SECTIONS]
+    for name, process in running:
+        print(f"{name}\n{process.communicate()[0]}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
+        if process.returncode:
+            failed.append(name)
+    shutil.rmtree(bus.parent)
+    print(f"Window check, {time.monotonic() - begin:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    if not os.environ.get("V4_PRIVATE_BUS"):  # never on the user's own bus
+        sys.exit(main(sys.argv[1:]))
+    signal.signal(signal.SIGALRM, lambda *_: sys.exit("FAIL  no result within 80 s"))  # and clean up
+    signal.alarm(80)
+    setattr(smoke, sys.argv[1], globals()[sys.argv[1]])
+    try:
+        smoke.section(sys.argv[1])
+    except SystemExit as end:
+        sys.stdout.flush()
+        os._exit(1 if end.code else 0)  # now, as Qt would call the display that is gone already an error

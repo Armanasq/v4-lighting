@@ -61,8 +61,10 @@ def main():
         from v4.service import loop
         loop.run()
     else:
-        from v4.ui import window
-        window.run()
+        from v4.system import qt
+        qt.load()  # before anything that imports PySide6
+        from v4.window import app
+        app.run()
 
 
 if __name__ == "__main__":
