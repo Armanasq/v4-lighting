@@ -695,6 +695,30 @@ def options():
 
 
 @part
+def laptop():
+    """The rear lights of the laptop are switched on: they are lit within 8 s, and its keyboard, which would flash white, is not opened again.
+    Then the keyboard is switched off: only it is handed back, once."""
+    from v4.devices.backends import steelseries
+    done = []
+
+    def open_(light, node):
+        done.append(f"open {light.switch}")
+    for name, stand_in in (("__init__", open_), ("draw", lambda light, frame: None), ("facts", lambda light: {}),
+                           ("release", lambda light: done.append(f"back {light.switch}"))):
+        setattr(steelseries.LaptopLight, name, stand_in)
+    (TMP / "board").write_text(next(iter(steelseries.BOARDS)))
+    (TMP / "node").touch()
+    steelseries.BOARD, steelseries.setup.light_nodes = TMP / "board", lambda: {"laptop-keyboard": TMP / "node", "laptop-bar": TMP / "node"}
+    service, edit, run = serving()
+    hub._load, told = lambda: {"steelseries": steelseries.find}, []
+    for options in ({"keyboard": True}, {"keyboard": True, "rear": True}, {"keyboard": False, "rear": True}):
+        edit(lambda saved: saved.update(lights={"steelseries": options}))
+        run(8)
+        told.append(list(done))
+    return told == [["open keyboard"], ["open keyboard", "open rear"], ["open keyboard", "open rear", "back keyboard"]], f"{told}"
+
+
+@part
 def asleep():
     """The computer sleeps 100 s and wakes (only the clocks say so). A board and a light of the kernel forgot what they were told and show their
     own color: within 6 s both show ours again, without a failure being counted. Each was handed back first, so that at the end the light of
