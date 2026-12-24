@@ -42,10 +42,11 @@ Item {
         x: 16; y: 74; spacing: 12
         Btn { sign: "chevron-left"; hint: window.place === "gear" ? "All gear" : "Back to the " + window.place; onClicked: D.open(""); anchors.verticalCenter: parent.verticalCenter }
         Column {
-            Name { device: root.page; size: 21; height: 27; width: 218 }
+            Name { device: root.page; size: 21; height: 27; width: 178 }
             Txt { text: root.many ? root.page.kind + ", " + root.page.lights + " lights" : root.page.kind + ", one light"; size: 14; color: T.muted; height: 17 }
         }
     }
+    Btn { x: 252; y: 76; width: 32; height: 32; flat: true; sign: "info"; iconSize: 17; hint: "What is known about " + root.page.name; onClicked: facts.show(root.page.id) }
     Row {
         visible: root.many; y: 76; x: root.mid - width / 2; spacing: 8
         Segment { height: 38; value: root.tool; pad: 11; options: [{name: "arrow", label: "Pick keys", icon: "mouse-pointer-2", quiet: true}, {name: "box", label: "Select with a frame", icon: "square-dashed", quiet: true}]; onPicked: n => root.tool = n }
@@ -59,8 +60,16 @@ Item {
             Txt { visible: root.many; text: root.page.selected || ""; strong: true }
             Txt { text: root.many ? root.tool === "box" ? "Drag a frame around " + (root.page.named ? "keys" : "lights") + ". Shift adds to the selection" : "Click a " + (root.page.named ? "key" : "light") + " to select and press it. Shift adds more" : "Click the device to press it"; size: 14; color: T.muted } }
     }
-    Column {
-        x: 16; y: 130; width: 260; spacing: 12
+    Scroll {
+        x: 16; y: 130; width: 270; height: root.height - y; contentHeight: cards.height + 16
+      Column {
+        id: cards
+        width: 260; spacing: 12
+        Item {   // first, as with an effect of its own the parts of the profile below count for nothing
+            visible: (root.page.ownEffects || []).length > 0; width: 260; height: its.height + 18
+            Panel { anchors.fill: parent }
+            Own { id: its; x: 14; y: 4; width: 232; device: root.page }
+        }
         RoleCard { width: 260; role: "base"; title: "Base"; about: "Always on"; icon: "lightbulb" }
         RoleCard { width: 260; role: "type"; title: "When you type"; about: "On top, from the keys you press"; icon: "zap" }
         RoleCard { width: 260; role: "idle"; title: "When idle"; about: "On top while you are away"; icon: "moon"; after: true }
@@ -74,11 +83,7 @@ Item {
             Fader { x: 38; y: 84; width: 160; from: 0; to: 100; stepSize: 1; value: root.page.brightness || 0; say: "Brightness of " + root.page.name; onChanged: (v, drag) => D.setDeviceBrightness(root.page.id, v, drag) }
             Txt { anchors.right: parent.right; anchors.rightMargin: 14; y: 84; height: 28; text: (root.page.brightness || 0) + " %"; strong: true }
         }
-        Item {
-            visible: (root.page.ownEffects || []).length > 0; width: 260; height: its.height + 18
-            Panel { anchors.fill: parent }
-            Own { id: its; x: 14; y: 4; width: 232; device: root.page }
-        }
+      }
     }
     Panel { id: shelf; x: root.before; y: root.height - root.below - 12; width: root.room; height: root.below - 34 }
     Item {
@@ -106,7 +111,7 @@ Item {
     EffectSettings { anchors.fill: side; anchors.margins: 18 }
     Item {
         y: root.height - 40; x: root.before; width: root.width - root.before - 16; height: 34
-        Txt { height: parent.height; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || "Every change shows on the device at once and is saved" }
+        Txt { height: parent.height; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || (root.page.slow ? "Every change is saved. This light takes it when nothing has changed for a minute" : "Every change shows on the device at once and is saved") }
         Btn { anchors.right: parent.right; height: 32; size: 14; flat: true; sign: "rotate-ccw"; iconSize: 16; visible: root.page.changed === true; text: "Back to how it was"; hint: "Undo everything since this page was opened"; onClicked: D.revert() }
     }
 }

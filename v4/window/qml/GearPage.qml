@@ -20,7 +20,8 @@ C.ScrollView {
             Btn { id: again; anchors.right: parent.right; y: 14; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
             Btn { id: measure; anchors.right: again.left; anchors.rightMargin: 8; y: 14; sign: "sliders-horizontal"; text: "Calibration"; hint: M.due ? "Something is due" : "What was measured on your devices"; onClicked: window.go("calibration")
                 Rectangle { visible: M.due; x: parent.width - 7; y: -3; width: 12; height: 12; radius: 6; color: T.lamp; border.width: 2; border.color: "#101217" } }
-            Txt { anchors.right: measure.left; anchors.rightMargin: 14; y: 14; height: 36; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || D.searchText }
+            Btn { id: more; anchors.right: measure.left; anchors.rightMargin: 8; y: 14; text: "Settings"; hint: "When the lights go off, profiles for apps, start at login"; onClicked: window.go("settings") }
+            Txt { anchors.right: more.left; anchors.rightMargin: 14; y: 14; height: 36; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || D.searchText }
         }
         Item {   // what the app can fix by itself
             visible: D.status.action !== "" ; width: parent.width; height: 64

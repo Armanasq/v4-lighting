@@ -42,6 +42,8 @@ class Light(ABC):
                  # For lights that can't follow the frames and have effects of their own
     clock = None  # while it runs a rainbow of its own: {"effect": its code, "since": when it got power, on time.monotonic(), "number": another one
                   # each time}, for core/calibration.py
+    effects = {}  # its own effects that the user may set in `options`: {name: (whether a speed changes it, whether a brightness does)}
+    tune = None   # tune(options), if it can take over new options while it runs
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
 
     @abstractmethod

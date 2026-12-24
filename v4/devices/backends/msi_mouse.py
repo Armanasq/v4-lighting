@@ -47,6 +47,10 @@ def coded(name, speed=3, brightness=255):
     return bytes((EFFECTS[name], *values)).hex()
 
 
+# What the user may choose: whether a speed and a brightness change it.
+CHOICES = {name: (coded(name, 0) != coded(name, 4), coded(name, 3, 0) != coded(name, 3, 255)) for name in EFFECTS if name != "off"}
+
+
 def near(look):
     """(own effect, speed) that comes near a look, see Player.meant, or None for one that is best shown as a steady color."""
     colors = look["colors"]
@@ -95,16 +99,12 @@ def _within(value, low, high, standard):
 class Mouse(Light):
     """One color for the whole mouse. `options`: "effect", a name in EFFECTS, if it should not follow the look, with "speed" 0 to
     4 and "brightness" 0 to 100; and "color", if that should not follow it."""
-    fps, one_color = 2, True
+    fps, one_color, effects = 2, True, CHOICES
     state = None
 
     def __init__(self, usb, options):
         self.usb, self.device = usb, shapes.matrix(setup.MOUSE_ID, named(usb[0]), "mouse", 1, 1)
-        self.choice = options.get("effect") if options.get("effect") in EFFECTS else None
-        self.speed = _within(options.get("speed"), 0, 4, 3)
-        self.level = round(_within(options.get("brightness"), 0, 100, 100) * 2.55)
-        color = options.get("color")
-        self.color = f"{color:06x}" if type(color) is int and 0 <= color <= 0xFFFFFF else None
+        self.tune(options)
         self.told, self.wanted, self.since, self.rest = {}, None, 0., 0.
         try:
             self.power = time.monotonic() - int((usb[0] / "power/connected_duration").read_text()) / 1000
@@ -114,6 +114,13 @@ class Mouse(Light):
         self.take(said)
         if said["left"] < 1 and said["wait"] > 60 and len(changes()) < FOR_LOOKS:  # the day is used up and we did not count it
             changes(FOR_LOOKS)
+
+    def tune(self, options):
+        self.choice = options.get("effect") if options.get("effect") in EFFECTS else None
+        self.speed = _within(options.get("speed"), 0, 4, 3)
+        self.level = round(_within(options.get("brightness"), 0, 100, 100) * 2.55)
+        color = options.get("color")
+        self.color = f"{color:06x}" if type(color) is int and 0 <= color <= 0xFFFFFF else None
 
     def take(self, said):
         self.now = said["color"], said["effect"]

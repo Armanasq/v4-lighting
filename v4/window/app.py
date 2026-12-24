@@ -16,6 +16,7 @@ from .nodes import Nodes
 from .pictures import Pictures
 from .profiles import Profiles
 from .room import Room
+from .settings import Settings
 from .studio import Studio
 
 HERE = Path(__file__).parent
@@ -54,6 +55,7 @@ def window(store=None):
     context.setContextProperty("M", Calibrating(bridge))
     context.setContextProperty("P", Profiles(bridge))
     context.setContextProperty("S", Studio(bridge))
+    context.setContextProperty("O", Settings(bridge))
     context.setContextProperty("N", nodes)
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)

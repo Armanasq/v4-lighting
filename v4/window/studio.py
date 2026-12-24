@@ -30,11 +30,12 @@ class Studio(QObject):
     def layers(self):
         """The top one first."""
         look, found = self.look, []
+        labels = self.bridge.labels(look) if look else {}
         for layer in reversed(look["layers"]) if look else ():
             role = self.bridge._role(layer)
             on = [{"id": id, "name": self.bridge.name(id), "covers": self._covers(layer, device)} for id, device in self.bridge.devices.items()]
             names = [d["name"] for d in on if d["covers"] != "none"]
-            found.append({"id": layer["id"], "label": layer.get("label") or self.bridge._label(layer), "on": layer.get("on", True), "role": role, "devices": on,
+            found.append({"id": layer["id"], "label": labels[layer["id"]], "on": layer.get("on", True), "role": role, "devices": on,
                           "where": "On all devices" if len(names) == len(on) else "On nothing here" if not names else names[0] if len(names) == 1 else f"On {len(names)} devices",
                           "what": f"layer/{look['name']}/{layer['id']}",
                           "number": next((i for i, d in enumerate(on) if d["covers"] != "none" and (i == self.number or on[self.number]["covers"] == "none")), 0)})

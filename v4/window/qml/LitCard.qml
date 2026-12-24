@@ -2,7 +2,7 @@ import QtQuick
 Item {
     id: root
     property var device
-    readonly property int shown: device.own ? device.own.brightness : device.brightness   // its own effect has a brightness of its own
+    readonly property int shown: device.own && device.own.brightness >= 0 ? device.own.brightness : device.brightness   // its own effect has a brightness of its own
     Panel { anchors.fill: parent; lit: over.containsMouse || over.activeFocus }
     Item {
         id: picture
@@ -51,7 +51,7 @@ Item {
         Row {
             y: 78; anchors.right: parent.right; spacing: 8; height: 34
             Icon { name: "sun"; ink: T.muted; anchors.verticalCenter: parent.verticalCenter }
-            Fader { width: 170; from: 0; to: 100; stepSize: 1; value: root.shown; say: "Brightness of " + root.device.name; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => root.device.own ? D.setOwnNumber(root.device.id, "brightness", v) : D.setDeviceBrightness(root.device.id, v, drag) }
+            Fader { width: 170; from: 0; to: 100; stepSize: 1; value: root.shown; say: "Brightness of " + root.device.name; anchors.verticalCenter: parent.verticalCenter; enabled: !root.device.own || root.device.own.brightness >= 0; onChanged: (v, drag) => root.device.own ? D.setOwnNumber(root.device.id, "brightness", v, drag) : D.setDeviceBrightness(root.device.id, v, drag) }
             Txt { width: 46; height: 34; text: root.shown + " %"; strong: true; horizontalAlignment: Text.AlignRight }
         }
     }

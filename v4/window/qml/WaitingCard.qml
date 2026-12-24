@@ -22,9 +22,10 @@ Item {
             Icon { visible: !parent.mouse; anchors.centerIn: parent; name: root.device.kind.includes("lights") ? "lightbulb" : "usb"; size: 34; ink: T.muted }
         }
     }
+    Btn { anchors.right: parent.right; anchors.margins: 8; y: 8; z: 1; width: 32; height: 32; flat: true; sign: "info"; iconSize: 17; hint: "What is known about " + root.device.name; onClicked: facts.show(root.device.id) }
     Column {
         x: root.width * .36 + 38; y: 20; width: parent.width - x - 16; spacing: 4
-        Name { device: root.device; size: 19; width: parent.width }
+        Name { device: root.device; size: 19; width: parent.width - 28 }
         Txt { text: root.device.kind + "  ·  " + root.device.link; size: 14; color: T.muted; width: parent.width }
         Item { width: 1; height: 4 }
         Row { spacing: 8; Icon { name: "triangle-alert"; ink: T.warn; size: 16; anchors.verticalCenter: parent.verticalCenter } Txt { text: "Not lit"; strong: true; color: T.warn } }

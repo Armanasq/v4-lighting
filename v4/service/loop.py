@@ -90,7 +90,7 @@ class Service:
             if showing["at"] != self.chosen:  # choosing the same look again counts too
                 self.chosen, self.manual = showing["at"], True
                 logging.info("Selected %s", "off" if showing["off"] else showing["look"])
-            if self.data.get("lights") != before[0].get("lights"):
+            if self.data.get("lights") != before[0].get("lights") and not (self.hub and self.hub.adopt(self.data.get("lights", {}))):
                 self.release()  # the hub starts again with the new options
         self.follow()
         self.app = self.front if self.front and self.front != self.override and looks.rule_for(self.data, self.front) else ""

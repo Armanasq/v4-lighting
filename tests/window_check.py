@@ -153,7 +153,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "studio", "program", "sizes", "room_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "room_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -424,13 +424,14 @@ def apart():
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
     from v4.core import scene
+    from v4.devices.backends.msi_mouse import CHOICES
     mouse, read, says = "04d9:a31c", w.bridge.live.read, "At its limit for changes, next at 17:24"
     said = {"on": True, "state": says}
 
     def feed():
         frame = copy.deepcopy(read())  # the window keeps what it read
         if frame and said["on"]:
-            frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True}
+            frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": CHOICES}
         return frame
     w.bridge.live.read, w.bridge.rooms.read = feed, lambda: None
     w.bridge.live_devices = [*w.bridge.live_devices, scene.Device(mouse, "Test mouse", "mouse", 68, 120, 1, 1, (scene.Led(0, 0, ((34., 85.),)),))]
@@ -459,6 +460,29 @@ def apart():
     w.click("With the others again")
     back = saved()["devices"][mouse]["mode"], [t for t in words() if "of its own" in t]
     check("own", quiet and alone == ("own", True, True) and back == ("flow", []), f"{alone}, after one click {back}")
+    # Its own effect, as "lights" in looks.json: a name of the driver, speed 0 to 4 shown as 1 to 5, and only the numbers that this effect has
+    w.click(f"Open {name}", seconds=.6)
+    options = [saved().get("lights", {}).get("msi_mouse")]
+
+    def sliders():
+        return [t for t in words() if t.endswith("of the own effect")]
+    w.click("Own effect")
+    options.append(saved()["lights"]["msi_mouse"])
+    only = sliders()
+    w.click("Own effect: Ripple")
+    w.click("Wave", last=True)  # in the open list, not the tile of the effect for a profile
+    w.click("Speed of the own effect", .99)
+    w.click("Brightness of the own effect", .01)
+    options.append(saved()["lights"]["msi_mouse"])
+    w.shot("apart-effect")
+    waits = [r.bottom() < w.view.height() and r.height() > 30 for t, _, r, _ in w.controls() if "after a minute" in t]
+    w.click(f"Undo: {w.bridge.undoText}")
+    options.append(saved()["lights"]["msi_mouse"])
+    w.click("Follows the profile")
+    options.append(saved()["lights"]["msi_mouse"])
+    check("effect", options == [None, {"effect": "ripple"}, {"effect": "wave", "speed": 4, "brightness": 0}, {"effect": "wave", "speed": 4}, {}]
+          and only == ["Brightness of the own effect"] and waits == [True], f"{options}, sliders of Ripple {only}, the reason for the wait can be read whole {waits}")
+    w.click("All gear")
     from v4.devices import detect
     w.bridge.found = [*w.bridge.found, detect.Found(mouse, "test", "Test mouse", "Mouse", "USB")]  # it stays connected
     w.click(f"Switch {name} off, back to its own lighting")
@@ -1736,18 +1760,18 @@ def studio():
     w.click("Change its effects", seconds=1)
     w.shot("studio")
     first = both(True, True)
-    do("One color", last=True)  # the tile; Ice Blue itself is one color too, below the new one in the list
+    do("One color", last=True)  # the tile; Ice Blue itself is one color too, so the two get numbers
     order = [l["pattern"] for l in layers()]
-    check("add", first and both(False, False) and len(layers()) == 2 and w.bridge.chosen["label"] == "One color", f"{order}, chosen {w.bridge.chosen['label']}")
+    check("add", first and both(False, False) and len(layers()) == 2 and w.bridge.chosen["label"] == "One color 2", f"{order}, chosen {w.bridge.chosen['label']}")
     w.shot("studio-two")
-    name = "One color on Goliathus Extended Chroma"
+    name = "One color 2 on Goliathus Extended Chroma"
     do(name)
     away = both(False, True)
     do(name)
     check("devices", away and both(False, False) and "lights" not in layers()[1], f"away from the mat {away}, then everywhere again without a list of devices: {layers()[1]}")
-    do("Hide One color")
+    do("Hide One color 2")
     hidden = both(True, True)
-    do("Show One color")
+    do("Show One color 2")
     check("hide", hidden and both(False, False), f"hidden {hidden}")
     rows = [r for t, role, r, _ in w.controls() if role == w.gui.QAccessible.ListItem and "from the top" in t]
     x = rows[0].x() + 60
@@ -1755,7 +1779,7 @@ def studio():
     steps.append(True)
     below = both(True, True)
     ids = [l["id"] for l in layers()]
-    w.reach("One color, On all devices")
+    w.reach("One color 1")
     w.test.keyClick(w.view, w.core.Qt.Key_Down, w.core.Qt.ShiftModifier)
     w.spin(.3)
     steps.append(True)
@@ -1764,9 +1788,9 @@ def studio():
     idle = both(True, True)
     do("Always")
     check("when", idle and both(False, False), f"only when idle {idle}")
-    do("Copy One color")
+    do("Copy One color 2")
     three = len(layers())
-    do("Remove One color")
+    do("Remove One color 3")
     w.click("Change the chosen one")
     was = layers()[1]
     w.reach("Wave")  # which scrolls to it, as the tabs above went to the end of the list
@@ -1783,6 +1807,58 @@ def studio():
           f"{len(steps)} steps, each saved {all(steps)}; without effects dark {dark}; all taken back")
     w.key("Escape")
     check("back", any(t.startswith("Yours, ") for t, *_ in w.controls()), "Escape leads to the profiles")
+    w.quiet()
+
+
+def settings():
+    """The settings, and what is known about a device. Known answers: the values in looks.json, the file that starts the app at login, and
+    what the simulated keyboard answers: serial number TESTKEYBOARD01 and firmware 1.4. The copied text has the firmware and
+    not the serial number, and no file has it. Which apps are open is given here, as nothing manages windows on this display."""
+    Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    from v4.system import desktop
+    assert desktop.AUTOSTART.is_relative_to(smoke.TMP)  # else this would change how the user's own computer starts
+    w.spin(8, lambda: (w.bridge.frame or {}).get("devices"))
+    O = next(c for c in w.bridge.children() if type(c).__name__ == "Settings")
+    O.focus = lambda: None, lambda: {"firefox", "Blender"}
+
+    def saved():
+        return json.loads((smoke.APP / "looks.json").read_text())
+    w.click("Settings", seconds=.6)
+    w.shot("settings")
+    w.click("15 min")
+    w.click("Speed over the desk", .99)
+    speed = saved()["change"]["speed"]
+    w.click("Another profile spreads over the desk")
+    data = saved()
+    check("lights", data["app"]["idle_minutes"] == 15 and speed == 10000 and data["change"]["spread"] is False, f"{data['app']}, {speed} mm/s, then {data['change']}")
+    w.click("Light everything when I log in")
+    there = desktop.AUTOSTART.exists() and "--service" in desktop.AUTOSTART.read_text()
+    w.click("Light everything when I log in")
+    check("login", there and not desktop.AUTOSTART.exists(), f"written {there}, then there {desktop.AUTOSTART.exists()}")
+    w.click("Add an app that is open: Choose an app that is open")
+    w.click("firefox")
+    first = saved()["rules"]
+    w.click("Profile for firefox: Ice Blue")
+    w.click("Ember")
+    second = saved()["rules"]
+    w.shot("settings-rule")
+    w.click("No rule for firefox")
+    check("rule", first == {"firefox": {"look": "Ice Blue"}} and second == {"firefox": {"look": "Ember"}} and saved()["rules"] == {}, f"{first}, {second}, {saved()['rules']}")
+    w.key("Escape")
+    w.click("Open BlackWidow V4", seconds=.6)
+    w.click("What is known about BlackWidow V4", seconds=.6)
+    w.shot("facts")
+    said = [text for text, *_ in w.controls()]
+    w.click("Copy without serial number")
+    text = w.gui.QGuiApplication.clipboard().text()
+    files = [str(f) for f in [*smoke.APP.glob("*.json"), smoke.APP / "status.log"] if f.exists() and "TESTKEYBOARD01" in f.read_text(errors="replace")]
+    check("facts", "Serial number: TESTKEYBOARD01" in said and "Firmware: 1.4" in said and "Firmware: 1.4" in text and "TESTKEYBOARD01" not in text and not files, f"{[t for t in said if ': ' in t][:4]}, {len(text)} letters copied, in files {files}")
+    w.key("Escape")
+    gone = not any(t.startswith("Serial number") for t, *_ in w.controls())
+    check("close", gone and w.bridge.device != "", f"Escape closes only the facts: {gone}, still on the page of {w.bridge.device}")
     w.quiet()
 
 
@@ -1844,10 +1920,20 @@ def sizes(room_=False):
             look(f"studio idle {size[0]}")
             w.click("Always")
             w.click("All profiles", seconds=.6)
+            w.click("Gear")
+            w.click("Settings", seconds=.5)
+            look(f"settings {size[0]}")
+            w.click("All gear")
+            w.click("Open BlackWidow V4", seconds=.5)
+            w.click("What is known about BlackWidow V4", seconds=.5)
+            look(f"facts {size[0]}")
+            w.key("Escape")
+            w.click("All gear")
+            w.click("All profiles, and ready-made ones", seconds=.6)
             for shelf in ("Yours", "Ready-made"):
                 w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
                 look(f"profiles {shelf} {size[0]}")
-        fits("3 sizes, 2 shelves, 3 states of the Studio")
+        fits("3 sizes, 2 shelves, 3 states of the Studio, settings and facts")
         return
     if room_:
         w.click("Room", seconds=1)

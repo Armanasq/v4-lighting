@@ -22,6 +22,8 @@ Pass criteria, written before the first run. "Writes" are counted by the simulat
  dim       brightness from 100 to 50 in 10 steps: 1 write, the color is 00 36 5a
  dark      switched off on the desk: 1 write, effect 0, the color stays. Switched on again: 1 write
  options   color 123456 and effect "wave" at speed 1 arrive as 12 34 56 and as 04 01 ff; with "wave" another look gives no write
+ live      while the app runs, another speed of the chosen effect arrives (04 02 ff, 1 write) and no light is given back for it: the hub is
+           the same one. Switched off it is another one, as before
  limit     6 writes in a minute, then none; the light stays and says until when. After that minute it takes the newest color
  trying    with the real waiting times and a made-up clock: 2000 people try ten effects, one after the other, in five minutes in all, each
            for as long as chance has it: never more than 2 of them are written, the last one always is. A single choice after a
@@ -309,6 +311,11 @@ def changing():
     wave = mouse()["effect"]
     count = writes(color(0xFF0000))
     check("options", mine and wave == "0401ff" and count == 0, f"{mine}, {wave}, then {count}")
+    hub_ = service.hub
+    count = writes(option(effect="wave", speed=2))
+    same, wave = service.hub is hub_, mouse()["effect"]
+    writes(option(effect="wave", speed=2, on=False))
+    check("live", same and wave == "0402ff" and count == 1 and service.hub is not hub_, f"the same hub {same}, {wave} with {count} write; switched off, another hub {service.hub is not hub_}")
     writes(option())
 
 

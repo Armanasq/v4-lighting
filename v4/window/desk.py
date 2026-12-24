@@ -140,7 +140,7 @@ class Desk(QObject):
                 "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(entry.get("length") or last["length"]),
                           "wide": self._text(last["width"]), "deep": self._text(last["height"]), "tall": self._text(last["tall"]),
                           "density": self._plain(lamp["density"], 0) if lamp.get("density") else "", "spacing": self._text(lamp["spacing"]) if lamp.get("spacing") else ""},
-                "lamp": bool(lamp), "runs": lamp.get("runs"), "near": lamp.get("near") if not self.bridge.lamps.own(last["id"]) else None, "own": self.bridge.lamps.own(last["id"]), "ownEffects": self.bridge.lamps.effects(last["id"]), "pieces": self._pieces(last, lamp),
+                "lamp": bool(lamp), "runs": lamp.get("runs"), "near": lamp.get("near") if not self.bridge.own(last["id"]) else None, "own": self.bridge.own(last["id"]), "ownEffects": self.bridge.own_effects(last["id"]), "pieces": self._pieces(last, lamp),
                 "ends": self._tips(last, entry), **self._way(last, entry), "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
                 "placed": all(t["placed"] for t in members), "mode": modes.pop() if len(modes) == 1 else "", "profile": shown.pop() if len(shown) == 1 else "Different profiles",
                 "brightness": round(self.bridge._entry(last["id"])["brightness"]), "main": self.bridge._main() in self.chosen, "color": hexed(self._color()),

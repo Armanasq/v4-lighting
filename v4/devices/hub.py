@@ -144,6 +144,19 @@ class Hub:
             self.frames, self.looks, self.count = frames, looks or {}, self.count + 1
             self.changed.notify_all()
 
+    def adopt(self, options):
+        """Take over what the user has set, if only running lights are concerned that can do that. False: it needs a new hub."""
+        changed = {name for name in {**self.options, **options} if self.options.get(name) != options.get(name)}
+        with self.changed:
+            theirs = [worker for worker in self.workers.values() if worker.by in changed]
+        if {w.by for w in theirs} != changed or not all(w.light.tune for w in theirs) or any(
+                (self.options.get(name) or {}).get("on") != (options.get(name) or {}).get("on") for name in changed):
+            return False
+        self.options = options
+        for worker in theirs:
+            self.ask(worker.id, lambda light, set_=options.get(worker.by) or {}: light.tune(set_))
+        return True
+
     def ask(self, id, job):
         """Run job(light) on the light's own thread, between two frames. False if there is no such light."""
         with self.changed:
@@ -155,12 +168,12 @@ class Hub:
 
     def lights(self):
         """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
-        "clock": see Light. "steady": every change wears it out, so nothing may blink there."""
+        "clock": see Light. "steady": every change wears it out, so nothing may blink there. "effects": see Light."""
         with self.changed:
             workers = list(self.workers.values())
         return {w.id: {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                        "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
-                       "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color} for w in workers}
+                       "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "effects": w.light.effects} for w in workers}
 
     def facts(self):
         """What the devices say about themselves. Private: serial numbers are shown but never logged."""

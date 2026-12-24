@@ -1,0 +1,85 @@
+import QtQuick
+// What is about neither one profile nor one device.
+Item {
+    id: root
+    readonly property var all: O.all
+    readonly property var apps: O.apps
+    readonly property var names: D.profiles.map(p => p.name)
+    Component.onCompleted: O.look()
+    Row {
+        x: 24; y: 74; spacing: 14; height: 40
+        Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
+        Txt { height: parent.height; text: "Settings"; size: 25; strong: true }
+        Txt { height: parent.height; size: 14; color: D.messageIsTrouble ? T.warn : T.muted; text: D.message }
+    }
+    Scroll {
+        x: 24; y: 128; width: root.width - 38; height: root.height - y - 24; contentHeight: Math.max(left.height, right.height)
+        Column {
+            id: left
+            width: (root.width - 64) / 2; spacing: 16
+            Item {
+                width: parent.width; height: lights.height + 32
+                Panel { anchors.fill: parent }
+                Column {
+                    id: lights
+                    x: 18; y: 14; width: parent.width - 36; spacing: 10
+                    Txt { text: "Lights"; size: 19; strong: true; height: 26 }
+                    Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Go off when nobody has used the computer for" }
+                    Segment { size: 14; pad: 11; value: "" + root.all.idle; onPicked: n => O.setIdle(Number(n)); options: [{name: "0", label: "Never"}, {name: "5", label: "5 min"}, {name: "15", label: "15 min"}, {name: "30", label: "30 min"}, {name: "60", label: "1 hour"}] }
+                    Item { width: 1; height: 4 }
+                    Item { width: parent.width; height: 40
+                        Txt { width: parent.width - 60; height: parent.height; wrapMode: Text.WordWrap; size: 15; text: "Another profile spreads over the desk from the keyboard" }
+                        Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.spread; say: "Another profile spreads over the desk"; onToggled: O.setSpread(checked) } }
+                    Item { visible: root.all.spread; width: parent.width; height: 30
+                        Txt { text: "Speed"; size: 14; color: T.muted; height: parent.height }
+                        Fader { x: 64; width: parent.width - 150; from: .1; to: 10; stepSize: .1; value: root.all.speed; say: "Speed over the desk"; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => O.setSpeed(v, drag) }
+                        Txt { anchors.right: parent.right; height: parent.height; strong: true; size: 14; text: root.all.speed.toFixed(1) + " m/s" } }
+                }
+            }
+            Item {
+                width: parent.width; height: computer.height + 32
+                Panel { anchors.fill: parent }
+                Column {
+                    id: computer
+                    x: 18; y: 14; width: parent.width - 36; spacing: 10
+                    Txt { text: "This computer"; size: 19; strong: true; height: 26 }
+                    Item { visible: root.all.canLogin; width: parent.width; height: 32
+                        Txt { height: parent.height; size: 15; text: "Light everything when I log in" }
+                        Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.login; say: "Light everything when I log in"; onToggled: O.setLogin(checked) } }
+                    Txt { width: parent.width; wrapMode: Text.WrapAnywhere; size: 14; color: T.muted; text: "Profiles and settings are in " + root.all.folder + "/looks.json" }
+                }
+            }
+        }
+        Item {
+            id: right
+            x: left.width + 16; width: left.width; height: rules.height + 32
+            Panel { anchors.fill: parent }
+            Column {
+                id: rules
+                x: 18; y: 14; width: parent.width - 36; spacing: 10
+                Txt { text: "A profile for an app"; size: 19; strong: true; height: 26 }
+                Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "While the app is in front, its profile shows. After that the one you chose is back." }
+                Repeater {
+                    model: root.apps.rules.length
+                    Item {
+                        id: rule
+                        required property int index
+                        property var one: root.apps.rules[index] || one
+                        width: rules.width; height: 40
+                        Txt { height: 36; width: parent.width * .42 - 10; text: rule.one.app; size: 15; strong: true }
+                        Choice { x: parent.width * .42; width: parent.width * .58 - 46; say: "Profile for " + rule.one.app; options: root.names; value: rule.one.gone ? rule.one.look + ", deleted" : rule.one.look || "Only for some devices"; onPicked: n => O.setRule(rule.one.app, n) }
+                        Btn { anchors.right: parent.right; flat: true; sign: "trash-2"; hint: "No rule for " + rule.one.app; onClicked: O.removeRule(rule.one.app) }
+                    }
+                }
+                Rectangle { width: parent.width; height: 1; color: "#2effffff" }
+                Txt { visible: root.apps.trouble !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.apps.trouble; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Row {
+                    visible: root.apps.trouble === ""; spacing: 8
+                    Choice { width: rules.width - 44; say: "Add an app that is open"; value: root.apps.open.length ? "Choose an app that is open" : "No other app has a window"; enabled: root.apps.open.length > 0; options: root.apps.open; onPicked: n => O.setRule(n, D.current) }
+                    Btn { sign: "refresh-cw"; hint: "Look again which apps are open"; onClicked: O.look() }
+                }
+                Txt { visible: root.apps.trouble === ""; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "It starts with the profile that shows now, " + D.current + ". Change it in its row." }
+            }
+        }
+    }
+}
