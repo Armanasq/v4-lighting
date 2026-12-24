@@ -2,8 +2,6 @@
 """V4 Lighting. Run without options to open the window."""
 import argparse
 import os
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -42,9 +40,12 @@ def main():
         ipc.send("close")
     elif getattr(args, "install", False) or getattr(args, "uninstall", False):
         from v4.system import desktop, setup
-        if args.uninstall and setup.RULES.exists():
-            print("Removing the system rule needs your password.")
-            subprocess.run([shutil.which("pkexec") or "sudo", "/bin/sh", str(setup.ROOT_SCRIPT), "remove-access"], check=False)
+        if args.uninstall:
+            if setup.RULES.exists():
+                print("Removing the system rule needs your password.")
+            worked, message = setup.uninstall()
+            if not worked:
+                print(message, file=sys.stderr)
         try:
             desktop.install() if args.install else desktop.uninstall()
         except desktop.InstallError as error:
@@ -67,14 +68,15 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except ModuleNotFoundError as error:
-        job = {"numpy": "numpy", "tkinter": "tk", "_tkinter": "tk"}.get(error.name or "")
+    except ImportError as error:  # a half installed NumPy raises this without a name
+        part = (error.name or ("numpy" if "numpy" in str(error).lower() else "")).split(".")[0]
+        job = {"numpy": "numpy", "tkinter": "tk", "_tkinter": "tk", "PySide6": "qt"}.get(part)
         if not job:
             raise
         if sys.platform == "win32":
-            sys.exit(f"Python is missing {error.name}. Run: py -3.13 -m pip install -r requirements-windows.txt")
+            sys.exit(f"Python is missing {part}. Run: py -3.13 -m pip install -r requirements-windows.txt")
         if "--service" in sys.argv:
-            sys.exit(f"Python is missing {error.name}. Open V4 Lighting to install it.")
+            sys.exit(f"Python is missing {part}. Open V4 Lighting to install it.")
         from v4.system import setup
         worked, message = setup.offer(job)
         if not worked:
