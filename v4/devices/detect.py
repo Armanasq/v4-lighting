@@ -93,10 +93,14 @@ def published(number):
         return
 
 
-def _describe(number, port, name, link, boot, serial="", facts=()):
+def shown(name):
     """Names come from the device, so they are cut to something that can be shown."""
     name = re.sub(r"\s+", " ", "".join(c if c.isprintable() else " " for c in name)).strip()[:60]
-    name = re.sub(r"^(\S+) (?=\1 )", "", name) or NAMELESS  # "Razer Razer BlackWidow V4"
+    return re.sub(r"^(\S+) (?=\1 )", "", name) or NAMELESS  # "Razer Razer BlackWidow V4"
+
+
+def _describe(number, port, name, link, boot, serial="", facts=()):
+    name = shown(name)
     kind = MODELS[number][0] if number in MODELS else next(
         (kind for kind, words in KINDS if re.search(words, name, re.I)), BOOT.get(boot, "Other"))
     return Found(number, port, name, kind, link, serial if re.fullmatch(r"(?=.*[1-9A-Za-z])[\w.-]{4,64}", serial) else "", tuple(facts))

@@ -17,8 +17,7 @@ from abc import ABC, abstractmethod
 
 from ..core.scene import Device
 
-
-# How sure a driver is, see Light.proof. A check against a stand-in of our own proves nothing here.
+# How sure a backend is that its lights do what it says. The window shows these words. A check against a stand-in of our own proves nothing here.
 TESTED = "tested on a real device"
 PROGRAM = "tested on another project's own program"
 WRITTEN = "written from the standard, not tried"
@@ -36,7 +35,7 @@ class Light(ABC):
     device: Device
     fps = 30     # the most frames per second it should get
     map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
-    proof = WRITTEN  # or TESTED or PROGRAM; on the instance if it depends on the model
+    proof = WRITTEN  # TESTED, PROGRAM or WRITTEN: for this model, not for the family
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
     one_color = False  # True if every change wears it out: its frames and `look` then depend on nothing but the settings
     look = None  # what the next frame stands for, see Player.meant, or None if it isn't from a look (dark, test, blinking).

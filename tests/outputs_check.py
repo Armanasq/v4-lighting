@@ -656,7 +656,7 @@ def hub():
         part.join()
     ten()
     skew()
-    check("private", "PRIVATE77" not in log.getvalue() and "Connected to" in log.getvalue(), f"{len(log.getvalue().splitlines())} log lines")
+    check("private", "PRIVATE77" not in log.getvalue() and "Found " in log.getvalue(), f"{len(log.getvalue().splitlines())} log lines")
 
 
 def section(name):
