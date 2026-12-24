@@ -5,6 +5,7 @@ of sight for the mouse, and what they meet is worked out here. Changes are edits
 Until the first one, the room is one of usual size with the desk in it, and nothing of it is saved.
 """
 import copy
+import json
 import math
 import time
 from base64 import b64decode
@@ -374,7 +375,7 @@ class Room(QObject):
     def _grab(self, how, id, **more):
         self.grip += 1
         self.wish, one = None, self._find(self.now, id)
-        self.held = {"how": how, "id": id, "start": room.world(self.now)[id], "size": list(one["size"]), "drag": f"room{self.grip}", "moved": False, **more}
+        self.held = {"how": how, "id": id, "start": room.world(self.now)[id], "size": list(one["size"]), "drag": f"room{self.grip}", **more}
 
     @Slot(str, float, float, float)
     def grab(self, id, x, y, z):
@@ -395,7 +396,6 @@ class Room(QObject):
             x, y, z, _ = room.world(self.now)[self.chosen]
             high = self._find(self.now)["size"][2]
             self._grab("move", self.chosen, point=np.array([x, y, z + high / 2 * furniture.KINDS[kind].wall]), text=f"New {label}")
-            self.held["moved"] = True
 
     @Slot(str)
     def grabHandle(self, what):
@@ -413,7 +413,6 @@ class Room(QObject):
             (origin, way, near), self.wish = self.wish, None
             how = self.held["how"]
             {"move": self._move, "turn": self._turn}.get(how, self._stretch)(origin, way, near)
-            self.held["moved"] = True
             self.guided.emit()
 
     @Slot()
@@ -426,8 +425,9 @@ class Room(QObject):
     def cancel(self):
         """Leave everything as it was before the drag. Returns whether there was one."""
         held, self.held, self.wish, self.lines = self.held, None, None, []
+        done = self.bridge.store.steps.get("done")
         self.guided.emit()
-        if held and held["moved"]:
+        if held and done and json.loads(done[-1]).get("drag") == held["drag"]:  # or the drag changed nothing, and the last step is another one
             self.bridge.undo()
         return bool(held)
 

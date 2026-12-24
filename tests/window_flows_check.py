@@ -12,6 +12,10 @@ arranged  (a room is saved, so its desk names an arrangement)
   second    with a desk for each arrangement in the room, choosing one leaves both as they are
   delete    of the copy: every desk in the room has the arrangement that is left
   undo      each of these is one step
+escape    (a thing in the room is held with the mouse, and Escape pressed)
+  still     held, but not moved: the step before, the brightness, stays
+  back      moved: it is where it was, and the step before stays
+  new       brought from the list: it is gone, and the step before stays
 """
 import faulthandler
 import json
@@ -25,7 +29,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged",
+SECTIONS = "arranged", "escape"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -111,6 +115,40 @@ def arranged():
         w.bridge.undo()
     w.bridge.undo()
     check("undo", desks() == [("My desk", 1600)] and list(saved()["desk"]["arrangements"]) == ["My desk"], f"{desks()}")
+    w.quiet()
+
+
+def escape():
+    w, _ = start()
+    w.click("Room", seconds=1.5)
+    room = part(w, "R")
+    room.add("chair")
+    chair = room.property("choice")
+    w.bridge.setBrightness(60, "")
+
+    def place():
+        return next((one["x"], one["y"]) for one in room.property("things") if one["id"] == chair)
+
+    def held(dx):
+        room.grab(chair, *before, 0.)
+        room.drag(before[0] + dx, before[1], 3000., 0., 0., -1., 0.)
+        w.spin(.2)
+        there = place()
+        w.key("Escape")
+        w.spin(.2)
+        return there
+    before = place()
+    held(0)
+    check("still", saved()["app"]["brightness"] == 60 and place() == before, f"brightness {saved()['app']['brightness']}, {w.bridge.message!r}")
+    w.bridge.setBrightness(50, "")
+    there = held(500)
+    check("back", there != before and place() == before and saved()["app"]["brightness"] == 50, f"{before} to {there} and {place()}, brightness {saved()['app']['brightness']}")
+    count = len(room.property("things"))
+    room.bring("plant")
+    more = len(room.property("things"))
+    w.key("Escape")
+    w.spin(.2)
+    check("new", more == count + 1 and len(room.property("things")) == count and saved()["app"]["brightness"] == 50, f"{count}, {more}, {len(room.property('things'))} things")
     w.quiet()
 
 
