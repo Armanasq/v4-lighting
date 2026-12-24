@@ -30,8 +30,8 @@ _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 
 
-def make(entry):
-    return FAMILIES[entry["family"]].Light(entry, store.key(entry["door"]) if "door" in entry else None)
+def make(entry, key=None):
+    return FAMILIES[entry["family"]].Light(entry, key or (store.key(entry["door"]) if "door" in entry else None))
 
 
 def find(known, options):

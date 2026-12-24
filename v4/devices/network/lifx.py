@@ -21,7 +21,9 @@ WARNING = ("Slow: one color per second, faded. Nobody has published whether thes
 SOURCE = "the light"
 SIZE = "assumed, for 8 zones per metre, until you set it on the desk"
 FADE = 1000     # milliseconds of each change
+WAIT = .8       # seconds for an answer
 ACK, WHITE = 45, 6500
+SIZES = {3: 5, 15: 20, 33: 12, ACK: 0, 107: 52, 223: 2, 506: 66, 509: 59, 512: 661, 702: 882, 711: 517, 720: 187}  # bytes, from protocol.yml
 
 
 def _products(ranges):
@@ -44,11 +46,14 @@ PROBE = "broadcast", PORT, header(2), 0
 
 
 def read(data):
-    """(type, source, target, number, payload) of a message."""
-    size, frame, source, target, number, kind = struct.unpack_from("<HHI8s7xB8xH", data)
-    if size != len(data) or frame & 0xFFF != 0x400:
+    """(type, source, target, number, payload) of a message. A payload always has the size that LIFX documents for its type."""
+    if len(data) < 36:
         raise ValueError("This is not a message of a LIFX light")
-    return kind, source, target[:6], number, data[36:]
+    size, frame, source, target, number, kind = struct.unpack_from("<HHI8s7xB8xH", data)
+    payload = data[36:36 + SIZES.get(kind, 0)]
+    if size != len(data) or frame & 0xFFF != 0x400 or len(payload) != SIZES.get(kind, 0):
+        raise ValueError("This is not a message of a LIFX light")
+    return kind, source, target[:6], number, payload
 
 
 def heard(data):
@@ -82,12 +87,12 @@ class Lamp:
         message = header(kind, len(payload), self.source, self.target, self.number, answer == ACK) + payload
         for _ in range(2):  # the second time only if it did not answer
             self.udp.send(message)
-            found, end = [], time.monotonic() + .8
+            found, end = [], time.monotonic() + WAIT
             while (left := end - time.monotonic()) > 0:
                 self.udp.settimeout(left)
                 try:
                     said, source, target, number, data = read(self.udp.recv(2048))
-                except (TimeoutError, struct.error, ValueError):
+                except (TimeoutError, ValueError):
                     continue
                 if (source, number) != (self.source, self.number) or any(self.target) and target != self.target:
                     continue
@@ -128,7 +133,7 @@ class Lamp:
         return [colors[i] for i in range(count)]
 
     def tiles(self):
-        """[(width, height, x, y, way it is turned)]"""
+        """[(width, height, x, y, way that is down)]"""
         data, = self.ask(701, answer=702)
         found = []
         for i in range(int(net.number(data[881], 1, 16))):
@@ -149,25 +154,26 @@ def _colors(data):
 
 
 def turned(x, y, z):
-    """How a tile hangs, as nearest_orientation() in LIFX's documents."""
-    if (x, y, z) != (-1, -1, -1):
-        if abs(x) > max(abs(y), abs(z)):
-            return "right" if x > 0 else "left"
-        if y > 0 and not abs(z) > max(abs(x), abs(y)):
-            return "down"
-    return "up"
+    """Which way is down on a tile, as (steps to the right, steps to the next row) on the tile itself.
+
+    Its sensor tells how gravity pulls: an upright tile has a negative y, one that hangs upside down a positive y, one turned to the
+    right a positive x and one turned to the left a negative x. If z is the largest it lies flat, and three times -1 means that it
+    does not know: both count as upright.
+    """
+    flat = abs(z) >= abs(x) and abs(z) >= abs(y)
+    if flat or x == y == 0:
+        return 0, 1
+    return (1 if x > 0 else -1, 0) if abs(x) > abs(y) else (0, 1 if y < 0 else -1)
 
 
 def places(tiles):
-    """The place of every light in millimetres, in the order of the tiles' own numbers. A tile is 8 x 8 lights and one unit wide."""
+    """The place of every light in millimetres, y down, in the order of the tiles' own numbers, which run along its rows. A tile has 8 x 8
+    lights and is 200 mm wide, the unit of the places of the middles, which count upwards."""
     points = []
-    for _, _, across, up, way in tiles:
-        tile = [None] * 64
-        for y in range(8):
-            for x in range(8):
-                column, row = {"up": (x, y), "down": (7 - x, 7 - y), "left": (7 - y, x), "right": (y, 7 - x)}[way]
-                tile[row * 8 + column] = [200 * (across + (x - 3.5) / 8), 200 * ((y - 3.5) / 8 - up)]
-        points += tile
+    for _, _, across, up, (right, below) in tiles:
+        for number in range(64):
+            u, v = number % 8 - 3.5, number // 8 - 3.5  # from the middle, along a row and to the next row
+            points.append([200 * across + 25 * (u * below - v * right), 25 * (u * right + v * below) - 200 * up])
     return points
 
 

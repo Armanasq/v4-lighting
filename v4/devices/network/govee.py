@@ -24,6 +24,7 @@ WARNING = ("Slow: one color per second. Nobody has published whether these light
 SOURCE = "the light"
 GROUP, ANSWERS = ("239.255.255.250", 4001), 4002
 GAP = .25       # seconds between two messages
+BLACK_BODY = [(2000, (255, 137, 14)), (3000, (255, 180, 107)), (4500, (255, 219, 186)), (6500, (255, 249, 253)), (9000, (214, 225, 255))]  # as sRGB
 _answers = threading.Lock()  # only one program, and one light of ours, can listen on that port
 
 
@@ -77,6 +78,16 @@ def status(address, port):
     raise TimeoutError("The light does not answer")
 
 
+def white(color, kelvin):
+    """Whether a light that tells both shows the white of this temperature. The guide: for any temperature but 0 "the device will convert the
+    color temperature value into the color value of red, green and blue", so what it tells as r, g, b must then be near that white."""
+    if not kelvin or min(color) == max(color):  # no hue that speaks against the temperature
+        return kelvin > 0
+    low, high = next((pair for pair in zip(BLACK_BODY, BLACK_BODY[1:]) if kelvin <= pair[1][0]), BLACK_BODY[-2:])
+    part = (kelvin - low[0]) / (high[0] - low[0])
+    return all(abs(a + part * (b - a) - c) < 60 for a, b, c in zip(low[1], high[1], color))
+
+
 class Light(NetworkLight):
     proof = WRITTEN
     rate, calm, delay = 1., 6, .05
@@ -128,7 +139,7 @@ class Light(NetworkLight):
 
     def restore(self, before):
         color = [min(255, max(0, int(v))) for v in before["color"]]
-        kelvin = min(9000, max(2000, before["kelvin"])) if before["kelvin"] else 0
+        kelvin = min(9000, max(2000, before["kelvin"])) if white(color, before["kelvin"]) else 0
         for _ in range(2):  # a command can be lost
             if self.wanted_color:  # otherwise nothing was changed
                 self._send("turn", value=1) if before["on"] and not self.on else None

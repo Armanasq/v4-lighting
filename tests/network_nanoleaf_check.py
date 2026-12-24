@@ -19,6 +19,12 @@ user      what the user chooses in Nanoleaf's app meanwhile is what the light sh
 back      release() gives back the effect, a color, a white and off, and also after kill -9 and one more run
 strict    the light never saw a request or frame that the documents do not allow, and stored nothing. Only the lights, and in a search
           the group and the broadcast address, got packets
+packets   (added on 25 December 2026) the limit of ten a second holds for packets: 300 LEDs drawn 3 times without a pause leave as 6 packets,
+          each at least 0.1 s after the one before
+stranger  (added on 25 December 2026) something else that has taken over the address, with another hardware address, never gets the key, neither
+          when a light starts nor when it comes back, nor when its lights are listed again; the light says so
+removed   (added on 25 December 2026) removing a light ends its key in the light, after the light has back what it showed; one that can't be reached
+          is removed all the same, and the answer says that its key stays valid there
 private   neither the key nor the address nor the serial number is logged or in the id
 """
 import json
@@ -55,8 +61,12 @@ def http(lamp, since=0.):
 
 
 class Socket:
+    def __init__(self):
+        self.times = []
+
     def send(self, data):
         self.data = data
+        self.times.append(time.monotonic())
 
 
 light = nanoleaf.Light({"id": "x", "name": "x", "count": 3, "length": 60, "parts": [374, 651, 235]})
@@ -67,6 +77,13 @@ ours = bytearray(example)
 for at in (8, 16, 24):
     ours[at:at + 2] = b"\0\1"
 check("bytes: Nanoleaf's example", light.udp.data == bytes(ours), light.udp.data.hex(" "))
+
+many = nanoleaf.Light({"id": "x", "name": "x", "count": 300, "length": 5000, "parts": list(range(300))})
+many.udp, many.packets, many.on = Socket(), 2, True
+for _ in range(3):
+    many.show(bytes(900))
+gaps = [b - a for a, b in zip(many.udp.times, many.udp.times[1:])]
+check("packets: ten a second", len(gaps) == 5 and min(gaps) >= .1, f"{min(gaps):.3f} s at least")
 
 lamps = {"canvas": small_net.Lamp("nanoleaf", 11, "canvas", "brightness=60", "name=Wall"), "shapes": small_net.Lamp("nanoleaf", 12, "shapes", "hue=200", "sat=50"),
          "panels": small_net.Lamp("nanoleaf", 13, "panels", "ct=2700", "on=0"), "strip": small_net.Lamp("nanoleaf", 14, "strip", "zones=300", "select=Forest")}
@@ -189,5 +206,34 @@ said = late + [line for lamp in lamps.values() for kind in ("wrong", "stored") f
 check("strict: also afterwards", not said, said[:3])
 keyring = [network.store.key(entry["door"])["key"] for entry in entries.values()]
 check("private: key, address and serial number are not logged", log and not any(secret in str(log) for entry in entries.values() for secret in (entry["serial"], entry["address"], *keyring)), log[:3])
+
+# Removing two lights that are lit: one that answers, one that does not
+runner = Runner()
+runner.pictures.update(dict.fromkeys((ids["strip"], ids["panels"]), still(5, 5, 200)))
+lit = wait(lambda: shown("strip", [5, 5, 200] * 300) and shown("panels", [5, 5, 200] * 6), 6)
+said = helper(do="remove", id=ids["strip"])
+now = lamps["strip"].state()
+check("removed: the key is ended", lit and not now["tokens"] and "problem" not in said and ids["strip"] not in [one["id"] for one in said["lights"]], said.get("problem", now["tokens"]))
+check("removed: it has back what it showed", now["select"] == start["strip"]["select"], now["select"])
+lamps["panels"].set("silent=1")
+said = helper(do="remove", id=ids["panels"])
+check("removed: also one that is off", "key" in said.get("problem", "") and ids["panels"] not in [one["id"] for one in said["lights"]] and entries["panels"]["door"] not in network.store.doors(), said.get("problem"))
+runner.close()
+
+# Something else takes over the addresses of the other two: another light with another hardware address, that knows no key
+for name in ("canvas", "shapes"):
+    lamps[name].process.kill()
+runner = Runner()  # it starts while nothing is there
+runner.pictures.update(dict.fromkeys((ids["canvas"], ids["shapes"]), still(5, 5, 200)))
+time.sleep(1)
+small_net.run(*small_net.THERE, "ip", "link", "set", "lan1", "address", "02:00:00:00:00:99")
+small_net.run("ip", "neigh", "flush", "dev", "lan0")
+others = [small_net.Lamp("nanoleaf", 11, "canvas"), small_net.Lamp("nanoleaf", 12, "shapes")]
+wait(lambda: all("Another" in runner.lights[ids[name]].state for name in ("canvas", "shapes")), 12)
+states = [runner.lights[ids[name]].state for name in ("canvas", "shapes")]
+runner.close()
+listed = helper(do="add", family="nanoleaf", address=lamps["canvas"].address)
+got = [line for other in others for line in other.lines("got") if any(key in str(line) for key in keyring)]
+check("stranger: never gets the key", not got and all("Another" in state for state in states) and "Another" in listed.get("error", ""), (len(got), states, listed.get("error")))
 recorder.stop = True
 small_net.end("Nanoleaf", failed)

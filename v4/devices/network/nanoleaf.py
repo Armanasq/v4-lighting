@@ -3,12 +3,15 @@
 Sources: "Nanoleaf Light Panels Open API Documentation" (3.2.6.2 and 5.7 streaming, 3.3 layout) and "Nanoleaf Matter WiFi Essentials
 Open API Documentation", nanoleaf.atlassian.net/wiki/spaces/nlapid. The stream is started with the command "display", which shows
 without saving. It "must not" be faster than ten frames per second, and brightness counts in every mode, so it stays as the user set it.
-The light has no encryption: its key is a part of the address of every request.
+The light has no encryption: its key is a part of the address of every request. It can't prove who it is before it has the key: its serial
+number is told only to those who have one, and the id in its mDNS answer can be repeated by anyone. So its hardware address is compared
+each time a connection is made, before anything is sent. Whoever copies that address too is not noticed.
 """
 import json
 import math
 import re
 import struct
+import sys
 import time
 
 from . import net, store
@@ -19,7 +22,9 @@ from .light import NetworkLight
 NAME, SERVICE, PORT, NEEDS = "Nanoleaf", "_nanoleafapi._tcp.local", 16021, ("address", "button")
 HINT = ("Hold the power button of the light for 5 to 7 seconds until its LED flashes, or press Connect to API in the settings of the light "
         "in the Nanoleaf app. Then add it within 30 seconds.")
-WARNING = "These lights have no encryption, so their key crosses your network readable."
+WARNING = ("These lights have no encryption, so whoever listens to your network or " + (
+    "takes over the address of the light" if sys.platform == "win32" else "copies the hardware address of the light") + " can get its key.")
+STRANGER = "Another device has the address of this light now. Remove the light and add it again"
 SOURCE = "the light"
 RATE = 9.       # frames per second. Ten are the limit, and a network can bring them closer together
 ONE_PACKET = 180  # lights in one frame, so that it fits into one packet of a network
@@ -33,6 +38,29 @@ def found(service):
     return {"name": service["name"], "serial": ""}
 
 
+def neighbor(address):
+    """The hardware address behind a local address that was just used, or "". ponytail: Windows needs SendARP() of iphlpapi for this."""
+    try:
+        with open("/proc/net/arp", encoding="ascii") as file:
+            lines = [line.split() for line in file][1:]
+    except OSError:
+        return ""
+    return next((line[3] for line in lines if line[0] == address and int(line[2], 16) & 2), "")  # 2: it answered
+
+
+class Web(net.Http):
+    """The web interface of one light, that sends nothing if another device has its address."""
+    def __init__(self, address, port, key):
+        super().__init__(address, port)
+        self.known = key.get("hardware")
+
+    def connect(self, timeout):
+        super().connect(timeout)  # opens the connection and sends nothing yet
+        if self.known and neighbor(self.address) != self.known:
+            self.close()
+            raise net.Refused(STRANGER)
+
+
 def pair(address, port, token=""):
     """(door, key). Works only for 30 seconds after the button was pressed."""
     web = net.Http(address, port)
@@ -40,11 +68,24 @@ def pair(address, port, token=""):
         key = net.text(net.part(web.ask("POST", "/api/v1/new")).get("auth_token"), 100)
         if not _KEY.fullmatch(key):
             raise ValueError("The light did not give a key")
-        return "nanoleaf:" + About(web, key).serial, {"key": key}
+        return "nanoleaf:" + About(web, key).serial, {"key": key, "hardware": neighbor(address)}
     except net.Refused:
         raise net.Refused(HINT) from None
     finally:
         web.close()
+
+
+def unpair(address, port, key):
+    """Ends the key in the light. Returns what the user should know if that did not work, or ""."""
+    web = Web(address, port, key)
+    try:
+        web.ask("DELETE", "/api/v1/" + key["key"])
+    except net.TROUBLE as error:
+        if not isinstance(error, net.Refused) or str(error) == STRANGER:  # otherwise the light does not know this key any more
+            return "The light could not be reached, so its key stays valid there until you reset it"
+    finally:
+        web.close()
+    return ""
 
 
 class About:
@@ -92,7 +133,7 @@ class About:
 
 
 def lights(address, port, door, key):
-    web = net.Http(address, port)
+    web = Web(address, port, key)
     try:
         about = About(web, key["key"])
         panels = about.panels()
@@ -114,10 +155,11 @@ class Light(NetworkLight):
     proof = WRITTEN
     fps, rate, repeat, keep, delay = 40, RATE, 1, 2, .05  # the middle of a change of 0.1 s
     web = udp = None
+    spoke = 0.  # when the last packet left
 
     def open(self):
         address = self.entry["address"]
-        self.web = net.Http(address, self.entry["port"])
+        self.web = Web(address, self.entry["port"], self.key)
         about = self._about()
         if list(about.panels()) != self.entry["parts"]:
             raise net.Refused("Its panels have changed. Add it again")
@@ -153,8 +195,10 @@ class Light(NetworkLight):
     def show(self, frame):
         for start in range(0, len(self.entry["parts"]), ONE_PACKET):
             parts = self.entry["parts"][start:start + ONE_PACKET]
+            time.sleep(max(0., self.spoke + 1 / RATE - time.monotonic()))  # the limit is one of packets, also of those of one picture
             self.udp.send(struct.pack(">H", len(parts)) + b"".join(
                 struct.pack(">H3BBH", number, *frame[3 * i:3 * i + 3], 0, self.packets) for i, number in enumerate(parts, start)))
+            self.spoke = time.monotonic()
         if not self.on:
             self._state(on=True)
             self.on = True

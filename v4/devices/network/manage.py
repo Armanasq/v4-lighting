@@ -31,6 +31,8 @@ import time
 from ...core import desk, ipc
 from . import FAMILIES, discovery, light, make, net, store
 
+PATIENCE = 8    # seconds for which a removed light may still be given back before its key is ended
+
 
 def _shown(entry):
     module, strip = FAMILIES[entry["family"]], light.place(entry).kind == "strip"
@@ -208,18 +210,32 @@ def test(id):
         lamp.release()
 
 
+def _drop(entries, doors=()):
+    """Forget lights, and end the key that only they needed where the family can. "problem" tells if that did not work."""
+    keys = {door: store.key(door) for door in {*doors, *(entry.get("door") for entry in entries)} if door and store.key(door)}
+    for entry in entries:
+        store.remove(entry["id"])
+    for door in doors:
+        store.set_key(door, None)
+    problems = []
+    for door, key in keys.items():
+        family = door.partition(":")[0]
+        if store.key(door) or not hasattr(FAMILIES.get(family), "unpair"):
+            continue
+        end = time.monotonic() + PATIENCE
+        while time.monotonic() < end and any(make(entry, key).recall() is not None for entry in entries if entry.get("door") == door):
+            time.sleep(.1)  # the service needs the key to give the light back first
+        problems.append(FAMILIES[family].unpair(key["address"], key["port"], key))
+    return {**lights(), **({"problem": "; ".join(filter(None, problems))} if any(problems) else {})}
+
+
 def remove(id):
-    """Forget a light, and the key of its bridge if it was the last one there. It returns to normal as soon as the service lets go."""
-    store.remove(id)
-    return lights()
+    """Forget a light, and the key of its bridge if it was the last one there. It returns to normal as soon as the service lets go.
+    "problem" says if its key stays valid in the light, because that could not be reached."""
+    return _drop([entry for entry in store.lights() if entry["id"] == id])
 
 
 def forget(family, address):
     """Forget a bridge, its key and all its lights."""
-    for door, (place, _) in store.doors().items():
-        if door.startswith(f"{family}:") and place == address:
-            for entry in store.lights():
-                if entry.get("door") == door:
-                    store.remove(entry["id"])
-            store.set_key(door, None)
-    return lights()
+    doors = [door for door, (place, _) in store.doors().items() if door.startswith(f"{family}:") and place == address]
+    return _drop([entry for entry in store.lights() if entry.get("door") in doors], doors)

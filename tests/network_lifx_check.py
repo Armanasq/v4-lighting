@@ -19,11 +19,17 @@ lost      a lost message arrives within 3 s although the picture stands still; a
 effect    a light that runs an effect of its own is left alone and says so; when the effect ends it is lit within 35 s
 back      release() gives back every zone, the white and off, also after kill -9 and one more run
 flash     black and white 30 times a second change the light at most once per second
+damaged   (added on 25 December 2026) 200 random answers and every shorter length of an answer of each type raise only what net.TROUBLE names, in
+          Add and in the service; one byte more than documented is ignored
+turned    (added on 25 December 2026) LEDs 0 and 1 of a tile of 200 mm lie where they do by hand: 25 mm apart, 87.5 mm from the middle; upright
+          at the upper left with 1 to the right of 0, turned right at the upper right with 1 below, upside down at the lower right with 1 to
+          the left, turned left at the lower left with 1 above; lying flat counts as upright
 strict    the lights never saw a message that the documents do not allow, none was stored, and only the types that are listed below. Only
           the lights, and in a search the group and the broadcast address, got packets
 """
 import colorsys
 import logging
+import random
 import struct
 import subprocess
 import sys
@@ -66,6 +72,89 @@ def shown(lamp, picture, size):
 
 green = lifx.header(102, 13, 2, bytes.fromhex("d073d5001337"), 1, True) + struct.pack("<x4HI", 21845, 65535, 65535, 3500, 0)
 check("bytes: header and SetColor", green.hex() == "3100001402000000d073d500133700000000000000000201000000000000000066000000" + "005555ffffffffac0d00000000", green.hex())
+
+hands = {(12, -1000, 9): ((-87.5, -87.5), (-62.5, -87.5)), (1000, 12, 9): ((87.5, -87.5), (87.5, -62.5)), (12, 1000, 9): ((87.5, 87.5), (62.5, 87.5)),
+         (-1000, 12, 9): ((-87.5, 87.5), (-87.5, 62.5)), (12, 9, 1000): ((-87.5, -87.5), (-62.5, -87.5)), (-1, -1, -1): ((-87.5, -87.5), (-62.5, -87.5))}
+lie = {tilt: tuple(tuple(p) for p in lifx.places([(8, 8, 0, 0, lifx.turned(*tilt))])[:2]) for tilt in hands}
+check("turned: worked out by hand", lie == hands, {tilt: lie[tilt] for tilt in hands if lie[tilt] != hands[tilt]})
+
+
+class Damaged:
+    """A light whose answers have the documented length, but for one type. Sizes: public-protocol/protocol.yml of LIFX."""
+    sizes = {3: 5, 15: 20, 33: 12, 45: 0, 107: 52, 506: 66, 509: 59, 512: 661, 702: 882, 711: 517, 720: 187}
+    answers = {2: 3, 14: 15, 32: 33, 101: 107, 502: 506, 507: 509, 511: 512, 701: 702, 707: 711, 718: 720}
+    product, bad, change = 27, None, None
+
+    def __init__(self, *_):
+        self.waiting = []
+
+    def settimeout(self, seconds):
+        pass
+
+    def close(self):
+        pass
+
+    def good(self, kind):
+        """A sound answer, so that the driver goes on to the next question."""
+        body = bytearray(self.sizes[kind])
+        if kind == 3:
+            body[:] = struct.pack("<BI", 1, 56700)
+        elif kind == 15:
+            body[:] = struct.pack("<16xHH", 0, 4)
+        elif kind == 33:
+            body[:] = struct.pack("<3I", 1, self.product, 0)
+        elif kind in (506, 512):
+            body[:4] = b"\x08\0\0\0" if kind == 506 else b"\x08\0\0\0"
+            if kind == 512:
+                body[4] = 8
+        elif kind == 702:
+            struct.pack_into("<3h2x2f3B", body, 1, 0, -1000, 0, 0, 0, 8, 8, 1)
+            body[881] = 1
+        return bytes(body)
+
+    def send(self, data):
+        _, _, source, _, number, kind = struct.unpack_from("<HHI8s7xB8xH", data)
+        kind = self.answers.get(kind, 45)
+        body = self.good(kind)
+        if kind == self.bad:
+            body = Damaged.change(body)
+        self.waiting = [struct.pack("<HHI8s6xBB8xHH", 36 + len(body), 0x1400, source, b"\xd0\x73\xd5\0\0\x01\0\0", 0, number, kind, 0) + body]
+
+    def recv(self, size):
+        if not self.waiting:
+            raise TimeoutError
+        return self.waiting.pop()
+
+
+def tried(product, bad=None, change=None):
+    """The errors that adding this product and lighting it raise, beyond those that the app expects."""
+    Damaged.product, Damaged.bad, Damaged.change = product, bad, change
+    try:
+        entry, = lifx.lights("10.0.0.7", 56700)
+        light = lifx.Light(entry)
+        try:
+            before = light.open()
+            light.show(bytes(3 * light.device.rows * light.device.columns))
+            light.check()
+            light.restore(before)
+        finally:
+            light.shut()
+    except lifx.net.TROUBLE as error:
+        return type(error).__name__
+    except Exception as error:
+        return "BAD " + type(error).__name__
+    return "fine"
+
+
+real, lifx.net.udp, lifx.WAIT, own = lifx.net.udp, Damaged, .0005, random.Random(1)
+ended = {(product, kind, what, tried(product, kind, change)) for product in (27, 31, 38, 55) for kind in Damaged.sizes for what, change in [
+    *((f"{n} bytes", lambda body, n=n: body[:n]) for n in (range(Damaged.sizes[kind]) if Damaged.sizes[kind] < 100 else own.sample(range(Damaged.sizes[kind]), 40))),
+    *((f"random {i}", lambda body, i=i: random.Random(i).randbytes(len(body))) for i in range(200))]}
+bad = sorted({(kind, error) for _, kind, _, error in ended if error.startswith("BAD")})
+check("damaged: only errors that the app expects", not bad and all(tried(p) == "fine" for p in (27, 31, 38, 55)), bad or f"{len(ended)} tried")
+longer = {tried(product, kind, lambda body: body + b"x") for product in (27, 31, 38, 55) for kind in Damaged.sizes}
+check("damaged: a longer answer", longer == {"fine"}, longer)
+lifx.net.udp, lifx.WAIT = real, .8
 
 lamps = {"bulb": small_net.Lamp("lifx", 11, 27, "label=Desk", "hue=1000", "saturation=2000", "brightness=30000", "slow=0.03"),
          "beam": small_net.Lamp("lifx", 12, 38, "zones=100"),
