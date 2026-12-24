@@ -4,7 +4,7 @@ import tkinter as tk
 from ...core import settings
 from ...core.settings import STYLES, target_name
 from ...system import focus
-from ..window import ACCENT, MUTED, WARN
+from ..theme import ACCENT, MUTED, WARN
 
 ROWS = 5  # what fits on one page
 

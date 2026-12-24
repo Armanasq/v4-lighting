@@ -6,7 +6,7 @@ from tkinter import messagebox
 
 from ...core import settings
 from ...core.settings import STYLES, target_name
-from ..window import LINE, MUTED, WARN
+from ..theme import LINE, MUTED, WARN
 
 ROWS = 8  # what fits on one page
 

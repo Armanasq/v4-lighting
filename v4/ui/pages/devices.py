@@ -6,7 +6,7 @@ import time
 import tkinter as tk
 
 from ...devices import detect
-from ..window import ACCENT, LINE, MUTED, RAISED, WARN
+from ..theme import ACCENT, LINE, MUTED, RAISED, WARN
 
 PER_PAGE = 5
 AGAIN = 2  # seconds between looks while the page is open
