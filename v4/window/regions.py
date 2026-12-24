@@ -139,7 +139,7 @@ class Regions(QObject):
         return [{"x": x, "y": y, "kind": "side" if 0 in side else "size", "says": says} for (x, y), (side, says) in zip(spots, SIDES.items())]
 
     def _mesh(self):
-        """The net over the desk, to see and to snap to. Effects are worked out at the exact place of each light."""
+        """The net over the desk, to see and to snap to. Effects have a net of their own in the engine, which this one does not change."""
         self.bridge.regions_lights()
         if self.net is None or self.net["of"] is not self.bridge.standing:
             was, (self.nodes, apart) = [node[:2] for node in self.nodes], regions.mesh(self.data, self.bridge.where)

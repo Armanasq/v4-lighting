@@ -11,7 +11,7 @@ Item {
             id: all
             width: root.width - 8; spacing: 9
             Txt { text: "Mesh"; size: 19; strong: true; height: 26 }
-            Note { text: "To see and measure the desk, to snap to, and to choose places. Effects are worked out at the exact place of each light, not at the nodes." }
+            Note { text: "To see and measure the desk, to snap to, and to choose places. Its spacing changes nothing about your effects: they are as fine with a wide one." }
             Field { width: parent.width; label: "Spacing"; say: "Spacing of the mesh"; value: G.mesh.number; unit: K.unit; onEntered: t => G.setSpacing(t) }
             Row { spacing: 8
                 Rectangle { width: 10; height: 10; radius: 5; color: "transparent"; border.width: 1.5; border.color: T.lamp; anchors.verticalCenter: parent.verticalCenter }
