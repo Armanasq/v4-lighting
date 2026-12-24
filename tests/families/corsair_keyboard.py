@@ -30,7 +30,7 @@ F10 0 P ; . - Enter ↓ KP+ KP0 - -
 F11 MINUS [ ' / Pau - → KPEnt KP. - -""".split()
 CELL = {i: row * 22 + column for i, name in enumerate(KEYS) if name != "-" for row, column in [NAMES["-" if name == "MINUS" else name]]}
 # Lights that are no keys, and whose color they show: left and right logo and the profile light of the K70 LUX RGB, the logo of a Strafe.
-MORE = {"1b1c:1b33": {47: "F7", 59: "F8", 125: "F2"}, "1b1c:1b20": {125: "Esc"}, "1b1c:1b44": {125: "Esc"}}
+EXTRA = {"1b1c:1b33": {47: "F7", 59: "F8", 125: "F2"}, "1b1c:1b20": {125: "Esc"}, "1b1c:1b44": {125: "Esc"}}
 
 
 def out(*message):
@@ -42,7 +42,7 @@ CLOSING = [out(7, 4, 1)] * 2  # ckb-next: it has to be sent twice, nobody knows 
 
 def part(light, rgb, product=ID):
     """The reports when only this light changed: all colors, red, green and blue in 60 + 60 + 24 bytes each, and what ends each."""
-    cells = CELL | {i: NAMES[name][0] * 22 + NAMES[name][1] for i, name in MORE.get(product, {}).items()}
+    cells = CELL | {i: NAMES[name][0] * 22 + NAMES[name][1] for i, name in EXTRA.get(product, {}).items()}
     sent = []
     for color in range(3):
         values = bytes(rgb[cells[i] * 3 + color] if i in cells else 0 for i in range(144))
