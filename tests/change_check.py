@@ -19,6 +19,9 @@ so a light is half way over after distance + 75 mm. All within 15 ms.
   service   the real service and hub with made-up lights (a keyboard, the strip, a mouse that keeps its color): on, another look and off go
             through the room in .8 to 1.7 s; the last frame of keyboard and strip before they are let go is dark, and they are let go once;
             with the switch off they are let go within .3 s
+  mesh      while the window asks for the mesh of the desk, the frame it reads has one color for each of its nodes, 1200 x 900 at 50 mm: 25 x 19 = 475,
+            all red under a red look at full brightness, and half of that (128) at half. No light is sent anything it did not get before, the mesh
+            is not among the devices, and it is gone within 3.5 s after the window's last word. Under "off" there is none. Junk asks for nothing
   mouse     the mouse gets exactly the same different frames in the same order with the switch on and off
   time      one frame during a change takes under 1 ms more, for keyboard, mousepad and 87 lights. Before and after it nothing
 """
@@ -33,7 +36,7 @@ from pathlib import Path
 TMP = Path(tempfile.mkdtemp(prefix="v4-change-"))
 os.environ.update(XDG_RUNTIME_DIR=str(TMP), XDG_CONFIG_HOME=str(TMP / "config"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from v4.core import convert, desk, looks, scene, settings  # noqa: E402
+from v4.core import convert, desk, ipc, looks, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.engine import player  # noqa: E402
 from v4.service.change import Change  # noqa: E402
@@ -158,6 +161,40 @@ def setting():
     check("setting", right, str(d["change"]))
 
 
+def mesh(service, edit, run, keyboard):
+    import base64
+    asks, live, gone = ipc.Live("mesh"), ipc.Live(), len(keyboard.gone)
+
+    def seen():
+        frame = live.read()
+        return {**(frame.get("mesh") or {}), "devices": set(frame.get("colors", ()))}
+    asks.publish({"on": "desk", "stamp": time.monotonic()})
+    run(.1)
+    off = "colors" in seen()
+    edit(lambda saved: looks.show(saved, "Red"))
+    asks.publish({"on": "desk", "stamp": time.monotonic()})
+    run(2)
+    red, sent = seen(), len(keyboard.frames)
+    edit(lambda saved: saved["app"].update(brightness=50))
+    asks.publish({"on": "desk", "stamp": time.monotonic()})
+    run(.5)
+    half = seen()
+    edit(lambda saved: saved["app"].update(brightness=100))
+    run(3.5)
+    left = "colors" in seen()
+    for junk in ({"on": "sky", "stamp": time.monotonic()}, {"on": ["desk"], "stamp": "now"}, {}):
+        asks.publish(junk)
+        run(.05)
+        left |= "colors" in seen()
+    colors = [set(base64.b64decode(one["colors"])[i::3] for i in range(3)) for one in (red, half)]
+    check("mesh", not off and red["count"] == 475 and red["apart"] == 50 and len(base64.b64decode(red["colors"])) == 3 * 475 and colors == [
+          {b"\xff" * 475, bytes(475)}, {b"\x80" * 475, bytes(475)}] and not left and scene.NET not in red["devices"] and len(keyboard.frames) - sent <= 2 and len(keyboard.gone) == gone,
+          f"{red['count']} nodes, {red['apart']} mm; red {base64.b64decode(red['colors'])[:3]}, at half {base64.b64decode(half['colors'])[:3]}; under off: {off}, after the last word or junk: "
+          f"{left}; new frames for the keyboard {len(keyboard.frames) - sent} (its brightness went down and up)")
+    edit(lambda saved: looks.show(saved, "White"))
+    run(.1)
+
+
 def serving():
     from v4.devices import hub, shapes
     from v4.devices.base import Light
@@ -209,6 +246,8 @@ def serving():
                 run(2)
                 spans.append(took(around, since) if service.hub else around.gone[-1][0] - since)
             told[on] = spans, [(len(light.gone), any(light.gone[-1][1])) for light in (keyboard, around)], [frame for _, frame in mouse.frames]
+            if on:
+                mesh(service, edit, run, keyboard)
         finally:
             service.release()
     (slow, dark, mouse), (fast, _, usual) = told[True], told[False]

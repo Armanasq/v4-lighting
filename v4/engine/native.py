@@ -45,7 +45,7 @@ NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
-COLORS, PARAMETERS, LAYERS = 64, 33, 16
+COLORS, PARAMETERS, LAYERS, POINTS = 64, 33, 16, 4096
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
 
@@ -202,6 +202,7 @@ def _number(value, default):
     return float(value) if isinstance(value, (int, float)) and math.isfinite(value) else default
 
 
+NODE = -2 ** 31  # V4E_NODE
 _ZONES = {place: number for number, places in enumerate(GROUPS.values(), 1) for place in places}
 
 
@@ -258,7 +259,7 @@ class Engine:
             boxes.append(_Device(place.x, place.y, *size, place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
             for led, where in lights:
-                zone = zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + numbers.get(device.id.removesuffix(scene.ONE), number))
+                zone = NODE if device.id == scene.NET else zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + numbers.get(device.id.removesuffix(scene.ONE), number))
                 more = around.get(device.id, ())
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where), len(more)))
                 for point in (*where, *more):
@@ -269,7 +270,7 @@ class Engine:
                          len(boxes), len(leds), len(points) // 2, 0, *(desk or (0, 0, 0, 0)),
                          (c_double * len(real))(*real) if room else None)
         if self._lib.v4e_layout(self._engine, byref(layout)):
-            raise ValueError("The engine takes 1 to 32 devices with up to 4096 light points, all within 30 m")
+            raise ValueError(f"The engine takes 1 to 32 devices with up to {POINTS} light points, all within 30 m")
         count = iter(range(len(leds)))
         self.middles = {device.id: [self._lib.v4e_middle(self._engine, next(count)) for _ in device.leds] for device in devices}
         if list(devices) != self.devices:

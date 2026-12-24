@@ -9,7 +9,7 @@ from base64 import b64encode
 from dataclasses import asdict
 from logging.handlers import RotatingFileHandler
 
-from ..core import calibration, desk, ipc, looks, room, scene, settings
+from ..core import calibration, desk, ipc, looks, regions, room, scene, settings
 from ..core.color import rgb
 from ..core.store import Store
 from ..devices.hub import Hub
@@ -61,6 +61,7 @@ class Service:
         self.presses = ipc.Presses()
         self.points, self.shape, self.turn = ipc.Live("points"), None, 0.  # the lights as the effects see them, for the window
         self.test = ipc.Live("test")  # what the key tester page wants to see
+        self.mesh, self.net = ipc.Live("mesh"), ""  # the mesh that the window shows live, "desk" or "room", as {"on", "stamp"}; and which one is
         self.identified, self.alone = ("", -math.inf), ""  # a device id and when it was asked to blink, and which light of it if not all
         self.asked = {}, -math.inf  # what the user tries on the calibration page, and when he did, see calibration.Session.keep()
         self.measured, self.stamp = calibration.load(), calibration.stamp()
@@ -183,7 +184,7 @@ class Service:
                 logging.warning("%s", error)
         if self.engine:
             self.engine.afresh = self.data["change"]["spread"]
-            self.engine.arrange(self.data, devices, self.leads, self.app)
+            self.engine.arrange(self.data, devices, self.leads, self.app, self.net)
             self.show_points()
 
     def show_points(self):
@@ -192,6 +193,23 @@ class Service:
         if shape != self.shape:
             self.shape, self.turn = shape, time.monotonic()
             self.points.publish({**shape, "turn": self.turn})
+
+    def show_net(self, now):
+        """Take in the nodes of the mesh while the window asks for them, and leave them out 3 s after it stopped or crashed."""
+        try:
+            request = self.mesh.read()
+            net = request["on"] if request["on"] in regions.MESH and 0 <= now - request["stamp"] < 3 else ""
+        except (TypeError, KeyError):
+            net = ""
+        if net != self.net:
+            self.net = net
+            self.arrange(self.connected)
+
+    def net_facts(self, frames):
+        """For the window: which mesh, and base64 of the color of each node in the order of regions.mesh(), or why there is none."""
+        colors, (mesh, _, nodes) = frames.pop(scene.NET, b""), self.engine.net
+        return {"on": self.net, "apart": self.data.get("mesh", {}).get(self.net, regions.MESH[self.net][0]), "count": len(nodes),
+                "colors": b64encode(colors).decode(), **({} if colors else {"why": "own" if mesh else "many"})}
 
     def connect(self):
         if not self.hub:
@@ -272,6 +290,7 @@ class Service:
             self.live.publish({**frame, "status": "Released"})
             return .05
         self.connect()
+        self.show_net(now)
         self.listen(now)
         sound = self.engine.sources.get("sound")
         idle = self.idle() if self.idle else 0.
@@ -292,15 +311,23 @@ class Service:
             frames = self.engine.frames(now, idle)
             # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
             frame["follows"] = follows if self.engine.led else None
+        net = frames.get(scene.NET)
         frames = self.finish(frames, now, testing)
+        if net:
+            level = 0 if self.asleep else self.data["app"]["brightness"] / 100
+            frames[scene.NET] = net.translate(bytes(round(v * level) for v in range(256)))
         if spreads and not testing:
             shows = {device.id: self.engine.shown[device.id][0]["name"] if device.id in self.places and not off and self.engine.shown[device.id][0] else ""
                      for device in self.devices if device.id in lights and device.id not in self.single}
+            if scene.NET in frames:
+                shows[scene.NET] = "" if off else self.engine.looks["desk"]["name"]
             # ponytail: a strip whose controller has one color (scene.ONE) changes at once and only its picture spreads; add it if one is used
             frames = self.change.spread(frames, shows, now, self.engine, self.data["change"]["speed"], self.leads)
             for id in self.change.going:  # no effect of its own that comes near the look, but one that the user chose for the light goes on
                 if id in self.meant:
                     self.meant[id] = {**self.meant[id], "pattern": ""}
+        if self.engine.net and not testing and not off:
+            frame["mesh"] = self.net_facts(frames)
         for id, frame_ in self.match(now).items():
             frames[id] = frame_
             self.meant.pop(id, None)

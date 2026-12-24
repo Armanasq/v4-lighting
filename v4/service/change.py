@@ -50,13 +50,15 @@ class Change:
 
 def places(player, id):
     """[(cell, its points in mm from the middle of the desk's top)] of each light."""
+    if id == scene.NET:
+        return [(i, [point]) for i, point in enumerate(player.net[2])]
     device, place = player.places[id]
     where = player.lifted.get(id) or [points for _, points in scene.on_desk(device, place)]
     return [(led.row * device.columns + led.column, [(*point, 0.)[:3] for point in points]) for led, points in zip(device.leds, where)]
 
 
 def middle(player, id):
-    if id not in player.lifted:
+    if id in player.places and id not in player.lifted:
         place = player.places[id][1]
         return place.x, place.y, 0.
     points = [point for _, light in places(player, id) for point in light]
@@ -65,7 +67,7 @@ def middle(player, id):
 
 def distances(player, id, start):
     """mm from `start` to each cell of the frame, for a light over several places to the nearest. One without a light goes with the one before."""
-    device, known = player.places[id][0], {cell: min(math.dist(start, point) for point in points) for cell, points in places(player, id)}
+    device, known = player.net[0] if id == scene.NET else player.places[id][0], {cell: min(math.dist(start, point) for point in points) for cell, points in places(player, id)}
     found, last = [], min(known.values(), default=0.)
     for cell in range(device.rows * device.columns):
         last = known.get(cell, last)

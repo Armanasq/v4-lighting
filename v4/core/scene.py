@@ -13,6 +13,7 @@ from .layout import KEYS
 
 KEY = 19.05  # standard distance between keys
 ONE = "/one"  # ends the id that one() gives
+NET = "/net"  # the id of what net() gives
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,12 @@ def pieces(device):
 def one(device):
     """What the light of such a strip really is, at the same places, under an id of its own."""
     return replace(device, id=device.id + ONE, columns=1, together=False, leds=(Led(0, 0, tuple(led.points[0] for led in device.leds)),))
+
+
+def net(points):
+    """The nodes of the mesh, [(x, y), ...] in mm from the middle of the desk, as places that show what is there. The engine keeps them apart
+    from real lights by their id: they have no light, and change nothing for those that have one. Its Place is Place()."""
+    return Device(NET, "Mesh", "other", 0., 0., 1, len(points), tuple(Led(0, i, (tuple(point),)) for i, point in enumerate(points)))
 
 
 def on_desk(device, place):

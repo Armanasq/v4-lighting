@@ -75,6 +75,7 @@
 #define V4E_API __attribute__((visibility("default")))
 #endif
 
+#define V4E_NODE INT32_MIN  /* zone of a place without a light: it shows the picture there and changes nothing for any light */
 enum { V4E_COLORS = 64, V4E_SAMPLE_COLORS = 8, V4E_DEVICES = 32, V4E_POINTS = 4096, V4E_LAYERS = 16 };
 
 enum v4e_parameter_id {
