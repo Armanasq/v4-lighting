@@ -216,19 +216,19 @@ class Engine:
 
     `layers` is the most a look may have. Each reserves 3 MB and uses about 1 of them.
     """
-    def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, around=None, layers=LAYERS):
+    def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, around=None, at=None, layers=LAYERS):
         self._lib, self.devices, self._slots, self._together, self.led = library(), [], [None] * layers, [], False
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
-        self.arrange(devices, places, desk, early, smooth, brightness, room, around)
+        self.arrange(devices, places, desk, early, smooth, brightness, room, around, at)
 
     def __del__(self):
         if getattr(self, "_engine", None):
             self._lib.v4e_destroy(self._engine)
             self._engine = None
 
-    def arrange(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, around=None):
+    def arrange(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, around=None, at=None):
         """Set what is where. Cheap enough to call while something is dragged; the effect goes on.
 
         places: {device id: scene.Place}, the desk's center where missing. List the main device first.
@@ -239,6 +239,7 @@ class Engine:
         room: what core/room.py's lifted() gives, for the devices that don't lie flat on the desk. It goes before `places`.
         around: {device id: ((x, y), ...)} on the desk, for a device of one light: where a wave from a press or a beat can touch it,
             if that is more than its points.
+        at: {device id: [((x, y), ...) of each light]}, or points as in `room`: where effects see the lights instead of where they are.
         """
         places, early, smooth, brightness, room, around = places or {}, early or {}, smooth or {}, brightness or {}, room or {}, around or {}
         self._early = [early.get(device.id, 0.) for device in devices]
@@ -253,6 +254,8 @@ class Engine:
             if device.id in room:  # in the air it has no edge that water could meet
                 lights, size = list(zip(device.leds, room[device.id])), (0, 0)
                 place = scene.Place(*lights[0][1][0][:2])
+            if at and device.id in at:
+                lights = list(zip(device.leds, at[device.id]))
             self.points[device.id] = [[(*point[:2], point[2] if len(point) > 2 else 0.) for point in where] for _, where in lights]
             if len(lights) == 1:
                 self.ways[device.id] = [(*point, 0.) for point in around.get(device.id, ())] or self.points[device.id][0]

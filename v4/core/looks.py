@@ -4,7 +4,7 @@
  "looks": [{"name": "Ember", "category": "Classic", "favorite": false, "tempo": 1.0, "original": "ember",
             "layers": [layer, ...]}],                              from the bottom to the top
  "groups": {"Movement": [{"device": "1532:0287", "keys": ["W", "A", "S", "D"]}]},
- "regions": {"Keyboard zone": {...}}, "mesh": {"desk": 50, "room": 500},     see regions.py
+ "regions": {"Keyboard zone": {...}}, "mesh": {"desk": 50, "room": 500},     see regions.py, with "effects": ["desk", "room"] where effects follow it
  "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
  "devices": {"1532:0c02": {"mode": "own", "look": "Night", "brightness": 80}},
  "rules": {"firefox": {"look": "Night"}, "doom": {"devices": {"1532:0287": "Arena"}}},

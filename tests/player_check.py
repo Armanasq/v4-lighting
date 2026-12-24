@@ -39,6 +39,17 @@ places on the desk, never from the engine:
             of 255 beside, from 1.3 s after it is there, "zones", "map" and "heat" left out: they belong to keys). On the empty desk, where
             no light is, a drop reaches a node after distance / speed (300 mm at 273.8 mm/s: 1.10 s, within 15 %). The player gives one
             color for each node of regions.mesh(), in its order, and a layer for a region shows only on the nodes in it
+  pixels    the mesh as the resolution of the effects, which Arman asked for ("change the dpi or resolution of the lighting effects"). With "desk" in
+            data["mesh"]["effects"], on 1200 x 600: every key shows exactly the color of its nearest node, worked out here as round(x / mm) and
+            round(y / mm), within 1 of 255, in all patterns but "zones", "map" and "heat", with presses; at 200, 100, 50 and 25 mm the keys show at
+            most as many colors as they have nodes, and a rainbow shows more of them each time it gets finer. At 10 mm no key is more
+            than 7.08 mm (half the diagonal) from its place, and a rainbow of 2000 mm is no farther from the one without a mesh than it is from
+            itself 7.08 + 5 mm on (the middle of all lights moves too, by up to 5), measured on a row of lights every mm. (The first version said 6 of 255,
+            as if colors changed evenly. They are mixed as the eye sees them: 29 of 255 within 1 mm beside pure green.) A key that is
+            pressed lights the keys of its node alike. Without "effects", or with "room" alone, no byte on the desk changes. A strip that
+            hangs 45 mm below the edge of the desk in a room follows the desk's mesh too: at 100 mm each piece has its nearest node's color. Beside
+            the desk the net goes on, so an end that hangs off is not one block: (1040, 260) is at (1000, 300), (1060, 260) at (1100, 300). A lamp away from
+            the desk shows its node of the room's mesh if "room" is in it, and its own place if not. Damaged settings follow no mesh
   mirror    the mousepad set to "Together" has H's color in every frame
   own       set to "Own" with Ice Blue it is 006CB3. The keyboard goes on exactly as without it in Color Sync, Ember and
             Aurora; Traveling Wave starts from the middle of its devices, so there all keys shift by one same time (.02 s)
@@ -84,6 +95,7 @@ places on the desk, never from the engine:
             the whole desk, neither shows all
   settings  40 kinds of damaged device settings never raise and give valid ones
 """
+import copy
 import math
 import random
 import sys
@@ -678,7 +690,89 @@ def net():
           f"{top} of 255; {len(want)} nodes, {len(colors) // 3} colors, wrong {wrong[:3]}, gone when off: {gone}")
 
 
+def pixels():
+    keys, pad = scene.BLACKWIDOW_V4, scene.GOLIATHUS
+    lamp = Device("t:lamp", "Lamp", "other", 100, 100, 1, 1, (Led(0, 0, ((50, 50),)),))
+    base = looks.clean(convert.convert(settings.clean({"sync": {}})[0], "Traveling Wave")[0])[0]
+    base["desk"]["arrangements"]["My desk"].update(width=1200, depth=600)
+    base["rooms"], problems = room.clean({"current": "R", "rooms": {"R": {"things": [
+        {"id": "d", "kind": "desk", "y": -1300}, {"id": "l", "kind": "floor lamp", "device": lamp.id, "x": -1500, "y": 130}]}}}, base["desk"])
+    assert not problems, problems
+
+    def play(layer, mm=50, effects=(), net="desk", count=40):
+        d = copy.deepcopy(base)
+        d["mesh"] = regions.clean_mesh({"desk": mm, "room": 500, **({"effects": list(effects)} if effects else {})}, problems)
+        looks.add(d, "It", [layer])
+        looks.show(d, "It")
+        p = player.Player()
+        p.listen = lambda wanted: None
+        p.arrange(d, [keys, pad, lamp], {}, net=net)
+        frames = []
+        for i in range(count):
+            if i == 5:
+                p.press(H)
+            frames.append(p.frames(100 + i / 15))
+        places = {(led.row, led.column): points[0] for led, points in scene.on_desk(*p.places[keys.id])}
+        return frames, places, net and regions.mesh(d, {}, net)[0]
+
+    def near(at, mm):
+        return round((at[1] + 300) / mm) * (1200 // mm + 1) + round((at[0] + 600) / mm)
+
+    def color(frame, id, i):
+        return frame[id][3 * i:3 * i + 3]
+    apart, counts, wave = {}, [], {"pattern": "wave", "scale": 700}
+    for name in native.patterns():
+        if name not in ("zones", "map", "heat"):
+            frames, places, _ = play({"pattern": name}, 100, ["desk"])
+            far = max(abs(a - b) for frame in frames[20:] for (r, c), at in places.items() for a, b in zip(color(frame, keys.id, r * 23 + c), color(frame, scene.NET, near(at, 100))))
+            if far > 1:
+                apart[name] = far
+    for mm in (200, 100, 50, 25):
+        frames, places, _ = play(wave, mm, ["desk"])
+        counts.append((len({near(at, mm) for at in places.values()}), len({color(frames[-1], keys.id, r * 23 + c) for r, c in places})))
+    slow = {"pattern": "wave", "scale": 2000}
+    (fine, places, _), (exact, _, _), (other, _, _) = play(slow, 10, ["desk"], ""), play(slow, 10, (), ""), play(slow, 10, ["room"], "")
+    beside = max(abs(a - b) for one, two in zip(fine, exact) for a, b in zip(one[keys.id], two[keys.id]))
+    row = Device("row", "Row", "strip", 2000, 10, 1, 2001, tuple(Led(0, i, ((float(i), 5.),)) for i in range(2001)))
+    alone = native.Engine([row], {}, (-1000, -300, 1000, 300)).render({"tempo": 1., "layers": [slow]}, 5.)["row"]
+    steep = max(abs(alone[i] - alone[i + 3 * 12]) for i in range(len(alone) - 3 * 12))
+    put = regions.followed({**base, "mesh": {"desk": 10, "room": 500, "effects": ["desk"]}})
+    off = max(math.dist(at, put(at)) for at in places.values())
+    same_ = all(one[id] == two[id] for one, two in zip(exact, other) for id in (keys.id, pad.id))
+    glow, places, _ = play({"pattern": "glow"}, 100, ["desk"])
+    together = [r * 23 + c for (r, c), at in places.items() if near(at, 100) == near(places[H], 100)]
+    lit = {color(glow[7], keys.id, i) for i in together}
+    (there, _, nodes), (free, _, _) = play(wave, 50, ["room"], "room"), play(wave, 50, (), "room")
+    points = [p for light in room.lifted({**base}, [lamp])[lamp.id] for p in light]
+    x, y, z = regions.in_room(base, points[0][:3])
+    node = min(range(len(nodes)), key=lambda i: math.dist(nodes[i][:3], (x, y, z)))
+    lamps = all(max(abs(a - b) for a, b in zip(f[lamp.id], color(f, scene.NET, node))) <= 1 for f in there[20:]), any(a[lamp.id] != b[lamp.id] for a, b in zip(there, free))
+    strip, d = scene.pieces(Device("t:strip", "Strip", "strip", 3600, 10, 1, 1, (Led(0, 0, tuple((25. + 50 * i, 5.) for i in range(72))),))), copy.deepcopy(base)
+    d["desk"]["arrangements"]["My desk"]["devices"] = [{"id": strip.id, "on": True, **desk.around({"width": 1200, "depth": 600}, strip, 3600)}]
+    d["mesh"] = {"desk": 100, "room": 500, "effects": ["desk"]}
+    looks.add(d, "It", [wave])
+    looks.show(d, "It")
+    p = player.Player()
+    p.listen = lambda wanted: None
+    below = {strip.id: tuple(((x, y, -45., x, y),) for _, ((x, y),) in scene.on_desk(*desk.places(d["desk"], [strip])[strip.id]))}
+    bent = {round(axis[0]) for (at,) in below[strip.id] for axis in (at[:1],)} >= {-605, 605} and all(abs(at[0]) < 606 and abs(at[1]) < 306 for (at,) in below[strip.id])
+    really, room.lifted = room.lifted, lambda data, devices: dict(below)
+    try:
+        p.arrange(d, [keys, pad, strip], {}, net="desk")
+        frames = [p.frames(100 + i / 15) for i in range(30)]
+    finally:
+        room.lifted = really
+    under = max(abs(a - b) for f in frames for i, (at,) in enumerate(below[strip.id]) for a, b in zip(color(f, strip.id, i), color(f, scene.NET, near((min(max(at[0], -600), 600), min(max(at[1], -300), 300)), 100))))
+    beyond = [regions.followed(d)(at)[:2] for at in ((1040., 260., -45., 1040., 260.), (1060., 260., -45., 1060., 260.), (640., 10.))]  # off the desk the net goes on
+    junk = [regions.clean_mesh({"desk": 50, "room": 500, "effects": e}, []) for e in ("desk", ["sky"], [["desk"]], 5, None, {"desk": 1})]
+    fits = all(shown <= held for held, shown in counts) and [shown for _, shown in counts] == sorted({shown for _, shown in counts})
+    check("pixels", not apart and fits and off <= 7.08 and beside <= steep and same_ and len(together) > 5 and len(lit) == 1 and any(*lit) and lamps == (True, True) and under <= 1 and bent and beyond == [(1000., 300.), (1100., 300.), (600., 0.)]
+          and all("effects" not in one for one in junk) and regions.followed(base) is None,
+          f"key and node apart: {apart}; (nodes, colors) at 200, 100, 50, 25 mm: {counts}; at 10 mm {off:.2f} mm and {beside} of 255 beside the exact, which changes by {steep} over 12 mm; desk unchanged by the room's: {same_}; "
+          f"{len(together)} keys of H's node show {lit}; a strip below the edge is {under} beside its nodes, off the desk {beyond}; the lamp shows its node, and something else without: {lamps}")
+
+
 if __name__ == "__main__":
-    net(), same(), notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
+    pixels(), net(), same(), notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

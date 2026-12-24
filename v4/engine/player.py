@@ -39,7 +39,7 @@ class Player:
         self.net = self.nodes(data, net, sum(len(points) for lights in where.values() for _, _, points in lights))
         if self.net and self.net[0]:
             where[scene.NET] = [(0, i, [point]) for i, point in enumerate(self.net[2])]
-        self.regions = regions.lights(data, where)
+        self.regions, self.pixel = regions.lights(data, where), regions.followed(data)
         self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
         self.shown = looks.shown(data, list(self.places), app, self.main.id)
         self.off = all(look is None for look, _, _ in self.shown.values())
@@ -58,9 +58,15 @@ class Player:
             where = [self.seen(name) for name in names] + [one for one, _ in ones.values()], \
                 {**{name: self.places[name][1] for name in names}, **{name: place for name, (_, place) in ones.items()}}, area, leads, None, None, self.lifted, \
                 {name: scene.on_desk(*self.places[name])[0][1] for name in names if self.covered(name)}
+            if self.pixel:
+                at = {}
+                for device in where[0]:
+                    lights = where[6].get(device.id) or [points for _, points in scene.on_desk(device, where[1][device.id])]
+                    at[device.id] = [tuple(self.pixel(point) for point in points) for points in lights]
+                where = *where[:7], {name: tuple(self.pixel(point) for point in points) for name, points in where[7].items()}, at
             if key == "desk" and self.net and self.net[0]:  # last, so all others keep their numbers
                 mesh, lifted, _ = self.net
-                where = [*where[0], mesh], {**where[1], mesh.id: scene.Place()}, *where[2:6], {**where[6], **({mesh.id: lifted} if lifted else {})}, where[7]
+                where = [*where[0], mesh], {**where[1], mesh.id: scene.Place()}, *where[2:6], {**where[6], **({mesh.id: lifted} if lifted else {})}, *where[7:]
             if key not in self.engines:
                 self.engines[key] = native.Engine(*where)
             elif where != stage[key]:
@@ -163,7 +169,7 @@ class Player:
 
     def touch(self, point):
         """The same anywhere, (x, y) or (x, y, z) in mm from the middle of the desk's top."""
-        self.waiting.append(point)
+        self.waiting.append(self.pixel(point) if self.pixel else point)
 
     def frames(self, now, idle=0.):
         """{device id: its colors, row by row}. A strip that is lit as one has its pieces there, and the one color under the id of scene.one(). `idle` is the time in seconds without a key or the mouse."""
