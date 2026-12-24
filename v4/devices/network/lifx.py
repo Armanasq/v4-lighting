@@ -13,7 +13,7 @@ import time
 
 from . import net, store
 from ..base import WRITTEN
-from .light import NetworkLight, hsv
+from .light import CHOSEN, OFF, NetworkLight, hsv
 
 NAME, SERVICE, PORT, NEEDS = "LIFX", "_lifx._udp.local", 56700, ("address",)
 HINT = "LIFX lights need no pairing once they are in your Wi-Fi. If one is not found, its address is shown by your router."
@@ -217,15 +217,17 @@ def lights(address, port):
 
 class Light(NetworkLight):
     proof = WRITTEN
-    rate, calm, delay = 1., 6, FADE / 2000  # the middle of a change
+    rate, calm, asks = 1., 6, True
+    delay = FADE / 2000  # the middle of a change
     lamp = None
 
     def open(self):
         self.mode = self.entry.get("mode", "color")
         self.lamp = Lamp(self.entry["address"], self.entry["port"], self.entry["serial"])
         self.color, self.on, _ = self.lamp.color()
-        self._effect()
-        before = {"on": self.on, "color": self.color}
+        if self.lamp.effect(self.mode):
+            raise net.Refused("It runs an effect of its own. Stop that in the LIFX app")
+        before = {"on": self.on, "color": self.color, "effect": False}
         if self.mode in ("zones", "strip", "tiles"):
             before["zones"] = self.lamp.zones(self.mode)
             if len(before["zones"]) != self.entry["count"] and self.mode != "strip":
@@ -235,16 +237,25 @@ class Light(NetworkLight):
         self.found = before
         return before
 
-    def _effect(self):
-        if self.lamp.effect(self.mode):
-            raise net.Refused("It runs an effect of its own. Stop that in the LIFX app")
-
     def check(self):
         start = time.monotonic()
-        _, on, _ = self.lamp.color()
+        color, self.on, _ = self.lamp.color()
         self.measured(time.monotonic() - start)
-        self._effect()
-        self.state = self.lit if on or not self.on else "Switched off"  # by the user, so it stays off
+        state = {"on": self.on, "color": color, "effect": self.lamp.effect(self.mode)}
+        if self.known.left and self.mode in ("zones", "strip", "tiles"):  # it may be ours again now, so it needs all to give back later
+            state["zones"] = self.lamp.zones(self.mode)
+        return state
+
+    def away(self, state):
+        return OFF if not state["on"] else CHOSEN if state["effect"] else ""
+
+    def shows(self, state, frame):
+        """None for zones that were not asked for: nobody says what a light with zones tells as its one color."""
+        if self.mode in ("zones", "strip", "tiles") and "zones" not in state:
+            return None
+        told, colors = state.get("zones") or [state["color"]], self._colors(frame)
+        return state["on"] and all(abs(a - b) < 700 or i == 0 and (abs(a - b) > 64800 or not wanted[1]) for color, wanted in zip(
+            told, colors * len(told) if len(colors) == 1 else colors) for i, (a, b) in enumerate(zip(color[:3], wanted[:3])) if wanted[2] or i == 2)
 
     def _power(self, on):
         self.lamp.ask(117, struct.pack("<HI", 65535 * on, FADE * on))
@@ -272,19 +283,23 @@ class Light(NetworkLight):
         else:
             self.lamp.ask(102, struct.pack("<x4HI", *colors[0], fade))
 
-    def show(self, frame):
+    def _colors(self, frame):
         colors = []
         for i in range(0, len(frame), 3):
             hue, saturation, value = hsv(frame[i:i + 3])
             colors.append([0, 0, round(65535 * value), self.color[3]] if self.mode == "white" else
                           [round(65536 * hue) % 65536, round(65535 * saturation), round(65535 * value), WHITE])
+        return colors
+
+    def show(self, frame):
         self.leaves()
-        self._send(colors)
+        self._send(self._colors(frame))
         if not self.on and any(frame):
             self._power(True)
+        self.known.on = any(frame)  # it has confirmed all of that, so if it is off from now on, someone else did it
 
     def restore(self, before):
-        if self.sent is None and before == self.found:  # nothing was changed
+        if self.known.frame is None and before == self.found:  # nothing was changed
             return
         if not before["on"]:
             self._power(False)

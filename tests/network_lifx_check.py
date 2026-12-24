@@ -18,6 +18,7 @@ one       no light ever gets a request while it works on another one, also when 
 lost      a lost message arrives within 3 s although the picture stands still; a silent light is "Off or unreachable" within 20 s
 effect    a light that runs an effect of its own is left alone and says so; when the effect ends it is lit within 35 s
 back      release() gives back every zone, the white and off, also after kill -9 and one more run
+user      (added on 25 December 2026) switched off elsewhere it stays off, also when the connection is lost and comes back, and at the end
 flash     black and white 30 times a second change the light at most once per second
 damaged   (added on 25 December 2026) 200 random answers and every shorter length of an answer of each type raise only what net.TROUBLE names, in
           Add and in the service; one byte more than documented is ignored
@@ -271,6 +272,22 @@ wait(lambda: lamps["old"].state()["colors"][0] == lamps["beam"].state()["colors"
 time.sleep(.5)
 runner.close()
 check("back: after a kill", lit and left and all(map(back, lamps)), [name for name in lamps if not back(name)])
+
+runner = Runner()
+runner.pictures[ids["gone"]] = still(1, 200, 3)
+wait(lambda: lamps["gone"].state()["colors"][0] == hsbk((1, 200, 3)) and ids["gone"] in runner.lights, 6)
+time.sleep(1)
+light = runner.lights[ids["gone"]]
+lamps["gone"].set("power=0")
+lamps["gone"].set("silent=1")
+light.looked = 0.
+lost = wait(lambda: light.state == "Off or unreachable", 12)
+lamps["gone"].set("silent=0")
+back_ = wait(lambda: light.online, 12)
+time.sleep(3)
+off, said = not lamps["gone"].state()["power"], light.state
+runner.close()
+check("user: switched off, it stays off", lost and back_ and off and not lamps["gone"].state()["power"] and "off" in said.lower(), said)
 
 said = [(name, line[2]) for name, lamp in (*lamps.items(), ("switch", switch)) for kind in ("wrong", "stored") for line in lamp.lines(kind)]
 check("strict and one: nothing that the documents do not allow", not said, said[:3])

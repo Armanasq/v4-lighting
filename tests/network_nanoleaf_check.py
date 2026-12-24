@@ -16,6 +16,7 @@ pace      with a picture that moves 40 times a second, never more than ten frame
           300 LEDs gets no more packets than that either; a still picture only comes again every 2 s
 lost      a lost frame arrives within 3 s although the picture stands still; a silent light is "Off or unreachable" within 25 s, then lit again
 user      what the user chooses in Nanoleaf's app meanwhile is what the light shows after release(); switched off there, it stays off
+user too  (added on 25 December 2026) a scene chosen in the app stays, and a light switched off stays off, also when the connection is lost and comes back
 back      release() gives back the effect, a color, a white and off, and also after kill -9 and one more run
 strict    the light never saw a request or frame that the documents do not allow, and stored nothing. Only the lights, and in a search
           the group and the broadcast address, got packets
@@ -206,6 +207,30 @@ said = late + [line for lamp in lamps.values() for kind in ("wrong", "stored") f
 check("strict: also afterwards", not said, said[:3])
 keyring = [network.store.key(entry["door"])["key"] for entry in entries.values()]
 check("private: key, address and serial number are not logged", log and not any(secret in str(log) for entry in entries.values() for secret in (entry["serial"], entry["address"], *keyring)), log[:3])
+
+runner = Runner()
+runner.pictures.update(dict.fromkeys((ids["shapes"], ids["canvas"]), still(5, 5, 200)))
+lit = wait(lambda: shown("shapes", [5, 5, 200] * 4) and shown("canvas", [5, 5, 200] * 6), 6)
+time.sleep(1)
+one, two = (runner.lights[ids[name]] for name in ("shapes", "canvas"))
+lamps["shapes"].set("select=Forest")
+lamps["canvas"].set("on=0")
+time.sleep(.2)
+one.looked = two.looked = 0.
+time.sleep(5)
+chosen = lamps["shapes"].state()["select"], lamps["canvas"].state()["on"]
+for name in ("shapes", "canvas"):
+    lamps[name].set("silent=1")
+one.looked = two.looked = 0.
+lost = wait(lambda: one.state == two.state == "Off or unreachable", 15)
+for name in ("shapes", "canvas"):
+    lamps[name].set("silent=0")
+wait(lambda: one.online and two.online, 15)
+time.sleep(3)
+later = lamps["shapes"].state()["select"], lamps["canvas"].state()["on"]
+runner.close()
+ended = lamps["shapes"].state()["select"], lamps["canvas"].state()["on"]
+check("user too: a scene and off stay", lit and lost and chosen == later == ended == ("Forest", 0), (chosen, later, ended))
 
 # Removing two lights that are lit: one that answers, one that does not
 runner = Runner()

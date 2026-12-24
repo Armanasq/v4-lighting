@@ -17,7 +17,7 @@ import time
 from . import net, store
 from .wled import MILLIMETRES, SIZE  # noqa: F401, the same guess for strips
 from ..base import WRITTEN
-from .light import NetworkLight
+from .light import CHOSEN, OFF, NetworkLight
 
 NAME, SERVICE, PORT, NEEDS = "Nanoleaf", "_nanoleafapi._tcp.local", 16021, ("address", "button")
 HINT = ("Hold the power button of the light for 5 to 7 seconds until its LED flashes, or press Connect to API in the settings of the light "
@@ -155,7 +155,9 @@ class Light(NetworkLight):
     proof = WRITTEN
     fps, rate, repeat, keep, delay = 40, RATE, 1, 2, .05  # the middle of a change of 0.1 s
     web = udp = None
+    settle = 1  # seconds until it is asked whether it shows our colors, so that a change by someone else is noticed from then on
     spoke = 0.  # when the last packet left
+    ours = None  # the kind of color and the effect that it tells while it shows the stream
 
     def open(self):
         address = self.entry["address"]
@@ -163,16 +165,21 @@ class Light(NetworkLight):
         about = self._about()
         if list(about.panels()) != self.entry["parts"]:
             raise net.Refused("Its panels have changed. Add it again")
-        on, mode, effect = about.shows()
-        state = net.part(about.said, "state")
-        before = {"on": on, "mode": mode, "effect": effect, **{
-            name: net.number(net.part(state, name).get("value"), 0, 10000, 0) for name in ("hue", "sat", "ct")}}
         self.packets = -(-self.entry["count"] // ONE_PACKET)
-        self.rate, self.on, self.off = RATE / self.packets, on, False
+        self.rate = RATE / self.packets
+        return self._state(about)
+
+    def _state(self, about):
+        self.on, mode, effect = about.shows()
+        state = net.part(about.said, "state")
+        return {"on": self.on, "mode": mode, "effect": effect, **{
+            name: net.number(net.part(state, name).get("value"), 0, 10000, 0) for name in ("hue", "sat", "ct")}}
+
+    def _start(self):
+        """Begin the stream, which nothing saves."""
         said = net.part(self.web.ask("PUT", self.path + "effects", {"write": {"command": "display", "animType": "extControl", "extControlVersion": "v2"}}))
-        self.udp = net.udp(address, int(net.number(said.get("streamControlPort"), 1, 65535, 60222)))
+        self.udp = net.udp(self.entry["address"], int(net.number(said.get("streamControlPort"), 1, 65535, 60222)))
         self.ours = self._about().shows()[1:]
-        return before
 
     def _about(self):
         about = About(self.web, net.text(self.key.get("key"), 100))
@@ -185,14 +192,24 @@ class Light(NetworkLight):
         start = time.monotonic()
         about = self._about()
         self.measured(time.monotonic() - start)
-        on, *shows = about.shows()
-        if tuple(shows) != self.ours:  # the user chose something else: that is now what it gets back
-            self.forget()
-            raise ValueError("It does not listen to the stream any more")
-        self.off = self.on and not on
-        self.state = "Switched off" if self.off else self.lit
+        state, before = self._state(about), self.recall()
+        if not state["on"] and self.known.on and before and self._streams(state):
+            state = {**before, "on": False}  # switched off elsewhere. When it is switched on there again, it should not show the end of our stream
+            self.restore(state)
+        return state
+
+    def _streams(self, state):
+        return (state["mode"], state["effect"]) == self.ours or "extcontrol" in state["effect"].lower()
+
+    def away(self, state):
+        return OFF if not state["on"] else "" if self._streams(state) else CHOSEN
+
+    def shows(self, state, frame):
+        return self._streams(state)
 
     def show(self, frame):
+        if not self.udp:
+            self._start()
         for start in range(0, len(self.entry["parts"]), ONE_PACKET):
             parts = self.entry["parts"][start:start + ONE_PACKET]
             time.sleep(max(0., self.spoke + 1 / RATE - time.monotonic()))  # the limit is one of packets, also of those of one picture
@@ -200,24 +217,23 @@ class Light(NetworkLight):
                 struct.pack(">H3BBH", number, *frame[3 * i:3 * i + 3], 0, self.packets) for i, number in enumerate(parts, start)))
             self.spoke = time.monotonic()
         if not self.on:
-            self._state(on=True)
+            self._set(on=True)
             self.on = True
 
-    def _state(self, **values):
+    def _set(self, **values):
         self.web.ask("PUT", self.path + "state", {name: {"value": value} for name, value in values.items()})
 
     def restore(self, before):
-        dark = self.off or not before["on"]
-        if dark:
-            self._state(on=False)
+        if not before["on"]:
+            self._set(on=False)
         if before["mode"] == "hs":
-            self._state(hue=before["hue"], sat=before["sat"])
+            self._set(hue=before["hue"], sat=before["sat"])
         elif before["mode"] == "effect" and not before["effect"].startswith("*"):
             self.web.ask("PUT", self.path + "effects", {"select": before["effect"]})
         else:  # a white, or a picture that some app showed without saving it: nobody can call that back
-            self._state(ct=before["ct"] or 4000)
-        if dark:
-            self._state(on=False)  # nobody says whether a color switches it on
+            self._set(ct=before["ct"] or 4000)
+        if not before["on"]:
+            self._set(on=False)  # nobody says whether a color switches it on
 
     def shut(self):
         for one in (self.web, self.udp):
