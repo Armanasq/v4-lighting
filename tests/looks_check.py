@@ -28,6 +28,8 @@ show      every combination of desk and device, rule and choice, look, released 
 rules     a rule and a choice by hand follow a renamed look; a deleted one is reported and does no harm
 cycle     next and previous go through the favorites, or all, around the end; devices with their own look keep it
 files     an exported look comes back the same on a computer without the groups; old profile files can be read
+disk      no space for the first or the second file: the edit is refused and stays refused, what was there and its undo steps
+          are still there, and nothing is left lying around. A new start without space shows the looks unsaved
 speed     loading 200 looks with 8 layers each takes under 50 ms, and one edit during a drag under 5 ms
 """
 import copy
@@ -667,6 +669,44 @@ def speed():
     return result
 
 
+def disk():
+    import resource
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)  # as with a full disk, writing fails then
+    before = resource.getrlimit(resource.RLIMIT_FSIZE)
+    for what, colors in (("history.json", 1), ("looks.json", 3000)):  # with many colors it is the larger file
+        store = Store(folder(f"disk {what}", {"looks.json": simple("A", "B")}))
+        with store.edit("Colors") as data:
+            data["looks"][1]["layers"][0]["colors"] = [7] * colors
+        with store.edit("First") as data:
+            data["looks"][0]["tempo"] = 2.
+        good, files = text(store), sorted(store.path.parent.iterdir())
+        sizes = [len(file) for file in good]
+        resource.setrlimit(resource.RLIMIT_FSIZE, (sizes[0] - 200 if colors > 1 else 10, before[1]))
+        try:
+            with store.edit("Refused") as data:
+                data["looks"][0]["tempo"] = 3.
+            raise AssertionError("there was space")
+        except OSError:
+            pass
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, before)
+        assert text(store) == good and sorted(store.path.parent.iterdir()) == files, (what, sorted(store.path.parent.iterdir()))
+        for again in (store, Store(store.path.parent)):
+            assert again.waiting() == ("First", None) and again.data["looks"][0]["tempo"] == 2, (what, again.waiting())
+        with store.edit("Later") as data:
+            assert data["looks"][0]["tempo"] == 2, "the refused edit came back"
+            data["looks"][1]["tempo"] = 1.5
+        assert store.undo() == "Later" and store.undo() == "First" and store.data["looks"][0]["tempo"] == 1
+    path = folder("disk at the start", {"profiles.json": OLD})
+    resource.setrlimit(resource.RLIMIT_FSIZE, (10, before[1]))
+    try:
+        assert looks.find(Store(path).data, "Zed")
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, before)
+    assert [file.name for file in path.iterdir()] == ["profiles.json"] and looks.find(Store(path).data, "Zed")
+    return "both files, and at the first start"
+
+
 def differences():
     """changes.py on random data, with copies as the truth."""
     rng = random.Random(7)
@@ -698,7 +738,8 @@ def differences():
 
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
-    convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files, speed)}
+    convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
+    disk, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)

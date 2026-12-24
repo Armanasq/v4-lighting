@@ -217,11 +217,29 @@ def clean(raw):
     return data, problems
 
 
-def write(path, text):
-    """Replace a file in one step, so a reader never sees half of it."""
+def prepare(path, text, sync=True):
+    """Write the new content beside the file, for replace(). Only this can fail for want of space, and then it leaves nothing.
+    `sync` waits until it is on the disk: some file systems have an empty file under the new name after a power cut otherwise."""
     path = Path(path)
     temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    temp.write_text(text, encoding="utf-8")
+    try:
+        with open(temp, "w", encoding="utf-8") as file:
+            file.write(text)
+            if sync:
+                file.flush()
+                os.fsync(file.fileno())
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+    return temp
+
+
+def write(path, text):
+    """Replace a file in one step, so a reader never sees half of it."""
+    replace(prepare(path, text), Path(path))
+
+
+def replace(temp, path):
     for attempt in range(10):
         try:
             temp.replace(path)

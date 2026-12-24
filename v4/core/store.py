@@ -101,12 +101,16 @@ class Store:
         return data, before, problems + found
 
     def _convert(self):
+        """Without a place to save them, the looks are only shown."""
         data, before, self.problems = self._converted()
         step = changes.between(before, data) if before else []
         self.steps = {"done": [_short({"text": "Apply a profile", "changes": step})] if step else [], "undone": [],
                       "last": [], "revision": data["revision"]}
         problems = self.problems
-        self._write(data)
+        try:
+            self._write(data)
+        except OSError as error:
+            logging.warning("The looks can't be saved: %s", error)
         self.problems = problems  # of the old file, for the window to show once
 
     def _spell(self, data):
@@ -132,14 +136,31 @@ class Store:
 
     # Writing, only while holding the lock
 
-    def _write(self, data):
-        """Save the data and self.steps, in the order that survives being cut off anywhere."""
-        text, steps = self._spell(data), self.steps
+    def _write(self, data, sync=True):
+        """Save the data and self.steps, in the order that survives being cut off anywhere. If there is no space, both files stay as they are.
+
+        The history isn't waited for: if a power cut takes it, only the undo steps are gone. Neither is an edit of a drag (`sync`), as
+        many a second would make it jump.
+        ponytail: a power cut within seconds after a drag can cost the file on XFS or F2FS, not on ext4 or Btrfs, which wait by themselves."""
+        steps = self.steps
         while len(steps["done"]) > STEPS or len(steps["done"]) > 1 and sum(map(len, steps["done"])) > SPACE:
             del steps["done"][0]
-        settings.write(self.history, '{"version":1,"revision":%d,"last":%s,\n"undone":[\n%s\n],\n"done":[\n%s\n]}\n' % (
-            steps["revision"], _short(steps["last"]), ",\n".join(steps["undone"]), ",\n".join(steps["done"])))
-        settings.write(self.path, text)
+        try:
+            text, history = self._spell(data), '{"version":1,"revision":%d,"last":%s,\n"undone":[\n%s\n],\n"done":[\n%s\n]}\n' % (
+                steps["revision"], _short(steps["last"]), ",\n".join(steps["undone"]), ",\n".join(steps["done"]))
+            new = settings.prepare(self.history, history, False)
+            try:
+                looks_ = settings.prepare(self.path, text, sync)
+            except BaseException:
+                new.unlink()
+                raise
+            settings.replace(new, self.history)
+            settings.replace(looks_, self.path)
+        except BaseException:  # nothing of it may come with the next edit
+            self.known = None
+            if self.data:
+                self._spell(self.data)
+            raise
         self.data, self.problems = data, []
         self.stamp, self.known = stamp(self.path), stamp(self.history)
 
@@ -172,13 +193,13 @@ class Store:
     def _forget(self):
         self.steps = {"done": [], "undone": [], "last": [], "revision": self.data["revision"]}
 
-    def _commit(self, draft, last, chosen):
+    def _commit(self, draft, last, chosen, sync=True):
         """Save a checked draft whose undo step is already in self.steps."""
         if chosen:
             draft["showing"]["at"] = time.time()
         draft["revision"] = self.steps["revision"] = self.data["revision"] + 1
         self.steps["last"] = last
-        self._write(draft)
+        self._write(draft, sync)
 
     # Editing
 
@@ -198,7 +219,7 @@ class Store:
             if step:
                 self._remember(step, text(draft) if callable(text) else text, drag)
             if step or chosen:
-                self._commit(draft, step, chosen or _shows(step))
+                self._commit(draft, step, chosen or _shows(step), drag is None)
 
     def _remember(self, step, text, drag):
         done, last = self.steps["done"], {}
