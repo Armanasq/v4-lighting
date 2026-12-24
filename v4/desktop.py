@@ -1,0 +1,96 @@
+"""Linux desktop integration: app menu entry, start at login and GNOME shortcuts."""
+import ast
+import os
+import re
+import shlex
+import subprocess
+from pathlib import Path
+
+from .ipc import command
+from .settings import FOLDER, STYLES
+
+MEDIA_KEYS = "org.gnome.settings-daemon.plugins.media-keys"
+KEY_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/"
+AUTOSTART = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart/v4-lighting.desktop"
+MENU = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications/v4-lighting.desktop"
+
+
+class InstallError(Exception):
+    pass
+
+
+def _entry(path, *arguments):
+    def quote(part):
+        return '"' + re.sub(r'([\\"`$])', r"\\\\\1", str(part)).replace("%", "%%") + '"'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("[Desktop Entry]\nType=Application\nName=V4 Lighting\n"
+                    "Comment=Keyboard and mousepad lighting\nCategories=Settings;HardwareSettings;\n"
+                    f"Exec={' '.join(map(quote, command(*arguments)))}\n"
+                    f"Icon={FOLDER / 'v4/icon.png'}\nStartupWMClass=V4-lighting\n", encoding="utf-8")
+
+
+def starts_at_login():
+    return AUTOSTART.exists()
+
+
+def start_at_login(enabled):
+    if enabled:
+        _entry(AUTOSTART, "--service")
+    else:
+        AUTOSTART.unlink(missing_ok=True)
+
+
+def _gsettings(action, schema, key, *value):
+    try:
+        return subprocess.run(["gsettings", action, schema, key, *value], text=True, check=True,
+                              capture_output=True).stdout.strip()
+    except FileNotFoundError:
+        raise InstallError("GNOME settings are not available on this system.") from None
+    except subprocess.CalledProcessError as error:
+        raise InstallError(f"GNOME refused a setting: {error.stderr.strip()}") from None
+
+
+def _binding(text):
+    parts = text.casefold().replace("<primary>", "<ctrl>")  # GNOME may use either name for Ctrl
+    return sorted(re.findall(r"<[^>]+>", parts)), parts.rsplit(">", 1)[-1]
+
+
+def _shortcuts():
+    yield from ((f"{KEY_PATH}aurora-{style}/", style, name, f"<Ctrl><Alt><Shift>{number}")
+                for style, (number, name, _) in STYLES.items())
+    yield f"{KEY_PATH}aurora-cycle/", "next", "Next style", "<Ctrl>Menu"
+    yield f"{KEY_PATH}aurora-stop/", "off", "Release the lights", "<Ctrl><Alt><Shift>0"
+
+
+def _paths():
+    return ast.literal_eval(_gsettings("get", MEDIA_KEYS, "custom-keybindings").removeprefix("@as "))
+
+
+def install():
+    """Add the menu entry, login start and shortcuts. Stops before any change if a shortcut is taken."""
+    own, existing = list(_shortcuts()), _paths()
+    for path in set(existing) - {entry[0] for entry in own}:
+        schema = f"{MEDIA_KEYS}.custom-keybinding:{path}"
+        taken = _binding(ast.literal_eval(_gsettings("get", schema, "binding")))
+        for *_, keys in own:
+            if taken == _binding(keys):
+                name = ast.literal_eval(_gsettings("get", schema, "name"))
+                raise InstallError(f"{keys} is already used by {name}. Nothing was changed.")
+    for path, style, name, keys in own:
+        schema = f"{MEDIA_KEYS}.custom-keybinding:{path}"
+        for key, value in (("name", f"V4 Lighting: {name}"), ("binding", keys),
+                           ("command", shlex.join(command("--select", style)))):
+            _gsettings("set", schema, key, repr(value))
+    _gsettings("set", MEDIA_KEYS, "custom-keybindings",
+               repr(existing + [entry[0] for entry in own if entry[0] not in existing]))
+    _entry(MENU)
+    start_at_login(True)
+
+
+def uninstall():
+    own = {entry[0] for entry in _shortcuts()}
+    for path in own:
+        subprocess.run(["gsettings", "reset-recursively", f"{MEDIA_KEYS}.custom-keybinding:{path}"], check=False)
+    _gsettings("set", MEDIA_KEYS, "custom-keybindings", repr([path for path in _paths() if path not in own]))
+    MENU.unlink(missing_ok=True)
+    start_at_login(False)
