@@ -47,7 +47,9 @@ JOBS = {
                                    "need. V4 Lighting only sets their light. But the same connection sets up the keyboard, so every program that you "
                                    "run can then change what its keys do and, with most of these keyboards, see which keys are pressed."),
     "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
-                              "effect. No other command and no other program gets access to the mouse."),
+                              "effect. Every program that you run can then start it too, but not send the mouse anything else. The mouse may keep "
+                              "each change in a memory that wears out, so the program makes at most 6 in a minute and 50 in a day. If this "
+                              "system has no C compiler to build it, that is installed as well."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
