@@ -43,7 +43,7 @@ hub (simulated lights)
   shapes    every light of every generic shape lies on its device and in its frame
   private   no serial number of any light in the log
 """
-import base64, http.server, io, json, logging, os, random, resource, shutil, socket, statistics, struct, subprocess, sys, tempfile
+import base64, http.server, io, json, logging, os, random, resource, shutil, socket, statistics, struct, sys, tempfile
 import threading, time
 from pathlib import Path
 
@@ -364,7 +364,7 @@ def openrgb():
         try:
             backend.find(set(), {"address": server.address})
             bad_ones.append(f"{name}: accepted")
-        except NotReady as error:
+        except NotReady:
             answers.append(f"{name} {time.monotonic() - start:.1f} s")
             if time.monotonic() - start > 3:
                 bad_ones.append(f"{name}: slow")
