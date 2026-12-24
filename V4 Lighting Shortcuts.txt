@@ -1,0 +1,54 @@
+﻿BlackWidow V4 and Goliathus Extended Chroma
+
+Use the top number row.
+Ctrl + Alt + Shift + 1    Synced Rainbow
+Ctrl + Alt + Shift + 2    Per-Key Aurora
+Ctrl + Alt + Shift + 3    Ember
+Ctrl + Alt + Shift + 4    Ice Blue
+Ctrl + Alt + Shift + 6    Water drop (Windows)
+Ctrl + Alt + Shift + 7    Music spectrum (Windows)
+Ctrl + Menu               Next style
+Ctrl + Alt + Shift + 0    Release the player
+
+Windows
+In Per-Key Aurora, choose Next color. In order follows your palette.
+Random uses a 0-100% chance to pick a different color at each transition.
+Random constant holds the colors until Reshuffle. Per key assigns each key
+its own color. Turn it off for a single color across the keyboard.
+Steps holds each color. Independent keys fades with separate timing.
+The separate pad cycle has its own Random next color toggle.
+Water drop is dark at rest. Press keys for expanding rings. Second ring
+adds an echo. The mousepad pulses when a drop starts.
+Music spectrum follows default Windows playback, including other apps.
+It does not use a microphone or save audio. Reselect after changing outputs.
+Bass is at left and treble at right. The pad follows bass energy.
+Fast, Balanced and Smooth change decay. Sensitivity adjusts gain.
+Keep Razer Synapse and Chroma running. V4 Lighting uses the Chroma SDK
+keyboard and Chroma Link channels. Other Chroma Link devices may follow
+the pad. Gaming Mode blocks Menu. Fn + F10 toggles Gaming Mode.
+Press Ctrl + Alt + Shift + 0 before selecting a Synapse or Studio effect.
+This lets Razer control both devices. A numbered shortcut or Ctrl + Menu
+returns to V4 Lighting. The last selection is remembered at sign-in.
+The built-in Fn shortcuts may be overridden while Razer controls lighting.
+Logs are in %LOCALAPPDATA%\V4Lighting\status.log
+
+Linux GNOME
+Install OpenRazer and its Python client using https://openrazer.github.io/
+Run this command as your regular user in GNOME from the script folder
+python3 "Aurora Linux.py" --install-gnome-shortcuts
+This starts playback and installs GNOME shortcuts and login startup.
+The terminal stays busy while playing. Ctrl+C stops it.
+Ctrl + Alt + Shift + 0 requests Spectrum on both devices and stops playback.
+Avoid running another OpenRazer animation while the player is active.
+To remove login startup delete ~/.config/autostart/v4-lighting.desktop
+GNOME Settings > Keyboard > Custom Shortcuts lists the Aurora RGB bindings.
+
+On a computer without lighting software
+Hold Fn first, then Ctrl and tap a top-row number.
+1 Off, 2 Static, 3 Breathing, 4 Spectrum, 5 Wave, 6 Reactive,
+7 Starlight, 8 Ripple, 9 Wheel.
+Fn + Menu switches keyboard profiles. These slots cannot store lighting.
+Built-in keyboard effects cannot control the separate USB mousepad.
+
+
+

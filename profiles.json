@@ -1,0 +1,88 @@
+{
+  "sync": {
+    "seconds": 11.0,
+    "colors": [
+      16711680,
+      16776960,
+      65280,
+      65535,
+      255,
+      16711935
+    ]
+  },
+  "aurora": {
+    "seconds": 0.6,
+    "colors": [
+      16711680,
+      16776960,
+      1791,
+      16711706,
+      65337,
+      16711935,
+      16777088,
+      4194432,
+      16744448,
+      12126022,
+      4194368
+    ],
+    "pad": {
+      "mode": "key",
+      "seconds": 1.1,
+      "colors": [
+        16711680,
+        16776960,
+        1791,
+        16711706,
+        65337,
+        16711935
+      ],
+      "solid": 27827,
+      "key": [
+        3,
+        7
+      ],
+      "shuffle": false
+    },
+    "per_key": true,
+    "fade": true,
+    "hold": false,
+    "random_next": true,
+    "independent": true,
+    "randomness": 100,
+    "constant": false
+  },
+  "ember": {
+    "seconds": 4.1,
+    "colors": [
+      3474176,
+      10885888,
+      16741637,
+      10885888
+    ]
+  },
+  "ice": {
+    "seconds": 6.0,
+    "colors": [
+      27827
+    ]
+  },
+  "drop": {
+    "seconds": 1.8,
+    "colors": [
+      12781116,
+      4194368,
+      16776960,
+      255
+    ],
+    "echo": true
+  },
+  "music": {
+    "seconds": 1.0,
+    "colors": [
+      16711699,
+      16776960
+    ],
+    "gain": -18,
+    "release": 0.055
+  }
+}
