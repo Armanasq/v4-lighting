@@ -18,6 +18,7 @@ from ..engine.keytest import spread
 from ..engine.native import EngineError
 from ..engine.player import Player
 from ..system import focus, setup
+from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
 TRYING = 3  # seconds after the window's last word, see calibration.Session.keep()
@@ -56,6 +57,7 @@ class Service:
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
         self.hub, self.devices, self.connected = None, None, None  # connected: as the hub has them, devices: with the pieces of strips
+        self.change = Change()
         self.presses = ipc.Presses()
         self.points, self.shape, self.turn = ipc.Live("points"), None, 0.  # the lights as the effects see them, for the window
         self.test = ipc.Live("test")  # what the key tester page wants to see
@@ -171,7 +173,6 @@ class Service:
             self.scene.publish({"devices": [asdict(device) for device in self.devices]})
         devices = self.devices
         self.places = desk.places(self.data["desk"], devices)
-        self.single = {device.id for device in devices if self.hub and self.hub.one_color(device.id)}
         self.leads = {device.id: self.lead(device.id) for device in devices}
         if not self.engine and time.monotonic() >= self.retry:
             self.retry = time.monotonic() + 3
@@ -181,6 +182,7 @@ class Service:
                 self.trouble = str(error)
                 logging.warning("%s", error)
         if self.engine:
+            self.engine.afresh = self.data["change"]["spread"]
             self.engine.arrange(self.data, devices, self.leads, self.app)
             self.show_points()
 
@@ -216,7 +218,7 @@ class Service:
     def release(self):
         if self.hub:
             self.hub.close()
-            self.hub = None
+            self.hub, self.change = None, Change()  # when they are lit again, that starts from the dark
             logging.info("Released the lights")
 
     def finish(self, frames, now, testing):
@@ -264,7 +266,8 @@ class Service:
         frame["rule"] = self.app
         request = self.test.read()
         testing = keytest.testing(request, now)
-        if self.engine.off and not testing:
+        off, spreads = self.engine.off and not testing, self.data["change"]["spread"]
+        if off and not (self.hub and spreads):
             self.release()
             self.live.publish({**frame, "status": "Released"})
             return .05
@@ -276,6 +279,7 @@ class Service:
         self.asleep = bool(limit and not sound and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
+        self.single = {id for id, light in lights.items() if light["steady"]}  # of now: after "off" the same devices come back to a new hub
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         if testing:  # full brightness, whatever the settings say
             grid, pad = keytest.led_frame(request, now, 8, 23)
@@ -286,6 +290,13 @@ class Service:
             # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
             frame["follows"] = follows if self.engine.led else None
         frames = self.finish(frames, now, testing)
+        if spreads and not testing:
+            shows = {device.id: self.engine.shown[device.id][0]["name"] if device.id in self.places and not off and self.engine.shown[device.id][0] else ""
+                     for device in self.devices if device.id in lights and device.id not in self.single}
+            # ponytail: a strip whose controller has one color (scene.ONE) changes at once and only its picture spreads; add it if one is used
+            frames = self.change.spread(frames, shows, now, self.engine, self.data["change"]["speed"], self.leads)
+            for id in self.change.going:
+                self.meant.pop(id, None)
         for id, frame_ in self.match(now).items():
             frames[id] = frame_
             self.meant.pop(id, None)
@@ -298,6 +309,9 @@ class Service:
         if sound:
             frame.update(bands=[round(float(v), 3) for v in sound.bands], peak=sound.peak)
         self.live.publish(frame)
+        if off and self.change.over(now):
+            self.release()
+            return .05
         return 1 / self.hub.fps
 
     def run(self):

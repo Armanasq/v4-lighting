@@ -64,7 +64,7 @@ _VALID = {
     "edges": lambda v: type(v) is int and 0 <= v <= 2,
     "seconds": _number(.1, 60), "randomness": _number(0, 100), "gain": _number(-18, 30),
     "release": _number(.01, 2), "brightness": _number(0, 100), "idle_minutes": _number(0, 240),
-    "constant_seed": lambda v: type(v) is int,
+    "constant_seed": lambda v: type(v) is int, "speed": _number(100, 10000),
     "colors": lambda v: isinstance(v, list) and v and all(map(_color, v)),
     "solid": _color,
     "mode": lambda v: v in ("shared", "key", "cycle", "solid"),

@@ -26,6 +26,7 @@ class Player:
         self.engines, self.sources, self.waiting = {}, {}, []  # engines: {"desk" or a device id: Engine}
         self.leader = None
         self.touches = collections.deque(maxlen=8)  # the latest: ((x, y, z) in mm from the middle of the desk's top, when)
+        self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
 
     def arrange(self, data, devices, leads, app=""):
         """Take over what to show, which devices there are, where they stand and how late each responds."""
@@ -42,9 +43,10 @@ class Player:
         for name, (look, mode, _) in self.shown.items():  # the main device comes first, as the engine wants it
             if look:
                 groups.setdefault(name if mode == "own" else "desk", []).append(name)
-        self.looks = {key: self.shown[names[0]][0] for key, names in groups.items()}
+        before, self.looks = getattr(self, "looks", {}), {key: self.shown[names[0]][0] for key, names in groups.items()}
         self.stage, stage = {key: self.stage[key] for key in groups if key in self.engines}, getattr(self, "stage", {})
-        self.engines = {key: engine for key, engine in self.engines.items() if key in groups}
+        self.engines = {key: engine for key, engine in self.engines.items()
+                        if key in groups and not (self.afresh and before[key]["name"] != self.looks[key]["name"])}
         for key, names in groups.items():
             ones = {self.ones[name].id: (self.ones[name], self.places[name][1]) for name in names if name in self.ones}
             where = [self.seen(name) for name in names] + [one for one, _ in ones.values()], \
