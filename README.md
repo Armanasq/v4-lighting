@@ -22,7 +22,7 @@ Closing the window leaves the lights on. `--quit` stops everything.
 ## Set up the lights on Linux
 
 The app needs [OpenRazer](https://openrazer.github.io/#download) with BlackWidow V4 support. The version
-packaged with Ubuntu 22.04 (3.2.0) is too old, so use OpenRazer's own packages, then log out and in.
+packaged with Ubuntu 22.04 (3.2.0) is too old, so use OpenRazer's own packages, then restart.
 Until then the app opens and shows a preview only.
 
 To add V4 Lighting to the app menu, start it at login and register the shortcuts in GNOME:

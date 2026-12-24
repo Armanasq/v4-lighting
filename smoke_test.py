@@ -24,7 +24,7 @@ recovery
   sigterm   logging out (SIGTERM) restores effect sync and Spectrum
   badjson   profiles.json broken while running: the last good colors stay
   startup   broken profiles.json and no style.txt: starts, and keeps profiles.broken.json
-window (OpenRazer absent on purpose)
+window (no OpenRazer daemon on purpose)
   pages     every page and every Aurora option opens and nothing is cut off
   preview   Ice Blue shows as #006cb3 on every key, with "Preview only" in the status
   edits     clicking a key, a motion and a pad mode ends up in profiles.json
@@ -389,13 +389,19 @@ def section(name):
 def main():
     if not (SRC / "pylib/openrazer/_fake_driver").is_dir():
         sys.exit("Set OPENRAZER_SRC to an OpenRazer source checkout that supports the BlackWidow V4.")
-    running = [(name, subprocess.Popen(["dbus-run-session", "--", sys.executable, __file__, name], text=True,
+    # A bus that can't start services: otherwise it could launch the installed daemon on the real keyboard.
+    bus = Path(tempfile.mkdtemp(prefix="v4smoke-")) / "bus.conf"
+    bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
+                   '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>'
+                   '</policy></busconfig>')
+    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, __file__, name], text=True,
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for name in SECTIONS]
     failed = []
     for name, process in running:
         print(f"{name}\n{process.communicate()[0]}")
         if process.returncode:
             failed.append(name)
+    shutil.rmtree(bus.parent)
     print("Smoke test:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 

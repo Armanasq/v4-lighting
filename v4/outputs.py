@@ -1,6 +1,7 @@
 """The devices. Each output has rows, columns, fps, lead and name; draw() sends one frame."""
 import http.client
 import json
+import os
 import sys
 import time
 
@@ -24,6 +25,8 @@ class OpenRazer:
             raise NotReady("The OpenRazer service is not running") from None
         self.keyboard = next((d for d in devices if d.name.lower().strip().endswith("blackwidow v4")), None)
         if self.keyboard is None or self.keyboard.fx.advanced is None:
+            if not os.path.exists("/sys/module/razerkbd"):
+                raise NotReady("Restart the computer to load the OpenRazer driver")
             raise NotReady("OpenRazer does not see a BlackWidow V4")
         self.matrix = self.keyboard.fx.advanced
         self.rows, self.columns = self.matrix.rows, self.matrix.cols
