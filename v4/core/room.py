@@ -536,7 +536,7 @@ def _pieces(legs, most):
         else:
             kept.append((a, b, far, 1))
     total = sum(count for *_, count in kept)
-    return [(*((p + q) / 2 for p, q in zip(a, b)), count / total, *((q - p) / 2 for p, q in zip(a, b))) for a, b, _, count in kept] or [(*legs[0][0][1], 1., 0., 0., 0.)]
+    return [(*((p + q) / 2 for p, q in zip(a, b)), count / total, *((q - p) / 2 for p, q in zip(a, b))) for a, b, _, count in kept] or [(*legs[0][0], 1., 0., 0., 0.)]
 
 
 def emitters(data, devices, cell=110.):

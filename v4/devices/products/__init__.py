@@ -1,0 +1,135 @@
+"""The product list: which lights exist, and which driver is right for each. README.md says how to add one.
+
+    families/<how it talks>.json   one per protocol, with its driver, its dangers and where the knowledge comes from
+    makers/<maker>.json            the products of a maker, each with its family and what tells it from others
+    others.json                    what OpenRGB and OpenRazer list; written by tests/support/make_catalog.py
+
+    python3 -m v4.devices.products     # says what is wrong in families/ and makers/, or that nothing is
+
+It is data: a driver still accepts only what its own code allows, so a wrong line here can't make it send anything new.
+"""
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+HERE = Path(__file__).parent
+KINDS = ("keyboard", "keypad", "mouse", "mousepad", "headset", "headset stand", "microphone", "speaker", "gamepad", "strip", "light",
+         "monitor", "laptop", "motherboard", "gpu", "cooler", "fan", "case", "accessory", "receiver")
+PROOFS = {"tested": "", "written": "never tried on a real one"}  # and what the user should know about it
+BUSES, SYSTEMS = ("usb", "bluetooth", "network", "serial", "program"), ("linux", "win32")
+CONTROLS = "each light", "zones", "one color", "effects"
+# What an entry can ask for in "when", and how that is written.
+WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
+FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int}
+PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
+PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list}
+
+
+def _read(folder):
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted((HERE / folder).glob("*.json"))}
+
+
+@lru_cache(maxsize=None)
+def families():
+    """{family: what its file says}."""
+    return _read("families")
+
+
+@lru_cache(maxsize=None)
+def products():
+    """{vendor:product: [product with its "maker", ...]}. An id can stand for several products."""
+    found = {}
+    for file in _read("makers").values():
+        for product in file["products"]:
+            found.setdefault(product["id"], []).append({"maker": file["maker"], **product})
+    return found
+
+
+@lru_cache(maxsize=None)
+def others():
+    """{id: [(name, maker, kind, {project: how it is reached}), ...]}."""
+    found = {}
+    for number, *entry in json.loads((HERE / "others.json").read_text(encoding="utf-8"))["devices"]:
+        found.setdefault(number, []).append(tuple(entry))
+    return found
+
+
+def fits(product, facts):
+    """Whether a device has everything that the entry asks for. What is not known about the device does not fit. A fact
+    can be several values, as a device has several usages."""
+    return all(value in (fact if isinstance(fact, (tuple, list)) else (fact,))
+               for name, value in product.get("when", {}).items() for fact in (facts.get(name),))
+
+
+def problems(families, makers):
+    """What is wrong in the lists, in words for whoever wrote the line."""
+    def keys(where, entry, must, may):
+        for name in must.keys() - entry.keys():
+            yield f"{where}: \"{name}\" is missing"
+        for name, value in entry.items():
+            wanted = must.get(name) or may.get(name)
+            if not wanted:
+                yield f"{where}: \"{name}\" is not known here"
+            elif not isinstance(value, wanted):
+                yield f"{where}: \"{name}\" must be a {wanted.__name__}"
+
+    for name, family in families.items():
+        where = f"families/{name}.json"
+        wrong = [*keys(where, family, FAMILY, FAMILY_MORE)]
+        yield from wrong
+        if wrong:
+            continue
+        if not re.fullmatch(r"(backends|network)\.\w+", family["driver"]) or not (HERE.parent / (family["driver"].replace(".", "/") + ".py")).exists():
+            yield f"{where}: there is no driver {family['driver']}"
+        if family["driver"] == "backends.hid" and not (family.get("fps", 0) > 0 and (HERE.parents[1] / f"native/{family.get('native')}.c").exists()):
+            yield f"{where}: a family of backends.hid needs \"native\", the name of its C file, and \"fps\""
+        for key, allowed in ("bus", BUSES), ("control", CONTROLS):
+            if family[key] not in allowed:
+                yield f"{where}: \"{key}\" must be one of {', '.join(allowed)}"
+        if not family["systems"] or set(family["systems"]) - set(SYSTEMS):
+            yield f"{where}: \"systems\" must name some of {', '.join(SYSTEMS)}"
+        if not family["sources"]:
+            yield f"{where}: \"sources\" must say where the protocol is documented"
+        if set(family.get("needs", ())) - WHEN.keys():
+            yield f"{where}: \"needs\" can only name {', '.join(WHEN)}"
+    seen = {}
+    for name, file in makers.items():
+        where = f"makers/{name}.json"
+        wrong = [*keys(where, file, {"maker": str, "products": list}, {})]
+        yield from wrong
+        for product in () if wrong else file["products"]:
+            here = f"{where}, {product.get('name') or product.get('id')}"
+            wrong = [*keys(here, product, PRODUCT, PRODUCT_MORE)]
+            yield from wrong
+            if wrong:
+                continue
+            family, when = families.get(product["family"]), product.get("when", {})
+            if not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{4}", product["id"]):
+                yield f"{here}: \"id\" must look like 1532:0287, in small letters"
+            if product["kind"] not in KINDS:
+                yield f"{here}: \"kind\" must be one of {', '.join(KINDS)}"
+            if product["proof"] not in PROOFS:
+                yield f"{here}: \"proof\" must be one of {', '.join(PROOFS)}"
+            for key, value in when.items():
+                if key not in WHEN or not isinstance(value, str) or not re.fullmatch(WHEN[key], value):
+                    yield f"{here}: \"when\" can't have \"{key}\": {value!r}"
+            if not family:
+                yield f"{here}: there is no families/{product['family']}.json"
+            if family and family["driver"] == "backends.hid" and "interface" not in product:
+                yield f"{here}: \"interface\" must say which USB interface has the lights"
+            for key in family.get("needs", ()) if family else ():
+                if key not in when:
+                    yield f"{here}: its family needs \"{key}\" in \"when\", because its USB number is not enough"
+            # Two entries for one number must exclude each other: both ask for the same fact, with different values.
+            for other, theirs in seen.get(product["id"], ()):
+                if not any(when[key] != theirs[key] for key in when.keys() & theirs.keys() if key != "usage"):
+                    yield f"{here}: can't be told from {other}. Both need the same thing in \"when\", with different values"
+            seen.setdefault(product["id"], []).append((here, when))
+
+
+def main():
+    found = [*problems(_read("families"), _read("makers"))]
+    print("\n".join(found) or f"{sum(map(len, products().values()))} products in {len(families())} families: nothing is wrong")
+    return bool(found)

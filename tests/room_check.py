@@ -141,6 +141,7 @@ def below():
 def strip():
     now = {"width": 1200, "depth": 900}
     d = data([{"id": "d", "kind": "desk"}], [{"id": "t:strip", "on": True, **desk.around(now, STRIP, 4350)}])
+    assert room._pieces([((1., 2., 3.), (1., 2., 3.))], 100.) == [(1., 2., 3., 1., 0., 0., 0.)], "a light whose places all fall together is one point"
     spot, emitters = room.spots(d, [STRIP])["t:strip"], room.emitters(d, [STRIP])
     points = spot.points[0]
     assert len(points) == 87 and all(near(p[2:], (740 - 45,)) for p in points) and spot.aim == (0, 0, -1) and spot.spread == 120

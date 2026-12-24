@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Checks every driver on native/hid_light.h against a simulated device. No real one is touched.
+
+    python3 tests/families_check.py [family ...]
+
+tests/families/<family>.py says what a device should get. It is written from the sources and not from the driver, so the
+two can disagree. Pass criteria, written before the first run:
+
+ build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
+ others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
+ opening    exactly the reports of OPENING, and it knows the number of its lights and its version
+ frame      a frame with another color for each light gives exactly the reports of frame(); one changed light exactly part()
+ still      the same frame 20 times gives nothing more, unless the family repeats it to stay lit, then no sooner than it says
+ closing    exactly CLOSING; afterwards every call is an error
+ pace       no two reports closer than the family's gap, no two frames closer than its frame gap
+ never      every report of NEVER is refused. Of 40000 changed reports each one that may go out is valid() for the sources
+ gone       unplugged after each of the first reports: an error within a second, and no crash. A silent device: an error
+            within 2 seconds
+ app        through the hub: nothing is sent before the user asked for a product that nobody tried; then the colors arrive
+"""
+import importlib.util
+import os
+import random
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+KEYS = bytes.fromhex("05010906a101050719e029e71500250175019508810295067508150025650507190029658100c0")
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append(bool(ok))
+    print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f": {detail}" if detail else ""), flush=True)
+
+
+def told(family):
+    spec = importlib.util.spec_from_file_location(family, HERE / f"families/{family}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def device(folder, f, number=None, release=None, interface=None, descriptor=None, name="hidraw70"):
+    """A folder as /sys has it, with the simulated device in it. Returns the folder of its files."""
+    number, interface = number or f.ID, f.INTERFACE if interface is None else interface
+    usb = folder / f"usb-{name}"
+    real = usb / "1-1:1.0" / "0003:X"
+    real.mkdir(parents=True)
+    (usb / "bcdDevice").write_text((f.RELEASE if release is None else release) + "\n")
+    entry = folder / name
+    entry.mkdir()
+    (entry / "device").symlink_to(real)
+    place = f"usb-0000:00:14.0-7/input{interface}"
+    (real / "uevent").write_text(f"HID_ID=0003:0000{number[:4].upper()}:0000{number[5:].upper()}\nHID_NAME=Test\nHID_PHYS={place}\nHID_UNIQ=\n")
+    (real / "report_descriptor").write_bytes(descriptor or f.DESCRIPTOR)
+    (entry / "node").touch()
+    (entry / "identity").write_text(f"{number[:4]} {number[5:]} {place}")
+    (entry / "descriptor").write_bytes(descriptor or f.DESCRIPTOR)
+    (entry / "answers").write_text("\n".join(f.ANSWERS) + "\n")
+    return entry
+
+
+def sent(entry):
+    """[(way, report, when in ns), ...] and forget them."""
+    path, found = entry / "sent", []
+    data, at = path.read_bytes() if path.exists() else b"", 0
+    while at < len(data):
+        when, size = (int.from_bytes(data[at + 1 + 8 * i:at + 9 + 8 * i], "little") for i in (0, 1))
+        found.append((chr(data[at]), data[at + 17:at + 17 + size], when))
+        at += 17 + size
+    path.unlink(missing_ok=True)
+    return found
+
+
+def plain(reports):
+    return [(way, report) for way, report, _ in reports]
+
+
+def colors(count, start=0):
+    """A different color for each light."""
+    return bytes(v for i in range(start, start + count) for v in (1 + i % 251, 1 + i * 7 % 241, 1 + (i // 251 * 50 + i * 13) % 239))
+
+
+# In a process of its own, with the simulated devices in front of the system's calls.
+
+def inside(family, folder):
+    import ctypes
+    import time
+    from v4.devices.backends import hid
+    from v4.devices.products import families
+    f, folder, native = told(family), Path(folder), families()[family]["native"]
+    driver = hid.load(native)
+
+    def opened(entry, release=None):
+        error = ctypes.c_int()
+        return driver.hl_open(str(entry / "node").encode(), int((f.RELEASE if release is None else release) or "0", 16), ctypes.byref(error)), error.value
+
+    wrong = []
+    for i, (number, release, interface) in enumerate(f.OTHERS):
+        entry = device(folder, f, number, release, interface, name=f"hidraw{80 + i}")
+        handle, error = opened(entry, release)
+        wrong += [(number, release, interface, error)] * bool(handle or sent(entry))
+    entry = device(folder, f, descriptor=f.DESCRIPTOR + KEYS, name="hidraw79")
+    handle, error = opened(entry)
+    check("others", not wrong and not handle and error == -13 and not sent(entry), f"{len(f.OTHERS)} others and one with keys (error {error}); {wrong or 'all refused'}")
+
+    entry = device(folder, f)
+    handle, error = opened(entry)
+    count, version, first = driver.hl_lights(handle), driver.hl_version(handle), sent(entry)
+    check("opening", plain(first) == f.OPENING and count == f.LIGHTS and version == f.VERSION, f"error {error}, {count} lights, version {version:x}, {len(first)} reports")
+    rgb = colors(count)
+    error, whole = driver.hl_frame(handle, rgb, len(rgb)), sent(entry)
+    light = count * 2 // 3
+    new = rgb[:light * 3] + bytes((250, 3, 128)) + rgb[light * 3 + 3:]
+    some = driver.hl_frame(handle, new, len(new)), sent(entry)
+    check("frame", not error and plain(whole) == f.frame(rgb) and not some[0] and plain(some[1]) == f.part(light, new),
+          f"{len(whole)} reports for a whole frame, first {whole[1][1][:8].hex(' ') if len(whole) > 1 else ''}; {len(some[1])} for one light")
+    short = driver.hl_frame(handle, rgb, len(rgb) - 1), driver.hl_frame(handle, None, len(rgb))
+    begin = time.monotonic()
+    errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
+    check("still", not any(errors) and not sent(entry) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
+    for i in range(8):
+        driver.hl_frame(handle, colors(count, i), count * 3)
+    fast = sent(entry)
+    gaps = [(b[2] - a[2]) / 1e6 for a, b in zip(fast, fast[1:])]
+    begins = [when for way, report, when in fast if (way, report[:4]) == (fast[0][0], fast[0][1][:4])]
+    per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
+    check("pace", min(gaps) >= f.GAP and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms")
+    driver.hl_release(handle)
+    last = plain(sent(entry))
+    driver.hl_close(handle)
+    after = driver.hl_frame(handle, rgb, len(rgb)), driver.hl_release(handle), driver.hl_lights(handle)
+    check("closing", last == f.CLOSING and all(a < 0 for a in after) and not sent(entry), f"{len(last)} reports, afterwards {after}")
+
+    slow, crashes = 0, []
+    steps = len(f.OPENING) + len(f.frame(rgb))
+    for i in range(1, min(steps, 24) + 1):
+        entry = device(folder, f, name=f"hidraw{100 + i}")
+        (entry / "then").write_text(f"after {i} gone")
+        begin = time.monotonic()
+        handle, error = opened(entry)
+        if handle:
+            error = min(driver.hl_frame(handle, rgb, len(rgb)) or driver.hl_frame(handle, new, len(new)), 0)
+            driver.hl_release(handle), driver.hl_close(handle)
+        slow = max(slow, time.monotonic() - begin)
+        crashes += [i] * (error >= 0)
+    entry = device(folder, f, name="hidraw99")
+    (entry / "mute").touch()
+    begin = time.monotonic()
+    handle, error = opened(entry)
+    silent = time.monotonic() - begin
+    asks = any(way == "a" for way, _ in f.OPENING) or any(line.startswith("o") for line in f.ANSWERS)
+    check("gone", not crashes and slow < 1 and silent < 2 and bool(handle) != asks, f"at {min(steps, 24)} moments, at most {slow:.2f} s; silent {silent:.2f} s, error {error}; without an error at {crashes}")
+
+
+def through_app(family, folder):
+    import time
+    from v4.devices import hub
+    from v4.devices.backends import hid
+    from v4.devices.products import products
+    f = told(family)
+    entry = device(Path(folder), f)
+    product = next(p for p in products()[f.ID] if p["family"] == family)
+    lights, problem = [], ""
+    h = hub.Hub({}, {"hid": hid.find})
+    time.sleep(.5)
+    before, status = sent(entry), h.status()
+    h.close()
+    h = hub.Hub({"hid": {"on": [f.ID]}}, {"hid": hid.find})
+    until = time.monotonic() + 8
+    while not h.devices and time.monotonic() < until:
+        time.sleep(.05)
+    lights = h.devices
+    rgb = colors(f.LIGHTS)
+    if lights:
+        h.draw({lights[0].id: rgb})
+        time.sleep(.6)
+    shown = plain(sent(entry))
+    proof = [light["proof"] for light in h.lights().values()]
+    h.close()
+    last = plain(sent(entry))
+    tested = product["proof"] == "tested"
+    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(f.frame(rgb)):] == f.frame(rgb) and last[-len(f.CLOSING):] == f.CLOSING
+          and proof == (["tested on a real device"] if tested else ["written from the standard, not tried"]), f"{lights and lights[0].name}; before consent {len(before)} reports: {status[1][:70]!r}")
+
+
+def allow_list(family, f, folder):
+    from v4.devices.products import families
+    native = ROOT / f"v4/native/{families()[family]['native']}.c"
+    program, library = folder / "allowed", folder / "driver.so"
+    app = subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-D_FORTIFY_SOURCE=2", "-fstack-protector-strong", "-fvisibility=default",
+                          "-shared", "-fPIC", "-o", library, native], capture_output=True, text=True)
+    names = subprocess.run(["nm", "-D", "--defined-only", library], capture_output=True, text=True).stdout.split()[2::3]
+    check("build", not app.returncode and set(names) == {f"hl_{n}" for n in ("open", "lights", "place", "version", "frame", "release", "close")}, app.stderr[-300:])
+    built = subprocess.run(["cc", "-std=gnu11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f'-DDRIVER="{native}"', f"-DLIGHTS={f.LIGHTS}",
+                            "-o", program, HERE / "native/hid_light_check.c", "-pthread"], capture_output=True, text=True)
+    dice, good = random.Random(7), f.OPENING + f.frame(colors(f.LIGHTS)) + f.CLOSING
+    changed = []
+    for _ in range(40000):
+        way, report = dice.choice(good)
+        report = bytearray(report)
+        for _ in range(dice.choice((1, 1, 2, 4))):
+            what = dice.random()
+            if what < .85 and report:
+                report[min(int(dice.expovariate(.2)), len(report) - 1)] = dice.choice((0, 1, 2, 255, dice.randrange(256)))
+            elif what < .92:
+                report = report[:dice.randrange(len(report) + 1)]
+            else:
+                report += bytes(dice.randrange(1, 9))
+        changed.append((dice.choice("ofa") if dice.random() < .1 else way, bytes(report)))
+    asked = good + f.NEVER + changed
+    descriptors = [f.DESCRIPTOR, KEYS, f.DESCRIPTOR + KEYS, f.DESCRIPTOR + b"\x06", bytes.fromhex("0b060001 00a101c0".replace(" ", ""))]
+    run = subprocess.run([program], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True)
+    said = [line == "1" for line in run.stdout.split()]
+    if built.returncode or run.returncode or len(said) != len(asked) + len(descriptors):
+        return check("never", False, (built.stderr + run.stderr)[-600:])
+    out = [r for r, yes in zip(asked[len(good) + len(f.NEVER):], said[len(good) + len(f.NEVER):]) if yes]
+    wrong = [r for r in out if not f.valid(*r)]
+    refused = not any(said[len(good):len(good) + len(f.NEVER)])
+    check("never", all(said[:len(good)]) and refused and not wrong and len(out) > 100 and said[len(asked):] == [False, True, True, True, True],
+          f"{len(f.NEVER)} by name refused: {refused}; {len(out)} of {len(changed)} changed ones may go out, of these wrong: {[(w, r[:12].hex(' ')) for w, r in wrong[:3]]}")
+
+
+def main(names):
+    if names[:1] in (["--inside"], ["--app"]):
+        (inside if names[0] == "--inside" else through_app)(*names[1:])
+        return not all(results)
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
+        for family in names or sorted(path.stem for path in (HERE / "families").glob("*.py")):
+            print(family)
+            f = told(family)
+            (folder / family).mkdir()
+            allow_list(family, f, folder / family)
+            for part in ("--inside", "--app"):
+                place = folder / family / part[2:]
+                (place / "run").mkdir(parents=True)
+                (place / "hid").mkdir()
+                run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
+                    **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache")})
+                print(run.stdout, end="")
+                results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
+                if run.returncode and "FAIL" not in run.stdout:
+                    check(part[2:], False, run.stderr[-900:])
+    print(f"Families check: {'PASS' if results and all(results) else 'FAIL'}, {sum(results)} of {len(results)}")
+    return not (results and all(results))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

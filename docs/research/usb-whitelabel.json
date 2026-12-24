@@ -1,0 +1,1078 @@
+{
+ "shared_numbers": [
+  {
+   "id": "258a:0049",
+   "products": [
+    "Redragon KS82-B, K606, K614, K617, K618, K621, K622, K628 Pro, K632, K636, K642, K649, K653, K668",
+    "FL ESPORTS F11",
+    "Hyrax HCK61",
+    "Machenike K500",
+    "Deltaco PK95",
+    "AULA F3261",
+    "Tecware Phantom+ Elite",
+    "MAD Dog GK850W",
+    "Maroc4Gaming M68",
+    "Royal Kludge RK-G68 (from the rangoli/kludgeknight PID lists)"
+   ],
+   "tell_apart": "NOT possible today: OpenRGB #5951 says there is no known way to distinguish them. bcdDevice and product strings were not collected there. Only the user can say which model it is.",
+   "danger": "Sending the FL ESPORTS F11 protocol: K618 and K621 reported bricked (#2886 cited by #5951, not read directly; #2679 read). OpenRGB has the detector commented out for this reason.",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5951",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2679",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2886",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3714",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthControllerDetect.cpp#L457-459",
+    "https://github.com/rnayabed/rangoli/blob/503cdc3b5c630d56b14d7f18533f57e39583a7db/keyboards-list.md"
+   ]
+  },
+  {
+   "id": "258a:0016",
+   "products": [
+    "Zuoya X51",
+    "Havit KB473L",
+    "Redragon K568, K568-2",
+    "EvoFox Katana Pro",
+    "Marvo KG965G, KG934",
+    "Millenium MT2 Mini",
+    "G-LAB Rubidium",
+    "Mars Gaming MKREVOPRO",
+    "T-Dagger Bora",
+    "Motospeed CK82/K82"
+   ],
+   "tell_apart": "NOT possible today without the user naming the model (#5951).",
+   "danger": "Config writes with report 06 (1032 bytes) are stored. Same detector block disabled in OpenRGB.",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5951",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthControllerDetect.cpp#L457-459"
+   ]
+  },
+  {
+   "id": "258a:010c",
+   "products": [
+    "BE Kreo Swarm",
+    "CD AULA F75",
+    "A4 AULA F99",
+    "0B AULA F87 Pro",
+    "A3 LEOBOG Hi75C Pro",
+    "20 and 05 Redragon K686 Eisa Pro",
+    "pending: 58 AULA F99 Pro (!3882), D6 Redragon K671KS (#6193), 41 Redragon K649CT-RGB-PRO (#6073)"
+   ],
+   "tell_apart": "Without sending: interface 1, ff00/1, feature report 06 of 519 data bytes in the report descriptor (1031 = the other, F11-type protocol). Then a READ request 06 82 01 00 01 00 06 gives the model id in byte 13.",
+   "danger": "Unknown model id: do nothing. Never write the config block (command 04).",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthKeyboard10cController/SinowealthKeyboard10cController.cpp#L63-84",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthControllerDetect.cpp#L415-455",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6073",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6193",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3882",
+    "https://github.com/SibteProf/keylux/blob/f2411f9591dac8ba8856f522e62914a69b053963/docs/PROTOCOL.md#L226-L269"
+   ]
+  },
+  {
+   "id": "258a:1007",
+   "products": [
+    "ZET GAMING Fury Pro",
+    "Genesis Xenon 200",
+    "Motospeed V10 (third variant)",
+    "ANT Esports GM500",
+    "Redragon M601-RGB"
+   ],
+   "tell_apart": "OpenRGB compares feature report sizes: Fury Pro = report 04 of 59 bytes; Xenon 200 = report 04 of 154 and 08 of 9 bytes. They are in the report descriptor, nothing needs sending. Motospeed V10 and GM500 not covered by that rule.",
+   "danger": "libratbag #1296: a GM500 stopped moving the pointer after a color change was applied; the vendor program on Windows restored it. OpenRGB #6174 calls partial writes a soft brick.",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthControllerDetect.cpp#L445-455",
+    "https://github.com/libratbag/libratbag/issues/1296",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6174",
+    "https://github.com/dokutan/mouse_m908/blob/fd603a8408b09b51d1f9a3395a8115caa6a317a8/README.md#L45-L101"
+   ]
+  },
+  {
+   "id": "3554:fa09",
+   "products": [
+    "2.4 GHz receivers (Compx) of AULA F75 and others, Redragon K649, Kreo, MARVO Titan 98"
+   ],
+   "tell_apart": "NOT possible: the receiver says nothing about the keyboard behind it.",
+   "danger": "AULA F75: writing the wired config block over the receiver stopped the keyboard typing; a firmware reflash was needed.",
+   "sources": [
+    "https://github.com/SibteProf/keylux/blob/f2411f9591dac8ba8856f522e62914a69b053963/docs/PROTOCOL.md#L226-L269",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5945"
+   ]
+  },
+  {
+   "id": "0c45:* (Microdia/Sonix, EVision)",
+   "products": [
+    "5004, 5104, 5204, 652f (GMMK and many), 7672, 7698, 8513, 8520: EVision V1",
+    "8009: Ajazz AK820 Pro, another chip and protocol",
+    "RK keyboards with Sonix chip"
+   ],
+   "tell_apart": "Exact PID plus interface 1 and usage page ff1c; other usage pages are other protocols. The brand is not known from the number.",
+   "danger": "V1 effects are stored in the keyboard.",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVisionKeyboardController/EVisionKeyboardController/EVisionKeyboardControllerDetect.cpp",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/3453"
+   ]
+  },
+  {
+   "id": "320f:505b",
+   "products": [
+    "Ajazz AK820",
+    "Marvo KG980A",
+    "Koorui MK104",
+    "Skillkorp K5",
+    "Mars Gaming MK5"
+   ],
+   "tell_apart": "Same protocol, other key layouts. The key map can be READ with command 07, so no product name is needed for the lights to land on the right keys.",
+   "danger": "OpenRGB has it in its V1 list; the evision-rgb author measured that this is the wrong protocol for the AK820.",
+   "sources": [
+    "https://github.com/HaritMT25/evision-rgb/blob/beb1e062c5e178f121d04a8c06c916818db195b8/docs/PROTOCOL.md",
+    "https://github.com/HaritMT25/evision-rgb/blob/beb1e062c5e178f121d04a8c06c916818db195b8/README.md",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/3874"
+   ]
+  },
+  {
+   "id": "05ac:024f",
+   "products": [
+    "Apple keyboard (number owner)",
+    "Keychron",
+    "Valkyrie VK99 and VK99 Pro",
+    "Akko/ROYUAN boards in Mac mode (5075B Plus-S, PC75B Plus, CoolKiller CK75)"
+   ],
+   "tell_apart": "Interface and usage page: Keychron 0/1/6, VK99 2/ff13/1, VK99 Pro 3/ff13/1 in OpenRGB. For ROYUAN the vendor page ffff. Never by number alone.",
+   "danger": "May be a real Apple keyboard or one of 4 unrelated makers.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/"
+   ]
+  },
+  {
+   "id": "1a86:7523",
+   "products": [
+    "CH340 serial converter: Arduino, ESP boards, 3D printers and similar",
+    "Arctic RGB controller",
+    "Skydimo strips"
+   ],
+   "tell_apart": "NOT possible by USB. Skydimo answers the text Moni-A with its model name, but that means writing to an unknown serial device.",
+   "danger": "Never probe on your own: text may reach a printer or a machine. (Reset of a board on opening the port: inferred, not sourced.)",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SkydimoSerialController/SkydimoSerialController.cpp#L35-79",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SkydimoSerialController/SkydimoSerialControllerDetect.cpp"
+   ]
+  },
+  {
+   "id": "1a2c:*",
+   "products": [
+    "1511/2511 Red Square Keyrox",
+    "a036 Ajazz AK820 Max Plus (dongle 8fff)",
+    "9407 an AULA F75 variant"
+   ],
+   "tell_apart": "Exact PID and usage page (Keyrox ff00/2 on interface 3; AK820 Max Plus ff02/2).",
+   "danger": "Three different protocols under one vendor number.",
+   "sources": [
+    "https://github.com/shrey715/openajazz/blob/88149acadc3d6ed2c3aa59549f282ff4e2f715fd/PROTOCOL.md",
+    "https://github.com/SibteProf/keylux/blob/f2411f9591dac8ba8856f522e62914a69b053963/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "04d9:* (Holtek)",
+   "products": [
+    "fc02 to fc69: Redragon mice, a new number per model but M901-3/M921 (fc40), M909/M802 (fc42), M998/M808 (fc5f) and M711/M711 FPS (fc30) share",
+    "a09f, a070, a1e8, a1fa: mice and keyboards of other makers, incl. a Motospeed V10"
+   ],
+   "tell_apart": "PID plus descriptor bytes. The mouse_m908 author sorts models by PID only.",
+   "danger": "The mouse_m908 README says that it can make a mouse unusable, with higher risk for all but the completely supported models.",
+   "sources": [
+    "https://github.com/dokutan/mouse_m908/blob/fd603a8408b09b51d1f9a3395a8115caa6a317a8/README.md#L45-L101",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6174"
+   ]
+  },
+  {
+   "id": "25a7:* (Areson)",
+   "products": [
+    "fa07/fa08: Redragon M913, UtechSmart Venus Pro RGB, and Redragon M901P-KS in OpenRGB",
+    "fa34/fa35 Redragon M686",
+    "fa0a Redragon M801 Sniper Pro",
+    "fa3f, fa40, fa48 ZET Edge Air"
+   ],
+   "tell_apart": "Not by number (fa08 has at least 3 products).",
+   "danger": "Protocol kept in the mouse; not fully reverse engineered (mouse_m908 README).",
+   "sources": [
+    "https://github.com/dokutan/mouse_m908/blob/fd603a8408b09b51d1f9a3395a8115caa6a317a8/README.md#L45-L101"
+   ]
+  },
+  {
+   "id": "342d:* and 2e3c:*",
+   "products": [
+    "342d: QMK keyboards such as MonsGeek M1 V5 (e4c5)",
+    "2e3c: Artery AT32 default vendor number: Wraith W60 (c365, c368; own protocol ff1b), a serial strip (5740)"
+   ],
+   "tell_apart": "Usage page: ff60/61 = QMK/VIA raw HID; anything else unknown.",
+   "danger": "2e3c:5740 is a general serial port of the chip maker (inferred from the plug-in): treat like 1a86:7523.",
+   "sources": [
+    "https://github.com/SRGBmods/qmk-plugins/blob/2fcb5ebb9207c475f431b97f4d974944fec86eb0/Monsgeek/Monsgeek_M1_V5_ANSI_Keyboard.js#L1-L5",
+    "https://github.com/crowroser/WraithW60Library/blob/2a2216faaf892228d0747b45a933e1d7d13e85af/signalrgb/WraithW60.js#L1-L40",
+    "https://github.com/drungrin/headless-rgb/blob/766c0eab2c095b138a6cce559600479a59af20f7/signalrgb/beelight.js#L20-L32"
+   ]
+  },
+  {
+   "id": "048d:ce00",
+   "products": [
+    "ITE 8291 in Clevo/Tongfang/Uniwill laptops: bcdDevice 0002 = 4 zones, 0003 = each key"
+   ],
+   "tell_apart": "bcdDevice, and DMI for the key layout (tuxedo-drivers does exactly that).",
+   "danger": "Wrong branch = wrong frame form.",
+   "sources": [
+    "https://github.com/tuxedocomputers/tuxedo-drivers/blob/be20bb8a180ce265f0bf189e9f6e1046bdf908fb/src/ite_8291/ite_8291.c#L178-L236",
+    "https://github.com/tuxedocomputers/tuxedo-drivers/blob/be20bb8a180ce265f0bf189e9f6e1046bdf908fb/src/ite_8291/ite_8291.c#L753-L770",
+    "https://github.com/pobrn/ite8291r3-ctl/blob/4b43277ce0806c11baf1ab601c3e7734ffb2fedf/ite8291r3_ctl/ite8291r3.py#L8-L10"
+   ]
+  },
+  {
+   "id": "16d5:1f01",
+   "products": [
+    "Nollie 8 (OS2 firmware)",
+    "PrismRGB Prism 8"
+   ],
+   "tell_apart": "Not needed: same frame format.",
+   "danger": "low",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NollieController/NollieControllerDetect.cpp#L80-104",
+    "https://github.com/PrismRGB/PrismRGB-Plugins/blob/264830786b70db29bb8a0ef1135d5f9649ef8f45/Prism_8/Prism%208.js"
+   ]
+  },
+  {
+   "id": "0483:5750 / 0483:*",
+   "products": [
+    "EK Loop Connect",
+    "LightSalt",
+    "any STM32 hobby device"
+   ],
+   "tell_apart": "Usage page and product string only.",
+   "danger": "ST default number.",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/"
+   ]
+  },
+  {
+   "id": "3151:5030",
+   "products": [
+    "239 keyboards in the sharkfin list, brands: ABKO, AIM1Keys, AJAZZMOUSE, ASTROMEDA, ATWO, Acrox, AttackShark, COLORFUL, COMMANDION, DARKFORCE, DEVO, DSPIXEL, Darmoshark, DeadlyInputorDI, EDRA, EPOMAKER, EWEADNV, FREEWOLF, GAMEPOWER, GKX68MAGNUM, HawkGamingHK610S, JINGSU, KB, KEYZELITE, Keydous"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 235, 'unknown': 4}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:5029",
+   "products": [
+    "191 keyboards in the sharkfin list, brands: AIM1Keys, AJAZZMOUSE, ANGRYSHARK, ARDORGAMING, AttackShark, BOYIH60, Blackstorm, COMMANDION, DELUX, EPOMAKER, EWEADNV, EdenJade, EvoFox, Funbey纷贝, GAMEBOOSTER, GAMEPOWER, GT60, GTUNE, GY-01, GamingKeyboard, GenesisMagni, HOWL75KEYBOARD, IDJ, JINGSU, KEYBOARD2"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 182, 'unknown': 9}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:4015",
+   "products": [
+    "181 keyboards in the sharkfin list, brands: AAAMAZE, ABKO, AJAZZ, Adamantiun, Atas, AttackShark, BOYI, BS-Kitty-KB, Bee, ColorReco, DAGK, DARKALIEN, DNS, Darmoshark, EPOMAKER, EvoFox, FEKER, Fire Phoenix, Firstblood, GM560Pro, Gamakay, GamingGenTR, Hawk, KMZKeyboardSoftware, KUSkillKorp"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'unknown': 56, 'yc500': 125}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:5002",
+   "products": [
+    "111 keyboards in the sharkfin list, brands: ABKO, ANTESPORTS, AttackShark, BlueFinger, DAGK, EPOMAKER, EvieStudioController, GeekStar, Hator, JEDEL, JINGSU, KBDIY, KEYBOARD2, KREO, Keydous, LBHAVOC75, LethalHub, MOKURU, MONKA3, Maorbeng, MonsGeek, NOPPOO, NeoESSingularcore, QuikFingers, ROYALAXE"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 110, 'unknown': 1}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:5056",
+   "products": [
+    "74 keyboards in the sharkfin list, brands: ADX, AttackShark, BFRIEND, BladesageQ5, COOLKILLER, ColorReco, DAGK, EPOMAKER, EvieStudioController, G75Keyboard, GAMEPOWER, JOOF, KBDIY, KEYBOARD2, Keydous, KiiBoom, LBHAVOC75, MKB, MOKURU, MageGee, Maorbeng, Vensily, XinMengK65Keyboard, YUNZII, akko"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 74}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "39ab:9016",
+   "products": [
+    "65 keyboards in the sharkfin list, brands: AJAZZMOUSE, AttackShark, EPOMAKER, GAMEPOWER, HOWL75KEYBOARD, JINGSU, KEYZELITE, Keydous, KiiBoom, MICROPACK, MonsGeek, NDIY, OUSAID, QwertyKeys, Rampagefushi, Rampagefushi75, URX(R), WOMIER, XINMENGV5, YUNZII, akete, akko, rongyuan, 咪星人"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 53, 'unknown': 12}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:502d",
+   "products": [
+    "63 keyboards in the sharkfin list, brands: AJAZZMOUSE, Ajazz, AttackShark, E7, EPOMAKER, EWEADNV, Fuego, Gamepro, GamingKeyboard3, KYSONASpaceSeries, LOMZHUBWEB, MEETION, MICROPACK, Mambasnake, MechLands, MonsGeek, PIIFOXDRIVER, ROYALAXE, Skyloong, Syntech, VGNNEON, WINSTAR, XinMengK65Keyboard, ZENITHPROSoftware, akko"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'yc500': 1, 'gen2': 61, 'unknown': 1}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:5025",
+   "products": [
+    "54 keyboards in the sharkfin list, brands: AttackShark, BRONZTURQ, COOLKILLER, DAGK, DARKALIEN, DekayThailand, EPOMAKER, EWEADNV, Gconic, K98Pro, KEYBOARD2, KMZKeyboardSoftware, LTCFn, LuoyiKa, MONSTAR, Maorbeng, NOPPOO, NyfterUG, OUSAID, ObsiCore, SIGNOKB744, YINREN, YUNZII, ZADEZTECHNOLOGY, akko"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 51, 'unknown': 3}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:502f",
+   "products": [
+    "48 keyboards in the sharkfin list, brands: AJAZZMOUSE, AttackShark, DSPIXEL, EPOMAKER, Hator, IDEEZ, Keydous, Mambasnake, MonsGeek, Nyfter, NyfterUG, VGNNEON, XinMengK65Keyboard, akko, gamakay2, ikbc, rongyuan, 蚂蚁电竞"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 46, 'unknown': 2}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:504c",
+   "products": [
+    "44 keyboards in the sharkfin list, brands: AttackShark, EDRAVN, EWEADNV, GANSS Driver G68T, GVSTONE, Keydous, PIIFOXDRIVER, ROYALAXE, VGN, VGNNEON, WBLVD, XinMengK65Keyboard, YUNZII, akko, apexkey, gamakay2, ilovbee, rongyuan, 凯酷, 腹灵"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 44}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "3151:4010",
+   "products": [
+    "38 keyboards in the sharkfin list, brands: AttackShark, DAGK, EPOMAKER, Epomaker, FEKER, Fantech, ITOUCLUB, KOODO, Keydous, MonsGeek, OUSAID, RXSTORM, SPMControls, SayRoseB67, XIBERIA, YUNZII, akko, 叠韵创新, 比乐"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'yc500': 21, 'unknown': 17}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "379a:1806",
+   "products": [
+    "28 keyboards in the sharkfin list, brands: Hator"
+   ],
+   "tell_apart": "Without sending: only \"is ROYUAN\" (vendor page ffff). The model needs the read 8F, which gives a 32 bit model id. Families in the list: {'gen2': 28}.",
+   "danger": "Old (yc500) and new (gen2) firmware share numbers, and their command numbers mean different things.",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  }
+ ],
+ "families": [
+  {
+   "id": "via",
+   "rank": 1,
+   "name": "QMK/VIA raw HID, lighting values",
+   "brands": [
+    "MonsGeek M1 V5",
+    "Keychron",
+    "Epomaker",
+    "Yunzii",
+    "Feker",
+    "YMDK",
+    "many more"
+   ],
+   "chip": "any chip with QMK (STM32, WestBerry 342d, Artery)",
+   "way": "own",
+   "detect": "usage page ff60, usage 61, 32 byte reports; answer to 01 must be protocol >= 000B (000A and older give 07 other value numbers); read 08 03 04 (matrix) or 08 02 04 (rgblight): answer FF = not there",
+   "stored_or_volatile": "volatile: 07 uses the _noeeprom functions; only 09 saves",
+   "control": "one color",
+   "fps": null,
+   "models": "2032 v3 definitions in the-via/keyboards; code search finds the menu qmk_rgb_matrix in about 472, qmk_rgblight in about 527, qmk_backlight_rgblight in about 247 files (search counts, not checked one by one)",
+   "messages": "first read and keep 08 03 01..04; 07 03 02 01 (solid color), 07 03 04 H S, 07 03 01 V; at the end write the kept values back. Channel 02 for rgblight.",
+   "danger": "Never send 05, 06, 09, 0A (EEPROM reset), 0B (bootloader), 0F, 10, 13, 15. Vendor forks of QMK may differ.",
+   "license": "GPL-2.0-or-later (via.c); definitions GPL-3.0",
+   "sources": [
+    "https://github.com/qmk/qmk_firmware/blob/8994cbebf5784968a835ca128e154bf2ea82a5c5/quantum/via.h#L42-L114",
+    "https://github.com/qmk/qmk_firmware/blob/8994cbebf5784968a835ca128e154bf2ea82a5c5/quantum/via.c#L664-L747",
+    "https://github.com/qmk/qmk_firmware/blob/0.18.0/quantum/via.h#L61-L103",
+    "https://github.com/qmk/qmk_firmware/blob/0.19.0/quantum/via.h#L61-L123",
+    "https://github.com/the-via/keyboards/tree/9a9b0e35ebf2987eea28e195108d9c30ca495a32"
+   ],
+   "proof": "read in source; not run",
+   "unknown": "how many vendor keyboards ship with it enabled; a safe update rate; overlaps the open standards field"
+  },
+  {
+   "id": "adalight",
+   "rank": 2,
+   "name": "Adalight, AWA and Skydimo serial strips",
+   "brands": [
+    "self built Arduino/ESP/Pico strips",
+    "HyperSerialESP32/ESP8266/Pico",
+    "Skydimo"
+   ],
+   "chip": "any, over a serial port",
+   "way": "own",
+   "detect": "NONE: the user picks the port, the speed and the number of lights",
+   "stored_or_volatile": "volatile (inferred: a pure pixel stream, no save command)",
+   "control": "each light",
+   "fps": null,
+   "models": "unknown for self built ones; Skydimo table in OpenRGB: 42 models",
+   "messages": "Adalight: 41 64 61, count-1 (2 bytes, high first), hi^lo^55, then RGB. AWA: 41 77 61, same header, RGB, then 3 check bytes f1,f2,fx (f1+=b; f2+=f1; fx+=b^position; all mod 255; fx 41 becomes AA). Skydimo: 41 64 61 00 + 2 byte count (NOT count-1; HyperHDR caps it at 255) + RGB. OpenRGB sends the plain count in its Adalight header too.",
+   "danger": "Never open or probe a serial port that the user did not pick.",
+   "license": "HyperHDR MIT; Adalight LGPL-3.0-or-later in the file header (GitHub shows GPL-3.0)",
+   "sources": [
+    "https://github.com/awawa-dev/HyperHDR/blob/91d42fcd454356cbce7be574d7f1120e11d66841/sources/led-drivers/serial/DriverSerialAdalight.cpp#L87-L125",
+    "https://github.com/awawa-dev/HyperHDR/blob/91d42fcd454356cbce7be574d7f1120e11d66841/sources/led-drivers/serial/DriverSerialAdalight.cpp#L170-L228",
+    "https://github.com/awawa-dev/HyperHDR/blob/91d42fcd454356cbce7be574d7f1120e11d66841/sources/led-drivers/serial/DriverSerialSkydimo.cpp#L26-L40",
+    "https://github.com/adafruit/Adalight/blob/b9d88f8a05e5a3099e9b855cea88b3b29351652c/Arduino/LEDstream/LEDstream.pde#L60-L194",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LEDStripController/LEDStripController.cpp#L260-314",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SkydimoSerialController/SkydimoSerialController.cpp#L35-79"
+   ],
+   "proof": "read in source; not run",
+   "unknown": "rate per speed"
+  },
+  {
+   "id": "nollie",
+   "rank": 3,
+   "name": "Nollie / PrismRGB ARGB hubs",
+   "brands": [
+    "Nollie",
+    "PrismRGB"
+   ],
+   "chip": "own firmware",
+   "way": "own",
+   "detect": "exact numbers 16d2:1f01/1f11/1616/1617/1618, 3061:4714/4716, 16d5:1f01/1f11/4714/4716, 16d5:2a01/2a08/2c08 (interface 2), 16d5:2a16/2a32 (interface 0); Prism S 16d0:1294 and Prism Mini 16d0:1407 (interface 2) use other frames",
+   "stored_or_volatile": "volatile (inferred: no save command in the frame path); FE 01/02 set the hardware effect and may be stored",
+   "control": "each light",
+   "fps": null,
+   "models": "16 HID numbers in OpenRGB, 6 more as serial port (3a59), 3 in the PrismRGB plug-ins (one is shared)",
+   "messages": "65 byte output report: 00, part + output*6 (8 outputs), 21 x GRB; after all parts 00 FF shows the frame. FC 01 = version, FC 03 = number of lights per output (reads). 1 output: step 30; 28/12: step 2; 16/32 outputs: 1025 byte form.",
+   "danger": "Too many lights at full white can overload the power supply line: set the number per output, limit brightness (inferred). Do not send FE 01 / FE 02.",
+   "license": "OpenRGB GPL-2.0-or-later; PrismRGB plug-ins: NO license, read only",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NollieController/NollieController.cpp#L110-248",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NollieController/NollieControllerDetect.cpp#L80-115",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NollieController/NollieDevices.h#L19-46",
+    "https://github.com/PrismRGB/PrismRGB-Plugins/blob/264830786b70db29bb8a0ef1135d5f9649ef8f45/Prism_8/Prism%208.js#L78-L225"
+   ],
+   "proof": "read in two independent sources for the 8 output form; not run",
+   "unknown": "whether the light counts sent with FE 03 are stored; the rate"
+  },
+  {
+   "id": "sinowealth-010c",
+   "rank": 4,
+   "name": "Sinowealth 010C live frames",
+   "brands": [
+    "AULA F75, F87 Pro, F99",
+    "LEOBOG Hi75C Pro",
+    "Redragon K686",
+    "Kreo Swarm"
+   ],
+   "chip": "Sinowealth, 8051 core (keylux)",
+   "way": "own",
+   "detect": "258a:010c, interface 1, ff00/1, report 06 = 519 data bytes; then model id from 06 82 must be in the list",
+   "stored_or_volatile": "volatile: must be repeated about every second, else the saved effect comes back",
+   "control": "each light",
+   "fps": 21,
+   "models": "7 model ids in OpenRGB, at least 3 pending",
+   "messages": "SET_FEATURE 520 bytes: 06 08 00 00 01 00 7A 01, then RGB at 8 + 3*(row + 6*column). At least 46.5 ms between frames, do not repeat an unchanged frame faster than once a second.",
+   "danger": "More than 21.5 frames/s loses or doubles key presses, then stops typing until replugged. Never 04 (config) or 06 (stored colors) and never a sweep. Never over the receiver 3554:fa09.",
+   "license": "OpenRGB GPL-2.0-or-later; keylux Apache-2.0 or MIT, author allows any use of the notes",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthKeyboard10cController/SinowealthKeyboard10cController.cpp#L63-84",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthKeyboard10cController/SinowealthKeyboard10cDevices.cpp#L298-320",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthControllerDetect.cpp#L415-443",
+    "https://github.com/SibteProf/keylux/blob/f2411f9591dac8ba8856f522e62914a69b053963/docs/PROTOCOL.md",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5981"
+   ],
+   "proof": "two independent projects on real keyboards; not run by us",
+   "unknown": "whether colors show when the keyboard is in its solid mode (keylux says a config write is needed there; then show nothing instead); key maps of unknown ids"
+  },
+  {
+   "id": "evision-v2",
+   "rank": 5,
+   "name": "EVision V2 live frames",
+   "brands": [
+    "Ajazz AK820",
+    "Marvo KG980A",
+    "Koorui MK104",
+    "BYGG CSB-ICL01",
+    "Hive Rainy 75",
+    "KeebMonkey WK870",
+    "Endorfy Omnis"
+   ],
+   "chip": "EVision VS11K28A",
+   "way": "own",
+   "detect": "320f:5041/5055/50f6/505b and 3299:0012, interface 1, ff1c usage 92, report 04; then read 03 must answer AA 55",
+   "stored_or_volatile": "volatile: 12 is live and times out back to the stored effect",
+   "control": "each light",
+   "fps": 80,
+   "models": "5 numbers, 9 named products",
+   "messages": "64 byte output report: 04, sum of bytes 3..63 (2 bytes, low first), command, length, offset (low first), 0, up to 56 data. Allowed: 03 capabilities, 07 read key map (128 x 3), 12 frame (384 bytes RGB, light = column*8 + row), 13 end. Repeat within 150 ms.",
+   "danger": "Never 04, 08, 09, 15, 17, 1C, AA (macro and firmware ways), nor 06 and 0B (stored). Brightness 5 switched the AK820 off.",
+   "license": "evision-rgb (HaritMT25) MIT; OpenRGB GPL-2.0-or-later; F0xyC1pher/evision-rgb GPL-3.0",
+   "sources": [
+    "https://github.com/HaritMT25/evision-rgb/blob/beb1e062c5e178f121d04a8c06c916818db195b8/docs/PROTOCOL.md#L3-L60",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVisionKeyboardController/EVisionV2KeyboardController/EVisionV2KeyboardController.cpp#L151-260",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVisionKeyboardController/EVisionV2KeyboardController/EVisionV2KeyboardController.cpp#L406-445"
+   ],
+   "proof": "the MIT notes were checked on one real AK820; not run by us",
+   "unknown": "80 frames/s was measured on one keyboard; whether 12 behaves the same on 5041, 5055, 50f6 and Omnis; what 03 does on V1 keyboards (so only the 5 numbers)"
+  },
+  {
+   "id": "ite-829x",
+   "rank": 6,
+   "name": "ITE 8291 / 829x laptop keyboards",
+   "brands": [
+    "Clevo",
+    "Tongfang/Uniwill",
+    "TUXEDO",
+    "XMG",
+    "Avell"
+   ],
+   "chip": "ITE 8291, 829x",
+   "way": "own (Linux: first use the kernel driver under /sys/class/leds when it is there)",
+   "detect": "048d:6004/6006/600b/ce00 with bcdDevice 0003 (600b: ff03/1); 048d:8910 (ff89/cc)",
+   "stored_or_volatile": "volatile as long as the save byte is 0 (8291) / CC 20 is not sent (8910)",
+   "control": "each light",
+   "fps": null,
+   "models": "5 numbers here; the number of laptops is not known",
+   "messages": "8291: feature 08 02 33 00 brightness(0..50) 00 00 00 (last byte = save, keep 0); per row 0..5: feature 16 00 row, then 65 byte output: 00, 21 B, 21 G, 21 R (+1 fill). 8910: feature CC 01 (row<<5|column) r g b.",
+   "danger": "ce00 with bcdDevice 0002 is a 4 zone keyboard: other frame. Two programs at once (kernel driver) fight.",
+   "license": "ite8291r3-ctl GPL-2.0-only; tuxedo-drivers GPL-2.0-or-later; OpenRGB GPL-2.0-or-later",
+   "sources": [
+    "https://github.com/pobrn/ite8291r3-ctl/blob/4b43277ce0806c11baf1ab601c3e7734ffb2fedf/ite8291r3_ctl/ite8291r3.py#L8-L27",
+    "https://github.com/pobrn/ite8291r3-ctl/blob/4b43277ce0806c11baf1ab601c3e7734ffb2fedf/ite8291r3_ctl/ite8291r3.py#L145-L296",
+    "https://github.com/tuxedocomputers/tuxedo-drivers/blob/be20bb8a180ce265f0bf189e9f6e1046bdf908fb/src/ite_8291/ite_8291.c#L20-L80",
+    "https://github.com/tuxedocomputers/tuxedo-drivers/blob/be20bb8a180ce265f0bf189e9f6e1046bdf908fb/src/ite_8291/ite_8291.c#L745-L773",
+    "https://github.com/tuxedocomputers/tuxedo-drivers/blob/be20bb8a180ce265f0bf189e9f6e1046bdf908fb/src/ite_829x/ite_829x.c#L378",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ClevoKeyboardController/ClevoKeyboardController.cpp#L185-195"
+   ],
+   "proof": "three independent sources agree on the 8291 frame; not run",
+   "unknown": "rate; where each key sits (DMI table in tuxedo-drivers)"
+  },
+  {
+   "id": "robobloq",
+   "rank": null,
+   "name": "Robobloq / QuikLight monitor strips",
+   "brands": [
+    "Robobloq",
+    "SyncLight",
+    "QuikLight clones"
+   ],
+   "chip": "CH5xx (vendor 1a86, inferred)",
+   "way": "openrgb; own as the 7th",
+   "detect": "1a86:fe07, ff00/1; read 82 gives number of lights and size",
+   "stored_or_volatile": "sync frame 80 is live (inferred); 86/85/87 unknown",
+   "control": "each light",
+   "fps": 50,
+   "models": "1 number, number of products unknown",
+   "messages": "53 43 lenHi lenLo id 80, 5 byte ranges (first r g b last), sum; in 64 byte parts",
+   "danger": "low",
+   "license": "SyncRGB MIT; bloqlight GPL-3.0; OpenRGB GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RobobloqLightStripController/RobobloqLightStripController.cpp",
+    "https://github.com/Tonic-Jin/SyncRGB/blob/857226f9925905f1c83653e375b9e1f444edd41d/src/device/protocol.rs#L1-L117"
+   ],
+   "proof": "read in two sources; 50 is the capture rate that SyncRGB uses, not a limit of the strip",
+   "unknown": "whether anything is stored"
+  },
+  {
+   "id": "ajazz-1a2c",
+   "rank": null,
+   "name": "Ajazz AK820 Max Plus",
+   "brands": [
+    "Ajazz"
+   ],
+   "chip": "unknown (1a2c)",
+   "way": "later",
+   "detect": "1a2c:a036, ff02/2",
+   "stored_or_volatile": "F0..F5 live, F6..FB stored",
+   "control": "each light",
+   "fps": 20,
+   "models": "1",
+   "messages": "",
+   "danger": "08 = factory reset; dongle 8fff is another way",
+   "license": "openajazz MIT",
+   "sources": [
+    "https://github.com/shrey715/openajazz/blob/88149acadc3d6ed2c3aa59549f282ff4e2f715fd/PROTOCOL.md"
+   ],
+   "proof": "project says checked on hardware",
+   "unknown": "other 1a2c keyboards"
+  },
+  {
+   "id": "royuan",
+   "rank": null,
+   "name": "ROYUAN / Rongyuan",
+   "brands": [
+    "Akko",
+    "MonsGeek",
+    "Attack Shark",
+    "Epomaker",
+    "Yunzii",
+    "Hator",
+    "Ajazz",
+    "VGN",
+    "about 240 names"
+   ],
+   "chip": "ROYUAN yc500 / gen2",
+   "way": "later, only when the user asks: one color, rarely",
+   "detect": "vendor page ffff; model id by reading 8F",
+   "stored_or_volatile": "STORED: the keyboard keeps its lighting in flash",
+   "control": "one color",
+   "fps": null,
+   "models": "1529 entries in sharkfin (the README says 1511), 103 numbers",
+   "messages": "07 mode speed brightness flags R G B check (sharkfin); one write per change of look, never per frame",
+   "danger": "AC erases the flash chip and looks like a read; 7F/30 with 55 AA 55 AA start the bootloader; many picture uploads stop the keyboard until it is replugged. yc500 and gen2 command numbers collide.",
+   "license": "sharkfin GPL-3.0-or-later; OpenRGB GPL-2.0-or-later",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md",
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoyuanKeyboardController/RoyuanKeyboardController.cpp"
+   ],
+   "proof": "read in two sources",
+   "unknown": "a live mode for each key: none documented; 0E SET_DIRECT_COLOR (one color) is used by OpenRGB for one model only"
+  },
+  {
+   "id": "evision-v1",
+   "rank": null,
+   "name": "EVision V1 / Sonix effects",
+   "brands": [
+    "GMMK",
+    "Redragon",
+    "Womier",
+    "many"
+   ],
+   "chip": "EVision / Sonix SN32",
+   "way": "openrgb",
+   "detect": "0c45 and 320f list, interface 1, ff1c",
+   "stored_or_volatile": "stored",
+   "control": "effects only",
+   "fps": null,
+   "models": "14 numbers in OpenRGB",
+   "messages": "",
+   "danger": "320f:505b in this list speaks V2",
+   "license": "GPL-2.0-or-later; rgb_keyboard GPL-3.0",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVisionKeyboardController/EVisionKeyboardController/EVisionKeyboardControllerDetect.cpp"
+   ],
+   "proof": "read",
+   "unknown": "products behind each number"
+  },
+  {
+   "id": "royal-kludge",
+   "rank": null,
+   "name": "Royal Kludge",
+   "brands": [
+    "Royal Kludge"
+   ],
+   "chip": "Sinowealth, some Sonix",
+   "way": "never on its own",
+   "detect": "PID list only",
+   "stored_or_volatile": "stored at once",
+   "control": "each light",
+   "fps": null,
+   "models": "about 89 numbers in rangoli, 4 marked as checked",
+   "messages": "",
+   "danger": "write only: nothing can be read back; shares 258a:0049",
+   "license": "rangoli GPL-3.0, kludgeknight GPL-3.0",
+   "sources": [
+    "https://github.com/rnayabed/rangoli/blob/503cdc3b5c630d56b14d7f18533f57e39583a7db/keyboards-list.md",
+    "https://github.com/vinc3m1/kludgeknight/blob/443243ef73280a853962b88b88fee779ec579c8d/docs/lighting-protocol.md"
+   ],
+   "proof": "read",
+   "unknown": "a live mode"
+  },
+  {
+   "id": "holtek-redragon-mice",
+   "rank": null,
+   "name": "Holtek / Areson mice",
+   "brands": [
+    "Redragon",
+    "UtechSmart",
+    "ZET"
+   ],
+   "chip": "Holtek 04d9, Areson 25a7",
+   "way": "never on its own",
+   "detect": "PID",
+   "stored_or_volatile": "stored",
+   "control": "effects only",
+   "fps": null,
+   "models": "about 30 rows in mouse_m908, 2 of them complete",
+   "messages": "",
+   "danger": "README warning: can make the mouse unusable",
+   "license": "GPL-3.0",
+   "sources": [
+    "https://github.com/dokutan/mouse_m908/blob/fd603a8408b09b51d1f9a3395a8115caa6a317a8/README.md#L45-L101"
+   ],
+   "proof": "read",
+   "unknown": "-"
+  },
+  {
+   "id": "lian-li",
+   "rank": null,
+   "name": "Lian Li Uni Hub and wireless",
+   "brands": [
+    "Lian Li"
+   ],
+   "chip": "own",
+   "way": "openrgb",
+   "detect": "0cf2:a100 to a105, a200; 0416:7371/7373",
+   "stored_or_volatile": "not checked",
+   "control": "each light",
+   "fps": null,
+   "models": "about 25 rows in lian-li-linux",
+   "messages": "",
+   "danger": "also drives fans and pumps: a wrong message can touch cooling (inferred)",
+   "license": "lian-li-linux MIT",
+   "sources": [
+    "https://github.com/sgtaziz/lian-li-linux/blob/2765632b26c5422f568d67e91c504dfbb4a629da/README.md#L68-L118"
+   ],
+   "proof": "list read, protocol not read",
+   "unknown": "stored or not"
+  }
+ ],
+ "projects": [
+  {
+   "name": "OpenRGB",
+   "url": "https://gitlab.com/CalcProgrammer1/OpenRGB",
+   "license": "GPL-2.0-or-later (file headers)",
+   "last_activity": "2026-12-22",
+   "models": "largest list",
+   "note": "rules against AI written contributions are mentioned in #5951 and #6193"
+  },
+  {
+   "name": "sharkfin",
+   "url": "https://github.com/dniminenn/sharkfin",
+   "license": "GPL-3.0-or-later",
+   "last_activity": "2026-12-14",
+   "models": "1511 claimed, 1529 records counted",
+   "note": "best list for ROYUAN"
+  },
+  {
+   "name": "the-via/keyboards",
+   "url": "https://github.com/the-via/keyboards",
+   "license": "GPL-3.0",
+   "last_activity": "2026-12-14",
+   "models": "2032 v3 definitions",
+   "note": ""
+  },
+  {
+   "name": "qmk_firmware",
+   "url": "https://github.com/qmk/qmk_firmware",
+   "license": "GPL-2.0-or-later (via.c)",
+   "last_activity": "2026-12-21",
+   "models": "-",
+   "note": ""
+  },
+  {
+   "name": "SRGBmods/qmk-plugins",
+   "url": "https://github.com/SRGBmods/qmk-plugins",
+   "license": "GPL-2.0",
+   "last_activity": "2026-12-07",
+   "models": "about 200 files",
+   "note": "live lights, but only with a special firmware: not usable as is"
+  },
+  {
+   "name": "evision-rgb (HaritMT25)",
+   "url": "https://github.com/HaritMT25/evision-rgb",
+   "license": "MIT",
+   "last_activity": "2026-10-18",
+   "models": "1 tested",
+   "note": ""
+  },
+  {
+   "name": "evision-rgb (F0xyC1pher)",
+   "url": "https://github.com/F0xyC1pher/evision-rgb",
+   "license": "GPL-3.0",
+   "last_activity": "not noted",
+   "models": "320f:5055",
+   "note": ""
+  },
+  {
+   "name": "keylux",
+   "url": "https://github.com/SibteProf/keylux",
+   "license": "Apache-2.0 or MIT (both files)",
+   "last_activity": "2026-12-05",
+   "models": "1",
+   "note": ""
+  },
+  {
+   "name": "rangoli",
+   "url": "https://github.com/rnayabed/rangoli",
+   "license": "GPL-3.0",
+   "last_activity": "2024-07-31",
+   "models": "about 89",
+   "note": ""
+  },
+  {
+   "name": "kludgeknight",
+   "url": "https://github.com/vinc3m1/kludgeknight",
+   "license": "GPL-3.0",
+   "last_activity": "2026-11-30",
+   "models": "RK list per PID",
+   "note": ""
+  },
+  {
+   "name": "rgb_keyboard",
+   "url": "https://github.com/dokutan/rgb_keyboard",
+   "license": "GPL-3.0",
+   "last_activity": "2024-02-08",
+   "models": "not counted",
+   "note": ""
+  },
+  {
+   "name": "mouse_m908",
+   "url": "https://github.com/dokutan/mouse_m908",
+   "license": "GPL-3.0",
+   "last_activity": "2026-12-17",
+   "models": "about 30 rows",
+   "note": ""
+  },
+  {
+   "name": "m601",
+   "url": "https://github.com/so1der/m601",
+   "license": "GPL-3.0",
+   "last_activity": "2025-11-11",
+   "models": "1",
+   "note": ""
+  },
+  {
+   "name": "libratbag",
+   "url": "https://github.com/libratbag/libratbag",
+   "license": "MIT",
+   "last_activity": "2026-12-07",
+   "models": "not counted",
+   "note": ""
+  },
+  {
+   "name": "rivalcfg",
+   "url": "https://github.com/flozz/rivalcfg",
+   "license": "WTFPL",
+   "last_activity": "2026-11-16",
+   "models": "SteelSeries only: main brands field",
+   "note": ""
+  },
+  {
+   "name": "SonixQMK",
+   "url": "https://github.com/SonixQMK/qmk_firmware",
+   "license": "GPL-2.0",
+   "last_activity": "2026-11-04",
+   "models": "-",
+   "note": "needs a firmware change: not a feature for us"
+  },
+  {
+   "name": "ite8291r3-ctl",
+   "url": "https://github.com/pobrn/ite8291r3-ctl",
+   "license": "GPL-2.0-only",
+   "last_activity": "2026-05-21",
+   "models": "4 numbers",
+   "note": ""
+  },
+  {
+   "name": "hid-ite8291r3",
+   "url": "https://github.com/pobrn/hid-ite8291r3",
+   "license": "GPL-2.0",
+   "last_activity": "not noted",
+   "models": "-",
+   "note": ""
+  },
+  {
+   "name": "tuxedo-drivers",
+   "url": "https://github.com/tuxedocomputers/tuxedo-drivers",
+   "license": "GPL-2.0-or-later",
+   "last_activity": "2026-12-21",
+   "models": "9 ITE numbers",
+   "note": ""
+  },
+  {
+   "name": "HyperHDR",
+   "url": "https://github.com/awawa-dev/HyperHDR",
+   "license": "MIT",
+   "last_activity": "2026-12-20",
+   "models": "-",
+   "note": "cleanest source for Adalight, AWA, Skydimo"
+  },
+  {
+   "name": "hyperion.ng",
+   "url": "https://github.com/hyperion-project/hyperion.ng",
+   "license": "MIT",
+   "last_activity": "2026-12-24",
+   "models": "-",
+   "note": ""
+  },
+  {
+   "name": "Adalight",
+   "url": "https://github.com/adafruit/Adalight",
+   "license": "LGPL-3.0-or-later in LEDstream.pde, GitHub shows GPL-3.0",
+   "last_activity": "2017-08-20",
+   "models": "-",
+   "note": ""
+  },
+  {
+   "name": "PrismRGB-Plugins",
+   "url": "https://github.com/PrismRGB/PrismRGB-Plugins",
+   "license": "NONE: do not copy",
+   "last_activity": "not noted",
+   "models": "3",
+   "note": ""
+  },
+  {
+   "name": "lian-li-linux",
+   "url": "https://github.com/sgtaziz/lian-li-linux",
+   "license": "MIT",
+   "last_activity": "2026-12-18",
+   "models": "about 25",
+   "note": ""
+  },
+  {
+   "name": "OpenSkydimo",
+   "url": "https://github.com/chanuka-williams/OpenSkydimo",
+   "license": "MIT",
+   "last_activity": "not noted",
+   "models": "-",
+   "note": ""
+  },
+  {
+   "name": "SyncRGB",
+   "url": "https://github.com/Tonic-Jin/SyncRGB",
+   "license": "MIT",
+   "last_activity": "2026-10-16",
+   "models": "1",
+   "note": ""
+  },
+  {
+   "name": "bloqlight",
+   "url": "https://github.com/byddha/bloqlight",
+   "license": "GPL-3.0",
+   "last_activity": "not noted",
+   "models": "1",
+   "note": ""
+  },
+  {
+   "name": "openajazz",
+   "url": "https://github.com/shrey715/openajazz",
+   "license": "MIT",
+   "last_activity": "2026-11-11",
+   "models": "1",
+   "note": ""
+  },
+  {
+   "name": "ajazz-keyboard-software-linux",
+   "url": "https://github.com/TaxMachine/ajazz-keyboard-software-linux",
+   "license": "NONE: do not copy",
+   "last_activity": "2025-02-28",
+   "models": "1 (AK820 Pro)",
+   "note": ""
+  }
+ ],
+ "never": [
+  {
+   "id": "258a:0049 and 258a:0016",
+   "why": "over 30 products, no known way to tell them apart, bricked keyboards",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5951",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2679"
+   ]
+  },
+  {
+   "id": "Sinowealth mice (258a:1007 and family)",
+   "why": "lights live inside the stored settings block that also holds the sensor type",
+   "sources": [
+    "https://github.com/libratbag/libratbag/issues/1296",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6174",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3745",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3702"
+   ]
+  },
+  {
+   "id": "2.4 GHz receivers (3554:fa09 and others)",
+   "why": "unknown device behind it; config write stopped a keyboard typing",
+   "sources": [
+    "https://github.com/SibteProf/keylux/blob/f2411f9591dac8ba8856f522e62914a69b053963/docs/PROTOCOL.md#L226-L269"
+   ]
+  },
+  {
+   "id": "Royal Kludge",
+   "why": "write only, stored at once, shares 258a:0049",
+   "sources": [
+    "https://github.com/rnayabed/rangoli/blob/503cdc3b5c630d56b14d7f18533f57e39583a7db/keyboards-list.md",
+    "https://github.com/vinc3m1/kludgeknight/blob/443243ef73280a853962b88b88fee779ec579c8d/docs/lighting-protocol.md"
+   ]
+  },
+  {
+   "id": "Holtek/Areson mice without a model known byte for byte",
+   "why": "stored; the project itself warns",
+   "sources": [
+    "https://github.com/dokutan/mouse_m908/blob/fd603a8408b09b51d1f9a3395a8115caa6a317a8/README.md#L45-L101"
+   ]
+  },
+  {
+   "id": "ROYUAN per frame, or any command sweep",
+   "why": "flash wear; AC erases the flash chip",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/docs/PROTOCOL.md"
+   ]
+  },
+  {
+   "id": "unknown serial ports (1a86:7523, 2e3c:5740, 0483:*)",
+   "why": "may be a printer or machine; user picks the port",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SkydimoSerialController/SkydimoSerialController.cpp#L35-79"
+   ]
+  },
+  {
+   "id": "05ac:024f by number alone",
+   "why": "may be an Apple keyboard",
+   "sources": [
+    "https://github.com/dniminenn/sharkfin/blob/5402ec28bce88e0654df9b8ce8e58d5f98764149/app/src-tauri/data/devices.json"
+   ]
+  },
+  {
+   "id": "Zalman Z Sync",
+   "why": "disabled in OpenRGB while bricking was looked into",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/740"
+   ]
+  },
+  {
+   "id": "bootloader, erase, reset and firmware commands of every family",
+   "why": "VIA 0A/0B, EVision 1C/AA, ROYUAN AC/7F, Sinowealth 75",
+   "sources": [
+    "https://github.com/qmk/qmk_firmware/blob/8994cbebf5784968a835ca128e154bf2ea82a5c5/quantum/via.h#L54-L77",
+    "https://github.com/HaritMT25/evision-rgb/blob/beb1e062c5e178f121d04a8c06c916818db195b8/docs/PROTOCOL.md#L38",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6174"
+   ]
+  }
+ ]
+}

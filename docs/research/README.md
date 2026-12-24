@@ -1,0 +1,28 @@
+# Which lights exist, and how to reach them
+
+Read on 25 December 2026 from the source code and documents of other projects. Nothing here was tried on a device by this
+project; what is inferred is marked so in the files. Each entry has its sources, with commit and lines where possible.
+
+| File | Holds |
+|---|---|
+| `usb-brands.json` | standards that a device declares by itself, 27 families of the main brands, 19 projects with their licenses |
+| `usb-whitelabel.json` | 28 USB numbers that many products share, 13 families of Chinese and no-brand devices, 10 that must never get anything |
+| `network.json` | 26 families of network and Bluetooth lights, 30 projects |
+
+## What follows from it
+
+- **A driver of our own** where the protocol is documented, a color is not stored, and many devices speak it. They are in
+  `v4/devices/products/families/`.
+- **Through another program** where one covers a brand well: OpenRGB, OpenRazer, Home Assistant.
+- **Only a name, and no command**, where products can't be told apart or have been damaged: see `never` and `shared_numbers`.
+
+## Results against our first expectation
+
+- HID LampArray is an open standard, but few products are proven to have it.
+- Most cheap keyboards and mice store every change in a memory that wears out, so they can't follow an effect.
+- The largest groups of no-brand devices can't be told apart by their USB number. Wrong commands have broken keyboards:
+  OpenRGB issues 2679 and 5951.
+- Tuya and TP-Link lights need an account or a key from a cloud, so they stay with Home Assistant.
+
+A family is built only after its messages were read again in the source, and its simulated device is described by someone who
+has not seen the driver. What failed on the way stands in the commit messages and in `docs/HARDWARE.md`.

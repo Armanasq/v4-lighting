@@ -88,9 +88,9 @@ class SetupError(Exception):
     pass
 
 
-def light_nodes():
-    """Find the /dev nodes that carry lighting: {name in LIGHTS: path}, only for connected devices."""
-    found = {}
+def interfaces():
+    """[(vendor:product, number of the interface, release like "0003" or "", /dev node)] of all HID interfaces that are connected."""
+    found = []
     for entry in sorted(HIDRAW.glob("hidraw*")):
         try:
             text = (entry / "device/uevent").read_text()
@@ -98,9 +98,24 @@ def light_nodes():
             continue  # unplugged just now
         identity = re.search(r"HID_ID=\w+:0000(\w{4}):0000(\w{4})", text)
         place = re.search(r"HID_PHYS=.*/input(\d+)$", text, re.M)
-        name = identity and place and LIGHTS.get((identity[1].lower(), identity[2].lower(), place[1]))
+        if not identity or not place:
+            continue
+        try:
+            release = ((entry / "device").resolve().parents[1] / "bcdDevice").read_text().strip().lower()
+        except OSError:
+            release = ""
+        found.append((f"{identity[1]}:{identity[2]}".lower(), int(place[1]), release,
+                      HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name))
+    return found
+
+
+def light_nodes():
+    """The /dev nodes that carry lighting: {name in LIGHTS: path}, only for connected devices."""
+    found = {}
+    for number, interface, _, node in interfaces():
+        name = LIGHTS.get((*number.split(":"), f"{interface:x}"))
         if name:
-            found.setdefault(name, HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name)
+            found.setdefault(name, node)
     return found
 
 
@@ -137,7 +152,9 @@ def lamp_arrays():
 @functools.lru_cache(maxsize=None)
 def _driver_path(name):
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
-    digest = hashlib.sha256((PACKAGE / f"native/{name}.c").read_bytes()).hexdigest()[:12]
+    source = (PACKAGE / f"native/{name}.c").read_bytes()
+    shared = (PACKAGE / "native/hid_light.h").read_bytes() if b"hid_light.h" in source else b""
+    digest = hashlib.sha256(source + shared).hexdigest()[:12]
     return cache / f"{name}-{platform.machine()}-{digest}.so"
 
 

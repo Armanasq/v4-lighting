@@ -1,0 +1,15 @@
+{
+ "name": "Razer, straight to the device",
+ "driver": "backends.razer",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "danger": "",
+ "sources": [
+  "https://github.com/openrazer/openrazer"
+ ],
+ "note": ""
+}

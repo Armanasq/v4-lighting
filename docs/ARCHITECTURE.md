@@ -10,7 +10,7 @@ v4/
   core/              settings, colors, key and desk geometry, messages between processes
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
-                     catalog.py: names whatever is plugged in and says how its lights can be controlled
+                     products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. openrgb.py: other brands, through OpenRGB
@@ -38,6 +38,7 @@ tests/
   following_check.py    all lights keep to the rainbow that the mouse runs by itself, over an hour and after a restart
   lamparray_check.py LampArray, against Microsoft's own example of such a device
   openrgb_check.py   getting, starting and stopping the real OpenRGB, where it can't reach any device
+  families_check.py  every driver on native/hid_light.h, against simulated devices that families/ describes from the sources
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
@@ -73,9 +74,10 @@ proves nothing but consistency, so it counts as the last. In the same way `map` 
 
 ## The catalog
 
-`devices/catalog.json` says which USB devices OpenRGB and OpenRazer list: ids, names, kinds. It is written by
-`tests/support/make_catalog.py` from their sources; run that again when they have a new version, then `catalog_check.py`.
-What this app knows itself is the table `OWN` in `catalog.py`. A new driver changes one line there.
+`devices/products/` is the list of all lights: families (how a device talks, and which driver does), makers with their
+products, and what OpenRGB and OpenRazer list. Its README says how to add one. `catalog.py` matches what is plugged in against it.
+`others.json` is written by `tests/support/make_catalog.py` from the sources of both projects; run that again when they
+have a new version, then `catalog_check.py`.
 
 ## Safety of devices
 

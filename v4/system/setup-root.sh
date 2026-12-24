@@ -30,6 +30,10 @@ LIGHTS='
 1532 0c02 00 pad              Razer Goliathus Extended Chroma
 1038 113a 00 laptop-keyboard  SteelSeries KLC in MSI laptops
 1038 1146 00 laptop-bar       SteelSeries ALC in MSI laptops
+048d 6004 01 ite-6004         ITE 8291, the keys of Clevo, Tongfang and other laptops
+048d 6006 01 ite-6006         ITE 8291
+048d 600b 01 ite-600b         ITE 8291
+048d ce00 01 ite-ce00         ITE 8291
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }

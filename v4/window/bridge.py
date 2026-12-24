@@ -86,7 +86,7 @@ class Bridge(QObject):
         self.standing, self.where, self.inside, self.lifted = None, {}, {}, {}  # see regions_lights()
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
         self.opened, self.note, self.working, self.closing = None, "", None, False
-        self.colors = np.zeros((ROWS, 1, 3), np.float32)
+        self.colors, self.fresh = np.zeros((ROWS, 1, 3), np.float32), set()  # and its rows that may have changed since they were drawn
         self.rows, self.previews, self.seen = {}, {}, {}  # {what: (row, times in view)}, {what: (source, Preview)}, {what: when it was last drawn}
         self.start = time.monotonic()
         if self.store.problems:
@@ -145,6 +145,7 @@ class Bridge(QObject):
 
     def _draw(self, now):
         self.colors[0] = 0
+        self.fresh.add(0)
         sent = (self.frame or {}).get("colors", {})
         for id, device in self.devices.items():
             if id in sent and id in self.first:
@@ -157,18 +158,21 @@ class Bridge(QObject):
                 preview, row, self.seen[what] = self._preview(what), self.rows[what][0], self.count
                 if preview:
                     self.colors[row, preview.order] = preview.draw(now - self.start)
+                    self.fresh.add(row)
                 if time.perf_counter() - begin > PREVIEWS:
                     break
-        drawn = np.clip(self.colors, 0, 1) * 255 + .5
-        drawn = drawn.astype(np.uint8)
-        if self.drawn is not None and np.array_equal(drawn, self.drawn):
+        if self.drawn is None:
+            self.drawn, self.fresh = np.zeros(self.colors.shape, np.uint8), set(range(ROWS))
+        rows, self.fresh = sorted(self.fresh), set()  # only these: all of them would cost most of the time that a picture may take
+        drawn = (np.clip(self.colors[rows], 0, 1) * 255 + .5).astype(np.uint8)
+        if np.array_equal(drawn, self.drawn[rows]) and len(rows) < ROWS:
             return  # nothing moves, so nothing is drawn: a new picture costs the graphics card the whole window
-        self.drawn = drawn
+        self.drawn[rows] = drawn
         for number, id in enumerate(self.devices):
             at = self.first[id]
             own = self.colors[0, at:at + len(self.devices[id].leds)].copy()
             self.pictures.images[f"glow{number}"] = lambda glow=self.glows[id], own=own: keycaps.image((glow.picture(own) * 255 + .5).astype(np.uint8))
-        self.pictures.images["colors"] = keycaps.image(drawn)
+        self.pictures.images["colors"] = keycaps.image(self.drawn)
         self.framed.emit()
 
     # Devices
@@ -925,6 +929,7 @@ class Bridge(QObject):
                 return ROWS - 1
         if not times:
             self.colors[row] = 0
+            self.fresh.add(row)
         self.rows[what] = row, times + 1
         return row
 

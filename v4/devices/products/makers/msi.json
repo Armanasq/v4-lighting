@@ -1,0 +1,36 @@
+{
+ "maker": "MSI",
+ "products": [
+  {
+   "id": "1038:113a",
+   "name": "MSI Titan GT77HX keyboard",
+   "kind": "keyboard",
+   "family": "steelseries-laptop",
+   "proof": "tested",
+   "when": {
+    "board": "MS-17Q2"
+   }
+  },
+  {
+   "id": "1038:1146",
+   "name": "MSI Titan GT77HX rear lights",
+   "kind": "strip",
+   "family": "steelseries-laptop",
+   "proof": "written",
+   "when": {
+    "board": "MS-17Q2"
+   }
+  },
+  {
+   "id": "04d9:a31c",
+   "name": "MSI M99 Pro",
+   "kind": "mouse",
+   "family": "holtek-mouse",
+   "proof": "tested",
+   "when": {
+    "release": "0306"
+   },
+   "lights": "one color for the whole mouse, or an effect of its own"
+  }
+ ]
+}

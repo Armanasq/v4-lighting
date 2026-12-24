@@ -1,0 +1,18 @@
+{
+ "name": "Mice with a Holtek chip",
+ "driver": "backends.msi_mouse",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": true,
+ "danger": "04d9 is the number of the chip's maker, so other mice can have the same one. Each change is stored in a memory that wears out.",
+ "needs": [
+  "release"
+ ],
+ "sources": [
+  "docs/MSI_M99_CAPTURE.md"
+ ],
+ "note": ""
+}

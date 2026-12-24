@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Checks the catalog of lighting devices: v4/devices/catalog.py and the file that support/make_catalog.py writes.
+"""Checks the catalog of lighting devices: v4/devices/catalog.py, the lists in v4/devices/products, and the one of them that
+support/make_catalog.py writes.
 
     OPENRGB_SRC=... OPENRAZER_SRC=... /usr/bin/python3 tests/catalog_check.py
 
@@ -19,7 +20,12 @@ Pass criteria, written before the first run:
  made up    unlisted device: named by itself, not a lighting device. Nameless one: "unknown", not a guess. 04d9:a09f is
             not the M99 Pro. The keyboard in another MSI laptop has no own driver. A chip that many products share is not
             called a lamp. Two of one model are both there
- drivers    catalog.OWN has a driver for exactly the devices that backends/razer.py, steelseries.py and msi_mouse.py take
+ lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once
+ another    a mouse with the number of the M99 Pro but another release, or none, has no driver and is not called that. With two
+            products of one number, each is found by its own facts, and none if both fit
+ report     has the id and the descriptors, no serial number
+ drivers    products/makers has exactly the devices that backends/razer.py, steelseries.py and msi_mouse.py take and those of the drivers on hid_light.h, and setup-root.sh
+            allows no other
  windows    from a made-up Get-PnpDevice answer: BlackWidow through Razer Chroma, no OpenRazer, no own driver
  count rgb  grep counts as many REGISTER_ lines as the generator used, plus those inside #ifdef ENABLE_UNTESTED. The C
             preprocessor, with OpenRGB's own macros, gives exactly the same ids and names as the file; whatever the file
@@ -39,11 +45,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from v4.devices import catalog, detect  # noqa: E402
+from v4.devices import catalog, detect, products  # noqa: E402
 from v4.devices.backends import razer, steelseries  # noqa: E402
 from v4.system import setup  # noqa: E402
 
-FILE = json.loads((ROOT / "v4/devices/catalog.json").read_text(encoding="utf-8"))
+FILE = json.loads((ROOT / "v4/devices/products/others.json").read_text(encoding="utf-8"))
 ROWS = FILE["devices"]
 RGB, RAZER = (Path(os.environ[name]) if os.environ.get(name) else None for name in ("OPENRGB_SRC", "OPENRAZER_SRC"))
 LISTED = {"openrgb", "openrgb effects"}
@@ -102,12 +108,12 @@ MOUSE = bytes.fromhex("05010902a1010901a1000509190129031500250175019503810295017
 LAMPS = bytes.fromhex("05590901a1018501c0")
 
 
-def computer(folder, devices, board="MS-17Q2", model="Titan GT77HX 13VI", bluetooth=()):
-    """A /sys with [(id, product, {interface: descriptor})]."""
-    for number, (id, product, interfaces) in enumerate(devices, 1):
+def computer(folder, devices, board="MS-17Q2", model="Titan GT77HX 13VI", bluetooth=(), ask=lambda: catalog.connected()):
+    """A /sys with [(id, product, {interface: descriptor}, release)]."""
+    for number, (id, product, interfaces, *release) in enumerate(devices, 1):
         device = folder / f"usb/1-{number}"
         device.mkdir(parents=True)
-        for name, value in {"idVendor": id[:4], "idProduct": id[5:], "product": product, "serial": "PRIVATE1"}.items():
+        for name, value in {"idVendor": id[:4], "idProduct": id[5:], "product": product, "serial": "PRIVATE1", "bcdDevice": "".join(release)}.items():
             (device / name).write_text(value + "\n")
         for interface, descriptor in interfaces.items():
             hid = device / f"1-{number}:1.{interface}/0003:{id.upper()}.000{interface}"
@@ -117,14 +123,14 @@ def computer(folder, devices, board="MS-17Q2", model="Titan GT77HX 13VI", blueto
         (folder / f"hid/0005:{id.upper()}.0001/input/input7").mkdir(parents=True)
         (folder / f"hid/0005:{id.upper()}.0001/input/input7/name").write_text(name)
         (folder / f"hid/0005:{id.upper()}.0001/report_descriptor").write_bytes(descriptor)
-    (folder / "board").write_text(board + "\n")
-    (folder / "model").write_text(model + "\n")
-    before = catalog.USB, catalog.HID, catalog.MODEL, steelseries.BOARD
-    catalog.USB, catalog.HID, catalog.MODEL, steelseries.BOARD = (folder / name for name in ("usb", "hid", "model", "board"))
+    (folder / "board_name").write_text(board + "\n")
+    (folder / "product_name").write_text(model + "\n")
+    before = catalog.USB, catalog.HID, catalog.DMI
+    catalog.USB, catalog.HID, catalog.DMI = folder / "usb", folder / "hid", folder
     try:
-        return catalog.connected()
+        return ask()
     finally:
-        catalog.USB, catalog.HID, catalog.MODEL, steelseries.BOARD = before
+        catalog.USB, catalog.HID, catalog.DMI = before
 
 
 platform = sys.platform
@@ -153,6 +159,18 @@ with tempfile.TemporaryDirectory() as folder:
     other, listed = (computer(Path(folder) / name, klc, "MS-1234", name)[0] for name in ("Other laptop", "Raider GE68HX 13VF"))
     check("made up: another laptop's keyboard has no own driver", (other.name, other.kind, other.way) == ("SteelSeries KLC", "keyboard", catalog.NO_WAY)
           and listed.ways == ("OpenRGB",), (other, listed))
+    mice = computer(Path(folder) / "mice", [("04d9:a31c", "Mouse", {}, "0306"), ("04d9:a31c", "Mouse", {}, "0307"), ("04d9:a31c", "Mouse", {})])
+    check("another: only the known release is the M99 Pro", sorted((m.name, m.way, m.family) for m in mice) ==
+          [("MSI M99 Pro", catalog.OWN_DRIVER, "holtek-mouse"), *[("Mouse", catalog.NO_WAY, "")] * 2], mice)
+    two = {"fff0:0009": [{"id": "fff0:0009", "maker": "M", "name": name, "kind": "mouse", "family": "razer", "proof": "written", "when": {"product": product}}
+                         for name, product in (("A", "One"), ("B", "Two"), ("C", "Two"))]}
+    listed_, catalog.products = catalog.products, lambda: two
+    names = [catalog.describe("fff0:0009", "", name, product=name).way for name in ("One", "Two", "Three")]
+    one = catalog.describe("fff0:0009", "", "One", product="One")
+    catalog.products = listed_
+    check("another: two products of one number", (one.name, names) == ("A", [catalog.OWN_DRIVER, catalog.NO_WAY, catalog.NO_WAY]), (one, names))
+    said = computer(Path(folder) / "report", [("fff0:0001", "Lamp", {0: MOUSE, 1: LAMPS}, "0102")], ask=lambda: catalog.report("fff0:0001"))
+    check("report", LAMPS.hex() in said and '"0102"' in said and '"fff0:0001"' in said and "PRIVATE1" not in said, said)
     # Windows
     answer = json.dumps([{"id": f"{bus}\\VID_{id}{more}\\X{number}", "class": kind, "name": name} for id, kind, name in
                          (("1532&PID_0287", "Keyboard", "Razer BlackWidow V4"), ("04D9&PID_A31C", "Mouse", "USB Gaming Mouse"))
@@ -162,8 +180,34 @@ with tempfile.TemporaryDirectory() as folder:
     detect.search, sys.platform = search, platform
     check("windows", windows["1532:0287"].ways == ("Razer Chroma", "OpenRGB") and windows["04d9:a31c"].way == catalog.NO_WAY, windows)
 
+# The lists that are written by hand.
+found = [*products.problems(products._read("families"), products._read("makers"))]
+check("lists: nothing is wrong", not found and len(products.products()) >= 5, found)
+FAMILY = {"name": "F", "driver": "backends.razer", "bus": "usb", "systems": ["linux"], "control": "zones", "keeps": False, "danger": "", "sources": ["x"], "note": ""}
+PRODUCT = {"id": "fff0:0001", "name": "P", "kind": "mouse", "family": "f", "proof": "written"}
+
+
+def wrong(family=(), product=(), more=()):
+    """How many problems one changed value causes. None as a value leaves it out."""
+    changed = [{key: value for key, value in {**old, **dict(new)}.items() if value is not None} for old, new in ((FAMILY, family), (PRODUCT, product))]
+    return len([*products.problems({"f": changed[0]}, {"m": {"maker": "M", "products": [changed[1], *more]}})])
+
+
+release = {"when": {"release": "0100"}}
+mistakes = [
+    wrong(family={"driver": "backends.nothing"}), wrong(family={"driver": "../../x"}), wrong(family={"bus": "air"}), wrong(family={"control": "all"}),
+    wrong(family={"systems": ["dos"]}), wrong(family={"sources": []}), wrong(family={"keeps": "no"}), wrong(family={"danger": None}),
+    wrong(family={"needs": ["release"]}), wrong(product={"id": "FFF0:0001"}), wrong(product={"kind": "lamp"}), wrong(product={"proof": "sure"}),
+    wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}])]
+check("lists: 15 mistakes, each found once", mistakes == [1] * 15, mistakes)
+check("lists: right ones pass", wrong() == wrong(family={"needs": ["release"]}, product=release, more=[{**PRODUCT, "when": {"release": "0200"}}]) == 0)
+
 drivers = {device.id for device in razer.DEVICES.values()} | {steelseries.LaptopKeyboard.device.id, steelseries.RearLights.device.id, setup.MOUSE_ID}
-check("drivers", drivers == {number for number, own in catalog.OWN.items() if own.driver} and steelseries.BOARDS == {catalog.TITAN}, drivers)
+hids = {(*own["id"].split(":"), f"{own['interface']:x}") for found in products.products().values() for own in found
+        if products.families()[own["family"]]["driver"] == "backends.hid"}  # this backend takes what the list says, and the root script the interface
+drivers |= {f"{vendor}:{product}" for vendor, product, _ in hids}
+check("drivers", hids <= set(setup.LIGHTS) and drivers == set(products.products()) and {f"{vendor}:{product}" for vendor, product, _ in setup.LIGHTS} | {setup.MOUSE_ID} == drivers
+      and steelseries.BOARDS == {own["when"]["board"] for found in products.products().values() for own in found if own["family"] == "steelseries-laptop"}, drivers)
 
 # The file, counted in other ways.
 check("names: no id twice under one name", len({(row[0], row[1]) for row in ROWS}) == len(ROWS) and all(row[1] and re.fullmatch(r"\w{4}:(\w{4}|\*)", row[0]) for row in ROWS))

@@ -12,13 +12,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..system import setup
+from .products import products
 
-# USB id: kind, model number, lights. The devices V4 Lighting can light. Typed in here by hand: the devices
-# report neither the model number nor, in a way read so far, their lights.
-MODELS = {
-    "1532:0287": ("Keyboard", "RZ03-0469", "a light in every key, a light bar on each side"),
-    "1532:0c02": ("Mousepad", "RZ02-0250", "one light zone around the edge"),
-}
+# USB id: kind, model number, lights. From the product list: the devices report neither the model number nor, in a way
+# read so far, their lights.
+MODELS = {number: (found[0]["kind"].capitalize(), found[0]["model"], found[0]["lights"]) for number, found in products().items()
+          if len(found) == 1 and "model" in found[0]}
 KINDS = (("Mousepad", r"mouse ?(pad|mat)|goliathus|firefly|strider"), ("Headset", r"headset|headphone|kraken|blackshark"),
          ("Keyboard", r"keyboard|blackwidow|huntsman"), ("Mouse", r"mouse"))
 USB_IDS = Path("/usr/share/hwdata/usb.ids"), Path("/usr/share/misc/usb.ids"), Path("/var/lib/usbutils/usb.ids")

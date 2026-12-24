@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes v4/devices/catalog.json: which USB devices OpenRGB and OpenRazer know. Run by hand when they have a new version.
+"""Writes v4/devices/products/others.json: which USB devices OpenRGB and OpenRazer know. Run by hand when they have a new version.
 
     python3 -I tests/support/make_catalog.py OPENRGB_FOLDER OPENRAZER_FOLDER [OPENRAZER_COMMIT]
 
@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parents[2] / "v4/devices/catalog.json"
+OUTPUT = Path(__file__).resolve().parents[2] / "v4/devices/products/others.json"
 KINDS = {"LEDSTRIP": "strip", "MOUSEMAT": "mousepad", "HEADSET_STAND": "headset stand"}  # others keep OpenRGB's word
 # For devices whose kind OpenRGB only learns from the device itself: words in the name, the first that fits.
 WORDS = (("mousepad", r"mouse ?(pad|mat)|powerplay mat|corsair mm\d|bloody mp"), ("receiver", r"receiver|dongle"), ("headset stand", r"st100"), ("headset", r"headset"),

@@ -1,0 +1,33 @@
+{
+ "name": "Laptop keyboards with an ITE 8291",
+ "driver": "backends.hid",
+ "native": "ite8291",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  21
+ ],
+ "fps": 25,
+ "danger": "The same number with release 0002 has four zones and understands other reports.",
+ "needs": [
+  "release"
+ ],
+ "brands": [
+  "Clevo",
+  "Tongfang",
+  "TUXEDO",
+  "XMG",
+  "Avell"
+ ],
+ "license": "facts only: tuxedo-drivers is GPL-2.0-or-later, ite8291r3-ctl GPL-2.0-only",
+ "sources": [
+  "https://github.com/tuxedocomputers/tuxedo-drivers/blob/be20bb8a180ce265f0bf189e9f6e1046bdf908fb/src/ite_8291/ite_8291.c",
+  "https://github.com/pobrn/ite8291r3-ctl/blob/4b43277ce0806c11baf1ab601c3e7734ffb2fedf/ite8291r3_ctl/ite8291r3.py"
+ ],
+ "note": ""
+}
