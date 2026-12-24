@@ -20,5 +20,6 @@
   "Skydimo"
  ],
  "license": "facts only: Adalight LGPL-3.0-or-later; HyperSerialESP32 and HyperHDR MIT",
- "note": "off until you name its port"
+ "note": "off until you name its port",
+ "warn": "Choose the port of your strip. Another device on that port, such as a 3D printer, would get the colors as commands."
 }
