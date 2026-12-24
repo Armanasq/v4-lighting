@@ -245,8 +245,8 @@ class Stage:
         return self.published[-1]["follows"] is None
 
 
-def tapped(start):
-    return [[name, [float(start + (n + place) * ROUND + chance.normal(0, .05)) for n in range(first, first + 6)]] for name, place, first in (("red", 0, 0), ("green", .337, 6), ("blue", .547, 11))]
+def tapped(start, scatter=.05):
+    return [[name, [float(start + (n + place) * ROUND + chance.normal(0, scatter)) for n in range(first, first + 6)]] for name, place, first in (("red", 0, 0), ("green", .337, 6), ("blue", .547, 11))]
 
 
 def serving():
@@ -372,7 +372,7 @@ def starting():
         stage.run(1.5)
         unknown = state["writes"], state["effect"], stage.pace()
         state.update(effect="08ff00")
-        cal.learn(id, {"effect": "0301ff", "since": 1., "number": "3", "disturbed": True}, tapped(100.), [])
+        cal.learn(id, {"effect": "0301ff", "since": 1., "number": "3", "disturbed": True}, tapped(100., 0), [])  # without errors of the hand, which move blue by .026 of a round: only the start is meant here
         stage.service.release()
         stage.service.devices = None
         plug("21", time.monotonic() - state["power"])
