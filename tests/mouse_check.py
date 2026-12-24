@@ -22,8 +22,10 @@ Pass criteria, written before the first run. "Writes" are counted by the simulat
  dim       brightness from 100 to 50 in 10 steps: 1 write, the color is 00 36 5a
  dark      switched off on the desk: 1 write, effect 0, the color stays. Switched on again: 1 write
  options   color 123456 and effect "wave" at speed 1 arrive as 12 34 56 and as 04 01 ff; with "wave" another look gives no write
- live      while the app runs, another speed of the chosen effect arrives (04 02 ff, 1 write) and no light is given back for it: the hub is
-           the same one. Switched off it is another one, as before
+ live      while the app runs, another speed of the chosen effect arrives (04 02 ff, 1 write) and the hub is the same one
+ strip     beside a simulated Bluetooth strip that counts: another effect, speed and brightness, back to the profile, the mouse switched off
+           (it gets its old lighting) and on again, all leave the strip's one connection open, and it gets pictures the whole time.
+           So that this can fail: an option of another driver, which needs a new hub, makes it 2 connections and 1 closed
  limit     6 writes in a minute, then none; the light stays and says until when. After that minute it takes the newest color
  trying    with the real waiting times and a made-up clock: 2000 people try ten effects, one after the other, in five minutes in all, each
            for as long as chance has it: never more than 2 of them are written, the last one always is. A single choice after a
@@ -314,9 +316,50 @@ def changing():
     hub_ = service.hub
     count = writes(option(effect="wave", speed=2))
     same, wave = service.hub is hub_, mouse()["effect"]
-    writes(option(effect="wave", speed=2, on=False))
-    check("live", same and wave == "0402ff" and count == 1 and service.hub is not hub_, f"the same hub {same}, {wave} with {count} write; switched off, another hub {service.hub is not hub_}")
+    check("live", same and wave == "0402ff" and count == 1, f"the same hub {same}, {wave} with {count} write")
     writes(option())
+
+
+def beside_strip():
+    global service
+    sys.argv[1:] = [str(HERE), str(TMP / "strip.log")]  # what it takes from the command line
+    sys.path.insert(0, str(HERE / "tests/support"))
+    import fake_strip
+    links = []
+
+    class Link(fake_strip.Link):
+        def __init__(self, *where):
+            super().__init__(*where)
+            links.append("open")
+
+        def close(self):
+            links.append("closed")
+    fake_strip.bluetooth.Link = Link
+    from v4.devices import network
+    added = fake_strip.manage.add("banlanx", network.banlanx.nearby(0)[0]["address"])["added"]  # not by a search, which asks the real network
+    links.clear()  # adding it has asked it once
+    hub._load = lambda: {"msi_mouse": msi_mouse.find, "network": network.find}
+    color(ICE, "wave", colors=RAINBOW)()
+    option()()
+    service = loop.Service()
+
+    def pictures():
+        return len((TMP / "strip.log").read_text().splitlines()) if (TMP / "strip.log").exists() else 0
+    try:
+        run(10, lambda: links and state() and added in service.hub.workers and pictures() > 5)
+        steps, first = [], list(links)
+        for change in (option(effect="ripple"), option(effect="wave"), option(effect="wave", speed=1), option(effect="wave", speed=1, brightness=40), option(), option(on=False), option()):
+            before = pictures()
+            wrote = writes(change)
+            run(1)
+            steps.append((wrote, pictures() > before))
+        kept, lit = list(links), state()
+        edit(lambda data: data.update(lights={"openrazer": {"nothing": 1}}))
+        run(8, lambda: links.count("open") == 2)
+        check("strip", first == kept == ["open"] and all(went for _, went in steps) and lit and links == ["open", "closed", "open"],
+              f"{kept} after (writes to the mouse, pictures to the strip) {steps}; another driver's option: {links}")
+    finally:
+        service.release()
 
 
 class Pretended:
@@ -545,6 +588,7 @@ try:
         unplugging()
     finally:
         service.release()
+    beside_strip()
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 print("Mouse check:", f"FAIL ({', '.join(bad)})" if bad else "PASS")

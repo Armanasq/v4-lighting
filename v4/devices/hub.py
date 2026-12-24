@@ -21,6 +21,7 @@ from .base import NotReady
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
              "backends.lamparray")) + ("backends.openrgb", "network")
+ALONE = {"msi_mouse", "steelseries"}  # what the user sets for these can start them again without the others, see adopt()
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
@@ -52,6 +53,7 @@ class Worker(threading.Thread):
     def __init__(self, hub, light, by):
         super().__init__(name=light.device.id, daemon=True)
         self.hub, self.light, self.by, self.id, self.facts = hub, light, by, light.device.id, light.facts()
+        self.leaving = False  # its driver starts again with other options
         self.jobs, self.busy, self.took, self.drawn, self.end = deque(), 0., 0., 0, 0.
 
     def run(self):
@@ -63,14 +65,16 @@ class Worker(threading.Thread):
         release(self.light)
         if lost:  # only now may it be opened again: earlier, that would take our last color for its own and keep that
             self.hub.lost(self, lost)
+        elif self.leaving:
+            self.hub.left(self)
 
     def _work(self, light, hub):
         seen, start = 0, 0.
         while True:
             with hub.changed:
-                while not (hub.closing or self.jobs or hub.count != seen and self.id in hub.frames):
+                while not (hub.closing or self.leaving or self.jobs or hub.count != seen and self.id in hub.frames):
                     hub.changed.wait()
-                if hub.closing:
+                if hub.closing or self.leaving:
                     return
                 jobs, self.jobs = self.jobs, deque()
             for job in jobs:
@@ -145,16 +149,23 @@ class Hub:
             self.changed.notify_all()
 
     def adopt(self, options):
-        """Take over what the user has set, if only running lights are concerned that can do that. False: it needs a new hub."""
+        """Take over what the user has set without touching the lights that it is not about: a Bluetooth light that is connected again
+        can lose what the user allowed for its connection. False if that needs a new hub, as the drivers must share the devices anew."""
         changed = {name for name in {**self.options, **options} if self.options.get(name) != options.get(name)}
-        with self.changed:
-            theirs = [worker for worker in self.workers.values() if worker.by in changed]
-        if {w.by for w in theirs} != changed or not all(w.light.tune for w in theirs) or any(
-                (self.options.get(name) or {}).get("on") != (options.get(name) or {}).get("on") for name in changed):
+        if not changed <= ALONE or (options.get("openrgb") or {}).get("on"):
             return False
-        self.options = options
-        for worker in theirs:
-            self.ask(worker.id, lambda light, set_=options.get(worker.by) or {}: light.tune(set_))
+        before, self.options = self.options, options
+        with self.changed:
+            for worker in self.workers.values():
+                if worker.by in changed:
+                    new = options.get(worker.by) or {}
+                    if worker.light.tune and new.get("on") == (before.get(worker.by) or {}).get("on"):
+                        worker.jobs.append(lambda light, new=new: light.tune(new))
+                    else:
+                        worker.leaving = True
+            self.changed.notify_all()
+        for name in changed & self.wake.keys():
+            self.wake[name].set()
         return True
 
     def ask(self, id, job):
@@ -221,6 +232,11 @@ class Hub:
         logging.warning("Lost %s: %r", worker.light.device.name, error)
         self.wake[worker.by].set()
 
+    def left(self, worker):
+        with self.changed:
+            self.workers.pop(worker.id, None)
+        self.wake[worker.by].set()
+
     def _known(self, by):
         """The devices that this backend should not open: lit already, or resting after a failure. For other backends
         the rest is longer, so that a device that comes back goes to the one that had it."""
@@ -237,15 +253,19 @@ class Hub:
             self.looked[name].wait(max(0, first - time.monotonic()))
         while not self.closing:
             self.wake[by].clear()
-            lights, problem = [], None
+            lights, problem, options = [], None, self.options.get(by) or {}
             try:
                 with _finding[by]:
-                    lights = self.finds[by](self._known(by), self.options.get(by) or {})
+                    lights = self.finds[by](self._known(by), options)
             except NotReady as error:
                 problem = error
             except Exception as error:
                 logging.debug("%s", by, exc_info=True)
                 problem = NotReady(f"The lights did not respond ({type(error).__name__})")
+            if options != (self.options.get(by) or {}):  # they changed in the meantime
+                for light in lights:
+                    release(light)
+                continue
             if problem and str(problem) != str(self.problems.get(by)):
                 logging.warning("%s: %s", by, problem)
             for light in lights:

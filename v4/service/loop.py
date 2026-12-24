@@ -91,7 +91,7 @@ class Service:
                 self.chosen, self.manual = showing["at"], True
                 logging.info("Selected %s", "off" if showing["off"] else showing["look"])
             if self.data.get("lights") != before[0].get("lights") and not (self.hub and self.hub.adopt(self.data.get("lights", {}))):
-                self.release()  # the hub starts again with the new options
+                self.release()  # a new hub with the new options
         self.follow()
         self.app = self.front if self.front and self.front != self.override and looks.rule_for(self.data, self.front) else ""
         if self.app != before[1]:
