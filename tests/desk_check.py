@@ -109,8 +109,8 @@ def on_the_desk(data):
         if not (name.strip() and len(name) <= 40 and 300 <= a["width"] <= 5000 and 200 <= a["depth"] <= 3000 and len(ids) == len(set(ids))):
             return False
         for e in a["devices"]:
-            numbers = [e[k] for k in ("x", "y", "angle")] + [e.get("length", 50)] + e.get("bends", [])
-            if not ({"id", "x", "y", "angle", "on"} <= set(e) <= {"id", "x", "y", "angle", "on", "length", "bends"} and all(type(v) in (int, float) and math.isfinite(v) for v in numbers)
+            numbers = [e[k] for k in ("x", "y", "angle")] + [e.get("length", 50)] + e.get("bends", []) + e.get("size", [])
+            if not ({"id", "x", "y", "angle", "on"} <= set(e) <= {"id", "x", "y", "angle", "on", "length", "bends", "size"} and all(type(v) in (int, float) and math.isfinite(v) for v in numbers)
                     and abs(e["x"]) <= a["width"] / 2 + 1000 and abs(e["y"]) <= a["depth"] / 2 + 1000 and 0 <= e["angle"] < 360
                     and type(e["on"]) is bool and type(e["id"]) is str):
                 return False
@@ -122,7 +122,8 @@ def data():
     nan, inf = math.nan, math.inf
     junk = [None, True, 7, nan, inf, -inf, 1e308, 10 ** 400, "x", "", [], {}, [[]], {"a": 1}, "\ud800", b"x"]
     raws = [{"arrangements": {"A": {"devices": [good, {**good, "id": f"d{i}", key: j}]}}, "current": "A"}
-            for i, j in enumerate(junk) for key in ("x", "y", "angle", "on", "id", "length", "bends")]
+            for i, j in enumerate(junk) for key in ("x", "y", "angle", "on", "id", "length", "bends", "size")]
+    raws += [{"arrangements": {"A": {"devices": [good, {**good, "id": "d", "size": [j, 300]}]}}} for j in junk]
     raws += [{"arrangements": {"A": {"devices": [good, {**good, "id": LONG.id, "length": 900, "bends": [j, 5, -5, 1e5, *range(99)]}]}}} for j in junk]
     raws += [{"arrangements": {"A": {key: j, "devices": [good]}}, "current": "A"} for j in junk for key in ("width", "depth")]
     raws += [{"arrangements": {"A": {"devices": [good]}}, key: j} for j in junk for key in ("unit", "snap", "current")]
@@ -185,6 +186,16 @@ def data():
     turned = (end[0] - start[0], end[1] - start[1])
     check("strip", off < .01 and math.dist(turned, (60, -40)) < .01 and desk.shaped(LONG, {}) == LONG
           and desk.strip(LONG, {})[0] == LONG, f"lights {off:.3f} mm off, left turn ends at {turned}")
+
+    typed = {"arrangements": {"A": {"devices": [{"id": PAD.id, "x": 100, "y": 50, "angle": 90, "on": True, "size": [900, 300]}]}}, "current": "A"}
+    device, place = desk.places(desk.clean(typed)[0], [PAD])[PAD.id]  # turned, its 900 mm go from y -400 to 500
+    points = [point for _, points in scene.on_desk(device, place) for point in points]
+    ends = [f(point[i] for point in points) for f in (min, max) for i in (0, 1)]
+    count = len(points)
+    step = 2400 / count  # the points go around evenly, so the outermost are at most one step from a corner
+    off = max(abs(a - b) for a, b in zip(ends, (-50, -400, 250, 500)))
+    check("size", off <= step and (device.width, device.height) == (900, 300) and len(device.leds) == len(PAD.leds)
+          and desk.shaped(PAD, {}) is PAD, f"{count} light points, the outermost {off:.1f} mm from the edge measured by hand")
 
     raw = {"width": 1400, "depth": 700, "room": [-2000, -500, 3000, 2500], "devices": [
         {"id": SMALL.id, "x": 9999, "y": 9999, "angle": 0, "on": True}]}

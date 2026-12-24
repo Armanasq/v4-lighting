@@ -246,7 +246,7 @@ class Hub:
             if wanted:
                 order = list(self.finds)
                 self.workers = dict(sorted([*self.workers.items(), (device.id, worker)], key=lambda item: order.index(item[1].by)))
-                logging.info("Connected to %s through %s, %dx%d", device.name, by, device.rows, device.columns)
+                logging.info("Found %s through %s, %dx%d", device.name, by, device.rows, device.columns)
                 worker.start()
         if not wanted:
             release(light)

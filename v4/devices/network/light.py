@@ -96,7 +96,7 @@ class NetworkLight(base.Light):
 
     def __init__(self, entry, key=None):
         self.entry, self.key, self.device = entry, key or {}, place(entry)
-        self.state, self.gone, self.online = "Connecting", False, False
+        self.state, self.gone, self.online, self.began = "Connecting", False, False, time.monotonic()
         self.failed, self.missed, self.retry, self.looked, self.lead = 0, 0, 0., 0., self.delay
         self.flashes, self.sent, self.sent_at, self.again = Flashes(), None, 0., 0
         self.tested, self.request, self.own = None, request(entry["id"]), None
@@ -203,9 +203,13 @@ class NetworkLight(base.Light):
             return False
         self.online, self.state, self.sent, self.missed = True, self.lit, None, 0
         self.looked = time.monotonic() - LOOK + self.settle
+        logging.info("%s light: answers after %.1f s", self.entry["family"], time.monotonic() - self.began)
         return True
 
     def lost(self, error):
+        if self.online:
+            logging.info("%s light: connection lost", self.entry["family"])
+            self.began = time.monotonic()
         self.online, self.sent, self.own = False, None, None
         self.failed += 1
         wait = PATIENCE[1] if isinstance(error, net.Refused) else min(PATIENCE[1], PATIENCE[0] * 2 ** min(self.failed - 1, 9))
