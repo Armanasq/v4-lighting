@@ -182,6 +182,8 @@ class Nodes(QObject):
             tag = {"id": id, "name": self.bridge.name(id), "at": self._out(anchors[0]), "text": "", "more": "", "far": -1., "time": -1., "line": False}
             if len(anchors) == 1 and many > 1:
                 tag["more"] = f"one light, {many} places"
+            elif self.bridge.devices[id].kind == "strip":
+                tag["more"] = f"{len(anchors)} lights"
             if self.touch:
                 far = [math.dist(self.touch[0], a) for a in anchors]
                 near = int(np.argmin(far))
