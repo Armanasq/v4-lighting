@@ -63,6 +63,20 @@ LIGHTS='
 16d5 2a32 00 nollie-16d5-2a32  Nollie 32 (firmware 2.1)
 16d5 1f01 00 nollie-16d5-1f01  PrismRGB Prism 8 or Nollie 8 (firmware 2)
 16d5 2c08 02 nollie-16d5-2c08  PrismRGB Prism 8 (firmware 2.1)
+1b1c 1b13 01 corsair-1b13     Corsair K70 RGB
+1b1c 1b17 01 corsair-1b17     Corsair K65 RGB
+1b1c 1b20 01 corsair-1b20     Corsair Strafe RGB
+1b1c 1b33 01 corsair-1b33     Corsair K70 LUX RGB
+1b1c 1b36 01 corsair-1b36     Corsair K70 LUX
+1b1c 1b37 01 corsair-1b37     Corsair K65 LUX RGB
+1b1c 1b39 01 corsair-1b39     Corsair K65 RGB RAPIDFIRE
+1b1c 1b3f 01 corsair-1b3f     Corsair K68 RED
+1b1c 1b44 01 corsair-1b44     Corsair Strafe RED
+1b1c 1ba5 01 corsair-1ba5     Corsair K68 RED SHADOW
+1b1c 0a34 00 corsair-0a34     Corsair ST100 RGB
+1b1c 1b3b 00 corsair-1b3b     Corsair MM800 RGB Polaris
+1b1c 1b9b 01 corsair-1b9b     Corsair MM700 RGB
+1b1c 1bc9 01 corsair-1bc9     Corsair MM700 RGB 3XL
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

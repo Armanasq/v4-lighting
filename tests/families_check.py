@@ -155,6 +155,7 @@ def inside(family, folder):
     gaps = [(b[2] - a[2]) / 1e6 for a, b in zip(fast, fast[1:])]
     mark = getattr(f, "MARK", 4)
     begins = [when for way, report, when in fast if (way, report[:mark]) == (fast[0][0], fast[0][1][:mark])]
+    begins = begins[::getattr(f, "SAME", 1)]  # so many reports of one frame begin like its first
     per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
     early = [a[1][:3].hex(" ") for a, b in zip(fast, fast[1:]) if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
     check("pace", min(gaps) >= f.GAP and not early and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms{f'; too early after {early[:3]}' if early else ''}")
