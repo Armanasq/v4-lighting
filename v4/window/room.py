@@ -90,6 +90,9 @@ class Room(QObject):
     def _shape(self):
         """Make the shapes anew of what looks different. What only moved keeps its own."""
         lights = mesh.owned(self.now, self.data, self.devices, self.bridge.first)
+        for gone in self.meshes.keys() - {t["id"] for t in self.now["things"]}:  # it may come back, and then needs a new shape
+            self.meshes.pop(gone).deleteLater()
+            self.made.pop(gone, None)
         for one in self.now["things"]:
             here = lights.get(one["id"], [])
             looks = repr([one["kind"], one["size"], one["details"], one["color"], one.get("path"),
@@ -261,7 +264,7 @@ class Room(QObject):
             one, at = self._find(now, found[0]), room.world(now)
             wide, deep, _ = one["size"]
             board = next((t for t in now["things"] if t["kind"] == "desk" and t["id"] != one["id"]), None)
-            if kind in ON_TOP and one["z"] == 0 and board:
+            if kind in ON_TOP and one["size"][2] < 700 and one["z"] == 0 and board:
                 x, y, z, angle = at[board["id"]]
                 a, b = room.turned(0, min(0, deep / 2 + 20 - board["size"][1] / 2), angle)
                 room.put(now, one["id"], x + a, y + b, z + board["size"][2], angle, board["id"])

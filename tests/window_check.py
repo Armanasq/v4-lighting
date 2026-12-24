@@ -54,7 +54,10 @@ desk      (the desk is 1600 mm wide, the mousepad 920 x 294 mm, the keyboard 466
   off       the mousepad switched off is dark and the keyboard is not; the Test button makes it blink white, and only it
   four      with the laptop's keyboard and rear lights and the owner's strip added to the window: all at their real size
   strip     around the desk its middle line is 1610 mm at the back and 810 at each side, under the edge 1530 and 730, and the
-            rest meets in front. Along walls 1 m around the desk, 3590 mm at the back and the other 760 half on each side
+            rest meets in front. It keeps its start: as 5 m around the desk had their middle at the back, that is 725 mm along
+            the front, 720 from the corner of the desk. So the first part is 1610 - 725 = 885 mm around the desk and
+            1530 - (720 - 35) = 845 under its edge; along walls 1 m around the desk it is 3590 - (720 - 5) = 2875, and the
+            other 1475 go up the left wall from y = 1395, so the middle is at (1400 + 1395 - 1475) / 2 = 660
   corner    reached with Tab, which scrolls the page, a new one keeps the start of the strip in place. One of 1000 + 1000 mm dragged by 100, 50 mm: the first part is
             1100 mm long, 50 mm lower, and the length stays
 strip
@@ -65,6 +68,18 @@ strip
             brightness: the strip is told exactly that, and the page says that the profile is ignored
   numbers   4350 mm, 720 LEDs a metre and 50 mm between chips, typed on the Desk page, are 3132 LEDs with 87 chips; the last
             two and the switch for its own effects near ours are what the light's own entry says, asked of its helper
+start     (a desk of 1200 x 900 mm and a strip 10 mm wide under its edge, so its middle line is 30 + 5 mm inside: by hand, 300 mm
+          clockwise from the front right corner is x = 600 - 300 = 300, y = 450 - 35 = 415 from the middle of the desk)
+  typed     Front right, along the front and 300 typed on the Desk page: looks.json says so, and the LEDs start at 300, 415. The
+            mark called Start is drawn there within 1.5 pixels
+  hit       both marks can be hit on 24 x 24 pixels or more
+  dragged   Start dragged to the left side, 200 mm from its front corner, is x = -565, y = 450 - 200 = 250 within 10 mm; it is
+            still under the edge, as long and as clockwise as before, and it is one step to undo
+  slip      the strip itself pressed and moved by 20 pixels stays where it is
+  off       500 mm typed, End dragged on the strip's own page to x = -300, which is 600 from the start: the page says 100 mm
+            further apart, and one click takes 600
+  turned    one click there, and it runs the other way from the same start; the key Right moves the start by 10 mm to the right
+  kept      another window, opened after this one was closed, shows the same start
 room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A place in the picture is worked out here from
             the angles of the view, by a camera of 40 degrees, and so is the place in the room under the mouse)
   opens     a room of 4000 x 3500 x 2500 mm with the desk in the middle of its back wall, and nothing is saved by looking
@@ -101,7 +116,8 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "keys", "desk", "strip", "room", "program", "sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "room", "program", "sizes", "room_sizes")
+WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
@@ -315,7 +331,7 @@ def looks():
     red = w.spin(3, lambda: lights.all("keyboard", (255, 0, 0)))
     check("own", alone and red and lights.all("pad", ICE), f"keyboard {set(lights.frame('keyboard').values())}, pad {lights.frame('pad')}")
     w.click("All gear")
-    w.click(syncs)
+    w.click("With the others again")
     check("back", w.spin(3, lambda: lights.all("pad", (255, 0, 0))), f"pad {lights.frame('pad')}")
 
     w.click("Turn the lights off")
@@ -341,12 +357,80 @@ def looks():
     w.test.keyClick(w.view, "X")
     w.key("Escape")
     check("name", named == ("Side pad", True, True) and back == (None, True) and called() is None and w.rect("Open " + own) and not w.bridge.page, f"{named}, then {back}")
+    from v4.core import scene
+    known, left = w.bridge.live_devices, []
+    for where in ("Gear", "Desk", "its page"):  # a mouse is unplugged while it is in view
+        w.bridge.live_devices = [*known, scene.Device("feed:1", "Test mouse", "mouse", 68, 120, 1, 1, (scene.Led(0, 0, ((34., 85.),)),))]
+        w.bridge._scene()
+        w.click(where) if where != "its page" else w.bridge.open("feed:1")
+        w.spin(.6)
+        there = w.bridge.device == "feed:1" or where != "its page"
+        w.bridge.live_devices = known
+        w.bridge._scene()
+        w.spin(.6)
+        left.append(there and "feed:1" not in w.bridge.devices and not w.bridge.page)
+        w.click("Gear")
+    check("unplugged", all(left) and not [p for p in w.problems if "TypeError" in p], f"{left}, {[p for p in w.problems if 'TypeError' in p][:3]}")
     saved = json.loads((smoke.APP / "looks.json").read_text())
     from v4.core import ipc
     w.view.close()
     time.sleep(1)
     running = ipc.single_instance("Controller") is None
     check("kept", running and saved["showing"]["look"] == "Ice Blue" and saved["devices"]["1532:0c02"]["mode"] == "flow", f"service still running: {running}")
+    w.quiet()
+
+
+def apart():
+    """A mouse that the service lights, with what it says about itself given here: at its limit, with a profile of its own, switched off."""
+    Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    from v4.core import scene
+    mouse, read, says = "04d9:a31c", w.bridge.live.read, "At its limit for changes, next at 17:24"
+    said = {"on": True, "state": says}
+
+    def feed():
+        frame = read()
+        if frame and said["on"]:
+            frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True}
+        return frame
+    w.bridge.live.read, w.bridge.rooms.read = feed, lambda: None
+    w.bridge.live_devices = [*w.bridge.live_devices, scene.Device(mouse, "Test mouse", "mouse", 68, 120, 1, 1, (scene.Led(0, 0, ((34., 85.),)),))]
+    w.bridge._scene()
+    w.spin(1.5)
+    name = w.bridge.name(mouse)
+
+    def words():
+        return [text for text, *_ in w.controls()]
+
+    def saved():
+        return json.loads((smoke.APP / "looks.json").read_text())
+    tab = f"{name}: {says}"
+    shown = tab in words()
+    w.shot("apart-waits")
+    w.click(tab)
+    check("waits", shown and words().count(tab) == 1 and "Profile Ice Blue" in words() and "Ember" in words(), f"{shown} under the profile, {words().count(tab)} in the open list")
+    w.key("Escape")
+    said["state"] = "Lit"
+    w.spin(.6)
+    quiet = not [t for t in words() if says in t]
+    w.click(f"{name} in sync with the desk")
+    w.spin(.4)
+    alone = saved()["devices"][mouse]["mode"], f"{name} has a profile of its own" in words(), "Profile of its own" in words()
+    w.shot("apart-own")
+    w.click("With the others again")
+    back = saved()["devices"][mouse]["mode"], [t for t in words() if "of its own" in t]
+    check("own", quiet and alone == ("own", True, True) and back == ("flow", []), f"{alone}, after one click {back}")
+    w.click(f"Switch {name} off, back to its own lighting")
+    said["on"], w.bridge.live_devices = False, w.bridge.live_devices[:-1]  # as the service does then
+    w.bridge._scene()
+    w.spin(.6)
+    off = saved()["lights"]["msi_mouse"], [f["note"] for f in w.bridge.devicesFound if f["id"] == mouse]
+    w.shot("apart-off")
+    w.reach("Switch on")
+    w.key("Space")
+    check("switch", off[0] == {"on": False} and off[1] and "switched it off" in off[1][0] and saved()["lights"]["msi_mouse"] == {"on": True}, f"{off}, then {saved()['lights']}")
     w.quiet()
 
 
@@ -577,30 +661,34 @@ def desk():
     wide = [body(d.name).width() / scale for d in (scene.TITAN_KEYBOARD, scene.TITAN_REAR)]
     check("four", all(abs(v - 397) < 2 / scale for v in wide) and len(w.bridge.shapes) == 5, f"{[round(v) for v in wide]} mm in the picture, 397 expected")
     w.click("In the list: SP548E")
+    w.reach("Length in mm")
     write("Length in mm", "4350")
     paths = {}
     for name in ("Around the desk", "Under its edge"):
-        w.click(name)
+        w.reach(name)
+        w.key("Space")
+        w.spin(.2)
         paths[name] = saved(strip.id)["bends"]
         w.shot("room-" + name.split()[0].lower())
     w.key("Escape")
     w.click("Lights in the room")
     w.click("In the list: SP548E")
-    w.click("Along the walls")
+    w.reach("Along the walls")
+    w.key("Space")
+    w.spin(.2)
     walls, inside = w.bridge.store.data["desk"]["arrangements"]["My desk"]["room"], saved(strip.id)
     w.shot("room-walls")
-    good = paths == {"Around the desk": [560, 1370, 2980, 3790], "Under its edge": [680, 1410, 2940, 3670]} and walls == [-1800, -1400, 1800, 1400]
-    check("strip", good and inside["bends"] == [380, 3970] and abs(inside["y"] - (-1400 + (380 + 5) / 2)) < .01, f"{paths}, walls {inside['bends']} at y {inside['y']}")
+    good = paths == {"Around the desk": [885, 1695, 3305, 4115], "Under its edge": [845, 1575, 3105, 3835]} and walls == [-1800, -1400, 1800, 1400]
+    check("strip", good and inside["bends"] == [2875] and abs(inside["y"] - 660) < .01, f"{paths}, walls {inside['bends']} at y {inside['y']}")
 
     def begins():
         e = saved(strip.id)
         made, _, line = desk.strip(strip, e)
         return scene.on_desk(scene.Device("", "", "", made.width, made.height, 1, 1, (scene.Led(0, 0, (line[0],)),)), scene.Place(e["x"], e["y"], e["angle"]))[0][1][0]
+    w.bridge._edit("test", lambda data: next(e for e in data["desk"]["arrangements"]["My desk"]["devices"] if e["id"] == strip.id).update(x=0, y=0))  # it lies free
+    w.spin(.3)
     old = begins()
-    for _ in range(30):  # it is below the edge of the page until the keyboard gets there
-        w.key("Tab")
-        if any(face.state().focused and text == "Add a corner" for text, _, _, face in w.controls()):
-            break
+    w.reach("Add a corner")  # it is below the edge of the page until the keyboard gets there
     below = w.rect("Add a corner").bottom() < 900
     w.key("Space")
     w.spin(.3)
@@ -612,7 +700,7 @@ def desk():
     w.drag([(x + 100 * scale * i / 10, y + 50 * scale * i / 10) for i in range(11)])
     bent, new = saved(strip.id), begins()
     near = 2 / scale
-    check("corner", below and moved < .05 and corners == 3 and abs(bent["bends"][0] - 1100) < near and bent["length"] == 2000 and abs(new[0] - old[0]) < .1 and abs(new[1] - old[1] - 50) < near,
+    check("corner", below and moved < .05 and corners == 1 + 1 and abs(bent["bends"][0] - 1100) < near and bent["length"] == 2000 and abs(new[0] - old[0]) < .1 and abs(new[1] - old[1] - 50) < near,
           f"a new one moved the start by {moved:.2f} mm; dragged by 100, 50: bend at {bent['bends']}, start by {new[0] - old[0]:.1f}, {new[1] - old[1]:.1f}")
     w.shot("room-corner")
     w.quiet()
@@ -668,6 +756,115 @@ def strip():
     light = json.loads(subprocess.run([sys.executable, "-m", "v4.devices.network"], input='{"do": "lights"}', cwd=smoke.APP, capture_output=True, text=True).stdout)["lights"][0]
     check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, False), f"{said!r} {light['density'], light['spacing'], light['near']}")
     w.quiet()
+
+
+def start(again=None):
+    if again:  # the second window, in its own process
+        smoke.APP = Path(again)
+    else:
+        Bytes()
+        display()
+        log = smoke.TMP / "strip.log"
+        log.touch()
+        smoke.spawn(sys.executable, smoke.HERE / "tests/support/fake_strip.py", smoke.APP, log)
+        wait(lambda: log.read_text(), 15)
+        subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+
+    def entry():
+        return next(e for e in w.bridge.store.data["desk"]["arrangements"]["My desk"]["devices"] if "banlanx" in e["id"])
+
+    def pixel(x, y):
+        """A place of the desk in the window, from its picture there."""
+        items = [w.view.contentItem()]
+        page = next(item for item in items if items.extend(item.childItems()) or item.objectName() == "desk from above" and item.isVisible())
+        at = page.mapToScene(w.core.QPointF(page.width() / 2 + x * page.width() / 1200, page.height() / 2 + y * page.height() / 900))
+        return at.x(), at.y()
+
+    def shown(name):
+        r = w.rect(name)
+        return r.x() + r.width() / 2, r.y() + r.height() / 2
+
+    def near(name, x, y):
+        a, b = shown(name), pixel(x, y)
+        return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+
+    def lights():
+        """Where the first and last piece of the strip lie on the desk, in mm, from what the engine gets."""
+        from v4.core import desk, scene
+        e, device = entry(), next(d for d in w.bridge.live_devices if "banlanx" in d.id)
+        made, _, line = desk.strip(device, e)
+        points = scene.on_desk(scene.Device("", "", "", made.width, made.height, 1, 1, (scene.Led(0, 0, (line[0], line[-1])),)), scene.Place(e["x"], e["y"], e["angle"]))[0][1]
+        return points[0], points[-1]
+
+    def pull(name, x, y):
+        a, b = shown(name), pixel(x, y)
+        w.drag([(a[0] + (b[0] - a[0]) * i / 12, a[1] + (b[1] - a[1]) * i / 12) for i in range(13)])
+    ready = w.spin(15, lambda: any("SP548E" in text for text, *_ in w.controls()))
+    if again:
+        w.click("Desk", seconds=.6)
+        w.click("In the list: SP548E")
+        print(json.dumps([entry()["run"]["start"], shown("Start of the strip"), next(text for text, *_ in w.controls() if text.startswith("Start of the strip"))]))
+        return
+    assert ready, "no strip"
+    w.click("Desk", seconds=.6)
+    w.reach("mm")
+    w.key("Space")
+    for field, text in (("Width of the desk in mm", "1200"), ("Depth of the desk in mm", "900")):
+        w.reach(field)
+        w.write(field, text)
+    w.click("In the list: SP548E", seconds=.6)
+    w.reach("Length in mm")
+    w.write("Length in mm", "4350")
+    w.reach("Under its edge")
+    w.key("Space")
+    w.spin(.4)
+    for old, new in (("Front right", "Back left"), ("Back left", "Front right")):
+        w.click("Starting corner: " + old)
+        w.click(new)
+    w.click("the front")
+    w.write("Start, distance from the corner in mm", "300")
+    w.shot("start-desk")
+    run, (first, _) = entry()["run"], lights()
+    check("typed", run["start"] == ["front right", 300] and run["edge"] == "under" and max(abs(first[0] - 300), abs(first[1] - 415)) < .1 and near("Start of the strip", 300, 415) < 1.5,
+          f"{run['start']}, the light starts at {first[0]:.1f}, {first[1]:.1f}, the mark is {near('Start of the strip', 300, 415):.1f} pixels off")
+    small = min(min(r.width(), r.height()) for r in (w.rect("Start of the strip"), w.rect("End of the strip")))
+    check("hit", small >= 24, f"{small} pixels")
+
+    was = entry()
+    pull("Start of the strip", -565, 250)
+    now, (first, _) = entry(), lights()
+    w.shot("start-dragged")
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("dragged", max(abs(first[0] + 565), abs(first[1] - 250)) < 10 and now["run"]["edge"] == "under" and now["run"]["clockwise"] == was["run"]["clockwise"] and now["length"] == 4350 and entry()["run"]["start"] == ["front right", 300],
+          f"starts at {first[0]:.1f}, {first[1]:.1f}: {now['run']}, after undo {entry()['run']['start']}")
+    x, y = pixel(-565, -100)
+    w.drag([(x + 2 * i, y) for i in range(11)])
+    check("slip", entry() == was, f"{entry()['run']}")
+
+    w.reach("Length in mm")
+    w.write("Length in mm", "500")
+    w.click("Gear", seconds=.6)
+    w.click("Open SP548E", seconds=.8)
+    pull("End of the strip", -300, 415)
+    said, was = next(c for c in w.bridge.children() if type(c).__name__ == "Desk").one["ends"]["trouble"], entry()
+    w.shot("start-page")
+    seen = any(text == said for text, *_ in w.controls())
+    w.click("Use 600 mm")
+    check("off", "100 mm further apart" in said and seen and was["length"] == 500 and was["laid"] == 600 and entry()["length"] == 600, f"{said!r}, then {entry()['length']}")
+    w.click("Free the end")
+    w.click("Turn direction")
+    way, (first, last) = entry()["run"]["clockwise"], lights()
+    w.click("Start of the strip")
+    w.key("Right")
+    check("turned", way is False and max(abs(first[0] - 300), abs(first[1] - 415)) < .1 and last[1] < 415 and entry()["run"]["start"] == ["front right", 290],
+          f"clockwise {way}, from {first[0]:.0f}, {first[1]:.0f} to {last[0]:.0f}, {last[1]:.0f}, then {entry()['run']['start']}")
+    w.shot("start-turned")
+    w.quiet()
+    w.view.close()
+    said = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import window_check; window_check.start(sys.argv[2])", smoke.HERE / "tests", smoke.APP], capture_output=True, text=True, timeout=40)
+    lines = [line for line in said.stdout.splitlines() if line.startswith("[[")]
+    check("kept", bool(lines) and json.loads(lines[-1])[0] == ["front right", 290], lines[-1] if lines else said.stderr[-300:])
 
 
 def program():
@@ -773,7 +970,13 @@ def room():
     check("light", r < .03 * b and abs(hue - want) < 10 and dark and black <= 4, f"hue {hue:.0f} of light, {want:.0f} expected, red {r / b:.3f} of blue; brightest in the dark {black}")
     page.setProperty("work", .3)
 
-    w.click("Above", seconds=1)
+    cut = []
+    for name in ("Front", "Side", "Corner", "Above"):
+        w.click(name, seconds=1)
+        corners = [seen(x, y, z) for x in (-700, 700) for y in (-1700, -900) for z in (0, 760)]  # the desk of 1400 x 800, 5 cm from the wall
+        if not all(left <= x <= left + wide and top + 52 <= y <= top + high for x, y in corners):
+            cut.append((name, [(round(x - left), round(y - top)) for x, y in corners], (wide, high)))
+    check("views", not cut, f"the desk is whole and clear of the buttons, but for {cut}")
     start, top_ = (0, -1750 + 50 + 400), 740
     pull((*np.add(start, (500, 250)), top_), (*np.add(start, (1200, 750)), top_))
     first = saved("desk")
@@ -826,8 +1029,19 @@ def room():
     bring("TV", -2000, 300, 1300)
     tv = saved("tv")
     check("wall", tv["angle"] == 270 and tv["x"] == -1970 and abs(tv["y"] - 300) < 60 and abs(tv["z"] + 350 - 1300) < 60, f"at {tv['x']}, {tv['y']}, {tv['z']}, turned {tv['angle']}")
-    w.shot("room-corner")
     w.key("Escape")
+    x, y, z, _ = core.world(saved())["desk"]
+    before, bare = part(x + 500, y + 200, z + 740), w.view.grabWindow()
+    assert w.reach("Add: Light strip")
+    w.key("Space")
+    w.key("Escape")
+    w.spin(1)
+    strip = core.world(saved())["wall-strip"]
+    a, b = (round(v) for v in seen(*strip[:3]))
+    change = max(abs(getattr(w.view.grabWindow().pixelColor(a, b + i), c)() - getattr(bare.pixelColor(a, b + i), c)()) for i in range(-3, 4) for c in ("red", "green", "blue"))
+    after = part(x + 500, y + 200, z + 740)
+    check("band", change > 25 and abs(after - before).mean() < 6, f"a new strip changes its place by {change}, and the desk by {abs(after - before).mean():.1f} of 255")
+    w.shot("room-corner")
 
     bring("Sofa", 700, 1000, 0)
     w.write("Width of it in cm", "180")
@@ -896,7 +1110,11 @@ def room():
     w.quiet()
 
 
-def sizes():
+def room_sizes():
+    sizes(True)
+
+
+def sizes(room_=False):
     Bytes()
     display()
     w = Window((1100, 700))
@@ -910,6 +1128,15 @@ def sizes():
             if child.isVisible():
                 yield child
                 yield from texts(child)
+
+    def seen(face, rect):
+        """What is left of a control in the lists it scrolls in, which also get no click outside themselves."""
+        item = face.object()
+        while item := item.parentItem():
+            if item.clip():
+                corner = item.mapToScene(w.core.QPointF()).toPoint()
+                rect = rect.intersected(w.core.QRect(corner.x(), corner.y(), round(item.width()), round(item.height())))
+        return rect
 
     def look(where):
         w.spin(.4)
@@ -925,10 +1152,28 @@ def sizes():
                     wrong.append(f"{where}: a control without a name at {rect.x()}, {rect.y()}")
                 if min(rect.width(), rect.height()) < 24 and not re.search(" key$|^Side light", name):  # keys have the size of the drawing
                     wrong.append(f"{where}: {name!r} is {rect.width()}x{rect.height()}")
-                if rect.y() < 60 and any(r is not rect and n != name and r.y() < 60 and r.intersects(rect) for n, o, r, f in all_ if o in clickable):
+                if rect.y() < 60 and any(r is not rect and n != name and r.y() < 60 and seen(f, r).intersects(seen(face, rect)) for n, o, r, f in all_ if o in clickable):
                     wrong.append(f"{where}: {name!r} lies over another control")
                 if rect.x() < 0 or rect.right() > width:
                     wrong.append(f"{where}: {name!r} is outside")
+    def fits(seen):
+        check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else seen)
+        w.quiet()
+    if room_:
+        w.click("Room", seconds=1)
+        for size in WIDE:
+            w.view.resize(*size)
+            look(f"room {size[0]}")
+            for kind in ("Sofa", "Floor lamp", "Light strip"):
+                assert w.reach("Add: " + kind)  # the list may have to scroll to it
+                w.key("Space")
+                look(f"room {kind} {size[0]}")
+                w.click("Remove")
+            w.click("In the room", across=.7)
+            look(f"room list {size[0]}")
+            w.click("Add")
+        fits("3 sizes, 5 states")
+        return
     w.click("Open Goliathus Extended Chroma")
     half = 0
     for role in ("type", "idle", "base") * 8:  # what a screen reader meets right after a click
@@ -939,7 +1184,15 @@ def sizes():
             w.spin(.02)
     check("whole", not half, f"{half} controls without a name in 72 looks")
     w.click("All gear")
-    for size in ((1100, 700), (1440, 900), (1920, 1080)):
+    w.click("Goliathus Extended Chroma in sync with the desk")
+    look("gear alone 1100")
+    look_of = w.bridge._lit
+    w.bridge._lit = lambda: {id: {**light, "effect": "neon"} if id == "1532:0287" else light for id, light in look_of().items()}
+    w.bridge.gear.emit()
+    look("gear own pace 1100")
+    w.bridge._lit = look_of
+    w.click("Goliathus Extended Chroma in sync with the desk")
+    for size in WIDE:
         w.view.resize(*size)
         look(f"gear {size[0]}")
         for name in ("BlackWidow V4", "Goliathus Extended Chroma"):
@@ -954,19 +1207,8 @@ def sizes():
         w.click("In the list: BlackWidow V4")
         look(f"desk one {size[0]}")
         w.key("Escape")
-        if any(name == "Room" for name, *_ in w.controls()):  # it needs Qt Quick 3D
-            w.click("Room", seconds=1)
-            look(f"room {size[0]}")
-            for kind in ("Sofa", "Floor lamp", "Light strip"):
-                w.click("Add: " + kind)
-                look(f"room {kind} {size[0]}")
-                w.click("Remove")
-            w.click("In the room", across=.7)
-            look(f"room list {size[0]}")
-            w.click("Add")
         w.click("Gear")
-    check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else "3 sizes, 4 pages, 4 tabs")
-    w.quiet()
+    fits("3 sizes, 4 pages, 4 tabs")
 
 
 def main(names):

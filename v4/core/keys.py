@@ -5,6 +5,7 @@ import collections
 import ctypes
 import ctypes.util
 import os
+import re
 import sys
 import threading
 import time
@@ -69,6 +70,44 @@ class _Selection(ctypes.Structure):  # XIEventMask
 class _Info(ctypes.Structure):  # XIDeviceInfo
     _fields_ = [("device", ctypes.c_int), ("name", ctypes.c_char_p), ("use", ctypes.c_int), ("attachment", ctypes.c_int),
                 ("enabled", ctypes.c_int), ("classes", ctypes.c_int), ("list", ctypes.c_void_p)]
+
+
+INSIDE = "inside"  # the keyboard that is part of the computer
+
+
+def boards(path="/proc/bus/input/devices"):
+    """{name of an input device: its USB id like "1532:0287", or INSIDE}. Empty where the system has no such list."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as file:
+            text = file.read()
+    except OSError:
+        return {}
+    found = re.findall(r'^I: Bus=(\w+) Vendor=(\w+) Product=(\w+).*\nN: Name="(.*)"$', text, re.M)
+    return {name: f"{vendor}:{product}" if bus in ("0003", "0005") else INSIDE for bus, vendor, product, name in found}  # USB, Bluetooth
+
+
+def presses():
+    """A function giving [(LED position, keyboard as in boards(), or "" if nobody knows)] pressed since its last call."""
+    raw = _raw_events()
+    if raw:
+        take, names = raw
+
+        def read():
+            down = [(place, source) for _, place, pressed, source in take() if pressed]
+            if not down:
+                return []
+            known, ids = names(), boards()  # now, as a keyboard may have come or gone
+            return [(place, ids.get(known.get(source), "")) for place, source in down]
+        return read
+    held = key_reader()
+    before = held()
+
+    def compare():
+        nonlocal before
+        now, old = held(), before
+        before = now
+        return [(place, "") for place in now - old]
+    return compare
 
 
 def _raw_events():

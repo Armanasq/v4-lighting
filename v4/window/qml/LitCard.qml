@@ -15,6 +15,14 @@ Item {
             scale: over.containsMouse ? 1.025 : 1; Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         }
     }
+    readonly property bool alone: device.mode === "own" && !device.own
+    Rectangle {   // it does not follow the profile that is chosen above, which must not be missed
+        visible: root.alone; z: 2; x: 14; y: 14; width: Math.min(apart.implicitWidth + 46, root.width - (stop.visible ? 78 : 28)); height: 30; radius: 15; color: "#e6101217"; border.width: 1; border.color: T.lamp
+        Accessible.role: Accessible.StaticText; Accessible.name: apart.text
+        Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: "unlink"; size: 15; ink: T.lamp }
+        Txt { id: apart; x: 34; width: parent.width - 46; height: parent.height; size: 14; strong: true; color: T.lamp; text: "Profile of its own" }
+    }
+    Btn { id: stop; visible: root.device.switch === true; z: 2; anchors.right: parent.right; anchors.margins: 12; y: 12; width: 36; sign: "power"; checked: true; hint: "Switch " + root.device.name + " off, back to its own lighting"; onClicked: D.switchOn(root.device.id, false) }
     MouseArea {
         id: over
         anchors.fill: picture; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; activeFocusOnTab: true
@@ -34,10 +42,11 @@ Item {
         }
         Rectangle { y: 60; width: parent.width; height: 1; color: "#1effffff" }
         Btn { visible: !!root.device.own; y: 78; height: 34; size: 14; sign: "undo-2"; iconSize: 16; text: "Follow the profile"; hint: root.device.name + " runs an effect of its own and ignores the profile"; onClicked: D.setOwn(root.device.id, "") }
+        Btn { visible: root.alone; y: 78; height: 34; size: 14; sign: "link"; iconSize: 16; text: "With the others again"; hint: root.device.name + " shows the chosen profile again"; onClicked: D.setMode(root.device.id, "flow") }
         Row {
-            visible: !root.device.own; y: 78; spacing: 10; height: 34
+            visible: !root.device.own && !root.alone; y: 78; spacing: 10; height: 34
             Toggle { id: sync; checked: root.device.mode !== "own"; say: root.device.name + " in sync with the desk"; anchors.verticalCenter: parent.verticalCenter; onToggled: { D.setMode(root.device.id, checked ? "flow" : "own") } }
-            Txt { text: root.device.mode === "own" ? "On its own" : root.device.mode === "mirror" ? "Mirrors the keyboard" : "In sync with the desk"; size: 15; height: 34 }
+            Txt { text: root.device.mode === "own" ? "On its own, not in sync" : root.device.runs ? "With the desk, own pace" : root.device.mode === "mirror" ? "Mirrors the keyboard" : "In sync with the desk"; size: 15; height: 34; width: Math.min(implicitWidth, root.width - 350) }
         }
         Row {
             y: 78; anchors.right: parent.right; spacing: 8; height: 34

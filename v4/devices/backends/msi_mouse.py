@@ -3,8 +3,8 @@
 Linux gives the mouse's light controls no device file, and access to the whole mouse would be far more than the light needs.
 So only native/mouse_light.c opens it. The setup job "mouse" installs that. See docs/MSI_M99_CAPTURE.md.
 
-On its siblings every change goes to permanent memory, which wears out. So this light is never streamed: it gets the main
-color of the look, or one of its own effects that comes near it, and only after the choice has stood still. Keys, sound and
+It keeps what it is sent without power (tests/hardware/mouse_storage.py), in a memory that wears out. So this light is never
+streamed: it gets the main color of the look, or one of its own effects that comes near it, and only after the choice has stood still. Keys, sound and
 the app in front change nothing (Light.one_color). The hard limit for changes is in the program that runs as root.
 The mouse keeps its color when the app ends, so that starting it again costs nothing. Its old lighting comes back when the
 user switches the mouse off, see find().
@@ -15,6 +15,7 @@ import os
 import subprocess
 import time
 
+from ...core import calibration
 from ...system import setup
 from .. import shapes
 from ..base import Light, NotReady
@@ -91,6 +92,10 @@ class Mouse(Light):
         color = options.get("color")
         self.color = f"{color:06x}" if type(color) is int and 0 <= color <= 0xFFFFFF else None
         self.told, self.wanted, self.since, self.rest = {}, None, 0., 0.
+        try:
+            self.power = time.monotonic() - int((usb[0] / "power/connected_duration").read_text()) / 1000
+        except (OSError, ValueError):
+            self.power = None
         self.take(ask("read")[1])
 
     def take(self, said):
@@ -105,6 +110,10 @@ class Mouse(Light):
         """The name of its own effect that it shows, or "" for a plain color."""
         number = int(self.now[1][:2] or "0", 16)
         return next((name for name, known in EFFECTS.items() if known == number and name not in ("off", "steady")), "")
+
+    @property
+    def clock(self):
+        return {"effect": self.now[1], "since": self.power, "number": self.usb[1]} if self.effect == "neon" and self.power is not None else None
 
     def target(self, frame):
         """(color, effect) for the program."""
@@ -140,6 +149,7 @@ class Mouse(Light):
             return
         self.take(said)
         self.state = None
+        calibration.disturb(self.device.id)
         if code == FULL:
             self.rest = time.monotonic() + said["wait"]
             self.state = f"At its limit for changes, next at {time.strftime('%H:%M', time.localtime(time.time() + said['wait']))}"

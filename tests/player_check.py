@@ -25,20 +25,42 @@ places on the desk, never from the engine:
   meant     a strip with effects of its own is told the layer that moves on it by itself, with half the seconds at double
             tempo: below key effects, beside a layer for the mousepad, not one that is off. Of two it is the lower one if the
             upper one only adds light, and the upper one if that covers it. Nothing for sound, or if it mirrors
+  lasting   a light that must not be streamed is told the rainbow with waves over it too, but none of two that move by themselves
   room      a ring from H, 1000 mm/s, reaches a light on the wall behind the desk, a floor lamp to the left of it and the strip below
             the edge after the straight distance / speed, worked out here from the furniture, within 5 % or two frames (first when
             10 % of the largest change shows). The strip has one color, and shows the ring at its place nearest to its middle, as
             engine.h says. With a room but nothing in the air, the frames are the bytes of no room
+  strip     87 chips of their own along the edge of a 1200 x 900 desk, from 300 mm right of its back left corner, clockwise. Chips 0, 18,
+            50 and 70 are at (-275, -455), (605, -435), (-105, 455) and (-605, -45), see tests/places_check.py, so a ring of 1000 mm/s
+            from (100, 50) comes after 629, 700, 454 and 711 ms. Circles of color that spread by 500 mm in 5 s start from the
+            middle of the lights on the desk, the keyboard's at (-140, 240), 708, 1005, 218 and 545 mm away: seen from chip 50 they
+            pass the others 4.90, 7.88 and 3.28 s later, within .2 s and whole circles of 5 s. (The first version had them start
+            from (100, 50) as shares of the desk, but engine.h lays pictures out over the lights on it.) Below the desk from 200 mm behind its front right corner, in a room, chips 0 and
+            86 are at (565, 275) and (325, 415), 45 mm below the top: 519 and 431 ms. Within 20 ms, less than half a chip
+  one       the same strip with one color and without a room: the ring comes when it reaches the place of the strip nearest to its
+            middle, which lies on the edge and not on the desk, within 20 ms
+  single    asked for light 33 of the strip, the service makes only that one white, at bytes 99 to 101 of its frame, leaves the
+            keyboard as it is, and goes back after 5 s; asked for the whole strip, all of it is white; junk lights nothing
+  keyboards Key Glow with the laptop behind the keyboard: G pressed on the laptop lights the laptop's G and nothing on the keyboard, and the
+            other way round. A press nobody can place counts for the main keyboard, as before. The system's list, copied from this
+            computer, names them 1532:0287 (as lsusb does), "inside" for the PS/2 one, and nothing for a damaged list
+  dark      no effect that waits for keys lights anything before the first press: 0 of 255 on both. Only Heat Map has a color for cold
+  spectrum  one loud band after the other: Spectrum lights both keyboards for all 32 of them, though they stand side by side. Laid out on
+            the whole desk, neither shows all
   settings  40 kinds of damaged device settings never raise and give valid ones
 """
 import math
 import sys
+import tempfile
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from v4.core import convert, desk, looks, room, scene, settings  # noqa: E402
+from v4.core import convert, desk, keys, layout, looks, room, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
-from v4.engine import player  # noqa: E402
+from v4.engine import native, player  # noqa: E402
+from v4.service import loop  # noqa: E402
 
 KB, PAD, FPS = scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, 60
 KEYBOARD_X, KEYBOARD_Y = -140, 140  # the middle of the keyboard on the default desk
@@ -198,6 +220,19 @@ def meant():
           ", ".join(f"{name}: {found[0] or 'nothing'}" for name, found in result.items()))
 
 
+def lasting():
+    """For a light that is not streamed, waves over a rainbow must not end the rainbow: the owner's mouse stood still in red."""
+    mouse, result = scene.Device("m", "M", "mouse", 60, 120, 1, 1, (Led(0, 0, ((30., 60.),)),)), {}
+    rainbow, wet = {"pattern": "sync", "colors": [0xFF0000, 0x00FF00, 0x0000FF], "seconds": 11.}, {"pattern": "water", "blend": "add"}
+    show = player.Player()
+    show.listen = lambda wanted: None
+    for name, layers in (("alone", [rainbow]), ("waves", [rainbow, wet]), ("two", [rainbow, {"pattern": "comets", "blend": "add"}]), ("only waves", [wet])):
+        show.arrange(looks.clean({"looks": [{"name": "x", "layers": layers}]})[0], [scene.BLACKWIDOW_V4, mouse], {})
+        color, told = show.lasting("m")
+        result[name] = color, told and (told["pattern"], told["seconds"])
+    check("lasting", result["alone"] == result["waves"] == (0xFF0000, ("sync", 11.)) and result["two"][1] is None and result["only waves"][1][0] == "water", str(result))
+
+
 def separate():
     d = data(devices={PAD: {"mode": "mirror", "style": "sync", "brightness": 100}})
     frames = film(d, "aurora", 2) + film(d, "wave", 2)
@@ -260,7 +295,124 @@ def in_room():
     check("flat room", frames(ours, things[:1])[0] == frames(ours, ())[0], "the same bytes with and without a room")
 
 
+def on_strip():
+    chips = Device("t:strip", "Strip", "strip", 4350, 10, 1, 87, tuple(Led(0, i, ((25. + 50 * i, 5.),)) for i in range(87)))
+    single = replace(chips, columns=1, leds=(Led(0, 0, tuple(led.points[0] for led in chips.leds)),))
+    rate, source = 250, (100, 50)
+
+    def frames(strip, what, start, layer, in_room=False, seconds=1.2):
+        d = looks.clean(convert.convert(data(), "sync")[0])[0]
+        looks.add(d, "Test", [layer])
+        looks.show(d, "Test")
+        now = d["desk"]["arrangements"]["My desk"]
+        now.update(width=1200, depth=900)
+        entry = {"id": strip.id, "on": True, **desk.along(now, strip, strip.width, what)}
+        desk.set_start(now, strip, entry, start)
+        now["devices"] = [entry]
+        if in_room:
+            d["rooms"], problems = room.clean({"current": "R", "rooms": {"R": {"things": [{"id": "d", "kind": "desk"}]}}}, d["desk"])
+            assert not problems, problems
+        p = player.Player()
+        p.listen = lambda wanted: None
+        p.arrange(d, [scene.BLACKWIDOW_V4, strip], {})
+        p.frames(100 - 1 / rate)
+        p.touch(source)
+        shown = [p.frames(100 + i / rate)[strip.id] for i in range(round(seconds * rate))]
+        return [[sum(frame[3 * i:3 * i + 3]) for frame in shown] for i in range(len(strip.leds))], [q for _, points in scene.on_desk(*p.places[strip.id]) for q in points]
+
+    def came(values):
+        return next((i for i, v in enumerate(values) if v - values[0] > .1 * (max(values) - values[0])), -rate) / rate
+    ring = {"pattern": "ripple", "speed": 1000., "room": 1, "crests": 1, "colors": [0xFFFFFF]}
+    found, _ = frames(chips, "desk", ["back left", 300], ring)
+    seen = [(came(found[i]), wanted) for i, wanted in ((0, .629), (18, .700), (50, .454), (70, .711))]
+    found, _ = frames(chips, "under", ["front right", -200], ring, in_room=True)
+    seen += [(came(found[i]), wanted) for i, wanted in ((0, .519), (86, .431))]
+    found, _ = frames(chips, "desk", ["back left", 300], {"pattern": "radial", "seconds": 5, "scale": 500, "colors": [0xFFFFFF, 0]}, seconds=5)
+    a = 2 * math.pi / 5 / rate
+    phase = [math.atan2(*(sum(v * f(a * i) for i, v in enumerate(found[chip])) for f in (math.sin, math.cos))) / a / rate for chip in (0, 18, 50, 70)]
+    order = [((p - phase[2]) % 5, wanted) for p, wanted in zip(phase, (4.90, 2.88, 0, 3.28))]
+    check("strip", all(abs(t - wanted) < .02 for t, wanted in seen) and all(abs((t - wanted + 2.5) % 5 - 2.5) < .2 for t, wanted in order),
+          f"{', '.join(f'{1000 * t:.0f} ms ({1000 * w:.0f})' for t, w in seen)}; circles {', '.join(f'{t:.2f} s ({w:.2f})' for t, w in order)}")
+    found, points = frames(single, "desk", ["back left", 300], ring)
+    middle = [sum(v) / len(points) for v in zip(*points)]
+    wanted = math.dist(source, min(points, key=lambda q: math.dist(q, middle))) / 1000
+    check("one", abs(came(found[0]) - wanted) < .02, f"{1000 * came(found[0]):.0f} ms (by hand {1000 * wanted:.0f})")
+
+
+def single():
+    strip = Device("t:strip", "Strip", "strip", 4350, 10, 1, 87, tuple(Led(0, i, ((25. + 50 * i, 5.),)) for i in range(87)))
+    devices, asked = [scene.BLACKWIDOW_V4, strip], []
+    service = SimpleNamespace(identified=("", -math.inf), alone="", devices=devices, single=set(), asleep=False, places={d.id: () for d in devices},
+                              engine=SimpleNamespace(shown={d.id: (None, "", 1.) for d in devices}, meant={}))
+    frames, kept, loop.ipc.collect = {d.id: bytes([9]) * 3 * d.rows * d.columns for d in devices}, loop.ipc.collect, lambda name: asked.pop() if asked else None
+
+    def shown(text, now, later=0.):
+        asked.append(text)
+        found = loop.Service.finish(service, frames, now, False)
+        return loop.Service.finish(service, frames, now + later, False) if later else found
+    try:
+        one, whole = shown("t:strip\n33", 10), shown("t:strip", 20)
+        fine = one["t:strip"] == bytes(99) + b"\xff" * 3 + bytes(3 * 53) and one[KB] == frames[KB] and whole["t:strip"] == b"\xff" * 261
+        fine = fine and shown("t:strip\n33", 30, 5.1) == frames and not any(any(shown("t:strip\n" + junk, 40)["t:strip"]) for junk in ("87", "-1", "x", "3\n3"))
+    finally:
+        loop.ipc.collect = kept
+    check("single", fine, "one chip of 87")
+
+
+LISTED = """I: Bus=0011 Vendor=0001 Product=0001 Version=ab83
+N: Name="AT Translated Set 2 keyboard"
+P: Phys=isa0060/serio0/input0
+
+I: Bus=0003 Vendor=1532 Product=0287 Version=0111
+N: Name="Razer Razer BlackWidow V4"
+"""
+
+
+def two_keyboards():
+    board, laptop = scene.BLACKWIDOW_V4, scene.TITAN_KEYBOARD
+    saved = looks.clean(convert.convert(data(), "drop")[0])[0]
+    saved["desk"] = {**saved["desk"], "devices": {**saved["desk"].get("devices", {}), KB: {"x": -250, "y": 100}, laptop.id: {"x": 250, "y": -200}}}
+    ours, key = [board, laptop], layout.NAMES["G"]
+    at = {KB: key[0] * board.columns + key[1], laptop.id: 0x0A}  # 0x0A is G in the USB HID usage table
+
+    def lit(source):
+        next(look for look in saved["looks"] if look["name"] == saved["showing"]["look"])["layers"] = [{"pattern": "glow", "id": 1}]
+        play = player.Player()
+        play.listen = lambda wanted: None  # nobody types here
+        play.arrange(saved, ours, {})
+        play.frames(1.)
+        play.press(key, source)
+        play.frames(1.01)
+        frames = play.frames(1.1)
+        return {id: (max(frames[id][3 * cell:3 * cell + 3]) > 60, max(frames[id])) for id, cell in at.items()}
+    seen = {source: lit(source) for source in (keys.INSIDE, KB, "", "1234:5678")}
+    with tempfile.NamedTemporaryFile("w") as file:
+        file.write(LISTED)
+        file.flush()
+        names = keys.boards(file.name)
+    check("keyboards", seen[keys.INSIDE][laptop.id][0] and seen[keys.INSIDE][KB] == (False, 0) and all(
+        seen[other][KB][0] and seen[other][laptop.id] == (False, 0) for other in (KB, "", "1234:5678"))
+        and names == {"AT Translated Set 2 keyboard": keys.INSIDE, "Razer Razer BlackWidow V4": KB} and keys.boards("/nowhere") == {}, f"{seen}")
+
+    places = {KB: scene.Place(-250), laptop.id: scene.Place(250)}
+
+    def top(layer, feed=lambda engine: None):
+        engine = native.Engine(ours, places)
+        look = looks.drawable({"groups": {}}, {"tempo": 1., "layers": [layer]})
+        for i in range(12):
+            feed(engine)
+            frames = engine.render(look, 1 + i / 30)
+        return [max(frames[device.id]) for device in ours]
+    idle = {name: top({"pattern": name}) for name, pattern in native.patterns().items() if pattern.reacts == "keys" and name != "heat"}
+    check("dark", len(idle) >= 7 and all(light == [0, 0] for light in idle.values()), str(idle))
+    shown = {}
+    for spread in ({}, {"spread": 0}):
+        bands = [top({"pattern": "music", "auto_gain": 0, "floor": 0, **spread}, lambda e, b=b: e.bands([float(b == i) for i in range(32)])) for b in range(32)]
+        shown[len(spread)] = [sum(light[i] > 60 for light in bands) for i in (0, 1)]
+    check("spectrum", shown[0] == [32, 32] and max(shown[1]) < 32, f"bands shown by keyboard and laptop: {shown[0]}, on the whole desk {shown[1]}")
+
+
 if __name__ == "__main__":
-    travel(), water(), meant(), separate(), in_room()
+    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), single(), two_keyboards()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

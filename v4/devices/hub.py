@@ -55,11 +55,14 @@ class Worker(threading.Thread):
         self.jobs, self.busy, self.took, self.drawn, self.end = deque(), 0., 0., 0, 0.
 
     def run(self):
+        lost = None
         try:
             self._work(self.light, self.hub)
         except Exception as error:
-            self.hub.lost(self, error)
+            lost = error
         release(self.light)
+        if lost:  # only now may it be opened again: earlier, that would take our last color for its own and keep that
+            self.hub.lost(self, lost)
 
     def _work(self, light, hub):
         seen, start = 0, 0.
@@ -151,12 +154,13 @@ class Hub:
             return bool(worker)
 
     def lights(self):
-        """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or ""."""
+        """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
+        "clock": see Light. "steady": every change wears it out, so nothing may blink there."""
         with self.changed:
             workers = list(self.workers.values())
         return {w.id: {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                        "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
-                       "effect": getattr(w.light, "effect", "")} for w in workers}
+                       "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color} for w in workers}
 
     def facts(self):
         """What the devices say about themselves. Private: serial numbers are shown but never logged."""

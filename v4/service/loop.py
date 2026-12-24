@@ -52,7 +52,7 @@ class Service:
         self.hub, self.devices = None, None
         self.presses = ipc.Presses()
         self.test = ipc.Live("test")  # what the key tester page wants to see
-        self.identified = "", -math.inf  # a device id and when it was asked to blink
+        self.identified, self.alone = ("", -math.inf), ""  # a device id and when it was asked to blink, and which light of it if not all
         self.idle = inputs.idle_reader()
         self.store = Store()
         self.data, self.app = self.store.data, ""  # the app whose rule applies
@@ -164,10 +164,12 @@ class Service:
             logging.info("Released the lights")
 
     def finish(self, frames, now, testing):
-        """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks.
+        """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks, or
+        only one light of it: "id" or "id" and the number of the light on the next line.
         A light that changes wear out gets one color that depends only on the settings, whatever else goes on."""
         name = ipc.collect("identify")
         if name:
+            name, _, self.alone = name.partition("\n")
             self.identified = name, now
         color, found, self.meant = desk.blink(now - self.identified[1]), {}, {}
         for device in self.devices:
@@ -179,6 +181,9 @@ class Service:
             found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
             if not testing and (device.id not in self.places or color is not None and device.id == self.identified[0]):
                 found[device.id] = bytes(rgb(color if device.id == self.identified[0] and color else 0)) * (device.rows * device.columns)
+                if self.alone:
+                    lit = {3 * (led.row * device.columns + led.column) + k for i, led in enumerate(device.leds) if str(i) == self.alone for k in range(3)}
+                    found[device.id] = bytes(v if i in lit else 0 for i, v in enumerate(found[device.id]))
             elif not testing and not self.asleep and device.id in self.engine.meant:
                 self.meant[device.id] = self.engine.meant[device.id]
         return found

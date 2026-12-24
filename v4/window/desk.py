@@ -15,6 +15,8 @@ from . import keycaps
 from .bridge import WHITE, hexed
 
 WALLS = "left", "back", "right", "front"
+CORNERS = {corner: corner.capitalize() for corner in desk.CORNERS}  # as the page names them
+SIDES = "the back", "the right side", "the front", "the left side"  # clockwise from the first corner
 NAMES = {"x": "Position", "y": "Position", "angle": "Angle", "length": "Length", "width": "Width of the desk", "depth": "Depth of the desk",
          **dict.fromkeys(WALLS, "Size of the room")}
 
@@ -129,14 +131,32 @@ class Desk(QObject):
         lamp = self.bridge.lamps.known.get(last["id"], {})  # what it says about itself, if it is on the network or on Bluetooth
         state = self.bridge.state(last["id"])
         return {**last, "count": len(members), "title": last["name"] if len(members) == 1 else f"{len(members)} devices", "state": state,
-                "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(last["length"]),
+                "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(entry.get("length") or last["length"]),
                           "wide": self._text(last["width"]), "deep": self._text(last["height"]), "tall": self._text(last["tall"]),
                           "density": self._plain(lamp["density"], 0) if lamp.get("density") else "", "spacing": self._text(lamp["spacing"]) if lamp.get("spacing") else ""},
                 "lamp": bool(lamp), "near": lamp.get("near") if not self.bridge.lamps.own(last["id"]) else None, "own": self.bridge.lamps.own(last["id"]), "ownEffects": self.bridge.lamps.effects(last["id"]), "pieces": self._pieces(last, lamp),
-                "bends": [{"at": self._text(abs(b)), "right": b > 0} for b in bends], "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
+                "ends": self._tips(last, entry), "bends": [{"at": self._text(abs(b)), "right": b > 0} for b in bends], "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
                 "placed": all(t["placed"] for t in members), "mode": modes.pop() if len(modes) == 1 else "", "profile": shown.pop() if len(shown) == 1 else "Different profiles",
                 "brightness": round(self.bridge._entry(last["id"])["brightness"]), "main": self.bridge._main() in self.chosen, "color": hexed(self._color()),
                 "group": next((name for name, ids in self._groups().items() if set(ids) == set(self.chosen)), "")}
+
+    def _tips(self, thing, entry):
+        """Where a strip starts and ends, in numbers and words."""
+        if thing["kind"] != "strip":
+            return {}
+        said = desk.ends(self.now, self.known[thing["id"]], entry)
+        for key in ("start", "end"):
+            tip = said[key]
+            if said["edge"]:
+                at, ahead = desk.CORNERS.index(tip["corner"]), tip["mm"] >= 0
+                tip.update(corner=CORNERS[tip["corner"]], ahead=ahead, sides=[SIDES[at], SIDES[at - 1]], text=self._text(abs(tip["mm"])))
+                tip["says"] = f"{tip['text']} {self.unit} from the corner {tip['corner'].lower()}, along {SIDES[at if ahead else at - 1]}"
+            else:
+                tip["says"] = f"{self._text(tip['x'])}, {self._text(tip['y'])} {self.unit} from the middle of the desk"
+        off = said["off"]
+        said["trouble"] = "" if abs(off) < 1 else f"Its ends are {self._text(abs(off))} {self.unit} {'further apart' if off > 0 else 'closer together'} than the length you typed."
+        said["laidText"] = f"{self._text(said['laid'])} {self.unit}"
+        return said
 
     def _pieces(self, thing, lamp):
         """What the numbers of a strip mean for its light, and what it shows now."""
@@ -281,6 +301,9 @@ class Desk(QObject):
         if kind == "corner":
             self._bend(*how)
             return
+        if kind == "tip":
+            self._tip(*how)
+            return
         if kind == "turn":
             self._turn(self.start, how[0], f"desk{self.grip}")
             return
@@ -308,7 +331,9 @@ class Desk(QObject):
 
     @Slot(float, float)
     def nudge(self, dx, dy):
-        if self.chosen:
+        if len(self.chosen) == 1 and self.one["ends"].get("edge"):  # it stays there
+            self.slideTip("start", dx, dy)
+        elif self.chosen:
             self._move(self._spots(), dx, dy, self._again("move"))
 
     @Slot(float)
@@ -365,7 +390,7 @@ class Desk(QObject):
         elif key in ("density", "spacing"):  # not an edit of the desk, so undo does not know it
             self.bridge.lamps.ask(do="adjust", id=self.chosen[-1], **{key: value})
         elif key == "length":
-            self._reshape("Length", lambda e: e.update(length=desk.bounded(value, desk.LENGTHS)))
+            self._strip("Length", lambda now, device, e: desk.set_length(now, device, e, value))
         elif key in ("width", "depth"):
             self._change(NAMES[key], lambda now, _: now.update({key: desk.bounded(value, desk.WIDTHS if key == "width" else desk.DEPTHS)}))
         else:
@@ -399,19 +424,80 @@ class Desk(QObject):
         """Change a strip. Its start stays where it is, or goes where `change` says."""
         def edit(_, members):
             e = next(e for e in members if e["id"] == self.chosen[-1])
-            e.setdefault("length", self.known[e["id"]].width)
             old = self._begin(e)
             x, y = change(e) or old
-            e["bends"] = desk.tidy_bends(e.get("bends", []), e["length"])
+            e["bends"] = desk.tidy_bends(e.get("bends", []), self._long(e))
             now_x, now_y = self._begin(e)
             e.update(x=round(e["x"] + x - now_x, 2), y=round(e["y"] + y - now_y, 2))
         self._change(f"{text} of {self._name()}", edit, drag)
+
+    def _long(self, e):
+        """How long a strip lies here."""
+        return e.get("laid", e.get("length", self.known[e["id"]].width))
+
+    # The ends of a strip
+
+    CORNERS = Property("QVariantList", lambda self: list(CORNERS.values()), constant=True)
+
+    def _strip(self, text, change, drag=None):
+        """`change(now, device, entry)` for the chosen strip, with the calls of core/desk.py."""
+        id = self.chosen[-1]
+        self._change(f"{text} of {self._name()}", lambda now, members: change(now, self.known[id], next(e for e in members if e["id"] == id)), drag)
+
+    @Slot(str, str, bool, str)
+    def setTip(self, key, corner, ahead, text):
+        """The start or the end of a strip on an edge: this far from a corner, clockwise or the other way."""
+        value = self._read(text, self.unit)
+        name = next((k for k, v in CORNERS.items() if v == corner), None)
+        if value is not None and name:
+            place = [name, abs(value) if ahead else -abs(value)]
+            self._strip(key.capitalize(), lambda now, device, e: (desk.set_start if key == "start" else desk.set_end)(now, device, e, place))
+
+    @Slot(str)
+    def grabTip(self, key):
+        self.grip += 1
+        self.start = {self.chosen[-1]: key}
+
+    @Slot(float, float)
+    def dragTip(self, x, y):
+        self.wish = "tip", x, y
+
+    def _tip(self, x, y):
+        key = self.start[self.chosen[-1]]
+        put = desk.set_start if key == "start" else desk.set_end
+
+        def change(now, device, e):
+            put(now, device, e, (x, y))
+            tip = desk.ends(now, device, e)
+            if self.snap and tip["edge"]:  # whole centimetres are easier to measure
+                put(now, device, e, [tip[key]["corner"], round(tip[key]["mm"] / 10) * 10])
+        self._strip(key.capitalize(), change, f"desk{self.grip}")
+
+    @Slot(str, float, float)
+    def slideTip(self, key, dx, dy):
+        """Move an end this way, as far as its edge allows."""
+        tip = self.one["ends"][key]
+        self._strip(key.capitalize(), lambda now, device, e: (desk.set_start if key == "start" else desk.set_end)(now, device, e, (tip["x"] + dx, tip["y"] + dy)), self._again(key))
+
+    @Slot()
+    def turnRound(self):
+        self._strip("Direction", desk.turn_round)
+
+    @Slot()
+    def freeEnd(self):
+        """Its end lies where the typed length says again."""
+        self._strip("End", lambda now, device, e: desk.set_end(now, device, e, None))
+
+    @Slot()
+    def takeLength(self):
+        """What lies between its ends is its length."""
+        self._strip("Length", lambda now, device, e: desk.set_length(now, device, e, desk.ends(now, device, e)["laid"]))
 
     @Slot()
     def addCorner(self):
         """In the middle of the longest straight part, turning right."""
         def change(e):
-            ends = [0, *(abs(b) for b in e.get("bends", [])), e["length"]]
+            ends = [0, *(abs(b) for b in e.get("bends", [])), self._long(e)]
             low, high = max(zip(ends, ends[1:]), key=lambda part: part[1] - part[0])
             e["bends"] = [*e.get("bends", []), round((low + high) / 2, 1)]
         self._reshape("New corner", change)
@@ -466,7 +552,7 @@ class Desk(QObject):
         points[k] = points[k][0] + dx, points[k][1] + dy
         points[k + 1] = points[k + 1][0] + before * way[k - 1][0], points[k + 1][1] + before * way[k - 1][1]
         parts = [(c - a) * u + (d - b) * v for (a, b), (c, d), (u, v) in zip(points, points[1:], way)][:-1]
-        if min(parts) < 1 or sum(parts) > was.get("length", device.width) - 1:
+        if min(parts) < 1 or sum(parts) > self._long(was) - 1:
             return  # no strip can lie like that
         moved = self._turned(*points[0], was["angle"])
 
@@ -489,7 +575,10 @@ class Desk(QObject):
 
         def change(now, members):
             e = next(e for e in members if e["id"] == device.id)
+            was = desk.ends(now, device, e)
             e.update(desk.along(now, device, e.get("length", device.width), what))
+            if was["edge"]:  # it keeps its start, its direction and an end that was set
+                desk.lay(now, device, e, {"edge": what, "clockwise": was["clockwise"], **{k: [was[k]["corner"], was[k]["mm"]] for k in ("start", "end") if was[k]["set"]}})
         around = 2 * (self.now["width"] + self.now["depth"]) + (4 * device.height if what == "desk" else -8 * desk.UNDER - 4 * device.height)
         long = next(e for e in self.now["devices"] if e["id"] == device.id).get("length", device.width)
         self._change(f"{self._name()} " + {"desk": "around the desk", "under": "under the desk", "room": "along the walls"}[what], change)

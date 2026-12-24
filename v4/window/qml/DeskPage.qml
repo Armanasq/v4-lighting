@@ -69,7 +69,7 @@ Item {
         }
         RectangularShadow { anchors.fill: table; radius: 8; blur: 50; offset.y: 14; color: "#c0000000" }
         Rectangle {
-            id: table
+            id: table; objectName: "desk from above"
             x: root.px(-K.space.width / 2); y: root.py(-K.space.depth / 2); width: K.space.width * root.s; height: K.space.depth * root.s; radius: Math.min(8, 14 * root.s)
             border.width: 1; border.color: "#3a3e47"
             gradient: Gradient { GradientStop { position: 0; color: "#1c1e23" } GradientStop { position: 1; color: "#141519" } }
@@ -112,7 +112,7 @@ Item {
                     border.width: hold.thing.chosen || hold.activeFocus ? 2 : 1; border.color: hold.thing.chosen ? T.lamp : "#c0ffffff"
                 }
                 Repeater {   // the ends and corners of a strip
-                    model: hold.strip && (hold.shown || hold.activeFocus) ? hold.thing.line.length : 0
+                    model: hold.strip && (hold.shown || hold.activeFocus) && !(hold.thing.chosen && K.one.ends && K.one.ends.edge) ? hold.thing.line.length : 0   // on an edge its corners are those of the desk, and Start and End are above
                     Rectangle {
                         required property int index
                         readonly property var at: hold.thing.line[index] || [0, 0]
@@ -145,7 +145,7 @@ Item {
         cursorShape: what === "view" ? Qt.ClosedHandCursor : aiming || corner >= 0 || what === "turn" ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
         function cornerAt(e) {              // -1 for none
             const t = turner.thing
-            if (!t || t.line.length < 3 || K.ids.length > 1) return -1
+            if (!t || t.line.length < 3 || K.ids.length > 1 || K.one.ends.edge) return -1   // on an edge they are those of the desk
             const a = -t.angle * Math.PI / 180, x0 = root.mx(e.x + x) - t.x, y0 = root.my(e.y + y) - t.y, u = x0 * Math.cos(a) - y0 * Math.sin(a), v = x0 * Math.sin(a) + y0 * Math.cos(a)
             return t.line.slice(1, -1).findIndex(p => Math.hypot(p[0] - u, p[1] - v) * root.s < 11)
         }
@@ -165,7 +165,8 @@ Item {
         onPositionChanged: e => {
             if (!pressed) { corner = cornerAt(e); root.pointed = aiming ? "" : under(e); return }
             const dx = e.x - from.x, dy = e.y - from.y
-            if (what === "" && Math.hypot(dx, dy) > 4) { what = hit ? "move" : "frame"; if (hit) K.grab() }
+            if (what === "" && Math.hypot(dx, dy) > (hit === K.one.id && K.one.ends && K.one.ends.edge ? 40 : 4))   // a strip does not come off its edge by a small slip
+                { what = hit ? "move" : "frame"; if (hit) K.grab() }
             if (what === "view") root.mid = Qt.point(first.x - dx / root.s, first.y - dy / root.s)
             else if (what === "turn") K.aim(root.mx(e.x + x), root.my(e.y + y))
             else if (what === "corner") K.dragCorner(root.mx(e.x + x), root.my(e.y + y), 7 / root.s)
@@ -204,7 +205,7 @@ Item {
         function room(at, by, low, high) { return by > .001 ? (high - at) / by : by < -.001 ? (low - at) / by : 1e6 }   // from here to the edge of the picture
         readonly property real up: !thing ? 0 : Math.max(20, Math.min(thing.height * root.s / 2 + 26, room(root.px(thing.x), across, root.stage.x + 20, root.stage.x + root.stage.width - 20),
                                                                      room(root.py(thing.y), down, root.stage.y + 66, root.height - 66)))
-        visible: thing !== null && hand.what !== "move"; width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp
+        visible: thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge); width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp
         x: thing ? root.px(thing.x) + across * up - 13 : 0; y: thing ? root.py(thing.y) + down * up - 13 : 0
         Icon { anchors.centerIn: parent; name: "rotate-cw"; size: 14; ink: T.lamp }
     }
@@ -214,7 +215,7 @@ Item {
             id: tag
             required property int index
             property var thing: K.things[index] || thing
-            readonly property bool named: thing.chosen && K.ids.length === 1 || root.pointed === thing.id || root.held === thing.id
+            readonly property bool named: thing.chosen && K.ids.length === 1 && !marks.active || root.pointed === thing.id || root.held === thing.id
             visible: (named || root.next === thing.id || !thing.on) && hand.what !== "view"
             width: inner.implicitWidth + 20; height: 28
             x: Math.max(root.stage.x + 6, Math.min(root.px(thing.x) - width / 2, root.stage.x + root.stage.width - width - 6))
@@ -229,6 +230,10 @@ Item {
                 Txt { visible: !tag.thing.placed; text: "Place me"; size: 14; strong: true; color: T.lamp }
             }
         }
+    }
+    Loader { id: marks   // the ends of the one strip that is chosen
+        active: K.ids.length === 1 && turner.thing !== null && turner.thing.line.length > 0 && hand.what !== "move"; anchors.fill: parent
+        sourceComponent: EndMarks { thing: turner.thing; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: Qt.rect(root.stage.x + 6, root.stage.y + 6, root.stage.width - 12, root.stage.height - 60) }
     }
     Row {
         x: root.stage.x + (root.stage.width - width) / 2; y: 76; spacing: 8
