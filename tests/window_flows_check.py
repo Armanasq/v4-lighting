@@ -36,6 +36,9 @@ grips     (one Undo takes back one thing the user did)
   visits    a slider of the settings moved, the page left and opened again, the slider moved again: Undo brings back the first value
 undone    (looks.json was changed by hand, so there is nothing to go back to)
   says      a click on Undo says why nothing happens
+elsewhere (the page of a device is open, and a shortcut chooses another profile)
+  settings  the settings shown are those of an effect that the page lists
+  undo      the same after an effect was put on and taken back with Undo
 """
 import faulthandler
 import json
@@ -49,7 +52,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -336,6 +339,32 @@ def undone():
     w.spin(.4)
     w.click(f"Undo: {w.bridge.undoText}", seconds=.4)
     check("says", "nothing to go back to" in w.bridge.message, f"brightness {saved()['app']['brightness']}, the window says {w.bridge.message!r}")
+    w.quiet()
+
+
+def elsewhere():
+    w, _ = start()
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+
+    def listed():
+        return [layer["id"] for role in w.bridge.page["roles"].values() for layer in role]
+    w.click("W A S D", seconds=.3)
+    w.click("Drift", seconds=.4)
+    put = w.bridge.chosen["id"]
+    choose("Ember")
+    w.spin(1)
+    w.shot("elsewhere")
+    check("settings", put > 0 and w.bridge.chosen["id"] in listed(), f"settings of {w.bridge.chosen['id']}, listed {listed()}")
+    choose("Ice Blue")
+    w.spin(1)
+    w.bridge.chooseLayer(put)
+    w.bridge.undo()  # the choice of Ice Blue, of Ember, and then the effect is the last step
+    w.bridge.undo()
+    w.spin(.3)
+    w.bridge.chooseLayer(put)
+    w.click(f"Undo: {w.bridge.undoText}", seconds=.4)
+    w.shot("elsewhere-undone")
+    check("undo", put > 0 and w.bridge.chosen["id"] in listed(), f"settings of {w.bridge.chosen['id']}, listed {listed()}")
     w.quiet()
 
 
