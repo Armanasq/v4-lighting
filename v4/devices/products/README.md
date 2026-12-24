@@ -1,15 +1,18 @@
 # The product list
 
-This folder says which lights V4 Lighting knows and which driver is right for each. It has three levels, because
+This folder says which lights V4 Lighting knows and which driver is right for each. It has these levels, because
 hundreds of brands sell devices that talk in only a few ways:
 
 | Level | Folder | One file is | Example |
 |---|---|---|---|
 | How it talks | `families/` | one protocol, with its driver, its dangers and its sources | `razer.json` |
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
+| What must get nothing | `shared.json` | USB numbers of many products, where the commands of one can break another | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
-A device that is plugged in gets the first of these that fits:
+A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
+the app says what the danger is. `shared.json` has the names of OpenRGB's detectors for them too, and the OpenRGB that the app
+starts never uses those:
 
 1. a product in `makers/`, if everything in its `when` is true;
 2. an open standard that the device itself declares, such as HID LampArray;
@@ -30,9 +33,9 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
   maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
 - `model`, `lights`, `sources`: if you know them.
-- `openrgb`: the names of OpenRGB's detectors for it, a list. A `written` product that OpenRGB knows needs them: copy each
-  first argument of the `REGISTER_..._DETECTOR` lines for its USB number, word for word. When the user switches the product
-  on, the app starts its OpenRGB without them; `python3 -m v4.devices.products` says where they are missing.
+- `openrgb`: a list, needed if the product is `written` and OpenRGB knows its number (the command below says so): the first
+  argument of each `REGISTER_..._DETECTOR` line for that number in OpenRGB's source, word for word. The app starts its
+  OpenRGB without these names once the user switches the product on, so that never two programs light one device.
 - `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
   that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
   don't change these lines by hand. It also says which models it leaves out, and why.

@@ -227,7 +227,7 @@ def start(memory, guard, others=()):
     """Start the server, for this computer only. Returns what is wrong, or "" while it is starting.
 
     Unless `memory` is true, it can't open the memory bus: guard() gives the library that sees to that.
-    `others` are more names like OURS, of the untried devices that the user switched on."""
+    `others` are more names like OURS, see devices/untried.py."""
     with _starting:
         return _start(memory, guard, others)
 

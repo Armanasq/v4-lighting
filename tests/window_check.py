@@ -111,6 +111,10 @@ resolution, resolution_room (the distance and number of nodes, and whether effec
   follow    "This mesh", reached with Tab and pressed with Space: "effects": ["desk"] in looks.json, one step. With a rainbow at 100 mm and Simulate on, in one
             and the same frame of the service, each key has the color of its nearest node within 1 of 255, and there are no more colors than nodes; with
             "Each light" there are more colors than nodes. Undo leaves no "effects" in the file
+  previews  the small picture of a rainbow has on every key the very color that the engine of the service gives there at the same moment: as it is, with "This
+            mesh" at 100 mm, where 466 x 152 mm of keys have at most 6 x 3 nodes, and after the keyboard was moved by 100 mm. The rainbow starts from the keyboard,
+            so that then the mousepad has another color. (It lies behind the mousepad here. Of that the service takes a part of the light only, the small pictures
+            all of it, so its color is not compared)
   beside    the distance stands as a field beside the button "Simulate" while that is on, and only then, in all four tabs of both pages; 10 typed there is 100 mm
   finest    at 10 mm there are 161 x 81 = 13041 nodes, more than the engine takes: a sentence and a button say the finest distance that can be
             shown. A click on it, and the nodes have their light; one mm less, and they have none
@@ -1335,7 +1339,10 @@ def resolution(on="desk"):
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
     w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    import numpy as np
     from v4.core import looks, scene
+    from v4.engine import player
+    from v4.window import light
     L = w.view.rootContext().contextProperty("L")
 
     def says(what):
@@ -1407,6 +1414,34 @@ def resolution(on="desk"):
     w.shot("resolution-simulate")
     w.click("Each light", seconds=1)
     free = [apart() for _ in range(5) if not w.spin(.05)]
+    def small():
+        """The rainbow at one moment in the small picture of its layer, {device id: colors}, whether the keys have what the engine of the service gives them, and how
+        many colors the keys have."""
+        number = looks.find(w.bridge.store.data, "Test wave")["layers"][0]["id"]
+        preview, given = w.bridge._preview(f"layer/Test wave/{number}"), {}
+        colors = preview.draw(5.)
+        real = player.Player()
+        real.listen = lambda wanted: None
+        real.arrange(w.bridge.store.data, w.bridge.live_devices, {})
+        frames = real.engines["desk"].render({**real.looks["desk"], "tempo": 1.}, 5.)
+        for at, color in zip(preview.order, colors):
+            id = next(id for id, first in reversed(w.bridge.first.items()) if first <= at)
+            given.setdefault(id, []).append(color)
+        same = np.abs(np.array(given["1532:0287"]) - light.colors_of(frames["1532:0287"], w.bridge.cells["1532:0287"])).max() < 1e-6
+        return given, same and len(given) == 2, len({tuple(color) for color in given["1532:0287"]})
+    def put(x, **mesh):
+        """The keyboard behind the mousepad."""
+        with w.bridge.store.edit("test") as data:
+            data["mesh"].update(mesh)
+            places = data["desk"]["arrangements"][data["desk"]["current"]]["devices"]
+            places[:] = [one for one in places if one["id"] != "1532:0287"] + [{"id": "1532:0287", "on": True, "x": x, "y": -200, "angle": 0}]
+        return small()
+    first, meshed = put(0), put(0, effects=["desk"])
+    w.bridge.undo()
+    moved = put(-100)
+    w.bridge.undo(), w.bridge.undo()
+    change = float(np.abs(np.array(moved[0]["1532:0c02"]) - np.array(first[0]["1532:0c02"])).max())
+    check("previews", first[1] and meshed[1] and moved[1] and meshed[2] <= 18 < first[2] and change > .1, f"as the engine {first[1]}, with the mesh {meshed[1]}, moved {moved[1]}; {first[2]} colors, {meshed[2]} on the mesh; moving changed the mousepad by {change:.2f} of 1")
     w.bridge.undo(), w.spin(.2)
     kept = saved().get("effects")
     w.bridge.undo(), w.bridge.undo(), w.bridge.undo(), w.spin(.3)

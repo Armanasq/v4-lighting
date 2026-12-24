@@ -4,7 +4,9 @@
     python3 tests/families_check.py [family ...]
 
 tests/families/<family>.py says what a device should get. It is written from the sources and not from the driver, so the
-two can disagree. Pass criteria, written before the first run:
+two can disagree. If the products of a family differ, VARIANTS names some and choose() switches the file to one: "nollie@16".
+OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. MARK is how
+many bytes of a frame's first report have no color, and after() how many ms must follow a report. Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
@@ -17,7 +19,8 @@ two can disagree. Pass criteria, written before the first run:
  never      every report of NEVER is refused. Of 40000 changed reports each one that may go out is valid() for the sources
  gone       unplugged after each of the first reports: an error within a second, and no crash. A silent device: an error
             within 2 seconds
- app        through the hub: nothing is sent before the user asked for a product that nobody tried; then the colors arrive
+ app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
+            outputs are known if the user has to say them; then the colors arrive
  chains     of families with headers that can't be asked for their length: one light for a header, or as many as the user said and
             the rest dark. A setting that makes no sense counts as none, and no length gets over the family's
 """
@@ -43,10 +46,17 @@ def check(name, ok, detail=""):
 
 
 def told(family):
+    family, _, variant = family.partition("@")
     spec = importlib.util.spec_from_file_location(family, HERE / f"families/{family}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if variant:
+        module.choose(variant)
     return module
+
+
+def outputs(f):
+    return list(f.OUTPUTS) if getattr(f, "TOLD", False) else []
 
 
 def device(folder, f, number=None, release=None, interface=None, descriptor=None, name="hidraw70"):
@@ -97,12 +107,13 @@ def inside(family, folder):
     import time
     from v4.devices.backends import hid
     from v4.devices.products import families
-    f, folder, native = told(family), Path(folder), families()[family]["native"]
+    f, folder, native = told(family), Path(folder), families()[family.partition("@")[0]]["native"]
     driver = hid.load(native)
 
     def opened(entry, release=None):
-        error = ctypes.c_int()
-        return driver.hl_open(str(entry / "node").encode(), int((f.RELEASE if release is None else release) or "0", 16), ctypes.byref(error)), error.value
+        error, said = ctypes.c_int(), outputs(f)
+        return driver.hl_open(str(entry / "node").encode(), int((f.RELEASE if release is None else release) or "0", 16), ctypes.byref(error),
+                              (ctypes.c_int * len(said))(*said), len(said)), error.value
 
     wrong = []
     for i, (number, release, interface) in enumerate(f.OTHERS):
@@ -142,9 +153,11 @@ def inside(family, folder):
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
     gaps = [(b[2] - a[2]) / 1e6 for a, b in zip(fast, fast[1:])]
-    begins = [when for way, report, when in fast if (way, report[:4]) == (fast[0][0], fast[0][1][:4])]
+    mark = getattr(f, "MARK", 4)
+    begins = [when for way, report, when in fast if (way, report[:mark]) == (fast[0][0], fast[0][1][:mark])]
     per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
-    check("pace", min(gaps) >= f.GAP and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms")
+    early = [a[1][:3].hex(" ") for a, b in zip(fast, fast[1:]) if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
+    check("pace", min(gaps) >= f.GAP and not early and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms{f'; too early after {early[:3]}' if early else ''}")
     driver.hl_release(handle)
     last = plain(sent(entry))
     driver.hl_close(handle)
@@ -180,14 +193,21 @@ def through_app(family, folder):
     from v4.system import openrgb
     f = told(family)
     entry = device(Path(folder), f)
-    product = next(p for p in products()[f.ID] if p["family"] == family)
+    product = next(p for p in products()[f.ID] if p["family"] == family.partition("@")[0])
     openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     lights, problem = [], ""
     h = hub.Hub({}, {"hid": hid.find})
     time.sleep(.5)
     before, status = sent(entry), h.status()
     h.close()
-    h = hub.Hub({"hid": getattr(f, "OPTIONS", {}), "untried": {"on": [f.ID]}}, {"hid": hid.find})
+    for wrong in ({}, {f.ID: 30}, {f.ID: ["30"]}, {f.ID: [70000]}, {f.ID: [1] * 33}) if outputs(f) else ():
+        try:
+            lights = hid.find((), {"untried": [f.ID], "outputs": wrong})
+        except hid.NotReady as problem:
+            before += [str(problem)] * (not str(problem).startswith("Enter how many") and wrong != {f.ID: [1] * 33}) + sent(entry)
+        before += lights
+        hid._later.clear()
+    h = hub.Hub({"hid": {"outputs": {f.ID: outputs(f)}, **getattr(f, "OPTIONS", {})}, "untried": {"on": [f.ID]}}, {"hid": hid.find})
     until = time.monotonic() + 8
     while not h.devices and time.monotonic() < until:
         time.sleep(.05)
@@ -214,7 +234,7 @@ def chains(family, folder):
     entry, wrong = device(Path(folder), f, name="hidraw71"), []
     for said, lengths in (None, [None] * headers), ([], [None] * headers), ("12", [None] * headers), ([5], [5] + [None] * (headers - 1)), (
             [0, chain + 9, -3, True, 7], [0, chain, 0, None][:headers]):
-        light = hid.HidLight(f.ID, product, entry / "node", f.RELEASE, said)
+        light = hid.HidLight(f.ID, product, entry / "node", f.RELEASE, chains=said)
         count = first + sum(1 if n is None else n for n in lengths)
         rgb = colors(count)
         whole, at = rgb[:first * 3], first
@@ -231,14 +251,14 @@ def chains(family, folder):
 
 def allow_list(family, f, folder):
     from v4.devices.products import families
-    native = ROOT / f"v4/native/{families()[family]['native']}.c"
+    native = ROOT / f"v4/native/{families()[family.partition('@')[0]]['native']}.c"
     program, library = folder / "allowed", folder / "driver.so"
     app = subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-D_FORTIFY_SOURCE=2", "-fstack-protector-strong", "-fvisibility=default",
                           "-shared", "-fPIC", "-o", library, native], capture_output=True, text=True)
     names = subprocess.run(["nm", "-D", "--defined-only", library], capture_output=True, text=True).stdout.split()[2::3]
     check("build", not app.returncode and set(names) == {f"hl_{n}" for n in ("open", "lights", "place", "version", "frame", "release", "close")}, app.stderr[-300:])
     built = subprocess.run(["cc", "-std=gnu11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f'-DDRIVER="{native}"', f"-DLIGHTS={f.LIGHTS}",
-                            f"-DVENDOR=0x{f.ID[:4]}", f"-DPRODUCT=0x{f.ID[5:]}",
+                            f"-DVENDOR=0x{f.ID[:4]}", f"-DPRODUCT=0x{f.ID[5:]}", f"-DOUTPUTS={','.join(map(str, getattr(f, 'OUTPUTS', [0])))}",
                             "-o", program, HERE / "native/hid_light_check.c", "-pthread"], capture_output=True, text=True)
     dice, good = random.Random(7), f.OPENING + f.frame(colors(f.LIGHTS)) + f.CLOSING
     changed = []
@@ -274,7 +294,9 @@ def main(names):
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
-        for family in names or sorted(path.stem for path in (HERE / "families").glob("*.py")):
+        every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
+                 for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
+        for family in every:
             print(family)
             f = told(family)
             (folder / family).mkdir()

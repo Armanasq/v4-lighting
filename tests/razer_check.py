@@ -21,7 +21,8 @@ Pass criteria, written before the first run:
            may light them until the user switches ours on, and neither of the two tested ones.
  ways      the product list names the own driver first for each of them, and OpenRazer for each model that make_razer.py leaves out.
  off       with all of them switched on, the OpenRGB that this app starts gets a settings file with OpenRGB's names for them switched
-           off, for each model that its source lists. A name of a model that was left out is not in it, and the user's own choices stay.
+           off, for each model that its source lists, and those of products/shared.json. No name of a model that was left out is in it,
+           and the user's own choices stay.
  gate      tests/native/razer_check.c, with the address and undefined behaviour sanitizers: see there. Each of its broken drivers fails.
  shapes    every model has the same lights in the same places as backends/openrazer.py would give it, and says that they are
            assumed and that nobody tried it.
@@ -36,12 +37,12 @@ Pass criteria, written before the first run:
            without its description being asked for.
  openrazer a model that OpenRazer's kernel driver holds is left to it, and so is no reason to ask for access. The V4 is not.
  untried   nothing is sent to a model, not even a question, before its id is in "untried" of the options, and nobody is asked for access to it.
-           The OpenRGB that this app started has it until then. After the switch that OpenRGB starts again without it, our driver
+           The OpenRGB that this app started has it until then, but never looks for the numbers of products/shared.json. After the switch that OpenRGB starts again without it, our driver
            lights it within 15 s, and at no moment both do. Taking the switch back hands the light back with OpenRazer's reports, nothing
            more is sent, and OpenRGB gets it again. An OpenRGB that this app did not start keeps running: ours sends nothing and
            says why, and lights it once that one has ended. The V4 is lit all the time. Options that make no sense switch nothing on.
- broken    the same with four mistakes made on purpose, each of which must be noticed: no question, ours does not ask for an OpenRGB,
-           the OpenRGB is not started again, and OpenRGB is not told the names.
+ broken    the same with five mistakes made on purpose, each of which must be noticed: no question, ours does not ask for an OpenRGB,
+           the OpenRGB is not started again, and OpenRGB is not told the names, or not those of shared.json.
  access    no permission for a new model: the V4 is lit, and the next look asks for the job "access". With permission nobody is asked.
 """
 import ctypes
@@ -327,6 +328,9 @@ def lists():
         skipped.append("make_razer.py --check")
 
 
+SHARED = {name for entry in json.loads((HERE / "v4/devices/products/shared.json").read_text())["numbers"] for name in entry.get("openrgb", ())}
+
+
 def off(left):
     """The names are read from OpenRGB's source line by line here, not with make_razer.py."""
     folder, names = RGB / "Controllers/RazerController", {}
@@ -346,7 +350,7 @@ def off(left):
     found = json.loads((server._settings("", given[2]) / "OpenRGB.json").read_text())["Detectors"]["detectors"]
     wanted = {name for number in MODELS for name in names.get(number, ())}
     others = {name for id in left for name in names.get(int(id[5:], 16), ())}
-    check("off", wanted and others and found == {**dict.fromkeys(wanted | set(server.OURS), False), "Another": False, "One more": True} and not others & set(found),
+    check("off", wanted and others and found == {**dict.fromkeys(wanted | SHARED | set(server.OURS), False), "Another": False, "One more": True} and not others & set(found),
           f"{len(wanted)} names off, {sum(number not in names for number in MODELS)} models that OpenRGB doesn't know, {len(others)} names left on")
 
 
@@ -530,6 +534,8 @@ def story(product):
         problem = str(lit.problems.get("razer"))
         yield "before", had and not sent(folder) and "nobody has tried it" in problem and ids() == {"1532:0287"}, f"{len(sent(folder))} reports, OpenRGB {runs.read_text().split()}, {problem!r}"
         os.chmod(folder / "node", 0)
+        said = json.loads((server.DATA / "openrgb-settings/OpenRGB.json").read_text())["Detectors"]["detectors"]
+        yield "shared", SHARED and {name for name in SHARED if said.get(name) is False} == SHARED, f"{len(SHARED)} names, {len(SHARED & set(said))} told"
         yield "access", "access" not in setup.missing() and not setup.done("access"), "not missing, but there to be allowed"
         os.chmod(folder / "node", 0o600)
 
@@ -579,7 +585,8 @@ def untried_():
 def broken():
     product = next(number for number, product in MODELS.items() if "openrgb" in product)
     for what, module, name, instead in (("no question", untried, "refusal", lambda *_: None), ("does not look for an OpenRGB", server, "in_the_way", lambda names: ""),
-                                        ("not started again", server, "left_out", lambda: None), ("names not told", untried, "names", lambda options: [])):
+                                        ("not started again", server, "left_out", lambda: None), ("names not told", untried, "names", lambda options: sorted(untried.left_alone())),
+                                        ("shared.json not told", untried, "left_alone", set)):
         right = getattr(module, name)
         setattr(module, name, instead)
         try:

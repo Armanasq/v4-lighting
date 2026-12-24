@@ -11,7 +11,8 @@ v4/
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
-                     hub.py: runs all lights at once. shapes.py: where lights are if no source says it
+                     untried.py: which of them stay dark until the user asks. hub.py: runs all lights at once.
+                     shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. openrgb.py: other brands, through OpenRGB
     network/         lights on the local network and over Bluetooth: one module per family
@@ -85,7 +86,8 @@ have a new version, then `catalog_check.py`.
 2. A driver sends only reports on its allow-list, which checks every byte. The list comes from a published source
    that is named in the code.
 3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
+   One that nobody has tried gets nothing until the user switches it on, and then never from two programs.
 4. OpenRGB is not ours and keeps none of these rules, so it is off until the user switches it on and has read `RISK`. The
-   server that the app starts listens on this computer only, has the devices that the app drives itself switched off,
-   and can't open the memory bus (`native/no_smbus.c`) unless the user allows that too.
+   server that the app starts listens on this computer only, has the devices switched off that the app drives itself or that
+   must get nothing (`products/shared.json`), and can't open the memory bus (`native/no_smbus.c`) unless the user allows that too.
 5. Serial numbers and network keys are private. They are never logged, exported or put in `profiles.json`.

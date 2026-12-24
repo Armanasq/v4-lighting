@@ -48,6 +48,21 @@ LIGHTS='
 1e71 200f 00 nzxt-200f        NZXT Smart Device V2
 1e71 2010 00 nzxt-2010        NZXT RGB and Fan Controller
 1e71 2020 00 nzxt-2020        NZXT RGB and Fan Controller with 6 light channels
+16d2 1f01 00 nollie-16d2-1f01  Nollie 8
+16d5 2a08 02 nollie-16d5-2a08  Nollie 8 (firmware 2.1)
+16d5 1f11 00 nollie-16d5-1f11  Nollie 1 (firmware 2)
+16d5 2a01 02 nollie-16d5-2a01  Nollie 1 (firmware 2.1)
+16d2 1616 02 nollie-16d2-1616  Nollie 28 12
+16d2 1617 02 nollie-16d2-1617  Nollie L1
+16d2 1618 02 nollie-16d2-1618  Nollie L2
+3061 4716 00 nollie-3061-4716  Nollie 16
+16d5 4716 00 nollie-16d5-4716  Nollie 16 (firmware 2)
+16d5 2a16 00 nollie-16d5-2a16  Nollie 16 (firmware 2.1)
+3061 4714 00 nollie-3061-4714  Nollie 32
+16d5 4714 00 nollie-16d5-4714  Nollie 32 (firmware 2)
+16d5 2a32 00 nollie-16d5-2a32  Nollie 32 (firmware 2.1)
+16d5 1f01 00 nollie-16d5-1f01  PrismRGB Prism 8 or Nollie 8 (firmware 2)
+16d5 2c08 02 nollie-16d5-2c08  PrismRGB Prism 8 (firmware 2.1)
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

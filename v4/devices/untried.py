@@ -7,13 +7,13 @@ the first report of our own driver goes out, and one that the user started keeps
 """
 from ..system import openrgb
 from .base import NotReady
-from .products import products
+from .products import left_alone, products
 
 
 def names(options):
-    """What OpenRGB calls the products that were chosen, so that it can be told to leave them alone."""
-    return sorted({name for id in options.get("untried", ()) for product in products().get(id, ()) if product["proof"] == "written"
-                   for name in product.get("openrgb", ())})
+    """What OpenRGB calls the devices that it must leave alone: the products that were chosen, and always those of products/shared.json."""
+    return sorted(left_alone() | {name for id in options.get("untried", ()) for product in products().get(id, ()) if product["proof"] == "written"
+                                  for name in product.get("openrgb", ())})
 
 
 def refusal(product, options):
