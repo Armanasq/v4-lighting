@@ -22,6 +22,33 @@ Item {
             Icon { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "chevron-right"; size: 16; ink: T.lamp }
         }
     }
+    Repeater {   // its corners with their numbers in the list, and on an edge a click starts it there
+        model: (K.one.corners || []).length
+        Item {
+            id: turn
+            required property int index
+            readonly property var corner: (K.one.corners || [])[index] || {x: 0, y: 0, rows: [], text: "", corner: ""}
+            readonly property bool lit: corner.rows.indexOf(K.litRow) >= 0 || here.containsMouse
+            x: root.origin.x + corner.x * root.s - 15; y: root.origin.y + corner.y * root.s - 15; width: 30; height: 30; z: here.containsMouse ? 2 : 0
+            Rectangle {
+                anchors.centerIn: parent; width: Math.max(24, number.implicitWidth + 12); height: 24; radius: 12; scale: turn.lit ? 1.2 : 1
+                color: turn.lit ? T.lamp : "#101217"; border.width: 2; border.color: turn.corner.rows.length ? T.lamp : T.muted
+                Txt { id: number; anchors.centerIn: parent; size: 14; strong: true; color: turn.lit ? T.lampInk : T.lamp; text: turn.corner.text }
+            }
+            Rectangle {
+                visible: here.containsMouse; width: words.implicitWidth + 20; height: 26; radius: 13; color: T.lamp
+                x: turn.corner.x < 0 ? 36 : -6 - width; y: turn.corner.y < 0 ? 14 : -10
+                Txt { id: words; anchors.centerIn: parent; size: 14; strong: true; color: T.lampInk; text: "Start here" }
+            }
+            MouseArea {
+                id: here
+                enabled: turn.corner.corner !== ""; visible: enabled; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                Accessible.role: Accessible.Button; Accessible.name: "Start here in the picture: " + turn.corner.corner; Accessible.onPressAction: K.startCorner(turn.corner.corner)
+                onContainsMouseChanged: if (turn.corner.rows.length) K.light(turn.corner.rows[0], containsMouse)
+                onClicked: K.startCorner(turn.corner.corner)
+            }
+        }
+    }
     component Grip: MouseArea {
         property var mark
         property point off                   // from the end itself to where it was taken
