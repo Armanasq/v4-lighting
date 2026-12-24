@@ -11,6 +11,8 @@ Item {
     property real legend: 1
     property real calm: 0
     property real glow: 0           // strength of its light on the desk, 0 for none
+    property bool body: true        // without it only that light
+    property bool raised: glow > 0  // whether it throws a shadow
     readonly property var shape: D.shapes[number] || null
     readonly property var set_: textures.sets[number] || null
     width: shape ? shape.width * mm : 0; height: shape ? Math.max(shape.height * mm, Math.min(thin, shape.width * mm)) : 0
@@ -25,9 +27,9 @@ Item {
             fragmentShader: Qt.resolvedUrl("../shaders/glow.frag.qsb")
         }
     }
-    RectangularShadow { visible: root.glow > 0; anchors.fill: parent; radius: root.shape ? root.shape.radius * root.mm : 0; blur: 26 * root.mm; offset.y: 5 * root.mm; color: "#d0000000" }
+    RectangularShadow { visible: root.raised && root.body; anchors.fill: parent; radius: root.shape ? root.shape.radius * root.mm : 0; blur: 26 * root.mm; offset.y: 5 * root.mm; color: "#d0000000" }
     ShaderEffect {
-        visible: root.shape && root.set_
+        visible: root.body && root.shape && root.set_
         anchors.fill: parent
         property real row: root.row
         property real rows: D.rowCount

@@ -3,15 +3,16 @@
  *
  * Pass criteria, written before the first run:
  *  L1  `read` writes nothing. `set` sends just what differs, 0 to 2 writes; the same `set` again sends none
- *  L2  over 20 simulated days with a caller that never stops asking, the mouse itself counts at most 20 writes in any 3600 s
- *      and at most 50 in any 86400 s, though every call is a new program that knows only the file. The limits are also reached
+ *  L2  over 20 simulated days with a caller that never stops asking, the mouse itself counts at most 6 writes in any 60 s, 20 in
+ *      any 3600 s and 50 in any 86400 s, though every call is a new program that knows only the file. The limits are also reached
  *  L3  a change that needs 2 writes when 1 is left: exit code 3, the mouse is untouched
  *  L4  the "wait" that is printed is right: a second before, the same change is refused, and then it is taken
  *  L5  setting the clock back gives no write more; writes from the year 2099 count from the first look after it
  *  L6  a count that is damaged, too short, a link, or can't be written or synced: exit code 1, nothing sent
  *  L7  no mouse, or two: 4. Other arguments: 2, and no file and no mouse is opened
  *  L8  if any transfer fails, the exit code is not 0 and the mouse never got more writes than the file has counted
- *  L9  "first" stays what the mouse had before the very first change */
+ *  L9  "first" stays what the mouse had before the very first change, also when a change breaks off in the middle. If another
+ *      program changed the mouse since, it is what that one left, and is not printed before we change it again */
 #include "../support/fake_mouse.h"
 #define main program
 #define DEVICES "devices"
@@ -95,12 +96,15 @@ int main(void)
     part = "read and set";
     fresh();
     CHECK(go("read", NULL, NULL) == 0 && !written() && strstr(said, "\"color\": \"ff00ff\", \"effect\": \"0401ff\", \"release\": \"3.06\"")
-          && says("left") == 20 && says("wait") == 0 && !strstr(said, "first"), "L1 read");
+          && says("left") == 6 && says("wait") == 0 && !strstr(said, "first"), "L1 read");
     CHECK(go("set", "ff00ff", "0401ff") == 0 && !written(), "L1 nothing to change");
-    CHECK(go("set", "00ff00", "0401ff") == 0 && written() == 1 && mouse.color[1] == 0xff && says("left") == 19, "L1 a color");
+    CHECK(go("set", "00ff00", "0401ff") == 0 && written() == 1 && mouse.color[1] == 0xff && says("left") == 5, "L1 a color");
     CHECK(go("set", "00ff00", "08ff00") == 0 && written() == 2 && mouse.effect[0] == 8, "L1 an effect");
-    CHECK(go("set", "0000ff", "0303ff") == 0 && written() == 4 && go("set", "0000ff", "0303ff") == 0 && written() == 4 && says("left") == 16, "L1 both, then the same");
+    CHECK(go("set", "0000ff", "0303ff") == 0 && written() == 4 && go("set", "0000ff", "0303ff") == 0 && written() == 4 && says("left") == 2, "L1 both, then the same");
     CHECK(strstr(said, "\"first\": \"ff00ff 0401ff\""), "L9");
+    memcpy(mouse.color, "\x01\x02\x03", 3); /* another program */
+    CHECK(go("read", NULL, NULL) == 0 && !strstr(said, "first"), "L9 not ours");
+    CHECK(go("set", "00ff00", "0303ff") == 0 && strstr(said, "\"first\": \"010203 0303ff\""), "L9 another program");
 
     part = "limit";
     for (int kind = 0; kind < 3; kind++) {
@@ -108,27 +112,28 @@ int main(void)
         count = 0;
         srand((unsigned)kind + 1);
         const int64_t end = mouse.now + 20ll * DAY;
-        const int patient = kind == 2 ? 20000 : 300; /* seconds between two tries */
-        int hour = 0, day = 0;
+        int minute = 0, hour = 0, day = 0;
         while (mouse.now < end && count < 19000) {
             change(kind == 1 || rand() % 2);
-            mouse.now += rand() % patient;
+            mouse.now += kind == 2 ? rand() % 20000 : rand() % 5 ? rand() % 15 : 600 + rand() % 1500; /* in bursts, or seldom */
         }
-        for (int i = 0, h = 0, d = 0; i < count; i++) {
+        for (int i = 0, m = 0, h = 0, d = 0; i < count; i++) {
+            while (times[i] - times[m] >= MINUTE) m++;
+            minute = i - m + 1 > minute ? i - m + 1 : minute;
             while (times[i] - times[h] >= HOUR) h++;
             while (times[i] - times[d] >= DAY) d++;
             hour = i - h + 1 > hour ? i - h + 1 : hour, day = i - d + 1 > day ? i - d + 1 : day;
         }
-        CHECK(hour <= 20 && day <= 50, "L2 %d writes in an hour, %d in a day", hour, day);
-        CHECK(kind == 2 || (hour >= 20 && day == 50), "L2 the limit is not reached: %d and %d", hour, day);
+        CHECK(minute <= 6 && hour <= 20 && day <= 50, "L2 %d writes in a minute, %d in an hour, %d in a day", minute, hour, day);
+        CHECK(kind == 2 || (minute == 6 && hour == 20 && day == 50), "L2 the limit is not reached: %d, %d and %d", minute, hour, day);
         CHECK(go("read", NULL, NULL) == 0 && strstr(said, "\"first\": \"ff00ff 0401ff\""), "L9 after %d writes", count);
-        fprintf(stderr, "      %d writes in 20 days, at most %d in an hour and %d in a day\n", count, hour, day);
+        fprintf(stderr, "      %d writes in 20 days, at most %d in a minute, %d in an hour and %d in a day\n", count, minute, hour, day);
     }
 
     part = "wait";
     fresh();
     for (int round = 0; round < 200; round++) {
-        while (change(0) == 0) mouse.now += rand() % 200;
+        while (change(0) == 0) mouse.now += rand() % (round % 2 ? 200 : 5);
         const long wait = says("wait");
         CHECK(wait > 0 && wait <= DAY && says("left") == 0, "L4 wait %ld", wait);
         mouse.now += wait - 1;
@@ -138,18 +143,19 @@ int main(void)
     }
     part = "two for one";
     fresh();
-    for (int i = 0; i < 19; i++) change(0);
+    for (int i = 0; i < 19; i++) change(0), mouse.now += 15;
+    mouse.now += MINUTE;
     CHECK(change(1) == 3 && says("left") == 1 && says("wait") > 0, "L3");
     CHECK(change(0) == 0 && change(0) == 3, "L3 one is still possible");
 
     part = "clock";
     fresh();
-    for (int i = 0; i < 20; i++) change(0);
+    for (int i = 0; i < 20; i++) change(0), mouse.now += 15;
     mouse.now -= 300 * DAY;
     CHECK(change(0) == 3, "L5 set back");
     fresh();
     mouse.now += 73ll * 365 * DAY;
-    for (int i = 0; i < 20; i++) change(0);
+    for (int i = 0; i < 20; i++) change(0), mouse.now += 15;
     mouse.now -= 73ll * 365 * DAY;
     CHECK(change(0) == 3 && says("wait") == HOUR, "L5 back from 2099");
     mouse.now += HOUR - 1;
@@ -189,7 +195,9 @@ int main(void)
             int result = go("set", "00ff00", "08ff00");
             mouse.fail_to = 0, mouse.gone_from = -1;
             const int sent = written(), after = go("read", NULL, NULL);
-            CHECK(result == (applied == 2 ? 4 : 1) && !after && sent <= 20 - says("left"), "L8 transfer %d, exit %d, %d writes, %ld counted", at, result, sent, 20 - says("left"));
+            CHECK(result == (applied == 2 ? 4 : 1) && !after && sent <= 6 - says("left"), "L8 transfer %d, exit %d, %d writes, %ld counted", at, result, sent, 6 - says("left"));
+            mouse.now += HOUR;
+            CHECK(go("set", "123456", "0401ff") == 0 && strstr(said, "\"first\": \"ff00ff 0401ff\""), "L9 after transfer %d failed", at);
         }
     fresh();
     mouse.deaf = 1;

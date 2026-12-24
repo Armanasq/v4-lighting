@@ -14,6 +14,7 @@ ROOM = 1000  # mm around the desk where things may stand too, unless the arrange
 FAR = 10000  # mm from the middle of the desk to the farthest wall
 WIDTHS, DEPTHS = (300, 5000), (200, 3000)  # smallest and largest desk, mm
 LENGTHS = 50, 20000  # of a light strip, mm
+FACTS = {"density": (1, 5000), "pitch": (1, 5000)}  # of a strip as its user knows it: LEDs in a metre, mm from one chip to the next
 MOST = {"arrangements": 50, "devices": 100, "bends": 20}
 DEFAULT = {"unit": "mm", "snap": True, "current": "My desk",
            "arrangements": {"My desk": {"width": 1400, "depth": 700, "devices": []}}}  # devices from bottom to top
@@ -49,11 +50,12 @@ def _entry(raw, limits, found):
     entry = {"id": name, "x": bounded(raw["x"], limits[::2]), "y": bounded(raw["y"], limits[1::2]),
              "angle": round(angle, 2) % 360 if number(angle) else 0, "on": on is not False}
     fine = number(angle) and type(on) is bool
-    length, bends = raw.get("length"), raw.get("bends")
-    if length is not None:
-        if number(length):
-            entry["length"] = bounded(length, LENGTHS)
-        fine = fine and number(length)
+    bends = raw.get("bends")
+    for key, ends in {"length": LENGTHS, **FACTS}.items():
+        if raw.get(key) is not None:
+            if number(raw[key]):
+                entry[key] = bounded(raw[key], ends)
+            fine = fine and number(raw[key])
     if bends is not None:
         good = isinstance(bends, list) and all(map(number, bends))
         if good:

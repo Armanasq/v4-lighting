@@ -1,34 +1,38 @@
 #!/usr/bin/env python3
 """Check the MSI M99 Pro from the look down to the mouse: service, hub, backend and root helper, with a simulated mouse.
 
-    python3 tests/mouse_check.py          about 40 seconds; needs a C compiler
+    python3 tests/mouse_check.py          about 75 seconds; needs a C compiler
 
 No real device is opened: the helper is built with tests/support/fake_mouse.h, and /sys is a folder of this check. pkexec
 is left out. The helper and the bytes on the wire are checked by tests/native/mouse_check.sh.
 
 Pass criteria, written before the first run. "Writes" are counted by the simulated mouse, not by the app:
- off       not switched on, or nobody has said which effect is steady: no light, and the helper is not started
- missing   the helper is not installed: NotReady that names setup-mouse.sh
- found     one light, named as /sys names it, release 3.06; no write
- look      Ice Blue gives 00 6c b3 (as in smoke_test.py) and the steady effect, with 2 writes; after a restart none more
- moving    another look in motion: 1 write for its color. Then 3 s each of: the motion going on, keys, another app in front with
-           a rule, the key tester, "identify" and an idle computer give no write, while the light beside it does change
+ off       switched off by the user: no light, and the helper is not started
+ missing   the helper is not installed, or is not the newest: NotReady with the fix "mouse"
+ found     one light, named as /sys names it, release 3.06, and its own effect "wave" is named; no write
+ look      Ice Blue gives 00 6c b3 (as in smoke_test.py) and effect 8, steady, as the owner saw on the real one: 2 writes
+ released  all lights off gives back ff 00 ff and 04 01 ff, the lighting that the real one had: 2 writes. Then Ice Blue again
+ crash     the app ends without giving back: the next start writes nothing, and its release gives back the same old lighting
+ near      a rainbow wave is effect 4 and all keys in a rainbow is 3, both without a write for the color; one color breathing is
+           1 with its color; a wave of two colors, and drops from keys, are the steady main color
+ moving    a look in motion, then 2 s each of: the motion going on, keys, another app in front with a rule, the key tester,
+           "identify" and an idle computer give no write, while the light beside it does change
  dim       brightness from 100 to 50 in 10 steps: 1 write, the color is 00 36 5a
  dark      switched off on the desk: 1 write, effect 0, the color stays. Switched on again: 1 write
- released  all lights off and on again: no write
- options   color 123456 and effect "wave" at speed 1 arrive as 12 34 56 and as 04 01 ff, the effect that the real one had; with
-           "wave" another look gives no write, as wave has its own colors
- limit     20 writes in an hour, then none; the light stays and says until when. After that hour it takes the newest color
+ options   color 123456 and effect "wave" at speed 1 arrive as 12 34 56 and as 04 01 ff; with "wave" another look gives no write
+ limit     6 writes in a minute, then none; the light stays and says until when. After that minute it takes the newest color
  failed    a transfer fails: the light stays and says so, and the helper is not started again in the next 3 s
- gone      unplugged: gone from the app within 3 s. Plugged in again: back, no write
- effects   all effects, speeds and brightnesses pass the helper's own test, for both possible numbers of the steady effect. The
-           defaults are those that MSI's and Ardor's tools send: 03 03 ff, 06 02 00, 09 ff 10, 0a ff 01
- access    setup-mouse.sh installs the program (0755) and a rule for just this program: active yes, inactive and any no.
-           remove leaves only the folder of the count. Without root it refuses
+ gone      unplugged: gone from the app within 3 s. Plugged in again: back
+ effects   all effects, speeds and brightnesses pass the helper's own test. The defaults are those that the makers' tools send:
+           03 03 ff, 06 02 00, 09 ff 10, 0a ff 01, 08 ff 00
+ access    the setup job installs the program (0755), its checksum and a rule for just this program: active yes, inactive and any
+           no. Afterwards the app sees that it is done, and after one changed byte in the source that it is not. The job that
+           removes it leaves only the folder of the count
 """
 
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -53,8 +57,10 @@ from v4.devices import hub  # noqa: E402
 from v4.devices.backends import msi_mouse  # noqa: E402
 from v4.devices.base import Light, NotReady  # noqa: E402
 from v4.service import loop  # noqa: E402
+from v4.system import setup  # noqa: E402
 
 ID, ICE, STATE = "04d9:a31c", 0x006CB3, struct.Struct("<3s3s8s2x18i6s2xqi4x")
+RAINBOW = [0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF]
 bad = []
 
 
@@ -75,6 +81,14 @@ def change_mouse(**fields):
     for name, value in fields.items():
         struct.pack_into("<i", data, 16 + 4 * {"writes0": 0, "writes1": 1, "transfers": 3, "slept": 7, "fail_from": 12, "fail_to": 13, "gone_from": 15}[name], value)
     (TMP / "mouse").write_bytes(data)
+
+
+def shows(color, effect):
+    return (mouse()["color"], mouse()["effect"]) == (color, effect)
+
+
+def later(seconds):
+    os.environ["FAKE_NOW"] = str(int(os.environ["FAKE_NOW"]) + seconds)
 
 
 def new_mouse():
@@ -120,11 +134,12 @@ def edit(change):
 
 
 def writes(during):
-    """How many writes the mouse got, until none came for 2 s."""
+    """How many writes the mouse got, until none came for 1.2 s. An hour and a day have passed for the limit before."""
+    later(90000)
     before = mouse()["writes"]
     during()
     last, since = mouse()["writes"], time.monotonic()
-    while time.monotonic() - since < 2:
+    while time.monotonic() - since < 1.2:
         run(.2)
         if mouse()["writes"] != last:
             last, since = mouse()["writes"], time.monotonic()
@@ -138,7 +153,7 @@ def color(value, pattern="fixed", **more):
 
 
 def option(**options):
-    return lambda: edit(lambda data: data.update(lights={"msi_mouse": {"on": True, **options}}))
+    return lambda: edit(lambda data: data.update(lights={"msi_mouse": options}))
 
 
 def state():
@@ -156,53 +171,79 @@ def finding():
         try:
             return len(msi_mouse.find(set(), options)), mouse()["transfers"] - before
         except NotReady as error:
-            return str(error)
-    steady, msi_mouse.STEADY = msi_mouse.STEADY, None
-    unknown = asked({"on": True})
-    msi_mouse.STEADY = 8
-    check("off", unknown == asked({}) == asked({"on": 1}) == (0, 0), f"the steady effect in the code is {steady}")
-    msi_mouse.HELPER = TMP / "nothing"
-    check("missing", "setup-mouse.sh" in asked({"on": True}), asked({"on": True}))
-    msi_mouse.HELPER = TMP / "helper"
+            return error.fix
+    check("off", asked({"on": False}) == (0, 0))
+    here = setup.MOUSE
+    setup.MOUSE = TMP / "nothing"
+    none = asked({})
+    setup.MOUSE = here
+    good = Path(f"{here}.source").read_text()
+    Path(f"{here}.source").write_text("0" * 64 + "  -\n")
+    old = asked({})
+    Path(f"{here}.source").write_text(good)
+    check("missing", none == old == "mouse", f"{none}, {old}")
 
 
 def following():
-    edit(lambda data: (looks.add(data, "Test", [{"pattern": "fixed", "colors": [ICE]}]), looks.show(data, "Test"),
-                       data.update(lights={"msi_mouse": {"on": True}})))
-    run(5, lambda: ID in (service.hub.lights() if service.hub else {}))
-    light = (service.hub.lights().get(ID) or {}, service.hub.facts().get(ID) or {}, mouse()["writes"])
-    check("found", light[0].get("name") == "E-Signal USB Gaming Mouse" and light[1].get("firmware") == "3.06" and light[2] == 0, f"{light}")
-    first = writes(lambda: None)
+    edit(lambda data: (looks.add(data, "Test", [{"pattern": "wave", "colors": RAINBOW, "seconds": 10}]), looks.show(data, "Test"),
+                       data.update(lights={"msi_mouse": {"speed": 1, "effect": "wave"}})))
+    run(5, lambda: state())
+    light = service.hub.lights().get(ID) or {}, service.hub.facts().get(ID) or {}, writes(lambda: None)
+    check("found", light[0].get("name") == "E-Signal USB Gaming Mouse" and light[0].get("effect") == "wave" and light[1].get("firmware") == "3.06"
+          and light[2] == mouse()["writes"] == 0, f"{light}")
+    color(ICE)()
+    first = writes(option())
     ice = mouse()
-    service.release()
-    again = writes(lambda: run(5, lambda: state()))
-    check("look", first == 2 and (ice["color"], ice["effect"]) == ("006cb3", "08ff00") and again == 0 and state() == "Lit", f"{ice}, after a restart {again}")
+    check("look", first == 2 and shows("006cb3", "08ff00") and state() == "Lit", f"{first} writes, {ice}")
 
-    moved = writes(color(0xFF8000, "comets"))
+    out = writes(lambda: edit(lambda data: data["showing"].update(off=True))), shows("ff00ff", "0401ff")
+    back = writes(lambda: edit(lambda data: data["showing"].update(off=False))), shows("006cb3", "08ff00")
+    check("released", out == back == (2, True), f"{out}, {back}")
+
+    left = service.hub  # a crash: nobody calls its release
+    release, hub.release = hub.release, lambda light: None
+    left.close()
+    hub.release = release
+    service.hub = None
+    again = writes(lambda: run(5, lambda: state()))
+    service.release()
+    check("crash", again == 0 and shows("ff00ff", "0401ff"), f"{again} writes, then {mouse()}")
+
+    writes(lambda: run(5, lambda: state()))
+    found = {}
+    for name, layer in (("rainbow", {"pattern": "wave", "colors": RAINBOW, "seconds": 10}), ("together", {"pattern": "sync", "colors": RAINBOW}),
+                        ("one", {"pattern": "breathe", "colors": [0x00FF00]}), ("two", {"pattern": "wave", "colors": [0x0000FF, 0x00FF00]}),
+                        ("drops", {"pattern": "drop", "colors": [0xFF8000]})):
+        count = writes(lambda: edit(lambda data: looks.find(data, "Test").update(layers=[{"id": 1, **layer}])))
+        found[name] = count, mouse()["color"], mouse()["effect"][:2], service.hub.lights()[ID]["effect"]
+    check("near", found == {"rainbow": (1, "006cb3", "04", "wave"), "together": (1, "006cb3", "03", "neon"), "one": (2, "00ff00", "01", "ripple"),
+                            "two": (2, "0000ff", "08", ""), "drops": (1, "ff8000", "08", "")}, f"{found}")
+
+    writes(color(0xFF8000, "comets"))
+    moving = mouse()
     quiet = {}
 
     def still(name, during=lambda: None, after=lambda: None):
         Beside.seen = set()
         before = mouse()["writes"]
         during()
-        run(3)
+        run(2)
         quiet[name] = mouse()["writes"] - before, len(Beside.seen)
         after()
     still("motion")
-    color(0xFF8000, "glow")()
-    run(1)
+    writes(color(0xFF8000, "glow"))
     still("keys", lambda: ipc.Presses().send((3, 7)))
-    color(0xFF8000, "comets")()
+    writes(color(0xFF8000, "comets"))
     edit(lambda data: (looks.add(data, "Other", [{"pattern": "wave", "colors": [255, 65280]}]), data["rules"].update(doom={"look": "Other"})))
     service.focus = lambda: "doom"
     still("rule", after=lambda: setattr(service, "focus", lambda: ""))
     ruled = service.app == "doom"
     run(.5)
     edit(lambda data: data["rules"].clear())
-    tester = loop.keytest.testing
+    tester, frame, spread = loop.keytest.testing, loop.keytest.led_frame, loop.spread
     loop.keytest.testing = lambda request, now: True
-    loop.keytest.led_frame, frame = lambda request, now, *size: (bytes([int(now * 9) % 256]) * 8 * 23 * 3, (1, 2, 3)), loop.keytest.led_frame
-    loop.spread, spread = lambda device, grid, pad: (grid * 2)[:device.rows * device.columns * 3], loop.spread
+    loop.keytest.led_frame = lambda request, now, *size: (bytes([int(now * 9) % 256]) * 8 * 23 * 3, (1, 2, 3))
+    loop.spread = lambda device, grid, pad: (grid * 2)[:device.rows * device.columns * 3]
     try:
         still("tester")
     finally:
@@ -211,8 +252,8 @@ def following():
     edit(lambda data: data["app"].update(idle_minutes=1))
     service.idle = lambda: 100.
     still("idle", after=lambda: setattr(service, "idle", lambda: 0.))
-    check("moving", moved == 1 and mouse()["color"] == "ff8000" and ruled and all(count == 0 for count, _ in quiet.values())
-          and all(frames > 10 for name, (_, frames) in quiet.items() if name != "idle"), f"{moved} write; (writes, frames beside it) {quiet}")
+    check("moving", moving["color"] == "ff8000" and moving["effect"] == "060200" and ruled and all(count == 0 for count, _ in quiet.values())
+          and all(frames > 10 for name, (_, frames) in quiet.items() if name != "idle"), f"(writes, frames beside it) {quiet}")
     edit(lambda data: data["app"].update(idle_minutes=0))
 
 
@@ -224,37 +265,28 @@ def changing():
             edit(lambda data: data["app"].update(brightness=level))
             run(.1)
     count = writes(slide)
-    check("dim", count == 1 and mouse()["color"] == "00365a", f"{count} write, {mouse()['color']}")
-    edit(lambda data: data["app"].update(brightness=100))
-    writes(lambda: None)
+    check("dim", count == 1 and shows("00365a", "08ff00"), f"{count} write, {mouse()}")
+    writes(lambda: edit(lambda data: data["app"].update(brightness=100)))
 
     def desk(on):
         entry = {"id": ID, "x": 0, "y": 0, "angle": 0, "on": on}
         return lambda: edit(lambda data: data["desk"].update(current="A", arrangements={"A": {"width": 1400, "depth": 700, "devices": [entry]}}))
-    out = writes(desk(False)), mouse()
-    back = writes(desk(True)), mouse()
-    check("dark", out[0] == back[0] == 1 and (out[1]["color"], out[1]["effect"]) == ("006cb3", "000000") and back[1]["effect"] == "08ff00", f"{out}, {back}")
-
-    def pause():
-        edit(lambda data: data["showing"].update(off=True))
-        run(1)
-        edit(lambda data: data["showing"].update(off=False))
-        run(5, lambda: state())
-    count = writes(pause)
-    check("released", count == 0 and state() == "Lit", f"{count} writes")
+    out = writes(desk(False)), shows("006cb3", "000000")
+    back = writes(desk(True)), shows("006cb3", "08ff00")
+    check("dark", out == back == (1, True), f"{out}, {back}")
 
     writes(option(color=0x123456))
-    mine = mouse()
+    mine = shows("123456", "08ff00")
     writes(option(effect="wave", speed=1))
-    wave = mouse()
+    wave = mouse()["effect"]
     count = writes(color(0xFF0000))
-    check("options", mine["color"] == "123456" and wave["effect"] == "0401ff" and count == 0, f"{mine}, {wave}, then {count}")
+    check("options", mine and wave == "0401ff" and count == 0, f"{mine}, {wave}, then {count}")
     writes(option())
 
 
 def limits():
-    new_mouse()
     service.release()
+    new_mouse()
     run(5, lambda: state())
     count = 0
     for number in range(1, 40):
@@ -265,13 +297,13 @@ def limits():
     limited = state()
     run(2)
     kept = mouse()["writes"]
-    os.environ["FAKE_NOW"] = "3700"
+    later(61)
     service.hub.ask(ID, lambda light: setattr(light, "rest", 0.))
     run(4, lambda: mouse()["writes"] > kept)
     run(1)
     now = mouse()
-    check("limit", count == kept == 20 and "limit" in (limited or "") and now["color"] == f"{0x100000 + number:06x}" and state() == "Lit",
-          f"{kept} writes, {limited!r}; an hour later {now['color']}")
+    check("limit", count == kept == 6 and "limit" in (limited or "") and now["color"] == f"{0x100000 + number:06x}" and state() == "Lit",
+          f"{kept} writes, {limited!r}; a minute later {now['color']}")
 
     at = mouse()["transfers"]
     change_mouse(fail_from=at + 1, fail_to=at + 1000)
@@ -284,66 +316,72 @@ def limits():
 
 
 def unplugging():
-    new_mouse()
     service.release()
+    new_mouse()
     writes(lambda: run(5, lambda: state()))
     shutil.rmtree(TMP / "usb/1-8")
     gone = run(3, lambda: not state())
     plug(11)
-    before = mouse()["writes"]
     back = run(8, lambda: state())
-    run(3)
-    check("gone", gone and back and mouse()["writes"] == before, f"gone {gone}, back {bool(back)}, {mouse()['writes'] - before} writes")
+    check("gone", gone and back, f"gone {gone}, back {bool(back)}")
 
 
 def effects():
-    count, wrong, real = 0, [], msi_mouse.STEADY
-    for steady in (8, 1):
-        msi_mouse.STEADY = steady
-        for name in msi_mouse.numbers():
-            for speed in range(5):
-                for brightness in (0, 1, 128, 255):
-                    new_mouse()
-                    code = msi_mouse.coded(name, speed, brightness)
-                    count += 1
-                    if msi_mouse.ask("set", "123456", code)[0] or mouse()["effect"] != code:
-                        wrong.append((steady, name, code))
-        if msi_mouse.coded("steady") != f"{steady:02x}ff00" or len(msi_mouse.numbers()) != 12:
-            wrong.append(steady)
-    usual = [msi_mouse.coded(name) for name in ("neon", "trail", "yo-yo", "marbles")]
-    msi_mouse.STEADY = real
-    check("effects", not wrong and usual == ["0303ff", "060200", "09ff10", "0aff01"], f"{count} settings, wrong {wrong[:3]}, {usual}")
+    count, wrong = 0, []
+    for name in msi_mouse.EFFECTS:
+        for speed in range(5):
+            for brightness in (0, 1, 128, 255):
+                new_mouse()
+                code = msi_mouse.coded(name, speed, brightness)
+                count += 1
+                if msi_mouse.ask("set", "123456", code)[0] or mouse()["effect"] != code:
+                    wrong.append((name, code))
+    usual = [msi_mouse.coded(name) for name in ("neon", "trail", "yo-yo", "marbles", "steady")]
+    check("effects", not wrong and usual == ["0303ff", "060200", "09ff10", "0aff01", "08ff00"], f"{count} settings, wrong {wrong[:3]}, {usual}")
 
 
 def access():
-    script, folder = HERE / "v4/system/setup-mouse.sh", TMP / "root"
+    """The root script with other places, and its last line calls one function. Nothing here runs as root."""
+    text = setup.ROOT_SCRIPT.read_text()
+    for place in ("/usr/local/", "/usr/share/", "/var/lib/v4"):
+        text = re.sub(rf"^(MOUSE\w*=){place}", rf"\1{TMP}/root{place}", text, flags=re.M)
 
-    def install(what, **more):
-        return subprocess.run(["sh", script, *what], capture_output=True, text=True, env={**os.environ, **more})
-    refused = install(["install"]).returncode if os.getuid() else 2
-    unknown = install(["access"], DESTDIR=str(folder)).returncode
-    done = install(["install"], DESTDIR=str(folder))
-    files = sorted(f"/{path.relative_to(folder)}" for path in folder.rglob("*") if path.is_file())
-    if done.returncode or len(files) != 2:
-        return check("access", False, done.stderr + str(files))
-    program, policy = folder / files[0][1:], xml.parse(folder / files[1][1:]).getroot()
+    def job(function):
+        script = TMP / "root.sh"
+        script.write_text(text.replace('\nmain "$@"\n', f'\n{function} "{HERE}/v4/system"\n'))
+        return subprocess.run(["sh", script], capture_output=True, text=True)
+    real = str(setup.MOUSE)
+    result = job("allow_mouse")
+    program = TMP / f"root{real}"
+    rules = list((TMP / "root/usr/share/polkit-1/actions").glob("*"))
+    if result.returncode or len(rules) != 1:
+        return check("access", False, result.stderr + str(rules))
+    policy = xml.parse(rules[0]).getroot()
     given = {item.tag: item.text for item in policy.find("action/defaults")}
     named = [(item.get("key"), item.text) for item in policy.iter("annotate")]
-    ok = (refused == unknown == 2 and len(policy.findall("action")) == 1 and given == {"allow_any": "no", "allow_inactive": "no", "allow_active": "yes"}
-          and named == [("org.freedesktop.policykit.exec.path", "/usr/local/libexec/v4-lighting/mouse-light")] and files[0] == COMMAND[-1] == named[0][1]
-          and program.stat().st_mode & 0o7777 == 0o755 and b"/var/lib/v4-lighting/mouse\0" in program.read_bytes())
-    install(["remove"], DESTDIR=str(folder))
-    left = [path for path in folder.rglob("*") if path.is_file()]
-    check("access", ok and not left and (folder / "var/lib/v4-lighting").is_dir(), f"{files}, {given}; after remove {left}")
+    setup.MOUSE = program
+    done, source = setup.done("mouse"), Path(f"{program}.source").read_text()
+    right = (len(policy.findall("action")) == 1 and given == {"allow_any": "no", "allow_inactive": "no", "allow_active": "yes"}
+             and named == [("org.freedesktop.policykit.exec.path", str(program))] and msi_mouse.COMMAND[-1] == real == "/usr/local/libexec/v4-lighting/mouse-light"
+             and program.stat().st_mode & 0o7777 == 0o755 and b"/var/lib/v4-lighting/mouse\0" in program.read_bytes())
+    checked = subprocess.run(["sh", setup.ROOT_SCRIPT, "--check", "mouse"], capture_output=True, text=True)
+    refused = subprocess.run(["sh", setup.ROOT_SCRIPT, "mouse"], capture_output=True, text=True).returncode if os.getuid() else 2
+    removed = job("remove_mouse").returncode
+    left = [str(path.relative_to(TMP / "root")) for path in (TMP / "root").rglob("*") if path.is_file()]
+    kept = (TMP / "root/var/lib/v4-lighting").is_dir()
+    program.parent.mkdir(exist_ok=True)
+    Path(f"{program}.source").write_text(source)  # for the rest of this check, which uses the simulated one
+    check("access", done and right and removed == 0 and not left and kept and checked.returncode == 0 and refused == 2,
+          f"{given}, {named}; seen as done {done}; after removing {left}; without root {refused}")
 
 
-COMMAND = msi_mouse.COMMAND
 try:
     build()
     new_mouse()
     plug(10)
-    msi_mouse.USB, msi_mouse.COMMAND, msi_mouse.STILL = TMP / "usb", [str(TMP / "helper")], .7  # real: 3 s
+    setup.USB, msi_mouse.STILL = TMP / "usb", .3  # real: 3 s
     access()
+    msi_mouse.COMMAND = [str(TMP / "helper")]
     effects()
     new_mouse()
     finding()

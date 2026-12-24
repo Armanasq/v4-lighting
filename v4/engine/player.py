@@ -45,23 +45,30 @@ class Player:
             self.stage[key] = where
         self.keys = {(led.row, led.column): points[0] for led, points in scene.on_desk(*self.places[self.main.id])}
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
-        self.drawn = {}
+        self.drawn, self.meant = {}, {}
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
                      if layer.get("on", True) and layer["pattern"] in self.patterns})
 
-    def main_color(self, name):
-        """The one color that stands for what a device shows by the user's own choice, dimmed: of the lowest layer that is on,
-        rather one that doesn't wait for keys or sound. Neither the app in front nor turning all lights off changes it."""
+    def lasting(self, name):
+        """(one color, what `meant` would hold) of a device by the user's own choice alone, for a light that every change wears
+        out: of the lowest layer that is on, rather one that doesn't wait for keys or sound. Only the settings change it, not
+        the app in front, an idle computer or turning all lights off."""
         data = {**self.data, "showing": {**self.data["showing"], "off": False}}
-        look, _, brightness = looks.shown(data, list(self.places), "", self.main.id)[name]
+        look, _, level = looks.shown(data, list(self.places), "", self.main.id)[name]
         layers = [(self.patterns[layer["pattern"]], layer) for layer in look["layers"]
                   if layer["pattern"] in self.patterns and layer.get("on", True) and layer.get("when") != "idle" and layer.get("lights") != []]
         pattern, layer = min(layers, key=lambda both: bool(both[0].reacts), default=(None, None))
         if not pattern:
-            return 0
+            return 0, None
         colors = layer.get("colors") or pattern.colors
         strong = [color for color in colors if max(rgb(color)) >= 128] or [color for color in colors if color] or [0]
-        return int.from_bytes(bytes(round(part * brightness) for part in rgb(strong[0])), "big")
+        return (int.from_bytes(bytes(round(part * level) for part in rgb(strong[0])), "big"),
+                self.described(pattern, layer, look["tempo"], level) if len(layers) == 1 else None)
+
+    @staticmethod
+    def described(pattern, layer, tempo, level):
+        seconds = layer.get("seconds", pattern.parameters["seconds"].default) if "seconds" in pattern.parameters else 0.
+        return {"pattern": pattern.name, "colors": list(layer.get("colors") or pattern.colors), "seconds": seconds / tempo, "level": level}
 
     def seen(self, name):
         """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it."""
@@ -103,6 +110,7 @@ class Player:
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
             if self.drawn.get(key, (None,))[0] != passed:
                 self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle)
+                self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1]})
             found.update(engine.render(self.drawn[key][1], now))
         self.waiting = []
         for name, copies in self.copies.items():
@@ -116,6 +124,16 @@ class Player:
             if mode == "mirror":
                 found[name] = found[self.main.id][at:at + 3] * (len(found[name]) // 3)
         return found
+
+    def meaning(self, name, engine, look):
+        """What a device shows, for a light that has effects of its own: {"pattern", "colors", "seconds", "level"} of the only
+        layer that moves there by itself, without what reacts to keys or sound. "pattern" is "" if that isn't one layer."""
+        _, mode, level = self.shown[name]
+        layers = [layer for layer in look["layers"] if layer["pattern"] in self.patterns and not self.patterns[layer["pattern"]].reacts
+                  and engine.reaches(layer, name)]
+        if mode == "mirror" or len(layers) != 1:
+            return {"pattern": "", "colors": [], "seconds": 0., "level": level}
+        return self.described(self.patterns[layers[0]["pattern"]], layers[0], look["tempo"], level)
 
     def close(self):
         self.listen(set())

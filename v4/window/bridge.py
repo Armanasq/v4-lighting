@@ -32,8 +32,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
-UNKNOWN = {"04d9:a31c": "The driver is ready but is still being tried on the real mouse, so it stays off.",
-           "1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
+UNKNOWN = {"1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
            "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
 
 
@@ -186,16 +185,21 @@ class Bridge(QObject):
         return f and (f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
                       [(id, d["state"]) for id, d in f["lights"].items()])
 
+    def name(self, id):
+        """What a device calls itself, and only if it says nothing the name of its model."""
+        found, device = next((d for d in self.found if d.id == id), None), self.devices.get(id)
+        return found.name if found and (found.name != detect.NAMELESS or not device) else device.name if device else id
+
     def _described(self, id, found=None):
         """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
         device, lit = self.devices.get(id), self._lit().get(id)
         kind = found.kind if found else "Other"
         if kind == "Other" and device:  # the device does not say what it is, but its driver knows
             kind = "Light" if device.kind == "other" else device.kind.capitalize()
-        name = found.name if found and (found.name != detect.NAMELESS or not device) else device.name  # what the device calls itself
-        showing = self._shown().get(id)
-        return {"id": id, "name": name, "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
-                "state": lit["state"] if lit else "", "number": self._number(id), "assumed": bool(device and device.assumed),
+        showing, desk_ = self._shown().get(id), self.store.data["desk"]
+        dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
+        return {"id": id, "name": self.name(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
+                "state": "" if not lit else "Switched off in the room" if dark else lit["state"], "number": self._number(id), "assumed": bool(device and device.assumed),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
@@ -206,9 +210,9 @@ class Bridge(QObject):
         """How a light is connected that the system does not list as a device."""
         return {"banlanx": "Bluetooth", "wled": "Network"}.get(id.partition(":")[0], "Connection not known")
 
-    @staticmethod
-    def _fixable():
-        return {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id}
+    def _fixable(self):
+        """The devices that the present problem is about."""
+        return {setup.MOUSE_ID} if self._fix() == "mouse" else {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id}
 
     def _fix(self):
         return (self.frame or {}).get("fix") or ""
@@ -216,13 +220,13 @@ class Bridge(QObject):
     def _why_not(self, id):
         if id in UNKNOWN:
             return UNKNOWN[id]
-        if id not in self._fixable():
+        if id not in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, setup.MOUSE_ID}:
             return "V4 Lighting has no driver for it yet."
         if not self.frame:
             return "The lights are starting."
         if self.off:
             return "The lights are released."
-        return "Needs your permission once." if self._fix() == "access" else self.frame["status"] + "."
+        return "Needs your permission once." if self._fix() in ("access", "mouse") and id in self._fixable() else self.frame["status"] + "."
 
     def _number(self, id):
         return list(self.devices).index(id) if id in self.devices else -1
@@ -242,7 +246,7 @@ class Bridge(QObject):
     @Property("QVariantList", notify=gear)
     def shapes(self):
         """What DeviceView needs to draw each device, by number."""
-        return [{"id": id, "name": d.name, "kind": d.kind, "width": d.width, "height": d.height, "first": self.first[id],
+        return [{"id": id, "name": self.name(id), "kind": d.kind, "width": d.width, "height": d.height, "first": self.first[id],
                  "count": len(d.leds), "radius": keycaps.radius(d), "area": list(self.glows[id].area), "keys": any(s.cap for s in self.spots[id])}
                 for id, d in self.devices.items()]
 
@@ -406,23 +410,28 @@ class Bridge(QObject):
 
     @Slot(str, int, str)
     def setDeviceBrightness(self, id, value, drag):
-        name = self.devices[id].name if id in self.devices else id
-        self._edit(f"Brightness of {name}", lambda data: looks.set_device(data, id, brightness=value), drag)
+        self._edit(f"Brightness of {self.name(id)}", lambda data: looks.set_device(data, id, brightness=value), drag)
 
     @Slot(str, str)
     def setMode(self, id, mode):
         """flow, mirror or own. The first time on its own, a device gets a copy of the profile it shows."""
-        name = self.devices[id].name
-        shown = self._shown()[id][0]
+        self.change_modes([id], mode)
+        self._settle()
+
+    def change_modes(self, ids, mode):
+        shown, names = self._shown(), {id: self.name(id) for id in ids}
 
         def change(data):
-            entry = {**looks.SHOWN, **data["devices"].get(id, {})}
-            if mode == "own" and not looks.find(data, entry["look"]):
-                copied = looks.duplicate(data, (shown or looks.find(data, data["showing"]["look"]))["name"])
-                entry["look"] = looks.rename(data, copied, looks.free_name([l["name"] for l in data["looks"]], name))
-            looks.set_device(data, id, mode=mode, look=entry["look"])
-        self._edit({"flow": f"{name} with the desk", "mirror": f"{name} mirrors the keyboard", "own": f"{name} on its own"}[mode], change)
-        self._settle()
+            for id, name in names.items():
+                entry = {**looks.SHOWN, **data["devices"].get(id, {})}
+                if mode == "own" and not looks.find(data, entry["look"]):
+                    copied = looks.duplicate(data, (shown[id][0] or looks.find(data, data["showing"]["look"]))["name"])
+                    entry["look"] = looks.rename(data, copied, looks.free_name([l["name"] for l in data["looks"]], name))
+                looks.set_device(data, id, mode=mode, look=entry["look"])
+        self._edit(self.together(ids) + {"flow": " with the desk", "mirror": " mirroring the keyboard", "own": " on its own"}[mode], change)
+
+    def together(self, ids):
+        return self.name(ids[0]) if len(ids) == 1 else f"{len(ids)} devices"
 
     @Slot(str)
     def open(self, id):
@@ -456,7 +465,7 @@ class Bridge(QObject):
                 continue
             pattern = native.patterns().get(layer["pattern"])
             role = "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
-            others = [d.name for other, d in self.devices.items() if other != id and other in self._lit() and light.covered(self.store.data, layer, d).any()]
+            others = [other for other, d in self.devices.items() if other != id and other in self._lit() and light.covered(self.store.data, layer, d).any()]
             result.append({"id": layer["id"], "role": role, "on": layer.get("on", True), "covered": [int(n) for n in covered],
                            "label": layer.get("label") or self._label(layer),
                            "where": self._where(device, covered) + (f" + {len(others)} more" if others else ""),
@@ -536,14 +545,18 @@ class Bridge(QObject):
     def press(self, number, x, y):
         """A click on a device presses it for the lights. Nothing is typed anywhere. x and y: mm on the device."""
         device = self.devices[self.device]
-        place = (device.leds[number].row, device.leds[number].column) if number >= 0 else None
-        if keycaps.ours(device) and self.device == self._main() and place in KEY_AT:
-            self.presses.send(place)
-            return
         spot = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True).get(self.device)
-        if spot:
+        if not self.press_key(device, number) and spot:
             point = scene.Device("", "", "", device.width, device.height, 1, 1, (scene.Led(0, 0, ((x, y),)),))
             self.presses.send(scene.on_desk(point, spot[1])[0][1][0], on_desk=True)
+
+    def press_key(self, device, number):
+        """Press the key with this light, if the service knows it as a key. Returns whether it does."""
+        place = (device.leds[number].row, device.leds[number].column) if number >= 0 else None
+        known = keycaps.ours(device) and device.id == self._main() and place in KEY_AT
+        if known:
+            self.presses.send(place)
+        return known
 
     # Effects
 
@@ -603,14 +616,17 @@ class Bridge(QObject):
                 layer.update(when="typing", blend="add")
             elif role == "idle":
                 layer.update(when="idle", after=300)
-            # Base layers stay below those for typing, and both below those for idle times.
-            order = {"base": 0, "type": 1, "idle": 2}
-            above = [i for i, l in enumerate(stack["layers"]) if order[self._role(l)] > order[role]]
-            number.append(looks.add_layer(stack, layer, above[0] if above else None))
+            number.append(self.put_layer(stack, layer, role))
         where = self._where(device, self.selected)
-        if self._edit(f"{'One color' if still else pattern.label} on {where if where != 'Its light' else device.name}", change):
+        if self._edit(f"{'One color' if still else pattern.label} on {where if where != 'Its light' else self.name(device.id)}", change):
             self.layer = number[0]
             self.changed.emit()
+
+    def put_layer(self, look, layer, role):
+        """Base layers stay below those for typing, and both below those for idle times. Returns the new layer's id."""
+        order = {"base": 0, "type": 1, "idle": 2}
+        above = [i for i, l in enumerate(look["layers"]) if order[self._role(l)] > order[role]]
+        return looks.add_layer(look, layer, above[0] if above else None)
 
     @staticmethod
     def _role(layer):

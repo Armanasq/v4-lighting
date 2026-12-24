@@ -4,12 +4,12 @@
  *     mouse-light set RRGGBB EEPPPP      take this color and this effect with its two values
  *
  * It finds the mouse by itself, takes nothing else from its caller, and writes only what the mouse does not have already.
- * Every write may go to memory that wears out, so there is a hard limit: at most 20 in any hour and 50 in any day, counted
- * in a file that only root can change. A write is counted before it is sent. If it can't be counted, it isn't sent. The
- * file also keeps the lighting that the mouse had before the first change, because no command for the factory setting is known.
+ * Every write may go to memory that wears out, so there is a hard limit: at most 6 in any minute, 20 in any hour and 50 in
+ * any day, counted in a file that only root can change. A write is counted before it is sent. If it can't be counted, it
+ * isn't sent. The file also keeps the lighting that the mouse had before this program, to give back even after a crash.
  *
  * Prints one line of JSON. Exit codes: 0 done; 1 failed; 2 wrong use; 3 the limit, nothing was changed; 4 no such mouse.
- * v4/system/setup-mouse.sh installs it. The safety rules for the mouse itself are in holtek_mouse.h. */
+ * v4/system/setup-root.sh installs it. The safety rules for the mouse itself are in holtek_mouse.h. */
 #include <dirent.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -25,32 +25,36 @@
 #ifndef LEDGER
 #define LEDGER "/var/lib/v4-lighting/mouse"
 #endif
-enum { PER_HOUR = 20, PER_DAY = 50, HOUR = 3600, DAY = 86400 };
+enum { PER_MINUTE = 6, PER_HOUR = 20, PER_DAY = 50, MINUTE = 60, HOUR = 3600, DAY = 86400 };
 
 static struct ledger {
     char magic[8];
-    uint8_t known, first[6], spare; /* color and effect before the first change */
-    int64_t writes[PER_DAY];        /* when, in seconds since 1970; 0 = never */
+    uint8_t state, first[6], last[6], spare[3]; /* color and effect: before our first change, and as we left them */
+    int64_t writes[PER_DAY];                    /* when, in seconds since 1970; 0 = never */
 } ledger;
+enum { NEW, HALF, SURE }; /* state: never written; a change was begun; the mouse was seen to hold `last` */
 static int ledger_file = -1;
 static const char MAGIC[8] = "V4mouse1";
 
 static int left_at(int64_t now)
 {
-    int hour = 0, day = 0;
+    int minute = 0, hour = 0, day = 0;
     for (int i = 0; i < PER_DAY; i++) {
+        minute += ledger.writes[i] > now - MINUTE;
         hour += ledger.writes[i] > now - HOUR;
         day += ledger.writes[i] > now - DAY;
     }
-    return PER_HOUR - hour < PER_DAY - day ? PER_HOUR - hour : PER_DAY - day;
+    const int left = PER_HOUR - hour < PER_DAY - day ? PER_HOUR - hour : PER_DAY - day;
+    return PER_MINUTE - minute < left ? PER_MINUTE - minute : left;
 }
 
 /* Seconds until `needed` writes are possible. */
 static int64_t wait_for(int needed, int64_t now)
 {
+    static const int SPANS[] = {MINUTE, HOUR, DAY};
     int64_t best = left_at(now) >= needed ? 0 : DAY;
-    for (int i = 0; i < 2 * PER_DAY; i++) { /* only when a write leaves its hour or its day can it get better */
-        int64_t then = ledger.writes[i / 2] + (i % 2 ? HOUR : DAY) - now;
+    for (int i = 0; i < 3 * PER_DAY; i++) { /* only when a write leaves its minute, hour or day can it get better */
+        int64_t then = ledger.writes[i / 3] + SPANS[i % 3] - now;
         if (then > 0 && then < best && left_at(now + then) >= needed)
             best = then;
     }
@@ -151,13 +155,17 @@ static int work(int fd, const uint8_t *wanted, int *result)
         if (needed > left_at(time(NULL)))
             *result = 3;
         else if (needed) {
-            if (!ledger.known)
-                memcpy(ledger.first, now, 6), ledger.known = 1;
+            if (ledger.state == NEW || (ledger.state == SURE && memcmp(ledger.last, now, 6))) /* another program changed it */
+                memcpy(ledger.first, now, 6);
+            ledger.state = HALF; /* spend() saves it */
             if ((color && (error = send_command(fd, SET_COLOR, wanted))) ||
                 (effect && (error = send_command(fd, SET_EFFECT, wanted + 3))) || (error = read_both(fd, now)))
                 return error;
             if (memcmp(now, wanted, 6))
                 return -EBADMSG;
+            memcpy(ledger.last, now, 6), ledger.state = SURE;
+            if (!save())
+                return -EIO;
             needed = 0;
         }
     }
@@ -165,7 +173,7 @@ static int work(int fd, const uint8_t *wanted, int *result)
     const uint8_t *f = ledger.first;
     printf("{\"color\": \"%02x%02x%02x\", \"effect\": \"%02x%02x%02x\", \"release\": \"%x.%02x\", \"left\": %d, \"wait\": %" PRId64, now[0],
            now[1], now[2], now[3], now[4], now[5], KNOWN[13], KNOWN[12], left_at(time_now), wait_for(needed ? needed : 1, time_now));
-    if (ledger.known)
+    if (ledger.state == HALF || (ledger.state == SURE && !memcmp(ledger.last, now, 6))) /* what it shows is ours */
         printf(", \"first\": \"%02x%02x%02x %02x%02x%02x\"", f[0], f[1], f[2], f[3], f[4], f[5]);
     puts("}");
     return 0;

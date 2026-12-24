@@ -9,11 +9,13 @@ Whether it stores each color in its memory is not known, so colors are sent only
 rarely. message() is the only way out and lets nothing pass that changes how the controller is set up: number and kind
 of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
 """
+import itertools
+import math
 import time
 
 from . import bluetooth, net, store
 from ..base import TESTED
-from .light import NetworkLight
+from .light import NetworkLight, hsv
 
 NAME, PORT, NEEDS = "BanlanX SP548E", None, ()
 HINT = "Connects over Bluetooth without pairing. The BanlanX app on a phone can't be connected at the same time."
@@ -41,6 +43,20 @@ EFFECTS = (  # of DYNAMIC, counted from 1
                              "red and white", "green and white")),
     *("Spinning comet " + c for c in COLORS), *("Spinning dot " + c for c in COLORS), *("Spinning segment " + c for c in COLORS),
     "Gradient")
+# The patterns of our engine and what comes near them here, chosen by the names of the effects: how they really look, and
+# how fast each speed is, was not seen yet. {} takes the names of colors. Patterns that are not here come as frames.
+NEAR = {
+    **dict.fromkeys(("sync", "drift", "cycle"), ("Gradient", "Breathing {}", None)),  # of all colors, of one, of two
+    **dict.fromkeys(("breathe", "heartbeat"), ("Breathing {}",) * 3),
+    **dict.fromkeys(("wave", "radial", "spiral", "plasma", "helix", "ocean", "borealis", "pond", "snake"),
+                    ("Rainbow flow", "Wave {}", "Wave {} and {}")),
+    **dict.fromkeys(("fire", "lava"), (None, None, "Fire {} and {}")),
+    **dict.fromkeys(("comets", "scanner", "traffic", "radar"), ("Rainbow comet",) + ("Comet {}",) * 2),
+    **dict.fromkeys(("rain", "matrix"), ("Rainbow meteor",) + ("Meteor {}",) * 2),
+    **dict.fromkeys(("stars", "fireflies"), ("Rainbow stars",) + ("Stars {}",) * 2),
+}
+FASTEST = 7, 1.5   # speed for patterns of this many seconds and less. Not more: 10 might flash too fast
+SLOWEST = 1, 40.
 BYTE = range(256)
 ALLOWED = {QUERY: (range(1, 2),), POWER: (range(2),), BRIGHTNESS: (range(1), BYTE), COLOR: (BYTE,) * 4, SPEED: (range(1, 11),)}
 
@@ -143,18 +159,53 @@ def lights(number, port=None):
                  ["Firmware", now["firmware"]], ["Lights", "SPI RGB strip"], ["Number of LEDs", "not reported"]]}]
 
 
+def named(colors):
+    """The different names of colors, in their order, without dark ones if there are others."""
+    found = []
+    for color in colors:
+        hue, saturation, value = hsv((color >> 16, color >> 8 & 255, color & 255))
+        name = "white" if saturation < .3 else next(name for end, name in (
+            (20, "red"), (75, "yellow"), (150, "green"), (200, "cyan"), (255, "blue"), (345, "purple"), (361, "red")) if 360 * hue < end)
+        found.append((value >= .3, name))
+    return list(dict.fromkeys(name for bright, name in found if bright or not any(bright for bright, _ in found)))
+
+
+def near(pattern, colors, seconds):
+    """(name of an effect of the controller, speed) that comes near a pattern of ours, or None."""
+    names = named(colors)
+    if pattern not in NEAR or len(set(colors)) < 2 and pattern in ("sync", "drift", "cycle", "wave", "radial", "spiral", "plasma"):
+        return None  # these stand still with one color
+    rainbow = len(names) > 3 and {"red", "blue"} <= set(names)
+    form = NEAR[pattern][0 if rainbow else 1 if len(names) == 1 else 2]
+    pairs = [(names[0], names[-1]), (names[-1], names[0]), *itertools.permutations(names, 2)]
+    effect = form and next((name for name in (form.format(*pair) for pair in pairs) if name in EFFECTS), None)
+    if not effect:
+        return None
+    (fast, short), (slow, long) = FASTEST, SLOWEST
+    part = math.log(min(max(seconds, short), long) / short) / math.log(long / short)
+    return effect, round(fast + (slow - fast) * part)
+
+
 class Light(NetworkLight):
     proof = TESTED
     rate = 2.      # colors per second at most, see above
     calm = 6       # a change of less than this in every channel is not sent
     delay = .05
-    controller = None
+    controller = played = None
+
+    def like(self, look):
+        found = near(look["pattern"], look["colors"], look["seconds"])
+        return found and {"effect": EFFECTS.index(found[0]) + 1, "speed": found[1], "brightness": 255}
+
+    @property
+    def effect(self):
+        return EFFECTS[self.own["effect"] - 1] if self.own else ""
 
     def open(self):
         self.controller = Controller(self.entry["address"])
         before = self.controller.state()
         self.measured(self.controller.took)  # not the asking again: that would plan its colors up to 0.5 s too early
-        self.solid, self.speed = False, before["speed"]
+        self.solid, self.speed, self.played = False, before["speed"], {}
         return before
 
     def check(self):
@@ -164,16 +215,21 @@ class Light(NetworkLight):
         if not self.solid:
             self.controller.send(POWER, 1)
             self.controller.send(MODE, SOLID, 1)
-            self.solid = True
+            self.solid, self.played = True, {}
         self.controller.send(COLOR, *frame, 255)
 
     def play(self, own):
-        """An effect of the controller itself, so far tried only on a pretended one. It runs without us, and this sends a few messages once."""
-        self.solid, self.speed = False, own["speed"]
-        self.controller.send(POWER, 1)
-        self.controller.send(MODE, DYNAMIC, own["effect"])
-        self.controller.send(SPEED, own["speed"])
-        self.controller.send(BRIGHTNESS, 0, own["brightness"])
+        """An effect of the controller itself. It runs without us, so this sends at most four messages, and only for what changes."""
+        send, before = self.controller.send, self.played
+        self.solid, self.speed, self.played = False, own["speed"], dict(own)
+        if not before:
+            send(POWER, 1)
+        if own["effect"] != before.get("effect"):
+            send(MODE, DYNAMIC, own["effect"])
+        if own["speed"] != before.get("speed") or own["effect"] != before.get("effect"):
+            send(SPEED, own["speed"])
+        if own["brightness"] != before.get("brightness"):
+            send(BRIGHTNESS, 0, own["brightness"])
 
     def restore(self, before):
         """`before` is from a file, and message() checks it like everything else."""

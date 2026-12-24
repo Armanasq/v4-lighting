@@ -69,6 +69,7 @@ broken deaf         'C8 '         $c 's/memcmp(now\[0\], picture, 3) || memcmp(n
 broken silent-loss  'C[79] '      $c 's/^        return 3;/        return 2;/' &
 wait
 l=v4/native/mouse_light.c
+broken minute        'L[12] '    $l 's/PER_MINUTE = 6/PER_MINUTE = 7/' &
 broken hour          'L[12] '      $l 's/PER_HOUR = 20/PER_HOUR = 21/' &
 broken day           'L2 '        $l 's/PER_DAY = 50/PER_DAY = 51/' &
 broken not-counted   'L[128] '    $l 's/^    ledger.writes\[oldest\] = now;//' &
@@ -77,7 +78,7 @@ broken not-saved     'L[126] '    $l 's/^    return save();/    return 1;/' &
 broken no-sync       'L6 '        $l 's/ \&\& !fsync(ledger_file)//' &
 broken half          'L[13] '     $l 's/if (needed > left_at(time(NULL)))/if (needed \&\& !left_at(time(NULL)))/' &
 broken always        'L1 '        $l 's/const int color = memcmp(now, wanted, 3) != 0/const int color = 1/' &
-broken wait          'L4 '        $l 's/i % 2 ? HOUR : DAY/HOUR/' &
+broken wait          'L4 '        $l 's/{MINUTE, HOUR, DAY};/{MINUTE, HOUR, HOUR};/' &
 broken 2099          'L5 '        $l 's/^    return !wrong || save() ? 0 : -EIO;/    return 0;/' &
 broken future        'L5 '        $l 's/if (ledger.writes\[i\] > now)$/if (0)/' &
 wait
@@ -85,7 +86,10 @@ broken new-start     'L6 '        $l 's/^        return -EUCLEAN;/        memset
 broken link          'L6 '        $l 's/O_CLOEXEC | O_NOFOLLOW, 0600/O_CLOEXEC, 0600/' &
 broken two-mice      'L7 '        $l 's/found == 1 ? 0/found ? 0/' &
 broken arguments     'L7 '        $l 's/ || !effect_allowed(wanted\[3\], wanted\[4\], wanted\[5\])//' &
-broken first         'L9'         $l 's/^            if (!ledger.known)/            if (1)/' &
+broken first         'L9'         $l 's/^            if (ledger.state == NEW || .*/            if (1)/' &
+broken stranger      'L9'         $l 's/ || (ledger.state == SURE \&\& memcmp(ledger.last, now, 6))) .*/)/' &
+broken half-first    'L9'         $l 's/^            ledger.state = HALF;/            ledger.state = SURE;/' &
+broken old-first     'L9'         $l 's/if (ledger.state == HALF || .*/if (ledger.state)/' &
 broken not-looked    'L8 '        $l 's/^            if (memcmp(now, wanted, 6))/            if (0)/' &
 wait
 cat "$work"/*.result

@@ -1,7 +1,7 @@
 """All lights together: finds them, draws on each from a thread of its own, and starts over with one that fails.
 
     hub = Hub(options)             # {backend: what the user has set for it}
-    hub.draw({id: bytes, ...})     # the newest frame of each device; returns at once
+    hub.draw({id: bytes, ...})     # the newest frame of each device; returns at once. Also what they stand for: Light.look
     hub.close()                    # hands every device back
 
 A device that is missing from a frame is left alone until it is in one again. Every backend looks for its devices on
@@ -79,7 +79,7 @@ class Worker(threading.Thread):
             if wait > 0:
                 time.sleep(wait)
             with hub.changed:
-                seen, frame = hub.count, hub.frames.get(self.id)
+                seen, frame, light.look = hub.count, hub.frames.get(self.id), hub.looks.get(self.id)
             if frame is None or hub.closing:
                 continue
             if len(frame) != light.device.rows * light.device.columns * 3:
@@ -107,7 +107,7 @@ class Hub:
     def __init__(self, options=None, backends=None):
         self.options, self.finds = options or {}, backends or _load()  # {name: find}, best first
         self.changed = threading.Condition()
-        self.frames, self.count, self.closing = {}, 0, False
+        self.frames, self.looks, self.count, self.closing = {}, {}, 0, False
         self.workers, self.problems = {}, {}
         self.failed = {}  # {id: (backend, times, when it may be tried again)}
         self.twins = {}   # {id: the id under which another backend already lights it}
@@ -136,9 +136,9 @@ class Hub:
         worker = self.workers.get(id)
         return bool(worker and worker.light.one_color)
 
-    def draw(self, frames):
+    def draw(self, frames, looks=None):
         with self.changed:
-            self.frames, self.count = frames, self.count + 1
+            self.frames, self.looks, self.count = frames, looks or {}, self.count + 1
             self.changed.notify_all()
 
     def ask(self, id, job):
@@ -151,11 +151,12 @@ class Hub:
             return bool(worker)
 
     def lights(self):
-        """How each light is doing, as plain data."""
+        """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or ""."""
         with self.changed:
             workers = list(self.workers.values())
         return {w.id: {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
-                       "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof} for w in workers}
+                       "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
+                       "effect": getattr(w.light, "effect", "")} for w in workers}
 
     def facts(self):
         """What the devices say about themselves. Private: serial numbers are shown but never logged."""

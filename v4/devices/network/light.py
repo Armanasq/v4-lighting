@@ -17,6 +17,7 @@ from . import net
 PATIENCE = 2, 30    # seconds between attempts to reach a light, first and longest
 LOOK = 15           # seconds between checks that a light is still there
 TEST = 4            # seconds a test takes
+SETTLED = .5        # seconds that an effect of the light's own must be wanted before it starts, so that a moved slider sends one
 FLASHES = 3         # per second at most, see Flashes
 SECOND = 1.1        # of the flash limit: the network can bring frames closer together than they were sent
 _LINEAR = bytes(round(255 * (v / 255 / 12.92 if v <= 10 else ((v / 255 + .055) / 1.055) ** 2.4)) for v in range(256))
@@ -99,6 +100,7 @@ class NetworkLight(base.Light):
         self.failed, self.missed, self.retry, self.looked, self.lead = 0, 0, 0., 0., self.delay
         self.flashes, self.sent, self.sent_at, self.again = Flashes(), None, 0., 0
         self.tested, self.request, self.own = None, request(entry["id"]), None
+        self.asked, self.since = None, 0.  # the own effect that was wanted last, and since when
 
     # What a family provides
 
@@ -109,7 +111,10 @@ class NetworkLight(base.Light):
         """Send one frame."""
 
     def play(self, own):
-        """Start one of the light's own effects, see entry["own"]. Our frames stay away until the user takes it back."""
+        """Show one of the light's own effects, see entry["own"], or change its speed or brightness. No frames come meanwhile."""
+
+    def like(self, look):
+        """The own effect that comes near a look, see Player.meant, in the form of entry["own"], or None."""
 
     def check(self):
         """Raise OSError if the light is not there any more."""
@@ -134,8 +139,8 @@ class NetworkLight(base.Light):
             frame = self.test(now - self.tested) or frame
         try:
             if now - self.looked >= LOOK:
-                self.look(now)
-            own = self.entry.get("own") if self.tested is None else None
+                self.visit(now)
+            own = self.wanted(now)
             if own != self.own:
                 if own:
                     self.play(own)
@@ -163,7 +168,18 @@ class NetworkLight(base.Light):
         except net.TROUBLE as error:
             self.lost(error)
 
-    def look(self, now):
+    def wanted(self, now):
+        """The own effect to show now: the one the user set, or one that comes near the look. None for our frames."""
+        look = self.look
+        if look is None or self.tested is not None or not look["level"]:
+            return None
+        own = self.entry.get("own") or (self.like(look) if self.entry.get("near", True) else None)
+        own = own and {**own, "brightness": round(own["brightness"] * look["level"])}
+        if own != self.asked:
+            self.asked, self.since = own, now
+        return own if own is None or now - self.since >= SETTLED else self.own
+
+    def visit(self, now):
         """Wi-Fi loses a packet now and then, so only the second miss in a row counts."""
         self.looked = now
         try:
