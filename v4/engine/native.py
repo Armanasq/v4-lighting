@@ -39,6 +39,7 @@ from pathlib import Path
 
 from ..core import scene
 from ..core.layout import GROUPS, NAMES
+from ..core.waves import Front
 
 NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
@@ -153,7 +154,7 @@ def library():
     except OSError as error:
         raise EngineError(f"The lighting engine could not be loaded: {error}") from None
     for name, result, arguments in (
-            ("create", c_void_p, [c_uint32]), ("destroy", None, [c_void_p]), ("calming", c_int, [c_void_p]),
+            ("create", c_void_p, [c_uint32]), ("destroy", None, [c_void_p]), ("calming", c_int, [c_void_p]), ("middle", c_int, [c_void_p, c_int]),
             ("pattern", POINTER(_Pattern), [c_uint32]), ("parameter", POINTER(_Parameter), [c_uint32]),
             ("layout", c_int, [c_void_p, POINTER(_Layout)]), ("press", None, [c_void_p, c_int32, c_double]),
             ("touch", None, [c_void_p, *[c_double] * 5]),
@@ -242,12 +243,14 @@ class Engine:
         self._early = [early.get(device.id, 0.) for device in devices]
         boxes, leds, points, real = [], [], [], []
         numbers = {device.id: number for number, device in enumerate(devices)}
+        self.points = {}  # {device id: [[(x, y, z), ...] of each light]}: where they are for the effects, and `middles`: at which of them waves count
         for number, device in enumerate(devices):
             place, zones = places.get(device.id) or scene.Place(), _ZONES if _has_our_keys(device) else {}
             lights, size = scene.on_desk(device, place), (device.width, device.height)
             if device.id in room:  # in the air it has no edge that water could meet
                 lights, size = list(zip(device.leds, room[device.id])), (0, 0)
                 place = scene.Place(*lights[0][1][0][:2])
+            self.points[device.id] = [[tuple(point[:3]) if len(point) > 2 else (*point, 0.) for point in where] for _, where in lights]
             boxes.append(_Device(place.x, place.y, *size, place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
             for led, where in lights:
@@ -263,6 +266,8 @@ class Engine:
                          (c_double * len(real))(*real) if room else None)
         if self._lib.v4e_layout(self._engine, byref(layout)):
             raise ValueError("The engine takes 1 to 32 devices with up to 4096 light points, all within 30 m")
+        numbers = iter(range(len(leds)))
+        self.middles = {device.id: [self._lib.v4e_middle(self._engine, next(numbers)) for _ in device.leds] for device in devices}
         if list(devices) != self.devices:
             self._index = {(devices[k.device].id, k.row, k.column): i for i, k in enumerate(leds)}
             self._out = ctypes.create_string_buffer(len(leds) * 3)
@@ -354,6 +359,23 @@ class Engine:
     def calming(self):
         """Whether the last frame was smoothed because it flashed too fast to be safe."""
         return bool(self._lib.v4e_calming(self._engine))
+
+
+def front(layer, tempo=1., far=False):
+    """The core.waves.Front that a press starts in this layer, or None if it starts nothing that travels. `far`: whether a light
+    is anywhere but on the desk, which "room" lets the wave go on to."""
+    pattern = patterns().get(layer["pattern"])
+
+    def value(name):
+        p = pattern.parameters[name]
+        return min(max(_number(layer.get(name), p.default), p.low), p.high)
+    if not pattern or pattern.name not in ("water", "drop", "ripple", "shockwave"):
+        return None
+    if pattern.name == "water":
+        return Front(value("speed") * tempo, None)
+    scale, on = value("scale"), far and value("room") > 0
+    speed = tempo * (scale / value("seconds") if pattern.name == "drop" else value("speed"))
+    return Front(speed, None if on else scale, pattern.name == "shockwave" and not on)
 
 
 def tile(columns=32, rows=12, width=1400, height=525):

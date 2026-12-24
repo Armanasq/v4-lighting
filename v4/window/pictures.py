@@ -21,6 +21,8 @@ class Pictures(QQuickImageProvider):
         if kind == "icon":
             return self._icon(*rest, max(wanted.width(), 16))
         found = self.images.get(kind)
+        if callable(found):  # made only if it is looked at
+            found = self.images[kind] = found()
         if found is None:
             found = QImage(1, 1, QImage.Format_RGB888)
             found.fill(Qt.black)

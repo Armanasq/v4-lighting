@@ -4,6 +4,7 @@ Effects are laid out in millimetres on the desk, so what leaves the keyboard rea
 gets there. In a room (core/room.py) that holds for the lamps on the walls too, by the straight way through the air. Each device goes one of three ways: "flow" takes part in that, "mirror" shows what the keyboard
 shows at the same moment, and "own" has a look of its own.
 """
+import collections
 from dataclasses import replace
 
 from ..core import desk, looks, room, scene
@@ -24,6 +25,7 @@ class Player:
         self.patterns = native.patterns()
         self.engines, self.sources, self.waiting = {}, {}, []  # engines: {"desk" or a device id: Engine}
         self.leader = None
+        self.touches = collections.deque(maxlen=8)  # the latest: ((x, y, z) in mm from the middle of the desk's top, when)
 
     def arrange(self, data, devices, leads, app=""):
         """Take over what to show, which devices there are, where they stand and how late each responds."""
@@ -156,6 +158,7 @@ class Player:
                 self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle)
                 self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1] if name in self.places})
             found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
+        self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)
         self.waiting = []
         for name, copies in self.copies.items():
             frame = bytearray(found[name])
@@ -182,6 +185,24 @@ class Player:
             return {"pattern": "", "colors": [], "seconds": 0., "level": level}
         layer = next((layer for layer in reversed(layers) if layer.get("blend", "normal") == "normal"), layers[0])
         return self.described(self.patterns[layer["pattern"]], layer, look["tempo"], level)
+
+    def geometry(self):
+        """{device id: {"points" and "middles": as the Engine has them, "front": [speed, reach, slows] of what a press starts there, or None,
+        "from": the point at which it counts if that is on another device}} for the window."""
+        found = {}
+        for name, (look, mode, _) in self.shown.items():
+            key = name if mode == "own" else "desk"
+            if key not in self.engines or name not in self.engines[key].points:
+                continue
+            engine, source = self.engines[key], self.main.id if mode == "mirror" else name
+            layer = next((layer for layer in reversed(look["layers"]) if layer.get("on", True) and layer.get("when") != "idle" and layer["pattern"] in self.patterns
+                          and self.patterns[layer["pattern"]].reacts == "keys" and engine.reaches(layer, source)), None)
+            front = layer and native.front(layer, look["tempo"], any(other in self.lifted for other in engine.points))
+            found[name] = {"points": engine.points[name], "middles": engine.middles[name], "front": front and [front.speed, front.reach, front.slows], "from": None}
+            if mode == "mirror" and name != source:
+                cells = [(led.row, led.column) for led in self.main.leds]
+                found[name]["from"] = engine.points[source][cells.index(FOLLOWED) if FOLLOWED in cells else 0][0]
+        return found
 
     def close(self):
         self.listen(set())

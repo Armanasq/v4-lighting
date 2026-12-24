@@ -44,6 +44,7 @@ Item {
             const b = o.angle * Math.PI / 180, u = c[0] * o.size[0] / 2, v = c[1] * o.size[1] / 2
             points.push([o.x + u * Math.cos(b) - v * Math.sin(b), o.y + u * Math.sin(b) + v * Math.cos(b), o.z + c[2] * o.size[2]])
         }
+        if (N.on && N.around.length) points.splice(0, points.length, ...N.around)
         let far = 2 * Math.max(s.width, s.depth, s.height)
         for (let n = 0; n < 6 && view.width > 200; n++) {   // as near as all corners allow, and in the middle of the picture
             const x = [], y = []
@@ -127,7 +128,8 @@ Item {
                 position: root.scene(root.middle.x, root.middle.y, root.middle.z); eulerRotation: Qt.vector3d(-root.tilt, root.yaw, 0)
                 PerspectiveCamera { id: camera; z: root.away; fieldOfView: 40; clipNear: Math.max(20, root.away / 60); clipFar: root.away + 40000 }
             }
-            Model { geometry: R.sides; materials: surface }   // seen only from inside
+            RoomNodes { id: net; screen: Qt.vector2d(view.width, view.height) }
+            Model { geometry: R.sides; materials: N.on ? net.walls : surface }   // seen only from inside
             Repeater3D {
                 // One model for each thing for as long as it is there. A count would make all of them anew with every new thing,
                 // and Qt does not draw a shape again that is let go of and taken up at once.
@@ -146,7 +148,7 @@ Item {
                     required property string which
                     property var thing: root.placed[which] || thing
                     readonly property vector3d there: Qt.vector3d(thing.x, thing.y, thing.z)
-                    geometry: R.shape(thing.id); materials: surface;
+                    geometry: R.shape(thing.id); materials: N.on ? net.things : surface;
                     position: root.scene(thing.x, thing.y, thing.z); eulerRotation.y: -thing.angle
                     // What hangs on a wall that is not drawn is not drawn either, unless it is the one being changed.
                     visible: thing.chosen || !thing.faces.length || (root.eye.x - thing.x) * thing.faces[0] + (root.eye.y - thing.y) * thing.faces[1] > 0
@@ -194,7 +196,7 @@ Item {
             }
             onReleased: e => {
                 if (what === "move") R.drop()
-                else if (!what && e.button === Qt.LeftButton) { if (hit) { if (R.press(hit, grip.x, grip.y)) { mark.at = Qt.point(e.x, e.y); ring.restart() } } else R.select("") }
+                else if (!what && e.button === Qt.LeftButton) { if (hit && R.press(hit, grip.x, grip.y)) { mark.at = Qt.point(e.x, e.y); ring.restart() } else { if (!hit) R.select(""); if (N.on) { const way = root.sight(e.x, e.y); hit ? N.press(grip.x, grip.y, grip.z) : N.reach(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z) } } }
                 what = ""
             }
             onCanceled: { R.drop(); what = "" }
@@ -202,8 +204,9 @@ Item {
             onExited: root.pointed = ""
             onWheel: e => root.zoom(Math.pow(1.0015, e.angleDelta.y))
         }
+        RoomPoints { page: root; anchors.fill: parent }
         Repeater {   // handles of what is chosen
-            model: !root.one.id || root.one.fixed || hand.what ? [] : (root.one.wall ? [] : ["turn"]).concat(["wide", "deep", "tall"])
+            model: !root.one.id || root.one.fixed || hand.what || N.on ? [] : (root.one.wall ? [] : ["turn"]).concat(["wide", "deep", "tall"])
             Item {
                 id: knob
                 required property string modelData
@@ -234,7 +237,7 @@ Item {
                 id: tag
                 required property int index
                 property var thing: R.things[index] || thing
-                visible: (thing.chosen || root.pointed === thing.id) && hand.what !== "orbit" && hand.what !== "pan"
+                visible: (thing.chosen && !N.on || root.pointed === thing.id) && hand.what !== "orbit" && hand.what !== "pan"
                 readonly property point place: visible ? root.seen(Qt.vector3d(thing.x, thing.y, thing.z)) : Qt.point(0, 0)
                 width: words.implicitWidth + 20; height: 28
                 x: Math.max(6, Math.min(place.x - width / 2, stage.width - width - 6)); y: Math.max(64, Math.min(place.y + 16, stage.height - 96))
@@ -262,6 +265,7 @@ Item {
             Btn { sign: "zoom-in"; hint: "Larger"; onClicked: root.zoom(1.25) }
             Segment { height: 36; value: root.seenFrom; onPicked: n => root.look(n)
                 options: [{name: "free", label: "Corner"}, {name: "above", label: "Above"}, {name: "front", label: "Front"}, {name: "side", label: "Side"}] }
+            Btn { sign: "activity"; text: view.width > 640 ? "Points and waves" : ""; hint: text ? "Every light at its place, and how waves get there" : "Points and waves"; checkable: true; checked: N.on; onClicked: { N.show(checked); root.look(root.seenFrom || "free") } }
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
@@ -269,7 +273,8 @@ Item {
                 id: said
                 anchors.centerIn: parent; spacing: 10
                 Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                    text: D.message || (R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
+                    text: D.message || (N.on ? (K.calm ? "This profile does not answer clicks" : N.says) : R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
+                Btn { visible: N.on && K.calm && !D.message; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; primary: true; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
             }
         }
     }

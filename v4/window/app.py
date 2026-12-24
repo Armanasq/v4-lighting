@@ -11,6 +11,7 @@ from PySide6.QtQuick import QQuickView
 from ..core import ipc, settings
 from .bridge import Bridge
 from .desk import Desk
+from .nodes import Nodes
 from .pictures import Pictures
 from .room import Room
 
@@ -40,12 +41,14 @@ def window(store=None):
     bridge = Bridge(pictures, FAMILY, store)
     view, desk = QQuickView(), Desk(bridge)
     room = Room(bridge, desk)
-    desk.setParent(bridge), room.setParent(bridge)
+    nodes = Nodes(bridge, desk, room)
+    desk.setParent(bridge), room.setParent(bridge), nodes.setParent(bridge)
     view.engine().addImageProvider("v4", pictures)
     context = view.rootContext()
     context.setContextProperty("D", bridge)
     context.setContextProperty("K", desk)
     context.setContextProperty("R", room)
+    context.setContextProperty("N", nodes)
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

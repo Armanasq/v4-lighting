@@ -176,6 +176,9 @@ V4E_API int v4e_follow(struct v4e *e, uint32_t slot, const double *turns, size_t
 V4E_API int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double tempo, double brightness,
                        double time, uint8_t *out, size_t size);
 
+/* Which of the light's points it shows waves at, see above. -1: there is no such light. */
+V4E_API int v4e_middle(const struct v4e *e, int led);
+
 /* 1 while the last frame was smoothed because the picture flashed too fast. */
 V4E_API int v4e_calming(const struct v4e *e);
 #endif

@@ -2079,4 +2079,5 @@ int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double
     return 0;
 }
 
+int v4e_middle(const struct v4e *e, int led) { return e && led >= 0 && led < e->led_count ? e->led[led].place : -1; }
 int v4e_calming(const struct v4e *e) { return e ? e->calming : 0; }
