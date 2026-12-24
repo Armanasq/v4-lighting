@@ -7,27 +7,47 @@
  *
  *     ec 82                              ask for the name of the firmware: ec 02 and 16 letters
  *     ec b0                              ask for the table: ec 30 .. .. and 60 bytes, with the number of headers and lights
+ *     ec 31 channel, then ec b1          mainboards: ask what an effect channel drives: ec 31 channel, kind, 00, most lights
  *     ec 35 channel 00 00 mode           mainboards: ff takes colors, 05 is the board's own rainbow
  *     ec 36 mask mask 00                 mainboards: goes with a mode other than ff. The colors behind it are always 0 here
- *     ec 3b channel 00 mode              the same modes for the addressable controllers
- *     ec 40 channel first count colors   up to 20 lights in RGB. channel + 80: the last one, show them. The mainboard is channel 4
+ *     ec 3b header 00 mode               the same modes for the addressable controllers
+ *     ec 40 header first count colors    up to 20 lights in RGB. header + 80: the last one, show them. The mainboard is header 4
  *
- * From OpenRGB (GPL-2.0-or-later), c82a6052 and a4d6ce27: AsusAuraUSBController.cpp lines 87 to 230 and AsusAuraAddressableController.cpp
- * lines 15 to 96, and AsusAuraMainboardController.cpp of c82a6052, which numbers the channels as here. Only a message of its own,
- * ec 3f 55, saves an effect on a mainboard (RGBController_AsusAuraMainboard.cpp lines 30 to 78). It is never sent. The other
- * controllers can't save at all (RGBController_AsusAuraUSB.cpp line 18).
+ * From OpenRGB a4d6ce27, all GPL-2.0-or-later: AsusAuraUSBController.cpp lines 87 to 230 and AsusAuraMainboardController.cpp lines 18 to 214
+ * and 287 to 353 by Martin Hartl, AsusAuraAddressableController.cpp and RGBController_AsusAuraUSB.cpp by Adam Honse,
+ * RGBController_AsusAuraMainboard.cpp by rytypete. liquidctl 292dc561, aura_led.py (GPL-3.0-or-later), knows ec 82, b0, 35, 36 and 40 too.
  *
- * Since 1b01bbb7 (September 2025) OpenRGB first sends ec 52 53 00 01 to every mainboard, and nobody says whether that is stored.
- * This driver doesn't send it, so it knows only the FIRMWARE that OpenRGB lit without it, as owners' reports from before show.
- * A board with another one is asked for its name and nothing more.
- * Never tried by this project on a real one. How many lights hang on a header can't be asked, so each is driven as if it had CHAIN.
+ * Stored: on a mainboard OpenRGB saves an effect only with a message of its own, ec 3f 55, which is never sent here. For the other
+ * controllers it says that it can't save. Whether they keep anything by themselves is not known.
+ *
+ * Header lengths: a board can say the most that a header takes, not what hangs on it. So the user says it, and a header without a
+ * length gets no colors, as in OpenRGB. The tables have more numbers for each header (OpenRGB issues 1086, 1532 and 5273), but no
+ * source says what they mean, so they limit nothing.
+ *
+ * Before colors OpenRGB now sends ec 52 53 00 01 to every mainboard, and nobody says whether that is stored. This driver doesn't
+ * send it, so it knows only the FIRMWARE that owners lit without it. A board with another one is asked for its name, no more.
+ * Never tried by this project on a real one.
  */
 #include <stdint.h>
+enum { HEADERS = 4 };
+struct hl_state {
+    int board, headers, lengths[HEADERS];         /* lights of the mainboard, and of each header */
+    int channels, board_effect, effects[HEADERS]; /* effect channels, and which of them the mainboard and each header have */
+};
+#define HL_STATE
 #include "hid_light.h"
 
-enum { SIZE = 65, CHAIN = 120, PACKET = 20, HEADERS = 4, MASK = 16 }; /* CHAIN: 120 is also in the boards' tables. OpenRGB allows 500 */
-enum { GET_NAME = 0x82, GET_TABLE = 0xB0, EFFECT = 0x35, EFFECT_COLOR = 0x36, HEADER_EFFECT = 0x3B, DIRECT = 0x40 };
+enum { SIZE = 65, MOST = 120, PACKET = 20, CHANNELS = 16, SLOTS = 16 }; /* MOST: OpenRGB allows 500 on a header, no report says more than 120 */
+enum { GET_NAME = 0x82, GET_TABLE = 0xB0, ABOUT = 0x31, GET_ABOUT = 0xB1, EFFECT = 0x35, EFFECT_COLOR = 0x36, HEADER_EFFECT = 0x3B, DIRECT = 0x40 };
 enum { RAINBOW = 0x05, OWN_COLORS = 0xFF, BOARD = 4, LAST = 0x80 };
+
+/* All of the 6K75 ones and AR32-0207 are from before that message. The numbers are issues of OpenRGB. */
+static const char FIRMWARE[][16] = {
+    "AULA3-6K75-0109", /* 412: works, but the header and the board follow each other */
+    "AULA3-6K75-0202", /* 1374: works, once the case's own switch lets it */
+    "AULA3-6K75-0207", /* 1962: works. 1086: only with Aura switched on in the BIOS and by the reset button */
+    "AULA3-AR32-0207", /* 3078: works. 5624 and 6176: worked, and then no longer after an update of the system */
+};
 
 static int is_board(const struct hl_facts *f)
 {
@@ -43,16 +63,17 @@ static int fits(const struct hl_facts *f)
     return (is_board(f) ? f->interface == 2 : f->product == 0x18A3 && f->interface == 0) && hl_declares(f, 0xFF72, 0xA1);
 }
 
-/* The mainboard's own lights, the headers behind them, and the channels that have an effect. */
-static int board(const struct hl *h) { return h->lights % CHAIN; }
-static int headers(const struct hl *h) { return h->lights / CHAIN; }
-static int channels(const struct hl *h) { return headers(h) + !!board(h); }
 static int at_most(int count, int most) { return count < most ? count : most; }
 
-/* Which colors belong to a channel, a bit each: all those of the mainboard, then one for each header. */
+/* Which colors belong to an effect channel, a bit each: all those of the mainboard, then one for each header. */
 static int mask(const struct hl *h, int channel)
 {
-    return !board(h) ? 1 << channel : channel ? 1 << (board(h) + channel - 1) : (1 << board(h)) - 1;
+    if (h->own.board && channel == h->own.board_effect)
+        return (1 << h->own.board) - 1;
+    for (int i = 0; i < h->own.headers; i++)
+        if (channel == h->own.effects[i])
+            return 1 << (h->own.board + i);
+    return 0;
 }
 
 static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t size)
@@ -61,20 +82,23 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
     int known = 0, mainboard = is_board(&h->facts);
     if (way != HL_OUTPUT || size != SIZE || r[0] != 0xEC)
         return 0;
-    if (r[1] == GET_NAME || r[1] == GET_TABLE) {
+    if (r[1] == GET_NAME || r[1] == GET_TABLE || (mainboard && r[1] == GET_ABOUT)) {
         known = 1;
+    } else if (r[1] == ABOUT) {
+        known = mainboard && r[2] < CHANNELS;
+        used = 3;
     } else if (r[1] == EFFECT) {
-        known = mainboard && r[2] < channels(h) && !r[3] && !r[4] && (r[5] == OWN_COLORS || r[5] == RAINBOW);
+        known = mainboard && r[2] < h->own.channels && !r[3] && !r[4] && (r[5] == OWN_COLORS || r[5] == RAINBOW);
         used = 6;
     } else if (r[1] == EFFECT_COLOR) {
-        for (int channel = 0; mainboard && channel < channels(h); channel++)
-            known |= (r[2] << 8 | r[3]) == mask(h, channel);
+        for (int channel = 0; mainboard && channel < h->own.channels; channel++)
+            known |= mask(h, channel) && (r[2] << 8 | r[3]) == mask(h, channel);
         used = 4;
     } else if (r[1] == HEADER_EFFECT) {
-        known = !mainboard && r[2] < headers(h) && !r[3] && (r[4] == OWN_COLORS || r[4] == RAINBOW);
+        known = !mainboard && r[2] < h->own.headers && h->own.lengths[r[2]] && !r[3] && (r[4] == OWN_COLORS || r[4] == RAINBOW);
         used = 5;
     } else if (r[1] == DIRECT) {
-        int channel = r[2] & ~LAST, left = (channel < headers(h) ? CHAIN : channel == BOARD ? board(h) : 0) - r[3];
+        int header = r[2] & ~LAST, left = (header < h->own.headers ? h->own.lengths[header] : header == BOARD ? h->own.board : 0) - r[3];
         known = left > 0 && r[3] % PACKET == 0 && r[4] == at_most(left, PACKET) && !(r[2] & LAST) == (left > PACKET);
         used = 5 + (size_t)at_most(r[4], PACKET) * 3;
     }
@@ -97,11 +121,46 @@ static int ask(struct hl *h, uint8_t what, uint8_t answers, uint8_t in[SIZE])
     return got < 0 ? got : got == SIZE ? 0 : -EPROTO;
 }
 
+/* Which effect channel the mainboard and each header have. The board tells; where it doesn't, OpenRGB goes by the firmware. */
+static int find_effects(struct hl *h, int counts_from_header)
+{
+    uint8_t in[SIZE] = {0};
+    int count = 0, board = -1, headers[HEADERS] = {-1, -1, -1, -1}, most[HEADERS], known;
+    for (; count < CHANNELS; count++) {
+        int error = SEND(h, ABOUT, (uint8_t)count);
+        if (!error)
+            error = ask(h, GET_ABOUT, ABOUT, in);
+        if (error && error != -ETIMEDOUT)
+            return error;
+        if (error || in[2] != count || !in[3])
+            break;
+        if (in[3] >> 4 == 1 && board < 0)
+            board = count;
+        if (in[3] >> 4 == 2 && (in[3] & 15) < HEADERS)
+            headers[in[3] & 15] = count, most[in[3] & 15] = in[5];
+    }
+    known = count && (board >= 0 || !h->own.board);
+    for (int i = 0; i < h->own.headers; i++)
+        known &= headers[i] >= 0;
+    h->own.channels = known ? count : h->own.headers + !!h->own.board;
+    h->own.board_effect = known ? board : counts_from_header ? h->own.headers : 0;
+    for (int i = 0; i < h->own.headers; i++) {
+        h->own.effects[i] = known ? headers[i] : i + (h->own.board && !counts_from_header);
+        if (known && most[i]) /* the only number with a meaning that a source gives */
+            h->own.lengths[i] = at_most(h->own.lengths[i], most[i]);
+    }
+    return 0;
+}
+
 static int start(struct hl *h)
 {
-    static const char FIRMWARE[][16] = {"AULA3-6K75-0109", "AULA3-6K75-0202", "AULA3-6K75-0206", "AULA3-6K75-0207", "AULA3-AR32-0207"};
     uint8_t name[SIZE], table[SIZE];
-    int mainboard = is_board(&h->facts), known = !mainboard, error = ask(h, GET_NAME, 0x02, name);
+    int mainboard = is_board(&h->facts), known = !mainboard, some = mainboard, error;
+    for (int i = 0; i < HEADERS; i++)
+        some |= h->outputs[i] > 0;
+    if (!some) /* only headers, and nobody says what hangs on them: don't even ask */
+        return -ENODATA;
+    error = ask(h, GET_NAME, 0x02, name);
     if (error)
         return error;
     name[2 + 16] = 0;
@@ -114,58 +173,58 @@ static int start(struct hl *h)
     error = ask(h, GET_TABLE, 0x30, table);
     if (error)
         return error;
-    int own = mainboard ? table[4 + 0x1B] : 0, chains = table[4 + 0x02];
-    if (chains > HEADERS || own + chains > MASK)
+    h->own.board = mainboard ? table[4 + 0x1B] : 0;
+    h->own.headers = table[4 + 0x02];
+    if (h->own.headers > HEADERS || h->own.board + h->own.headers > SLOTS)
         return -EPROTO;
-    h->lights = own + chains * CHAIN;
-    return 0;
+    for (int i = 0; i < h->own.headers; i++)
+        h->own.lengths[i] = h->outputs[i] < 0 ? 0 : at_most(h->outputs[i], MOST);
+    if (mainboard)
+        error = find_effects(h, !strncmp((char *)name + 2, "AULA3-AR32", 10));
+    h->lights = h->own.board;
+    for (int i = 0; i < h->own.headers; i++)
+        h->lights += h->own.lengths[i];
+    return error ? error : h->lights ? 0 : -ENODATA;
 }
 
-static int mode(struct hl *h, int channel, uint8_t mode)
+/* A mainboard gets it for all its effect channels, also for headers without a length: OpenRGB does so when it starts, and some
+ * boards keep their own effect as long as one channel has it (its issue 6194). The other controllers only where there are lights. */
+static int modes(struct hl *h, uint8_t mode)
 {
-    return is_board(&h->facts) ? SEND(h, EFFECT, (uint8_t)channel, 0, 0, mode) : SEND(h, HEADER_EFFECT, (uint8_t)channel, 0, mode);
-}
-
-static int colors(struct hl *h, int channel, const uint8_t *rgb, int count)
-{
-    int error = 0;
-    for (int at = 0; at < count && !error; at += PACKET) {
-        int some = at_most(count - at, PACKET), last = at + some == count ? LAST : 0;
-        uint8_t out[4 + PACKET * 3] = {DIRECT, (uint8_t)(channel | last), (uint8_t)at, (uint8_t)some};
-        memcpy(out + 4, rgb + at * 3, (size_t)some * 3);
-        error = send(h, out, sizeof out);
+    int error = 0, mainboard = is_board(&h->facts);
+    for (int i = 0; i < (mainboard ? h->own.channels : h->own.headers) && !error; i++) {
+        if (mainboard)
+            error = SEND(h, EFFECT, (uint8_t)i, 0, 0, mode);
+        else if (h->own.lengths[i])
+            error = SEND(h, HEADER_EFFECT, (uint8_t)i, 0, mode);
+        if (!error && mainboard && mode != OWN_COLORS && mask(h, i))
+            error = SEND(h, EFFECT_COLOR, (uint8_t)(mask(h, i) >> 8), (uint8_t)mask(h, i));
     }
     return error;
 }
 
 static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
 {
-    int error = 0;
-    /* All of them, also of headers with nothing on them: else some boards keep their effect (OpenRGB issue 6194). */
-    for (int channel = 0; !old && channel < channels(h) && !error; channel++)
-        error = mode(h, channel, OWN_COLORS);
-    for (int header = board(h) ? -1 : 0, at = 0, count; header < headers(h) && !error; header++, at += count * 3) {
-        count = header < 0 ? board(h) : CHAIN;
-        if (!old || memcmp(rgb + at, old + at, (size_t)count * 3))
-            error = colors(h, header < 0 ? BOARD : header, rgb + at, count);
+    int error = old ? 0 : modes(h, OWN_COLORS);
+    for (int header = -1; header < h->own.headers && !error; header++) {
+        int count = header < 0 ? h->own.board : h->own.lengths[header];
+        for (int at = 0; at < count && !error && (!old || memcmp(rgb, old, (size_t)count * 3)); at += PACKET) {
+            int some = at_most(count - at, PACKET), last = at + some == count ? LAST : 0;
+            uint8_t out[4 + PACKET * 3] = {DIRECT, (uint8_t)((header < 0 ? BOARD : header) | last), (uint8_t)at, (uint8_t)some};
+            memcpy(out + 4, rgb + at * 3, (size_t)some * 3);
+            error = send(h, out, sizeof out);
+        }
+        rgb += count * 3;
+        old = old ? old + count * 3 : NULL;
     }
     return error;
 }
 
-/* The effect that was there before can't be asked for. The board's own rainbow, not saved. */
-static int release(struct hl *h)
-{
-    int error = 0;
-    for (int channel = 0; channel < channels(h) && !error; channel++) {
-        error = mode(h, channel, RAINBOW);
-        if (!error && is_board(&h->facts))
-            error = SEND(h, EFFECT_COLOR, (uint8_t)(mask(h, channel) >> 8), (uint8_t)mask(h, channel));
-    }
-    return error;
-}
+/* The effect that was there before can't be asked for, so it is the device's own rainbow. Not saved on a mainboard. */
+static int release(struct hl *h) { return modes(h, RAINBOW); }
 
 static const struct hl_family FAMILY = {
     .fits = fits, .allowed = allowed, .start = start, .frame = frame, .release = release,
-    /* No source says how fast it may go. Four full headers are 24 reports, so this is at most 20 frames a second. */
+    /* No source says how fast it may go. Four headers of 120 are 24 reports, so this is at most 20 frames a second. */
     .report_gap = 1 * HL_MS, .frame_gap = 50 * HL_MS, .again = 0,
 };
