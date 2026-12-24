@@ -40,7 +40,7 @@ class MatrixLight(Light):
         size, kind = (self.matrix.rows, self.matrix.cols), KINDS.get(str(razer.type), "other")
         own = OWN.get(id)
         self.device = own if own and (own.rows, own.columns) == size else shapes.matrix(id, str(razer.name), kind, *size)
-        self.approximate = self.device is not own
+        self.map = "published" if self.device is own else "assumed"
         self.shown, self.sent = None, 0.
         self._facts = {"firmware": str(razer.firmware_version), "serial": str(razer.serial)}
 
@@ -79,7 +79,6 @@ class StoredLight(Light):
     """Named lights without a frame. See the top of this file."""
     fps = 2
     state = "Shows only colors that stand still: the device stores each one"
-    approximate = True
 
     def __init__(self, razer, id):
         fx = razer.fx

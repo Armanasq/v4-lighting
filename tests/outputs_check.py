@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks how frames get to the devices: devices/hub.py and the backends, in four sections at the same time.
+"""Checks how frames get to the devices: devices/hub.py and the backends, in five sections at the same time.
 
     OPENRAZER_SRC=/path/to/openrazer /usr/bin/python3 tests/outputs_check.py
 
@@ -15,6 +15,9 @@ openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAd
   stored    3 s of animation write nothing to the DeathAdder, whose colors are stored; a still color is written once
   lost      the daemon is killed: no light left within 3 s; started again: all four within 12 s
   release   afterwards the devices with a frame have Spectrum, and effect sync is on again as it was
+service (the whole service with the same four devices)
+  scene     the window gets every device with its lights as v4.core.scene has them, and the colors of each light
+  one       a mouse to identify blinks white alone; a mousepad switched off on the desk goes dark alone
 openrgb
   bytes     for protocols 1 to 6: Direct mode and colors arrive with exactly the bytes the protocol describes
   back      release restores the mode, or the colors, that the server had; a device never drawn on gets nothing
@@ -40,7 +43,7 @@ hub (simulated lights)
   shapes    every light of every generic shape lies on its device and in its frame
   private   no serial number of any light in the log
 """
-import http.server, io, json, logging, os, random, resource, shutil, socket, statistics, struct, subprocess, sys, tempfile
+import base64, http.server, io, json, logging, os, random, resource, shutil, socket, statistics, struct, subprocess, sys, tempfile
 import threading, time
 from pathlib import Path
 
@@ -52,7 +55,7 @@ from v4.devices import shapes
 from v4.devices.base import Light, NotReady
 from v4.devices.hub import Hub
 
-SECTIONS = ("openrazer", "openrgb", "chroma", "hub")
+SECTIONS = ("openrazer", "service", "openrgb", "chroma", "hub")
 log = io.StringIO()
 
 
@@ -73,17 +76,23 @@ def draw(hub, seconds, frames=None, rate=30):
     return took
 
 
-def openrazer():
+FILES = {"1532:0287": "0003:1532:0287.0001", "1532:0099": "0003:1532:0099.0001", "1532:0c04": "0003:1532:0C04.0001"}
+SIZES = {"1532:0287": ("keyboard", 8, 23), "1532:0099": ("mouse", 1, 11), "1532:0c04": ("mousepad", 1, 19), "1532:006e": ("mouse", 1, 2)}
+
+
+def content(id):
+    return (base.TMP / "dev" / FILES[id] / "matrix_custom_frame").read_bytes()
+
+
+def start_openrazer():
+    """OpenRazer's own daemon with four of its own fake devices. Returns the daemon and a function that asks it."""
     from openrazer._fake_driver import FakeDevice
-    from v4.devices.backends import openrazer as backend
+    from openrazer.client import DeviceManager
     for name in ("dev", "run", "log"):
         (base.TMP / name).mkdir()
     for spec in ("razerblackwidowv4", "razerbasiliskv3", "razerfireflyv2", "razerdeathadderessential"):
         FakeDevice(spec, tmp_dir=str(base.TMP / "dev"))
-    files = {"1532:0287": "0003:1532:0287.0001", "1532:0099": "0003:1532:0099.0001", "1532:0c04": "0003:1532:0C04.0001"}
-    mouse = base.TMP / "dev/0003:1532:006E.0001"
     daemon = base.start_daemon()
-    from openrazer.client import DeviceManager
 
     def manager():
         try:
@@ -92,16 +101,54 @@ def openrazer():
         except Exception:
             return None
     if not wait(manager, 15):
-        return check("daemon", False, (base.TMP / "daemon.txt").read_text()[-800:])
+        sys.exit("FAIL  the OpenRazer daemon did not start\n" + (base.TMP / "daemon.txt").read_text()[-800:])
+    return daemon, manager
+
+
+def service():
+    from v4.core import ipc, scene
+    start_openrazer()
+    shutil.copytree(base.HERE, base.APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "status.log*", "style.txt", "profiles.json"))
+    (base.APP / "style.txt").write_text("ice")
+    base.app("--service")
+    live, plan = ipc.Live(), ipc.Live("scene")
+    ice = bytes(base.ICE)
+
+    def shown():
+        frame = live.read() or {}
+        return {id: base64.b64decode(colors) for id, colors in frame.get("colors", {}).items()} if len(frame.get("lights", ())) == 4 else {}
+    lit = wait(lambda: len(shown()) == 4 and content("1532:0c04")[3:] == ice * 19, 10)
+    devices = {d.id: d for d in map(scene.device_from, (plan.read() or {"devices": []})["devices"])}
+    check("scene", lit and {id: (d.kind, d.rows, d.columns) for id, d in devices.items()} == SIZES and devices["1532:0287"] == BLACKWIDOW_V4
+          and shown() == {id: ice * (rows * columns) for id, (_, rows, columns) in SIZES.items()}, f"{len(devices)} devices, {sorted(shown())}")
+    ipc.leave("identify", "1532:0099")
+    blink = wait(lambda: content("1532:0099")[3:] == b"\xff" * 33, 1)
+    others = content("1532:0c04")[3:] == ice * 19 and all(c == base.ICE for c in zip(*[iter(content("1532:0287")[-54:])] * 3))
+    dark = wait(lambda: content("1532:0099")[3:] == bytes(33), 1)
+
+    def off(data):
+        entry = {"id": "1532:0c04", "x": 0, "y": 0, "angle": 0, "on": False}
+        data["desk"] = {"current": "A", "arrangements": {"A": {"width": 1400, "depth": 700, "devices": [entry]}}}
+    base.edit(off)
+    gone = wait(lambda: content("1532:0c04")[3:] == bytes(57), 2)
+    rest = content("1532:0287")[-54:] == ice * 18
+    check("one", blink and others and dark and gone and rest, f"mouse white {blink}, dark {dark}, others lit {others}; pad off {gone}, keyboard lit {rest}")
+    base.run("--quit")
+    text = (base.APP / "status.log").read_text()
+    if "Traceback" in text or "XX00000" in text:
+        check("log", False, text[-800:])
+
+
+def openrazer():
+    from v4.devices.backends import openrazer as backend
+    daemon, manager = start_openrazer()
+    files, want = FILES, SIZES
+    mouse = base.TMP / "dev/0003:1532:006E.0001"
     manager().sync_effects = True
     hub = Hub(backends={"openrazer": backend.find})
     wait(lambda: len(hub.devices) == 4, 6)
     got = {d.id: (d.kind, d.rows, d.columns) for d in hub.devices}
-    want = {"1532:0287": ("keyboard", 8, 23), "1532:0099": ("mouse", 1, 11), "1532:0c04": ("mousepad", 1, 19), "1532:006e": ("mouse", 1, 2)}
     check("found", got == want, f"{got}")
-
-    def content(id):
-        return (base.TMP / "dev" / files[id] / "matrix_custom_frame").read_bytes()
     frames = {d.id: noise(d) for d in hub.devices}
     hub.draw(frames)
     expected = {}
@@ -598,8 +645,10 @@ def hub():
 def section(name):
     logging.basicConfig(level=logging.DEBUG, stream=log)
     base.TMP = Path(tempfile.mkdtemp(prefix=f"v4outputs-{name}-"))
+    base.APP = base.TMP / "app"
     (base.TMP / "rt").mkdir(mode=0o700)
-    os.environ.update(XDG_RUNTIME_DIR=str(base.TMP / "rt"), V4_HIDRAW=str(base.TMP / "hid"), XDG_CACHE_HOME=str(base.TMP / "cache"))
+    os.environ.pop("DISPLAY", None)
+    os.environ.update(XDG_CONFIG_HOME=str(base.TMP / "cfg"), XDG_SESSION_TYPE="x11", PULSE_SERVER="unix:/nonexistent", XDG_RUNTIME_DIR=str(base.TMP / "rt"), V4_HIDRAW=str(base.TMP / "hid"), XDG_CACHE_HOME=str(base.TMP / "cache"))
     try:
         globals()[name]()
     finally:

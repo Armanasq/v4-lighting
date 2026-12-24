@@ -152,7 +152,7 @@ class Hub:
         with self.changed:
             workers = list(self.workers.values())
         return {w.id: {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
-                       "fps": w.light.fps, "approximate": getattr(w.light, "approximate", False)} for w in workers}
+                       "fps": w.light.fps, "map": w.light.map} for w in workers}
 
     def facts(self):
         """What the devices say about themselves. Private: serial numbers are shown but never logged."""

@@ -72,7 +72,7 @@ class ChromaLight(Light):
 
     def __init__(self, session, device, grid):
         self.session, self.device, (self.path, self.effect, _, _, self.in_rows) = session, device, grid
-        self.approximate = device.id not in (BLACKWIDOW_V4.id, GOLIATHUS.id)
+        self.map = "published" if device.id in (BLACKWIDOW_V4.id, GOLIATHUS.id) else "assumed"
         if grid is LINK:
             self.lead = .137  # it runs behind the others over Chroma Link
         self.connection = http.client.HTTPConnection("localhost", session.port, timeout=2)

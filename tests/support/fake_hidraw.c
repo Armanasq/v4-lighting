@@ -86,6 +86,8 @@ int ioctl(int fd, unsigned long request, ...)
             ((unsigned char *)data)[last[fd][6] ? 11 : 10] = *setting(last[fd]);
         else if (last[fd][6] == 0 && last[fd][7] == 0x81)
             ((unsigned char *)data)[9] = 1, ((unsigned char *)data)[10] = 4;
+        if (last[fd][6] == 0 && last[fd][7] == 0x86)
+            ((unsigned char *)data)[9] = 6;
         if (last[fd][6] == 0 && last[fd][7] == 0x82)
             memcpy((char *)data + 9, product == 0x0287 ? "TESTKEYBOARD01" : "TESTPAD02", product == 0x0287 ? 14 : 9);
         return size;

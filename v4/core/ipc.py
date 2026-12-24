@@ -9,12 +9,12 @@ import tempfile
 from pathlib import Path
 
 from .layout import KEYS
-from .settings import FOLDER
+from .settings import FOLDER, write
 
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
-SIZE = 65536  # dozens of lights through OpenRGB fit
-VERSION = 5  # of the shared frame; raise it when its fields change
+SIZE = 1 << 20  # of which only the used part takes memory: lights in the thousands still fit
+VERSION = 6  # of the shared frame; raise it when its fields change
 
 
 def single_instance(name):
@@ -51,6 +51,22 @@ def receive(name):
         return False
 
 
+def leave(name, text):
+    """Like send(), with a text for collect(name) in the other process. A newer one replaces it."""
+    RUNTIME.mkdir(mode=0o700, exist_ok=True)
+    write(RUNTIME / name, text)
+
+
+def collect(name):
+    """The text left by another process, once, or None."""
+    try:
+        text = (RUNTIME / name).read_text(encoding="utf-8")
+        (RUNTIME / name).unlink()
+        return text
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def _shared(name, size):
     """Memory that every process of the app sees under this name. It starts as zeros."""
     if WINDOWS:
@@ -73,7 +89,7 @@ class Live:
     def read(self):
         """The latest frame, or None if there is none, it is being written, or another version wrote it."""
         try:
-            frame = json.loads(self.memory[:].split(b"\0", 1)[0])
+            frame = json.loads(self.memory[:max(0, self.memory.find(b"\0", 0))])
         except (ValueError, RecursionError):
             return None
         return frame if isinstance(frame, dict) and frame.get("version") == VERSION else None

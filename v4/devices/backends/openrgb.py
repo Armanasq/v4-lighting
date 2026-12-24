@@ -257,7 +257,7 @@ class OpenRGBLight(Light):
     def __init__(self, client, found):
         self.client, self.found = client, found
         self.device = shape(found, found.id)
-        self.approximate = self.device is not BLACKWIDOW_V4
+        self.map = "published" if self.device is BLACKWIDOW_V4 else "assumed"
         self.shown, self.sent = None, 0.
 
     def facts(self):
@@ -299,7 +299,7 @@ class OpenRGBLight(Light):
 
 def find(known, options):
     global _client
-    address = options.get("address") or "localhost:6742"
+    address = str(options.get("address") or "localhost:6742")
     host, _, port = address.rpartition(":")
     if not host or not port.isdigit() or not 0 < int(port) < 65536:
         raise NotReady(f"The address of OpenRGB should look like localhost:6742, not {address[:60]}")

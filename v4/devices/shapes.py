@@ -1,6 +1,6 @@
 """Where the lights of a device sit when no source publishes it: a sensible place per kind, not a measured one.
 
-Lights built here have `approximate = True`, so the window can say so.
+A light with such a shape keeps `map = "assumed"`, so the window can say so.
 """
 import re
 

@@ -19,6 +19,7 @@
  *   P8  a version or status is returned only if a complete, matching reply carried it
  *   S1  a serial number is returned only if a complete, matching reply carried exactly it, and only
  *       letters and digits: 22 at most, never empty (added with v4_serial, before its first run)
+ *  S2   v4_layout returns the first byte of a good answer, and never asks the mousepad (added with it)
  *   P9  wrong lengths, NULL and closed handles give an error and no report
  *   P11 a setting that reports success has the asked value in the device, and one that was only
  *       accepted, refused, unsupported or unanswered gives its own error, never success
@@ -108,7 +109,7 @@ static int64_t now_ns = 100000000000;
 static int fault_percent, only_fault;       /* only_fault: force one kind, 0 = any */
 static long call_ioctls, call_reports, call_faults;
 static int frame_begins;                    /* the next report is the first of a frame */
-static int reply_complete, reply_good, reply_status, reply_version, serial_good;
+static int reply_complete, reply_good, reply_status, reply_version, serial_good, layout_good;
 static char reply_serial[23];
 static atomic_int inside;
 static int threads;
@@ -149,6 +150,9 @@ static const char *legal(uint16_t product, const uint8_t *r)
         end = 8;
     } else if (r[6] == 0x00 && r[7] == 0x82) { /* get_serial in razerkbd_driver.c and razeraccessory_driver.c */
         if (r[1] != 0xFF || r[5] != 0x16) return "serial query header";
+        end = 8;
+    } else if (r[6] == 0x00 && r[7] == 0x86) { /* razer_attr_read_kbd_layout: keyboards only */
+        if (!keyboard || r[1] != 0xFF || r[5] != 2) return "layout query header";
         end = 8;
     } else if (r[6] == 0x0F && r[7] == 0x03) {
         if (r[1] != (keyboard ? 0x1F : 0x3F)) return "transaction";
@@ -258,6 +262,8 @@ static int device_get(struct file *f, size_t size, uint8_t *data)
         r[8] = 1, r[9] = 4;
     if (r[6] == 0 && r[7] == 0x82)
         memcpy(r + 8, "PM0123456789XyZ", 15);
+    if (r[6] == 0 && r[7] == 0x86)
+        r[8] = 0x0A;
     int write;
     const int kind = setting_of(f->is->product, r, &write);
     if (kind >= 0 && !write)
@@ -287,6 +293,7 @@ static int device_get(struct file *f, size_t size, uint8_t *data)
     reply_status = r[0];
     reply_good = reply_complete && r[0] == 2 && !r[2] && !r[3] && !r[6] && r[7] == 0x81;
     reply_version = r[8] * 256 + r[9];
+    layout_good = reply_complete && r[0] == 2 && !r[2] && !r[3] && !r[6] && r[7] == 0x86;
     memcpy(reply_serial, r + 8, 22);
     serial_good = reply_complete && r[0] == 2 && !r[2] && !r[3] && !r[6] && r[7] == 0x82 && reply_serial[0];
     for (const char *c = reply_serial; *c; c++)
@@ -474,6 +481,20 @@ static int do_serial(struct v4_device *d)
     end();
     CHECK(result < 0 ? call_faults > 0 : serial_good && !strcmp(text, reply_serial), "S1 serial %d, good reply %d", result, serial_good);
     free(text);
+    return result;
+}
+
+static int do_layout(struct v4_device *d)
+{
+    const int keyboard = file_of(d)->is->product == 0x0287;
+    begin();
+    layout_good = 0;
+    int result = v4_layout(d);
+    end();
+    if (!keyboard)
+        CHECK(result == -EOPNOTSUPP && !call_reports, "S2 asked the mousepad for a keyboard layout");
+    else
+        CHECK(result < 0 ? call_faults > 0 : layout_good && result == reply_version >> 8, "S2 layout %d, good reply %d", result, layout_good);
     return result;
 }
 
@@ -689,7 +710,7 @@ static int example(int keyboard, int number, uint8_t *r)
     }
     static const uint8_t WRITES[][6] = { /* transaction, size, class, command, light, value */
         {0x1F, 3, 0x0F, 0x04, 5, 200}, {0xFF, 3, 0x03, 0x00, 8, 1}, {0xFF, 3, 0x03, 0x00, 7, 1}, {0x1F, 3, 0x03, 0x02, 7, 1},
-        {0x1F, 3, 0x0F, 0x84, 5, 0}, {0xFF, 3, 0x03, 0x80, 8, 0}, {0xFF, 3, 0x03, 0x80, 7, 0}, {0xFF, 3, 0x03, 0x82, 7, 0},
+        {0x1F, 3, 0x0F, 0x84, 5, 0}, {0xFF, 2, 0x00, 0x86, 0, 0}, {0xFF, 3, 0x03, 0x80, 8, 0}, {0xFF, 3, 0x03, 0x80, 7, 0}, {0xFF, 3, 0x03, 0x82, 7, 0},
         {0x1F, 1, 0x00, 0xC0, 0, 0}, {0x1F, 2, 0x00, 0x40, 1, 0}, {0x1F, 2, 0x00, 0x40, 2, 0}, {0x1F, 2, 0x00, 0x40, 4, 0},
         {0x1F, 2, 0x00, 0x40, 8, 0}, {0x1F, 2, 0x00, 0x40, 16, 0}, {0x1F, 2, 0x00, 0x40, 32, 0}, {0x1F, 2, 0x00, 0x40, 64, 0}};
     static const uint8_t PAD_WRITE[6] = {0x3F, 3, 0x0F, 0x04, 0, 200};
@@ -815,6 +836,10 @@ static void against_openrazer(void)
         compare(product, 200, 0, 0, f->last, &same, &stored);
         CHECK(do_serial(d) == 0, "serial");
         compare(product, 202, 0, 0, f->last, &same, &stored);
+        if (keyboard) {
+            CHECK(do_layout(d) == 0x0A, "S2 known layout 0A");
+            compare(product, 203, 0, 0, f->last, &same, &stored);
+        }
         for (int name = 0; name < 12; name++)
             for (int option = EFFECT_FACTS[name][0] ? 1 : 0; option <= EFFECT_FACTS[name][0]; option++) {
                 if (!keyboard && !EFFECT_FACTS[name][2])
@@ -1120,7 +1145,7 @@ int main(int count, char **values)
         } else if (what < 70)
             kinds[2]++, do_gate(d);
         else if (what < 78)
-            kinds[3]++, rnd(2) ? do_version(d) : do_serial(d);
+            kinds[3]++, rnd(3) ? rnd(2) ? do_version(d) : do_serial(d) : do_layout(d);
         else if (what < 84)
             kinds[4]++, do_status(d);
         else if (what < 90)
