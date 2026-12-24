@@ -42,7 +42,7 @@ lights
 large and keys
   fits      at 96 and 192 dpi nothing on the page or the Water Drop page is cut off, in every state
 """
-import ctypes, ctypes.util, json, os, random, re, shutil, signal, subprocess, sys, tempfile, time
+import ctypes, ctypes.util, json, os, random, re, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
@@ -575,19 +575,12 @@ def lights():
 
 
 def main():
-    # A bus that can't start services: otherwise it could launch the installed OpenRazer daemon on the real keyboard.
-    bus = Path(tempfile.mkdtemp(prefix="v4tester-")) / "bus.conf"
-    bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
-                   '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>'
-                   '</policy></busconfig>')
-    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, __file__, name],
-                                       text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for name in SECTIONS]
     failed, begin = [], time.monotonic()
-    for name, process in running:
-        print(f"{name}\n{process.communicate()[0]}")
-        if process.returncode:
-            failed.append(name)
-    shutil.rmtree(bus.parent)
+    with smoke.sections(__file__, SECTIONS) as running:
+        for name, process in running:
+            print(f"{name}\n{process.communicate()[0]}")
+            if process.returncode:
+                failed.append(name)
     print(f"Tester check, {time.monotonic() - begin:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 
