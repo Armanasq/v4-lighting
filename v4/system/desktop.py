@@ -92,9 +92,13 @@ def install():
 
 
 def uninstall():
+    MENU.unlink(missing_ok=True)
+    start_at_login(False)
+    try:
+        existing = _paths()
+    except InstallError:
+        return  # without GNOME's settings there are no shortcuts of ours
     own = {entry[0] for entry in _shortcuts()}
     for path in own:
         subprocess.run(["gsettings", "reset-recursively", f"{MEDIA_KEYS}.custom-keybinding:{path}"], check=False)
-    _gsettings("set", MEDIA_KEYS, "custom-keybindings", repr([path for path in _paths() if path not in own]))
-    MENU.unlink(missing_ok=True)
-    start_at_login(False)
+    _gsettings("set", MEDIA_KEYS, "custom-keybindings", repr([path for path in existing if path not in own]))

@@ -2,7 +2,7 @@
 
 V4 Lighting is two processes. The **window** edits settings and shows live frames. The **service** owns the
 devices and draws every frame, so the lights go on when the window is closed. They share a settings file, the
-newest frame in memory, and small request files.
+newest frame in memory, and small request files. How the window is meant to work, and why, is in [DESIGN.md](DESIGN.md).
 
 ```
 v4lighting.py        launcher and command line

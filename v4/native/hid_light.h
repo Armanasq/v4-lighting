@@ -56,6 +56,7 @@ static const struct hl_family FAMILY;
 
 struct hl {
     int fd, lights, version, drawn;
+    int steady; /* start() may set it: this one of the family's devices is not to get FAMILY.again */
     int outputs[HL_OUTPUTS]; /* of a hub: the lights on each output, as the user said, or all 0. start() may fill it */
     struct hl_facts facts;
     struct timespec last_report, last_frame, last_sent;
@@ -212,13 +213,21 @@ static inline int hl_answer(struct hl *h, const uint8_t *begins, size_t length, 
     return -ETIMEDOUT;
 }
 
+/* Drop what is still to be read, so that the next answer is not an old one. */
+static inline void hl_drop(struct hl *h)
+{
+    uint8_t heard[HL_REPORT];
+    struct pollfd ready = {.fd = h->fd, .events = POLLIN};
+    for (int i = 0; i < 64 && poll(&ready, 1, 0) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) > 0; i++) {}
+}
+
 /* Send an output report to a device that answers every one: what was still to be read is dropped, then its answer is waited
  * for, at most `ms`, and dropped too. So the device sets the pace, and one that doesn't answer is only slower. */
 static inline int hl_say(struct hl *h, const uint8_t *report, size_t size, int ms)
 {
     uint8_t heard[HL_REPORT];
     struct pollfd ready = {.fd = h->fd, .events = POLLIN};
-    for (int i = 0; i < 64 && poll(&ready, 1, 0) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) > 0; i++) {}
+    hl_drop(h);
     int error = hl_send(h, HL_OUTPUT, report, size);
     if (!error && poll(&ready, 1, ms) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) < 0)
         error = -errno;
@@ -289,7 +298,7 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
     }
     pthread_mutex_lock(&h->lock);
     h->fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
-    h->lights = h->version = h->drawn = 0;
+    h->lights = h->version = h->drawn = h->steady = 0;
     h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
     for (int i = 0; i < HL_OUTPUTS; i++)
         h->outputs[i] = i < count ? outputs[i] : 0;
@@ -324,7 +333,7 @@ static int hl_draw(struct hl *h, const uint8_t *rgb, size_t length)
 {
     if (!rgb || length != (size_t)h->lights * 3)
         return -EINVAL;
-    int again = h->drawn && FAMILY.again && hl_since(&h->last_sent) >= FAMILY.again;
+    int again = h->drawn && !h->steady && FAMILY.again && hl_since(&h->last_sent) >= FAMILY.again;
     if (h->drawn && !again && !memcmp(h->shown, rgb, length))
         return 0;
     hl_keep(&h->last_frame, FAMILY.frame_gap);

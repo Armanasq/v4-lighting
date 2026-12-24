@@ -1,0 +1,74 @@
+# The window
+
+How the window (`v4/window`) is meant to work, and why. How the program is put together is in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+The aim: the control that people know from a single keyboard, over everything in the room that has a light.
+
+![All gear, each lit as it is now](images/gear.jpg)
+
+## Pages
+
+| Page | What it answers |
+|---|---|
+| Gear | What do I have, and what does it show now? One click opens a device |
+| A device | Its keys or lights one by one, and what is known about it |
+| Desk | Where does everything lie? Seen from above, to scale |
+| Room | The same in three dimensions, with furniture, lamps and walls |
+| Studio | The profile, effect by effect |
+| Profiles | Saved ones and ready-made ones |
+
+The profile, the brightness of all lights and undo are at the top of every page.
+
+Desk and Room have the same four tabs. **Layout** moves things. **Mesh** sets the net of nodes and chooses some of them. **Regions** draws
+parts that get an effect of their own. **Preview** shows nothing but the lights; a click there starts a wave if the profile answers clicks.
+
+## Words
+
+| Word | Meaning |
+|---|---|
+| Light | One thing that can have a color of its own: a key, a piece of a strip, or a whole mousepad |
+| Layer | One effect, how strong it is, how it mixes with what is below it, and where it shows |
+| Profile | A stack of layers with a name. In the code it is called a look |
+| Region | A part of the desk or of the room. Which lights lie in it follows from where they are, so it stays right when they move |
+| Mesh, node | A net over the desk or through the room, and its crossings |
+
+## The mesh
+
+![A mesh of 10 cm that the effects follow, and the light of its nodes](images/mesh.jpg)
+
+Its distance is typed, chosen from four usual ones, or follows from the number of nodes across: 10 to 500 mm on the desk, 100 to 2000 mm in the room.
+
+- **Each light** is the finest resolution: every light shows the effect exactly where it is, however wide the mesh is.
+- **This mesh** makes the mesh the resolution. Each light shows the color of the node nearest to it, so lights near one node are alike, and
+  the window says how many different places are left. The hardware sets the limit: keys are about 19 mm apart, pieces of a strip 50 mm.
+- **Simulate** shows the color that every node has now, also where there is no light. The engine works it out together with the lights.
+  The window never makes up a color, and says why if there is none.
+- An empty node is normal. All numbers of nodes and lights are counted, never estimated.
+- The engine takes 4096 points for lights and nodes together. For a finer mesh the window offers the finest one that can be shown. The
+  lights follow the chosen one all the same.
+
+## Regions and layers
+
+![A region in the room with an effect of its own](images/region.jpg)
+
+- The order of the layers is their priority. There is no number beside it that could say something else.
+- Effect, strength and mixing belong to the layer, not to the region. So one region can have several, and one effect several regions.
+- A device with one light is in a region or not: at least half of its light has to lie there. The window names those that stay out.
+
+## Rules
+
+1. **What is on looks lit.** The window is dark metal, and whatever is switched on glows like a warm lamp. Every other color on the
+   screen is the user's own light. The colors are in `qml/T.qml`.
+2. **Everything works with the keyboard too**, and every control has a name for a screen reader. The checks find controls by that name only.
+3. **No meaning by color alone.** There is always a word, a shape or a number with it.
+4. **A drag is one step to undo.** While the mouse holds something only the picture follows; the lights follow when it lets go.
+5. **Nothing is made up.** What is not known about a device is called unknown, and what can't be done is absent, not a dead button.
+6. **Lengths are real.** They are kept in millimeters and shown in the unit of the user's choice.
+
+## Changing it
+
+- What a page can do is in a Python file, and the page gets it under one letter, for example `G` for the regions of the desk. All of them are in `app.py`.
+- Settings are changed only through `Bridge._edit()`. That is what makes them one step to undo.
+- `tests/window_check.py` clicks through the real window with simulated devices, down to the bytes these get. Write first what a new part must do, with a
+  number worked out by hand, and add it there. The sections with "sizes" in their name look for cut-off texts and covered controls at three sizes.
+- It does not show how the window looks on a real graphics card, how a screen reader sounds, or how it runs on Windows.

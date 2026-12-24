@@ -10,14 +10,17 @@
  *     Kone Pro Air                     output  00 10 10 0b 00 09 64 64 64 0b, 2 colors; the same on its cable and through its receiver
  *
  * They are live. OpenRGB stores the settings of the Kone Pro, the Bursts and the Kone XTD with report 06, and those of the Kone Pro Air
- * with 10 50. Neither is ever sent. It says of the Kone XTD that direct lighting is not saved, and marks the Kone Aimo as without saving.
+ * with 10 50. Neither is ever sent. It says of the Kone XTD that direct lighting is not saved. The Kone Aimo is
+ * live because Eruption sends the same two reports to it 24 times a second.
  * It also reads 3 bytes from the Kone Aimo after each frame and does nothing with them: left out here.
  *
- * Facts from one project, the code is our own:
+ * Facts from two projects, the code is our own:
  * OpenRGB a4d6ce27 (GPL-2.0-or-later), Controllers/RoccatController: RoccatKoneProController.cpp lines 53 to 89 (Garrett Denham,
  * 12 Jan 2024), RoccatBurstController.cpp lines 53 to 89 (Morgan Guimard, 24 Feb 2022), RoccatKoneAimoController.cpp lines 60 to 112
  * (Thibaud M, 17 Nov 2020), RoccatKoneXTDController.cpp lines 158 to 189 (Julian, 14 Oct 2026), RoccatKoneProAirController.cpp lines 51
  * to 119 (Plunti, 10 Jun 2024), RoccatControllerDetect.cpp lines 432 to 444.
+ * Eruption 00edb6b9 (GPL-3.0-or-later, The Eruption Development Team), eruption/src: hwdevices/roccat_kone_aimo.rs lines 205 and 789 to 868,
+ * roccat_kone_aimo_remastered.rs, constants.rs line 85. It fills the byte behind each color, which is empty in OpenRGB and here.
  *
  * Not here: Kone XP and Sense Aimo (the source stores their settings before it takes over), the keyboards (the same, on two interfaces).
  * Never tried by this project on a real one.

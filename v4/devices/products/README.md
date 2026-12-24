@@ -77,6 +77,9 @@ several families fit, the one that asks for more is tried first, and if its driv
 A number in `shared.json` is never matched.
 `vialrgb.json` is an example. The product `ID` in its test is a made-up one.
 
+In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
+window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
+
 A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
 asks for it (`devices/untried.py`), and OpenRGB may light it.
 

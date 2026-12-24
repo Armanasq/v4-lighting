@@ -12,6 +12,7 @@ DESCRIPTOR = descriptor(0xFF13, 1, ("i", 64, 0), ("o", 64, 0))  # made up
 # The source does not say how the device gets its own effect back: a soft white stays.
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 1, 25  # chosen by this project
+ONCE = True  # the source repeats nothing for this mouse
 COLORS = [("o", pad(65, [0, 0xD2, led, 0, 8, 0, 0, 0, 0, 0, 0, 100]), {**rgb_at(5, 3, [i]), **rgb_at(8, 3, [i])}) for i, led in enumerate((0x10, 0x00))]  # wheel, logo
 frame, part, valid = family(COLORS, whole=True)
 CLOSING = frame(soft(LIGHTS))

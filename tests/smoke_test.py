@@ -1442,7 +1442,7 @@ def sections(script, names, most=None):
             for name in names[len(running):number + (most or len(names))]:  # a group each, to reach the bus even if dbus-run-session was killed
                 running.append((name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, script, name], text=True,
                                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
-                                                       env={**os.environ, "V4_PRIVATE_BUS": "1"})))
+                                                       env={**os.environ, "V4_PRIVATE_BUS": "1", "TMPDIR": str(bus.parent)})))
             yield running[number]
     try:
         yield started()
@@ -1455,7 +1455,9 @@ def sections(script, names, most=None):
                 time.sleep(.05)
                 for _, process in running:
                     process.poll()
-        shutil.rmtree(bus.parent)
+        for folder in bus.parent.glob("*/dev/*"):  # of sections that were killed before they had cleaned up
+            folder.chmod(0o700)
+        shutil.rmtree(bus.parent, ignore_errors=True)
 
 
 def section(name):
