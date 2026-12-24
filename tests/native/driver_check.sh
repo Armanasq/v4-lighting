@@ -1,13 +1,13 @@
 #!/bin/sh
 # Checks the light driver without touching a real device. Usage:
-#   OPENRAZER_SRC=/path/to/openrazer tests/driver_check.sh [seed]
+#   OPENRAZER_SRC=/path/to/openrazer tests/native/driver_check.sh [seed]
 # Passes only if: the driver builds as the app builds it and exports only what is listed here, gcc -fanalyzer
 # (and cppcheck, if installed) say nothing, driver_check.c passes, and driver_check.c fails, for the
 # expected reason, on every deliberately broken copy of the driver. Without OPENRAZER_SRC everything
 # but the comparison with OpenRazer's own reports is checked, and the last line says so. See driver_check.c for its criteria.
 set -u
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
-driver=$here/../v4/native/v4hid.c
+driver=$here/../../v4/native/v4hid.c
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
 cc=${CC:-gcc}
@@ -20,7 +20,7 @@ check() { # driver, program, more flags
         ${3:-} -DDRIVER="\"$1\"" -o "$2" "$here/driver_check.c" $extra
 }
 
-# As build_driver() in v4/setup.py.
+# As build_driver() in v4/system/setup.py.
 if "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fvisibility=default \
     -shared -fPIC -o "$work/driver.so" "$driver"; then
     names=$(nm -D --defined-only "$work/driver.so" | awk '{print $3}' | sort | tr '\n' ' ')

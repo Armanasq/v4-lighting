@@ -1,0 +1,46 @@
+# Architecture
+
+V4 Lighting is two processes. The **window** edits settings and shows live frames. The **service** owns the
+devices and draws every frame, so the lights go on when the window is closed. They share a settings file, the
+newest frame in memory, and small request files.
+
+```
+v4lighting.py        launcher and command line
+v4/
+  core/              settings, colors, key and desk geometry, messages between processes
+  engine/            settings + time + keys + sound -> colors for every light
+  devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
+    backends/        USB lights and other programs: one module per family
+    network/         lights on the local network: one module per family
+  service/           the background process
+  ui/                window.py: the frame of the window and its building blocks
+    pages/           one module per page
+  system/            installing what is missing, menu entry, shortcuts, login startup
+  native/            C: device drivers and the rendering engine
+  assets/
+tests/
+  smoke_test.py      the whole app against simulated devices
+  structure_check.py the rules below
+  native/            attacks the C code with sanitizers and random input
+  hardware/          checks on the real devices, run by hand
+  support/           simulated devices
+```
+
+## Rules
+
+`tests/structure_check.py` enforces the first three.
+
+1. `core` imports nothing from the app. `engine` and `system` import only `core`. `devices` imports `core` and `system`.
+2. `service` puts them together. `ui` may use `core`, `system` and `devices.detect`, but never drives a device.
+3. No loose modules in `v4/`.
+4. Every light implements `devices/base.py`. Adding a family means adding one module, not changing others.
+5. Positions are millimetres on the desk (`core/scene.py`). An effect never asks what device it is drawing on.
+6. Python decides, C does the work that repeats for every frame or needs an exact byte layout.
+
+## Safety of devices
+
+1. No firmware commands and no writes to a device's permanent memory.
+2. A driver sends only reports on its allow-list, which checks every byte. The list comes from a published source
+   that is named in the code.
+3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
+4. Serial numbers and network keys are private. They are never logged, exported or put in `profiles.json`.
