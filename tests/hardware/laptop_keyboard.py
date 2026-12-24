@@ -176,7 +176,7 @@ def main():
         check("found", all(map(identity, folders)), "both have an address and a release in /sys")
         before, release = inputs(folders), identity(folders[is_rear])[1]
         bench = Bench(None, folders)
-        found = steelseries.find({other.device.id}, {"on": True})
+        found = steelseries.find({other.device.id}, {"keyboard": True, "rear": True})
         check("version", found, "" if found else "it was not opened")
         light, = found
         bench.light = light

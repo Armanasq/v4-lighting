@@ -15,6 +15,7 @@ OpenRGB; rear lights: ge66-lighting, 29 zones by M-Control-Releases v1.4.6), not
  rear      with both plugged in find() gives both, each after one version query: 1038:1146, 29 lights, firmware 0.8. A frame
            is 1 report, 0c 00 1d 00, zones 0 to 28 in order with their own colors, then zeros. release() makes all gray
  alone     one of the two is silent: the other one is found all the same, and the next look tells about the silent one
+ switches  each light has a switch of its own, and the one that is off is not even asked for its version
  together  drawn from two threads, 40 frames on each take 1.9 to 2.4 s: neither waits for the other
  silent    a keyboard that does not answer: NotReady within 0.6 s, and then not asked again for 30 s
  gone      unplugged, and refused colors: OSError from draw(); release() raises nothing
@@ -144,7 +145,7 @@ GRAY = dict.fromkeys(KEYS, (128, 128, 128))
 
 folder = plug()
 check("asked", steelseries.find(set(), {}) == [], "not opened before the user switches it on")
-light, = steelseries.find(set(), {"on": True})
+light, = steelseries.find(set(), {"keyboard": True, "rear": True})
 check("find", light.device.id == "1038:113a" and light.facts() == {"firmware": "0.13"} and [r for _, r in sent(folder)] == [QUERY],
       f"{light.facts()}, {len(sent(folder))} report")
 check("hub", isinstance(light, Light) and light.device.rows * light.device.columns * 3 == 768 and light.fps == 20)
@@ -167,32 +168,38 @@ check("release", len(rest) == 2 and shown(rest) == GRAY, f"{len(rest)} reports")
 for name, known, options in (("known", {"1038:113a"}, {}), ("board", set(), {"board": "MS-17Q1"}),
                              ("rear known", {"1038:1146"}, {"product": "1146"}), ("other bar", set(), {"product": "114f"}), ("media", set(), {"interface": 1})):
     folder = plug(**options)
-    check("cases", steelseries.find(known, {"on": True}) == [] and not sent(folder), name)
+    check("cases", steelseries.find(known, {"keyboard": True, "rear": True}) == [] and not sent(folder), name)
 folder = plug()
 (folder / "node").chmod(0)
-error = problem(lambda: steelseries.find(set(), {"on": True}))
+error = problem(lambda: steelseries.find(set(), {"keyboard": True, "rear": True}))
 check("cases", os.geteuid() == 0 or isinstance(error, NotReady) and error.fix == "access" and not sent(folder), f"no access: {error}")
 
 folder = plug()
 (folder / "mute").touch()
 start = time.monotonic()
-error = problem(lambda: steelseries.find(set(), {"on": True}))
+error = problem(lambda: steelseries.find(set(), {"keyboard": True, "rear": True}))
 took = time.monotonic() - start
-again = steelseries.find(set(), {"on": True})
+again = steelseries.find(set(), {"keyboard": True, "rear": True})
 check("silent", isinstance(error, NotReady) and took < .6 and again == [] and len(sent(folder)) == 1, f"{took:.2f} s, {error}")
 steelseries._next_try = {kind: at - steelseries.RETRY for kind, at in steelseries._next_try.items()}
-problem(lambda: steelseries.find(set(), {"on": True}))
+problem(lambda: steelseries.find(set(), {"keyboard": True, "rear": True}))
 check("silent", len(sent(folder)) == 2, "asked again after 30 s")
 
 for state in ("gone", "refuse"):
     folder = plug()
-    light, = steelseries.find(set(), {"on": True})
+    light, = steelseries.find(set(), {"keyboard": True, "rear": True})
     (folder / state).touch()
     error = problem(lambda: light.draw(frame))
     check("gone", isinstance(error, OSError) and problem(light.release) is None, f"{state}: {error}")
 
+for switches, wanted in (({"keyboard": True}, 0), ({"rear": True}, 1), ({"on": True}, None), ({"rear": 1, "keyboard": "yes"}, None)):
+    folders = both()
+    lights = steelseries.find(set(), switches)
+    check("switches", [light.device.id for light in lights] == [("1038:113a", "1038:1146")[i] for i in (0, 1) if i == wanted]
+          and [len(sent(folder)) for folder in folders] == [int(i == wanted) for i in (0, 1)], f"{switches}: {[light.device.name for light in lights]}")
+
 keys, back = both()
-found = {light.device.id: light for light in steelseries.find(set(), {"on": True})}
+found = {light.device.id: light for light in steelseries.find(set(), {"keyboard": True, "rear": True})}
 check("rear", set(found) == {"1038:113a", "1038:1146"} and [r for _, r in sent(keys)] == [r for _, r in sent(back)] == [QUERY], ", ".join(found))
 light = found["1038:1146"]
 frame = colored(5)[:87]
@@ -225,10 +232,10 @@ found["1038:113a"].release()
 
 for silent in (0, 1):
     (both()[silent] / "mute").touch()
-    lights = steelseries.find(set(), {"on": True})
+    lights = steelseries.find(set(), {"keyboard": True, "rear": True})
     known = {light.device.id for light in lights}
     steelseries._next_try = {}
-    error = problem(lambda: steelseries.find(known, {"on": True}))
+    error = problem(lambda: steelseries.find(known, {"keyboard": True, "rear": True}))
     check("alone", known == {("1038:1146", "1038:113a")[silent]} and isinstance(error, NotReady), f"{known}; then: {error}")
     for light in lights:
         light.close()

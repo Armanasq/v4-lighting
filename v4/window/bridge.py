@@ -33,7 +33,7 @@ WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
 UNKNOWN = {"04d9:a31c": "No driver yet: its commands are not published, so a recording is needed first.",
-           "1038:1146": "No driver yet: nothing is published about these lights.",
+           "1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
            "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
 
 
@@ -189,7 +189,9 @@ class Bridge(QObject):
     def _described(self, id, found=None):
         """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
         device, lit = self.devices.get(id), self._lit().get(id)
-        kind = found.kind if found else "Light" if device.kind == "other" else device.kind.capitalize()
+        kind = found.kind if found else "Other"
+        if kind == "Other" and device:  # the device does not say what it is, but its driver knows
+            kind = "Light" if device.kind == "other" else device.kind.capitalize()
         name = found.name if found and (found.name != detect.NAMELESS or not device) else device.name  # what the device calls itself
         showing = self._shown().get(id)
         return {"id": id, "name": name, "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),

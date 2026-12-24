@@ -36,6 +36,7 @@ def load():
 
 class LaptopLight(Light):
     node: str  # its name in setup.LIGHTS
+    switch: str  # its option
     fps = 20  # as SteelSeries' own software
 
     def __init__(self, node):
@@ -65,23 +66,22 @@ class LaptopLight(Light):
 
 
 class LaptopKeyboard(LaptopLight):
-    device, node = TITAN_KEYBOARD, "laptop-keyboard"
+    device, node, switch = TITAN_KEYBOARD, "laptop-keyboard", "keyboard"
 
 
 class RearLights(LaptopLight):
-    device, node = TITAN_REAR, "laptop-bar"
+    device, node, switch = TITAN_REAR, "laptop-bar", "rear"
 
 
 _next_try = {}
 
 
 def find(known, options):
-    """Only after the user switched it on ("lights": {"steelseries": {"on": true}}). This driver has run on simulated
-    controllers only: tests/hardware/laptop_keyboard.py tries the real ones step by step, with the user watching."""
-    if options.get("on") is not True:
-        return []
+    """Each only after the user switched it on: "lights": {"steelseries": {"keyboard": true, "rear": true}}. First
+    tests/hardware/laptop_keyboard.py tries the real one step by step, with the user watching."""
     nodes = setup.light_nodes()
-    wanted = [kind for kind in (LaptopKeyboard, RearLights) if kind.node in nodes and kind.device.id not in known]
+    wanted = [kind for kind in (LaptopKeyboard, RearLights)
+              if options.get(kind.switch) is True and kind.node in nodes and kind.device.id not in known]
     try:
         if not wanted or BOARD.read_text().strip() not in BOARDS:
             return []
