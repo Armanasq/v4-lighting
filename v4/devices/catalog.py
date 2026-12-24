@@ -113,6 +113,17 @@ def describe(number, port="", name="", maker="", kind="", **facts):
         ways[0] if ways else NO_WAY if known else NOT_LIGHTING, tuple(ways), "; ".join(notes), own["family"] if own else "")
 
 
+def tried(found):
+    """Whether our driver has lit a real one."""
+    return getattr(found, "tried", bool(found.family) and PROOFS["written"] not in found.note)
+
+
+def option(found):
+    """The driver whose options in "lights" of looks.json have the list "on" that lets a connected device be tried although nobody has, or ""."""
+    name = families()[found.family]["driver"].rpartition(".")[2] if found.family and OWN_DRIVER in found.ways else ""
+    return name if name in ("hid", "kernel") and not tried(found) else ""
+
+
 def _functions(descriptors):
     return tuple(dict.fromkeys(name for path in descriptors for name in detect.functions(path.read_bytes())[0]))
 

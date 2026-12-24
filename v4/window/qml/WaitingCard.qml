@@ -23,14 +23,16 @@ Item {
         }
     }
     Btn { anchors.right: parent.right; anchors.margins: 8; y: 8; z: 1; width: 32; height: 32; flat: true; sign: "info"; iconSize: 17; hint: "What is known about " + root.device.name; onClicked: facts.show(root.device.id) }
+    Btn { visible: root.device.trying; anchors.right: parent.right; anchors.rightMargin: 44; y: 8; z: 1; width: 32; height: 32; sign: "power"; iconSize: 17; checked: true; hint: "Switch " + root.device.name + " off" + root.device.back; onClicked: D.switchOn(root.device.id, false) }
     Column {
         x: root.width * .36 + 38; y: 20; width: parent.width - x - 16; spacing: 4
-        Name { device: root.device; size: 19; width: parent.width - 28 }
+        Name { device: root.device; size: 19; width: parent.width - (root.device.trying ? 72 : 28) }
         Txt { text: root.device.kind + "  ·  " + root.device.link; size: 14; color: T.muted; width: parent.width }
         Item { width: 1; height: 4 }
         Row { spacing: 8; Icon { name: "triangle-alert"; ink: T.warn; size: 16; anchors.verticalCenter: parent.verticalCenter } Txt { text: "Not lit"; strong: true; color: T.warn } }
         Txt { text: root.device.note; size: 14; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; verticalAlignment: Text.AlignTop }
         Btn { visible: root.device.switch && !root.device.on; height: 32; size: 14; sign: "power"; iconSize: 16; text: "Switch on"; hint: "Light " + root.device.name + " with the others"; onClicked: D.switchOn(root.device.id, true) }
         Btn { visible: root.device.fix !== ""; height: 32; size: 14; text: D.status.action; onClicked: D.fix() }
+        Btn { visible: root.device.setup && root.device.fix === ""; height: 32; size: 14; text: "Try it"; hint: "What that means for " + root.device.name; onClicked: { A.open(root.device.id); window.go("adding") } }
     }
 }

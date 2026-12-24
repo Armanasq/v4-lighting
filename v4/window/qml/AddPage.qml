@@ -1,0 +1,104 @@
+import QtQuick
+// What is connected but not lit. Opening this page or a device on it sends nothing: only the switches do something.
+Item {
+    id: root
+    readonly property var all: A.waiting
+    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", after: "", fix: ""})
+    readonly property var one: all.find(d => d.id === A.at) || none
+    readonly property bool wide: width >= 1300
+    Row {
+        x: 24; y: 74; spacing: 14; height: 40
+        Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
+        Txt { height: parent.height; text: "Add lights"; size: 25; strong: true }
+        Txt { height: parent.height; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted; text: D.message || "What is connected but not lit" }
+    }
+    Btn { anchors.right: parent.right; anchors.rightMargin: 24; y: 76; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
+    Scroll {
+        x: 24; y: 128; width: 298; height: root.height - y - 16; contentHeight: list.height
+        Column {
+            id: list
+            width: 288; spacing: 4
+            Txt { size: 13; color: T.muted; height: 24; text: "Connected, not lit" }
+            Repeater { model: root.all.length
+                AddEntry { required property int index; property var d: root.all[index] || d; width: 288; name: d.name; line: d.line; sign: d.sign; warn: d.try || d.trying; on: d.id === root.one.id; onClicked: A.open(d.id) } }
+            Txt { visible: !root.all.length; width: parent.width; height: 48; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: D.searchBusy ? "Searching" : "Everything that is known to have lights is lit." }
+        }
+    }
+    Scroll {
+        visible: root.one.id !== ""
+        x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; contentHeight: Math.max(left.height, right.y + (right.visible ? right.height : 0)) + 8
+        Column {
+            id: left
+            readonly property real half: root.wide ? (root.width - 336 - 24 - 16) / 2 : root.width - 336 - 24
+            width: half; spacing: 12
+            Item {
+                width: parent.width; height: about.height + 28
+                Panel { anchors.fill: parent }
+                Column {
+                    id: about
+                    x: 18; y: 14; width: parent.width - 36; spacing: 8
+                    Item { width: parent.width; height: 26
+                        Txt { width: parent.width - kind.width - 16; height: 26; text: root.one.name; size: 19; strong: true }
+                        Txt { id: kind; anchors.right: parent.right; height: 26; size: 14; color: T.muted; text: root.one.about } }
+                    Txt { size: 13; color: T.muted; height: 20; text: root.one.ways.length ? "Who can light it" : "Nothing can light it yet" }
+                    Repeater { model: root.one.ways
+                        Item { required property var modelData; width: about.width; height: Math.max(24, line.height)
+                            Icon { visible: parent.modelData.used; y: 4; name: "check"; size: 16; ink: T.lamp }
+                            Txt { x: 26; width: 110; height: 24; strong: true; text: parent.modelData.name }
+                            Txt { id: line; x: 140; width: parent.width - 140; height: Math.max(24, implicitHeight); wrapMode: Text.WordWrap; size: 14; color: parent.modelData.new ? T.warn : T.muted; text: parent.modelData.line } } }
+                    Txt { visible: root.one.why !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; text: root.one.why; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                    Btn { visible: root.one.fix !== ""; height: 34; primary: true; text: D.status.action; hint: D.status.about; onClicked: D.fix() }
+                }
+            }
+            Item {   // in the words of the list, for this kind of device
+                visible: root.one.told !== ""; width: parent.width; height: told.height + 24
+                Panel { anchors.fill: parent }
+                Icon { x: 18; y: 13; name: "triangle-alert"; ink: T.warn; size: 20 }
+                Txt { id: told; x: 50; y: 12; width: parent.width - 68; wrapMode: Text.WordWrap; size: 15; text: root.one.told; Accessible.role: Accessible.StaticText; Accessible.name: text }
+            }
+            Item {
+                visible: root.one.try || root.one.switch === true
+                width: parent.width; height: go.height + 28
+                Panel { anchors.fill: parent; lit: toggle.checked }
+                Toggle { id: toggle; anchors.right: parent.right; anchors.rightMargin: 18; y: 18; say: (root.one.try ? "Try " : "Light ") + root.one.name
+                    checked: root.one.try ? root.one.trying : root.one.on === true
+                    onToggled: { if (root.one.try) A.attempt(root.one.id, checked); else D.switchOn(root.one.id, checked); checked = Qt.binding(() => root.one.try ? root.one.trying : root.one.on === true) } }
+                Column {
+                    id: go
+                    x: 18; y: 14; width: parent.width - 100; spacing: 4
+                    Txt { text: root.one.try ? "Try it" : "Light it"; size: 17; strong: true; height: 26 }
+                    Txt { visible: root.one.try === true; width: parent.width; wrapMode: Text.WordWrap; size: 14; strong: true; color: T.warn; text: "Nobody has tried this on a real one yet." }
+                    Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
+                        text: root.one.try ? ["V4 Lighting sends it colors, with messages that others have published for it.", root.one.after].join(" ").trim() : "It gets the colors of the profile, like the others." }
+                }
+            }
+            Item {
+                visible: root.one.ask === true; width: parent.width; height: 62
+                Panel { anchors.fill: parent; lit: true }
+                Txt { x: 18; height: parent.height; size: 17; strong: true; text: "Do you see the colors?"; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Row { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                    Btn { text: "Yes"; hint: "Keep it on"; primary: true; onClicked: A.answer(root.one.id, true) }
+                    Btn { text: "No"; hint: "Switch it off again"; onClicked: A.answer(root.one.id, false) } }
+            }
+        }
+        Item {
+            id: right
+            visible: root.one.outputs.length > 0
+            x: root.wide ? left.half + 16 : 0; y: root.wide ? 0 : left.height + 12; width: left.half; height: hub.height + 28
+            Panel { anchors.fill: parent }
+            Column {
+                id: hub
+                readonly property int longest: Math.max(1, ...root.one.outputs)
+                x: 18; y: 14; width: parent.width - 36; spacing: 8
+                Txt { text: "How many lights are on each output?"; size: 17; strong: true; height: 24 }
+                Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "It can't tell that itself. An output with 0 stays dark. If the end of a strip stays dark, raise its number." }
+                Repeater { model: root.one.outputs.length
+                    Item { id: output; required property int index; readonly property int count: root.one.outputs[index] || 0; width: hub.width; height: 34
+                        Txt { height: 34; text: "Output " + (output.index + 1); size: 15 }
+                        Field { x: 84; width: 116; value: "" + output.count; unit: "lights"; say: "Output " + (output.index + 1); onEntered: text => A.setOutput(root.one.id, output.index, text) }
+                        Txt { visible: !output.count; x: 216; height: 34; size: 14; color: T.muted; text: "Stays dark" }
+                        Rectangle { visible: output.count > 0; x: 216; anchors.verticalCenter: parent.verticalCenter; width: Math.max(4, (hub.width - 216) * output.count / hub.longest); height: 6; radius: 3; color: T.line } } }   // how long they are beside each other
+            }
+        }
+    }
+}

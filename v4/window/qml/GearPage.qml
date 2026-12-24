@@ -15,13 +15,14 @@ C.ScrollView {
         Item {
             width: parent.width; height: 58
             Txt { id: title; y: 12; text: "Your gear"; size: 25; strong: true; height: 40 }
-            Txt { x: title.width + 16; y: 15; height: 40; size: 15; color: T.muted
+            Txt { id: count; x: title.width + 16; y: 15; height: 40; size: 15; color: T.muted
                 text: D.searchBusy && !D.devicesFound.length ? "Searching" : D.devicesFound.length + (D.devicesFound.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : root.lit.filter(d => d.state === "Lit" || d.own).length + " lit") }
             Btn { id: again; anchors.right: parent.right; y: 14; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
-            Btn { id: measure; anchors.right: again.left; anchors.rightMargin: 8; y: 14; sign: "sliders-horizontal"; text: "Calibration"; hint: M.due ? "Something is due" : "What was measured on your devices"; onClicked: window.go("calibration")
+            Btn { id: add; anchors.right: again.left; anchors.rightMargin: 8; y: 14; sign: "plus"; text: "Add lights"; hint: "What is connected but not lit"; onClicked: window.go("adding") }
+            Btn { id: measure; anchors.right: add.left; anchors.rightMargin: 8; y: 14; sign: "sliders-horizontal"; text: "Calibration"; hint: M.due ? "Something is due" : "What was measured on your devices"; onClicked: window.go("calibration")
                 Rectangle { visible: M.due; x: parent.width - 7; y: -3; width: 12; height: 12; radius: 6; color: T.lamp; border.width: 2; border.color: "#101217" } }
             Btn { id: more; anchors.right: measure.left; anchors.rightMargin: 8; y: 14; text: "Settings"; hint: "When the lights go off, profiles for apps, start at login"; onClicked: window.go("settings") }
-            Txt { anchors.right: more.left; anchors.rightMargin: 14; y: 14; height: 36; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || D.searchText }
+            Txt { x: count.x + count.width + 16; width: more.x - 14 - x; horizontalAlignment: Text.AlignRight; y: 14; height: 36; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || D.searchText }
         }
         Item {   // what the app can fix by itself
             visible: D.status.action !== "" ; width: parent.width; height: 64

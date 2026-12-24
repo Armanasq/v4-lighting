@@ -257,6 +257,20 @@ program
   private   the serial numbers of the devices are neither in the window nor in status.log
   removal   --uninstall takes the menu entry and login start away in each case. The password refused: it ends with 1, and says
             what is left, and no line is "Removed." The password accepted, or a desktop without GNOME's settings: "Removed." and 0
+adding
+  silent    opening "Add lights" and each device on it changes nothing in looks.json, to the byte
+  says      a mainboard whose driver was never tried: "Nobody has tried this on a real one yet.", the sentence of the list about it, what it
+            shows after it is switched off, and a switch. The lights at the back of the laptop (1038:1146) and a mouse that shares
+            its number with others have their reason and no switch. What is not known about "after" is not said
+  try       the switch puts exactly this id into "on" of "hid", and only then. While it is dark there is no question; lit for 2 s
+            neither; lit for 4 s "Do you see the colors?" is there
+  yes       keeps it on, writes the id to "seen" and does not ask again. It still counts as never tried
+  no        takes it out of "on"; the numbers of its outputs stay
+  card      on the Gear page the power button of the device that is tried takes it out of "on" too, and "Try it" on a card opens the page only
+  outputs   30 and 24 typed for outputs 1 and 3 of 4 are [30, 0, 24, 0]; 121 with at most 120 changes nothing and says why
+  keyboard  without the laptop's switch in looks.json it is off; Tab and Space switch its keys on: {"keyboard": true}
+adding_sizes
+  fits      as in "sizes", with each device open
 sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
@@ -271,7 +285,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "adding_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -321,6 +335,8 @@ class Window:
         self.problems = []
         QtCore.qInstallMessageHandler(lambda kind, where, text: self.problems.append(text) if not NOISE.search(text) else None)
         from v4.window import app
+        from v4.devices import catalog
+        catalog.connected = lambda: []  # never what hangs on this computer
         QtGui.QAccessible.setActive(True)
         self.app = app.application()
         self.view, self.bridge = app.window()
@@ -646,6 +662,122 @@ def apart():
     w.key("Space")
     check("switch", off[0] == {"on": False} and off[1] and "switched it off" in off[1][0] and saved()["lights"]["msi_mouse"] == {"on": True}, f"{off}, then {saved()['lights']}")
     w.quiet()
+
+
+def connected():
+    """What the lists say about four devices, two of them made up. What newer lists add is given by hand."""
+    from types import SimpleNamespace as Made
+    from v4.devices import catalog
+    own, never = (catalog.OWN_DRIVER,), "never tried on a real one"
+    def made(id, name, kind, ways, family, note, **more):
+        return Made(id=id, port="1-1", name=name, maker="", kind=kind, way=ways[0] if ways else catalog.NO_WAY, ways=ways, note=note, family=family, **more)
+    return [made("0b05:18f3", "Test mainboard", "mainboard", (*own, catalog.OPENRGB), "asus-aura", never, tried=False, after="own", outputs=(4, 120),
+                 about="It forgets its colors when the computer is switched off."),
+            made("1b1c:0001", "Test pad", "mousepad", own, "corsair_mm700", never, tried=False),
+            made("1038:1146", "SteelSeries ALC", "strip", own, "steelseries-laptop", never, tried=False),
+            made("1038:113a", "SteelSeries KLC", "keyboard", own, "steelseries-laptop", "", tried=True),
+            made("258a:1007", "Test mouse", "mouse", (), "", "", blocked=True, about="Many mice have this number, and a wrong message has broken some.")]
+
+
+def adding():
+    Bytes()
+    display()
+    w = Window()
+    w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
+    board, read, lit, path = "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
+    w.bridge.known = connected()
+    w.bridge.setBrightness(90, "")  # the first step makes the file
+
+    def feed():
+        frame = copy.deepcopy(read())
+        if frame:
+            frame["why"] = {"258a:1007": "Nothing is ever sent to it."}
+            for id in lit:
+                frame["lights"][id] = {"name": "Test mainboard", "kind": "other", "by": "hid", "state": "Lit", "fps": 20, "map": "", "proof": "", "effect": "", "clock": None}
+        return frame
+    w.bridge.live.read = feed
+    w.spin(.6)
+
+    def words():
+        return [text for text, *_ in w.controls()]
+
+    def options():
+        return json.loads(path.read_text()).get("lights", {})
+
+    def heard(text):
+        return any(text in one for one in words())
+    before = path.read_bytes()
+    w.click("Try it")  # the first card with one
+    own_page = heard("Try Test mainboard") or heard("Try Test pad")
+    said = {}
+    for name in ("Test mainboard", "Test pad", "SteelSeries ALC", "SteelSeries KLC", "Test mouse"):
+        w.click(name)
+        w.shot("adding-" + name.replace(" ", "-"))
+        said[name] = words()
+    w.spin(1)
+    check("silent", own_page and path.read_bytes() == before, f"{len(before)} bytes; the card opened the page: {own_page}")
+    never, after = "Nobody has tried this on a real one yet.", "Switched off again, V4 Lighting gives it its own lighting back."
+    def has(name, text):
+        return any(text in one for one in said[name])
+    switches = [name for name in said if has(name, "Try " + name) or has(name, "Light " + name)]
+    good = [has("Test mainboard", after), has("Test mainboard", "It forgets its colors"), not has("Test pad", "Switched off again"),
+            has("SteelSeries ALC", "so it stays off"), has("Test mouse", "Nothing is ever sent to it."), has("Test mouse", "Many mice have this number"),
+            any(never in (i.property("text") or "") for i in texts(w.view.contentItem())) is False]
+    check("says", all(good) and switches == ["Test mainboard", "Test pad", "SteelSeries KLC"], f"{good}, switches {switches}")
+
+    w.click("Test mainboard")
+    shown = any(never == i.property("text") for i in texts(w.view.contentItem()))
+    w.click("Try Test mainboard")
+    question, first = "Do you see the colors?", options()
+    w.spin(1)
+    dark = heard(question)
+    lit.append(board)
+    w.spin(2)
+    early = heard(question)
+    late = w.spin(4, lambda: heard(question))
+    w.shot("adding-asks")
+    check("try", shown and first == {"hid": {"on": [board]}} and not dark and not early and late, f"{first}, asked while dark {dark}, after 2 s {early}, later {late}")
+
+    w.write("Output 1 in lights", "30")
+    w.write("Output 3 in lights", "24")
+    typed = options()["hid"]["outputs"]
+    w.write("Output 2 in lights", "121")
+    check("outputs", typed == {board: [30, 0, 24, 0]} and options()["hid"]["outputs"] == typed and "120" in w.bridge.message, f"{typed}, {w.bridge.message!r}")
+
+    w.click("Yes")
+    w.spin(5)
+    kept = options()["hid"]
+    check("yes", kept["on"] == [board] and kept["seen"] == [board] and not heard(question) and any(never == i.property("text") for i in texts(w.view.contentItem())), f"{kept}")
+    w.click("Try Test mainboard")
+    w.click("Try Test mainboard")
+    w.spin(6, lambda: heard(question))
+    again = heard(question)
+    w.click("No")
+    check("no", again and options()["hid"] == {"on": [], "seen": [], "outputs": typed}, f"asked again {again}, {options()}")
+
+    del lit[:]
+    w.spin(.5)  # the reason why it is dark comes in above the switch
+    w.click("Try Test mainboard")
+    w.click("All gear")
+    w.spin(.5)
+    w.shot("adding-card")
+    on = options()["hid"]["on"]
+    off = next(t for t in words() if t.startswith("Switch Test mainboard off")) if heard("Switch Test mainboard off") else ""
+    if off:
+        w.click(off)
+    check("card", on == [board] and off == "Switch Test mainboard off, back to its own lighting" and options()["hid"]["on"] == [], f"{on}, {off!r}, {options()}")
+
+    w.click("Add lights")
+    w.click("SteelSeries KLC")
+    usual = options().get("steelseries")
+    w.reach("Light SteelSeries KLC")
+    w.key("Space")
+    check("keyboard", usual is None and options().get("steelseries") == {"keyboard": True}, f"{usual}, then {options().get('steelseries')}")
+    w.quiet()
+
+
+def adding_sizes():
+    sizes("adding")
 
 
 def keys():
@@ -3324,6 +3456,19 @@ def sizes(page=""):
                 w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
                 look(f"profiles {shelf} {size[0]}")
         fits("3 sizes, 2 shelves, 3 states of the Studio, settings and facts")
+        return
+    if page == "adding":
+        w.bridge.known = connected()
+        w.spin(.5)
+        for size in WIDE:
+            w.view.resize(*size)
+            look(f"adding cards {size[0]}")
+            w.click("Add lights", seconds=.5)
+            for name in [one.name for one in w.bridge.known]:
+                w.click(name)
+                look(f"adding {name} {size[0]}")
+            w.click("All gear")
+        fits("3 sizes, 6 states")
         return
     if page == "desk":
         w.click("Desk", seconds=.6)

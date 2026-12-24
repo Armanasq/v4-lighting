@@ -9,6 +9,7 @@ from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon, QSurfaceFormat
 from PySide6.QtQuick import QQuickView
 
 from ..core import ipc, settings
+from .adding import Adding
 from .bridge import Bridge
 from .calibrating import Calibrating
 from .desk import Desk
@@ -63,6 +64,7 @@ def window(store=None):
     context.setContextProperty("P", Profiles(bridge))
     context.setContextProperty("S", Studio(bridge))
     context.setContextProperty("O", Settings(bridge))
+    context.setContextProperty("A", Adding(bridge))
     context.setContextProperty("N", nodes)
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)

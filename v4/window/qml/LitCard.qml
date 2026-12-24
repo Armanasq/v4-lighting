@@ -28,7 +28,7 @@ Item {
         Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: "triangle-alert"; size: 15; ink: T.warn }
         Txt { id: why; x: 34; y: 6; width: root.width - 28 - 46; size: 14; wrapMode: Text.WordWrap; color: T.warn; text: root.device.state }
     }
-    Btn { id: stop; visible: root.device.switch === true; z: 2; anchors.right: parent.right; anchors.margins: 12; y: 12; width: 36; sign: "power"; checked: true; hint: "Switch " + root.device.name + " off, back to its own lighting"; onClicked: D.switchOn(root.device.id, false) }
+    Btn { id: stop; visible: root.device.switch === true; z: 2; anchors.right: parent.right; anchors.margins: 12; y: 12; width: 36; sign: "power"; checked: true; hint: "Switch " + root.device.name + " off" + root.device.back; onClicked: D.switchOn(root.device.id, false) }
     MouseArea {
         id: over
         anchors.fill: picture; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; activeFocusOnTab: true
