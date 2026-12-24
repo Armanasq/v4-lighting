@@ -791,6 +791,24 @@ def uneven():
     return calm <= 1 and arranged[calm:] == [.1], f"laid out {calm} times in 3 s, then with {arranged[calm:]}"
 
 
+@part
+def resized():
+    """A light is there again with more lights than before, and one picture that was drawn for the old number still arrives: it is passed over,
+    and the next one is shown. That is no failure, and the light is not handed back."""
+    lamp = Seen(strip("ble:strip", 8))
+    lights = hub.Hub({}, {"made up": giving(lamp)})
+    end = time.monotonic() + 5
+    while time.monotonic() < end and not lights.workers:
+        time.sleep(.01)
+    for size, wait in ((4, .5), (8, .5)):
+        lights.draw({"ble:strip": RED * size})
+        time.sleep(wait)
+    failed = {id: times for id, (_, times, *_) in lights.failed.items() if times}
+    shown, gone = [len(frame) // 3 for _, frame in lamp.frames], lamp.gone
+    lights.close()
+    return shown == [8] and not gone and not failed, f"shown {shown}, handed back {gone} times, failures {len(failed)}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):

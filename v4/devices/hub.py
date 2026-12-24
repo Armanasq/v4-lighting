@@ -93,10 +93,8 @@ class Worker(threading.Thread):
                 time.sleep(wait)
             with hub.changed:
                 seen, frame, light.look = hub.count, hub.frames.get(self.id), hub.looks.get(self.id)
-            if frame is None or hub.closing:
-                continue
-            if len(frame) != light.device.rows * light.device.columns * 3:
-                raise ValueError(f"a frame of {len(frame)} bytes")
+            if frame is None or hub.closing or len(frame) != light.device.rows * light.device.columns * 3:
+                continue  # another size: it was drawn for this light before it came back with more or fewer LEDs
             self.busy = start = time.monotonic()
             light.draw(frame)
             self.end, self.busy = time.monotonic(), 0.
