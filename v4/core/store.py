@@ -13,8 +13,10 @@ Don't put one edit inside another, and use a Store from one thread.
 Every edit is written to history.json first and then to looks.json. Whoever gets the lock next completes
 an edit that was cut off in between, so both files always fit together.
 """
+import contextlib
 import json
 import logging
+import os
 import pickle
 import shutil
 import time
@@ -63,7 +65,7 @@ class Store:
 
     def refresh(self):
         """Read the file again if it changed. A damaged one is kept as looks.broken.json, and the last good
-        data stays in use. `problems` says what is wrong with the file."""
+        data stays in use. `problems` says what is wrong with the file. One that can't be read stays where it is, see _newest()."""
         now = stamp(self.path)
         if self.data and now == self.stamp:
             return False
@@ -77,9 +79,23 @@ class Store:
         self._spell(self.data)
         if self.problems:
             if now:
-                shutil.copyfile(self.path, self.path.with_name("looks.broken.json"))
+                self._keep()
             logging.warning("Left out or replaced invalid looks: %s", ", ".join(self.problems))
         return True
+
+    def _keep(self):
+        """Copy the damaged file. An earlier one that was damaged in another way stays too, with its time in its name."""
+        kept = self.path.with_name("looks.broken.json")
+        temp = kept.with_name(f"{kept.name}.{os.getpid()}.tmp")
+        try:
+            shutil.copyfile(self.path, temp)
+            if kept.exists() and kept.read_bytes() != temp.read_bytes():
+                with contextlib.suppress(OSError):  # another process was faster
+                    os.link(kept, kept.with_name(f"looks.broken.{kept.stat().st_mtime_ns}.json"))
+            temp.replace(kept)
+        except OSError as error:  # no space, or a folder that can't be written to. The lights go on all the same
+            temp.unlink(missing_ok=True)
+            logging.warning("The damaged looks.json could not be copied: %s", error)
 
     def _converted(self):
         """What profiles.json holds, or the built-in looks without it. It is only read, never changed."""
@@ -167,6 +183,10 @@ class Store:
     def _newest(self):
         """Get the newest data and history, and complete the last edit if its process was stopped half way."""
         self.refresh()
+        if self.stamp is None and self.path.exists():
+            self.path.open("rb").close()  # raises why nobody could read it: what is in it must not be replaced unseen
+            self.stamp = ()
+            self.refresh()
         if not self.known or stamp(self.history) != self.known:
             try:
                 raw = _read(self.history)

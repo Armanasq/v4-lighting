@@ -30,6 +30,8 @@ cycle     next and previous go through the favorites, or all, around the end; de
 files     an exported look comes back the same on a computer without the groups; old profile files can be read
 disk      no space for the first or the second file: the edit is refused and stays refused, what was there and its undo steps
           are still there, and nothing is left lying around. A new start without space shows the looks unsaved
+kept      a damaged file is still there after another one was damaged; one that may not be read is never replaced; one that
+          can't be copied stops nothing
 speed     loading 200 looks with 8 layers each takes under 50 ms, and one edit during a drag under 5 ms
 """
 import copy
@@ -707,6 +709,37 @@ def disk():
     return "both files, and at the first start"
 
 
+def kept():
+    path = folder("kept", {"looks.json": '{"looks": [{"name": "Precious"'})
+    Store(path).show("Ember")
+    for fault in ("fly", "swim"):
+        raw = json.loads((path / "looks.json").read_text())
+        raw.update(devices={"x": {"mode": fault}}, revision=raw["revision"] + 1)
+        (path / "looks.json").write_text(json.dumps(raw))
+        Store(path), Store(path)  # the window and the service
+    found = [file.read_text() for file in path.glob("looks.broken*")]
+    assert len(found) == 3 and all(sum(word in file for file in found) == 1 for word in ("Precious", "fly", "swim")), found
+    if os.geteuid():
+        path = folder("not mine", {"looks.json": simple("Precious", "B")})
+        os.chmod(path / "looks.json", 0)
+        store = Store(path)
+        assert store.data["looks"] and store.problems
+        try:
+            store.show("Ember")
+            raise AssertionError("a file that nobody read was replaced")
+        except PermissionError:
+            pass
+        os.chmod(path / "looks.json", 0o600)
+        assert store.refresh() and store.show("B") == "B" and looks.find(Store(path).data, "Precious")
+        path = folder("no copy", {"looks.json": "{"})
+        os.chmod(path, 0o500)
+        try:
+            assert Store(path).problems
+        finally:
+            os.chmod(path, 0o700)
+    return "ok"
+
+
 def differences():
     """changes.py on random data, with copies as the truth."""
     rng = random.Random(7)
@@ -739,7 +772,7 @@ def differences():
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
     convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
-    disk, speed)}
+    disk, kept, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
