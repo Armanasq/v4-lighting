@@ -46,7 +46,8 @@ EFFECTS = (  # of DYNAMIC, counted from 1
 # The patterns of our engine and what comes near them here, chosen by the names of the effects: how they really look, and
 # how fast each speed is, was not seen yet. {} takes the names of colors. Patterns that are not here come as frames.
 NEAR = {
-    **dict.fromkeys(("sync", "drift", "cycle"), ("Gradient", "Breathing {}", None)),  # of all colors, of one, of two
+    **dict.fromkeys(("sync", "drift", "cycle"), ("Rainbow flow", "Breathing {}", None)),  # of all colors, of one, of two. Its user found
+    # "Rainbow flow" smooth and "Gradient" at speed 4 not
     **dict.fromkeys(("breathe", "heartbeat"), ("Breathing {}",) * 3),
     **dict.fromkeys(("wave", "radial", "spiral", "plasma", "helix", "ocean", "borealis", "pond", "snake"),
                     ("Rainbow flow", "Wave {}", "Wave {} and {}")),
@@ -58,7 +59,7 @@ NEAR = {
 FASTEST = 7, 1.5   # speed for patterns of this many seconds and less. Not more: 10 might flash too fast
 SLOWEST = 1, 40.
 FLOWS = "Rainbow flow", "Wave", "Rainbow comet", "Comet", "Rainbow meteor", "Meteor"  # these travel along the strip. One chip lights
-FLOWING = 6, 10    # 50 mm there, so slow ones are seen to jump: its user found 4 stepping and 10 smooth
+FLOWING = 9, 10    # 50 mm there, so slow ones are seen to jump: its user found 4 stepping and 10 smooth
 BYTE = range(256)
 ALLOWED = {QUERY: (range(1, 2),), POWER: (range(2),), BRIGHTNESS: (range(1), BYTE), COLOR: (BYTE,) * 4, SPEED: (range(1, 11),)}
 
