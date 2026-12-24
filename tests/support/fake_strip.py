@@ -7,6 +7,7 @@ from pathlib import Path
 
 app, log = sys.argv[1], Path(sys.argv[2])
 sys.path.insert(0, app)
+from v4.core import secrets
 from v4.devices.network import bluetooth, manage
 from v4.service import loop
 
@@ -35,6 +36,8 @@ class Link:
 bluetooth.Link = Link
 bluetooth.seen = lambda *_: [{"address": "AA:BB:CC:12:34:56", "name": "SP548E", "maker": 20563, "data": bytes((0x63, 0x10))}]
 if __name__ == "__main__":
+    if secrets.folder().is_relative_to(Path.home()):  # it once added this strip to the real ones of the user
+        sys.exit("fake_strip.py needs XDG_CONFIG_HOME in a folder of the test")
     number = manage.add("banlanx", manage.search()["found"][0]["address"])["added"]
     if sys.argv[3:]:
         manage.play(number, int(sys.argv[3]))

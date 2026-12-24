@@ -1,11 +1,13 @@
 /* Test only: a simulated MSI M99 Pro, 04d9:a31c. Include it before the program under test; every system call that
  * could reach a device then ends here. The mouse unscrambles with its own code, written from another description
  * (JConradoN/pcyes-argus-mouse-linux: swap pairs, key, turn 64 bits) than the driver's, and stops the test at the first
- * command that is not on its short list. Time is simulated. */
+ * command that is not on its short list. Time is simulated. Other files are real, so that a program can keep its own.
+ * With FAKE_MOUSE set to a file, the mouse lives there between several programs. FAKE_NOW is then added to the clock. */
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/usbdevice_fs.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,7 +28,26 @@ static struct {
     int gone_from;                    /* from this transfer on it is unplugged */
     int signal_at, waits;             /* this wait ends with Ctrl+C */
     uint8_t seen[3][2];               /* first bytes of color and effect at each wait */
+    int64_t now;                      /* the clock; 0 is the real one */
+    int full;                         /* nothing can be saved: 1 pwrite fails, 2 fsync fails */
 } mouse;
+
+__attribute__((constructor)) static void mouse_load(void)
+{
+    FILE *file = getenv("FAKE_MOUSE") ? fopen(getenv("FAKE_MOUSE"), "rb") : NULL;
+    if (file && fread(&mouse, sizeof mouse, 1, file) != 1)
+        exit(8);
+    if (file)
+        fclose(file);
+}
+__attribute__((destructor)) static void mouse_store(void)
+{
+    FILE *file = getenv("FAKE_MOUSE") ? fopen(getenv("FAKE_MOUSE"), "r+b") : NULL; /* not "wb": a reader would find it empty */
+    if (file) {
+        fwrite(&mouse, sizeof mouse, 1, file);
+        fclose(file);
+    }
+}
 
 #define MOUSE_FAIL(...) do { printf("FAIL  the mouse got: " __VA_ARGS__); puts(""); fflush(stdout); _exit(9); } while (0)
 static const uint8_t MOUSE_ADD[8] = {0x25, 0xf6, 0xe4, 0x76, 0x47, 0x54, 0xe6, 0x76};
@@ -69,8 +90,15 @@ static int mouse_knows(const uint8_t *p)
     return p[0] == 0x0c || (p[0] == 0x0d && p[1] <= 11);
 }
 
-static int fake_open(const char *path, int flags)
+static int fake_open(const char *path, int flags, ...)
 {
+    if (strncmp(path, "/dev/", 5)) {
+        va_list rest;
+        va_start(rest, flags);
+        int mode = flags & O_CREAT ? va_arg(rest, int) : 0;
+        va_end(rest);
+        return open(path, flags, mode);
+    }
     if (strncmp(path, "/dev/bus/usb/", 13) || !(flags & O_NOFOLLOW) || !(flags & O_CLOEXEC) || mouse.open)
         MOUSE_FAIL("open %s with %x", path, flags);
     if (mouse.gone_from == 0)
@@ -80,14 +108,17 @@ static int fake_open(const char *path, int flags)
 }
 static int fake_close(int fd)
 {
-    if (fd != 77 || !mouse.open)
+    if (fd != 77)
+        return close(fd);
+    if (!mouse.open)
         MOUSE_FAIL("close %d", fd);
     mouse.open = mouse.claimed = mouse.dropped = 0;
     return 0;
 }
 static int fake_fstat(int fd, struct stat *s)
 {
-    (void)fd;
+    if (fd != 77)
+        return fstat(fd, s);
     memset(s, 0, sizeof *s);
     s->st_mode = S_IFCHR, s->st_rdev = makedev(189, 9);
     return 0;
@@ -98,7 +129,8 @@ static ssize_t fake_read(int fd, void *data, size_t size)
         "\x09\x02\x54\x00\x03\x01\x00\xa0\x32\x09\x04\x00\x00\x01\x03\x01\x02\x00\x09\x21\x10\x01\x00\x01\x22\x47\x00\x07\x05\x81\x03"
         "\x10\x00\x01\x09\x04\x01\x00\x01\x03\x00\x00\x00\x09\x21\x10\x01\x00\x01\x22\x75\x00\x07\x05\x82\x03\x20\x00\x02\x09\x04\x02"
         "\x00\x01\x03\x00\x00\x00\x09\x21\x10\x01\x00\x01\x22\x1c\x00\x07\x05\x03\x03\x40\x00\x04";
-    (void)fd;
+    if (fd != 77)
+        return read(fd, data, size);
     if (size < sizeof USB - 1)
         MOUSE_FAIL("read of %zu", size);
     memcpy(data, USB, sizeof USB - 1);
@@ -161,8 +193,14 @@ static int fake_ioctl(int fd, unsigned long request, void *data)
         MOUSE_FAIL("ioctl %lx", request);
     return mouse_control(data);
 }
+__attribute__((unused)) static ssize_t fake_pwrite(int fd, const void *data, size_t size, off_t at)
+{
+    return mouse.full == 1 ? (errno = ENOSPC, -1) : pwrite(fd, data, size, at);
+}
+__attribute__((unused)) static int fake_fsync(int fd) { return mouse.full == 2 ? (errno = EIO, -1) : fsync(fd); }
+__attribute__((unused)) static time_t fake_time(void) { return mouse.now ? mouse.now : time(NULL) + (getenv("FAKE_NOW") ? atol(getenv("FAKE_NOW")) : 0); }
 static int fake_usleep(unsigned us) { mouse.slept_us += (int)us; return 0; }
-static int fake_sigtimedwait(const sigset_t *signals, siginfo_t *info, const struct timespec *time)
+__attribute__((unused)) static int fake_sigtimedwait(const sigset_t *signals, siginfo_t *info, const struct timespec *time)
 {
     (void)info;
     if (!sigismember(signals, SIGINT) || !sigismember(signals, SIGTERM) || !sigismember(signals, SIGHUP))
@@ -174,10 +212,13 @@ static int fake_sigtimedwait(const sigset_t *signals, siginfo_t *info, const str
     return ++mouse.waits == mouse.signal_at ? SIGINT : (errno = EAGAIN, -1);
 }
 
-#define open(path, flags) fake_open(path, flags)
+#define open(...) fake_open(__VA_ARGS__)
 #define close(fd) fake_close(fd)
 #define fstat(fd, s) fake_fstat(fd, s)
 #define read(fd, data, size) fake_read(fd, data, size)
 #define ioctl(fd, request, data) fake_ioctl(fd, request, (void *)(data))
 #define usleep(us) fake_usleep(us)
 #define sigtimedwait(signals, info, time) fake_sigtimedwait(signals, info, time)
+#define pwrite(fd, data, size, at) fake_pwrite(fd, data, size, at)
+#define fsync(fd) fake_fsync(fd)
+#define time(where) fake_time()

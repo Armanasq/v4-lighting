@@ -123,6 +123,7 @@ class Service:
             self.devices = devices
             self.scene.publish({"devices": [asdict(device) for device in devices]})
         self.places = desk.places(self.data["desk"], devices)
+        self.single = {device.id for device in devices if self.hub and self.hub.one_color(device.id)}
         self.leads = {device.id: self.hub.lead(device.id) if self.hub else 0. for device in devices}
         if not self.engine and time.monotonic() >= self.retry:
             self.retry = time.monotonic() + 3
@@ -163,12 +164,17 @@ class Service:
             logging.info("Released the lights")
 
     def finish(self, frames, now, testing):
-        """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks."""
+        """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks.
+        A light that changes wear out gets one color that depends only on the settings, whatever else goes on."""
         name = ipc.collect("identify")
         if name:
             self.identified = name, now
         color, found, self.meant = desk.blink(now - self.identified[1]), {}, {}
         for device in self.devices:
+            if device.id in self.single:
+                steady, self.meant[device.id] = self.engine.lasting(device.id) if device.id in self.places else (0, None)
+                found[device.id] = bytes(rgb(steady)) * (device.rows * device.columns)
+                continue
             level = 1 if testing else 0 if self.asleep else self.engine.shown[device.id][2]
             found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
             if not testing and (device.id not in self.places or color is not None and device.id == self.identified[0]):

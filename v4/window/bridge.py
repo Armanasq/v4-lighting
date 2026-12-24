@@ -33,8 +33,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
-UNKNOWN = {"04d9:a31c": "No driver yet: its commands are not published, so a recording is needed first.",
-           "1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
+UNKNOWN = {"1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
            "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
 
 
@@ -248,9 +247,9 @@ class Bridge(QObject):
         """How a light is connected that the system does not list as a device."""
         return {"banlanx": "Bluetooth", "wled": "Network"}.get(id.partition(":")[0], "Connection not known")
 
-    @staticmethod
-    def _fixable():
-        return {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id}
+    def _fixable(self):
+        """The devices that the present problem is about."""
+        return {setup.MOUSE_ID} if self._fix() == "mouse" else {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id}
 
     def _fix(self):
         return (self.frame or {}).get("fix") or ""
@@ -258,13 +257,13 @@ class Bridge(QObject):
     def _why_not(self, id):
         if id in UNKNOWN:
             return UNKNOWN[id]
-        if id not in self._fixable():
+        if id not in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, setup.MOUSE_ID}:
             return "V4 Lighting has no driver for it yet."
         if not self.frame:
             return "The lights are starting."
         if self.off:
             return "The lights are released."
-        return "Needs your permission once." if self._fix() == "access" else self.frame["status"] + "."
+        return "Needs your permission once." if self._fix() in ("access", "mouse") and id in self._fixable() else self.frame["status"] + "."
 
     def _number(self, id):
         return list(self.devices).index(id) if id in self.devices else -1

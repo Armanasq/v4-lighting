@@ -1,8 +1,8 @@
 # Recording what MSI's tool sends to the M99 Pro mouse
 
-V4 Lighting cannot control this mouse yet, because nobody has published the commands for it. MSI's own Windows
-tool knows them. If you record what it sends while you change one setting at a time, the commands can be read
-from the recording. V4 Lighting sends nothing to the mouse for this.
+V4 Lighting can set the color and the effects of this mouse without a recording. One would still help with what is open, see
+"For the developer" below: MSI's own Windows tool knows all commands, and if you record what it sends while you change one
+setting at a time, they can be read from the recording. V4 Lighting sends nothing to the mouse for this.
 
 **What it can cost.** MSI's tool stores your choices in the mouse, as it always does. That is normal use, but
 note your present lighting first, because there may be no way back to the factory setting.
@@ -75,33 +75,42 @@ they hold everything the chosen device sent.
 
 ## For the developer
 
-State of 24 December 2026. Nothing was sent to the mouse to find this out.
+State of 24 December 2026. **The mouse is supported without a recording.** `tests/hardware/mouse_color.c` ran on the real one:
+4 writes, color `00 ff 00` and effect `08 ff 00`, both read back, and then its old lighting `ff 00 ff` and `04 01 ff`. The owner saw
+a steady green. So `0C` sets the color, `0D` the effect, and 8 is steady, as on the Ardor Fury, which has the same release 3.06.
 
-**The bar for a driver**: every byte is explained by a source for exactly `04d9:a31c`, or by two independent sources
-for the same chip and firmware family, and no command writes permanent memory unavoidably. It is not met.
+The parts above are still of use for what is open: which of the three lights the color changes, what the other effects
+look like, how fast the speeds are, and whether every change is stored.
 
 | Question | Answer | How sure |
 |---|---|---|
 | Configuration channel | Interface 2: HID, no boot protocol, one interrupt OUT endpoint 0x03 (64 bytes, every 4 ms), no IN endpoint, report descriptor of 28 bytes | read from the device |
 | Its report descriptor | On `a09f` also 28 bytes: page 0xFF00, 32-byte output, 8-byte feature, no report id | likely the same, not read |
 | Why no driver | `usbhid_probe` refuses a HID interface without an interrupt IN endpoint. The kernel log says "couldn't find an input interrupt endpoint". No quirk is involved, and none helps | certain |
-| Relation to `04d9:a09f` (E-Signal G10, MSI M99, Ardor Fury) | The 84-byte configuration descriptor is identical, as are the names. The Ardor Fury also has release 3.06, and a 3327 sensor like the M99 Pro | same design, likely. Same commands, unproven |
+| Relation to `04d9:a09f` (E-Signal G10, MSI M99, Ardor Fury) | The 84-byte configuration descriptor is identical, as are the names. The Ardor Fury also has release 3.06, and a 3327 sensor like the M99 Pro | same design. `80`, `8C`, `8D`, `0C` and `0D` work on the real `a31c` |
 | Commands of `a09f` | 8 bytes: command, 6 values, checksum, scrambled with a 6-character key. 0C color, 0D effect, 10 color table, 08 save | certain for `a09f`: several projects, and all 12 commands of a recording of an M99 decode with MSI's key |
 | Key of `a31c` | `FB1464`. `a09f` products each have their own (`64A3E2` in MSI's M99 tool) | read from the device, and it answers to it |
-| Meaning of the values | Differs even within `a09f`: fixed color is effect 8 on the Ardor and effect 1 on the M99 and C-13. The color table is 36 bytes on the M99, 24 on the others | unknown for `a31c` |
+| Meaning of the values | Differs even within `a09f`: fixed color is effect 8 on the Ardor and effect 1 on the M99 and C-13. The color table is 36 bytes on the M99, 24 on the others | effect 8 is steady on `a31c`, seen by the owner. The other numbers are taken from the Ardor Fury |
 | Rear, shield, wheel | No source describes three areas | unknown |
 | Stored on every change? | Yes on `a09f` release 2.39, says one project. Another uses 08 to save. | open; test in part 3 |
 | Danger | MSI's M99 package holds a flash writer for Holtek's HT66FB5x0 chips. Reading group 09 hangs a C-13 until it is replugged. A PCYes Argus lost its sensor until its settings were written back | certain for `a09f` |
 
-If changes are stored every time, animated effects are out: they would wear the memory. Only a rare change of a
-built-in effect would do, and only if the owner agrees.
+Whether `a31c` stores every change is open, so the driver assumes that it does. It never streams: the mouse gets the main color
+of the look, or an effect of its own that comes near, 3 seconds after the last change of a setting. The limit of 6 writes a
+minute, 20 an hour and 50 a day is our choice. How many the memory bears is not published.
 
-**Access on Linux.** hidraw can never reach interface 2, so support needs usbfs. A udev rule for it opens the whole
-device: every program of the user could then detach the mouse's own driver, reset the mouse or send it any
-command. After `USBDEVFS_DROP_PRIVILEGES` with mask `1 << 2`, a file handle can claim only interface 2 and can no
-longer detach drivers, but requests to the device as a whole and vendor requests still pass. So the
-narrowest way is a small root helper that opens the device, drops these rights, checks every byte itself and
-takes only "effect" and "color" from the app, instead of a udev rule.
+**Access on Linux.** hidraw can never reach interface 2, so usbfs is the only way. Two ways to allow it:
+
+| | udev rule for `/dev/bus/usb` | program that runs as root (chosen) |
+|---|---|---|
+| What opens | the whole mouse, for every program of the person at the computer | "read the light" and "set one color and one effect", for the same person |
+| What a faulty or hostile program could do | send any command, such as `03` that ended the sensor of a PCYes Argus, reset the mouse, take it from its driver, read its movement | set the color, up to the limit |
+| Limit for writes | in the app, so any other program goes past it | in the program, counted in a file that only root can change |
+| What is installed | one line in `/etc/udev/rules.d` | `/usr/local/libexec/v4-lighting/mouse-light`, a polkit rule for just this file, the folder `/var/lib/v4-lighting` |
+
+`USBDEVFS_DROP_PRIVILEGES` can't make the udev way narrower: a program gives up these rights by itself, or doesn't.
+The setup job `mouse` installs it with the app's usual password window. It does not run all the time and is not setuid: `pkexec`
+starts it for half a second. polkit allows that without a password only to the person at the screen, not over the network.
 
 **Without Windows: the key is FB1464.** Read from a real `a31c` on 24 December 2026 with `tests/hardware/mouse_read.c`, which
 only reads. After plugging in, the feature report was `27 28 f5 ff e8 05 86 76`. That fits two keys, so the mouse was asked:
@@ -114,13 +123,9 @@ only reads. After plugging in, the feature report was `27 28 f5 ff e8 05 86 76`.
 
 So `a31c` uses the scrambling, the checksum and at least these three questions of `a09f`. Its interface 2 has the report
 descriptor `0600ff0a00ffa101150026ff00750895200921910209229508b102c0`: 32 bytes output, 8 bytes feature, no input report.
-Open: what each effect number shows, which of the three lights the color changes, and whether each change is stored.
 To give the owner's lighting back: color `ff 00 ff`, effect `04 01 ff`.
 
 MSI's M99 tool, as installed on the owner's Windows, lists `a09f` and `8008` only, not this mouse.
-
-**Next step, with a recording.** Take the 6 characters after `sCode=` in the file found in part 1 and run
-`read_capture.py 1-colors.pcapng --key` with them. If all checksums are right, `a31c` uses the scrambling of `a09f`. The recordings then give the meaning of the values.
 
 **Sources**
 

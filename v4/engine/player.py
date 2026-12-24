@@ -7,6 +7,7 @@ shows at the same moment, and "own" has a look of its own.
 from dataclasses import replace
 
 from ..core import desk, looks, scene
+from ..core.color import rgb
 from . import native
 from .inputs import Keys, Sound
 from .keytest import RAZER_GRIDS
@@ -47,6 +48,27 @@ class Player:
         self.drawn, self.meant = {}, {}
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
                      if layer.get("on", True) and layer["pattern"] in self.patterns})
+
+    def lasting(self, name):
+        """(one color, what `meant` would hold) of a device by the user's own choice alone, for a light that every change wears
+        out: of the lowest layer that is on, rather one that doesn't wait for keys or sound. Only the settings change it, not
+        the app in front, an idle computer or turning all lights off."""
+        data = {**self.data, "showing": {**self.data["showing"], "off": False}}
+        look, _, level = looks.shown(data, list(self.places), "", self.main.id)[name]
+        layers = [(self.patterns[layer["pattern"]], layer) for layer in look["layers"]
+                  if layer["pattern"] in self.patterns and layer.get("on", True) and layer.get("when") != "idle" and layer.get("lights") != []]
+        pattern, layer = min(layers, key=lambda both: bool(both[0].reacts), default=(None, None))
+        if not pattern:
+            return 0, None
+        colors = layer.get("colors") or pattern.colors
+        strong = [color for color in colors if max(rgb(color)) >= 128] or [color for color in colors if color] or [0]
+        return (int.from_bytes(bytes(round(part * level) for part in rgb(strong[0])), "big"),
+                self.described(pattern, layer, look["tempo"], level) if len(layers) == 1 else None)
+
+    @staticmethod
+    def described(pattern, layer, tempo, level):
+        seconds = layer.get("seconds", pattern.parameters["seconds"].default) if "seconds" in pattern.parameters else 0.
+        return {"pattern": pattern.name, "colors": list(layer.get("colors") or pattern.colors), "seconds": seconds / tempo, "level": level}
 
     def seen(self, name):
         """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it."""
@@ -104,16 +126,16 @@ class Player:
         return found
 
     def meaning(self, name, engine, look):
-        """What a device shows, for a light that has effects of its own: {"pattern", "colors", "seconds", "level"} of the only
-        layer that moves there by itself, without what reacts to keys or sound. "pattern" is "" if that isn't one layer."""
+        """What a device shows, for a light that has effects of its own: {"pattern", "colors", "seconds", "level"} of the layer
+        that moves there by itself, without what reacts to keys or sound. Of several it is the highest one that covers the others,
+        or else the lowest. "pattern" is "" if there is none."""
         _, mode, level = self.shown[name]
         layers = [layer for layer in look["layers"] if layer["pattern"] in self.patterns and not self.patterns[layer["pattern"]].reacts
                   and engine.reaches(layer, name)]
-        if mode == "mirror" or len(layers) != 1:
+        if mode == "mirror" or not layers:
             return {"pattern": "", "colors": [], "seconds": 0., "level": level}
-        layer, pattern = layers[0], self.patterns[layers[0]["pattern"]]
-        seconds = layer.get("seconds", pattern.parameters["seconds"].default) if "seconds" in pattern.parameters else 0.
-        return {"pattern": pattern.name, "colors": list(layer.get("colors") or pattern.colors), "seconds": seconds / look["tempo"], "level": level}
+        layer = next((layer for layer in reversed(layers) if layer.get("blend", "normal") == "normal"), layers[0])
+        return self.described(self.patterns[layer["pattern"]], layer, look["tempo"], level)
 
     def close(self):
         self.listen(set())

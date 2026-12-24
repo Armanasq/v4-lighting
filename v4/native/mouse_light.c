@@ -1,0 +1,208 @@
+/* mouse-light: the only way from the app to the lighting of an MSI M99 Pro (04d9:a31c). A small program that runs as root:
+ *
+ *     mouse-light read                   what the mouse shows now, and how many changes are left
+ *     mouse-light set RRGGBB EEPPPP      take this color and this effect with its two values
+ *
+ * It finds the mouse by itself, takes nothing else from its caller, and writes only what the mouse does not have already.
+ * Every write may go to memory that wears out, so there is a hard limit: at most 6 in any minute, 20 in any hour and 50 in
+ * any day, counted in a file that only root can change. A write is counted before it is sent. If it can't be counted, it
+ * isn't sent. The file also keeps the lighting that the mouse had before this program, to give back even after a crash.
+ *
+ * Prints one line of JSON. Exit codes: 0 done; 1 failed; 2 wrong use; 3 the limit, nothing was changed; 4 no such mouse.
+ * v4/system/setup-root.sh installs it. The safety rules for the mouse itself are in holtek_mouse.h. */
+#include <dirent.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/file.h>
+#include <time.h>
+
+#include "holtek_mouse.h"
+
+#ifndef DEVICES /* the check has its own */
+#define DEVICES "/sys/bus/usb/devices"
+#endif
+#ifndef LEDGER
+#define LEDGER "/var/lib/v4-lighting/mouse"
+#endif
+enum { PER_MINUTE = 6, PER_HOUR = 20, PER_DAY = 50, MINUTE = 60, HOUR = 3600, DAY = 86400 };
+
+static struct ledger {
+    char magic[8];
+    uint8_t state, first[6], last[6], spare[3]; /* color and effect: before our first change, and as we left them */
+    int64_t writes[PER_DAY];                    /* when, in seconds since 1970; 0 = never */
+} ledger;
+enum { NEW, HALF, SURE }; /* state: never written; a change was begun; the mouse was seen to hold `last` */
+static int ledger_file = -1;
+static const char MAGIC[8] = "V4mouse1";
+
+static int left_at(int64_t now)
+{
+    int minute = 0, hour = 0, day = 0;
+    for (int i = 0; i < PER_DAY; i++) {
+        minute += ledger.writes[i] > now - MINUTE;
+        hour += ledger.writes[i] > now - HOUR;
+        day += ledger.writes[i] > now - DAY;
+    }
+    const int left = PER_HOUR - hour < PER_DAY - day ? PER_HOUR - hour : PER_DAY - day;
+    return PER_MINUTE - minute < left ? PER_MINUTE - minute : left;
+}
+
+/* Seconds until `needed` writes are possible. */
+static int64_t wait_for(int needed, int64_t now)
+{
+    static const int SPANS[] = {MINUTE, HOUR, DAY};
+    int64_t best = left_at(now) >= needed ? 0 : DAY;
+    for (int i = 0; i < 3 * PER_DAY; i++) { /* only when a write leaves its minute, hour or day can it get better */
+        int64_t then = ledger.writes[i / 3] + SPANS[i % 3] - now;
+        if (then > 0 && then < best && left_at(now + then) >= needed)
+            best = then;
+    }
+    return best;
+}
+
+static int save(void)
+{
+    return pwrite(ledger_file, &ledger, sizeof ledger, 0) == sizeof ledger && !fsync(ledger_file);
+}
+
+static int spend(void)
+{
+    const int64_t now = time(NULL);
+    int oldest = 0;
+    if (left_at(now) < 1)
+        return 0;
+    for (int i = 1; i < PER_DAY; i++)
+        if (ledger.writes[i] < ledger.writes[oldest])
+            oldest = i;
+    ledger.writes[oldest] = now;
+    return save();
+}
+
+/* Open and lock the count. A damaged one is an error and not a new start. */
+static int open_ledger(void)
+{
+    struct stat file;
+    const int64_t now = time(NULL);
+    ledger_file = open(LEDGER, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (ledger_file < 0 || flock(ledger_file, LOCK_EX) || fstat(ledger_file, &file))
+        return -errno;
+    if (!file.st_size) {
+        memset(&ledger, 0, sizeof ledger);
+        memcpy(ledger.magic, MAGIC, sizeof MAGIC);
+        return save() ? 0 : -EIO;
+    }
+    if (file.st_size != sizeof ledger || pread(ledger_file, &ledger, sizeof ledger, 0) != sizeof ledger ||
+        memcmp(ledger.magic, MAGIC, sizeof MAGIC))
+        return -EUCLEAN;
+    int wrong = 0;
+    for (int i = 0; i < PER_DAY; i++) /* the clock was wrong then or is now: count these as new, but not for ever */
+        if (ledger.writes[i] > now)
+            ledger.writes[i] = now, wrong = 1;
+    return !wrong || save() ? 0 : -EIO;
+}
+
+/* A number in a file of /sys, or -1. */
+static int number(const char *device, const char *name, int base)
+{
+    char path[512], text[16] = "", *end;
+    if (snprintf(path, sizeof path, DEVICES "/%s/%s", device, name) >= (int)sizeof path)
+        return -1;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    ssize_t size = fd < 0 ? -1 : read(fd, text, sizeof text - 1);
+    if (fd >= 0)
+        close(fd);
+    long value = strtol(text, &end, base);
+    return size > 0 && end > text && value >= 0 && value <= 0xFFFF ? (int)value : -1;
+}
+
+/* The one mouse of this kind. With two, nobody could say which is meant. */
+static int find_mouse(char *path, size_t size)
+{
+    DIR *folder = opendir(DEVICES);
+    int found = 0;
+    for (struct dirent *entry; folder && (entry = readdir(folder));)
+        if (number(entry->d_name, "idVendor", 16) == 0x04D9 && number(entry->d_name, "idProduct", 16) == 0xA31C) {
+            int bus = number(entry->d_name, "busnum", 10), device = number(entry->d_name, "devnum", 10);
+            if (bus > 0 && device > 0)
+                found++, snprintf(path, size, "/dev/bus/usb/%03d/%03d", bus, device);
+        }
+    if (folder)
+        closedir(folder);
+    return found == 1 ? 0 : found ? -ENOTUNIQ : -ENODEV;
+}
+
+static int six_digits(const char *text, uint8_t *bytes)
+{
+    return strlen(text) == 6 && strspn(text, "0123456789abcdef") == 6 && sscanf(text, "%2hhx%2hhx%2hhx", bytes, bytes + 1, bytes + 2) == 3;
+}
+
+static int read_both(int fd, uint8_t *now)
+{
+    int error = ask(fd, GET_COLOR, now);
+    return error ? error : ask(fd, GET_EFFECT, now + 3);
+}
+
+static int work(int fd, const uint8_t *wanted, int *result)
+{
+    uint8_t now[6];
+    int error = read_both(fd, now), needed = 0;
+    if (error)
+        return error;
+    if (wanted) {
+        const int color = memcmp(now, wanted, 3) != 0, effect = memcmp(now + 3, wanted + 3, 3) != 0;
+        needed = color + effect;
+        if (needed > left_at(time(NULL)))
+            *result = 3;
+        else if (needed) {
+            if (ledger.state == NEW || (ledger.state == SURE && memcmp(ledger.last, now, 6))) /* another program changed it */
+                memcpy(ledger.first, now, 6);
+            ledger.state = HALF; /* spend() saves it */
+            if ((color && (error = send_command(fd, SET_COLOR, wanted))) ||
+                (effect && (error = send_command(fd, SET_EFFECT, wanted + 3))) || (error = read_both(fd, now)))
+                return error;
+            if (memcmp(now, wanted, 6))
+                return -EBADMSG;
+            memcpy(ledger.last, now, 6), ledger.state = SURE;
+            if (!save())
+                return -EIO;
+            needed = 0;
+        }
+    }
+    const int64_t time_now = time(NULL);
+    const uint8_t *f = ledger.first;
+    printf("{\"color\": \"%02x%02x%02x\", \"effect\": \"%02x%02x%02x\", \"release\": \"%x.%02x\", \"left\": %d, \"wait\": %" PRId64, now[0],
+           now[1], now[2], now[3], now[4], now[5], KNOWN[13], KNOWN[12], left_at(time_now), wait_for(needed ? needed : 1, time_now));
+    if (ledger.state == HALF || (ledger.state == SURE && !memcmp(ledger.last, now, 6))) /* what it shows is ours */
+        printf(", \"first\": \"%02x%02x%02x %02x%02x%02x\"", f[0], f[1], f[2], f[3], f[4], f[5]);
+    puts("}");
+    return 0;
+}
+
+int main(int count, char **arguments)
+{
+    char path[64] = "";
+    uint8_t wanted[6];
+    const int set = count == 4 && !strcmp(arguments[1], "set");
+    int result = 0, error;
+    if (set ? !six_digits(arguments[2], wanted) || !six_digits(arguments[3], wanted + 3) || !effect_allowed(wanted[3], wanted[4], wanted[5])
+            : count != 2 || strcmp(arguments[1], "read")) {
+        fputs("use: mouse-light read, or mouse-light set RRGGBB EEPPPP\n", stderr);
+        return 2;
+    }
+    if ((error = find_mouse(path, sizeof path)))
+        result = 4;
+    else if (!(error = open_ledger())) {
+        int fd = open_mouse(path);
+        error = fd < 0 ? fd : work(fd, set ? wanted : NULL, &result);
+        if (fd >= 0)
+            close(fd);
+        result = error == -ENODEV ? 4 : result;
+    }
+    if (ledger_file >= 0)
+        close(ledger_file);
+    ledger_file = -1;
+    if (error)
+        fprintf(stderr, "mouse-light: %s\n", strerror(-error));
+    return error && !result ? 1 : result;
+}
