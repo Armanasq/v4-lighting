@@ -24,10 +24,11 @@ Item {
     Column {
         y: 50; x: 8; width: parent.width - 16
         Repeater {
-            model: root.layers
+            model: root.layers.length
             Item {
                 id: one
-                required property var modelData
+                required property int index
+                property var modelData: root.layers[index] || modelData
                 readonly property bool chosen: D.chosen.id === modelData.id
                 width: parent.width; height: 50
                 activeFocusOnTab: true

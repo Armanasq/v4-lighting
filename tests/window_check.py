@@ -31,7 +31,7 @@ keys
   effect    "Movement" keys and the effect One color with FF0000: exactly the four lights above are red in the bytes
   undo      one Undo per step takes that back
   press     with Water Drop, a click on H: the first lit frame is brightest at row 3 column 8
-  drag      a slider dragged over 20 places is one undo step
+  drag      three sliders (all lights, one device, one effect) follow over 20 places, and each is one undo step
   speed     the seconds of the wave at its lowest and highest: the color at H turns about as often as the slider says
   keyboard  without a mouse: Tab reaches the effects, Return puts one on, Escape goes back to all gear
 program
@@ -141,6 +141,17 @@ class Window:
         self.spin(.05)
         self.test.mouseClick(self.view, self.core.Qt.LeftButton, self.core.Qt.ShiftModifier if shift else self.core.Qt.NoModifier, point)
         self.spin(seconds)
+
+    def drag(self, places, modifier=None):
+        """Press at the first place, move over all of them and let go at the last."""
+        modifier = modifier or self.core.Qt.NoModifier
+        points = [self.core.QPoint(round(x), round(y)) for x, y in places]
+        self.test.mousePress(self.view, self.core.Qt.LeftButton, modifier, points[0])
+        for point in points:
+            self.test.mouseMove(self.view, point)
+            self.spin(.03)
+        self.test.mouseRelease(self.view, self.core.Qt.LeftButton, modifier, points[-1])
+        self.spin(.2)
 
     def key(self, name):
         self.test.keyClick(self.view, getattr(self.core.Qt, "Key_" + name))
@@ -275,18 +286,21 @@ def keys():
     w.shot("undone")
     check("undo", w.spin(3, lambda: lights.all("keyboard", ICE)), f"next would be {w.bridge.undoText!r}")
 
-    before = w.bridge.store.data["revision"]
-    r = w.rect("Brightness of all lights")
-    at = [w.core.QPoint(r.x() + round(r.width() * (.8 - .03 * i)), r.center().y()) for i in range(20)]
-    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, at[0])
-    for point in at:
-        w.test.mouseMove(w.view, point)
-        w.spin(.03)
-    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, at[-1])
-    w.spin(.2)
-    steps, low = w.bridge.store.data["revision"] - before, w.bridge.brightness
-    w.click(f"Undo: {w.bridge.undoText}")
-    check("drag", steps > 10 and low < 30 and w.bridge.brightness == 100, f"{steps} edits down to {low} %, after one undo {w.bridge.brightness} %")
+    def dragged(name, value):
+        """Drag a slider over 20 places: the edits that made, where it ended, and where one undo leaves it."""
+        before = w.bridge.store.data["revision"]
+        r = w.rect(name)
+        w.drag([(r.x() + r.width() * (.8 - .03 * i), r.center().y()) for i in range(20)])
+        steps, low = w.bridge.store.data["revision"] - before, value()
+        w.click(f"Undo: {w.bridge.undoText}")
+        return steps, low, value()
+    pad = "1532:0c02"
+    results = [dragged("Brightness of all lights", lambda: w.bridge.brightness)]
+    w.click("All gear")
+    results.append(dragged("Brightness of Goliathus Extended Chroma", lambda: w.bridge._entry(pad)["brightness"]))
+    w.click("Open BlackWidow V4", seconds=.6)
+    results.append(dragged("Strength", lambda: round(100 * w.bridge.chosen["opacity"])))
+    check("drag", all(steps > 10 and low < 30 and after == 100 for steps, low, after in results), f"edits, end, after one undo: {results}")
 
     w.click("Profile " + w.bridge.current)
     w.click("Water Drop", seconds=1.5)
