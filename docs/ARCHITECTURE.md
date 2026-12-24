@@ -39,6 +39,8 @@ tests/
   lamparray_check.py LampArray, against Microsoft's own example of such a device
   openrgb_check.py   getting, starting and stopping the real OpenRGB, where it can't reach any device
   families_check.py  every driver on native/hid_light.h, against simulated devices that families/ describes from the sources
+  network_lamps_check.py  WiZ and other lamps that get one color per second, simulated in a network of their own
+  strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
