@@ -95,18 +95,19 @@ Item {
             border.width: 1; border.color: "#3a3e47"
             gradient: Gradient { GradientStop { position: 0; color: "#1c1e23" } GradientStop { position: 1; color: "#141519" } }
         }
-        Repeater {   // light on the desk and the floor, below all devices
+        Repeater {   // light on the desk and the floor, below all devices, and all of it while nodes show their own
             model: K.things.length
             Loader {
                 id: spill
                 required property int index
                 property var thing: K.things[index] || thing
-                active: thing.on && !thing.onPad && root.seen(thing.id); x: root.px(thing.x); y: root.py(thing.y); rotation: thing.angle; opacity: root.editing ? G.strength : 1
+                active: thing.on && (!thing.onPad || L.on) && root.seen(thing.id); x: root.px(thing.x); y: root.py(thing.y); rotation: thing.angle; opacity: root.editing && !L.on ? G.strength : 1
                 sourceComponent: thing.line.length ? tape : flat
                 Component { id: tape; Item { StripView { thing: spill.thing; mm: root.s; body: false } } }
                 Component { id: flat; Item { DeviceView { anchors.centerIn: parent; number: spill.thing.number; wide: shape ? spill.thing.width / shape.width : 1; high: shape ? spill.thing.height / shape.height : 1; glow: .8; body: false; mm: root.s; thin: 0 } } }
             }
         }
+        DeskNet { page: root }
         Repeater {   // a number, as a new list would end a drag
             id: holds
             model: K.things.length
@@ -119,14 +120,15 @@ Item {
                 readonly property bool shown: thing.chosen || root.pointed === thing.id
                 x: root.px(thing.x) - width / 2; y: root.py(thing.y) - height / 2; z: thing.level
                 width: Math.max(thing.width * root.s, small ? 16 : 0); height: Math.max(thing.height * root.s, small ? 16 : 0); rotation: thing.angle
-                visible: root.seen(thing.id); opacity: root.editing ? G.strength : 1; activeFocusOnTab: root.layout
+                visible: root.seen(thing.id); opacity: root.editing && !L.on ? G.strength : 1; activeFocusOnTab: root.layout
                 onActiveFocusChanged: if (activeFocus) root.held = thing.id; else if (root.held === thing.id) root.held = ""
                 Accessible.role: Accessible.Button; Accessible.name: thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen
                 Accessible.onPressAction: K.select([thing.id], "only")
                 DeviceView {
-                    visible: !hold.strip; anchors.centerIn: parent; number: hold.thing.number; wide: shape && !hold.small ? hold.thing.width / shape.width : 1; high: shape && !hold.small ? hold.thing.height / shape.height : 1; glow: hold.thing.on && hold.thing.onPad ? .8 : 0; raised: true; fill: .14; thin: 3
+                    visible: !hold.strip; anchors.centerIn: parent; number: hold.thing.number; wide: shape && !hold.small ? hold.thing.width / shape.width : 1; high: shape && !hold.small ? hold.thing.height / shape.height : 1; glow: hold.thing.on && hold.thing.onPad && !L.on ? .8 : 0; raised: !L.on; clear: L.on ? 1 - G.strength : 0; fill: .14; thin: 3
                     mm: hold.small ? 16 / Math.max(hold.thing.width, hold.thing.height) : root.s
                 }
+                Rectangle { visible: L.on && !hold.strip; anchors.fill: parent; radius: 6; color: "transparent"; border.width: 1; border.color: "#70ffffff" }
                 Loader { active: hold.strip; x: hold.width / 2; y: hold.height / 2; sourceComponent: StripView { thing: hold.thing; mm: root.s } }
                 Rectangle {
                     visible: !hold.strip && (hold.shown || hold.activeFocus); anchors.fill: parent; anchors.margins: -4; radius: 10; color: "transparent"
@@ -265,9 +267,14 @@ Item {
             Txt { height: parent.height; size: 14; text: "Only " + G.alone.name + " is shown" }
             Btn { width: 30; height: 30; anchors.verticalCenter: parent.verticalCenter; flat: true; sign: "x"; iconSize: 16; hint: "Show everything again"; onClicked: G.isolate(G.alone.kind, G.alone.which) } }
     }
+    HoverHandler { enabled: L.on; onPointChanged: { const p = point.position, s = root.stage; if (hovered && p.x > s.x && p.x < s.x + s.width && p.y > s.y + 60 && p.y < root.foot) L.over(root.mx(p.x), root.my(p.y), Math.min(12 / root.s, G.mesh.apart * .5)); else L.over(0, 0, -1) } }
+    NetSays { x: root.stage.x; width: root.stage.width; height: root.foot; line: G.alone.kind && root.editing ? 164 : 120; at: n => Qt.point(root.px(n.x) - x, root.py(n.y)) }
+    Binding { target: L; property: "place"; value: root.Window.visibility === Window.Hidden || root.Window.visibility === Window.Minimized ? "" : "desk" }
+    Component.onDestruction: L.place = ""
     Row {
         x: root.stage.x + 8; y: 76; spacing: 8
         Segment { height: 36; pad: 12; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "preview", label: "Preview"}]; onPicked: n => G.setTab(n) }
+        Btn { sign: "net"; text: root.stage.width > 640 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: L.toggle() }
         Row {
             visible: root.tab === "regions"; spacing: 4; leftPadding: 8
             Repeater {

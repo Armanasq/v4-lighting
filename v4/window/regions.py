@@ -287,6 +287,11 @@ class Regions(QObject):
         across, down = (min(range(len(axis)), key=lambda i: abs(axis[i] - at)) for axis, at in ((self.mesh["xs"], x), (self.mesh["ys"], y)))
         return down * len(self.mesh["xs"]) + across
 
+    def near(self, x, y, reach):
+        """The nearest node if it is not more than `reach` away, or -1."""
+        node = self._node(x, y)
+        return node if math.dist(self.nodes[node][:2], (x, y)) <= reach else -1
+
     @Slot(float, float, bool)
     def pick(self, x, y, more):
         self.node = self._node(x, y)

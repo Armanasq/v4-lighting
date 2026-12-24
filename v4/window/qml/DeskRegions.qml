@@ -31,7 +31,7 @@ Item {
                 readonly property var mesh: G.mesh
                 readonly property real step: mesh.apart * page.s
                 readonly property bool main: G.tab === "mesh"
-                visible: (mesh.shown || main) && step >= 4; x: root.px(mesh.xs[0]) - 5; y: root.py(mesh.ys[0]) - 5
+                visible: (mesh.shown || main) && !L.shown && step >= 4; x: root.px(mesh.xs[0]) - 5; y: root.py(mesh.ys[0]) - 5
                 width: K.space.width * page.s + 10; height: K.space.depth * page.s + 10
                 onMeshChanged: requestPaint()
                 onStepChanged: requestPaint()
