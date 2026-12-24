@@ -33,6 +33,12 @@ places on the desk, never from the engine:
             with other rows and columns, shows in every pattern what the key at that place shows (at most 1 of 255 beside), also after
             it was dragged there from the other side of the desk, and the keyboard goes on as if nothing had moved. A strip around the desk is
             there too. Only "zones" is left out: its colors belong to numbered parts of a device
+  net       the nodes of the mesh shown live, which Arman asked for ("see what is happening on our own mesh and nodes while see on the devices"):
+            switching that on and off again in the middle leaves every byte of every real light as it is without, in all patterns, with
+            presses, sound and a layer that covers only some lights. A node exactly where a key is shows what that key shows (at most 1
+            of 255 beside, from 1.3 s after it is there, "zones", "map" and "heat" left out: they belong to keys). On the empty desk, where
+            no light is, a drop reaches a node after distance / speed (300 mm at 273.8 mm/s: 1.10 s, within 15 %). The player gives one
+            color for each node of regions.mesh(), in its order, and a layer for a region shows only on the nodes in it
   mirror    the mousepad set to "Together" has H's color in every frame
   own       set to "Own" with Ice Blue it is 006CB3. The keyboard goes on exactly as without it in Color Sync, Ember and
             Aurora; Traveling Wave starts from the middle of its devices, so there all keys shift by one same time (.02 s)
@@ -87,7 +93,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from v4.core import convert, desk, keys, layout, looks, room, scene, settings  # noqa: E402
+from v4.core import convert, desk, keys, layout, looks, regions, room, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.engine import native, player  # noqa: E402
 from v4.service import loop  # noqa: E402
@@ -609,7 +615,70 @@ def same():
     check("same", not wrong, f"{len(native.patterns()) - 3} patterns; wrong (apart at one place, changed by the move): {wrong}")
 
 
+def net():
+    keys, rim = scene.BLACKWIDOW_V4, scene.GOLIATHUS
+    here, below = scene.Place(-148, 95), scene.Place(100, -120)
+    known = [(led.row, led.column, points[0]) for led, points in scene.on_desk(keys, here)][::7]
+    spots = [point for _, _, point in known] + [(x, y) for y in range(-300, 301, 100) for x in range(-600, 601, 100)]
+    nodes = scene.net(spots)
+    cover = {"pattern": "gradient", "id": 7, "opacity": .5, "lights": [{"device": keys.id, "cells": [[2, c] for c in range(23)]}]}
+
+    def play(layers, on, off=1000):
+        engine, frames = native.Engine([keys, rim], {keys.id: here, rim.id: below}, (-600, -300, 600, 300)), []
+        look = {"tempo": 1., "layers": layers}
+        for i in range(130):
+            now = 1 + i / 30
+            if i in (on, off):
+                engine.arrange([keys, rim] + [nodes] * (i == on), {keys.id: here, rim.id: below}, (-600, -300, 600, 300))
+            if i % 20 == 5:
+                engine.touch(-148 + 3 * i, 95 - i / 2, now)
+            engine.bands([.5 + .5 * math.sin(i / 7 + b / 5) for b in range(110)])
+            frames.append(engine.render(look, now))
+        return frames
+    changed, apart = {}, {}
+    for name in native.patterns():
+        one = {"pattern": name, "id": 3, **({"seconds": 2} if "seconds" in native.patterns()[name].parameters else {})}
+        alone, seen = play([one, cover], -1), play([one, cover], 40, 90)
+        far = max(abs(a - b) for first, second in zip(alone, seen) for id in (keys.id, rim.id) for a, b in zip(first[id], second[id]))
+        if far:
+            changed[name] = far
+        if name not in ("zones", "map", "heat"):
+            far = 0
+            for frame in play([one], 40)[80:]:
+                for i, (row, column, _) in enumerate(known):
+                    at = 3 * (row * keys.columns + column)
+                    far = max(far, *(abs(a - b) for a, b in zip(frame[scene.NET][3 * i:3 * i + 3], frame[keys.id][at:at + 3])))
+            if far > 1:
+                apart[name] = far
+    # A drop on the empty desk
+    engine = native.Engine([keys, scene.net([(200, -200), (500, -200)])], {keys.id: scene.Place(-300, 150)}, (-600, -300, 600, 300))
+    look, bright = {"tempo": 1., "layers": [{"pattern": "drop", "scale": 600, "seconds": 600 / 273.8, "colors": [0xFFFFFF], "background": 0}]}, []
+    engine.render(look, 0.)
+    engine.touch(200, -200, 0.)
+    for i in range(1, 260):
+        bright.append((max(engine.render(look, i / 100)[scene.NET][3:]), i / 100))
+    top = max(bright)[0]
+    middle = [t for v, t in bright if v >= .9 * top]
+    after = sum(middle) / len(middle)
+    # The player
+    data = looks.clean(convert.convert(settings.clean({"sync": {}})[0], "Traveling Wave")[0])[0]
+    data["regions"] = {"Left": {"on": "desk", "shape": "box", "x": -400., "y": 0., "width": 400., "depth": 600., "angle": 0., "shown": True, "color": 0xFFFFFF}}
+    looks.find(data, data["showing"]["look"])["layers"] = [{"pattern": "gradient", "colors": [0x0000FF]}, {"pattern": "gradient", "colors": [0xFF0000], "lights": [{"region": "Left"}]}]
+    play = player.Player()
+    play.listen = lambda wanted: None
+    play.arrange(data, [keys, rim], {}, net="desk")
+    got, want = play.frames(1.), regions.mesh(data, {})[0]
+    colors = got.pop(scene.NET)
+    wrong = [n for i, n in enumerate(want) if colors[3 * i:3 * i + 3] != (b"\xff\0\0" if -600 <= n[0] <= -200 and abs(n[1]) <= 300 else b"\0\0\xff")]  # the box by hand
+    play.arrange(data, [keys, rim], {})
+    gone = scene.NET not in play.frames(1.1) and set(got) == {keys.id, rim.id}
+    play.close()
+    check("net", not changed and not apart and top >= 40 and abs(after / (300 / 273.8) - 1) < .15 and len(colors) == 3 * len(want) and not wrong and gone,
+          f"{len(native.patterns())} patterns; real lights changed: {changed}; node and key apart: {apart}; a drop reaches 300 mm after {after:.2f} s (1.10), "
+          f"{top} of 255; {len(want)} nodes, {len(colors) // 3} colors, wrong {wrong[:3]}, gone when off: {gone}")
+
+
 if __name__ == "__main__":
-    same(), notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
+    net(), same(), notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

@@ -437,8 +437,34 @@ def lifted(data, devices):
     room, found = now(data), {}
     if not room:
         return found
-    things = {t["id"]: t for t in room["things"]}
+    things, place = {t["id"]: t for t in room["things"]}, _unfolded(data, room)
     board = next((t for t in room["things"] if t["kind"] == "desk" and t["desk"] == data["desk"]["current"]), None)
+    for id, spot in spots(data, devices).items():
+        if not spot.flat:
+            stands = spot.owner
+            while things[stands].get("on"):
+                stands = things[stands]["on"]
+            near = bool(board) and stands == board["id"]
+            found[id] = tuple(tuple(place(point, near) for point in light) for light in spot.points)
+    return found
+
+
+def raised(data, points):
+    """[(x, y, z, across, along), ...] as lifted() has them, of any points measured from the middle of the room's floor. What is up to
+    500 mm above the desk counts as standing on it. Empty without a room."""
+    room, found = now(data), []
+    if not room:
+        return found
+    place, width, depth = _unfolded(data, room), *desk.size(data["desk"])
+    for point in points:
+        x, y, z, *_ = low = place(point, True)
+        over = desk_at(data) and abs(x) <= width / 2 and abs(y) <= depth / 2 and 0 <= z <= 500
+        found.append(low if over else place(point, False))
+    return found
+
+
+def _unfolded(data, room):
+    """The way from the room into the picture that lifted() describes: place(point, near)."""
     x0, y0, z0, angle = desk_at(data) or (0., 0., 0., 0.)
     quarter = round(angle / 90) * 90  # the desk looks at this wall, more or less
     middle, half = turned(-x0, -y0, -quarter), (room["width"] / 2, room["depth"] / 2)
@@ -458,14 +484,7 @@ def lifted(data, devices):
         x, y = turned(point[0] - x0, point[1] - y0, -angle)
         z = point[2] - z0
         return (x, y, z, x, y - max(z, 0.)) if near else (x, y, z, on_wall(*point[:2]), back - z)
-    for id, spot in spots(data, devices).items():
-        if not spot.flat:
-            stands = spot.owner
-            while things[stands].get("on"):
-                stands = things[stands]["on"]
-            near = bool(board) and stands == board["id"]
-            found[id] = tuple(tuple(place(point, near) for point in light) for light in spot.points)
-    return found
+    return place
 
 
 @dataclass(frozen=True)

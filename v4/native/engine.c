@@ -1565,7 +1565,8 @@ static struct v4e_point hold(const double *desk, struct v4e_point p)  /* the nea
 
 static void set_layout(struct v4e *e, const struct v4e_layout *l)
 {
-    int same = l->led_count == e->led_count, lights[V4E_DEVICES] = {0};
+    int same = 1, kept = 0, lights[V4E_DEVICES] = {0};  /* kept: so many lights are the same as before, from the first on */
+    const int before = e->led_count;
     const double *desk = e->desk;
     double box[4] = {1e9, 1e9, -1e9, -1e9};
     e->all = e->room = empty_box();
@@ -1600,7 +1601,8 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
         struct led *k = &e->led[i];
         double x = 0, y = 0, off = 0;
         struct v4e_place mean = {0};
-        same &= k->device == from->device && k->row == from->row && k->column == from->column;
+        same &= i < before && k->device == from->device && k->row == from->row && k->column == from->column && (k->zone == V4E_NODE) == (from->zone == V4E_NODE);
+        kept += same;
         k->device = from->device;
         k->row = from->row;
         k->column = from->column;
@@ -1617,7 +1619,8 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
             y += p.y;
             const struct v4e_place at = e->place[k->first + j];
             const struct v4e_point edge = hold(desk, (struct v4e_point){at.x, at.y});
-            e->reach = fmax(e->reach, apart(at, (struct v4e_place){edge.x, edge.y, 0}));
+            if (k->zone != V4E_NODE)
+                e->reach = fmax(e->reach, apart(at, (struct v4e_place){edge.x, edge.y, 0}));
             mean = (struct v4e_place){mean.x + at.x, mean.y + at.y, mean.z + at.z};
         }
         mean = (struct v4e_place){mean.x / k->points, mean.y / k->points, mean.z / k->points};
@@ -1636,6 +1639,8 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
             e->moved[k->device] = fmax(e->now, 1e-9);
         k->x = x;
         k->y = y;
+        if (k->zone == V4E_NODE)
+            continue;
         grow(&e->room, k->x, k->y);
         if (off < 1) {
             grow(&e->all, k->x, k->y);
@@ -1655,6 +1660,8 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
         }
     }
     for (int i = 0; i < l->led_count && !near; i++) {
+        if (e->led[i].zone == V4E_NODE)
+            continue;
         const struct v4e_point q = hold(desk, (struct v4e_point){e->led[i].x * KEY, e->led[i].y * KEY});
         grow(&e->all, q.x / KEY, q.y / KEY);
     }
@@ -1663,14 +1670,21 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     for (int i = 0; i < l->device_count; i++)
         finish(&e->own[i]);
     e->layout_total++;
-    if (!same) {  /* other LEDs: nothing remembered per LED means anything now */
-        e->fade = 0;
+    if (kept < before || kept < e->led_count) {  /* other LEDs from here on: nothing remembered for those means anything now */
+        const int warm = e->hots;
         e->hots = 0;
-        memset(e->shown, 0, sizeof e->shown);
-        memset(e->watch, 0, sizeof e->watch);
-        memset(e->calm, 0, sizeof e->calm);
-        memset(e->overlay, 0xFF, sizeof e->overlay);
-        for (int i = 0; i < e->led_count; i++) {
+        for (int i = 0; i < warm; i++)
+            if (e->hot[i] < kept)
+                e->hot[e->hots++] = e->hot[i];
+        if (!kept)
+            e->fade = 0;
+        memset(e->shown + kept, 0, sizeof e->shown - (size_t)kept * sizeof *e->shown);
+        memset(e->from + kept, 0, sizeof e->from - (size_t)kept * sizeof *e->from);
+        memset(e->watch + kept, 0, sizeof e->watch - (size_t)kept * sizeof *e->watch);
+        memset(e->overlay + kept, 0xFF, sizeof e->overlay - (size_t)kept * sizeof *e->overlay);
+        for (int d = kept ? e->led[kept - 1].device + 1 : 0; d < V4E_DEVICES; d++)
+            e->calm[d] = 0;
+        for (int i = kept; i < e->led_count; i++) {
             e->led[i].heat = 0;
             for (int j = 0; j < 2 * REVERSALS; j++)
                 e->watch[i].when[j / REVERSALS][j % REVERSALS] = e->watch[i].last[j / REVERSALS] = -1e9;
@@ -1780,7 +1794,7 @@ void v4e_touch(struct v4e *e, double x, double y, double z, double strength, dou
     double nearest = .75;  /* keys; farther than that from any light, it warms none */
     int under = -1;
     for (int i = 0; i < e->led_count; i++) {
-        const double d = e->led[i].points == 1 ? apart(e->led[i].at, at) : 1;
+        const double d = e->led[i].points == 1 && e->led[i].zone != V4E_NODE ? apart(e->led[i].at, at) : 1;
         if (d < nearest) {
             nearest = d;
             under = i;
@@ -1840,7 +1854,7 @@ int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t coun
     int changed = 0;
     for (int i = 0; i < e->led_count; i++) {
         int32_t c = !colors ? V4E_PATTERN : colors[i] >= 0 ? colors[i] & 0xFFFFFF : colors[i] == V4E_BELOW ? V4E_BELOW : V4E_PATTERN;
-        changed |= c != overlay[i];
+        changed |= c != overlay[i] && e->led[i].zone != V4E_NODE;
         overlay[i] = c;
     }
     if (changed)
@@ -2013,7 +2027,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         if (through && normal)
             e->background = below;
         e->followed = source >= 0 ? followed : e->background;
-        f.stage = own ? &e->own[k->device] : &e->all;
+        f.stage = own && k->zone != V4E_NODE ? &e->own[k->device] : &e->all;
         f.ox = f.stage->left + width_of(f.stage) * v[V4E_ORIGIN_X];
         f.oy = f.stage->top + height_of(f.stage) * v[V4E_ORIGIN_Y];
         if (vast)
@@ -2057,7 +2071,7 @@ static void arrive(struct v4e *e, int i)
     double nearest = .5;
     int there = -1;
     for (int j = 0; j < e->led_count; j++) {
-        const double d = e->led[j].device == k->device || e->moved[e->led[j].device] > 0 ? 1 : hypot(e->led[j].x - k->x, e->led[j].y - k->y);
+        const double d = e->led[j].device == k->device || e->led[j].zone == V4E_NODE || e->moved[e->led[j].device] > 0 ? 1 : hypot(e->led[j].x - k->x, e->led[j].y - k->y);
         if (d < nearest) {
             nearest = d;
             there = j;

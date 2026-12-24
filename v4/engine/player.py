@@ -28,13 +28,18 @@ class Player:
         self.touches = collections.deque(maxlen=8)  # the latest: ((x, y, z) in mm from the middle of the desk's top, when)
         self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
 
-    def arrange(self, data, devices, leads, app=""):
-        """Take over what to show, which devices there are, where they stand and how late each responds."""
+    def arrange(self, data, devices, leads, app="", net=""):
+        """Take over what to show, which devices there are, where they stand and how late each responds. `net`, "desk" or "room": frames()
+        has the color at each node of that mesh too, under scene.NET, if a device shares the look of the desk and the engine has room."""
         self.data, self.places, self.lifted = data, desk.places(data["desk"], devices, everything=True), room.lifted(data, devices)
         self.ones = {device.id: scene.one(device) for device, _ in self.places.values() if device.together}
         self.lifted.update({one.id: (tuple(point for light in self.lifted[name] for point in light),) for name, one in self.ones.items() if name in self.lifted})
         leads = {**leads, **{one.id: leads[name] for name, one in self.ones.items() if name in leads}}
-        self.regions = regions.lights(data, regions.standing(self.places, self.lifted))
+        where = regions.standing(self.places, self.lifted)
+        self.net = self.nodes(data, net, sum(len(points) for lights in where.values() for _, _, points in lights))
+        if self.net and self.net[0]:
+            where[scene.NET] = [(0, i, [point]) for i, point in enumerate(self.net[2])]
+        self.regions = regions.lights(data, where)
         self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
         self.shown = looks.shown(data, list(self.places), app, self.main.id)
         self.off = all(look is None for look, _, _ in self.shown.values())
@@ -53,6 +58,9 @@ class Player:
             where = [self.seen(name) for name in names] + [one for one, _ in ones.values()], \
                 {**{name: self.places[name][1] for name in names}, **{name: place for name, (_, place) in ones.items()}}, area, leads, None, None, self.lifted, \
                 {name: scene.on_desk(*self.places[name])[0][1] for name in names if self.covered(name)}
+            if key == "desk" and self.net and self.net[0]:  # last, so all others keep their numbers
+                mesh, lifted, _ = self.net
+                where = [*where[0], mesh], {**where[1], mesh.id: scene.Place()}, *where[2:6], {**where[6], **({mesh.id: lifted} if lifted else {})}, where[7]
             if key not in self.engines:
                 self.engines[key] = native.Engine(*where)
             elif where != stage[key]:
@@ -64,6 +72,20 @@ class Player:
         self.drawn, self.meant = {}, {}
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
                      if layer.get("on", True) and layer["pattern"] in self.patterns})
+
+    @staticmethod
+    def nodes(data, on, used):
+        """(the mesh as a device or None if there are too many nodes, where its lights are as in room.lifted() or None, [(x, y, z), ...] from the
+        middle of the desk's top), or None if nobody asks. `used`: the points of all real lights, of which each may be there twice."""
+        found = [node[:3] for node in regions.mesh(data, {}, on)[0]] if on else []
+        if not found:
+            return None
+        if len(found) + 2 * used > native.POINTS:
+            return None, None, found
+        if on == "desk":
+            return scene.net([node[:2] for node in found]), None, found
+        lifted = room.raised(data, found)
+        return scene.net([point[:2] for point in lifted]), [(point,) for point in lifted], [point[:3] for point in lifted]
 
     def lasting(self, name):
         """(one color, what `meant` would hold) of a device by the user's own choice alone, for a light that every change wears
