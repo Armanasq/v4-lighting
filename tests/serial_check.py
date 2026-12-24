@@ -20,12 +20,19 @@ Pass criteria, written before the first run:
  stuck     a port that takes no more data: an error after its time and half a second
  busy      a second program, and one that has the port already: "another program uses it", in both directions
  private   the name of the port is in no message, no log, no id and no error, also with everything logged
+ swapped   (added after a review) a strip on a bridge without a serial number of its own (none, 0001, 123456, 00000000) is lit where it was
+           chosen. Afterwards another device of the same model in its place, one in another place, and one beside it that took
+           over its name in by-id: none of these is opened, none gets a byte, and the user is asked. The name in by-id alone is never
+           enough for such a bridge. A strip with a serial number is found again in another place, without a question
+ greets    (added after a review) with "greets", a board that never says that it is a strip gets no byte in 4 s, and the window says why; one that
+           does say so gets its frames. Refused for Skydimo, which says nothing. A greeting before 5000 other bytes is not missed
 """
 import fcntl
 import io
 import logging
 import os
 import pty
+import shutil
 import sys
 import tempfile
 import termios
@@ -43,7 +50,10 @@ from v4.devices.backends import serial  # noqa: E402
 SECRET = "usb-Maker_Strip_SERIALNUMBER123-if00"
 results, log = [], io.StringIO()
 logging.basicConfig(stream=log, level=logging.DEBUG)
-serial.PORTS = Path(tempfile.mkdtemp(prefix="v4-serial-"))
+FOLDER = Path(tempfile.mkdtemp(prefix="v4-serial-"))
+serial.PORTS, serial.PLACES, serial.TTYS = FOLDER / "by-id", FOLDER / "by-path", FOLDER / "tty"
+for made in (serial.PORTS, serial.PLACES, serial.TTYS):
+    made.mkdir()
 
 
 def check(name, ok, detail=""):
@@ -51,17 +61,32 @@ def check(name, ok, detail=""):
     print(f"{'PASS' if ok else 'FAIL'}  {name:<9} {detail}", flush=True)
 
 
+def usb(tty, number, place, plugs=iter(range(2, 1000))):
+    """What Linux tells about a serial port in USB socket `place`: a new devnum each time that something is plugged in."""
+    device = FOLDER / "sys" / place
+    shutil.rmtree(device, ignore_errors=True)
+    (device / f"{place}:1.0" / tty).mkdir(parents=True)
+    for file, text in {"idVendor": "1a86", "idProduct": "7523", "busnum": "1", "devnum": next(plugs), "serial": number}.items():
+        if text is not None:
+            (device / file).write_text(f"{text}\n")
+    (serial.TTYS / tty).mkdir(exist_ok=True)
+    (serial.TTYS / tty / "device").unlink(missing_ok=True)
+    (serial.TTYS / tty / "device").symlink_to(device / f"{place}:1.0" / tty)
+
+
 class Board(threading.Thread):
     """A strip on the other end of a pseudo terminal. It is reset when it is made, as by the opening of the port."""
-    def __init__(self, strip, boots=False, reads=True):
+    def __init__(self, strip, boots=False, reads=True, number="SERIALNUMBER123", place="1-2", name=SECRET):
         super().__init__(daemon=True)
         self.strip, self.reads, self.first, self.raw, self.sent = strip, reads, None, bytearray(), 0
         self.master, self.slave = pty.openpty()
         tty.setraw(self.slave)
         os.set_blocking(self.master, False)
-        self.port = serial.PORTS / SECRET
-        self.port.unlink(missing_ok=True)
-        self.port.symlink_to(os.ttyname(self.slave))
+        self.port, self.place = serial.PORTS / name, serial.PLACES / f"pci-0000:00:14.0-usb-0:{place[2:]}:1.0-port0"
+        usb(Path(os.ttyname(self.slave)).name, number, place)
+        for link in (self.port, self.place):
+            link.unlink(missing_ok=True)
+            link.symlink_to(os.ttyname(self.slave))
         self.plugged, self.born = True, time.monotonic()
         if boots:
             strip.restart(self.born)
@@ -97,7 +122,9 @@ class Board(threading.Thread):
         self.join()
         for end in (self.master, self.slave):
             os.close(end)
-        self.port.unlink()
+        for link in (self.port, self.place):
+            if link.is_symlink() and not link.exists():  # another device may have the name by now
+                link.unlink()
 
 
 def options(protocol="adalight", count=2, speed=2000000, **more):
@@ -282,8 +309,101 @@ os.close(other)
 check("busy", all(isinstance(e, base.NotReady) and "another program" in str(e) for e in (twice, locked)) and (isinstance(theirs, OSError) or os.geteuid() == 0), f"{twice} | {locked} | {theirs}")
 board.unplug()
 
+# swapped
+NAMELESS = "usb-1a86_USB_Serial-if00-port0"
+
+
+def openings(job):
+    """What the job says, and which ports it opened."""
+    seen, real = [], os.open
+    os.open = lambda path, *more, **named: (seen.append(str(path)), real(path, *more, **named))[1]
+    try:
+        return problem(job), [path for path in seen if "/pts/" in path or "/by-" in path]
+    finally:
+        os.open = real
+
+
+def let_go(lights, board):
+    for light in lights if isinstance(lights, list) else ():
+        light.release()
+        fcntl.ioctl(board.slave, termios.TIOCNXCL)  # see "busy"
+
+
+problems = []
+for number in (None, "0001", "123456", "00000000"):
+    board = Board(strips.Adalight(2), number=number, name=NAMELESS)
+    chosen, = serial.ports()
+    by_name = openings(lambda: find(port=str(board.port)))
+    let_go(by_name[0], board)
+    light, = find(port=chosen)
+    lit, id = draw_until(light, flat(rgb), lambda: board.strip.frames, 2), light.device.id
+    let_go([light], board)
+    # A second one beside it: udev lets the newer one have the name
+    beside = Board(strips.Adalight(2), number=number, name=NAMELESS, place="1-3")
+    light, = find(port=chosen)
+    frames = len(board.strip.frames)
+    still = draw_until(light, flat(rgb), lambda: len(board.strip.frames) > frames + 1, 2) and light.device.id == id
+    let_go([light], board)
+    board.unplug()
+    asked = {"beside": (beside, *openings(lambda: find(port=chosen)))}
+    let_go(asked["beside"][1], beside)
+    beside.unplug()
+    for case, place in ("same place", "1-2"), ("other place", "1-4"):
+        other = Board(strips.Adalight(2), number=number, name=NAMELESS, place=place)
+        asked[case] = other, *openings(lambda: find(port=chosen))
+        let_go(asked[case][1], other)
+        if case == "same place":
+            anew, = find(port=next(iter(serial.ports())))
+            still = still and anew.device.id == id  # so its place on the desk is kept
+            let_go([anew], other)
+        time.sleep(.02)
+        other.unplug()
+    if not isinstance(by_name[0], base.NotReady) or by_name[1] or not lit or not still:
+        problems.append((number, str(by_name), lit, still))
+    problems += [(number, case, str(said), ports, len(other.raw)) for case, (other, said, ports) in asked.items()
+                 if ports or other.raw or not isinstance(said, base.NotReady) or "again" not in str(said)]
+board = Board(strips.Adalight(2))
+chosen, = serial.ports()
+board.unplug()
+quiet = problem(lambda: find(port=chosen))
+board = Board(strips.Adalight(2), place="1-4")
+moved = problem(lambda: find(port=chosen))
+let_go(moved, board)
+board.unplug()
+check("swapped", not problems and quiet == [] and isinstance(moved, list) and len(moved) == 1, f"{problems or asked['same place'][1]}")
+
+# greets
+serial.START = 3
+board = Board(strips.Adalight(2))
+board.strip.greeting = b""
+light, = find(greets=True)
+draw_until(light, flat(rgb), lambda: board.raw, 4)
+why = light.state
+light.release()
+time.sleep(.02)
+kept = len(board.raw)
+board.unplug()
+board = Board(strips.Adalight(2), boots=True)
+light, = find(greets=True)
+spoke = draw_until(light, flat(rgb), lambda: board.strip.frames, 3)
+light.release()
+board.unplug()
+board = Board(strips.Awa(2))
+board.strip.greeting = b""
+light, = find(protocol="awa", greets=True)
+os.write(board.master, b"Awa driver 10.\r\n" + b"x" * 4000)
+os.write(board.master, b"x" * 1000) if light.ready() is not None else None
+early = draw_until(light, flat(rgb), lambda: board.strip.frames, 1)
+light.release()
+none = problem(lambda: find(protocol="skydimo", greets=True))
+let_go(none, board)
+board.unplug()
+check("greets", not kept and spoke and early and why not in ("Lit", "Starting") and isinstance(none, base.NotReady), f"{kept} bytes, {why!r}, {spoke}, {early}, {none}")
+serial.START = .2
+
 # private: also a port that can't be opened, with everything that the hub logs
 (serial.PORTS / SECRET).write_text("not a port")
+usb(SECRET, "SERIALNUMBER123", "1-2")
 strange = problem(find)
 (serial.PORTS / SECRET).chmod(0)
 closed = problem(find)
@@ -296,7 +416,7 @@ h.close()
 said = log.getvalue() + told + "".join(map(str, (*answers, *silent, twice, locked, strange, closed, direct, error, *gone, *ids))) + next(iter(listed))
 check("private", "SERIALNUMBER" not in said and str(serial.PORTS / "x")[:-1] + "usb" not in said and "Found Desk strip" in said and isinstance(strange, base.NotReady)
       and isinstance(closed, base.NotReady) and isinstance(direct, OSError) and len(ids) == 8 and "group" in str(closed), f"{len(log.getvalue().splitlines())} log lines; {strange} | {closed}")
-serial.PORTS.rmdir()
+shutil.rmtree(FOLDER)
 
 print("Serial check:", "PASS" if all(results) else "FAIL")
 sys.exit(not all(results))
