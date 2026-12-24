@@ -13,6 +13,7 @@ one), g15::power_on_backlight_val (is the stored one), and asus::kbd_backlight, 
 Sources: github.com/torvalds/linux a79543c1, drivers/hid/hid-playstation.c and hid-lg-g15.c, drivers/leds/led-class-multicolor.c.
 """
 import os
+import re
 
 from ...system import setup
 from .. import base, shapes, untried
@@ -36,7 +37,10 @@ def write(file, text):
 class KernelLight(Light):
     def __init__(self, id, files):
         self.files, self.last = files, None
-        self.before = [file.read_text().strip() for file in files]
+        self.name, self.before = f"kernel {files[0]}", [file.read_text().strip() for file in files]
+        old = base.recall(self.name)
+        if isinstance(old, list) and len(old) == len(files) and all(isinstance(text, str) and re.fullmatch(r"\d+( \d+ \d+)?", text) for text in old):
+            self.before = old  # what it shows now is ours, from a run that was killed
         folder = files[0].parent
         if len(files) == 1:
             self.order = ["red green blue".split().index(color) for color in (folder / "multi_index").read_text().split()]
@@ -53,6 +57,8 @@ class KernelLight(Light):
             texts = [" ".join(str(round(frame[part] * limit / 255)) for part, limit in zip(self.order, self.limits))]
         else:
             texts = [str(part) for part in frame]
+        if not self.last:
+            base.remember(self.name, self.before)
         self.show(texts)
 
     def show(self, texts):
@@ -68,6 +74,7 @@ class KernelLight(Light):
         if self.last:
             self.last = None
             self.show(self.before)
+            base.forget(self.name)
 
 
 def find(known, options):

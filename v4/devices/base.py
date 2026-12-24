@@ -13,9 +13,13 @@ NotReady if the user has to do something first, and returns [] if there is simpl
 hub.py runs each Light on a thread of its own and always hands it the newest frame. So a Light may
 block, may be slow, and need not know about any other.
 """
+import contextlib
+import hashlib
 import itertools
+import json
 from abc import ABC, abstractmethod
 
+from ..core import ipc
 from ..core.scene import Device
 
 # How sure a backend is that its lights do what it says. The window shows these words. A check against a stand-in of our own proves nothing here.
@@ -39,6 +43,31 @@ def number(ids, there):
     for model, which in there:
         if (model, which) not in ids:
             ids[model, which] = next(id for id in itertools.chain([model], (f"{model}#{n}" for n in itertools.count(2))) if id not in ids.values())
+
+
+# What a light showed before our first color, for one that can't go back by itself. It is on disk until the light has it back, so that
+# the next start after a crash gives that back and not our own last color. It is gone when the computer starts again.
+
+def _kept(name):
+    return ipc.RUNTIME / f"before-{hashlib.sha256(name.encode()).hexdigest()[:16]}"
+
+
+def remember(name, before):
+    with contextlib.suppress(OSError):  # then only a crash would keep it from coming back
+        ipc.leave(_kept(name).name, json.dumps(before))
+
+
+def recall(name):
+    """That, if it did not come back yet, or None."""
+    try:
+        return json.loads(_kept(name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def forget(name):
+    with contextlib.suppress(OSError):
+        _kept(name).unlink()
 
 
 class Light(ABC):
