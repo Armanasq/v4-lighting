@@ -8,6 +8,10 @@ Over and over, always a single region that moves on by one region a step:
 and then for 10 s the first ten regions red and the last ten blue. The question for each color: does it leave out regions?
 
     python3 tests/hardware/strip_steps.py soft [minutes]
+    python3 tests/hardware/strip_steps.py three [minutes]
+Regions 6, 30 and 50 (from 1), white: they go on one after the other, 2 s apart, stay for 6 s, go off one after the other, and all is
+dark for 3 s. "told" as below, for each of these steps.
+
     python3 tests/hardware/strip_steps.py one [minutes]
 The smallest unit that the controller can light, alone and white in the middle of the strip for 20 s; then for 12 s the first unit blue,
 the last one green and any unit after it red. "told": the controller itself tells the same table. How long the unit is, only its user sees.
@@ -65,17 +69,23 @@ def table(count, colors):  # {region from 0: color}
     return runs([colors.get(n, (0, 0, 0)) for n in range(count)])
 
 
-def main(minutes, smooth=False, one=False):
+def three(count):
+    """[(name, table, seconds)]"""
+    steps = [((6,), 2), ((6, 30), 2), ((6, 30, 50), 6), ((30, 50), 2), ((50,), 2), ((), 3)]
+    return [(" ".join(map(str, on)) or "none", table(count, {n - 1: (255, 255, 255) for n in on}), seconds) for on, seconds in steps]
+
+
+def main(minutes, smooth=False, one=False, some=False):
     entry = next(e for e in store.lights() if e["family"] == "banlanx")
     count = round(entry["length"] / entry["spacing"])
     strip = banlanx.Controller(entry["address"])
     before = strip.state()
     try:
-        end, smooth = time.monotonic() + 60 * minutes, smooth and not one
+        end, one = time.monotonic() + 60 * minutes, one or some
         while one and time.monotonic() < end:
             strip.send(POWER, 1)
             strip.send(BRIGHTNESS, 0, 255)
-            for name, picture, seconds in zip(("one unit", "both ends"), smallest(count), (20, 12)):
+            for name, picture, seconds in three(count) if some else zip(("one unit", "both ends"), smallest(count), (20, 12)):
                 print("PASS" if hold(strip, picture, seconds) else "FAIL", " told  ", name, flush=True)
         if one:
             return
@@ -159,5 +169,5 @@ def main(minutes, smooth=False, one=False):
 
 
 if __name__ == "__main__":
-    words = [word for word in sys.argv[1:] if word not in ("soft", "one")]
-    main(float(words[0]) if words else 5, "soft" in sys.argv, "one" in sys.argv)
+    words = [word for word in sys.argv[1:] if word not in ("soft", "one", "three")]
+    main(float(words[0]) if words else 5, "soft" in sys.argv, "one" in sys.argv, "three" in sys.argv)
