@@ -428,12 +428,14 @@ packages() {  # job -> package names here
         "pacman tk") echo python tk ;;
         "dnf tk") echo python3-tkinter ;;
         *" tk") echo python3-tk ;;
-        "pacman qt") echo pyside6 ;;
+        "pacman qt") echo pyside6 qt6-svg qt6-quick3d ;;
         "apt-get qt")
-            # Debian 13, Ubuntu 24.10 and later have PySide6. For the others the app gets its own copy, without
-            # root (qt.py), and this only installs the libraries that the copy takes from the system.
-            if apt-cache show python3-pyside6.qtwidgets >/dev/null 2>&1; then
-                for part in core gui widgets svg svgwidgets opengl openglwidgets network; do echo "python3-pyside6.qt$part"; done
+            # Ubuntu 25.10 and later have a PySide6 that is new enough, see OLDEST in qt.py. Debian 13 has 6.8. For the others the app
+            # gets its own copy, without root (qt.py), and this only installs the libraries that the copy takes from the system.
+            version=$(apt-cache show --no-all-versions python3-pyside6.qtquick 2>/dev/null | sed -n 's/^Version: //p')
+            if [ -n "$version" ] && dpkg --compare-versions "$version" ge 6.9; then
+                for part in core gui widgets svg svgwidgets opengl openglwidgets network quick quick3d; do echo "python3-pyside6.qt$part"; done
+                for part in quick quick-controls quick-dialogs quick-effects quick-shapes quick-templates quick3d; do echo "qml6-module-qt$part"; done
             else
                 echo ca-certificates libegl1 libgl1 libx11-xcb1 libdbus-1-3 libfontconfig1 libfreetype6 libglib2.0-0 \
                     libwayland-client0 libwayland-cursor0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \

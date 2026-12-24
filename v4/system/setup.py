@@ -466,7 +466,7 @@ def run(jobs, report=lambda percent: None):
         except SetupError as error:
             return False, str(error)
     if left == ["qt"]:
-        return False, f"Qt is installed, but does not start: {qt.problem()}"
+        return False, f"Qt is installed, but can't be used: {qt.problem()}"
     return False, "Setup finished, but this is still missing: " + ", ".join(left)
 
 
