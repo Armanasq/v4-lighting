@@ -9,7 +9,8 @@ Node {
     property alias things: things
     component Skin: CustomMaterial {
         property TextureInput glowing: TextureInput { texture: Texture { textureData: R.glowing; minFilter: Texture.Nearest; magFilter: Texture.Nearest; mipFilter: Texture.None } }
-        property real mesh: 100                    // mm between the lines
+        property vector3d mesh: Qt.vector3d(100, 100, 100)   // mm between the lines, in the scene
+        property vector3d origin: Qt.vector3d(0, 0, 0)       // and where one is
         property real rim: 1                       // how much of the edges is seen, and of the lines
         property real faint: .5
         property vector3d ground: Qt.vector3d(.105, .115, .14)
@@ -20,7 +21,9 @@ Node {
         shadingMode: CustomMaterial.Unshaded
         vertexShader: "../shaders/room.vert"; fragmentShader: "../shaders/room_skin.frag"
     }
-    Skin { id: walls; mesh: 500; rim: 0; faint: .3; ground: Qt.vector3d(.045, .05, .062) }
+    readonly property bool net: V.tab === "mesh" || V.tab === "regions"
+    readonly property var apart: net ? V.mesh.steps : [500, 500, 500]
+    Skin { id: walls; mesh: Qt.vector3d(root.apart[0], root.apart[2], root.apart[1]); origin: root.net ? Qt.vector3d(V.mesh.xs[0], 0, V.mesh.ys[0]) : Qt.vector3d(0, 0, 0); rim: 0; faint: .3; ground: Qt.vector3d(.045, .05, .062) }
     Skin { id: things }
     Repeater3D {   // the front in the air
         model: 4
@@ -65,5 +68,5 @@ Node {
             vertexShader: "../shaders/wires.vert"; fragmentShader: "../shaders/edges.frag"
         }
     }
-    Dots { visible: root.live; depthBias: -20000; geometry: V.cloud; light: L.colors }
+    Dots { visible: root.live || root.net && (V.mesh.shown || V.tab === "mesh"); depthBias: -20000; geometry: V.cloud; light: L.colors }
 }

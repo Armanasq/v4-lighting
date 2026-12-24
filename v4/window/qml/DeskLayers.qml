@@ -2,6 +2,7 @@ import QtQuick
 // The effects of the profile that shows now, the top one first, and in which region each one shows.
 Item {
     id: root
+    property var regions: G          // or V, those of the room
     readonly property var layers: S.layers
     readonly property real step: 42
     readonly property real wanted: 54 + Math.max(1, Math.min(4, layers.length)) * step + 6
@@ -22,7 +23,7 @@ Item {
                 id: one
                 required property int index
                 property var entry: root.layers[index] || entry
-                readonly property bool chosen: G.one.name !== "" && entry.scope === G.one.name
+                readonly property bool chosen: root.regions.one.name !== "" && entry.scope === root.regions.one.name
                 y: index * root.step; width: scroll.width - 6; height: root.step - 5; radius: 8; opacity: drag.row === index ? .5 : 1
                 color: chosen ? "#2cffdf9e" : over.hovered ? "#1effffff" : "#0fffffff"; border.width: activeFocus ? 2 : chosen ? 1 : 0; border.color: activeFocus ? T.lamp : "#8cffdf9e"
                 activeFocusOnTab: true
@@ -44,7 +45,7 @@ Item {
         Reorder {
             id: drag
             width: scroll.width; height: root.layers.length * root.step; count: root.layers.length; step: root.step
-            onPicked: row => { const layer = root.layers[row]; G.choose(layer.limited ? layer.scope : "") }
+            onPicked: row => { const layer = root.layers[row]; root.regions.choose(layer.limited ? layer.scope : "") }
             onMoved: (row, to) => S.move(root.layers[row].id, to)
         }
         Repeater {   // over that, to be clicked
@@ -58,7 +59,7 @@ Item {
                 Row {
                     anchors.right: parent.right; anchors.rightMargin: 4; height: parent.height; spacing: 4
                     Txt { visible: root.wide; height: parent.height; rightPadding: 6; size: 14; color: T.muted; text: "Shows in" }
-                    Choice { width: root.wide ? 180 : 138; height: 32; anchors.verticalCenter: parent.verticalCenter; say: use.entry.label + " shows in"; value: use.entry.scope; options: [root.all].concat(G.list.map(r => r.name)); onPicked: n => S.limit(use.entry.id, n === root.all ? "" : n) }
+                    Choice { width: root.wide ? 180 : 138; height: 32; anchors.verticalCenter: parent.verticalCenter; say: use.entry.label + " shows in"; value: use.entry.scope; options: [root.all].concat(root.regions.names); onPicked: n => S.limit(use.entry.id, n === root.all ? "" : n) }
                     Btn { width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter; flat: true; iconSize: 16; sign: "sliders-horizontal"; hint: "Settings of " + use.entry.label; onClicked: { const id = use.entry.id; window.go("studio"); S.choose(id) } }
                     Btn { width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter; flat: true; iconSize: 16; sign: "trash-2"; hint: "Remove " + use.entry.label; onClicked: S.remove(use.entry.id) }
                 }

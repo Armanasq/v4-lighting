@@ -6,7 +6,7 @@ Item {
     readonly property var one: R.one
     readonly property bool some: !!one.id
     readonly property var texts: one.texts || {}
-    component Head: Txt { size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
+    component Head: Txt { size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom; Accessible.role: Accessible.Heading; Accessible.name: text }
     component Number_: Field { property string key; width: parent.width; labelWidth: 112; value: root.texts[key] || ""; unit: K.unit; onEntered: t => R.setNumber(key, t) }
     Scroll {
         id: area

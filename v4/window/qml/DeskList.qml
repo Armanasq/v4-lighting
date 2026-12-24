@@ -4,7 +4,7 @@ Item {
     id: root
     property Item picture            // gets the keys that a device in the list has no use for, such as the arrows
     function icon(t) { return {keyboard: "keyboard", laptop: "keyboard", mouse: "mouse", mousepad: "rectangle-horizontal", strip: "minus"}[t.kind] || "lightbulb" }
-    property var keys                // what the picture does with a key, for the row of a region
+    property var keys                // see Zones
     component Part: Item {            // a line of the scene that is no device
         id: part
         property string text
@@ -16,7 +16,7 @@ Item {
         property string hint
         signal picked()
         signal looked()
-        width: all.width; height: more ? 46 : 34; activeFocusOnTab: true
+        width: parent.width; height: more ? 46 : 34; activeFocusOnTab: true
         Accessible.role: Accessible.ListItem; Accessible.name: "In the scene: " + text; Accessible.description: [more, hint].filter(t => t).join(". "); Accessible.focusable: true; Accessible.onPressAction: picked()
         Keys.onReturnPressed: picked()
         Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 8; color: lies.hovered ? "#14ffffff" : "transparent"; border.width: part.activeFocus ? 2 : 0; border.color: T.lamp }
@@ -37,9 +37,35 @@ Item {
         property string which
         property string what
         property bool offered
-        readonly property bool mine: G.alone.kind === kind && G.alone.which === which
-        visible: offered || mine && G.tab !== "layout" || activeFocus; anchors.right: parent.right; anchors.rightMargin: 38; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: !mine; checked: mine; iconSize: 16; sign: "scan"
-        hint: mine ? "Show everything again" : "Show only " + what; onClicked: { if (G.tab === "layout") G.setTab("regions"); G.isolate(kind, which) }
+        property var regions: G        // or V, those of the room
+        readonly property bool mine: regions.alone.kind === kind && regions.alone.which === which
+        visible: offered || mine && regions.tab !== "layout" || activeFocus; anchors.right: parent.right; anchors.rightMargin: 38; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: !mine; checked: mine; iconSize: 16; sign: "scan"
+        hint: mine ? "Show everything again" : "Show only " + what; onClicked: { if (regions.tab === "layout") regions.setTab("regions"); regions.isolate(kind, which) }
+    }
+    component Zones: Column {         // a row for each region
+        id: zones
+        property var regions: G
+        property var keys              // what the picture does with a key, while a row has the keyboard
+        width: parent.width; spacing: 4
+        Repeater {
+            model: zones.regions.list.length
+            Item {
+                id: zone
+                required property int index
+                property var one: zones.regions.list[index] || one
+                width: zones.width; height: 34; activeFocusOnTab: true
+                function choose() { zones.regions.setTab("regions"); zones.regions.choose(one.name) }
+                Keys.onPressed: e => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Space) { choose(); e.accepted = true } else if (one.chosen) e.accepted = zones.keys(e) }
+                Accessible.role: Accessible.ListItem; Accessible.name: "Region " + one.says; Accessible.focusable: true; Accessible.selected: one.chosen; Accessible.onPressAction: choose()
+                Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 8; color: zone.one.chosen ? "#26ffdf9e" : on.hovered ? "#14ffffff" : "transparent"; border.width: zone.activeFocus ? 2 : zone.one.chosen ? 1 : 0; border.color: zone.activeFocus ? T.lamp : "#8cffdf9e" }
+                HoverHandler { id: on; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: { zone.forceActiveFocus(); zone.choose() } }
+                Rectangle { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 3; color: Qt.alpha(zone.one.color, .45); border.width: 2; border.color: zone.one.color }
+                Txt { x: 41; height: parent.height; width: parent.width - 41 - 40; text: zone.one.name; strong: true; opacity: zone.one.eye ? 1 : .55 }
+                Solo { regions: zones.regions; kind: "region"; which: zone.one.name; what: zone.one.name; offered: on.hovered || zone.activeFocus }
+                Eye { what: zone.one.name; seen: zone.one.eye; onClicked: zones.regions.setShown(zone.one.name, !zone.one.eye) }
+            }
+        }
     }
     Txt { id: title; text: "Scene"; size: 25; strong: true; height: 34 }
     Btn { anchors.right: parent.right; anchors.rightMargin: 6; y: 0; width: 34; height: 34; sign: "plus"; hint: "Add a region"; onClicked: G.add() }
@@ -52,25 +78,7 @@ Item {
             Part { sign: "monitor"; text: "The desk, " + K.space.texts.width + " × " + K.space.texts.depth + " " + K.unit; hint: "Its size and the room"; onPicked: { G.setTab("layout"); K.select([], "only") } }
             Part { sign: "layout-grid"; text: "Mesh of " + G.mesh.text; more: G.mesh.says; eye: true; seen: G.mesh.shown; what: "the mesh"; hint: "To see and to snap to. Its spacing changes nothing about your effects"; onPicked: G.setTab("mesh"); onLooked: { G.toggle("mesh"); if (G.tab === "layout") G.setTab("regions") } }
             Txt { x: 8; text: "Regions (" + G.list.length + ")"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
-            Repeater {
-                model: G.list.length
-                Item {
-                    id: zone
-                    required property int index
-                    property var one: G.list[index] || one
-                    width: all.width; height: 34; activeFocusOnTab: true
-                    function choose() { G.setTab("regions"); G.choose(one.name) }
-                    Keys.onPressed: e => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Space) { choose(); e.accepted = true } else if (one.chosen) e.accepted = root.keys(e) }
-                    Accessible.role: Accessible.ListItem; Accessible.name: "Region " + one.says; Accessible.focusable: true; Accessible.selected: one.chosen; Accessible.onPressAction: choose()
-                    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 8; color: zone.one.chosen ? "#26ffdf9e" : on.hovered ? "#14ffffff" : "transparent"; border.width: zone.activeFocus ? 2 : zone.one.chosen ? 1 : 0; border.color: zone.activeFocus ? T.lamp : "#8cffdf9e" }
-                    HoverHandler { id: on; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { zone.forceActiveFocus(); zone.choose() } }
-                    Rectangle { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 3; color: Qt.alpha(zone.one.color, .45); border.width: 2; border.color: zone.one.color }
-                    Txt { x: 41; height: parent.height; width: parent.width - 41 - 40; text: zone.one.name; strong: true; opacity: zone.one.eye ? 1 : .55 }
-                    Solo { kind: "region"; which: zone.one.name; what: zone.one.name; offered: on.hovered || zone.activeFocus }
-                    Eye { what: zone.one.name; seen: zone.one.eye; onClicked: G.setShown(zone.one.name, !zone.one.eye) }
-                }
-            }
+            Zones { keys: root.keys }
             Txt { visible: !G.list.length; x: 8; width: parent.width - 12; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A region is a part of the desk with an effect of its own." }
             Item { width: parent.width; height: 28
                 Txt { x: 8; text: "Devices (" + K.things.length + ")"; size: 14; color: T.muted; height: 28 }

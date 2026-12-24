@@ -1,5 +1,5 @@
 """What the Desk page shows and can do with regions, under the name `G`: parts of the desk, in mm from its middle as in core/desk.py,
-that an effect can be limited to. All geometry is that of core/regions.py. While the mouse holds something only the picture
+that an effect can be limited to. Those of the room are in volumes.py. All geometry is that of core/regions.py. While the mouse holds something only the picture
 follows; letting go saves it, as one step to undo.
 """
 import math
@@ -23,7 +23,7 @@ NEW = "New region"
 
 class Regions(QObject):
     changed, hovered = Signal(), Signal()
-    on = "desk"                         # where they are measured from. The mesh of the room is in volumes.py
+    on, usual = "desk", {}              # where its regions are measured from, and what a new one is without being drawn
 
     def __init__(self, bridge, table):
         super().__init__(bridge)
@@ -66,6 +66,8 @@ class Regions(QObject):
         return self.made[what]
 
     list = Property("QVariantList", lambda self: self._kept("list", self._list), notify=changed)
+    names = Property("QVariantList", lambda self: [*self.data["regions"]], notify=changed)  # also of those that are measured from elsewhere
+    place = Property(str, lambda self: self.on, constant=True)
     one = Property("QVariantMap", lambda self: self._kept("one", self._one), notify=changed)
     mesh = Property("QVariantMap", lambda self: self._kept("mesh", self._mesh), notify=changed)
 
@@ -75,11 +77,13 @@ class Regions(QObject):
     def _lights(self, region):
         """[(device, how many of its lights lie in it, how many it has)], and the devices with one light that it touches and leaves out."""
         self.bridge.regions_lights()
-        where, ways = self.bridge.where, regions.outline(region)
+        where = self.bridge.where
         inside = {part["device"]: len(part["cells"]) for part in regions.lights({**self.data, "regions": {"": region}}, where)[""]}
-        out = [thing["id"] for thing in self.table.all if thing["id"] not in inside and len(where.get(thing["id"], ())) == 1 and (
-            any(self.table._hit(thing, x, y, 0) for x, y in ways) or any(regions.holds(region, *point) for *_, points in where[thing["id"]] for point in points))]
+        out = [thing["id"] for thing in self.table.all if thing["id"] not in inside and len(where.get(thing["id"], ())) == 1 and self._touched(region, thing, where[thing["id"]][0][2])]
         return [(id, n, len(where[id])) for id, n in inside.items()], out
+
+    def _touched(self, region, thing, points):
+        return any(self.table._hit(thing, x, y, 0) for x, y in regions.outline(region)) or any(regions.holds(region, *point) for point in points)
 
     def _list(self):
         found, shown = [], dict(self.all)
@@ -107,13 +111,17 @@ class Regions(QObject):
         handles, name = self._handles(), self.bridge.name
         total = sum(n for _, n, _ in inside)
         return {"name": self.name or NEW, "shape": region["shape"], "kind": SHAPES[region["shape"]], "color": hexed(region["color"]), "x": region["x"], "y": region["y"], "angle": region["angle"],
-                "depth": region["depth"], "handles": handles, "corner": self.grasp if self.grasp >= 0 and region["shape"] == "polygon" else -1, "corners": len(region.get("points", ())),
+                "depth": region["depth"], "handles": handles, "corner": self._corner(), "corners": len(region.get("points", ())),
                 "texts": {**{key: self._text(region[key]) for key in ("x", "y", "width", "depth")}, "angle": plain(region["angle"], 1),
                           **({"cornerx": self._text(handles[self.grasp]["x"]), "cornery": self._text(handles[self.grasp]["y"])} if self.grasp >= 0 else {})},
                 "lights": f"{total} light{' lies' if total == 1 else 's lie'} in it" if total else "No light lies in it",
                 "devices": [{"name": name(id), "text": f"{n} of {many}" if many > 1 else "Its light"} for id, n, many in inside],
                 "out": [f"{name(id)} stays out: it has one light, and at least half of that has to lie here." for id in out],
                 "layers": self._layers(), "effect": next((l["effect"] for l in self._layers() if l["alone"]), "No effect of its own")}
+
+    def _corner(self):
+        """Which corner of a polygon is chosen, or -1."""
+        return self.grasp if self.grasp >= 0 and self.region["shape"] == "polygon" else -1
 
     def _layers(self):
         """The effects of the profile that shows now which are limited to this region, the top one first."""
@@ -179,7 +187,7 @@ class Regions(QObject):
 
     def _choice(self):
         found = {}
-        for region in regions.chosen(self.data, [self.nodes[i][:3] for i in self.picked]):
+        for region in regions.chosen(self.data, [self.nodes[i][:3] for i in self.picked], self.on):
             for part in regions.lights({**self.data, "regions": {"": region}}, self.bridge.where)[""]:
                 found.setdefault(part["device"], []).extend(map(tuple, part["cells"]))
         return [{"id": id, "name": self.bridge.name(id), "text": f"{len(cells)} of {len(self.bridge.where[id])}" if len(self.bridge.where[id]) > 1 else "Its light",
@@ -226,6 +234,8 @@ class Regions(QObject):
     def choose(self, name):
         self._leave()
         self.name = name if name in self.all else ""
+        if self.name and self.solo[0] == "region":  # the chosen one is always seen, so it is the one shown alone from now on
+            self.solo = "region", self.name
         self._show()
 
     @Slot(int)
@@ -277,6 +287,8 @@ class Regions(QObject):
     def isolate(self, kind, which):
         """Show only this region with the devices in it, or only this device; a second time shows all again."""
         self.solo = ("", "") if self.solo == (kind, which) else (kind, which)
+        if self.solo[0] == "region" and self.mode == "regions":
+            self.choose(which)
         self._show()
 
     @Slot(float)
@@ -360,12 +372,14 @@ class Regions(QObject):
             self.bridge.say("Please enter a number.")
             self._show()
         else:
-            self.bridge._edit("Spacing of the mesh", lambda data: data["mesh"].update(desk=desk.bounded(value, regions.MESH["desk"][1:])))
+            self.bridge._edit("Spacing of the mesh", lambda data: data["mesh"].update({self.on: desk.bounded(value, regions.MESH[self.on][1:])}))
+
+    _cut = staticmethod(lambda region: region)
 
     @Slot()
     def surround(self):
         """A region around the chosen nodes, or one around each part of them."""
-        made, names = regions.chosen(self.data, [self.nodes[i][:3] for i in sorted(self.picked)]), []
+        made, names = [*map(self._cut, regions.chosen(self.data, [self.nodes[i][:3] for i in sorted(self.picked)], self.on))], []
         used = [r["color"] for r in self.all.values()]
 
         def edit(data):
@@ -373,25 +387,37 @@ class Regions(QObject):
                 names.append(looks.free_name([*data["regions"]], "Region"))
                 data["regions"][names[-1]] = {**region, "color": min(COLORS, key=used.count)}
                 used.append(data["regions"][names[-1]]["color"])
-        if made and self.bridge._edit("New region" if len(made) == 1 else f"{len(made)} new regions", edit):
+        if made and self._edit("New region" if len(made) == 1 else f"{len(made)} new regions", edit):
             self.picked, self.node = set(), -1
             self.setTab("regions")
             self.choose(names[0])
 
     # Changing
 
+    def _edit(self, text, edit, drag=None):
+        return self.bridge._edit(text, edit, drag)
+
+    def _bounds(self, data):
+        """How far off the middle a region may be, {axis: (least, most)}."""
+        return {axis: (-side / 2 - BESIDE, side / 2 + BESIDE) for axis, side in zip("xy", desk.size(data["desk"]))}
+
+    def _bounded(self, region, data):
+        return regions.valid({**region, **{axis: desk.bounded(region[axis], limits) for axis, limits in self._bounds(data).items()}})
+
     def _save(self, text, name, change, drag=None):
         """One step. `change(region)` gives the new one, or `change` is it."""
         def edit(data):
             region = change(data["regions"][name]) if callable(change) else change
-            half = [side / 2 + BESIDE for side in desk.size(data["desk"])]
-            data["regions"][name] = regions.valid({**region, "x": desk.bounded(region["x"], (-half[0], half[0])), "y": desk.bounded(region["y"], (-half[1], half[1]))})
-        return self.bridge._edit(text, edit, drag)
+            data["regions"][name] = self._bounded(region, data)
+        return self._edit(text, edit, drag)
+
+    def _color(self):
+        used = [r["color"] for r in self.all.values()]
+        return min(COLORS, key=used.count)
 
     def _new(self, region, text="New region"):
-        used = [r["color"] for r in self.all.values()]
         name = looks.free_name(list(self.data["regions"]), "Region")
-        if self._save(text, name, {**region, "color": min(COLORS, key=used.count)}):
+        if self._save(text, name, {**region, "color": self._color()}):
             self.choose(name)
 
     def _snap(self, x, y, reach):
@@ -421,11 +447,7 @@ class Regions(QObject):
             return
         (x, y, reach), (what, x0, y0, was, handle), self.wish = self.wish, self.held, None
         if what == "draw":
-            (a, b), (c, d) = self._snap(x0, y0, reach), self._snap(x, y, reach)
-            if min(abs(a - c), abs(b - d)) < regions.SIZES[0]:
-                return
-            used = [r["color"] for r in self.all.values()]
-            self.draft = regions.valid({"on": "desk", "shape": self.pen, "x": round((a + c) / 2, 2), "y": round((b + d) / 2, 2), "width": round(abs(c - a), 2), "depth": round(abs(d - b), 2), "color": min(COLORS, key=used.count)})
+            self._open(x0, y0, x, y, reach)
         elif what == "move":
             dx, dy, outline = x - x0, y - y0, regions.outline(was)
             shifts = [[], []]
@@ -436,14 +458,23 @@ class Regions(QObject):
             dx, dy = (by + min(shift, key=abs, default=0) for by, shift in zip((dx, dy), shifts))
             self.draft = {**was, "x": round(was["x"] + dx, 2), "y": round(was["y"] + dy, 2)}
         elif what == "turn":
-            angle = math.degrees(math.atan2(x - was["x"], was["y"] - y))
-            right = round(angle / 90) * 90
-            self.draft = regions.valid({**was, "angle": float(right if reach and self.table.snap and abs(angle - right) < 5 else round(angle)) % 360})
+            self._turn(was, x, y, reach)
         elif was["shape"] == "polygon":
             self.draft = regions.put_corner(was, handle, *self._snap(x, y, reach))
         else:
             self.draft = self._pulled(was, handle, *(self._snap(x, y, reach) if was["angle"] % 90 == 0 else (x, y)))
         self._show()
+
+    def _open(self, x0, y0, x, y, reach):
+        """A new region from one corner to the other."""
+        (a, b), (c, d) = self._snap(x0, y0, reach), self._snap(x, y, reach)
+        if min(abs(a - c), abs(b - d)) >= regions.SIZES[0]:
+            self.draft = regions.valid({**self.usual, "on": self.on, "shape": self.pen, "color": self._color(), "x": round((a + c) / 2, 2), "y": round((b + d) / 2, 2), "width": round(abs(c - a), 2), "depth": round(abs(d - b), 2)})
+
+    def _turn(self, was, x, y, reach):
+        angle = math.degrees(math.atan2(x - was["x"], was["y"] - y))
+        right = round(angle / 90) * 90
+        self.draft = regions.valid({**was, "angle": float(right if reach and self.table.snap and abs(angle - right) < 5 else round(angle)) % 360})
 
     @staticmethod
     def _pulled(was, handle, x, y):
@@ -461,7 +492,7 @@ class Regions(QObject):
             self.pen = "arrow"
             self._new(draft)
         elif draft:
-            self._save({"move": "Move", "turn": "Turn", "pull": "Shape of"}[held[0]] + f" {self.name}", self.name, draft)
+            self._save({"turn": "Turn", "pull": "Shape of"}.get(held[0], "Move") + f" {self.name}", self.name, draft)
         elif held and held[0] == "draw":
             self.bridge.say("Hold the button down and pull the shape open.", trouble=False)
         self._refresh()
@@ -480,7 +511,7 @@ class Regions(QObject):
         """The polygon is done."""
         dots = [dot for i, dot in enumerate(self.dots) if dot != self.dots[i - 1]]
         try:
-            region = regions.drawn(dots)
+            region = regions.drawn(dots, self.on)
         except ValueError as error:
             self.bridge.say(str(error))
             return
@@ -494,9 +525,9 @@ class Regions(QObject):
 
     @Slot()
     def add(self):
-        """A rectangle in the middle of the desk, for those who can't or won't draw one."""
+        """One in the middle, for those who can't or won't draw one."""
         self.setTab("regions")
-        self._new(regions.valid({"on": "desk", "shape": "box"}))
+        self._new(regions.valid({**self.usual, "on": self.on, "shape": "box"}))
 
     def _again(self, what):
         """The grip for keys: presses in quick succession are one step."""
@@ -511,7 +542,7 @@ class Regions(QObject):
         """Move the chosen handle, or else the region, by 1 mm or by one step of the net."""
         if not self.region or self.held:
             return
-        by = self.data["mesh"]["desk"] if far else 1
+        by = self.data["mesh"][self.on] if far else 1
         dx, dy, handles = dx * by, dy * by, self._handles()
         if self.grasp < 0:
             self._save(f"Move {self.name}", self.name, lambda r: {**r, "x": r["x"] + dx, "y": r["y"] + dy}, self._again("move"))
@@ -532,11 +563,11 @@ class Regions(QObject):
 
         def change(r):
             if spot:
-                return regions.put_corner(r, self.grasp, *((value, spot["y"]) if key == "cornerx" else (spot["x"], value)))
+                return regions.put_corner(r, self._corner(), *((value, spot["y"]) if key == "cornerx" else (spot["x"], value)))
             if key in ("width", "depth"):
                 return regions.resized(r, *((value, r["depth"]) if key == "width" else (r["width"], value)))
             return {**r, key: value}
-        self._save({"angle": "Turn", "x": "Move", "y": "Move"}.get(key, "Shape of") + f" {self.name}", self.name, change)
+        self._save({"angle": "Turn", **dict.fromkeys("xyz", "Move")}.get(key, "Shape of") + f" {self.name}", self.name, change)
 
     @Slot(str)
     def setShape(self, label):
@@ -546,7 +577,7 @@ class Regions(QObject):
             if shape != "polygon":
                 return {key: value for key, value in {**r, "shape": shape}.items() if key != "points"}
             if r["shape"] == "ellipse":  # 12 of its 48 corners, as nobody wants to pull all of them
-                return regions.drawn(regions.outline(r)[::4], color=r["color"], shown=r["shown"])
+                return regions.drawn(regions.outline(r)[::4], **{key: value for key, value in r.items() if key in ("on", "color", "shown", "z", "height")})
             return regions.put_corner(r, 0, *regions.outline(r)[0])  # the corners as they are
         if shape != self.region["shape"]:
             self.grasp = -1
@@ -573,7 +604,7 @@ class Regions(QObject):
             return
         spot = self._handles()[self.grasp] if self.grasp >= 0 else {"kind": ""}
         if spot["kind"] == "corner":
-            at, self.grasp = self.grasp, -1
+            at, self.grasp = self._corner(), -1
             self._save(f"Shape of {self.name}", self.name, lambda r: regions.drop_corner(r, at))
         else:
             self.removeRegion(self.name)
@@ -586,7 +617,7 @@ class Regions(QObject):
 
     @Slot()
     def copy(self):
-        step = self.data["mesh"]["desk"]
+        step = self.data["mesh"][self.on]
         self._new({**self.region, "x": self.region["x"] + step, "y": self.region["y"] + step, "shown": True}, f"Copy {self.name}")
 
     @Slot(str)

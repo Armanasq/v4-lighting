@@ -8,7 +8,6 @@ Item {
     property string kind: ""         // being dragged out of the list
     property point at                // the mouse, in `view`
     property bool there: false       // it has reached the picture
-    readonly property var signs: ({monitor: "monitor", bulb: "lightbulb", "light panel": "layout-grid", speakers: "volume-2"})   // the others have their own
     function move(p) {
         at = p
         if (!there && page.inside(p.x, p.y)) { there = true; page.hold(); R.bring(kind) }
@@ -39,7 +38,7 @@ Item {
                         anchors.fill: parent; radius: 9; border.width: tile.activeFocus ? 2 : 1; border.color: tile.activeFocus || grab.containsMouse ? T.lamp : "#22ffffff"
                         gradient: Gradient { GradientStop { position: 0; color: grab.containsMouse ? "#363b46" : "#23262e" } GradientStop { position: 1; color: grab.containsMouse ? "#2a2e37" : "#1a1c22" } }
                     }
-                    Icon { x: 10; y: 6; size: 20; ink: T.muted; name: root.signs[tile.modelData.kind] || "thing-" + tile.modelData.kind.replace(" ", "-") }
+                    Icon { x: 10; y: 6; size: 20; ink: T.muted; name: page.sign(tile.modelData.kind) }
                     Txt { x: 10; y: 29; height: 20; width: parent.width - 16; size: 14; strong: true; text: tile.modelData.label }
                     MouseArea {
                         id: grab

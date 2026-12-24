@@ -264,7 +264,7 @@ Item {
     Rectangle {   // what is shown alone
         visible: root.editing && G.alone.kind !== ""; x: root.stage.x + 8; y: 120; width: only.implicitWidth + 20; height: 36; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.lamp
         Row { id: only; x: 14; height: parent.height; spacing: 6
-            Txt { height: parent.height; size: 14; text: "Only " + G.alone.name + " is shown" }
+            Txt { height: parent.height; size: 14; text: "Only " + G.alone.name + " is shown"; Accessible.role: Accessible.StaticText; Accessible.name: text }
             Btn { width: 30; height: 30; anchors.verticalCenter: parent.verticalCenter; flat: true; sign: "x"; iconSize: 16; hint: "Show everything again"; onClicked: G.isolate(G.alone.kind, G.alone.which) } }
     }
     HoverHandler { enabled: L.on; onHoveredChanged: tell(); onPointChanged: tell(); function tell() { const p = point.position, s = root.stage; if (hovered && p.x > s.x && p.x < s.x + s.width && p.y > s.y + 60 && p.y < root.foot) L.over(root.mx(p.x), root.my(p.y), Math.min(12 / root.s, G.mesh.apart * .5)); else L.over(0, 0, -1) } }

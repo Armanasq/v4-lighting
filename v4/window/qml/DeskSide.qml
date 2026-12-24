@@ -6,7 +6,7 @@ Item {
     readonly property bool some: one.count > 0
     readonly property bool single: one.count === 1
     readonly property bool edged: single && !!(one.ends || {}).edge   // a strip along an edge
-    component Head: Txt { size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
+    component Head: Txt { size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom; Accessible.role: Accessible.Heading; Accessible.name: text }
     Scroll {
         id: area
         anchors.fill: parent; contentHeight: (root.some ? chosen : space).height + 8
