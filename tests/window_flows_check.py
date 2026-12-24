@@ -47,6 +47,8 @@ keyboard  (without a mouse: Space opens a list, then up to 3 times Down or Tab)
   profiles  the keyboard is in the list of profiles
   choice    in the list of profiles for a device on the Desk page
   color     in the picker of a color
+halfway   (a device is dragged on the desk, and Escape pressed)
+  back      it is where it was, as with a thing in the room
 """
 import faulthandler
 import json
@@ -60,7 +62,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -428,6 +430,27 @@ def keyboard():
     w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
     good, seen = goes("Color 1", {"Color as a number"})
     check("color", good, f"{seen}")
+    w.quiet()
+
+
+def halfway():
+    w, _ = start()
+    w.click("Desk", seconds=.8)
+    r = w.rect("BlackWidow V4")
+    table = part(w, "K")
+    place = lambda: next(round(one["x"]) for one in table.property("things") if one["id"] == KEYBOARD)
+    points = [w.core.QPoint(r.x() + 30 + 12 * i, r.center().y()) for i in range(8)]
+    before = place()
+    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, points[0])
+    for point in points:
+        w.test.mouseMove(w.view, point)
+        w.spin(.05)
+    there = place()
+    w.key("Escape")
+    w.spin(.2)
+    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, points[-1])
+    w.spin(.3)
+    check("back", there != before and place() == before, f"at {before}, dragged to {there}, after Escape {place()}, {w.bridge.undoText!r}")
     w.quiet()
 
 
