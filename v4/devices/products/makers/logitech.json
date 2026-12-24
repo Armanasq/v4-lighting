@@ -1,0 +1,77 @@
+{
+ "maker": "Logitech",
+ "products": [
+  {
+   "id": "046d:0a5b",
+   "name": "Logitech G933",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0a5c",
+   "name": "Logitech G633",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0a78",
+   "name": "Logitech G560",
+   "kind": "speaker",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:0a87",
+   "name": "Logitech G935",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0a89",
+   "name": "Logitech G635",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0ab5",
+   "name": "Logitech G733",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0afe",
+   "name": "Logitech G733",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0b1f",
+   "name": "Logitech G733",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:c088",
+   "name": "Logitech G Pro Wireless (on its cable)",
+   "kind": "mouse",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

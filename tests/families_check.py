@@ -4,7 +4,7 @@
     python3 tests/families_check.py [family ...]
 
 tests/families/<family>.py says what a device should get. It is written from the sources and not from the driver, so the
-two can disagree. Pass criteria, written before the first run:
+two can disagree. MARK is how many bytes of a frame's first report have no color, if not 4. Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
@@ -129,7 +129,8 @@ def inside(family, folder):
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
     gaps = [(b[2] - a[2]) / 1e6 for a, b in zip(fast, fast[1:])]
-    begins = [when for way, report, when in fast if (way, report[:4]) == (fast[0][0], fast[0][1][:4])]
+    mark = getattr(f, "MARK", 4)
+    begins = [when for way, report, when in fast if (way, report[:mark]) == (fast[0][0], fast[0][1][:mark])]
     per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
     check("pace", min(gaps) >= f.GAP and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms")
     driver.hl_release(handle)
@@ -199,7 +200,7 @@ def allow_list(family, f, folder):
     names = subprocess.run(["nm", "-D", "--defined-only", library], capture_output=True, text=True).stdout.split()[2::3]
     check("build", not app.returncode and set(names) == {f"hl_{n}" for n in ("open", "lights", "place", "version", "frame", "release", "close")}, app.stderr[-300:])
     built = subprocess.run(["cc", "-std=gnu11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f'-DDRIVER="{native}"', f"-DLIGHTS={f.LIGHTS}",
-                            "-o", program, HERE / "native/hid_light_check.c", "-pthread"], capture_output=True, text=True)
+                            "-o", program, HERE / "native/hid_light_check.c", HERE / "support/fake_hid.c", "-pthread", "-ldl"], capture_output=True, text=True)
     dice, good = random.Random(7), f.OPENING + f.frame(colors(f.LIGHTS)) + f.CLOSING
     changed = []
     for _ in range(40000):
@@ -216,7 +217,8 @@ def allow_list(family, f, folder):
         changed.append((dice.choice("ofa") if dice.random() < .1 else way, bytes(report)))
     asked = good + f.NEVER + changed
     descriptors = [f.DESCRIPTOR, KEYS, f.DESCRIPTOR + KEYS, f.DESCRIPTOR + b"\x06", bytes.fromhex("0b060001 00a101c0".replace(" ", ""))]
-    run = subprocess.run([program], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True)
+    node = device(folder, f, name="hidraw60") / "node"
+    run = subprocess.run([program, node, f.RELEASE or "0"], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True)
     said = [line == "1" for line in run.stdout.split()]
     if built.returncode or run.returncode or len(said) != len(asked) + len(descriptors):
         return check("never", False, (built.stderr + run.stderr)[-600:])

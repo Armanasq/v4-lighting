@@ -34,6 +34,15 @@ LIGHTS='
 048d 6006 01 ite-6006         ITE 8291
 048d 600b 01 ite-600b         ITE 8291
 048d ce00 01 ite-ce00         ITE 8291
+046d 0a5b 03 logitech-0a5b    Logitech G933
+046d 0a5c 03 logitech-0a5c    Logitech G633
+046d 0a78 02 logitech-0a78    Logitech G560
+046d 0a87 03 logitech-0a87    Logitech G935
+046d 0a89 03 logitech-0a89    Logitech G635
+046d 0ab5 03 logitech-0ab5    Logitech G733
+046d 0afe 03 logitech-0afe    Logitech G733
+046d 0b1f 03 logitech-0b1f    Logitech G733
+046d c088 02 logitech-c088    Logitech G Pro Wireless (on its cable)
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }
