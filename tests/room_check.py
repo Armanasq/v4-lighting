@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Checks the data of the room, v4/core/room.py. No window, no device.
+
+    python3 tests/room_check.py
+
+Pass criteria, written before the first run. Expected values are worked out by hand.
+  hostile   NaN, huge, wrong types, junk names, circles of things that stand on each other, doubles: never raises, the
+            result cleans again unchanged and without complaint, passes through JSON, and good things beside them stay
+  nothing   without a room there are no spots and no emitters, and clean looks.json data only gains an empty "rooms"
+  turned    a 1200 x 900 desk, 740 high, in the room at (1000, -500), turned by 90: a light 400 right of and 100 behind the
+            middle of the arrangement is at (1000 + 100, -500 + 400): right of the desk points toward the user, its back to
+            the right. A bulb on a table on the desk moves along when the desk moves by (30, 40), and so does its height
+  put       a thing taken from the desk to the floor and back stays where it was put, to .02 mm; removing the desk leaves
+            what stood on it in place, on the floor; a thing cannot stand on what it carries
+  walls     a TV let go near the right wall of a 4000 wide room hangs on it, x = 2000 - 60 / 2, looking left (angle 90)
+  below     over the desk: the desk, 740. Over a pc on it: the pc, 740 + 460. Beside it: the floor
+  strip     the owner's: 4350 mm around the lower edge of a 1200 x 900 desk hangs 45 mm below its top, shines down, its
+            points stay within 20 mm of the edge, and it is one emitter with 43 or 44 points: its lights are 50 mm apart, so
+            points at least 90 mm apart are 100 apart (first written as 4350 / 90 = 48, which forgot the 50 mm)
+  path      a strip 1000 mm to the right and then 500 up: its light at 3/4 of its length, 1125 mm, is 125 mm up the wall
+  parts     every kind stays within its size and starts at its bottom; the desk's board is 25 mm thick
+  emitters  each light is in exactly one emitter; the lumens of a device add up to its own; what the user set is not assumed
+"""
+import copy
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.dont_write_bytecode = True
+from v4.core import desk, looks, room  # noqa: E402
+from v4.core.scene import BLACKWIDOW_V4, DEVICES, Device, Led  # noqa: E402
+
+LAMP = Device("t:lamp", "Lamp", "other", 100, 100, 1, 1, (Led(0, 0, ((50, 50),)),))
+STRIP = Device("t:strip", "Strip", "strip", 4350, 10, 1, 1, (Led(0, 0, tuple(((i + .5) * 50, 5.) for i in range(87))),))
+BENT = Device("t:bent", "Bent", "strip", 1500, 10, 1, 4, tuple(Led(0, i, ((375. * i, 5.),)) for i in range(4)))
+
+
+def near(a, b, off=.02):
+    return all(abs(p - q) <= off for p, q in zip(a, b, strict=True))
+
+
+def data(things=(), devices=(), **more):
+    desks, _ = desk.clean({"arrangements": {"My desk": {"width": 1200, "depth": 900, "devices": list(devices)}}})
+    rooms, problems = room.clean({"current": "R", "rooms": {"R": {"things": list(things), **more}}}, desks)
+    assert not problems, problems
+    return {"desk": desks, "rooms": rooms}
+
+
+def at(d, id):
+    return room.world(room.now(d))[id]
+
+
+def hostile():
+    nan = float("nan")
+    junk = [None, 1, "x", [], {}, float("inf"), -1e300, {"a": nan}, [nan] * 4, True, {"id": []}, 10 ** 400]
+    desks = desk.clean(None)[0]
+    good = {"id": "ok", "kind": "table", "x": 5}
+    cases = [*junk, *({"rooms": j} for j in junk), *({"rooms": {"R": j}, "current": j} for j in junk)]
+    for key in ("width", "surfaces", "things", "lumens"):
+        cases += [{"rooms": {"R": {key: j}}} for j in junk]
+    for key in ("id", "kind", "name", "x", "z", "angle", "size", "color", "on", "device", "aim", "spread", "desk", "path"):
+        cases += [{"rooms": {"R": {"things": [good, {"id": "b", "kind": kind, key: j}]}}} for j in junk for kind in ("desk", "wall strip")]
+    circle = [{"id": a, "kind": "table", "on": b} for a, b in ("ab", "bc", "ca", "dd", "ex")]
+    cases += [{"rooms": {"R": {"things": [good, good, *circle]}}}, {"rooms": {"R": {"things": [good, *({"id": a, "kind": "bulb", "device": "x"} for a in "ab")]}}}]
+    for case in cases:
+        found, _ = room.clean(case, desks)
+        again, problems = room.clean(json.loads(json.dumps(found, allow_nan=False)), desks)
+        assert again == found and not problems, (case, problems)
+        for one in found["rooms"].values():
+            room.world(one), room.solids(one), room.emitters({"desk": desks, "rooms": {"current": "R", "rooms": {"R": one}}}, [BLACKWIDOW_V4])
+        if "things" in str(case) and "'ok'" in str(case):
+            assert found["rooms"]["R"]["things"][0]["x"] == 5, case
+    _, problems = room.clean({"rooms": {"R": {"things": circle}}}, desks)
+    assert len(problems) == 3, problems  # one break for the circle of three, one for itself, one for what is gone
+
+
+def nothing():
+    raw = {"looks": [{"name": "A", "layers": [{"pattern": "wave"}]}]}
+    found, problems = looks.clean(raw)
+    assert found["rooms"] == {"current": "", "rooms": {}} and not problems
+    assert room.now(found) is None and not room.spots(found, [LAMP]) and not room.emitters(found, [LAMP])
+    found["rooms"] = {"current": "R", "rooms": {"R": room.starter(found["desk"])}}
+    again, problems = looks.clean(copy.deepcopy(found))
+    assert again == found and not problems
+
+
+def turned():
+    d = data([{"id": "d", "kind": "desk", "x": 1000, "y": -500, "angle": 90}, {"id": "t", "kind": "table", "on": "d"},
+              {"id": "b", "kind": "bulb", "on": "t", "x": 10, "device": "t:bulb"}], [{"id": "t:lamp", "x": 400, "y": -100}])
+    bulb = Device(**{**vars(LAMP), "id": "t:bulb"})
+    spots = room.spots(d, [LAMP, bulb])
+    assert near(spots["t:lamp"].points[0][0], (1100, -100, 740 + room.BODIES["other"])) and spots["t:lamp"].flat
+    before = spots["t:bulb"].points[0][0]
+    assert near(before, (1000, -490, 740 + 450 + 55)) and not spots["t:bulb"].flat, before
+    room.put(room.now(d), "d", 1030, -460, 0, 90)
+    assert near(room.spots(d, [LAMP, bulb])["t:bulb"].points[0][0], [a + b for a, b in zip(before, (30, 40, 0))])
+
+
+def put():
+    d = data([{"id": "d", "kind": "desk", "x": 100, "angle": 37}, {"id": "p", "kind": "pc"}, {"id": "b", "kind": "bulb"}])
+    r = room.now(d)
+    room.put(r, "p", 250, 60, 0, 10, "d")
+    assert near(at(d, "p"), (250, 60, 740, 10)) and near(at(d, "d"), (100, 0, 0, 37))
+    room.put(r, "b", 260, 70, 0, 0, "p")
+    room.put(r, "d", 0, 0, 0, 0, "b")  # impossible
+    assert "on" not in next(t for t in r["things"] if t["id"] == "d")
+    was = at(d, "p")
+    room.remove(r, "d")
+    assert near(at(d, "p"), (*was[:2], 0, was[3])) and near(at(d, "b")[2:3], (460,))
+
+
+def walls():
+    d = data([{"id": "tv", "kind": "tv"}])
+    room.put(room.now(d), "tv", 1700, 200, 900, 0)
+    assert near(at(d, "tv"), (1970, 200, 900, 90)), at(d, "tv")
+    room.put(room.now(d), "tv", 0, 9999, 9999, 0)
+    assert near(at(d, "tv"), (0, 1720, 2500 - 710, 180)), at(d, "tv")
+
+
+def below():
+    d = data([{"id": "d", "kind": "desk"}, {"id": "p", "kind": "pc", "on": "d", "x": 300}, {"id": "b", "kind": "bulb"}])
+    r = room.now(d)
+    assert room.below(r, "b", -300, 0) == ("d", 740) and room.below(r, "b", 300, 0) == ("p", 1200) and room.below(r, "b", 700, 0) == (None, 0)
+    assert room.below(r, "d", 300, 0) == (None, 0), "a desk cannot stand on what it carries"
+
+
+def strip():
+    now = {"width": 1200, "depth": 900}
+    d = data([{"id": "d", "kind": "desk"}], [{"id": "t:strip", "on": True, **desk.around(now, STRIP, 4350)}])
+    spot, emitters = room.spots(d, [STRIP])["t:strip"], room.emitters(d, [STRIP])
+    points = spot.points[0]
+    assert len(points) == 87 and all(near(p[2:], (740 - 45,)) for p in points) and spot.aim == (0, 0, -1) and spot.spread == 120
+    assert all(abs(max(abs(x) - 600, abs(y) - 450)) <= 20 for x, y, _ in points), max(points)
+    assert len(emitters) == 1 and len(emitters[0].points) in (43, 44), len(emitters[0].points)
+    assert math.isclose(spot.lumens, 4.35 * room.LUMENS["strip"]) and not spot.flat
+
+
+def path():
+    d = data([{"id": "s", "kind": "wall strip", "device": "t:bent", "x": 0, "y": -1744, "z": 1000, "path": [[0, 0, 0], [1000, 0, 0], [1000, 0, 500]]}])
+    spot = room.spots(d, [BENT])["t:bent"]
+    assert near(spot.points[3][0], (1000, -1744, 1125)) and near(spot.points[1][0], (375, -1744, 1000)) and near(spot.aim, (0, 1, 0)), spot.points
+    assert math.isclose(spot.lumens, 1.5 * room.LUMENS["strip"])
+
+
+def parts():
+    d = data([{"id": kind, "kind": kind} for kind in room.KINDS])
+    things, solids = {t["id"]: t for t in room.now(d)["things"]}, room.solids(room.now(d))
+    for kind, thing in things.items():
+        mine = [s for s in solids if s.thing == kind]
+        assert bool(mine) == (kind != "wall strip"), kind
+        for s in mine:
+            assert min(s.size) > 0 and all(abs(m) + v / 2 <= full / 2 + 1e-6 for m, v, full in zip(s.middle, s.size, thing["size"][:2])), kind
+            assert s.middle[2] - s.size[2] / 2 >= -1e-6 and s.middle[2] + s.size[2] / 2 <= thing["size"][2] + 1e-6, kind
+        assert not mine or min(s.middle[2] - s.size[2] / 2 for s in mine) < .1 * thing["size"][2], kind
+    board = next(s for s in solids if s.thing == "desk")
+    assert near(board.size, (1200, 900, 25)) and near(board.middle, (0, 0, 727.5))
+
+
+def emitters():
+    devices = [*DEVICES.values(), LAMP, STRIP]
+    d = data([{"id": "d", "kind": "desk"}, {"id": "b", "kind": "bulb", "device": "t:lamp"}], lumens={BLACKWIDOW_V4.id: 90})
+    found = room.emitters(d, devices)
+    for device in devices:
+        mine = [e for e in found if e.device == device.id]
+        assert sorted(i for e in mine for i in e.lights) == list(range(len(device.leds))), device.id
+        total = 90 if device is BLACKWIDOW_V4 else 800 if device is LAMP else room.spots(d, devices)[device.id].lumens
+        assert math.isclose(sum(e.lumens for e in mine), total) and all(e.assumed == (device is not BLACKWIDOW_V4) for e in mine), device.id
+
+
+if __name__ == "__main__":
+    bad = 0
+    for part in (hostile, nothing, turned, put, walls, below, strip, path, parts, emitters):
+        try:
+            part()
+            print(f"PASS  {part.__name__}")
+        except AssertionError as error:
+            bad += 1
+            line = error.__traceback__
+            while line.tb_next:
+                line = line.tb_next
+            print(f"FAIL  {part.__name__}, line {line.tb_lineno}: {str(error)[:300]}")
+    print("Room check:", "FAIL" if bad else "PASS")
+    sys.exit(bad > 0)

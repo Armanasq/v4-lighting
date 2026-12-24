@@ -7,7 +7,7 @@
  "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
  "devices": {"1532:0c02": {"mode": "own", "look": "Night", "brightness": 80}},
  "rules": {"firefox": {"look": "Night"}, "doom": {"devices": {"1532:0287": "Arena"}}},
- "app": {"brightness": 100, "idle_minutes": 0}, "desk": {...}}     "desk" belongs to desk.py
+ "app": {"brightness": 100, "idle_minutes": 0}, "desk": {...}, "rooms": {...}}     see desk.py and room.py
 
 A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777215}, "seconds": 5,
           "label": "Sky", "on": true, "blend": "add", "opacity": 0.8, "lights": [{"group": "numpad"}]}
@@ -30,7 +30,7 @@ version does not know is kept as it is. Tempo is .25 to 4 and names are unique, 
 import copy
 import math
 
-from . import desk
+from . import desk, room
 from .layout import GROUPS
 from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 
@@ -231,6 +231,8 @@ def clean(raw, known=None):
     data["app"] = _merge(DEFAULTS["app"], raw.get("app", {}), "app.", problems)
     data["desk"], damaged = desk.clean(raw.get("desk"))
     problems += damaged
+    data["rooms"], damaged = room.clean(raw.get("rooms"), data["desk"])
+    problems += damaged
     showing = raw.get("showing", {})
     if not isinstance(showing, dict) or not _finite(showing):
         problems.append("showing")
@@ -243,7 +245,7 @@ def clean(raw, known=None):
     if not look and "look" in showing:
         problems.append("showing.look")
     data["showing"]["look"] = (look or data["looks"][0])["name"]
-    known = {"version", "revision", "looks", "groups", "devices", "rules", "app", "desk", "showing"}
+    known = {"version", "revision", "looks", "groups", "devices", "rules", "app", "desk", "rooms", "showing"}
     for key in raw.keys() - known:
         if not _finite(raw[key]):
             problems.append(key)
