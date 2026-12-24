@@ -359,7 +359,11 @@ class Bridge(QObject):
             return "The lights are starting."
         if self.off:
             return "The lights are released."
-        return "Needs your permission once." if self._fix() in ("access", "mouse") and id in self._fixable() else self.frame["status"] + "."
+        if self._fix() in ("access", "mouse") and id in self._fixable():
+            return "Needs your permission once."
+        if self.frame["ready"] and not self.frame.get("fix"):  # the status names the lit ones then
+            return "It is connected, but V4 Lighting could not light it yet."
+        return self.frame["status"] + "."
 
     def _number(self, id):
         return list(self.devices).index(id) if id in self.devices else -1

@@ -1,0 +1,20 @@
+{
+ "brand": "Lian Li",
+ "total": 11,
+ "own": [],
+ "openrgb": {
+  "0416:7371": "Runs a pump and fans. No source shows that they go on as before",
+  "0416:7373": "Runs a pump and fans. No source shows that they go on as before",
+  "0416:8050": "Only OpenRGB describes it, and how the lights are given back is not shown",
+  "0cf2:7750": "Not a sure identification: a monitor of AOC has the same number (OpenRGB issue 5046)",
+  "0cf2:a100": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
+  "0cf2:a101": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
+  "0cf2:a102": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
+  "0cf2:a103": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
+  "0cf2:a104": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
+  "0cf2:a105": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
+  "0cf2:a200": "Only OpenRGB describes it, says that its direct colors stutter, and does not show how the lights are given back"
+ },
+ "blocked": {},
+ "unknown": []
+}

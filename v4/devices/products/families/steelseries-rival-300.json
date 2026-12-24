@@ -1,5 +1,5 @@
 {
- "name": "SteelSeries Rival 300",
+ "name": "SteelSeries Rival 300, also as Acer Predator",
  "driver": "backends.hid",
  "native": "steelseries_zones",
  "bus": "usb",

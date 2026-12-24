@@ -1,0 +1,16 @@
+{
+ "maker": "ASRock",
+ "products": [
+  {
+   "id": "26ce:01a2",
+   "name": "ASRock Polychrome mainboard",
+   "kind": "motherboard",
+   "family": "asrock-polychrome",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "ASRock Polychrome USB"
+   ]
+  }
+ ]
+}

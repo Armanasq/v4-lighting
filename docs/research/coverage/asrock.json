@@ -1,0 +1,12 @@
+{
+ "brand": "ASRock",
+ "total": 2,
+ "own": [
+  "26ce:01a2"
+ ],
+ "openrgb": {
+  "26ce:01a6": "The strip of a DeskMini. Only OpenRGB describes it"
+ },
+ "blocked": {},
+ "unknown": []
+}

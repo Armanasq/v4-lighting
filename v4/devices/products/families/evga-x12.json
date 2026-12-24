@@ -1,0 +1,20 @@
+{
+ "name": "EVGA X12 mouse",
+ "driver": "backends.hid",
+ "native": "evga_x12",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "danger": "None known. Changes are forgotten when the mouse is plugged in again.",
+ "license": "adapted from OpenRGB (QuickMythril; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVGAUSBController/EVGAX12Controller/EVGAX12Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVGAUSBController/EVGAX12Controller/RGBController_EVGAX12.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5776"
+ ],
+ "note": "Side, wheel and logo. By cable only. The mouse drops reports that come too fast, so the app sends the colors again each second."
+}
