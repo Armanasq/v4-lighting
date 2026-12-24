@@ -17,7 +17,7 @@ STYLES = {
     "aurora": (2, "Per-Key Aurora", "Every key drifts through the palette on its own clock."),
     "ember": (3, "Ember", "A slow glow, like a fire settling."),
     "ice": (4, "Ice Blue", "One steady color."),
-    "drop": (6, "Water Drop", "Dark until you type. Each key press sends out a ring."),
+    "drop": (6, "Water Drop", "Dark until you type, or click a key in the picture. Each press sends out a ring."),
     "music": (7, "Music Spectrum", "Follows whatever is playing. Bass on the left, treble on the right."),
 }
 _RAINBOW = [0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF]

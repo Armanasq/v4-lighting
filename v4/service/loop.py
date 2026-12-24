@@ -40,6 +40,7 @@ class Hotkeys:
 class Service:
     def __init__(self):
         self.live, self.engine, self.hotkeys = ipc.Live(), Engine(), Hotkeys()
+        self.presses = ipc.Presses()
         self.idle = inputs.idle_reader()
         self.data, _ = settings.load()
         self.style, self.stamp = settings.selected(), None
@@ -177,6 +178,8 @@ class Service:
         self.refresh(now)
         style, data = self.look
         self.engine.select(style, now)
+        for place in self.presses.take()[0]:
+            self.engine.press(place)
         frame = {"style": style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         if self.target:
             frame["rule"] = [self.front, self.target]

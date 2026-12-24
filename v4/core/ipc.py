@@ -2,17 +2,19 @@
 import json
 import mmap
 import os
+import struct
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from .layout import KEYS
 from .settings import FOLDER
 
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
 SIZE = 16384
-VERSION = 3  # of the shared frame; raise it when its fields change
+VERSION = 5  # of the shared frame; raise it when its fields change
 
 
 def single_instance(name):
@@ -49,16 +51,20 @@ def receive(name):
         return False
 
 
+def _shared(name, size):
+    """Memory that every process of the app sees under this name. It starts as zeros."""
+    if WINDOWS:
+        return mmap.mmap(-1, size, tagname="Local\\V4Lighting" + name.capitalize())
+    RUNTIME.mkdir(mode=0o700, exist_ok=True)
+    with open(RUNTIME / name, "a+b") as file:
+        file.truncate(size)
+        return mmap.mmap(file.fileno(), size)
+
+
 class Live:
-    """The frame now on the lights, shared from the service to the window."""
-    def __init__(self):
-        if WINDOWS:
-            self.memory = mmap.mmap(-1, SIZE, tagname="Local\\V4LightingLive")
-        else:
-            RUNTIME.mkdir(mode=0o700, exist_ok=True)
-            with open(RUNTIME / "live", "a+b") as file:
-                file.truncate(SIZE)
-                self.memory = mmap.mmap(file.fileno(), SIZE)
+    """The newest message from one process to another: by default the frame now on the lights, for the window."""
+    def __init__(self, name="live"):
+        self.memory = _shared(name, SIZE)
 
     def publish(self, frame):
         data = json.dumps({**frame, "version": VERSION}, separators=(",", ":")).encode() + b"\0"
@@ -68,9 +74,56 @@ class Live:
         """The latest frame, or None if there is none, it is being written, or another version wrote it."""
         try:
             frame = json.loads(self.memory[:].split(b"\0", 1)[0])
-        except ValueError:
+        except (ValueError, RecursionError):
             return None
         return frame if isinstance(frame, dict) and frame.get("version") == VERSION else None
+
+
+class Presses:
+    """Presses made on screen, from the one window to the one service, in order and without waiting: keys as
+    (row, column) and free places as desk millimetres.
+
+    A ring in shared memory: the header counts every press ever sent and each slot repeats its own number. A
+    service that falls ROOM presses behind loses the oldest. Anything that is not a numbered, valid press is skipped."""
+    ROOM = 16384
+    SLOT = struct.Struct("<IHhh")  # number, 1 for a desk point, two coordinates
+    PLACES = {key[1:3] for key in KEYS}
+    DESK = 3000  # millimetres from the middle of the desk
+
+    def __init__(self):
+        self.memory = _shared("presses", 8 + self.SLOT.size * self.ROOM)
+        self.count = self._total() or 0  # presses from before are not repeated
+
+    def _total(self):
+        total, check = struct.unpack_from("<II", self.memory)
+        return total if total ^ check == 0xFFFFFFFF else None  # None if empty, damaged or half written
+
+    def _slot(self, number):
+        return 8 + number % self.ROOM * self.SLOT.size
+
+    def _valid(self, on_desk, place):
+        return max(map(abs, place)) <= self.DESK if on_desk == 1 else on_desk == 0 and place in self.PLACES
+
+    def send(self, place, on_desk=False):
+        place = round(place[0]), round(place[1])
+        if not self._valid(on_desk, place):
+            return
+        self.SLOT.pack_into(self.memory, self._slot(self.count), self.count, on_desk, *place)
+        self.count += 1
+        struct.pack_into("<II", self.memory, 0, self.count, self.count ^ 0xFFFFFFFF)
+
+    def take(self):
+        """Everything pressed since the last call: a list of keys and a list of desk points."""
+        total, taken = self._total(), ([], [])
+        if total is None:
+            return taken
+        first = self.count if self.count <= total else 0  # lower: the window had to start counting again
+        for number in range(max(first, total - self.ROOM), total):
+            found, on_desk, *place = self.SLOT.unpack_from(self.memory, self._slot(number))
+            if found == number and self._valid(on_desk, tuple(place)):
+                taken[on_desk].append(tuple(place))
+        self.count = total
+        return taken
 
 
 def command(*arguments):

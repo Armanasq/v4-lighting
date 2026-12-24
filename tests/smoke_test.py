@@ -63,6 +63,9 @@ window (no OpenRazer daemon on purpose)
   edits     clicking a key, a motion and a pad mode ends up in profiles.json
   import    export then import gives back the same settings; a wrong file changes nothing
   drop      dark at rest; pressing H lights a ring centered on H
+  click     Water Drop: clicking H in the picture with a real mouse sends a ring from H through the real
+            service, although no key was pressed; dragging from A to L presses all nine keys, each
+            once; on Ice Blue a click names the key and its color instead
   login     a startup entry left by another program shows as off; switching it on replaces it with
             this app's, and switching it off removes it
   second    opening the app twice leaves one window; --quit ends the window and the service
@@ -423,6 +426,33 @@ def window():
     check("drop", dark and ring and abs(middle - 7) < 1, f"dark at rest={dark}, ring center column {middle:.1f}, H is 7")
     if shots:
         subprocess.run(["import", "-window", "root", f"{shots}/drop-ring.png"])
+
+    def over(place):
+        x, y = ui.preview.coords(ui.legends[place])
+        return str(int(ui.preview.winfo_rootx() + x)), str(int(ui.preview.winfo_rooty() + y))
+    spin(lambda: all(color(k) == "#000000" for k in ui.keys), 4)
+    subprocess.run(["xdotool", "mousemove", *over((3, 7)), "click", "1"], check=True)
+    ring = spin(lambda: color((3, 7)) != "#000000", 1)
+    spin(seconds=.25)
+    glow = {c: sum(int(color((3, c))[i:i + 2], 16) for i in (1, 3, 5)) for c in range(1, 15) if (3, c) in ui.keys}
+    middle = sum(c * v for c, v in glow.items()) / max(1, sum(glow.values()))
+    if shots:
+        subprocess.run(["import", "-window", "root", f"{shots}/click-ring.png"])
+    sent = []
+    really = ui.presses.send
+    ui.presses.send = lambda place: (sent.append(place), really(place))
+    subprocess.run(["xdotool", "mousemove", *over((3, 2)), "mousedown", "1"], check=True)
+    for column in range(2, 11):
+        subprocess.run(["xdotool", "mousemove", *over((3, column))], check=True)
+        spin(seconds=.03)
+    subprocess.run(["xdotool", "mouseup", "1"], check=True)
+    spin(seconds=.1)
+    ui.choose("ice")
+    spin(lambda: color((3, 7)) == "#006cb3", 2)
+    subprocess.run(["xdotool", "mousemove", *over((3, 7)), "click", "1"], check=True)
+    named = spin(lambda: ui.saved["text"].startswith("H: #006CB3"), 1)
+    check("click", ring and abs(middle - 7) < 1 and sent[:9] == [(3, c) for c in range(2, 11)] and len(sent) == 10 and named,
+          f"ring center column {middle:.1f}, H is 7; dragged over {len(sent) - named} keys; {ui.saved['text']}")
     ui.close()
 
     first = app()

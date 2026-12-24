@@ -52,7 +52,7 @@ class App:
         self.scale = root.winfo_fpixels("1i") / 96
         self.stamp = settings.stamp()
         self.data, problems = settings.load()
-        self.live = ipc.Live()
+        self.live, self.presses, self.touched = ipc.Live(), ipc.Presses(), None
         self.page = self.shown = None
         self.pending = None
         self.turned = {}  # which part of a long list is shown
@@ -388,7 +388,9 @@ class App:
                                           width=self.px(2), tags=tag)
             self.legends[place] = view.create_text(self.px(px + (width * unit - 4) / 2), self.px(py + (unit - 4) / 2),
                                                    text=text, fill=MUTED, font=(FONT, 7), tags=tag)
-            view.tag_bind(tag, "<Button-1>", lambda _, p=place: self.follow(p))
+        view.bind("<Button-1>", self.touch)
+        view.bind("<B1-Motion>", self.touch)
+        view.bind("<ButtonRelease-1>", lambda _: setattr(self, "touched", None))
 
     # Pages
 
@@ -651,6 +653,24 @@ class App:
 
     # Live preview
 
+    def touch(self, event):
+        """A click on a key, or dragging across keys, presses them for the lights. Nothing is typed anywhere."""
+        hit = {tag for item in self.preview.find_overlapping(event.x, event.y, event.x, event.y)
+               for tag in self.preview.gettags(item)}
+        place = next((place for place in self.keys if "key%d_%d" % place in hit), None)
+        if place == self.touched:
+            return
+        self.touched = place
+        if place is None:
+            return
+        self.presses.send(place)
+        self.follow(place)
+        if self.page in settings.STYLES and self.page != "drop" and not self.followed:
+            color = self.painted.get(place)
+            self.note(f"{self.preview.itemcget(self.legends[place], 'text') or 'Space'}: "
+                      f"{'no light' if color is None else '#%06X' % color}. "
+                      "This style does not react to keys. Water Drop does.")
+
     def follow(self, place):
         if self.page == "aurora" and self.data["aurora"]["pad"]["mode"] == "key" and place[1] < 22:
             self.set(self.data["aurora"]["pad"], "key", list(place))
@@ -660,7 +680,7 @@ class App:
         pad = self.data["aurora"]["pad"]
         active = self.page == "aurora" and pad["mode"] == "key"
         self.followed = tuple(pad["key"]) if active else None
-        self.preview.config(cursor="hand2" if active else "")
+        self.preview.config(cursor="hand2" if active or self.page == "drop" else "")
         self.painted.clear()
 
     def paint(self, place, value):
