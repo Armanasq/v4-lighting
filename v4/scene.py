@@ -1,0 +1,84 @@
+"""Where every light is: devices, their LEDs and their places on the desk, all in millimetres.
+
+x runs right and y runs toward the user. An LED is one color with one or more sample points: a key
+has one, a single-zone mousepad has many along its edge and shows their average.
+Patterns see only desk positions, so an effect crosses from one device to the next by itself.
+"""
+import math
+from dataclasses import dataclass
+
+from .layout import KEYS
+
+KEY = 19.05  # standard distance between keys
+
+
+@dataclass(frozen=True)
+class Led:
+    row: int
+    column: int
+    points: tuple  # of (x, y) from the device's top left corner
+
+
+@dataclass(frozen=True)
+class Device:
+    id: str       # stable between runs, the key for its saved place
+    name: str
+    kind: str     # keyboard, mousepad, mouse, headset, strip or other
+    width: float
+    height: float
+    rows: int     # size of the frame its driver expects
+    columns: int
+    leds: tuple
+
+
+@dataclass(frozen=True)
+class Place:
+    x: float = 0.  # the device's center on the desk
+    y: float = 0.
+    angle: float = 0.  # degrees, clockwise as seen from above
+
+
+def on_desk(device, place):
+    """[(led, ((x, y), ...)), ...] with every sample point in desk coordinates."""
+    c, s = math.cos(math.radians(place.angle)), math.sin(math.radians(place.angle))
+    middle_x, middle_y = device.width / 2, device.height / 2
+    return [(led, tuple((place.x + (x - middle_x) * c - (y - middle_y) * s,
+                         place.y + (x - middle_x) * s + (y - middle_y) * c) for x, y in led.points))
+            for led in device.leds]
+
+
+def edge(width, height, count):
+    """`count` points spread evenly around a rectangle, clockwise from the top left."""
+    points = []
+    for i in range(count):
+        d = i * 2 * (width + height) / count
+        points.append((d, 0.) if d < width else (width, d - width) if d < width + height
+                      else (2 * width + height - d, height) if d < 2 * width + height
+                      else (0., 2 * (width + height) - d))
+    return tuple(points)
+
+
+# ponytail: body sizes are published ones, the key block is assumed centered; measure if a few mm ever show.
+def _key_leds(width, height):
+    left, top = (width - 23.75 * KEY) / 2, (height - 6.25 * KEY) / 2
+    return tuple(Led(row, column, ((left + (x + size / 2) * KEY, top + (row + .5 + .25 * (row > 0)) * KEY),))
+                 for _, row, column, x, size, *_ in KEYS)
+
+
+BLACKWIDOW_V4 = Device("1532:0287", "BlackWidow V4", "keyboard", 466, 152, 8, 23, _key_leds(466, 152))
+GOLIATHUS = Device("1532:0c02", "Goliathus Extended Chroma", "mousepad", 920, 294, 1, 1,
+                   (Led(0, 0, edge(920, 294, 48)),))
+DESK = {BLACKWIDOW_V4.id: Place(-140, -40), GOLIATHUS.id: Place()}  # until the user arranges it
+
+
+if __name__ == "__main__":  # python3 -m v4.scene
+    at = {(led.row, led.column): led.points[0] for led in BLACKWIDOW_V4.leds}
+    assert len(at) == len(KEYS), "two keys share an LED"
+    assert math.isclose(at[3, 8][0] - at[3, 7][0], 19.05), "H to J is one key"
+    assert all(0 < x < 466 and 0 < y < 152 for x, y in at.values()), "a key lies outside the keyboard"
+    corner = Device("t", "t", "other", 100, 40, 1, 1, (Led(0, 0, ((100, 20),)),))
+    (_, ((x, y),)), = on_desk(corner, Place(10, 5, 90))  # the right end turns to point at the user
+    assert math.isclose(x, 10) and math.isclose(y, 55), (x, y)
+    ring = edge(920, 294, 48)
+    assert len(set(ring)) == 48 and all(x in (0, 920) or y in (0, 294) for x, y in ring)
+    print("ok:", len(at), "keys")
