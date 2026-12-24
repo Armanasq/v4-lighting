@@ -108,6 +108,13 @@ LIGHTS='
 0b05 18d9 00 asus-18d9        ASUS ROG Throne
 0b05 18c5 00 asus-18c5        ASUS ROG Throne QI
 0b05 1994 00 asus-1994        ASUS ROG Throne QI GUNDAM
+0b05 1bb4 01 asus-1bb4        ASUS ROG STRIX XG27UCG
+0b05 1bc9 01 asus-1bc9        ASUS ROG STRIX XG27ACDNG
+0b05 1c9b 01 asus-1c9b        ASUS ROG SWIFT PG32UCDMR
+0b05 1b2b 01 asus-1b2b        ASUS ROG SWIFT PG32UCDM
+0b05 1bca 01 asus-1bca        ASUS ROG SWIFT PG32UCDP
+0b05 1ba3 01 asus-1ba3        ASUS ROG STRIX XG27AQDMG
+0b05 1ac8 02 asus-1ac8        ASUS ROG Aura Monitor Light Bar
 1e71 2001 00 nzxt-2001        NZXT HUE 2
 1e71 2002 00 nzxt-2002        NZXT HUE 2 Ambient
 1e71 2006 00 nzxt-2006        NZXT Smart Device V2

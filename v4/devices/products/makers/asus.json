@@ -704,6 +704,62 @@
    "family": "asus-stand",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "0b05:1bb4",
+   "name": "ASUS ROG STRIX XG27UCG",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1bc9",
+   "name": "ASUS ROG STRIX XG27ACDNG",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1c9b",
+   "name": "ASUS ROG SWIFT PG32UCDMR",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1b2b",
+   "name": "ASUS ROG SWIFT PG32UCDM",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1bca",
+   "name": "ASUS ROG SWIFT PG32UCDP",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1ba3",
+   "name": "ASUS ROG STRIX XG27AQDMG",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1ac8",
+   "name": "ASUS ROG Aura Monitor Light Bar",
+   "kind": "light",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }
