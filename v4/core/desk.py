@@ -10,7 +10,8 @@ from dataclasses import replace
 from . import scene
 
 GAP = 10     # mm left between a new device and its neighbors
-ROOM = 1000  # mm around the desk where things may stand too: a lamp beside it, a strip on the wall
+ROOM = 1000  # mm around the desk where things may stand too, unless the arrangement has a room of its own
+FAR = 10000  # mm from the middle of the desk to the farthest wall
 WIDTHS, DEPTHS = (300, 5000), (200, 3000)  # smallest and largest desk, mm
 LENGTHS = 50, 20000  # of a light strip, mm
 MOST = {"arrangements": 50, "devices": 100, "bends": 20}
@@ -45,7 +46,7 @@ def _entry(raw, limits, found):
     name, angle, on = raw.get("id"), raw.get("angle", 0), raw.get("on", True)
     if not (isinstance(name, str) and 0 < len(name) <= 100 and name not in found and len(found) < MOST["devices"]):
         return None
-    entry = {"id": name, "x": bounded(raw["x"], (-limits[0], limits[0])), "y": bounded(raw["y"], (-limits[1], limits[1])),
+    entry = {"id": name, "x": bounded(raw["x"], limits[::2]), "y": bounded(raw["y"], limits[1::2]),
              "angle": round(angle, 2) % 360 if number(angle) else 0, "on": on is not False}
     fine = number(angle) and type(on) is bool
     length, bends = raw.get("length"), raw.get("bends")
@@ -71,11 +72,18 @@ def _arrangement(raw, where, problems):
         if not number(value):
             problems.append(f"{where}.{key}")
         result[key] = bounded(value if number(value) else usual, limits)
+    if raw.get("room") is not None:
+        walls = raw["room"]
+        if isinstance(walls, list) and len(walls) == 4 and all(map(number, walls)):  # left, back, right, front
+            x, y = result["width"] / 2, result["depth"] / 2  # the desk stands in the room
+            result["room"] = [bounded(at, limits) for at, limits in zip(walls, ((-FAR, -x), (-FAR, -y), (x, FAR), (y, FAR)))]
+        else:
+            problems.append(where + ".room")
     entries, found = raw.get("devices", []), {}
     if not isinstance(entries, list):
         problems.append(where + ".devices")
         entries = []
-    limits = result["width"] / 2 + ROOM, result["depth"] / 2 + ROOM
+    limits = walls_of(result)
     for i, item in enumerate(entries):
         entry, fine = _entry(item, limits, found) or (None, False)
         if not fine:
@@ -120,6 +128,12 @@ def size(data):
     """Width and depth of the desk now in use, in mm. Its middle is (0, 0)."""
     now = data["arrangements"][data["current"]]
     return now["width"], now["depth"]
+
+
+def walls_of(now, margin=ROOM):
+    """Left, back, right and front end of where things may stand, in mm from the middle of the desk."""
+    x, y = now["width"] / 2 + margin, now["depth"] / 2 + margin
+    return now.get("room") or [-x, -y, x, y]
 
 
 def places(data, devices, everything=False):
@@ -225,12 +239,12 @@ def reach(device, angle):
     return (device.width * c + device.height * s) / 2, (device.width * s + device.height * c) / 2
 
 
-def settle(now, device, x, y, angle, room=ROOM):
-    """The nearest place within `room` of the desk, so that nothing can get lost."""
-    result = []
-    for at, half, side in zip((x, y), reach(device, angle), (now["width"] / 2 + room, now["depth"] / 2 + room)):
-        limit = min(abs(side - half), side)  # something larger than all this must cover it
-        result.append(bounded(at, (-limit, limit)))
+def settle(now, device, x, y, angle, walls=None):
+    """The nearest place between the walls, so that nothing can get lost."""
+    walls, result = walls or walls_of(now), []
+    for at, half, low, high in zip((x, y), reach(device, angle), walls, walls[2:]):
+        ends = sorted((low + half, high - half))  # something larger than all this must cover it
+        result.append(bounded(at, (max(ends[0], low), min(ends[1], high))))
     return {"x": result[0], "y": result[1], "angle": round(angle, 2) % 360}
 
 
@@ -275,7 +289,8 @@ def _free_spot(now, known, device):
     for box_x, box_y, w, h in others:
         columns |= {box_x - w - across - GAP, box_x, box_x + w + across + GAP}
         rows |= {box_y - h - down - GAP, box_y, box_y + h + down + GAP}
-    spots = [settle(now, device, a, b, 0, device.height if device.kind == "strip" else 0) for a in columns for b in rows]
+    desk = walls_of({**now, "room": None}, device.height if device.kind == "strip" else 0)
+    spots = [settle(now, device, a, b, 0, desk) for a in columns for b in rows]
 
     def cost(spot):
         overlap = sum(max(0, w + across - abs(spot["x"] - a)) * max(0, h + down - abs(spot["y"] - b))
@@ -289,6 +304,9 @@ def snapped(now, known, name, x, y, distance, skip=()):
     entry = next(e for e in now["devices"] if e["id"] == name)
     own = reach(shaped(known[name], entry), entry["angle"])
     others = [(0, 0, now["width"] / 2, now["depth"] / 2), *(box[1:] for box in boxes(now, known, {name, *skip}))]
+    if "room" in now:
+        left, back, right, front = now["room"]
+        others.append(((left + right) / 2, (back + front) / 2, (right - left) / 2, (front - back) / 2))
     result, lines = [], []
     for axis, at in enumerate((x, y)):
         pulls = [(box[axis] - at, box[axis]) for box in others]
