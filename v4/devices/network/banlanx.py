@@ -4,9 +4,10 @@ Sources: the UniLED integration for Home Assistant (MIT, github.com/monty68/unil
 fork github.com/Bojumbo/banlanx (lib/sptech_model.py, lib/net/sp53x_54xe.py) for the messages and model codes. That
 long answers come in numbered parts was read from an SP548E with firmware V3.0.19. The code is our own.
 
-These messages give the whole strip one color, or start an effect of the controller itself. PIECES is in neither source: it was
+These messages give the whole strip one color, or start an effect of the controller itself. PIECES is in neither of them: it was
 read in the public dump of an SP548E's firmware (github.com/openshwprojects/FlashDumps, IoT/BK7238), where the command 0x63 takes an
 effect and 14 pieces of (chips, red, green, blue), the table that ends the answer to QUERY. It must come in one Bluetooth message.
+Its user saw single regions light up where they were meant to, and two at once in two colors, on 24 December 2026.
 It stores a color in its memory only when that stays: when its plug was pulled among 31 colors, half a second each, it came
 back with the one before them, which had stayed for 30 s (tests/hardware/strip_storage.py, 24 December 2026). message() is the only way out and lets nothing pass that changes how the controller is set up: number and kind
 of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
@@ -102,6 +103,44 @@ def state(parts):
             "brightness": now[7], "color": list(now[9:12]), "speed": now[14], "pieces": list(table)}
 
 
+def fitted(colors, most=SLOTS):
+    """The same colors with at most `most` runs of equal ones, near the ones that change the picture least: first the two neighbors
+    join that lose least by it, again and again, then every border moves while that helps.
+    ponytail: not always the best of all, as that takes a search through all divisions for each frame."""
+    borders = [0, *(i for i in range(1, len(colors)) if colors[i] != colors[i - 1]), len(colors)]
+    if len(borders) - 1 <= most:
+        return list(colors)
+    sums = [(0, 0, 0)]
+    for r, g, b in colors:
+        sums.append((sums[-1][0] + r, sums[-1][1] + g, sums[-1][2] + b))
+
+    def kept(a, b):
+        """What of the picture is left when chips a to b get their mean, as a sum of squares: the more, the better."""
+        (r, g, b_), (s, h, c) = sums[a], sums[b]
+        return ((s - r) ** 2 + (h - g) ** 2 + (c - b_) ** 2) / (b - a)
+
+    def lost(i):
+        a, at, b = borders[i - 1:i + 2]
+        return kept(a, at) + kept(at, b) - kept(a, b)
+    losses = [0, *(lost(i) for i in range(1, len(borders) - 1))]
+    while len(borders) - 1 > most:
+        at = losses.index(min(losses[1:]), 1)
+        del borders[at], losses[at]
+        for i in (at - 1, at):
+            if 0 < i < len(losses):
+                losses[i] = lost(i)
+    for _ in range(len(colors)):
+        moved = False
+        for i in range(1, len(borders) - 1):
+            a, at, b = borders[i - 1:i + 2]
+            best = max((at, at - 1, at + 1), key=lambda new: kept(a, new) + kept(new, b) if a < new < b else -1)
+            if best != at and kept(a, best) + kept(best, b) > kept(a, at) + kept(at, b) + 1e-6:
+                borders[i], moved = best, True
+        if not moved:
+            break
+    return [tuple(round((y - x) / (b - a)) for x, y in zip(sums[a], sums[b])) for a, b in zip(borders, borders[1:]) for _ in range(b - a)]
+
+
 def runs(colors):
     """The table for PIECES that shows these colors, chip by chip from the start of the strip, or None if they change too often for it.
     The controller starts again after the last piece, so a long dark one comes at the end."""
@@ -119,17 +158,17 @@ def runs(colors):
 class Controller:
     def __init__(self, address):
         self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC), (), 0.  # seconds the last whole answer took
-        self.loose = None  # the last color, while it is not confirmed
+        self.loose = None  # the last color or table, while it is not confirmed
 
     def send(self, command, *values, sure=True):
-        """Only a color may go out unconfirmed, for a quick change. The controller has one buffer: what comes right after such a
-        color overwrites its bytes (measured on a real one). For the next color that is harmless, as both have the same form.
-        Before anything else the last color is sent again and confirmed, so two different commands never mix."""
+        """Only a color or a table may go out unconfirmed, for a quick change. The controller has one buffer: what comes right after
+        such a message overwrites its bytes (measured on a real one). For the next one of its kind that is harmless, as both have the
+        same form. Before anything else it is sent again and confirmed, so two different commands never mix."""
         data = message(command, *values, known=self.known)
-        if command != COLOR:
+        if command not in (COLOR, PIECES):
             sure = True
-            if self.loose:
-                self.link.send(self.loose)
+        if self.loose and self.loose[1] != command:
+            self.link.send(self.loose)
         self.link.send(data, sure)
         self.loose = None if sure else data
 
@@ -184,6 +223,7 @@ def lights(number, port=None):
         controller.close()
     name = net.text(device["name"], default=NAME)
     return [{"id": number, "family": "banlanx", "address": device["address"], "port": 0, "name": name, "count": 1, "zone": 100,
+             **({"pieces": True} if now["pieces"] else {}),
              "length": 5000, "firmware": now["firmware"], "facts": [
                  ["Name", name], ["Model code", f"{device['data'][0]:02X}"], ["Model", MODELS[device["data"][0]], "UniLED's list of model codes"],
                  ["Firmware", now["firmware"]], ["Lights", "SPI RGB strip"], ["Number of LEDs", "not reported"]]}]
@@ -238,22 +278,35 @@ class Light(NetworkLight):
         before = self.controller.state()
         self.measured(self.controller.took)  # not the asking again: that would plan its colors up to 0.5 s too early
         self.solid, self.speed, self.played = False, before["speed"], {}
+        if before["pieces"] and not self.entry.get("pieces"):  # added before we knew that it can do this
+            for entry in store.lights():
+                if entry["id"] == self.entry["id"]:
+                    store.put({**entry, "pieces": True})
+            raise OSError("starts again, region by region")
+        # Each message starts anew the 2 s that a picture must stay before its memory takes it (read in the dump, and as measured with
+        # colors). So while we light its pieces, one comes every second, and nothing that we show wears that memory out.
+        self.keep = 1. if self.entry.get("pieces") else None
         return before
 
     def check(self):
         if self.controller.loose:  # in the middle of a change: a confirmed color tells as much, in a third of the time
-            self.controller.send(COLOR, *self.controller.loose[6:])
+            self.controller.send(self.controller.loose[1], *self.controller.loose[6:])
         else:
             self.controller.state()
 
     def show(self, frame):
         if not self.solid:
             self.controller.send(POWER, 1)
-            self.controller.send(MODE, SOLID, 1)
+            self.controller.send(*((BRIGHTNESS, 0, 255) if self.keep else (MODE, SOLID, 1)))
             self.solid, self.played = True, {}
         # Its LEDs give light in proportion to the number, screens don't. Without this a color that comes in jumps: 0 to 42 of 255
         # is hardly seen on a screen, and was the "abrupt" that its user saw in slow changes on 24 December 2026.
-        self.controller.send(COLOR, *frame.translate(LINEAR), 255, sure=not self.again)
+        if self.keep:
+            colors = list(zip(*[iter(frame)] * 3))
+            table = runs(fitted(colors, SLOTS - 1 - len(colors) // 150))  # one ends it, and a long one takes a slot for each 150 chips
+            self.controller.send(PIECES, 1, *(v if i % 4 == 0 else LINEAR[v] for i, v in enumerate(table)), sure=not self.again and bool(self.controller.loose))
+        else:
+            self.controller.send(COLOR, *frame.translate(LINEAR), 255, sure=not self.again)
 
     def play(self, own):
         """An effect of the controller itself. It runs without us, so this sends at most four messages, and only for what changes."""
@@ -272,6 +325,8 @@ class Light(NetworkLight):
         """`before` is from a file, and message() checks it like everything else."""
         send = self.controller.send
         self.controller.known = before["mode"], before["effect"]
+        if before.get("pieces"):
+            send(PIECES, 1, *before["pieces"])
         send(MODE, SOLID, 1)  # it takes a color only in this mode
         send(COLOR, *before["color"], before["brightness"])
         if before["mode"] != SOLID:
