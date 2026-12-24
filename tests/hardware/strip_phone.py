@@ -2,7 +2,7 @@
 """This computer plays an SP548E, so that the BanlanX app on a phone shows which messages it sends. The real controller has no part in it.
 
     python3 tests/hardware/strip_phone.py answer FILE   once, with V4 Lighting closed: keep what the real one answers when asked for its state
-    python3 tests/hardware/strip_phone.py FILE LOG      play it for 15 minutes and write what comes to LOG
+    python3 tests/hardware/strip_phone.py FILE LOG      play it for an hour and write what comes to LOG
     python3 tests/hardware/strip_phone.py               check without Bluetooth
 
 What it plays has the model of the real one and an address of its own. Only messages about light, 0x50 to 0x7F, are written down; of
@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from v4.devices.network import banlanx, bluetooth  # noqa: E402
 
-MINUTES = 15
+MINUTES = 60
 SERVICE, CHARACTERISTIC = (bluetooth.UUID.format(n) for n in ("ffe0", "ffe1"))
 ROOT = "/v4/strip"
 
