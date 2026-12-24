@@ -1,0 +1,25 @@
+{
+ "name": "Keychron keyboards with per-key colors",
+ "driver": "backends.hid",
+ "native": "keychron",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 30,
+ "match": {
+  "usage": "ff60:0061",
+  "vendor": "3434"
+ },
+ "danger": "The firmware does not check the number of a light: one too large writes into other memory. The same channel changes keys, macros and settings.",
+ "license": "facts only: Keychron's qmk_firmware is GPL-2.0-or-later",
+ "sources": [
+  "https://github.com/Keychron/qmk_firmware/blob/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/common/keychron_raw_hid.c",
+  "https://github.com/Keychron/qmk_firmware/blob/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/common/rgb/keychron_rgb.c",
+  "https://github.com/Keychron/qmk_firmware/blob/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/common/rgb/per_key_rgb.c",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/QMKController/QMKKeychronController/QMKKeychronController.cpp"
+ ],
+ "note": "One brightness for all lights: dark ones are too bright. Which keyboards have these messages is known only after they were asked"
+}

@@ -123,11 +123,9 @@ int main(void)
         rgb[i] = (uint8_t)(255 - i % 90);
     error |= hl_frame(h, rgb, (size_t)lights * 3);
     firmware_render();
-    if (FAMILY.again) {
-        usleep(1050000);
-        error |= hl_frame(h, rgb, (size_t)lights * 3);
-        late = off(rgb, lights, 200, &ignored);
-    }
+    usleep(1050000);
+    error |= hl_frame(h, rgb, (size_t)lights * 3);
+    late = off(rgb, lights, 200, &ignored);
     error |= hl_release(h);
     hl_close(h);
     printf("{\"error\": %d, \"lights\": %d, \"keys\": %d, \"opening\": %d, \"untouched\": %d, \"worst\": %d, \"shows\": %d, \"each\": %d, \"dark\": %d, \"back\": %d, "

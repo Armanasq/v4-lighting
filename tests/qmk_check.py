@@ -38,8 +38,14 @@ FILES = {  # in QMK_SRC: (where it is from, start of its SHA-256)
     "vial/vialrgb.c": (VIAL + "quantum/vialrgb.c", "f4114003495a12e3"), "vial/vialrgb.h": (VIAL + "quantum/vialrgb.h", "2b56d06b09c26a05"),
     "vial/vialrgb_effects.inc": (VIAL + "quantum/vialrgb_effects.inc", "4bcd1426ce215d69"),
     "vial/via.c": (VIAL + "quantum/via.c", "f8d0220363b944b8"), "vial/via.h": (VIAL + "quantum/via.h", "82cfa43bbc578185"),
+    "keychron/keychron_rgb.c": (KEYCHRON + "keyboards/keychron/common/rgb/keychron_rgb.c", "f3d747d0ddd62f0e"),
+    "keychron/keychron_rgb_type.h": (KEYCHRON + "keyboards/keychron/common/rgb/keychron_rgb_type.h", "62c887df5d0e9a2f"),
+    "keychron/via.c": (KEYCHRON + "quantum/via.c", "760c38b8368f8341"), "keychron/via.h": (KEYCHRON + "quantum/via.h", "282af86241830291"),
 }
-DRIVERS = {"vialrgb": ("vial", "-DVIAL", 104, 26, 5)}  # its folder, how qmk_firmware.c is built, lights, keys, how far a channel may be off
+DRIVERS = {
+    "vialrgb": ("vial", "-DVIAL", 104, 26, 5), "keychron": ("keychron", "-DKEYCHRON", 87, 26, 8),
+    "keychron, per-key colors before": ("keychron", "-DKEYCHRON -DSHOWN=23", 87, 26, 8),
+}  # its folder, how qmk_firmware.c is built, lights, keys, how far a channel may be off
 SOURCES = Path(os.environ["QMK_SRC"]) if os.environ.get("QMK_SRC") else None
 results = []
 
@@ -60,8 +66,8 @@ def firmware(name, folder, build, lights, keys, far):
                     (place / wanted).touch()
         flags = ["-std=gnu11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-pie"]
         said = ""
-        for command in (["cc", *flags, "-w", build, f"-I{place}", f"-I{SOURCES / folder}", f"-I{SOURCES}", "-c", HERE / "native/qmk_firmware.c", "-o", place / "firmware.o"],
-                        ["cc", *flags, "-Wall", "-Wextra", "-Werror", *(["-DONE_BRIGHTNESS"] if name == "keychron" else []), f'-DDRIVER="{ROOT}/v4/native/{name}.c"', HERE / "native/qmk_check.c",
+        for command in (["cc", *flags, "-w", *build.split(), f"-I{place}", f"-I{SOURCES / folder}", f"-I{SOURCES}", "-c", HERE / "native/qmk_firmware.c", "-o", place / "firmware.o"],
+                        ["cc", *flags, "-Wall", "-Wextra", "-Werror", *(["-DONE_BRIGHTNESS"] if folder == "keychron" else []), f'-DDRIVER="{ROOT}/v4/native/{name.split(",")[0]}.c"', HERE / "native/qmk_check.c",
                          place / "firmware.o", "-o", place / "check", "-no-pie", "-pthread", "-Wl,--unresolved-symbols=ignore-all"], [place / "check"]):
             run = subprocess.run(command, capture_output=True, text=True, timeout=60)
             if run.returncode:

@@ -33,8 +33,11 @@ enum { MATRIX_ROWS = 6, MATRIX_COLS = 16 };
 #define RGB_MATRIX_MAXIMUM_BRIGHTNESS 200
 typedef struct { uint8_t enable, mode; hsv_t hsv; uint8_t speed, flags; } rgb_config_t;
 int stored; /* how often something was stored */
-rgb_config_t rgb_matrix_config = {1, 7, {33, 210, 150}, 90, 0};
-static const rgb_config_t kept = {1, 7, {33, 210, 150}, 90, 0}; /* what it would show after it was unplugged */
+#ifndef SHOWN /* the effect that is there before */
+#    define SHOWN 7
+#endif
+rgb_config_t rgb_matrix_config = {1, SHOWN, {33, 210, 150}, 90, 0};
+static const rgb_config_t kept = {1, SHOWN, {33, 210, 150}, 90, 0}; /* what it would show after it was unplugged */
 struct { uint8_t matrix_co[MATRIX_ROWS][MATRIX_COLS]; struct { uint8_t x, y; } point[RGB_MATRIX_LED_COUNT]; uint8_t flags[RGB_MATRIX_LED_COUNT]; } g_led_config;
 
 /* As in quantum/rgb_matrix/rgb_matrix.c: the values change only while it is on, and _noeeprom stores nothing. */
@@ -92,6 +95,7 @@ enum { vial_get_keyboard_id, vial_get_size, vial_get_def, vial_get_unlock_status
 #    include "vialrgb.c"
 #    include "via.c"
 #elif defined(KEYCHRON)
+#    define QMK_KEYBOARD_H "color.h"
 #    define KEYCHRON_RGB_ENABLE
 #    define EECONFIG_SIZE_CUSTOM_RGB 1024
 #    define EECONFIG_BASE_CUSTOM_RGB 0
@@ -114,8 +118,8 @@ HSV per_key_led[RGB_MATRIX_LED_COUNT], default_per_key_led[RGB_MATRIX_LED_COUNT]
 effect_config_t effect_list[EFFECT_LAYERS][EFFECTS_PER_LAYER];
 void update_mixed_rgb_effect_count(void) {}
 #    include "via.c"
-/* keychron_raw_hid.c, lines 113 to 256: the messages before those of VIA */
-bool via_command_kb(uint8_t src, uint8_t *data, uint8_t length)
+/* In place of kc_raw_hid_rx() in keychron_raw_hid.c, which sees each message before VIA does. */
+static bool own(uint8_t *data, uint8_t length)
 {
     if (data[0] == 0xA2)
         data[1] = 0, data[2] = 0x81, data[3] = 3;
@@ -150,7 +154,8 @@ int firmware(const uint8_t message[32], uint8_t reply[32])
     memcpy(data, message, 32);
     answered = 0;
 #ifdef KEYCHRON
-    raw_hid_receive(0, data, 32);
+    if (!own(data, 32))
+        raw_hid_receive(0, data, 32);
 #else
     raw_hid_receive(data, 32);
 #endif
@@ -162,7 +167,7 @@ int firmware(const uint8_t message[32], uint8_t reply[32])
 /* A new effect starts with its first picture. Keychron then takes the stored values again: rgb_matrix.c, rgb_task_render(). */
 void firmware_render(void)
 {
-    static uint8_t last = 7;
+    static uint8_t last = SHOWN;
 #ifdef KEYCHRON
     if (last != rgb_matrix_config.mode)
         rgb_matrix_config.hsv = kept.hsv, rgb_matrix_config.speed = kept.speed;

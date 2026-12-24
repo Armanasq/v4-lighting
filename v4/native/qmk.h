@@ -38,6 +38,16 @@ static inline int qmk_ask(struct hl *h, const uint8_t *message, size_t size, siz
 }
 #define ASK(h, same, answer, ...) qmk_ask(h, (const uint8_t[]){__VA_ARGS__}, sizeof(uint8_t[]){__VA_ARGS__}, same, answer)
 
+/* Give the brightness of all lights back that message 08 told, on this channel. Where the keyboard has a limit below 255 it rounds down both times,
+ * so each time would be a little darker. Then one more is right, for every value and limit (quantum/via.c). */
+static inline int qmk_brightness(struct hl *h, uint8_t channel, uint8_t brightness)
+{
+    uint8_t in[MESSAGE];
+    int error = ASK(h, 3, in, 7, channel, 1, brightness);
+    error = error ? error : ASK(h, 3, in, 8, channel, 1);
+    return error || in[3] >= brightness ? error : ASK(h, 3, in, 7, channel, 1, (uint8_t)(brightness + 1));
+}
+
 /* The hue, saturation and value that quantum/color.c, hsv_to_rgb_impl(), turns back into nearly this color: a channel is off by 4 of 255 at
  * most, by 0.85 on average. */
 static inline void qmk_hsv(const uint8_t rgb[3], uint8_t hsv[3])
