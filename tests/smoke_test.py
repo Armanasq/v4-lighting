@@ -27,6 +27,8 @@ setup
   root      as root in a sandbox: installs, refreshes the package list once if needed, passes on
             apt's failure, refuses unknown jobs, writes and removes the rule
   rule      systemd's own udevadm: the light interfaces get access and no typing interface does
+  upgrade   garbage or an older version's frame in shared memory does not stop the window, and
+            an older service that still runs is replaced within 12 s
   banner    no permission: the window offers it, a cancel is explained, success connects
 devices
   frame     OpenRazer frame = rows*(3+3*cols): V4 is 8x23 -> 576 bytes, 1x1 pad -> 6 bytes
@@ -648,12 +650,39 @@ def setup():
     check("banner", offered and explained and connected, f"offered {offered}, cancel explained {explained}, connected {connected}: {ui.status['text']}")
     ui.close()
 
+    # An older service: holds the lock, publishes frames of another version, and quits when asked.
+    run("--quit")
+    from v4 import ipc
+    wait(lambda: (lock := ipc.single_instance("Controller")) and (lock.close() or True), 4)
+    old = spawn(sys.executable, "-c", f"""
+import sys, time; sys.path.insert(0, {str(APP)!r})
+from v4 import ipc
+lock, live = ipc.single_instance("Controller"), ipc.Live()
+while not ipc.receive("quit"):
+    for data in (b'{{"style": "ice"}}', b"[1, 2", b"7", bytes(range(1, 200))):
+        live.memory[:len(data) + 1] = data + bytes(1)
+        time.sleep(.02)
+""")
+    time.sleep(.5)
+    ipc.receive("close")  # left over from --quit, as no window was open
+    crashed = []
+    root_window = tk.Tk(className="V4-lighting")
+    root_window.report_callback_exception = lambda *e: crashed.append(repr(e[1]))
+    try:
+        ui = gui.App(root_window)
+        replaced = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus"), 12)
+        ui.close()
+    except Exception as error:
+        replaced = crashed.append(repr(error))
+    check("upgrade", replaced and not crashed and old.poll() is not None, f"replaced {replaced}, errors {crashed}")
+
 
 def section(name):
     global TMP, APP
     TMP = Path(tempfile.mkdtemp(prefix=f"v4smoke-{name}-"))
     APP = TMP / "app"
-    shutil.copytree(HERE, APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "status.log*", "style.txt"))
+    shutil.copytree(HERE, APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "status.log*", "style.txt",
+                                                                "profiles.json"))  # the app's defaults, not the user's
     for folder in ("rt", "cfg"):
         (TMP / folder).mkdir(mode=0o700)
     os.environ.update(XDG_RUNTIME_DIR=str(TMP / "rt"), XDG_CONFIG_HOME=str(TMP / "cfg"), PYTHONDONTWRITEBYTECODE="1",

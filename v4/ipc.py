@@ -14,6 +14,7 @@ from .settings import FOLDER
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
 SIZE = 16384
+VERSION = 2  # of the shared frame; raise it when its fields change
 
 
 def single_instance(name):
@@ -66,50 +67,63 @@ class Live:
         self.memory = _shared(name, SIZE)
 
     def publish(self, frame):
-        data = json.dumps(frame, separators=(",", ":")).encode() + b"\0"
+        data = json.dumps({**frame, "version": VERSION}, separators=(",", ":")).encode() + b"\0"
         self.memory[:len(data)] = data
 
     def read(self):
-        """The latest frame, or None if there is none or it is being written right now."""
+        """The latest frame, or None if there is none, it is being written, or another version wrote it."""
         try:
-            return json.loads(self.memory[:].split(b"\0", 1)[0])
+            frame = json.loads(self.memory[:].split(b"\0", 1)[0])
         except (ValueError, RecursionError):
             return None
+        return frame if isinstance(frame, dict) and frame.get("version") == VERSION else None
 
 
 class Presses:
-    """Keys pressed on screen, from the one window to the one service, in order and without waiting.
+    """Presses made on screen, from the one window to the one service, in order and without waiting: keys as
+    (row, column) and free places as desk millimetres.
 
     A ring in shared memory: the header counts every press ever sent and each slot repeats its own number. A
-    service that falls ROOM presses behind loses the oldest. Anything that is not a numbered key is skipped."""
+    service that falls ROOM presses behind loses the oldest. Anything that is not a numbered, valid press is skipped."""
     ROOM = 16384
+    SLOT = struct.Struct("<IHhh")  # number, 1 for a desk point, two coordinates
     PLACES = {key[1:3] for key in KEYS}
+    DESK = 3000  # millimetres from the middle of the desk
 
     def __init__(self):
-        self.memory = _shared("presses", 8 + 8 * self.ROOM)
+        self.memory = _shared("presses", 8 + self.SLOT.size * self.ROOM)
         self.count = self._total() or 0  # presses from before are not repeated
 
     def _total(self):
         total, check = struct.unpack_from("<II", self.memory)
         return total if total ^ check == 0xFFFFFFFF else None  # None if empty, damaged or half written
 
-    def send(self, place):
-        struct.pack_into("<IBB", self.memory, 8 + self.count % self.ROOM * 8, self.count, *place)
+    def _slot(self, number):
+        return 8 + number % self.ROOM * self.SLOT.size
+
+    def _valid(self, on_desk, place):
+        return max(map(abs, place)) <= self.DESK if on_desk == 1 else on_desk == 0 and place in self.PLACES
+
+    def send(self, place, on_desk=False):
+        place = round(place[0]), round(place[1])
+        if not self._valid(on_desk, place):
+            return
+        self.SLOT.pack_into(self.memory, self._slot(self.count), self.count, on_desk, *place)
         self.count += 1
         struct.pack_into("<II", self.memory, 0, self.count, self.count ^ 0xFFFFFFFF)
 
     def take(self):
-        """The LED positions pressed since the last call."""
-        total, places = self._total(), []
+        """Everything pressed since the last call: a list of keys and a list of desk points."""
+        total, taken = self._total(), ([], [])
         if total is None:
-            return places
+            return taken
         first = self.count if self.count <= total else 0  # lower: the window had to start counting again
         for number in range(max(first, total - self.ROOM), total):
-            found, *place = struct.unpack_from("<IBB", self.memory, 8 + number % self.ROOM * 8)
-            if found == number and tuple(place) in self.PLACES:
-                places.append(tuple(place))
+            found, on_desk, *place = self.SLOT.unpack_from(self.memory, self._slot(number))
+            if found == number and self._valid(on_desk, tuple(place)):
+                taken[on_desk].append(tuple(place))
         self.count = total
-        return places
+        return taken
 
 
 def command(*arguments):

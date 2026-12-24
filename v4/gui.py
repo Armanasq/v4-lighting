@@ -549,8 +549,10 @@ class App:
             self.draw(frame)
         elif frame is not None or now - self.started > 5:
             if now - self.started > 5:
+                if self.started:  # it started but shows nothing: an older version may be in the way
+                    ipc.send("quit")
                 self.started = now
-                ipc.start_service()
+                self.root.after(300, ipc.start_service)
             self.status.config(text="●  Starting the lights...", fg=MUTED)
             self.blank()
         self.root.after(33, self.tick)
