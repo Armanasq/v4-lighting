@@ -1,12 +1,13 @@
-"""What a Corsair K70 RGB should get. Written from these sources and not from the driver: OpenRGB CorsairPeripheralController (it decides
-where they differ), OpenLinkHub k70rgb and database/keyboard/k70rgb*.json, ckb-next led_keyboard.c, device_keyboard.c and keymap.c, and
-the notes of ckb-next/corsair-protocol."""
+"""What a Corsair K70 LUX RGB should get, and with another product the keyboards that speak like it. Written from these sources and not from
+the driver: OpenRGB CorsairPeripheralController (it decides which messages and lights), OpenLinkHub k70luxrgb and database/keyboard, ckb-next
+led_keyboard.c, device_keyboard.c (it decides how the lights are given back) and keymap.c, and the notes of ckb-next/corsair-protocol."""
 from v4.core.layout import NAMES
 
-ID, RELEASE, INTERFACE, LIGHTS = "1b1c:1b13", "0100", 1, 132
-# The same keyboard's other interfaces, another vendor, and Corsair's K95 Platinum, K70 MK.2, Scimitar, K95, K55, K68, M65 and K100.
-OTHERS = [("1b1c:1b13", "0100", 0), ("1b1c:1b13", "0100", 2), ("1532:1b13", "0100", 1), *((f"1b1c:{product}", "0100", 1) for product in (
-    "1b2d", "1b49", "1b1e", "1b11", "1b3d", "1b4f", "1b12", "1b7c"))]
+ID, RELEASE, INTERFACE, LIGHTS = "1b1c:1b33", "0100", 1, 132
+# The same keyboard's other interfaces, another vendor, and Corsair's K70 RGB, K65 RGB, K95, K95 Platinum, K70 MK.2, Scimitar, K55, K68,
+# M65 and K100.
+OTHERS = [("1b1c:1b33", "0100", 0), ("1b1c:1b33", "0100", 2), ("1532:1b33", "0100", 1), *((f"1b1c:{product}", "0100", 1) for product in (
+    "1b13", "1b17", "1b11", "1b2d", "1b49", "1b1e", "1b3d", "1b4f", "1b12", "1b7c"))]
 DESCRIPTOR = bytes.fromhex("06c2ff0904a101150026ff00954075080902b1020902810209049102c0")  # as seen on real ones
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 2.5, 25  # ms between reports, frames in a second: chosen by this project
@@ -28,28 +29,31 @@ F9 9 O L , Menu Enter ← KP- KP3 - -
 F10 0 P ; . - Enter ↓ KP+ KP0 - -
 F11 MINUS [ ' / Pau - → KPEnt KP. - -""".split()
 CELL = {i: row * 22 + column for i, name in enumerate(KEYS) if name != "-" for row, column in [NAMES["-" if name == "MINUS" else name]]}
+# Lights that are no keys, and whose color they show: left and right logo and the profile light of the K70 LUX RGB, the logo of a Strafe.
+MORE = {"1b1c:1b33": {47: "F7", 59: "F8", 125: "F2"}, "1b1c:1b20": {125: "Esc"}, "1b1c:1b44": {125: "Esc"}}
 
 
 def out(*message):
     return "o", bytes([0, *message]).ljust(65, b"\0")
 
 
-CLOSING = [out(7, 4, 1)]
+CLOSING = [out(7, 4, 1)] * 2  # ckb-next: it has to be sent twice, nobody knows why
 
 
-def part(light, rgb):
+def part(light, rgb, product=ID):
     """The reports when only this light changed: all colors, red, green and blue in 60 + 60 + 24 bytes each, and what ends each."""
+    cells = CELL | {i: NAMES[name][0] * 22 + NAMES[name][1] for i, name in MORE.get(product, {}).items()}
     sent = []
     for color in range(3):
-        values = bytes(rgb[CELL[i] * 3 + color] if i in CELL else 0 for i in range(144))
+        values = bytes(rgb[cells[i] * 3 + color] if i in cells else 0 for i in range(144))
         sent += [out(0x7F, 1, 60, 0, *values[:60]), out(0x7F, 2, 60, 0, *values[60:120]), out(0x7F, 3, 24, 0, *values[120:]),
                  out(7, 0x28, color + 1, 3, 2 if color == 2 else 1)]
     return sent
 
 
-def frame(rgb):
+def frame(rgb, product=ID):
     """All reports for a whole frame: the program sets the lights, then the colors."""
-    return [out(7, 5, 2, 0, 3)] + part(0, rgb)
+    return [out(7, 5, 2, 0, 3)] + part(0, rgb, product)
 
 
 NEVER = [
