@@ -88,7 +88,7 @@ class Bridge(QObject):
             self.scene_now, self.live_devices = message["devices"], [scene.device_from(d) for d in message["devices"]]
             self.lamps.ask(do="lights")
             self._scene()
-        frame = self.live.read()
+        frame = self.live.read() or self.frame  # nothing can be read while the service writes, so the last one counts until it is too old
         if frame and not now - FRESH < frame["stamp"] <= now + .1:
             frame = None
         before, self.frame = self._status(), frame
@@ -96,7 +96,9 @@ class Bridge(QObject):
         if ran != self.ran:  # it may have been set outside this window
             self.ran = ran
             self.lamps.ask(do="lights")
-        if not frame:
+        if frame:
+            self.waited = 0
+        else:
             self._wake_service(now)
         if before != self._status():
             self.gear.emit()

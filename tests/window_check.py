@@ -131,6 +131,8 @@ room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A 
   kept      looks.json read again by core/looks.py is the same room without a problem
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
+  alive     a window that had to start the service, and 6 s later cannot read one frame because it is just being written, lets the service
+            run: it is asked neither to quit nor started again; with nothing to read for 3 s it does start it
   threads   fewer than 8 threads of Python and its libraries: OpenBLAS once started one for each of the 32 processors, and
             they kept 27 of them busy on the owner's computer
   quit      --quit ends the window and the service within 5 s
@@ -1249,6 +1251,16 @@ def program():
     words += json.dumps([text for text, *_ in w.controls()])
     secret = re.compile("TESTKEYBOARD01|TESTPAD02")
     check("private", secret.search(facts) and not secret.search(words + log + (smoke.APP / "status.log").read_text()), f"{len(words)} characters of names")
+    w.spin(6)
+    read, asked, real, missed = w.bridge.live.read, [], (ipc.send, ipc.start_service), [1]
+    ipc.send, ipc.start_service = asked.append, lambda: asked.append("start")
+    w.bridge.live.read = lambda: None if missed and missed.pop() else read()
+    w.spin(1)
+    once, missed = list(asked), None
+    w.bridge.live.read = lambda: None
+    w.spin(3)
+    ipc.send, ipc.start_service = real
+    check("alive", once == [] and asked == ["start"], f"after one missed frame {once}, after 3 s without any {asked}")
     w.quiet()
 
 
