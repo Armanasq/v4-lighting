@@ -250,7 +250,7 @@ static void energy_checks(void)
     for (int i = 0; i < 10; i++)
         water_drop(w, -200 + 40 * i, i % 3 * 40 - 40, 1, .1 * i);
     for (int second = 0; second < 600; second++) {
-        for (int i = 0; i < 240; i++)
+        for (int i = 0; i < (int)(1 / TICK + .5); i++)
             water_tick(w);
         if (second == 5)
             first = energy(w);
@@ -269,7 +269,7 @@ static void energy_checks(void)
     int rises = 0;
     double a = 0, b = 0;
     for (int second = 0; second < 600; second++) {
-        for (int i = 0; i < 240; i++)
+        for (int i = 0; i < (int)(1 / TICK + .5); i++)
             water_tick(w);
         if (second > 2)
             rises += energy(w) > last * (1 + 1e-6);

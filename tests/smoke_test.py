@@ -1236,10 +1236,11 @@ for label, row, column, *_ in KEYS:
         found = {r[10]: r[13:82] for r in reports(keyboard) if r[6:8] == b"\x0f\3"}
         return len(found) == 8 and all(
             found[r] == (bytes(3) if r < 6 else bytes(ICE)) + bytes(ICE) * 22 for r in found)
-    shown = wait(picture, 5)
+    shown = wait(picture, 12)
     first = [r[6:8] for r in reports(keyboard)][:18]
     order = first == [b"\0\x81", b"\0\x81", b"\0\x82", b"\0\x86", b"\x0f\x84", b"\3\x80", b"\3\x80", b"\3\x82", b"\0\xc0"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
-    on_pad = any(r[6:8] == b"\x0f\3" and r[13:16] == bytes(ICE) for r in reports(lights["pad"]))
+    # Each light has a thread of its own, so the pad may be ready a moment after the keyboard.
+    on_pad = wait(lambda: any(r[6:8] == b"\x0f\3" and r[13:16] == bytes(ICE) for r in reports(lights["pad"])), 5)
     check("lights", shown and order and on_pad, f"keyboard {shown}, order {order}, pad {on_pad}")
     before = len(reports(keyboard))
     time.sleep(3)
