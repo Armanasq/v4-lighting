@@ -14,7 +14,8 @@ Pass criteria, written before the first run. The known answers come from outside
             within .5 % when empty, 2 % furnished. When every surface returns the share r, everything that arrives adds up to
             lumens / (1 - r), within 1 % for r = .5 and 2 % for r = .8. In the usual room never more than for its best surface
   shadow    a lamp 2000 mm over the floor, a plate 500 mm to each side at 1000 mm: its shadow ends 500 * 2000 / 1000 = 1000 mm from
-            the middle. A cylinder of 300 mm radius there: 600 mm. Half of the light within half a patch of that
+            the middle. A cylinder of 300 mm radius there: 600 mm. Half of the light within half a patch of that. (Added when a
+            wrong cylinder went unnoticed:) the same 600 mm on the diagonal, where the plate's goes on to 1414 mm, within a patch
   tracer    single photons, followed by a small program that shares nothing with the kernel: in a furnished room the light that each
             wall, the floor, the ceiling and the desk's top get differs by at most 4 % of the lamp's lumens or 5 % of the value
   fallback  the NumPy version gives the same as C, within .1 % of the brightest place
@@ -149,6 +150,9 @@ def shadow():
         after = np.flatnonzero((lost > .5) & (x > 0))[0]
         a, b = lost[after - 1:after + 1]
         at, dark = x[after - 1] + (.5 - a) / (b - a) * cell, grid[row][np.abs(x) < edge - cell].max()
+        slope = np.array([grid[np.abs(y - r / 2 ** .5).argmin(), np.abs(x - r / 2 ** .5).argmin()] for r in range(1800)]) > 0
+        there, wanted = slope.argmax(), edge if shape == "cylinder" else edge * 2 ** .5
+        yield abs(there - wanted) <= 1.42 * cell, f"{shape}: ends {there} mm from the middle on the diagonal, by hand {wanted:.0f}"
         yield abs(at - edge) <= cell / 2 and dark == 0, f"{shape}: ends {at:.0f} mm from the middle, by hand {edge}; a patch is {cell:.0f} mm"
 
 
@@ -213,7 +217,7 @@ def tracer():
 
 
 def fallback():
-    now = room.now(data([*FURNITURE[:3], BULB]))
+    now = room.now(data([*FURNITURE[:3], FURNITURE[4], BULB]))
     _, fine, coarse, _, _ = surfaces(now)
     solids, some = _solids(now), np.random.default_rng(2).permutation(len(fine))[:1500]
     for name, points, aim, power in (("all around", [(-200, 100, 2100)], (0, 0, 0), 0), ("near, aimed", [(300 + 90 * i, -1200, 745) for i in range(4)], (.6, 0, .8), 2.5)):
