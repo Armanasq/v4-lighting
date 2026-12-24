@@ -290,7 +290,7 @@ class Page:
         self.add_hint()
 
     def restart(self):
-        self.monitor = Monitor()
+        self.monitor, self.other = Monitor(), ""
         self.active = False  # keys that are down now count as down before the start
 
     def close(self):

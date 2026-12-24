@@ -2,6 +2,7 @@ __pycache__/
 *.log*
 *.tmp
 style.txt
+lights.json
 profiles.broken.json
 # Contains device serial numbers
 *.ChromaEffects
