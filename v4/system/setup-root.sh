@@ -98,6 +98,39 @@ LIGHTS='
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
 26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
+31e3 1100 02 wooting-1100     Wooting One
+31e3 1101 02 wooting-1101     Wooting One
+31e3 1102 02 wooting-1102     Wooting One
+31e3 1200 02 wooting-1200     Wooting Two
+31e3 1201 02 wooting-1201     Wooting Two
+31e3 1202 02 wooting-1202     Wooting Two
+31e3 1210 02 wooting-1210     Wooting Two Lekker Edition
+31e3 1211 02 wooting-1211     Wooting Two Lekker Edition
+31e3 1212 02 wooting-1212     Wooting Two Lekker Edition
+31e3 1220 02 wooting-1220     Wooting Two HE
+31e3 1221 02 wooting-1221     Wooting Two HE
+31e3 1222 02 wooting-1222     Wooting Two HE
+31e3 1230 02 wooting-1230     Wooting Two HE (ARM)
+31e3 1231 02 wooting-1231     Wooting Two HE (ARM)
+31e3 1232 02 wooting-1232     Wooting Two HE (ARM)
+31e3 1300 02 wooting-1300     Wooting 60HE
+31e3 1301 02 wooting-1301     Wooting 60HE
+31e3 1302 02 wooting-1302     Wooting 60HE
+31e3 1310 02 wooting-1310     Wooting 60HE (ARM)
+31e3 1311 02 wooting-1311     Wooting 60HE (ARM)
+31e3 1312 02 wooting-1312     Wooting 60HE (ARM)
+31e3 1320 02 wooting-1320     Wooting 60HE+
+31e3 1321 02 wooting-1321     Wooting 60HE+
+31e3 1322 02 wooting-1322     Wooting 60HE+
+31e3 1340 02 wooting-1340     Wooting 60HE v2
+31e3 1341 02 wooting-1341     Wooting 60HE v2
+31e3 1342 02 wooting-1342     Wooting 60HE v2
+31e3 1400 02 wooting-1400     Wooting 80HE
+31e3 1401 02 wooting-1401     Wooting 80HE
+31e3 1402 02 wooting-1402     Wooting 80HE
+31e3 1510 02 wooting-1510     Wooting UwU RGB
+31e3 1511 02 wooting-1511     Wooting UwU RGB
+31e3 1512 02 wooting-1512     Wooting UwU RGB
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
