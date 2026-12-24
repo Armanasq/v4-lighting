@@ -34,12 +34,13 @@ lights
   drag      a sweep from Q to P in two mouse events presses all ten keys once, in order
   silent    clicks, sweeps and demos send no key event to the system
   demos     typing spells its sentence, the wave goes left to right, 20 per second is 20 +-10%
-  walk      for 8x23 and 6x22 LEDs: one LED at a time, every LED once, the mousepad last
+  walk      for 8x23 lights: the 132 of docs/HARDWARE.md (110 keys, 4 media keys, 2 bars of 9) one at a time, each once,
+            the mousepad last; for 6x22: 114 of them
   led       red at 50% brightness and with the lights released: FF0000 everywhere, then the style is back
-  unknown   there are 74 (8 x 23 - 110): two runs of 9, asked as one question each, then 56 one by one. In the bytes at
-            the keyboard a run is 6.0 to 6.8 in this order, never two at a time, and a single light is alone. Answer,
-            Back, Skip, Stop and a double click do what they say; a run that is somewhere else joins the second
-            part; file and text hold the answers; a new page goes on where it stopped; a damaged file starts empty
+  bars      in the bytes at the keyboard the questions run along 6.0 to 6.8, 6.9 to 6.17 and the media keys (one column
+            further right there, 0.19 to 0.22) in this order, never two at a time. Answer, Back, Skip, Stop and a
+            double click do what they say; file and text hold the answers; a new page goes on where it stopped; a
+            damaged file starts empty
   killed    the window is killed (SIGKILL) during the LED test: over within 1.5 s; during a demo: no press more
 large and keys
   fits      at 96 and 192 dpi nothing on the page or the Water Drop page is cut off, in every state
@@ -79,7 +80,7 @@ HOOKS = {"ui/window.py": [
      "        self.graph = self.info = self.tester = None\n"),
     ('''            "settings": ("Settings", "These apply to every style."),
 ''', '''            "settings": ("Settings", "These apply to every style."),
-            "tester": ("Key tester", "Press the real keys and watch them light up. While this page is open they don't work this window."),
+            "tester": ("Key tester", "Press the real keys. They don't work this window while this page is open."),
 '''),
     ('''            self.devices.page()
         elif page != "off":
@@ -126,7 +127,7 @@ HOOKS = {"ui/window.py": [
         level = 0 if self.asleep else self.data["app"]["brightness"] / 100
 ''', '''        if testing:  # full brightness, whatever the settings say
             grid, pad = keytest.led_frame(request, now, self.engine.rows, self.engine.columns)
-            frame.update(style="test", asleep=False, size=[self.engine.rows, self.engine.columns])
+            frame.update(style="test", asleep=False)
         else:
             grid, pad = self.engine.frame(self.data, now, self.output.lead if self.output else 0)
         level = 1 if testing else 0 if self.asleep else self.data["app"]["brightness"] / 100
@@ -229,6 +230,7 @@ class Host:
         body = self.ui.body
         need = sum(body.grid_bbox(0, row)[3] for row in range(body.grid_size()[1]))
         return [f"{name} needs {need} of {body.winfo_height()}"] * (need > body.winfo_height()) + [
+            f"{name} made the page {body.winfo_width()} wide"] * (body.winfo_width() != self.ui.px(900)) + [
             f"{name}: {w['text'][:40]!r} is cut off" for w in self.widgets()
             if w.winfo_ismapped() and w.winfo_class() in ("Label", "Button")
             and (w.winfo_width() < w.winfo_reqwidth() or w.winfo_height() < w.winfo_reqheight())]
@@ -253,7 +255,7 @@ def fits(host, size):
         for place in places:
             for ms, down in ((1000, True), (1090, False), *(((1098, True), (1190, False)) if place in chatter else ())):
                 page.monitor.event(ms, place, down, now)
-    press(longest[30:], longest[30:39])
+    press(longest[20:], longest[20:29])
     for place in longest[50:56]:
         page.monitor.event(2000, place, True, now - 20)
     page.monitor.event(2001, longest[60], True, time.monotonic())
@@ -263,14 +265,10 @@ def fits(host, size):
     page.show_led("walk")
     host.spin(seconds=1.2)
     problems += host.cut(f"{size}-walk")
-    page.survey(tester.RUNS)
+    page.survey()
     host.spin(seconds=.3)
-    problems += host.cut(f"{size}-run")
-    page.answers = {**dict.fromkeys(tester.RUNS, "somewhere else"),
-                    **{(place,): tester.ANSWERS[i % 6] for i, place in enumerate(tester.UNKNOWN[:-3])}}
-    page.survey(tester._others(page.answers))
-    host.spin(seconds=.3)
-    problems += host.cut(f"{size}-single")
+    problems += host.cut(f"{size}-bars")
+    page.answers = {group: answers[0] for group, (_, _, answers) in tester.GROUPS.items()}
     page.result()
     problems += host.cut(f"{size}-result")
     page.show_led(None)
@@ -443,7 +441,7 @@ def keys():
     razer.tap(43), razer.tap(44), hands.tap(44), spin()
     counted = page.monitor.tested() == {(3, 7), (3, 8)} and page.monitor.keys[3, 8].presses == 1
     razer.tap(43), spin()
-    check("others", alone and ignored and "another keyboard: Virtual core XTEST keyboard" in said and counted
+    check("others", alone and ignored and "from another keyboard: Virtual core XTEST keyboard" in said and counted
           and page.source["text"].startswith("Only this keyboard counts"), f"alone {alone}, other ignored {ignored}: {said}")
     fits(host, 96)
     ui.close()
@@ -461,11 +459,11 @@ def child(what):
     """A window in a process of its own, to be killed. `send` only fills the channel."""
     sys.path.insert(0, str(smoke.APP))
     from v4.core import ipc
-    from v4.engine import keytest
     if what == "send":
-        presses = ipc.Presses()
+        from v4.core.layout import KEYS
+        places, presses = [key[1:3] for key in KEYS], ipc.Presses()
         for i in range(10000):
-            presses.send(keytest._KEYS[i * 7 % 110])
+            presses.send(places[i * 7 % 110])
         return
     host = Host()
     if what == "led":
@@ -485,7 +483,8 @@ def lights():
     from v4.engine import keytest
     from v4.ui.pages import tester
     path = ipc.RUNTIME / "presses"
-    expected = [keytest._KEYS[i * 7 % 110] for i in range(10000)]
+    places = [key[1:3] for key in tester.layout.KEYS]
+    expected = [places[i * 7 % 110] for i in range(10000)]
 
     def start(what):
         return smoke.spawn(sys.executable, __file__, "child", what, env={**os.environ, "V4_APP": str(smoke.APP)})
@@ -499,7 +498,7 @@ def lights():
           f"{len(got)} of {len(expected)} in order")
 
     writer, size, begin = ipc.Presses(), path.stat().st_size, time.monotonic()
-    many = [keytest._KEYS[i * 13 % 110] for i in range(40000)]
+    many = [places[i * 13 % 110] for i in range(40000)]
     for place in many:
         writer.send(place)
     took = time.monotonic() - begin
@@ -528,15 +527,15 @@ def lights():
     check("garbage", not lost and not strange, f"{lost} lost, {strange} strange")
 
     ok = []
-    for rows, columns in ((8, 23), (6, 22)):
+    for rows, columns, count in ((8, 23, 132), (6, 22, 114)):
         seen = []
-        for i in range(rows * columns + 1):
+        for i in range(count + 1):
             grid, pad = keytest.led_frame({"show": "walk", "start": 0}, (i + .5) * keytest.WALK, rows, columns)
             on = [(r, c) for r in range(rows) for c in range(columns) if grid[r][c] != (0, 0, 0)]
             seen += on or ["pad"] * (pad == (255, 255, 255))
             ok.append(len(on) + (pad != (0, 0, 0)) == 1)
-        ok.append(len(set(seen)) == rows * columns + 1 and seen[-1] == "pad" and seen[:2] == [(0, 0), (0, 1)])
-    check("walk", all(ok), "8x23 and 6x22")
+        ok.append(len(set(seen)) == count + 1 and seen[-1] == "pad" and seen[:2] == [(0, 0), (0, 1)] and set(places) < set(seen))
+    check("walk", all(ok), "132 and 114 lights")
 
     settings.select("drop")
     hands, live, watcher = Hands(), ipc.Live(), keys.KeyEvents()
@@ -621,50 +620,49 @@ def lights():
         rows = {r[10]: r[13:82] for r in smoke.reports(keyboard)[-60:] if r[6:8] == b"\x0f\3"}
         return {(r, c): bytes(data[c * 3:c * 3 + 3]) for r, data in rows.items() for c in range(23) if any(data[c * 3:c * 3 + 3])}
     ui.choose("ice"), ui.show("tester")
-    page, done = ui.tester, {"count": len(tester.UNKNOWN) == 74}
-    host.press("Unknown lights...")
-    spin(lambda: page.replies[0]["state"] == "normal", 5)
-    order = []
+    page, done, white = ui.tester, {}, b"\xff\xff\xff"
 
-    def look():
-        now = sent()
-        if order[-1:] != [now]:
-            order.append(now)
-    spin(look, 3.5)
-    white = b"\xff\xff\xff"
-    run = [now for now in order if b"\x00\x36\x5a" not in now.values()]  # without the Ice Blue from before
-    done["run"] = run[:10] == [*({(6, column): white} for column in range(9)), {}]
-    host.press("Left edge, back to front")
+    def run(lights):
+        """Whether the keyboard gets exactly these lights, one after another, then none."""
+        spin(lambda: page.replies[0]["state"] == "normal", 5)
+        pictures, wanted = [], [{place: white} for place in lights] + [{}]
+
+        def look():
+            now = sent()
+            if pictures[-1:] != [now] and (pictures or now == wanted[0]):
+                pictures.append(now)
+            return len(pictures) >= len(wanted)
+        spin(look, 6)
+        return pictures == wanted
+    host.press("Bars and media keys...")
+    done["left bar"] = run([(6, column) for column in range(9)])
+    host.press("Left edge, front to back")
     host.press("Nothing lit")  # the second half of a double click
-    second = page.question == tester.RUNS[1]
+    second = page.group == "6.9-6.17"
+    done["right bar"] = run([(6, column) for column in range(9, 18)])
     host.press("Back")
-    done["back"] = second and page.question == tester.RUNS[0]
-    spin(seconds=.35), host.press("Left edge, front to back"), spin(seconds=.35)
-    host.press("Somewhere else")
-    done["second part"] = page.led is None and bool(host.press("Ask about the other 65 lights") or page.led)
-    singles = [(place,) for place in tester.UNKNOWN[:4]]
-    done["single"] = page.question == singles[0] and spin(lambda: sent() == {tester.UNKNOWN[0]: white}, 1.5)
-    spin(seconds=.35), host.press("Nothing lit")
-    done["skip"] = page.question == singles[1] and bool(host.press("Skip") or page.question == singles[2])
-    spin(seconds=.35), host.press("Wheel or media key")
-    host.press("Stop"), spin(seconds=.1)
+    done["back"] = second and page.group == "6.0-6.8"
+    spin(seconds=.35), host.press("Left edge, back to front")
+    host.press("Skip")
+    done["skip"] = page.group == "0.18-0.21"
+    done["media keys"] = run([(0, column) for column in range(19, 23)])
+    host.press("The media keys, left to right")
     text = next(w for w in host.widgets() if w.winfo_class() == "Text").get("1.0", "end").strip()
     host.press("Copy")
-    names = ["%d.%d" % place for (place,) in singles]
-    done["text"] = host.root.clipboard_get() == text and text.splitlines()[1:5] == [
-        "6.0 to 6.8: left edge, front to back", "7.0 to 7.8: somewhere else", f"nothing lit (1): {names[0]}",
-        f"wheel or media key (1): {names[2]}"] and f"not answered (63): {names[1]} {names[3]} " in text
+    done["text"] = host.root.clipboard_get() == text and text.splitlines()[1:] == [
+        "6.0-6.8: left edge, back to front", "6.9-6.17: not answered", "0.18-0.21: the media keys, left to right"]
     done["file"] = json.loads((smoke.APP / "lights.json").read_text()) == {
-        "6": "left edge, front to back", "7": "somewhere else", names[0]: "nothing lit", names[2]: "wheel or media key"}
-    done["stop"] = spin(lambda: everywhere(0x00365A, "ice"), 1)
+        "6.0-6.8": "left edge, back to front", "0.18-0.21": "the media keys, left to right"}
     ui.show("settings"), ui.show("tester")
-    ui.tester.survey(tester.RUNS)
-    ui.tester.survey(tester._others(ui.tester.answers))
-    done["goes on"] = ui.tester.question == singles[1]
+    page = ui.tester
+    host.press("Bars and media keys...")
+    done["goes on"] = page.group == "6.9-6.17" and page.led == "lights"
+    host.press("Stop")
+    done["stop"] = page.led is None and spin(lambda: everywhere(0x00365A, "ice"), 1)
     (smoke.APP / "lights.json").write_text('["damaged')
     done["damaged file"] = tester.load_lights() == {}
-    check("unknown", all(done.values()), "failed: " + ", ".join(k for k, ok in done.items() if not ok) if not all(done.values())
-          else f"run of 9 and light {names[0]} alone in the driver's bytes")
+    check("bars", all(done.values()), "failed: " + ", ".join(k for k, ok in done.items() if not ok) if not all(done.values())
+          else "both bars and the media keys, seen in the driver's bytes")
     errors = host.errors
     ui.close()
 

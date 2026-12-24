@@ -1,9 +1,8 @@
-"""The key tester page: which keys work, chatter, stuck keys, dead LEDs, and where the unknown lights are."""
+"""The key tester page: which keys work, chatter, stuck keys, dead LEDs, and which way the light bars run."""
 import json
 import sys
 import time
 import tkinter as tk
-from tkinter import messagebox
 from types import SimpleNamespace
 
 from ...core import ipc, keys, layout, scene, settings
@@ -14,14 +13,14 @@ from ..window import ACCENT, BG, DARK, FONT, MUTED, RAISED, TEXT, WARN
 # leaves some 50 ms between release and press. Measuring from the release also finds bounce at the end of a long hold.
 CHATTER = 30
 STUCK = 10  # seconds down before a key is called stuck; nobody holds one that long just to test it
-# The frame has more lights than the table has keys, and nobody has written down where they are, so the page asks.
-# OpenRGB names columns 0 to 8 of rows 6 and 7 the left and right underglow: one question each. Then the rest, one by one.
-UNKNOWN = [(row, column) for row in range(scene.BLACKWIDOW_V4.rows) for column in range(scene.BLACKWIDOW_V4.columns)
-           if (row, column) not in {key[1:3] for key in layout.KEYS}]
-RUNS = [tuple((row, column) for column in range(9)) for row in (6, 7)]
-RUN_ANSWERS = ("left edge, front to back", "left edge, back to front", "nothing lit",
-               "right edge, front to back", "right edge, back to front", "somewhere else")
-ANSWERS = ("nothing lit", "a key", "left edge", "right edge", "front edge", "wheel or media key")
+# Lights whose place comes from other programs' source code and was never seen: the page runs along each group and asks.
+_BAR = ("left edge, back to front", "left edge, front to back", "nothing lit",
+        "right edge, back to front", "right edge, front to back", "somewhere else")
+_MEDIA = ("the media keys, left to right", "the media keys, right to left", "nothing lit", "somewhere else")
+GROUPS = {  # place in the frame: (lights, question, answers)
+    "6.0-6.8": ([(6, column) for column in range(9)], "Nine lights go on one after another. Where, and which way?", _BAR),
+    "6.9-6.17": ([(6, column) for column in range(9, 18)], "Now nine others. Where, and which way?", _BAR),
+    "0.18-0.21": ([(0, column) for column in range(18, 22)], "And these four?", _MEDIA)}
 LIGHTS = settings.FOLDER / "lights.json"
 
 _LONG = {"Prt": "Print Screen", "Scr": "Scroll Lock", "Pau": "Pause", "Bksp": "Backspace", "Ins": "Insert",
@@ -42,45 +41,23 @@ CODES = {key[1:3]: key[5 if sys.platform == "win32" else 6] for key in layout.KE
 TESTABLE = {place for place, code in CODES.items() if code and NAMES[place] != "Fn"}
 
 
-# What the user saw of the unknown lights. A question is a tuple of places: one of RUNS or a single light
-
-def _id(question):
-    return str(question[0][0]) if len(question) > 1 else "%d.%d" % question[0]
-
-
-def _replies(question):
-    return RUN_ANSWERS if len(question) > 1 else ANSWERS
-
-
-def _others(answers):
-    """The questions of the second part: every light the first part did not settle."""
-    settled = {place for run in RUNS if answers.get(run) != "somewhere else" for place in run}
-    return [(place,) for place in UNKNOWN if place not in settled]
-
-
 def load_lights():
-    """The answers so far: {question: answer}. Empty if there is no file or it is damaged."""
+    """The answers so far: {group: answer}. Empty if there is no file or it is damaged."""
     try:
         saved = json.loads(LIGHTS.read_text(encoding="utf-8"))
-        return {question: saved[_id(question)] for question in [*RUNS, *((place,) for place in UNKNOWN)]
-                if saved.get(_id(question)) in _replies(question)}
-    except (OSError, ValueError, AttributeError, TypeError):
+        return {group: saved[group] for group, (_, _, answers) in GROUPS.items() if saved.get(group) in answers}
+    except (OSError, ValueError, AttributeError):
         return {}
 
 
 def save_lights(answers):
-    settings.write(LIGHTS, json.dumps({_id(question): answers[question] for question in sorted(answers)}, indent=0))
+    settings.write(LIGHTS, json.dumps(answers, indent=2))
 
 
 def describe(answers):
     """The answers as text to send to somebody."""
-    lines = [f"{scene.BLACKWIDOW_V4.name}, lights that are not in the key table, as row.column from 0"]
-    lines += [f"{run[0][0]}.0 to {run[0][0]}.8: {answers.get(run, 'not answered')}" for run in RUNS]
-    for answer in (*ANSWERS, None):
-        places = [_id(question) for question in _others(answers) if answers.get(question) == answer]
-        if places:
-            lines.append(f"{answer or 'not answered'} ({len(places)}): {' '.join(places)}")
-    return "\n".join(lines)
+    return "\n".join([f"{scene.BLACKWIDOW_V4.name}, lights as row.column in the app",
+                      *(f"{group}: {answers.get(group, 'not answered')}" for group in GROUPS)])
 
 
 class Monitor:
@@ -147,8 +124,8 @@ class Page:
         self.app, self.request = app, ipc.Live("test")
         self.led, self.start, self.events, self.active, self.queue = None, 0, None, False, []
         self.other = ""  # the keyboard of the last press, if it was not this one
-        self.asking = False  # whether the page shows the questions about unknown lights or their result
-        self.answers, self.question, self.size = None, (), (scene.BLACKWIDOW_V4.rows, scene.BLACKWIDOW_V4.columns)
+        self.asking = False  # whether the page shows the questions about lights or the answers
+        self.answers, self.group, self.run = None, None, []
         self.monitor = Monitor()
         # The keyboard focus goes to a frame without any of Tk's own key bindings, so no key works the window.
         self.catcher = tk.Frame(app.body, bg=BG)
@@ -171,7 +148,7 @@ class Page:
     def build(self, limit):
         app, px = self.app, self.app.px
         card = app.card("Keys")
-        self.cards = [card]  # what makes room for the questions about unknown lights
+        self.cards = [card]  # what makes room for the questions about lights
         app.button(card, "Start again", self.restart, size=9).place(relx=1, y=0, anchor="ne")
         self.count = app.label(card, "", 16, ACCENT, True)
         self.count.pack(anchor="w")
@@ -216,8 +193,8 @@ class Page:
         self.led, self.start = led, time.monotonic()
         self.clear(asking=False)
         self.app.choices(self.choice, [(None, "Off"), *((led, led.capitalize()) for led in ("red", "green", "blue", "white")),
-                                       ("walk", "One by one"), ("lights", "Unknown lights...")], led,
-                         lambda led: self.survey(RUNS) if led == "lights" else self.show_led(led))
+                                       ("walk", "One by one"), ("lights", "Bars and media keys...")], led,
+                         lambda led: self.survey() if led == "lights" else self.show_led(led))
         self.add_hint()
         self.ask()
 
@@ -235,31 +212,28 @@ class Page:
 
     def ask(self):
         """Ask the service for the LED test again, or end it. Without this it ends by itself."""
-        self.request.publish({"show": self.led, "start": self.start, "stamp": time.monotonic(), "lights": self.question})
+        self.request.publish({"show": self.led, "start": self.start, "stamp": time.monotonic(), "lights": self.run})
 
-    # The walk through the unknown lights
+    # The questions about the light bars and media keys
 
-    def survey(self, questions):
-        """Ask the questions that have no answer yet, as far as the driver reaches these lights."""
+    def survey(self):
+        """Ask the questions that have no answer yet."""
         if self.answers is None:
             self.answers = load_lights()
-        self.questions = [q for q in questions if q[-1][0] < self.size[0] and q[-1][1] < self.size[1]]
-        self.next(self.questions)
+        self.next(list(GROUPS))
 
-    def next(self, questions):
-        question = next((q for q in questions if q not in self.answers), None)
-        self.pose(question) if question else self.result()
+    def next(self, groups):
+        group = next((group for group in groups if group not in self.answers), None)
+        self.pose(group) if group else self.result()
 
-    def pose(self, question):
-        app, index, replies = self.app, self.questions.index(question), _replies(question)
-        self.led, self.question, self.start = "lights", question, time.monotonic()
+    def pose(self, group):
+        app, index, (lights, question, replies) = self.app, list(GROUPS).index(group), GROUPS[group]
+        self.led, self.group, self.run, self.start = "lights", group, lights, time.monotonic()
         self.clear(asking=True)
-        app.label(self.choice, f"Question {index + 1} of {len(self.questions)}.  " + (
-            f"Nine lights go on one after another (row {question[0][0]}). Where, and which way?" if len(question) > 1
-            else f"One light is blinking (number {_id(question)}). Where do you see it?"), 11, bold=True).pack(anchor="w")
+        app.label(self.choice, f"Question {index + 1} of {len(GROUPS)}.  {question}", 11, bold=True).pack(anchor="w")
         self.replies = []
-        for part in (replies[:3], replies[3:]) if len(question) > 1 else (replies,):
-            app.choices(self.choice, [(reply, reply.capitalize()) for reply in part], self.answers.get(question), self.answer, 8)
+        for part in (replies[:3], replies[3:]):
+            app.choices(self.choice, [(reply, reply.capitalize()) for reply in part], self.answers.get(group), self.answer, 8)
             self.replies += self.choice.winfo_children()[-1].winfo_children()
         app.choices(self.choice, [(-1, "Back"), (1, "Skip"), (0, "Stop")], None, self.move, 14)
         back, *_ = self.choice.winfo_children()[-1].winfo_children()
@@ -269,8 +243,8 @@ class Page:
 
     def answer(self, answer):
         if time.monotonic() - self.start < .3:
-            return  # the second half of a double click; nobody has seen this light yet
-        self.answers[self.question] = answer
+            return  # the second half of a double click; nobody has seen these lights yet
+        self.answers[self.group] = answer
         try:
             save_lights(self.answers)
         except OSError as error:
@@ -279,11 +253,12 @@ class Page:
 
     def move(self, step):
         """Back to the question before, on to the next open one, or stop with 0."""
-        index = self.questions.index(self.question) + step
+        groups = list(GROUPS)
+        index = groups.index(self.group) + step
         if step < 0:
-            self.pose(self.questions[index])
+            self.pose(groups[index])
         elif step:
-            self.next(self.questions[index:])
+            self.next(groups[index:])
         else:
             self.result()
 
@@ -293,9 +268,9 @@ class Page:
         self.led = None
         self.ask()
         self.clear(asking=True)
-        box = tk.Text(self.choice, height=13, wrap="word", font=(FONT, 9), bg=RAISED, fg=TEXT, bd=0,
-                          padx=app.px(8), pady=app.px(6), highlightthickness=0, selectbackground=ACCENT,
-                          selectforeground=DARK, inactiveselectbackground=ACCENT)
+        box = tk.Text(self.choice, height=len(GROUPS) + 1, font=(FONT, 10), bg=RAISED, fg=TEXT, bd=0, padx=app.px(8),
+                      pady=app.px(6), highlightthickness=0, selectbackground=ACCENT, selectforeground=DARK,
+                      inactiveselectbackground=ACCENT)
         box.insert("1.0", text)
         box.config(state="disabled")
         box.pack(fill="x")
@@ -306,16 +281,11 @@ class Page:
             app.note("Copied")
 
         def again():
-            if messagebox.askyesno("Start over", "Forget all answers and start with the first question?", parent=app.root):
-                self.answers = {}
-                self.survey(RUNS)
-        others = _others(self.answers)
-        open_runs, open_others = ([q for q in part if q not in self.answers] for part in (RUNS, others))
+            self.answers = {}
+            self.survey()
         row = app.line(self.choice, 10)
-        for shown, title, command in (
-                (True, "Copy", copy), (open_runs, "Continue", lambda: self.survey(RUNS)),
-                (open_others and not open_runs, f"Ask about the other {len(open_others)} lights", lambda: self.survey(others)),
-                (self.answers, "Start over", again), (True, "Close", lambda: self.show_led(None))):
+        for shown, title, command in ((True, "Copy", copy), (len(self.answers) < len(GROUPS), "Continue", self.survey),
+                                      (self.answers, "Ask again", again), (True, "Close", lambda: self.show_led(None))):
             if shown:
                 app.button(row, title, command, title == "Copy").pack(side="left", padx=(0, app.px(6)))
         self.add_hint()
@@ -364,7 +334,7 @@ class Page:
         place = self.app.simulator.at(x - preview.winfo_rootx(), y - preview.winfo_rooty()) or monitor.last
         if not self.active:
             self.name.config(text="Paused", fg=WARN)
-            self.detail.config(text="Click this window to go on. Keys for other windows are not read.")
+            self.detail.config(text="Click this window to go on. Keys meant for other windows are ignored.")
         elif place is None:
             self.name.config(text="Press any key", fg=TEXT)
             self.detail.config(text="Point at a key above to see its results. Use the mouse to leave.")
@@ -378,7 +348,7 @@ class Page:
         self.rollover.config(text=f"Down now: {len(held)}     Most at once: {monitor.most}")
 
         self.source.config(fg=WARN if self.other else MUTED, text=(
-            f"Not counted, it came from another keyboard: {self.other[:40]}" if self.other
+            f"Not counted, from another keyboard: {self.other[:32]}" if self.other
             else "Only this keyboard counts, not the laptop's own." if self.events and self.events.apart
             else "Keys of every keyboard count, also the laptop's own. They can't be told apart here."))
 
@@ -387,7 +357,7 @@ class Page:
         self.stuck.config(text=f"Down for over {STUCK} s: {_names(stuck, 4)}. Stuck, unless you hold it." if stuck
                           else "No stuck keys", fg=WARN if stuck else TEXT)
         missing = TESTABLE - tested
-        self.missing.config(text="Every key works." if not missing else _names(missing) if len(missing) <= 30
+        self.missing.config(text="Every key works." if not missing else _names(missing) if len(missing) <= 20
                             else "Press every key once. The keys that worked turn green above.")
         self.hint.config(text=self.advice())
         if not self.led:
@@ -398,22 +368,20 @@ class Page:
         if self.asking and not self.led:
             return f"Saved in {LIGHTS}" if self.answers else "Nothing answered yet."
         if not self.led:
-            return "Shows one color on the whole keyboard and mousepad, to find LEDs that are dead or miss a color."
+            return "Shows one color at full brightness on the keyboard and mousepad, to find dead LEDs and missing colors."
         frame = self.app.live.read() or {}
-        if frame.get("ready"):
-            self.size = frame.get("size", self.size)
         if self.led == "lights":
             for reply in self.replies:
                 reply.config(state="normal" if frame.get("ready") and frame["style"] == "test" else "disabled")
-            return ("Look from above, from the front and from both sides. The front is the side near you. It repeats until "
-                    "you answer." if frame.get("ready") else "The lights are not connected, so there is nothing to see yet.")
+            return ("The front is the side near you. The lights repeat until you answer." if frame.get("ready")
+                    else "The lights are not connected, so there is nothing to see yet.")
         if not frame.get("ready"):
             return "The lights are not connected, so this shows on screen only."
         if self.led != "walk":
             return f"Every key and the mousepad should be {self.led}. A key that is dark or has another color has a bad LED."
         on = next((NAMES[place] for place in NAMES if frame["keys"][place[0]][place[1]]), None)
-        return f"Now: {on}" if on else "Now: mousepad" if any(frame["pad"]) else (
-            "Now: positions beside the keys, such as the light bar. Some of them have no LED.")
+        return "Now: " + (on or ("the mousepad" if any(frame["pad"]) else
+                                 "a media key" if any(frame["keys"][0]) else "the light bars, left and then right"))
 
     def color(self, place, value):
         """What the on-screen keyboard shows for a key instead of `value`, the color of its light."""
@@ -424,5 +392,6 @@ class Page:
         key = self.monitor.keys.get(place)
         if not key:
             return None
-        return (self.FAULT if key.chatter or place in self.monitor.stuck(time.monotonic()) else
-                self.HELD if key.held else self.TESTED if key.presses else None)
+        if key.held:
+            return self.FAULT if place in self.monitor.stuck(time.monotonic()) else self.HELD
+        return self.FAULT if key.chatter else self.TESTED if key.presses else None

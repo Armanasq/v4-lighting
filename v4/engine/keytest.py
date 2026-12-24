@@ -1,14 +1,14 @@
 """What the service needs for the key tester page: the LED test, and presses made on screen."""
 import math
 
-from ..core import layout, scene
+from ..core import scene
 
 LEASE = 1  # seconds the LED test goes on without word from the window
 WALK = .2  # seconds per LED in the one-by-one test
-RUN = .3  # seconds per LED while asking about unknown ones; a single one blinks at this pace
+RUN = .3  # seconds per LED while asking which way a row of them runs
 LEDS = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white": (255, 255, 255), "walk": None, "lights": None}
 
-_KEYS = [key[1:3] for key in sorted(layout.KEYS, key=lambda key: (key[1], key[3]))]  # row by row, left to right
+_LIGHTS = sorted((led.row, led.column) for led in scene.BLACKWIDOW_V4.leds)  # keys row by row, then the light bars
 
 
 def testing(request, now):
@@ -30,8 +30,7 @@ def led_frame(request, now, rows, columns):
         order = [*request["lights"], "none"]
         on = order[int(seconds / RUN) % len(order)]
     else:
-        others = [(r, c) for r in range(rows) for c in range(columns) if (r, c) not in _KEYS]
-        order = [*_KEYS, *others, None]  # None is the mousepad
+        order = [*((r, c) for r, c in _LIGHTS if r < rows and c < columns), None]  # None is the mousepad
         on = order[int(seconds / WALK) % len(order)]
     return [[white if on in ((r, c), [r, c]) else black for c in range(columns)] for r in range(rows)], black if on else white
 
