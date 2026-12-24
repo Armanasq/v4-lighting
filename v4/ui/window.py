@@ -23,7 +23,7 @@ class App(Widgets):
         self.pending = None
         self.turned = {}  # which part of a long list is shown
         self.started, self.status_text = 0., None
-        self.fix = self.working = None
+        self.fix = self.working = self.next = None
         root.title("V4 Lighting")
         root.configure(bg=BG)
         root.resizable(False, False)
@@ -106,6 +106,8 @@ class App(Widgets):
     def close(self):
         if self.pending:
             self.flush()
+        if self.next:
+            self.root.after_cancel(self.next)
         self.root.destroy()
 
     # Fixed parts of the window
@@ -311,7 +313,7 @@ class App(Widgets):
             self.status.config(text="●  Starting the lights...", fg=MUTED)
             self.preview.blank()
         self.devices.follow(frame)
-        self.root.after(33, self.tick)
+        self.next = self.root.after(33, self.tick)
 
     def come_forward(self):
         self.root.deiconify()
