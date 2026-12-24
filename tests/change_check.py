@@ -21,7 +21,8 @@ so a light is half way over after distance + 75 mm. All within 15 ms.
             with the switch off they are let go within .3 s
   mesh      while the window asks for the mesh of the desk, the frame it reads has one color for each of its nodes, 1200 x 900 at 50 mm: 25 x 19 = 475,
             all red under a red look at full brightness, and half of that (128) at half. No light is sent anything it did not get before, the mesh
-            is not among the devices, and it is gone within 3.5 s after the window's last word. Under "off" there is none. Junk asks for nothing
+            is not among the devices, and it is gone within 3.5 s after the window's last word. Asked for while the look stands still, all nodes have its color
+            within .3 s and no node is dark first, as the devices are lit already; under another look they go over from the desk outward with them. Under "off" there is none. Junk asks for nothing
   mouse     the mouse gets exactly the same different frames in the same order with the switch on and off
   time      one frame during a change takes under 1 ms more, for keyboard, mousepad and 87 lights. Before and after it nothing
 """
@@ -181,16 +182,27 @@ def mesh(service, edit, run, keyboard):
     half = seen()
     edit(lambda saved: saved["app"].update(brightness=100))
     run(3.5)
-    left = "colors" in seen()
+    left, sent = "colors" in seen(), len(keyboard.frames) - sent
+    asks.publish({"on": "desk", "stamp": time.monotonic()})
+    run(.3)
+    ready = b"\0\0\0" not in {base64.b64decode(seen().get("colors", "AAAA"))[i:i + 3] for i in range(0, 1425, 3)}
+    edit(lambda saved: looks.show(saved, "Blue"))
+    spreads = False
+    for _ in range(40):  # 2 s: near nodes are blue while far ones are still red
+        run(.05)
+        now = base64.b64decode(seen().get("colors", ""))
+        spreads |= {now[i:i + 3] for i in range(0, len(now), 3)} >= {b"\0\0\xff", b"\xff\0\0"}
+    edit(lambda saved: looks.show(saved, "Red"))
+    run(3.5)
     for junk in ({"on": "sky", "stamp": time.monotonic()}, {"on": ["desk"], "stamp": "now"}, {}):
         asks.publish(junk)
         run(.05)
         left |= "colors" in seen()
     colors = [set(base64.b64decode(one["colors"])[i::3] for i in range(3)) for one in (red, half)]
     check("mesh", not off and red["count"] == 475 and red["apart"] == 50 and len(base64.b64decode(red["colors"])) == 3 * 475 and colors == [
-          {b"\xff" * 475, bytes(475)}, {b"\x80" * 475, bytes(475)}] and not left and scene.NET not in red["devices"] and len(keyboard.frames) - sent <= 2 and len(keyboard.gone) == gone,
-          f"{red['count']} nodes, {red['apart']} mm; red {base64.b64decode(red['colors'])[:3]}, at half {base64.b64decode(half['colors'])[:3]}; under off: {off}, after the last word or junk: "
-          f"{left}; new frames for the keyboard {len(keyboard.frames) - sent} (its brightness went down and up)")
+          {b"\xff" * 475, bytes(475)}, {b"\x80" * 475, bytes(475)}] and not left and scene.NET not in red["devices"] and ready and spreads and sent <= 2 and len(keyboard.gone) == gone,
+          f"{red['count']} nodes, {red['apart']} mm; red {base64.b64decode(red['colors'])[:3]}, lit at once {ready}, then with the devices {spreads}, at half {base64.b64decode(half['colors'])[:3]}; under off: {off}, after the last word or junk: "
+          f"{left}; new frames for the keyboard {sent} (its brightness went down and up)")
     edit(lambda saved: looks.show(saved, "White"))
     run(.1)
 

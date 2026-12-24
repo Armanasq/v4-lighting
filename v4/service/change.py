@@ -18,7 +18,9 @@ class Change:
     def spread(self, frames, shows, now, player, speed, leads):
         """The frames to draw. `shows` has what each device shows, "" for nothing. Those that show something else than the last
         time change now, also in the middle of a change before; one that is new was dark."""
-        other = [id for id in shows if shows[id] != self.shows.get(id, "")]
+        other = [id for id in shows if shows[id] != self.shows.get(id, shows[id] if id == scene.NET else "")]
+        if other and scene.NET in shows and scene.NET not in self.shows:  # the mesh is only looked at: it goes along, but starts nothing itself
+            other.append(scene.NET)
         if other:
             start = middle(player, player.main.id if player.main.id in other else other[0])
             for id in other:
@@ -41,7 +43,7 @@ class Change:
                     for i in range(3 * cell, 3 * cell + 3):
                         mixed[i] = round(old[i] + (new[i] - old[i]) * part)
             found[id] = bytes(mixed)
-        self.last = found
+        self.last = dict(found)  # the service takes out of `found` what is no device
         return found
 
     def over(self, now):
