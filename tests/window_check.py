@@ -153,7 +153,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "program", "sizes", "room_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "studio", "program", "sizes", "room_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -1700,6 +1700,88 @@ def profiles():
     w.quiet()
 
 
+def studio():
+    """The Studio. Known answers are the bytes that the simulated devices get: with Ice Blue alone 006CB3, with one white color over it
+    another color on each device that it is on, and 006CB3 wherever that layer is not on, is hidden, is below or only shows when idle.
+    Its layers in looks.json are in the order in which the page lists them, from below, and as many Undos as steps bring back
+    the file as it was."""
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and lights.all("pad", ICE))
+    file, steps = smoke.APP / "looks.json", []
+
+    def layers():
+        return next(l for l in json.loads(file.read_text())["looks"] if l["name"] == "Ice Blue")["layers"]
+
+    def both(keyboard, pad):
+        """Whether each of the two gets Ice Blue, or else white: the same amount of all three, at most one apart."""
+        def right(name, ice):
+            found = set(lights.frame(name).values())
+            return found == {ICE} if ice else bool(found) and all(max(c) - min(c) < 2 and min(c) > 100 for c in found)
+        return w.spin(4, lambda: right("keyboard", keyboard) and right("pad", pad))
+
+    def do(*names, **more):
+        for name in names:
+            before = file.read_bytes()
+            w.click(name, **more)
+            steps.append(file.read_bytes() != before)
+    began = json.loads(file.read_text())["looks"]
+    w.click("All profiles, and ready-made ones", seconds=1)
+    w.click("Change its effects", seconds=1)
+    w.shot("studio")
+    first = both(True, True)
+    do("One color", last=True)  # the tile; Ice Blue itself is one color too, below the new one in the list
+    order = [l["pattern"] for l in layers()]
+    check("add", first and both(False, False) and len(layers()) == 2 and w.bridge.chosen["label"] == "One color", f"{order}, chosen {w.bridge.chosen['label']}")
+    w.shot("studio-two")
+    name = "One color on Goliathus Extended Chroma"
+    do(name)
+    away = both(False, True)
+    do(name)
+    check("devices", away and both(False, False) and "lights" not in layers()[1], f"away from the mat {away}, then everywhere again without a list of devices: {layers()[1]}")
+    do("Hide One color")
+    hidden = both(True, True)
+    do("Show One color")
+    check("hide", hidden and both(False, False), f"hidden {hidden}")
+    rows = [r for t, role, r, _ in w.controls() if role == w.gui.QAccessible.ListItem and "from the top" in t]
+    x = rows[0].x() + 60
+    w.drag([(x, rows[0].center().y()), (x, rows[0].center().y() + 12), (x, rows[1].center().y())])
+    steps.append(True)
+    below = both(True, True)
+    ids = [l["id"] for l in layers()]
+    w.reach("One color, On all devices")
+    w.test.keyClick(w.view, w.core.Qt.Key_Down, w.core.Qt.ShiftModifier)
+    w.spin(.3)
+    steps.append(True)
+    check("order", below and both(False, False) and ids == [l["id"] for l in layers()][::-1], f"dragged below {below}; layers {ids}, after Shift and Down on the top one {[l['id'] for l in layers()]}")
+    do("When idle")
+    idle = both(True, True)
+    do("Always")
+    check("when", idle and both(False, False), f"only when idle {idle}")
+    do("Copy One color")
+    three = len(layers())
+    do("Remove One color")
+    w.click("Change the chosen one")
+    was = layers()[1]
+    w.reach("Wave")  # which scrolls to it, as the tabs above went to the end of the list
+    do("Wave")
+    now = layers()[1]
+    check("change", three == 3 and len(layers()) == 2 and now["pattern"] == "wave" and now["id"] == was["id"] and w.bridge.chosen["pattern"] == "wave", f"{three} with a copy; {was} became {now}")
+    do(*[t for t, *_ in w.controls() if t.startswith("Remove ")])
+    w.shot("studio-none")
+    dark = w.spin(4, lambda: lights.all("keyboard", (0, 0, 0)))
+    empty = not layers()
+    for _ in steps:
+        w.click(f"Undo: {w.bridge.undoText}")
+    check("undo", all(steps) and empty and dark and json.loads(file.read_text())["looks"] == began and both(True, True) and w.bridge.chosen["label"] != "",
+          f"{len(steps)} steps, each saved {all(steps)}; without effects dark {dark}; all taken back")
+    w.key("Escape")
+    check("back", any(t.startswith("Yours, ") for t, *_ in w.controls()), "Escape leads to the profiles")
+    w.quiet()
+
+
 def sizes(room_=False):
     Bytes()
     display()
@@ -1749,10 +1831,19 @@ def sizes(room_=False):
         w.click("All profiles, and ready-made ones", seconds=.6)
         for size in WIDE:
             w.view.resize(*size)
+            w.spin(.4)
+            w.click("Change its effects", seconds=.6)
+            for kind in ("By itself", "From sound"):
+                w.click(kind, seconds=.5)
+                look(f"studio {kind} {size[0]}")
+            w.click("When idle", seconds=.5)
+            look(f"studio idle {size[0]}")
+            w.click("Always")
+            w.click("All profiles", seconds=.6)
             for shelf in ("Yours", "Ready-made"):
                 w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
                 look(f"profiles {shelf} {size[0]}")
-        fits("3 sizes, 2 shelves")
+        fits("3 sizes, 2 shelves, 3 states of the Studio")
         return
     if room_:
         w.click("Room", seconds=1)
