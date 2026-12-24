@@ -66,6 +66,8 @@ strip
   back      one click on the card, and within 5 s it gets the profile's Ice Blue
   own       on the Desk page Rainbow stars, the 7th of its effects, at speed 10 and half its
             brightness: the strip is told exactly that, and the page says that the profile is ignored
+  torn      every second picture of the service cannot be read, as when it is just being written: for 2 s the window goes on with the last one and
+            tells the service nothing. Without any picture it starts one at once, and 5 s later tells the old one to end
   away      for 3 s the service does not name the strip, as while it connects again: it stays chosen with its page; after 11 s it is gone
   numbers   4350 mm, 720 LEDs a metre and 50 mm between chips, typed on the Desk page, are 3132 LEDs with 87 chips; the last
             two and the switch for its own effects near ours are what the light's own entry says, asked of its helper
@@ -776,6 +778,18 @@ def strip():
     w.shot("strip-numbers")
     light = json.loads(subprocess.run([sys.executable, "-m", "v4.devices.network"], input='{"do": "lights"}', cwd=smoke.APP, capture_output=True, text=True).stdout)["lights"][0]
     check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, True), f"{said!r} {light['density'], light['spacing'], light['near']}")
+    ipc, sent, live = sys.modules["v4.core.ipc"], [], w.bridge.live.read
+    kept, turns, w.bridge.waited = (ipc.send, ipc.start_service), iter(range(10 ** 9)), 1.
+    ipc.send, ipc.start_service, w.bridge.live.read = sent.append, lambda: sent.append("start"), lambda: live() if next(turns) % 2 else None
+    dark = []
+    for _ in range(20):
+        w.spin(.1)
+        dark.append(w.bridge.frame is None)
+    torn, w.bridge.waited = list(sent), 0.
+    for at in (1000, 1003, 1006):
+        w.bridge._wake_service(at)
+    ipc.send, ipc.start_service, w.bridge.live.read = *kept, live
+    check("torn", not torn and not any(dark) and sent[len(torn):] == ["start", "quit", "start"], f"{sum(dark)} of 20 dark, sent {torn}, in silence {sent[len(torn):]}")
     read = w.bridge.rooms.read
 
     def without():
