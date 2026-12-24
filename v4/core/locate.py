@@ -28,7 +28,7 @@ SCATTER = 20  # mm, of a click. Answers with three times that do not fit
 
 
 def ask(device, answers):
-    if len(device.leds) == 1:
+    if len(device.leds) == 1 or device.together:
         return None
     shown = {chip for chip, _ in answers}
     chips = (round(share * (len(device.leds) - 1)) for share in ORDER)
@@ -67,7 +67,7 @@ def _around(shares, places, around):
 def found(now, device, entry, answers):
     """{"start", "end": as set_start() takes them, "clockwise": bool or None, "length", "pitch": mm, "misfit": mm, "within": {"start",
     "end", "pitch"}: mm that they are off by at most, in 95 of 100 cases}. ValueError says in words why there is no answer."""
-    if len(device.leds) == 1:
+    if len(device.leds) == 1 or device.together:
         raise ValueError("All of this strip has one color, so no single light of it can be shown. Set its start and its end by hand")
     answers = list({chip: (chip, place) for chip, place in answers}.values())
     if len(answers) < min(LEAST, len(device.leds)) or len(answers) < 3:

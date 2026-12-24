@@ -28,6 +28,9 @@ void main() {
     if (after != 0.) share *= clamp(side(p - vec2(len, 0.), after) - d + .5, 0., 1.);
     float at = mix(from, to, clamp(p.x / max(len, .001), 0., 1.)) * lights - .5;
     vec3 c = mix(one(floor(at)), one(floor(at) + 1.), fract(at));
+    float n = (at + .5), piece = len / max((to - from) * lights, .001);  // each chip lights its stretch evenly, with a gap to the next to tell them apart
+    if (tapes > 0. && lights > 1. && piece > 6.)
+        c = one(floor(min(n, lights - .001))) * smoothstep(.4, 1.6, min(fract(n), 1. - fract(n)) * piece);
     float on = clamp(tape + .5 - d, 0., 1.) * tapes, beside = max(d - tape, 0.) / around, fade = 1. - smoothstep(.55, 1., beside);
     vec3 light = c * (.34 * exp(-12. * beside) + .05 * exp(-4. * beside)) * fade * share * (1. - tapes);
     vec3 k = mix(light, vec3(.016) + c * 1.2, on);

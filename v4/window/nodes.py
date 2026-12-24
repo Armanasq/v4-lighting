@@ -11,7 +11,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QVector4D
 
 from ..core import ipc, room
-from ..core.waves import Front
+from ..core.waves import Front, nearest
 from .desk import measure
 from .mesh import CORNER
 
@@ -155,16 +155,16 @@ class Nodes(QObject):
         for id, one in self.told["devices"].items():
             if id not in first:
                 continue
-            for number, (where, middle) in enumerate(zip(one["points"], one["middles"])):
-                order = [i for i in range(len(where)) if i != middle] + [middle]  # the one that counts is drawn over the others
-                places += [self._out(where[i]) for i in order]
-                sizes += [SHARED] * (len(order) - 1) + [ALONE if len(one["points"]) == 1 else ONE]
+            for number, (where, middle) in enumerate(zip([one["way"]] if one["way"] else one["points"], one["middles"])):
+                order = [i for i in range(len(where)) if i != middle] + [middle] if len(one["middles"]) > 1 else range(len(where))
+                places += [self._out(where[i]) for i in order]  # of several lights, the place that counts is drawn over the others
+                sizes += [SHARED] * (len(order) - 1) + [ONE] if len(one["middles"]) > 1 else [SHARED if len(order) > 1 else ALONE] * len(order)
                 lights += [first[id] + number] * len(order)
             device = self.bridge.devices[id]
             if device.kind == "strip":
                 way = [self._out(p) for where in one["points"] for p in where]
                 self.lines.append({"name": self.bridge.name(id), "pieces": [{"a": a, "b": b} for a, b in pieces(way)], "start": way[0], "end": way[-1]})
-        self.count = sum(size != SHARED for size in sizes)
+        self.count = len(set(lights))
         self.mesh.show(Dots(places, lights, sizes))
         low, high = np.min(places, 0) - AIR, np.max(places, 0) + AIR
         self.box = [[float(v) for v in corner] for corner in itertools.product(*zip(low, high))]
@@ -178,19 +178,21 @@ class Nodes(QObject):
         for id, one in self.told.get("devices", {}).items():
             if id not in self.bridge.devices:
                 continue
-            anchors, front, many = [where[middle] for where, middle in zip(one["points"], one["middles"])], self._front(id), len(one["points"][0])
+            way, front, device = one["way"], self._front(id), self.bridge.devices[id]
+            anchors = way or [where[middle] for where, middle in zip(one["points"], one["middles"])]
             tag = {"id": id, "name": self.bridge.name(id), "at": self._out(anchors[0]), "text": "", "more": "", "far": -1., "time": -1., "line": False}
-            if len(anchors) == 1 and many > 1:
-                tag["more"] = f"one light, {many} places"
-            elif self.bridge.devices[id].kind == "strip":
+            if device.together:
+                tag["more"] = f"{len(anchors)} pieces, lit as one"
+            elif way and len(way) > 1:
+                tag["more"] = f"one light, {len(way)} places"
+            elif device.kind == "strip":
                 tag["more"] = f"{len(anchors)} lights"
             if self.touch:
-                far = [math.dist(self.touch[0], a) for a in anchors]
-                near = int(np.argmin(far))
-                counts = math.dist(self.touch[0], one["from"]) if one["from"] else far[near]
+                far, place = nearest(self.touch[0], way) if way else min((math.dist(self.touch[0], a), a) for a in anchors)
+                counts = math.dist(self.touch[0], one["from"]) if one["from"] else far
                 time = front.arrives(counts) if front and id not in self.told["still"] else None
-                tag.update(line=True, at=self._out(anchors[near]), far=far[near], time=-1. if time is None else time,
-                           text=f"{measure(round(far[near]), unit)} {unit}, " + ("no waves" if not front or id in self.told["still"] else "out of reach" if time is None
+                tag.update(line=True, at=self._out(place), far=far, time=-1. if time is None else time,
+                           text=f"{measure(round(far), unit)} {unit}, " + ("no waves" if not front or id in self.told["still"] else "out of reach" if time is None
                                                                                else f"{time:.2f} s" + (" with the key H" if one["from"] else "")))
             if tag["text"] or tag["more"]:
                 self.tags.append(tag)

@@ -30,6 +30,9 @@ class Player:
     def arrange(self, data, devices, leads, app=""):
         """Take over what to show, which devices there are, where they stand and how late each responds."""
         self.data, self.places, self.lifted = data, desk.places(data["desk"], devices, everything=True), room.lifted(data, devices)
+        self.ones = {device.id: scene.one(device) for device, _ in self.places.values() if device.together}
+        self.lifted.update({one.id: (tuple(point for light in self.lifted[name] for point in light),) for name, one in self.ones.items() if name in self.lifted})
+        leads = {**leads, **{one.id: leads[name] for name, one in self.ones.items() if name in leads}}
         self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
         self.shown = looks.shown(data, list(self.places), app, self.main.id)
         self.off = all(look is None for look, _, _ in self.shown.values())
@@ -43,7 +46,10 @@ class Player:
         self.stage, stage = {key: self.stage[key] for key in groups if key in self.engines}, getattr(self, "stage", {})
         self.engines = {key: engine for key, engine in self.engines.items() if key in groups}
         for key, names in groups.items():
-            where = [self.seen(name) for name in names], {name: self.places[name][1] for name in names}, area, leads, None, None, self.lifted
+            ones = {self.ones[name].id: (self.ones[name], self.places[name][1]) for name in names if name in self.ones}
+            where = [self.seen(name) for name in names] + [one for one, _ in ones.values()], \
+                {**{name: self.places[name][1] for name in names}, **{name: place for name, (_, place) in ones.items()}}, area, leads, None, None, self.lifted, \
+                {name: scene.on_desk(*self.places[name])[0][1] for name in names if self.covered(name)}
             if key not in self.engines:
                 self.engines[key] = native.Engine(*where)
             elif where != stage[key]:
@@ -80,11 +86,15 @@ class Player:
 
     def seen(self, name):
         """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it. A strip
-        is where its points are."""
+        is where its points are. Waves from keys, sound and water touch the whole light, see engine.h."""
         device, place = self.places[name]
-        if device.kind == "strip" or len(device.leds) > 1 or device.width <= desk.STRETCH or name in self.lifted:
+        if not self.covered(name):
             return device
         return replace(device, leds=desk.open_side(device, place, [other for key, other in self.places.items() if key != name]))
+
+    def covered(self, name):
+        device = self.places[name][0]
+        return device.kind != "strip" and len(device.leds) == 1 and device.width > desk.STRETCH and name not in self.lifted
 
     def listen(self, wanted):
         """Start and stop listening to keys and sound."""
@@ -130,11 +140,12 @@ class Player:
         self.waiting.append(point)
 
     def frames(self, now, idle=0.):
-        """{device id: its colors, row by row}. `idle` is the time in seconds without a key or the mouse."""
+        """{device id: its colors, row by row}. A strip that is lit as one has its pieces there, and the one color under the id of scene.one(). `idle` is the time in seconds without a key or the mouse."""
         keys, sound = self.sources.get("keys"), self.sources.get("sound")
         while keys and keys.pressed:
             self.press(*keys.pressed.popleft())
         found = {name: bytes(3 * device.rows * device.columns) for name, (device, _) in self.places.items()}
+        found.update({one.id: bytes(3) for one in self.ones.values()})
         if self.leader:
             self.leader.tick(now)
         for key, engine in self.engines.items():
@@ -145,7 +156,7 @@ class Player:
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
             if self.drawn.get(key, (None,))[0] != passed:
                 self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle)
-                self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1]})
+                self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1] if name in self.places})
             found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
         self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)
         self.waiting = []
@@ -159,6 +170,8 @@ class Player:
         for name, (_, mode, _) in self.shown.items():
             if mode == "mirror":
                 found[name] = found[self.main.id][at:at + 3] * (len(found[name]) // 3)
+                if name in self.ones:
+                    found[self.ones[name].id] = found[name][:3]
         return found
 
     def meaning(self, name, engine, look):
@@ -174,7 +187,7 @@ class Player:
         return self.described(self.patterns[layer["pattern"]], layer, look["tempo"], level)
 
     def geometry(self):
-        """{device id: {"points" and "middles": as the Engine has them, "front": [speed, reach, slows] of what a press starts there, or None,
+        """{device id: {"points", "middles" and "way": as the Engine has them, "front": [speed, reach, slows] of what a press starts there, or None,
         "from": the point at which it counts if that is on another device}} for the window."""
         found = {}
         for name, (look, mode, _) in self.shown.items():
@@ -185,7 +198,7 @@ class Player:
             layer = next((layer for layer in reversed(look["layers"]) if layer.get("on", True) and layer.get("when") != "idle" and layer["pattern"] in self.patterns
                           and self.patterns[layer["pattern"]].reacts == "keys" and engine.reaches(layer, source)), None)
             front = layer and native.front(layer, look["tempo"], any(other in self.lifted for other in engine.points))
-            found[name] = {"points": engine.points[name], "middles": engine.middles[name], "front": front and [front.speed, front.reach, front.slows], "from": None}
+            found[name] = {"points": engine.points[name], "middles": engine.middles[name], "way": engine.ways.get(name), "front": front and [front.speed, front.reach, front.slows], "from": None}
             if mode == "mirror" and name != source:
                 cells = [(led.row, led.column) for led in self.main.leds]
                 found[name]["from"] = engine.points[source][cells.index(FOLLOWED) if FOLLOWED in cells else 0][0]
