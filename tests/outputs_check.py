@@ -37,6 +37,8 @@ hub (simulated lights)
   apart     one light that needs 2 s and one that hangs: the others keep 28 frames/s, the two say "Not responding",
             the slow one skips to the newest frame, and close returns within 2.5 s
   patient   a light with closing = 5 that needs 3 s to be handed back is finished when close returns, after 3.0 to 3.5 s
+  handback  a light that fails and needs .5 s to be handed back is opened again after that, not before; if the hub closes meanwhile,
+            close waits for it
   failing   a light that fails always is tried again at once, then after 6 s, not more; the rest is not disturbed
   unplug    a light leaves while drawing and comes back: drawn again within 4 s
   twice     the first backend gets a device that two see, even if it needs 1 s longer to find it; the same without USB id
@@ -649,7 +651,30 @@ def hub():
         took = time.monotonic() - start
         check("patient", light.released == 1 and 3 <= took <= 3.5, f"released {light.released}, closed in {took:.1f} s")
 
-    parts = [threading.Thread(target=part) for part in (patient, apart, failing, unplug, twice, finder, forms)]
+    def handback():
+        opened = []
+
+        class Slow(Fake):
+            def release(self):
+                time.sleep(.5)
+                self.released = time.monotonic()
+
+        def find(known, options):
+            if "h" in known:
+                return []
+            opened.append((time.monotonic(), Slow("h")))
+            return [opened[-1][1]]
+        hub = Hub(backends={"handback": find})
+        for count in (1, 2):
+            wait(lambda: len(opened) == count and hub.devices)
+            opened[-1][1].fail = OSError(5, "no")
+            draw(hub, .2)
+        first, second = opened[0][1], opened[1]
+        hub.close()
+        check("handback", len(opened) == 2 and first.released and second[0] >= first.released and second[1].released,
+              f"opened again {second[0] - first.released:.2f} s after it was handed back")
+
+    parts = [threading.Thread(target=part) for part in (patient, handback, apart, failing, unplug, twice, finder, forms)]
     for part in parts:
         part.start()
     for part in parts:
