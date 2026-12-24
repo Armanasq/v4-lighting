@@ -103,7 +103,15 @@ longer detach drivers, but requests to the device as a whole and vendor requests
 narrowest way is a small root helper that opens the device, drops these rights, checks every byte itself and
 takes only "effect" and "color" from the app, instead of a udev rule.
 
-**Next step.** Take the 6 characters after `sCode=` in the file found in part 1 and run
+**First, without Windows.** On `a09f` the feature report of a mouse that was just plugged in is eight zeros, scrambled, which
+gives away the key (PROTOCOL.md). `tests/hardware/mouse_read.c` only reads that report: it sends no command, and it can't
+take the mouse from the pointer. It needs root once. Then `read_capture.py --fresh` with the 8 bytes prints the key. If two
+bytes come out as 0 and six as letters or digits, `a31c` uses the scrambling of `a09f`. What the commands mean, and
+whether each change is stored, stays open. So far tried on a simulated mouse only.
+
+MSI's M99 tool, as installed on the owner's Windows, lists `a09f` and `8008` only, not this mouse.
+
+**Next step, with a recording.** Take the 6 characters after `sCode=` in the file found in part 1 and run
 `read_capture.py 1-colors.pcapng --key` with them. If all checksums are right, `a31c` uses the scrambling of `a09f`. The recordings then give the meaning of the values.
 
 **Sources**

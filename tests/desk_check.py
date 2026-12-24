@@ -21,6 +21,10 @@ data
   strip     a 2412 mm strip, 12 mm wide, laid around a 1400 x 700 desk: the back takes 1412, so 500 are left for
             each side. Its lights at 250, 1206 and 2162 mm are at (-706, -106), (0, -356) and (706, -106).
             A 100 mm strip that turns left at 60 ends 40 mm further from the user. No bend, no length: unchanged
+  room      a room from 2000 left to 3000 right and 500 behind to 2500 in front of the middle of a 1400 x 700 desk: a
+            100 x 40 lamp put at (9999, 9999) stands at (2950, 2480), at (-9999, -9999) at (-1950, -480); let go 6 mm off
+            the right wall it touches it; a new keyboard still goes on the desk; without a room 1 m around the desk
+            counts as before; walls through the desk move out to its edge, walls of nonsense are dropped and reported
   blink     an identified device lights up at most 2 times in any second, and stops by itself
 window (at both scalings)
   layout    every widget gets the size it asks for, inside 900 x 448 units
@@ -181,6 +185,21 @@ def data():
     turned = (end[0] - start[0], end[1] - start[1])
     check("strip", off < .01 and math.dist(turned, (60, -40)) < .01 and desk.shaped(LONG, {}) == LONG
           and desk.strip(LONG, {})[0] == LONG, f"lights {off:.3f} mm off, left turn ends at {turned}")
+
+    raw = {"width": 1400, "depth": 700, "room": [-2000, -500, 3000, 2500], "devices": [
+        {"id": SMALL.id, "x": 9999, "y": 9999, "angle": 0, "on": True}]}
+    home, trouble = desk.clean({"arrangements": {"A": raw}})
+    now = home["arrangements"]["A"]
+    far = desk.places(home, [SMALL])[SMALL.id][1]
+    low = desk.settle(now, SMALL, -9999, -9999, 0)
+    x, y, lines = desk.snapped(now, {SMALL.id: SMALL}, SMALL.id, 2944, 1500, 10)
+    typed = desk.places(home, [SMALL, KEYBOARD])[KEYBOARD.id][1]
+    walls = [desk.clean({"arrangements": {"A": {**raw, "room": r}}}) for r in ([0, 0, 0, 0], [-1e5, -1e5, 1e5, 1e5], "x", [1, 2, 3], [nan] * 4)]
+    walls = [(d["arrangements"]["A"].get("room"), bool(p)) for d, p in walls]
+    check("room", (far.x, far.y) == (2950, 2480) and (low["x"], low["y"]) == (-1950, -480) and (x, y) == (2950, 1500) and (0, 3000) in lines
+          and (typed.x, typed.y) == (-140, 140) and not trouble and desk.clean(home) == (home, [])
+          and walls == [([-700, -350, 700, 350], False), ([-10000, -10000, 10000, 10000], False), *[(None, True)] * 3],
+          f"{far}, {low}, snapped {x, y, lines}, keyboard {typed}, {walls}")
 
     lit = [bool(desk.blink(i / 100)) for i in range(2000)]
     starts = [i for i in range(1, 2000) if lit[i] and not lit[i - 1]]

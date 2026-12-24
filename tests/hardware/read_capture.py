@@ -3,6 +3,7 @@
 
     python3 tests/hardware/read_capture.py red.pcapng
     python3 tests/hardware/read_capture.py red.pcapng --key 64A3E2     also decode (see below)
+    python3 tests/hardware/read_capture.py --fresh 0123456789abcdef    the key, from what mouse_read.c read
 
 It only reads the file and talks to no device. docs/MSI_M99_CAPTURE.md says how to make a recording.
 
@@ -137,6 +138,14 @@ def unscramble(wire, key):
     return bytes((q[5] ^ key[4], q[4] ^ key[3], q[7], q[6] ^ key[5], q[1] ^ key[0], q[0], q[3] ^ key[2], q[2] ^ key[1]))
 
 
+def key_of(fresh):
+    """The key, from the feature report of a mouse that was just plugged in: eight zeros, scrambled. None if it is not.
+    Two bytes carry no key and must come out as 0; the other six must be letters or digits."""
+    plain = unscramble(fresh, bytes(6))
+    key = bytes(plain[i] for i in (4, 7, 6, 1, 0, 3))
+    return key.decode() if not plain[2] | plain[5] and re.fullmatch(rb"[0-9A-Za-z]{6}", key) else None
+
+
 def difference(old, new):
     if len(old) != len(new):
         return f"length {len(old)} -> {len(new)}"
@@ -145,11 +154,19 @@ def difference(old, new):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("file", type=Path)
+    parser.add_argument("file", type=Path, nargs="?")
+    parser.add_argument("--fresh", type=bytes.fromhex, help="the 8 bytes read from a mouse that was just plugged in")
     parser.add_argument("--id", default="04d9:a31c", help="the device as vendor:product (default %(default)s)")
     parser.add_argument("--device", type=int, help="its number in the recording, if it is not found by itself")
     parser.add_argument("--key", help="6 letters or digits, to decode 8-byte commands")
     args = parser.parse_args()
+    if args.fresh is not None:
+        if len(args.fresh) != 8:
+            parser.error("--fresh is 8 bytes")
+        print(f"key {key_of(args.fresh)}" if key_of(args.fresh) else "not a scrambled row of zeros: no key")
+        return
+    if not args.file:
+        parser.error("name a recording")
     if not re.fullmatch("[0-9a-fA-F]{4}:[0-9a-fA-F]{4}", args.id):
         parser.error("--id looks like 04d9:a31c")
     if args.key and not re.fullmatch("[0-9A-Za-z]{6}", args.key):
