@@ -291,7 +291,9 @@ ports     (a port made for this check, whose name has a serial number in it. The
   light     "Light it" writes exactly the strip that was entered, and the port is no longer offered
   switch    off, on, removed, and undo brings it back
 adding_sizes
-  fits      as in "sizes", with each device open, the page of the serial ports, and the network page with and without a form, a list to choose from and added lights
+  fits      as in "sizes", with each device open, and the page of the serial ports
+network_sizes
+  fits      as in "sizes", the network page with and without a form, a list to choose from and added lights
 sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
@@ -306,7 +308,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "adding_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -1017,6 +1019,10 @@ def ports():
 
 def adding_sizes():
     sizes("adding")
+
+
+def network_sizes():
+    sizes("network")
 
 
 def keys():
@@ -3698,7 +3704,6 @@ def sizes(page=""):
         return
     if page == "adding":
         w.bridge.known = connected()
-        house(w)
         _, _, port = port_here()
         for size in WIDE:
             w.view.resize(*size)
@@ -3714,6 +3719,14 @@ def sizes(page=""):
                 w.click(port)
                 w.click("Light it")
                 look(f"ports lit {size[0]}")
+            w.click("All gear")
+        fits("3 sizes, 9 states")
+        return
+    if page == "network":
+        house(w)
+        w.click("Add lights", seconds=.5)
+        for size in WIDE:
+            w.view.resize(*size)
             w.click("Network and Bluetooth")
             look(f"network {size[0]}")
             w.click("Search now", seconds=.8)
@@ -3734,8 +3747,7 @@ def sizes(page=""):
                     w.write("Rows", "2")
                 look(f"network {name} {size[0]}")
                 w.click("Cancel")
-            w.click("All gear")
-        fits("3 sizes, 12 states")
+        fits("3 sizes, 5 states")
         return
     if page == "desk":
         w.click("Desk", seconds=.6)
