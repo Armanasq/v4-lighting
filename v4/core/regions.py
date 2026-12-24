@@ -111,8 +111,8 @@ def lights(data, where):
 
 def mesh(data, where, on="desk"):
     """The nodes of the net over the desk or through the room, [(x, y, z, whether a light is at it), ...], and how many mm they are
-    apart. A light is at the node nearest to it. The net is for seeing, snapping and choosing. Effects don't go through it: they are
-    worked out at the exact place of each light, as keys are 19 mm apart and a net of 50 mm would blur them."""
+    apart. A light is at the node nearest to it. The net is for seeing, snapping and choosing, and the
+    resolution of the effects only if the user wants that, see followed(): keys are 19 mm apart, so a net of 50 mm makes them coarser."""
     apart = data.get("mesh", {}).get(on, MESH[on][0])
     if on == "desk":
         width, depth = desk.size(data["desk"])
@@ -250,6 +250,39 @@ def _rim(cells):
     return whole
 
 
+def followed(data):
+    """The function that puts a point, measured from the middle of the desk's top as (x, y) or as in room.lifted(), on the node of the mesh
+    nearest to it, or None if effects follow no mesh. With "desk" in data["mesh"]["effects"] that is done for what is on the desk, with
+    "room" for the rest: the lights near one node then share its color, so the mesh is the resolution of the effects."""
+    which = data.get("mesh", {}).get("effects", ())
+    if not which:
+        return None
+    width, depth = desk.size(data["desk"])
+    fine, here = data["mesh"], room.now(data)
+
+    def nearest(value, whole, on):
+        """On an axis of mesh(), which goes on beside it: a strip along the desk may hang off."""
+        step = whole / (round(whole / fine[on]) or 1)
+        return math.floor((value + whole / 2) / step + .5) * step - whole / 2
+
+    def put(point):
+        x, y, *more = point
+        z = more[0] if more else 0.
+        ours = tuple(more[1:]) == (x, y - max(z, 0.)) if len(point) == 5 else not z or abs(x) <= width / 2 and abs(y) <= depth / 2  # as room.lifted() has it
+        if ours and LEVEL[0] <= z <= LEVEL[1]:  # as mesh() counts the lights of the desk
+            if "desk" not in which:
+                return point
+            across, along = nearest(x, width, "desk"), nearest(y, depth, "desk")
+            return (across, along, 0., across, along)[:len(point)]
+        if "room" not in which or not here:
+            return point
+        a, b, c = in_room(data, (x, y, z))
+        a, b = (min(max(nearest(v, whole, "room"), -whole / 2), whole / 2) for v, whole in ((a, here["width"]), (b, here["depth"])))
+        c = min(max(nearest(c - here["height"] / 2, here["height"], "room") + here["height"] / 2, 0.), here["height"])
+        return room.raised(data, [(a, b, c)])[0][:len(point)]
+    return put
+
+
 def clean_mesh(raw, problems):
     found = {}
     for on, (usual, least, most) in MESH.items():
@@ -258,6 +291,12 @@ def clean_mesh(raw, problems):
             problems.append(f"mesh.{on}")
             value = usual
         found[on] = value
+    effects = raw.get("effects", []) if isinstance(raw, dict) else []
+    if not isinstance(effects, list) or any(on not in MESH for on in effects if isinstance(on, str)) or not all(isinstance(on, str) for on in effects):
+        problems.append("mesh.effects")
+        effects = []
+    if effects:
+        found["effects"] = [on for on in MESH if on in effects]
     return found
 
 
