@@ -87,6 +87,31 @@ def reachable(address, port, timeout=.8):
     return time.monotonic() - start
 
 
+class Shared:
+    """One connection that all lights behind the same bridge use, each from its own thread and under `lock`."""
+    _all, _guard = {}, threading.Lock()
+
+    def __init__(self):
+        self.lock, self.users, self.broken = threading.Lock(), 0, False
+
+    @classmethod
+    def join(cls, door, *how):
+        with cls._guard:  # ponytail: one lock for all bridges, so one that is off delays the start of others by seconds
+            found = cls._all.get(door)
+            if not found or found.broken:
+                found = cls._all[door] = cls(door, *how)
+            found.users += 1
+            return found
+
+    def leave(self):
+        with self._guard:
+            self.users -= 1
+            if not self.users:
+                self.close()
+                for door in [door for door, one in self._all.items() if one is self]:
+                    del self._all[door]
+
+
 class Http:
     """One light's web interface over one kept connection.
 
@@ -104,7 +129,7 @@ class Http:
             self.connection.close()
             self.connection = None
 
-    def _connect(self, timeout):
+    def connect(self, timeout):
         if self.tls:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             context.check_hostname, context.verify_mode = False, ssl.CERT_NONE  # replaced by the pin below
@@ -146,7 +171,7 @@ class Http:
             except (OSError, AttributeError):
                 pass
         if self.connection is None:
-            self._connect(timeout)
+            self.connect(timeout)
         connection = self.connection
         connection.sock.settimeout(timeout)
         deadline = threading.Timer(2 * timeout, stop)
