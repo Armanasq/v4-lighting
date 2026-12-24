@@ -54,11 +54,12 @@ class Flashes:
 
 
 def place(entry):
-    """The Device of an entry, in millimetres. `length` is its width, so the user can correct any size."""
+    """The Device of an entry, in millimetres. `length` is its width, or the longer side if it has
+    points, so the user can correct any size."""
     count, rows, length = entry["count"], entry.get("rows", 1), entry["length"]
     if "points" in entry:
         xs, ys = zip(*entry["points"])
-        scale = length / ((max(xs) - min(xs)) or 1)
+        scale = length / (max(max(xs) - min(xs), max(ys) - min(ys)) or 1)
         points = [((x - min(xs)) * scale, (y - min(ys)) * scale) for x, y in entry["points"]]
         margin = length / 20
         points = [(x + margin, y + margin) for x, y in points]

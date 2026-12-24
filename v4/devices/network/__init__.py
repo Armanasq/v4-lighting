@@ -7,15 +7,16 @@
     manage.py       plain functions for the window: find, add, rename, test and remove a light
     __main__.py     the same functions as a process of its own, with JSON in and out
     bluetooth.py    the same for Bluetooth
-    wled.py, ...    one per family: NAME, HINT, NEEDS, PORT, SOURCE, how to find it, lights() and Light
+    wled.py, ...    one per family: NAME, HINT, NEEDS, PORT, SOURCE, how to find it, lights() and Light,
+                    and pair() if it is a bridge that needs a key
 
 The service calls find(). It opens no connection: every light connects on its own thread when it gets a frame.
 """
 import logging
 
-from . import banlanx, pixels, store, wled
+from . import banlanx, hue, pixels, store, wled
 
-FAMILIES = {"banlanx": banlanx, "wled": wled, "pixels": pixels}
+FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "pixels": pixels}
 _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 
