@@ -6,6 +6,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from .layout import KEYS
@@ -25,7 +27,10 @@ def single_instance(name):
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.CreateMutexW.restype = ctypes.wintypes.HANDLE
         handle = kernel.CreateMutexW(None, False, "Local\\V4Lighting" + name)
-        return handle if handle and ctypes.get_last_error() != 183 else None
+        if handle and ctypes.get_last_error() == 183:  # it exists. An open handle here would keep it so forever
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+            return None
+        return handle or None
     import fcntl
     RUNTIME.mkdir(mode=0o700, exist_ok=True)
     lock = open(RUNTIME / (name + ".lock"), "a")
@@ -35,6 +40,24 @@ def single_instance(name):
     except BlockingIOError:
         lock.close()
         return None
+
+
+@contextmanager
+def held(name, seconds=5):
+    """Hold a lock that other processes and threads use briefly too. Raises TimeoutError if it stays taken."""
+    end = time.monotonic() + seconds
+    while not (lock := single_instance(name)):
+        if time.monotonic() > end:
+            raise TimeoutError(f"Another V4 Lighting process has kept {name} locked for {seconds} s")
+        time.sleep(.001)
+    try:
+        yield
+    finally:
+        if WINDOWS:
+            import ctypes
+            ctypes.WinDLL("kernel32").CloseHandle(ctypes.c_void_p(lock))
+        else:
+            lock.close()
 
 
 def send(name):

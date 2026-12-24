@@ -4,6 +4,9 @@ __pycache__/
 style.txt
 lights.json
 profiles.broken.json
+looks.json
+looks.broken.json
+history.json
 # Contains device serial numbers
 *.ChromaEffects
 .claude/

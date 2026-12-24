@@ -54,3 +54,23 @@ WIDTH = PAD + 4
 WINDOWS_KEYS = {vk: (row, column) for _, row, column, _, _, vk, _ in KEYS if vk}
 X11_KEYS = {code: (row, column) for _, row, column, _, _, _, code in KEYS if code}
 WINDOWS_KEYS[226] = X11_KEYS[94] = (4, 2)  # the extra key beside left Shift on ISO keyboards
+
+
+def key_name(label, column):
+    """A key's name in a look: its label, or Space, LShift and RShift (also Ctrl and Alt), and KP before
+    what is on the number pad."""
+    if label in ("Shift", "Ctrl", "Alt"):
+        return "LR"[column > 7] + label
+    return ("KP" + label if column >= 18 else label) or "Space"
+
+
+def _group(row, x):
+    return "side" if x < 1 else "numpad" if x >= PAD else "navigation" if x >= NAV else "function" if row == 0 else "main"
+
+
+NAMES = {key_name(label, column): (row, column) for label, row, column, *_ in KEYS}
+KEY_AT = {place: name for name, place in NAMES.items()}
+# The blocks of keys a look can aim at. "side" is the column of M keys.
+GROUPS = {"main": [], "function": [], "navigation": [], "numpad": [], "side": []}
+for _label, _r, _column, _x, *_ in KEYS:
+    GROUPS[_group(_r, _x)].append((_r, _column))

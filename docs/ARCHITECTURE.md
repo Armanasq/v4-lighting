@@ -20,6 +20,7 @@ v4/
   assets/
 tests/
   smoke_test.py      the whole app against simulated devices
+  looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   structure_check.py the rules below
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
@@ -37,6 +38,14 @@ tests/
 4. Every light implements `devices/base.py`. Adding a family means adding one module, not changing others.
 5. Positions are millimetres on the desk (`core/scene.py`). An effect never asks what device it is drawing on.
 6. Python decides, C does the work that repeats for every frame or needs an exact byte layout.
+
+## Looks
+
+What the lights show is data: a **look** is a stack of layers. `core/looks.py` defines the format, checks it and
+says what each device shows. `core/store.py` keeps `looks.json` and the undo history, for all processes.
+`core/changes.py` finds and reverses the difference between two versions. `core/convert.py` makes looks from
+`profiles.json`, once, and leaves that file alone. The window and the service still use `core/settings.py` and
+`profiles.json`; both change over together with the new window.
 
 ## Safety of devices
 
