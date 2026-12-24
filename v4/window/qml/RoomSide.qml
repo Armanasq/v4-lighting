@@ -22,8 +22,8 @@ Item {
             }
             Column {
                 visible: root.some && !root.one.placed; width: parent.width; spacing: 8
-                Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; text: "New here, so its place is only a guess. Drag it to where it stands." }
-                Btn { width: parent.width; primary: true; sign: "check"; text: "It is right there"; onClicked: R.keep() }
+                Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; text: root.single ? "New here, so its place is only a guess. Drag it to where it stands." : "Some are new, so their places are only a guess. Drag them to where they stand." }
+                Btn { width: parent.width; primary: true; sign: "check"; text: root.single ? "It is right there" : "They are right there"; onClicked: R.keep() }
             }
             Row { spacing: 8
                 Btn { visible: root.single; text: "Test"; size: 14; sign: "eye"; hint: "Blink white for 5 seconds"; onClicked: R.identify(root.one.id) }
@@ -81,7 +81,7 @@ Item {
                 visible: root.one.count > 1 && root.one.group === ""; width: parent.width; spacing: 9
                 Head { text: "Group" }
                 Row { spacing: 6
-                    Field { id: name; width: 172; say: "Name of the group"; onEntered: t => typed = t; property string typed: "" }
+                    Field { id: name; width: 172; label: "Name"; labelWidth: 52; say: "Name of the group"; onEntered: t => typed = t; property string typed: "" }
                     Btn { height: 34; size: 14; text: "Save"; hint: "Save the choice as a group"; onClicked: { R.saveGroup(name.typed); name.typed = "" } }
                 }
             }

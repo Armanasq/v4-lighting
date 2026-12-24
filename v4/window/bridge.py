@@ -186,14 +186,19 @@ class Bridge(QObject):
         return f and (f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
                       [(id, d["state"]) for id, d in f["lights"].items()])
 
+    def name(self, id):
+        """What a device calls itself, and only if it says nothing the name of its model."""
+        found, device = next((d for d in self.found if d.id == id), None), self.devices.get(id)
+        return found.name if found and (found.name != detect.NAMELESS or not device) else device.name if device else id
+
     def _described(self, id, found=None):
         """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
         device, lit = self.devices.get(id), self._lit().get(id)
         kind = found.kind if found else "Light" if device.kind == "other" else device.kind.capitalize()
-        name = found.name if found and (found.name != detect.NAMELESS or not device) else device.name  # what the device calls itself
-        showing = self._shown().get(id)
-        return {"id": id, "name": name, "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
-                "state": lit["state"] if lit else "", "number": self._number(id), "assumed": bool(device and device.assumed),
+        showing, desk_ = self._shown().get(id), self.store.data["desk"]
+        dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
+        return {"id": id, "name": self.name(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
+                "state": "" if not lit else "Switched off in the room" if dark else lit["state"], "number": self._number(id), "assumed": bool(device and device.assumed),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
@@ -240,7 +245,7 @@ class Bridge(QObject):
     @Property("QVariantList", notify=gear)
     def shapes(self):
         """What DeviceView needs to draw each device, by number."""
-        return [{"id": id, "name": d.name, "kind": d.kind, "width": d.width, "height": d.height, "first": self.first[id],
+        return [{"id": id, "name": self.name(id), "kind": d.kind, "width": d.width, "height": d.height, "first": self.first[id],
                  "count": len(d.leds), "radius": keycaps.radius(d), "area": list(self.glows[id].area), "keys": any(s.cap for s in self.spots[id])}
                 for id, d in self.devices.items()]
 
@@ -404,8 +409,7 @@ class Bridge(QObject):
 
     @Slot(str, int, str)
     def setDeviceBrightness(self, id, value, drag):
-        name = self.devices[id].name if id in self.devices else id
-        self._edit(f"Brightness of {name}", lambda data: looks.set_device(data, id, brightness=value), drag)
+        self._edit(f"Brightness of {self.name(id)}", lambda data: looks.set_device(data, id, brightness=value), drag)
 
     @Slot(str, str)
     def setMode(self, id, mode):
@@ -414,7 +418,7 @@ class Bridge(QObject):
         self._settle()
 
     def change_modes(self, ids, mode):
-        shown, names = self._shown(), {id: self.devices[id].name for id in ids}
+        shown, names = self._shown(), {id: self.name(id) for id in ids}
 
         def change(data):
             for id, name in names.items():
@@ -426,7 +430,7 @@ class Bridge(QObject):
         self._edit(self.together(ids) + {"flow": " with the desk", "mirror": " mirroring the keyboard", "own": " on its own"}[mode], change)
 
     def together(self, ids):
-        return self.devices[ids[0]].name if len(ids) == 1 else f"{len(ids)} devices"
+        return self.name(ids[0]) if len(ids) == 1 else f"{len(ids)} devices"
 
     @Slot(str)
     def open(self, id):
@@ -460,7 +464,7 @@ class Bridge(QObject):
                 continue
             pattern = native.patterns().get(layer["pattern"])
             role = "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
-            others = [d.name for other, d in self.devices.items() if other != id and other in self._lit() and light.covered(self.store.data, layer, d).any()]
+            others = [other for other, d in self.devices.items() if other != id and other in self._lit() and light.covered(self.store.data, layer, d).any()]
             result.append({"id": layer["id"], "role": role, "on": layer.get("on", True), "covered": [int(n) for n in covered],
                            "label": layer.get("label") or self._label(layer),
                            "where": self._where(device, covered) + (f" + {len(others)} more" if others else ""),
@@ -613,7 +617,7 @@ class Bridge(QObject):
                 layer.update(when="idle", after=300)
             number.append(self.put_layer(stack, layer, role))
         where = self._where(device, self.selected)
-        if self._edit(f"{'One color' if still else pattern.label} on {where if where != 'Its light' else device.name}", change):
+        if self._edit(f"{'One color' if still else pattern.label} on {where if where != 'Its light' else self.name(device.id)}", change):
             self.layer = number[0]
             self.changed.emit()
 

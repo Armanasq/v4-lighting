@@ -60,11 +60,11 @@ class Room(QObject):
         across, down = desk.reach(made, e["angle"])
         on_pad = device.kind != "mousepad" and any(self.known[o["id"]].kind == "mousepad" and self._over(o, e) for o in self.now["devices"][:level] if o["id"] in self.known)
         where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
-        return {"id": e["id"], "name": device.name, "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
+        return {"id": e["id"], "name": self.bridge.name(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
                 "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tape": device.height, "onPad": on_pad, "line": line,
                 "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds),
                 "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
-                "says": f"{device.name}, {self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
+                "says": f"{self.bridge.name(e['id'])}, {self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
                         f"{'behind' if e['y'] < 0 else 'in front'} of the middle, turned {self._plain(e['angle'], 1)} degrees" + ("" if placed else ", not placed yet") + ("" if e["on"] else ", off"),
                 "look": shown[0]["name"] if shown[0] else "Off", "mode": shown[1]}
 
@@ -343,7 +343,7 @@ class Room(QObject):
             e["bends"] = desk.tidy_bends(e.get("bends", []), e["length"])
             after = start(e)
             e.update(x=round(e["x"] + before[0] - after[0], 2), y=round(e["y"] + before[1] - after[1], 2))
-        self._change(f"{text} of {self.known[self.chosen[-1]].name}", edit)
+        self._change(f"{text} of {self._name()}", edit)
 
     @Slot()
     def addCorner(self):
@@ -383,7 +383,7 @@ class Room(QObject):
             inner = {"width": right - left - 2 * device.height, "depth": front - back - 2 * device.height}
             spot = desk.around(inner, device, length)
             e.update({**spot, "x": spot["x"] + (left + right) / 2, "y": spot["y"] + (back + front) / 2})
-        self._change(f"{device.name} along the {'desk' if what == 'desk' else 'walls'}", change)
+        self._change(f"{self._name()} along the {'desk' if what == 'desk' else 'walls'}", change)
 
     # The arrangement
 
@@ -471,7 +471,7 @@ class Room(QObject):
     @Slot(str)
     def identify(self, id):
         ipc.leave("identify", id)
-        self.bridge.say(f"{self.known[id].name} blinks white for 5 seconds.", trouble=False)
+        self.bridge.say(f"{self.bridge.name(id)} blinks white for 5 seconds.", trouble=False)
 
     @Slot(int, str)
     def setBrightness(self, value, drag):
