@@ -13,6 +13,7 @@ NotReady if the user has to do something first, and returns [] if there is simpl
 hub.py runs each Light on a thread of its own and always hands it the newest frame. So a Light may
 block, may be slow, and need not know about any other.
 """
+import itertools
 from abc import ABC, abstractmethod
 
 from ..core.scene import Device
@@ -21,6 +22,16 @@ from ..core.scene import Device
 TESTED = "tested on a real device"
 PROGRAM = "tested on another project's own program"
 WRITTEN = "written from the standard, not tried"
+
+
+def keep_ids(ids, there):
+    """Gives each device an id in `ids`, {place: id}: its USB number, and with "#2" the second of one model. `there` is {place: number}.
+    It keeps that while it is plugged in: ids by position would change for the others when one is unplugged."""
+    for gone in ids.keys() - there.keys():
+        del ids[gone]
+    for place, number in there.items():
+        if place not in ids:
+            ids[place] = next(id for id in itertools.chain([number], (f"{number}#{n}" for n in itertools.count(2))) if id not in ids.values())
 
 
 class NotReady(Exception):
