@@ -1295,7 +1295,7 @@ def way(depth=600):
     names = ["Front left", "Back left", "Back right", "Front right"]
 
     def rows():
-        found = [text for text, role, _, _ in w.controls() if role == w.gui.QAccessible.ListItem and not text.startswith("In the list")]
+        found = [text for text, role, _, _ in w.controls() if role == w.gui.QAccessible.ListItem and not text.startswith(("In the list", "In the scene", "Region "))]
         return [(text.split(" corner")[0].split(",")[0], text.rsplit("after ", 1)[-1]) for text in found]
 
     def middle(name):
