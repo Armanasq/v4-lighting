@@ -22,6 +22,7 @@ from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
 TRYING = 3  # seconds after the window's last word, see calibration.Session.keep()
+ENDING = 10  # seconds that another service may need to let its lights go
 USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
 
 
@@ -359,13 +360,30 @@ class Service:
                 start = time.monotonic()
                 time.sleep(max(.001, self.step() - (time.monotonic() - start)))
         finally:
+            with contextlib.suppress(OSError):
+                ipc.send("ending")  # see only()
             if self.engine:
                 self.engine.close()
             self.release()
 
 
+def only():
+    """The lock of the one service, or None if another one runs. One that is about to end keeps it until its lights are let go, which takes
+    seconds, and may have been told to start again meanwhile: wait for that one."""
+    until = time.monotonic() + ENDING
+    while True:
+        ending = any((ipc.RUNTIME / name).exists() for name in ("quit", "ending"))
+        lock = ipc.single_instance("Controller")
+        if lock or not ending or time.monotonic() > until:
+            break
+        time.sleep(.05)
+    if lock:
+        ipc.receive("ending")
+    return lock
+
+
 def run():
-    lock = ipc.single_instance("Controller")
+    lock = only()
     if not lock:
         return
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[

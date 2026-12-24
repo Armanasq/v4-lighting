@@ -415,6 +415,75 @@ c.loop.run()
     return told == [("lit", "let go", True)] * 2, f"before, after, ended: {told}"
 
 
+@part
+def again():
+    """The real service process, started again while the one before lets its lights go, which takes 3 s: after "quit", after SIGTERM, and with
+    "quit" not even read yet. Each time the new one lights them, and only after they were let go. A second start while one simply runs
+    ends within 5 s and changes nothing. After SIGKILL the next start lights them too."""
+    events = TMP / "events"
+    code = f"""
+import os, sys, time
+sys.path[:0] = {[str(ROOT / "tests"), str(ROOT)]!r}
+import service_check as c
+light = c.one("x:1")
+def say(word):
+    with open({str(events)!r}, "a") as file:
+        file.write(word + chr(10))
+def release():
+    time.sleep(3)
+    say("back")
+light.closing, light.release = 5, release
+light.draw = lambda frame: light.frames or (light.frames.append(1), say("lit"))
+c.settings.FOLDER = c.TMP / "app"
+c.settings.FOLDER.mkdir(exist_ok=True)
+c.loop.Store.__init__.__defaults__ = (c.settings.FOLDER,)
+c.loop.Player.listen = lambda self, wanted: None
+c.loop.focus.watch = lambda: (lambda: "", None)
+c.hub._load = lambda: {{"made up": c.giving(light)}}
+c.loop.run()
+"""
+    children = []
+
+    def start():
+        children.append(subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "V4_CHECK": str(TMP)}, stderr=subprocess.DEVNULL))
+        return children[-1]
+
+    def reached(*words):
+        end = time.monotonic() + 40
+        while time.monotonic() < end:
+            if events.exists() and events.read_text().split() == list(words):
+                return True
+            time.sleep(.05)
+        return False
+    try:
+        now, so_far, told = start(), ["lit"], []
+        told.append(("first", reached(*so_far)))
+        second, begin = start(), time.monotonic()
+        try:
+            second.wait(20)
+        except subprocess.TimeoutExpired:
+            pass
+        told.append(("second ends", second.poll() == 0 and reached(*so_far)))
+        for how in ("quit", "term", "quit at once"):
+            if how == "term":
+                now.terminate()
+            else:
+                ipc.send("quit")
+            if how != "quit at once":
+                time.sleep(1)
+            now, so_far = start(), [*so_far, "back", "lit"]
+            told.append((how, reached(*so_far)))
+        now.kill()
+        now.wait()
+        start()
+        told.append(("kill", reached(*so_far, "lit")))
+    finally:
+        for child in children:
+            child.kill()
+            child.wait()
+    return all(good for _, good in told), f"{told}, {events.read_text().split() if events.exists() else 'nothing'}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):
