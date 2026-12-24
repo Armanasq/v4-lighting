@@ -188,6 +188,7 @@ room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A 
   keys      Right moves by 10 mm, Shift and Right by 100, R turns by 90, Ctrl+D copies, Delete removes, Ctrl+Z brings it back
   wave      a click on the desk starts a wave at the place of the desk that is under it, within 5 mm
   kept      looks.json read again by core/looks.py is the same room without a problem
+room_again
   again     opened a second time, after the page of the gear, walls and things are as they were, within 1 of 255 on the average
 room_simulate (the button "Simulate" on the Room page, with the room of 4000 x 3500 x 2500 mm: 9 x 8 x 6 nodes 500 mm apart. The one at x, y, z
           is number (z / 500 x 8 + (y + 1750) / 500) x 9 + (x + 2000) / 500)
@@ -226,7 +227,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -2209,13 +2210,21 @@ def room():
     check("wave", len(sent) == 1 and math.dist(sent[0], (650, -300)) < 5, f"at {sent}")
     data, problems = store.clean(json.loads(file.read_text()))[:2]
     check("kept", not problems and data["rooms"]["rooms"][data["rooms"]["current"]] == saved(), f"{len(saved()['things'])} things, problems {problems}")
-    w.key("Escape")
-    w.click("Corner", seconds=3)
+    w.quiet()
+
+
+def room_again():
+    import numpy as np
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    w.click("Room", seconds=3)
+
     def picture():
         image = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888)
         return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[150:800, 900:3300].astype(int)
-    page.setProperty("work", .16)  # as it is when the page opens
-    w.spin(.3)
     before = picture()
     w.shot("room-again-before")
     w.click("Gear", seconds=.6)
@@ -2907,5 +2916,5 @@ if __name__ == "__main__":
     try:
         smoke.section(sys.argv[1])
     except SystemExit as end:
-        sys.stdout.flush()
+        print(end.code if isinstance(end.code, str) else "", end="", flush=True)
         os._exit(1 if end.code else 0)  # now, as Qt would call the display that is gone already an error
