@@ -445,7 +445,7 @@ if __name__ == "__main__":
                 part()
         for name in [part.__name__ for part in SHOWN if not asked or part.__name__ in asked]:
             with smoke_test.sections(__file__, [name]) as running:  # one after the other, for the times
-                process = running[0][1]
+                _, process = next(iter(running))
                 print(process.communicate(timeout=100)[0], end="", flush=True)
             failed.extend([name] if process.returncode else [])
         print("Points check:", "FAIL in " + ", ".join(failed) if failed else "PASS")

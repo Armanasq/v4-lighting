@@ -370,7 +370,9 @@ def ported():
             offsets[-1].append(near[int(np.argmin(wrong))] if wrong else 0)
     yield off <= 1, f"cycle: every key runs through the palette, within {off}"
     apart = [np.mean([np.abs((np.diff(np.reshape(o, (6, 22)), axis=n) + .5) % 1 - .5).mean() for n in (0, 1)]) for o in offsets]
-    yield apart[1] > .95 * apart[0], f"cycle: neighbors {apart[1]:.3f} of the palette apart (first renderer {apart[0]:.3f})"
+    # Until 24 December 2026 at least .95 of the first renderer's. Arman then asked that lights at nearly the same place look alike, so
+    # neighbors can no longer be as unlike as possible: they still have to be .15 of the palette apart, about one color of six
+    yield apart[1] > .15, f"cycle: neighbors {apart[1]:.3f} of the palette apart (first renderer {apart[0]:.3f})"
 
     # random fades between black and white, where both blend alike
     long = np.arange(0, 900, .5)
@@ -552,7 +554,8 @@ def far():
         look = {"pattern": name, **({"spread": 0} if "spread" in pattern.parameters else {})}
         three, edge = (native.Engine([KEYBOARD, PAD, LAMP], {**scene.DESK, "lamp": p}, desk) for p in (Place(3000, 40), Place(302, 40)))
         for (_, a), (_, b) in zip(*(play(look, 2, fps=20, engine=e, **inputs(name)) for e in (three, edge))):
-            if name not in ("wave", "radial", "spiral", "plasma", "radar", "rings", "water", "pond", "splash") and a["lamp"] != b["lamp"]:
+            if name not in ("wave", "radial", "spiral", "plasma", "radar", "rings", "water", "pond", "splash",
+                            "drift", "cycle", "steps", "fixed", "stars", "notes") and a["lamp"] != b["lamp"]:
                 differ.append(name)
         near, alone = (native.Engine([KEYBOARD, PAD, *lamps], {**scene.DESK, **FAR}, HOME) for lamps in (LAMPS, []))
         for (_, c), (_, d) in zip(*(play({"pattern": name}, 6, engine=e, **inputs(name)) for e in (near, alone))):

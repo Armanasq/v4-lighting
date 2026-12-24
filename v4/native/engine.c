@@ -2,7 +2,7 @@
  * See engine.h for what this does and promises.
  *
  * A pattern is one function: frame and spot in, color out. It has no memory of its own. Whatever
- * looks random is a hash of the seed, the LED and a whole number of cycles, so any moment can be
+ * looks random is a hash of the seed, the place and a whole number of cycles, so any moment can be
  * drawn without drawing the ones before it. That is what makes pictures independent of the frame
  * rate. The memory there is: the list of touches, the water, and the levels of the sound.
  *
@@ -29,6 +29,7 @@ enum { TOUCHES = 512, BARS = 22, BLOCK = 32, REVERSALS = 6, HISTORY = 2048, CELL
 #define RED (18 / 320.)   /* the same for red minus green and blue; WCAG's limit is 20 / 320 */
 #define TOGETHER 0.1      /* seconds; lights that turn within this time flash together */
 #define CALM 2.0          /* seconds, how strongly flashing is smoothed: 4 flashes a second then stay under the limits */
+#define STILL 0.15        /* seconds after which a device that was moved is at its place */
 #define FARTHEST 30000.0  /* mm: 10 m, and half of a 20 m strip that lies there, with room to spare */
 #define TICK (1 / 120.)   /* the water's own time step */
 #define BEACH 2.7         /* wavelengths of beach around the desk, where waves run out */
@@ -40,7 +41,7 @@ struct rgb { double r, g, b; };  /* 0 to 1, as sent to the device */
 struct lab { double l, a, b, c; };  /* lightness, two color axes, saturation */
 
 struct led {
-    double x, y, offset, heat, heated;  /* x, y: in the picture */
+    double x, y, heat, heated;  /* x, y: in the picture */
     struct v4e_place at;
     int device, row, column, zone, first, points;
     int around, alone;  /* alone: the only light of its device */
@@ -123,6 +124,7 @@ struct v4e {
     /* The finished picture */
     int drawn, calming;                       /* layers in the last frame; whether it was smoothed */
     double now, fade, calm[V4E_DEVICES];      /* now: seconds that went by, whatever the tempo */
+    double moved[V4E_DEVICES];                /* when each device was last moved, 0 if it shows its place already */
     struct rgb canvas[V4E_POINTS], shown[V4E_POINTS], from[V4E_POINTS];  /* this frame, the last, and where a fade starts */
     struct watch watch[V4E_POINTS];
 };
@@ -341,31 +343,71 @@ static double angle_of(const struct frame *f, const struct spot *k)
     return atan2(k->at.y - f->oy, k->at.x - f->ox) / (2 * PI);
 }
 
+/* What is random belongs to the place and not to the light: the desk is a net of nodes one key apart, whatever stands on it. A light
+ * between nodes shows a mixture of the four around it, so that two lights at nearly the same place look alike, also when they are in
+ * different devices, and a device that is moved takes the colors of its new place. What has hard colors, such as Mosaic, shows the nearest node. */
+static uint64_t node(uint64_t seed, double x, double y) { return hash(hash(seed, whole(x), 16), whole(y), 17); }
+static uint64_t node_at(uint64_t seed, double x, double y) { return node(seed, x + .5 + 1e-6, y + .5 + 1e-6); }
+
+struct corner { uint64_t id; double share; };
+static void corners(const struct frame *f, const struct led *k, struct corner four[4])
+{
+    const double left = floor(k->x), top = floor(k->y), u = k->x - left, v = k->y - top;
+    for (int n = 0; n < 4; n++)
+        four[n] = (struct corner){node(f->e->offsets_seed, left + (n & 1), top + (n >> 1)), (n & 1 ? u : 1 - u) * (n >> 1 ? v : 1 - v)};
+}
+typedef struct rgb on_node(const struct frame *f, uint64_t id);
+static struct rgb net(const struct frame *f, const struct led *k, on_node *paint)
+{
+    struct corner four[4];
+    struct lab sum = {0};
+    corners(f, k, four);
+    for (int n = 0; n < 4; n++) {
+        const struct rgb c = paint(f, four[n].id);
+        if (four[n].share > .999)
+            return c;
+        const struct lab here = to_lab(c);
+        const double share = four[n].share;
+        sum = (struct lab){sum.l + share * here.l, sum.a + share * here.a, sum.b + share * here.b, sum.c + share * here.c};
+    }
+    return revive(sum);
+}
+
 /* ---- patterns: always moving ---- */
 
 typedef struct rgb draw(const struct frame *f, const struct spot *k);
 
 static struct rgb sync(const struct frame *f, const struct spot *k) { (void)k; return loop(f, f->t); }
 
-static struct rgb drift(const struct frame *f, const struct spot *k)
+static struct rgb drifting(const struct frame *f, uint64_t id)
 {
     /* Each fade lasts 0.65 to 1.35 cycles: the ends of cycle n are moved by up to 0.175. */
-    double t = f->t + unit(k->led->id), n = floor(t);
-#define END(n) ((n) + .35 * (chance(k->led->id, whole(n), 3) - .5))
+    double t = f->t + unit(id), n = floor(t);
+#define END(n) ((n) + .35 * (chance(id, whole(n), 3) - .5))
     if (t < END(n))
         n--;
     else if (t >= END(n + 1))
         n++;
-    return step(f, k->led->id, (int64_t)n, smooth((t - END(n)) / (END(n + 1) - END(n))));
+    return step(f, id, (int64_t)n, smooth((t - END(n)) / (END(n + 1) - END(n))));
 #undef END
 }
+static struct rgb drift(const struct frame *f, const struct spot *k) { return net(f, k->led, drifting); }
 
+static struct rgb cycling(const struct frame *f, uint64_t id)
+{
+    double t = (f->t + unit(id)) * f->e->look.count;
+    return step(f, id, (int64_t)floor(t), wrap(t));
+}
 static struct rgb cycle(const struct frame *f, const struct spot *k)
 {
-    if (f->randomness <= 0)
-        return loop(f, f->t + k->led->offset);
-    double t = (f->t + k->led->offset) * f->e->look.count;
-    return step(f, k->led->id, (int64_t)floor(t), wrap(t));
+    if (f->randomness > 0)
+        return net(f, k->led, cycling);
+    struct corner four[4];
+    double start = 0;  /* mixing where it is in the cycle, and not the colors, keeps them pure */
+    corners(f, k->led, four);
+    for (int n = 0; n < 4; n++)
+        start += four[n].share * unit(four[n].id);
+    return loop(f, f->t + start);
 }
 
 static struct rgb steps(const struct frame *f, const struct spot *k)
@@ -489,11 +531,18 @@ static struct rgb rain(const struct frame *f, const struct spot *k)
 
 static struct rgb stars(const struct frame *f, const struct spot *k)
 {
-    double t = f->t * (.7 + .6 * chance(k->id, 1, 41)) + unit(k->id);
-    uint64_t h = hash(k->id, whole(t), 42);
-    if (unit(h) >= f->density)
-        return f->e->background;
-    return over(f, any(f, h), pow(wave01(t), 3) * (.45 + .55 * chance(h, 1, 0)));
+    struct light l = {0};
+    for (double y = floor(k->y) - 1; y <= floor(k->y) + 2; y++)
+        for (double x = floor(k->x) - 1; x <= floor(k->x) + 2; x++) {  /* one star at most near each node */
+            if (hypot(k->x - x - .25, k->y - y - .25) > 1.6)
+                continue;
+            uint64_t id = node(f->e->offsets_seed, x, y);
+            double t = f->t * (.7 + .6 * chance(id, 1, 41)) + unit(id);
+            uint64_t h = hash(id, whole(t), 42);
+            if (unit(h) < f->density)
+                shine(&l, any(f, h), 1.3 * bump(hypot(k->x - x - .5 * chance(h, 2, 0), k->y - y - .5 * chance(h, 3, 0)), .4) * pow(wave01(t), 3) * (.45 + .55 * chance(h, 1, 0)));
+        }
+    return lit(f, l);
 }
 
 static void place_flies(struct frame *f)  /* once per stage, as finding them costs more than drawing them */
@@ -575,12 +624,20 @@ static struct rgb snake(const struct frame *f, const struct spot *k)
 
 static struct rgb traffic(const struct frame *f, const struct spot *k)
 {
-    uint64_t row = whole(lane(f, k));
-    double way = row & 1 ? -1 : 1, speed = .75 + .5 * chance(f->seed, row, 81);
-    double s = (way * (k->x - f->stage->cx) - f->t * speed * width_of(f->stage)) / (2.4 * f->scale) + chance(f->seed, row, 82);
-    double u = wrap(s), level = u < .92 ? pow(u / .92, 3) : (1 - u) / .08;  /* the front is at u = 0.92 */
-    uint64_t car = hash(f->seed, row, whole(s) + 83);
-    return over(f, any(f, car), level * (unit(car) < .35 + .65 * f->density));
+    struct light l = {0};
+    double at = k->y - f->stage->top, near = floor(at + .5);
+    for (double y = near - 1; y <= near + 1; y++) {  /* a light between two lanes sees both, so that no place is unlike the one beside it */
+        double seen = smooth(1 - fabs(at - y));
+        if (seen <= 0)
+            continue;
+        uint64_t row = whole(y);
+        double way = row & 1 ? -1 : 1, speed = .75 + .5 * chance(f->seed, row, 81);
+        double s = (way * (k->x - f->stage->cx) - f->t * speed * width_of(f->stage)) / (2.4 * f->scale) + chance(f->seed, row, 82);
+        double u = wrap(s), level = u < .92 ? pow(u / .92, 3) : (1 - u) / .08;  /* the front is at u = 0.92 */
+        uint64_t car = hash(f->seed, row, whole(s) + 83);
+        shine(&l, any(f, car), seen * level * (unit(car) < .35 + .65 * f->density));
+    }
+    return lit(f, l);
 }
 
 static struct rgb helix(const struct frame *f, const struct spot *k)
@@ -1322,13 +1379,13 @@ enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they sho
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 11)}}, sync, 0},
-    {{"drift", "Drift", "Every light fades between random colors on its own clock.", 0, V4E_ANY, RAINBOW,
-      {SECONDS(.5, 60, 7.5), PART(RANDOMNESS, 1), SEED}}, drift, 0},
-    {{"cycle", "Cycle", "Every light goes through the colors from its own starting point.", 0, V4E_LOOP, RAINBOW,
-      {SECONDS(.5, 60, 7.5), PART(RANDOMNESS, 0), SEED}}, cycle, 0},
+    {{"drift", "Drift", "Every place fades between random colors on its own clock.", 0, V4E_ANY, RAINBOW,
+      {SECONDS(.5, 60, 7.5), PART(RANDOMNESS, 1), SEED}}, drift, ENDLESS},
+    {{"cycle", "Cycle", "Every place goes through the colors from its own starting point.", 0, V4E_LOOP, RAINBOW,
+      {SECONDS(.5, 60, 7.5), PART(RANDOMNESS, 0), SEED}}, cycle, ENDLESS},
     {{"steps", "Steps", "Lights hold a color, then change all at once.", 0, V4E_ANY, RAINBOW,
-      {SECONDS(.5, 60, 2), PART(SOFTNESS, .33), PART(RANDOMNESS, 1), PART(PER_KEY, 1), SEED}}, steps, 0},
-    {{"fixed", "Mosaic", "Every light keeps one random color.", 0, V4E_ANY, RAINBOW, {PART(PER_KEY, 1), SEED}}, fixed, 0},
+      {SECONDS(.5, 60, 2), PART(SOFTNESS, .33), PART(RANDOMNESS, 1), PART(PER_KEY, 1), SEED}}, steps, ENDLESS},
+    {{"fixed", "Mosaic", "Every place keeps one random color.", 0, V4E_ANY, RAINBOW, {PART(PER_KEY, 1), SEED}}, fixed, ENDLESS},
 
     {{"wave", "Wave", "The colors roll across the desk in any direction.", 0, V4E_LOOP, RAINBOW,
       {DESK, SECONDS(1, 60, 6), DIRECTION(0), SCALE(100, 2000, 500), PART(MIRROR, 0)}}, wave, ENDLESS | MOVING},
@@ -1360,7 +1417,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"rain", "Rain", "Drops fall from the back of the desk to the front, over one device after the other.", 0, V4E_ANY, COLORS(0x2E9BFF, 0x7FD0FF, 0x0050FF),
       {ROOM(0), DESK, SECONDS(.8, 20, 2.4), SCALE(8, 100, 23), PART(DENSITY, .6), BACKGROUND(0), SEED}}, rain, 0},
     {{"stars", "Starlight", "Single lights twinkle like a night sky.", 0, V4E_ANY, COLORS(0xFFFFFF, 0xFFE0A0, 0xA0C8FF),
-      {SECONDS(1, 60, 4), PART(DENSITY, .3), BACKGROUND(0x00020C), SEED}}, stars, 0},
+      {SECONDS(1, 60, 4), PART(DENSITY, .3), BACKGROUND(0x00020C), SEED}}, stars, ENDLESS},
     {{"fireflies", "Fireflies", "Small lights wander and glow.", 0, V4E_ANY, COLORS(0xD8FF3C, 0xFFC83C, 0x8CFF50),
       {ROOM(0), DESK, SECONDS(4, 120, 24), SCALE(20, 120, 36), PART(DENSITY, .4), BACKGROUND(0x000801), SEED}}, fireflies, 0},
     {{"lightning", "Thunderstorm", "Dark clouds and now and then a bolt.", 0, V4E_RAMP, COLORS(0x02030C, 0x10204A, 0x3A3C8C),
@@ -1422,8 +1479,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       SCALE(100, 3000, 700), R(INTENSITY, 0, 2, 1.2), BACKGROUND(0x050008)}}, rings, ENDLESS | MOVING | TOUCHED},
     {{"waterfall", "Sound Waterfall", "The spectrum flows away from you, so you see the last moments.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x1E00A0, 0xB400DC, 0xFF1E5A, 0xFF9600, 0xFFF082), {ROOM(0), DESK, SOUND(.005, .12), R(SPEED, 40, 1000, 130), BACKGROUND(0x020008)}}, waterfall, 0},
-    {{"notes", "Sound Keys", "Each light listens to its own note.", V4E_TO_SOUND, V4E_LOOP, RAINBOW,
-      {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, 0},
+    {{"notes", "Sound Keys", "Each place listens to its own note.", V4E_TO_SOUND, V4E_LOOP, RAINBOW,
+      {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, ENDLESS},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
 };
@@ -1449,28 +1506,11 @@ struct v4e *v4e_create(uint32_t slots)
 }
 void v4e_destroy(struct v4e *e) { free(e); }
 
-/* Identities, and each light's place in the cycle: the best of 12 tries, far from its neighbors'. */
-static void place_offsets(struct v4e *e, uint32_t seed)
+static void place_nodes(struct v4e *e, uint32_t seed)
 {
     e->offsets_seed = seed;
-    for (int i = 0; i < e->led_count; i++) {
-        struct led *k = &e->led[i];
-        int near[32], nears = 0;
-        k->id = hash(hash(seed, (uint64_t)k->device, 16), (uint64_t)k->row << 32 | (uint32_t)k->column, 17);
-        for (int j = i - 1; j >= 0 && nears < 32; j--)
-            if (apart(e->led[j].at, k->at) < 1.3)
-                near[nears++] = j;
-        double best = -1;
-        for (uint64_t n = 0; n < 12; n++) {
-            double offset = chance(k->id, n, 18), room = 1;
-            for (int j = 0; j < nears; j++)
-                room = fmin(room, fabs(wrap(offset - e->led[near[j]].offset + .5) - .5));
-            if (room > best) {
-                best = room;
-                k->offset = offset;
-            }
-        }
-    }
+    for (int i = 0; i < e->led_count; i++)
+        e->led[i].id = node_at(seed, e->led[i].x, e->led[i].y);
 }
 
 static int usable(double v) { return isfinite(v) && fabs(v) <= FARTHEST; }
@@ -1590,8 +1630,12 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
                 k->place = j;
             }
         }
-        k->x = x / k->points / KEY;
-        k->y = y / k->points / KEY;
+        x /= k->points * KEY;
+        y /= k->points * KEY;
+        if (hypot(x - k->x, y - k->y) > .01)
+            e->moved[k->device] = fmax(e->now, 1e-9);
+        k->x = x;
+        k->y = y;
         grow(&e->room, k->x, k->y);
         if (off < 1) {
             grow(&e->all, k->x, k->y);
@@ -1631,8 +1675,8 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
             for (int j = 0; j < 2 * REVERSALS; j++)
                 e->watch[i].when[j / REVERSALS][j % REVERSALS] = e->watch[i].last[j / REVERSALS] = -1e9;
         }
-        place_offsets(e, e->offsets_seed == UINT32_MAX ? 0 : e->offsets_seed);
     }
+    place_nodes(e, e->offsets_seed == UINT32_MAX ? 0 : e->offsets_seed);
 }
 
 int v4e_layout(struct v4e *e, const struct v4e_layout *l)
@@ -1676,7 +1720,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
     }
     const uint32_t seed = (uint32_t)look->value[V4E_SEED];
     if (seed != e->offsets_seed)
-        place_offsets(e, seed);
+        place_nodes(e, seed);
     if (look->pattern != before) {
         e->phase = 0;
         for (int i = 0; i < TOUCHES; i++)
@@ -1988,7 +2032,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
             if (j != k->place && apart(real, place) > beside)
                 continue;
             const struct v4e_place at = own || held ? (struct v4e_place){p.x / KEY, p.y / KEY, 0} : (struct v4e_place){real.x / KEY, real.y / KEY, real.z / KEY};
-            c = paint(&f, &(struct spot){p.x / KEY / f.zoom, p.y / KEY / f.zoom, at, j, k, j ? hash(k->id, (uint64_t)j, 19) : k->id});
+            c = paint(&f, &(struct spot){p.x / KEY / f.zoom, p.y / KEY / f.zoom, at, j, k, node_at(e->offsets_seed, p.x / KEY, p.y / KEY)});
             count++;
             if (k->points > 1) {
                 struct lab here = to_lab(c);
@@ -2002,6 +2046,27 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         else if (k->points > 1)
             c = revive((struct lab){sum.l / count, sum.a / count, sum.b / count, sum.c / count});
         canvas[i] = normal ? blend(below, c, e->look.opacity) : compose(below, c, &e->look);
+    }
+}
+
+/* A light of a device that was moved: what it showed and how much it flashed belongs to where it was. It goes on with what the
+ * light of another device showed here, or with the picture as it is. */
+static void arrive(struct v4e *e, int i)
+{
+    const struct led *k = &e->led[i];
+    double nearest = .5;
+    int there = -1;
+    for (int j = 0; j < e->led_count; j++) {
+        const double d = e->led[j].device == k->device || e->moved[e->led[j].device] > 0 ? 1 : hypot(e->led[j].x - k->x, e->led[j].y - k->y);
+        if (d < nearest) {
+            nearest = d;
+            there = j;
+        }
+    }
+    e->shown[i] = there >= 0 ? e->shown[there] : e->canvas[i];
+    if (there >= 0) {
+        e->watch[i] = e->watch[there];
+        e->calm[k->device] = fmax(e->calm[k->device], e->calm[e->led[there].device]);
     }
 }
 
@@ -2048,6 +2113,12 @@ int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double
     const double faded = e->fade / FADE;
     int flashing[V4E_DEVICES][4] = {{0}}, lights[V4E_DEVICES] = {0};
     e->calming = 0;
+    for (int i = 0; i < e->led_count; i++)
+        if (e->moved[e->led[i].device] > 0 && e->now - e->moved[e->led[i].device] > STILL)
+            arrive(e, i);
+    for (int d = 0; d < e->device_count; d++)
+        if (e->now - e->moved[d] > STILL)
+            e->moved[d] = 0;
     for (int i = 0; i < e->led_count; i++) {
         const int d = e->led[i].device;
         const double level = brightness * (isfinite(e->device[d].brightness) ? clamp(e->device[d].brightness, 0, 1) : 1);

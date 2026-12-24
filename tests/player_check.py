@@ -29,6 +29,10 @@ places on the desk, never from the engine:
             on the left and a laptop at the back on the right: from the first light at the front to the last at the back, exactly the
             lights in that part of the way are lit, whichever device they are in (20 mm around its end are left out, as a bar's end is soft).
             No effect is laid out on each device by itself unless the user asks for that
+  same      the place decides, not the device: a second device whose lights are exactly where the keys of the keyboard are, but in another order and
+            with other rows and columns, shows in every pattern what the key at that place shows (at most 1 of 255 beside), also after
+            it was dragged there from the other side of the desk, and the keyboard goes on as if nothing had moved. A strip around the desk is
+            there too. Only "zones" is left out: its colors belong to numbered parts of a device
   mirror    the mousepad set to "Together" has H's color in every frame
   own       set to "Own" with Ice Blue it is 006CB3. The keyboard goes on exactly as without it in Color Sync, Ember and
             Aurora; Traveling Wave starts from the middle of its devices, so there all keys shift by one same time (.02 s)
@@ -75,6 +79,7 @@ places on the desk, never from the engine:
   settings  40 kinds of damaged device settings never raise and give valid ones
 """
 import math
+import random
 import sys
 import tempfile
 from dataclasses import replace
@@ -568,7 +573,43 @@ def notes():
     check("mesh", not wrong and not each, f"lit on keyboard and laptop at 1/4, 1/2, 3/4: {counts}, wrong {len(wrong)} {wrong[:3]}, on each device by itself: {each}")
 
 
+def same():
+    keys, mixed = scene.BLACKWIDOW_V4, list(scene.BLACKWIDOW_V4.leds)
+    random.Random(5).shuffle(mixed)
+    other = replace(keys, id="other", name="Other", rows=1, columns=len(mixed), leds=tuple(replace(led, row=0, column=i) for i, led in enumerate(mixed)))
+    rim = [(-560 + 40 * i, y) for y in (-260, 260) for i in range(29)]
+    strip = scene.Device("rim", "Rim", "strip", 1200, 600, 1, len(rim), tuple(scene.Led(0, i, ((x + 600, y + 300),)) for i, (x, y) in enumerate(rim)))
+    here, there, wrong = scene.Place(-148, 95), scene.Place(290, -95), {}
+
+    def play(name, moves):
+        engine = native.Engine([keys, other, strip], {keys.id: here, "other": there if moves else here, "rim": scene.Place()})
+        look, frames = looks.drawable({"groups": {}}, {"tempo": 1., "layers": [{"pattern": name, **({"seconds": 2} if "seconds" in native.patterns()[name].parameters else {})}]}), []
+        for i in range(120):
+            now = 1 + i / 30
+            if moves and i == 60:
+                engine.arrange([keys, other, strip], {keys.id: here, "other": here, "rim": scene.Place()})
+            if i % 20 == 5:
+                engine.touch(-148 + 3 * i, 95 - i / 2, now)
+            engine.bands([.5 + .5 * math.sin(i / 7 + b / 5) for b in range(110)])
+            frames.append(engine.render(look, now))
+        return frames
+    for name in native.patterns():
+        if name in ("zones", "map", "follow"):
+            continue
+        still, moved = play(name, False), play(name, True)
+        far = 0
+        for frames, first in ((still, 0), (moved, 100)):  # 1.3 s after the move, as the engine smooths what flashes
+            for frame in frames[first:]:
+                for i, led in enumerate(mixed):
+                    at = 3 * (led.row * keys.columns + led.column)
+                    far = max(far, *(abs(a - b) for a, b in zip(frame["other"][3 * i:3 * i + 3], frame[keys.id][at:at + 3])))
+        beside = max(abs(a - b) for one, two in zip(still, moved) for a, b in zip(one[keys.id], two[keys.id]))
+        if far > 1 or beside > 1:
+            wrong[name] = far, beside
+    check("same", not wrong, f"{len(native.patterns()) - 3} patterns; wrong (apart at one place, changed by the move): {wrong}")
+
+
 if __name__ == "__main__":
-    notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
+    same(), notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))
