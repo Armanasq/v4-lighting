@@ -101,7 +101,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "keys", "desk", "strip", "room", "program", "sizes", "room_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "room", "program", "sizes", "room_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -362,6 +362,60 @@ def looks():
     time.sleep(1)
     running = ipc.single_instance("Controller") is None
     check("kept", running and saved["showing"]["look"] == "Ice Blue" and saved["devices"]["1532:0c02"]["mode"] == "flow", f"service still running: {running}")
+    w.quiet()
+
+
+def apart():
+    """A mouse that the service lights, with what it says about itself given here: at its limit, with a profile of its own, switched off."""
+    Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    from v4.core import scene
+    mouse, read, says = "04d9:a31c", w.bridge.live.read, "At its limit for changes, next at 17:24"
+    said = {"on": True, "state": says}
+
+    def feed():
+        frame = read()
+        if frame and said["on"]:
+            frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True}
+        return frame
+    w.bridge.live.read, w.bridge.rooms.read = feed, lambda: None
+    w.bridge.live_devices = [*w.bridge.live_devices, scene.Device(mouse, "Test mouse", "mouse", 68, 120, 1, 1, (scene.Led(0, 0, ((34., 85.),)),))]
+    w.bridge._scene()
+    w.spin(1.5)
+    name = w.bridge.name(mouse)
+
+    def words():
+        return [text for text, *_ in w.controls()]
+
+    def saved():
+        return json.loads((smoke.APP / "looks.json").read_text())
+    tab = f"{name}: {says}"
+    shown = tab in words()
+    w.shot("apart-waits")
+    w.click(tab)
+    check("waits", shown and words().count(tab) == 1 and "Profile Ice Blue" in words() and "Ember" in words(), f"{shown} under the profile, {words().count(tab)} in the open list")
+    w.key("Escape")
+    said["state"] = "Lit"
+    w.spin(.6)
+    quiet = not [t for t in words() if says in t]
+    w.click(f"{name} in sync with the desk")
+    w.spin(.4)
+    alone = saved()["devices"][mouse]["mode"], f"{name} has a profile of its own" in words(), "Profile of its own" in words()
+    w.shot("apart-own")
+    w.click("With the others again")
+    back = saved()["devices"][mouse]["mode"], [t for t in words() if "of its own" in t]
+    check("own", quiet and alone == ("own", True, True) and back == ("flow", []), f"{alone}, after one click {back}")
+    w.click(f"Switch {name} off, back to its own lighting")
+    said["on"], w.bridge.live_devices = False, w.bridge.live_devices[:-1]  # as the service does then
+    w.bridge._scene()
+    w.spin(.6)
+    off = saved()["lights"]["msi_mouse"], [f["note"] for f in w.bridge.devicesFound if f["id"] == mouse]
+    w.shot("apart-off")
+    w.reach("Switch on")
+    w.key("Space")
+    check("switch", off[0] == {"on": False} and off[1] and "switched it off" in off[1][0] and saved()["lights"]["msi_mouse"] == {"on": True}, f"{off}, then {saved()['lights']}")
     w.quiet()
 
 

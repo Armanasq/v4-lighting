@@ -33,6 +33,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
+SWITCHES = {setup.MOUSE_ID: ("msi_mouse", "on")}  # lights that can be left alone: where in "lights" of looks.json, on if it is not there
 UNKNOWN = {"1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
            "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
 
@@ -234,6 +235,7 @@ class Bridge(QObject):
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.lamps.effects(id), "number": self._number(id), "assumed": bool(device and device.assumed),
+                "switch": id in SWITCHES, "on": self._switched_on(id),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
@@ -244,6 +246,29 @@ class Bridge(QObject):
         """How a light is doing, in words. "Lit" only if it shows what the picture shows."""
         said, own = (self._lit().get(id) or {}).get("state", ""), self.lamps.own(id)
         return said if said != "Lit" else "Switched off in the room" if dark else f"Runs its own effect, {own['name']}" if own else said
+
+    def _switched_on(self, id):
+        driver, key = SWITCHES.get(id, ("", ""))
+        return self.store.data.get("lights", {}).get(driver, {}).get(key) is not False
+
+    @Slot(str, bool)
+    def switchOn(self, id, on):
+        """Light a device, or leave it alone, which gives it its own lighting back."""
+        if id in SWITCHES:
+            driver, key = SWITCHES[id]
+            self._edit(f"Switch {self.name(id)} {'on' if on else 'off'}", lambda data: data.setdefault("lights", {}).setdefault(driver, {}).update({key: on}))
+
+    @Property("QVariantList", notify=changed)
+    def apart(self):
+        """The devices that do not show the chosen profile now, and why: what is missing when it seems not to work."""
+        found = []
+        for id, light in self._lit().items():
+            state, showing = light["state"], self._shown().get(id)
+            if state not in ("Lit", "Connecting"):
+                found.append({"id": id, "name": self.name(id), "waits": True, "text": state})
+            elif self._entry(id)["mode"] == "own" and showing and showing[0] and not self.off:
+                found.append({"id": id, "name": self.name(id), "waits": False, "text": f"Has a profile of its own, {showing[0]['name']}"})
+        return sorted(found, key=lambda one: not one["waits"])
 
     def _refused(self, text):
         self.say(text)
@@ -264,6 +289,8 @@ class Bridge(QObject):
     def _why_not(self, id):
         if id in UNKNOWN:
             return UNKNOWN[id]
+        if not self._switched_on(id):
+            return "You switched it off here. It shows its own lighting."
         if id not in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, setup.MOUSE_ID}:
             return "V4 Lighting has no driver for it yet."
         if not self.frame:
