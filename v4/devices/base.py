@@ -38,6 +38,7 @@ class Light(ABC):
     map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
     proof = WRITTEN  # or TESTED or PROGRAM; on the instance if it depends on the model
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
+    one_color = False  # True if every change wears it out: it gets the look's main color, which no effect, key or sound moves
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
 
     @abstractmethod

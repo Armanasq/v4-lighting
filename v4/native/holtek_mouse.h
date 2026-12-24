@@ -1,5 +1,5 @@
 /* The lighting channel of an MSI M99 Pro mouse (USB 04d9:a31c), over Linux usbfs: open it, ask it, set color and effect.
- * Used by tests/hardware/mouse_color.c. The program that includes this file defines spend().
+ * Used by mouse_light.c and tests/hardware/mouse_color.c. The program that includes this file defines spend().
  *
  * Every write may go to the mouse's permanent memory (it does on its sibling 04d9:a09f), and a wrong command can do lasting
  * harm: a sibling lost its sensor after writes to 03 until they were undone, and reading 09 hangs another one until it is

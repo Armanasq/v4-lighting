@@ -32,7 +32,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
-UNKNOWN = {"04d9:a31c": "No driver yet: its commands are not published, so a recording is needed first.",
+UNKNOWN = {"04d9:a31c": "The driver is ready but is still being tried on the real mouse, so it stays off.",
            "1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
            "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
 

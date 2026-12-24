@@ -7,6 +7,7 @@ shows at the same moment, and "own" has a look of its own.
 from dataclasses import replace
 
 from ..core import desk, looks, scene
+from ..core.color import rgb
 from . import native
 from .inputs import Keys, Sound
 from .keytest import RAZER_GRIDS
@@ -47,6 +48,20 @@ class Player:
         self.drawn = {}
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
                      if layer.get("on", True) and layer["pattern"] in self.patterns})
+
+    def main_color(self, name):
+        """The one color that stands for what a device shows by the user's own choice, dimmed: of the lowest layer that is on,
+        rather one that doesn't wait for keys or sound. Neither the app in front nor turning all lights off changes it."""
+        data = {**self.data, "showing": {**self.data["showing"], "off": False}}
+        look, _, brightness = looks.shown(data, list(self.places), "", self.main.id)[name]
+        layers = [(self.patterns[layer["pattern"]], layer) for layer in look["layers"]
+                  if layer["pattern"] in self.patterns and layer.get("on", True) and layer.get("when") != "idle" and layer.get("lights") != []]
+        pattern, layer = min(layers, key=lambda both: bool(both[0].reacts), default=(None, None))
+        if not pattern:
+            return 0
+        colors = layer.get("colors") or pattern.colors
+        strong = [color for color in colors if max(rgb(color)) >= 128] or [color for color in colors if color] or [0]
+        return int.from_bytes(bytes(round(part * brightness) for part in rgb(strong[0])), "big")
 
     def seen(self, name):
         """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it."""
