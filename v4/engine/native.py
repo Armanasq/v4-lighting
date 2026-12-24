@@ -15,7 +15,7 @@ fast time runs for them. A layer may also have
     "opacity"  0 to 1. A layer has no "brightness"
     "blend"    one of BLENDS
     "lights"   where it shows, everywhere if left out. A list of {"device": id, "keys": [names]}, or "group"
-               (one of GROUPS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
+               (one of core/layout.py's GROUPS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
                no device for all of them
     "from"     for the Follow pattern, one light in the same form
 A layer above the bottom one is see-through where its pattern shows nothing, unless it has a "background".
@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..core import scene
-from ..core.layout import KEYS
+from ..core.layout import GROUPS, NAMES
 
 NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
@@ -46,7 +46,6 @@ FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", 
          "-fvisibility=hidden", "-shared"]
 COLORS, PARAMETERS, LAYERS = 64, 32, 16
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
-GROUPS = {"main": 1, "function": 2, "navigation": 3, "numpad": 4, "side": 5}  # of a keyboard with our keys
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
 
 
@@ -199,19 +198,7 @@ def _number(value, default):
     return float(value) if isinstance(value, (int, float)) and math.isfinite(value) else default
 
 
-def key_name(label, column):
-    """A key's name in a look's "keys": its label, or Space, LShift and RShift (also Ctrl and Alt), and KP
-    before what is on the number pad."""
-    if label in ("Shift", "Ctrl", "Alt"):
-        return "LR"[column > 7] + label
-    return ("KP" + label if column >= 18 else label) or "Space"
-
-
-def _zone(row, x):
-    return 5 if x < 1 else 4 if x >= 19.75 else 3 if x >= 16.5 else 2 if row == 0 else 1
-
-
-_ZONES = {(row, column): _zone(row, x) for _, row, column, x, *_ in KEYS}
+_ZONES = {place: number for number, places in enumerate(GROUPS.values(), 1) for place in places}
 
 
 def _has_our_keys(device):
@@ -219,15 +206,10 @@ def _has_our_keys(device):
     return device.kind == "keyboard" and _ZONES.keys() <= {(led.row, led.column) for led in device.leds}
 
 
-_NAMES = {}
-for _label, _row, _column, *_ in KEYS:
-    _NAMES.setdefault(key_name(_label, _column), []).append((_row, _column))
-
-
 class Engine:
     """Draws looks on a desk of devices. Use one engine from one thread.
 
-    `layers` is the most a look may have. Each takes 2.5 MB of address space; memory is used by those drawn.
+    `layers` is the most a look may have. Each reserves 3 MB and uses about 1 of them.
     """
     def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, layers=LAYERS):
         self._lib, self.devices, self._slots = library(), [], [None] * layers
@@ -270,7 +252,6 @@ class Engine:
             self._out = ctypes.create_string_buffer(len(leds) * 3)
             self._cells = {device.id: [self._index.get((device.id, r, c), len(leds))  # one past the end is black
                                        for r in range(device.rows) for c in range(device.columns)] for device in devices}
-            self._groups = {(devices[k.device].id, k.row, k.column): abs(k.zone) for k in leds}
             self._ours = [device.id for device in devices if _has_our_keys(device)]
             self.devices, self._given = list(devices), None
 
@@ -331,10 +312,9 @@ class Engine:
         device = part.get("device")
         ours = [name for name in self._ours if device in (None, name)]
         if "keys" in part:
-            cells = [cell for key in part["keys"] for cell in _NAMES.get(key, ())]
-            return [self._index[(name, *cell)] for name in ours for cell in cells]
+            return [self._index[(name, *NAMES[key])] for name in ours for key in part["keys"] if key in NAMES]
         if "group" in part:
-            return [self._index[light] for light, group in self._groups.items() if light[0] in ours and group == GROUPS.get(part["group"])]
+            return [self._index[(name, *cell)] for name in ours for cell in GROUPS.get(part["group"], ())]
         cells = None if "cells" not in part else {tuple(cell) for cell in part["cells"]}
         return [i for (name, *cell), i in self._index.items() if device in (None, name) and (cells is None or tuple(cell) in cells)]
 
