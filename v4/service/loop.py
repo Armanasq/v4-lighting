@@ -1,6 +1,5 @@
 """The lighting service: one background process that renders and owns the devices."""
 import contextlib
-import json
 import logging
 import math
 import signal
@@ -21,7 +20,7 @@ from ..engine.player import Player
 from ..system import focus, setup
 
 OVERRIDE = ipc.RUNTIME / "override"
-MATCHING = 3  # seconds after the window's last word, see calibration.Session.keep()
+TRYING = 3  # seconds after the window's last word, see calibration.Session.keep()
 USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
 
 
@@ -55,7 +54,7 @@ class Service:
         self.presses = ipc.Presses()
         self.test = ipc.Live("test")  # what the key tester page wants to see
         self.identified = "", -math.inf  # a device id and when it was asked to blink
-        self.matching = "", 0, -math.inf  # a device id, its delay in ms that the user tries now, and when he did, see calibration.Slider
+        self.asked = {}, -math.inf  # what the user tries on the calibration page, and when he did, see calibration.Session.keep()
         self.measured, self.stamp = calibration.load(), calibration.stamp()
         self.idle = inputs.idle_reader()
         self.store = Store()
@@ -95,23 +94,34 @@ class Service:
         if self.data is not before[0] or self.app != before[1]:
             self.arrange(self.devices)
 
+    def trying(self, kind, now):
+        """What the user tries now for {"device": id, kind: a number}, or {}."""
+        text = ipc.collect(calibration.REQUEST)
+        if text:
+            self.asked = calibration.tried(text), now
+        return self.asked[0] if kind in self.asked[0] and now - self.asked[1] < TRYING else {}
+
     def lead(self, id):
         """Seconds that a light is late: as its driver says, and as the user has seen."""
-        device, trying, at = self.matching
-        delay = trying if device == id and time.monotonic() - at < MATCHING else calibration.value(self.measured, id, "delay") or 0
+        tried = self.trying("delay", time.monotonic())
+        delay = tried["delay"] if tried.get("device") == id else calibration.value(self.measured, id, "delay") or 0
         return (self.hub.lead(id) if self.hub else 0.) + delay / 1000
 
     def match(self, now):
         """All lights go on and off together while the user compares one with the others. {} if he doesn't, or no longer."""
-        asked = ipc.collect(calibration.REQUEST)
-        if asked:
-            with contextlib.suppress(ValueError, KeyError, TypeError):
-                asked = json.loads(asked)
-                self.matching = asked["device"], min(max(float(asked["delay"]), calibration.DELAY[0]), calibration.DELAY[1]), now
-        if now - self.matching[2] >= MATCHING:
-            return {}
         return {device.id: bytes((255 if (now + self.lead(device.id)) % 2 < 1 else 0,)) * 3 * device.rows * device.columns
-                for device in self.devices if device.id not in self.single}
+                for device in self.devices if device.id not in self.single} if self.trying("delay", now) else {}
+
+    def keep_step(self, now, lights):
+        """Let the engine keep to the clock of a light that runs a rainbow of its own, if it was measured. Returns what the window shows of it."""
+        tried = self.trying("red", now)
+        for id, light in lights.items():
+            clock = light["clock"] and calibration.leading(self.measured, id, light["clock"], tried.get("red") if tried.get("device") == id else None)
+            if clock:
+                self.engine.follow(now, clock)
+                return {"device": id, "name": light["name"], "seconds": clock["round"]}
+        self.engine.follow(now, None)
+        return None
 
     def follow(self):
         """Keep track of the app in front, and of the one in which the user chose a style by hand."""
@@ -213,7 +223,7 @@ class Service:
         self.refresh(now)
         if not self.engine:
             self.arrange(self.devices)
-        frame = {"stamp": now, "asleep": False, "devices": {}, "lights": {}, "ready": False}
+        frame = {"stamp": now, "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
         if not self.engine:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
             return .05
@@ -237,12 +247,16 @@ class Service:
         limit = self.data["app"]["idle_minutes"] * 60
         self.asleep = bool(limit and not sound and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
-        frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=self.hub.lights(), testing=testing)
+        lights = self.hub.lights()
+        frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         if testing:  # full brightness, whatever the settings say
             grid, pad = keytest.led_frame(request, now, 8, 23)
             frames = {device.id: spread(device, grid, pad) for device in self.devices}
         else:
+            follows = self.keep_step(now, lights)
             frames = self.engine.frames(now, idle)
+            # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds"} or None
+            frame["follows"] = follows if self.engine.led else None
         frames = self.finish(frames, now, testing)
         for id, frame_ in self.match(now).items():
             frames[id] = frame_

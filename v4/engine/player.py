@@ -11,6 +11,7 @@ from ..core.color import rgb
 from . import native
 from .inputs import Keys, Sound
 from .keytest import RAZER_GRIDS
+from .leader import Leader
 
 FOLLOWED = 3, 7  # H, in the middle of the keyboard: what a mirroring device shows
 
@@ -20,6 +21,7 @@ class Player:
     def __init__(self):
         self.patterns = native.patterns()
         self.engines, self.sources, self.waiting = {}, {}, []  # engines: {"desk" or a device id: Engine}
+        self.leader = None
 
     def arrange(self, data, devices, leads, app=""):
         """Take over what to show, which devices there are, where they stand and how late each responds."""
@@ -89,6 +91,19 @@ class Player:
             elif kind not in wanted and kind in self.sources:
                 self.sources.pop(kind).stop.set()
 
+    def follow(self, now, clock):
+        """From now on keep to the clock of another light, {"round", "red", "green", "blue"} as Leader.set() takes them, or to none."""
+        if clock:
+            self.leader = self.leader or Leader()
+            self.leader.set(now, **clock)
+        else:
+            self.leader = None
+
+    @property
+    def led(self):
+        """Whether anything in the last frame kept to that clock."""
+        return any(engine.led for engine in self.engines.values())
+
     def press(self, place):
         """A key clicked on screen counts as pressed, for the effects that react to keys."""
         if place in self.keys:
@@ -104,6 +119,8 @@ class Player:
         while keys and keys.pressed:
             self.press(keys.pressed.popleft())
         found = {name: bytes(3 * device.rows * device.columns) for name, (device, _) in self.places.items()}
+        if self.leader:
+            self.leader.tick(now)
         for key, engine in self.engines.items():
             for x, y, *z in self.waiting:
                 engine.touch(x, y, now, 1., *z)
@@ -113,7 +130,7 @@ class Player:
             if self.drawn.get(key, (None,))[0] != passed:
                 self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle)
                 self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1]})
-            found.update(engine.render(self.drawn[key][1], now))
+            found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
         self.waiting = []
         for name, copies in self.copies.items():
             frame = bytearray(found[name])

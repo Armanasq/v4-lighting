@@ -49,19 +49,19 @@ def begin(new, clock=time.monotonic):
     if new:
         calibration.reset("round/" + mouse.device.id)
     elif mouse.clock:
-        take_over(mouse)
+        take_over(mouse.device.id, mouse.clock)
     return calibration.Taps(mouse.device.id, {"kind": "mouse", "clock": mouse.clock}, clock)
 
 
-def take_over(mouse):
+def take_over(id, clock):
     """The taps of the first version, if they are of this mouse as it is now."""
     try:
         notes = json.loads(NOTES.read_text())
-        fits = notes["groups"] and notes["number"] == mouse.clock["number"] and abs(notes["power"] - mouse.clock["since"]) < 2 and notes["effect"] == mouse.clock["effect"]
+        fits = notes["groups"] and notes["number"] == clock["number"] and abs(notes["power"] - clock["since"]) < 2 and notes["effect"] == clock["effect"]
     except (OSError, ValueError, KeyError, TypeError):
         return
-    if fits and not calibration.load().get(mouse.device.id, {}).get("runs"):
-        calibration.change(mouse.device.id, lambda entry: entry["runs"].append({"clock": calibration.clock(mouse.clock), "groups": notes["groups"]}))
+    if fits and not calibration.load().get(id, {}).get("runs"):
+        calibration.learn(id, calibration.clock(clock), notes["groups"], [])
     NOTES.unlink()
 
 

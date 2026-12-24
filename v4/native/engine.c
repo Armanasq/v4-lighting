@@ -99,6 +99,8 @@ struct v4e {
     double reach;                             /* mm from the desk to the light farthest from it, 0 if there is none */
     double desk[4];                           /* mm */
     double clock, phase, last, previous, tempo;  /* previous: the clock of the last frame */
+    double turn[V4E_DEVICES];                 /* see v4e_follow() */
+    int follows;
     int started, drawing, touch_next;         /* started: time runs; drawing: this slot was in the last frame */
     uint64_t touch_total, layout_total;
     struct v4e_look asked, look;              /* as given, and made valid */
@@ -1769,6 +1771,21 @@ void v4e_bands(struct v4e *e, const float *levels, size_t count)
     }
 }
 
+int v4e_follow(struct v4e *e, uint32_t slot, const double *turns, size_t count)
+{
+    if (!e || slot >= (uint32_t)e->slots || (turns && count != (size_t)e->device_count))
+        return -1;
+    for (size_t i = 0; turns && i < count; i++)
+        if (!isfinite(turns[i]))
+            return -1;
+    if (turns && !e[slot].follows)
+        start_fade(e);
+    e[slot].follows = turns != NULL;
+    if (turns)
+        memcpy(e[slot].turn, turns, count * sizeof *turns);
+    return 0;
+}
+
 int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t count)
 {
     if (!e || slot >= (uint32_t)e->slots || (colors && count != (size_t)e->led_count))
@@ -1864,7 +1881,10 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
     const struct v4e_pattern *info = &PATTERNS[e->look.pattern].info;
     draw *const paint = PATTERNS[e->look.pattern].draw;
     const int how = PATTERNS[e->look.pattern].how;
-    e->phase += step / seconds;
+    if (e->follows)  /* and goes on from there, if it ends */
+        e->phase = v[V4E_REVERSE] > 0 ? -e->turn[0] : e->turn[0];
+    else
+        e->phase += step / seconds;
 
     struct frame f = {
         .e = e, .clock = e->clock, .seconds = seconds, .scale = fmax(1, v[V4E_SCALE]) / KEY, .density = v[V4E_DENSITY],
@@ -1922,7 +1942,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         f.oy = f.stage->top + height_of(f.stage) * v[V4E_ORIGIN_Y];
         if (vast)
             f.stage = f.own = &room;
-        f.t = way * (e->phase + clamp(e->device[k->device].early, -10, 10) * e->tempo / seconds);
+        f.t = e->follows ? e->turn[k->device] : way * (e->phase + clamp(e->device[k->device].early, -10, 10) * e->tempo / seconds);
         if (paint == fireflies && (f.flown != f.stage || (i && k[-1].device != k->device)))
             place_flies(&f);
         struct rgb c = {0};

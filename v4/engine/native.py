@@ -158,6 +158,7 @@ def library():
             ("layout", c_int, [c_void_p, POINTER(_Layout)]), ("press", None, [c_void_p, c_int32, c_double]),
             ("touch", None, [c_void_p, *[c_double] * 5]),
             ("bands", None, [c_void_p, POINTER(c_float), c_size_t]),
+            ("follow", c_int, [c_void_p, c_uint32, POINTER(c_double), c_size_t]),
             ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t]),
             ("render", c_int, [c_void_p, POINTER(_Look), c_size_t, *[c_double] * 3, c_char_p, c_size_t])):
         function = getattr(lib, "v4e_" + name)
@@ -214,7 +215,7 @@ class Engine:
     `layers` is the most a look may have. Each reserves 3 MB and uses about 1 of them.
     """
     def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, layers=LAYERS):
-        self._lib, self.devices, self._slots = library(), [], [None] * layers
+        self._lib, self.devices, self._slots, self._together, self.led = library(), [], [None] * layers, [], False
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
@@ -236,6 +237,7 @@ class Engine:
         room: what core/room.py's lifted() gives, for the devices that don't lie flat on the desk. It goes before `places`.
         """
         places, early, smooth, brightness, room = places or {}, early or {}, smooth or {}, brightness or {}, room or {}
+        self._early = [early.get(device.id, 0.) for device in devices]
         boxes, leds, points, real = [], [], [], []
         for number, device in enumerate(devices):
             place, zones = places.get(device.id) or scene.Place(), _ZONES if _has_our_keys(device) else {}
@@ -279,10 +281,17 @@ class Engine:
         """The latest sound levels, 0 to 1, low to high notes. The last ones given stay until the next."""
         self._lib.v4e_bands(self._engine, (c_float * len(levels))(*levels), len(levels))
 
-    def render(self, look, now, brightness=1.):
-        """One frame: {device id: bytes, rows x columns x 3}."""
+    def render(self, look, now, brightness=1., leader=None):
+        """One frame: {device id: bytes, rows x columns x 3}. `leader` is the clock of another light, see engine/leader.py: layers that go
+        through a rainbow together keep to it and not to their own time. `led` says whether there is one."""
         if look != self._given:
             self._take(look)
+        self.led = False
+        for slot, colors in self._together:
+            turns = leader and [leader.turn(colors, now + early) for early in self._early]
+            follows = bool(turns) and None not in turns
+            self._lib.v4e_follow(self._engine, slot, (c_double * len(turns))(*turns) if follows else None, len(self._early))
+            self.led |= follows
         level = brightness * _number(look.get("brightness"), 1.)
         if self._lib.v4e_render(self._engine, self._looks, len(self._looks), _number(look.get("tempo"), 1.), level, now,
                                 self._out, len(self._out)):
@@ -316,6 +325,9 @@ class Engine:
                     overlay[light] = color
             self._lib.v4e_overlay(self._engine, raw.slot, overlay, len(overlay))
         self._slots, self._given = kept, copy.deepcopy(look)
+        for slot, _ in self._together:
+            self._lib.v4e_follow(self._engine, slot, None, 0)
+        self._together = [(raw.slot, tuple(layer.get("colors") or known["sync"].colors)) for raw, layer in zip(self._looks, layers) if layer["pattern"] == "sync"]
 
     def _lights(self, part):
         """The numbers of the lights that {"device": ..., "keys" or "group" or "cells": ...} means."""

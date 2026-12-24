@@ -89,7 +89,7 @@ def fitting():
                 error = scatter / np.sqrt(((numbers - numbers.mean()) ** 2).sum())
                 fit = test.Fit([groups])
                 good += abs(fit.round - length) <= 3 * error
-                ratios.append((fit.round - length) / fit.spread[0, 0] ** .5)
+                ratios.append((fit.round - length) / fit._error(round=1))
             worst = min(worst, good / 300)
             seen.append(f"{length} s: {error * 1000:.1f} ms")
     check("round", worst >= .99, f"within 3 errors in at least {worst:.1%}; errors {', '.join(seen)}")
@@ -99,7 +99,7 @@ def fitting():
     for places in (EVEN, {"red": 0, "green": 2 / 3, "blue": 1 / 3}, {"red": 0, "green": .2, "blue": .75}):
         for _ in range(100):
             fit = test.Fit([person(11.07, .1, places=places)])
-            far = max(far, *(abs((fit.share(c) - places[c] + .5) % 1 - .5) for c in ("green", "blue")))
+            far = max(far, *(abs((fit.share(c)[0] - places[c] + .5) % 1 - .5) for c in ("green", "blue")))
     check("colors", far <= .03, f"at most {far:.3f} of a round off")
 
     good = 0
@@ -114,20 +114,20 @@ def fitting():
             groups, exact = person(length, .1), []
             fit = test.Fit([groups])
             until = fit.lasts(test.SEEN)
-            at = fit.rows[-1][2] + until
+            at = fit.rows[-1][3] + until
             nearest = round((at - 1000.5) / length)
             apart.append((fit.red + nearest * fit.round - (1000.5 + nearest * length) - round((fit.red - 1000.5) / length) * length) / length)
             for step in range(3):
-                exact.append(fit.spread[0, 0] ** .5 / fit.scatter)
+                exact.append(fit._error(round=1) / fit.scatter)
                 if step == 2:
                     break
-                groups = groups + person(length, .1, test.AGAIN, after=fit.rows[-1][2] + fit.lasts(test.SEEN))
+                groups = groups + person(length, .1, test.AGAIN, after=fit.rows[-1][3] + fit.lasts(test.SEEN))
                 try:
                     fit = test.Fit([groups])
                 except test.Unclear:
                     unclear += 1
                     break
-                wrong += abs(fit.round - length) > 5 * fit.spread[0, 0] ** .5
+                wrong += abs(fit.round - length) > 5 * fit._error(round=1)
             if len(exact) == 3:
                 gains.append((exact[0] / exact[1], exact[1] / exact[2]))
             try:
@@ -163,7 +163,8 @@ def plugged(number, seconds):
 
 
 def item(clock):
-    return test.listed({"04d9:a31c": {"kind": "mouse", "clock": clock, "steady": True}})[0]
+    """The one that says whether the others can keep to it, or before its round is known, the one for the round."""
+    return test.listed({"04d9:a31c": {"kind": "mouse", "clock": clock, "steady": True}})[-1]
 
 
 def close(found, length=11.07, off=.02):
@@ -375,7 +376,9 @@ def serving():
 
 
 try:
+    usual, test.HABIT, test.DRIFT = (test.HABIT, test.DRIFT), 0., 0.  # the arithmetic, for people without habits; with them: following_check.py
     fitting()
+    test.HABIT, test.DRIFT = usual
     tapping()
     keeping()
     serving()

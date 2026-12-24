@@ -7,7 +7,7 @@ THE FILE, calibration.json, private and outside of the app's folder as core/secr
 
 `error` is one standard deviation, or None. `when` is time.time(). `holds` says under which conditions the value is right.
 
-    round      seconds that a light takes for one round of a rainbow of its own            the service follows it (not yet)
+    round      seconds that a light takes for one round of a rainbow of its own            the other lights keep to it, see leading()
     phase      when it was red, on time.monotonic(). Holds until it is unplugged, its effect is set anew, or the computer restarts or sleeps
     green, blue  where in the round these come, 0 to 1 from red
     delay      ms that a light is later than its driver says; the engine sends it that much earlier
@@ -21,8 +21,8 @@ here waits, touches a device, or writes to one.
     reset(id)                 forgets what was measured. undone by restore(what it returned)
 
 An Item is a dict:
-    id        "round/04d9:a31c", for start() and reset(). The part before / is round, delay, candela or strip
-    kind      "taps", "slider", "numbers", or "link": measured elsewhere, `to` says where; it has no start() and no reset()
+    id        "round/04d9:a31c", for start() and reset(). The part before / is round, eye, delay, candela or strip
+    kind      "taps", "eye", "slider", "numbers", or "link": measured elsewhere, `to` says where; it has no start() and no reset()
     device    its id;  title, does: texts, what it is and what the user does
     minutes   about how long;  writes: to the permanent memory of a device, 0 for all that there are now
     state     "never", "good", "due" (still used, but no longer exact) or "invalid" (no longer used). A link has ""
@@ -30,18 +30,22 @@ An Item is a dict:
     until     time.time() until when it is good, or None if it does not run out
     result    [text], what was found, the most important first
     constants [{"name", "value", "unit", "error", "how", "when"}] for a table of details
+    leads     only for "eye": whether the others keep to it when they can. lead(device, on) changes that
+              frame["follows"] is {"device", "name", "seconds"} while they do, for "follows the mouse, 3.7 s", else None
     to        only for a link: "strip", the page of the desk where the strip `device` gets its length, start and end
 
 A Session goes from step to step until `done`:
     step      {"kind": "tap", "color": "red", "ink": 0xFF3030, "have": 3, "of": 10, "number": 1, "count": 4, "text"}
               {"kind": "slider", "low": -300, "high": 500, "value": 0, "unit": "ms", "text"}
+              {"kind": "eye", "value": 0, "steps": [50, 400], "unit": "ms", "text"}: buttons Earlier and Later, small and large, and one for
+                  "together now"; the lights show each press at once
               {"kind": "numbers", "fields": [{"name", "label", "unit", "low", "high", "value"}], "text"}
     tap()             for "tap": NOW is the moment. Call it on the press, not the release, before anything else is drawn. It returns whether
                       the press was counted. What the page needs, as the user looks at the light and not at the page (his first try failed
                       for want of these): take the keyboard when it opens, count any key, flash large on each counted press and show
                       "3 of 10" large, and say so when the keys go to another program
-    answer(value)     for "slider": each new position, shown on the lights at once; for "numbers": {name: number}, ValueError if one is missing
-    finish()          for "slider": keep this position
+    answer(value)     for "eye": 50 is 50 ms earlier than now, -400 is 400 ms later. For "slider": each new position, shown on the lights at once; for "numbers": {name: number}, ValueError if one is missing
+    finish()          for "eye" and "slider": keep it as it is now
     keep()            call it about once a second while the session is open. The lights go back to normal 3 s after the last call
     cancel()          ends it. For "tap" every color that was finished stays saved, so that closing the page early costs little
     done, good        whether it is over, and whether something was found and saved
@@ -67,6 +71,11 @@ SEEN = 1 / 20      # of a round: a difference that can be seen
 LEAST = .03        # seconds: nobody taps better than this, whatever a few taps say
 BOUNCE = .25       # seconds within which a second press is none
 RUNS = 12          # as many times of tapping are kept
+SEEN_KEPT = 20     # and corrections by eye, of one time
+HABIT = .15        # seconds that a person may be early or late throughout one group of taps. Assumed: in the owner's six groups of 24 December 2026 it was
+                   # up to .1, and those do not tell it from chance
+EYE = .06          # seconds that a correction by eye is off, next to another light. Assumed
+DRIFT = 2e-4       # seconds a second that the clock of a light may change by, for example by its warmth. Assumed
 DELAY = -300, 500  # ms
 REQUEST = "calibrate"  # to the service, see Session.keep()
 RAINBOW = "It does not run its own rainbow now. Choose a profile in which all lights go through a rainbow together"
@@ -95,7 +104,7 @@ def _constant(name, raw):
 def _run(raw):
     """One time of tapping: {"clock", "groups": [[color, [time, ...]], ...]}, or None."""
     if isinstance(raw, dict) and isinstance(raw.get("clock"), dict) and isinstance(raw.get("groups"), list) and raw["groups"] and all(
-            isinstance(g, list) and len(g) == 2 and g[0] in INKS and isinstance(g[1], list) and 1 <= len(g[1]) <= 100 and all(map(_number, g[1]))
+            isinstance(g, list) and len(g) == 2 and g[0] in (*INKS, "eye") and isinstance(g[1], list) and 1 <= len(g[1]) <= 100 and all(map(_number, g[1]))
             for g in raw["groups"]):
         return {"clock": raw["clock"], "groups": raw["groups"]}
     return None
@@ -110,7 +119,8 @@ def load():
             constants, runs = entry.get("constants"), entry.get("runs")
             good = {name: _constant(name, value) for name, value in constants.items()} if isinstance(constants, dict) else {}
             found[id] = {"constants": {name: value for name, value in good.items() if value},
-                         "runs": list(filter(None, map(_run, runs)))[-RUNS:] if isinstance(runs, list) else []}
+                         "runs": list(filter(None, map(_run, runs)))[-RUNS:] if isinstance(runs, list) else [],
+                         **({"alone": True} if entry.get("alone") is True else {})}
     return found
 
 
@@ -121,7 +131,7 @@ def change(id, edit):
         before = copy.deepcopy(data.get(id))
         entry = data.setdefault(id, {"constants": {}, "runs": []})
         edit(entry)
-        if not entry["constants"] and not entry["runs"]:
+        if not any(entry.values()):
             del data[id]
         _save(data)
     return id, before
@@ -189,35 +199,43 @@ def speed(effect):
 
 
 class Fit:
-    """What taps say about the round of a light. `runs`: [[(color, [seconds, ...]), ...], ...] in the order of time. Within a run nothing
-    has disturbed the clock of the light. Every run and color has a place of its own, and all share one round: time = round * number + place.
-    So a habit of pressing early or late moves a place and not the round."""
+    """What was tapped and seen says this about the round of a light. `runs`: [[(color, [seconds, ...]), ...], ...] in the order of time. Within
+    a run nothing has disturbed the clock of the light. time = round * number + place, with one place for each run and color.
+    Who taps is early or late by habit, and by another one each time he begins: that is an offset of its own for each group of taps, HABIT large.
+    The color "eye" is a red that the user found by eye, see Eye. It has no habit, and what is older counts for less, as clocks drift."""
     def __init__(self, runs):
-        self.rows, self.round, self.places, self.dropped = [], None, {}, 0  # rows: (place, number of the round, time)
+        self.rows, self.round, self.places, self.habits, self.dropped, self.groups = [], None, {}, {}, 0, 0  # rows: (place, group, number of the round, time)
         for i, groups in enumerate(runs):
             self.run = i, 0
             for color, times in groups:
                 self._add(color, times)
 
     def _add(self, color, times):
+        eye = color == "eye"
+        self.groups += 1
         if self.round is None:
             gaps = np.diff(times)
             if len(gaps) < 3:
                 raise Unclear("too few taps")
             gaps = [gap for gap in gaps if gap > .4 * statistics.median(gaps)]  # without double presses
             self.round = statistics.median(gap for gap in gaps if gap < 1.5 * min(gaps))  # and without missed rounds
-        elif (self.run, color) in self.places and self.error(times[0], color) > self.round / 6:
-            self.run = self.run[0], self.run[1] + 1  # nobody can say how many rounds have passed: only the round goes on
+        elif (self.run, color) in self.places:
+            error = self.error(times[0], color)
+            off = (times[0] - self.places[self.run, color] + self.round / 2) % self.round - self.round / 2
+            if error > self.round / 6 or eye and abs(off) > max(3 * error, self.round / 6):
+                self.run = self.run[0], self.run[1] + 1  # nobody can say how many rounds have passed: only the round goes on
         key, start, last = (self.run, color), len(self.rows), times[0]
         number = round((times[0] - self.places.get(key, times[0])) / self.round)
         for at in times:
             steps = round((at - last) / self.round)  # from the press before, where the error of the round is smallest
             if at == times[0] or steps:
                 number, last = number + steps, at
-                self.rows.append((key, number, at))
+                self.rows.append((key, self.groups, number, at))
         self.dropped += len(times) - (len(self.rows) - start)
         self._solve()
-        far = [row for row in self.rows[start:] if abs(row[2] - self.places[key] - row[1] * self.round) > self.round / 6]
+        if eye:
+            return
+        far = [row for row in self.rows[start:] if abs(row[3] - self.places[key] - self.habits.get(self.groups, 0) - row[2] * self.round) > self.round / 6]
         if len(self.rows) - start - len(far) < .6 * len(times):
             raise Unclear("the taps do not fit an even round")
         if far:
@@ -225,39 +243,124 @@ class Fit:
             self._solve()
 
     def _solve(self):
-        keys = list(dict.fromkeys(row[0] for row in self.rows))
-        starts = {key: next(row[2] for row in self.rows if row[0] == key) for key in keys}  # so that no large numbers are subtracted
-        matrix = np.array([[number, *(key == other for other in keys)] for key, number, _ in self.rows], float)
-        times = np.array([at - starts[key] for key, _, at in self.rows])
+        taps, last = [row for row in self.rows if row[0][1] != "eye"], {row[0][0]: row[3] for row in self.rows}  # the end of each run
+        self.order = list(dict.fromkeys(row[0] for row in self.rows))
+        starts = {key: next(row[3] for row in self.rows if row[0] == key) for key in self.order}  # so that no large numbers are subtracted
+        # The scatter: how far the taps are from one round, each group (without habits: each color) by itself
+        part = 1 if HABIT else 0
+        groups = list(dict.fromkeys(row[part] for row in taps))
+        spare, self.scatter = len(taps) - 1 - len(groups), .1
+        if spare > 1:
+            matrix = np.array([[row[2], *(row[part] == group for group in groups)] for row in taps], float)
+            times = np.array([row[3] - starts[row[0]] for row in taps])
+            self.scatter = max(LEAST, float(np.sqrt(((times - matrix @ np.linalg.lstsq(matrix, times, rcond=None)[0]) ** 2).sum() / spare)))
+        # All together, each in its own error; a habit is one more measurement, of 0, that is off by HABIT
+        habits = list(dict.fromkeys(row[1] for row in taps)) if HABIT else []
+        matrix = [[row[2], *(row[0] == key for key in self.order), *(row[1] == group for group in habits)] for row in self.rows]
+        matrix += [[0] * (1 + len(self.order)) + [group == other for other in habits] for group in habits]
+        errors = [math.hypot(EYE if row[0][1] == "eye" else self.scatter, DRIFT * abs(last[row[0][0]] - row[3])) for row in self.rows] + [HABIT] * len(habits)
+        weight = 1 / np.array(errors)
+        matrix = np.array(matrix, float) * weight[:, None]
+        times = np.array([row[3] - starts[row[0]] for row in self.rows] + [0.] * len(habits)) * weight
         found = np.linalg.lstsq(matrix, times, rcond=None)[0]
-        self.round, self.places = float(found[0]), {key: starts[key] + float(place) for key, place in zip(keys, found[1:])}
-        spare = len(times) - len(found)
-        self.scatter = max(LEAST, float(np.sqrt(((times - matrix @ found) ** 2).sum() / spare))) if spare > 1 else .1
-        self.spread, self.order = np.linalg.pinv(matrix.T @ matrix) * self.scatter ** 2, keys
+        self.spread, self.round = np.linalg.pinv(matrix.T @ matrix), float(found[0])
+        self.places = {key: starts[key] + float(place) for key, place in zip(self.order, found[1:])}
+        self.habits = {group: float(offset) for group, offset in zip(habits, found[1 + len(self.order):])}
 
-    def error(self, at, color="red"):
-        """How far off the forecast for a color may be at this time, in seconds (one standard deviation)."""
-        key, row = (self.run, color), np.zeros(len(self.spread))
-        row[0], row[1 + self.order.index(key)] = (at - self.places[key]) / self.round, 1
+    def _error(self, **parts):
+        row = np.zeros(len(self.spread))
+        for key, part in parts.items():
+            row[0 if key == "round" else 1 + self.order.index((self.run, key))] = part
         return float(np.sqrt(row @ self.spread @ row))
+
+    @property
+    def best(self):
+        """What the moment of red is taken from: rather what was seen than what was tapped."""
+        return "eye" if (self.run, "eye") in self.places else "red"
+
+    def error(self, at, color=None):
+        """How far off the forecast for a color may be at this time, in seconds (one standard deviation)."""
+        color = color or self.best
+        return math.hypot(self._error(**{"round": (at - self.places[self.run, color]) / self.round, color: 1}), DRIFT * max(0., at - self.rows[-1][3]))
 
     @property
     def red(self):
         """When it was red, in the newest run."""
-        return self.places[self.run, "red"]
+        return self.places[self.run, self.best]
 
     def lasts(self, share):
         """Seconds after the last tap until the error is this share of a round."""
-        last, step = self.rows[-1][2], 0.
+        last, step = self.rows[-1][3], 0.
         for power in range(24, -1, -1):
             if self.error(last + step + 2 ** power) < share * self.round:
                 step += 2 ** power
         return step
 
     def share(self, color):
-        """Where in the round, from red, this color comes: 0 to 1. None if it was never tapped together with red."""
+        """(where in the round, from red, this color comes: 0 to 1, and its error). None if it was never tapped together with red."""
         run = next((run for run, other in reversed(self.order) if other == color and (run, "red") in self.places), None)
-        return run and (self.places[run, color] - self.places[run, "red"]) / self.round % 1
+        if run is None:
+            return None
+        row = np.zeros(len(self.spread))
+        row[1 + self.order.index((run, color))], row[1 + self.order.index((run, "red"))] = 1, -1
+        return (self.places[run, color] - self.places[run, "red"]) / self.round % 1, float(np.sqrt(row @ self.spread @ row)) / self.round
+
+
+def learn(device, began, groups, runs):
+    """Take over `groups`, what was just tapped or seen while the light's clock was `began`, after `runs`, what is known for this effect.
+    Saves it with the constants that follow and returns the Fit, or raises Unclear and saves nothing."""
+    runs = copy.deepcopy(runs)
+    if runs and not broken(runs[-1]["clock"], began):
+        runs[-1]["groups"] += groups
+        seen = [group for group in runs[-1]["groups"] if group[0] == "eye"][:-SEEN_KEPT]
+        runs[-1]["groups"] = [group for group in runs[-1]["groups"] if group not in seen]
+    else:
+        runs = [run for run in runs if sum(len(times) for _, times in run["groups"]) > 1]  # a single moment says nothing about the round
+        runs.append({"clock": began, "groups": groups})
+    first = next((run for run in reversed(runs) if any(color != "eye" and len(times) > 3 for color, times in run["groups"])), None)
+    kept = runs[-RUNS:]
+    runs = kept if first is None or any(run is first for run in kept) else [first, *kept[1:]]
+    fit = Fit([run["groups"] for run in runs])
+    same = {"when": time.time(), "how": f"{sum(row[0][1] != 'eye' for row in fit.rows)} taps, {sum(row[0][1] == 'eye' for row in fit.rows)} times by eye"}
+    effect = {"effect": speed(began["effect"])}
+    found = {"round": {"value": fit.round, "error": fit._error(round=1), "holds": effect, **same},
+             "phase": {"value": fit.red, "error": fit.error(fit.red), "holds": {**began, "lasts": fit.lasts(SEEN)}, **same}}
+    for color in ("green", "blue"):
+        if fit.share(color):
+            value, error = fit.share(color)
+            found[color] = {"value": value, "error": error, "holds": effect, **same}
+
+    def keep(entry):
+        entry["runs"] = runs
+        entry["constants"].update({name: _constant(name, value) for name, value in found.items()})
+    change(device, keep)
+    return fit
+
+
+def usual(device, clock):
+    """What was tapped and seen before with the effect that the light shows now, for learn()."""
+    return [run for run in load().get(device, {}).get("runs", []) if speed(str(run["clock"].get("effect"))) == speed(clock["effect"])]
+
+
+def leading(data, id, told, red=None):
+    """How the other lights keep to the rainbow that this one runs: {"round", "red", "green", "blue"} for engine/leader.py, or None if that is
+    not known, no longer right or switched off. `told`: Light.clock. `red`: a moment that the user tries instead of the known one."""
+    entry = data.get(id, {"constants": {}})
+    known, here = entry["constants"], clock(told)
+    if "round" not in known or known["round"]["holds"].get("effect") != speed(here["effect"]):
+        return None
+    if red is None:
+        if entry.get("alone") or "phase" not in known or broken(known["phase"]["holds"], here):
+            return None
+        red = known["phase"]["value"]
+    return {"round": known["round"]["value"], "red": red, "green": value(data, id, "green"), "blue": value(data, id, "blue")}
+
+
+def lead(id, on):
+    """Whether the other lights keep to this one when they can. As it is known they do, until this says otherwise."""
+    def edit(entry):
+        entry["alone"] = not on
+    return change(id, edit)
 
 
 def told(seconds):
@@ -273,14 +376,22 @@ def _rounds(id, light, entry, now):
             "does": "Press a button each time the light is at its reddest, then its greenest and its bluest", "minutes": 4}
     if not light.get("clock"):
         return {**item, "state": "invalid" if "round" in known else "never", "reason": RAINBOW}
-    here, length, phase = clock(light["clock"]), known.get("round"), known.get("phase")
+    here, length = clock(light["clock"]), known.get("round")
     if not length or length["holds"].get("effect") != speed(here["effect"]):
         return {**item, "state": "never"}
     item.update(does="Press a button 6 times when the light is at its reddest", minutes=1,
                 result=[f"One round takes {length['value']:.3f} s" + (f", give or take {1000 * length['error']:.1f} ms" if length["error"] else "")])
-    why = broken(phase["holds"], here) if phase else "It was not finished"
+    return {**item, "state": "good"}
+
+
+def _eye(id, light, entry, now):
+    """The Item for how the others keep to it."""
+    phase = entry["constants"].get("phase")
+    item = {"kind": "eye", "title": "The others in step with it", "does": "Say whether the other lights are early or late, until they change color together",
+            "minutes": 1, "writes": 0, "leads": not entry.get("alone")}
+    why = broken(phase["holds"], clock(light["clock"])) if phase else "It was not finished"
     if why:
-        return {**item, "state": "invalid", "reason": f"{why}, so where in its round it is must be tapped again"}
+        return {**item, "state": "invalid", "reason": f"{why}. Its round is still known, so this is enough"}
     until = phase["when"] + phase["holds"].get("lasts", 0)
     if now > until:
         return {**item, "state": "due", "until": until, "reason": "By now it can be seen that the lights drift apart"}
@@ -311,6 +422,8 @@ def listed(lights, now=None):
         entry = data.get(id, {"constants": {}, "runs": []})
         if light.get("steady"):  # a light that every change wears out must not blink or turn white for this
             kinds = {"round": _rounds}
+            if light.get("clock") and leading(data, id, light["clock"], 0.):
+                kinds["eye"] = _eye
         elif light["kind"] == "strip":  # its brightness would need the light of one metre
             kinds = {"delay": _delay}
         else:
@@ -331,7 +444,7 @@ def reset(id):
     kind, _, device = id.partition("/")
 
     def forget(entry):
-        for name in ("round", "phase", "green", "blue") if kind == "round" else (kind,):
+        for name in ("round", "phase", "green", "blue") if kind == "round" else ("phase",) if kind == "eye" else (kind,):
             entry["constants"].pop(name, None)
         if kind == "round":
             entry["runs"] = []
@@ -373,8 +486,7 @@ class Taps(Session):
             raise ValueError(RAINBOW)
         self.time, self.began, self.last, self.groups = clock, globals()["clock"](light["clock"]), -1e9, []
         self.kept = []  # the finished ones that fit
-        effect = speed(self.began["effect"])
-        self.before = [run for run in load().get(device, {}).get("runs", []) if speed(str(run["clock"].get("effect"))) == effect]
+        self.before = usual(device, self.began)
         tapped = {color for run in self.before for color, _ in run["groups"]}
         self.plan = AGAIN + tuple(part for part in FIRST if part[0] not in tapped) if self.before else FIRST
         self.groups.append([self.plan[0][0], []])
@@ -401,36 +513,19 @@ class Taps(Session):
 
     def _keep(self):
         """After every color, so that closing the page early loses no more than the last one."""
-        runs = copy.deepcopy(self.before)
-        if runs and not broken(runs[-1]["clock"], self.began):
-            runs[-1]["groups"] += self.kept + self.groups[-1:]
-        else:
-            runs.append({"clock": self.began, "groups": self.kept + self.groups[-1:]})
-        runs = runs[-RUNS:]
         try:
-            self.fit = fit = Fit([run["groups"] for run in runs])
+            self.fit = fit = learn(self.device, self.began, copy.deepcopy([*self.kept, self.groups[-1]]), self.before)
         except Unclear as error:
             self.result = [f"Not clear: {error}. The taps at {self.groups[-1][0]} were not kept", *self.result]
             return
         self.kept.append(self.groups[-1])
-        good, now, error = fit.lasts(SEEN), time.time(), float(fit.spread[0, 0] ** .5)
-        same = {"when": now, "how": f"{len(fit.rows)} taps"}
-        found = {"round": {"value": fit.round, "error": error, "holds": {"effect": speed(self.began["effect"])}, **same},
-                 "phase": {"value": fit.red, "error": fit.error(fit.red), "holds": {**self.began, "lasts": good}, **same}}
-        shares = {color: fit.share(color) for color in ("green", "blue")}
-        found.update({color: {"value": share, "error": fit.scatter / 2 / fit.round, "holds": found["round"]["holds"], **same}
-                      for color, share in shares.items() if share is not None})
-
-        def keep(entry):
-            entry["runs"] = runs
-            entry["constants"].update({name: _constant(name, value) for name, value in found.items()})
-        change(self.device, keep)
+        good, error, shares = fit.lasts(SEEN), fit._error(round=1), {color: fit.share(color) and fit.share(color)[0] for color in ("green", "blue")}
         order = "" if None in shares.values() else "red, green, blue" if shares["green"] < shares["blue"] else "red, blue, green"
         self.good, self.result = True, [
             f"One round takes {fit.round:.3f} s, give or take {1000 * error:.1f} ms",
             *([f"Its colors come in the order {order}: green after {shares['green']:.2f} of a round, blue after {shares['blue']:.2f}"] if order else []),
-            f"The lights stay together for about {told(good)}. Tap again then, 6 times, and it holds much longer",
-            f"{len(fit.rows)} taps used, {fit.dropped} left out. They scatter by {1000 * fit.scatter:.0f} ms"]
+            f"The lights stay together for about {told(good)}. Then say by eye whether they are early or late",
+            f"{sum(row[0][1] != 'eye' for row in fit.rows)} taps used, {fit.dropped} left out. They scatter by {1000 * fit.scatter:.0f} ms"]
 
 
 class Slider(Session):
@@ -458,6 +553,63 @@ class Slider(Session):
         new = {"value": self.value, "error": None, "how": "by eye, next to the other lights", "when": time.time()}
         change(self.device, lambda entry: entry["constants"].update(delay=_constant("delay", new)))
         self._over(True, f"Sent {abs(self.value)} ms {'earlier' if self.value >= 0 else 'later'} than its driver would")
+
+
+class Eye(Session):
+    """The user looks at the light and at the others, and says whether these are early or late. What he settles on is when it was red."""
+    def __init__(self, device, light):
+        super().__init__(device, light)
+        data = load()
+        self.began = clock(light["clock"]) if light.get("clock") else None
+        found = self.began and leading(data, device, light["clock"], 0.)
+        if not found:
+            raise ValueError(f"First its round must be measured, by tapping. {'' if self.began else RAINBOW}".strip())
+        phase = data[device]["constants"].get("phase")
+        self.round, self.moved, self.at = found["round"], 0, None
+        self.red = phase["value"] if phase and not broken(phase["holds"], self.began) else time.monotonic()
+        self.keep()
+
+    @property
+    def step(self):
+        return {"kind": "eye", "value": self.moved, "steps": [50, 400], "unit": "ms",
+                "text": "Look at it and at another light. Do the others change color later than it? Press Earlier. Before it? Press Later. Until they change together"}
+
+    def answer(self, ms):
+        """The other lights this much earlier than now, or later if it is negative."""
+        if not _number(ms, -5000, 5000):
+            raise ValueError("From -5000 to 5000 ms")
+        if not self.done:
+            self.moved, self.red, self.at = self.moved + ms, self.red - ms / 1000, time.monotonic()
+            self.keep()
+
+    def keep(self):
+        if not self.done:
+            ipc.leave(REQUEST, json.dumps({"device": self.device, "red": self.red}))
+
+    def finish(self):
+        at = time.monotonic() if self.at is None else self.at  # when he saw it
+        red = self.red + round((at - self.red) / self.round) * self.round
+        fit = learn(self.device, self.began, [["eye", [red]]], usual(self.device, self.began))
+        ipc.leave(REQUEST, "{}")  # from now on what was learned counts
+        self._over(True, f"The lights keep to it for about {told(fit.lasts(SEEN))}. Then say again whether they are early or late: each time it holds longer",
+                   f"One round takes {fit.round:.3f} s, give or take {1000 * fit._error(round=1):.1f} ms")
+
+    def cancel(self):
+        """What he has moved counts, also when he just closes the page."""
+        if not self.done and self.at is not None:
+            self.finish()
+        self.done = True
+        ipc.leave(REQUEST, "{}")
+
+
+def tried(text):
+    """What a session told the service with keep(), or {}: {"device", "delay" in ms or "red" on time.monotonic()}."""
+    try:
+        asked = json.loads(text)
+        name = "delay" if "delay" in asked else "red"
+        return {"device": str(asked["device"]), name: min(max(float(asked[name]), DELAY[0]), DELAY[1]) if name == "delay" else float(asked[name])}
+    except (ValueError, KeyError, TypeError):
+        return {}
 
 
 class Numbers(Session):
@@ -489,4 +641,4 @@ class Numbers(Session):
             here["lumens"][self.device] = round(min(20000., self.value * solid), 1)
 
 
-SESSIONS = {"round": Taps, "delay": Slider, "candela": Numbers}
+SESSIONS = {"round": Taps, "eye": Eye, "delay": Slider, "candela": Numbers}
