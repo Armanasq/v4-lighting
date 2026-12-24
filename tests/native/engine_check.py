@@ -352,7 +352,7 @@ def ported():
             level[:] = np.maximum(np.clip(music(now) + gain / 68, 0, 1), level * math.exp(-.05 / release))
             old.source.bands = level
             new.bands(music(now) if own else level)
-        a, b = old_and_new("music", np.arange(0, 4, .05), source={"bands": np.zeros(110)}, feed=hear, more={"gain": gain, "release": release} if own else {})
+        a, b = old_and_new("music", np.arange(0, 4, .05), source={"bands": np.zeros(110)}, feed=hear, more={"spread": 1, **({"gain": gain, "release": release} if own else {})})
         yield (e := worst(a, b)) <= 1 and a.max() > 200, f"music, gain {gain} dB, release {release} s, by {'the engine' if own else 'inputs.Sound'}: within {e}"
 
     # every key in palette order from a place of its own: find that place, then all moments must agree

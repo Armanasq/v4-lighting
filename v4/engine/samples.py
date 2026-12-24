@@ -96,7 +96,7 @@ SAMPLES = [
     _sample("Nature", "Fireflies", "fireflies", density=0.55, seconds=22),
     _sample("Nature", "Thunderstorm", "lightning", seconds=3, density=0.7),
     _sample("Nature", "Sunset Sky", "gradient", colors=[0x2A0A5E, 0xA3186E, 0xFF3C5A, 0xFF8A3C, 0xFFD25A],
-            direction=90, spread=1),
+            direction=90),
     _sample("Nature", "Rain on a Lake", "pond", colors=[0x00A08C, 0x3CDCFF, 0xF0FFF5], density=0.5, strength=1.6,
             intensity=1.6, edges=1, reflection=0.7, background=0x001E28),
     _layered("Nature", "Storm at Sea",

@@ -23,8 +23,12 @@ places on the desk, never from the engine:
   visible   one drop at A gives the mousepad at least 40 of 255 in its brightest channel
   notes     music gets weaker by about 4.5 dB with each octave, so a sound that does exactly that from 200 Hz to 10 kHz, starting at
             -20 dB of full scale, reads as (68 - 20) / 68 = 0.706 at each of its notes, within 0.03 (2 dB); a tone of 100 Hz at -20 dB reads
-            0.706 too; hiss at 8 kHz and -90 dB stays below the noise floor of 0.12; with that sound the spectrum across the whole
-            desk is as high on a laptop on the right as on a keyboard on the left, less than a row of keys (a fifth) apart
+            0.706 too; hiss at 8 kHz and -90 dB stays below the noise floor of 0.12; a spectrum of 0.70 across the whole
+            desk lights every key of a keyboard on the left and of a laptop on the right
+  mesh      the whole desk is one picture, and each light shows what is at its own place. Bars of 1/4, 1/2 and 3/4 of its height, with a keyboard in front
+            on the left and a laptop at the back on the right: from the first light at the front to the last at the back, exactly the
+            lights in that part of the way are lit, whichever device they are in (20 mm around its end are left out, as a bar's end is soft).
+            No effect is laid out on each device by itself unless the user asks for that
   mirror    the mousepad set to "Together" has H's color in every frame
   own       set to "Own" with Ice Blue it is 006CB3. The keyboard goes on exactly as without it in Color Sync, Ember and
             Aurora; Traveling Wave starts from the middle of its devices, so there all keys shift by one same time (.02 s)
@@ -514,10 +518,10 @@ def two_keyboards():
     idle = {name: top({"pattern": name}) for name, pattern in native.patterns().items() if pattern.reacts == "keys" and name != "heat"}
     check("dark", len(idle) >= 7 and all(light == [0, 0] for light in idle.values()), str(idle))
     shown = {}
-    for spread in ({}, {"spread": 0}):
+    for spread in ({"spread": 1}, {}):
         bands = [top({"pattern": "music", "auto_gain": 0, "floor": 0, **spread}, lambda e, b=b: e.bands([float(b == i) for i in range(32)])) for b in range(32)]
         shown[len(spread)] = [sum(light[i] > 60 for light in bands) for i in (0, 1)]
-    check("spectrum", shown[0] == [32, 32] and max(shown[1]) < 32, f"bands shown by keyboard and laptop: {shown[0]}, on the whole desk {shown[1]}")
+    check("spectrum", shown[1] == [32, 32] and max(shown[0]) < 32, f"bands shown by keyboard and laptop: {shown[1]}, on the whole desk {shown[0]}")
 
 
 def notes():
@@ -537,15 +541,31 @@ def notes():
     left, right = scene.BLACKWIDOW_V4, scene.TITAN_KEYBOARD
     engine = native.Engine([left, right], {left.id: scene.Place(-150), right.id: scene.Place(290)})
     look = looks.drawable({"groups": {}}, {"tempo": 1., "layers": [{"pattern": "music", "spread": 0, "colors": [0xFFFFFF], "release": 0}]})
-    high = {}
     for i in range(12):
-        engine.bands([max(bands[max(0, k - 2):k + 3]) for k in range(110)])
+        engine.bands([.7] * 110)
         frames = engine.render(look, 1 + i / 30)
-    for device in (left, right):
-        y = [led.points[0][1] for led in device.leds if led.row < 90]
-        lit = [led.points[0][1] for led in device.leds if max(frames[device.id][3 * (led.row * device.columns + led.column):][:3]) > 60]
-        high[device.id] = (max(y) - min(lit, default=max(y))) / (max(y) - min(y))
-    check("level", abs(high[left.id] - high[right.id]) < .2, f"highest lit key, keyboard {high[left.id]:.2f}, laptop {high[right.id]:.2f}")
+
+    def lit(frames, device):
+        return [max(frames[device.id][3 * (led.row * device.columns + led.column):][:3]) > 60 for led in device.leds]
+    shares = [sum(lit(frames, device)) / len(device.leds) for device in (left, right)]
+    check("level", min(shares) == 1, f"lit keys, keyboard {shares[0]:.0%}, laptop {shares[1]:.0%}")
+
+    places = {left.id: scene.Place(-148, 95), right.id: scene.Place(286, -98)}
+    look = looks.drawable({"groups": {}}, {"tempo": 1., "layers": [{"pattern": "music", "colors": [0xFFFFFF], "release": 0, "floor": 0, "auto_gain": 0}]})
+    y = {d.id: [sum(p[1] for p in led.points) / len(led.points) - d.height / 2 + places[d.id].y for led in d.leds] for d in (left, right)}
+    front, back = max(max(v) for v in y.values()), min(min(v) for v in y.values())
+    wrong, counts = [], []
+    for level in (.25, .5, .75):
+        engine, end = native.Engine([left, right], places), front - level * (front - back)
+        for i in range(12):
+            engine.bands([level] * 110)
+            frames = engine.render(look, 1 + i / 30)
+        for device in (left, right):
+            on = lit(frames, device)
+            wrong += [(device.name, level, round(at)) for at, shown in zip(y[device.id], on) if abs(at - end) > 20 and shown != (at > end)]
+            counts.append(f"{sum(on)} of {len(on)}")
+    each = [name for name, pattern in native.patterns().items() if any(p.name == "spread" and p.default for p in getattr(pattern, "parameters", {}).values())]
+    check("mesh", not wrong and not each, f"lit on keyboard and laptop at 1/4, 1/2, 3/4: {counts}, wrong {len(wrong)} {wrong[:3]}, on each device by itself: {each}")
 
 
 if __name__ == "__main__":

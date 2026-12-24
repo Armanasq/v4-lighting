@@ -96,7 +96,7 @@ struct v4e {
     int slots;                                /* how many there are, in the first */
     int device_count, led_count, point_count;
     struct box all, room;                     /* around every LED's center: on the desk, and everywhere */
-    struct box own[V4E_DEVICES], held[V4E_DEVICES];  /* around each device's, and with its far LEDs held at the desk's edge */
+    struct box own[V4E_DEVICES];     /* around each device's */
     double reach;                             /* mm from the desk to the light farthest from it, 0 if there is none */
     double desk[4];                           /* mm */
     double clock, phase, last, previous, tempo;  /* previous: the clock of the last frame */
@@ -129,7 +129,7 @@ struct v4e {
 
 struct frame {
     const struct v4e *e;
-    const struct box *stage, *own;  /* what the picture is laid out on: the desk, or this device */
+    const struct box *stage;        /* what the picture is laid out on: the desk, or this device */
     double t, clock, seconds, scale, density, softness, randomness, c, s, ox, oy, early;
     double zoom;                    /* how much larger the picture is than on the desk alone */
     double speed, thick, sharp, strength, decay, intensity;
@@ -1226,15 +1226,15 @@ static void drop_beats(struct v4e *e, double step)
 static struct rgb bars(const struct frame *f, const struct spot *k)
 {
     const struct v4e *e = f->e;
-    double up = clamp(f->own->bottom - k->y, 0, height_of(f->own)), x = (k->x - f->stage->left + .5) / (width_of(f->stage) + 1);
-    return over(f, ramp(f, up / height_of(f->own)),
-                clamp(e->sound.bar[(int)clamp(x * BARS + 1e-9, 0, BARS - 1)] * (height_of(f->own) + 1) - up, 0, 1));
+    double up = clamp(f->stage->bottom - k->y, 0, height_of(f->stage)), x = (k->x - f->stage->left + .5) / (width_of(f->stage) + 1);
+    return over(f, ramp(f, up / height_of(f->stage)),
+                clamp(e->sound.bar[(int)clamp(x * BARS + 1e-9, 0, BARS - 1)] * (height_of(f->stage) + 1) - up, 0, 1));
 }
 static struct rgb center(const struct frame *f, const struct spot *k)
 {
     const struct v4e *e = f->e;
-    double out = fabs(k->x - f->stage->cx) / (width_of(f->stage) / 2 + .5), high = .5 * height_of(f->own) + 1;
-    return over(f, ramp(f, out), clamp(e->sound.bar[(int)clamp(out * BARS, 0, BARS - 1)] * high - fabs(k->y - f->own->cy), 0, 1));
+    double out = fabs(k->x - f->stage->cx) / (width_of(f->stage) / 2 + .5), high = .5 * height_of(f->stage) + 1;
+    return over(f, ramp(f, out), clamp(e->sound.bar[(int)clamp(out * BARS, 0, BARS - 1)] * high - fabs(k->y - f->stage->cy), 0, 1));
 }
 static struct rgb pulse(const struct frame *f, const struct spot *k)
 {
@@ -1249,8 +1249,8 @@ static struct rgb rings(const struct frame *f, const struct spot *k)
 }
 static struct rgb waterfall(const struct frame *f, const struct spot *k)
 {
-    double x = (k->x - f->stage->left + .5) / (width_of(f->stage) + 1), up = fmax(0, f->own->bottom - k->y);
-    double level = heard(f, (int)clamp(x * BARS, 0, BARS - 1), fmin(3.9, up / f->speed)) * (1 - .35 * clamp(up / (height_of(f->own) + 1), 0, 1));
+    double x = (k->x - f->stage->left + .5) / (width_of(f->stage) + 1), up = fmax(0, f->stage->bottom - k->y);
+    double level = heard(f, (int)clamp(x * BARS, 0, BARS - 1), fmin(3.9, up / f->speed)) * (1 - .35 * clamp(up / (height_of(f->stage) + 1), 0, 1));
     return over(f, ramp(f, level), smooth(2.5 * level));
 }
 static struct rgb notes(const struct frame *f, const struct spot *k)
@@ -1269,8 +1269,7 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
 #define BACKGROUND(standard) R(BACKGROUND, 0, 0xFFFFFF, standard)
 #define SEED R(SEED, 0, 999999, 0)
 #define ROOM(standard) PART(ROOM, standard)
-#define DESK PART(SPREAD, 0)      /* laid out on the whole desk unless asked otherwise */
-#define DEVICE PART(SPREAD, 1)    /* pictures with a top and a bottom suit one device at a time, and so does a whole spectrum */
+#define DESK PART(SPREAD, 0)      /* the whole desk is one picture, and each light shows what is at its place, unless asked otherwise */
 #define ORIGIN R(ORIGIN_X, 0, 1, .5), R(ORIGIN_Y, 0, 1, .5)
 #define WATER(speed, thick, crests) R(SPEED, 100, 2000, speed), R(THICKNESS, 60, 400, thick), R(CRESTS, 1, 6, crests), R(SHARPNESS, 0, 1, .15), \
               R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .03), R(DECAY, .2, 20, 2.5), R(INTENSITY, 0, 2, 1), \
@@ -1348,16 +1347,16 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"breathe", "Breathing", "The desk fades in and out, one color per breath.", 0, V4E_ANY, COLORS(0x00B7FF, 0x8A3FFF),
       {SECONDS(1, 60, 5), PART(RANDOMNESS, 0), BACKGROUND(0), SEED}}, breathe, 0},
     {{"heartbeat", "Heartbeat", "A double beat spreads from one point.", 0, V4E_ANY, COLORS(0xFF0A2A),
-      {ROOM(0), DEVICE, SECONDS(.8, 10, 1.4), SCALE(50, 800, 210), PART(RANDOMNESS, 0), ORIGIN, BACKGROUND(0x140003), SEED}}, heartbeat, 0},
+      {ROOM(0), DESK, SECONDS(.8, 10, 1.4), SCALE(50, 800, 210), PART(RANDOMNESS, 0), ORIGIN, BACKGROUND(0x140003), SEED}}, heartbeat, 0},
 
     {{"fire", "Fire", "Flames rise from the front of the desk.", 0, V4E_RAMP, COLORS(0x0A0000, 0x7A0A00, 0xE83000, 0xFF7A00, 0xFFD040),
-      {ROOM(0), DEVICE, SECONDS(.6, 20, 1.8), SCALE(20, 150, 42), PART(DENSITY, .5), SEED}}, fire, 0},
+      {ROOM(0), DESK, SECONDS(.6, 20, 1.8), SCALE(20, 150, 42), PART(DENSITY, .5), SEED}}, fire, 0},
     {{"lava", "Lava Lamp", "Warm blobs rise, sink and merge.", 0, V4E_RAMP, COLORS(0x1C0030, 0xB0004A, 0xFF4A00, 0xFFB000),
-      {ROOM(0), DEVICE, SECONDS(4, 120, 18), SCALE(30, 200, 57), PART(DENSITY, .4), PART(SOFTNESS, .7), SEED}}, lava, 0},
+      {ROOM(0), DESK, SECONDS(4, 120, 18), SCALE(30, 200, 57), PART(DENSITY, .4), PART(SOFTNESS, .7), SEED}}, lava, 0},
     {{"ocean", "Ocean", "Waves roll by with foam on their crests.", 0, V4E_RAMP, COLORS(0x000A3C, 0x003C96, 0x0096C8, 0xD8FFFF),
-      {ROOM(0), DEVICE, SECONDS(2, 60, 7), SCALE(100, 1000, 250), BACKGROUND(0x00040E), SEED}}, ocean, 0},
+      {ROOM(0), DESK, SECONDS(2, 60, 7), SCALE(100, 1000, 250), BACKGROUND(0x00040E), SEED}}, ocean, 0},
     {{"borealis", "Northern Lights", "Curtains of light sway in a dark sky.", 0, V4E_RAMP, COLORS(0x2BFF88, 0x00D8A8, 0x4A5CFF, 0xB02CFF),
-      {ROOM(0), DEVICE, SECONDS(3, 120, 12), SCALE(40, 500, 95), BACKGROUND(0x000610), SEED}}, borealis, 0},
+      {ROOM(0), DESK, SECONDS(3, 120, 12), SCALE(40, 500, 95), BACKGROUND(0x000610), SEED}}, borealis, 0},
     {{"rain", "Rain", "Drops fall from the back of the desk to the front, over one device after the other.", 0, V4E_ANY, COLORS(0x2E9BFF, 0x7FD0FF, 0x0050FF),
       {ROOM(0), DESK, SECONDS(.8, 20, 2.4), SCALE(8, 100, 23), PART(DENSITY, .6), BACKGROUND(0), SEED}}, rain, 0},
     {{"stars", "Starlight", "Single lights twinkle like a night sky.", 0, V4E_ANY, COLORS(0xFFFFFF, 0xFFE0A0, 0xA0C8FF),
@@ -1365,7 +1364,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"fireflies", "Fireflies", "Small lights wander and glow.", 0, V4E_ANY, COLORS(0xD8FF3C, 0xFFC83C, 0x8CFF50),
       {ROOM(0), DESK, SECONDS(4, 120, 24), SCALE(20, 120, 36), PART(DENSITY, .4), BACKGROUND(0x000801), SEED}}, fireflies, 0},
     {{"lightning", "Thunderstorm", "Dark clouds and now and then a bolt.", 0, V4E_RAMP, COLORS(0x02030C, 0x10204A, 0x3A3C8C),
-      {ROOM(0), DEVICE, SECONDS(1, 30, 3), SCALE(50, 400, 115), PART(DENSITY, .6), SEED}}, lightning, 0},
+      {ROOM(0), DESK, SECONDS(1, 30, 3), SCALE(50, 400, 115), PART(DENSITY, .6), SEED}}, lightning, 0},
 
     {{"scanner", "Scanner", "A light sweeps back and forth with a tail.", 0, V4E_ANY, COLORS(0xFF0000),
       {DESK, ROOM(0), SECONDS(1, 30, 2.6), DIRECTION(0), SCALE(20, 200, 48), PART(SOFTNESS, .5), PART(RANDOMNESS, 0), PART(MIRROR, 0),
@@ -1373,15 +1372,15 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"comets", "Comets", "Bright heads shoot across, each with a long tail.", 0, V4E_ANY, COLORS(0x64F0FF, 0xFF64DC, 0xFFFFFF),
       {ROOM(0), DESK, SECONDS(1, 30, 3), DIRECTION(0), SCALE(20, 250, 85), PART(DENSITY, .5), BACKGROUND(0), SEED}}, comets, 0},
     {{"snake", "Snake", "A snake winds through the rows from back to front.", 0, V4E_LOOP, COLORS(0x50FF00, 0x00B428, 0x006E46),
-      {ROOM(0), DEVICE, SECONDS(3, 60, 14), SCALE(80, 1200, 460), PART(REVERSE, 0), BACKGROUND(0x000A04)}}, snake, 0},
+      {ROOM(0), DESK, SECONDS(3, 60, 14), SCALE(80, 1200, 460), PART(REVERSE, 0), BACKGROUND(0x000A04)}}, snake, 0},
     {{"traffic", "Traffic", "Every row runs against the next, like lanes at night.", 0, V4E_ANY, COLORS(0xFF1E1E, 0xFFF0D2, 0xFFA028),
       {DESK, ROOM(0), SECONDS(1.5, 60, 5), SCALE(20, 150, 50), PART(DENSITY, .7), BACKGROUND(0), SEED}}, traffic, MOVING},
     {{"helix", "Helix", "Two strands wind around each other.", 0, V4E_LOOP, COLORS(0x00E6FF, 0xFF1E96),
-      {ROOM(0), DEVICE, SECONDS(1, 60, 5), SCALE(100, 800, 265), BACKGROUND(0x020208)}}, helix, 0},
+      {ROOM(0), DESK, SECONDS(1, 60, 5), SCALE(100, 800, 265), BACKGROUND(0x020208)}}, helix, 0},
     {{"radar", "Radar", "A beam turns and leaves glowing echoes.", 0, V4E_RAMP, COLORS(0x00FF5A, 0x006428, 0xC8FF8C),
       {DESK, SECONDS(1, 30, 4), PART(DENSITY, .5), PART(SOFTNESS, .6), PART(REVERSE, 0), ORIGIN, BACKGROUND(0x000A03), SEED}}, radar, ENDLESS},
     {{"matrix", "Code Rain", "Columns of glowing code, bright at the head.", 0, V4E_RAMP, COLORS(0x003C0A, 0x00C83C, 0xD2FFDC),
-      {ROOM(0), DEVICE, SECONDS(1, 20, 3), SCALE(10, 120, 46), PART(DENSITY, .75), BACKGROUND(0x000500), SEED}}, matrix, 0},
+      {ROOM(0), DESK, SECONDS(1, 20, 3), SCALE(10, 120, 46), PART(DENSITY, .75), BACKGROUND(0x000500), SEED}}, matrix, 0},
 
     {{"zones", "Zones", "Each block of the keyboard, and each device, has its own color.", 0, V4E_ANY,
       COLORS(0xFF2A6D, 0x05D9E8, 0x7B5CFF, 0xFFC400, 0x2EFF8C), {{0, 0, 0}}}, zones, 0},
@@ -1412,17 +1411,17 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"sparks", "Sparks", "Every press throws sparks in all directions.", V4E_TO_KEYS, V4E_ANY, COLORS(0xFFF0B4, 0xFFB400, 0xFF5000),
       {SECONDS(.5, 10, 1.1), SCALE(40, 300, 95), BACKGROUND(0)}}, sparks, ENDLESS | TOUCHED},
 
-    {{"music", "Spectrum", "Bars from bass on the left to treble on the right, on every device or once across the desk.", V4E_TO_SOUND, V4E_RAMP,
-      COLORS(0x00C5FF, 0x36FF99, 0xFFDC42, 0xFF4267), {ROOM(0), DEVICE, SOUND(0, .1), BACKGROUND(0)}}, bars, 0},
+    {{"music", "Spectrum", "Bars from bass on the left to treble on the right, rising from the front of the desk to its back.", V4E_TO_SOUND, V4E_RAMP,
+      COLORS(0x00C5FF, 0x36FF99, 0xFFDC42, 0xFF4267), {ROOM(0), DESK, SOUND(0, .1), BACKGROUND(0)}}, bars, 0},
     {{"center", "Center Out", "Bass in the middle, treble at both ends.", V4E_TO_SOUND, V4E_RAMP, COLORS(0xFF2A6D, 0xB43CFF, 0x05D9E8),
-      {ROOM(0), DEVICE, SOUND(.01, .18), BACKGROUND(0)}}, center, 0},
+      {ROOM(0), DESK, SOUND(.01, .18), BACKGROUND(0)}}, center, 0},
     {{"pulse", "Bass Pulse", "A circle swells with the bass.", V4E_TO_SOUND, V4E_RAMP, COLORS(0xFF1464, 0xD200FF, 0x3214FF),
       {ROOM(0), DESK, SOUND(.02, .25), ORIGIN, BACKGROUND(0x04000C)}}, pulse, 0},
     {{"rings", "Bass Rings", "The bass travels outward from one point, over every device.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x5A00A0, 0xE6003C, 0xFF7800, 0xFFDC50), {DESK, ROOM(0), SOUND(.01, .12), ORIGIN, R(SPEED, 100, 3000, 550), PART(SHARPNESS, .4),
       SCALE(100, 3000, 700), R(INTENSITY, 0, 2, 1.2), BACKGROUND(0x050008)}}, rings, ENDLESS | MOVING | TOUCHED},
     {{"waterfall", "Sound Waterfall", "The spectrum flows away from you, so you see the last moments.", V4E_TO_SOUND, V4E_RAMP,
-      COLORS(0x1E00A0, 0xB400DC, 0xFF1E5A, 0xFF9600, 0xFFF082), {ROOM(0), DEVICE, SOUND(.005, .12), R(SPEED, 40, 1000, 130), BACKGROUND(0x020008)}}, waterfall, 0},
+      COLORS(0x1E00A0, 0xB400DC, 0xFF1E5A, 0xFF9600, 0xFFF082), {ROOM(0), DESK, SOUND(.005, .12), R(SPEED, 40, 1000, 130), BACKGROUND(0x020008)}}, waterfall, 0},
     {{"notes", "Sound Keys", "Each light listens to its own note.", V4E_TO_SOUND, V4E_LOOP, RAINBOW,
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, 0},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
@@ -1540,7 +1539,7 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     for (int i = 0; i < l->device_count; i++) {
         struct v4e_device *d = &e->device[i];
         *d = l->devices[i];
-        e->own[i] = e->held[i] = empty_box();
+        e->own[i] = empty_box();
         d->angle = fmod(d->angle, 360);
         const double c = fabs(cos(d->angle * PI / 180)), s = fabs(sin(d->angle * PI / 180));
         if (hypot(d->x - l->devices[0].x, d->y - l->devices[0].y) > 1000)
@@ -1599,9 +1598,7 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
             near++;
         }
         if (k->zone >= 0) {
-            const struct v4e_point q = hold(desk, (struct v4e_point){x / k->points, y / k->points});
             grow(&e->own[k->device], k->x, k->y);
-            grow(&e->held[k->device], q.x / KEY, q.y / KEY);
             lights[k->device]++;
         }
     }
@@ -1609,9 +1606,8 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
         struct led *k = &e->led[i];
         k->alone = lights[k->device] == 1;
         for (int j = 0; k->alone && j < k->points; j++) {  /* one large light: as large as that light */
-            const struct v4e_point p = e->point[k->first + j], q = hold(desk, p);
+            const struct v4e_point p = e->point[k->first + j];
             grow(&e->own[k->device], p.x / KEY, p.y / KEY);
-            grow(&e->held[k->device], q.x / KEY, q.y / KEY);
         }
     }
     for (int i = 0; i < l->led_count && !near; i++) {
@@ -1621,7 +1617,7 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     finish(&e->room);
     finish(&e->all);
     for (int i = 0; i < l->device_count; i++)
-        finish(&e->own[i]), finish(&e->held[i]);
+        finish(&e->own[i]);
     e->layout_total++;
     if (!same) {  /* other LEDs: nothing remembered per LED means anything now */
         e->fade = 0;
@@ -1973,12 +1969,11 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         if (through && normal)
             e->background = below;
         e->followed = source >= 0 ? followed : e->background;
-        f.own = held ? &e->held[k->device] : &e->own[k->device];
-        f.stage = own ? f.own : &e->all;
+        f.stage = own ? &e->own[k->device] : &e->all;
         f.ox = f.stage->left + width_of(f.stage) * v[V4E_ORIGIN_X];
         f.oy = f.stage->top + height_of(f.stage) * v[V4E_ORIGIN_Y];
         if (vast)
-            f.stage = f.own = &room;
+            f.stage = &room;
         f.t = e->follows ? e->turn[k->device] : way * (e->phase + clamp(e->device[k->device].early, -10, 10) * e->tempo / seconds);
         if (paint == fireflies && (f.flown != f.stage || (i && k[-1].device != k->device)))
             place_flies(&f);
