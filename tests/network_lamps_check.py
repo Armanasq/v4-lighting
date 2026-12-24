@@ -15,6 +15,7 @@ Pass criteria, for every kind of lamp:
   - whatever comes back from the network, only the errors that light.py expects are raised
 WiZ: firmware 1.39.1 gets nothing but questions and is refused with words, also when it comes later; a light that wants a key gets no color
 without one, and the words name the key; the signature is the one that the source's own test expects.
+Magic Home: every color begins with 41 and none with 31, which stores it; each model gets its own form, and models without one are refused.
 """
 import colorsys
 import io
@@ -42,7 +43,7 @@ os.makedirs(folder.name + "/config")
 
 import fake_lamps_net as fake  # noqa: E402
 from v4.devices import network  # noqa: E402
-from v4.devices.network import light as light_module, manage, net, store, wiz  # noqa: E402
+from v4.devices.network import light as light_module, magichome, manage, net, store, wiz  # noqa: E402
 
 HERE, EVERYBODY = "10.213.78.{}".format, "10.213.78.255"
 KEY = "00112233445566778899aabbccddeeff"
@@ -103,8 +104,9 @@ def linear(color):
 
 
 def near(one, two, most):
-    """Whether two lights are equal, as part of the brightest color. A dark one must be as right as a bright one."""
-    return max(abs(a - b) for a, b in zip(one, two)) <= most * max(two) + .001
+    """Whether two lights are equal, as part of the brightest color. A dark one must be as right as a
+    bright one, up to half a step of a byte."""
+    return max(abs(a - b) for a, b in zip(one, two)) <= most * max(two) + .5 / 255
 
 
 def rainbow(seconds):
@@ -270,7 +272,78 @@ def part_wiz():
     garbage("WiZ", wiz.PORT, socket.SOCK_DGRAM, lambda address: wiz.lights(address, wiz.PORT), good)
 
 
-PARTS = {"wiz": part_wiz}
+def magic(model=0x33, version=9, **state):
+    return fake.MagicHome(HERE(2), EVERYBODY, model, version, state)
+
+
+def part_magichome():
+    def colors():
+        return sum(data[:1] in (b"\x31", b"\x41") for _, data in lamp.heard)
+    lamp, other = magic(red=9, green=200, blue=30), fake.MagicHome(HERE(3), EVERYBODY, 0xA3, 1)
+    look_for("magichome", (lamp, other))
+    check("a search asks one thing", {data for _, data in lamp.heard + other.heard} == {magichome.ASK})
+    says("a model for LEDs one by one is not added", "A3", manage.add, "magichome", HERE(3))
+    check("and gets only questions", {data for _, data in other.heard} == {magichome.ASK, b"\x81\x8a\x8b\x96"}, other.heard)
+    number = manage.add("magichome", HERE(2))["added"]
+    mac = store.lights()[0]["serial"]
+    check("not lit by being added", not colors())
+    check("a strip, as wide as the user says", manage.adjust(number, length=1200)["lights"][0]["kind"] == "strip")
+    life(number, lamp, lambda: lamp.state["power"] and [lamp.state[name] for name in ("red", "green", "blue")] == [9, 200, 30], colors,
+         lamp.shown, (mac, HERE(2)), most=.01)
+    check("the red of the source's form", bytes.fromhex("41ff000000000f4f") in [data for _, data in lamp.heard])
+    check("nothing was stored", not lamp.stored)
+    lamp.stop()
+    other.stop()
+
+
+def part_models():
+    """Every model of Magic Home in the versions where the source tells it apart, and what each can show."""
+    for model, versions in {0x04: (5, 6), 0x06: (0, 1, 2), 0x07: (0, 2), 0x08: (0, 1, 2), 0x0E: (6, 7, 9), 0x1E: (6, 9), 0x25: (2,), 0x33: (3, 6, 9, 10),
+                            0x35: (5, 7, 9), 0x44: (5, 9), 0x54: (1,)}.items():
+        for version in versions:
+            mode, whites = {0x25: 3, 0x06: 0x14}.get(model, 0x17), {"warm": 77, "color_mode": 0x0F}
+            states = [("a white", {**whites, "power": True}), ("its own effect", {"pattern": 0x2A, "speed": 5, "power": True}),
+                      ("off", {"power": False, "red": 5, "blue": 9, "color_mode": 0xF0})]
+            if model in (0x08, 0x33):  # these have no white light
+                states.pop(0)
+            for name, state in states:
+                lamp = magic(model, version, mode=mode, **state)
+                light = make(manage.add("magichome", HERE(2))["added"])
+                good = until(light, (255, 128, 0), lambda: near(lamp.shown(), linear((255, 128, 0)), .01))
+                light.release()
+                time.sleep(.1)
+                back = {name: lamp.state[name] for name in state if name != "color_mode"} == {k: v for k, v in state.items() if k != "color_mode"}
+                check(f"model {model:02X} version {version}: lit, gives back {name}", good and back and not lamp.wrong and not lamp.stored,
+                      (good, light.state, state, lamp.state, lamp.wrong[:2]))
+                manage.remove(light.entry["id"])
+                lamp.stop()
+    for model, version, mode in (0x35, 10, 0x17), (0x25, 2, 1), (0x21, 2, 1), (0x97, 1, 1), (0x45, 4, 1), (0xA1, 1, 1), (0x03, 1, 1), (0xB6, 1, 1):
+        lamp = magic(model, version, mode=mode)
+        try:
+            manage.add("magichome", HERE(2))
+            check(f"model {model:02X} is refused", False)
+        except (ValueError, OSError) as error:
+            check(f"model {model:02X} is refused with questions only", {data[:1] for _, data in lamp.heard} <= {b"H", b"\x81"}, (error, lamp.heard))
+        lamp.stop()
+    lamp = magic()
+    light = make(manage.add("magichome", HERE(2))["added"])
+    until(light, (255, 0, 0), lambda: near(lamp.shown(), (1, 0, 0), .01))
+    begin, lamp._color, lamp.state["red"] = dict(lamp.state), lambda m: ({}, None), 0  # a lamp that ignores 41
+    light.shut()
+    light.online = False
+    check("one that ignores the form is told", until(light, (0, 0, 255), lambda: "not stored" in light.state, 8), (light.state, begin))
+    lamp._address = "10.213.77.1"
+    light.shut()
+    light.online, light.retry = False, 0
+    check("another lamp at the address", until(light, (255, 0, 0), lambda: "Another light" in light.state), light.state)
+    lamp.stop()
+    garbage("the search", magichome.ASK_PORT, socket.SOCK_DGRAM, magichome._who, [b"10.213.78.7,B4E842000001,AK001-ZJ2145"])
+    good = bytes.fromhex("81330061210a0119500004000000")
+    good = [bytes((*good[:2], 0x23, *good[3:13], sum((*good[:2], 0x23, *good[3:13])) & 255))]
+    garbage("the state", magichome.PORT, socket.SOCK_STREAM, lambda address: magichome.Lamp(address, magichome.PORT).close(), good)
+
+
+PARTS = {"wiz": part_wiz, "magichome": part_magichome, "models": part_models}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)

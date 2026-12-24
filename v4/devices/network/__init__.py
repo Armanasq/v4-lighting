@@ -15,10 +15,11 @@ The service calls find(). It opens no connection: every light connects on its ow
 import logging
 
 from . import banlanx, homeassistant, hue, pixels, store, wled
-from . import wiz
+from . import magichome, wiz
 
 FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels}
 FAMILIES["wiz"] = wiz
+FAMILIES["magichome"] = magichome
 _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 

@@ -1,0 +1,33 @@
+{
+ "name": "Magic Home over Wi-Fi",
+ "driver": "network.magichome",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "danger": "The first byte 31 would store every color, so only 41 is sent.",
+ "sources": [
+  "https://github.com/lightinglibs/flux_led",
+  "https://github.com/RisingStar1/signalrgb-magichome-bridge"
+ ],
+ "note": "Eleven models: controllers and lamps that get one color. Those for LEDs one by one (A1 to A7), 01 to 03 and white ones are not among them. The source says that 41 does not store a color; no maker confirms it, so one per second at most.",
+ "brands": [
+  "Magic Home",
+  "Magic Hue",
+  "Surp Life",
+  "LEDENET",
+  "Arilux",
+  "Daybetter",
+  "Nexlux",
+  "SuperlightingLED",
+  "Brizled",
+  "Koopower",
+  "Offdarks",
+  "LiteWRX",
+  "Armacost"
+ ],
+ "license": "LGPL-3.0, only facts were taken"
+}

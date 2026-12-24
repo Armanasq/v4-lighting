@@ -7,7 +7,7 @@
   "win32"
  ],
  "control": "one color",
- "keeps": true,
+ "keeps": false,
  "danger": "Firmware 1.39.1 stops until its power is cut when a program lights it, so it is refused.",
  "sources": [
   "https://github.com/sbidy/pywizlight"
