@@ -331,7 +331,7 @@ def looks():
     red = w.spin(3, lambda: lights.all("keyboard", (255, 0, 0)))
     check("own", alone and red and lights.all("pad", ICE), f"keyboard {set(lights.frame('keyboard').values())}, pad {lights.frame('pad')}")
     w.click("All gear")
-    w.click(syncs)
+    w.click("With the others again")
     check("back", w.spin(3, lambda: lights.all("pad", (255, 0, 0))), f"pad {lights.frame('pad')}")
 
     w.click("Turn the lights off")
