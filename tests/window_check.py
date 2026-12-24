@@ -192,6 +192,8 @@ room_again
   again     opened a second time, after the page of the gear, walls and things are as they were, within 1 of 255 on the average
 room_regions (places in the picture are worked out as in room; places and sizes by hand, see there)
   add       a region of 1000 mm each way in the middle of the floor, one step to undo; the room is saved with it
+  nodes     with Simulate on and One color, red, in it: red are exactly the nodes in it, x -500, 0, 500, y -250, 250 and z 0, 500, 1000, so 18, and Ice Blue
+            the other 414
   clear     no two of its handles in the middle lie closer than 24 pixels, their size, in the view that a new one is seen in
   pull      its corner is drawn within 1.5 pixels of 500, 500, 1000. With Alt, so without the net, within 10 mm: a corner pulled to 900, 800,
             the upper side to 1400, the arrow Z by 300 and the middle by -600, -250 move just that. One step each
@@ -2526,6 +2528,23 @@ def room_regions():
     apart = min((math.dist((p.x(), p.y()), (q.x(), q.y())), a, b) for (a, p), (b, q) in itertools.combinations(knobs.items(), 2) if {a, b} != {"name", "upper"})
     check("clear", apart[0] >= 24, f"the nearest two handles are {apart[0]:.0f} pixels apart: {apart[1:]}")
 
+    from v4.core import looks
+    L, before = w.view.rootContext().contextProperty("L"), steps()
+    w.click("Effect only here: No effect of its own")
+    w.click("One color", last=True, seconds=.5)
+    with w.bridge.store.edit("test") as data:
+        next(one for one in looks.find(data, w.bridge.current)["layers"] if one.get("lights") == [{"region": "Region"}])["colors"] = [0xFF0000]
+    w.click("Simulate", seconds=.5)
+    def lit():
+        return [tuple(L.raw[i:i + 3]) for i in range(0, len(L.raw), 3)]
+    places = [(x, y, z) for z in range(0, 2501, 500) for y in range(-1750, 1751, 500) for x in range(-2000, 2001, 500)]
+    inside = [abs(x) <= 500 and abs(y) <= 500 and z <= 1000 for x, y, z in places]
+    right = w.spin(8, lambda: lit() == [(255, 0, 0) if one else ICE for one in inside])
+    w.shot("volumes-simulate")
+    check("nodes", right and sum(inside) == 18, f"{sum(inside)} nodes in it by hand; {sum(color == (255, 0, 0) for color in lit())} are red, {sum(color == ICE for color in lit())} Ice Blue")
+    w.click("Simulate")
+    undo(steps() - before)
+
     corner = "Front right corner, upper end of Region"
     r, before = w.rect(corner), steps()
     off = math.dist((r.x() + r.width() / 2, r.y() + r.height() / 2), seen(500, 500, 1000))
@@ -2567,7 +2586,6 @@ def room_regions():
     w.click("One color", last=True, seconds=.8)
     layer = says("One color 2, Region, layer 1 from the top")
     red = w.bridge.undoText
-    from v4.core import looks
     with w.bridge.store.edit("test") as data:
         look = looks.find(data, w.bridge.current)
         next(one for one in look["layers"] if one.get("lights") == [{"region": "Region"}])["colors"] = [0xFF0000]
