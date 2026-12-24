@@ -19,6 +19,8 @@ SIDES = {(-1, -1): "Back left corner", (0, -1): "Back side", (1, -1): "Back righ
          (1, 1): "Front right corner", (0, 1): "Front side", (-1, 1): "Front left corner", (-1, 0): "Left side"}
 BESIDE = 200  # mm that the middle of a region may lie beside the desk
 NEW = "New region"
+QUICK = {"desk": (100, 50, 25, 19), "room": (1000, 500, 250, 100)}  # mm between two nodes. A key is 19 wide
+KEY, PIECE = 19, 50                 # mm: how close lights are at best, on a keyboard and on a strip
 
 
 class Regions(QObject):
@@ -151,7 +153,7 @@ class Regions(QObject):
         return regions.mesh(self.data, self.bridge.where, self.on)
 
     def _mesh(self):
-        """The net over the desk, to see and to snap to. Effects have a net of their own in the engine, which this one does not change."""
+        """The net over the desk: to see, to snap to, and the resolution of the effects if the user wants that."""
         self.bridge.regions_lights()
         if self.net is None or self.net["of"] is not self.bridge.standing:
             was, (self.nodes, apart) = [node[:3] for node in self.nodes], self._nodes()
@@ -159,8 +161,43 @@ class Regions(QObject):
                 self.picked, self.node = set(), -1
             lit = [i for i, node in enumerate(self.nodes) if node[3]]
             self.net = {"of": self.bridge.standing, "xs": sorted({node[0] for node in self.nodes}), "ys": sorted({node[1] for node in self.nodes}), "apart": apart, "lit": lit,
-                        "says": f"{len(lit)} of {len(self.nodes)} nodes have a light"}
+                        "says": f"{len(lit)} of {len(self.nodes)} nodes have a light", **self._fineness(apart)}
         return {**{key: value for key, value in self.net.items() if key != "of"}, "text": f"{self._text(self.net['apart'])} {self.table.unit}", "number": self._text(self.net["apart"]), "shown": not self.away["mesh"]}
+
+    def _sides(self):
+        return desk.size(self.data["desk"])
+
+    def _fineness(self, apart):
+        """How many nodes there are, what that does to the effects, and how fine a net the engine can show."""
+        steps = lambda mm: [round(side / mm) + 1 for side in self._sides()]  # as regions.mesh() has it
+        most = native.POINTS - 2 * sum(len(points) for lights in self.bridge.where.values() for _, _, points in lights)  # as Player.nodes() has it
+        _, least, wide = regions.MESH[self.on]
+        finest = next((mm for mm in range(least, wide + 1, 1 if self.on == "desk" else 10) if math.prod(steps(mm)) <= most), 0)
+        many, follows, text = steps(apart), self.on in self.data["mesh"].get("effects", ()), lambda mm: f"{self._text(mm)} {self.table.unit}"
+        over = math.prod(many) > most
+        return {"across": many[0], "sum": f"{' × '.join(map(str, many))} = {math.prod(many)} nodes", "follows": follows, **self._shared(apart, follows),
+                "quick": [{"mm": mm, "text": text(mm), "on": abs(mm - apart) < .05} for mm in QUICK[self.on]],
+                "finest": finest if over else 0, "finestText": text(finest),
+                "over": f"Simulate can show {text(finest)} at the finest here. " + (f"The lights still follow the mesh of {text(apart)}." if follows else "The lights are as fine as ever.") if over and finest else ""}
+
+    def _shared(self, apart, follows):
+        """At how many different places the engine sees the lights of this page, with and without the net."""
+        data, width = self.data, desk.size(self.data["desk"])[0]
+        node, ours = (regions.followed({**data, "mesh": {**data["mesh"], **more}}) for more in ({"effects": [self.on]}, {"effects": ["desk"], "desk": 4 * width}))
+        found = []
+        for id, lights in self.bridge.where.items():
+            for points in self.bridge.lifted.get(id) or [points for _, _, points in lights]:
+                if any(ours(point) != tuple(point) for point in points) == (self.on == "desk"):  # with one node at each corner of the desk all that belongs to it moves
+                    found.append(tuple(map(tuple, points)))
+        lights, places, nodes = len(found), len({*found}), len({tuple(map(node, points)) for points in found})
+        if not lights:
+            return {"places": "No light is on the desk." if self.on == "desk" else "All lights are on the desk now, so this changes nothing yet.", "enough": ""}
+        close = f": a key is about {self._text(KEY)} {self.table.unit} wide, a piece of a strip {self._text(PIECE)}" if self.on == "desk" else ""
+        they, own = ("it", "its own it is") if lights == 1 else ("they", "their own they are")
+        many = lambda n, what: f"{n} {what}{'' if n == 1 else 's'}"
+        return {"places": f"Lights near one node share its color: {many(lights, 'light')} at {many(nodes, 'node')}. On {own} at {many(places, 'place')}." if follows else
+                f"Every light shows the effect where it is: {many(lights, 'light')} at {many(places, 'place')}. With this mesh {they} would be at {many(nodes, 'node')}.",
+                "enough": f"Every light has a node of its own now, so a finer mesh shows no more{close}." if nodes >= places else f"A finer mesh shows hardly more{close}." if apart <= KEY else ""}
 
     def _hidden(self):
         """The devices that the picture leaves out."""
@@ -372,7 +409,35 @@ class Regions(QObject):
             self.bridge.say("Please enter a number.")
             self._show()
         else:
-            self.bridge._edit("Spacing of the mesh", lambda data: data["mesh"].update({self.on: desk.bounded(value, regions.MESH[self.on][1:])}))
+            self.setApart(value)
+
+    @Slot(float)
+    def setApart(self, mm):
+        _, least, most = regions.MESH[self.on]
+        self.bridge._edit("Spacing of the mesh", lambda data: data["mesh"].update({self.on: desk.bounded(mm, (least, most))}))
+        if not least <= mm <= most:
+            self.bridge.say(f"Nodes can be {self._text(least)} to {self._text(most)} {self.table.unit} apart.")
+
+    @Slot(str)
+    def setAcross(self, text):
+        """As many nodes from left to right."""
+        value = read(text, "")
+        if value is None:
+            self.bridge.say("Please enter a number.")
+            self._show()
+            return
+        whole, steps = self._sides()[0], max(round(value) - 1, 1)
+        self.setApart(next((mm for mm in (round(whole / steps, 1), round(whole / steps, 2)) if mm and round(whole / mm) == steps), whole / steps))
+
+    @Slot(bool)
+    def setFollows(self, follows):
+        """Whether the net is the resolution of the effects here."""
+        def edit(data):
+            which = [on for on in regions.MESH if (follows if on == self.on else on in data["mesh"].get("effects", ()))]
+            data["mesh"].pop("effects", None)
+            if which:
+                data["mesh"]["effects"] = which
+        self.bridge._edit("Resolution of the effects", edit)
 
     _cut = staticmethod(lambda region: region)
 

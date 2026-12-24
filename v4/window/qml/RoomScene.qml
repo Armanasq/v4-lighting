@@ -11,7 +11,7 @@ Item {
             id: all
             width: root.width; spacing: 4
             DeskList.Part { sign: "draw-cube"; text: "The room, " + R.space.texts.width + " × " + R.space.texts.depth + " × " + R.space.texts.height + " " + K.unit; hint: "Its size and what stands in it"; onPicked: V.setTab("layout") }
-            DeskList.Part { sign: "layout-grid"; text: "Mesh of " + V.mesh.text; more: V.mesh.many ? V.mesh.counts + " nodes, too many to draw" : V.mesh.says; eye: true; seen: V.mesh.shown; what: "the mesh"; hint: "To see and to snap to. Its spacing changes nothing about your effects"; onPicked: V.setTab("mesh"); onLooked: V.toggle("mesh") }
+            DeskList.Part { sign: "layout-grid"; text: "Mesh of " + V.mesh.text; more: V.mesh.many ? V.mesh.counts + " nodes, too many to draw" : V.mesh.says; eye: true; seen: V.mesh.shown; what: "the mesh"; hint: "How close its nodes are, and the resolution of the effects"; onPicked: V.setTab("mesh"); onLooked: V.toggle("mesh") }
             Txt { x: 8; text: "Regions (" + V.list.length + ")"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
             DeskList.Zones { regions: V; keys: e => root.page.regionKey(e) }
             Txt { visible: !V.list.length; x: 8; width: parent.width - 12; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A region is a part of the room with an effect of its own." }

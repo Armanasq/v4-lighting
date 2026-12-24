@@ -76,7 +76,7 @@ Item {
             id: all
             width: area.width; spacing: 4
             Part { sign: "monitor"; text: "The desk, " + K.space.texts.width + " × " + K.space.texts.depth + " " + K.unit; hint: "Its size and the room"; onPicked: { G.setTab("layout"); K.select([], "only") } }
-            Part { sign: "layout-grid"; text: "Mesh of " + G.mesh.text; more: G.mesh.says; eye: true; seen: G.mesh.shown; what: "the mesh"; hint: "To see and to snap to. Its spacing changes nothing about your effects"; onPicked: G.setTab("mesh"); onLooked: { G.toggle("mesh"); if (G.tab === "layout") G.setTab("regions") } }
+            Part { sign: "layout-grid"; text: "Mesh of " + G.mesh.text; more: G.mesh.says; eye: true; seen: G.mesh.shown; what: "the mesh"; hint: "How close its nodes are, and the resolution of the effects"; onPicked: G.setTab("mesh"); onLooked: { G.toggle("mesh"); if (G.tab === "layout") G.setTab("regions") } }
             Txt { x: 8; text: "Regions (" + G.list.length + ")"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
             Zones { keys: root.keys }
             Txt { visible: !G.list.length; x: 8; width: parent.width - 12; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A region is a part of the desk with an effect of its own." }

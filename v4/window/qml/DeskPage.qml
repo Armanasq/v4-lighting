@@ -9,6 +9,7 @@ Item {
     readonly property real after: preview ? 0 : 316
     readonly property rect stage: Qt.rect(before, 60, width - before - after, foot - 60)
     readonly property real foot: tab === "regions" ? height - layers.height - 16 : height   // the lower end of the picture
+    readonly property real low: L.on && editing && stage.width <= 700 ? 42 : 0   // no space for the spacing in the first line
     property point mid: Qt.point(0, 0)     // the point of the desk in the middle of the stage, mm
     property real s: 1                     // pixels per millimetre
     property string fitted: K.space.room && K.things.some(t => beside(t)) ? "room" : "desk"   // "" once the user has zoomed or moved the view
@@ -262,19 +263,21 @@ Item {
     DeskNodes { id: nodes; anchors.fill: parent; page: root; visible: root.tab === "mesh" }
     MouseArea { visible: root.preview; x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; cursorShape: Qt.CrossCursor; onClicked: e => root.wave(root.mx(e.x + x), root.my(e.y + y)); onWheel: e => root.zoom(Math.pow(1.0018, e.angleDelta.y), e.x + x, e.y + y) }
     Rectangle {   // what is shown alone
-        visible: root.editing && G.alone.kind !== ""; x: root.stage.x + 8; y: 120; width: only.implicitWidth + 20; height: 36; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.lamp
+        visible: root.editing && G.alone.kind !== ""; x: root.stage.x + 8; y: 120 + root.low; width: only.implicitWidth + 20; height: 36; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.lamp
         Row { id: only; x: 14; height: parent.height; spacing: 6
             Txt { height: parent.height; size: 14; text: "Only " + G.alone.name + " is shown"; Accessible.role: Accessible.StaticText; Accessible.name: text }
             Btn { width: 30; height: 30; anchors.verticalCenter: parent.verticalCenter; flat: true; sign: "x"; iconSize: 16; hint: "Show everything again"; onClicked: G.isolate(G.alone.kind, G.alone.which) } }
     }
     HoverHandler { enabled: L.on; onHoveredChanged: tell(); onPointChanged: tell(); function tell() { const p = point.position, s = root.stage; if (hovered && p.x > s.x && p.x < s.x + s.width && p.y > s.y + 60 && p.y < root.foot) L.over(root.mx(p.x), root.my(p.y), Math.min(12 / root.s, G.mesh.apart * .5)); else L.over(0, 0, -1) } }
-    NetSays { x: root.stage.x; width: root.stage.width; height: root.foot; line: G.alone.kind && root.editing ? 164 : 120; at: n => Qt.point(root.px(n.x) - x, root.py(n.y)) }
+    NetSays { x: root.stage.x; width: root.stage.width; height: root.foot; line: (G.alone.kind && root.editing ? 164 : 120) + root.low; at: n => Qt.point(root.px(n.x) - x, root.py(n.y)) }
     Binding { target: L; property: "place"; value: root.Window.visibility === Window.Hidden || root.Window.visibility === Window.Minimized ? "" : "desk" }
     Component.onDestruction: if (L.place === "desk") L.place = ""   // the next page may be there already
     Row {
+        id: bar
         x: root.stage.x + 8; y: 76; spacing: 8
         Segment { height: 36; pad: 12; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "preview", label: "Preview"}]; onPicked: n => G.setTab(n) }
-        Btn { sign: "net"; text: root.stage.width > 640 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: L.toggle() }
+        Btn { id: simulate; sign: "net"; text: root.stage.width > 640 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: L.toggle() }
+        Item { visible: apart.visible && !root.low; width: 88; height: 36 }
         Row {
             visible: root.tab === "regions"; spacing: 4; leftPadding: 8
             Repeater {
@@ -288,6 +291,8 @@ Item {
             Btn { sign: "pencil"; hint: "Choose nodes with a brush"; checked: nodes.painting; onClicked: nodes.painting = true }
         }
     }
+    Rectangle { visible: apart.visible; anchors.fill: apart; radius: 8; color: "#101217" }
+    Field { id: apart; visible: L.on; x: bar.x + simulate.x + (root.low ? 0 : simulate.width + bar.spacing); y: bar.y + root.low; width: 88; height: 36; say: "Distance between nodes"; value: G.mesh.number; unit: K.unit; onEntered: t => G.setSpacing(t) }
     Row {
         x: root.stage.x + root.stage.width - width - 8; y: root.foot - 92; spacing: 6
         Btn { sign: "zoom-out"; hint: "Smaller"; onClicked: root.zoom(.8, root.px(root.mid.x), root.py(root.mid.y)) }
