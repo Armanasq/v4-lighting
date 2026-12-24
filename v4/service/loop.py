@@ -5,9 +5,11 @@ import sys
 import time
 from logging.handlers import RotatingFileHandler
 
-from . import inputs, ipc, settings, setup
-from .effects import Engine
-from .outputs import NotReady, connect
+from ..core import ipc, settings
+from ..devices.outputs import NotReady, connect
+from ..engine import inputs
+from ..engine.effects import Engine
+from ..system import setup
 
 RETRY = 3  # seconds between attempts to reach the lights
 
@@ -41,6 +43,7 @@ class Service:
         self.style, self.stamp = settings.selected(), None
         self.output, self.status, self.retry, self.check = None, "Connecting...", 0, 0
         self.asleep, self.fix, self.notified = False, None, False
+        self.devices = {}  # what the devices say about themselves; private, never logged
 
     def refresh(self, now):
         """Pick up a new selection or edited settings."""
@@ -70,6 +73,7 @@ class Service:
         self.retry = now + RETRY
         try:
             self.output = connect()
+            self.devices = self.output.identity()
         except Exception as error:
             status = str(error) if isinstance(error, NotReady) else "The lights did not respond"
             if status != self.status:
@@ -112,7 +116,7 @@ class Service:
         now = time.monotonic()
         self.refresh(now)
         self.engine.select(self.style, now)
-        frame = {"style": self.style, "stamp": now, "asleep": self.asleep}
+        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         if self.style == "off":
             self.release()
             self.live.publish({**frame, "ready": False, "status": "Released"})

@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Keeps the parts of V4 Lighting apart: fails if a module uses one it must not know about.
+
+ALLOWED says which parts each part may import. Everything may use itself and the standard library.
+"""
+import ast
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ALLOWED = {
+    "core": set(),
+    "system": {"core"},
+    "engine": {"core"},
+    "devices": {"core", "system"},
+    "service": {"core", "engine", "devices", "system"},
+    "ui": {"core", "devices", "system"},
+}
+UI_DEVICES = {"detect"}  # the window may look for devices, but only the service may drive them
+
+
+def imports(path):
+    """(part, module) for every import from inside the app."""
+    package = path.relative_to(ROOT).parent.parts
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names = [alias.name.split(".") for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = list(package[:len(package) - node.level + 1]) if node.level else []
+            base += node.module.split(".") if node.module else []
+            names = [base + [alias.name] for alias in node.names]
+        else:
+            continue
+        for name in names:
+            if name[0] == "v4" and len(name) > 1:
+                yield name[1], name[2] if len(name) > 2 else ""
+
+
+wrong = []
+modules = sorted((ROOT / "v4").rglob("*.py"))
+for path in modules:
+    parts = path.relative_to(ROOT / "v4").parts
+    if len(parts) == 1:
+        if parts[0] != "__init__.py":
+            wrong.append(f"{path.relative_to(ROOT)}: belongs in one of {', '.join(ALLOWED)}")
+        continue
+    for part, module in imports(path):
+        if part != parts[0] and part not in ALLOWED[parts[0]]:
+            wrong.append(f"{path.relative_to(ROOT)}: {parts[0]} must not use {part}")
+        if parts[0] == "ui" and part == "devices" and module not in UI_DEVICES:
+            wrong.append(f"{path.relative_to(ROOT)}: ui must not use devices.{module}")
+print("\n".join(wrong) or f"Structure check: PASS, {len(modules)} modules")
+sys.exit(bool(wrong))
