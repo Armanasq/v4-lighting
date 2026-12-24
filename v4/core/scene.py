@@ -6,12 +6,13 @@ Patterns see only desk positions, so an effect crosses from one device to the ne
 """
 import json
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from . import layout_titan
 from .layout import KEYS
 
 KEY = 19.05  # standard distance between keys
+ONE = "/one"  # ends the id that one() gives
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class Device:
     leds: tuple
     assumed: str = ""  # what here was neither measured nor published, in words for the user
     inside: bool = False  # part of the computer: its keys are the computer's own keyboard, whatever its lights are connected to
+    together: bool = False  # its controller shows one color for all of its lights: they are what pieces() made of it
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,19 @@ def device_from(data):
     """The Device that dataclasses.asdict() and JSON made plain."""
     leds = tuple(Led(led["row"], led["column"], tuple(map(tuple, led["points"]))) for led in data["leds"])
     return Device(**{**data, "leds": leds})
+
+
+def pieces(device):
+    """A strip that is lit as one, with a light at each of its points instead: what an effect does along it. Others stay as they are."""
+    if device.kind != "strip" or len(device.leds) != 1 or len(device.leds[0].points) < 2:
+        return device
+    points = device.leds[0].points
+    return replace(device, columns=len(points), leds=tuple(Led(0, i, (point,)) for i, point in enumerate(points)), together=True)
+
+
+def one(device):
+    """What the light of such a strip really is, at the same places, under an id of its own."""
+    return replace(device, id=device.id + ONE, columns=1, together=False, leds=(Led(0, 0, tuple(led.points[0] for led in device.leds)),))
 
 
 def on_desk(device, place):
@@ -107,6 +122,8 @@ if __name__ == "__main__":  # python3 -m v4.scene
     (_, ((x, y),)), = on_desk(corner, Place(10, 5, 90))  # the right end turns to point at the user
     assert math.isclose(x, 10) and math.isclose(y, 55), (x, y)
     assert device_from(json.loads(json.dumps(asdict(BLACKWIDOW_V4)))) == BLACKWIDOW_V4
+    strip = Device("s", "s", "strip", 100, 10, 1, 1, (Led(0, 0, ((25, 5), (75, 5))),))
+    assert len(pieces(strip).leds) == pieces(strip).columns == 2 and one(pieces(strip)).leds == strip.leds and pieces(GOLIATHUS) is GOLIATHUS
     ring = edge(920, 294, 48)
     assert len(set(ring)) == 48 and all(x in (0, 920) or y in (0, 294) for x, y in ring)
     at = {led.column: led.points[0] for led in TITAN_KEYBOARD.leds}

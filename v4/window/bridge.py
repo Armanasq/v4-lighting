@@ -592,7 +592,7 @@ class Bridge(QObject):
         found = next((d for d in self.found if d.id == self.device), None)
         layers = self._layers(self.device)
         look = self._look()
-        return {**self._described(self.device, found), "lights": len(device.leds), "named": keycaps.ours(device),
+        return {**self._described(self.device, found), "lights": len(device.leds), "together": device.together, "named": keycaps.ours(device),
                 "roles": {role: [l for l in layers if l["role"] == role] for role in ("base", "type", "idle")}, "role": self.role,
                 "selection": sorted(self.selected), "whole": len(self.selected) == len(device.leds),
                 "selected": "Nothing selected" if not self.selected else self._where(device, self.selected) + " selected",

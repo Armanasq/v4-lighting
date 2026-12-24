@@ -775,7 +775,7 @@ def strip():
     w.spin(2)
     w.shot("strip-numbers")
     light = json.loads(subprocess.run([sys.executable, "-m", "v4.devices.network"], input='{"do": "lights"}', cwd=smoke.APP, capture_output=True, text=True).stdout)["lights"][0]
-    check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, False), f"{said!r} {light['density'], light['spacing'], light['near']}")
+    check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, True), f"{said!r} {light['density'], light['spacing'], light['near']}")
     read = w.bridge.rooms.read
 
     def without():
@@ -884,7 +884,7 @@ def start(again=None):
     light.Preview, w.bridge.presses.send, w.bridge.device = real, kept, ""
     from v4.core import scene
     (devices, places), pressed = asked.pop(), asked
-    points = scene.on_desk(next(d for d in devices if d.id == device.id), places[device.id])[0][1]
+    points = [point for _, light_ in scene.on_desk(next(d for d in devices if d.id == device.id), places[device.id]) for point in light_]
     away = max(abs(a - b) for p, q in zip([*pressed, points[0], points[-1]], [(300, 415), (-565, 415), (-565, -415), (300 - 21.75, 415), (565 - (4350 - 21.75 - 3655), 415)]) for a, b in zip(p, q))
     check("engine", len(pressed) == 3 and away < .1, f"pressed at {[tuple(round(v, 1) for v in p) for p in pressed]}, {away:.2f} mm off at most")
     small = min(min(r.width(), r.height()) for r in (w.rect("Start of the strip"), w.rect("End of the strip")))
@@ -1021,7 +1021,7 @@ def way(depth=600):
     said = rows()
     w.shot("way-page")
     w.click("Start here")
-    check("one", any(text == "This controller shows one color for the whole strip" for text, *_ in w.controls()), "")
+    check("one", any("controller shows one color for the whole strip" in text for text, *_ in w.controls()), "")
     check("page", said[1:-1] == list(zip(names, map("{} mm".format, at))) and entry()["run"]["start"] == ["front left", 0], f"{said}")
     undo()
     w.click("Desk", seconds=.6)

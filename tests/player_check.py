@@ -53,6 +53,9 @@ places on the desk, never from the engine:
             places, and never more than 5 % brighter than the brightest of them ever is: weaker with distance, as at each place
   steady    a thin ring (Water Drop, 14 mm) that runs along it, where its points are 50 mm apart, makes it no brighter again once it fades:
             all rises after the peak together under 5 % of it
+  pieces    the same strip with one color, as its controller reports it: the picture gets 87 lights whose frames are the bytes of the 87 chips above,
+            and the controller one color, the bytes of the strip with one color if something else reaches as far as the chips do, for every
+            effect that is not random. In the service, both of them blink when the strip is to be found
   single    asked for light 33 of the strip, the service makes only that one white, at bytes 99 to 101 of its frame, leaves the
             keyboard as it is, and goes back after 5 s; asked for the whole strip, all of it is white; junk lights nothing
   keyboards Key Glow with the laptop behind the keyboard: G pressed on the laptop lights the laptop's G and nothing on the keyboard, and the
@@ -348,6 +351,38 @@ def on_strip():
           f"{', '.join(f'{1000 * t:.0f} ms ({1000 * w:.0f})' for t, w in seen)}; circles {', '.join(f'{t:.2f} s ({w:.2f})' for t, w in order)}")
     found = frames(single, "desk", ["back left", 300], ring)
     check("one", abs(came(found[0]) - .405) < .02, f"{1000 * came(found[0]):.0f} ms (by hand 405)")
+
+    def bytes_of(strips, name):
+        d = looks.clean(convert.convert(data(), "sync")[0])[0]
+        looks.add(d, "Test", [{"pattern": name}])
+        looks.show(d, "Test")
+        now = d["desk"]["arrangements"]["My desk"]
+        now.update(width=1200, depth=900)
+        now["devices"] = [{"id": strip.id, "on": True, **desk.along(now, strip, strip.width, "desk")} for strip in strips]
+        p = player.Player()
+        p.listen = lambda wanted: None
+        p.arrange(d, [scene.BLACKWIDOW_V4, *strips], {})
+        p.frames(100 - 1 / 30)
+        p.touch(source)
+        return [p.frames(100 + i / 30) for i in range(45)]
+    ends, id = replace(chips, id="t:ends"), single.id
+    random = {"drift", "cycle", "steps", "fixed", "stars", "matrix", "radar", "zones"}  # by the number of the device or light
+    names, wrong = [name for name in native.patterns() if name != "follow"], []
+    for name in names:
+        made, whole = bytes_of([scene.pieces(single)], name), bytes_of([chips], name)
+        wrong += [name] * any(a[id] != b[id] or a[KB] != b[KB] or len(a[id + scene.ONE]) != 3 for a, b in zip(made, whole))
+        if name not in random:
+            wrong += [name + " as one"] * any(a[id + scene.ONE] != b[id] for a, b in zip(made, bytes_of([ends, single], name)))
+    strip, places = scene.pieces(single), {id: ()}
+    service = SimpleNamespace(identified=(id, 10), alone="", devices=[strip], single=set(), asleep=False, places=places,
+                              engine=SimpleNamespace(shown={id: (None, "", 1.)}, meant={}))
+    kept, loop.ipc.collect = loop.ipc.collect, lambda name: None
+    try:
+        blinks = loop.Service.finish(service, {id: bytes(261), id + scene.ONE: bytes(3)}, 10.1, False)
+    finally:
+        loop.ipc.collect = kept
+    check("pieces", strip == replace(chips, together=True) and not wrong and blinks == {id: b"\xff" * 261, id + scene.ONE: b"\xff" * 3},
+          f"{len(names)} effects, different: {', '.join(wrong) or 'none'}")
 
 
 def touched():

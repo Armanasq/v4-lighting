@@ -241,6 +241,7 @@ class Engine:
         places, early, smooth, brightness, room, around = places or {}, early or {}, smooth or {}, brightness or {}, room or {}, around or {}
         self._early = [early.get(device.id, 0.) for device in devices]
         boxes, leds, points, real = [], [], [], []
+        numbers = {device.id: number for number, device in enumerate(devices)}
         for number, device in enumerate(devices):
             place, zones = places.get(device.id) or scene.Place(), _ZONES if _has_our_keys(device) else {}
             lights, size = scene.on_desk(device, place), (device.width, device.height)
@@ -250,7 +251,7 @@ class Engine:
             boxes.append(_Device(place.x, place.y, *size, place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
             for led, where in lights:
-                zone = zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + number)
+                zone = zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + numbers.get(device.id.removesuffix(scene.ONE), number))
                 more = around.get(device.id, ())
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where), len(more)))
                 for point in (*where, *more):
@@ -341,7 +342,8 @@ class Engine:
         if "group" in part:
             return [self._index[(name, *cell)] for name in ours for cell in GROUPS.get(part["group"], ())]
         cells = None if "cells" not in part else {tuple(cell) for cell in part["cells"]}
-        return [i for (name, *cell), i in self._index.items() if device in (None, name) and (cells is None or tuple(cell) in cells)]
+        return [i for (name, *cell), i in self._index.items() if device in (None, name.removesuffix(scene.ONE))
+                and (cells is None or tuple(cell) in cells or device and name.endswith(scene.ONE))]
 
     def reaches(self, layer, device):
         """Whether a layer shows on any light of this device."""
