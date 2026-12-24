@@ -59,6 +59,8 @@ Pass criteria, written before the first run:
  nameless  the ten models that OpenRGB a4d6ce27 doesn't know. An OpenRGB that this app did not start may know them: they wait. One that
            this app started and that has such a device starts again without the name that it says, once, and never gets colors for it.
  twins     two of one model: both are lit, each with its own colors. When the first goes, the second keeps its number, and is not opened twice.
+ beside    the V4 together with every device of other makers in setup-root.sh, among them the light bar of a laptop: the V4 is found, and
+           nothing is sent to the others.
  refuses   a model says no to a frame: it is not called "Lit", without a report more. When it takes them again, it is.
  access    no permission for a new model: the V4 is lit, and the next look asks for the job "access". With permission nobody is asked.
 """
@@ -851,6 +853,24 @@ def twins():
     check("twins", both and own and after == (want - {id}, 1) and again, f"both lit {both}, own colors {own}, without the first {after}, plugged in again {again}")
 
 
+def beside():
+    unplug()
+    keyboard, others = plug(V4), []
+    for n, (vendor, product, interface) in enumerate(key for key in setup.LIGHTS if key[0] != "1532"):
+        others.append(plug(int(product, 16), int(interface, 16), number=300 + n))
+        entry = others[-1] / "device/uevent"
+        entry.write_text(entry.read_text().replace("00001532", f"0000{vendor.upper()}"))
+    there, lights = {number for number, *_ in setup.interfaces()}, []
+    try:
+        lights = razer.find(set(), {})
+        found = [light.device.id for light in lights]
+    except Exception as error:  # what the hub would show
+        found = repr(error)
+    for light in lights:
+        light.release()
+    check("beside", found == ["1532:0287"] and "1038:1146" in there and there == {":".join(key[:2]) for key in setup.LIGHTS if key[0] != "1532"} | {"1532:0287"} and not any(map(sent, others)) and sent(keyboard), f"{len(others)} others; found {found}")
+
+
 def refuses():
     product = next(iter(MODELS))
     unplug()
@@ -920,7 +940,7 @@ def main():
         skipped.append("everything against OpenRazer: set OPENRAZER_SRC")
         parts = known, lists, shapes_, busy, slow, keys, held, running, older, settings, nameless, access
     else:
-        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, older, settings, nameless, twins, refuses, access
+        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, older, settings, nameless, twins, beside, refuses, access
         parts = [part for part in parts if part.__name__.strip("_") in sys.argv[1:]] or parts
         skipped.extend([] if RGB else ["openrgb: set OPENRGB_SRC"])
     for part in parts:
