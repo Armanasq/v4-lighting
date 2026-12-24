@@ -571,8 +571,8 @@ def room():
         return int(np.argmax(level > .1 * level.max())) / fps
     names = {"water": {"speed": 1000}, "drop": {"scale": 1000, "seconds": 1}, "ripple": {"speed": 1000}, "shockwave": {"speed": 1000}, "rings": {"speed": 1000}}
     dim = []
-    keys = [p[0] for led, p in scene.on_desk(KEYBOARD, Place(0, 0)) if led.row < 6 and 0 < led.column < 22]
-    origin = [(min(v) + max(v)) / 2 for v in zip(*keys)]
+    lights = [p[0] for _, p in scene.on_desk(KEYBOARD, Place(0, 0))] + [(690, 0)]  # all on the desk, the lamp at its edge too
+    origin = [(min(v) + max(v)) / 2 for v in zip(*lights)]
     for name, more in names.items():
         start, sound = (origin, .5) if name == "rings" else ((0, 0), None)
         look = {"pattern": name, "room": 1, **more}
@@ -581,12 +581,13 @@ def room():
         yield max(map(abs, off.values())) <= .05, f"arrival: {name}: " + ", ".join(f"{math.dist(start, SPOTS[k]) / 1000:.1f} m {v:+.1%}" for k, v in off.items())
         dim.append((seen["5"].max() / max(1, seen["edge"].max()), name))
     yield min(dim)[0] >= .2, "visible: 5 m away, of the light at the desk's edge: " + ", ".join(f"{n} {v:.0%}" for v, n in dim)
-    engine, look, seen = native.Engine([KEYBOARD, *LAMPS], middle, desk), {"pattern": "wave", "seconds": 1, "scale": 1000}, []
-    x0 = next(p[0][0] for led, p in scene.on_desk(KEYBOARD, Place(0, 0)) if (led.row, led.column) == (3, 7))
-    for i in range(7 * 100):
-        seen.append(engine.render(look, i / 100))
-    gap = max(int(np.abs(array(seen[600][k])[0] - array(seen[600 - round((SPOTS[k][0] - x0) / 10) % 100 - 100][KB])[3 * 23 + 7]).max()) for k in SPOTS)
-    yield gap <= 12, f"arrival: wave: within {gap} of what H showed distance / speed ago"  # 5 ms of a full color change is 8
+    x0, y0 = next(p[0] for led, p in scene.on_desk(KEYBOARD, Place(0, 0)) if (led.row, led.column) == (3, 7))
+    frames = {"1": 112, "2": 278, "5": 556, "corner": -223}  # of 9 mm
+    engine, seen = native.Engine([KEYBOARD, *LAMPS], {KB: Place(0, 0), **{k: Place(x0 + 9 * n, FAR[k].y) for k, n in frames.items()}}, desk), []
+    for i in range(700):
+        seen.append(engine.render({"pattern": "wave", "seconds": 1, "scale": 900}, i / 100))
+    gap = max(int(np.abs(array(seen[600][k])[0] - array(seen[500 - n % 100][KB])[3 * 23 + 7]).max()) for k, n in frames.items())
+    yield gap <= 2, f"arrival: wave: within {gap} of what H showed distance / speed ago"
 
     lamp = [dataclasses.replace(LAMP, id="edge")]
     inside, outside = (film({"pattern": "water", "room": 0}, 4, devices=lamp, places={"edge": Place(650, 0)}, area=(-half, -350, half, 350))["edge"][:, 0]
