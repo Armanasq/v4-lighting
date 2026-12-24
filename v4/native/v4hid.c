@@ -1,0 +1,230 @@
+/*
+ * v4hid: the lights of a Razer BlackWidow V4 and Goliathus Extended Chroma, over Linux hidraw.
+ *
+ * It runs in user space, so a mistake here can end this program but not the system. Safety rules:
+ *
+ *  1. Only these two USB products, and only the interface that carries lighting. Checked on the
+ *     open file itself, not on its name.
+ *  2. Nothing is written until the device has answered a read-only version query.
+ *  3. allowed() is the only way out. It passes the version query, light frames and two built-in
+ *     effects. Firmware, device mode, key maps, polling rate and brightness are never sent.
+ *  4. Everything is volatile (STORE_NONE). The device's flash memory is never written, so
+ *     unplugging the device always brings back its own settings.
+ *  5. Reports are spaced out, and rows that did not change are not sent again.
+ *
+ * Report: 90 bytes. status, transaction, remaining(2), protocol, size, class, command,
+ * arguments(80), checksum (xor of bytes 2..87), reserved. The protocol was documented by the
+ * OpenRazer project; the smoke test compares every report here with OpenRazer's own code.
+ */
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/hidraw.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <time.h>
+#include <unistd.h>
+
+enum { REPORT = 90, ARGUMENTS = 8, CHECKSUM = 88, MAX_ROWS = 8, MAX_COLUMNS = 23 };
+enum { CLASS_INFO = 0x00, GET_VERSION = 0x81, CLASS_LIGHT = 0x0F, SET_EFFECT = 0x02, SET_FRAME = 0x03 };
+enum { STORE_NONE = 0x00, EFFECT_SPECTRUM = 0x03, EFFECT_FRAME = 0x08 };
+enum { REPLY_BUSY = 0x01, REPLY_OK = 0x02 };
+#define REPORT_GAP_NS 600000L   /* the pause OpenRazer leaves after each report */
+#define FRAME_GAP_NS 15000000L  /* at most 66 frames per second */
+#define REFRESH_NS 1000000000L  /* resend everything, in case Fn keys changed the effect */
+
+struct model {
+    uint16_t product;
+    uint8_t interface, transaction, version_transaction, light, rows, columns;
+};
+static const struct model MODELS[] = {
+    {0x0287, 3, 0x1F, 0xFF, 0x05, 8, 23}, /* BlackWidow V4 */
+    {0x0C02, 0, 0x3F, 0x3F, 0x00, 1, 1},  /* Goliathus Extended Chroma */
+};
+
+struct v4_device {
+    int fd, drawn;
+    const struct model *model;
+    struct timespec last_frame, last_refresh;
+    uint8_t shown[MAX_ROWS][MAX_COLUMNS * 3];
+};
+
+static void pause_ns(long ns)
+{
+    struct timespec left = {0, ns};
+    while (nanosleep(&left, &left) && errno == EINTR) {}
+}
+
+static int64_t since(const struct timespec *then)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)(now.tv_sec - then->tv_sec) * 1000000000 + now.tv_nsec - then->tv_nsec;
+}
+
+static int allowed(const struct model *model, const uint8_t *report)
+{
+    const uint8_t *a = report + ARGUMENTS;
+    if (report[6] == CLASS_INFO)
+        return report[7] == GET_VERSION;
+    if (report[6] != CLASS_LIGHT)
+        return 0;
+    if (report[7] == SET_FRAME)
+        return a[0] == STORE_NONE && a[2] < model->rows && a[3] == 0 && a[4] < model->columns;
+    return report[7] == SET_EFFECT && a[0] == STORE_NONE && (a[2] == EFFECT_FRAME || a[2] == EFFECT_SPECTRUM);
+}
+
+/* `out` and `in` have one extra leading byte: hidraw's report number, always 0 here. */
+static int send_report(struct v4_device *d, uint8_t command_class, uint8_t command, uint8_t size,
+                       const uint8_t *arguments, size_t count)
+{
+    uint8_t out[REPORT + 1] = {0}, *report = out + 1;
+    if (count > CHECKSUM - ARGUMENTS)
+        return -EINVAL;
+    report[1] = command == GET_VERSION ? d->model->version_transaction : d->model->transaction;
+    report[5] = size;
+    report[6] = command_class;
+    report[7] = command;
+    if (count)
+        memcpy(report + ARGUMENTS, arguments, count);
+    for (int i = 2; i < CHECKSUM; i++)
+        report[CHECKSUM] ^= report[i];
+    if (!allowed(d->model, report))
+        return -EPERM;
+    int result = ioctl(d->fd, HIDIOCSFEATURE(sizeof out), out);
+    int error = result < 0 ? -errno : 0;
+    pause_ns(REPORT_GAP_NS);
+    return error;
+}
+
+/* Read the reply to the last report. Returns its status byte, or a negative error. */
+static int read_reply(struct v4_device *d, uint8_t *in)
+{
+    for (int attempt = 0; attempt < 20; attempt++) {
+        memset(in, 0, REPORT + 1);
+        if (ioctl(d->fd, HIDIOCGFEATURE(REPORT + 1), in) < 0)
+            return -errno;
+        if (in[1] != REPLY_BUSY)
+            return in[1];
+        pause_ns(REPORT_GAP_NS);
+    }
+    return -ETIMEDOUT;
+}
+
+static int set_effect(struct v4_device *d, uint8_t light, uint8_t effect, uint8_t size)
+{
+    const uint8_t arguments[3] = {STORE_NONE, light, effect};
+    return send_report(d, CLASS_LIGHT, SET_EFFECT, size, arguments, sizeof arguments);
+}
+
+/* The device's firmware version as major << 8 | minor, or a negative error. */
+int v4_version(struct v4_device *d)
+{
+    uint8_t in[REPORT + 1];
+    int status = send_report(d, CLASS_INFO, GET_VERSION, 2, NULL, 0);
+    if (!status)
+        status = read_reply(d, in);
+    if (status < 0)
+        return status;
+    const uint8_t *reply = in + 1;
+    if (status != REPLY_OK || reply[6] != CLASS_INFO || reply[7] != GET_VERSION)
+        return -EPROTO;
+    return reply[ARGUMENTS] << 8 | reply[ARGUMENTS + 1];
+}
+
+/* The device's answer to the last report: 2 means it was accepted. For diagnosis. */
+int v4_status(struct v4_device *d)
+{
+    uint8_t in[REPORT + 1];
+    return read_reply(d, in);
+}
+
+void v4_close(struct v4_device *d)
+{
+    if (d) {
+        close(d->fd);
+        free(d);
+    }
+}
+
+/* Open a hidraw node. On failure returns NULL and stores a negative error in *error. */
+struct v4_device *v4_open(const char *path, int *error)
+{
+    struct hidraw_devinfo info;
+    char place[256] = "", expected[16] = "/inputN";
+    struct v4_device *d = calloc(1, sizeof *d);
+    if (!d) {
+        *error = -ENOMEM;
+        return NULL;
+    }
+    d->fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
+    if (d->fd < 0 || ioctl(d->fd, HIDIOCGRAWINFO, &info) < 0 ||
+        ioctl(d->fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0) {
+        *error = -errno;
+        goto fail;
+    }
+    for (size_t i = 0; i < sizeof MODELS / sizeof *MODELS; i++) {
+        const char *end = strrchr(place, '/');
+        expected[6] = (char)('0' + MODELS[i].interface);
+        if ((uint16_t)info.vendor == 0x1532 && (uint16_t)info.product == MODELS[i].product && end && !strcmp(end, expected))
+            d->model = &MODELS[i];
+    }
+    if (!d->model) {
+        *error = -ENODEV;
+        goto fail;
+    }
+    int version = v4_version(d);
+    if (version < 0) {
+        *error = version;
+        goto fail;
+    }
+    *error = 0;
+    return d;
+fail:
+    if (d->fd >= 0)
+        close(d->fd);
+    free(d);
+    return NULL;
+}
+
+/* Show one frame: rows * columns * 3 bytes of RGB. Returns 0 or a negative error. */
+int v4_frame(struct v4_device *d, const uint8_t *rgb, size_t length)
+{
+    const struct model *m = d->model;
+    const size_t width = m->columns * 3u;
+    uint8_t arguments[5 + MAX_COLUMNS * 3] = {0};
+    if (length != m->rows * width)
+        return -EINVAL;
+    if (d->drawn) {
+        int64_t early = FRAME_GAP_NS - since(&d->last_frame);
+        if (early > 0 && early <= FRAME_GAP_NS)
+            pause_ns((long)early);
+    }
+    int refresh = !d->drawn || since(&d->last_refresh) >= REFRESH_NS, changed = 0, error = 0;
+    clock_gettime(CLOCK_MONOTONIC, &d->last_frame);
+    if (refresh)
+        d->last_refresh = d->last_frame;
+    d->drawn = 0; /* until every report has gone out, so an error leads to a full resend */
+    for (uint8_t row = 0; row < m->rows && !error; row++, rgb += width) {
+        if (!refresh && !memcmp(d->shown[row], rgb, width))
+            continue;
+        arguments[2] = row;
+        arguments[4] = m->columns - 1;
+        memcpy(arguments + 5, rgb, width);
+        memcpy(d->shown[row], rgb, width);
+        error = send_report(d, CLASS_LIGHT, SET_FRAME, 0x47, arguments, 5 + width);
+        changed = 1;
+    }
+    if (changed && !error)
+        error = set_effect(d, 0, EFFECT_FRAME, 0x0C); /* show the rows just sent */
+    d->drawn = !error;
+    return error;
+}
+
+/* Hand the lights back to the device's own spectrum effect, without storing it. */
+int v4_release(struct v4_device *d)
+{
+    d->drawn = 0;
+    return set_effect(d, d->model->light, EFFECT_SPECTRUM, 0x06);
+}

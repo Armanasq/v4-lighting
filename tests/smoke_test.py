@@ -1,15 +1,33 @@
 #!/usr/bin/env python3
-"""Smoke test: the real app, end to end, in four sections that run at the same time.
+"""Smoke test: the real app, end to end, in six sections that run at the same time.
 
-    OPENRAZER_SRC=/path/to/openrazer /usr/bin/python3 smoke_test.py
+    OPENRAZER_SRC=/path/to/openrazer /usr/bin/python3 tests/smoke_test.py
 
-Lights go to the real OpenRazer daemon with OpenRazer's own fake device files, so the bytes
-checked are the bytes the driver would get. It cannot show that LEDs light up. Every section
+Two ways to the lights are tested: the app's own driver against a simulated hidraw device, and
+the real OpenRazer daemon with OpenRazer's fake device files. The bytes checked are the bytes the
+devices would get. It cannot show that LEDs light up; tests/real_device.py does. Every section
 has a private folder, D-Bus, display and sound server: your settings, screen and speakers
 are not touched. Needs python3-dbus, gi, numpy, tk, pyudev, daemonize, setproctitle, xvfb,
 xdotool and pulseaudio. A section without its tools counts as FAIL, not as a pass.
 
 Pass criteria, written before the first run. Known answers do not come from this repo:
+driver
+  bytes     every report is identical to the one OpenRazer's own C code builds
+  guard     in the whole run, only version queries, frames and two effects leave the driver,
+            always with storage 0, so the device's flash is never written
+  refuse    a wrong product, a wrong interface or a device that rejects the query: no light command
+  lights    Ice Blue through the service: 8 rows of 23 x 006CB3, then the frame effect; pad same
+  quiet     a still picture is resent about once a second, not 30 times (5 to 20 reports/s)
+  rate      Aurora reaches at least 25 frames/s
+  replug    unplugged and plugged in again: the lights return within 8 s
+  handback  --quit ends with the spectrum effect on both, not stored
+setup
+  outcomes  password dialog: cancelled, refused, no dialog, failed, unknown system, needs replug,
+            done; each gives its own message, and "done" is only said when it is true
+  root      as root in a sandbox: installs, refreshes the package list once if needed, passes on
+            apt's failure, refuses unknown jobs, writes and removes the rule
+  rule      systemd's own udevadm: the light interfaces get access and no typing interface does
+  banner    no permission: the window offers it, a cancel is explained, success connects
 devices
   frame     OpenRazer frame = rows*(3+3*cols): V4 is 8x23 -> 576 bytes, 1x1 pad -> 6 bytes
   ice       every LED on both devices is 00 6C B3 (27827 in profiles.json)
@@ -37,10 +55,10 @@ sound
 import colorsys, json, math, os, shutil, signal, struct, subprocess, sys, tempfile, time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent
 SRC = Path(os.environ.get("OPENRAZER_SRC", ""))
 KBD, PAD = "0003:1532:0287.0001", "0003:1532:0C02.0001"
-SECTIONS = ("devices", "recovery", "window", "sound")
+SECTIONS = ("driver", "setup", "devices", "recovery", "window", "sound")
 ICE = (0, 0x6C, 0xB3)
 results, processes = [], []
 
@@ -358,6 +376,279 @@ def sound():
     check("tone", silent and heard, f"silence read as none={silent}, tone read as {peak() or 0:.1f} Hz")
 
 
+FAKE = {"keyboard": ("hidraw7", 0x0287, 3), "pad": ("hidraw3", 0x0C02, 0)}
+
+
+def fake_lights(**changes):
+    """Simulated devices for the app's own driver. Returns their folders."""
+    subprocess.run(["cc", "-Wall", "-Werror", "-shared", "-fPIC", "-o", TMP / "fake.so", HERE / "tests/fake_hidraw.c", "-ldl"], check=True)
+    folders = {}
+    for name, (node, product, interface) in {**FAKE, **changes}.items():
+        folder = folders[name] = TMP / "hid" / node
+        (folder / "device").mkdir(parents=True)
+        place = f"usb-0000:00:14.0-6/input{interface}"
+        (folder / "device/uevent").write_text(f"HID_ID=0003:00001532:0000{product:04X}\nHID_PHYS={place}\n")
+        (folder / "identity").write_text(f"1532 {product:04x} {place}")
+        (folder / "node").touch(), (folder / "sent").touch()
+    os.environ["LD_PRELOAD"] = str(TMP / "fake.so")
+    return folders
+
+
+def reports(folder):
+    data = (folder / "sent").read_bytes()
+    return [data[i:i + 90] for i in range(0, len(data), 90)]
+
+
+def openrazer_reports(rows):
+    """Build the same reports with OpenRazer's own source, compiled outside the kernel."""
+    import re
+    stub = TMP / "stub"
+    source = (SRC / "driver/razercommon.c").read_text()
+    copied = [re.search(rf"^{start}.*?^}}", source, re.M | re.S)[0] for start in
+              (r"unsigned char razer_calculate_crc", r"struct razer_report get_razer_report")]
+    header = (SRC / "driver/razercommon.h").read_text()
+    header = "\n".join(l for l in header.splitlines() if not l.startswith("#include"))
+    chroma = (SRC / "driver/razerchromacommon.c").read_text()
+    chroma = "\n".join(l for l in chroma.splitlines() if not l.startswith("#include"))
+    own = "\n".join(l for l in (SRC / "driver/razerchromacommon.h").read_text().splitlines() if not l.startswith("#include"))
+    rgb = ",".join(str(b) for row in rows for b in row)
+    stub.mkdir()
+    (stub / "main.c").write_text(f"""
+#include <stdio.h>
+#include <string.h>
+#include <assert.h>
+#include <stdint.h>
+#include <stdbool.h>
+typedef uint8_t u8; typedef uint16_t u16; typedef uint16_t __be16; typedef unsigned long ulong; typedef unsigned uint;
+struct hid_device;
+#define printk(...) 0
+#define KERN_ALERT
+#define KERN_WARNING
+#define clamp(v, lo, hi) ((v) < (lo) ? (lo) : (v) > (hi) ? (hi) : (v))
+#define clamp_u8(v, lo, hi) clamp(v, lo, hi)
+{header}
+{chr(10).join(copied)}
+{own}
+{chroma}
+static unsigned char rgb[] = {{{rgb}}};
+static void out(struct razer_report r, unsigned char id) {{
+    r.transaction_id.id = id; r.crc = razer_calculate_crc(&r); fwrite(&r, 1, sizeof r, stdout); }}
+int main(void) {{
+    out(razer_chroma_standard_get_firmware_version(), 0xFF);
+    for (int i = 0; i < 8; i++) out(razer_chroma_extended_matrix_set_custom_frame(i, 0, 22, rgb + i * 69), 0x1F);
+    out(razer_chroma_extended_matrix_effect_custom_frame(), 0x1F);
+    out(razer_chroma_extended_matrix_effect_spectrum(NOSTORE, BACKLIGHT_LED), 0x1F);
+    out(razer_chroma_standard_get_firmware_version(), 0x3F);
+    out(razer_chroma_extended_matrix_set_custom_frame(0, 0, 0, rgb), 0x3F);
+    out(razer_chroma_extended_matrix_effect_custom_frame(), 0x3F);
+    out(razer_chroma_extended_matrix_effect_spectrum(NOSTORE, ZERO_LED), 0x3F);
+}}""")
+    subprocess.run(["cc", "-w", "-o", stub / "main", stub / "main.c"], check=True)
+    data = subprocess.run([stub / "main"], check=True, capture_output=True).stdout
+    return [data[i:i + 90] for i in range(0, len(data), 90)]
+
+
+# Runs the driver directly in its own process, as LD_PRELOAD only counts from the start.
+DIRECT = """
+import sys, json; sys.path.insert(0, sys.argv[1])
+from v4.outputs import Direct, NotReady
+rows = json.loads(sys.argv[2])
+try:
+    d = Direct()
+except NotReady as error:
+    sys.exit(str(error))
+d.draw([[tuple(r[i:i+3]) for i in range(0, 69, 3)] for r in rows], tuple(rows[0][:3]))
+d.close()
+"""
+
+
+def driver():
+    import random
+    rng = random.Random(1)
+    rows = [[rng.randrange(256) for _ in range(69)] for _ in range(8)]
+
+    def direct():
+        return subprocess.run([sys.executable, "-c", DIRECT, str(APP), json.dumps(rows)], capture_output=True, text=True)
+    lights = fake_lights()
+    result = direct()
+    sent = reports(lights["keyboard"]) + reports(lights["pad"])
+    wanted = openrazer_reports(rows)
+    check("bytes", result.returncode == 0 and sent == wanted,
+          f"{len(sent)} reports, {sum(a == b for a, b in zip(sent, wanted))} of {len(wanted)} identical {result.stderr[-300:]}")
+
+    refused = []
+    keyboard = lights["keyboard"]
+    for reason, prepare in (("product", lambda: (keyboard / "identity").write_text("1532 0221 usb-1/input3")),
+                            ("interface", lambda: (keyboard / "identity").write_text("1532 0287 usb-1/input0")),
+                            ("rejects", lambda: (keyboard / "mute").touch())):
+        good = (keyboard / "identity").read_text()
+        (keyboard / "sent").write_bytes(b"")
+        prepare()
+        failed = direct().returncode != 0
+        refused.append((reason, failed and all(r[6:8] == b"\0\x81" for r in reports(keyboard)), len(reports(keyboard))))
+        (keyboard / "identity").write_text(good)
+        (keyboard / "mute").unlink(missing_ok=True)
+    check("refuse", all(ok for _, ok, _ in refused), ", ".join(f"{r}: {n} queries, no writes" if ok else f"{r}: WROTE" for r, ok, n in refused))
+
+    for folder in lights.values():
+        (folder / "sent").write_bytes(b"")
+    (APP / "style.txt").write_text("ice")
+    app("--service")
+
+    def picture():
+        found = {r[10]: r[13:82] for r in reports(keyboard) if r[6:8] == b"\x0f\3"}
+        return len(found) == 8 and set(found.values()) == {bytes(ICE) * 23}
+    shown = wait(picture, 5)
+    first = [r[6:8] for r in reports(keyboard)][:10]
+    order = first == [b"\0\x81"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
+    on_pad = any(r[6:8] == b"\x0f\3" and r[13:16] == bytes(ICE) for r in reports(lights["pad"]))
+    check("lights", shown and order and on_pad, f"keyboard {shown}, order {order}, pad {on_pad}")
+    before = len(reports(keyboard))
+    time.sleep(3)
+    still = (len(reports(keyboard)) - before) / 3
+    check("quiet", 5 <= still <= 20, f"{still:.0f} reports/s for a still picture")
+
+    run("--select", "aurora")
+    time.sleep(.5)
+
+    def frames():
+        return sum(r[6:8] == b"\x0f\2" for r in reports(keyboard))
+    before = frames()
+    time.sleep(3)
+    check("rate", (frames() - before) / 3 >= 25, f"{(frames() - before) / 3:.1f} frames/s")
+
+    for folder in lights.values():
+        (folder / "gone").touch()
+    shutil.move(TMP / "hid", TMP / "unplugged")
+    time.sleep(1.5)
+    count = len(reports(TMP / "unplugged/hidraw7"))
+    for name in FAKE.values():
+        (TMP / "unplugged" / name[0] / "gone").unlink()
+    shutil.move(TMP / "unplugged", TMP / "hid")
+    check("replug", wait(lambda: len(reports(keyboard)) > count + 20, 8), "drawing again")
+
+    run("--quit")
+    wait(lambda: reports(keyboard)[-1][10] == 3, 3)
+    ends = [reports(folder)[-1] for folder in lights.values()]
+    check("handback", all(r[6:8] == b"\x0f\2" and r[8] == 0 and r[10] == 3 for r in ends), "spectrum, not stored")
+    everything = [r for folder in lights.values() for r in reports(folder)]
+    legal = [r for r in everything if r[6:8] == b"\0\x81" or (r[6:8] == b"\x0f\3" and r[8] == 0 and r[10] < 8)
+             or (r[6:8] == b"\x0f\2" and r[8] == 0 and r[10] in (3, 8))]
+    check("guard", len(everything) > 500 and len(legal) == len(everything), f"{len(legal)} of {len(everything)} reports are on the list")
+
+
+def script(path, text):
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("#!/bin/sh\n" + text)
+    path.chmod(0o755)
+    return path
+
+
+def setup():
+    lights = fake_lights()
+    node = lights["keyboard"] / "node"
+    node.chmod(0)
+    sys.path.insert(0, str(APP))
+    import io
+    from v4 import setup as s
+    tools, path = TMP / "tools", os.environ["PATH"]
+    sys.stdin = io.StringIO()
+
+    def dialog(body):
+        script(tools / "pkexec", body)
+        os.environ["PATH"] = f"{tools}:{path}"
+    wrong = []
+
+    def expect(worked, words, jobs=("access",)):
+        result = s.run(jobs)
+        if result[0] != worked or words not in result[1]:
+            wrong.append(f"wanted {worked} {words!r}, got {result}")
+    for body, worked, words in (("exit 126", False, "Cancelled"), ("exit 127", False, "sudo sh "),
+                                ("echo 'E: Unable to locate package x' >&2; echo 'V4: apt could not install x' >&2; exit 1",
+                                 False, "Setup failed: apt could not install x"),
+                                ("echo 'V4: Install the equivalent' >&2; exit 3", False, "not known"),
+                                ("exit 0", False, "Unplug")):
+        dialog(body)
+        expect(worked, words)
+    os.environ["PATH"] = str(TMP / "empty")
+    expect(False, "no password dialog")
+    dialog(f"chmod 600 '{node}'")
+    expect(True, "Done")
+    expect(True, "already")
+    check("outcomes", not wrong, "; ".join(wrong) or "8 outcomes, each with its own message")
+
+    # The root script itself, as root of a private namespace with stand-ins for apt and udevadm.
+    log, box = TMP / "log.txt", TMP / "box"
+    box.mkdir()
+    script(box / "udevadm", f"echo udevadm $1 >> {log}")
+    script(box / "apt-get", f'echo "apt $*" >> {log}\n[ -e {box}/offline ] && exit 100\n'
+                            f'case "$*" in *update*) touch {box}/fresh;; *) [ -e {box}/fresh ] || exit 100;; esac')
+
+    def root(*jobs):
+        log.write_text("")
+        inside = (f"mount --bind {box}/rules /etc/udev/rules.d && mount --bind {box}/udevadm /usr/bin/udevadm && "
+                  f"mount --bind {box}/apt-get /usr/bin/apt-get && exec sh '{APP}/v4/setup-root.sh' \"$@\"")
+        result = subprocess.run(["unshare", "-rm", "sh", "-c", inside, "sh", *jobs], capture_output=True, text=True)
+        return result.returncode, log.read_text(), result.stderr
+    (box / "rules").mkdir()
+    rule = box / "rules/70-v4-lighting.rules"
+    steps = {}
+    code, did, _ = root("compiler")
+    steps["installs"] = code == 0 and did.count("update") == 1 and did.count("install gcc libc6-dev") == 2
+    code, did, _ = root("sound", "access")
+    steps["one password for two jobs"] = code == 0 and "update" not in did and "pulseaudio-utils" in did and rule.exists()
+    (box / "offline").touch()
+    code, _, error = root("numpy")
+    steps["passes on failure"] = code == 1 and "apt could not install python3-numpy" in error
+    code, did, _ = root("access", "rm -rf /")
+    steps["refuses unknown"] = code == 2 and did == ""
+    text = rule.read_text()
+    code, did, _ = root("remove-access")
+    steps["removes"] = code == 0 and not rule.exists() and "trigger" in did
+    check("root", all(steps.values()), ", ".join(f"{k} {'ok' if v else 'WRONG'}" for k, v in steps.items()))
+
+    # Ask the real udev which interfaces of the connected devices the rule would open.
+    rule.write_text(text)
+    opened, closed = [], []
+    for entry in sorted(Path("/sys/class/hidraw").glob("hidraw*")):
+        about = (entry / "device/uevent").read_text()
+        if "00000287" in about and "00001532" in about:
+            shown = subprocess.run(["unshare", "-rm", "sh", "-c", f"mount --bind {box}/rules /etc/udev/rules.d; udevadm test /sys/class/hidraw/{entry.name} 2>&1"],
+                                   capture_output=True, text=True).stdout
+            place = about.split("HID_PHYS=")[1].split("\n")[0][-1]
+            (opened if "uaccess" in [w for l in shown.splitlines() if "TAGS=" in l for w in l.split("=")[1].split(":")] else closed).append(place)
+    if opened or closed:
+        check("rule", opened == ["3"] and len(closed) == 4, f"keyboard interfaces opened {opened}, kept closed {closed}")
+    else:
+        print("SKIP  rule      no BlackWidow V4 is connected to this computer")
+
+    # The same from the window, with the service running against the simulated device.
+    node.chmod(0)
+    display()
+    import tkinter as tk
+    from v4 import gui
+    dialog("exit 126")
+    root_window = tk.Tk(className="V4-lighting")
+    ui = gui.App(root_window)
+
+    def spin(condition, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not condition():
+            root_window.update()
+            time.sleep(.01)
+        return condition()
+    offered = spin(lambda: ui.banner.winfo_ismapped() and ui.fix == "access", 8)
+    if os.environ.get("V4_SHOTS"):
+        subprocess.run(["import", "-window", "root", os.environ["V4_SHOTS"] + "/banner.png"])
+    ui.fix_button.invoke()
+    explained = spin(lambda: "Cancelled" in ui.fix_text["text"], 4)
+    dialog(f"sleep .3; chmod 600 '{node}'")
+    ui.fix_button.invoke()
+    connected = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus") and not ui.banner.winfo_ismapped(), 8)
+    check("banner", offered and explained and connected, f"offered {offered}, cancel explained {explained}, connected {connected}: {ui.status['text']}")
+    ui.close()
+
+
 def section(name):
     global TMP, APP
     TMP = Path(tempfile.mkdtemp(prefix=f"v4smoke-{name}-"))
@@ -366,7 +657,8 @@ def section(name):
     for folder in ("rt", "cfg"):
         (TMP / folder).mkdir(mode=0o700)
     os.environ.update(XDG_RUNTIME_DIR=str(TMP / "rt"), XDG_CONFIG_HOME=str(TMP / "cfg"), PYTHONDONTWRITEBYTECODE="1",
-                      XDG_SESSION_TYPE="x11", PULSE_SERVER="unix:/nonexistent")
+                      XDG_SESSION_TYPE="x11", PULSE_SERVER="unix:/nonexistent", XDG_CACHE_HOME=str(TMP / "cache"),
+                      V4_HIDRAW=str(TMP / "hid"))  # never the real devices
     os.environ.pop("DISPLAY", None)
     try:
         globals()[name]()
@@ -396,9 +688,13 @@ def main():
                    '</policy></busconfig>')
     running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, __file__, name], text=True,
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for name in SECTIONS]
-    failed = []
+    failed, limit = [], time.monotonic() + 60
     for name, process in running:
-        print(f"{name}\n{process.communicate()[0]}")
+        try:
+            print(f"{name}\n{process.communicate(timeout=max(1, limit - time.monotonic()))[0]}")
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            print(f"{name}\nFAIL  no result in time\n{process.communicate()[0]}")
         if process.returncode:
             failed.append(name)
     shutil.rmtree(bus.parent)

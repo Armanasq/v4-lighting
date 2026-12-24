@@ -143,7 +143,7 @@ class Analyzer:
 class Sound:
     """Analyzes system playback. It never opens a microphone and never stores audio."""
     def __init__(self):
-        self.info = "Opening playback..."
+        self.info, self.fix = "Opening playback...", None
         self.bands, self.peak = np.zeros(110), None
         self.gain, self.release = 0, .14
         self.chunks = collections.deque(maxlen=40)
@@ -157,7 +157,7 @@ class Sound:
             except ImportError:
                 self.info = "Install PyAudioWPatch to use this effect (see README)."
             except FileNotFoundError:
-                self.info = "Install pulseaudio-utils to use this effect."
+                self.info, self.fix = "Reading playback needs one more system package", "sound"
             except Exception as error:
                 self.info = "Playback unavailable. Retrying..."
                 logging.warning("Playback: %s", error)
@@ -207,7 +207,7 @@ class Sound:
     def _analyze(self, rate, channels, alive):
         analyzer = Analyzer(rate)
         buffer = np.zeros((analyzer.size, channels), dtype="float32")
-        self.info = f"{rate / 1000:g} kHz, {channels} channels"
+        self.info, self.fix = f"{rate / 1000:g} kHz, {channels} channels", None
         last = time.monotonic()
         while not self.stop.wait(.012):
             if not alive():

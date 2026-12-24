@@ -5,7 +5,7 @@ import sys
 import time
 from logging.handlers import RotatingFileHandler
 
-from . import inputs, ipc, settings
+from . import inputs, ipc, settings, setup
 from .effects import Engine
 from .outputs import NotReady, connect
 
@@ -40,7 +40,7 @@ class Service:
         self.data, _ = settings.load()
         self.style, self.stamp = settings.selected(), None
         self.output, self.status, self.retry, self.check = None, "Connecting...", 0, 0
-        self.asleep = False
+        self.asleep, self.fix, self.notified = False, None, False
 
     def refresh(self, now):
         """Pick up a new selection or edited settings."""
@@ -74,11 +74,22 @@ class Service:
             status = str(error) if isinstance(error, NotReady) else "The lights did not respond"
             if status != self.status:
                 logging.warning("%s (%r)", status, error)
-            self.status = status
+            self.status, self.fix = status, getattr(error, "fix", None)
+            self.notify()
             return
-        self.status = self.output.name
+        self.status, self.fix = self.output.name, None
         self.engine.resize(self.output.rows, self.output.columns)
         logging.info("Connected to %s, %dx%d", self.status, self.output.rows, self.output.columns)
+
+    def notify(self):
+        """Without a window open, say once that the lights need setting up."""
+        if not self.fix or self.notified or sys.platform == "win32":
+            return
+        window = ipc.single_instance("Window")
+        if window:
+            window.close()
+            self.notified = True
+            setup.notify(f"{self.status}. Open V4 Lighting to fix it.")
 
     def release(self):
         if self.output:
@@ -118,6 +129,7 @@ class Service:
                      keys=[[r << 16 | g << 8 | b for r, g, b in row[:22]] for row in grid[:6]])
         if self.style == "music":
             frame.update(bands=[round(float(v), 3) for v in source.bands], peak=source.peak)
+        frame["fix"] = self.fix or getattr(source, "fix", None)
         self.live.publish(frame)
         return 1 / (self.output.fps if self.output else 30)
 

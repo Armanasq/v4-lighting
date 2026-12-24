@@ -1,13 +1,70 @@
 """The devices. Each output has rows, columns, fps, lead and name; draw() sends one frame."""
+import ctypes
 import http.client
 import json
 import os
 import sys
 import time
 
+from . import setup
+
 
 class NotReady(Exception):
-    """The lights can't be reached. The message is shown to the user."""
+    """The lights can't be reached. The message is shown; `fix` names a setup job that solves it."""
+    def __init__(self, message, fix=None):
+        super().__init__(message)
+        self.fix = fix
+
+
+class Direct:
+    """The app's own driver (native/v4hid.c), straight to the devices. Needs no other software."""
+    rows, columns, fps, lead = 8, 23, 30, 0.
+
+    def __init__(self):
+        nodes = setup.light_nodes()
+        if "keyboard" not in nodes:
+            raise NotReady("No BlackWidow V4 is plugged in")
+        if not all(os.access(node, os.R_OK | os.W_OK) for node in nodes.values()):
+            raise NotReady("V4 Lighting needs permission to control the lights", "access")
+        try:
+            self.driver = driver = ctypes.CDLL(str(setup.build_driver()))
+        except setup.SetupError as error:
+            raise NotReady(str(error), "compiler") from None
+        driver.v4_open.restype = ctypes.c_void_p
+        driver.v4_open.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+        driver.v4_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status):
+            function.argtypes = [ctypes.c_void_p]
+        self.keyboard = self.pad = None
+        self.keyboard = self._open(nodes["keyboard"])
+        if "pad" in nodes:
+            try:
+                self.pad = self._open(nodes["pad"])
+            except NotReady:
+                pass  # the keyboard still works without it
+        self.name = "BlackWidow V4" + (" + Goliathus" if self.pad else "")
+
+    def _open(self, node):
+        error = ctypes.c_int()
+        device = self.driver.v4_open(str(node).encode(), ctypes.byref(error))
+        if not device:
+            raise NotReady(f"The device did not answer ({os.strerror(-error.value)})")
+        return device
+
+    def _check(self, error):
+        if error:
+            raise OSError(-error, os.strerror(-error))
+
+    def draw(self, grid, pad):
+        data = bytes(value for row in grid for color in row for value in color)
+        self._check(self.driver.v4_frame(self.keyboard, data, len(data)))
+        if self.pad:
+            self._check(self.driver.v4_frame(self.pad, bytes(pad), 3))
+
+    def close(self):
+        for device in filter(None, (self.keyboard, self.pad)):
+            self.driver.v4_release(device)
+            self.driver.v4_close(device)
 
 
 class OpenRazer:
@@ -25,8 +82,6 @@ class OpenRazer:
             raise NotReady("The OpenRazer service is not running") from None
         self.keyboard = next((d for d in devices if d.name.lower().strip().endswith("blackwidow v4")), None)
         if self.keyboard is None or self.keyboard.fx.advanced is None:
-            if not os.path.exists("/sys/module/razerkbd"):
-                raise NotReady("Restart the computer to load the OpenRazer driver")
             raise NotReady("OpenRazer does not see a BlackWidow V4")
         self.matrix = self.keyboard.fx.advanced
         self.rows, self.columns = self.matrix.rows, self.matrix.cols
@@ -102,4 +157,12 @@ class Chroma:
 
 
 def connect():
-    return Chroma() if sys.platform == "win32" else OpenRazer()
+    if sys.platform == "win32":
+        return Chroma()
+    try:
+        return Direct()
+    except NotReady as error:
+        try:
+            return OpenRazer()  # already set up on some computers; never required
+        except NotReady:
+            raise error from None

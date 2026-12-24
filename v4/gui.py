@@ -3,11 +3,12 @@ import copy
 import json
 import math
 import sys
+import threading
 import time
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox
 
-from . import ipc, layout, settings
+from . import ipc, layout, settings, setup
 from .color import gradient, rgb
 
 BG, SIDE, CARD, RAISED, LINE = "#0f1217", "#151920", "#1a1f28", "#262d39", "#384152"
@@ -46,7 +47,7 @@ class App:
         self.pending = None
         self.swatch_page = {}
         self.started = 0.
-        self.graph = self.info = None
+        self.graph = self.info = self.fix = self.working = None
         root.title("V4 Lighting")
         root.configure(bg=BG)
         root.resizable(False, False)
@@ -185,6 +186,7 @@ class App:
         self.status.pack(side="right")
         self.about = self.label(main, "", 10, MUTED)
         self.about.pack(anchor="w", pady=(px(2), px(12)))
+        self.build_banner(main)
         self.build_preview(main)
         self.body = tk.Frame(main, bg=BG, width=px(900), height=px(448))
         self.body.pack(fill="both", expand=True)
@@ -192,6 +194,48 @@ class App:
         self.body.columnconfigure((0, 1), weight=1, uniform="half")
         self.saved = self.label(main, "", 9, MUTED)
         self.saved.pack(anchor="w", pady=(px(10), 0))
+
+    def build_banner(self, parent):
+        """Shown only while something is missing that the app can install itself."""
+        self.banner = tk.Frame(parent, bg=CARD, padx=self.px(18), pady=self.px(12))
+        self.fix_button = self.button(self.banner, "", self.start_fix, True)
+        self.fix_button.pack(side="right", padx=(self.px(16), 0))
+        self.fix_text = self.label(self.banner, "", 10, wraplength=self.px(690))
+        self.fix_text.pack(side="left", fill="x")
+
+    def show_fix(self, job, status):
+        if self.working or job == self.fix:
+            return
+        self.fix = job
+        if job is None:
+            self.banner.pack_forget()
+            return
+        action, explanation = setup.JOBS[job]
+        self.fix_text.config(text=f"{status}. {explanation}", fg=TEXT)
+        self.fix_button.config(text=action, state="normal")
+        self.banner.pack(after=self.about, fill="x", pady=(0, self.px(12)))
+
+    def start_fix(self):
+        """Run setup beside the window, so it keeps painting while the password dialog is open."""
+        self.fix_button.config(text="Working...", state="disabled")
+        self.fix_text.config(text="Waiting for your password, then setting up. This can take a minute.", fg=TEXT)
+        result, job = [], self.fix
+        self.working = threading.Thread(target=lambda: result.append(setup.run([job])), daemon=True)
+        self.working.start()
+
+        def finish():
+            if self.working.is_alive():
+                self.root.after(100, finish)
+                return
+            self.working = None
+            worked, message = result[0] if result else (False, "Setup stopped unexpectedly. See status.log.")
+            if worked:
+                self.note("Setup finished", ACCENT)
+                self.fix_text.config(text="Done. Connecting to the lights...")
+            else:
+                self.fix_text.config(text=message, fg=WARN)
+                self.fix_button.config(text="Try again", state="normal")
+        finish()
 
     def shape(self, canvas, x, y, w, h, radius, **options):
         a, b, r = x + w, y + h, radius
@@ -519,11 +563,13 @@ class App:
     def draw(self, frame):
         if frame["style"] == "off":
             self.status.config(text="●  Released", fg=MUTED)
+            self.show_fix(None, "")
             self.blank()
             return
         text = f"●  {frame['status']}" + ("" if frame["ready"] else ". Preview only.") + (
             ". Asleep." if frame["asleep"] else "")
         self.status.config(text=text, fg=ACCENT if frame["ready"] else WARN)
+        self.show_fix(frame["fix"], frame["info"] if frame["ready"] and frame["info"] else frame["status"])
         for row, column in self.keys:
             self.paint((row, column), frame["keys"][row][column])
         self.preview.itemconfigure(self.pad, outline="#%02x%02x%02x" % tuple(frame["pad"]))
