@@ -94,7 +94,7 @@ class _Device(Structure):
 
 
 class _Led(Structure):
-    _fields_ = [(n, c_int32) for n in ("device", "row", "column", "zone", "first", "points")]
+    _fields_ = [(n, c_int32) for n in ("device", "row", "column", "zone", "first", "points", "around")]
 
 
 class _Layout(Structure):
@@ -214,19 +214,19 @@ class Engine:
 
     `layers` is the most a look may have. Each reserves 3 MB and uses about 1 of them.
     """
-    def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, layers=LAYERS):
+    def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, around=None, layers=LAYERS):
         self._lib, self.devices, self._slots, self._together, self.led = library(), [], [None] * layers, [], False
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
-        self.arrange(devices, places, desk, early, smooth, brightness, room)
+        self.arrange(devices, places, desk, early, smooth, brightness, room, around)
 
     def __del__(self):
         if getattr(self, "_engine", None):
             self._lib.v4e_destroy(self._engine)
             self._engine = None
 
-    def arrange(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None):
+    def arrange(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, around=None):
         """Set what is where. Cheap enough to call while something is dragged; the effect goes on.
 
         places: {device id: scene.Place}, the desk's center where missing. List the main device first.
@@ -235,8 +235,10 @@ class Engine:
         smooth: {device id: seconds} of averaging for lights that update slowly, about 3 / updates per second.
         brightness: {device id: 0 to 1}, on top of the one given to render().
         room: what core/room.py's lifted() gives, for the devices that don't lie flat on the desk. It goes before `places`.
+        around: {device id: ((x, y), ...)} on the desk, for a device of one light: where a wave from a press or a beat can touch it,
+            if that is more than its points.
         """
-        places, early, smooth, brightness, room = places or {}, early or {}, smooth or {}, brightness or {}, room or {}
+        places, early, smooth, brightness, room, around = places or {}, early or {}, smooth or {}, brightness or {}, room or {}, around or {}
         self._early = [early.get(device.id, 0.) for device in devices]
         boxes, leds, points, real = [], [], [], []
         for number, device in enumerate(devices):
@@ -249,8 +251,9 @@ class Engine:
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
             for led, where in lights:
                 zone = zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + number)
-                leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where)))
-                for point in where:
+                more = around.get(device.id, ())
+                leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where), len(more)))
+                for point in (*where, *more):
                     points.extend(point[-2:])
                     if room:
                         real.extend(point[:3] if len(point) > 2 else (*point, 0.))
