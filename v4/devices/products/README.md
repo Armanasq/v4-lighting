@@ -41,6 +41,21 @@ python3 tests/catalog_check.py
 A line here is not enough to make a driver send something new: each driver has its own list of what it accepts. So for a
 model that the driver does not know yet, add it there too.
 
+## Add a family
+
+For a protocol that no driver here speaks. It takes three files, and no other code has to change:
+
+1. `native/<name>.c`: the driver, in C. It includes `native/hid_light.h`, which opens the device, refuses interfaces that
+   can report keys, spaces the reports and lets nothing out that the driver's own `allowed()` does not know byte for byte.
+   `native/ite8291.c` is a small example.
+2. `families/<name>.json` here, with `"driver": "backends.hid"`, and the products in `makers/`. Each interface also gets a
+   line in `system/setup-root.sh`, which gives the app access to it.
+3. `tests/families/<name>.py`: what the device should get. Write it from your source and not from the driver, best by
+   someone else. Then `python3 tests/families_check.py <name>` tries the driver on a simulated device, unplugs it at every
+   moment, and throws 40000 wrong reports at its list.
+
+A product stays `written` until someone saw the right colors on a real one. Until then the app asks before it lights it.
+
 ## Your device is not known
 
 This prints what a developer needs. It has no serial number, and it sends nothing to the device:

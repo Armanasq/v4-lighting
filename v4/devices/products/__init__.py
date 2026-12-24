@@ -22,9 +22,9 @@ CONTROLS = "each light", "zones", "one color", "effects"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
-PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list}
+PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list}
 
 
 def _read(folder):
@@ -83,6 +83,8 @@ def problems(families, makers):
             continue
         if not re.fullmatch(r"(backends|network)\.\w+", family["driver"]) or not (HERE.parent / (family["driver"].replace(".", "/") + ".py")).exists():
             yield f"{where}: there is no driver {family['driver']}"
+        if family["driver"] == "backends.hid" and not (family.get("fps", 0) > 0 and (HERE.parents[1] / f"native/{family.get('native')}.c").exists()):
+            yield f"{where}: a family of backends.hid needs \"native\", the name of its C file, and \"fps\""
         for key, allowed in ("bus", BUSES), ("control", CONTROLS):
             if family[key] not in allowed:
                 yield f"{where}: \"{key}\" must be one of {', '.join(allowed)}"
@@ -115,6 +117,8 @@ def problems(families, makers):
                     yield f"{here}: \"when\" can't have \"{key}\": {value!r}"
             if not family:
                 yield f"{here}: there is no families/{product['family']}.json"
+            if family and family["driver"] == "backends.hid" and "interface" not in product:
+                yield f"{here}: \"interface\" must say which USB interface has the lights"
             for key in family.get("needs", ()) if family else ():
                 if key not in when:
                     yield f"{here}: its family needs \"{key}\" in \"when\", because its USB number is not enough"

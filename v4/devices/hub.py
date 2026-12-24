@@ -20,7 +20,7 @@ from .base import NotReady
 
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
-             "backends.lamparray")) + ("backends.openrgb", "network")
+             "backends.lamparray", "backends.hid")) + ("backends.openrgb", "network")
 ALONE = {"msi_mouse", "steelseries"}  # what the user sets for these can start them again without the others, see adopt()
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time

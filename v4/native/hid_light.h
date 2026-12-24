@@ -1,0 +1,315 @@
+/* hid_light: what the drivers of all USB lights share. A driver is one .c file for one protocol ("family"). It includes this
+ * file, defines FAMILY and nothing that is visible outside. The app loads each driver by itself, so all have the same names:
+ *
+ *     hl_open  hl_lights  hl_place  hl_version  hl_frame  hl_release  hl_close
+ *
+ * Over Linux hidraw, in user space: a mistake here can end this program but not the system. Rules that hold for every family:
+ *
+ *  1. An interface that can report keys is refused, whatever the family says: this app never reads what is typed.
+ *  2. Nothing is sent before FAMILY.fits() knows exactly this product, interface and release, from the open file itself.
+ *  3. FAMILY.allowed() sees every report before it goes out, all bytes of it. hl_send() and hl_ask() are the only ways out.
+ *  4. Reports and frames keep the gaps of the family. A frame that shows nothing new is sent again only after FAMILY.again.
+ *  5. Every wait ends. A device that says nothing costs an error, not a thread that hangs.
+ *  6. After an error the next frame is sent whole.
+ *
+ * Simulated devices for tests: tests/support/fake_hid.c.
+ */
+#ifndef HID_LIGHT_H
+#define HID_LIGHT_H
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/hidraw.h>
+#include <linux/input.h>
+#include <poll.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <time.h>
+#include <unistd.h>
+
+enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400 };
+#define HL_MS 1000000LL /* in ns, for the gaps */
+
+enum hl_way { HL_OUTPUT, HL_FEATURE, HL_ASK }; /* a report to the device, a feature report to it, and a question for one */
+
+struct hl_facts {
+    uint16_t vendor, product, release; /* release: bcdDevice, 0 if the app could not read it */
+    int interface;
+    size_t size;                       /* of the descriptor */
+    uint8_t descriptor[HID_MAX_DESCRIPTOR_SIZE];
+};
+struct hl_state; /* what a family keeps between frames; it defines this before it includes this file, or not at all */
+struct hl;
+struct hl_family {
+    int (*fits)(const struct hl_facts *facts);
+    int (*allowed)(const struct hl *h, enum hl_way way, const uint8_t *report, size_t size); /* report[0] is the report number */
+    int (*start)(struct hl *h);                                       /* asks what it needs; sets h->lights. 0 or an error */
+    int (*frame)(struct hl *h, const uint8_t *rgb, const uint8_t *old); /* old: what is shown, or NULL if all must be sent */
+    int (*release)(struct hl *h);                                     /* gives the lights back, stores nothing */
+    int (*place)(struct hl *h, int light, int32_t place[3]);          /* or NULL. x and y in um, key as a HID usage or 0 */
+    int64_t report_gap, frame_gap, again;                             /* ns. again 0: an unchanged frame is never repeated */
+};
+static const struct hl_family FAMILY;
+
+struct hl {
+    int fd, lights, version, drawn;
+    struct hl_facts facts;
+    struct timespec last_report, last_frame, last_sent;
+    pthread_mutex_t lock;
+    struct hl *next;
+    uint8_t shown[HL_LIGHTS * 3];
+#ifdef HL_STATE
+    struct hl_state own;
+#endif
+};
+
+static inline int64_t hl_since(const struct timespec *then)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)(now.tv_sec - then->tv_sec) * 1000000000 + now.tv_nsec - then->tv_nsec;
+}
+
+/* Sleep until `gap` after `then`. */
+static inline void hl_keep(const struct timespec *then, int64_t gap)
+{
+    int64_t early = gap - hl_since(then);
+    struct timespec left = {early / 1000000000, early % 1000000000};
+    if (early > 0 && early <= gap)
+        while (nanosleep(&left, &left) && errno == EINTR) {}
+}
+
+/* Can this interface report keys? Also yes if the descriptor can't be read to its end. */
+static inline int hl_has_keys(const uint8_t *d, size_t size)
+{
+    uint32_t page = 0;
+    size_t at = 0;
+    while (at < size) {
+        uint8_t head = d[at++];
+        size_t length = head == 0xFE ? (at < size ? (size_t)d[at] + 2 : 0) : (size_t[]){0, 1, 2, 4}[head & 3];
+        uint32_t value = 0;
+        if ((head == 0xFE && !length) || at + length > size)
+            return 1;
+        for (size_t i = 0; head != 0xFE && i < length; i++)
+            value |= (uint32_t)d[at + i] << 8 * i;
+        at += length;
+        if (head == 0xFE)
+            continue;
+        if ((head & 0xFC) == 0x04)
+            page = value;
+        /* a usage: its own page if it is given with one. 7 is the keyboard page, 1:6 and 1:7 are keyboard and keypad */
+        uint32_t own = length == 4 ? value >> 16 : page, usage = value & 0xFFFF;
+        if (((head & 0xFC) == 0x04 && value == 7) || ((head & 0xCC) == 0x08 && (head & 0xFC) <= 0x28 && own == 7) ||
+            ((head & 0xFC) == 0x08 && own == 1 && (usage == 6 || usage == 7)))
+            return 1;
+    }
+    return 0;
+}
+
+/* Does the descriptor declare this usage for a whole collection? */
+static inline int hl_declares(const struct hl_facts *f, uint16_t wanted_page, uint16_t wanted)
+{
+    uint32_t page = 0, last_page = 0, last = 0;
+    int depth = 0;
+    for (size_t at = 0; at < f->size;) {
+        uint8_t head = f->descriptor[at++];
+        size_t length = head == 0xFE ? (at < f->size ? (size_t)f->descriptor[at] + 2 : 0) : (size_t[]){0, 1, 2, 4}[head & 3];
+        uint32_t value = 0;
+        if (at + length > f->size)
+            return 0;
+        for (size_t i = 0; i < length && i < 4; i++)
+            value |= (uint32_t)f->descriptor[at + i] << 8 * i;
+        at += length;
+        if (head == 0xFE)
+            continue;
+        if ((head & 0xFC) == 0x04) {
+            page = value;
+        } else if ((head & 0xFC) == 0x08) {
+            last_page = length == 4 ? value >> 16 : page;
+            last = value & 0xFFFF;
+        } else if ((head & 0xFC) == 0xA0) {
+            if (!depth++ && last_page == wanted_page && last == wanted)
+                return 1;
+        } else if ((head & 0xFC) == 0xC0) {
+            depth--;
+        }
+    }
+    return 0;
+}
+
+/* Send a report. report[0] is its number, 0 if the device has only one. */
+static inline int hl_send(struct hl *h, enum hl_way way, const uint8_t *report, size_t size)
+{
+    if (way == HL_ASK || !size || size > HL_REPORT || !FAMILY.allowed(h, way, report, size))
+        return -EPERM;
+    hl_keep(&h->last_report, FAMILY.report_gap);
+    ssize_t sent = way == HL_OUTPUT ? write(h->fd, report, size) : ioctl(h->fd, HIDIOCSFEATURE(size), report);
+    int error = sent < 0 ? -errno : (size_t)sent == size ? 0 : -EIO;
+    clock_gettime(CLOCK_MONOTONIC, &h->last_report);
+    return error;
+}
+
+/* Read a feature report; report[0] says which. Returns its size or an error. */
+static inline int hl_ask(struct hl *h, uint8_t *report, size_t size)
+{
+    if (!size || size > HL_REPORT || !FAMILY.allowed(h, HL_ASK, report, size))
+        return -EPERM;
+    hl_keep(&h->last_report, FAMILY.report_gap);
+    int got = ioctl(h->fd, HIDIOCGFEATURE(size), report);
+    got = got < 0 ? -errno : got;
+    clock_gettime(CLOCK_MONOTONIC, &h->last_report);
+    return got;
+}
+
+/* The next report that starts with `begins`, within HL_ANSWER_MS. Others are passed over. Returns its size or an error. */
+static inline int hl_answer(struct hl *h, const uint8_t *begins, size_t length, uint8_t *report, size_t size)
+{
+    struct timespec start;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    for (int64_t left; (left = HL_ANSWER_MS - hl_since(&start) / HL_MS) > 0;) {
+        struct pollfd ready = {.fd = h->fd, .events = POLLIN};
+        int count = poll(&ready, 1, (int)left);
+        if (!count || (count < 0 && errno == EINTR))
+            continue;
+        ssize_t got = count < 0 || !(ready.revents & POLLIN) ? -1 : read(h->fd, report, size);
+        if (got < 0)
+            return count < 0 || ready.revents & POLLIN ? -errno : -ENODEV;
+        if ((size_t)got >= length && !memcmp(report, begins, length))
+            return (int)got;
+    }
+    return -ETIMEDOUT;
+}
+
+static inline int hl_know(int fd, int release, struct hl_facts *f)
+{
+    struct hidraw_devinfo info;
+    struct hidraw_report_descriptor declared;
+    char place[256] = "";
+    int size = 0;
+    if (ioctl(fd, HIDIOCGRAWINFO, &info) < 0 || ioctl(fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0 ||
+        ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0)
+        return -errno;
+    const char *end = strstr(place, "/input");
+    if (info.bustype != BUS_USB || size <= 0 || size > HID_MAX_DESCRIPTOR_SIZE || !end)
+        return -ENODEV;
+    memset(&declared, 0, sizeof declared);
+    declared.size = (uint32_t)size;
+    if (ioctl(fd, HIDIOCGRDESC, &declared) < 0)
+        return -errno;
+    *f = (struct hl_facts){.vendor = (uint16_t)info.vendor, .product = (uint16_t)info.product, .release = (uint16_t)release,
+                           .interface = atoi(end + 6), .size = (size_t)size};
+    memcpy(f->descriptor, declared.value, (size_t)size);
+    return hl_has_keys(f->descriptor, f->size) ? -EACCES : FAMILY.fits(f) ? 0 : -ENODEV;
+}
+
+/* Kept, never freed, so that a handle used after hl_close() is an error and not a crash. */
+static struct hl *hl_closed;
+static pthread_mutex_t hl_list = PTHREAD_MUTEX_INITIALIZER;
+
+#define HL_LOCKED(h, call) do { \
+        if (!(h)) \
+            return -EBADF; \
+        pthread_mutex_lock(&(h)->lock); \
+        int result_ = (h)->fd >= 0 ? (call) : -EBADF; \
+        pthread_mutex_unlock(&(h)->lock); \
+        return result_; \
+    } while (0)
+
+void hl_close(struct hl *h);
+
+/* Open a hidraw node. `release` is bcdDevice, which hidraw does not tell. On failure NULL and a negative error in *error:
+ * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer. */
+struct hl *hl_open(const char *path, int release, int *error)
+{
+    pthread_mutex_lock(&hl_list);
+    struct hl *h = hl_closed;
+    if (h)
+        hl_closed = h->next;
+    pthread_mutex_unlock(&hl_list);
+    if (!h) {
+        h = calloc(1, sizeof *h);
+        if (!h) {
+            *error = -ENOMEM;
+            return NULL;
+        }
+        pthread_mutex_init(&h->lock, NULL);
+    }
+    pthread_mutex_lock(&h->lock);
+    h->fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
+    h->lights = h->version = h->drawn = 0;
+    h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
+#ifdef HL_STATE
+    memset(&h->own, 0, sizeof h->own);
+#endif
+    *error = h->fd < 0 ? -errno : hl_know(h->fd, release, &h->facts);
+    if (!*error)
+        *error = FAMILY.start(h);
+    if (!*error && (h->lights < 1 || h->lights > HL_LIGHTS))
+        *error = -EPROTO;
+    pthread_mutex_unlock(&h->lock);
+    if (!*error)
+        return h;
+    int kept = *error;
+    hl_close(h);
+    *error = kept;
+    return NULL;
+}
+
+int hl_lights(struct hl *h) { HL_LOCKED(h, h->lights); }
+int hl_version(struct hl *h) { HL_LOCKED(h, h->version); }
+
+/* x and y in um from the top left corner, and the HID usage of the key there or 0. -EOPNOTSUPP: the device doesn't tell. */
+int hl_place(struct hl *h, int light, int32_t place[3])
+{
+    HL_LOCKED(h, !FAMILY.place ? -EOPNOTSUPP : light < 0 || light >= h->lights ? -EINVAL : FAMILY.place(h, light, place));
+}
+
+static int hl_draw(struct hl *h, const uint8_t *rgb, size_t length)
+{
+    if (!rgb || length != (size_t)h->lights * 3)
+        return -EINVAL;
+    int again = h->drawn && FAMILY.again && hl_since(&h->last_sent) >= FAMILY.again;
+    if (h->drawn && !again && !memcmp(h->shown, rgb, length))
+        return 0;
+    hl_keep(&h->last_frame, FAMILY.frame_gap);
+    clock_gettime(CLOCK_MONOTONIC, &h->last_frame);
+    int whole = !h->drawn || again;
+    h->drawn = 0; /* until every report has gone out */
+    int error = FAMILY.frame(h, rgb, whole ? NULL : h->shown);
+    if (error)
+        return error;
+    memcpy(h->shown, rgb, length);
+    h->drawn = 1;
+    if (whole)
+        clock_gettime(CLOCK_MONOTONIC, &h->last_sent);
+    return 0;
+}
+
+/* Show one color for each light, 3 bytes of RGB. */
+int hl_frame(struct hl *h, const uint8_t *rgb, size_t length) { HL_LOCKED(h, hl_draw(h, rgb, length)); }
+
+int hl_release(struct hl *h) { HL_LOCKED(h, (h->drawn = 0, FAMILY.release(h))); }
+
+void hl_close(struct hl *h)
+{
+    if (!h)
+        return;
+    pthread_mutex_lock(&h->lock);
+    int had = h->fd;
+    if (had >= 0)
+        close(had);
+    h->fd = -1;
+    pthread_mutex_unlock(&h->lock);
+    pthread_mutex_lock(&hl_list);
+    struct hl *known = hl_closed;
+    while (known && known != h)
+        known = known->next;
+    if (!known) {
+        h->next = hl_closed;
+        hl_closed = h;
+    }
+    pthread_mutex_unlock(&hl_list);
+}
+#endif

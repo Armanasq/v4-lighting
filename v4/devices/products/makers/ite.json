@@ -1,0 +1,49 @@
+{
+ "maker": "ITE",
+ "products": [
+  {
+   "id": "048d:6004",
+   "name": "Laptop keyboard (ITE 8291)",
+   "kind": "keyboard",
+   "family": "ite8291",
+   "proof": "written",
+   "interface": 1,
+   "when": {
+    "release": "0003"
+   }
+  },
+  {
+   "id": "048d:6006",
+   "name": "Laptop keyboard (ITE 8291)",
+   "kind": "keyboard",
+   "family": "ite8291",
+   "proof": "written",
+   "interface": 1,
+   "when": {
+    "release": "0003"
+   }
+  },
+  {
+   "id": "048d:600b",
+   "name": "Laptop keyboard (ITE 8291)",
+   "kind": "keyboard",
+   "family": "ite8291",
+   "proof": "written",
+   "interface": 1,
+   "when": {
+    "release": "0003"
+   }
+  },
+  {
+   "id": "048d:ce00",
+   "name": "Laptop keyboard (ITE 8291)",
+   "kind": "keyboard",
+   "family": "ite8291",
+   "proof": "written",
+   "interface": 1,
+   "when": {
+    "release": "0003"
+   }
+  }
+ ]
+}

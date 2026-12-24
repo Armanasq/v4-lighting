@@ -1,0 +1,97 @@
+"""Every USB light that has a small driver of its own on native/hid_light.h. Which product has which driver is said in the
+product list (devices/products): its family names the file in native/, and here nothing depends on a product.
+
+    "lights": {"hid": {"on": ["048d:6006"]}}    products that the user wants to try
+
+A product that nobody has tried on a real device yet ("proof": "written") stays dark until the user asks for it. The
+C driver checks the device again by itself, and every byte that it sends.
+"""
+import ctypes
+import os
+import time
+
+from ...system import setup
+from .. import shapes
+from ..base import TESTED, WRITTEN, Light, NotReady
+from ..products import families, fits, products
+
+RETRY = 30  # seconds before a device that did not answer is asked again
+_later = {}  # {node: when it may be asked again}
+
+
+def load(name):
+    try:
+        driver = ctypes.CDLL(str(setup.build_driver(name)))
+    except setup.SetupError as error:
+        raise NotReady(str(error), "compiler") from None
+    driver.hl_open.restype = ctypes.c_void_p
+    driver.hl_open.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+    driver.hl_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+    driver.hl_place.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int32)]
+    for function in (driver.hl_lights, driver.hl_version, driver.hl_release, driver.hl_close):
+        function.argtypes = [ctypes.c_void_p]
+    return driver
+
+
+class HidLight(Light):
+    def __init__(self, id, product, node, release):
+        family = families()[product["family"]]
+        self.driver, error = load(family["native"]), ctypes.c_int()
+        self.handle = self.driver.hl_open(str(node).encode(), int(release or "0", 16), ctypes.byref(error))
+        if not self.handle:
+            raise OSError(-error.value, os.strerror(-error.value))
+        count = self.driver.hl_lights(self.handle)
+        rows, columns = product.get("shape") or family.get("shape") or (1, count)
+        if rows * columns != count:
+            self.close()
+            raise OSError(None, f"it has {count} lights and not {rows} x {columns}")
+        self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
+        self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
+
+    def facts(self):
+        version = self.driver.hl_version(self.handle)
+        return {"firmware": f"{version >> 8}.{version & 255}"} if version > 0 else {}
+
+    def draw(self, frame):
+        error = self.driver.hl_frame(self.handle, frame, len(frame))
+        if error:
+            raise OSError(-error, os.strerror(-error))
+
+    def release(self):
+        self.driver.hl_release(self.handle)
+        self.close()
+
+    def close(self):
+        self.driver.hl_close(self.handle)
+        self.handle = None
+
+
+def connected():
+    """[(id, product, node, release)] of what is plugged in and has a driver here. Two of one model get ids of their own."""
+    found, seen = [], {}
+    for number, interface, release, node in setup.interfaces():
+        fitting = [product for product in products().get(number, ()) if fits(product, {"release": release})]
+        if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface:
+            seen[number] = seen.get(number, 0) + 1
+            found.append((number + (f"#{seen[number]}" if seen[number] > 1 else ""), fitting[0], node, release))
+    return found
+
+
+def find(known, options):
+    lights, problem, wanted = [], None, options.get("on") or []
+    for id, product, node, release in connected():
+        if id in known or time.monotonic() < _later.get(node, 0):
+            continue
+        if product["proof"] != "tested" and product["id"] not in wanted:
+            problem = problem or NotReady(f"There is a driver for the {product['name']}, but nobody has tried it on a real one. Switch it on to try it")
+        elif not os.access(node, os.R_OK | os.W_OK):
+            problem = NotReady("V4 Lighting needs permission to control the lights", "access")
+        else:
+            try:
+                lights.append(HidLight(id, product, node, release))
+            except OSError as error:
+                _later[node] = time.monotonic() + RETRY
+                problem = NotReady(f"The {product['name']} did not answer ({error.strerror})")
+    if problem and not lights:
+        raise problem
+    return lights
