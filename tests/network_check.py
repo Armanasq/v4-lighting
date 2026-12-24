@@ -21,8 +21,13 @@ strobe    20 changes per second between black and white arrive as at most 3 flas
           second arrive unchanged
 vanish    one light is unplugged while two are lit: the other keeps 55 frames/s with no gap over 0.1 s; within 20 s the
           first is "Off or unreachable", then costs under 1% of a core; back within 10 s of being plugged in again
-quiet     recorded on the wire: nothing is sent with no light added, only the mDNS group in a search, only the added
+quiet     recorded on the wire: nothing is sent with no light added, only the questions of tests/searches/ in a search, only the added
           light after that, nothing after it is removed
+          Changed on 25 December 2026. Before, a search could ask only the mDNS group. Some makers document other ways in which their lights
+          are found, so the requirement is now: to 224.0.0.251, to 239.255.255.250 and to the broadcast address of the own network, each
+          question of tests/searches/ goes to its documented port with exactly its documented bytes, twice for each search, and nothing
+          else goes anywhere. No address is tried in turn, and no question names this app, the computer or the user. The check also
+          sends one packet to an address, one to a wrong port, and searches without the button: each must be noticed
 banlanx   the SP548E code, lit by the real devices/hub.py against a pretended controller in the same process (no Bluetooth):
           of all commands 0 to 255 with up to 5 values only the six allowed ones can be sent, none that sets it up; 20000
           damaged answers raise only ValueError; an answer that loses a part is asked for again, 4 times at most; when an answer takes 0.225 s, as measured on the real one, the
@@ -69,9 +74,11 @@ hostile   a slow drip, an endless, a too long, a deeply nested, a random answer,
           during a search neither stops it nor adds anything
 """
 import fcntl
+import getpass
 import hashlib
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -79,6 +86,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from support import searches
 
 ROOT = Path(__file__).resolve().parent.parent
 NET, SUBNET, APP = "v4net-check", "10.213.77.", "python:3.10-slim"
@@ -501,7 +510,7 @@ class Recorder:
     def __init__(self):
         import socket
         self.sock, self.stop, self.seen = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3)), False, set()
-        self.answers = 0
+        self.answers, self.packets, self.last = 0, [], []  # last: [(address, port, bytes)] of what take() returned
         self.sock.settimeout(.1)
         self.thread = threading.Thread(target=self.listen)
         self.thread.start()
@@ -521,9 +530,16 @@ class Recorder:
                 continue
             self.seen.add(socket.inet_ntoa(data[30:34]) if kind == b"\x08\x00" else
                           "ARP " + socket.inet_ntoa(data[38:42]) if kind == b"\x08\x06" else "other " + kind.hex())
+            if kind == b"\x08\x00":
+                at, goal = 14 + 4 * (data[14] & 15), socket.inet_ntoa(data[30:34])
+                self.packets.append((goal, int.from_bytes(data[at + 2:at + 4], "big"), data[at + 8:at + int.from_bytes(data[at + 4:at + 6], "big")])
+                                    if data[23] == 17 else (goal, {2: "IGMP"}.get(data[23], data[23]), b""))
+            elif kind != b"\x86\xdd":
+                self.packets.append((socket.inet_ntoa(data[38:42]) if kind == b"\x08\x06" else "?", kind.hex(), b""))
 
     def take(self):
         time.sleep(.3)
+        self.last, self.packets = self.packets, []
         seen, self.seen = {s for s in self.seen if s != "other 86dd"}, set()  # IPv6 is the system's own chatter
         return seen
 
@@ -539,9 +555,24 @@ def in_quiet():
     check("nothing is sent before a light is added", not seen, seen or f"{recorder.answers} ARP notes by the system about its own address")
     found = helper(do="search")["found"]
     seen = recorder.take()
-    # 224.0.0.22 is where the system announces that it listens to a group.
-    check("a search asks only the group", found and "224.0.0.251" in seen
-          and seen <= {"224.0.0.251", "224.0.0.22"}, seen)
+    broadcast = SUBNET + "255"
+    odd = searches.wrong(recorder.last, broadcast)
+    check("a search asks only what is documented", found and not odd, odd or seen)
+    names = [name.lower().encode() for name in ("v4", "lighting", socket.gethostname(), getpass.getuser())]
+    asked = {packet[2] for packet in recorder.last}
+    check("no question names this app, the computer or the user", asked and not [q for q in asked for name in names if name in q.lower()], len(asked))
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        question = next(packet for packet in searches.allowed(broadcast) if packet[0] == broadcast)
+        # in this order, for the system asks for a missing address (ARP) three times, a second apart
+        for name, goal in ("a wrong port", (broadcast, question[1] + 1)), ("an address in turn", (SUBNET + "50", question[1])):
+            helper(do="search")
+            sock.sendto(question[2], goal)
+            recorder.take()
+            check(f"noticed: {name}", len(searches.wrong(recorder.last, broadcast)) == 1, searches.wrong(recorder.last, broadcast))
+    helper(do="search")
+    recorder.take()
+    check("noticed: a search without the button", len(searches.wrong(recorder.last, broadcast, 0)) >= len(searches.allowed(broadcast)))
     number = helper(do="add", family="wled", address=AT["quiet"])["added"]
     runner.pictures[number] = noise
     time.sleep(2)

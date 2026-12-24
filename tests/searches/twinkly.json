@@ -1,0 +1,6 @@
+{
+ "to": "broadcast",
+ "port": 5555,
+ "hex": "01646973636f766572",
+ "source": "https://xled-docs.readthedocs.io/en/latest/protocol_details.html, device discovery"
+}

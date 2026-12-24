@@ -1,0 +1,20 @@
+{
+ "name": "Govee LAN API",
+ "driver": "network.govee",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "danger": "Stored: not known. Govee does not say whether a light keeps each color in its memory, so it gets at most one per second.",
+ "brands": [
+  "Govee"
+ ],
+ "sources": [
+  "https://app-h5.govee.com/user-manual/wlan-guide",
+  "https://github.com/Galorhallen/govee-local-api/blob/18aa5338fe3a/src/govee_local_api/controller.py#L43-L50"
+ ],
+ "note": "For the models in the list of Govee's guide, after LAN Control was switched on in Govee's app. The undocumented mode for zones is left out."
+}
