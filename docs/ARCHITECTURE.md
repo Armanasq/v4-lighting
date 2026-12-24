@@ -10,6 +10,7 @@ v4/
   core/              settings, colors, key and desk geometry, messages between processes
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
+                     catalog.py: names whatever is plugged in and says how its lights can be controlled
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. openrgb.py: other brands, through OpenRGB
@@ -37,6 +38,7 @@ tests/
   following_check.py    all lights keep to the rainbow that the mouse runs by itself, over an hour and after a restart
   lamparray_check.py LampArray, against Microsoft's own example of such a device
   openrgb_check.py   getting, starting and stopping the real OpenRGB, where it can't reach any device
+  catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
   hardware/          checks on the real devices, run by hand
@@ -48,7 +50,8 @@ tests/
 `tests/structure_check.py` enforces the first three.
 
 1. `core` imports nothing from the app. `engine` and `system` import only `core`. `devices` imports `core` and `system`.
-2. `service` puts them together. `ui` may use `core`, `system` and `devices.detect`, but never drives a device.
+2. `service` puts them together. `ui` may use `core`, `system`, `devices.detect` and `devices.catalog`, but never drives
+   a device.
 3. No loose modules in `v4/`.
 4. Every light implements `devices/base.py`. Adding a family means adding one module, not changing others.
 5. Positions are millimetres on the desk (`core/scene.py`). An effect never asks what device it is drawing on.
@@ -67,6 +70,12 @@ says what each device shows. `core/store.py` keeps `looks.json` and the undo his
 Every `Light` says how it was proven, and `Hub.lights()` passes it on as `proof`, for the window to show: on a real
 device, with another project's own program, or only written from its standard. A simulated device that was written here
 proves nothing but consistency, so it counts as the last. In the same way `map` says who gave the places of the LEDs.
+
+## The catalog
+
+`devices/catalog.json` says which USB devices OpenRGB and OpenRazer list: ids, names, kinds. It is written by
+`tests/support/make_catalog.py` from their sources; run that again when they have a new version, then `catalog_check.py`.
+What this app knows itself is the table `OWN` in `catalog.py`. A new driver changes one line there.
 
 ## Safety of devices
 
