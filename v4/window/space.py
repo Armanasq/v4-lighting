@@ -29,6 +29,11 @@ class Mesh(QQuick3DGeometry):
         self.setBounds(QVector3D(*low), QVector3D(*high))
         self.update()
 
+    def again(self):
+        """For a page that is opened again: Qt draws nothing there of what has not been set since."""
+        self.setVertexData(self.vertexData())
+        self.update()
+
 
 class Picture(QQuick3DTextureData):
     """Linear light: rows x columns x 3, any float."""
@@ -44,5 +49,8 @@ class Picture(QQuick3DTextureData):
             self.cells = np.ones((*light.shape[:2], 4), np.float16)
             self.setSize(QSize(light.shape[1], light.shape[0]))
         self.cells[..., :3] = light
+        self.again()
+
+    def again(self):
         self.setTextureData(QByteArray(self.cells.tobytes()))
         self.update()

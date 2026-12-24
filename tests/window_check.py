@@ -187,6 +187,7 @@ room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A 
   keys      Right moves by 10 mm, Shift and Right by 100, R turns by 90, Ctrl+D copies, Delete removes, Ctrl+Z brings it back
   wave      a click on the desk starts a wave at the place of the desk that is under it, within 5 mm
   kept      looks.json read again by core/looks.py is the same room without a problem
+  again     opened a second time, after the page of the gear, walls and things are as they were, within 1 of 255 on the average
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
   alive     a window that had to start the service, and 6 s later cannot read one frame because it is just being written, lets the service
@@ -2189,6 +2190,20 @@ def room():
     check("wave", len(sent) == 1 and math.dist(sent[0], (650, -300)) < 5, f"at {sent}")
     data, problems = store.clean(json.loads(file.read_text()))[:2]
     check("kept", not problems and data["rooms"]["rooms"][data["rooms"]["current"]] == saved(), f"{len(saved()['things'])} things, problems {problems}")
+    w.key("Escape")
+    w.click("Corner", seconds=3)
+    def picture():
+        image = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888)
+        return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[150:800, 900:3300].astype(int)
+    page.setProperty("work", .16)  # as it is when the page opens
+    w.spin(.3)
+    before = picture()
+    w.shot("room-again-before")
+    w.click("Gear", seconds=.6)
+    w.click("Room", seconds=3)
+    after = picture()
+    w.shot("room-again-after")
+    check("again", before.mean() > 10 and abs(before - after).mean() < 1, f"on the average {before.mean():.1f}, then {after.mean():.1f}")
     w.quiet()
 
 

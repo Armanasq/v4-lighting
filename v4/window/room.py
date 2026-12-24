@@ -65,6 +65,8 @@ class Room(QObject):
         self.open = True
         self._refresh()
         self._shine()
+        for shape in (*self.bridge.findChildren(Mesh), *self.bridge.findChildren(Picture)):
+            shape.again()
 
     @Slot()
     def leave(self):
