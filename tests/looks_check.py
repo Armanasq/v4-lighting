@@ -39,6 +39,7 @@ grip      a drag that moves a device now this way, now that way is as large as i
           equal token after a new start or for something else begins a new step
 too many  the 101st region is refused in words, not dropped in silence
 moved     the arrangement that the desk in the room has can be renamed and deleted, and the room follows
+message   what the window leaves for the service while that reads the one before is not lost
 speed     loading 200 looks with 8 layers each takes under 50 ms, and one edit during a drag under 5 ms
 """
 import copy
@@ -653,6 +654,29 @@ def files():
     return "ok"
 
 
+def message():
+    from v4.core import ipc
+    read = Path.read_text
+
+    def meanwhile(path, *how, **more):  # the other process leaves the next one just as this one has been read
+        text = read(path, *how, **more)
+        Path.read_text = read
+        ipc.leave("order", "second")
+        return text
+    ipc.leave("order", "first")
+    Path.read_text = meanwhile
+    try:
+        found = [ipc.collect("order") for _ in range(3)]
+    finally:
+        Path.read_text = read
+    assert found == ["first", "second", None], found
+    (ipc.RUNTIME / "order").write_bytes(b"\xff")
+    ipc.collect("order")
+    left = [path.name for path in ipc.RUNTIME.glob("order*")]
+    assert not left, left
+    return "each once"
+
+
 def speed():
     raw = {"looks": [{"name": f"Look {i}", "layers": [
         {"id": n, "pattern": "wave", "colors": [i, n, 255, 65535], "seconds": 5.5, "scale": 400, "direction": 30, "opacity": .5,
@@ -912,7 +936,7 @@ def differences():
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
     convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
-    disk, kept, hostile, grip, too_many, moved, speed)}
+    disk, kept, hostile, grip, too_many, moved, message, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
