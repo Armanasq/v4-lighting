@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from v4.core import scene, settings  # noqa: E402
+from v4.core import convert, looks, scene, settings  # noqa: E402
 from v4.engine import player  # noqa: E402
 
 KB, PAD, FPS = scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, 60
@@ -61,16 +61,16 @@ def data(**changes):
 
 def film(d, style, seconds, presses=(), rate=FPS):
     """[(time, keyboard rows, mousepad)]; `presses` are (time, key). The keys of this computer are not read."""
-    p = player.Player()
+    p, d = player.Player(), looks.clean(convert.convert(d, style)[0])[0]
+    p.listen = lambda wanted: None
     p.arrange(d, [scene.BLACKWIDOW_V4, scene.GOLIATHUS], {KB: 0., PAD: 0.})
-    p.style, waiting, frames = style, sorted(presses), []
-    p.source = type("Silent", (), {"pressed": []})()
-    p.frames(d, 100 - 1 / rate)  # the service draws all the time; what comes before its very first frame is lost
+    waiting, frames = sorted(presses), []
+    p.frames(100 - 1 / rate)  # the service draws all the time; what comes before its very first frame is lost
     for i in range(round(seconds * rate)):
         now = 100 + i / rate
         while waiting and waiting[0][0] <= i / rate + 1e-9:
             p.press(waiting.pop(0)[1])
-        colors = p.frames(d, now)
+        colors = p.frames(now)
         lights = [tuple(colors[KB][at:at + 3]) for at in range(0, 8 * 23 * 3, 3)]
         frames.append((i / rate, [lights[row * 23:][:23] for row in range(8)], tuple(colors[PAD])))
     return frames

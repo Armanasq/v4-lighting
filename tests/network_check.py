@@ -1,0 +1,673 @@
+#!/usr/bin/env python3
+"""Checks the lights on the network against pretended ones in containers:  python3 tests/network_check.py [part ...]
+
+Needs Docker. Everything happens in a private Docker network without a way out; nothing is sent to the real one.
+The WLED light is WLED 0.15.1's own receiver, compiled from its unchanged source, so WLED decides what a packet
+means and when it returns to normal. Its web answer is the sample from WLED's documentation.
+
+Pass criteria, written before the first run. All must hold, in under 60 s once the images are there:
+
+local     private files are 0600 in a 0700 folder and a removed light takes its key along; only numeric private IPv4
+          addresses are accepted; an id holds neither address nor hardware address and is stable; strips can be laid
+          out by core/desk.py; a damaged file gives no light and no crash; 20000 damaged mDNS packets raise only what
+          search() catches
+wled      search finds the lights by WLED's mDNS name; adding one gives the name, version, chip and hardware address
+          that the documentation's sample has, each with its source; WLED decodes exactly the bytes drawn: 300 LEDs,
+          1000 LEDs and a 16 x 16 matrix; 300 LEDs at 60 frames/s: at least 55 arrive each second, under 10% of one
+          core and under 1 ms for each; a still picture needs at most 3 packets/s and stays; release() returns to
+          normal within 0.3 s; after kill -9 it returns by itself within 3 s; HTTP was only ever GET /json/info;
+          a light that ignores live colors is reported as such, one with new LEDs or another identity is not lit
+strobe    20 changes per second between black and white arrive as at most 3 flashes in any second; 2 flashes per
+          second arrive unchanged
+vanish    one light is unplugged while two are lit: the other keeps 55 frames/s with no gap over 0.1 s; within 20 s the
+          first is "Off or unreachable", then costs under 1% of a core; back within 10 s of being plugged in again
+quiet     recorded on the wire: nothing is sent with no light added, only the mDNS group in a search, only the added
+          light after that, nothing after it is removed
+banlanx   the SP548E code, lit by the real devices/hub.py against a pretended controller in the same process (no Bluetooth):
+          of all commands 0 to 255 with up to 5 values only the six allowed ones can be sent, none that sets it up; 20000
+          damaged answers raise only ValueError; colors that change 30 times a second are sent at most twice per
+          second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
+          the run before was killed; a lost connection is reported and comes back; its address is neither in the
+          id nor in what the hub publishes or logs; without GLib a search still works and says why
+hostile   a slow drip, an endless, a too long, a deeply nested, a random answer, a redirect, 1e99 LEDs and wrong types are
+          each refused with a text within 4 s; the redirect is not followed; a hostile name is cut to plain text; garbage
+          during a search neither stops it nor adds anything
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NET, SUBNET, APP = "v4net-check", "10.213.77.", "python:3.10-slim"
+LABEL = "v4-network-check"
+LIGHTS = {  # name: (last part of its address, what fake_lights.py is started with)
+    "strip": (11, ("wled", "300")), "long": (12, ("wled", "1000", "Shelf")), "matrix": (13, ("wled", "256", "Wall", "16x16")),
+    "deaf": (14, ("wled", "30", "Deaf", "", "0")), "killed": (15, ("wled", "30", "Killed")), "strobe": (16, ("wled", "30")),
+    "stays": (17, ("wled", "300")), "goes": (18, ("wled", "300", "Goes")), "quiet": (19, ("wled", "30")),
+    "hostile": (26, ("hostile",)),
+}
+AT = {name: SUBNET + str(number) for name, (number, _) in LIGHTS.items()}
+PARTS = {"local": (), "wled": ("strip", "long", "matrix", "deaf", "killed"), "strobe": ("strobe",), "vanish": ("stays", "goes"),
+         "quiet": ("quiet",), "hostile": ("hostile",), "banlanx": ()}
+WLED = "https://raw.githubusercontent.com/wled/WLED/v0.15.1/wled00/"
+DOCS = "https://raw.githubusercontent.com/wled/WLED-Docs/346ad5a9b709d04a8f3c3856efd1c5e747f1c722/docs/interfaces/json-api.md"
+# By address, so that Docker itself fetches them: package indexes are slow or unreachable from some build containers.
+WHEELS = " ".join("https://files.pythonhosted.org/packages/" + name for name in (
+    "e1/16/7f7c5cee5279afe2a6a8b9657de9a587ccb34168d7c99acc6d2b40b9d87e/"
+    "zeroconf-0.148.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+    "9c/1f/19ebc343cc71a7ffa78f17018535adc5cbdd87afb31d7c34874680148b32/ifaddr-0.2.0-py3-none-any.whl"))
+DOCKERFILE = f"""FROM python:3.12-slim
+RUN apt-get update -qq && apt-get install -qqy --no-install-recommends g++ >/dev/null
+ADD {WHEELS} /wheels/
+RUN pip install -q --no-index /wheels/*.whl
+ADD {WLED}udp.cpp {WLED}e131.cpp {WLED}src/dependencies/e131/ESPAsyncE131.cpp {WLED}src/dependencies/e131/ESPAsyncE131.h /wled/
+ADD {DOCS} /wled/
+COPY wled_receiver.cpp extract_wled.py /wled/
+RUN cd /wled && python extract_wled.py . . && g++ -std=c++17 -O1 -w -I. wled_receiver.cpp -o wled
+"""
+
+TOOLS = "v4net-tools:" + hashlib.sha256(b"".join([DOCKERFILE.encode(), *(  # built, and downloaded, only once for the same content
+    (ROOT / "tests/support" / name).read_bytes() for name in ("wled_receiver.cpp", "extract_wled.py"))])).hexdigest()[:12]
+
+
+# On the host: containers
+
+def docker(*arguments, check=True, **options):
+    return subprocess.run(["docker", *arguments], check=check, capture_output=True, text=True, **options).stdout.strip()
+
+
+def clean():
+    for number in docker("ps", "-aq", "--filter", f"label={LABEL}").split():
+        docker("rm", "-f", number, check=False)
+    docker("network", "rm", NET, check=False)
+
+
+def run(part):
+    """One part in a container of its own. It prints its results, and "DO ..." when it needs something from here."""
+    process = subprocess.Popen(
+        ["docker", "run", "--rm", "-i", "--label", LABEL, "--name", f"v4net-{part}", "--network", NET, "-v", f"{ROOT}:/app:ro",
+         "-w", "/app", "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "XDG_CONFIG_HOME=/tmp/config", "-e", "XDG_RUNTIME_DIR=/tmp",
+         APP, "python", "tests/network_check.py", "--inside", part],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    lines, bad = [], 0
+    for line in process.stdout:
+        if line.startswith("DO "):
+            action, name = line.split()[1:]
+            docker("network", *(("disconnect", NET) if action == "unplug" else ("connect", "--ip", AT[name], NET)), f"v4net-light-{name}")
+            process.stdin.write("done\n")
+            process.stdin.flush()
+        else:
+            lines.append(line.rstrip())
+            bad += line.startswith("  FAIL")
+    code = process.wait()
+    if code and not bad:
+        lines.append(f"  FAIL {part} ended with {code}")
+    print(f"{part}\n" + "\n".join(lines), flush=True)
+    return bool(code or bad)
+
+
+def main(parts):
+    clean()
+    if not docker("images", "-q", TOOLS):
+        build = subprocess.run(["docker", "build", "-q", "--label", LABEL, "-t", TOOLS, "-f", "-", str(ROOT / "tests/support")],
+                               input=DOCKERFILE, text=True, capture_output=True)
+        if build.returncode:
+            sys.exit("Could not build the pretended lights:\n" + build.stderr[-2000:])
+    start = time.monotonic()
+    try:
+        # Not a bridge: where the host filters bridged packets, the containers would not reach each other.
+        docker("network", "create", "--driver", "macvlan", "--internal", "--subnet", SUBNET + "0/24", "--label", LABEL, NET)
+
+        def light(name):
+            docker("run", "-d", "--label", LABEL, "--name", f"v4net-light-{name}", "--network", NET, "--ip", AT[name],
+                   "-v", f"{ROOT}/tests/support:/support:ro", TOOLS, "python", "-u", "/support/fake_lights.py", *LIGHTS[name][1])
+        with ThreadPoolExecutor(12) as pool:
+            list(pool.map(light, [name for part in parts for name in PARTS[part]]))
+            bad = sum(pool.map(run, parts))
+    finally:
+        clean()
+    took = time.monotonic() - start
+    bad += took >= 60 and set(parts) == set(PARTS)
+    print(f"Network check: {'FAIL' if bad else 'PASS'}, {', '.join(parts)}, {took:.0f} s")
+    return bool(bad)
+
+
+# In the container: helpers
+
+failed = []
+
+
+def check(what, good, told=""):
+    failed.extend([] if good else [what])
+    print(f"  {'ok  ' if good else 'FAIL'} {what}{f'  [{told}]' if told != '' else ''}", flush=True)
+
+
+def host(request):
+    print("DO " + request, flush=True)
+    sys.stdin.readline()
+
+
+def events(name, path="/events"):
+    """What happened at a pretended light."""
+    import urllib.request
+    end = time.monotonic() + 15
+    while time.monotonic() < end:
+        try:
+            with urllib.request.urlopen(f"http://{AT[name]}:8099{path}", timeout=3) as answer:
+                return json.load(answer)
+        except OSError:
+            time.sleep(.1)  # it is still starting
+    raise SystemExit(f"  FAIL the pretended light {name} does not start")
+
+
+def helper(**ask):
+    """The same way as a window: a process with JSON in and out."""
+    done = subprocess.run([sys.executable, "-m", "v4.devices.network"], input=json.dumps(ask), capture_output=True, text=True)
+    return json.loads(done.stdout) if done.returncode == 0 else {"error": "crashed: " + done.stderr[-500:]}
+
+
+def add(name):
+    events(name)
+    answer = helper(do="add", family="wled", address=AT[name])
+    return next(light for light in answer["lights"] if light["id"] == answer["added"])
+
+
+class Runner:
+    """What devices/hub.py does: asks find() again and again, and draws on each light from its own thread."""
+    def __init__(self):
+        self.lights, self.pictures, self.stop, self.spent = {}, {}, False, {}
+        self.threads = [threading.Thread(target=self.look)]
+        self.threads[0].start()
+
+    def look(self):
+        from v4.devices import network
+        while not self.stop:
+            for light in network.find(set(self.lights), {}):
+                self.lights[light.device.id] = light
+                self.threads.append(threading.Thread(target=self.work, args=(light,)))
+                self.threads[-1].start()
+            time.sleep(.2)
+
+    def work(self, light):
+        size, count, due = light.device.rows * light.device.columns * 3, 0, time.monotonic()
+        try:
+            while not self.stop:
+                picture = self.pictures.get(light.device.id)
+                if picture:
+                    light.draw(picture(count, size))
+                    count += 1
+                    self.spent[light.device.id] = count, time.thread_time()
+                due = max(due + 1 / light.fps, time.monotonic() - .05)
+                time.sleep(max(0, due - time.monotonic()))
+        except OSError:
+            self.lights.pop(light.device.id)
+        light.release()
+
+    def close(self):
+        self.stop = True
+        for thread in self.threads:
+            thread.join(3)
+
+
+def wait(condition, seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if condition():
+            return True
+        time.sleep(.02)
+    return False
+
+
+def noise(count, size):
+    """Another picture for every frame, all about equally bright."""
+    import random
+    return random.Random(count).randbytes(size)
+
+
+def shown(name):
+    return [(line[0], line[2], line[3]) for line in events(name) if line[1] == "show"]
+
+
+# In the container: the parts
+
+def in_local():
+    import random
+    import stat
+    import struct
+    from v4.core import desk, secrets
+    from v4.devices.network import discovery, light, net, store
+    entry = {"id": store.ident("wled", "aabbccddeeff"), "family": "wled", "address": "10.1.2.3", "port": 80, "name": "A", "count": 60,
+             "length": 1000, "door": "x"}
+    store.put(entry)
+    store.set_key("x", {"token": "SECRET"})
+    modes = [stat.S_IMODE((secrets.folder() / name).stat().st_mode) for name in ("", store.LIGHTS, store.KEYS)]
+    check("files are private", modes == [0o700, 0o600, 0o600], [oct(mode) for mode in modes])
+    check("the key is only in its own file", "SECRET" not in (secrets.folder() / store.LIGHTS).read_text())
+    store.remove(entry["id"])
+    check("a removed light takes its key along", "SECRET" not in (secrets.folder() / store.KEYS).read_text())
+    check("the id is stable and says nothing", store.ident("wled", "aabbccddeeff") == entry["id"] and len(entry["id"]) == 17
+          and not any(part in entry["id"] for part in ("aabb", "ddee", "10.1")), entry["id"])
+
+    def accepted(address):
+        try:
+            return bool(net.local(address))
+        except ValueError:
+            return False
+    wrong = ["8.8.8.8", "172.32.0.1", "192.169.1.1", "100.64.0.1", "224.0.0.1", "0.0.0.0", "255.255.255.255", "::1", "localhost",
+             "10.0.0.1:80", "10.0.0.1/x", "10.0.0.1 ", "0x0a000001", "010.0.0.1", "", None, 7, "192.168.1.255"]
+    right = ["10.0.0.1", "172.16.3.4", "192.168.1.40", "169.254.7.7"]
+    check("only private addresses", all(map(accepted, right)) and not any(map(accepted, wrong)), [a for a in wrong if accepted(a)])
+
+    device = light.place(entry)
+    data = {**desk.DEFAULT, "arrangements": {"My desk": {"width": 1400, "depth": 700, "devices": [
+        {"id": device.id, "x": 0, "y": 0, "angle": 0, "on": True, "length": 3000, "bends": [1000]}]}}}
+    laid, _ = desk.places(data, [device])[device.id]
+    check("a strip can be made longer and bent on the desk", device.kind == "strip" and len(laid.leds) == 60
+          and 990 < laid.width < 1010 and 1990 < laid.height < 2010, f"{laid.width:.0f} x {laid.height:.0f} mm")
+    good = {**entry, "id": "wled:0", "count": 256, "rows": 16, "length": 160}
+    grid = light.place(good)
+    check("a matrix has its rows", (grid.rows, grid.columns, round(grid.height)) == (16, 16, 160))
+
+    for damaged in ("", "[", "[]", '{"lights": 7}', json.dumps({"lights": [7, {}, {**good, "address": "8.8.8.8"}, {**good, "count": 1e99},
+                                                                          {**good, "name": "a\nb"}, {**good, "rows": 7}]})):
+        (secrets.folder() / store.LIGHTS).write_text(damaged)
+        if store.lights():
+            check("a damaged file gives no light", False, damaged[:60])
+    (secrets.folder() / store.LIGHTS).write_text(json.dumps({"lights": [7, good]}))
+    check("damaged entries are dropped, good ones stay", [e["id"] for e in store.lights()] == ["wled:0"])
+
+    label = b"\5_wled\4_tcp\5local\0"
+    record = (struct.pack(">6H", 0, 0x8400, 0, 2, 0, 0) + label + struct.pack(">HHIH", 12, 1, 9, 7) + b"\4Lamp\xc0\x0c"
+              + b"\4Lamp\xc0\x0c" + struct.pack(">HHIH", 33, 1, 9, 8) + struct.pack(">HHH", 0, 0, 80) + b"\xc0\x0c")
+    check("a correct mDNS packet is read", [(s["name"], s["port"]) for s in discovery.services(record)] == [("Lamp", 80)])
+    chance, start = random.Random(1), time.monotonic()
+    for _ in range(20000):
+        data = bytearray(record)
+        for _ in range(chance.randint(1, 6)):
+            data[chance.randrange(len(data))] = chance.randrange(256)
+        try:
+            discovery.services(bytes(data[:chance.randint(0, len(data))]))
+        except (ValueError, IndexError, struct.error):
+            pass  # what search() catches; anything else ends this check
+    check("20000 damaged mDNS packets", time.monotonic() - start < 10, f"{time.monotonic() - start:.1f} s")
+
+
+def in_wled():
+    for name in PARTS["wled"]:
+        events(name)
+    found = helper(do="search").get("found", [])
+    check("search finds all five", {f["address"] for f in found} >= {AT[name] for name in PARTS["wled"]} and not any(f["added"] for f in found),
+          len(found))
+    # The values of WLED's documentation; the containers only replace the name, the number of LEDs and the hardware address.
+    strip = add("strip")
+    facts = {name: value for name, value, source in strip["facts"] if source == "WLED on the light"}
+    check("the light's own facts", facts == {"Name": "Desk strip", "Product": "WLED DIY light", "Firmware": "0.15.0", "Chip": "esp8266",
+                                             "LEDs": "300", "Hardware address": "0ad54d0bbeef"}, facts)
+    check("the assumed length says so", [f[2].startswith("assumed") for f in strip["facts"] if f[0] == "Length"] == [True] and strip["length"] == 5000)
+    ids = {name: add(name)["id"] for name in ("long", "matrix", "deaf")} | {"strip": strip["id"]}
+    check("search knows the added ones", sum(f["added"] for f in helper(do="search")["found"]) == 4)
+    check("test without the service", "delay_ms" in helper(do="test", id=ids["matrix"]).get("tested", {}))
+    seen = {picture[:6] for _, _, picture in shown("matrix")}
+    check("its colors arrived", {"c80000", "00c800", "0000c8"} <= seen, seen)
+
+    runner, drawn = Runner(), {name: set() for name in ids}
+
+    def recorded(name):
+        def picture(count, size):
+            frame = noise(count, size)
+            drawn[name].add(frame.hex())
+            return frame
+        return picture
+    runner.pictures = {number: recorded(name) for name, number in ids.items()}
+    wait(lambda: len(runner.lights) == 4 and all(light.online for light in runner.lights.values()), 5)
+    time.sleep(1)
+    light = runner.lights[ids["strip"]]
+    before, cpu, start = runner.spent[ids["strip"]], time.process_time(), time.monotonic()
+    time.sleep(3)
+    after, cpu, took = runner.spent[ids["strip"]], time.process_time() - cpu, time.monotonic() - start
+    each = 1000 * (after[1] - before[1]) / (after[0] - before[0])
+    # The random pictures are made on the same threads, so measure them and take them off.
+    start_noise = time.thread_time()
+    for i in range(200):
+        noise(i, 900).hex()
+    each -= 5 * (time.thread_time() - start_noise)
+    for name, mode in (("strip", "udp"), ("long", "ddp"), ("matrix", "udp")):
+        arrived = shown(name)
+        window = [p for t, m, p in arrived if start <= t < start + took and m == mode]
+        exact = [p in drawn[name] for p in window]
+        check(f"{name}: WLED shows exactly what was drawn", len(window) > 100 and all(exact), f"{sum(exact)} of {len(exact)} pictures, {mode}")
+        check(f"{name}: 60 frames per second arrive", len(window) / took >= 55, f"{len(window) / took:.1f}")
+    share = each * light.fps / 1000
+    check("300 LEDs at 60 frames/s are cheap", each < 1 and share < .1, f"{each:.3f} ms per frame, {100 * share:.1f}% of a core")
+    check("the state is honest", light.state == "Lit" and runner.lights[ids["deaf"]].state.startswith("Ignores live colors"),
+          runner.lights[ids["deaf"]].state)
+    check("the delay is known", .003 < light.lead < .05, f"{1000 * light.lead:.1f} ms")
+
+    still = noise(0, 900)
+    runner.pictures[ids["strip"]] = lambda count, size: still
+    time.sleep(1)
+    start = time.monotonic()
+    time.sleep(3)
+    late = [line for line in events("strip") if line[0] >= start]
+    check("a still picture stays with few packets", 0 < len(late) <= 9 and all(line[1] == "show" for line in late), f"{len(late)} in 3 s")
+    renamed = helper(do="rename", id=ids["strip"], name="Behind the\ndesk")
+    check("rename", "Behind the desk" in [light["name"] for light in renamed["lights"]])
+    wait(lambda: ids["strip"] in runner.lights and runner.lights[ids["strip"]].device.name == "Behind the desk", 3)
+    check("the service follows a new name", wait(lambda: getattr(runner.lights.get(ids["strip"]), "online", False), 3))
+    time.sleep(.3)
+    end = time.monotonic()
+    runner.close()
+    time.sleep(.5)
+    for name in ("strip", "long"):
+        normal = [line[0] - end for line in events(name) if line[1] == "normal" and line[0] >= end]
+        check(f"{name}: normal again after release", bool(normal) and normal[0] < .3 and events(name)[-1][1] == "normal",
+              f"{normal[0]:.2f} s" if normal else "never")
+
+    killed = add("killed")
+    code = ("import sys, time; sys.path.insert(0, 'tests'); import network_check as n; r = n.Runner(); "
+            f"r.pictures[{killed['id']!r}] = n.noise; print('lit', flush=True); time.sleep(60)")
+    process = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE)
+    process.stdout.readline()
+    lit = wait(lambda: len(shown("killed")) > 30, 5)
+    process.kill()
+    end = time.monotonic()
+    process.wait()
+    wait(lambda: events("killed")[-1][1] == "normal", 4)
+    normal = [line[0] - end for line in events("killed") if line[1] == "normal"]
+    check("normal again by itself after kill -9", lit and bool(normal) and normal[-1] < 3, f"{normal[-1]:.2f} s" if normal else "never")
+
+    events("killed", "/set/count=31")
+    check("a light with new LEDs is not lit", "31 LEDs" in helper(do="test", id=killed["id"]).get("error", ""))
+    from v4.devices.network import store
+    entry, = (e for e in store.lights() if e["id"] == killed["id"])
+    store.put({**entry, "address": AT["deaf"]})
+    check("another light at the same address is not lit", "Another light" in helper(do="test", id=killed["id"]).get("error", ""))
+    requests = {tuple(line[2:]) for name in PARTS["wled"] for line in events(name) if line[1] == "web"}
+    check("only GET /json/info was asked", requests == {("GET", "/json/info", "")}, requests)
+
+
+def in_strobe():
+    number, runner = add("strobe")["id"], Runner()
+
+    def flashes(half):
+        runner.pictures[number] = lambda count, size: (b"\xff" if count // half % 2 else b"\0") * size
+        wait(lambda: shown("strobe"), 5)
+        time.sleep(1)
+        start = time.monotonic()
+        time.sleep(3)
+        steps, last = [], None
+        for at, _, picture in shown("strobe"):
+            if picture != last and at >= start:
+                steps.append(at)
+            last = picture
+        return steps
+    fast, slow = flashes(3), flashes(15)
+    fast = max((sum(at <= other < at + 1 for other in fast) / 2 for at in fast), default=0)
+    apart = [b - a for a, b in zip(slow, slow[1:])]  # not counted per second: a fifth change can fall into the same second
+    runner.close()
+    check("a strobe is slowed to 3 flashes per second", 0 < fast <= 3, fast)
+    check("2 flashes per second pass", len(apart) >= 10 and all(.2 < gap < .3 for gap in apart),
+          f"{len(slow)} changes, {1000 * min(apart, default=0):.0f} to {1000 * max(apart, default=0):.0f} ms apart")
+
+
+def in_vanish():
+    stays, goes, runner = add("stays")["id"], add("goes")["id"], Runner()
+    runner.pictures = {stays: noise, goes: noise}
+    wait(lambda: len(shown("goes")) > 30 and len(shown("stays")) > 30, 5)
+    start, lamp = time.monotonic(), runner.lights[goes]
+    host("unplug goes")
+    check("a light that vanished is noticed", wait(lambda: lamp.state == "Off or unreachable", 20), f"{time.monotonic() - start:.1f} s, {lamp.state}")
+    before, begin = runner.spent[goes][1], time.monotonic()
+    time.sleep(3)
+    share = (runner.spent[goes][1] - before) / (time.monotonic() - begin)
+    check("and then costs nothing", share < .01, f"{100 * share:.2f}% of a core")
+    host("plug goes")
+    back = time.monotonic()
+    good = wait(lambda: lamp.online and any(at > back for at, *_ in shown("goes")[-3:]), 10)
+    check("it is lit again by itself", good, f"{time.monotonic() - back:.1f} s")
+    end = time.monotonic()
+    times = [at for at, *_ in shown("stays") if start <= at < end]
+    gap = max(b - a for a, b in zip(times, times[1:]))
+    check("the other light never waited for it", len(times) / (end - start) >= 55 and gap <= .1,
+          f"{len(times) / (end - start):.1f} frames/s, longest gap {1000 * gap:.0f} ms")
+    runner.close()
+
+
+class Recorder:
+    """Every packet that this container sends: where to, or for ARP which address it looks for."""
+    def __init__(self):
+        import socket
+        self.sock, self.stop, self.seen = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3)), False, set()
+        self.answers = 0
+        self.sock.settimeout(.1)
+        self.thread = threading.Thread(target=self.listen)
+        self.thread.start()
+
+    def listen(self):
+        import socket
+        while not self.stop:
+            try:
+                data, (_, _, direction, *_) = self.sock.recvfrom(65535)
+            except TimeoutError:
+                continue
+            if direction != 4 or data[:6] == bytes(6):  # only what goes out, and not to ourselves
+                continue
+            kind = data[12:14]
+            if kind == b"\x08\x06" and (data[20:22] == b"\0\2" or data[28:32] == data[38:42]):
+                self.answers += 1  # the system tells its own address, to one who asked or to all after it started
+                continue
+            self.seen.add(socket.inet_ntoa(data[30:34]) if kind == b"\x08\x00" else
+                          "ARP " + socket.inet_ntoa(data[38:42]) if kind == b"\x08\x06" else "other " + kind.hex())
+
+    def take(self):
+        time.sleep(.3)
+        seen, self.seen = {s for s in self.seen if s != "other 86dd"}, set()  # IPv6 is the system's own chatter
+        return seen
+
+
+def in_quiet():
+    events("quiet")
+    recorder = Recorder()
+    recorder.take()
+    helper(do="lights")
+    runner = Runner()
+    time.sleep(2)
+    seen = recorder.take()
+    check("nothing is sent before a light is added", not seen, seen or f"{recorder.answers} ARP notes by the system about its own address")
+    found = helper(do="search")["found"]
+    seen = recorder.take()
+    # 224.0.0.22 is where the system announces that it listens to a group.
+    check("a search asks only the group", found and "224.0.0.251" in seen
+          and seen <= {"224.0.0.251", "224.0.0.22"}, seen)
+    number = helper(do="add", family="wled", address=AT["quiet"])["added"]
+    runner.pictures[number] = noise
+    time.sleep(2)
+    seen = recorder.take()
+    check("then only the added light", AT["quiet"] in seen and seen <= {AT["quiet"], "ARP " + AT["quiet"]}, seen)
+    helper(do="remove", id=number)
+    time.sleep(1)
+    recorder.take()
+    time.sleep(2)
+    seen = recorder.take()
+    check("nothing after it is removed", not seen - {"ARP " + AT["quiet"]}, seen)
+    runner.close()
+    recorder.stop = True
+
+
+def in_banlanx():
+    import itertools
+    import logging
+    import random
+    from v4.devices import hub, network
+    from v4.devices.network import banlanx, bluetooth, manage, store
+    address, log = "AA:BB:CC:12:34:56", []
+    logging.basicConfig(level=logging.DEBUG, format="%(message)s", handlers=[type("Keep", (logging.Handler,), {
+        "emit": lambda self, record: log.append(record.getMessage())})()])
+    found = helper(do="search")
+    check("a search without GLib says why", "GLib" in found.get("problem", ""), found.get("problem", found.get("error")))
+
+    passed = set()
+    for command, count in itertools.product(range(256), range(6)):
+        for values in itertools.product((0, 1, 3, 200), repeat=count):
+            try:
+                banlanx.message(command, *values)
+                passed.add((command, count))
+            except ValueError:
+                pass
+    check("only the six allowed messages", passed == {(2, 1), (0x50, 1), (0x51, 2), (0x52, 4), (0x53, 2), (0x54, 1)}, len(passed))
+    check("a message as in the source", banlanx.message(0x52, 255, 0, 1, 254).hex(" ") == "53 52 00 01 00 04 ff 00 01 fe")
+
+    class Controller:
+        """Keeps what it is told. Its answer has the layout of UniLED's decoder, in parts of 14 bytes like the real one."""
+        def __init__(self):
+            self.now, self.log, self.there, self.answers = dict(channel=0, power=1, mode=1, effect=1, level=200, color=(9, 8, 7), speed=4), [], True, []
+
+        def __call__(self, address, characteristic):
+            if not self.there:
+                raise OSError("Bluetooth: not in range")
+            self.path, self.answers = "", []
+            return self
+
+        def parts(self):
+            n = self.now
+            now = bytes((1, 6, 0, n["power"], 0, 0, n["mode"], n["effect"], 1, n["level"], 255, *n["color"], 0, 0, n["speed"], 10, 1, 16, 0,
+                         255, 0, 0, 0, 255, 0, 0, 0, 0))
+            about = b"\0\x28V3.0.19 \6\3\3\0\1\0\1"
+            data = b"\1" + b"".join(bytes((kind, 0, len(chunk))) + chunk for kind, chunk in ((1, about), (3, now)))
+            pieces = [data[i:i + 14] for i in range(0, len(data), 14)]
+            return [bytes((0x53, 2, 0, len(pieces), i, len(piece))) + piece for i, piece in enumerate(pieces)]
+
+        def send(self, data):
+            if not self.there:
+                raise OSError("Bluetooth: connection ended")
+            command, values = data[1], tuple(data[6:])
+            self.log.append((time.monotonic(), command, values))
+            if command == 2:
+                self.answers = self.parts()
+            elif command == 0x52:
+                self.now.update(color=values[:3], level=values[3])
+            else:
+                self.now.update(zip({0x50: ("power",), 0x51: ("channel", "level"), 0x53: ("mode", "effect"), 0x54: ("speed",)}[command], values))
+
+        def receive(self, timeout):
+            return self.answers.pop(0) if self.answers else None
+
+        def close(self):
+            pass
+
+        def colors(self, since):
+            return [values[:3] for at, command, values in self.log if command == 0x52 and at >= since]
+
+    device = Controller()
+    bluetooth.Link = device
+    bluetooth.seen = lambda *_: [{"address": address, "name": "SP548E", "maker": 20563, "data": bytes((0x63, 0x10))},
+                                 {"address": "AA:BB:CC:12:34:57", "name": "Lamp", "maker": 20563, "data": bytes((0x57, 0x10))}]
+    chance, good = random.Random(1), device.parts()
+    for _ in range(20000):
+        parts = [bytearray(part) for part in good]
+        for _ in range(chance.randint(1, 4)):
+            part = chance.choice(parts)
+            part[chance.randrange(len(part))] = chance.randrange(256)
+        try:
+            banlanx.state([bytes(part) for part in parts][:chance.choice((99, 99, chance.randint(0, 5)))])
+        except ValueError:
+            pass  # anything else ends this check
+    check("20000 damaged answers", banlanx.state(good)["color"] == [9, 8, 7])
+
+    number, = (light["address"] for light in banlanx.nearby(0))
+    added = manage.add("banlanx", number)["lights"][0]
+    facts = {name: (value, source) for name, value, source in added["facts"]}
+    check("it can be added", added["kind"] == "strip" and facts["Model code"][0] == "63" and facts["Length"][1].startswith("assumed")
+          and address not in json.dumps(added), added["facts"])
+    lit = hub.Hub(backends={"network": network.find})
+
+    def draw(picture, seconds):
+        start = time.monotonic()
+        while time.monotonic() < start + seconds:
+            lit.draw({number: bytes(picture(time.monotonic() - start))})
+            time.sleep(1 / 30)
+        return device.colors(start)
+    wait(lambda: lit.devices, 3)
+    before = dict(device.now)
+    sent = draw(lambda t: (int(50 * t), 0, 200), 4)
+    check("at most two colors per second", 6 <= len(sent) <= 8, f"{len(sent)} of 120 in 4 s")
+    sent = draw(lambda t: (0, 100, 0), 2)
+    check("an unchanged color is sent once", sent == [(0, 100, 0)], sent)
+    draw(lambda t: (3, 3, 3), 1)
+    check("black is black", draw(lambda t: (0, 0, 0), 1) == [(0, 0, 0)])
+    device.there = False
+    draw(lambda t: (0, 0, 90), 1)
+    told = lit.lights()[number]["state"]
+    device.there = True
+    draw(lambda t: (0, 0, 90), 5)
+    check("a lost connection is reported and comes back", told == "Off or unreachable" and lit.lights()[number]["state"] == "Lit"
+          and device.now["color"] == (0, 0, 90), told)
+    published = json.dumps([lit.lights(), number, log])
+    manage.play(number, 9, speed=7, brightness=100)
+    wait(lambda: device.now["mode"] == 3, 5)
+    time.sleep(1)
+    sent = draw(lambda t: (int(50 * t), 0, 0), 2)
+    check("its own effect runs undisturbed", not sent and (device.now["effect"], device.now["speed"], device.now["level"]) == (9, 7, 100), device.now)
+    manage.play(number)
+    check("and ends for our colors", wait(lambda: draw(lambda t: (0, 0, 90), .1) and device.now["mode"] == 1, 5))
+    manage.play(number, 9, speed=7)
+    wait(lambda: draw(lambda t: (0, 0, 90), .1) or device.now["mode"] == 3, 5)
+    check("the address stays private", address not in published and "aabbcc123456" not in published.lower())
+    lit.close()
+    check("it shows its own color again", device.now == before, device.now)
+
+    manage.play(number)
+    device.now.update(mode=3, effect=5)
+    before = dict(device.now)
+    killed, = network.find(set(), {})
+    killed.draw(bytes((0, 0, 255)))
+    middle = dict(device.now)  # now it is gone without release()
+    lit = hub.Hub(backends={"network": network.find})
+    wait(lambda: lit.devices, 3)
+    draw(lambda t: (0, 255, 0), 1)
+    lit.close()
+    check("after a kill the next run gives back the effect", middle["color"] == (0, 0, 255) and device.now == before,
+          f"blue: {middle['color']}, then {device.now}")
+    allowed = {2, 0x50, 0x51, 0x52, 0x53, 0x54}
+    check("nothing else was ever sent", {command for _, command, _ in device.log} <= allowed)
+    check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
+    store.remove(number)
+
+
+def in_hostile():
+    events("hostile")
+    wrong = {7001: "slow drip", 7002: "endless", 7003: "too long", 7004: "redirect", 7005: "deeply nested", 7006: "random bytes",
+             7007: "1e99 LEDs", 7008: "wrong types", 7099: "closed port"}
+    start = time.monotonic()
+    for port, name in wrong.items():
+        begin = time.monotonic()
+        answer = helper(do="add", family="wled", address=AT["hostile"], port=port)
+        took = time.monotonic() - begin
+        error = answer.get("error", "")
+        check(name, "added" not in answer and error and "crashed" not in error and took < 4, f"{took:.1f} s: {error}")
+    check("the redirect was not followed", not [line for line in events("hostile") if line[1] == "followed"])
+    answer = helper(do="add", family="wled", address=AT["hostile"], port=7010)
+    name = answer["lights"][0]["name"] if "added" in answer else ""
+    check("a hostile name is only text", 0 < len(name) <= 60 and name.isprintable(), name)
+    answer = helper(do="search")
+    check("garbage during a search", answer.get("found") == [] or all(f["address"].startswith(SUBNET) for f in answer.get("found", [None])),
+          answer.get("error", answer.get("found")))
+    check("no light but the one with the odd name was added", len(helper(do="lights")["lights"]) == 1, f"{time.monotonic() - start:.0f} s")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--inside"]:
+        sys.path.insert(0, str(ROOT))
+        os.makedirs("/tmp/config", exist_ok=True)
+        globals()["in_" + sys.argv[2]]()
+        sys.exit(bool(failed))
+    wanted = sys.argv[1:] or list(PARTS)
+    if set(wanted) - set(PARTS):
+        sys.exit("Parts: " + " ".join(PARTS))
+    sys.exit(main(wanted))

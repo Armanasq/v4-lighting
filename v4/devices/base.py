@@ -30,6 +30,7 @@ class Light(ABC):
     device: Device
     fps = 30     # the most frames per second it should get
     map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
+    closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
 
     @abstractmethod

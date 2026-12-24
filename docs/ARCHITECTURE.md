@@ -12,7 +12,7 @@ v4/
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family
-    network/         lights on the local network: one module per family
+    network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process
   ui/                window.py: the frame of the window. widgets.py: its building blocks. preview.py, theme.py
     pages/           one module per page

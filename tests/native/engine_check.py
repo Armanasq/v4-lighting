@@ -77,7 +77,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "tests/support")]
 from v4.core import color, scene, settings  # noqa: E402
 from v4.core.layout import KEYS  # noqa: E402
 from v4.core.scene import KEY, Device, Led, Place  # noqa: E402
@@ -281,7 +281,7 @@ def old_and_new(style, times, device=GRID, change=(), source=None, feed=None, bl
     """The same moments from effects.py and from the engine: two arrays, moments x cells x 3."""
     from types import SimpleNamespace
     from unittest import mock
-    from v4.engine import effects
+    import first_renderer as effects
     values = json.loads(json.dumps(settings.DEFAULTS))
     values[style].update(change)
     old, new, look = effects.Engine(), native.Engine([device]), {**native.from_style(style, values), **dict(more)}
@@ -777,7 +777,7 @@ def windows():
 
 
 def time_():
-    from v4.engine import effects
+    import first_renderer as effects
     ten = [*DEVICES, *(dataclasses.replace(d, id=f"{d.id}-{i}") for i, d in enumerate((BAR, BAR, MOUSE, LAPTOP, PAD)))]
     spots = {**PLACES, **{d.id: Place(-400 + 200 * i, 260) for i, d in enumerate(ten[5:])}}
     clock = time.thread_time  # not wall time, or other programs would count

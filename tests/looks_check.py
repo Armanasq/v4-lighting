@@ -46,7 +46,7 @@ import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "tests/support")]
 TEMP = tempfile.TemporaryDirectory(prefix="v4-looks-")
 os.environ["XDG_RUNTIME_DIR"] = TEMP.name  # locks of its own, not those of the running app
 
@@ -178,7 +178,7 @@ def convert():
 def same():
     """Each converted look against what the present app gives the engine for the same settings. The sound settings
     are the engine's now; before, the listener had them."""
-    from v4.engine import player
+    import first_renderer
     rng, count = random.Random(3), 0
     for _ in range(300):
         old = copy.deepcopy(settings.DEFAULTS)
@@ -196,7 +196,7 @@ def same():
         assert not problems
         for style, look in zip(settings.STYLES, convert_module.convert(old)[0]["looks"]):
             layer = {key: value for key, value in look["layers"][0].items() if key != "id"}
-            expected = player.look(style, old)
+            expected = first_renderer.look(style, old)
             if style == "music":
                 expected.update(gain=old["music"]["gain"], release=old["music"]["release"])
             assert look["original"] == style and layer == expected, (style, layer, expected)

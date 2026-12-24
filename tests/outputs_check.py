@@ -36,6 +36,7 @@ hub (simulated lights)
   skew      lights of 1 to 15 ms per frame finish within 3 ms of each other (median)
   apart     one light that needs 2 s and one that hangs: the others keep 28 frames/s, the two say "Not responding",
             the slow one skips to the newest frame, and close returns within 2.5 s
+  patient   a light with closing = 5 that needs 3 s to be handed back is finished when close returns, after 3.0 to 3.5 s
   failing   a light that fails always is tried again at once, then after 6 s, not more; the rest is not disturbed
   unplug    a light leaves while drawing and comes back: drawn again within 4 s
   twice     the first backend gets a device that two see, even if it needs 1 s longer to find it; the same without USB id
@@ -632,7 +633,22 @@ def hub():
         h = next(led.points[0] for led in shapes.matrix("x", "x", "keyboard", 6, 22).leds if (led.row, led.column) == (3, 7))
         check("shapes", not wrong and h[0] < 220, wrong or f"{len(shapes.BODIES) * 5} shapes, H of a generic keyboard {h[0]:.0f} mm from the left")
 
-    parts = [threading.Thread(target=part) for part in (apart, failing, unplug, twice, finder, forms)]
+    def patient():
+        class Slow(Fake):
+            closing = 5
+
+            def release(self):
+                time.sleep(3)
+                super().release()
+        light = Slow("p")
+        hub = Hub(backends={"patient": giving(light)})
+        wait(lambda: hub.devices)
+        start = time.monotonic()
+        hub.close()
+        took = time.monotonic() - start
+        check("patient", light.released == 1 and 3 <= took <= 3.5, f"released {light.released}, closed in {took:.1f} s")
+
+    parts = [threading.Thread(target=part) for part in (patient, apart, failing, unplug, twice, finder, forms)]
     for part in parts:
         part.start()
     for part in parts:
