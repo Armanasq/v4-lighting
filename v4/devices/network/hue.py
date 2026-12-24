@@ -137,7 +137,7 @@ class Light(NetworkLight):
             self.fps, self.rate, self.keep, self.delay = 50, 60., .5, .05  # fps decides; `rate` only stops bursts
             self.header = b"HueStream\2\0\0\0\0\0\0" + entry["ref"].encode()
         else:
-            self.delay, self.calm = .15, 4
+            self.delay, self.calm, self.slow = .15, 4, True
 
     def _put(self, path, body, **how):
         self.bridge.ask("PUT", "/clip/v2/resource/" + path, body, **how)
@@ -169,6 +169,14 @@ class Light(NetworkLight):
             raise
         return before
 
+    def shows(self, state, frame):
+        lamp, top = net.part(state, self.entry["ref"]), max(frame)
+        if self.area or not lamp:
+            return None  # which of its lamps has which color is not known here
+        color = net.part(lamp, "color", "xy")
+        return lamp["on"]["on"] == (top > 0) and (not top or abs(lamp["dimming"]["brightness"] - top / 2.55) < 1 and (
+            self.entry["mode"] != "color" or bool(color) and all(abs(color[k] - v) < .02 for k, v in xy(frame).items())))
+
     def check(self):
         start = time.monotonic()
         self.bridge.ask("GET", "/api/config", limit=1 << 16)
@@ -187,6 +195,7 @@ class Light(NetworkLight):
             body["dimming"] = {"brightness": round(top / 2.55, 1)}
             if self.entry["mode"] == "color":
                 body["color"] = {"xy": xy(frame)}
+        self.leaves()
         self._put(self.path, body)
 
     def restore(self, before):

@@ -103,6 +103,9 @@ def _bridge(family, address, port, token=""):
     if token or not door:
         door, key = module.pair(address, port, token)
         store.set_key(door, {**key, "address": address, "port": port})
+        for entry in store.lights():  # it has moved, and its lights with it
+            if entry.get("door") == door and (entry["address"], entry["port"]) != (address, port):
+                store.put({**entry, "address": address, "port": port})
     return module.lights(address, port, door, store.key(door))
 
 
@@ -132,9 +135,12 @@ def add(family, address, port=None, **layout):
         entry, = module.lights(net.local(address), port and int(net.number(port, 1, 65535)), **layout)
     old = next((e for e in store.lights() if e["id"] == entry["id"]), None)
     if old:  # added again, for example after a change of its LEDs: what the user entered stays
-        entry.update({key: old[key] for key in ("name", "near", "density", "spacing") if key in old})
+        entry.update({key: old[key] for key in ("name", "near", "own", "density", "spacing") if key in old})
+        length = [fact for fact in old.get("facts", ()) if fact[0] == "Length" and fact[2:] == ["entered by you"]]
         if "zone" in entry:
             entry.update({key: old[key] for key in ("length", "zone", "facts")})
+        elif length and not any(fact[0] == "Length" for fact in entry.get("facts", ())):
+            entry.update(length=old["length"], facts=entry.get("facts", []) + length)
     store.put(entry)
     return {**lights(), "added": entry["id"]}
 
@@ -199,7 +205,7 @@ def test(id):
     lamp.tested, blank = time.monotonic(), bytes(lamp.device.rows * lamp.device.columns * 3)
     try:
         while lamp.tested is not None:
-            lamp.draw(blank)
+            lamp.draw(lamp.sent or blank)  # after the last color nothing more: a light that can't get back its own keeps that one
             if not lamp.online:
                 raise ValueError(lamp.state)
             time.sleep(1 / lamp.fps)

@@ -18,8 +18,24 @@ without one, and the words name the key; the signature is the one that the sourc
 Magic Home: every color begins with 41 and none with 31, which stores it; each model gets its own form, and models without one are refused.
 BanlanX SP63xE and SP64xE: one color, after it stood still for a minute, and five after the last change; 40 changes a day at most, also after
 a new start. All Bluetooth lights are behind a simulated BlueZ that refuses what the real one refuses: a second search of the same program.
+WiZ also: a daily rhythm goes on, and a lamp that was off has its own color again when it is switched on, not our last one.
+Bluetooth ("radio"): while one light gets its pictures or any is connecting, nothing listens for an absent one, unless the user searches;
+that one is lit without listening while BlueZ still knows it from the search.
+A test starts when the lamp is reached, shows each color, and leaves a lamp that can't get its own light back white, not dark.
+Added again, a light keeps what the user set, and lights move with their bridge.
 ELK-BLEDOM and relatives: found although they send no number of a maker; each model gets its own bytes and nothing but on and colors; one that
 lacks the characteristic gets nothing.
+What all families share ("shared"), each number written before its first run:
+  - two colors are never closer than 0.98 s, counted at the lamp: also when it takes 3 s to connect, when its Light is made anew, and between
+    the last color and the hand-back
+  - a color that is not confirmed or that follows a lost connection goes out at most 8 times, with growing pauses, then once an hour with a new
+    connection, and the user reads it;
+    if the lamp says that it shows the color, it is not sent again at all
+  - a lamp that someone else switches off, or on which a scene is chosen, gets nothing more within 2 s and the user reads why, also after a
+    lost connection, until it is switched on there again or the lights are switched on here
+  - what it showed before survives a reboot (an empty runtime folder), only the user can read it, and it is gone once the lamp has it back; if
+    the lamp was changed since, that is what it gets back
+  - a web answer that drips is given up within 2 x timeout + 0.5 s, also with "Connection: close"
 """
 import colorsys
 import io
@@ -243,7 +259,7 @@ def part_wiz():
     light.shut()
     check("signed as in the source's test", not signed.wrong[1:] and signed.pilot["state"], signed.wrong)
     keys = Path(folder.name + "/config").rglob("*")
-    places = [path.name for path in keys if path.is_file() and KEY in path.read_text()]
+    places = [path.name for path in keys if path.is_file() and KEY.encode() in path.read_bytes()]
     check("the key is in the private file only", places == [store.KEYS], places)
     check("which only the user can read", stat.S_IMODE(next(Path(folder.name).rglob(store.KEYS)).stat().st_mode) == 0o600)
     private(store.lights(), KEY, signed.mac)
@@ -262,6 +278,25 @@ def part_wiz():
         light.release()
         time.sleep(.1)
         check(f"gives back {name}", {name: lamp.pilot.get(name) for name in state} == state, lamp.pilot)
+    asleep = {"state": False, "temp": 2700, "dimming": 30}
+    lamp.pilot = {"mac": lamp.mac, "sceneId": 0, **asleep}
+    light = make(number)
+    until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01))
+    light.release()
+    check("off, and with its own white for when it is switched on", {key: lamp.pilot.get(key) for key in (*asleep, "b")} == {**asleep, "b": None}, lamp.pilot)
+    rhythm, take = {"state": True, "sceneId": 14, "speed": 100, "dimming": 100, "schdPsetId": 9}, lamp._set
+
+    def resumes(params):  # README.md L168 and L405: "on" and nothing else is the rhythm of the room
+        if params != {"state": True}:
+            lamp.pilot.pop("schdPsetId", None)
+            return take(params)
+        lamp.pilot = {"mac": lamp.mac, **rhythm}
+    lamp._set, lamp.pilot = resumes, {"mac": lamp.mac, **rhythm}
+    light = make(number)
+    until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01))
+    light.release()
+    check("gives back a daily rhythm", lamp.pilot == {"mac": lamp.mac, **rhythm}, lamp.pilot)
+    lamp._set = take
     light = make(number)
     until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01))
     lamp.firmware, light.online = "1.39.1", False
@@ -330,6 +365,13 @@ def part_models():
         except (ValueError, OSError) as error:
             check(f"model {model:02X} is refused with questions only", {data[:1] for _, data in lamp.heard} <= {b"H", b"\x81"}, (error, lamp.heard))
         lamp.stop()
+    lamp = magic(pattern=0x41, red=9, green=200, blue=30)
+    light = make(manage.add("magichome", HERE(2))["added"])
+    until(light, (255, 0, 0), lambda: near(lamp.shown(), (1, 0, 0), .01))
+    light.release()
+    time.sleep(.1)
+    check("41 is a static color too, and comes back", [lamp.state[key] for key in ("red", "green", "blue")] == [9, 200, 30], lamp.state)
+    lamp.stop()
     lamp = magic()
     light = make(manage.add("magichome", HERE(2))["added"])
     until(light, (255, 0, 0), lambda: near(lamp.shown(), (1, 0, 0), .01))
@@ -555,6 +597,15 @@ def part_elk():
         check("nothing is sent at the end", len(lamp.heard) == start and not bluez.open)
         check("no message was wrong, and it wasn't asked to notify", not lamp.wrong and "AcquireNotify" not in bluez.calls, lamp.wrong[:3])
         private(store.lights(), address)
+        def slow(*what, **how):
+            time.sleep(6 if what[2] == "Connect" else 0)
+            return bluez.call(*what, **how)
+        bluetooth._call, start = slow, len(lamp.heard)
+        told = manage.test(number)
+        got = [data[4:7] for _, data in lamp.heard[start:] if data[2] == 5]
+        want = [bytes(color).translate(light_module.LINEAR) for color in ((200, 0, 0), (0, 200, 0), (0, 0, 200), (200, 200, 200))]
+        check("a test after a slow connection: red, green, blue, and white that stays, as nobody can give its own light back", got == want, (got, told["tested"]))
+        check("the window says so", "white after a test" in told["families"]["elk"]["warning"] and "by its name only" in told["families"]["elk"]["warning"])
         manage.remove(number)
         for (name, handle), (characteristic, *_) in elk.MODELS.items():
             for more in ("", "-1A2B") if name not in ("LEDBLE", "ELK-BLE") else ("",):
@@ -574,11 +625,364 @@ def part_elk():
         check("gets nothing and is let go", not lamp.heard and not bluez.open and not store.lights())
 
 
-PARTS = {"wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk}
+def closest(times):
+    return min((b - a for a, b in zip(times, times[1:])), default=99)
+
+
+def reboot():
+    """What is left after a power cut: the user's files, but nothing that a program or the runtime folder held."""
+    getattr(light_module, "_known", {}).clear()
+    for file in light_module.ipc.RUNTIME.glob("*"):
+        file.unlink()
+
+
+def part_shared():
+    red, green, blue = (255, 0, 0), (0, 255, 0), (0, 0, 255)
+
+    # 1: at most one color per second for each lamp
+    lamp, address = fake.Elk("ELK-BLEDOM"), "AA:BB:CC:12:34:56"
+    bluez = Bluez([address, "ELK-BLEDOM", None, lamp])
+    number = manage.add("elk", elk.nearby(3)[0]["address"])["added"]
+
+    def slow(*what, **how):
+        time.sleep(3 if what[2] == "Connect" else 0)
+        return bluez.call(*what, **how)
+    colors = lambda since=0.: [at for at, data in lamp.heard if data[2] == 5 and at >= since]  # noqa: E731
+    with Clock():
+        bluetooth._call = slow
+        light = make(number)
+        paint(light, 12, rainbow)
+        check("ELK, 3 s to connect: a second between two colors", len(colors()) > 7 and closest(colors()) >= .98, closest(colors()))
+        light.gone = True  # as after a new name: the hub lets it go and gets another one
+        light.release()
+        bluetooth._call = bluez.call
+        light = make(number)
+        paint(light, 5, rainbow)
+        check("also when its Light is made anew", closest(colors()) >= .98, closest(colors()))
+
+        # 2, A: a color that stands still
+        begin, faults, states = time.monotonic(), 0, set()
+        while time.monotonic() < begin + 7200:  # a flaky one: the connection ends every few seconds
+            bluez.open.clear()
+            faults += 1
+            for _ in range(5):
+                paint(light, 1, lambda t: green)
+                states.add(light.state)
+        sent = [at - begin for at in colors(begin + 1)]
+        first = [at for at in sent if at < 3600]
+        check(f"a still picture and {faults} lost connections in 2 hours: at most 8 colors in the first, with growing pauses, then one an hour",
+              0 < len(first) <= 8 and first[-1] - first[-2] > 4 * (first[2] - first[1]) > 0 and len(sent) - len(first) <= 2, [round(at) for at in sent][:20])
+        check("then the user reads it", light_module.UNSURE in states, states)
+        count = len(colors())
+        paint(light, 3, lambda t: blue)
+        check("another color goes out", len(colors()) == count + 1 and light.state == "Lit" and lamp.color == blue, (light.state, lamp.color))
+        light.release()
+    manage.remove(number)
+
+    wiz_lamp = fake.Wiz(HERE(2), EVERYBODY, state={"state": True, "sceneId": 0, "r": 9, "g": 200, "b": 30, "dimming": 64})
+    number = manage.add("wiz", HERE(2))["added"]
+    colors = lambda: [at for at, method, _ in wiz_lamp.heard if method == "setPilot"]  # noqa: E731
+    shows = lambda color: near([wiz_lamp.pilot.get(c, 0) / 255 * wiz_lamp.pilot["dimming"] / 100 for c in "rgb"], linear(color), .01)  # noqa: E731
+    light = make(number)
+    until(light, red, lambda: shows(red))
+    light.release()
+    check("WiZ: a second between the last color and the hand-back", len(colors()) == 2 and closest(colors()) >= .98, closest(colors()))
+    light = make(number)
+    until(light, red, lambda: shows(red))
+    check("and until the first of the next Light", closest(colors()) >= .98, closest(colors()))
+
+    take, datagram = wiz_lamp._set, wiz_lamp._datagram
+
+    def quiet(data, send, everybody):
+        datagram(data, send if b"setPilot" not in data else lambda answer: None, everybody)
+    wiz_lamp._datagram = quiet
+    count = len(colors())
+    paint(light, 12, lambda t: green)
+    check("WiZ confirms nothing but shows it: sent once", len(colors()) == count + 1 and shows(green), len(colors()) - count)
+    wiz_lamp._set = lambda params: None  # it doesn't even take it
+    count, light_module.TRIES = len(colors()), 3
+    paint(light, 20, lambda t: blue)
+    check("WiZ never takes it: 4 times, then the user reads it", len(colors()) == count + 4 and "sent" in light.state, (len(colors()) - count, light.state))
+    light_module.TRIES = 7
+    wiz_lamp._set, wiz_lamp._datagram = take, datagram
+    paint(light, 2, lambda t: red)
+    count = len(colors())
+    wiz_lamp.silent = True
+    until(light, red, lambda: not light.online, 20)
+    wiz_lamp.silent = False
+    check("WiZ is back and still shows it: not sent again", until(light, red, lambda: light.online, 12) and paint(light, 3, lambda t: red) is None
+          and len(colors()) == count, len(colors()) - count)
+    light.release()
+
+    # B: whoever switches it off elsewhere wants it off
+    magic_lamp = fake.MagicHome(HERE(3), EVERYBODY, 0x33, 9, {"red": 9, "green": 200, "blue": 30})
+    other = manage.add("magichome", HERE(3))["added"]
+    bodies = {"WiZ": (number, wiz_lamp, colors, lambda **now: wiz_lamp.pilot.update(now), {"state": False}, {"state": True},
+                      {"state": True, "sceneId": 4}, lambda: wiz_lamp.pilot["state"]),
+              "Magic Home": (other, magic_lamp, lambda: [at for at, data in magic_lamp.heard if data[:1] in (b"\x41", b"\x71", b"\x38", b"\x61")],
+                             lambda **now: magic_lamp.state.update(now), {"power": False}, {"power": True}, {"pattern": 0x2A, "speed": 5},
+                             lambda: magic_lamp.state["power"])}
+    for name, (number, lamp, got, change, off, on, scene, lit) in bodies.items():
+        for picture, frame in ("a moving picture", rainbow), ("a still one", lambda t: red):
+            light = make(number)
+            paint(light, 5, frame)
+            change(**off)
+            begin = time.monotonic()
+            paint(light, 7, frame)
+            late = [round(at - begin, 1) for at in got() if at > begin + 2]
+            check(f"{name}, {picture}: switched off elsewhere, it stays off and says so", not lit() and not late and light.state == "Switched off",
+                  (lit(), late, light.state))
+            lamp.silent = True
+            until(light, frame(0), lambda: not light.online, 20)
+            lamp.silent = False
+            until(light, frame(0), lambda: light.online, 12)
+            paint(light, 5, frame)
+            check("also after a lost connection", light.online and not lit() and light.state == "Switched off", (lit(), light.state))
+            change(**on)
+            count = len(got())
+            paint(light, 5, frame)
+            check("switched on there, it is lit again", len(got()) > count and light.state == "Lit", (len(got()) - count, light.state))
+            change(**off)
+            paint(light, 4, frame)
+            light.release()
+            check("not touched at the end", not lit())
+            light = make(number)
+            paint(light, 3, frame)
+            check("the lights switched on here: lit", lit() and light.state == "Lit", light.state)
+            lamp.silent = True
+            until(light, frame(0), lambda: not light.online, 20)
+            change(**off)
+            lamp.silent = False
+            until(light, frame(0), lambda: light.online, 12)
+            paint(light, 3, frame)
+            check("switched off while it was not reachable: stays off", not lit() and light.state == "Switched off", (lit(), light.state))
+            change(**on)
+            paint(light, 4, frame)
+            change(**scene)
+            begin = time.monotonic()
+            paint(light, 6, frame)
+            late = [round(at - begin, 1) for at in got() if at > begin + 2]
+            check("a scene chosen elsewhere stays, and it says so", not late and "another app" in light.state, (late, light.state))
+            light.release()
+            check("also at the end", all((getattr(lamp, "pilot", None) or lamp.state)[key] == value for key, value in scene.items()))
+            change(**{"sceneId": 0, "r": 9, "g": 200, "b": 30, "dimming": 64} if name == "WiZ" else {"pattern": 0x61, "red": 9, "green": 200, "blue": 30})
+
+    # D: what it showed before outlives a reboot
+    kept = lambda: [path for path in Path(folder.name + "/config").rglob("*") if path.is_file() and path.name.startswith(("before", "sent"))]  # noqa: E731
+    for name, (number, lamp, got, change, *_, lit) in bodies.items():
+        now = lambda: [(getattr(lamp, "pilot", None) or lamp.state).get(key) for key in ("r", "g", "b", "red", "green", "blue")]  # noqa: E731
+        original = now()
+        light = make(number)
+        paint(light, 5, rainbow)
+        check(f"{name}: what it showed is in private files", kept() and all(stat.S_IMODE(path.stat().st_mode) == 0o600 for path in kept()), kept())
+        light.shut()
+        reboot()
+        light = make(number)
+        until(light, green, lambda: light.online and light.sent)
+        light.release()
+        time.sleep(.2)  # nothing confirms the last message of Magic Home
+        check("killed, and a reboot: it gets back what it showed", now() == original, (now(), original))
+        check("then the files are gone", not kept(), kept())
+        light = make(number)
+        paint(light, 3, rainbow)
+        light.shut()
+        reboot()
+        change(**{"r": 1, "g": 2, "b": 199, "w": 0, "dimming": 100} if name == "WiZ" else {"red": 1, "green": 2, "blue": 199})
+        light = make(number)
+        until(light, green, lambda: light.online and light.sent)
+        light.release()
+        time.sleep(.2)  # nothing confirms the last message of Magic Home
+        check("changed by the user since then: gets that back", [v for v in now() if v is not None][:3] == [1, 2, 199], now())
+    for one in wiz_lamp, magic_lamp:
+        check("no message was wrong", not one.wrong, one.wrong[:3])
+        one.stop()
+
+    # the same for the SP548E, which strip_same_check.py can't see: what it says after a kill in each of its ways, and after a change by its user
+    entry = {"id": "banlanx:1", "family": "banlanx", "address": "AA:BB:CC:12:34:56", "port": 0, "name": "SP548E", "count": 1, "zone": 100, "length": 5000}
+    said = {"firmware": "V3", "power": 1, "mode": 1, "effect": 1, "brightness": 255, "color": [255, 0, 0], "speed": 4, "pieces": []}
+    own = {"effect": 9, "speed": 7, "brightness": 100}
+    for title, more, sent, shown in (("one color", {}, bytes(red), said), ("the brackets of a color are no JSON", {}, b"[[[", {**said, "color": list(b"[[[".translate(light_module.LINEAR))}),
+                                     ("pieces", {"pieces": True}, bytes(red) * 100, {**said, "mode": 7, "speed": 10}), ("its own effect", {}, own, {**said, "mode": 3, **own})):
+        reboot()
+        strip = network.make({**entry, **more})
+        strip.remember({**said, "effect": 5})
+        for _ in range(11):
+            strip.note(json.dumps(sent).encode() if sent is own else sent, sent is own)
+        reboot()
+        good = network.make({**entry, **more})
+        good.remember(shown)
+        first = good.recall()["effect"]
+        reboot()
+        good = network.make({**entry, **more})
+        good.remember({**shown, "power": 0})
+        check(f"SP548E, {title}: the file counts while it shows ours, not after a change", first == 5 and good.recall()["power"] == 0, (first, good.recall()))
+        good.forget()
+
+    # C: an answer that drips, for ever
+    with socket.create_server((HERE(7), 0)) as server:
+        def drip(head):
+            peer, _ = server.accept()
+            with peer:
+                try:
+                    peer.recv(1000)
+                    peer.sendall(head)
+                    for _ in range(100):
+                        peer.sendall(b" ")
+                        time.sleep(.1)
+                except OSError:
+                    pass
+        for title, head in (("kept open", b"HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\n"), ("Connection: close", b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"),
+                            ("Connection: close with a length", b"HTTP/1.0 200 OK\r\nContent-Length: 90\r\n\r\n"), ("no end of its head", b"HTTP/1.1 200 OK\r\nA: ")):
+            threading.Thread(target=drip, args=(head,), daemon=True).start()
+            web, begin = net.Http(HERE(7), server.getsockname()[1]), time.monotonic()
+            try:
+                web.ask("GET", "/", timeout=.5)
+                said = "an answer"
+            except net.TROUBLE as error:
+                said = str(error)
+            web.close()
+            took = time.monotonic() - begin
+            check(f"a dripping answer, {title}: given up in time", took < 1.5 and "slowly" in said, (round(took, 1), said))
+
+    # a question of the search needs something to ask for
+    asked, real = [], light_module.net.socket.socket.sendto
+    socket.socket.sendto = lambda self, data, goal: asked.append((goal, data)) or len(data)
+    try:
+        from v4.devices.network import discovery, govee
+        discovery.search({"govee": govee}, .1)
+    finally:
+        socket.socket.sendto = real
+    check("a family without mDNS asks nothing there", asked and not [goal for goal, _ in asked if goal[1] == 5353], [goal for goal, _ in asked])
+
+
+def part_radio():
+    """In real time, as the lights have threads of their own."""
+    busy, absent, other = (fake.Elk("ELK-BLEDOM") for _ in range(3))
+    addresses = [f"AA:BB:CC:12:34:0{i}" for i in range(3)]
+    here, bluez = [addresses[0], "ELK-BLEDOM", None, busy], Bluez([addresses[0], "ELK-BLEDOM", None, busy], [addresses[1], "ELK-BLEDOM", None, absent])
+    number = next(item["address"] for item in elk.nearby(1) if item["serial"] == addresses[1])
+    manage.add("elk", number)
+    bluez.devices, bluez.heard = [here], False  # that one is switched off now
+    overlaps, scans, moving = [], [], [False]
+
+    def call(path, interface, method, *what, **how):
+        if method == "StartDiscovery":
+            scans.append(moving[0])
+        if method == "Connect":
+            overlaps.append(bluez.searching)
+            for _ in range(10):
+                time.sleep(.1)
+                overlaps.append(bluez.searching)
+        return bluez.call(path, interface, method, *what, **how)
+    bluetooth._call = call
+    running, light = [True], make(number)
+
+    def look():
+        while running[0]:
+            light.draw(bytes((255, 0, 0)))
+            light.retry = min(light.retry, time.monotonic() + .5)
+            time.sleep(.05)
+    thread = threading.Thread(target=look, daemon=True)
+    thread.start()
+    time.sleep(1)
+    check("an absent light is listened for", bluez.searching and scans)
+    bluez.heard = True
+    begin = time.monotonic()
+    link = bluetooth.Link(addresses[0], "fff3", notes=False)
+    check("but not during the Connect of another", overlaps and not any(overlaps), overlaps)
+    data = elk.message(("ELK-BLEDOM", None), (1, 2, 3))
+    for _ in range(10):  # it gets its first pictures
+        link.send(data, sure=False)
+        time.sleep(.05)
+    moving[0], during = True, 0
+    begin, count = time.monotonic(), len(scans)
+    while time.monotonic() < begin + 8:
+        link.send(data, sure=False)
+        during += bluez.searching
+        time.sleep(.05)
+    check("nor while another gets its pictures", not during and len(scans) == count, (during, scans))
+    check("and the user reads how to have it looked for", "Search" in light.state, light.state)
+
+    def stream():
+        while moving[0]:
+            link.send(data, sure=False)
+            time.sleep(.05)
+    streaming = threading.Thread(target=stream, daemon=True)
+    streaming.start()
+    bluez.devices.append([addresses[1], "ELK-BLEDOM", None, absent])  # switched on again
+    count = len(scans)
+    check("the user's search listens all the same", len(elk.nearby(2)) == 2 and len(scans) == count + 1, scans)
+    end = time.monotonic() + 6
+    while not light.online and time.monotonic() < end:
+        time.sleep(.1)
+    check("after it, the light is lit without another one", light.online and len(scans) == count + 1, (light.state, scans))
+    moving[0] = running[0] = False
+    thread.join()
+    streaming.join()
+    light.release()
+    bluez.devices.pop()
+    time.sleep(2.5)
+    running[0], light = True, make(number)  # the other still has its connection, but its picture stands still
+    thread = threading.Thread(target=look, daemon=True)
+    thread.start()
+    time.sleep(1)
+    check("a picture that stands still doesn't keep it from being looked for", bluez.searching, light.state)
+    for _ in range(10):
+        link.send(data, sure=False)
+        time.sleep(.05)
+    check("which ends when that picture moves", not bluez.searching)
+    running[0] = False
+    thread.join()
+    link.close()
+    check("nothing listens any more", not bluez.searching and not bluetooth._listeners)
+
+
+def part_words():
+    """What manage.py and net.py do with names and with what the user has set."""
+    odd = "a\u202eb\u200ec\u2066d\u061ce\u2028f\x1b[31m\x00g\u200fh\ufeffi"
+    said = net.text(odd)
+    check("a name has no control characters or direction marks", not [c for c in said if not c.isprintable()] and said.replace(" ", "") == "abcdef[31mghi", ascii(said))
+    entry = {"id": "banlanx:1", "family": "banlanx", "address": "AA:BB:CC:12:34:56", "port": 0, "name": "SP548E", "count": 1, "zone": 100, "length": 5000,
+             "facts": [["Name", "SP548E"]]}
+    plain = {"id": "wled:1", "family": "wled", "address": HERE(2), "port": 80, "name": "WLED", "count": 60, "length": 1000, "facts": [["Name", "WLED"]]}
+    old = network.banlanx.lights, network.wled.lights
+    network.banlanx.lights = lambda *_: [json.loads(json.dumps(entry))]
+    network.wled.lights = lambda *_: [json.loads(json.dumps(plain))]
+    try:
+        for family, one, address in ("banlanx", entry, "banlanx:1"), ("wled", plain, HERE(2)):
+            manage.add(family, address)
+            manage.rename(one["id"], "Mine")
+            manage.adjust(one["id"], length=2345)
+            if family == "banlanx":
+                manage.play(one["id"], 9)
+            before = manage._entry(one["id"])
+            manage.add(family, address)
+            after = manage._entry(one["id"])
+            check(f"{family} added again keeps its name, length and effect", after == before and after["length"] == 2345, (before, after))
+        plain["facts"].append(["Length", "0.60 m", "the light"])  # one that tells its length
+        plain["length"] = 600
+        manage.add("wled", HERE(2))
+        check("unless it tells its length itself", manage._entry("wled:1")["length"] == 600, manage._entry("wled:1"))
+    finally:
+        network.banlanx.lights, network.wled.lights = old
+    hue, pair, listed = network.hue, network.hue.pair, network.hue.lights
+    hue.pair = lambda address, port, token: ("hue:1", {"key": "k", "pin": "p"})
+    hue.lights = lambda address, port, door, key: []
+    try:
+        manage.add("hue", HERE(3))
+        store.put({"id": "hue:a", "family": "hue", "address": HERE(3), "port": 443, "name": "Lamp", "count": 1, "length": 60, "door": "hue:1", "ref": "x", "mode": "color"})
+        manage.add("hue", HERE(4))
+        check("a bridge added at a new address takes its lights along", manage._entry("hue:a")["address"] == HERE(4), manage._entry("hue:a"))
+    finally:
+        hue.pair, hue.lights = pair, listed
+
+
+PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk, "radio": part_radio,
+         "words": part_words}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)
-    light_module.LOOK, light_module.PATIENCE = 2, (1, 2)  # so that a lamp is missed within seconds
+    light_module.LOOK, light_module.NetworkLight.settle, light_module.PATIENCE = 2, 2, (1, 2)  # so that a lamp is missed within seconds
     fake.selfcheck()
     for name in sys.argv[1:] or PARTS:
         print(name)
