@@ -31,6 +31,8 @@ typed     (a value is typed, and then the mouse clicks elsewhere without Return)
   profile   a new name for the profile, then a click on another one: the first has the new name, the second keeps its own
   number    a place for the keyboard, then a click on the mousepad in the picture: the keyboard is there, the mousepad stays
   unit      150 cm as the width of the desk, then a click on "mm": 1500 mm
+  back      Escape in a number that is being typed: the old one stays, and so does the choice on the desk
+  color     00FF00 typed as a color, then a click elsewhere: the effect has it. FF0000 typed, then Escape: it still has 00FF00
 grips     (one Undo takes back one thing the user did)
   picked    the first color of an effect picked, then its second one: Undo brings back only the second
   visits    a slider of the settings moved, the page left and opened again, the slider moved again: Undo brings back the first value
@@ -47,14 +49,23 @@ keyboard  (without a mouse: Space opens a list, then up to 3 times Down or Tab)
   profiles  the keyboard is in the list of profiles
   choice    in the list of profiles for a device on the Desk page
   color     in the picker of a color
+            in each of them what has the keyboard has a frame in the color of the lamp, ffdf9e, on its left edge
+  remove    Tab goes from an effect of a device to the button that removes it, and Space takes the effect off the keyboard. It stays on
+            the mousepad, so it stays in the profile
 halfway   (a device is dragged on the desk, and Escape pressed)
   back      it is where it was, as with a thing in the room
+strip     (the same with a strip: Escape while the mouse holds it, the mouse goes on by 30 pixels and lets go)
+  start     its start, dragged along the edge on the Desk page: the strip is as it was, and the step before stays
+  row       a row of its way, dragged up in the list: the same
+  corner    a corner of its own, with the strip off the edge: the same
+  page      its end, on the page of the strip: the same, and the page stays open; the next Escape closes it
 setup     (setup beside the window, replaced by one that installs nothing)
   failed    its message looks like a failure, whatever the message before was
   worked    its message does not
 """
 import faulthandler
 import json
+import math
 import os
 import signal
 import subprocess
@@ -65,7 +76,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "setup"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -312,6 +323,24 @@ def typed():
     w.click("Snap")
     wide = saved()["desk"]["arrangements"]["My desk"]["width"]
     check("unit", wide == 1500, f"{wide} mm, {w.bridge.message!r}")
+    w.click("In the list: BlackWidow V4", seconds=.4)
+    begin(w, "To the right in mm", "777")
+    w.key("Escape")
+    w.key("Tab")
+    w.spin(.3)
+    places, chosen = {e["id"]: e["x"] for e in saved()["desk"]["arrangements"]["My desk"]["devices"]}, part(w, "K").property("ids")
+    check("back", places == {KEYBOARD: 50} and chosen == [KEYBOARD], f"{places}, chosen {chosen}")
+    choose("Ember")
+    w.click("Gear", seconds=.5)
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    colors = []
+    for text, leave in (("00FF00", lambda: w.click("Color 1")), ("FF0000", lambda: w.key("Escape"))):
+        w.click("Color 1", seconds=.4)
+        begin(w, "Color as a number", text)
+        leave()
+        w.spin(.4)
+        colors.append(layers()[0]["colors"][0])
+    check("color", colors == [0x00FF00, 0x00FF00], f"{colors}")
     w.quiet()
 
 
@@ -419,10 +448,17 @@ def keyboard():
         for key in ("", "Down", "Tab", "Tab", "Tab"):
             if key:
                 w.key(key)
+            if key == "Down":
+                w.spin(.3)
+                item = w.view.activeFocusItem()
+                left = item.mapToScene(w.core.QPointF(0, item.height() / 2))
+                edge = w.view.grabWindow().pixelColor(round(left.x()), round(left.y())).getRgb()[:3]
+                w.shot("keyboard-" + opener.split()[0].lower() + ("-choice" if "choice" in opener else ""))
             seen += [text for text, _, _, face in w.controls() if face.state().focused and text]
         w.key("Escape")
         w.spin(.2)
-        return found and bool(set(seen) & wanted), seen
+        lamp = max(abs(a - b) for a, b in zip(edge, (0xff, 0xdf, 0x9e))) < 40
+        return found and lamp and bool(set(seen) & wanted), f"{seen}, a frame of {edge}"
     good, seen = goes("Profile Ice Blue", names)
     check("profiles", good, f"{seen}")
     w.click("Desk", seconds=.6)
@@ -433,6 +469,14 @@ def keyboard():
     w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
     good, seen = goes("Color 1", {"Color as a number"})
     check("color", good, f"{seen}")
+    there = w.reach("One color, All lights + 1 more")
+    w.key("Tab")
+    held = [text for text, _, _, face in w.controls() if face.state().focused and text]
+    w.shot("keyboard-remove")
+    w.key("Space")
+    w.spin(.4)
+    left = [len(w.bridge._layers(id)) for id in (KEYBOARD, PAD)]
+    check("remove", there and held == ["Remove One color"] and left == [0, 1] and len(layers()) == 1, f"on {held}, then {left} effects on the keyboard and the mousepad")
     w.quiet()
 
 
@@ -454,6 +498,51 @@ def halfway():
     w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, points[-1])
     w.spin(.3)
     check("back", there != before and place() == before, f"at {before}, dragged to {there}, after Escape {place()}, {w.bridge.undoText!r}")
+    w.quiet()
+
+
+def strip():
+    w, entry, pixel, shown, _, _, _ = wc.strip_window()
+    table = part(w, "K")
+    wc.lay_strip(w, 900)
+
+    def dropped(a, b):
+        """The strip while it is held and after Escape, and whether the step to undo is the one before."""
+        was, text = entry(), w.bridge.undoText
+        points = [w.core.QPoint(round(a[0] + (b[0] - a[0]) * i / 12), round(a[1] + (b[1] - a[1]) * i / 12)) for i in range(13)]
+        w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, points[0])
+        for point in points:
+            w.test.mouseMove(w.view, point)
+            w.spin(.04)
+        w.spin(.2)
+        held = entry()
+        w.key("Escape")
+        w.spin(.2)
+        for by in (15, 30):
+            w.test.mouseMove(w.view, points[-1] + w.core.QPoint(by, 0))
+            w.spin(.1)
+        w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, points[-1] + w.core.QPoint(30, 0))
+        w.spin(.3)
+        return held != was and entry() == was and w.bridge.undoText == text, f"moved {held != was}, back {entry() == was}, {text!r} and {w.bridge.undoText!r}"
+
+    check("start", *dropped(shown("Start of the strip"), pixel(-200, 415)))
+    assert w.reach("Start") and w.reach("End")  # the page scrolls to the list
+    rows = [w.rect(f"{name} corner") for name in ("Back right", "Front left")]
+    check("row", *dropped((rows[0].x() + 90, rows[0].center().y()), (rows[0].x() + 90, rows[1].y() + 8)))
+    x, y = pixel(-565, -100)
+    w.drag([(x + 10 * i, y) for i in range(11)])
+    thing = next(t for t in table.property("things") if "banlanx" in t["id"])
+    angle, (u, v) = math.radians(thing["angle"]), thing["line"][1]
+    corner = pixel(thing["x"] + u * math.cos(angle) - v * math.sin(angle), thing["y"] + u * math.sin(angle) + v * math.cos(angle))
+    w.shot("strip-corner")
+    check("corner", *dropped(corner, (corner[0] + 60, corner[1] + 40)))
+    w.click(f"Undo: {w.bridge.undoText}")
+    w.click("Gear", seconds=.6)
+    w.click("Open SP548E", seconds=.8)
+    good, said = dropped(shown("End of the strip"), pixel(-300, 415))
+    stays = bool(w.bridge.device)
+    w.key("Escape")
+    check("page", good and stays and not w.bridge.device, f"{said}, the page stays open {stays}, then {bool(w.bridge.device)}")
     w.quiet()
 
 

@@ -4,6 +4,7 @@ It reads looks.json through core/store.py and the live colors through core/ipc.p
 presses. Everything that lights a device happens in the service.
 """
 import copy
+import json
 import logging
 import sys
 import threading
@@ -87,7 +88,7 @@ class Bridge(QObject):
         self.standing, self.where, self.inside, self.lifted = None, {}, {}, {}  # see regions_lights()
         self.staged, self.stage = None, None  # see _stage()
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
-        self.opened, self.note, self.working, self.closing = None, "", None, False
+        self.opened, self.paged, self.note, self.working, self.closing = None, "", "", None, False
         self.colors, self.fresh = np.zeros((ROWS, 1, 3), np.float32), set()  # and its rows that may have changed since they were drawn
         self.rows, self.previews, self.seen = {}, {}, {}  # {what: (row, times in view)}, {what: (source, Preview)}, {what: when it was last drawn}
         self.start = time.monotonic()
@@ -483,11 +484,11 @@ class Bridge(QObject):
 
         def work():
             try:
-                _, message = setup.run([job])
+                worked, message = setup.run([job])
             except Exception as error:
                 logging.warning("Setup: %r", error)
-                message = "Setup stopped unexpectedly. See status.log."
-            self.working, self.note = None, message
+                worked, message = False, "Setup stopped unexpectedly. See status.log."
+            self.working, self.note, self.trouble = None, message, not worked
             self.gear.emit(), self.said.emit()
         self.working = threading.Thread(target=work, daemon=True)
         self.working.start()
@@ -495,13 +496,14 @@ class Bridge(QObject):
 
     # The profile, and what is always in reach
 
-    def _shown(self):
-        """{device id: (look, mode, brightness)}, with the rule for the app in front."""
-        return looks.shown(self.store.data, list(self.devices), (self.frame or {}).get("rule", ""), self._main())
+    def _shown(self, on=False):
+        """{device id: (look, mode, brightness)}, with the rule for the app in front. `on`: as if the lights were on."""
+        data = self.store.data
+        return looks.shown({**data, "showing": {**data["showing"], "off": False}} if on else data, list(self.devices), (self.frame or {}).get("rule", ""), self._main())
 
     def _look(self):
         """The look that the page now open is about."""
-        shown = self._shown().get(self.device, (None,))[0] if self.device else None
+        shown = self._shown(on=True).get(self.device, (None,))[0] if self.device else None
         return shown or looks.find(self.store.data, self.store.data["showing"]["look"])
 
     @Property("QVariantList", notify=changed)
@@ -596,18 +598,30 @@ class Bridge(QObject):
         return result
 
     def _apply(self):
+        if self.device:
+            self._keep()
         self.changed.emit()
         self.gear.emit()
 
     @Slot()
     def undo(self):
+        self.say("")
         text = self._do(self.store.undo)
-        self.say(f"Undone: {text}" if text else "", trouble=False)
+        if text:  # else _do() has said why, or there was nothing
+            self.say(f"Undone: {text}", trouble=False)
+
+    def let_go(self, drag):
+        """Take back what this drag has changed. It may have changed nothing, and then the last step is another one."""
+        done = self.store.steps.get("done")
+        if done and json.loads(done[-1]).get("drag") == f"{drag} {self.store.began}":
+            self.undo()
 
     @Slot()
     def redo(self):
+        self.say("")
         text = self._do(self.store.redo)
-        self.say(f"Done again: {text}" if text else "", trouble=False)
+        if text:
+            self.say(f"Done again: {text}", trouble=False)
 
     @Slot(str)
     def show(self, name):
@@ -668,6 +682,18 @@ class Bridge(QObject):
         if id:
             self.selected = frozenset(range(len(self.devices[id].leds)))
             self.opened = copy.deepcopy(self._look())
+            self.paged = self.opened["name"]
+        self._settle()
+
+    def _keep(self):
+        """The page of a device stays open when another profile is chosen elsewhere, or when Undo takes its layer away."""
+        look, layers = self._look(), self._layers(self.device)
+        if look["name"] != self.paged:
+            self.paged, self.opened = look["name"], copy.deepcopy(look)
+        elif self.layer in [layer["id"] for layer in layers]:
+            return
+        if self.role not in [layer["role"] for layer in layers]:
+            self.role = self._open_role
         self._settle()
 
     def _settle(self):
@@ -679,8 +705,8 @@ class Bridge(QObject):
         self.changed.emit()
 
     def _layers(self, id):
-        """The layers that reach a device, top first."""
-        shown, device = self._shown().get(id, (None,))[0], self.devices.get(id)
+        """The layers that reach a device, top first. The same while the lights are off."""
+        shown, device = self._shown(on=True).get(id, (None,))[0], self.devices.get(id)
         if not shown or not device:
             return []
         result, names = [], self.labels(shown)

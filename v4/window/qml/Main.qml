@@ -17,10 +17,15 @@ Rectangle {
     Component { id: room; Loader { source: "RoomPage.qml" } }   // by name, as Qt Quick 3D may not be there
     Component { id: device; DevicePage {} }
     TopBar { id: bar; width: parent.width }
+    MouseArea {   // A click elsewhere finishes what is being typed, before it does anything else: it may choose another device or profile
+        readonly property var typing: window.Window.activeFocusItem && window.Window.activeFocusItem.echoMode !== undefined ? window.Window.activeFocusItem : null
+        z: 100; anchors.fill: parent; enabled: typing !== null
+        onPressed: e => { const at = mapToItem(typing, e.x, e.y); if (!typing.contains(at)) typing.focus = false; e.accepted = false }
+    }
     Facts { id: facts }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: D.undo() }
     Shortcut { sequences: [StandardKey.Redo]; onActivated: D.redo() }
     Shortcut { sequence: "Ctrl+Up"; onActivated: D.setBrightness(Math.min(100, D.brightness + 10), "keys") }
     Shortcut { sequence: "Ctrl+Down"; onActivated: D.setBrightness(Math.max(0, D.brightness - 10), "keys") }
-    Shortcut { sequence: "Escape"; onActivated: if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && (window.place === "profiles" || window.place === "settings" || window.place === "adding")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
+    Shortcut { sequence: "Escape"; onActivated: if (K.cancel()); else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && (window.place === "profiles" || window.place === "settings" || window.place === "adding")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
 }

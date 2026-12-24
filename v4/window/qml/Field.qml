@@ -22,6 +22,7 @@ Item {
         function step(by) { const n = parseFloat(text.replace(",", ".")); if (!isNaN(n)) { root.entered("" + Math.round((n + by) * 100) / 100); text = Qt.binding(() => root.value) } }
         onActiveFocusChanged: if (activeFocus) selectAll(); else done()
         onAccepted: { done(); selectAll() }
+        Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape && text !== root.value   // else the page takes it
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Escape && text !== root.value) { text = Qt.binding(() => root.value); e.accepted = true }
             else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { step((e.key === Qt.Key_Up ? 1 : -1) * (e.modifiers & Qt.ShiftModifier ? 10 : 1)); e.accepted = true }

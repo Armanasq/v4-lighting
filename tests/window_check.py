@@ -308,7 +308,7 @@ sizes
 In all sections: Qt and QML report no problem.
 """
 import copy
-import faulthandler, itertools, json, os, re, shutil, signal, subprocess, sys, time
+import faulthandler, itertools, json, os, re, resource, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
@@ -3477,7 +3477,8 @@ def calibration_sizes():
 
 def profiles():
     """The Profiles page. Known answers: Ice Blue has the hue 220.2 of "looks" in small too; a ready-made profile is taken once and not twice;
-    what was saved to a file, deleted and loaded has the same effects as before; the pictures take at most 8 ms of a tick, and one
+    what was saved to a file, deleted and loaded has the same effects as before; saving over it with no room left (100 bytes) says so and
+    leaves the old file to the byte and nothing beside it; the pictures take at most 8 ms of a tick, and one
     more that had begun, so the median is at most 12 ms with the ten water and nature ones in view."""
     import statistics
     lights = Bytes()
@@ -3533,6 +3534,16 @@ def profiles():
           f"a favorite is first {star}, then place {order.index('Evening') + 1} of {len(order)}, tempo {look['tempo']}")
     path = smoke.TMP / "evening.json"
     P.save(w.core.QUrl.fromLocalFile(str(path)))
+    good = path.read_bytes()
+    limit = resource.getrlimit(resource.RLIMIT_FSIZE)
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (100, limit[1]))
+    try:
+        P.save(w.core.QUrl.fromLocalFile(str(path)))
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limit)
+    check("full", path.read_bytes() == good and "Could not save" in w.bridge.message and [f.name for f in path.parent.glob("evening.json*")] == ["evening.json"],
+          f"{len(good)} bytes stay {len(path.read_bytes())}, {w.bridge.message!r}")
     w.click("Delete it")
     gone = "Evening" not in names()
     P.load(w.core.QUrl.fromLocalFile(str(path)))

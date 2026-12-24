@@ -5,7 +5,6 @@ of sight for the mouse, and what they meet is worked out here. Changes are edits
 Until the first one, the room is one of usual size with the desk in it, and nothing of it is saved.
 """
 import copy
-import json
 import math
 import time
 from base64 import b64decode
@@ -425,10 +424,9 @@ class Room(QObject):
     def cancel(self):
         """Leave everything as it was before the drag. Returns whether there was one."""
         held, self.held, self.wish, self.lines = self.held, None, None, []
-        done = self.bridge.store.steps.get("done")
         self.guided.emit()
-        if held and done and json.loads(done[-1]).get("drag") == held["drag"]:  # or the drag changed nothing, and the last step is another one
-            self.bridge.undo()
+        if held:
+            self.bridge.let_go(held["drag"])
         return bool(held)
 
     def _say(self, text):

@@ -48,6 +48,7 @@ class Desk(QObject):
     def __init__(self, bridge):
         super().__init__()
         self.bridge, self.chosen = bridge, []  # ids; the last one is the one whose numbers are shown
+        self.held = False  # whether the mouse has hold of something
         self.start, self.wish, self.lines = {}, None, []  # of a drag: where all began, where it is now, what it snaps to
         self.grip, self.gripped = time.time_ns(), (None, 0.)  # changes with the same grip are one step to undo, so no earlier window may have had it
         self.known, self.now, self.all, self.told = {}, {}, [], {}
@@ -309,7 +310,7 @@ class Desk(QObject):
 
     @Slot()
     def grab(self):
-        self.start, self.grip = self._spots(), self.grip + 1
+        self.start, self.grip, self.held = self._spots(), self.grip + 1, True
 
     @Slot(float, float, float)
     def drag(self, dx, dy, distance):
@@ -319,6 +320,8 @@ class Desk(QObject):
     @Slot(float, float)
     def aim(self, x, y):
         """Turn the last chosen one so that its upper side points here."""
+        if not self.held:
+            return
         x0, y0, _ = self.start[self.chosen[-1]]
         angle = math.degrees(math.atan2(x - x0, y0 - y))
         right = round(angle / 90) * 90
@@ -352,8 +355,18 @@ class Desk(QObject):
     @Slot()
     def drop(self):
         self._carry()
-        self.wish, self.lines = None, []
+        self.wish, self.lines, self.held = None, [], False
         self.guided.emit()
+
+    @Slot(result=bool)
+    def cancel(self):
+        """Leave everything as it was before the drag. Returns whether there was one. The mouse may still move: that does nothing any more."""
+        held, self.wish, self.lines, self.held = self.held, None, [], False
+        if held:
+            self.start, self.moved = {}, True
+            self.guided.emit()
+            self.bridge.let_go(f"desk{self.grip}")
+        return held
 
     def _again(self, what):
         """The grip for keys: presses in quick succession are one step."""
@@ -488,7 +501,7 @@ class Desk(QObject):
 
     @Slot(str)
     def grabTip(self, key):
-        self.grip += 1
+        self.grip, self.held = self.grip + 1, True
         self.start = {self.chosen[-1]: key}
 
     @Slot(float, float)
@@ -554,7 +567,7 @@ class Desk(QObject):
 
     @Slot(int)
     def grabRow(self, row):
-        self.grip += 1
+        self.grip, self.held = self.grip + 1, True
         self.start, self.moved = {self.chosen[-1]: (row, copy.deepcopy(next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])))}, True
 
     @Slot(int)
@@ -591,6 +604,7 @@ class Desk(QObject):
             return row
         self.grabRow(row)
         self._row(to)
+        self.held = False
         self._explain()
         now = [at["name"] for at in self.one["way"]]
         return 0 if row == 0 else len(now) + 1 if name is None else to if not name else now.index(name) + 1 if name in now else 0
@@ -622,7 +636,7 @@ class Desk(QObject):
     def grabCorner(self, number):
         """Hold a corner, counted from 0."""
         e = next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])
-        self.grip += 1
+        self.grip, self.held = self.grip + 1, True
         self.start = {e["id"]: (number + 1, copy.deepcopy(e))}
 
     @Slot(float, float, float)

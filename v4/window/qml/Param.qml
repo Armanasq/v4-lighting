@@ -41,7 +41,9 @@ Item {
             width: 64; height: 64; from: 0; to: 355; stepSize: 5; wrap: true; startAngle: 90; endAngle: 445; value: root.info.value
             Accessible.name: root.info.label
             property int grip: 0
-            onPressedChanged: if (pressed) grip++
+            Component.onCompleted: grip = T.grip()
+            onPressedChanged: if (pressed) grip = T.grip()
+            onActiveFocusChanged: if (activeFocus) grip = T.grip()
             onMoved: D.setParameter(root.info.name, value % 360, "turn" + grip)
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             handle: Item {}

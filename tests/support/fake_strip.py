@@ -36,7 +36,7 @@ class Link:
 
 
 bluetooth.Link = Link
-bluetooth.seen = lambda *_: [{"address": "AA:BB:CC:12:34:56", "name": "SP548E", "maker": 20563, "data": bytes((0x63, 0x10))}]
+bluetooth.seen = lambda *_, **_how: [{"address": "AA:BB:CC:12:34:56", "name": "SP548E", "maker": 20563, "data": bytes((0x63, 0x10))}]
 if __name__ == "__main__":
     if secrets.folder().is_relative_to(Path.home()):  # it once added this strip to the real ones of the user
         sys.exit("fake_strip.py needs XDG_CONFIG_HOME in a folder of the test")
