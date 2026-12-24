@@ -6,6 +6,7 @@
 #
 # Everything is inside functions and main is called on the last line, so the shell has read the
 # whole file before it does anything. Updating the app meanwhile can't change what root runs.
+# Only the job "mouse" takes more: it compiles native/mouse_light.c and installs the result for root.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 DEBIAN_FRONTEND=noninteractive
@@ -16,6 +17,9 @@ export PATH DEBIAN_FRONTEND NEEDRESTART_MODE ZYPP_LOCK_TIMEOUT LC_ALL
 unset LANGUAGE
 umask 022
 RULES=/etc/udev/rules.d/70-v4-lighting.rules
+MOUSE=/usr/local/libexec/v4-lighting/mouse-light             # setup.py reads it too
+MOUSE_RULE=/usr/share/polkit-1/actions/v4lighting.mouse.policy
+MOUSE_COUNT=/var/lib/v4-lighting
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
 OPENRGB_DEVICES=$(dirname "$0")/openrgb-devices.txt
 # The one list of what may be opened: vendor, product, interface, name in the app. setup.py reads it too.
@@ -58,6 +62,7 @@ packages() {  # job -> package names here
         "pacman compiler") echo gcc ;;
         "dnf compiler"|"zypper compiler") echo gcc glibc-devel ;;
         *" compiler") echo gcc libc6-dev ;;
+        *" mouse") command -v cc >/dev/null || packages compiler ;;
         "pacman sound") echo libpulse ;;
         *" sound") echo pulseaudio-utils ;;
         "pacman numpy") echo python-numpy ;;
@@ -86,7 +91,9 @@ check() {
     names=
     for job; do
         case $job in
-            access|remove-access) ;;
+            access|remove-access|remove-mouse) ;;
+            mouse) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which the light of the mouse needs. Install it (polkit) and try again"
+                names="$names $(echo $(packages mouse))" ;;
             openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
             compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
@@ -148,6 +155,45 @@ LABEL="v4_end"
 RULES
     mv -f "$RULES.new" "$RULES"
     reload_rules installed
+}
+
+# The light of the MSI M99 Pro mouse, 04d9:a31c. Linux gives its light controls no device file, and a rule for the whole mouse
+# would let every program of the user send it any command. So root gets a small program that can only read its light and set
+# one color and one effect, with a limit (native/mouse_light.c), and polkit lets the person at this computer start just that.
+allow_mouse() {
+    source=$1/../native
+    mkdir -p "${MOUSE%/*}" "${MOUSE_RULE%/*}" "$MOUSE_COUNT"
+    trap 'rm -f "$MOUSE.new" "$MOUSE_RULE.new"' EXIT
+    cc -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now \
+        -o "$MOUSE.new" "$source/mouse_light.c" || fail 1 "the program for the mouse could not be built"
+    chmod 755 "$MOUSE.new"
+    cat > "$MOUSE_RULE.new" <<POLICY
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Installed by V4 Lighting. It goes away with the uninstall option of v4lighting.py -->
+<policyconfig>
+  <action id="v4lighting.mouse">
+    <description>Set the light of the MSI M99 Pro mouse</description>
+    <message>V4 Lighting wants to set the light of the mouse</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">$MOUSE</annotate>
+  </action>
+</policyconfig>
+POLICY
+    mv -f "$MOUSE.new" "$MOUSE"  # the rule comes last: it never allows a program that isn't there
+    mv -f "$MOUSE_RULE.new" "$MOUSE_RULE"
+    cat "$source/holtek_mouse.h" "$source/mouse_light.c" | sha256sum > "$MOUSE.source"  # setup.py sees from it whether this is the newest
+}
+
+# The folder with the count stays: it says how often the mouse was written, and which lighting it had at first.
+remove_mouse() {
+    rm -f "$MOUSE_RULE" "$MOUSE" "$MOUSE.source"
+    rmdir "${MOUSE%/*}" 2>/dev/null || true
 }
 
 # The devices that OpenRGB lights. Its own rules open all of a device, also what is typed on it, and the memory bus. These
@@ -231,11 +277,16 @@ main() {
     check "$@"
     [ -z "$only_check" ] || { echo "$names"; exit 0; }
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
+    here=$(cd "$(dirname "$0")" && pwd)
     cd /
     exec </dev/null  # nothing may stop and wait for an answer
     for job; do
         case $job in
             access) allow_access ;;
+            mouse)
+                names=$(packages mouse); [ -z "$names" ] || install $names
+                allow_mouse "$here" ;;
+            remove-mouse) remove_mouse ;;
             openrgb-access) allow_openrgb_access ;;
             remove-access) rm -f "$RULES" "$OPENRGB_RULES"; reload_rules removed ;;
             qt)

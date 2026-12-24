@@ -21,15 +21,20 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
+USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
 # (vendor, product, interface): name. From the list in the root script, so the rule and the app can't differ.
 LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in
           re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)}
+MOUSE = Path(re.search(r"^MOUSE=(\S+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)[1])  # what the job "mouse" installs
+MOUSE_ID = "04d9:a31c"
 
 # job: (button, what will happen)
 JOBS = {
     "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows, and of "
                                "those that follow the open LampArray standard. "
                                "It does not give access to what you type."),
+    "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
+                              "effect. No other command and no other program gets access to the mouse."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
@@ -99,6 +104,18 @@ def light_nodes():
     return found
 
 
+def mice():
+    """[(folder in /sys, its number since it was plugged in)] of every MSI M99 Pro."""
+    found = []
+    for folder in USB.glob("*"):
+        try:
+            if ":".join((folder / file).read_text().strip() for file in ("idVendor", "idProduct")) == MOUSE_ID:
+                found.append((folder, (folder / "devnum").read_text().strip()))
+        except OSError:
+            pass  # an interface, or just unplugged
+    return found
+
+
 def lamp_arrays():
     """Lights of any maker that follow the HID LampArray standard: [(vendor:product, name, /dev node), ...].
 
@@ -154,6 +171,12 @@ def done(job):
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
         nodes = [*light_nodes().values(), *(node for *_, node in lamp_arrays())]
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else RULES.exists()
+    if job == "mouse":
+        try:
+            source = b"".join((PACKAGE / "native" / name).read_bytes() for name in ("holtek_mouse.h", "mouse_light.c"))
+            return not mice() or Path(f"{MOUSE}.source").read_text().split()[0] == hashlib.sha256(source).hexdigest()
+        except (OSError, IndexError):
+            return False
     if job == "compiler":
         try:
             return bool(build_driver())
@@ -334,7 +357,8 @@ def uninstall():
     qt.remove()
     openrgb.remove()
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
-    return as_root(["remove-access"]) if RULES.exists() or openrgb.RULES[0].exists() else (True, "Done")
+    jobs = [job for job, there in (("remove-access", RULES.exists() or openrgb.RULES[0].exists()), ("remove-mouse", MOUSE.exists())) if there]
+    return as_root(jobs) if jobs else (True, "Done")
 
 
 def notify(message):
