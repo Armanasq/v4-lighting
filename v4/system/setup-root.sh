@@ -43,6 +43,8 @@ LIGHTS='
 046d 0afe 03 logitech-0afe    Logitech G733
 046d 0b1f 03 logitech-0b1f    Logitech G733
 046d c088 02 logitech-c088    Logitech G Pro Wireless (on its cable)
+046d c539 02 logitech-c539    Mouse on a Logitech Lightspeed receiver
+046d c53a 02 logitech-c53a    Logitech Powerplay
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }

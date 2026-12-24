@@ -72,6 +72,22 @@
    "family": "logitech-zones",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "046d:c539",
+   "name": "Mouse on a Logitech Lightspeed receiver",
+   "kind": "mouse",
+   "family": "logitech-receiver",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c53a",
+   "name": "Logitech Powerplay",
+   "kind": "mousepad",
+   "family": "logitech-receiver",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }
