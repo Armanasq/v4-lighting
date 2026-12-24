@@ -1,0 +1,21 @@
+{
+ "name": "ASUS ROG and TUF keyboards",
+ "driver": "backends.hid",
+ "native": "asus_keyboard",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 25,
+ "danger": "",
+ "license": "adapted from OpenRGB (GPL-2.0-or-later); facts from g-helper (GPL-3.0)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraKeyboardController/AsusAuraKeyboardController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraKeyboardController/AsusAuraKeyboardLayouts.h",
+  "https://github.com/seerge/g-helper/blob/ddece35f5cb3b19b46ad88db1e06d3db036f511f/app/Peripherals/Keyboard/AsusKeyboard.cs",
+  "https://github.com/seerge/g-helper/blob/ddece35f5cb3b19b46ad88db1e06d3db036f511f/app/Peripherals/Keyboard/AuraKeyboardLayouts.cs"
+ ],
+ "note": "When it is switched off here, soft white stays until the keyboard is unplugged."
+}
