@@ -83,11 +83,12 @@ def test_sound(now):
 
 
 class Preview:
-    """Layers playing in small on the user's devices, typed on and fed with sound where they react to that."""
-    def __init__(self, data, layers, devices, places, found=None):
+    """Layers playing in small on the user's devices, typed on and fed with sound where they react to that. `stage`: what else
+    native.Engine should know of the desk."""
+    def __init__(self, data, layers, devices, places, found=None, stage=None):
         self.devices, self.cells, self.typed = devices, [frame_cells(d) for d in devices], None
         self.look = looks.drawable(data, {"tempo": 1., "layers": [{**layer, "when": ""} for layer in layers]}, found=found)
-        self.engine = native.Engine(devices, places, layers=max(1, len(layers)))
+        self.engine = native.Engine(devices, places, layers=max(1, len(layers)), **stage or {})
         known = native.patterns()
         self.reacts = {known[layer["pattern"]].reacts for layer in layers if layer["pattern"] in known}
 
