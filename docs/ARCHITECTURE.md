@@ -21,6 +21,7 @@ v4/
 tests/
   smoke_test.py      the whole app against simulated devices
   structure_check.py the rules below
+  capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
   hardware/          checks on the real devices, run by hand
   support/           simulated devices
