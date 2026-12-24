@@ -1,7 +1,11 @@
 """Every USB light that has a small driver of its own on native/hid_light.h. Which product has which driver is said in the
 product list (devices/products): its family names the file in native/, and here nothing depends on a product.
 
-    "lights": {"hid": {"on": ["048d:6006"]}}    products that the user wants to try
+    "lights": {"hid": {"on": ["048d:6006"],                      products that the user wants to try
+                       "chains": {"0b05:19af": [60, 0, 36]}}}    how many lights hang on each header of a controller
+
+A header can't be asked how many lights hang on it. Its driver always lights the longest chain it may have ("chain" in the
+family). Without "chains" a header is one light, so all that hangs on it has one color.
 
 A product that nobody has tried on a real device yet ("proof": "written") stays dark until the user asks for it. The
 C driver checks the device again by itself, and every byte that it sends.
@@ -34,15 +38,21 @@ def load(name):
 
 
 class HidLight(Light):
-    def __init__(self, id, product, node, release):
+    def __init__(self, id, product, node, release, chains=()):
         family = families()[product["family"]]
         self.driver, error = load(family["native"]), ctypes.c_int()
         self.handle = self.driver.hl_open(str(node).encode(), int(release or "0", 16), ctypes.byref(error))
         if not self.handle:
             raise OSError(-error.value, os.strerror(-error.value))
+        self.lengths, self.chain = (), family.get("chain")
         count = self.driver.hl_lights(self.handle)
+        if self.chain:
+            headers, self.first = divmod(count, self.chain)  # the lights that it knows itself come first
+            chains = [*(chains if isinstance(chains, list) else ()), *[None] * headers][:headers]
+            self.lengths = [min(max(n, 0), self.chain) if type(n) is int else None for n in chains]
+            count = self.first + sum(1 if n is None else n for n in self.lengths)
         rows, columns = product.get("shape") or family.get("shape") or (1, count)
-        if rows * columns != count:
+        if rows * columns != count or not count:
             self.close()
             raise OSError(None, f"it has {count} lights and not {rows} x {columns}")
         self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
@@ -53,6 +63,13 @@ class HidLight(Light):
         return {"firmware": f"{version >> 8}.{version & 255}"} if version > 0 else {}
 
     def draw(self, frame):
+        if self.lengths:
+            at, parts = self.first * 3, [frame[:self.first * 3]]
+            for n in self.lengths:
+                own = 3 if n is None else n * 3
+                parts.append(frame[at:at + own] * self.chain if n is None else frame[at:at + own].ljust(self.chain * 3, b"\0"))
+                at += own
+            frame = b"".join(parts)
         error = self.driver.hl_frame(self.handle, frame, len(frame))
         if error:
             raise OSError(-error, os.strerror(-error))
@@ -88,7 +105,7 @@ def find(known, options):
             problem = NotReady("V4 Lighting needs permission to control the lights", "access")
         else:
             try:
-                lights.append(HidLight(id, product, node, release))
+                lights.append(HidLight(id, product, node, release, (options.get("chains") or {}).get(id)))
             except OSError as error:
                 _later[node] = time.monotonic() + RETRY
                 problem = NotReady(f"The {product['name']} did not answer ({error.strerror})")

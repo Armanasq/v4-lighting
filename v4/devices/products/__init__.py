@@ -22,7 +22,7 @@ CONTROLS = "each light", "zones", "one color", "effects"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "chain": int}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
 PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list}
 

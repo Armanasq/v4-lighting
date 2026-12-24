@@ -34,6 +34,11 @@ LIGHTS='
 048d 6006 01 ite-6006         ITE 8291
 048d 600b 01 ite-600b         ITE 8291
 048d ce00 01 ite-ce00         ITE 8291
+0b05 1872 00 aura-1872        ASUS Aura, addressable headers
+0b05 18a3 00 aura-18a3        ASUS Aura, addressable headers
+0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
+0b05 1939 02 aura-1939        ASUS Aura, mainboards
+0b05 19af 02 aura-19af        ASUS Aura, mainboards
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }

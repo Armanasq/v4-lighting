@@ -193,6 +193,14 @@ ssize_t read(int fd, void *data, size_t size)
     memmove(said[fd]->size, said[fd]->size + 1, sizeof said[fd]->size[0] * (WAITING - 1));
     return (ssize_t)got;
 }
+/* What was not read is lost with the handle, as with a real one: the next device may get the same number. */
+int close(int fd)
+{
+    if (fd >= 0 && fd < FILES && said[fd])
+        said[fd]->count = 0, said[fd]->next_size = 0;
+    return ((int (*)(int))dlsym(RTLD_NEXT, "close"))(fd);
+}
+
 ssize_t __read_chk(int fd, void *data, size_t size, size_t room) { (void)room; return read(fd, data, size); }
 
 int poll(struct pollfd *fds, nfds_t count, int timeout)
