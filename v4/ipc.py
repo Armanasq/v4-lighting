@@ -12,6 +12,7 @@ from .settings import FOLDER
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
 SIZE = 16384
+VERSION = 2  # of the shared frame; raise it when its fields change
 
 
 def single_instance(name):
@@ -60,15 +61,16 @@ class Live:
                 self.memory = mmap.mmap(file.fileno(), SIZE)
 
     def publish(self, frame):
-        data = json.dumps(frame, separators=(",", ":")).encode() + b"\0"
+        data = json.dumps({**frame, "version": VERSION}, separators=(",", ":")).encode() + b"\0"
         self.memory[:len(data)] = data
 
     def read(self):
-        """The latest frame, or None if there is none or it is being written right now."""
+        """The latest frame, or None if there is none, it is being written, or another version wrote it."""
         try:
-            return json.loads(self.memory[:].split(b"\0", 1)[0])
+            frame = json.loads(self.memory[:].split(b"\0", 1)[0])
         except ValueError:
             return None
+        return frame if isinstance(frame, dict) and frame.get("version") == VERSION else None
 
 
 def command(*arguments):
