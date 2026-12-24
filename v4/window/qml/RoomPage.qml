@@ -202,6 +202,28 @@ Item {
             onExited: root.pointed = ""
             onWheel: e => root.zoom(Math.pow(1.0015, e.angleDelta.y))
         }
+        Repeater {   // where the strips on it start and end. Their names point away from each other, so that they don't hide each other or a handle
+            readonly property bool still: hand.what !== "orbit" && hand.what !== "pan"
+            readonly property var tips: still && R.things.length ? R.tips(root.pointed || R.choice) : []
+            id: strips
+            model: strips.tips.length
+            Item {
+                id: tip
+                required property int index
+                property var end: strips.tips[index] || end
+                readonly property color ink: end.first ? T.lampInk : T.lamp
+                readonly property var other: strips.tips[index ^ 1] || end   // they come in pairs, the end and the start
+                readonly property point place: root.seen(Qt.vector3d(end.x, end.y, end.z))
+                readonly property point beyond: { const p = root.seen(Qt.vector3d(other.x, other.y, other.z)); return Qt.point(p.x - place.x, p.y - place.y) }
+                x: place.x - 7; y: place.y - 7; width: 14; height: 14
+                Rectangle { anchors.fill: parent; radius: 7; color: tip.end.first ? T.lamp : "#101217"; border.width: 3; border.color: tip.end.first ? "#101217" : T.lamp }
+                Rectangle {
+                    x: (tip.beyond.x || tip.end.first - .5) > 0 ? 14 - width : 0; y: (tip.beyond.y || tip.end.first - .5) > 0 ? -31 : 19; width: word.implicitWidth + 20; height: 26; radius: 13; color: tip.end.first ? T.lamp : "#f0101217"; border.width: 1; border.color: T.lamp
+                    Txt { id: word; anchors.centerIn: parent; size: 14; strong: true; color: tip.ink; text: (tip.end.first ? "Start" : "End") + (strips.tips.length > 2 ? " of " + tip.end.device : "") }
+                }
+                Accessible.role: Accessible.StaticText; Accessible.name: (end.first ? "Start of " : "End of ") + end.device
+            }
+        }
         Repeater {   // handles of what is chosen
             model: !root.one.id || root.one.fixed || hand.what ? [] : (root.one.wall ? [] : ["turn"]).concat(["wide", "deep", "tall"])
             Item {

@@ -81,11 +81,15 @@ class Room(QObject):
         self.devices = [d for d in self.bridge.live_devices if d.id in self.bridge.devices]
         if self.chosen not in {t["id"] for t in self.now["things"]}:
             self.chosen = ""
-        self.light.arrange({"desk": self.data["desk"], "rooms": {"current": "room", "rooms": {"room": self.now}}}, self.devices)
+        self.light.arrange(self._drawn(), self.devices)
         self._shape()
         at = room.world(self.now)
         self.all = [self._thing(t, at[t["id"]]) for t in self.now["things"]]
         self.changed.emit()
+
+    def _drawn(self):
+        """The saved data with the room as it is drawn, which nobody has saved yet if it is the one to start with."""
+        return {"desk": self.data["desk"], "rooms": {"current": "room", "rooms": {"room": self.now}}}
 
     def _shape(self):
         """Make the shapes anew of what looks different. What only moved keeps its own."""
@@ -141,6 +145,18 @@ class Room(QObject):
     @Slot(str, result=QObject)
     def shape(self, id):
         return self.meshes.get(id)
+
+    @Slot(str, result="QVariantList")
+    def tips(self, id):
+        """Where the strips on this thing start and end."""
+        found = []
+        for spot in room.spots(self._drawn(), self.devices).values() if self.now else ():
+            line = [p for light in spot.points for p in light]
+            if spot.owner == id and spot.device.kind == "strip" and len(line) > 1 and not any(f.id == spot.device.id for f in self.bridge.found):
+                # The first light is in the middle of the first piece, so the strip starts half a step before it.
+                found += [{"first": first, "device": self.bridge.name(spot.device.id), **{k: p + (p - q) / 2 for k, p, q in zip("xyz", *pair)}}
+                          for first, pair in ((False, line[:-3:-1]), (True, line[:2]))]
+        return found
 
     @Property("QVariantMap", notify=changed)
     def space(self):

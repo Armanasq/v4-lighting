@@ -150,7 +150,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "program", "sizes", "room_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "program", "sizes", "room_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -1264,6 +1264,28 @@ def program():
     w.quiet()
 
 
+def eye(w, page):
+    """Where a place of the room is in the window, worked out from the camera's angles."""
+    import math
+    import numpy as np
+    left, top, wide, high = 276, 60, w.view.width() - 276 - 316, w.view.height() - 60
+
+    def camera():
+        yaw, tilt = (math.radians(page.property(name)) for name in ("yaw", "tilt"))
+        right = np.array([math.cos(yaw), -math.sin(yaw), 0])
+        back = np.array([math.sin(yaw) * math.cos(tilt), math.cos(yaw) * math.cos(tilt), math.sin(tilt)])
+        up = np.array([-math.sin(yaw) * math.sin(tilt), -math.cos(yaw) * math.sin(tilt), math.cos(tilt)])
+        middle = page.property("middle")
+        return np.array([middle.x(), middle.y(), middle.z()]) + back * page.property("away"), right, up, back
+
+    def seen(*place):
+        eye, right, up, back = camera()
+        way, k = np.array(place, float) - eye, high / 2 / math.tan(math.radians(20))
+        far = -way @ back
+        return left + wide / 2 + way @ right * k / far, top + high / 2 - way @ up * k / far
+    return seen
+
+
 def room():
     import math
     import numpy as np
@@ -1287,19 +1309,7 @@ def room():
         now = data["rooms"][data["current"]] if data["current"] else None
         return next((t for t in (now or {"things": []})["things"] if t["id"] == id), None) if id else now
 
-    def camera():
-        yaw, tilt = (math.radians(page.property(name)) for name in ("yaw", "tilt"))
-        right = np.array([math.cos(yaw), -math.sin(yaw), 0])
-        back = np.array([math.sin(yaw) * math.cos(tilt), math.cos(yaw) * math.cos(tilt), math.sin(tilt)])
-        up = np.array([-math.sin(yaw) * math.sin(tilt), -math.cos(yaw) * math.sin(tilt), math.cos(tilt)])
-        middle = page.property("middle")
-        return np.array([middle.x(), middle.y(), middle.z()]) + back * page.property("away"), right, up, back
-
-    def seen(*place):
-        eye, right, up, back = camera()
-        way, k = np.array(place, float) - eye, high / 2 / math.tan(math.radians(20))
-        far = -way @ back
-        return left + wide / 2 + way @ right * k / far, top + high / 2 - way @ up * k / far
+    seen = eye(w, page)
 
     def pull(start, end, steps=8, modifier=None):
         a, b = np.array(seen(*start)), np.array(seen(*end))
@@ -1468,6 +1478,42 @@ def room():
     check("wave", len(sent) == 1 and math.dist(sent[0], (650, -300)) < 5, f"at {sent}")
     data, problems = store.clean(json.loads(file.read_text()))[:2]
     check("kept", not problems and data["rooms"]["rooms"][data["rooms"]["current"]] == saved(), f"{len(saved()['things'])} things, problems {problems}")
+    w.quiet()
+
+
+def room_strip():
+    """A strip under a desk of 1200 x 900 that starts at 300, 415 of the desk and runs clockwise. Of its 4350 mm, 865 lead to the front left
+    corner, 830 to the back, 1130 to the right, 830 to the front, and 695 are left: it ends at 565 - 695 = -130, 415. The desk stands
+    50 mm from the wall at -1750, so its middle is at 0, -1250, and the strip hangs 20 mm below a top of 25 mm at 740 mm."""
+    w, *_ = strip_window()
+    lay_strip(w, 900)
+    w.click("Room", seconds=1.5)
+    items = [w.view.contentItem()]
+    page = next(i for i in items if items.extend(i.childItems()) or i.metaObject().className().startswith("RoomPage"))
+    seen = eye(w, page)
+
+    def off(name, *place):
+        middle = w.rect(name).center()
+        return max(abs(a - b) for a, b in zip((middle.x(), middle.y()), seen(*place)))
+
+    def marks():
+        return [text for text, *_ in w.controls() if text.startswith(("Start of", "End of"))]
+    before = marks()
+    at = w.core.QPoint(*map(round, seen(0, -1250, 740)))
+    w.test.mouseMove(w.view, at)
+    w.spin(.4)
+    w.shot("room-strip")
+    far = off("Start of SP548E", 300, -835, 695), off("End of SP548E", -130, -835, 695)
+    check("pointed", before == [] and max(far) < 2, f"{far} px off, before {before}")
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, at)
+    w.spin(.3)
+    w.click("Turn right by 90 degrees")
+    w.spin(.6)
+    data = json.loads((smoke.APP / "looks.json").read_text())["rooms"]
+    x, y = next((t["x"], t["y"]) for t in data["rooms"][data["current"]]["things"] if t["kind"] == "desk")
+    w.shot("room-strip-turned")
+    far = off("Start of SP548E", x - 415, y + 300, 695), off("End of SP548E", x - 415, y - 130, 695)
+    check("turned", max(far) < 2, f"{far} px off, the desk at {x}, {y}")
     w.quiet()
 
 
