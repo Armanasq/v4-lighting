@@ -19,7 +19,7 @@ class Styles:
     def show(self):
         page, p = self.ui.page, self.ui.data[self.ui.page]
         self.graph = self.info = None
-        {"aurora": self.aurora, "drop": self.drop, "music": self.music}.get(page, self.basic)(p)
+        {"aurora": self.aurora, "wave": self.wave, "drop": self.drop, "music": self.music}.get(page, self.basic)(p)
         self.palette("Color" if page == "ice" else "Colors", p["colors"], page, row=1, fixed=page == "ice")
 
     def follow(self, frame):
@@ -43,11 +43,45 @@ class Styles:
         if ui.page != "ice":
             ui.speed(ui.card("Motion", span=2), p, "Speed", "seconds per cycle", 30, top=0)
 
+    def scaled(self, parent, p, key, title, low, high, text, top=8):
+        """A slider for one number of a style."""
+        whole = isinstance(low, int)
+
+        def change(position):
+            value = low + (high - low) * position / 10000
+            self.ui.set(p, key, round(value) if whole else round(value, 1))
+            return text.format(p[key])
+        self.ui.slider(parent, title, round((min(max(p[key], low), high) - low) * 10000 / (high - low)), change, top=top)
+
+    def wave(self, p):
+        ui, px = self.ui, self.ui.px
+        card = ui.card("Motion", span=2)
+        ui.choices(card, [(0, "To the right"), (180, "To the left"), (270, "Away from you"), (90, "Toward you")],
+                   p["direction"], lambda v: ui.change(p, direction=v))
+        self.scaled(card, p, "size", "Wave length", 100, 2000, "{} mm")
+        ui.speed(card, p, "Speed", "seconds per wave", 30)
+        ui.label(card, "It passes from device to device the way they stand on the Desk page.", 9, MUTED).pack(anchor="w", pady=(px(6), 0))
+
     def drop(self, p):
         ui, px = self.ui, self.ui.px
         card = ui.card("Motion", span=2)
-        ui.choices(card, [(False, "Single ring"), (True, "Double ring")], p["echo"],
-                   lambda v: ui.change(p, echo=v))
+        row = ui.line(card)
+        kind, rings = ui.line(row), ui.line(row)
+        kind.pack(side="left", fill="none")
+        rings.pack(side="left", fill="none", padx=(px(24), 0))
+        ui.choices(kind, [(True, "Real water"), (False, "Drawn ring")], p["water"], lambda v: ui.change(p, water=v))
+        ui.choices(rings, [(False, "Single"), (True, "Double")], p["echo"], lambda v: ui.change(p, echo=v))
+        if p["water"]:
+            ends = ui.line(row)
+            ends.pack(side="right", fill="none")
+            ui.choices(ends, [(0, "Run out"), (1, "Desk edge returns them"), (2, "Keyboard edge does")], p["edges"],
+                       lambda v: ui.change(p, edges=v))
+            row = ui.line(card)
+            left, right = ui.line(row), ui.line(row)
+            left.pack(side="left", fill="x", expand=True)
+            right.pack(side="left", fill="x", expand=True, padx=(px(40), 0))
+            self.scaled(left, p, "thickness", "Wave length", 60, 400, "{} mm")
+            self.scaled(right, p, "fade_time", "Fades in", .2, 8, "{:.1f} s")
         ui.speed(card, p, "Ripple speed", "seconds to cross", 30)
         ui.demos.controls(card)
         self.info = ui.label(card, "", 9, WARN)

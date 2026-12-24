@@ -75,6 +75,7 @@ window (no OpenRazer daemon on purpose)
   second    opening the app twice leaves one window; --quit ends the window and the service
 desk (the real window, service and driver; judged by the bytes the simulated devices get)
   switch    "Lights" turns off only the selected device, and on again
+  separate  the mousepad alone at 50 %, then with a style of its own, then back: the keyboard stays Ice Blue all along
   identify  only the selected device blinks white, and the style is back after 5 s
   touch     Water Drop: a press on the desk where H is drawn first lights H, which the V4 has at row 3,
             column 8 (OpenRGB); a press beside the keyboard lights nothing
@@ -863,6 +864,22 @@ def desk():
     toggle(keyboard)
     both = spin(lambda: ice in last("keyboard") and last("pad") == ice)
     check("switch", began and no_pad and no_keys and both, f"start {began}, pad off {no_pad}, keyboard off {no_keys}, both {both}")
+
+    # Handled separately. Expected bytes by hand: Ice Blue is 00 6C B3, half of it 00 36 5A (89.5 rounds to 90), and a
+    # style of its own: Color Sync set to one color, 12 34 56.
+    page.select([pad])
+    page.own_brightness.set(50)
+    half = spin(lambda: last("pad") == bytes([0, 0x36, 0x5A]) and ice in last("keyboard"))
+    page.own_brightness.set(100)
+    spin(lambda: last("pad") == ice)
+    ui.data["sync"]["colors"] = [0x123456]
+    page.ways["own"].invoke()
+    page.own_style.set(settings.STYLES["sync"][1])
+    page.style_box.event_generate("<<ComboboxSelected>>")
+    own = spin(lambda: last("pad") == b"\x12\x34\x56" and ice in last("keyboard"))
+    page.ways["flow"].invoke()
+    again = spin(lambda: last("pad") == ice)
+    check("separate", half and own and again, f"pad at 50 % {half}, own style {own}, back in order {again}, keyboard always Ice Blue")
 
     page.select([pad])
     page.device_buttons["identify"].invoke()
