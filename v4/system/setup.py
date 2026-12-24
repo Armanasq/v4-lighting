@@ -3,6 +3,7 @@
 Only the standard library is used here, because this also repairs a system without numpy or tkinter.
 Everything that runs as root is in setup-root.sh, which accepts job names and nothing else.
 """
+import ctypes
 import functools
 import hashlib
 import os
@@ -238,10 +239,26 @@ def _driver_path(name):
     return cache / f"{name}-{platform.machine()}-{digest}.so"
 
 
+def _compiler():
+    return shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+
+
+_built = set()  # by this process: these are not built again, whatever is wrong with them
+
+
+def _loads(path):
+    """Whether the system can use this library. Not if a power failure cut it off or it was built on another system."""
+    try:
+        ctypes.CDLL(str(path))
+        return True
+    except OSError:
+        return False
+
+
 def build_driver(name="v4hid"):
     """Compile native/<name>.c on first use. The name of the result holds a hash, so new source is always rebuilt."""
     path = _driver_path(name)
-    if path.exists():
+    if path.exists() and (path in _built or _loads(path)):
         return path
     compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not compiler:
@@ -259,6 +276,7 @@ def build_driver(name="v4hid"):
         temp.unlink(missing_ok=True)
         raise SetupError("The light driver could not be built: " + _last_line(result.stderr))
     temp.replace(path)
+    _built.add(path)
     return path
 
 
