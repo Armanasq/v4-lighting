@@ -291,7 +291,7 @@ if RGB and shutil.which("cc"):
     check("names: the products have those of all their detectors", not wrong, wrong)
     wrong = [entry for entry in products._shared() if set(entry.get("openrgb", ())) != {name for id in entry["ids"] for name in devices.get(id, ())}]
     check("names: so do the numbers that must get nothing, and no other device has such a name", not wrong and
-          {id for id in devices if products.left_alone() & set(devices[id])} == {id for id in devices if id in products.dangers()}, wrong)
+          {id for id in devices if products.left_alone().keys() & set(devices[id])} == {id for id in devices if id in products.dangers()}, wrong)
     any_ = {"*/*/*"}
     wrong = {id: (set().union(*devices[id].values()), set().union(*mine[id].values())) for id in devices
              if id in mine and set().union(*devices[id].values()) - any_ != set().union(*mine[id].values()) and "bus" not in set().union(*mine[id].values())}

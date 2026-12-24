@@ -12,7 +12,7 @@ from .products import left_alone, products
 
 def names(options):
     """What OpenRGB calls the devices that it must leave alone: the products that were chosen, and always those of products/shared.json."""
-    return sorted(left_alone() | {name for id in options.get("untried", ()) for product in products().get(id, ()) if product["proof"] == "written"
+    return sorted({*left_alone()} | {name for id in options.get("untried", ()) for product in products().get(id, ()) if product["proof"] == "written"
                                   for name in product.get("openrgb", ())})
 
 

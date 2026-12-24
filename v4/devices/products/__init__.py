@@ -2,7 +2,7 @@
 
     families/<how it talks>.json   one per protocol, with its driver, its dangers and where the knowledge comes from
     makers/<maker>.json            the products of a maker, each with its family and what tells it from others
-    shared.json                    USB numbers of many products, where the commands of one can break another
+    shared.json                    USB numbers that must get nothing: mostly those of many products, where the commands of one can break another
     others.json                    what OpenRGB and OpenRazer list; written by tests/support/make_catalog.py
 
     python3 -m v4.devices.products     # says what is wrong in families/ and makers/, or that nothing is
@@ -69,8 +69,8 @@ def dangers():
 
 @lru_cache(maxsize=None)
 def left_alone():
-    """What OpenRGB calls whatever has one of these numbers. The one that this app starts must never look for them."""
-    return {name for entry in _shared() for name in entry.get("openrgb", ())}
+    """{what OpenRGB calls whatever has one of these numbers: why nothing may be sent to it}. No other device has such a name there."""
+    return {name: entry["danger"] for entry in _shared() for name in entry.get("openrgb", ())}
 
 
 def fits(product, facts):

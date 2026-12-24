@@ -7,12 +7,12 @@ hundreds of brands sell devices that talk in only a few ways:
 |---|---|---|---|
 | How it talks | `families/` | one protocol, with its driver, its dangers and its sources | `razer.json` |
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
-| What must get nothing | `shared.json` | USB numbers of many products, where the commands of one can break another | |
+| What must get nothing | `shared.json` | USB numbers of many products, where the commands of one can break another, or where a color may wear out the memory | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
 A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
-the app says what the danger is. `shared.json` has the names of OpenRGB's detectors for them too, and the OpenRGB that the app
-starts never uses those:
+the app says what the danger is. `shared.json` also has the names of OpenRGB's detectors for them: the OpenRGB that the app
+starts never uses those, and one that the user started gets no colors for such a device:
 
 1. a product in `makers/`, if everything in its `when` is true;
 2. an open standard that the device itself declares, such as HID LampArray;

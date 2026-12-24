@@ -4,6 +4,7 @@ Protocol versions 1 to 6. A server that is running is used. If none is and the u
 starts one: "lights": {"openrgb": {"on": true}}, and "memory": true to let it search the memory and the motherboard too.
 system/openrgb.py has the words to show next to these switches, RISK and MEMORY. Only devices with a "Direct" mode are
 used: OpenRGB defines it as the one that is not stored in the device (Documentation/Common-Modes.md).
+A device whose USB number is in products/shared.json gets nothing, whoever started OpenRGB: see danger().
 What the server sends is not trusted: sizes are checked before anything is read, and every answer has a deadline.
 """
 import re
@@ -18,6 +19,7 @@ from ...core.scene import BLACKWIDOW_V4, TITAN_KEYBOARD, TITAN_REAR, Device, Led
 from ...system import openrgb, setup
 from .. import shapes, untried
 from ..base import PROGRAM, Light, NotReady
+from ..products import dangers, left_alone, others
 from .razer import device_rows
 
 HEADER = struct.Struct("<4sIII")  # "ORGB", device, packet, size of what follows
@@ -28,6 +30,7 @@ ANSWER, AGAIN = 2, 1  # seconds for an answer, and until an unchanged frame is s
 KINDS = {4: "strip", 5: "keyboard", 6: "mouse", 7: "mousepad", 8: "headset", 18: "keypad", 19: "keyboard"}
 PLAIN = (0, 1)  # types of zone without a matrix: single, linear
 HERE = ("localhost", "127.0.0.1")
+USB, NOT_USB = Path("/sys/bus/usb/devices"), re.compile(r"(I2C|PCI|IP|TCP|UDP|DDP|E1\.31):")  # how the place of a device on another bus begins
 LEFT = {TITAN_KEYBOARD.id, TITAN_REAR.id}  # built in, and a wrong command can end them for good: see docs/HARDWARE.md
 _client, _before = None, {}  # {id: how the device was before it was first drawn on}
 
@@ -121,15 +124,17 @@ class Found:
         self.direct = next((i for i, (name, flags, *_) in enumerate(self.modes) if name == "Direct" and flags & 0x20), None)
         self.usable = (self.direct is not None and 0 < self.size <= LEDS and 0 <= self.active < len(self.modes)
                        and sum(zone[1] for zone in self.zones) == self.size)
-        usb = _usb(location) if local else ""
-        self.id = usb or "openrgb:" + (re.sub(r"[^a-z0-9]+", "-", self.name.lower()).strip("-") or "device")
+        self.location, self.usb = location, _usb(location, local)
+        self.id = local and self.usb or "openrgb:" + (re.sub(r"[^a-z0-9]+", "-", self.name.lower()).strip("-") or "device")
 
 
-def _usb(location):
-    """vendor:product of a device on this computer, or "". OpenRGB only says where it is plugged in."""
+def _usb(location, local=True):
+    """vendor:product, or "". OpenRGB only says where a device is plugged in, which tells the number on this computer, and always from Windows."""
     match = re.search(r"vid_(\w{4})&pid_(\w{4})", location, re.I)  # Windows
     if match:
         return f"{match[1]}:{match[2]}".lower()
+    if not local:
+        return ""
     try:
         match = re.search(r"/dev/(hidraw\d+)$", location)
         if match:
@@ -137,11 +142,24 @@ def _usb(location):
             return ":".join(re.search(r"^HID_ID=\w+:0000(\w{4}):0000(\w{4})$", text, re.M).groups()).lower()
         match = re.fullmatch(r"HID: (\d+-[\d.]+)(:[\d.]+)?", location)
         if match:
-            folder = Path("/sys/bus/usb/devices", match[1])
+            folder = USB / match[1]
             return f"{(folder / 'idVendor').read_text().strip()}:{(folder / 'idProduct').read_text().strip()}"
     except (OSError, AttributeError):
         pass  # unplugged just now
     return ""
+
+
+def danger(found, local):
+    """Why nothing may be sent to this device, or "". If its place doesn't tell the USB number, it is left alone when it could be a bad one."""
+    why = left_alone().get(found.name) or dangers().get(found.usb)
+    if why or found.usb or NOT_USB.match(found.location):
+        return why or ""
+    if not local:  # what is connected there can't be seen, only whether OpenRGB has this name, and so not for a bad number
+        known = any(found.name == name and any(key.startswith("openrgb") for key in by) for entries in others().values() for name, *_, by in entries)
+        return "" if known else "OpenRGB on another computer does not say which USB number it has, and a few numbers must not get colors"
+    places = [f"/dev/{entry.name}" for entry in setup.HIDRAW.glob("hidraw*")] + [f"HID: {entry.name}" for entry in USB.glob("*-*")]
+    near = next((number for number in map(_usb, places) if number in dangers()), None)
+    return f"OpenRGB does not say its USB number, and it could be {near}, which is connected. {dangers()[near]}" if near else ""
 
 
 def shape(found, id):
@@ -360,8 +378,12 @@ def find(known, options):
         raise NotReady(f"What answers at {address} does not talk like OpenRGB ({error})") from None
     except OSError:
         raise NotReady(f"OpenRGB at {address} does not answer") from None
-    lights = [OpenRGBLight(_client, found) for found in _client.found if found.usable and found.id not in known and found.id not in LEFT]
+    new = [(found, danger(found, _client.local)) for found in _client.found if found.usable and found.id not in known and found.id not in LEFT]
+    lights = [OpenRGBLight(_client, found) for found, why in new if not why]
     _client.lights += len(lights)
+    refused = next((f"Nothing is sent to the {found.name}: {why}" for found, why in new if why), None)
+    if refused and not lights:
+        raise NotReady(refused)
     if on and not _client.lights:
         if openrgb.allowed():
             raise NotReady("OpenRGB is running and found no lights that this app can use")

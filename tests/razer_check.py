@@ -89,7 +89,7 @@ ON, OPTIONS = {"untried": IDS}, {"untried": {"on": IDS}}  # what a backend gets,
 
 
 class Running:
-    """/proc without what ran before this check, such as an OpenRGB of whoever runs it."""
+    """/proc without what ran before this check, such as an OpenRGB of whoever runs it. Two of this check at once see the stand-ins of each other."""
     before = {path.name for path in Path("/proc").glob("[0-9]*")}
 
     @classmethod
@@ -586,7 +586,7 @@ def broken():
     product = next(number for number, product in MODELS.items() if "openrgb" in product)
     for what, module, name, instead in (("no question", untried, "refusal", lambda *_: None), ("does not look for an OpenRGB", server, "in_the_way", lambda names: ""),
                                         ("not started again", server, "left_out", lambda: None), ("names not told", untried, "names", lambda options: sorted(untried.left_alone())),
-                                        ("shared.json not told", untried, "left_alone", set)):
+                                        ("shared.json not told", untried, "left_alone", dict)):
         right = getattr(module, name)
         setattr(module, name, instead)
         try:
