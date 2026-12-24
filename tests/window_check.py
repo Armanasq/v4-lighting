@@ -108,6 +108,7 @@ simulate  (the button "Simulate" on the Desk page. The desk of `mesh`, so 33 x 1
             for another number of nodes, or for other distances between them, are not shown at all
   real      with Ice Blue from the service the node at (-150, 200) is 006CB3 within 1, and with the pointer at it the page says its place, that color and
             the key that is there: the ones whose nearest node it is, worked out here, O and L among them (by the keys' places above at -152.7, 182.9 and -166.2, 202). At (0, -300) it says "No light here"
+  leave     with the pointer from there to the bar at the top, it says nothing of a node any more
   asks      the service is asked at least once a second for "desk" while it is on, and not at all with it off, on another page, or with
             the window hidden; and again after that
   tabs      the same button with its name and whether it is on in all four tabs, reached with Tab and pressed with Space
@@ -1338,6 +1339,9 @@ def simulate():
     check("real", real and max(abs(a - b) for a, b in zip(found, ICE)) <= 1 and light == "#" + bytes(found).hex() and light in said[1] and light in empty[1] and said and names in said[0] and {"O", "L"} <= set(names.split(", ")) and "-15, 20 cm" in said[0] and empty and "No light here" in empty[0],
           f"{found}, says {said}, by hand {names}; then {empty}")
 
+    w.test.mouseMove(w.view, w.core.QPoint(700, 20))
+    w.spin(.3)
+    check("leave", empty and not told(), f"{told()}")
     count = L.number
     w.spin(1)
     check("still", L.number == count, f"{L.number - count} new pictures")
