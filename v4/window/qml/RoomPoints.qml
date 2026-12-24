@@ -44,9 +44,10 @@ Item {
     }
     readonly property point from: N.start.length ? seen(N.start) : Qt.point(0, 0)
     Repeater {
-        model: N.labels
+        model: N.labels.length   // a number, so that what is there stays there with every press
         Way {
-            required property var modelData
+            required property int index
+            property var modelData: N.labels[index] || modelData
             visible: modelData.line; a: root.from; b: root.seen(modelData.at)
             color: modelData.time >= 0 && N.since >= modelData.time ? T.lamp : "#9aa3b5"; opacity: modelData.time < 0 ? .4 : .9
         }
@@ -67,20 +68,20 @@ Item {
         return found
     }
     Repeater {   // from a device to its label
-        model: root.roomy ? N.labels : []
+        model: root.roomy ? N.labels.length : 0
         Way {
             required property int index
-            required property var modelData
+            property var modelData: N.labels[index] || modelData
             readonly property point place: root.spots[index] || Qt.point(0, 0)
             a: root.seen(modelData.at); b: Qt.point(place.x < root.width / 2 ? place.x + 170 : place.x, place.y + 20); height: 1; color: "#38ffffff"
         }
     }
     Repeater {
-        model: N.labels
+        model: N.labels.length
         Rectangle {
             id: label
             required property int index
-            required property var modelData
+            property var modelData: N.labels[index] || modelData
             readonly property bool there: modelData.time >= 0 && N.since >= modelData.time
             readonly property point place: root.spots[index] || Qt.point(0, 0)
             x: place.x; y: place.y; width: root.roomy ? 170 : words.width + 20; height: words.height + 8; radius: 8

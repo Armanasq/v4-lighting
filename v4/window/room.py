@@ -247,8 +247,9 @@ class Room(QObject):
 
     @Slot(str)
     def select(self, id):
-        self.chosen = id
-        self._refresh()
+        if id != self.chosen:
+            self.chosen = id
+            self._refresh()
 
     def _new(self, kind, now, data):
         one = room.new(now, data["desk"], kind)

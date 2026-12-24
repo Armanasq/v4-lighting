@@ -61,7 +61,7 @@ def pieces(points):
 
 
 class Nodes(QObject):
-    changed, moved = Signal(), Signal()
+    changed, named, moved = Signal(), Signal(), Signal()  # other lights, another press or name, and every picture
 
     def __init__(self, bridge, on_desk, in_room):
         super().__init__()
@@ -90,8 +90,8 @@ class Nodes(QObject):
     nodes = Property(int, lambda self: self.count, notify=changed)
     around = Property("QVariantList", lambda self: self.box, notify=changed)  # the corners of the space with all lights
     strips = Property("QVariantList", lambda self: self.lines, notify=changed)
-    labels = Property("QVariantList", lambda self: self.tags, notify=changed)
-    start = Property("QVariantList", lambda self: self._out(self.touch[0]) if self.touch else [], notify=changed)
+    labels = Property("QVariantList", lambda self: self.tags, notify=named)
+    start = Property("QVariantList", lambda self: self._out(self.touch[0]) if self.touch else [], notify=named)
     waves = Property("QVariantList", lambda self: self.fronts, notify=moved)
     since = Property(float, lambda self: self.age, notify=moved)
 
@@ -168,6 +168,7 @@ class Nodes(QObject):
         self.mesh.show(Dots(places, lights, sizes))
         low, high = np.min(places, 0) - AIR, np.max(places, 0) + AIR
         self.box = [[float(v) for v in corner] for corner in itertools.product(*zip(low, high))]
+        self.changed.emit()
         self._names()
 
     def _names(self):
@@ -196,7 +197,7 @@ class Nodes(QObject):
                                                                                else f"{time:.2f} s" + (" with the key H" if one["from"] else "")))
             if tag["text"] or tag["more"]:
                 self.tags.append(tag)
-        self.changed.emit()
+        self.named.emit()
 
     def _go(self, touches, now):
         """Where the waves are at the moment of this frame."""
