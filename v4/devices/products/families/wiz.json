@@ -1,0 +1,21 @@
+{
+ "name": "WiZ",
+ "driver": "network.wiz",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "danger": "Firmware 1.39.1 stops until its power is cut when a program lights it, so it is refused.",
+ "sources": [
+  "https://github.com/sbidy/pywizlight"
+ ],
+ "note": "The lamp keeps its last color if the app is killed. Whether it stores each one is not known, so it gets one per second at most. Newer firmware wants a key from the WiZ app.",
+ "brands": [
+  "WiZ",
+  "Philips WiZ"
+ ],
+ "license": "MIT"
+}

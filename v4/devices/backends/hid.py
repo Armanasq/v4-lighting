@@ -153,6 +153,7 @@ def find(known, options):
                 except OSError as error:
                     _later[node] = time.monotonic() + RETRY
                     problem = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
+                                        errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
                                         errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
                                         errno.EPROTONOSUPPORT: f"The {product['name']} answers, but has no lights that V4 Lighting can control",
                                         }.get(error.errno, f"The {product['name']} did not answer ({error.strerror})"))
