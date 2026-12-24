@@ -40,7 +40,7 @@ def header(kind, size=0, source=2, target=bytes(6), number=0, ack=False):
     return struct.pack("<HHI8s6xBB8xHH", 36 + size, 0x1400 | tagged, source, target, 2 * ack, number, kind, 0)
 
 
-PROBE = "broadcast", PORT, header(2, source=random.randrange(2, 1 << 32)), 0
+PROBE = "broadcast", PORT, header(2), 0
 
 
 def read(data):

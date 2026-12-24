@@ -22,7 +22,7 @@ import subprocess
 import sys
 import time
 
-from support import small_net
+from support import searches, small_net
 from network_check import Recorder, Runner, check, failed, helper, wait  # noqa: E402
 
 from v4.devices import network  # noqa: E402
@@ -51,7 +51,8 @@ recorder.take()
 found = helper(do="search")["found"]
 asked = recorder.take()
 check("search finds it", [(f["family"], f["address"], f["port"], f["name"], f["added"]) for f in found] == [("govee", lamp.address, 4003, "Govee H6076", False)], found)
-check("a search asks only the groups", asked <= {"224.0.0.251", "224.0.0.22", "239.255.255.250", small_net.SUBNET + "255", "255.255.255.255"}, asked)
+odd = searches.wrong(recorder.last, small_net.SUBNET + "255")
+check("a search asks only what is documented", not odd, odd or asked)
 said = helper(do="add", family="govee", address=small_net.SUBNET + "99")
 check("an address without a light", "LAN Control" in said.get("error", "") and not helper(do="lights")["lights"], said.get("error"))
 said = helper(do="add", family="govee", address=lamp.address)
