@@ -16,7 +16,6 @@ from .bridge import WHITE, hexed
 
 INCH = 25.4
 WALLS = "left", "back", "right", "front"
-UNDER = 30.  # mm from the edge of the desk to a strip below it
 NAMES = {"x": "Position", "y": "Position", "angle": "Angle", "length": "Length", "width": "Width of the desk", "depth": "Depth of the desk",
          **dict.fromkeys(WALLS, "Size of the room")}
 
@@ -32,6 +31,7 @@ class Room(QObject):
         self.known, self.now, self.all = {}, {}, []
         bridge.changed.connect(self._refresh)
         bridge.framed.connect(self._carry)
+        bridge.lamps.changed.connect(self.changed)
         self._refresh()
 
     # What is there
@@ -109,28 +109,30 @@ class Room(QObject):
         members = [thing for id in self.chosen for thing in self.all if thing["id"] == id]
         last, entry = members[-1], next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])
         modes, shown, bends = {t["mode"] for t in members}, {t["look"] for t in members}, entry.get("bends", [])
-        state = (self.bridge._lit().get(last["id"]) or {}).get("state", "")
+        lamp = self.bridge.lamps.known.get(last["id"], {})  # what it says about itself, if it is on the network or on Bluetooth
+        state = self.bridge.state(last["id"])
         return {**last, "count": len(members), "title": last["name"] if len(members) == 1 else f"{len(members)} devices", "state": state,
                 "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(last["length"]),
-                          "density": self._plain(entry["density"], 0) if "density" in entry else "", "pitch": self._text(entry["pitch"]) if "pitch" in entry else ""},
-                "pieces": self._pieces(last, entry),
+                          "density": self._plain(lamp["density"], 0) if lamp.get("density") else "", "spacing": self._text(lamp["spacing"]) if lamp.get("spacing") else ""},
+                "lamp": bool(lamp), "near": lamp.get("near") if not self.bridge.lamps.own(last["id"]) else None, "own": self.bridge.lamps.own(last["id"]), "ownEffects": self.bridge.lamps.effects(last["id"]), "pieces": self._pieces(last, lamp),
                 "bends": [{"at": self._text(abs(b)), "right": b > 0} for b in bends], "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
                 "placed": all(t["placed"] for t in members), "mode": modes.pop() if len(modes) == 1 else "", "profile": shown.pop() if len(shown) == 1 else "Different profiles",
                 "brightness": round(self.bridge._entry(last["id"])["brightness"]), "main": self.bridge._main() in self.chosen, "color": hexed(self._color()),
                 "group": next((name for name, ids in self._groups().items() if set(ids) == set(self.chosen)), "")}
 
-    @staticmethod
-    def _pieces(thing, entry):
-        """What the numbers of a strip mean for its light."""
+    def _pieces(self, thing, lamp):
+        """What the numbers of a strip mean for its light, and what it shows now."""
         if thing["kind"] != "strip":
             return ""
-        length, said = thing["length"], []
-        if "density" in entry:
-            said.append(f"{length / 1000 * entry['density']:.0f} LEDs")
-        if "pitch" in entry:
-            said.append(f"{length / entry['pitch']:.0f} pieces")
-        lit = "Its controller gives all of it one color" if thing["count"] == 1 else f"Its controller lights {thing['count']} pieces, each on its own"
-        return (" in ".join(said) + ". " if said else "") + lit + "."
+        said, metres = [], thing["length"] / 1000  # as it lies here, which goes before the length the light itself knows
+        if lamp.get("density"):
+            said.append(f"{metres * lamp['density']:.0f} LEDs")
+        if lamp.get("spacing"):
+            said.append(f"{thing['length'] / lamp['spacing']:.0f} chips")
+        effect = (self.bridge._lit().get(thing["id"]) or {}).get("effect")
+        lit = (f"It runs its own effect {effect} now, so the picture is only close to it" if effect else
+               "Its controller gives all of it one color" if thing["count"] == 1 else f"Its controller lights {thing['count']} pieces, each on its own")
+        return (" with ".join(said) + ". " if said else "") + lit + "."
 
     # Choosing
 
@@ -336,9 +338,8 @@ class Room(QObject):
             self._move(spots, *((value - x, 0) if key == "x" else (0, value - y)))
         elif key == "angle":
             self._turn(spots, value)
-        elif key in desk.FACTS:
-            value = desk.bounded(value, desk.FACTS[key])
-            self._change("Numbers of the strip", lambda _, members: members[-1].update({key: value}))
+        elif key in ("density", "spacing"):  # not an edit of the desk, so undo does not know it
+            self.bridge.lamps.ask(do="adjust", id=self.chosen[-1], **{key: value})
         elif key == "length":
             self._reshape("Length", lambda e: e.update(length=desk.bounded(value, desk.LENGTHS)))
         elif key in ("width", "depth"):
@@ -451,13 +452,8 @@ class Room(QObject):
 
         def change(now, members):
             e = next(e for e in members if e["id"] == device.id)
-            half = now["width"] / 2, now["depth"] / 2
-            left, back, right, front = desk.walls_of(now) if what == "room" else (-half[0], -half[1], *half)
-            inset = {"desk": 0, "under": UNDER + device.height, "room": device.height}[what]  # around() lays it outside
-            inner = {"width": right - left - 2 * inset, "depth": front - back - 2 * inset}
-            spot = desk.around(inner, device, e.get("length", device.width))
-            e.update({**spot, "x": spot["x"] + (left + right) / 2, "y": spot["y"] + (back + front) / 2})
-        around = 2 * (self.now["width"] + self.now["depth"]) + (4 * device.height if what == "desk" else -8 * UNDER - 4 * device.height)
+            e.update(desk.along(now, device, e.get("length", device.width), what))
+        around = 2 * (self.now["width"] + self.now["depth"]) + (4 * device.height if what == "desk" else -8 * desk.UNDER - 4 * device.height)
         long = next(e for e in self.now["devices"] if e["id"] == device.id).get("length", device.width)
         self._change(f"{self._name()} " + {"desk": "around the desk", "under": "under the desk", "room": "along the walls"}[what], change)
         if what != "room" and long > around:
@@ -550,6 +546,10 @@ class Room(QObject):
     def identify(self, id):
         ipc.leave("identify", id)
         self.bridge.say(f"{self.bridge.name(id)} blinks white for 5 seconds.", trouble=False)
+
+    @Slot(bool)
+    def setNear(self, on):
+        self.bridge.lamps.ask(do="adjust", id=self.chosen[-1], near=on)
 
     @Slot(int, str)
     def setBrightness(self, value, drag):

@@ -51,12 +51,18 @@ room      (the desk is 1400 mm wide, the mousepad 920 x 294 mm, the keyboard 466
   group     saved from the choice, and one click chooses the same again
   off       the mousepad switched off is dark and the keyboard is not; the Test button makes it blink white, and only it
   four      with the laptop's keyboard and rear lights and the owner's strip added to the window: all at their real size
-  numbers of the strip     4350 mm, 720 LEDs a metre and 50 mm between chips are 3132 LEDs in 87 pieces, and the page says that
-            this controller gives them one color
   strip     around the desk its middle line is 1410 mm at the back and 710 at each side, under the edge 1330 and 630, and the
             rest meets in front. Along walls 1 m around the desk, 3390 mm at the back and the other 960 half on each side
   corner    reached with Tab, which scrolls the page, a new one keeps the start of the strip in place. One of 1000 + 1000 mm dragged by 100, 50 mm: the first part is
             1100 mm long, 50 mm lower, and the length stays
+strip
+  pinned    with the real service and a simulated SP548E that is pinned to its own effect 1, Rainbow flow: it runs that (the
+            controller's mode 3), gets no color after that, and the card says so
+  back      one click on the card, and within 5 s it gets the profile's Ice Blue
+  own       on the Desk page Rainbow stars, the 7th of its effects, at speed 10 and half its
+            brightness: the strip is told exactly that, and the page says that the profile is ignored
+  numbers   4350 mm, 720 LEDs a metre and 50 mm between chips, typed on the Desk page, are 3132 LEDs with 87 chips; the last
+            two and the switch for its own effects near ours are what the light's own entry says, asked of its helper
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
   threads   fewer than 8 threads of Python and its libraries: OpenBLAS once started one for each of the 32 processors, and
@@ -76,7 +82,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "keys", "room", "program", "sizes")
+SECTIONS = ("looks", "keys", "room", "strip", "program", "sizes")
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
@@ -184,6 +190,22 @@ class Window:
     def key(self, name):
         self.test.keyClick(self.view, getattr(self.core.Qt, "Key_" + name))
         self.spin(.05)
+
+    def write(self, field, text):
+        self.click(field, .3)
+        self.test.keyClick(self.view, self.core.Qt.Key_A, self.core.Qt.ControlModifier)
+        for letter in text:
+            self.test.keyClick(self.view, letter)
+        self.key("Return")
+        self.spin(.2)
+
+    def reach(self, name):
+        """Tab to a control, which scrolls its page as far as needed."""
+        for _ in range(80):
+            if any(face.state().focused and (text == name or text.startswith(name + ", ")) for text, _, _, face in self.controls()):
+                return True
+            self.key("Tab")
+        return False
 
     def shot(self, name):
         if os.environ.get("V4_SHOTS"):
@@ -413,13 +435,7 @@ def room():
         """The device in the picture. Its name also stands in the list, but there without numbers."""
         return next(rect for text, _, rect, _ in w.controls() if text.startswith(name + ", "))
 
-    def write(field, text):
-        w.click(field, .3)
-        w.test.keyClick(w.view, w.core.Qt.Key_A, w.core.Qt.ControlModifier)
-        for letter in text:
-            w.test.keyClick(w.view, letter)
-        w.key("Return")
-        w.spin(.2)
+    write = w.write
 
     def pull(name, dx):
         x, y = body(name).x() + 30, body(name).center().y() + 55 * (name == pad)
@@ -530,10 +546,6 @@ def room():
     check("four", all(abs(v - 397) < 2 / scale for v in wide) and len(w.bridge.shapes) == 5, f"{[round(v) for v in wide]} mm in the picture, 397 expected")
     w.click("In the list: SP548E")
     write("Length in mm", "4350")
-    write("LEDs per metre", "720")
-    write("Distance between chips in mm", "50")
-    said = " ".join(text for text, *_ in w.controls() if "pieces" in text)
-    check("numbers of the strip", (saved(strip.id)["length"], saved(strip.id)["density"], saved(strip.id)["pitch"]) == (4350, 720, 50) and "3132 LEDs in 87 pieces" in said and "one color" in said and w.view.rootContext().contextProperty("R").one["texts"]["density"] == "720", said)
     paths = {}
     for name in ("Around the desk", "Under its edge"):
         w.click(name)
@@ -571,6 +583,56 @@ def room():
     check("corner", below and moved < .05 and corners == 3 and abs(bent["bends"][0] - 1100) < near and bent["length"] == 2000 and abs(new[0] - old[0]) < .1 and abs(new[1] - old[1] - 50) < near,
           f"a new one moved the start by {moved:.2f} mm; dragged by 100, 50: bend at {bent['bends']}, start by {new[0] - old[0]:.1f}, {new[1] - old[1]:.1f}")
     w.shot("room-corner")
+    w.quiet()
+
+
+def strip():
+    lights = Bytes()
+    display()
+    log = smoke.TMP / "strip.log"
+    log.touch()
+    smoke.spawn(sys.executable, smoke.HERE / "tests/support/fake_strip.py", smoke.APP, log, "1")
+    wait(lambda: "83 3 1" in log.read_text(), 15)  # it is the service, before anything else starts one
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+
+    def told(command):
+        """What the strip was told last with this command, and how often."""
+        lines = [line.split()[1:] for line in log.read_text().splitlines() if line.split()[0] == str(command)]
+        return tuple(map(int, lines[-1])) if lines else (), len(lines)
+    def after():
+        """The colors it got since the last effect of its own began."""
+        return sum(line.startswith("82 ") for line in log.read_text().split("\n83 3 ")[-1].splitlines())
+    ran = w.spin(15, lambda: told(0x53)[0] == (3, 1) and any("Runs its own effect" in text for text, *_ in w.controls()))
+    w.shot("strip-pinned")
+    said = next((text for text, *_ in w.controls() if "Runs its own effect" in text), "")
+    check("pinned", ran and "Rainbow flow" in said and not after(), f"{said!r}, then {after()} colors")
+    w.click("Follow the profile")
+    followed = w.spin(5, lambda: told(0x52)[0][:3] == ICE)
+    check("back", followed and told(0x53)[0] == (1, 1) and not any("Runs its own effect" in text for text, *_ in w.controls()), f"told {told(0x52)[0]}")
+    w.click("Room", seconds=.6)
+    w.click("In the list: SP548E")
+    w.click("Own effect")
+    w.click("Own effect: Rainbow flow")
+    w.click("Rainbow stars")
+    w.click("Speed of the own effect", .98)
+    w.click("Brightness of the own effect")
+    done = w.spin(6, lambda: (told(0x53)[0], told(0x54)[0], told(0x51)[0][1:] and abs(told(0x51)[0][1] - 128) < 4) == ((3, 7), (10,), True))
+    w.shot("strip-own")
+    page = any("ignores the profile" in text for text, *_ in w.controls())
+    check("own", done and page, f"mode {told(0x53)[0]}, speed {told(0x54)[0]}, brightness {told(0x51)[0]}")
+    w.click("Follows the profile")
+    for field, text in (("Length in mm", "4350"), ("LEDs per metre", "720"), ("Distance between chips in mm", "50")):
+        w.reach(field)
+        w.write(field, text)
+    w.spin(3, lambda: any("87 chips" in text for text, *_ in w.controls()))
+    said = next((text for text, *_ in w.controls() if "LEDs with" in text), "")
+    w.reach("Use its own effects when they come near")
+    w.key("Space")
+    w.spin(2)
+    w.shot("strip-numbers")
+    light = json.loads(subprocess.run([sys.executable, "-m", "v4.devices.network"], input='{"do": "lights"}', cwd=smoke.APP, capture_output=True, text=True).stdout)["lights"][0]
+    check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, False), f"{said!r} {light['density'], light['spacing'], light['near']}")
     w.quiet()
 
 

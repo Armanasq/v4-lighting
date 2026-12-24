@@ -3,6 +3,7 @@ import QtQuick.Effects
 Item {
     id: root
     property var device
+    readonly property int shown: device.own ? device.own.brightness : device.brightness   // its own effect has a brightness of its own
     Panel { anchors.fill: parent; lit: over.containsMouse || over.activeFocus }
     Item {
         id: picture
@@ -28,23 +29,24 @@ Item {
         x: 20; y: picture.height + 12; width: parent.width - 40; height: 132
         Name { device: root.device; size: 22; height: 28; width: parent.width * .52 }
         Txt { id: facts; y: 28; text: [root.device.kind, root.device.link].join("  ·  "); size: 14; color: T.muted; height: 20 }
-        Txt { x: facts.width; y: 28; visible: root.device.state !== "Lit"; text: "  ·  " + root.device.state; size: 14; color: root.device.state === "Connecting" ? T.muted : T.warn; height: 20 }
+        Txt { x: facts.width; y: 28; visible: root.device.state !== "Lit"; text: "  ·  " + root.device.state; width: Math.min(implicitWidth, root.width - 60 - facts.width); size: 14; color: root.device.state === "Connecting" ? T.muted : T.warn; height: 20; Accessible.role: Accessible.StaticText; Accessible.name: root.device.state }
         Column {
             anchors.right: parent.right; spacing: 2
-            Txt { anchors.right: parent.right; text: root.device.look; size: 16; strong: true; height: 26; color: T.lamp }
-            Txt { anchors.right: parent.right; text: root.device.effects; size: 14; color: T.muted; height: 20; width: Math.min(implicitWidth, root.width * .42) }
+            Txt { anchors.right: parent.right; text: root.device.own ? root.device.own.name : root.device.look; size: 16; strong: true; height: 26; color: T.lamp }
+            Txt { anchors.right: parent.right; text: root.device.own ? "Its own effect" : root.device.effects; size: 14; color: T.muted; height: 20; width: Math.min(implicitWidth, root.width * .42) }
         }
         Rectangle { y: 60; width: parent.width; height: 1; color: "#1effffff" }
+        Btn { visible: !!root.device.own; y: 78; height: 34; size: 14; sign: "undo-2"; iconSize: 16; text: "Follow the profile"; hint: root.device.name + " runs an effect of its own and ignores the profile"; onClicked: D.setOwn(root.device.id, "") }
         Row {
-            y: 78; spacing: 10; height: 34
+            visible: !root.device.own; y: 78; spacing: 10; height: 34
             Toggle { id: sync; checked: root.device.mode !== "own"; say: root.device.name + " in sync with the desk"; anchors.verticalCenter: parent.verticalCenter; onToggled: { D.setMode(root.device.id, checked ? "flow" : "own") } }
             Txt { text: root.device.mode === "own" ? "On its own" : root.device.mode === "mirror" ? "Mirrors the keyboard" : "In sync with the desk"; size: 15; height: 34 }
         }
         Row {
             y: 78; anchors.right: parent.right; spacing: 8; height: 34
             Icon { name: "sun"; ink: T.muted; anchors.verticalCenter: parent.verticalCenter }
-            Fader { width: 170; from: 0; to: 100; stepSize: 1; value: root.device.brightness; say: "Brightness of " + root.device.name; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => D.setDeviceBrightness(root.device.id, v, drag) }
-            Txt { width: 46; height: 34; text: root.device.brightness + " %"; strong: true; horizontalAlignment: Text.AlignRight }
+            Fader { width: 170; from: 0; to: 100; stepSize: 1; value: root.shown; say: "Brightness of " + root.device.name; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => root.device.own ? D.setOwnNumber(root.device.id, "brightness", v) : D.setDeviceBrightness(root.device.id, v, drag) }
+            Txt { width: 46; height: 34; text: root.shown + " %"; strong: true; horizontalAlignment: Text.AlignRight }
         }
     }
 }

@@ -29,6 +29,7 @@ Item {
                 Btn { text: root.one.on ? "On" : "Off"; size: 14; sign: "power"; checked: root.one.on === true; hint: "In this arrangement"; onClicked: R.setOn(!root.one.on) }
                 Btn { visible: root.single; text: "Effects"; size: 14; hint: "Open the page of this device"; onClicked: D.open(root.one.id) }
             }
+            Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
             Head { text: "Light" }
             Row {
                 spacing: 8
@@ -58,12 +59,16 @@ Item {
                 visible: root.single && root.one.strip === true; width: parent.width; spacing: 9
                 Head { text: "Strip" }
                 Field { width: parent.width; label: "Length"; value: (root.one.texts || {}).length || ""; unit: R.unit; onEntered: t => R.setNumber("length", t) }
-                Field { width: parent.width; label: "LEDs per metre"; labelWidth: 112; value: (root.one.texts || {}).density || ""; onEntered: t => R.setNumber("density", t) }
-                Field { width: parent.width; label: "Between chips"; labelWidth: 112; say: "Distance between chips"; value: (root.one.texts || {}).pitch || ""; unit: R.unit; onEntered: t => R.setNumber("pitch", t) }
+                Field { visible: root.one.lamp === true; width: parent.width; label: "LEDs per metre"; labelWidth: 112; value: (root.one.texts || {}).density || ""; onEntered: t => R.setNumber("density", t) }
+                Field { visible: root.one.lamp === true; width: parent.width; label: "Between chips"; labelWidth: 112; say: "Distance between chips"; value: (root.one.texts || {}).spacing || ""; unit: R.unit; onEntered: t => R.setNumber("spacing", t) }
                 Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: root.one.pieces || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Row { visible: typeof root.one.near === "boolean"; spacing: 10
+                    Toggle { checked: root.one.near === true; say: "Use its own effects when they come near"; onToggled: R.setNear(checked); y: 8 }
+                    Txt { width: 200; height: 40; wrapMode: Text.WordWrap; maximumLineCount: 2; size: 14; text: "Its own effects when they come near, which are smoother" }
+                }
                 Flow { width: parent.width; spacing: 8
-                    Btn { height: 32; size: 14; text: "Around the desk"; hint: "Outside its edge, from the back"; onClicked: R.along("desk") }
                     Btn { height: 32; size: 14; text: "Under its edge"; hint: "Below the desk, 3 cm from its edge"; onClicked: R.along("under") }
+                    Btn { height: 32; size: 14; text: "Around the desk"; hint: "Outside its edge, from the back"; onClicked: R.along("desk") }
                     Btn { visible: R.space.room; height: 32; size: 14; text: "Along the walls"; hint: "From the wall behind the desk"; onClicked: R.along("room") }
                 }
                 Repeater {

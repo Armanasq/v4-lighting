@@ -20,6 +20,7 @@ from ..devices import detect
 from ..engine import native, samples
 from ..system import setup
 from . import keycaps, light
+from .lamps import Lamps
 
 ROWS = 160          # pictures that can be in view at once, the live one included
 FRESH = 2.          # seconds after which a frame of the service is too old to show
@@ -50,6 +51,10 @@ class Bridge(QObject):
         self.store = store or Store()
         self.live, self.rooms, self.presses = ipc.Live(), ipc.Live("scene"), ipc.Presses()
         self.devices, self.placed, self.spots, self.glows, self.cells, self.first = {}, {}, {}, {}, {}, {}
+        self.lamps, self.ran = Lamps(), {}
+        self.lamps.failed.connect(self._refused)
+        self.lamps.changed.connect(self.gear)
+        self.lamps.changed.connect(self.changed)
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
         self.found, self.searching, self.search_text, self.held = [], None, "", {}
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
@@ -74,14 +79,20 @@ class Bridge(QObject):
         if self.store.refresh():
             self._apply()
         self._finish_search()
+        self.lamps.poll()
         message = self.rooms.read()
         if message and message["devices"] != self.scene_now:
             self.scene_now, self.live_devices = message["devices"], [scene.device_from(d) for d in message["devices"]]
+            self.lamps.ask(do="lights")
             self._scene()
         frame = self.live.read()
         if frame and not now - FRESH < frame["stamp"] <= now + .1:
             frame = None
         before, self.frame = self._status(), frame
+        ran = {id: d.get("effect") for id, d in ((self.frame or {}).get("lights") or {}).items()}
+        if ran != self.ran:  # it may have been set outside this window
+            self.ran = ran
+            self.lamps.ask(do="lights")
         if not frame:
             self._wake_service(now)
         if before != self._status():
@@ -184,7 +195,7 @@ class Bridge(QObject):
     def _status(self):
         f = self.frame
         return f and (f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
-                      [(id, d["state"]) for id, d in f["lights"].items()])
+                      [(id, d["state"], d.get("effect")) for id, d in f["lights"].items()])
 
     def name(self, id):
         return self._entry(id).get("name") or self.reported(id)
@@ -214,13 +225,23 @@ class Bridge(QObject):
         if kind == "Other" and device:  # the device does not say what it is, but its driver knows
             kind = "Light" if device.kind == "other" else device.kind.capitalize()
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
+        own = self.lamps.own(id)
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
-                "state": "" if not lit else "Switched off in the room" if dark else lit["state"], "number": self._number(id), "assumed": bool(device and device.assumed),
+                "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.lamps.effects(id), "number": self._number(id), "assumed": bool(device and device.assumed),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
                 "effects": ", ".join(l["label"] for l in self._layers(id) if l["on"] and l["role"] != "idle")}
+
+    def state(self, id, dark=False):
+        """How a light is doing, in words. "Lit" only if it shows what the picture shows."""
+        said, own = (self._lit().get(id) or {}).get("state", ""), self.lamps.own(id)
+        return said if said != "Lit" else "Switched off in the room" if dark else f"Runs its own effect, {own['name']}" if own else said
+
+    def _refused(self, text):
+        self.say(text)
+        self.lamps.ask(do="lights")  # what is shown may not have come true
 
     @staticmethod
     def _link(id):
@@ -353,6 +374,18 @@ class Bridge(QObject):
         return self.waiting_steps
 
     waiting_steps, trouble = (None, None), False
+
+    @Slot(str, str)
+    def setOwn(self, id, name):
+        """Let a light run this effect of its own, or "" to follow the profile. Not an edit of the profiles: undo does not know it."""
+        now = self.lamps.own(id)
+        self.lamps.play(id, {**(now or {"speed": 5, "brightness": 100}), "name": name} if name else None)
+
+    @Slot(str, str, float)
+    def setOwnNumber(self, id, key, value):
+        now = self.lamps.own(id)
+        if now and key in ("speed", "brightness"):
+            self.lamps.play(id, {**now, key: round(value)})
 
     def say(self, text, trouble=True):
         self.note, self.trouble = text, trouble
