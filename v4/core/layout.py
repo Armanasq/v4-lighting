@@ -1,4 +1,8 @@
-"""The keyboard: LED position, shape and system key codes of every key, in one table."""
+"""The keyboard: LED position, shape and system key codes of every key, in one table.
+
+Rows and columns are those of Razer's Chroma grid on Windows. Sent directly to a BlackWidow V4, every
+key sits one column further right; devices/outputs.py takes care of that.
+"""
 
 KEYS = []  # (label, row, column, x, width, Windows virtual key, X11 keycode), sizes in key units
 
@@ -19,7 +23,7 @@ MAIN, NAV, PAD = 1.25, 16.5, 19.75
 _SKIP = (None, 0, None, None)
 
 for _r in range(6):
-    _row(_r, 0, 0, [(f"M{_r or 6}", 1, None, None)])
+    _row(_r, 0, 0, [(f"M{6 - _r}", 1, None, None)])
 _row(0, 1, MAIN, [("Esc", 1, 27, 9)])
 _F = [(f"F{i}", 1, 111 + i, 66 + i if i < 11 else 84 + i) for i in range(1, 13)]
 for _i in range(3):
