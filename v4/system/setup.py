@@ -260,7 +260,7 @@ def build_driver(name="v4hid"):
     path = _driver_path(name)
     if path.exists() and (path in _built or _loads(path)):
         return path
-    compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    compiler = _compiler()
     if not compiler:
         raise SetupError("The light driver needs a C compiler to be built")
     temp = path.with_suffix(f".{os.getpid()}.tmp")
@@ -296,8 +296,8 @@ def done(job):
         except (OSError, IndexError):
             return False
     if job == "compiler":
-        try:
-            return bool(build_driver())
+        try:  # what was built before is not enough: the next device may need another driver
+            return bool(_compiler() and build_driver())
         except SetupError:
             return False
     if job == "sound":
