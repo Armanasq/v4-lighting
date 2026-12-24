@@ -124,6 +124,13 @@ wire = pcapng(start + feature(1, 2, bytes.fromhex("26ace67fe1a24e76")))
 check("cipher", "0c 00 00 ff 00 00 00 f4" in run(wire, "--key", "64A3E2")[1]
       and "1 of 1" in run(wire, "--key", "64A3E2")[1] and "0 of 1" in run(wire, "--key", "FB1255")[1])
 
+# the first bytes a mouse gives after it was plugged in, made from two published keys with the formula in PROTOCOL.md
+for key, fresh in {'64A3E2': '26a7867fe17d7676', 'FB1255': '2728f5ffd8fd8e76'}.items():
+    done = subprocess.run([sys.executable, READER, "--fresh", fresh], capture_output=True, text=True)
+    check(f"key {key}", done.stdout == f"key {key}\n", done.stdout + done.stderr)
+done = subprocess.run([sys.executable, READER, "--fresh", "00" * 8], capture_output=True, text=True)
+check("no key", "no key" in done.stdout, done.stdout + done.stderr)
+
 whole = pcapng(recording())
 short = packet(3, MOUSE, 0x03, 1, bytes(32))[:-4]
 for name, data in {"cut file": whole[:-7], "cut packet": pcapng(start + [(1, short)]), "foreign file": b"PK\3\4" * 9,
