@@ -7,7 +7,7 @@ shows at the same moment, and "own" has a look of its own.
 import collections
 from dataclasses import replace
 
-from ..core import desk, looks, room, scene
+from ..core import desk, looks, regions, room, scene
 from ..core.color import rgb
 from ..core.keys import INSIDE
 from ..core.layout import USAGES
@@ -34,6 +34,7 @@ class Player:
         self.ones = {device.id: scene.one(device) for device, _ in self.places.values() if device.together}
         self.lifted.update({one.id: (tuple(point for light in self.lifted[name] for point in light),) for name, one in self.ones.items() if name in self.lifted})
         leads = {**leads, **{one.id: leads[name] for name, one in self.ones.items() if name in leads}}
+        self.regions = regions.lights(data, regions.standing(self.places, self.lifted))
         self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
         self.shown = looks.shown(data, list(self.places), app, self.main.id)
         self.off = all(look is None for look, _, _ in self.shown.values())
@@ -70,8 +71,9 @@ class Player:
         the app in front, an idle computer or turning all lights off."""
         data = {**self.data, "showing": {**self.data["showing"], "off": False}}
         look, _, level = looks.shown(data, list(self.places), "", self.main.id)[name]
-        layers = [(self.patterns[layer["pattern"]], layer) for layer in look["layers"]
-                  if layer["pattern"] in self.patterns and layer.get("on", True) and layer.get("when") != "idle" and layer.get("lights") != []]
+        layers = [(self.patterns[layer["pattern"]], layer) for layer in looks.drawable(data, look, 0., self.regions)["layers"]
+                  if layer["pattern"] in self.patterns and any(
+                      part.get("device", name) == name and not {"keys", "group"} & part.keys() for part in layer.get("lights", [{}]))]
         pattern, layer = min(layers, key=lambda both: bool(both[0].reacts), default=(None, None))
         if not pattern:
             return 0, None
@@ -157,7 +159,7 @@ class Player:
                 engine.bands([float(v) for v in sound.bands])
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
             if self.drawn.get(key, (None,))[0] != passed:
-                self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle)
+                self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle, self.regions)
                 self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1] if name in self.places})
             found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
         self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)

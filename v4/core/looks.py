@@ -4,6 +4,7 @@
  "looks": [{"name": "Ember", "category": "Classic", "favorite": false, "tempo": 1.0, "original": "ember",
             "layers": [layer, ...]}],                              from the bottom to the top
  "groups": {"Movement": [{"device": "1532:0287", "keys": ["W", "A", "S", "D"]}]},
+ "regions": {"Keyboard zone": {...}}, "mesh": {"desk": 50, "room": 500},     see regions.py
  "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
  "devices": {"1532:0c02": {"mode": "own", "look": "Night", "brightness": 80}},
  "rules": {"firefox": {"look": "Night"}, "doom": {"devices": {"1532:0287": "Arena"}}},
@@ -14,7 +15,7 @@
 A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777215}, "seconds": 5,
           "label": "Sky", "on": true, "blend": "add", "opacity": 0.8, "lights": [{"group": "numpad"}]}
   id        stays with the layer when it moves or changes, so the engine can keep its waves going
-  lights    where it shows. Missing: everywhere. []: nowhere. Otherwise any of {"device"}, {"group"},
+  lights    where it shows. Missing: everywhere. []: nowhere. Otherwise any of {"device"}, {"group"}, {"region"},
             {"device", "keys"} and {"device", "cells": [[row, column]]} together. It masks, it doesn't squeeze
   blend     normal, add, lighten, multiply or screen
   when      "typing" marks a layer that reacts to keys, for the window to list it so: its pattern does the reacting.
@@ -32,7 +33,7 @@ version does not know is kept as it is. Tempo is .25 to 4 and names are unique, 
 import copy
 import math
 
-from . import desk, room
+from . import desk, regions, room
 from .layout import GROUPS
 from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 
@@ -73,7 +74,7 @@ def _overlay(value):
 
 def _part(value):
     """One entry of "lights", or the light to follow."""
-    if not isinstance(value, dict) or any(type(value.get(key, "")) is not str for key in ("device", "group")):
+    if not isinstance(value, dict) or any(type(value.get(key, "")) is not str for key in ("device", "group", "region")):
         return False
     keys, cells = value.get("keys", []), value.get("cells", [])
     return (isinstance(keys, list) and all(isinstance(key, str) for key in keys) and isinstance(cells, list)
@@ -190,7 +191,7 @@ def _named(raw, kind, valid, problems):
 
 
 def _group(value, name):
-    if name in GROUPS or len(name) > NAME_LENGTH or not _lights(value) or any("group" in part for part in value):
+    if name in GROUPS or len(name) > NAME_LENGTH or not _lights(value) or any("group" in part or "region" in part for part in value):
         raise ValueError
     return value
 
@@ -230,6 +231,9 @@ def clean(raw, known=None):
     if not data["looks"]:
         raise ValueError("There is no usable look in this file.")
     data["groups"] = _named(raw.get("groups", {}), "groups", _group, problems)
+    data["regions"] = _named(dict(list(raw["regions"].items())[:regions.MOST[0]]) if isinstance(raw.get("regions"), dict) else raw.get("regions", {}),
+                             "regions", regions.valid, problems)
+    data["mesh"] = regions.clean_mesh(raw.get("mesh", {}), problems)
     data["devices"] = _named(raw.get("devices", {}), "devices", _device, problems)
     data["rules"] = _named(raw.get("rules", {}), "rules", _rule, problems)
     data["app"] = _merge(DEFAULTS["app"], raw.get("app", {}), "app.", problems)
@@ -250,7 +254,7 @@ def clean(raw, known=None):
     if not look and "look" in showing:
         problems.append("showing.look")
     data["showing"]["look"] = (look or data["looks"][0])["name"]
-    known = {"version", "revision", "looks", "groups", "devices", "rules", "app", "change", "desk", "rooms", "showing"}
+    known = {"version", "revision", "looks", "groups", "regions", "mesh", "devices", "rules", "app", "change", "desk", "rooms", "showing"}
     for key in raw.keys() - known:
         if not _finite(raw[key]):
             problems.append(key)
@@ -330,15 +334,16 @@ def shown(data, devices, app="", main=None):
     return result
 
 
-def drawable(data, look, idle=0.):
+def drawable(data, look, idle=0., found=None):
     """What the engine gets: the tempo and the layers to show after `idle` seconds without a key or the mouse,
-    with the user's groups replaced by their lights. It changes only with the data and as time passes wakes()."""
+    with the user's groups and regions replaced by their lights. `found` is regions.lights(), and a region that is not
+    in there has none. It changes only with the data and as time passes wakes()."""
     layers = []
     for entry in look["layers"]:
         if not entry.get("on", True) or entry.get("when") == "idle" and idle < entry.get("after", IDLE):
             continue
         if "lights" in entry:
-            entry = {**entry, "lights": [part for one in entry["lights"] for part in _spelled(data, one)]}
+            entry = {**entry, "lights": [part for one in entry["lights"] for part in _spelled(data, one, found or {})]}
         layers.append({key: value for key, value in entry.items() if key not in _WINDOW})
     return {"tempo": look["tempo"], "layers": layers}
 
@@ -348,11 +353,11 @@ def wakes(look):
     return sorted({entry.get("after", IDLE) for entry in look["layers"] if entry.get("when") == "idle" and entry.get("on", True)})
 
 
-def _spelled(data, part):
-    """An entry of "lights" without the user's groups. Such a group on one device is its part there."""
-    if part.get("group", "main") in GROUPS:
+def _spelled(data, part, found):
+    """An entry of "lights" without the user's groups and regions. Such a group or region on one device is its part there."""
+    if "region" not in part and part.get("group", "main") in GROUPS:
         return [part]
-    lights = data["groups"].get(part["group"], [])
+    lights = found.get(part["region"], []) if "region" in part else data["groups"].get(part["group"], [])
     if "device" not in part:
         return lights
     return [{**one, "device": part["device"]} for one in lights if one.get("device", part["device"]) == part["device"]]
@@ -436,12 +441,17 @@ def set_device(data, device, **changes):
 # Files
 
 def exported(data, names):
-    """The content of a file with these looks. Groups are spelled out, so it works on any computer."""
+    """The content of a file with these looks. Groups are spelled out, so it works on any computer. Regions belong to one desk
+    or room, so what shows only in some shows everywhere in the file."""
     looks = copy.deepcopy([_required(data, name) for name in names])
     for look in looks:
         for entry in look["layers"]:
             if "lights" in entry:
-                entry["lights"] = [part for one in entry["lights"] for part in _spelled(data, one)]
+                rest = [part for part in entry["lights"] if "region" not in part]
+                if entry["lights"] and not rest:
+                    del entry["lights"]
+                else:
+                    entry["lights"] = [part for one in rest for part in _spelled(data, one, {})]
     return {"version": VERSION, "looks": looks}
 
 

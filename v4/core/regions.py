@@ -1,0 +1,271 @@
+"""Regions: parts of the desk or of the room, in mm, that layers of a look can be limited to. The "regions" of looks.json.
+
+{"Keyboard zone": {"on": "desk", "shape": "polygon", "x": 0, "y": 60, "width": 720, "depth": 340, "angle": 0,
+                   "points": [[-360, -170], [360, -170], [300, 170], [-360, 170]], "color": 16769177, "shown": true},
+ "Wall wash":     {"on": "room", "shape": "box", "x": 0, "y": -1600, "z": 1000, "width": 2400, "depth": 300, "height": 800, "angle": 0}}
+
+  on       "desk": x and y from the middle of the desk, so it goes where the desk goes; for what is on, at or just below the desk.
+           "room": x and y from the middle of the room, z from the floor to its lower side
+  shape    "box", "ellipse" (of a room: a cylinder) or "polygon", whose "points" are measured from its x and y
+  angle    degrees clockwise as seen from above, around its x and y
+  color    how the window draws it, and "shown" whether it does. Neither changes a light
+
+A layer names it in "lights", {"region": "Keyboard zone"}, next to devices, keys and groups. Which lights lie in it follows from
+where they stand, so it is right again after something moved. It masks an effect, it doesn't squeeze it: a wave goes on through
+the whole desk, and the region is a window onto it. Where regions overlap, the order of the layers and their blend decide.
+There is no second priority: two orders could contradict each other.
+
+A light is what its device can light by itself, a key, 50 mm of a strip or a whole mousepad. It can't be half on, so it belongs
+to a region if at least half of it lies there.
+"""
+import math
+
+from . import desk, room, scene
+
+SHAPES = "box", "ellipse", "polygon"
+MOST = 100, 1000        # regions, and points of one
+SIZES = 5, 20000        # mm, of a side
+LEVEL = -300, 500       # mm from the top of the desk: what a region of the desk takes in
+USUAL = {"x": 0., "y": 0., "z": 0., "angle": 0., "width": 400., "depth": 200., "height": 500.}
+MESH = {"desk": (50, 10, 500), "room": (500, 100, 2000)}  # mm between two nodes: usual, least, most
+
+
+def _within(value, limits):
+    return desk.number(value) and limits[0] <= value <= limits[1]
+
+
+def valid(raw, _=""):
+    """The region to keep. Raises ValueError."""
+    if not isinstance(raw, dict) or raw.get("on") not in ("desk", "room") or raw.get("shape") not in SHAPES:
+        raise ValueError
+    found = {**raw, "color": raw.get("color", 0x35D6D0), "shown": raw.get("shown", True)}
+    for key, usual in USUAL.items():
+        if raw["on"] == "desk" and key in ("z", "height"):
+            found.pop(key, None)
+            continue
+        found[key] = value = raw.get(key, usual)
+        if not _within(value, SIZES if key in ("width", "depth", "height") else (-SIZES[1], SIZES[1])):
+            raise ValueError
+    found["angle"] %= 360
+    if type(found["color"]) is not int or not 0 <= found["color"] <= 0xFFFFFF or type(found["shown"]) is not bool:
+        raise ValueError
+    if raw["shape"] == "polygon":
+        points = raw.get("points")
+        if not isinstance(points, list) or not 3 <= len(points) <= MOST[1] or not all(
+                isinstance(p, list) and len(p) == 2 and all(_within(v, (-SIZES[1], SIZES[1])) for v in p) for p in points):
+            raise ValueError
+        for key, values in zip(("width", "depth"), zip(*points)):  # follow from its points
+            found[key] = round(max(values) - min(values), 2)
+    return found
+
+
+def holds(region, x, y, z=0.):
+    """Whether a point lies in it, in mm as the region itself is measured."""
+    x, y = room.turned(x - region["x"], y - region["y"], -region["angle"])
+    low, high = LEVEL if region["on"] == "desk" else (region["z"], region["z"] + region["height"])
+    if not low <= z <= high:
+        return False
+    if region["shape"] == "polygon":
+        points, odd = region["points"], False
+        for (a, b), (c, d) in zip(points, points[1:] + points[:1]):
+            if (b > y) != (d > y) and x < a + (y - b) / (d - b) * (c - a):
+                odd = not odd
+        return odd
+    x, y = 2 * x / region["width"], 2 * y / region["depth"]
+    return math.hypot(x, y) <= 1 if region["shape"] == "ellipse" else max(abs(x), abs(y)) <= 1
+
+
+def standing(places, lifted):
+    """{device id: [(row, column, [(x, y, z), ...] of the light, from the middle of the desk's top), ...]}. `places` as from
+    desk.places() and `lifted` as from room.lifted()."""
+    found = {}
+    for name, (device, place) in places.items():
+        where = lifted.get(name) or [points for _, points in scene.on_desk(device, place)]
+        found[name] = [(led.row, led.column, [(*point, 0.)[:3] for point in points]) for led, points in zip(device.leds, where)]
+    return found
+
+
+def in_room(data, point):
+    """A point measured from the desk, as measured from the middle of the room's floor. Without a desk in the room both are the same."""
+    x0, y0, z0, angle = room.desk_at(data) or (0., 0., 0., 0.)
+    x, y = room.turned(*point[:2], angle)
+    return x0 + x, y0 + y, z0 + point[2]
+
+
+def lights(data, where):
+    """{name of a region: [{"device", "cells"}, ...]} as "lights" of a layer. `where` is standing()."""
+    found = {}
+    for name, region in data.get("regions", {}).items():
+        found[name] = []
+        for device, leds in where.items():
+            cells = []
+            for row, column, points in leds:
+                if region["on"] == "room":
+                    points = [in_room(data, point) for point in points]
+                if 2 * sum(holds(region, *point) for point in points) >= len(points):
+                    cells.append([row, column])
+            if cells:
+                found[name].append({"device": device, "cells": cells})
+    return found
+
+
+def mesh(data, where, on="desk"):
+    """The nodes of the net over the desk or through the room, [(x, y, z, whether a light is at it), ...], and how many mm they are
+    apart. A light is at the node nearest to it. The net is for seeing, snapping and choosing. Effects don't go through it: they are
+    worked out at the exact place of each light, as keys are 19 mm apart and a net of 50 mm would blur them."""
+    apart = data.get("mesh", {}).get(on, MESH[on][0])
+    if on == "desk":
+        width, depth = desk.size(data["desk"])
+        sides = (-width / 2, width / 2), (-depth / 2, depth / 2), (0., 0.)
+    else:
+        now = room.now(data)
+        if not now:
+            return [], apart
+        sides = (-now["width"] / 2, now["width"] / 2), (-now["depth"] / 2, now["depth"] / 2), (0., now["height"])
+    counts = [round((high - low) / apart) for low, high in sides]
+    taken = set()
+    for leds in where.values():
+        for _, _, points in leds:
+            for point in points:
+                point = in_room(data, point) if on == "room" else point
+                if on == "room" or LEVEL[0] <= point[2] <= LEVEL[1]:
+                    taken.add(tuple(min(max(math.floor((v - low) * n / (high - low) + .5), 0), n) if n else 0 for v, (low, high), n in zip(point, sides, counts)))
+    axes = [[low + (high - low) * i / n for i in range(n + 1)] if n else [low] for (low, high), n in zip(sides, counts)]
+    return [(x, y, z, (i, j, k) in taken) for k, z in enumerate(axes[2]) for j, y in enumerate(axes[1]) for i, x in enumerate(axes[0])], apart
+
+
+# Editing. Each gives a new region and leaves the one it got as it is. Places are in mm from the middle of the desk or of the room.
+
+def _corners(region):
+    """Its corners as measured from its x and y, before it is turned."""
+    if region["shape"] == "polygon":
+        return region["points"]
+    x, y = region["width"] / 2, region["depth"] / 2
+    if region["shape"] == "ellipse":
+        return [(x * math.cos(i * math.tau / 48), y * math.sin(i * math.tau / 48)) for i in range(48)]
+    return [(-x, -y), (x, -y), (x, y), (-x, y)]
+
+
+def outline(region):
+    """[(x, y), ...] of its corners as they lie on the desk. An ellipse has 48."""
+    return [(region["x"] + a, region["y"] + b) for a, b in (room.turned(x, y, region["angle"]) for x, y in _corners(region))]
+
+
+def _around(region, points):
+    """The region as a polygon with these corners, measured from its x and y, which move to the middle of it."""
+    x, y = ((max(values) + min(values)) / 2 for values in zip(*points))
+    a, b = room.turned(x, y, region["angle"])
+    return valid({**region, "shape": "polygon", "x": round(region["x"] + a, 2), "y": round(region["y"] + b, 2),
+                  "points": [[round(p - x, 2), round(q - y, 2)] for p, q in points]})
+
+
+def drawn(points, on="desk", **more):
+    """A polygon with corners at these places. Raises ValueError with fewer than three."""
+    if len(points) < 3:
+        raise ValueError("A region needs at least three corners.")
+    return _around(valid({"on": on, "shape": "box", **more}) | {"x": 0., "y": 0., "angle": 0.}, points)
+
+
+def resized(region, width, depth, hold=(0, 0)):
+    """With another size. `hold` is the side that stays: -1 left or back, 1 right or front, 0 the middle, before it is turned."""
+    width, depth = desk.bounded(width, SIZES), desk.bounded(depth, SIZES)
+    a, b = room.turned(hold[0] * (region["width"] - width) / 2, hold[1] * (region["depth"] - depth) / 2, region["angle"])
+    found = {**region, "x": round(region["x"] + a, 2), "y": round(region["y"] + b, 2), "width": width, "depth": depth}
+    if region["shape"] == "polygon":
+        found["points"] = [[round(x * width / max(region["width"], .01), 2), round(y * depth / max(region["depth"], .01), 2)] for x, y in region["points"]]
+    return valid(found)
+
+
+def put_corner(region, i, x, y):
+    points = list(_corners(region))
+    points[i] = room.turned(x - region["x"], y - region["y"], -region["angle"])
+    return _around(region, points)
+
+
+def add_corner(region, i):
+    """In the middle of the side that begins at corner i."""
+    points = list(_corners(region))
+    (a, b), (c, d) = points[i], points[(i + 1) % len(points)]
+    return _around(region, [*points[:i + 1], ((a + c) / 2, (b + d) / 2), *points[i + 1:]])
+
+
+def drop_corner(region, i):
+    points = list(_corners(region))
+    if len(points) <= 3:
+        raise ValueError("A region needs at least three corners.")
+    return _around(region, points[:i] + points[i + 1:])
+
+
+def snapped(data, x, y, on="desk"):
+    """The crossing of the net nearest to a place."""
+    nodes, _ = mesh(data, {}, on)
+    return min((node[:2] for node in nodes), key=lambda node: math.dist(node, (x, y)), default=(x, y))
+
+
+def chosen(data, nodes, on="desk"):
+    """[region, ...] around these nodes of mesh(), given as (x, y, z): on the desk a polygon around exactly those of each part that hangs
+    together, in the room one box around all of them, which may take in others."""
+    every, _ = mesh(data, {}, on)
+    axes = [sorted({node[i] for node in every}) for i in range(3)]
+    steps = [axis[1] - axis[0] if len(axis) > 1 else 0. for axis in axes]
+    left = {tuple(round((v - axis[0]) / step) if step else 0 for v, axis, step in zip(node, axes, steps)) for node in nodes}
+    if not left:
+        return []
+    if on == "room":
+        (x, a), (y, b), (z, c) = ((axis[0] + (min(v) + max(v)) / 2 * step, (max(v) - min(v) + 1) * step) for v, axis, step in zip(zip(*left), axes, steps))
+        return [valid({"on": on, "shape": "box", "x": x, "y": y, "z": z - c / 2, "width": a, "depth": b, "height": c})]
+    found = []
+    while left:
+        part, fresh = set(), {left.pop()}
+        while fresh:
+            part |= fresh
+            fresh = {(i + a, j + b, 0) for i, j, _ in fresh for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))} & left
+            left -= fresh
+        found.append(drawn([(axes[0][0] + (i - .5) * steps[0], axes[1][0] + (j - .5) * steps[1]) for i, j in _rim(part)]))
+    return found
+
+
+def _rim(cells):
+    """The way around cells (i, j, 0) from corner to corner. A hole is reached by a way there and the same way back, which
+    holds() counts twice and so not at all."""
+    sides = {}  # {corner: the next ones}, with the cell on the right hand
+    for i, j, _ in cells:
+        for a, b, c, d, e, f in ((i, j, i + 1, j, 0, -1), (i + 1, j, i + 1, j + 1, 1, 0), (i + 1, j + 1, i, j + 1, 0, 1), (i, j + 1, i, j, -1, 0)):
+            if (i + e, j + f, 0) not in cells:
+                sides.setdefault((a, b), []).append((c, d))
+    ways = []
+    while sides:
+        at = first = min(sides)
+        way = []
+        while not way or at != first:
+            way.append(at)
+            after = sides[at].pop()
+            if not sides[at]:
+                del sides[at]
+            at = after
+        ways.append([b for a, b, c in zip(way[-1:] + way, way, way[1:] + way[:1]) if (b[0] - a[0], b[1] - a[1]) != (c[0] - b[0], c[1] - b[1])])
+    whole = ways[0]  # the outer one, as it has the corner farthest left
+    for hole in ways[1:]:
+        whole = [*whole, whole[0], *hole, hole[0]]
+    return whole
+
+
+def clean_mesh(raw, problems):
+    found = {}
+    for on, (usual, least, most) in MESH.items():
+        value = raw.get(on, usual) if isinstance(raw, dict) else None
+        if not _within(value, (least, most)):
+            problems.append(f"mesh.{on}")
+            value = usual
+        found[on] = value
+    return found
+
+
+def rename(data, name, new):
+    """Rename a region wherever a look uses it. A deleted one stays named there, and those layers show nothing until it is back."""
+    data["regions"] = {new if key == name else key: region for key, region in data["regions"].items()}
+    for look in data["looks"]:
+        for layer in look["layers"]:
+            for part in layer.get("lights", []):
+                if part.get("region") == name:
+                    part["region"] = new
