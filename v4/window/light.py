@@ -1,0 +1,133 @@
+"""Light in numbers for the window: how it falls beside a device, and what effects look like in small.
+
+The devices in the pages show the real colors that the service sends. Only the small previews are drawn here, by
+the same engine as the lights, each with its own copy because an engine fades from one look to the next.
+"""
+import math
+import os
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # these products are small; more threads only wait for each other
+import numpy as np  # noqa: E402
+
+from ..core import looks, scene  # noqa: E402
+from ..core.layout import GROUPS, NAMES  # noqa: E402
+from ..engine import native  # noqa: E402
+
+AROUND = 420.  # mm beside a device that its light reaches
+TYPED = "THEQUICKBROWNFOXJUMPSOVERTHELAZYDOG"  # for previews of effects that react to keys, 5 a second
+
+
+class Glow:
+    """The light one device throws on the desk around it, in the device's own coordinates."""
+    def __init__(self, device):
+        width, height = device.width + 2 * AROUND, device.height + 2 * AROUND
+        self.area = -AROUND, -AROUND, width, height
+        self.size = columns, rows = min(110, round(width / 14)), min(110, round(height / 14))
+        x, y = np.meshgrid((np.arange(columns) + .5) * width / columns - AROUND, (np.arange(rows) + .5) * height / rows - AROUND)
+        self.reach = np.zeros((rows * columns, len(device.leds)), np.float32)
+        keys = device.kind in ("keyboard", "keypad")
+        for i, led in enumerate(device.leds):
+            # Light on the edge shines sideways onto the desk, light under keys mostly upward.
+            edge = any(min(px, py, device.width - px, device.height - py) < 1 for px, py in led.points)
+            strength, wide = (.6, 28.) if edge else (.055, 20.) if keys else (.5, 24.)
+            for px, py in led.points:
+                d2 = (x - px) ** 2 + (y - py) ** 2
+                self.reach[:, i] += (strength / max(1, len(led.points) / 14) * (
+                    np.exp(-d2 / (2 * wide ** 2)) + .07 / (1 + d2 / (3.4 * wide) ** 2) ** 1.5)).ravel()
+        # Fade out before the border, so that no edge of the picture shows.
+        border = np.minimum.reduce([x + AROUND, y + AROUND, width - AROUND - x, height - AROUND - y]) / (.45 * AROUND)
+        self.reach *= np.clip(border, 0, 1).astype(np.float32).reshape(-1, 1) ** 1.5
+
+    def picture(self, colors):
+        """colors: (lights, 3), 0 to 1. Square roots of the light, so that 8 bits are enough in the dark. The result stays
+        below 1 and keeps its hue, however many lights meet in one place."""
+        total = self.reach @ colors.astype(np.float32) ** 2.2
+        return np.sqrt(total / (1 + 1.6 * total.max(1, keepdims=True))).reshape(self.size[1], self.size[0], 3)
+
+
+def frame_cells(device):
+    """The place of each light in the frames of this device."""
+    return np.array([led.row * device.columns + led.column for led in device.leds])
+
+
+def colors_of(frame, cells):
+    return np.frombuffer(frame, np.uint8).reshape(-1, 3)[cells].astype(np.float32) / 255
+
+
+def covered(data, layer, device):
+    """Which lights of a device a layer covers, as an array of True and False."""
+    on = np.zeros(len(device.leds), bool)
+    if "lights" not in layer:
+        return ~on
+    at = {(led.row, led.column): i for i, led in enumerate(device.leds)}
+    # drawable() replaces the user's groups by their lights.
+    for part in looks.drawable(data, {"tempo": 1, "layers": [{**layer, "on": True, "when": ""}]})["layers"][0]["lights"]:
+        if part.get("device", device.id) != device.id:
+            continue
+        cells = [NAMES[key] for key in part.get("keys", ()) if key in NAMES] + [tuple(c) for c in part.get("cells", ())]
+        if "group" in part:
+            cells += GROUPS.get(part["group"], [])
+        elif not {"keys", "cells"} & part.keys():
+            on[:] = True
+        on[[at[cell] for cell in cells if cell in at]] = True
+    return on
+
+
+def test_sound(now):
+    """Levels that stand in for music, at 112 beats a minute: a kick, a moving melody and hi-hats."""
+    beat, x = now * 112 / 60, np.linspace(0, 1, 32)
+    level = .95 * math.exp(-5 * (beat % 1)) * np.exp(-(x / .13) ** 2)
+    for i, speed in enumerate((.25, .5, 1.)):
+        middle = .3 + .13 * i + .1 * math.sin(int(beat * speed) * 2.4)
+        level += .6 * math.exp(-2.2 * (beat * speed % 1)) * np.exp(-((x - middle) / .07) ** 2)
+    return np.clip(level + .5 * math.exp(-9 * ((beat + .5) % 1)) * np.exp(-((x - .9) / .1) ** 2) + .05, 0, 1)
+
+
+class Preview:
+    """Layers playing in small on the user's devices, typed on and fed with sound where they react to that."""
+    def __init__(self, data, layers, devices, places):
+        self.devices, self.cells, self.typed = devices, [frame_cells(d) for d in devices], None
+        self.look = looks.drawable(data, {"tempo": 1., "layers": [{**layer, "when": ""} for layer in layers]})
+        self.engine = native.Engine(devices, places, layers=max(1, len(layers)))
+        known = native.patterns()
+        self.reacts = {known[layer["pattern"]].reacts for layer in layers if layer["pattern"] in known}
+
+    def draw(self, now):
+        """The color of every light, device after device."""
+        key = int(now * 5)
+        if "sound" in self.reacts:
+            self.engine.bands(test_sound(now))
+        if "keys" in self.reacts and key != self.typed:
+            self._type(self.engine, key, now)
+        self.typed = key
+        frames = self.engine.render(self.look, now)
+        return np.concatenate([colors_of(frames[d.id], cells) for d, cells in zip(self.devices, self.cells)])
+
+    def _type(self, engine, key, now):
+        device = self.devices[0]
+        cell = NAMES[TYPED[key % len(TYPED)]]
+        if any((led.row, led.column) == cell for led in device.leds):
+            engine.press(device.id, *cell, now)
+        else:  # no key of that name: anywhere on it
+            engine.press(device.id, *((led := device.leds[key * 7 % len(device.leds)]).row, led.column), now)
+
+
+if __name__ == "__main__":  # python3 -m v4.window.light
+    keyboard, pad = scene.BLACKWIDOW_V4, scene.GOLIATHUS
+    data = {"groups": {"Move": [{"device": keyboard.id, "keys": ["W", "A", "S", "D"]}]}}
+    count = lambda layer, device: int(covered(data, layer, device).sum())  # noqa: E731
+    assert count({"pattern": "sync"}, keyboard) == 132 and count({"pattern": "sync", "lights": []}, keyboard) == 0
+    assert count({"pattern": "sync", "lights": [{"group": "Move"}]}, keyboard) == 4 and count({"pattern": "sync", "lights": [{"group": "Move"}]}, pad) == 0
+    assert count({"pattern": "sync", "lights": [{"device": pad.id}, {"group": "numpad"}]}, keyboard) == 17, "a number pad has 17 keys"
+    green, red = {"pattern": "sync", "colors": [0x00FF00]}, {"pattern": "sync", "colors": [0xFF0000], "blend": "add", "lights": [{"group": "Move"}]}
+    shown = Preview(data, [green, red], [keyboard, pad], scene.DESK)
+    for i in range(60):
+        colors = shown.draw(i / 30)
+    w, e = ([(led.row, led.column) for led in keyboard.leds].index(NAMES[k]) for k in "WE")
+    assert np.allclose(colors[w], [1, 1, 0], atol=.01) and np.allclose(colors[e], [0, 1, 0], atol=.01) and np.allclose(colors[-1], [0, 1, 0], atol=.01)
+    glow = Glow(pad)
+    light = glow.picture(np.ones((1, 3), np.float32))
+    assert light.max() < 1 and max(light[0].max(), light[-1].max(), light[:, 0].max(), light[:, -1].max()) < .04, "the light ends inside its picture"
+    lit = Glow(keyboard).picture(np.tile(np.float32([1, 0, .3]), (len(keyboard.leds), 1)))
+    assert lit.max() < 1 and lit[..., 1].max() == 0 and (lit[..., 0] >= lit[..., 2]).all(), "pink light stays pink where it is brightest"
+    print("ok")

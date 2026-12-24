@@ -1,0 +1,50 @@
+import QtQuick
+import QtQuick.Effects
+Item {
+    id: root
+    property var device
+    Panel { anchors.fill: parent; lit: over.containsMouse || over.activeFocus }
+    Item {
+        id: picture
+        x: 1; y: 1; width: parent.width - 2; height: parent.height - 154
+        layer.enabled: true
+        layer.effect: MultiEffect { maskEnabled: true; maskSource: cut; maskThresholdMin: .5; maskSpreadAtMin: 1 }
+        Rectangle { anchors.fill: parent; color: "#0b0c10" }
+        DeviceView {
+            anchors.centerIn: parent; number: root.device.number; glow: .95; fill: .12
+            mm: shape ? Math.min((picture.width - 96) / shape.width, (picture.height - 76) / shape.height, 2.4) : 1
+            scale: over.containsMouse ? 1.025 : 1; Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        }
+    }
+    Rectangle { id: cut; anchors.fill: picture; radius: 11; bottomLeftRadius: 0; bottomRightRadius: 0; visible: false; layer.enabled: true }
+    MouseArea {
+        id: over
+        anchors.fill: picture; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; activeFocusOnTab: true
+        onClicked: D.open(root.device.id)
+        Keys.onReturnPressed: D.open(root.device.id); Keys.onSpacePressed: D.open(root.device.id)
+        Accessible.role: Accessible.Button; Accessible.name: "Open " + root.device.name; Accessible.focusable: true; Accessible.onPressAction: D.open(root.device.id)
+    }
+    Item {
+        x: 20; y: picture.height + 12; width: parent.width - 40; height: 132
+        Txt { text: root.device.name; size: 22; strong: true; height: 28; width: parent.width * .52 }
+        Txt { id: facts; y: 28; text: [root.device.kind, root.device.link].join("  ·  "); size: 14; color: T.muted; height: 20 }
+        Txt { x: facts.width; y: 28; visible: root.device.state !== "Lit"; text: "  ·  " + root.device.state; size: 14; color: root.device.state === "Connecting" ? T.muted : T.warn; height: 20 }
+        Column {
+            anchors.right: parent.right; spacing: 2
+            Txt { anchors.right: parent.right; text: root.device.look; size: 16; strong: true; height: 26; color: T.lamp }
+            Txt { anchors.right: parent.right; text: root.device.effects; size: 14; color: T.muted; height: 20; width: Math.min(implicitWidth, root.width * .42) }
+        }
+        Rectangle { y: 60; width: parent.width; height: 1; color: "#1effffff" }
+        Row {
+            y: 78; spacing: 10; height: 34
+            Toggle { id: sync; checked: root.device.mode !== "own"; say: root.device.name + " in sync with the desk"; anchors.verticalCenter: parent.verticalCenter; onToggled: { D.setMode(root.device.id, checked ? "flow" : "own") } }
+            Txt { text: root.device.mode === "own" ? "On its own" : root.device.mode === "mirror" ? "Mirrors the keyboard" : "In sync with the desk"; size: 15; height: 34 }
+        }
+        Row {
+            y: 78; anchors.right: parent.right; spacing: 8; height: 34
+            Icon { name: "sun"; ink: T.muted; anchors.verticalCenter: parent.verticalCenter }
+            Fader { width: 170; from: 0; to: 100; stepSize: 1; value: root.device.brightness; say: "Brightness of " + root.device.name; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => D.setDeviceBrightness(root.device.id, v, drag) }
+            Txt { width: 46; height: 34; text: root.device.brightness + " %"; strong: true; horizontalAlignment: Text.AlignRight }
+        }
+    }
+}

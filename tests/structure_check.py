@@ -15,8 +15,11 @@ ALLOWED = {
     "devices": {"core", "system"},
     "service": {"core", "engine", "devices", "system"},
     "ui": {"core", "devices", "system"},
+    "window": {"core", "engine", "devices", "system"},
 }
-UI_DEVICES = {"detect"}  # the window may look for devices, but only the service may drive them
+# What a window may use of a part: it may look for devices, but only the service may drive them, and it may draw
+# small previews, but only the service plays looks and listens to keys and sound.
+WINDOWS = {"devices": {"detect"}, "engine": {"native", "samples"}}
 
 
 def imports(path):
@@ -47,7 +50,7 @@ for path in modules:
     for part, module in imports(path):
         if part != parts[0] and part not in ALLOWED[parts[0]]:
             wrong.append(f"{path.relative_to(ROOT)}: {parts[0]} must not use {part}")
-        if parts[0] == "ui" and part == "devices" and module not in UI_DEVICES:
-            wrong.append(f"{path.relative_to(ROOT)}: ui must not use devices.{module}")
+        if parts[0] in ("ui", "window") and module not in WINDOWS.get(part, {module}):
+            wrong.append(f"{path.relative_to(ROOT)}: {parts[0]} must not use {part}.{module}")
 print("\n".join(wrong) or f"Structure check: PASS, {len(modules)} modules")
 sys.exit(bool(wrong))

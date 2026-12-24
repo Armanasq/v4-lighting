@@ -1,0 +1,43 @@
+import QtQuick
+import QtQuick.Controls.Basic as C
+// Every device found, with its light as it is now. Point at one and open it.
+C.ScrollView {
+    id: root
+    readonly property var lit: D.devicesFound.filter(d => d.lit)
+    readonly property var waiting: D.devicesFound.filter(d => !d.lit)
+    // Few devices get larger pictures instead of an empty lower half.
+    readonly property real rest: height - 60 - 58 - 24 - (D.status.action ? 80 : 0) - (waiting.length ? Math.ceil(waiting.length / 3) * 212 : 0)
+    readonly property real tall: Math.max(416, Math.min(620, rest / Math.ceil(lit.length / 2) - 16))
+    contentWidth: availableWidth
+    topPadding: 60
+    Column {
+        x: 24; width: root.availableWidth - 48; spacing: 16; bottomPadding: 24
+        Item {
+            width: parent.width; height: 58
+            Txt { id: title; y: 12; text: "Your gear"; size: 25; strong: true; height: 40 }
+            Txt { x: title.width + 16; y: 15; height: 40; size: 15; color: T.muted
+                text: D.searchBusy && !D.devicesFound.length ? "Searching" : D.devicesFound.length + (D.devicesFound.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : root.lit.filter(d => d.state === "Lit").length + " lit") }
+            Btn { id: again; anchors.right: parent.right; y: 14; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
+            Txt { anchors.right: again.left; anchors.rightMargin: 14; y: 14; height: 36; size: 14; color: T.muted; text: D.searchText }
+        }
+        Item {   // what the app can fix by itself
+            visible: D.status.action !== "" ; width: parent.width; height: 64
+            Panel { anchors.fill: parent; lit: true }
+            Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: "triangle-alert"; ink: T.warn; size: 22 }
+            Txt { x: 56; height: parent.height; width: parent.width - 260; wrapMode: Text.WordWrap; maximumLineCount: 2; text: D.status.text + ". " + D.status.about }
+            Btn { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; primary: true; text: D.status.action; onClicked: D.fix() }
+        }
+        Grid {
+            id: big
+            columns: root.lit.length === 1 ? 1 : 2; spacing: 16
+            Repeater { model: root.lit; LitCard { required property var modelData; device: modelData; width: (root.availableWidth - 48 - 16 * (big.columns - 1)) / big.columns; height: root.tall } }
+        }
+        Grid {
+            id: small
+            columns: 3; spacing: 16
+            Repeater { model: root.waiting; WaitingCard { required property var modelData; device: modelData; width: (root.availableWidth - 48 - 32) / 3; height: 196 } }
+        }
+        Txt { visible: !D.devicesFound.length && !D.searchBusy; width: parent.width; height: 160; horizontalAlignment: Text.AlignHCenter; size: 17; color: T.muted
+            text: "No keyboard, mouse or light was found. Plug one in and search again." }
+    }
+}

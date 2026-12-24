@@ -1,0 +1,791 @@
+"""What QML shows and what it can do, under the name `D`. The only part of the window that knows the app's data.
+
+It reads looks.json through core/store.py and the live colors through core/ipc.py, and writes only edits and
+presses. Everything that lights a device happens in the service.
+"""
+import copy
+import logging
+import sys
+import threading
+import time
+from base64 import b64decode
+
+import numpy as np
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from ..core import desk, ipc, looks, scene, settings
+from ..core.layout import KEY_AT
+from ..core.store import Store
+from ..devices import detect
+from ..engine import native, samples
+from ..system import setup
+from . import keycaps, light
+
+ROWS = 160          # pictures that can be in view at once, the live one included
+FRESH = 2.          # seconds after which a frame of the service is too old to show
+KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after"}  # of a layer, when it gets another effect
+STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
+BLENDS = {"normal": "Cover", "lighten": "Brighter wins", "add": "Add light", "screen": "Soft add", "multiply": "Tint"}
+SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows", ["↑", "←", "↓", "→"]),
+              "Function": ("F keys", [f"F{i}" for i in range(1, 13)]),
+              "Number pad": ("Number pad", [name for (_, column), name in KEY_AT.items() if column >= 18])}
+WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
+PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
+# Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
+UNKNOWN = {"04d9:a31c": "No driver yet: its commands are not published, so a recording is needed first.",
+           "1038:1146": "No driver yet: nothing is published about these lights.",
+           "1038:113a": "The driver is ready but has only been tried on a simulated keyboard, so it stays off."}
+KNOWN_AS = {"04d9:a31c": ("MSI M99 Pro", "Mouse"), "1038:1146": (scene.TITAN_REAR.name, "Laptop lights"),
+            "1038:113a": (scene.TITAN_KEYBOARD.name, "Laptop keyboard")}
+
+
+def hexed(value):
+    return f"#{int(value):06X}"
+
+
+class Bridge(QObject):
+    changed, framed, gear, said = Signal(), Signal(), Signal(), Signal()
+
+    def __init__(self, pictures, family, store=None):
+        super().__init__()
+        self.pictures, self.family = pictures, family
+        self.store = store or Store()
+        self.live, self.rooms, self.presses = ipc.Live(), ipc.Live("scene"), ipc.Presses()
+        self.devices, self.placed, self.spots, self.glows, self.cells, self.first = {}, {}, {}, {}, {}, {}
+        self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
+        self.found, self.searching, self.search_text, self.held = [], None, "", {}
+        self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
+        self.opened, self.note, self.working, self.closing = None, "", None, False
+        self.colors = np.zeros((ROWS, 1, 3), np.float32)
+        self.rows, self.previews = {}, {}  # {what: (row, times in view)}, {what: (source, Preview)}
+        self.start = time.monotonic()
+        if self.store.problems:
+            self.say("Some saved settings were invalid and were left out. The old file is looks.broken.json.")
+        self.scene_now, self.live_devices = None, [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # until the service says
+        self._scene()
+        self.search()
+
+    # Time
+
+    def tick(self):
+        """Called about 30 times a second: take over what other processes changed, and show the newest frame."""
+        now = time.monotonic()
+        if ipc.receive("close"):
+            self.closing = True
+            return
+        if self.store.refresh():
+            self._apply()
+        self._finish_search()
+        message = self.rooms.read()
+        if message and message["devices"] != self.scene_now:
+            self.scene_now, self.live_devices = message["devices"], [scene.device_from(d) for d in message["devices"]]
+            self._scene()
+        frame = self.live.read()
+        if frame and not now - FRESH < frame["stamp"] <= now + .1:
+            frame = None
+        before, self.frame = self._status(), frame
+        if not frame:
+            self._wake_service(now)
+        if before != self._status():
+            self.gear.emit()
+            self.changed.emit()
+        self._draw(now)
+
+    def _wake_service(self, now):
+        if now - self.waited > 5:
+            if self.waited:  # it started but shows nothing: an older version may be in the way
+                ipc.send("quit")
+            self.waited = now
+            ipc.start_service()
+
+    def _draw(self, now):
+        self.colors[0] = 0
+        sent = (self.frame or {}).get("colors", {})
+        for id, device in self.devices.items():
+            if id in sent and id in self.first:
+                at = self.first[id]
+                self.colors[0, at:at + len(device.leds)] = light.colors_of(b64decode(sent[id]), self.cells[id])
+        self.count += 1
+        if self.count % 2 == 0:
+            for what, (row, _) in self.rows.items():
+                preview = self._preview(what)
+                self.colors[row] = 0
+                if preview:
+                    drawn = preview.draw(now - self.start)
+                    self.colors[row, :len(drawn)] = drawn
+        for number, id in enumerate(self.devices):
+            at = self.first[id]
+            own = self.colors[0, at:at + len(self.devices[id].leds)]
+            self.pictures.images[f"glow{number}"] = keycaps.image((self.glows[id].picture(own) * 255 + .5).astype(np.uint8))
+        self.pictures.images["colors"] = keycaps.image((np.clip(self.colors, 0, 1) * 255 + .5).astype(np.uint8))
+        self.framed.emit()
+
+    # Devices
+
+    def _scene(self):
+        """Take over the devices the service lights. Those found that only have a known shape come after them."""
+        known = {d.id: d for d in self.live_devices}
+        for f in self.found:
+            if f.id in scene.DEVICES:
+                known.setdefault(f.id, scene.DEVICES[f.id])
+        if known == self.devices:
+            return
+        for id, device in known.items():
+            if self.devices.get(id) != device:
+                self.spots[id], self.glows[id], self.cells[id] = keycaps.spots(device), light.Glow(device), light.frame_cells(device)
+        self.devices, at = known, 0
+        for number, (id, device) in enumerate(known.items()):
+            self.first[id], at = at, at + len(device.leds)
+            for name, picture in keycaps.pictures(device, self.family).items():
+                self.pictures.images[f"{name}{number}"] = picture
+        self.colors = np.zeros((ROWS, max(at, 1), 3), np.float32)
+        self.previews.clear()
+        self.version += 1
+        if self.device not in known:
+            self.device = ""
+        self.gear.emit()
+        self.changed.emit()
+
+    version = 0
+
+    @Slot()
+    def search(self):
+        """Look for devices beside the window: Windows takes seconds to answer."""
+        if self.searching:
+            return
+        result = []
+
+        def work():
+            try:
+                result.append(detect.search())
+            except Exception as error:
+                logging.warning("Could not search for devices: %r", error)
+        self.searching = threading.Thread(target=work, daemon=True), result
+        self.searching[0].start()
+        self.gear.emit()
+
+    def _finish_search(self):
+        if not self.searching or self.searching[0].is_alive():
+            return
+        result, self.searching = self.searching[1], None
+        if result:
+            before, self.found = {(d.id, d.port) for d in self.found}, result[0]
+            new = [self._called(d)[0] for d in self.found if (d.id, d.port) not in before]
+            self.search_text = time.strftime("Searched at %H:%M") + (". New: " + ", ".join(new) if before and new else "")
+        else:
+            self.search_text = "The system did not answer. Try again."
+        self._scene()
+        self.gear.emit()
+
+    @staticmethod
+    def _called(found):
+        return KNOWN_AS.get(found.id, (found.name, found.kind))
+
+    def _lit(self):
+        """The lights the service holds. While they are off it holds none, so the last known ones count."""
+        if self.frame and self.frame["lights"]:
+            self.held = self.frame["lights"]
+        return self.held if self.frame and (self.frame["lights"] or self.off) else {}
+
+    def _status(self):
+        f = self.frame
+        return f and (f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
+                      [(id, d["state"]) for id, d in f["lights"].items()])
+
+    def _described(self, id, found=None):
+        """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
+        device, lit = self.devices.get(id), self._lit().get(id)
+        name, kind = self._called(found) if found else (device.name, "Light" if device.kind == "other" else device.kind.capitalize())
+        name = name if id in KNOWN_AS or not device else device.name
+        showing = self._shown().get(id)
+        return {"id": id, "name": name, "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
+                "full": found.name if found else name, "state": lit["state"] if lit else "", "number": self._number(id), "assumed": bool(device and device.assumed),
+                "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
+                "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
+                "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
+                "effects": ", ".join(l["label"] for l in self._layers(id) if l["on"] and l["role"] != "idle")}
+
+    @staticmethod
+    def _link(id):
+        """How a light is connected that the system does not list as a device."""
+        return {"banlanx": "Bluetooth", "wled": "Network"}.get(id.partition(":")[0], "Connection not known")
+
+    @staticmethod
+    def _fixable():
+        return {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id}
+
+    def _fix(self):
+        return (self.frame or {}).get("fix") or ""
+
+    def _why_not(self, id):
+        if id in UNKNOWN:
+            return UNKNOWN[id]
+        if id not in self._fixable():
+            return "V4 Lighting has no driver for it yet."
+        if not self.frame:
+            return "The lights are starting."
+        if self.off:
+            return "The lights are released."
+        return "Needs your permission once." if self._fix() == "access" else self.frame["status"] + "."
+
+    def _number(self, id):
+        return list(self.devices).index(id) if id in self.devices else -1
+
+    def _main(self):
+        """The keyboard that others can mirror."""
+        lit = [d for id, d in self.devices.items() if id in self._lit()]
+        return next((d.id for d in lit if keycaps.ours(d)), next((d.id for d in lit if d.kind == "keyboard"), None))
+
+    @Property("QVariantList", notify=gear)
+    def devicesFound(self):
+        """Everything connected: what is lit first, then what is not."""
+        found = {d.id: d for d in self.found}
+        all_ = [self._described(id, found.get(id)) for id in {**dict.fromkeys(self._lit()), **found} if id in found or id in self.devices]
+        return sorted(all_, key=lambda d: (not d["lit"], d["kind"] != "Keyboard", d["kind"] not in ("Mouse", "Mousepad"), d["number"] < 0, d["name"]))
+
+    @Property("QVariantList", notify=gear)
+    def shapes(self):
+        """What DeviceView needs to draw each device, by number."""
+        return [{"id": id, "name": d.name, "kind": d.kind, "width": d.width, "height": d.height, "first": self.first[id],
+                 "count": len(d.leds), "radius": keycaps.radius(d), "area": list(self.glows[id].area), "keys": any(s.cap for s in self.spots[id])}
+                for id, d in self.devices.items()]
+
+    @Property("QVariantMap", notify=gear)
+    def status(self):
+        """One line about the lights, and the help the app can give itself."""
+        f, job = self.frame, self._fix()
+        if self.working:
+            return {"text": "Waiting for your password, then setting up. This can take a minute.", "good": True, "action": "", "about": "", "busy": True}
+        if not f:
+            return {"text": "Starting the lights", "good": True, "action": "", "about": "", "busy": True}
+        lit = sum(light["state"] == "Lit" for light in f["lights"].values())
+        text = ("The lights are off" if self.off and not f.get("rule") else f["status"] if not f["ready"] or f.get("fix")
+                else f"{lit} device{'s' * (lit != 1)} lit")
+        if f["asleep"]:
+            text += ". Dark while you are away"
+        if f.get("rule"):
+            text += f". Showing the profile for {f['rule']}"
+        return {"text": text, "good": bool(f["ready"] or self.off), "action": setup.JOBS[job][0] if job else "",
+                "about": setup.JOBS[job][1] if job else "", "busy": False}
+
+    searchBusy = Property(bool, lambda self: bool(self.searching), notify=gear)
+    searchText = Property(str, lambda self: self.search_text, notify=gear)
+    scene_version = Property(int, lambda self: self.version, notify=gear)
+
+    @Slot()
+    def fix(self):
+        """Run setup beside the window, so it keeps painting while the password dialog is open."""
+        job = self._fix()
+        if self.working or not job:
+            return
+
+        def work():
+            try:
+                _, message = setup.run([job])
+            except Exception as error:
+                logging.warning("Setup: %r", error)
+                message = "Setup stopped unexpectedly. See status.log."
+            self.working, self.note = None, message
+            self.gear.emit(), self.said.emit()
+        self.working = threading.Thread(target=work, daemon=True)
+        self.working.start()
+        self.gear.emit()
+
+    # The profile, and what is always in reach
+
+    def _shown(self):
+        """{device id: (look, mode, brightness)}, with the rule for the app in front."""
+        return looks.shown(self.store.data, list(self.devices), (self.frame or {}).get("rule", ""), self._main())
+
+    def _look(self):
+        """The look that the page now open is about."""
+        shown = self._shown().get(self.device, (None,))[0] if self.device else None
+        return shown or looks.find(self.store.data, self.store.data["showing"]["look"])
+
+    @Property("QVariantList", notify=changed)
+    def profiles(self):
+        return [{"name": l["name"], "category": l["category"], "favorite": l["favorite"], "colors": self._palette(l), "layers": len(l["layers"])}
+                for l in looks.in_order(self.store.data)]
+
+    @staticmethod
+    def _palette(look):
+        for layer in look["layers"]:
+            pattern = native.patterns().get(layer["pattern"])
+            colors = layer.get("colors") or (pattern and pattern.colors)
+            if colors:
+                return [hexed(c) for c in colors]
+        return []
+
+    current = Property(str, lambda self: self.store.data["showing"]["look"], notify=changed)
+    currentColors = Property("QVariantList", lambda self: self._palette(looks.find(self.store.data, self.current)), notify=changed)
+    off = Property(bool, lambda self: self.store.data["showing"]["off"], notify=changed)
+    brightness = Property(int, lambda self: round(self.store.data["app"]["brightness"]), notify=changed)
+    message = Property(str, lambda self: self.note, notify=said)
+    messageIsTrouble = Property(bool, lambda self: self.trouble, notify=said)
+    undoText = Property(str, lambda self: self.steps[0] or "", notify=changed)
+    redoText = Property(str, lambda self: self.steps[1] or "", notify=changed)
+
+    @property
+    def steps(self):
+        if self.stamp != self.store.data["revision"]:
+            self.stamp = self.store.data["revision"]
+            try:
+                self.waiting_steps = self.store.waiting()
+            except TimeoutError:
+                self.stamp = None
+        return self.waiting_steps
+
+    waiting_steps, trouble = (None, None), False
+
+    def say(self, text, trouble=True):
+        self.note, self.trouble = text, trouble
+        self.said.emit()
+
+    @property
+    def _open_role(self):
+        """The first part of the open device that shows something."""
+        there = {layer["role"] for layer in self._layers(self.device)}
+        return next((role for role in ("base", "type", "idle") if role in there), "base")
+
+    def _edit(self, text, change, drag=None, chosen=False):
+        """Save one step. Returns whether that worked; if not, the window says why."""
+        try:
+            with self.store.edit(text, drag or None, chosen) as data:
+                change(data)
+        except (ValueError, OSError, TimeoutError) as error:
+            self.say(str(error) if not isinstance(error, OSError) or not error.strerror else f"Could not save: {error.strerror}")
+            self._apply()
+            return False
+        if self.note:
+            self.say("")
+        self._apply()
+        return True
+
+    def _do(self, action, *arguments):
+        try:
+            result = action(*arguments)
+        except (ValueError, OSError, TimeoutError) as error:
+            self.say(str(error))
+            result = None
+        self._apply()
+        return result
+
+    def _apply(self):
+        self.changed.emit()
+        self.gear.emit()
+
+    @Slot()
+    def undo(self):
+        text = self._do(self.store.undo)
+        self.say(f"Undone: {text}" if text else "", trouble=False)
+
+    @Slot()
+    def redo(self):
+        text = self._do(self.store.redo)
+        self.say(f"Done again: {text}" if text else "", trouble=False)
+
+    @Slot(str)
+    def show(self, name):
+        self._do(self.store.show, name)
+        self.open(self.device)
+
+    @Slot(int)
+    def step(self, by):
+        """The next or the previous profile, among the favorites if there are any."""
+        self._do(self.store.choose, "next" if by > 0 else "previous-profile")
+        self.open(self.device)
+
+    @Slot()
+    def togglePower(self):
+        self._do(self.store.show, self.current) if self.off else self._do(self.store.choose, "off")
+
+    @Slot(int, str)
+    def setBrightness(self, value, drag):
+        self._edit("Brightness", lambda data: data["app"].update(brightness=value), drag)
+
+    # One device
+
+    def _entry(self, id):
+        return self.store.data["devices"].get(id, looks.SHOWN)
+
+    @Slot(str, int, str)
+    def setDeviceBrightness(self, id, value, drag):
+        name = self.devices[id].name if id in self.devices else id
+        self._edit(f"Brightness of {name}", lambda data: looks.set_device(data, id, brightness=value), drag)
+
+    @Slot(str, str)
+    def setMode(self, id, mode):
+        """flow, mirror or own. The first time on its own, a device gets a copy of the profile it shows."""
+        name = self.devices[id].name
+        shown = self._shown()[id][0]
+
+        def change(data):
+            entry = {**looks.SHOWN, **data["devices"].get(id, {})}
+            if mode == "own" and not looks.find(data, entry["look"]):
+                copied = looks.duplicate(data, (shown or looks.find(data, data["showing"]["look"]))["name"])
+                entry["look"] = looks.rename(data, copied, looks.free_name([l["name"] for l in data["looks"]], name))
+            looks.set_device(data, id, mode=mode, look=entry["look"])
+        self._edit({"flow": f"{name} with the desk", "mirror": f"{name} mirrors the keyboard", "own": f"{name} on its own"}[mode], change)
+        self._settle()
+
+    @Slot(str)
+    def open(self, id):
+        """Go to the page of a device, with all of its lights selected. An empty id leaves it."""
+        if id and id not in self.devices:
+            return  # unplugged just now
+        self.device, self.layer = id, None
+        self.role = self._open_role
+        if id:
+            self.selected = frozenset(range(len(self.devices[id].leds)))
+            self.opened = copy.deepcopy(self._look())
+        self._settle()
+
+    def _settle(self):
+        """Choose the layer that the present selection is about: the top one that covers exactly it, or else all of it."""
+        found = [l for l in self._layers(self.device) if l["role"] == self.role] if self.device else []
+        exact = [l for l in found if set(l["covered"]) == self.selected]
+        wider = [l for l in found if self.selected and self.selected <= set(l["covered"])]
+        self.layer = ((exact or wider or found)[0]["id"]) if found else None
+        self.changed.emit()
+
+    def _layers(self, id):
+        """The layers that reach a device, top first."""
+        shown, device = self._shown().get(id, (None,))[0], self.devices.get(id)
+        if not shown or not device:
+            return []
+        result = []
+        for layer in reversed(shown["layers"]):
+            covered = np.flatnonzero(light.covered(self.store.data, layer, device))
+            if not len(covered):
+                continue
+            pattern = native.patterns().get(layer["pattern"])
+            role = "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
+            others = [d.name for other, d in self.devices.items() if other != id and other in self._lit() and light.covered(self.store.data, layer, d).any()]
+            result.append({"id": layer["id"], "role": role, "on": layer.get("on", True), "covered": [int(n) for n in covered],
+                           "label": layer.get("label") or self._label(layer),
+                           "where": self._where(device, covered) + (f" + {len(others)} more" if others else ""),
+                           "what": f"layer/{shown['name']}/{layer['id']}"})
+        return result
+
+    def _where(self, device, lights):
+        lights = set(int(n) for n in lights)
+        total = len(device.leds)
+        if total == 1:
+            return "Its light"
+        if len(lights) == total:
+            return "All lights"
+        names = {spot.light: spot.name for spot in self.spots[device.id]}
+        chosen = {names[n] for n in lights}
+        if keycaps.ours(device):
+            for label, keys in SELECTIONS.values():
+                if chosen == set(keys):
+                    return label
+        if len(lights) <= 4:
+            return " ".join(sorted(chosen, key=lambda name: [n for n in lights if names[n] == name])) or "Nothing"
+        return f"{len(lights)} lights"
+
+    @Property("QVariantMap", notify=changed)
+    def page(self):
+        """The device whose page is open."""
+        device = self.devices.get(self.device)
+        if not device:
+            return {}
+        found = next((d for d in self.found if d.id == self.device), None)
+        layers = self._layers(self.device)
+        look = self._look()
+        return {**self._described(self.device, found), "lights": len(device.leds), "named": keycaps.ours(device),
+                "roles": {role: [l for l in layers if l["role"] == role] for role in ("base", "type", "idle")}, "role": self.role,
+                "selection": sorted(self.selected), "whole": len(self.selected) == len(device.leds),
+                "selected": "Nothing selected" if not self.selected else self._where(device, self.selected) + " selected",
+                "changed": bool(self.opened and look and look["name"] == self.opened["name"] and look != self.opened)}
+
+    @Property("QVariantList", notify=gear)
+    def spotsOfPage(self):
+        return [{"light": s.light, "name": s.name + (" key" if s.cap else ""), "x": s.x, "y": s.y, "w": s.w, "h": s.h}
+                for s in self.spots.get(self.device, ())]
+
+    @Property("QVariantList", constant=True)
+    def selections(self):
+        return [{"name": name, "label": label} for name, (label, _) in SELECTIONS.items()]
+
+    @Slot(str)
+    def chooseRole(self, role):
+        self.role = role
+        self._settle()
+
+    @Slot(int)
+    def chooseLayer(self, number):
+        """Choosing a layer selects the lights it is on."""
+        layer = next((l for l in self._layers(self.device) if l["id"] == number), None)
+        if layer:
+            self.role, self.layer, self.selected = layer["role"], number, frozenset(layer["covered"])
+            self.changed.emit()
+
+    @Slot("QVariantList", str)
+    def select(self, lights, how):
+        """how: only, add or toggle."""
+        chosen = frozenset(int(n) for n in lights)
+        self.selected = chosen if how == "only" else self.selected | chosen if how == "add" else self.selected ^ chosen
+        self._settle()
+
+    @Slot(str)
+    def selectGroup(self, name):
+        if name == "all":
+            self.selected = frozenset(range(len(self.devices[self.device].leds)))
+        else:
+            self.selected = frozenset(s.light for s in self.spots[self.device] if s.name in SELECTIONS[name][1])
+        self._settle()
+
+    @Slot(int, float, float)
+    def press(self, number, x, y):
+        """A click on a device presses it for the lights. Nothing is typed anywhere. x and y: mm on the device."""
+        device = self.devices[self.device]
+        place = (device.leds[number].row, device.leds[number].column) if number >= 0 else None
+        if keycaps.ours(device) and self.device == self._main() and place in KEY_AT:
+            self.presses.send(place)
+            return
+        spot = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True).get(self.device)
+        if spot:
+            point = scene.Device("", "", "", device.width, device.height, 1, 1, (scene.Led(0, 0, ((x, y),)),))
+            self.presses.send(scene.on_desk(point, spot[1])[0][1][0], on_desk=True)
+
+    # Effects
+
+    @Property("QVariantList", constant=True)
+    def effects(self):
+        """Every effect to pick. Not "follow": it needs a light to follow, which can't be picked yet."""
+        return [{"name": STILL, "label": "One color", "about": STILL_ABOUT, "reacts": "", "what": "effect/" + STILL}] + [
+            {"name": p.name, "label": p.label, "about": p.about, "reacts": p.reacts, "what": "effect/" + p.name}
+            for p in native.patterns().values() if p.name != "follow"]
+
+    @staticmethod
+    def _still(layer):
+        """Whether a layer is one color that stays. The engine has no pattern for it: Together with one color is that."""
+        return layer["pattern"] == "sync" and len(layer.get("colors", ())) == 1
+
+    def _label(self, layer):
+        pattern = native.patterns().get(layer["pattern"])
+        return "One color" if self._still(layer) else pattern.label if pattern else layer["pattern"].capitalize()
+
+    def _entry_for(self, device):
+        """The present selection as a layer's "lights"."""
+        if len(self.selected) == len(device.leds):
+            return [{"device": device.id}]
+        places = [(device.leds[n].row, device.leds[n].column) for n in sorted(self.selected)]
+        named = keycaps.ours(device)
+        keys = [KEY_AT[p] for p in places if named and p in KEY_AT]
+        cells = [list(p) for p in places if not named or p not in KEY_AT]
+        return ([{"device": device.id, "keys": keys}] if keys else []) + ([{"device": device.id, "cells": cells}] if cells else [])
+
+    @Slot(str)
+    def putEffect(self, name):
+        """Give the selected lights this effect, in the part of the profile that is open: always, typing or idle."""
+        still, device, look = name == STILL, self.devices.get(self.device), self._look()
+        name = "sync" if still else name
+        pattern = native.patterns().get(name)
+        if not pattern or not device or not self.selected:
+            self.say("Select some lights first.")
+            return
+        same = [l for l in self._layers(self.device) if l["role"] == self.role and set(l["covered"]) == self.selected]
+        target = next((l for l in same if l["id"] == self.layer), same[0] if same else None)
+        entry, role, number = self._entry_for(device), self.role, []
+
+        def change(data):
+            stack = looks.find(data, look["name"])
+            if target:
+                layer = looks.layer(stack, target["id"])
+                colors = layer.get("colors", WHITE)[:1]
+                for key in set(layer) - KEEP:
+                    del layer[key]
+                layer["pattern"] = name
+                if still:
+                    layer["colors"] = colors
+                number.append(target["id"])
+                return
+            layer = {"pattern": name, "lights": entry, **({"colors": WHITE} if still else {})}
+            if role == "type":
+                layer.update(when="typing", blend="add")
+            elif role == "idle":
+                layer.update(when="idle", after=300)
+            # Base layers stay below those for typing, and both below those for idle times.
+            order = {"base": 0, "type": 1, "idle": 2}
+            above = [i for i, l in enumerate(stack["layers"]) if order[self._role(l)] > order[role]]
+            number.append(looks.add_layer(stack, layer, above[0] if above else None))
+        where = self._where(device, self.selected)
+        if self._edit(f"{'One color' if still else pattern.label} on {where if where != 'Its light' else device.name}", change):
+            self.layer = number[0]
+            self.changed.emit()
+
+    @staticmethod
+    def _role(layer):
+        pattern = native.patterns().get(layer["pattern"])
+        return "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
+
+    @Property("QVariantMap", notify=changed)
+    def chosen(self):
+        """The layer whose settings are shown."""
+        look = self._look()
+        layer = looks.layer(look, self.layer) if look and self.layer is not None else None
+        pattern = native.patterns().get(layer["pattern"]) if layer else None
+        if not pattern:
+            return {"id": -1, "label": "", "about": "", "colors": [], "parameters": [], "pattern": "", "usesColors": False, "opacity": 1., "blend": "normal", "after": 0}
+        colors, still = layer.get("colors") or pattern.colors, self._still(layer)
+        return {"id": layer["id"], "label": self._label(layer), "about": STILL_ABOUT if still else pattern.about, "pattern": STILL if still else pattern.name, "reacts": pattern.reacts,
+                "colors": [hexed(c) for c in colors], "usesColors": pattern.palette != "unused", "opacity": layer.get("opacity", 1.),
+                "blend": layer.get("blend", "normal"), "after": round(layer.get("after", looks.IDLE) / 60),
+                "parameters": [{"name": p.name, "label": "Speed" if self._pace(pattern, p) else p.label, "pace": self._pace(pattern, p), "unit": p.unit, "kind": p.kind, "low": p.low, "high": p.high, "usual": p.default,
+                                "choices": list(p.choices), "value": float(layer.get(p.name, p.default)),
+                                "color": hexed(layer.get(p.name, p.default)) if p.kind == "color" else ""} for p in pattern.parameters.values() if not still]}
+
+    @staticmethod
+    def _pace(pattern, parameter):
+        """Whether these seconds are one turn of something that goes on, which people set as a speed."""
+        return parameter.name == "seconds" and pattern.reacts != "keys"
+
+    def _change_layer(self, text, change, drag=None):
+        look, number = self._look(), self.layer
+        if look and looks.layer(look, number):
+            self._edit(f"{text} of {self.chosen['label']}", lambda data: change(looks.layer(looks.find(data, look["name"]), number)), drag)
+
+    @Slot(str, float, str)
+    def setParameter(self, name, value, drag):
+        info = native.patterns().get(self.chosen["pattern"])
+        info = info and info.parameters.get(name)
+        if not info:
+            return
+        value = min(max(value, info.low), info.high)
+        value = round(value, 3) if info.kind == "number" else int(round(value))
+
+        def change(layer):
+            layer.pop(name, None) if value == info.default else layer.update({name: value})  # missing means the default
+        self._change_layer(info.label, change, drag)
+
+    @Slot(float, str)
+    def setOpacity(self, value, drag):
+        self._change_layer("Strength", lambda layer: layer.update(opacity=round(min(max(value, 0), 1), 3)), drag)
+
+    @Slot(str)
+    def setBlend(self, blend):
+        if blend in looks.BLENDS:
+            self._change_layer("Mixing", lambda layer: layer.update(blend=blend))
+
+    @Slot(int)
+    def setAfter(self, minutes):
+        self._change_layer("Idle time", lambda layer: layer.update(after=minutes * 60))
+
+    @Slot("QVariantList", str)
+    def setColors(self, colors, drag):
+        values = [int(str(c).lstrip("#")[-6:], 16) for c in colors][:native.COLORS]
+        if values:
+            self._change_layer("Colors", lambda layer: layer.update(colors=values), drag)
+
+    @Property("QVariantList", constant=True)
+    def palettes(self):
+        return [{"name": name, "colors": [hexed(c) for c in samples.PALETTES[name]]} for name in PALETTES]
+
+    @Property("QVariantMap", constant=True)
+    def blends(self):
+        return BLENDS
+
+    mostColors = Property(int, lambda self: native.COLORS, constant=True)
+
+    @Slot(int)
+    def toggleLayer(self, number):
+        look = self._look()
+        on = looks.layer(look, number).get("on", True)
+        self._edit("Hide a layer" if on else "Show a layer", lambda data: looks.layer(looks.find(data, look["name"]), number).update(on=not on))
+
+    @Slot(int)
+    def removeLayer(self, number):
+        """Take an effect away from this device. A layer that also covers other devices stays there."""
+        look, device = self._look(), self.devices[self.device]
+        label = next((l["label"] for l in self._layers(self.device) if l["id"] == number), "")
+        others = [d.id for id, d in self.devices.items() if id != device.id and light.covered(self.store.data, looks.layer(look, number), d).any()]
+
+        def change(data):
+            stack = looks.find(data, look["name"])
+            layer = looks.layer(stack, number)
+            if not others:
+                stack["layers"].remove(layer)
+            elif "lights" not in layer:
+                layer["lights"] = [{"device": id} for id in others]
+            else:
+                layer["lights"] = [{**p, "device": id} for p in layer["lights"] for id in others if p.get("device", id) == id]
+        if self._edit(f"Remove {label}", change):
+            self._settle()
+
+    @Slot()
+    def revert(self):
+        """Back to how the profile was when this page was opened."""
+        before = copy.deepcopy(self.opened)
+
+        def change(data):
+            look = looks.find(data, before["name"])
+            look.clear()
+            look.update(before)
+        if before and self._edit(f"{before['name']} as it was", change):
+            self._settle()
+
+    # Pictures in small
+
+    frameNumber = Property(int, lambda self: self.count, notify=framed)
+    rowCount = Property(int, lambda self: ROWS, constant=True)
+    lightCount = Property(int, lambda self: self.colors.shape[1], notify=gear)
+
+    @Slot(str, result=int)
+    def hold(self, what):
+        """A preview comes into view. Returns its row in the colors."""
+        row, times = self.rows.get(what, (None, 0))
+        if row is None:
+            taken = {row for row, _ in self.rows.values()}
+            row = next((n for n in range(1, ROWS) if n not in taken), 0)
+            if not row:
+                logging.warning("More than %d previews in view", ROWS)
+                return ROWS - 1
+        self.rows[what] = row, times + 1
+        return row
+
+    @Slot(str)
+    def release(self, what):
+        row, times = self.rows.get(what, (None, 0))
+        if times > 1:
+            self.rows[what] = row, times - 1
+        elif row is not None:
+            del self.rows[what]
+            self.previews.pop(what, None)
+
+    def _preview(self, what):
+        kind, _, rest = what.partition("/")
+        if kind == "effect":
+            layers = [{"pattern": "sync", "colors": [LAMP]} if rest == STILL else {"pattern": rest}]
+        else:
+            name, _, number = rest.rpartition("/") if kind == "layer" else (rest, "", "")
+            look = looks.find(self.store.data, name)
+            layers = [l for l in look["layers"] if kind == "look" and l.get("when") != "idle" or str(l["id"]) == number] if look else []
+            if kind == "layer":  # alone, at full strength
+                layers = [{**l, "blend": "normal", "opacity": 1.} for l in layers]
+        source = layers, self.store.data["groups"]
+        known = self.previews.get(what)
+        if not known or known[0] != source:
+            devices = list(self.devices.values())
+            places = {id: place for id, (_, place) in desk.places(self.store.data["desk"], devices, everything=True).items()}
+            devices.sort(key=lambda d: d.id != self._main())
+            try:
+                known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places), devices)
+            except (ValueError, native.EngineError) as error:
+                logging.warning("No preview of %s: %s", what, error)
+                known = self.previews[what] = source, None
+        return known[1]
+
+
+class Arranged:
+    """A preview whose lights come in the order of the picture, while the engine wants the main device first."""
+    def __init__(self, bridge, preview, devices):
+        at, order = 0, []
+        for device in devices:
+            order += [bridge.first[device.id] + i for i in range(len(device.leds))]
+            at += len(device.leds)
+        self.preview, self.order = preview, np.argsort(order)
+
+    def draw(self, now):
+        return self.preview.draw(now)[self.order]

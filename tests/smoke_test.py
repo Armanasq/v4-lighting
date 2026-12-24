@@ -142,8 +142,8 @@ def spawn(*command, **options):
     return process
 
 
-def app(*arguments):
-    return spawn(sys.executable, APP / "v4lighting.py", *arguments)
+def app(*arguments, **options):
+    return spawn(sys.executable, APP / "v4lighting.py", *arguments, **options)
 
 
 def run(*arguments):
