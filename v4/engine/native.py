@@ -44,7 +44,7 @@ NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
-COLORS, PARAMETERS, LAYERS = 64, 32, 16
+COLORS, PARAMETERS, LAYERS = 64, 33, 16
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
 
@@ -246,7 +246,7 @@ class Engine:
         layout = _Layout((_Device * len(boxes))(*boxes), (_Led * len(leds))(*leds), (c_double * len(points))(*points),
                          len(boxes), len(leds), len(points) // 2, 0, *(desk or (0, 0, 0, 0)))
         if self._lib.v4e_layout(self._engine, byref(layout)):
-            raise ValueError("The engine takes 1 to 32 devices with up to 4096 light points, all within 10 m")
+            raise ValueError("The engine takes 1 to 32 devices with up to 4096 light points, all within 30 m")
         if list(devices) != self.devices:
             self._index = {(devices[k.device].id, k.row, k.column): i for i, k in enumerate(leds)}
             self._out = ctypes.create_string_buffer(len(leds) * 3)

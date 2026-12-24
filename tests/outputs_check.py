@@ -551,6 +551,7 @@ def hub():
         hub = Hub(backends={"apart": giving(*quick, slow, hung)})
         wait(lambda: len(hub.devices) == 5)
         draw(hub, 5, lambda n: {light.device.id: n.to_bytes(4, "big") + bytes(548) for light in (*quick, slow, hung)}, 31)
+        time.sleep(.4)  # "slow" begins a frame every 2 s, and one second into it, now, its state changes
         states = {id: light["state"] for id, light in hub.lights().items()}
         numbers = [int.from_bytes(frame[:4], "big") for frame in slow.frames]
         start = time.monotonic()

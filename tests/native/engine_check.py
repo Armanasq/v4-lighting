@@ -37,7 +37,23 @@ Python
   silence   sound looks show exactly their background, or black, after silence and for hiss below the floor
   slow      a light that is averaged over s seconds covers 1 - 1/e of a change in s, within 3 %, and
             at 10 updates per second changes less from one to the next than when sampled
-  far       a lamp 3 m away gets the color of the desk's edge nearest to it, and does not move other colors
+  far       lamps 1 to 5 m away change nothing on the desk, in any pattern. In patterns that are laid out on the
+            desk and have an end there, a lamp 3 m away gets the color of the desk's edge nearest to it
+  room      written before the engine could do it. Times are distance / speed, by hand; `arrival` is when a light first
+            shows 10 % of its own largest change
+    arrival   water, drop, ripple, shockwave and bass rings from the desk reach lamps at 1, 2.5 and 5 m, and one
+              3.2 m away diagonally, within 5 %. The traveling wave shows there what the keyboard showed distance / speed ago
+    visible   the peak 5 m away is at least 20 % of that at the desk's edge
+    seam      a light 650 mm from the drop shows the same whether the desk ends behind it or before it: arrival
+              within 0.03 s, peak within 15 %
+    crossing  two drops that meet at a lamp off the desk: crest on crest at least 1.3 times one, crest in trough at most .7
+    coming in a drop 2.5 m away reaches the keyboard within 5 % of distance / speed, with at least 20 % of the light
+              that a drop 700 mm away on the desk gives there. A ring that comes from 3 m away is wide, so over the
+              desk it fades little: 1300 mm further its height is sqrt(2.35 / 3.65) = .80 of before, so in light at least half
+    typing    ten more presses a second do not take a ring away before it gets to a lamp 5 m away: still at least
+              half of what a press alone gives there
+    scanner   with `room` it passes the four places in order, at times proportional to their distance, within 5 %
+    one color a 3 m strip of one color shows a passing wave with at least half the light of a lamp in its middle
   move      moving a device around and back leaves the others as if it had never moved.
             (Was: the same bytes after 6 s. While flashing is calmed the smoothing remembers, less every 2 s,
             so then within 2 of 255 after 15 s)
@@ -513,23 +529,105 @@ def slow():
     yield steps[1] < .5 * steps[0], f"at 10 updates/s music changes by {steps[1]:.1f} per update instead of {steps[0]:.1f}"
 
 
+LAMP = Device("lamp", "Lamp", "light", 60, 60, 1, 1, (Led(0, 0, ((30, 30),)),))
+SPOTS = {"1": (1000, 0), "2": (2500, 0), "5": (5000, 0), "corner": (-2000, 2500)}
+LAMPS = [dataclasses.replace(LAMP, id=name) for name in SPOTS]
+FAR = {name: Place(*spot) for name, spot in SPOTS.items()}
+
+
 def far():
-    lamp = Device("lamp", "Lamp", "light", 60, 60, 1, 1, (Led(0, 0, ((30, 30),)),))
     differ, moved = [], []
     desk = (-300, -120, 300, 140)
-    for name in native.patterns():
-        look = {"pattern": name, "spread": 0}
-        if "spread" not in native.patterns()[name].parameters:
-            look.pop("spread")
-        three, edge = (native.Engine([KEYBOARD, PAD, lamp], {**scene.DESK, "lamp": p}, desk) for p in (Place(3000, 40), Place(302, 40)))
-        near, alone = native.Engine([KEYBOARD, PAD, lamp], {**scene.DESK, "lamp": Place(3000, 40)}), native.Engine([KEYBOARD, PAD], scene.DESK)
-        for (_, a), (_, b), (_, c), (_, d) in zip(*(play(look, 2, fps=20, engine=e, **inputs(name)) for e in (three, edge, near, alone))):
-            if a["lamp"] != b["lamp"]:
+    for name, pattern in native.patterns().items():
+        look = {"pattern": name, **({"spread": 0} if "spread" in pattern.parameters else {})}
+        three, edge = (native.Engine([KEYBOARD, PAD, LAMP], {**scene.DESK, "lamp": p}, desk) for p in (Place(3000, 40), Place(302, 40)))
+        for (_, a), (_, b) in zip(*(play(look, 2, fps=20, engine=e, **inputs(name)) for e in (three, edge))):
+            if name not in ("wave", "radial", "spiral", "plasma", "radar", "rings", "water", "pond", "splash") and a["lamp"] != b["lamp"]:
                 differ.append(name)
+        near, alone = (native.Engine([KEYBOARD, PAD, *lamps], {**scene.DESK, **FAR}, HOME) for lamps in (LAMPS, []))
+        for (_, c), (_, d) in zip(*(play({"pattern": name}, 6, engine=e, **inputs(name)) for e in (near, alone))):
             if any(c[k] != d[k] for k in d):
                 moved.append(name)
     yield not differ, f"a lamp 3 m away shows what one 2 mm beyond the desk shows {sorted(set(differ)) or ''}"
-    yield not moved, f"and changes nothing on the desk {sorted(set(moved)) or ''}"
+    yield not moved, f"lamps 1 to 5 m away change nothing on the desk {sorted(set(moved)) or ''}"
+
+
+def room():
+    desk, fps = (-700, -350, 700, 350), 60
+    middle = {**{k: Place(0, 0) for k in (KB,)}, **FAR, "edge": Place(690, 0)}
+
+    def film(look, seconds, drops=((0, 0, .1),), devices=(KEYBOARD, *LAMPS), places=middle, area=desk, bass=None):
+        """{device: moments x lights: how far each light is from what it shows at rest}"""
+        engine, drops, seen = native.Engine(list(devices), places, area), sorted(drops, key=lambda d: d[2]), {d.id: [] for d in devices}
+        for i in range(round(seconds * fps)):
+            now = i / fps
+            while drops and drops[0][2] <= now:
+                x, y, at = drops.pop(0)
+                engine.touch(x, y, at)
+            if bass:
+                engine.bands([1.] * 27 + [0.] * 83 if bass <= now < bass + .25 else [0.] * 110)
+            for name, frame in engine.render(look, now).items():
+                seen[name].append(array(frame))
+        return {name: np.abs(np.array(v) - v[0]).sum(axis=2) for name, v in seen.items()}
+
+    def arrival(level):
+        return int(np.argmax(level > .1 * level.max())) / fps
+    names = {"water": {"speed": 1000}, "drop": {"scale": 1000, "seconds": 1}, "ripple": {"speed": 1000}, "shockwave": {"speed": 1000}, "rings": {"speed": 1000}}
+    dim = []
+    lights = [p[0] for _, p in scene.on_desk(KEYBOARD, Place(0, 0))] + [(690, 0)]  # all on the desk, the lamp at its edge too
+    origin = [(min(v) + max(v)) / 2 for v in zip(*lights)]
+    for name, more in names.items():
+        start, sound = (origin, .5) if name == "rings" else ((0, 0), None)
+        look = {"pattern": name, "room": 1, **more}
+        seen = film(look, 7, () if sound else ((0, 0, .1),), (KEYBOARD, *LAMPS, dataclasses.replace(LAMP, id="edge")), bass=sound)
+        off = {k: (arrival(seen[k][:, 0]) - (sound or .1)) / (math.dist(start, SPOTS[k]) / 1000) - 1 for k in SPOTS}
+        yield max(map(abs, off.values())) <= .05, f"arrival: {name}: " + ", ".join(f"{math.dist(start, SPOTS[k]) / 1000:.1f} m {v:+.1%}" for k, v in off.items())
+        dim.append((seen["5"].max() / max(1, seen["edge"].max()), name))
+    yield min(dim)[0] >= .2, "visible: 5 m away, of the light at the desk's edge: " + ", ".join(f"{n} {v:.0%}" for v, n in dim)
+    x0, y0 = next(p[0] for led, p in scene.on_desk(KEYBOARD, Place(0, 0)) if (led.row, led.column) == (3, 7))
+    frames = {"1": 112, "2": 278, "5": 556, "corner": -223}  # of 9 mm
+    engine, seen = native.Engine([KEYBOARD, *LAMPS], {KB: Place(0, 0), **{k: Place(x0 + 9 * n, FAR[k].y) for k, n in frames.items()}}, desk), []
+    for i in range(700):
+        seen.append(engine.render({"pattern": "wave", "seconds": 1, "scale": 900}, i / 100))
+    gap = max(int(np.abs(array(seen[600][k])[0] - array(seen[500 - n % 100][KB])[3 * 23 + 7]).max()) for k, n in frames.items())
+    yield gap <= 2, f"arrival: wave: within {gap} of what H showed distance / speed ago"
+
+    lamp = [dataclasses.replace(LAMP, id="edge")]
+    inside, outside = (film({"pattern": "water", "room": 0}, 4, devices=lamp, places={"edge": Place(650, 0)}, area=(-half, -350, half, 350))["edge"][:, 0]
+                       for half in (700, 400))
+    yield abs(arrival(inside) - arrival(outside)) <= .03 and abs(outside.max() / inside.max() - 1) <= .15, \
+        f"seam: {arrival(outside) - arrival(inside):+.3f} s and {outside.max() / inside.max():.2f} times the light if the desk ends before it"
+    places, half = {"edge": Place(0, 1500)}, 95 / 2 / 1000
+    one, two, late = (film({"pattern": "water", "speed": 1000}, 4, drops, lamp, places)["edge"][:, 0]
+                      for drops in (((-600, 0, .1),), ((-600, 0, .1), (600, 0, .1)), ((-600, 0, .1), (600, 0, .1 + half))))
+    crest = int(one.argmax())
+    yield two.max() >= 1.3 * one.max() and late[crest] <= .7 * one[crest], \
+        f"crossing 1.6 m away: crest on crest {two.max() / one.max():.2f} times one, crest in trough {late[crest] / one[crest]:.2f}"
+    seen, near = (film({"pattern": "water", "speed": 1000}, 5, ((x, 0, .1),))[KB] for x in (2500, 690))
+    cells = {(led.row * 23 + led.column): p[0] for led, p in scene.on_desk(KEYBOARD, Place(0, 0))}
+    off = [(arrival(seen[:, c]) - .1) / (math.dist((2500, 0), cells[c]) / 1000) - 1 for c in (3 * 23 + 7, 24, 5 * 23 + 19)]
+    yield max(map(abs, off)) <= .05 and seen.max() >= .2 * near.max(), \
+        f"coming in from 2.5 m: {', '.join(f'{v:+.1%}' for v in off)}, {seen.max() / near.max():.0%} of the light of a drop on the desk"
+    seen = film({"pattern": "water", "speed": 1000, "damping": 0, "decay": 20}, 5, ((3000, 0, .1),), [LAMP, dataclasses.replace(LAMP, id="edge")],
+                {"lamp": Place(-650, 0), "edge": Place(650, 0)})
+    yield seen["lamp"].max() >= .5 * seen["edge"].max(), f"coming in from 3 m: beyond the desk's other end {seen['lamp'].max() / seen['edge'].max():.0%} of the light at this one"
+    lost = {}
+    for name, more in {"water": {"speed": 300}, "drop": {"scale": 300, "seconds": 1}, "ripple": {"speed": 300}, "shockwave": {"speed": 300}}.items():
+        one, many = (film({"pattern": name, "room": 1, **more}, 17.5, [(0, 0, .1 * n) for n in range(1, presses)], lamp, {"edge": Place(5000, 0)})["edge"].max()
+                     for presses in (2, 175))
+        lost[name] = many / max(1, one)
+    yield min(lost.values()) >= .5, f"typing: 5 m away, of the light of a press alone: {', '.join(f'{n} {v:.0%}' for n, v in lost.items())}"
+    line = [dataclasses.replace(LAMP, id=str(x)) for x in (0, 1000, 2500, 5000)]
+    seen = film({"pattern": "scanner", "seconds": 10, "room": 1, "softness": 0}, 5, (), [KEYBOARD, *line],
+                {KB: Place(0, 0), **{d.id: Place(int(d.id), 0) for d in line}})
+    at = [int(seen[d.id][:, 0].argmax()) / fps for d in line]
+    pace = (at[3] - at[0]) / 5000
+    yield 0 < at[0] < at[1] < at[2] < at[3] and all(abs((t - at[0]) / (pace * int(d.id)) - 1) <= .05 for t, d in zip(at[1:], line[1:])), \
+        f"scanner: passes 0, 1, 2.5 and 5 m at {', '.join(f'{t:.2f}' for t in at)} s"
+    strip = Device("strip", "Strip", "strip", 3000, 10, 1, 1, (Led(0, 0, tuple((25. * i, 5.) for i in range(121))),))
+    for name, more in (("water", {"speed": 1000}), ("ripple", {"speed": 1000, "room": 1}), ("wave", {"scale": 400, "colors": [0xFFFFFF, 0, 0]})):
+        seen = film({"pattern": name, **more}, 5, devices=[strip, *lamp], places={"strip": Place(0, -900), "edge": Place(0, -900)})
+        yield seen["strip"].max() >= .5 * seen["edge"].max() > 0, f"one color: {name}: a 3 m strip shows {seen['strip'].max() / max(1, seen['edge'].max()):.0%} of a lamp's light"
 
 
 def move(part, parts):
@@ -821,6 +919,10 @@ BROKEN = (  # name, part that must notice, text in engine.c, its replacement
     ("water never calms down", "water", "* out * out + 1 / w->decay) * dt", "* out * out) * dt"),
     ("a mask hides nothing", "layers", "if (e->overlay[i] == V4E_BELOW)", "if (0)"),
     ("layers go by position", "layers", "struct v4e *one = e + looks[i].slot;", "struct v4e *one = e + i;"),
+    ("waves reach the whole room at once", "room", "* w->speed - r) / w->length", "* w->speed - 0 * r) / w->length"),
+    ("far lights stay at the desk's edge", "room", "p = held ? hold(e->desk, real) : real", "p = 1 ? hold(e->desk, real) : real"),
+    ("a strip shows the mean of all its places", "room", "place.y) > beside)", "place.y) > 1e9 + beside)"),
+    ("typing takes far rings away", "room", "enum { TOUCHES = 512,", "enum { TOUCHES = 64,"),
     ("one light too many", "fuzz", "led < 0 || led >= e->led_count", "led < 0"),
 )
 
@@ -848,7 +950,7 @@ def broken():
 PARTS = {
     "colors": [(c_part, "colors")], "water": [(c_part, "water"), (c_part, "energy")], "fuzz": [(fuzz, seed) for seed in range(1, 13)],
     "ported": [(ported,)], "same": [(same,)], "rate": [(rate,)], "travel": [(travel,)], "crossing": [(crossing,)], "first": [(first,)], "typing": [(typing_,)], "silence": [(silence,)],
-    "slow": [(slow,)], "far": [(far,)], "layers": [(layers,)], "move": [(move, i, 12) for i in range(12)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
+    "slow": [(slow,)], "far": [(far,)], "room": [(room,)], "layers": [(layers,)], "move": [(move, i, 12) for i in range(12)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
     "samples": [(samples_,)], "limits": [(limits,)], "windows": [(windows,)], "broken": [(broken,)], "time": [(time_,)],
 }
 

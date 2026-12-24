@@ -16,6 +16,12 @@ facts, [[name, value, source], ...]: only what the light told, or how it was ass
     banlanx    nothing: search() gives the name that add() takes as its address
     pixels     address, mode ("ddp", "sacn" or "artnet"), count (LEDs) and, if they differ from the usual: rows, zigzag
                (every second row runs backwards), universe (the first one), length (millimetres)
+    hue        address, button (the user presses the one on the bridge, then calls add() within 30 seconds)
+    homeassistant  address, token (a long-lived access token of the user)
+
+A bridge has many lights: add() connects to it and returns "choose", a list of its lights, and choose() adds some.
+Later add() lists them again without the button or token. "bridges" names those that have a key: family, address, port;
+forget() removes one with all its lights.
 """
 import threading
 import time
@@ -42,7 +48,8 @@ def _entry(number):
 
 
 def lights():
-    return {"lights": [_shown(entry) for entry in store.lights() if entry["family"] in FAMILIES],
+    return {"bridges": [{"family": door.partition(":")[0], "address": address, "port": port} for door, (address, port) in store.doors().items()],
+            "lights": [_shown(entry) for entry in store.lights() if entry["family"] in FAMILIES],
             "network": ", ".join(str(network) for *_, network in discovery.networks()),
             "families": {family: {"name": module.NAME, "hint": module.HINT, "needs": list(module.NEEDS), "proof": module.Light.proof,
                                   "warning": getattr(module, "WARNING", ""), "effects": list(getattr(module, "EFFECTS", ()))}
@@ -68,13 +75,38 @@ def search():
         thread.join(10)
     for item in found:
         family, address, port = item["family"], item["address"], item["port"]
-        number = item["serial"] and store.ident(family, item["serial"])
-        known = next((entry for entry in store.lights() if entry["id"] == number), None)
-        if known and port and (known["address"], known["port"]) != (address, port):  # its router gave it a new one
-            store.put({**known, "address": address, "port": port})
+        door, number = f"{family}:{item['serial']}", item["serial"] and store.ident(family, item["serial"])
+        known = [entry for entry in store.lights() if entry["id"] == number or entry.get("door") == door]
+        # The router gave it a new address. Only where it can't give a key to a stranger: a Hue bridge must also show its certificate.
+        for entry in known if port else ():
+            if (entry["address"], entry["port"]) != (address, port):
+                store.put({**entry, "address": address, "port": port})
+        if port and door in store.doors():
+            store.set_key(door, {**store.key(door), "address": address, "port": port})
         result.append({"family": family, "kind": FAMILIES[family].NAME, "name": item["name"] or FAMILIES[family].NAME,
                        "address": address, "port": port, "added": bool(known)})
     return {**lights(), "problem": "; ".join(problem), "found": sorted(result, key=lambda item: (item["name"].lower(), item["address"]))}
+
+
+def _bridge(family, address, port, token=""):
+    """All lights of a bridge. Pairs with it if there is no key yet or a new token."""
+    module, address = FAMILIES[family], net.local(address)
+    port = int(net.number(port or module.PORT, 1, 65535))
+    door = next((door for door, place in store.doors().items() if door.startswith(family + ":") and place == (address, port)), None)
+    if token or not door:
+        door, key = module.pair(address, port, token)
+        store.set_key(door, {**key, "address": address, "port": port})
+    return module.lights(address, port, door, store.key(door))
+
+
+def choose(family, address, ids, port=None):
+    """Add some of the lights that add() listed for a bridge."""
+    if not hasattr(FAMILIES.get(family), "pair"):
+        raise ValueError("This is not a bridge")
+    chosen, old = [entry for entry in _bridge(family, address, port) if entry["id"] in ids], {e["id"]: e for e in store.lights()}
+    for entry in chosen:
+        store.put({**entry, "name": old.get(entry["id"], entry)["name"]})
+    return {**lights(), "added": [entry["id"] for entry in chosen]}
 
 
 def add(family, address, port=None, **layout):
@@ -83,6 +115,9 @@ def add(family, address, port=None, **layout):
     if family not in FAMILIES:
         raise ValueError("This kind of light is not supported")
     module = FAMILIES[family]
+    if hasattr(module, "pair"):
+        added = {entry["id"] for entry in store.lights()}
+        return {"choose": [{**_shown(entry), "added": entry["id"] in added} for entry in _bridge(family, address, port, **layout)], **lights()}
     if hasattr(module, "nearby"):
         entry, = module.lights(address)
     else:
@@ -137,6 +172,17 @@ def test(id):
 
 
 def remove(id):
-    """Forget a light and its key. It returns to normal as soon as the service lets go."""
+    """Forget a light, and the key of its bridge if it was the last one there. It returns to normal as soon as the service lets go."""
     store.remove(id)
+    return lights()
+
+
+def forget(family, address):
+    """Forget a bridge, its key and all its lights."""
+    for door, (place, _) in store.doors().items():
+        if door.startswith(f"{family}:") and place == address:
+            for entry in store.lights():
+                if entry.get("door") == door:
+                    store.remove(entry["id"])
+            store.set_key(door, None)
     return lights()

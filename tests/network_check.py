@@ -29,20 +29,39 @@ banlanx   the SP548E code, lit by the real devices/hub.py against a pretended co
           planned delay is 0.1625 s within 0.03 s, also when the middle or last part of the first answer is lost; colors that change 30 times a second are sent at most twice per
           second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
           the run before was killed; a lost connection is reported and comes back; its address is neither in the
-          id nor in what the hub publishes or logs; without GLib a search still works and says why
+          id nor in what the hub publishes or logs; without GLib a search still works and says why.
+          tests/hardware/strip_storage.py says STEADY, EACH, NEVER or UNCLEAR for a controller that stores a color that stays, each
+          one, none, or something else, and UNCLEAR without a cut or with an early one; the first thing sent after the cut is the
+          question for the state; the strip gets back what it showed
 pixels    WLED's receiver decodes DDP, E1.31 and Art-Net of 600 LEDs (4 universes) exactly as drawn, at 35 frames/s or more and,
           as E1.31 demands, at most 44; a zigzag matrix arrives with its odd rows turned; a still picture stays; the lights
           are normal within 3 s of release(); wrong sizes, protocols and universes are refused with a text; a controller that
           is not there is reported as unreachable
+hue       (only when named; the bridge is diyHue, whose DTLS end is OpenSSL's own) search finds it; before its button is
+          pressed adding is refused with what to do and nothing is saved; then it offers one area and three lamps; the
+          key is in no answer, id or log; red, green and blue drawn left and right are what the bridge shows left and
+          right within 0.5 s; 45 to 51 packets/s leave for the stream; a single lamp gets at most 4 changes/s and ends
+          within 0.02 of the CIE color; an unchanged picture outlives the bridge's limit of 10 s; after release() and
+          also after kill -9 and one more run each lamp shows what it did before; a bridge with another certificate
+          gets no key; after removing all its lights the key is gone
+homeassistant (only when named; the program is Home Assistant itself with its demonstration lights) search finds it; without a
+          token and with a wrong one adding is refused with what to do and nothing is saved; with the user's token it offers
+          exactly the lights that Home Assistant lists; what is drawn on a color, a white and an RGBW light is what Home
+          Assistant's other interface (REST) tells, exactly in brightness and within 2 of 255 per channel; at most 1.2 calls/s and light;
+          the connection lives longer than its heartbeat of 55 s; after release() and also after kill -9 and one more run all
+          lights are as before: off, a color, a white (also an effect, but these lights never lose theirs, so that proves nothing); when Home Assistant stops, that is told, and when it runs again the light
+          is lit again by itself; the token is in no answer, id or log and gone after the last light
 hostile   a slow drip, an endless, a too long, a deeply nested, a random answer, a redirect, 1e99 LEDs and wrong types are
-          each refused with a text within 4 s; the redirect is not followed; a hostile name is cut to plain text; garbage
+          each refused with a text within 4 s, by a bridge within 9 s and without the token; the redirect is not followed; a hostile name is cut to plain text; garbage
           during a search neither stops it nor adds anything
 """
+import fcntl
 import hashlib
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -56,12 +75,18 @@ LIGHTS = {  # name: (last part of its address, what fake_lights.py is started wi
     "deaf": (14, ("wled", "30", "Deaf", "", "0")), "killed": (15, ("wled", "30", "Killed")), "strobe": (16, ("wled", "30")),
     "stays": (17, ("wled", "300")), "goes": (18, ("wled", "300", "Goes")), "quiet": (19, ("wled", "30")),
     "ddp": (27, ("wled", "600")), "sacn": (28, ("wled", "600")), "artnet": (29, ("wled", "600")), "zigzag": (30, ("wled", "50")),
-    "hostile": (26, ("hostile",)),
+    "hostile": (26, ("hostile",)), "hue": (31, ("diyhue.sh",)), "home": (32, ("homeassistant.sh",)),
+}
+PROGRAMS = {  # other projects' own programs, as their images; never downloaded here
+    "hue": ("diyhue/core:latest", "-e", f"IP={SUBNET}31", "-e", "MAC=12:34:56:78:90:12"),
+    "home": ("ghcr.io/home-assistant/home-assistant:stable",),
 }
 AT = {name: SUBNET + str(number) for name, (number, _) in LIGHTS.items()}
 PARTS = {"local": (), "wled": ("strip", "long", "matrix", "deaf", "killed"), "strobe": ("strobe",), "vanish": ("stays", "goes"),
          "quiet": ("quiet",), "hostile": ("hostile",), "banlanx": (),
-         "pixels": ("ddp", "sacn", "artnet", "zigzag")}
+         "pixels": ("ddp", "sacn", "artnet", "zigzag"), "hue": ("hue",),
+         "homeassistant": ("home",)}
+HEAVY = {"hue", "homeassistant"}  # one at a time, and only when named
 WLED = "https://raw.githubusercontent.com/wled/WLED/v0.15.1/wled00/"
 DOCS = "https://raw.githubusercontent.com/wled/WLED-Docs/346ad5a9b709d04a8f3c3856efd1c5e747f1c722/docs/interfaces/json-api.md"
 # By address, so that Docker itself fetches them: package indexes are slow or unreachable from some build containers.
@@ -105,8 +130,13 @@ def run(part):
     lines, bad = [], 0
     for line in process.stdout:
         if line.startswith("DO "):
-            action, name = line.split()[1:]
-            docker("network", *(("disconnect", NET) if action == "unplug" else ("connect", "--ip", AT[name], NET)), f"v4net-light-{name}")
+            action, name, *command = line.split(maxsplit=3)[1:]
+            if action == "restart":
+                docker("restart", "-t", "10", f"v4net-light-{name}")
+            elif action == "exec":
+                docker("exec", f"v4net-light-{name}", "sh", "-c", command[0])
+            else:
+                docker("network", *(("disconnect", NET) if action == "unplug" else ("connect", "--ip", AT[name], NET)), f"v4net-light-{name}")
             process.stdin.write("done\n")
             process.stdin.flush()
         else:
@@ -120,6 +150,8 @@ def run(part):
 
 
 def main(parts):
+    alone = open(Path(tempfile.gettempdir()) / f"{NET}-{os.getuid()}.lock", "w")  # another run, also from another copy, has the same names
+    fcntl.flock(alone, fcntl.LOCK_EX)
     clean()
     if not docker("images", "-q", TOOLS):
         build = subprocess.run(["docker", "build", "-q", "--label", LABEL, "-t", TOOLS, "-f", "-", str(ROOT / "tests/support")],
@@ -132,6 +164,11 @@ def main(parts):
         docker("network", "create", "--driver", "macvlan", "--internal", "--subnet", SUBNET + "0/24", "--label", LABEL, NET)
 
         def light(name):
+            if name in PROGRAMS:
+                image, *options = PROGRAMS[name]
+                docker("run", "-d", "--pull", "never", "--label", LABEL, "--name", f"v4net-light-{name}", "--network", NET, "--ip", AT[name],
+                       "-v", f"{ROOT}/tests/support/bridges:/support:ro", *options, "--entrypoint", "sh", image, "/support/" + LIGHTS[name][1][0])
+                return
             docker("run", "-d", "--label", LABEL, "--name", f"v4net-light-{name}", "--network", NET, "--ip", AT[name],
                    "-v", f"{ROOT}/tests/support:/support:ro", TOOLS, "python", "-u", "/support/fake_lights.py", *LIGHTS[name][1])
         with ThreadPoolExecutor(12) as pool:
@@ -140,7 +177,7 @@ def main(parts):
     finally:
         clean()
     took = time.monotonic() - start
-    bad += took >= 60 and set(parts) == set(PARTS)
+    bad += took >= 60 and set(parts) == set(PARTS) - HEAVY
     print(f"Network check: {'FAIL' if bad else 'PASS'}, {', '.join(parts)}, {took:.0f} s")
     return bool(bad)
 
@@ -666,6 +703,37 @@ def in_banlanx():
     lit.close()
     check("after a kill the next run gives back the effect", middle["color"] == (0, 0, 255) and device.now == before,
           f"blue: {middle['color']}, then {device.now}")
+    sys.path.insert(0, str(ROOT / "tests/hardware"))
+    import strip_storage as trial
+    trial.STEADY, trial.EVERY, results = .5, .02, {}
+    for way, cut in (("STEADY", 30), ("EACH", 30), ("NEVER", 30), ("UNCLEAR", 30), ("no cut", 999), ("early", 5)):
+        device.now.update(mode=3, effect=5, color=(9, 8, 7))
+        before, kept, plain, began, gone = dict(device.now), [(9, 8, 7)], device.send, time.monotonic(), []
+
+        def send(data):
+            if data[1] == 0x52 and not gone and len(device.colors(began)) == 1 + cut:
+                device.there = False
+                gone.append(time.monotonic())
+            plain(data)
+            if data[1] == 0x52 and (way == "EACH" or way == "STEADY" and tuple(data[6:9]) == (0, 255, 0)):  # the others never stay
+                kept.append(tuple(data[6:9]))
+        device.send = send
+        lamp, = network.find(set(), {})
+        verdict = "UNCLEAR" if not trial.start(lamp) else ""
+        device.there = True
+        if not verdict:
+            device.now.update(color=(1, 2, 3) if way == "UNCLEAR" else kept[-1])  # it starts with what it has stored
+            verdict, asked = trial.after(lamp), next(command for at, command, _ in device.log if at > gone[0])
+        else:
+            asked = 2
+            lamp.open()  # after a cut that came too early the next run gives it back
+            lamp.online = True
+            lamp.release()
+        device.send = plain
+        results[way] = verdict == (way if way in ("STEADY", "EACH", "NEVER") else "UNCLEAR") and device.now == before and asked == 2, verdict
+    check("the storage test tells how a controller stores", all(good for good, _ in results.values()), results)
+    colors = trial.changing()
+    check("its changing colors all differ and none is green", len(set(colors)) == 120 and not any(g == 255 and r < 200 and b < 200 for r, g, b in colors))
     allowed = {2, 0x50, 0x51, 0x52, 0x53, 0x54}
     check("nothing else was ever sent", {command for _, command, _ in device.log} <= allowed)
     check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
@@ -725,6 +793,258 @@ def in_pixels():
     lamp.release()
 
 
+def web(url, body=None, headers=None):
+    """A request to a bridge without any of our code. Its certificate is its own."""
+    import ssl
+    import urllib.request
+    context = ssl.create_default_context()
+    context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+    data = None if body is None else body if isinstance(body, bytes) else json.dumps(body).encode()
+    with urllib.request.urlopen(urllib.request.Request(url, data, headers or {}), timeout=10, context=context) as answer:
+        return json.load(answer)
+
+
+def ready(condition, seconds):
+    """Another project's program needs some time to start."""
+    def tried():
+        try:
+            return condition()
+        except (OSError, ValueError):
+            time.sleep(.5)
+    return wait(tried, seconds)
+
+
+def sent_packets():
+    """UDP packets that this container has sent."""
+    names, values = [line.split() for line in open("/proc/net/snmp") if line.startswith("Udp:")]
+    return int(values[names.index("OutDatagrams")])
+
+
+def in_hue():
+    import logging
+    from v4.devices import network
+    from v4.devices.network import store
+    log = []
+    logging.basicConfig(level=logging.DEBUG, handlers=[type("Keep", (logging.Handler,), {"emit": lambda _, record: log.append(record.getMessage())})()])
+    door = f"https://{AT['hue']}"
+    check("the bridge starts", ready(lambda: web(door + "/api/config")["bridgeid"], 60))
+    found = [f for f in helper(do="search")["found"] if f["family"] == "hue"]
+    check("search finds it", [f["address"] for f in found] == [AT["hue"]] and not found[0]["added"], found)
+    answer = helper(do="add", family="hue", address=AT["hue"])
+    check("not without its button", "round button" in answer.get("error", "") and not store.doors(), answer.get("error"))
+    host("exec hue curl -s -X PUT http://127.0.0.1/api/x/config -d '{\"linkbutton\":true}'")
+    said = [helper(do="add", family="hue", address=AT["hue"])]
+    offered = said[0].get("choose", [])
+    kinds = sorted((dict(f[:2] for f in light["facts"])["Kind"], light["name"], light["count"]) for light in offered)
+    check("one area and three lamps", kinds == [("entertainment area, fast", "Desk area", 2)] + [("single lamp, slow", name, 1) for name in ("Left", "Right", "Shelf")],
+          said[0].get("error", kinds))
+    number = {light["name"]: light["id"] for light in offered}
+    key = store.key(next(iter(store.doors())))["key"]
+
+    def lamps():
+        return {lamp["name"]: {k: lamp["state"][k] for k in ("on", "bri", "xy", "ct", "colormode")} for lamp in web(f"{door}/api/{key}/lights").values()}
+    # What the user had: one lamp warm white, one in a color, one off.
+    for lamp, state in ((1, '{\"on\":true,\"bri\":120,\"ct\":400}'), (2, '{\"on\":true,\"bri\":60,\"xy\":[0.3,0.5]}'), (3, '{\"on\":false}')):
+        host(f"exec hue curl -s -X PUT http://127.0.0.1/api/x/lights/{lamp}/state -d '{state}'")
+    before = lamps()
+
+    def same(now):
+        """Off is off, whatever else it remembers; and of an old and a new way to say white only the one in use counts."""
+        for name, old in before.items():
+            new = now[name]
+            if new["on"] != old["on"] or old["on"] and (abs(new["bri"] - old["bri"]) > 2 or new["colormode"] != old["colormode"]
+                                                        or old["colormode"] == "ct" and new["ct"] != old["ct"]
+                                                        or old["colormode"] == "xy" and max(abs(a - b) for a, b in zip(new["xy"], old["xy"])) > .01):
+                return False
+        return True
+
+    said.append(helper(do="choose", family="hue", address=AT["hue"], ids=[number["Desk area"]]))
+    runner, area = Runner(), number["Desk area"]
+    runner.pictures[area] = lambda count, size: bytes((255, 0, 0, 0, 0, 255))
+    lit = wait(lambda: area in runner.lights and runner.lights[area].online, 15)
+    check("the stream starts", lit, runner.lights[area].state if area in runner.lights else "not found")
+
+    def near(state):  # which primary the bridge shows; the exact numbers depend on its own conversion
+        x, y = state["xy"]
+        return "off" if not state["on"] else "red" if x > .55 else "green" if y > .5 else "blue" if y < .25 else "?"
+    took = []
+    for left, right in (("red", "blue"), ("green", "red"), ("blue", "green"), ("red", "blue")):
+        colors = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255)}
+        runner.pictures[area] = lambda count, size, frame=bytes(colors[left] + colors[right]): frame
+        start = time.monotonic()
+        good = wait(lambda: (near(lamps()["Left"]), near(lamps()["Right"])) == (left, right), 3)
+        took.append(time.monotonic() - start if good else 99)
+        time.sleep(.4)
+    check("left and right show what was drawn", max(took) < .5, [f"{t:.2f} s" for t in took])
+    runner.pictures[area] = lambda count, size: bytes((count % 200, 100, 0, 0, 100, 50))
+    time.sleep(.5)
+    packets, start = sent_packets(), time.monotonic()
+    time.sleep(3)
+    rate = (sent_packets() - packets) / (time.monotonic() - start)
+    check("45 to 51 packets/s", 45 <= rate <= 51, f"{rate:.1f}")
+    runner.pictures[area] = lambda count, size: bytes((0, 255, 0) * 2)
+    time.sleep(12)
+    runner.pictures[area] = lambda count, size: bytes((255, 0, 0) * 2)
+    check("a still picture outlives 10 s", wait(lambda: near(lamps()["Left"]) == "red", 1) and runner.lights[area].state == "Lit")
+    runner.close()
+    after = lamps()
+    check("each lamp is as before", same(after), {name: after[name] for name in after if after[name] != before[name]})
+
+    said.append(helper(do="choose", family="hue", address=AT["hue"], ids=[number["Shelf"]]))
+    store.put({**next(e for e in store.lights() if e["id"] == area), "address": SUBNET + "98"})  # only the single lamp now
+    lamp, = network.find({area}, {})
+    start, put = time.monotonic(), lamp._put
+    lamp._put = lambda *what, **how: (sent.append(time.monotonic()), put(*what, **how))
+    sent = []
+    while time.monotonic() < start + 4:
+        count = int(30 * (time.monotonic() - start))
+        lamp.draw(bytes((2 * count % 250, 200, 90)))
+        time.sleep(1 / 30)
+    check("a single lamp gets at most 4 changes/s", 12 <= len(sent) <= 17, f"{len(sent)} in 4 s")
+    time.sleep(.3)
+    lamp.draw(bytes((255, 0, 0)))
+    red = lamps()["Shelf"]
+    check("and is red, as sRGB defines it", red["on"] and abs(red["xy"][0] - .64) < .02 and abs(red["xy"][1] - .33) < .02 and red["bri"] >= 253, red)
+    lamp.release()
+    check("and off again", same(lamps()))
+
+    store.put({**next(e for e in store.lights() if e["id"] == area), "address": AT["hue"]})
+    code = ("import sys, time; sys.path.insert(0, 'tests'); import network_check as n; r = n.Runner(); "
+            f"r.pictures[{area!r}] = lambda c, s: bytes((0, 0, 255) * 2); time.sleep(60)")
+    process = subprocess.Popen([sys.executable, "-c", code])
+    blue = wait(lambda: near(lamps()["Left"]) == "blue", 15)
+    process.kill()
+    process.wait()
+    left = same(lamps())
+    runner = Runner()
+    runner.pictures[area] = lambda count, size: bytes((0, 255, 0) * 2)
+    green = wait(lambda: near(lamps()["Left"]) == "green", 20)
+    runner.close()
+    check("after a kill the next run gives back what was there", blue and green and not left and same(lamps()), lamps())
+
+    saved = store.key(next(iter(store.doors())))
+    store.set_key(next(iter(store.doors())), {**saved, "pin": "0" * 64})
+    lamp = next(light for light in network.find(set(), {}) if light.device.id == area)
+    lamp.draw(bytes(6))
+    check("another certificate gets no key", "certificate" in lamp.state, lamp.state)
+    said += [helper(do="remove", id=number) for number in (area, number["Shelf"])]
+    check("the key goes with the last light", not store.doors() and not said[-1]["lights"])
+    text = json.dumps([said, log])
+    check("the key is nowhere else", saved["key"] not in text and saved["stream"] not in text and AT["hue"] not in json.dumps(log))
+
+
+def in_homeassistant():
+    import logging
+    import urllib.parse
+    from v4.devices.network import store
+    log = []
+    logging.basicConfig(level=logging.DEBUG, handlers=[type("Keep", (logging.Handler,), {"emit": lambda _, record: log.append(record.getMessage())})()])
+    door, client = f"http://{AT['home']}:8123", f"http://{AT['home']}:8123/"
+    begin = time.monotonic()
+    check("Home Assistant starts", ready(lambda: web(door + "/api/onboarding"), 120), f"{time.monotonic() - begin:.0f} s")
+    code = web(door + "/api/onboarding/users", {"client_id": client, "name": "Test", "username": "test", "password": "test-only", "language": "en"},
+               {"Content-Type": "application/json"})["auth_code"]
+    token = web(door + "/auth/token", urllib.parse.urlencode({"grant_type": "authorization_code", "code": code, "client_id": client}).encode())["access_token"]
+
+    def rest(path, body=None):
+        return web(door + "/api/" + path, body, {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+
+    def states():
+        return {s["entity_id"]: {"state": s["state"], **{k: s["attributes"].get(k) for k in (
+            "brightness", "rgb_color", "rgbw_color", "hs_color", "color_temp_kelvin", "color_mode", "effect")}}
+                for s in rest("states") if s["entity_id"].startswith("light.")}
+    check("its demonstration lights are there", ready(lambda: len(states()) >= 6, 30), sorted(states()))
+    found = [f for f in helper(do="search")["found"] if f["family"] == "homeassistant"]
+    check("search finds it", [(f["address"], f["port"], f["name"]) for f in found] == [(AT["home"], 8123, "Test home")], found)
+    said = [helper(do="add", family="homeassistant", address=AT["home"]), helper(do="add", family="homeassistant", address=AT["home"], token="x" * 180)]
+    check("not without a token, or with a wrong one", "Long-lived" in said[0].get("error", "") and "does not accept" in said[1].get("error", "")
+          and not store.doors(), [answer.get("error") for answer in said])
+    said = [helper(do="add", family="homeassistant", address=AT["home"], token=token)]
+    offered = {dict(fact[:2] for fact in light["facts"])["Entity"]: light for light in said[0].get("choose", [])}
+    check("it offers what Home Assistant lists", set(offered) == set(states()), said[0].get("error", len(offered)))
+
+    # What the user had: a color, a white, an effect, and one that is off.
+    kitchen, ceiling, bed, office = "light.kitchen_lights", "light.ceiling_lights", "light.bed_light", "light.office_rgbw_lights"
+    rest("services/light/turn_on", {"entity_id": kitchen, "hs_color": [200, 60], "brightness": 90})
+    rest("services/light/turn_on", {"entity_id": ceiling, "color_temp_kelvin": 3000, "brightness": 150})
+    effects = next(s for s in rest("states") if s["entity_id"] == bed)["attributes"].get("effect_list") or []
+    rest("services/light/turn_on", {"entity_id": bed, "brightness": 70, **({"effect": effects[0]} if effects else {})})
+    rest("services/light/turn_off", {"entity_id": office})
+    before = states()
+    check("the lights have an effect, a white, a color and off to give back", before[bed]["effect"] == effects[0] and before[office]["state"] == "off"
+          and before[ceiling]["color_mode"] == "color_temp" and before[kitchen]["color_mode"] == "hs", before[bed]["effect"])
+    used = kitchen, ceiling, bed, office
+    said.append(helper(do="choose", family="homeassistant", address=AT["home"], ids=[offered[name]["id"] for name in used]))
+    ids = {name: offered[name]["id"] for name in used}
+    runner, colors = Runner(), {kitchen: (255, 0, 0), ceiling: (0, 200, 0), bed: (10, 40, 90), office: (120, 60, 0)}
+    for name in used:
+        runner.pictures[ids[name]] = lambda count, size, frame=bytes(colors[name]): frame
+    lit = wait(lambda: len(runner.lights) == 4 and all(light.online for light in runner.lights.values()), 10)
+    check("they connect", lit, {light.state for light in runner.lights.values()})
+
+    def right(name):
+        now, wanted = states()[name], colors[name]
+        top = max(wanted)
+        return now["state"] == "on" and now["brightness"] == top and all(abs(a - b * 255 / top) <= 2 for a, b in zip(now["rgb_color"], wanted))
+    check("they show what was drawn", wait(lambda: all(map(right, used)), 5), {name: (states()[name]["brightness"], states()[name]["rgb_color"]) for name in used})
+    changes = []
+    seen, start = states()[kitchen], time.monotonic()
+    runner.pictures[ids[kitchen]] = lambda count, size: bytes((count * 7 % 250, 200, 90))
+    while time.monotonic() < start + 6:
+        now = states()[kitchen]
+        if now != seen:
+            changes.append(time.monotonic())
+        seen = now
+        time.sleep(.05)
+    check("about one call per second and light", 4 <= len(changes) <= 7, f"{len(changes)} in 6 s")
+    runner.pictures[ids[office]] = lambda count, size: bytes(3)
+    check("black is off", wait(lambda: states()[office]["state"] == "off", 4))
+    homes = {light.home for light in runner.lights.values()}
+    time.sleep(62)
+    colors[office] = (0, 0, 77)
+    runner.pictures[ids[office]] = lambda count, size: bytes((0, 0, 77))
+    check("one connection for all, also after 62 s", wait(lambda: right(office), 4) and homes == {light.home for light in runner.lights.values()}
+          and len(homes) == 1, len(homes))
+    runner.close()
+    after = states()
+    check("each light is as before", after == before, {name: (before[name], after[name]) for name in after if after[name] != before[name]})
+
+    code = ("import sys, time; sys.path.insert(0, 'tests'); import network_check as n; r = n.Runner(); "
+            f"[r.pictures.__setitem__(i, lambda c, s: bytes((0, 0, 99))) for i in {list(ids.values())!r}]; time.sleep(60)")
+    process = subprocess.Popen([sys.executable, "-c", code])
+    blue = wait(lambda: all(states()[name]["brightness"] == 99 for name in used), 15)
+    process.kill()
+    process.wait()
+    left = states()
+    runner = Runner()
+    for name in used:
+        runner.pictures[ids[name]] = lambda count, size: bytes((0, 99, 0))
+    colors.update({name: (0, 99, 0) for name in used})
+    green = wait(lambda: all(map(right, used)), 10)
+    check("after a kill the next run lights them again", blue and green and left != before)
+    host("restart home")
+    told = wait(lambda: {light.state for light in runner.lights.values()} == {"Off or unreachable"}, 40)
+    colors.update({name: (50, 99, 0) for name in used})
+    for name in used:
+        runner.pictures[ids[name]] = lambda count, size: bytes((50, 99, 0))
+
+    def again():
+        try:
+            return all(map(right, used))
+        except (OSError, KeyError, TypeError, ValueError):
+            return False
+    begin = time.monotonic()
+    check("Home Assistant stopped and is back", told and wait(again, 90), f"{time.monotonic() - begin:.0f} s, {({light.state for light in runner.lights.values()})}")
+    runner.close()
+    after = states()
+    check("and all are as they were before the kill", after == before, {name: (before[name], after[name]) for name in after if after[name] != before[name]})
+
+    said += [helper(do="remove", id=number) for number in ids.values()]
+    check("the token goes with the last light", not store.doors() and not said[-1]["lights"])
+    text = json.dumps([said, log])
+    check("the token is nowhere else", token not in text and AT["home"] not in json.dumps(log) and "error" not in said[-1])
+
+
 def in_hostile():
     events("hostile")
     wrong = {7001: "slow drip", 7002: "endless", 7003: "too long", 7004: "redirect", 7005: "deeply nested", 7006: "random bytes",
@@ -736,6 +1056,18 @@ def in_hostile():
         took = time.monotonic() - begin
         error = answer.get("error", "")
         check(name, "added" not in answer and error and "crashed" not in error and took < 4, f"{took:.1f} s: {error}")
+    def bridge(ask):
+        begin = time.monotonic()
+        answer = helper(do="add", family=ask[0], address=AT["hostile"], port=ask[1], **({"token": "SECRET" * 9} if ask[0] == "homeassistant" else {}))
+        return ask, time.monotonic() - begin, answer.get("error", "")
+    with ThreadPoolExecutor(8) as pool:
+        for (family, port), took, error in pool.map(bridge, [(family, port) for family in ("hue", "homeassistant") for port in wrong]):
+            if not error or "crashed" in error or took >= 9:
+                check(f"{family}: {wrong[port]}", False, f"{took:.1f} s: {error}")
+    from v4.devices.network import store
+    heard = "".join(line[2] for line in events("hostile") if line[1] == "heard")
+    check("no bridge was added, and none got the token", not store.doors() and "SECRET" not in heard and heard.count("GET /api/websocket") >= 7,
+          heard.count("GET /api/websocket"))
     check("the redirect was not followed", not [line for line in events("hostile") if line[1] == "followed"])
     answer = helper(do="add", family="wled", address=AT["hostile"], port=7010)
     name = answer["lights"][0]["name"] if "added" in answer else ""
@@ -752,7 +1084,7 @@ if __name__ == "__main__":
         os.makedirs("/tmp/config", exist_ok=True)
         globals()["in_" + sys.argv[2]]()
         sys.exit(bool(failed))
-    wanted = sys.argv[1:] or list(PARTS)
+    wanted = sys.argv[1:] or [part for part in PARTS if part not in HEAVY]
     if set(wanted) - set(PARTS):
         sys.exit("Parts: " + " ".join(PARTS))
     sys.exit(main(wanted))

@@ -145,8 +145,8 @@ def key(door):
 
 
 def doors():
-    """Keys that no light uses yet: paired, but nothing added."""
-    return sorted(set(secrets.read(KEYS)) - {entry.get("door") for entry in lights()})
+    """{door: (address, port)} of every bridge that has a key."""
+    return {door: (key.get("address"), key.get("port")) for door, key in secrets.read(KEYS).items() if isinstance(key, dict)}
 
 
 def set_key(door, value):
