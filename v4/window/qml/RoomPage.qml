@@ -26,10 +26,8 @@ Item {
         const v = p.minus(eye), far = Math.max(1, -v.dotProduct(axes.back))
         return Qt.point(view.width / 2 + v.dotProduct(axes.right) * k / far, view.height / 2 - v.dotProduct(axes.up) * k / far)
     }
-    function drag(x, y) {            // tell R what the mouse points at
-        const way = axes.back.times(-k).plus(axes.right.times(x - view.width / 2)).plus(axes.up.times(view.height / 2 - y))
-        R.drag(eye.x, eye.y, eye.z, way.x, way.y, way.z, 9 * away / k)
-    }
+    function sight(x, y) { return axes.back.times(-k).plus(axes.right.times(x - view.width / 2)).plus(axes.up.times(view.height / 2 - y)) }
+    function drag(x, y) { const way = sight(x, y); R.drag(eye.x, eye.y, eye.z, way.x, way.y, way.z, 9 * away / k) }
     function on(p) {                 // a place in the chosen thing, from the middle of its bottom, in the room
         const a = one.angle * Math.PI / 180
         return Qt.vector3d(one.x + p.x * Math.cos(a) - p.y * Math.sin(a), one.y + p.x * Math.sin(a) + p.y * Math.cos(a), one.z + p.z)
@@ -44,7 +42,7 @@ Item {
             const x = [], y = []
             for (const c of [[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]]) {
                 const p = [c[0] * s.width / 2 - m[0], c[1] * s.depth / 2 - m[1], c[2] * s.height - m[2]], z = Math.max(1, far - dot(p, back))
-                if (c[2] && dot([c[0], c[1], 0], back) > .05) continue   // the upper corner nearest to the eye belongs to walls that are not drawn
+                if (c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01) continue   // the upper end of two walls that are not drawn
                 x.push(dot(p, right) * k / z); y.push(dot(p, up) * k / z)
             }
             const ends = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]
@@ -61,6 +59,7 @@ Item {
     function orbit(dx, dy) { fly.stop(); seenFrom = ""; yaw -= dx * .3; tilt = Math.max(1, Math.min(89.9, tilt + dy * .3)) }
     function pan(dx, dy) { fly.stop(); seenFrom = ""; middle = middle.minus(axes.right.times(dx * away / k)).plus(axes.up.times(dy * away / k)) }
     function zoom(by) { fly.stop(); seenFrom = ""; away = Math.max(400, Math.min(60000, away / by)) }
+    function hold() { stage.forceActiveFocus(Qt.MouseFocusReason) }   // the keys are for what the mouse has taken
     function inside(x, y) { return x >= 0 && y >= 0 && x <= view.width && y <= view.height }
     ParallelAnimation {              // by time, however many pictures there are
         id: fly
@@ -128,7 +127,7 @@ Item {
                     required property int index
                     property var thing: R.things[index] || thing
                     readonly property vector3d there: Qt.vector3d(thing.x, thing.y, thing.z)
-                    geometry: R.shape(thing.id); materials: surface; pickable: true
+                    geometry: R.shape(thing.id); materials: surface;
                     position: root.scene(thing.x, thing.y, thing.z); eulerRotation.y: -thing.angle
                     // What hangs on a wall that is not drawn is not drawn either, unless it is the one being changed.
                     visible: thing.chosen || !thing.faces.length || (root.eye.x - thing.x) * thing.faces[0] + (root.eye.y - thing.y) * thing.faces[1] > 0
@@ -156,7 +155,7 @@ Item {
             property vector3d grip
             anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             cursorShape: what === "pan" || what === "orbit" ? Qt.ClosedHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.OpenHandCursor
-            function under(e) { const h = view.pick(e.x, e.y); if (h.objectHit) grip = Qt.vector3d(h.scenePosition.x, h.scenePosition.z, h.scenePosition.y); return h.objectHit ? h.objectHit.thing.id : "" }
+            function under(e) { const way = root.sight(e.x, e.y), h = R.at(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z, 12 * root.away / root.k); if (h.id) grip = Qt.vector3d(h.point[0], h.point[1], h.point[2]); return h.id }
             onPressed: e => {
                 stage.forceActiveFocus(Qt.MouseFocusReason)
                 from = last = Qt.point(e.x, e.y); what = ""
@@ -203,7 +202,7 @@ Item {
                 MouseArea {
                     id: pull
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; preventStealing: true
-                    onPressed: R.grabHandle(knob.modelData)
+                    onPressed: { root.hold(); R.grabHandle(knob.modelData) }
                     onPositionChanged: e => { if (pressed) { const p = mapToItem(view, e.x, e.y); root.drag(p.x, p.y) } }
                     onReleased: R.drop()
                     onCanceled: R.drop()

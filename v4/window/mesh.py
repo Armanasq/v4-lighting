@@ -26,16 +26,18 @@ DARK, CAP = (.012, .012, .014), (.02, .02, .023)
 
 
 class Atlas:
-    """Where each surface has its rectangle: `index` says for every pixel which patch it shows, -1 for UNKNOWN."""
+    """Where each surface has its rectangle: `index` says for every pixel which patch it shows, -1 for UNKNOWN, -2 for dark."""
     def __init__(self, surfaces=()):
-        self.found, self.columns, x, y, tall = {}, max([WIDE, *(s.columns + 2 for s in surfaces)]), 3, 0, 3
+        self.found, self.columns, x, y, tall = {}, max([WIDE, *(s.columns + 2 for s in surfaces)]), 6, 0, 3
         for s in sorted(surfaces, key=lambda s: -s.rows):
             if x + s.columns + 2 > self.columns:
                 x, y, tall = 0, y + tall, 0
             self.found[s.thing, s.part, s.face] = x + 1, y + 1, s.columns, s.rows
             x, tall = x + s.columns + 2, max(tall, s.rows + 2)
         self.rows = y + tall
-        self.index = np.full((self.rows, self.columns), -1, np.int32)
+        self.index = np.full((self.rows, self.columns), -2, np.int32)
+        self.index[:3, :3] = -1
+        self.things = {s.thing for s in surfaces}
         for s in surfaces:
             x, y, columns, rows = self.found[s.thing, s.part, s.face]
             across = np.arange(-1, columns + 1)
@@ -44,7 +46,8 @@ class Atlas:
 
     def at(self, key, u, v):
         """The place in the picture, 0 to 1, for u and v from 0 to 1 across and down the surface."""
-        x, y, columns, rows = self.found.get(key, (1.5, 1.5, 0, 0))
+        # A side without light lies on the floor. A thing without any is new, and its light is still being computed.
+        x, y, columns, rows = self.found.get(key) or (4.5 if key and key[0] in self.things else 1.5, 1.5, 0, 0)
         return np.stack([(x + np.clip(u, 0, 1) * columns) / self.columns, (y + np.clip(v, 0, 1) * rows) / self.rows], -1)
 
     def same(self, other):

@@ -68,7 +68,7 @@ strip
 room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A place in the picture is worked out here from
             the angles of the view, by a camera of 40 degrees, and so is the place in the room under the mouse)
   opens     a room of 4000 x 3500 x 2500 mm with the desk in the middle of its back wall, and nothing is saved by looking
-  light     with Ice Blue and no work light the wall behind the desk has no red and is within 10 degrees of the hue of 006CB3, 204;
+  light     with Ice Blue and no work light the wall behind the desk has no red and is within 10 degrees of the hue of 006CB3, 220 as amounts of light;
             with the lights off nothing in the picture is brighter than 4 of 255
   move      the desk dragged by 700, 500 mm in the picture is there in looks.json, on the grid of 50 mm; near the left wall it
             ends at it, x = -2000 + 800; one Undo each, and without Snap the place is the worked out one within 5 mm
@@ -110,7 +110,8 @@ W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
 def display(width=1920, height=1080):
     r, w = os.pipe()
     smoke.spawn("Xvfb", "-displayfd", w, "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp", pass_fds=[w], stderr=subprocess.DEVNULL)
-    os.environ.update(DISPLAY=":" + os.read(r, 16).decode().strip(), QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1", NO_AT_BRIDGE="1")
+    os.environ.update(DISPLAY=":" + os.read(r, 16).decode().strip(), QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1", NO_AT_BRIDGE="1",
+                      QSG_RENDER_LOOP="basic")  # QTest holds Python's lock, for which a drawing thread with Python's 3D objects would wait for ever
     os.environ.pop("WAYLAND_DISPLAY", None)
 
 
@@ -138,35 +139,6 @@ class Bytes:
         return all(r[6:8] == b"\x0f\2" and r[10] == 3 for r in ends)
 
 
-class Hand:
-    """The mouse. Its events wait in Qt's queue like real ones: QTest handles them at once while it holds Python's lock, and
-    then a page that uses Python objects in Qt's drawing thread, like the 3D room, waits for ever."""
-    def __init__(self, app, core, gui):
-        self.app, self.core, self.gui, self.down, self.start = app, core, gui, core.Qt.NoButton, time.monotonic()
-
-    def _send(self, kind, view, point, button, modifiers):
-        place = self.core.QPointF(point)
-        event = self.gui.QMouseEvent(kind, place, place, self.core.QPointF(view.mapToGlobal(point)), button, self.down, modifiers)
-        event.setTimestamp(round((time.monotonic() - self.start) * 1000) + 1000)
-        self.app.postEvent(view, event)
-        self.app.processEvents()
-
-    def mouseMove(self, view, point):
-        self._send(self.core.QEvent.MouseMove, view, point, self.core.Qt.NoButton, self.core.Qt.NoModifier)
-
-    def mousePress(self, view, button, modifiers, point):
-        self.down = button
-        self._send(self.core.QEvent.MouseButtonPress, view, point, button, modifiers)
-
-    def mouseRelease(self, view, button, modifiers, point):
-        self.down = self.core.Qt.NoButton
-        self._send(self.core.QEvent.MouseButtonRelease, view, point, button, modifiers)
-
-    def mouseClick(self, *where):
-        self.mousePress(*where)
-        self.mouseRelease(*where)
-
-
 class Window:
     """The window in this process, clicked and read by the names of its controls."""
     def __init__(self, size=(1440, 900)):
@@ -180,7 +152,6 @@ class Window:
         from v4.window import app
         QtGui.QAccessible.setActive(True)
         self.app = app.application()
-        self.hand = Hand(self.app, QtCore, QtGui)
         self.view, self.bridge = app.window()
         self.view.resize(*size)
         self.view.show()
@@ -220,20 +191,20 @@ class Window:
     def click(self, name, across=.5, last=False, seconds=.3, shift=False):
         r = self.rect(name, last)
         point = self.core.QPoint(round(r.x() + across * r.width()), r.center().y())
-        self.hand.mouseMove(self.view, point)
+        self.test.mouseMove(self.view, point)
         self.spin(.05)
-        self.hand.mouseClick(self.view, self.core.Qt.LeftButton, self.core.Qt.ShiftModifier if shift else self.core.Qt.NoModifier, point)
+        self.test.mouseClick(self.view, self.core.Qt.LeftButton, self.core.Qt.ShiftModifier if shift else self.core.Qt.NoModifier, point)
         self.spin(seconds)
 
     def drag(self, places, modifier=None):
         """Press at the first place, move over all of them and let go at the last."""
         modifier = modifier or self.core.Qt.NoModifier
         points = [self.core.QPoint(round(x), round(y)) for x, y in places]
-        self.hand.mousePress(self.view, self.core.Qt.LeftButton, modifier, points[0])
+        self.test.mousePress(self.view, self.core.Qt.LeftButton, modifier, points[0])
         for point in points:
-            self.hand.mouseMove(self.view, point)
+            self.test.mouseMove(self.view, point)
             self.spin(.03)
-        self.hand.mouseRelease(self.view, self.core.Qt.LeftButton, modifier, points[-1])
+        self.test.mouseRelease(self.view, self.core.Qt.LeftButton, modifier, points[-1])
         self.spin(.2)
 
     def key(self, name):
@@ -545,7 +516,7 @@ def desk():
     leds = scene.BLACKWIDOW_V4.leds
     distance = {(led.row, led.column): ((led.points[0][0] - 233 + 500) ** 2 + (led.points[0][1] - 76) ** 2) ** .5 for led in leds}
     cells, first, drawn, sent = list(distance), w.bridge.first[off], {}, {}
-    w.hand.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
     begin = time.monotonic()
     while time.monotonic() - begin < 2.6:
         w.spin(.01)
@@ -561,7 +532,7 @@ def desk():
         return (1 / np.polyfit(far[lit], times[levels.argmax(0)][lit], 1)[0], int(lit.sum())) if lit.sum() > 60 else (0, int(lit.sum()))
     found = speed(sent), speed(drawn)
     check("wave", all(abs(v / 500 - 1) < .1 for v, _ in found), "; ".join(f"{v:.0f} mm/s in the {name} of {n} lights" for (v, n), name in zip(found, ("bytes", "picture"))))
-    w.hand.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
     w.spin(.9)
     w.shot("room-wave")
 
@@ -756,7 +727,7 @@ def room():
     def saved(id=None):
         data = json.loads(file.read_text())["rooms"]
         now = data["rooms"][data["current"]] if data["current"] else None
-        return next((t for t in now["things"] if t["id"] == id), None) if id else now
+        return next((t for t in (now or {"things": []})["things"] if t["id"] == id), None) if id else now
 
     def camera():
         yaw, tilt = (math.radians(page.property(name)) for name in ("yaw", "tilt"))
@@ -810,10 +781,12 @@ def room():
     at_wall = saved("desk")["x"]
     undo(), undo()
     back = saved()
+    w.key("Escape")  # with nothing chosen there are the numbers of the room
     w.click("Snap")
     pull((*np.add(start, (500, 250)), top_), (*np.add(start, (500 + 333, 250 + 222)), top_))
     free = saved("desk")
     undo()
+    w.key("Escape")
     w.click("Snap")
     ok = back is None and (first["x"], first["y"]) == (700, -800) and at_wall == -1200 and math.dist((free["x"], free["y"]), (333, start[1] + 222)) < 5
     check("move", ok, f"to {first['x']}, {first['y']}; at the wall {at_wall}; without snap {free['x']}, {free['y']}; after undo {back and back['things']}")
@@ -829,13 +802,13 @@ def room():
     undo()
     gone, before = saved("chair"), w.bridge.undoText == revision
     tile, goal = w.rect("Add: Chair").center(), np.array(seen(600, 900, 0))
-    w.hand.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, tile)
+    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, tile)
     for i in range(1, 9):
-        w.hand.mouseMove(w.view, w.core.QPoint(*(round(v) for v in (np.array([tile.x(), tile.y()]) + (goal - (tile.x(), tile.y())) * i / 8))))
+        w.test.mouseMove(w.view, w.core.QPoint(*(round(v) for v in (np.array([tile.x(), tile.y()]) + (goal - (tile.x(), tile.y())) * i / 8))))
         w.spin(.03)
     held = saved("chair")
     w.key("Escape")
-    w.hand.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in goal)))
+    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in goal)))
     w.spin(.2)
     check("bring", chair and math.dist((chair["x"], chair["y"]), (600, 900)) <= 50 and step == "New chair" and gone is None and before and held and saved("chair") is None,
           f"at {chair and (chair['x'], chair['y'])}, step {step!r}, undone {gone is None}, while dragging {held is not None}, after Escape {saved('chair')}")
@@ -872,7 +845,7 @@ def room():
     w.click("Remove") if page.property("one") else None
 
     desk_ = saved("desk")
-    w.hand.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 600, desk_["y"] + 250, 740))))
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 600, desk_["y"] + 250, 740))))
     w.spin(.3)
 
     def handle(name, end):
@@ -915,7 +888,7 @@ def room():
 
     sent = []
     w.bridge.presses.send = lambda place, on_desk: sent.append(place)
-    w.hand.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 650, desk_["y"] - 300, 740))))
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 650, desk_["y"] - 300, 740))))
     w.spin(.2)
     check("wave", len(sent) == 1 and math.dist(sent[0], (650, -300)) < 5, f"at {sent}")
     data, problems = store.clean(json.loads(file.read_text()))[:2]
@@ -977,10 +950,20 @@ def sizes():
                 look(f"{name.split()[0]} {tab} {size[0]}")
             w.click("All gear")
         w.click("Desk")
-        look(f"room {size[0]}")
+        look(f"desk {size[0]}")
         w.click("In the list: BlackWidow V4")
-        look(f"room one {size[0]}")
+        look(f"desk one {size[0]}")
         w.key("Escape")
+        if any(name == "Room" for name, *_ in w.controls()):  # it needs Qt Quick 3D
+            w.click("Room", seconds=1)
+            look(f"room {size[0]}")
+            for kind in ("Sofa", "Floor lamp", "Light strip"):
+                w.click("Add: " + kind)
+                look(f"room {kind} {size[0]}")
+                w.click("Remove")
+            w.click("In the room", across=.7)
+            look(f"room list {size[0]}")
+            w.click("Add")
         w.click("Gear")
     check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else "3 sizes, 4 pages, 4 tabs")
     w.quiet()

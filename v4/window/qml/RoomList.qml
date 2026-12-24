@@ -11,7 +11,7 @@ Item {
     readonly property var signs: ({monitor: "monitor", tv: "monitor", bulb: "lightbulb", "floor lamp": "lightbulb", "light panel": "layout-grid", "light bar": "minus", "wall strip": "minus", speakers: "volume-2", desk: "rectangle-horizontal", window: "square-dashed"})
     function move(p) {
         at = p
-        if (!there && page.inside(p.x, p.y)) { there = true; R.bring(kind) }
+        if (!there && page.inside(p.x, p.y)) { there = true; page.hold(); R.bring(kind) }
         if (there) page.drag(p.x, p.y)
     }
     function drop() {
@@ -51,7 +51,7 @@ Item {
                             if (!root.kind && Math.hypot(e.x - from.x, e.y - from.y) > 5) root.kind = tile.modelData.kind
                             if (root.kind) root.move(mapToItem(root.view, e.x, e.y))
                         }
-                        onReleased: { if (root.kind) root.drop(); else R.add(tile.modelData.kind) }
+                        onReleased: { if (root.kind) root.drop(); else { page.hold(); R.add(tile.modelData.kind) } }
                         onCanceled: root.drop()
                     }
                 }

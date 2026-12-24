@@ -165,6 +165,35 @@ class Room(QObject):
     def _long(one):
         return sum(math.dist(a, b) for a, b in zip(one["path"], one["path"][1:]))
 
+    @Slot(float, float, float, float, float, float, float, result="QVariantMap")
+    def at(self, x, y, z, a, b, c, near):
+        """What a line of sight meets first, and where: from the eye at x, y, z in the direction a, b, c. Not asked of Qt, which
+        misses things whose shape is just on its way to the graphics card. What hangs on a wall seen from behind is not there."""
+        eye, way = np.array([x, y, z]), np.array([a, b, c])
+        shown = {t["id"] for t in self.all if t["chosen"] or not t["faces"] or (x - t["x"]) * t["faces"][0] + (y - t["y"]) * t["faces"][1] > 0}
+        boxes = [(s.thing, s.middle, s.size, s.angle) for s in room.solids(self.now) if s.thing in shown]
+        for t in self.now["things"]:
+            for p, q in zip(t.get("path", ()), t.get("path", ())[1:]):  # a strip is too thin to be a solid, and to be hit
+                at = next(o for o in self.all if o["id"] == t["id"])
+                if t["id"] in shown:
+                    middle = room.turned((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, at["angle"])
+                    boxes.append((t["id"], (at["x"] + middle[0], at["y"] + middle[1], at["z"] + (p[2] + q[2]) / 2), [abs(v - u) + near for u, v in zip(p, q)], at["angle"]))
+        if not boxes:
+            return {"id": ""}
+        ids, middles, sizes, angles = zip(*boxes)
+        turn = np.radians(angles)
+        cos, sin = np.cos(turn), np.sin(turn)
+
+        def inside(v):
+            return np.stack([v[..., 0] * cos + v[..., 1] * sin, v[..., 1] * cos - v[..., 0] * sin, v[..., 2]], -1)
+        start, go, half = inside(eye - np.array(middles)), inside(np.broadcast_to(way, (len(ids), 3))), np.array(sizes) / 2
+        go = np.where(abs(go) < 1e-9, 1e-9, go)
+        ends = (-half - start) / go, (half - start) / go
+        first, last = np.minimum(*ends).max(-1), np.maximum(*ends).min(-1)
+        first = np.where((first <= last) & (last > 0), first.clip(0), np.inf)
+        best = int(first.argmin())
+        return {"id": ids[best], "point": (eye + first[best] * way).tolist()} if np.isfinite(first[best]) else {"id": ""}
+
     # Light
 
     def _tick(self):
@@ -189,7 +218,7 @@ class Room(QObject):
         sent = (self.bridge.frame or {}).get("colors", {})
         self.glow.show(self.bridge.colors[:1].clip(0, 1) ** 2.2)
         found = self.light.frame({id: b64decode(colors) for id, colors in sent.items()})
-        flat = np.concatenate([lux.reshape(-1, 3) for _, lux in found] + [np.full((1, 3), mesh.UNKNOWN * self.light.white, "f4")]) / self.light.white
+        flat = np.concatenate([lux.reshape(-1, 3) for _, lux in found] + [np.full((2, 3), ((0.,), (mesh.UNKNOWN * self.light.white,)), "f4")]) / self.light.white
         self.lux.show(flat[np.minimum(self.atlas.index, len(flat) - 1)])
 
     # Changes. All of them go through _change()
