@@ -26,22 +26,27 @@ Item {
         x: page.stage.x; y: page.stage.y; width: page.stage.width; height: page.stage.height; clip: true
         Item {
             x: -stage.x; y: -stage.y; width: root.width; height: root.height
-            Canvas {   // the net: one small picture instead of an item for each node
+            Canvas {   // the net: one small picture instead of an item for each node. A node with a light is a ring, one without a dot
                 id: net
                 readonly property var mesh: G.mesh
                 readonly property real step: mesh.apart * page.s
-                visible: mesh.shown && step >= 5; x: root.px(mesh.xs[0]) - 3; y: root.py(mesh.ys[0]) - 3
-                width: K.space.width * page.s + 6; height: K.space.depth * page.s + 6
+                readonly property bool main: G.tab === "mesh"
+                visible: (mesh.shown || main) && step >= 4; x: root.px(mesh.xs[0]) - 5; y: root.py(mesh.ys[0]) - 5
+                width: K.space.width * page.s + 10; height: K.space.depth * page.s + 10
                 onMeshChanged: requestPaint()
                 onStepChanged: requestPaint()
+                onMainChanged: requestPaint()
                 onPaint: {
-                    const c = getContext("2d"), s = page.s, xs = mesh.xs, ys = mesh.ys, far = xs.length - 1, low = ys.length - 1
+                    const c = getContext("2d"), s = page.s, xs = mesh.xs, ys = mesh.ys, far = xs.length - 1, low = ys.length - 1, r = main && step > 11 ? 3.5 : 2
                     c.reset()
-                    c.fillStyle = "rgba(255,255,255,.055)"
-                    for (const x of xs) c.fillRect(3 + (x - xs[0]) * s - .5, 3, 1, (ys[low] - ys[0]) * s)
-                    for (const y of ys) c.fillRect(3, 3 + (y - ys[0]) * s - .5, (xs[far] - xs[0]) * s, 1)
-                    c.fillStyle = "rgba(255,255,255,.34)"
-                    for (const x of xs) for (const y of ys) c.fillRect(3 + (x - xs[0]) * s - 1, 3 + (y - ys[0]) * s - 1, 2, 2)
+                    c.fillStyle = main ? "rgba(255,255,255,.09)" : "rgba(255,255,255,.055)"
+                    for (const x of xs) c.fillRect(5 + (x - xs[0]) * s - .5, 5, 1, (ys[low] - ys[0]) * s)
+                    for (const y of ys) c.fillRect(5, 5 + (y - ys[0]) * s - .5, (xs[far] - xs[0]) * s, 1)
+                    c.fillStyle = main ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.34)"
+                    for (const x of xs) for (const y of ys) c.fillRect(5 + (x - xs[0]) * s - 1, 5 + (y - ys[0]) * s - 1, 2, 2)
+                    if (!main) return
+                    c.strokeStyle = "#ffdf9e"; c.fillStyle = "#101217"; c.lineWidth = 1.5
+                    for (const i of mesh.lit) { c.beginPath(); c.arc(5 + (xs[i % (far + 1)] - xs[0]) * s, 5 + (ys[Math.floor(i / (far + 1))] - ys[0]) * s, r, 0, 7); c.fill(); c.stroke() }
                 }
             }
             Repeater {
@@ -50,7 +55,7 @@ Item {
                     id: shape
                     required property int index
                     property var one: G.list[index] || one
-                    visible: one.shown; anchors.fill: parent; preferredRendererType: Shape.CurveRenderer; z: one.chosen ? 1 : 0
+                    visible: one.shown; anchors.fill: parent; preferredRendererType: Shape.CurveRenderer; z: one.chosen ? 1 : 0; opacity: G.tab === "mesh" ? .5 : 1
                     ShapePath {
                         strokeWidth: shape.one.chosen ? 2.5 : 1.5; strokeColor: shape.one.chosen ? T.lamp : shape.one.color; joinStyle: ShapePath.MiterJoin
                         fillColor: Qt.alpha(shape.one.color, shape.one.chosen ? .26 : G.pointed === shape.one.name ? .22 : .16)
@@ -110,7 +115,7 @@ Item {
         readonly property real reach: 7 / page.s
         function u(e) { return page.mx(e.x + x) }
         function v(e) { return page.my(e.y + y) }
-        x: stage.x; y: stage.y; width: stage.width; height: stage.height; hoverEnabled: true
+        visible: G.tab === "regions"; x: stage.x; y: stage.y; width: stage.width; height: stage.height; hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: what === "view" ? Qt.ClosedHandCursor : root.drawing ? Qt.CrossCursor : turning || handle >= 0 || what === "pull" || what === "turn" ? Qt.PointingHandCursor : G.pointed ? Qt.SizeAllCursor : Qt.ArrowCursor
         onPressed: e => {

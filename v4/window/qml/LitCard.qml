@@ -22,6 +22,12 @@ Item {
         Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: "unlink"; size: 15; ink: T.lamp }
         Txt { id: apart; x: 34; width: parent.width - 46; height: parent.height; size: 14; strong: true; color: T.lamp; text: "Profile of its own" }
     }
+    Rectangle {   // why it shows something else now, in full
+        visible: root.device.state !== "Lit" && root.device.state !== "Connecting"; z: 2; x: 14; y: picture.height - height - 12; width: Math.min(why.implicitWidth + 46, root.width - 28); height: why.height + 12; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.warn
+        Accessible.role: Accessible.StaticText; Accessible.name: why.text
+        Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: "triangle-alert"; size: 15; ink: T.warn }
+        Txt { id: why; x: 34; y: 6; width: root.width - 28 - 46; size: 14; wrapMode: Text.WordWrap; color: T.warn; text: root.device.state }
+    }
     Btn { id: stop; visible: root.device.switch === true; z: 2; anchors.right: parent.right; anchors.margins: 12; y: 12; width: 36; sign: "power"; checked: true; hint: "Switch " + root.device.name + " off, back to its own lighting"; onClicked: D.switchOn(root.device.id, false) }
     MouseArea {
         id: over
@@ -34,7 +40,7 @@ Item {
         x: 20; y: picture.height + 12; width: parent.width - 40; height: 132
         Name { device: root.device; size: 22; height: 28; width: parent.width * .52 }
         Txt { id: facts; y: 28; text: [root.device.kind, root.device.link].join("  ·  "); size: 14; color: T.muted; height: 20 }
-        Txt { x: facts.width; y: 28; visible: root.device.state !== "Lit"; text: "  ·  " + root.device.state; width: Math.min(implicitWidth, root.width - 60 - facts.width); size: 14; color: root.device.state === "Connecting" ? T.muted : T.warn; height: 20; Accessible.role: Accessible.StaticText; Accessible.name: root.device.state }
+        Txt { x: facts.width; y: 28; visible: root.device.state === "Connecting"; text: "  ·  " + root.device.state; size: 14; color: T.muted; height: 20; Accessible.role: Accessible.StaticText; Accessible.name: root.device.state }
         Column {
             anchors.right: parent.right; spacing: 2
             Txt { anchors.right: parent.right; text: root.device.own ? root.device.own.name : root.device.look; size: 16; strong: true; height: 26; color: T.lamp }

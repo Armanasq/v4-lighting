@@ -6,7 +6,7 @@ Rectangle {
     property string place: "gear"      // where Escape leads from a device: gear, desk, room, calibration, profiles, studio or settings
     function go(where) { D.open(""); place = where }
     Textures { id: textures; around: !!D.page.id || window.place !== "room" }
-    Loader { anchors.fill: parent; sourceComponent: D.page.id ? device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : place === "profiles" ? profiles : place === "studio" ? studio : place === "settings" ? settings : gear }
+    Loader { anchors.fill: parent; anchors.topMargin: bar.notice; sourceComponent: D.page.id ? device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : place === "profiles" ? profiles : place === "studio" ? studio : place === "settings" ? settings : gear }
     Component { id: gear; GearPage {} }
     Component { id: desk; DeskPage {} }
     Component { id: calibration; CalibrationPage {} }
@@ -15,7 +15,7 @@ Rectangle {
     Component { id: settings; SettingsPage {} }
     Component { id: room; Loader { source: "RoomPage.qml" } }   // by name, as Qt Quick 3D may not be there
     Component { id: device; DevicePage {} }
-    TopBar { width: parent.width }
+    TopBar { id: bar; width: parent.width }
     Facts { id: facts }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: D.undo() }
     Shortcut { sequences: [StandardKey.Redo]; onActivated: D.redo() }

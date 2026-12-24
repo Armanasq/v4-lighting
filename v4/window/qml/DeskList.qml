@@ -31,6 +31,15 @@ Item {
         property bool seen: true
         anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: seen ? "eye" : "eye-off"; opacity: seen ? 1 : .55; hint: (seen ? "Hide " : "Show ") + what
     }
+    component Solo: Btn {              // only where it is wanted, as the names need the room
+        property string kind
+        property string which
+        property string what
+        property bool offered
+        readonly property bool mine: G.alone.kind === kind && G.alone.which === which
+        visible: offered || mine && G.tab !== "layout" || activeFocus; anchors.right: parent.right; anchors.rightMargin: 38; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: !mine; checked: mine; iconSize: 16; sign: "scan"
+        hint: mine ? "Show everything again" : "Show only " + what; onClicked: { if (G.tab === "layout") G.setTab("regions"); G.isolate(kind, which) }
+    }
     Txt { id: title; text: "Scene"; size: 25; strong: true; height: 34 }
     Btn { anchors.right: parent.right; anchors.rightMargin: 6; y: 0; width: 34; height: 34; sign: "plus"; hint: "Add a region"; onClicked: G.add() }
     Scroll {
@@ -40,7 +49,7 @@ Item {
             id: all
             width: area.width; spacing: 4
             Part { sign: "monitor"; text: "The desk, " + K.space.texts.width + " × " + K.space.texts.depth + " " + K.unit; hint: "Its size and the room"; onPicked: { G.setTab("layout"); K.select([], "only") } }
-            Part { sign: "layout-grid"; text: "Mesh of " + G.mesh.text; more: G.mesh.says; eye: true; seen: G.mesh.shown; what: "the mesh"; hint: "To see and to snap to. Effects are worked out at the exact place of each light"; onPicked: G.setTab("regions"); onLooked: { G.toggle("mesh"); G.setTab("regions") } }
+            Part { sign: "layout-grid"; text: "Mesh of " + G.mesh.text; more: G.mesh.says; eye: true; seen: G.mesh.shown; what: "the mesh"; hint: "To see and to snap to. Effects are worked out at the exact place of each light"; onPicked: G.setTab("mesh"); onLooked: { G.toggle("mesh"); if (G.tab === "layout") G.setTab("regions") } }
             Txt { x: 8; text: "Regions (" + G.list.length + ")"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
             Repeater {
                 model: G.list.length
@@ -57,11 +66,15 @@ Item {
                     TapHandler { onTapped: { zone.forceActiveFocus(); zone.choose() } }
                     Rectangle { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 3; color: Qt.alpha(zone.one.color, .45); border.width: 2; border.color: zone.one.color }
                     Txt { x: 41; height: parent.height; width: parent.width - 41 - 40; text: zone.one.name; strong: true; opacity: zone.one.eye ? 1 : .55 }
+                    Solo { kind: "region"; which: zone.one.name; what: zone.one.name; offered: on.hovered || zone.activeFocus }
                     Eye { what: zone.one.name; seen: zone.one.eye; onClicked: G.setShown(zone.one.name, !zone.one.eye) }
                 }
             }
             Txt { visible: !G.list.length; x: 8; width: parent.width - 12; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A region is a part of the desk with an effect of its own." }
-            Txt { x: 8; text: "Devices (" + K.things.length + ")"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
+            Item { width: parent.width; height: 28
+                Txt { x: 8; text: "Devices (" + K.things.length + ")"; size: 14; color: T.muted; height: 28 }
+                Fader { visible: G.tab === "regions" || G.tab === "mesh"; anchors.right: parent.right; width: 100; from: .1; to: 1; value: G.strength; say: "How clearly devices are drawn"; onChanged: v => G.setStrength(v) }
+            }
             Repeater {
                 model: K.things.length
                 Item {
@@ -79,8 +92,9 @@ Item {
                     Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: root.icon(row.thing); size: 20; ink: row.thing.chosen ? T.lamp : T.muted }
                     Txt { x: 41; y: 6; height: 20; width: parent.width - 41 - 40; text: row.thing.name; strong: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; opacity: row.thing.on ? 1 : .55 }
                     Txt { x: 41; y: 26; height: 17; width: parent.width - 41 - 40; size: 13; color: row.thing.placed ? T.muted : T.lamp; text: row.thing.placed ? row.thing.where : "New: place me" }
-                    Eye { visible: G.tab === "regions"; readonly property string id: row.thing.id; what: row.thing.name; seen: G.hidden.indexOf(id) < 0; onClicked: G.toggle(id) }
-                    Btn { visible: G.tab !== "regions"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: "power"; opacity: row.thing.on ? 1 : .5
+                    Solo { kind: "device"; which: row.thing.id; what: row.thing.name; offered: G.tab !== "layout" && (over.hovered || row.activeFocus) }
+                    Eye { visible: G.tab === "regions" || G.tab === "mesh"; readonly property string id: row.thing.id; what: row.thing.name; seen: G.hidden.indexOf(id) < 0; onClicked: G.toggle(id) }
+                    Btn { visible: G.tab === "layout"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: "power"; opacity: row.thing.on ? 1 : .5
                         hint: "Turn " + row.thing.name + (row.thing.on ? " off" : " on"); onClicked: { K.select([row.thing.id], "only"); K.setOn(!row.thing.on) } }
                 }
             }

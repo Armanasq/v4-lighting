@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic as C
 Item {
     id: root
     height: 60; z: 10
+    readonly property real notice: D.apart.length ? 30 : 0    // the room that the notice needs below the bar
     function pick(name) { list.close(); D.show(name) }      // not in the entry itself, which is gone once the list is closed
     Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0; color: "#f01a1d23" } GradientStop { position: 1; color: "#e60d0f13" } } }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#2effffff" }
@@ -75,11 +76,11 @@ Item {
                 }
             }
         }
-        C.AbstractButton {   // hangs from the bar under the profile
+        C.AbstractButton {   // under the profile, where the page leaves room for it
             id: tab
             readonly property var first: D.apart[0] || {name: "", text: "", waits: false}
             parent: root; visible: D.apart.length > 0 && !list.visible; z: 1
-            x: middle.x + profile.x + (profile.width - width) / 2; y: 54; height: 24; width: Math.min(said.implicitWidth + 44, 420)
+            x: Math.max(24, Math.min(middle.x + profile.x + (profile.width - width) / 2, root.width - width - 24)); y: 63; height: 24; width: Math.min(said.implicitWidth + 44, root.width - 48)
             Accessible.name: said.text; Accessible.description: "Opens the list of profiles"
             onClicked: list.visible ? list.close() : list.open()
             HoverHandler { cursorShape: Qt.PointingHandCursor }
