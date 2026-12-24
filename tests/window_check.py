@@ -130,6 +130,7 @@ sizes
   whole     between two clicks no control is there without its name (tiles were, for some milliseconds, in 1 of 100 looks)
 In all sections: Qt and QML report no problem.
 """
+import copy
 import faulthandler, json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
@@ -411,7 +412,7 @@ def apart():
     said = {"on": True, "state": says}
 
     def feed():
-        frame = read()
+        frame = copy.deepcopy(read())  # the window keeps what it read
         if frame and said["on"]:
             frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True}
         return frame
