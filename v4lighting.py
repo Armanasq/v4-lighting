@@ -67,6 +67,13 @@ def main():
         app.run()
 
 
+def stop(message):
+    """End with a message that is also seen when the app was opened from the menu."""
+    from v4.system import setup
+    setup.notify(message)
+    sys.exit(message)
+
+
 if __name__ == "__main__":
     try:
         main()
@@ -75,6 +82,8 @@ if __name__ == "__main__":
         job = {"numpy": "numpy", "tkinter": "tk", "_tkinter": "tk", "PySide6": "qt"}.get(part)
         if not job:
             raise
+        if os.environ.get("V4_INSTALLED") == job:  # just now, and it still can't be used: asking again would never end
+            stop(f"{part} is installed, but V4 Lighting can't use it: {error}")
         if sys.platform == "win32":
             sys.exit(f"Python is missing {part}. Run: py -3.13 -m pip install -r requirements-windows.txt")
         if "--service" in sys.argv:
@@ -83,4 +92,5 @@ if __name__ == "__main__":
         worked, message = setup.offer(job)
         if not worked:
             sys.exit(message)
+        os.environ["V4_INSTALLED"] = job
         os.execv(sys.executable, [sys.executable, *sys.argv])  # start again with the new part
