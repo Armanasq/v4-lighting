@@ -1,12 +1,31 @@
-"""Effects: settings and time in, one frame of (r, g, b) values out. No devices or files here."""
+"""What the app drew before the C engine and the looks: the reference for engine_check.py and looks_check.py.
+
+Settings and time in, one frame of (r, g, b) values out. The app itself doesn't use this."""
 import collections
 import math
 import random
 
 import numpy as np
 
-from ..core.color import ColorOrder, IndependentKeys, gradient, key_offsets, rgb, sample
-from .inputs import Keys, Sound
+from v4.core import scene
+from v4.core.color import ColorOrder, IndependentKeys, gradient, key_offsets, rgb, sample
+from v4.engine import native
+from v4.engine.inputs import Keys, Sound
+
+CROSS = 23 * scene.KEY  # mm: the width that "seconds to cross" means
+
+
+def look(style, saved):
+    """The engine's look for a style and its saved settings."""
+    p = saved[style]
+    if style == "wave":
+        return {"pattern": "wave", "colors": p["colors"], "seconds": p["seconds"], "direction": p["direction"], "scale": p["size"]}
+    if style == "drop" and p["water"]:
+        # Measured on the default desk: one wave is still seen on the mousepad, and crests that meet are about 1.8
+        # times as bright as one alone and reach the last color.
+        return {"pattern": "water", "colors": p["colors"], "speed": CROSS / p["seconds"], "crests": 2 if p["echo"] else 1,
+                "thickness": p["thickness"], "decay": p["fade_time"], "edges": p["edges"], "intensity": 1.5, "sharpness": .15, "background": 0}
+    return native.from_style(style, saved)
 
 
 class Engine:

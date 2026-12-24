@@ -1357,7 +1357,7 @@ def setup():
             place = about.split("HID_PHYS=")[1].split("\n")[0][-1]
             (opened if "uaccess" in [w for l in shown.splitlines() if "TAGS=" in l for w in l.split("=")[1].split(":")] else closed).append(place)
     if opened or closed:
-        check("rule", opened == ["3"] and len(closed) == 4, f"keyboard interfaces opened {opened}, kept closed {closed}")
+        check("rule", sorted(opened) == ["3", "4"] and len(closed) == 3, f"keyboard interfaces opened {opened}, kept closed {closed}")
     else:
         print("SKIP  rule      no BlackWidow V4 is connected to this computer")
 

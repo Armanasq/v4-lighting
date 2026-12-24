@@ -103,7 +103,7 @@ def main():
         check("found", node and steelseries.BOARD.read_text().strip() in steelseries.BOARDS, "MS-17Q2 with 1038:113a" if node else "no 1038:113a")
         folder = usb(node)
         before, release = inputs(folder), (folder / "bcdDevice").read_text().strip()
-        found = steelseries.find(set(), {})
+        found = steelseries.find(set(), {"on": True})
         check("version", found, "" if found else "the keyboard was not opened")
         light, = found
         firmware = light.facts().get("firmware", "")
