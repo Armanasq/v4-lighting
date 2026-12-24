@@ -17,8 +17,7 @@ def main():
     parser = argparse.ArgumentParser(prog="v4lighting.py", description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--select", metavar="NAME",
-                       help="a style (sync, aurora, ember, ice, drop, music), the name of a profile, next, "
-                            "next-profile, previous-profile, or off to release the lights")
+                       help="the name of a look, next, previous-profile, or off to release the lights")
     group.add_argument("--service", action="store_true", help="run the lights without a window")
     group.add_argument("--quit", action="store_true", help="close V4 Lighting completely, window and lights")
     if sys.platform != "win32":
@@ -28,10 +27,11 @@ def main():
         group.add_argument("--setup", action="store_true", help="install anything that is still missing")
     args = parser.parse_args()
 
-    from v4.core import ipc, settings
+    from v4.core import ipc
+    from v4.core.store import Store
     if args.select is not None:
         try:
-            name = settings.choose(args.select)
+            name = Store().choose(args.select)
         except ValueError as error:
             parser.error(str(error))
         if name != "off":

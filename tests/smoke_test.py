@@ -57,8 +57,8 @@ devices
 recovery
   crash     the OpenRazer daemon is killed and started again: the lights return within 12 s
   sigterm   logging out (SIGTERM) restores effect sync and Spectrum
-  badjson   profiles.json broken while running: the last good colors stay
-  startup   broken profiles.json and no style.txt: starts, and keeps profiles.broken.json
+  badjson   looks.json broken while running: the last good colors stay
+  startup   broken looks.json: starts, and keeps looks.broken.json
 window (no OpenRazer daemon on purpose)
   pages     every page and every Aurora option opens and nothing is cut off
   preview   Ice Blue shows as #006cb3 on every key, with "Preview only" in the status
@@ -151,11 +151,11 @@ def run(*arguments):
 
 
 def edit(change):
-    """Edit profiles.json the way a user's editor would."""
-    data = json.loads((APP / "profiles.json").read_text())
+    """Edit looks.json the way a user's editor would."""
+    data = json.loads((APP / "looks.json").read_text())
     change(data)
     (APP / "new.json").write_text(json.dumps(data))
-    (APP / "new.json").replace(APP / "profiles.json")
+    (APP / "new.json").replace(APP / "looks.json")
 
 
 def start_daemon():
@@ -232,9 +232,10 @@ def devices():
     wait(lit)
     check("frame", len(keys()) == 178, "keyboard 576 bytes, pad 6 bytes")
     check("ice", wait(lambda: all_are(ICE), 2), f"{set(keys().values())}, pad {pad()}")
-    edit(lambda d: d.update(app={"brightness": 50}))
+    edit(lambda d: d["app"].update(brightness=50))
     check("dim", wait(lambda: all_are((0, 0x36, 0x5A)), 2), f"{set(keys().values())}")
-    edit(lambda d: (d["ice"].update(colors=[0xFF0000]), d["app"].update(brightness=100)))
+    edit(lambda d: (next(e for e in d["looks"] if e["original"] == "ice")["layers"][0].update(colors=[0xFF0000]),
+                    d["app"].update(brightness=100)))
     check("config", wait(lambda: all_are((255, 0, 0)), 2), f"asked FF0000, LEDs got {set(keys().values())}")
 
     run("--select", "sync")
@@ -284,8 +285,8 @@ def recovery():
     back = wait(lit, 12) and wait(lambda: all_are(ICE), 2)
     check("crash", alive and back, f"service survived={alive}, lights back={back} after {time.monotonic() - t0:.1f} s")
 
-    good = (APP / "profiles.json").read_text()
-    (APP / "profiles.json").write_text("{broken")
+    good = (APP / "looks.json").read_text()
+    (APP / "looks.json").write_text("{broken")
     time.sleep(.6)
     clear()
     check("badjson", wait(lit, 2) and all_are(ICE) and service.poll() is None, "still drawing 006CB3")
@@ -297,11 +298,10 @@ def recovery():
     service.wait(5)
     check("sigterm", off and manager.sync_effects and spectrum(), f"sync {off and 'off'} -> restored {manager.sync_effects}")
 
-    (APP / "style.txt").unlink()
     clear()
     service = app("--service")
     drew = wait(lit)
-    kept = (APP / "profiles.broken.json").exists() and (APP / "profiles.broken.json").read_text() == "{broken"
+    kept = (APP / "looks.broken.json").exists() and (APP / "looks.broken.json").read_text() == "{broken"
     check("startup", drew and kept and good != "{broken", f"drawing={drew}, broken file kept={kept}")
 
 
@@ -1444,7 +1444,7 @@ def section(name):
     sys.exit(not results or not all(results))
 
 
-def main(script=__file__, title="Smoke test"):
+def main(script=__file__, title="Smoke test", names=()):
     if not (SRC / "pylib/openrazer/_fake_driver").is_dir():
         sys.exit("Set OPENRAZER_SRC to an OpenRazer source checkout that supports the BlackWidow V4.")
     # A bus that can't start services: otherwise it could launch the installed daemon on the real keyboard.
@@ -1453,7 +1453,8 @@ def main(script=__file__, title="Smoke test"):
                    '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>'
                    '</policy></busconfig>')
     running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, script, name], text=True,
-                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for name in SECTIONS]
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "V4_PRIVATE_BUS": "1"}))
+               for name in names or SECTIONS]
     failed, limit = [], time.monotonic() + 60
     for name, process in running:
         try:
@@ -1469,4 +1470,5 @@ def main(script=__file__, title="Smoke test"):
 
 
 if __name__ == "__main__":
-    sys.exit(section(sys.argv[1]) if len(sys.argv) > 1 else main())
+    # Never a section by itself: on the user's own bus it could reach the installed daemon and the real keyboard.
+    sys.exit(section(sys.argv[1]) if os.environ.get("V4_PRIVATE_BUS") else main(names=sys.argv[1:]))

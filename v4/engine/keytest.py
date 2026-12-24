@@ -18,6 +18,23 @@ def testing(request, now):
         return False  # nothing there, or damaged
 
 
+RAZER_GRIDS = (8, 23), (6, 22)  # frames in which every key has the row and column of core/layout.py
+
+
+def spread(device, grid, pad):
+    """The frame of one device from the keyboard grid and one color for everything else."""
+    if device.kind != "keyboard":
+        return bytes(pad) * (device.rows * device.columns)
+    if (device.rows, device.columns) in RAZER_GRIDS:
+        return b"".join(bytes(color) for row in grid[:device.rows] for color in row[:device.columns])
+    frame = bytearray(device.rows * device.columns * 3)
+    for led in device.leds:  # the color at the same place of a Razer keyboard
+        x, y = led.points[0]
+        at = 3 * (led.row * device.columns + led.column)
+        frame[at:at + 3] = bytes(grid[min(5, int(6 * y / device.height))][min(21, int(22 * x / device.width))])
+    return bytes(frame)
+
+
 def led_frame(request, now, rows, columns):
     """The keyboard grid and the mousepad color for a request that is testing()."""
     color, black = LEDS[request["show"]], (0, 0, 0)
