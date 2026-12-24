@@ -1,15 +1,17 @@
 # The product list
 
-This folder says which lights V4 Lighting knows and which driver is right for each. It has three levels, because
+This folder says which lights V4 Lighting knows and which driver is right for each. It has these levels, because
 hundreds of brands sell devices that talk in only a few ways:
 
 | Level | Folder | One file is | Example |
 |---|---|---|---|
 | How it talks | `families/` | one protocol, with its driver, its dangers and its sources | `razer.json` |
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
+| What must get nothing | `shared.json` | USB numbers of many products, where the commands of one can break another | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
-A device that is plugged in gets the first of these that fits:
+A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
+the app says what the danger is:
 
 1. a product in `makers/`, if everything in its `when` is true;
 2. an open standard that the device itself declares, such as HID LampArray;

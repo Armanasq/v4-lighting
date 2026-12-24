@@ -1,0 +1,109 @@
+{
+ "maker": "Nollie",
+ "products": [
+  {
+   "id": "16d2:1f01",
+   "name": "Nollie 8",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "16d5:2a08",
+   "name": "Nollie 8 (firmware 2.1)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "16d5:1f11",
+   "name": "Nollie 1 (firmware 2)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "16d5:2a01",
+   "name": "Nollie 1 (firmware 2.1)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "16d2:1616",
+   "name": "Nollie 28 12",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "16d2:1617",
+   "name": "Nollie L1",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "16d2:1618",
+   "name": "Nollie L2",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "3061:4716",
+   "name": "Nollie 16",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "16d5:4716",
+   "name": "Nollie 16 (firmware 2)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "16d5:2a16",
+   "name": "Nollie 16 (firmware 2.1)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "3061:4714",
+   "name": "Nollie 32",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "16d5:4714",
+   "name": "Nollie 32 (firmware 2)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "16d5:2a32",
+   "name": "Nollie 32 (firmware 2.1)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  }
+ ]
+}

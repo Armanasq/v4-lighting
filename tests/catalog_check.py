@@ -21,6 +21,9 @@ Pass criteria, written before the first run:
             not the M99 Pro. The keyboard in another MSI laptop has no own driver. A chip that many products share is not
             called a lamp. Two of one model are both there
  lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once
+ shared     a keyboard with a number of shared.json has no way, though OpenRGB lists that number, keeps its own name and is not
+            called what OpenRGB calls it; the note is the danger. One that declares HID LampArray keeps that way. The number next to
+            it is still OpenRGB's. The checker finds each of 7 mistakes in shared.json, exactly once
  another    a mouse with the number of the M99 Pro but another release, or none, has no driver and is not called that. With two
             products of one number, each is found by its own facts, and none if both fit
  report     has the id and the descriptors, no serial number
@@ -162,6 +165,14 @@ with tempfile.TemporaryDirectory() as folder:
     mice = computer(Path(folder) / "mice", [("04d9:a31c", "Mouse", {}, "0306"), ("04d9:a31c", "Mouse", {}, "0307"), ("04d9:a31c", "Mouse", {})])
     check("another: only the known release is the M99 Pro", sorted((m.name, m.way, m.family) for m in mice) ==
           [("MSI M99 Pro", catalog.OWN_DRIVER, "holtek-mouse"), *[("Mouse", catalog.NO_WAY, "")] * 2], mice)
+    boards = [catalog.dangers(), *computer(Path(folder) / "shared", [("3151:5029", "Some board", {0: MOUSE}), ("258a:0049", "Lamp board", {1: LAMPS}),
+                                                                      ("3151:4011", "Dongle", {}), ("258a:1007", "Game Mouse", {0: MOUSE})])]
+    danger, by = boards[0], {device.id: device for device in boards[1:]}
+    check("shared: OpenRGB is not offered, the danger is named", all((by[id].name, by[id].kind, by[id].way, by[id].ways, by[id].note, by[id].family) ==
+          (name, "unknown", catalog.NO_WAY, (), danger[id], "") for id, name in (("3151:5029", "Some board"), ("258a:1007", "Game Mouse")))
+          and "erase a memory chip" in danger["3151:5029"] and "moving the pointer" in danger["258a:1007"], by)
+    check("shared: a device's own standard stays, and so does the number next to it", by["258a:0049"].ways == ("HID LampArray",)
+          and by["258a:0049"].note == danger["258a:0049"] and by["3151:4011"].ways == ("OpenRGB",), by)
     two = {"fff0:0009": [{"id": "fff0:0009", "maker": "M", "name": name, "kind": "mouse", "family": "razer", "proof": "written", "when": {"product": product}}
                          for name, product in (("A", "One"), ("B", "Two"), ("C", "Two"))]}
     listed_, catalog.products = catalog.products, lambda: two
@@ -181,7 +192,7 @@ with tempfile.TemporaryDirectory() as folder:
     check("windows", windows["1532:0287"].ways == ("Razer Chroma", "OpenRGB") and windows["04d9:a31c"].way == catalog.NO_WAY, windows)
 
 # The lists that are written by hand.
-found = [*products.problems(products._read("families"), products._read("makers"))]
+found = [*products.problems(products._read("families"), products._read("makers"), products._shared())]
 check("lists: nothing is wrong", not found and len(products.products()) >= 5, found)
 FAMILY = {"name": "F", "driver": "backends.razer", "bus": "usb", "systems": ["linux"], "control": "zones", "keeps": False, "danger": "", "sources": ["x"], "note": ""}
 PRODUCT = {"id": "fff0:0001", "name": "P", "kind": "mouse", "family": "f", "proof": "written"}
@@ -201,6 +212,10 @@ mistakes = [
     wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}])]
 check("lists: 15 mistakes, each found once", mistakes == [1] * 15, mistakes)
 check("lists: right ones pass", wrong() == wrong(family={"needs": ["release"]}, product=release, more=[{**PRODUCT, "when": {"release": "0200"}}]) == 0)
+SHARED = {"ids": ["fff0:0002"], "danger": "x", "sources": ["x"]}
+mistakes = [len([*products.problems({"f": FAMILY}, {"m": {"maker": "M", "products": [PRODUCT]}}, [{**SHARED, **new}])]) for new in (
+    {}, {"danger": ""}, {"sources": []}, {"danger": None}, {"ids": ["FFF0:0002"]}, {"ids": ["fff0:0002"] * 2}, {"ids": ["fff0:0001"]}, {"note": "x"})]
+check("shared: 7 mistakes, each found once", mistakes == [0] + [1] * 7, mistakes)
 
 drivers = {device.id for device in razer.DEVICES.values()} | {steelseries.LaptopKeyboard.device.id, steelseries.RearLights.device.id, setup.MOUSE_ID}
 hids = {(*own["id"].split(":"), f"{own['interface']:x}") for found in products.products().values() for own in found
