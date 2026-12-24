@@ -30,6 +30,40 @@ JOBS = {
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
     "tk": ("Install", "This installs Tk, which draws the window, from your system's own packages."),
 }
+if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glob("*.db")):
+    # Only possible together with a full update, see setup-root.sh. Say so before the password.
+    JOBS.update({job: (button, text + " This system has no package list yet, so all of it is updated too.")
+                 for job, (button, text) in JOBS.items() if job != "access"})
+
+# What went wrong, recognized in the output of pkexec, sudo and the package managers. The first match counts.
+NO_DIALOG = r"No authentication agent|Error getting authority"
+NO_ACCESS = (
+    (NO_DIALOG,
+     "The password dialog of this system is not working. {manual}"),
+    (r"not in the sudoers|not allowed to (execute|run)|may not run sudo",
+     "This account may not administer this computer. Ask its administrator to run:\n{by_hand}"),
+    (r"^sudo: .*(incorrect password|password is required|terminal is required)|Not authorized",
+     "The password was not accepted, or this account may not administer this computer. Nothing was changed."),
+    (r"(can't|cannot) open '?\S.*setup-root|setup-root\.sh: Permission denied",
+     "The administrator account can't read the folder of this app. Move it to a disk of this computer and try again."),
+)
+PROBLEMS = (
+    (r"[Rr]ead-only file ?system", "The system files are read-only, so nothing can be installed here."),
+    (r"[Nn]o space left|enough (free |disk )*space|more space needed|[Dd]isk full",
+     "The disk is full. Free some space and try again."),
+    (r"[Uu]nable to lock database",
+     "Another program is installing software. Try again when it is finished. If there is none, an installation was "
+     "interrupted: run  sudo rm /var/lib/pacman/db.lck  first."),
+    (r"get lock|System management is locked",
+     "Another program is installing software. Try again when it is finished."),
+    (r"[Tt]emporary failure resolving|[Cc]ould not (resolve|connect)|[Cc]ouldn't (resolve|connect)|[Uu]nreachable|"
+     r"[Tt]imed out|[Tt]imeout was reached|Resolving timed out",
+     "The download servers can't be reached. Check the internet connection and try again."),
+    (r"failed retrieving file|unknown trust|corrupted package|pacman could not install",
+     "The package list of this system is out of date. Update the system first:  sudo pacman -Syu  Then try again."),
+    (r"dpkg was interrupted|[Uu]nmet dependencies|fix-broken install' ",
+     "An earlier installation on this system was left unfinished. Repair it first:  sudo apt --fix-broken install"),
+)
 
 
 class SetupError(Exception):
@@ -67,8 +101,12 @@ def build_driver():
     compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not compiler:
         raise SetupError("The light driver needs a C compiler to be built")
-    path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(f".{os.getpid()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp.touch()
+    except OSError as error:
+        raise SetupError(f"The light driver can't be saved in {path.parent}: {error.strerror}") from error
     result = subprocess.run([compiler, "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-D_FORTIFY_SOURCE=2",
                              "-fstack-protector-strong", "-fvisibility=default", "-shared", "-fPIC",
                              "-o", str(temp), str(HERE / "native/v4hid.c")], capture_output=True, text=True)
@@ -106,37 +144,109 @@ def _last_line(text):
 
 
 def by_hand(jobs):
-    return shlex.join(["sudo", "sh", str(ROOT_SCRIPT), *jobs])
+    command = ["sh", str(ROOT_SCRIPT), *jobs]
+    return shlex.join(["sudo", *command] if shutil.which("sudo") else ["su", "-c", shlex.join(command)])
+
+
+def _explain(table, output, **words):
+    return next((text.format(**words) for pattern, text in table if re.search(pattern, output, re.M)), None)
+
+
+def _at_the_computer():
+    """The rule gives access to whoever is logged in at the screen. Is that this user? True if unknown."""
+    def ask(*question):
+        return subprocess.run(["loginctl", *question, "--value"], capture_output=True, text=True).stdout.strip()
+    try:
+        session = ask("show-seat", "seat0", "-p", "ActiveSession")
+        return not session or ask("show-session", session, "-p", "User") in ("", str(os.getuid()))
+    except OSError:
+        return True
+
+
+def _refusal(jobs):
+    """Reasons that are known before anyone types a password."""
+    possible = subprocess.run(["/bin/sh", str(ROOT_SCRIPT), "--check", *jobs], capture_output=True, text=True, errors="replace")
+    if possible.returncode == 3:
+        return f"This Linux distribution is not known to V4 Lighting. {_last_line(possible.stderr)}"
+    if possible.returncode:
+        return _last_line(possible.stderr)
+    system = Path("/usr/bin/python3")
+    if {"numpy", "tk"} & set(jobs) and system.exists() and Path(sys.executable).resolve() != system.resolve():
+        start = shlex.join([str(system), str(HERE.parent / "v4lighting.py")])
+        return f"The app was started with {sys.executable}, which can't use the packages of this system. Start it with:\n{start}"
+    if "compiler" in jobs:
+        try:
+            build_driver()
+        except SetupError as error:
+            if error.__cause__:  # there is a compiler, but no place for the result
+                return str(error)
+    return None
+
+
+def as_root(jobs):
+    """Ask for the password and let setup-root.sh do these jobs. Returns (worked, message for the user)."""
+    command = ["/bin/sh", str(ROOT_SCRIPT), *jobs]
+    words = {"by_hand": by_hand(jobs), "manual": f"You can run this in a terminal instead:\n{by_hand(jobs)}"}
+    in_terminal = bool(sys.stdin and sys.stdin.isatty())
+    ways = {}
+    if os.geteuid() == 0:
+        ways["root"] = []
+    else:
+        if shutil.which("pkexec"):
+            # Its own text prompt refuses even the right password on many systems ("No session for cookie").
+            ways["pkexec"] = ["pkexec", "--disable-internal-agent"]
+        if in_terminal and shutil.which("sudo"):
+            ways["sudo"] = ["sudo"]
+    if not ways:
+        return False, f"This system has no password dialog. {words['manual']}"
+    if in_terminal:
+        print("This can take a few minutes...", flush=True)
+    for way, prefix in ways.items():
+        try:
+            result = subprocess.run(prefix + command, capture_output=True, text=True, errors="replace")
+        except KeyboardInterrupt:
+            return False, "Stopped. Start it again to finish."
+        output = result.stderr + "\n" + result.stdout
+        dialog = way == "pkexec"
+        if not (dialog and result.returncode == 127 and re.search(NO_DIALOG, output)):
+            break  # otherwise nobody was asked yet, and sudo can ask in the terminal
+    if result.returncode == 0:
+        return True, "Done"
+    if result.returncode == 126 and dialog:
+        return False, "Cancelled. Nothing was changed."
+    if result.returncode == 3:
+        return False, f"This Linux distribution is not known to V4 Lighting. {_last_line(output)}"
+    if result.returncode in (4, 5):
+        return False, _last_line(output)
+    known = _explain(NO_ACCESS, output, **words)
+    if known or (result.returncode == 127 and dialog):
+        return False, known or f"The system did not accept the request. {words['manual']}"
+    return False, _explain(PROBLEMS, output) or f"Setup failed: {_last_line(output)}"
 
 
 def run(jobs):
-    """Run setup jobs as root. Returns (worked, message for the user)."""
+    """Install what is missing of these jobs. Returns (worked, message for the user)."""
     jobs = [job for job in jobs if not done(job)]
     if not jobs:
         return True, "Everything is already set up"
-    manual = f"You can run this in a terminal instead:\n{by_hand(jobs)}"
-    if not shutil.which("pkexec"):
-        if not sys.stdin or not sys.stdin.isatty():
-            return False, f"This system has no password dialog. {manual}"
-        command = ["sudo", "sh", str(ROOT_SCRIPT), *jobs]
-    else:
-        command = ["pkexec", "/bin/sh", str(ROOT_SCRIPT), *jobs]
-    result = subprocess.run(command, capture_output=command[0] == "pkexec", text=True)
-    output = (result.stderr or "") + "\n" + (result.stdout or "")
-    if result.returncode == 126 and command[0] == "pkexec":
-        return False, "Cancelled. Nothing was changed."
-    if result.returncode == 127 and command[0] == "pkexec":
-        return False, f"The system did not accept the request. {manual}"
-    if result.returncode == 3:
-        return False, f"This Linux distribution is not known to V4 Lighting. {_last_line(output)}"
-    if result.returncode:
-        return False, f"Setup failed: {_last_line(output)}"
+    refusal = _refusal(jobs)
+    if refusal:
+        return False, refusal
+    worked, message = as_root(jobs)
     left = [job for job in jobs if not done(job)]
+    if not worked or not left:
+        return worked, message
     if left == ["access"]:
-        return False, "The rule is installed. Unplug the keyboard and mousepad and plug them back in to finish."
-    if left:
-        return False, "Setup finished, but this is still missing: " + ", ".join(left)
-    return True, "Done"
+        return False, ("The rule is installed. Unplug the keyboard and mousepad and plug them back in to finish."
+                       if _at_the_computer() else
+                       "The rule is installed. It gives access to the person logged in at the screen of this computer, and "
+                       "that is not you now. Log in there to control the lights.")
+    if left == ["compiler"]:
+        try:
+            build_driver()
+        except SetupError as error:
+            return False, str(error)
+    return False, "Setup finished, but this is still missing: " + ", ".join(left)
 
 
 def notify(message):
@@ -149,7 +259,11 @@ def offer(job):
     """Ask before the window can open: in the terminal, or else in a small dialog."""
     question = f"V4 Lighting is missing a part it needs to start. {JOBS[job][1]}"
     if sys.stdin and sys.stdin.isatty():
-        agreed = input(f"{question}\nInstall it now? [Y/n] ").strip().lower() in ("", "y", "yes")
+        try:
+            agreed = input(f"{question}\nInstall it now? [Y/n] ").strip().lower() in ("", "y", "yes")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            agreed = False
     elif shutil.which("zenity"):
         agreed = subprocess.run(["zenity", "--question", "--title=V4 Lighting", "--width=420", f"--text={question}",
                                  "--ok-label=Install", "--cancel-label=Not now"], capture_output=True).returncode == 0

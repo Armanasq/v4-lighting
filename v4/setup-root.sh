@@ -1,32 +1,101 @@
 #!/bin/sh
 # The only part of V4 Lighting that runs as root. It accepts the job names below and nothing else.
-# Exit codes: 1 failed, 2 wrong use, 3 unknown distribution.
+# With --check first, it only says whether the jobs are possible here. That needs no password.
+# Exit codes: 1 failed, 2 wrong use, 3 unknown distribution, 4 not possible on this system,
+#             5 worked, but only counts after a restart.
+#
+# Everything is inside functions and main is called on the last line, so the shell has read the
+# whole file before it does anything. Updating the app meanwhile can't change what root runs.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-export PATH DEBIAN_FRONTEND=noninteractive
+DEBIAN_FRONTEND=noninteractive
+NEEDRESTART_MODE=l       # Ubuntu: only list the services it would restart
+ZYPP_LOCK_TIMEOUT=120
+LC_ALL=C.UTF-8           # setup.py recognizes messages in English
+export PATH DEBIAN_FRONTEND NEEDRESTART_MODE ZYPP_LOCK_TIMEOUT LC_ALL
+unset LANGUAGE
 umask 022
 RULES=/etc/udev/rules.d/70-v4-lighting.rules
 
 fail() { echo "V4: $2" >&2; exit "$1"; }
 
-[ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
-[ $# -gt 0 ] || fail 2 "no job given"
-for job; do
-    case $job in
-        access|remove-access|compiler|sound|numpy|tk) ;;
-        *) fail 2 "unknown job: $job" ;;
+# Which package manager is the system's own? Another one can be installed as an ordinary program.
+find_manager() {
+    ID='' ID_LIKE=''
+    [ ! -r /etc/os-release ] || . /etc/os-release
+    for name in $ID $ID_LIKE; do
+        case $name in
+            debian|ubuntu) manager=apt-get ;;
+            fedora|rhel|centos) manager=dnf ;;
+            arch) manager=pacman ;;
+            suse|opensuse*) manager=zypper ;;
+            *) continue ;;
+        esac
+        ! command -v "$manager" >/dev/null || return 0
+    done
+    for manager in apt-get dnf pacman zypper; do
+        ! command -v "$manager" >/dev/null || return 0
+    done
+    manager=
+}
+
+packages() {  # job -> package names here
+    case "$manager $1" in
+        "pacman compiler") echo gcc ;;
+        "dnf compiler"|"zypper compiler") echo gcc glibc-devel ;;
+        *" compiler") echo gcc libc6-dev ;;
+        "pacman sound") echo libpulse ;;
+        *" sound") echo pulseaudio-utils ;;
+        "pacman numpy") echo python-numpy ;;
+        *" numpy") echo python3-numpy ;;
+        "pacman tk") echo python tk ;;
+        "dnf tk") echo python3-tkinter ;;
+        *" tk") echo python3-tk ;;
     esac
-done
+}
+
+# Refuse before anything is changed. Runs without root too, so it uses no other programs.
+check() {
+    names=
+    for job; do
+        case $job in
+            access|remove-access) ;;
+            compiler|sound|numpy|tk) names="$names $(packages "$job")" ;;
+            *) fail 2 "unknown job: $job" ;;
+        esac
+    done
+    names=${names# }
+    if [ -e /etc/NIXOS ]; then
+        fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
+    fi
+    case " $* " in *" access "*)
+        command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
+    esac
+    [ -n "$names" ] || return 0
+    image="Programs can't be installed into this system while it runs."
+    if command -v transactional-update >/dev/null; then
+        fail 4 "$image In a terminal: sudo transactional-update pkg install $names   Then restart"
+    elif [ -e /run/ostree-booted ] && command -v rpm-ostree >/dev/null; then
+        fail 4 "$image In a terminal: rpm-ostree install $names   Then restart"
+    elif [ -e /run/ostree-booted ]; then
+        fail 4 "$image It would need these packages in its image: $names"
+    elif [ "$ID" = steamos ]; then
+        fail 4 "$image SteamOS removes added packages at every update. To do it anyway, in a terminal: sudo steamos-readonly disable && sudo pacman -S $names"
+    fi
+    [ -n "$manager" ] || fail 3 "Install the equivalent of these Debian packages: $names"
+}
 
 reload_rules() {
-    udevadm control --reload
-    udevadm trigger --subsystem-match=hidraw --action=change
+    udevadm control --reload || fail 5 "The rule is $1. Restart the computer to finish"
+    udevadm trigger --subsystem-match=hidraw --action=change || true  # setup.py checks the result
     udevadm settle --timeout=5 || true
 }
 
 allow_access() {
     # Only the light interfaces: keyboard 03 (no key data on it) and mousepad 00.
     # uaccess gives access to the person logged in at this computer, not to everyone.
+    mkdir -p "${RULES%/*}"
+    trap 'rm -f "$RULES.new"' EXIT
     cat > "$RULES.new" <<'RULES'
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_end"
@@ -36,34 +105,71 @@ ENV{V4_LIGHTS}=="03", ATTRS{bInterfaceNumber}=="03", TAG+="uaccess"
 ENV{V4_LIGHTS}=="00", ATTRS{bInterfaceNumber}=="00", TAG+="uaccess"
 LABEL="v4_end"
 RULES
-    mv "$RULES.new" "$RULES"
-    reload_rules
+    mv -f "$RULES.new" "$RULES"
+    reload_rules installed
 }
 
-# install <apt> <dnf> <pacman> <zypper>: package names for each system
+# No package is ever removed, and changed settings files are kept.
+apt() { apt-get -y --no-remove --no-install-recommends -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@"; }
+
+apt_refresh() {
+    # The timeout above does not cover the lock on the package lists.
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        problem=$(apt update 2>&1) && break
+        echo "$problem" >&2
+        case $problem in *"get lock"*) sleep 10 ;; *) break ;; esac
+    done  # one broken extra repository fails the refresh, but not necessarily the installation
+}
+
 install() {
-    if command -v apt-get >/dev/null; then
-        # Wait for another installer to finish, and refresh the package list only if needed.
-        apt="apt-get -o DPkg::Lock::Timeout=120 -y"
-        $apt install $1 || { $apt update && $apt install $1; } || fail 1 "apt could not install $1"
-    elif command -v dnf >/dev/null; then
-        dnf -y install $2 || fail 1 "dnf could not install $2"
-    elif command -v pacman >/dev/null; then
-        pacman -S --noconfirm --needed $3 || fail 1 "pacman could not install $3"
-    elif command -v zypper >/dev/null; then
-        zypper --non-interactive install $4 || fail 1 "zypper could not install $4"
-    else
-        fail 3 "Install the equivalent of these Debian packages: $1"
-    fi
+    case $manager in
+        apt-get)
+            apt install "$@" && return
+            apt_refresh
+            # A killed installation leaves packages half set up: finish those first.
+            [ -z "$(ls /var/lib/dpkg/updates 2>/dev/null)" ] || dpkg --configure -a || true
+            apt --fix-broken install "$@" || fail 1 "apt could not install $*" ;;
+        dnf) dnf -y --setopt=install_weak_deps=False install "$@" || fail 1 "dnf could not install $*" ;;
+        pacman)
+            for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+                [ ! -e /var/lib/pacman/db.lck ] || sleep 10
+            done
+            # Never "pacman -Sy <name>": new packages on an old system can break it. With no package
+            # list at all, one full update that includes the new packages is the only correct way.
+            # With an old list the user decides about that update, not this program.
+            set -- --noconfirm --needed "$@"
+            if ls /var/lib/pacman/sync/*.db >/dev/null 2>&1; then
+                pacman -S "$@" || fail 1 "pacman could not install $names"
+            else
+                pacman -Syu "$@" || fail 1 "pacman could not update the system and install $names"
+            fi ;;
+        zypper)
+            # These four exit codes are remarks about a finished installation, such as "restart needed".
+            zypper --non-interactive install --no-recommends "$@" || case $? in
+                102|103|106|107) ;;
+                *) fail 1 "zypper could not install $*" ;;
+            esac ;;
+    esac
 }
 
-for job; do
-    case $job in
-        access) allow_access ;;
-        remove-access) rm -f "$RULES"; reload_rules ;;
-        compiler) install "gcc libc6-dev" "gcc glibc-devel" "gcc" "gcc glibc-devel" ;;
-        sound) install "pulseaudio-utils" "pulseaudio-utils" "libpulse" "pulseaudio-utils" ;;
-        numpy) install "python3-numpy" "python3-numpy" "python-numpy" "python3-numpy" ;;
-        tk) install "python3-tk" "python3-tkinter" "tk" "python3-tk" ;;
-    esac
-done
+main() {
+    only_check=
+    [ "${1-}" != --check ] || { only_check=1; shift; }
+    [ $# -gt 0 ] || fail 2 "no job given"
+    find_manager
+    check "$@"
+    [ -z "$only_check" ] || exit 0
+    [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
+    cd /
+    exec </dev/null  # nothing may stop and wait for an answer
+    for job; do
+        case $job in
+            access) allow_access ;;
+            remove-access) rm -f "$RULES"; reload_rules removed ;;
+            *) names=$(packages "$job"); install $names ;;
+        esac
+    done
+    exit 0
+}
+
+main "$@"
