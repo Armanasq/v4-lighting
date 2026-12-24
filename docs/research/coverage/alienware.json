@@ -1,0 +1,17 @@
+{
+ "brand": "Alienware and Dell",
+ "total": 7,
+ "own": [
+  "187c:0550",
+  "187c:0551"
+ ],
+ "openrgb": {
+  "04f2:1830": "Not a laptop. Not built in this round: only OpenRGB was found as a source, and its messages were not examined",
+  "04f2:1968": "Not a laptop. Not built in this round: only OpenRGB was found as a source, and its messages were not examined",
+  "187c:100e": "Not a laptop. Not built in this round: only OpenRGB was found as a source, and its messages were not examined",
+  "187c:1013": "Not a laptop. Not built in this round: only OpenRGB was found as a source, and its messages were not examined",
+  "187c:1020": "Not a laptop. Not built in this round: only OpenRGB was found as a source, and its messages were not examined"
+ },
+ "blocked": {},
+ "unknown": []
+}

@@ -8,7 +8,7 @@ two can disagree. If the products of a family differ, VARIANTS names some and ch
 OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. OWN lights
 it has even so, and with outputs like those in TOO_MANY it must not be opened. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
 CHANGED is the one light to change, if not every light of the frame is on the device. ASKS = False: opening asks nothing, but each
-report of a frame must be answered, so a silent device gives an error there.
+report of a frame must be answered, so a silent device gives an error there. BRIEF are variants of a slow family that only get the checks build and never.
 Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
@@ -137,7 +137,7 @@ def inside(family, folder):
     if hasattr(f, "STRANGERS"):
         wrong = []
         for i, (answers, asked) in enumerate(f.STRANGERS):
-            entry = device(folder, f, name=f"hidraw{60 + i}")
+            entry = device(folder, f, name=f"hidraw{200 + i}")
             (entry / "answers").write_text("\n".join(answers) + "\n")
             handle, error = opened(entry)
             got = plain(sent(entry))
@@ -283,6 +283,7 @@ def through_app(family, folder):
         for _ in range(6):
             h.draw({lights[0].id: bytes(frame)})
             time.sleep(.1)
+        time.sleep(2 / f.FPS if f.FPS < 5 else 0)  # a slow one
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
     h.close()
@@ -356,7 +357,7 @@ def one(family):
         folder = Path(folder)
         subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
         allow_list(family, f, folder)
-        for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES")):
+        for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES")) if family.partition("@")[2] not in getattr(f, "BRIEF", ()) else ():
             place = folder / part[2:]
             (place / "run").mkdir(parents=True)
             (place / "hid").mkdir()

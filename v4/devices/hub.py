@@ -25,7 +25,7 @@ ALONE = {"msi_mouse", "steelseries"}  # what the user sets for these can start t
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
-HANG = 1        # seconds after which a light that is still busy counts as not responding
+HANG = 1        # seconds after which a light that is still busy counts as not responding, or the time for 5 of its frames
 QUICK = .02     # lights that need less than this finish their frames together
 _finding = defaultdict(threading.Lock)  # backends keep a connection, so never look twice at once, not even for two hubs
 
@@ -98,7 +98,7 @@ class Worker(threading.Thread):
             self.drawn += 1
 
     def state(self):
-        if self.busy and time.monotonic() - self.busy > HANG:
+        if self.busy and time.monotonic() - self.busy > max(HANG, 5 / self.light.fps):
             return "Not responding"
         return getattr(self.light, "state", None) or "Lit"
 

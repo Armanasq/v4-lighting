@@ -1,0 +1,15 @@
+{
+ "brand": "Gigabyte (laptops)",
+ "total": 6,
+ "own": [],
+ "openrgb": {
+  "0414:7a3f": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
+  "0414:7a42": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
+  "0414:7a43": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
+  "0414:7a44": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
+  "0414:8005": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
+  "0414:8012": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is"
+ },
+ "blocked": {},
+ "unknown": []
+}
