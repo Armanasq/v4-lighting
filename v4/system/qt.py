@@ -130,6 +130,7 @@ def download(report=lambda percent: None):
             for part in parts:
                 with zipfile.ZipFile(part) as archive:
                     archive.extractall(new)
+            os.sync()  # else a power failure soon after this leaves files without content under the name of a complete folder
             new.rename(FOLDER)
             for old in [*parts, *DATA.glob("*.whl.part"), *DATA.glob("qt-*")]:
                 if old != FOLDER:
