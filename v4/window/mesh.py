@@ -179,6 +179,12 @@ def thing(one, atlas, lights=()):
             _device(shape, device, points, first, *placed, high, on_top)
         elif not whole:
             _pieces(shape, points, first, one["details"].get("band", 10.), on_top)
+    if one.get("path") and not lights:  # a strip that is none of the user's lights
+        for a, b in zip(np.array(one["path"], float), np.array(one["path"][1:], float)):
+            band = one["details"]["band"]
+            up = abs(b - a)[2] > abs(b - a)[:2].sum()
+            shape.block((a + b) / 2, (band, 5, abs(b - a)[2]) if up else (np.linalg.norm(b - a), 5, band), 1.5, linear(room.shaded(one["color"], 1.)), on_top,
+                        angle=0. if up else math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])), count=1)
     return shape
 
 

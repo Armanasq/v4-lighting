@@ -59,6 +59,7 @@ Item {
     function orbit(dx, dy) { fly.stop(); seenFrom = ""; yaw -= dx * .3; tilt = Math.max(1, Math.min(89.9, tilt + dy * .3)) }
     function pan(dx, dy) { fly.stop(); seenFrom = ""; middle = middle.minus(axes.right.times(dx * away / k)).plus(axes.up.times(dy * away / k)) }
     function zoom(by) { fly.stop(); seenFrom = ""; away = Math.max(400, Math.min(60000, away / by)) }
+    readonly property var placed: { const all = {}; for (const t of R.things) all[t.id] = t; return all }
     function hold() { stage.forceActiveFocus(Qt.MouseFocusReason) }   // the keys are for what the mouse has taken
     function inside(x, y) { return x >= 0 && y >= 0 && x <= view.width && y <= view.height }
     ParallelAnimation {              // by time, however many pictures there are
@@ -122,10 +123,22 @@ Item {
             }
             Model { geometry: R.sides; materials: surface }   // seen only from inside
             Repeater3D {
-                model: R.things.length
+                // One model for each thing for as long as it is there. A count would make all of them anew with every new thing,
+                // and Qt does not draw a shape again that is let go of and taken up at once.
+                model: ListModel {
+                    id: standing
+                    readonly property var things: root.placed
+                    function follow() {
+                        const there = {}
+                        for (let i = count - 1; i >= 0; --i) { if (things[get(i).which]) there[get(i).which] = true; else remove(i) }
+                        for (const id in things) if (!there[id]) append({which: id})
+                    }
+                    onThingsChanged: follow()
+                    Component.onCompleted: follow()
+                }
                 Model {
-                    required property int index
-                    property var thing: R.things[index] || thing
+                    required property string which
+                    property var thing: root.placed[which] || thing
                     readonly property vector3d there: Qt.vector3d(thing.x, thing.y, thing.z)
                     geometry: R.shape(thing.id); materials: surface;
                     position: root.scene(thing.x, thing.y, thing.z); eulerRotation.y: -thing.angle
@@ -250,7 +263,7 @@ Item {
                 id: said
                 anchors.centerIn: parent; spacing: 10
                 Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                    text: D.message || (R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag things to move them, the empty room to look around. The right button shifts the view") }
+                    text: D.message || (R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
             }
         }
     }

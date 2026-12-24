@@ -101,7 +101,8 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "keys", "desk", "strip", "room", "program", "sizes")
+SECTIONS = ("looks", "keys", "desk", "strip", "room", "program", "sizes", "room_sizes")
+WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
@@ -826,8 +827,19 @@ def room():
     bring("TV", -2000, 300, 1300)
     tv = saved("tv")
     check("wall", tv["angle"] == 270 and tv["x"] == -1970 and abs(tv["y"] - 300) < 60 and abs(tv["z"] + 350 - 1300) < 60, f"at {tv['x']}, {tv['y']}, {tv['z']}, turned {tv['angle']}")
-    w.shot("room-corner")
     w.key("Escape")
+    x, y, z, _ = core.world(saved())["desk"]
+    before, bare = part(x + 500, y + 200, z + 740), w.view.grabWindow()
+    assert w.reach("Add: Light strip")
+    w.key("Space")
+    w.key("Escape")
+    w.spin(1)
+    strip = core.world(saved())["wall-strip"]
+    a, b = (round(v) for v in seen(*strip[:3]))
+    change = max(abs(getattr(w.view.grabWindow().pixelColor(a, b + i), c)() - getattr(bare.pixelColor(a, b + i), c)()) for i in range(-3, 4) for c in ("red", "green", "blue"))
+    after = part(x + 500, y + 200, z + 740)
+    check("band", change > 25 and abs(after - before).mean() < 6, f"a new strip changes its place by {change}, and the desk by {abs(after - before).mean():.1f} of 255")
+    w.shot("room-corner")
 
     bring("Sofa", 700, 1000, 0)
     w.write("Width of it in cm", "180")
@@ -896,7 +908,11 @@ def room():
     w.quiet()
 
 
-def sizes():
+def room_sizes():
+    sizes(True)
+
+
+def sizes(room_=False):
     Bytes()
     display()
     w = Window((1100, 700))
@@ -910,6 +926,15 @@ def sizes():
             if child.isVisible():
                 yield child
                 yield from texts(child)
+
+    def seen(face, rect):
+        """What is left of a control in the lists it scrolls in, which also get no click outside themselves."""
+        item = face.object()
+        while item := item.parentItem():
+            if item.clip():
+                corner = item.mapToScene(w.core.QPointF()).toPoint()
+                rect = rect.intersected(w.core.QRect(corner.x(), corner.y(), round(item.width()), round(item.height())))
+        return rect
 
     def look(where):
         w.spin(.4)
@@ -925,10 +950,28 @@ def sizes():
                     wrong.append(f"{where}: a control without a name at {rect.x()}, {rect.y()}")
                 if min(rect.width(), rect.height()) < 24 and not re.search(" key$|^Side light", name):  # keys have the size of the drawing
                     wrong.append(f"{where}: {name!r} is {rect.width()}x{rect.height()}")
-                if rect.y() < 60 and any(r is not rect and n != name and r.y() < 60 and r.intersects(rect) for n, o, r, f in all_ if o in clickable):
+                if rect.y() < 60 and any(r is not rect and n != name and r.y() < 60 and seen(f, r).intersects(seen(face, rect)) for n, o, r, f in all_ if o in clickable):
                     wrong.append(f"{where}: {name!r} lies over another control")
                 if rect.x() < 0 or rect.right() > width:
                     wrong.append(f"{where}: {name!r} is outside")
+    def fits(seen):
+        check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else seen)
+        w.quiet()
+    if room_:
+        w.click("Room", seconds=1)
+        for size in WIDE:
+            w.view.resize(*size)
+            look(f"room {size[0]}")
+            for kind in ("Sofa", "Floor lamp", "Light strip"):
+                assert w.reach("Add: " + kind)  # the list may have to scroll to it
+                w.key("Space")
+                look(f"room {kind} {size[0]}")
+                w.click("Remove")
+            w.click("In the room", across=.7)
+            look(f"room list {size[0]}")
+            w.click("Add")
+        fits("3 sizes, 5 states")
+        return
     w.click("Open Goliathus Extended Chroma")
     half = 0
     for role in ("type", "idle", "base") * 8:  # what a screen reader meets right after a click
@@ -939,7 +982,7 @@ def sizes():
             w.spin(.02)
     check("whole", not half, f"{half} controls without a name in 72 looks")
     w.click("All gear")
-    for size in ((1100, 700), (1440, 900), (1920, 1080)):
+    for size in WIDE:
         w.view.resize(*size)
         look(f"gear {size[0]}")
         for name in ("BlackWidow V4", "Goliathus Extended Chroma"):
@@ -954,19 +997,8 @@ def sizes():
         w.click("In the list: BlackWidow V4")
         look(f"desk one {size[0]}")
         w.key("Escape")
-        if any(name == "Room" for name, *_ in w.controls()):  # it needs Qt Quick 3D
-            w.click("Room", seconds=1)
-            look(f"room {size[0]}")
-            for kind in ("Sofa", "Floor lamp", "Light strip"):
-                w.click("Add: " + kind)
-                look(f"room {kind} {size[0]}")
-                w.click("Remove")
-            w.click("In the room", across=.7)
-            look(f"room list {size[0]}")
-            w.click("Add")
         w.click("Gear")
-    check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else "3 sizes, 4 pages, 4 tabs")
-    w.quiet()
+    fits("3 sizes, 4 pages, 4 tabs")
 
 
 def main(names):
