@@ -479,7 +479,8 @@ def uninstall():
     openrgb.remove()
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
     jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or openrgb.RULES[0].exists()), ("remove-mouse", MOUSE.exists())) if there]
-    return as_root(jobs) if jobs else (True, "Done")
+    worked, message = as_root(jobs) if jobs else (True, "Done")
+    return worked, message.replace(" Nothing was changed.", "")  # what needs no password is gone by now
 
 
 def notify(message):
