@@ -194,7 +194,7 @@ def looks():
     known = w.spin(12, lambda: lights.frame("keyboard") and lights.frame("pad") and w.bridge.frame and w.bridge.frame["ready"])
     w.spin(1)
     w.shot("gear")
-    w.click("Open BlackWidow V4", seconds=1)
+    w.click("Open Razer BlackWidow V4", seconds=1)
     w.shot("device")
     w.click("All gear")
     check("opens", known, f"{len(lights.frame('keyboard'))} lights of the keyboard, {w.bridge.status['text']}")
@@ -208,7 +208,7 @@ def looks():
     on_usb = all(d["link"] == "USB" for d in found.values()) and len(found) == 5
     dark = {id: d["note"] for id, d in found.items() if not d["lit"]}
     check("links", on_usb and len(dark) == 3 and all(dark.values()) and w.bridge._link("sp:1") == "Connection not known", f"{sorted((d['name'], d['link']) for d in found.values())}")
-    moving = [hues(w, w.rect("Open BlackWidow V4")) for _ in range(4) if not w.spin(1.1)]
+    moving = [hues(w, w.rect("Open Razer BlackWidow V4")) for _ in range(4) if not w.spin(1.1)]
     def far(h, middle):
         """Of 1000 pixels, how many are not this hue."""
         return 1000 * float((np.abs((h - middle + 180) % 360 - 180) > 10).mean())
@@ -217,22 +217,22 @@ def looks():
     both = w.spin(3, lambda: lights.all("keyboard", ICE) and lights.all("pad", ICE))
     check("choose", both, f"keyboard {set(lights.frame('keyboard').values())}, pad {lights.frame('pad')}")
     w.spin(1)
-    still = np.concatenate([hues(w, w.rect(f"Open {name}")) for name in ("BlackWidow V4", "Goliathus Extended Chroma")])
+    still = np.concatenate([hues(w, w.rect(f"Open {name}")) for name in ("Razer BlackWidow V4", "Razer Goliathus Extended Chroma")])
     check("hue", len(still) > 20000 and abs(np.median(still) - 220.2) < 2 and max(far(still, 220.2), *spread) < 1,
           f"{len(still)} pixels, median {np.median(still):.1f}, far off {far(still, 220.2):.2f} in 1000, moving {', '.join(f'{s:.2f}' for s in spread)}")
     w.click("Brightness of all lights")
     good = w.spin(3, lambda: lights.all("keyboard", HALF) and lights.all("pad", HALF))
     check("dim", good and w.bridge.brightness == 50, f"{w.bridge.brightness} %, keyboard {set(lights.frame('keyboard').values())}")
-    w.click("Brightness of Goliathus Extended Chroma")
+    w.click("Brightness of Razer Goliathus Extended Chroma")
     good = w.spin(3, lambda: lights.all("pad", (0, 0x1B, 0x2D)) and lights.all("keyboard", HALF))
     w.click(f"Undo: {w.bridge.undoText}"), w.click(f"Undo: {w.bridge.undoText}")
     undone = w.spin(3, lambda: lights.all("pad", ICE) and lights.all("keyboard", ICE))
     check("one", good and undone, f"pad {lights.frame('pad')}, keyboard {set(lights.frame('keyboard').values())}, undone {undone}")
 
-    syncs = "Goliathus Extended Chroma in sync with the desk"
+    syncs = "Razer Goliathus Extended Chroma in sync with the desk"
     w.click(syncs)
     alone = w.bridge.store.data["devices"].get("1532:0c02", {}).get("mode") == "own"
-    w.click("Open BlackWidow V4", seconds=1)
+    w.click("Open Razer BlackWidow V4", seconds=1)
     w.click("Color 1")
     w.shot("color")
     w.click("Color as a number")

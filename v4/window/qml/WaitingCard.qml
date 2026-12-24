@@ -26,7 +26,6 @@ Item {
         x: root.width * .36 + 38; y: 20; width: parent.width - x - 16; spacing: 4
         Txt { text: root.device.name; size: 19; strong: true; width: parent.width }
         Txt { text: root.device.kind + "  ·  " + root.device.link; size: 14; color: T.muted; width: parent.width }
-        Txt { visible: root.device.full !== root.device.name; text: "Calls itself " + root.device.full; size: 14; color: T.muted; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2 }
         Item { width: 1; height: 4 }
         Row { spacing: 8; Icon { name: "triangle-alert"; ink: T.warn; size: 16; anchors.verticalCenter: parent.verticalCenter } Txt { text: "Not lit"; strong: true; color: T.warn } }
         Txt { text: root.device.note; size: 14; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; verticalAlignment: Text.AlignTop }
