@@ -165,13 +165,13 @@ class Taps:
         self.last = at
         times.append(at)
         if len(times) == self.asks[1]:
-            if len(self.groups) < len(self.colors):
+            self.done = len(self.groups) == len(self.colors)
+            self.keep()
+            if not self.done:
                 self.groups.append([self.colors[len(self.groups)][0], []])
-            else:
-                self.finish()
 
-    def finish(self):
-        self.done = True
+    def keep(self):
+        """After every color, so that closing the window early loses no more than the last one."""
         groups = self.notes["groups"] + self.groups
         try:
             fit = Fit(groups)
@@ -181,13 +181,12 @@ class Taps:
         red = fit.places["red"]
         self.result = report(fit)
         self.result.append(f"Red was {(red - self.notes['power']) % fit.round:.2f} s into a round counted from plugging in")
-        self.notes["groups"] = groups
         NOTES.parent.mkdir(mode=0o700, exist_ok=True)
-        ipc.write(NOTES, json.dumps({**self.notes, "round": fit.round, "red": red}))
+        ipc.write(NOTES, json.dumps({**self.notes, "groups": groups, "round": fit.round, "red": red}))
 
 
 def window(taps, clock=time.monotonic):
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QEvent, Qt, QTimer
     from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
     class Window(QWidget):
@@ -201,16 +200,25 @@ def window(taps, clock=time.monotonic):
             box = QVBoxLayout(self)
             box.addWidget(self.text)
             box.addWidget(self.button)
-            self.resize(620, 340)
+            self.resize(720, 460)
+            self.setWindowFlag(Qt.WindowStaysOnTopHint)
             self.show_step()
 
         def tap(self):
             taps.tap(clock())
             self.show_step()
+            if not taps.done:  # to be seen from the corner of the eye, as the eyes are on the mouse
+                self.button.setStyleSheet("background:#ffffff;color:#08090b")
+                QTimer.singleShot(200, self.show_step)
 
         def keyPressEvent(self, event):
-            if event.key() == Qt.Key_Space and not event.isAutoRepeat():
+            if not event.isAutoRepeat() and event.key() != Qt.Key_Escape:
                 self.tap()
+
+        def changeEvent(self, event):
+            super().changeEvent(event)
+            if event.type() == QEvent.ActivationChange:
+                self.show_step()
 
         def show_step(self):
             if taps.done:
@@ -219,9 +227,10 @@ def window(taps, clock=time.monotonic):
                 return
             color, count = taps.asks
             have = len(taps.groups[-1][1])
-            self.text.setText(f"Look at the mouse. Each time it is at its most {color}, press the space bar or this button.\n\n"
+            first = "Look at the mouse, not at this window." if self.isActiveWindow() else "CLICK INTO THIS WINDOW FIRST: your keys go to another program."
+            self.text.setText(f"{first}\n\nEach time the mouse is at its most {color}, press any key, or this button. It flashes white when it has counted.\n\n"
                               f"Step {len(taps.groups)} of {len(taps.colors)}: {color}, {have} of {count}. Missed one? Just go on.")
-            self.button.setText(f"Most {color} now")
+            self.button.setText(f"{color.upper()} now\n{have} of {count}")
             ink = {"red": "#ff3030", "green": "#20d040", "blue": "#5080ff"}[color]
             self.button.setStyleSheet(f"background:{ink};color:#08090b")
     return Window()
@@ -237,6 +246,8 @@ def main():
     app = QApplication(sys.argv[:1])
     shown = window(taps)
     shown.show()
+    shown.raise_()
+    shown.activateWindow()
     app.exec()
     print("\n".join(taps.result) or "Closed before the end. Nothing was kept")
     return 0 if taps.result and not taps.result[0].startswith("Not clear") else 1

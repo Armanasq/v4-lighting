@@ -37,17 +37,23 @@ Item {
         const a = to[0] * Math.PI / 180, t = to[1] * Math.PI / 180
         const right = [Math.cos(a), -Math.sin(a), 0], up = [-Math.sin(a) * Math.sin(t), -Math.cos(a) * Math.sin(t), Math.cos(t)], back = [Math.sin(a) * Math.cos(t), Math.cos(a) * Math.cos(t), Math.sin(t)]
         const half = [view.width / 2 - 24, view.height / 2 - 62], m = [0, 0, s.height / 2], dot = (p, v) => p[0] * v[0] + p[1] * v[1] + p[2] * v[2]
+        // The corners of the room, but not the upper end of two walls that are not drawn, and those of everything in it.
+        const ends = [[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]]
+        const points = ends.filter(c => !(c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01)).map(c => [c[0] * s.width / 2, c[1] * s.depth / 2, c[2] * s.height])
+        for (const o of R.things) for (const c of ends) {
+            const b = o.angle * Math.PI / 180, u = c[0] * o.size[0] / 2, v = c[1] * o.size[1] / 2
+            points.push([o.x + u * Math.cos(b) - v * Math.sin(b), o.y + u * Math.sin(b) + v * Math.cos(b), o.z + c[2] * o.size[2]])
+        }
         let far = 2 * Math.max(s.width, s.depth, s.height)
         for (let n = 0; n < 6 && view.width > 200; n++) {   // as near as all corners allow, and in the middle of the picture
             const x = [], y = []
-            for (const c of [[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]]) {
-                const p = [c[0] * s.width / 2 - m[0], c[1] * s.depth / 2 - m[1], c[2] * s.height - m[2]], z = Math.max(1, far - dot(p, back))
-                if (c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01) continue   // the upper end of two walls that are not drawn
+            for (const c of points) {
+                const p = [c[0] - m[0], c[1] - m[1], c[2] - m[2]], z = Math.max(1, far - dot(p, back))
                 x.push(dot(p, right) * k / z); y.push(dot(p, up) * k / z)
             }
-            const ends = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]
-            for (let i = 0; i < 3; i++) m[i] += ((ends[0] + ends[1]) * right[i] + (ends[2] + ends[3]) * up[i]) / 2 * far / k
-            far *= Math.max((ends[1] - ends[0]) / 2 / half[0], (ends[3] - ends[2]) / 2 / half[1])
+            const box = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]
+            for (let i = 0; i < 3; i++) m[i] += ((box[0] + box[1]) * right[i] + (box[2] + box[3]) * up[i]) / 2 * far / k
+            far *= Math.max((box[1] - box[0]) / 2 / half[0], (box[3] - box[2]) / 2 / half[1])
         }
         const turn = ((to[0] - yaw + 540) % 360 + 360) % 360 - 180
         fly.stop()
