@@ -22,13 +22,15 @@
 #define OFF .5f /* mm: rays start and end this far in front of a patch, or it would shade itself */
 
 struct v4r_patch { float middle[3], across[3], down[3], front[3]; };  /* across and down: half its sides; front: length 1 */
-struct v4r_light {  /* `points` places from number `first` on shine as one, strongest toward `aim`, with cos^power beside that; power 0: all around */
+struct v4r_piece { float middle[3], share, half[3]; };  /* of the light: a straight line from middle - half to middle + half, or if half is 0 a point */
+struct v4r_light {  /* `points` pieces from number `first` on shine as one, strongest toward `aim`, with cos^power beside that; power 0: all around */
     float aim[3], power, lumens;
     int32_t own, first, points, fresh;  /* own: solids of this thing don't shade it. fresh: it isn't as it was the last time */
 };
 struct v4r_solid { float middle[3], half[3], c, s, ball; int32_t round, thing; };  /* c, s: cosine and sine of its angle; ball: half its diagonal */
 
 enum { MOST = 4096 };  /* solids; the 200 things of a room have at most 1600, twice that when all of them moved */
+enum { PARTS = 128 };  /* a piece of a line is taken as so many points at most */
 enum { RUN = 8, RAYS = 4 * RUN };  /* patches that are looked at together, and the ways to their quarters */
 
 struct v4r_rays { size_t count; float end[3][RAYS], part[RAYS]; };  /* part: what arrives there if nothing is between */
@@ -152,124 +154,8 @@ static size_t around(const struct v4r_solid *solid, const uint16_t *which, size_
 
 static float corner(float x, float y, float h) { return atanf(x * y / (h * sqrtf(x * x + y * y + h * h))); }
 
-static int faces(const struct v4r_patch *k, float size, const float *p, const float *aim, float power)
-{
-    const float way[3] = {k->middle[0] - p[0], k->middle[1] - p[1], k->middle[2] - p[2]};
-    return -dot(way, k->front) >= .01f && (power <= 0 || dot(way, aim) >= -2 * size);
-}
-
-/* How strongly one point lights a patch that faces it, in 1 / mm2 before the candela, if nothing stands between: adds the
- * parts of its four quarters to the rays. Four, so that the edge of a shadow is not only on or off, and a near light is not taken as far. */
-static void shine(const struct v4r_patch *k, float wide, float high, const float *p, const float *aim, float power, struct v4r_rays *rays)
-{
-    const float size = fmaxf(wide, high), way[3] = {k->middle[0] - p[0], k->middle[1] - p[1], k->middle[2] - p[2]};
-    const float height = -dot(way, k->front), r2 = dot(way, way);
-    for (int q = 0; q < 4; q++) {
-        const float a = q & 1 ? .5f : -.5f, b = q & 2 ? .5f : -.5f;
-        const size_t at = rays->count++;
-        float to[3];
-        for (int i = 0; i < 3; i++) {
-            to[i] = way[i] + a * k->across[i] + b * k->down[i];
-            rays->end[i][at] = p[i] + to[i] + OFF * k->front[i];
-        }
-        const float d2 = dot(to, to);
-        float part = 1;
-        if (power > 0) {
-            const float straight = fmaxf(dot(to, aim) / sqrtf(d2), 0);
-            part = power == 1 ? straight : powf(straight, power);
-        }
-        if (r2 > 25 * size * size) {
-            part *= height / (d2 * sqrtf(d2));
-        } else {  /* near: exactly the share of the sphere around the light that this quarter covers */
-            const float x = dot(to, k->across) / wide, y = dot(to, k->down) / high, w = wide / 2, h = high / 2;
-            part *= (corner(x + w, y + h, height) - corner(x - w, y + h, height) -
-                     corner(x + w, y - h, height) + corner(x - w, y - h, height)) / (wide * high);
-        }
-        rays->part[at] = part;
-    }
-}
-
-/* v4r_direct() for the patches from `start` up to, not including, `stop`. */
-static void direct(const struct v4r_patch *patch, size_t start, size_t stop, const struct v4r_solid *solid, size_t solids,
-                   const struct v4r_solid *moved, size_t moves, const uint8_t *stale,
-                   const struct v4r_light *light, size_t lights, const float *point, float *out)
-{
-    for (size_t end; start < stop; start = end) {
-        /* A run of neighbors, and a ball that holds them and the places on them where rays end. */
-        const float *here = patch[start].middle, *last = here;
-        float wide[RUN], high[RUN], middle[3], ball = 0;
-        for (end = start; end < stop && end < start + RUN; end++) {
-            const struct v4r_patch *k = patch + end;
-            const float w = sqrtf(dot(k->across, k->across)), h = sqrtf(dot(k->down, k->down));
-            const float to[3] = {k->middle[0] - last[0], k->middle[1] - last[1], k->middle[2] - last[2]}, near = 4 * fmaxf(w, h);
-            if (end > start && (dot(to, to) > near * near || dot(k->front, patch[start].front) < .5f))
-                break;
-            wide[end - start] = w;
-            high[end - start] = h;
-            last = k->middle;
-        }
-        for (int i = 0; i < 3; i++)
-            middle[i] = (here[i] + last[i]) / 2;
-        for (size_t n = start; n < end; n++) {
-            const float to[3] = {patch[n].middle[0] - middle[0], patch[n].middle[1] - middle[1], patch[n].middle[2] - middle[2]};
-            ball = fmaxf(ball, sqrtf(dot(to, to)) + 1.5f * fmaxf(wide[n - start], high[n - start]) + 2 * OFF);
-        }
-        for (size_t l = 0; l < lights; l++) {
-            const struct v4r_light *s = light + l;
-            const float *points = point + 3 * s->first, *after = points + 3 * s->points;
-            uint16_t near[MOST], few[MOST];
-            int again[RUN], any = 0;
-            for (size_t n = start; n < end; n++)
-                any |= again[n - start] = !stale || stale[n] || s->fresh;
-            for (const float *p = points; p < after && stale && !s->fresh; p += 3) {
-                const size_t some = around(moved, NULL, moves, p, middle, ball, s->own, near);
-                for (size_t n = start; n < end && some; n++) {
-                    const float size = fmaxf(wide[n - start], high[n - start]);
-                    if (!again[n - start] && faces(patch + n, size, p, s->aim, s->power))
-                        any |= again[n - start] = around(moved, near, some, p, patch[n].middle, 1.5f * size + 2 * OFF, s->own, few) > 0;
-                }
-            }
-            if (!any)
-                continue;
-            const float candela = 1e6f * s->lumens / (float)s->points / (s->power <= 0 ? 4 * PI : 2 * PI / (s->power + 1));  /* 1e6 mm2 in a m2 */
-            float sum[RUN] = {0};
-            for (const float *p = points; p < after; p += 3) {
-                struct v4r_rays rays = {.count = 0};
-                size_t whose[RUN], met = 0;
-                for (size_t n = start; n < end; n++)
-                    if (again[n - start] && faces(patch + n, fmaxf(wide[n - start], high[n - start]), p, s->aim, s->power)) {
-                        shine(patch + n, wide[n - start], high[n - start], p, s->aim, s->power, &rays);
-                        whose[met++] = n - start;
-                    }
-                if (!met)
-                    continue;
-                int32_t dark[RAYS] = {0};
-                shade(solid, near, around(solid, NULL, solids, p, middle, ball, s->own, near), p, &rays, dark);
-                for (size_t q = 0; q < rays.count; q++)
-                    sum[whose[q / 4]] += dark[q] ? 0 : rays.part[q];
-            }
-            for (size_t n = start; n < end; n++)
-                if (again[n - start])
-                    out[n * lights + l] = candela * sum[n - start] / 4;
-        }
-    }
-}
-
-/* The lux that each light gives to each patch, in out[patch * lights + light]. With `stale`, only what can have changed since the
- * last time, and the rest of `out` stays: patches marked there, fresh lights, and where one of the solids in `moved`, which holds
- * them as they were and as they are, could come between.
- * `next`, at first 0, is the first patch that nobody has taken: several threads that call this with the same one share the work. */
-V4R_API void v4r_direct(const struct v4r_patch *patch, size_t patches, const struct v4r_solid *solid, size_t solids,
-                        const struct v4r_solid *moved, size_t moves, const uint8_t *stale,
-                        const struct v4r_light *light, size_t lights, const float *point, float *out, _Atomic size_t *next)
-{
-    enum { SHARE = 16 * RUN };
-    for (size_t start; (start = atomic_fetch_add(next, SHARE)) < patches;)
-        direct(patch, start, start + SHARE < patches ? start + SHARE : patches, solid, solids, moved, moves, stale, light, lights, point, out);
-}
-
 /* The share of the light that arrives at a place from a matt rectangle: Lambert's formula for a polygon, cut off at the
- * horizon of the place. */
+ * horizon of the place. A place that shines gives a rectangle the same share of its light. */
 static float polygon(const float *place, const float *front, const struct v4r_patch *from)
 {
     float edge[5][3], up[4][3], height[4], sum = 0;
@@ -302,6 +188,168 @@ static float polygon(const float *place, const float *front, const struct v4r_pa
             sum += atan2f(length, dot(a, b)) * dot(turn, front) / length;
     }
     return fabsf(sum) / (2 * PI);
+}
+
+static int faces(const struct v4r_patch *k, float size, const float *p, const float *aim, float power)
+{
+    const float way[3] = {k->middle[0] - p[0], k->middle[1] - p[1], k->middle[2] - p[2]};
+    return -dot(way, k->front) >= .01f && (power <= 0 || dot(way, aim) >= -2 * size);
+}
+
+/* The same for any point of a piece: 0 only if it is for all of them. */
+static int could(const struct v4r_patch *k, float size, const struct v4r_piece *s, const float *aim, float power)
+{
+    const float way[3] = {k->middle[0] - s->middle[0], k->middle[1] - s->middle[1], k->middle[2] - s->middle[2]};
+    return fabsf(dot(s->half, k->front)) - dot(way, k->front) >= .009f && (power <= 0 || dot(way, aim) + fabsf(dot(s->half, aim)) >= -2.01f * size);
+}
+
+/* As how many points this patch sees a piece: 2.5 of them on a way as long as the light is away. Then they are off
+ * by less than 1 part in 100 from the line, but nearer than an 8th of the patch it makes no difference. */
+static int parts(const struct v4r_patch *k, float size, const struct v4r_piece *s, float length)
+{
+    int count = 1;
+    if (length <= 0)
+        return 1;
+    float way[3] = {k->middle[0] - s->middle[0], k->middle[1] - s->middle[1], k->middle[2] - s->middle[2]};
+    const float along = dot(way, s->half) / (length * length), t = along < -1 ? -1 : along > 1 ? 1 : along;
+    const float height = fabsf(dot(way, k->front)) - fabsf(dot(s->half, k->front));  /* of its lower end */
+    for (int i = 0; i < 3; i++)
+        way[i] -= t * s->half[i];
+    const float gap = fmaxf(fmaxf(sqrtf(dot(way, way)) - 1.5f * size, height) * .4f, size / 8);
+    while (count < PARTS && 2 * length > gap * (float)count)
+        count *= 2;
+    return count;
+}
+
+/* How strongly one point lights a patch that faces it, in 1 / mm2 before the candela, if nothing stands between: adds the
+ * parts of its four quarters to the rays. Four, so that the edge of a shadow is not only on or off, and a near light is not taken as far. */
+static void shine(const struct v4r_patch *k, float wide, float high, const float *p, const float *aim, float power, struct v4r_rays *rays)
+{
+    const float size = fmaxf(wide, high), way[3] = {k->middle[0] - p[0], k->middle[1] - p[1], k->middle[2] - p[2]};
+    const float height = -dot(way, k->front), r2 = dot(way, way);
+    for (int q = 0; q < 4; q++) {
+        const float a = q & 1 ? .5f : -.5f, b = q & 2 ? .5f : -.5f;
+        const size_t at = rays->count++;
+        float to[3];
+        for (int i = 0; i < 3; i++) {
+            to[i] = way[i] + a * k->across[i] + b * k->down[i];
+            rays->end[i][at] = p[i] + to[i] + OFF * k->front[i];
+        }
+        const float d2 = dot(to, to);
+        if (r2 > 25 * size * size) {
+            const float straight = power > 0 ? fmaxf(dot(to, aim) / sqrtf(d2), 0) : 1;
+            rays->part[at] = (power <= 0 || power == 1 ? straight : powf(straight, power)) * height / (d2 * sqrtf(d2));
+            continue;
+        }
+        /* Near: exactly what this quarter gets, of a light that shines all around and of one that shines as a matt surface.
+         * For other powers, the power of the mean cosine. */
+        const float x = dot(to, k->across) / wide, y = dot(to, k->down) / high, w = wide / 2, h = high / 2;
+        float part = corner(x + w, y + h, height) - corner(x - w, y + h, height) - corner(x + w, y - h, height) + corner(x - w, y - h, height);
+        if (power > 0) {
+            struct v4r_patch quarter = *k;
+            for (int i = 0; i < 3; i++) {
+                quarter.middle[i] += a * k->across[i] + b * k->down[i];
+                quarter.across[i] /= 2;
+                quarter.down[i] /= 2;
+            }
+            const float straight = PI * polygon(p, aim, &quarter);
+            part = power == 1 || part <= 0 ? straight : part * powf(straight / part, power);
+        }
+        rays->part[at] = part / (wide * high);
+    }
+}
+
+/* v4r_direct() for the patches from `start` up to, not including, `stop`. */
+static void direct(const struct v4r_patch *patch, size_t start, size_t stop, const struct v4r_solid *solid, size_t solids,
+                   const struct v4r_solid *moved, size_t moves, const uint8_t *stale,
+                   const struct v4r_light *light, size_t lights, const struct v4r_piece *piece, float *out)
+{
+    for (size_t end; start < stop; start = end) {
+        /* A run of neighbors, and a ball that holds them and the places on them where rays end. */
+        const float *here = patch[start].middle, *last = here;
+        float wide[RUN], high[RUN], middle[3], ball = 0;
+        for (end = start; end < stop && end < start + RUN; end++) {
+            const struct v4r_patch *k = patch + end;
+            const float w = sqrtf(dot(k->across, k->across)), h = sqrtf(dot(k->down, k->down));
+            const float to[3] = {k->middle[0] - last[0], k->middle[1] - last[1], k->middle[2] - last[2]}, near = 4 * fmaxf(w, h);
+            if (end > start && (dot(to, to) > near * near || dot(k->front, patch[start].front) < .5f))
+                break;
+            wide[end - start] = w;
+            high[end - start] = h;
+            last = k->middle;
+        }
+        for (int i = 0; i < 3; i++)
+            middle[i] = (here[i] + last[i]) / 2;
+        for (size_t n = start; n < end; n++) {
+            const float to[3] = {patch[n].middle[0] - middle[0], patch[n].middle[1] - middle[1], patch[n].middle[2] - middle[2]};
+            ball = fmaxf(ball, sqrtf(dot(to, to)) + 1.5f * fmaxf(wide[n - start], high[n - start]) + 2 * OFF);
+        }
+        for (size_t l = 0; l < lights; l++) {
+            const struct v4r_light *s = light + l;
+            const struct v4r_piece *pieces = piece + s->first, *after = pieces + s->points;
+            uint16_t near[MOST], few[MOST];
+            int again[RUN], any = 0;
+            for (size_t n = start; n < end; n++)
+                any |= again[n - start] = !stale || stale[n] || s->fresh;
+            for (const struct v4r_piece *p = pieces; p < after && stale && !s->fresh; p++) {
+                const float length = sqrtf(dot(p->half, p->half)), wider = fmaxf(ball, length);  /* no way from the piece to the ball is farther off */
+                const size_t some = around(moved, NULL, moves, p->middle, middle, wider, s->own, near);
+                for (size_t n = start; n < end && some; n++) {
+                    const float size = fmaxf(wide[n - start], high[n - start]);
+                    if (!again[n - start] && could(patch + n, size, p, s->aim, s->power))
+                        any |= again[n - start] = around(moved, near, some, p->middle, patch[n].middle, fmaxf(length, 1.5f * size + 2 * OFF), s->own, few) > 0;
+                }
+            }
+            if (!any)
+                continue;
+            const float candela = 1e6f * s->lumens / (s->power <= 0 ? 4 * PI : 2 * PI / (s->power + 1));  /* 1e6 mm2 in a m2 */
+            float sum[RUN] = {0};
+            for (const struct v4r_piece *p = pieces; p < after; p++) {
+                const float length = sqrtf(dot(p->half, p->half));
+                int count[RUN] = {0}, all = 0;  /* of the points that each patch sees; all: those numbers, which are powers of 2 */
+                for (size_t n = start; n < end; n++) {
+                    const float size = fmaxf(wide[n - start], high[n - start]);
+                    if (again[n - start] && could(patch + n, size, p, s->aim, s->power))
+                        all |= count[n - start] = parts(patch + n, size, p, length);
+                }
+                if (!all)
+                    continue;
+                const size_t some = around(solid, NULL, solids, p->middle, middle, fmaxf(ball, length), s->own, near);
+                for (int many = 1; many <= PARTS; many *= 2)
+                    for (int j = 0; all & many && j < many; j++) {
+                        const float t = (float)(2 * j + 1) / (float)many - 1;
+                        const float at[3] = {p->middle[0] + t * p->half[0], p->middle[1] + t * p->half[1], p->middle[2] + t * p->half[2]};
+                        struct v4r_rays rays = {.count = 0};
+                        size_t whose[RUN], met = 0;
+                        for (size_t n = start; n < end; n++)
+                            if (count[n - start] == many && faces(patch + n, fmaxf(wide[n - start], high[n - start]), at, s->aim, s->power)) {
+                                shine(patch + n, wide[n - start], high[n - start], at, s->aim, s->power, &rays);
+                                whose[met++] = n - start;
+                            }
+                        int32_t dark[RAYS] = {0};
+                        shade(solid, near, met ? some : 0, at, &rays, dark);
+                        for (size_t q = 0; q < rays.count; q++)
+                            sum[whose[q / 4]] += dark[q] ? 0 : rays.part[q] * p->share / (float)many;
+                    }
+            }
+            for (size_t n = start; n < end; n++)
+                if (again[n - start])
+                    out[n * lights + l] = candela * sum[n - start] / 4;
+        }
+    }
+}
+
+/* The lux that each light gives to each patch, in out[patch * lights + light]. With `stale`, only what can have changed since the
+ * last time, and the rest of `out` stays: patches marked there, fresh lights, and where one of the solids in `moved`, which holds
+ * them as they were and as they are, could come between.
+ * `next`, at first 0, is the first patch that nobody has taken: several threads that call this with the same one share the work. */
+V4R_API void v4r_direct(const struct v4r_patch *patch, size_t patches, const struct v4r_solid *solid, size_t solids,
+                        const struct v4r_solid *moved, size_t moves, const uint8_t *stale,
+                        const struct v4r_light *light, size_t lights, const struct v4r_piece *piece, float *out, _Atomic size_t *next)
+{
+    enum { SHARE = 16 * RUN };
+    for (size_t start; (start = atomic_fetch_add(next, SHARE)) < patches;)
+        direct(patch, start, start + SHARE < patches ? start + SHARE : patches, solid, solids, moved, moves, stale, light, lights, piece, out);
 }
 
 /* out: to x from. out[t * froms + f] is the share of the light arriving at patch t that comes from patch f, per light

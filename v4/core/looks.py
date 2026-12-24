@@ -7,7 +7,9 @@
  "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
  "devices": {"1532:0c02": {"mode": "own", "look": "Night", "brightness": 80}},
  "rules": {"firefox": {"look": "Night"}, "doom": {"devices": {"1532:0287": "Arena"}}},
- "app": {"brightness": 100, "idle_minutes": 0}, "desk": {...}, "rooms": {...}}     see desk.py and room.py
+ "app": {"brightness": 100, "idle_minutes": 0},
+ "change": {"spread": true, "speed": 1000},      another look, on and off go through the room at so many mm/s, or all at once
+ "desk": {...}, "rooms": {...}}     see desk.py and room.py
 
 A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777215}, "seconds": 5,
           "label": "Sky", "on": true, "blend": "add", "opacity": 0.8, "lights": [{"group": "numpad"}]}
@@ -38,6 +40,7 @@ VERSION, LAYERS, MODES = 1, 16, ("flow", "mirror", "own")
 IDLE = 60  # seconds until an idle layer shows, if it doesn't say
 RESERVED = {"next", "off", *STEPS}  # what --select takes besides names
 BLENDS = ("normal", "add", "lighten", "multiply", "screen")
+CHANGE = {"spread": True, "speed": 1000}  # to the corner of a desk of 1200 x 900 in about a second
 SHOWN = {"mode": "flow", "look": "", "brightness": 100}  # a device without an entry
 
 
@@ -230,6 +233,7 @@ def clean(raw, known=None):
     data["devices"] = _named(raw.get("devices", {}), "devices", _device, problems)
     data["rules"] = _named(raw.get("rules", {}), "rules", _rule, problems)
     data["app"] = _merge(DEFAULTS["app"], raw.get("app", {}), "app.", problems)
+    data["change"] = _merge(CHANGE, raw.get("change", {}), "change.", problems)
     data["desk"], damaged = desk.clean(raw.get("desk"))
     problems += damaged
     data["rooms"], damaged = room.clean(raw.get("rooms"), data["desk"])
@@ -246,7 +250,7 @@ def clean(raw, known=None):
     if not look and "look" in showing:
         problems.append("showing.look")
     data["showing"]["look"] = (look or data["looks"][0])["name"]
-    known = {"version", "revision", "looks", "groups", "devices", "rules", "app", "desk", "rooms", "showing"}
+    known = {"version", "revision", "looks", "groups", "devices", "rules", "app", "change", "desk", "rooms", "showing"}
     for key in raw.keys() - known:
         if not _finite(raw[key]):
             problems.append(key)
