@@ -124,7 +124,7 @@ class RazerLight(RazerColors):
 
 
 def find(known, options):
-    plugged = {node: name for name, node in setup.all_light_nodes()}
+    plugged = {node: name for name, node in setup.all_light_nodes() if name in DEVICES}  # not the light bar of a laptop
     for gone in _ids.keys() - plugged.keys():
         del _ids[gone]
     for node, name in plugged.items():
