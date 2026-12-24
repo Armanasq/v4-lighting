@@ -92,9 +92,9 @@ def _entry(raw, limits, found):
 def _good_run(run):
     def spot(value):
         return isinstance(value, list) and len(value) == 2 and isinstance(value[0], str) and value[0] in CORNERS and number(value[1])
-    return (isinstance(run, dict) and {"edge", "clockwise", "start", "at"} <= set(run) <= {"edge", "clockwise", "start", "at", "end"}
+    return (isinstance(run, dict) and {"edge", "clockwise", "start", "at"} <= set(run) <= {"edge", "clockwise", "start", "at", "end", "about"}
             and isinstance(run["edge"], str) and run["edge"] in EDGES and type(run["clockwise"]) is bool and spot(run["start"])
-            and ("end" not in run or spot(run["end"]))
+            and ("end" not in run or spot(run["end"])) and number(run.get("about", 0))
             and isinstance(run["at"], list) and 3 <= len(run["at"]) <= 3 + MOST["bends"] and all(map(number, run["at"])))
 
 
@@ -276,7 +276,7 @@ def around(now, device, length):
 
 def along(now, device, length, what):
     """The same along one of EDGES: its middle is at the middle of the back. It stays there when the desk gets another size, see below."""
-    line = _Edge(now, device, what)
+    line = Edge(now, device, what)
     entry = {"run": {"edge": what, "clockwise": True, "start": line.name((line.sides[0] - length) / 2)},
              **({"length": round(length, 2)} if length != device.width else {})}
     _lay(now, device, entry)
@@ -285,12 +285,13 @@ def along(now, device, length, what):
 
 # The two ends of a strip. One on an edge has "run" in its entry, and its place follows from that:
 #   {"edge": one of EDGES, "clockwise": bool, "start": [one of CORNERS, mm], "end": the same, only if the user set it, "at": ...}
+# and maybe "about": the length that locate.py measured, which says how many times it goes around if none was typed since.
 # The mm are what a tape along the edge of the desk or the wall shows, clockwise from that corner, negative the other way.
 # "length" is what the user typed and is only changed by typing. "laid" is there if both ends are set: the way from one to the
 # other, over which the LEDs are spread. "at" is the place that followed; if the entry has another one, somebody moved the
 # strip by hand, so it has left the edge. A strip without "run" lies free, as "x", "y", "angle" and "bends" say.
 
-class _Edge:
+class Edge:
     """The line that the middle of a strip follows around the desk or the room, in mm from the back left corner, clockwise."""
     def __init__(self, now, device, what):
         x, y = now["width"] / 2, now["depth"] / 2
@@ -362,11 +363,12 @@ def _hold(device, entry, point, tip=0):
 
 def _lay(now, device, entry):
     """Put a strip where its "run" says."""
-    run, line = entry["run"], _Edge(now, device, entry["run"]["edge"])
+    run, line = entry["run"], Edge(now, device, entry["run"]["edge"])
     start, way, laid = line.at(run["start"]), 1 if run["clockwise"] else -1, entry.get("length", device.width)
     entry.pop("laid", None)
     if "end" in run:  # it may go around more than once: as often as comes nearest to its length
         gap = (line.at(run["end"]) - start) * way % line.around
+        laid = run.get("about", laid)
         laid = max(1, gap + line.around * max(0 if gap else 1, round((laid - gap) / line.around)))
         laid = entry["laid"] = round(min(laid, LENGTHS[1]), 2)
     side, at = line.side(start)
@@ -399,6 +401,12 @@ def _run(now, device, entry):
     return None
 
 
+def lay(now, device, entry, run):
+    """Put a strip on an edge with all values of its "run" but "at"."""
+    entry["run"] = run
+    _lay(now, device, entry)
+
+
 def ends(now, device, entry):
     """All about the ends of a strip, for the window. `now` is the arrangement, `entry` one of its devices after fill().
 
@@ -413,7 +421,7 @@ def ends(now, device, entry):
     found = {"edge": "", "clockwise": None, "length": typed, "laid": laid, "off": round(laid - typed, 2) if typed else 0, "overlap": 0,
              "start": {"set": True}, "end": {"set": "laid" in entry}}
     if run:
-        line = _Edge(now, device, run["edge"])
+        line = Edge(now, device, run["edge"])
         end = line.at(run["start"]) + laid * (1 if run["clockwise"] else -1)
         found.update(edge=run["edge"], clockwise=run["clockwise"], overlap=round(max(0, laid - line.around), 2))
         for key, spot in (("start", run["start"]), ("end", run.get("end") or line.name(end))):
@@ -427,7 +435,7 @@ def _set(now, device, entry, key, at):
     """Bring one end somewhere: [corner, mm], or a point (x, y), of which a strip on an edge takes the nearest place there."""
     run = _run(now, device, entry)
     if run:
-        line = _Edge(now, device, run["edge"])
+        line = Edge(now, device, run["edge"])
         entry["run"] = {**run, key: [at[0], round(at[1], 2)] if isinstance(at[0], str) else line.name(line.nearest(*at))}
         return _lay(now, device, entry)
     if isinstance(at[0], str):
@@ -476,7 +484,7 @@ def set_length(now, device, entry, length):
     if length is not None:
         entry["length"] = bounded(length, LENGTHS)
     if run:
-        entry["run"] = run
+        entry["run"] = {key: value for key, value in run.items() if key != "about"}
         return _lay(now, device, entry)
     entry["bends"] = tidy_bends(entry.get("bends", ()), entry.get("laid", entry.get("length", device.width)))
     _hold(device, entry, start)
@@ -497,7 +505,8 @@ def swap_ends(now, device, entry):
     was = ends(now, device, entry)
     if was["edge"]:
         start, end = ([was[key]["corner"], was[key]["mm"]] for key in ("start", "end"))
-        entry["run"] = {"edge": was["edge"], "clockwise": not was["clockwise"], "start": end, **({"end": start} if was["end"]["set"] else {})}
+        run = {**_run(now, device, entry), "clockwise": not was["clockwise"], "start": end}
+        entry["run"] = {**run, "end": start} if "end" in run else run
         return _lay(now, device, entry)
     bends = entry.get("bends", [])
     turns = sum(1 if bend > 0 else -1 for bend in bends)

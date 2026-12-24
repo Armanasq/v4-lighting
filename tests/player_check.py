@@ -30,16 +30,30 @@ places on the desk, never from the engine:
             the edge after the straight distance / speed, worked out here from the furniture, within 5 % or two frames (first when
             10 % of the largest change shows). The strip has one color, and shows the ring at its place nearest to its middle, as
             engine.h says. With a room but nothing in the air, the frames are the bytes of no room
+  strip     87 chips of their own along the edge of a 1200 x 900 desk, from 300 mm right of its back left corner, clockwise. Chips 0, 18,
+            50 and 70 are at (-275, -455), (605, -435), (-105, 455) and (-605, -45), see tests/places_check.py, so a ring of 1000 mm/s
+            from (100, 50) comes after 629, 700, 454 and 711 ms. Circles of color that spread by 500 mm in 5 s start from the
+            middle of the lights on the desk, the keyboard's at (-140, 240), 708, 1005, 218 and 545 mm away: seen from chip 50 they
+            pass the others 4.90, 7.88 and 3.28 s later, within .2 s and whole circles of 5 s. (The first version had them start
+            from (100, 50) as shares of the desk, but engine.h lays pictures out over the lights on it.) Below the desk from 200 mm behind its front right corner, in a room, chips 0 and
+            86 are at (565, 275) and (325, 415), 45 mm below the top: 519 and 431 ms. Within 20 ms, less than half a chip
+  one       the same strip with one color and without a room: the ring comes when it reaches the place of the strip nearest to its
+            middle, which lies on the edge and not on the desk, within 20 ms
+  single    asked for light 33 of the strip, the service makes only that one white, at bytes 99 to 101 of its frame, leaves the
+            keyboard as it is, and goes back after 5 s; asked for the whole strip, all of it is white; junk lights nothing
   settings  40 kinds of damaged device settings never raise and give valid ones
 """
 import math
 import sys
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from v4.core import convert, desk, looks, room, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.engine import player  # noqa: E402
+from v4.service import loop  # noqa: E402
 
 KB, PAD, FPS = scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, 60
 KEYBOARD_X, KEYBOARD_Y = -140, 140  # the middle of the keyboard on the default desk
@@ -274,7 +288,71 @@ def in_room():
     check("flat room", frames(ours, things[:1])[0] == frames(ours, ())[0], "the same bytes with and without a room")
 
 
+def on_strip():
+    chips = Device("t:strip", "Strip", "strip", 4350, 10, 1, 87, tuple(Led(0, i, ((25. + 50 * i, 5.),)) for i in range(87)))
+    single = replace(chips, columns=1, leds=(Led(0, 0, tuple(led.points[0] for led in chips.leds)),))
+    rate, source = 250, (100, 50)
+
+    def frames(strip, what, start, layer, in_room=False, seconds=1.2):
+        d = looks.clean(convert.convert(data(), "sync")[0])[0]
+        looks.add(d, "Test", [layer])
+        looks.show(d, "Test")
+        now = d["desk"]["arrangements"]["My desk"]
+        now.update(width=1200, depth=900)
+        entry = {"id": strip.id, "on": True, **desk.along(now, strip, strip.width, what)}
+        desk.set_start(now, strip, entry, start)
+        now["devices"] = [entry]
+        if in_room:
+            d["rooms"], problems = room.clean({"current": "R", "rooms": {"R": {"things": [{"id": "d", "kind": "desk"}]}}}, d["desk"])
+            assert not problems, problems
+        p = player.Player()
+        p.listen = lambda wanted: None
+        p.arrange(d, [scene.BLACKWIDOW_V4, strip], {})
+        p.frames(100 - 1 / rate)
+        p.touch(source)
+        shown = [p.frames(100 + i / rate)[strip.id] for i in range(round(seconds * rate))]
+        return [[sum(frame[3 * i:3 * i + 3]) for frame in shown] for i in range(len(strip.leds))], [q for _, points in scene.on_desk(*p.places[strip.id]) for q in points]
+
+    def came(values):
+        return next((i for i, v in enumerate(values) if v - values[0] > .1 * (max(values) - values[0])), -rate) / rate
+    ring = {"pattern": "ripple", "speed": 1000., "room": 1, "crests": 1, "colors": [0xFFFFFF]}
+    found, _ = frames(chips, "desk", ["back left", 300], ring)
+    seen = [(came(found[i]), wanted) for i, wanted in ((0, .629), (18, .700), (50, .454), (70, .711))]
+    found, _ = frames(chips, "under", ["front right", -200], ring, in_room=True)
+    seen += [(came(found[i]), wanted) for i, wanted in ((0, .519), (86, .431))]
+    found, _ = frames(chips, "desk", ["back left", 300], {"pattern": "radial", "seconds": 5, "scale": 500, "colors": [0xFFFFFF, 0]}, seconds=5)
+    a = 2 * math.pi / 5 / rate
+    phase = [math.atan2(*(sum(v * f(a * i) for i, v in enumerate(found[chip])) for f in (math.sin, math.cos))) / a / rate for chip in (0, 18, 50, 70)]
+    order = [((p - phase[2]) % 5, wanted) for p, wanted in zip(phase, (4.90, 2.88, 0, 3.28))]
+    check("strip", all(abs(t - wanted) < .02 for t, wanted in seen) and all(abs((t - wanted + 2.5) % 5 - 2.5) < .2 for t, wanted in order),
+          f"{', '.join(f'{1000 * t:.0f} ms ({1000 * w:.0f})' for t, w in seen)}; circles {', '.join(f'{t:.2f} s ({w:.2f})' for t, w in order)}")
+    found, points = frames(single, "desk", ["back left", 300], ring)
+    middle = [sum(v) / len(points) for v in zip(*points)]
+    wanted = math.dist(source, min(points, key=lambda q: math.dist(q, middle))) / 1000
+    check("one", abs(came(found[0]) - wanted) < .02, f"{1000 * came(found[0]):.0f} ms (by hand {1000 * wanted:.0f})")
+
+
+def single():
+    strip = Device("t:strip", "Strip", "strip", 4350, 10, 1, 87, tuple(Led(0, i, ((25. + 50 * i, 5.),)) for i in range(87)))
+    devices, asked = [scene.BLACKWIDOW_V4, strip], []
+    service = SimpleNamespace(identified=("", -math.inf), alone="", devices=devices, single=set(), asleep=False, places={d.id: () for d in devices},
+                              engine=SimpleNamespace(shown={d.id: (None, "", 1.) for d in devices}, meant={}))
+    frames, kept, loop.ipc.collect = {d.id: bytes([9]) * 3 * d.rows * d.columns for d in devices}, loop.ipc.collect, lambda name: asked.pop() if asked else None
+
+    def shown(text, now, later=0.):
+        asked.append(text)
+        found = loop.Service.finish(service, frames, now, False)
+        return loop.Service.finish(service, frames, now + later, False) if later else found
+    try:
+        one, whole = shown("t:strip\n33", 10), shown("t:strip", 20)
+        fine = one["t:strip"] == bytes(99) + b"\xff" * 3 + bytes(3 * 53) and one[KB] == frames[KB] and whole["t:strip"] == b"\xff" * 261
+        fine = fine and shown("t:strip\n33", 30, 5.1) == frames and not any(any(shown("t:strip\n" + junk, 40)["t:strip"]) for junk in ("87", "-1", "x", "3\n3"))
+    finally:
+        loop.ipc.collect = kept
+    check("single", fine, "one chip of 87")
+
+
 if __name__ == "__main__":
-    travel(), water(), meant(), lasting(), separate(), in_room()
+    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), single()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))
