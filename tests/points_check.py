@@ -381,15 +381,15 @@ def timing(which):
     w, page, seen = opened(which, [{"pattern": "water", "speed": 300.}])
     gc.collect(), gc.freeze()  # as v4/window/app.py does
     nodes, x, y = w.view.rootContext().contextProperty("N"), *seen((-420, -1670, 740))
-    took = []
+    took, worked = [], []  # ms on the clock, and of the processor: the rest is waiting for other programs
     begin = time.monotonic()
     while time.monotonic() < begin + 6:
         if len(took) % 60 == 0:
             w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(round(x), round(y)))
             w.app.processEvents()
-        start = time.perf_counter()
+        start, own = time.perf_counter(), time.thread_time()
         w.bridge.tick()
-        took.append(1000 * (time.perf_counter() - start))
+        took.append(1000 * (time.perf_counter() - start)), worked.append(1000 * (time.thread_time() - own))
         w.app.processEvents()
         time.sleep(max(0, .033 - (time.perf_counter() - start)))
     w.shot(f"points-{which}")
@@ -409,7 +409,7 @@ def timing(which):
             print("ON" if on else "OFF")
             pstats.Stats(seen_).sort_stats("tottime").print_stats(14)
     check(f"time {which}", np.median(took) <= 8 and np.percentile(took, 95) <= 8,
-          f"{nodes.nodes} nodes: {np.median(took):.1f} ms, 95 of 100 within {np.percentile(took, 95):.1f}, {len(took)} pictures; load {os.getloadavg()[0]:.0f}")
+          f"{nodes.nodes} nodes: {np.median(took):.1f} ms, 95 of 100 within {np.percentile(took, 95):.1f}, {len(took)} pictures; without waiting {np.median(worked):.1f} and {np.percentile(worked, 95):.1f}; load {os.getloadavg()[0]:.0f}")
     w.quiet()
 
 

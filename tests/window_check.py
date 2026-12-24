@@ -384,6 +384,10 @@ class Window:
             self.view.grabWindow().save(f"{os.environ['V4_SHOTS']}/{name}.png")
 
     def quiet(self):
+        import numpy as np
+        self.bridge.tick()
+        whole, shown = (np.clip(self.bridge.colors, 0, 1) * 255 + .5).astype(np.uint8), self.bridge.drawn
+        check("colors", shown is not None and np.array_equal(whole, shown), f"the rows drawn one by one are the whole, {np.count_nonzero(whole.any((1, 2)))} with light")
         check("messages", not self.problems, "; ".join(dict.fromkeys(self.problems))[:600] or "none from Qt")
 
 
