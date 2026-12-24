@@ -16,8 +16,9 @@ if sys.platform != "win32" and sys.prefix != sys.base_prefix and os.path.exists(
 def main():
     parser = argparse.ArgumentParser(prog="v4lighting.py", description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--select", metavar="STYLE",
-                       help="sync, aurora, ember, ice, drop, music, next, or off to release the lights")
+    group.add_argument("--select", metavar="NAME",
+                       help="a style (sync, aurora, ember, ice, drop, music), the name of a profile, next, "
+                            "next-profile, previous-profile, or off to release the lights")
     group.add_argument("--service", action="store_true", help="run the lights without a window")
     group.add_argument("--quit", action="store_true", help="close V4 Lighting completely, window and lights")
     if sys.platform != "win32":
@@ -28,12 +29,14 @@ def main():
     args = parser.parse_args()
 
     from v4 import ipc, settings
-    if args.select:
-        if args.select not in (*settings.STYLES, "next", "off"):
-            parser.error(f"unknown style {args.select!r}")
-        print(settings.select(args.select))
-        if args.select != "off":
+    if args.select is not None:
+        try:
+            name = settings.choose(args.select)
+        except ValueError as error:
+            parser.error(str(error))
+        if name != "off":
             ipc.start_service()
+        print(name)
     elif args.quit:
         ipc.send("quit")
         ipc.send("close")

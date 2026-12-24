@@ -6,7 +6,7 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import colorchooser, filedialog, messagebox
+from tkinter import colorchooser, filedialog, font, messagebox, ttk
 
 from . import ipc, layout, settings, setup
 from .color import gradient, rgb
@@ -16,6 +16,7 @@ TEXT, MUTED, ACCENT, WARN, DARK = "#eef2f8", "#9aa6b8", "#5ee6a8", "#ffc46b", "#
 UNLIT = "#232a35"
 FONT = "Segoe UI" if sys.platform == "win32" else "Ubuntu"
 PER_ROW, PER_PAGE = 11, 22  # color swatches
+JSON = [("V4 Lighting settings", "*.json")]
 
 
 def hexa(value):
@@ -37,16 +38,24 @@ def seconds_at(position, limit):
     return max(.1, round(limit / (limit * 10) ** (position / 10000), 1))
 
 
+def tree(widget):
+    """Every widget inside this one."""
+    for child in widget.winfo_children():
+        yield child
+        yield from tree(child)
+
+
 class App:
     def __init__(self, root):
         self.root = root
         self.scale = root.winfo_fpixels("1i") / 96
+        self.stamp = settings.stamp()
         self.data, problems = settings.load()
         self.live = ipc.Live()
         self.page = self.shown = None
         self.pending = None
-        self.swatch_page = {}
-        self.started = 0.
+        self.turned = {}  # which part of a long list is shown
+        self.started, self.status_text = 0., None
         self.graph = self.info = self.fix = self.working = None
         root.title("V4 Lighting")
         root.configure(bg=BG)
@@ -54,10 +63,17 @@ class App:
         self.icon = tk.PhotoImage(file=str(settings.FOLDER / "v4/icon.png"))
         root.iconphoto(True, self.icon)
         root.protocol("WM_DELETE_WINDOW", self.close)
+        self.style_lists()
+        from .pages import Apps, Profiles  # here, because they use the colors above
+        self.pages = {
+            "profiles": ("Profiles", "Save complete looks and switch between them.", Profiles(self).show),
+            "apps": ("Apps", "Give an app its own lights. They change when its window comes to the front.", Apps(self).show),
+            "settings": ("Settings", "These apply to every style.", self.settings_page),
+        }
         self.build()
         self.show(settings.selected())
         if problems:
-            self.note("Some saved settings were invalid and were reset. The old file is profiles.broken.json.", WARN)
+            self.note_problems()
         self.tick()
 
     # Building blocks
@@ -115,6 +131,66 @@ class App:
             self.label(foot, ends[1], 8, MUTED).pack(side="right")
         return bar
 
+    def entry(self, parent, variable, done=None, cancel=None, **options):
+        """A text field. Return calls `done` and Escape calls `cancel`."""
+        field = tk.Entry(parent, textvariable=variable, bg=RAISED, fg=TEXT, insertbackground=TEXT, relief="flat", bd=self.px(6),
+                         selectbackground=ACCENT, selectforeground=DARK, font=(FONT, 10), highlightthickness=self.px(1),
+                         highlightbackground=LINE, highlightcolor=TEXT, **options)
+        for key, action in (("<Return>", done), ("<KP_Enter>", done), ("<Escape>", cancel)):
+            if action:
+                field.bind(key, lambda _, action=action: action())
+        return field
+
+    def style_lists(self):
+        style = ttk.Style(self.root)
+        style.theme_use("default")  # the Windows theme ignores colors
+        style.configure("V4.TCombobox", fieldbackground=RAISED, background=RAISED, foreground=TEXT, arrowcolor=TEXT,
+                        relief="flat", borderwidth=0, padding=self.px(6), arrowsize=self.px(16))
+        style.map("V4.TCombobox", fieldbackground=[("focus", LINE)], background=[("active", LINE)],
+                  foreground=[("disabled", MUTED)], selectbackground=[("readonly", "")], selectforeground=[("readonly", TEXT)])
+        for option, value in (("background", RAISED), ("foreground", TEXT), ("selectBackground", ACCENT),
+                              ("selectForeground", DARK), ("font", (FONT, 10))):
+            self.root.option_add(f"*TCombobox*Listbox.{option}", value)
+
+    def picker(self, parent, variable, values, width, **options):
+        """A drop-down list. `values` is a list, or a function asked each time the list opens."""
+        box = ttk.Combobox(parent, textvariable=variable, state="readonly", style="V4.TCombobox", width=width,
+                           height=12, font=(FONT, 10), **options)
+        if callable(values):
+            box.config(postcommand=lambda: box.config(values=values()))
+        else:
+            box.config(values=values)
+        return box
+
+    def fit(self, text, width, size=10, bold=False):
+        """Shorten text to a width in pixels."""
+        measure, limit = font.Font(self.root, (FONT, size, "bold" if bold else "normal")).measure, self.px(width)
+        used, keep = measure(text), len(text)
+        if used <= limit:
+            return text
+        while keep and used > limit:  # measuring is slow, so jump to where the text should fit
+            keep = min(keep - 1, keep * limit // used)
+            used = measure(text[:keep] + "…")
+        return text[:keep].rstrip() + "…"
+
+    def part(self, key, count, per_page):
+        """For a list too long to show at once: the page it is turned to and the number of pages."""
+        pages = max(1, (count - 1) // per_page + 1)
+        self.turned[key] = min(self.turned.get(key, 0), pages - 1)
+        return self.turned[key], pages
+
+    def turner(self, parent, key, page, pages, left=0):
+        """Buttons to turn the pages of a long list. Nothing if there is only one."""
+        def turn(step):
+            self.turned[key] = page + step
+            self.show(self.page)
+        if pages > 1:
+            self.button(parent, "‹", lambda: turn(-1), size=9, state="normal" if page else "disabled").pack(
+                side="left", padx=(self.px(left), 0))
+            self.label(parent, f"  {page + 1} / {pages}  ", 9, MUTED).pack(side="left")
+            self.button(parent, "›", lambda: turn(1), size=9, state="normal" if page < pages - 1 else "disabled").pack(
+                side="left")
+
     def speed(self, parent, values, title, unit, limit, **options):
         def change(position):
             seconds = seconds_at(position, limit)
@@ -138,12 +214,35 @@ class App:
         self.pending = self.root.after(60, self.flush)
 
     def flush(self):
+        """Write now. Returns whether that worked."""
+        if self.pending:
+            self.root.after_cancel(self.pending)
         self.pending = None
         try:
             settings.save(self.data)
-            self.note("All changes saved", MUTED)
         except OSError as error:
             self.note(f"Could not save: {error.strerror}", WARN)
+            return False
+        self.stamp = settings.stamp()
+        self.note("All changes saved", MUTED)
+        return True
+
+    def reload(self):
+        """Take over settings another process wrote, such as a profile applied with --select."""
+        stamp = settings.stamp()
+        if self.pending or stamp in (None, self.stamp):
+            return
+        # An open dialog or list still works on the present data, so wait until it is closed.
+        if self.root.tk.call("grab", "current") or sys.platform == "win32" and self.root.attributes("-disabled"):
+            return
+        self.stamp = stamp
+        self.data, problems = settings.load(self.data)
+        self.show(self.page)
+        if problems:
+            self.note_problems()
+
+    def note_problems(self):
+        self.note("Some saved settings were invalid and were left out. The old file is profiles.broken.json.", WARN)
 
     def note(self, text, color=MUTED):
         self.saved.config(text=text, fg=color)
@@ -155,7 +254,6 @@ class App:
 
     def close(self):
         if self.pending:
-            self.root.after_cancel(self.pending)
             self.flush()
         self.root.destroy()
 
@@ -173,8 +271,9 @@ class App:
             return self.tabs[key]
         for style, (number, name, _) in settings.STYLES.items():
             tab(style, f"{number}   {name}", lambda s=style: self.choose(s)).pack(fill="x", pady=(0, px(4)))
-        tab("settings", "Settings", lambda: self.show("settings")).pack(side="bottom", fill="x")
-        tab("off", "Release lights", lambda: self.choose("off")).pack(side="bottom", fill="x", pady=(0, px(4)))
+        tab("off", "Release lights", lambda: self.choose("off")).pack(side="bottom", fill="x")
+        for page, (name, *_) in reversed(self.pages.items()):
+            tab(page, name, lambda p=page: self.show(p)).pack(side="bottom", fill="x", pady=(0, px(4)))
 
         main = tk.Frame(self.root, bg=BG, padx=px(24), pady=px(20))
         main.pack(side="left", fill="both", expand=True)
@@ -260,17 +359,23 @@ class App:
 
     # Pages
 
-    def choose(self, style):
+    def choose(self, style, page=None):
+        """Select a style and open its page, or `page`. Returns whether that worked."""
         try:
             settings.select(style)
         except OSError as error:
             self.note(f"Could not switch: {error.strerror}", WARN)
-            return
-        self.show(style)
+            return False
+        self.shown = style
+        self.show(page or style)
+        return True
 
     def show(self, page):
+        # Building a page again must not take the keyboard focus away from where the user was in it.
+        focus = str(self.root.tk.call("focus"))
+        place = next((i for i, w in enumerate(tree(self.body)) if str(w) == focus), None) if page == self.page else None
         self.page = page
-        if page != "settings":
+        if page not in self.pages:
             self.shown = page
         for key, button in self.tabs.items():
             on = key == page
@@ -281,18 +386,24 @@ class App:
         self.graph = self.info = None
         for row in range(3):
             self.body.rowconfigure(row, weight=0)
-        name, about = {
-            "settings": ("Settings", "These apply to every style."),
-            "off": ("Lights released", "Synapse, OpenRazer or the keyboard itself is in control. Pick a style to take over."),
-        }.get(page) or settings.STYLES[page][1:]
+        if page in self.pages:
+            name, about, draw = self.pages[page]
+        elif page == "off":
+            name, about = "Lights released", "Synapse, OpenRazer or the keyboard itself is in control. Pick a style to take over." + (
+                " App rules still apply." if self.data["apps"] else "")
+        else:
+            _, name, about = settings.STYLES[page]
         self.title.config(text=name)
         self.about.config(text=about)
-        if page == "settings":
-            self.settings_page()
+        if page in self.pages:
+            draw()
         elif page != "off":
             p = self.data[page]
             {"aurora": self.aurora_page, "drop": self.drop_page, "music": self.music_page}.get(page, self.basic_page)(p)
             self.palette("Color" if page == "ice" else "Colors", p["colors"], page, row=1, fixed=page == "ice")
+        if place is not None:
+            widgets = list(tree(self.body))
+            widgets[min(place, len(widgets) - 1)].focus_set()
         self.mark_followed()
 
     def basic_page(self, p):
@@ -387,8 +498,7 @@ class App:
 
     def swatches(self, parent, colors, key, per_row, per_page, fixed=False, store=None):
         """Color tiles: click to edit, x to remove. `store(i, color)` replaces the default edit."""
-        pages = (len(colors) - 1) // per_page + 1
-        page = self.swatch_page[key] = min(self.swatch_page.get(key, 0), pages - 1)
+        page, pages = self.part(key, len(colors), per_page)
 
         def edit(i):
             chosen = self.ask_color(colors[i])
@@ -410,13 +520,10 @@ class App:
             chosen = self.ask_color(colors[-1])
             if chosen is not None:
                 colors.append(chosen)
-                self.swatch_page[key] = (len(colors) - 1) // per_page
+                self.turned[key] = (len(colors) - 1) // per_page
                 self.save()
                 self.show(self.page)
 
-        def turn(step):
-            self.swatch_page[key] = page + step
-            self.show(self.page)
         grid = self.line(parent, 6)
         for n, i in enumerate(range(page * per_page, min(len(colors), (page + 1) * per_page))):
             cell = tk.Frame(grid, bg=CARD)
@@ -432,12 +539,7 @@ class App:
             return
         foot = self.tools = self.line(parent)
         self.button(foot, "+ Add color", add, size=9).pack(side="left")
-        if pages > 1:
-            self.button(foot, "‹", lambda: turn(-1), size=9, state="normal" if page else "disabled").pack(
-                side="left", padx=(self.px(12), 0))
-            self.label(foot, f"  {page + 1} / {pages}  ", 9, MUTED).pack(side="left")
-            self.button(foot, "›", lambda: turn(1), size=9, state="normal" if page < pages - 1 else "disabled").pack(
-                side="left")
+        self.turner(foot, key, page, pages, 12)
 
     def ask_color(self, value):
         chosen = colorchooser.askcolor(color=hexa(value), parent=self.root, title="Choose a color")[1]
@@ -482,19 +584,24 @@ class App:
             anchor="w", pady=(self.px(10), 0))
 
     def export(self):
-        path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".json", initialfile="v4-lighting.json",
-                                            filetypes=[("V4 Lighting settings", "*.json")])
+        self.export_as("v4-lighting.json", self.data, "Settings exported")
+
+    def export_as(self, name, data, done):
+        path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".json", initialfile=name, filetypes=JSON)
         if path:
             try:
-                settings.write(path, json.dumps(self.data, indent=2))
-                self.note("Settings exported")
+                settings.write(path, json.dumps(data, indent=2))
+                self.note(done)
             except OSError as error:
                 self.note(f"Could not export: {error.strerror}", WARN)
 
     def load_file(self):
-        path = filedialog.askopenfilename(parent=self.root, filetypes=[("V4 Lighting settings", "*.json")])
+        self.ask_file(self.import_from)
+
+    def ask_file(self, use):
+        path = filedialog.askopenfilename(parent=self.root, filetypes=JSON)
         if path:
-            self.import_from(path)
+            use(path)
 
     def import_from(self, path):
         try:
@@ -502,12 +609,15 @@ class App:
         except (OSError, ValueError) as error:
             self.note(f"Could not import: {error}", WARN)
             return
-        self.data = data
+        self.data = settings.combine(self.data, data)
         self.save()
         self.show(self.page)
+        self.warn_import("Some values were invalid. Styles use their defaults, profiles and rules were left out:", problems)
+
+    def warn_import(self, text, problems):
         if problems:
-            messagebox.showwarning("Import", "Some values were invalid and use their defaults:\n" + ", ".join(problems),
-                                   parent=self.root)
+            more = f" and {len(problems) - 12} more" if len(problems) > 12 else ""
+            messagebox.showwarning("Import", f"{text}\n{', '.join(problems[:12])}{more}", parent=self.root)
 
     # Live preview
 
@@ -524,7 +634,7 @@ class App:
         self.painted.clear()
 
     def paint(self, place, value):
-        if self.painted.get(place) == value:
+        if self.painted.get(place, "") == value:
             return
         self.painted[place] = value
         color = UNLIT if value is None else hexa(value)
@@ -537,9 +647,8 @@ class App:
             self.close()
             return
         if ipc.receive("raise"):
-            self.root.deiconify()
-            self.root.lift()
-            self.root.focus_force()
+            self.come_forward()
+        self.reload()
         selected = settings.selected()
         if selected != self.shown:
             self.show(selected)
@@ -551,9 +660,15 @@ class App:
             if now - self.started > 5:
                 self.started = now
                 ipc.start_service()
+            self.status_text = None
             self.status.config(text="●  Starting the lights...", fg=MUTED)
             self.blank()
         self.root.after(33, self.tick)
+
+    def come_forward(self):
+        self.root.deiconify()
+        self.root.lift()
+        self.root.focus_force()
 
     def blank(self):
         for place in self.keys:
@@ -562,13 +677,19 @@ class App:
 
     def draw(self, frame):
         if frame["style"] == "off":
+            self.status_text = None
             self.status.config(text="●  Released", fg=MUTED)
             self.show_fix(None, "")
             self.blank()
             return
         text = f"●  {frame['status']}" + ("" if frame["ready"] else ". Preview only.") + (
             ". Asleep." if frame["asleep"] else "")
-        self.status.config(text=text, fg=ACCENT if frame["ready"] else WARN)
+        if "rule" in frame:
+            app, target = frame["rule"]
+            text = f"{text.rstrip('.')}. {settings.target_name(target)} for {app}."
+        if text != self.status_text:
+            self.status_text = text
+            self.status.config(text=self.fit(text, 640, bold=True), fg=ACCENT if frame["ready"] else WARN)
         self.show_fix(frame["fix"], frame["info"] if frame["ready"] and frame["info"] else frame["status"])
         for row, column in self.keys:
             self.paint((row, column), frame["keys"][row][column])
