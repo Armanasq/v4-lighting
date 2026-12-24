@@ -83,6 +83,8 @@ class Worker(threading.Thread):
                 seen, frame = hub.count, hub.frames.get(self.id)
             if frame is None or hub.closing:
                 continue
+            if len(frame) != light.device.rows * light.device.columns * 3:
+                raise ValueError(f"a frame of {len(frame)} bytes")
             self.busy = start = time.monotonic()
             light.draw(frame)
             self.end, self.busy = time.monotonic(), 0.
@@ -133,10 +135,6 @@ class Hub:
 
     def draw(self, frames):
         with self.changed:
-            for id, frame in frames.items():
-                worker = self.workers.get(id)
-                if worker and len(frame) != worker.light.device.rows * worker.light.device.columns * 3:
-                    raise ValueError(f"A frame of {len(frame)} bytes does not fit {worker.light.device.name}")
             self.frames, self.count = frames, self.count + 1
             self.changed.notify_all()
 

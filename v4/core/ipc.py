@@ -13,8 +13,8 @@ from .settings import FOLDER
 
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
-SIZE = 16384
-VERSION = 4  # of the shared frame; raise it when its fields change
+SIZE = 65536  # dozens of lights through OpenRGB fit
+VERSION = 5  # of the shared frame; raise it when its fields change
 
 
 def single_instance(name):

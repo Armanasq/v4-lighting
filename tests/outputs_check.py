@@ -19,7 +19,7 @@ openrgb
   bytes     for protocols 1 to 6: Direct mode and colors arrive with exactly the bytes the protocol describes
   back      release restores the mode, or the colors, that the server had; a device never drawn on gets nothing
   usb       a device at /dev/hidrawN gets its USB id; it is not taken if it is known; one without Direct mode is not used
-  bad       garbage, silence, a size of 4 GB, a million devices, an answer cut short, a matrix larger than its bytes
+  bad       garbage, silence, a packet of 4 GB of which 100 MB come, a million devices, an answer cut short, a matrix larger than its bytes
             and a closed connection each give a message within 3 s and less than 20 MB more memory
   changed   after the server says its list changed no device gets another's colors, and drawing goes on within 1 s
   real      real servers: random colors on every device read back the same with openrgb-python, before and after
@@ -297,10 +297,16 @@ def openrgb():
 
     def once(kind, reply):
         return lambda server, device, asked: reply(server, device) if asked == kind else None
+
+    def flood(server, device):
+        server.sockets[-1].sendall(packet(device, 1, b"", 0xFFFFFFFF))
+        for _ in range(100):
+            server.sockets[-1].sendall(bytes(1 << 20))
+        return b""
     # The matrix of Test Board's first zone starts with its size of 24 bytes and says 2 by 2.
     cells = struct.pack("<H2I", 24, 2, 2)
     bad = {"garbage": once(40, lambda s, d: b"HTTP/1.1 400 Bad Request\r\n\r\n" * 9), "silence": lambda *_: b"",
-           "4 GB": once(1, lambda s, d: packet(d, 1, b"", 0xFFFFFFFF)), "millions": once(0, lambda s, d: packet(0, 0, struct.pack("<I", 10 ** 6))),
+           "4 GB": once(1, lambda s, d: flood(s, d)), "millions": once(0, lambda s, d: packet(0, 0, struct.pack("<I", 10 ** 6))),
            "cut short": once(1, lambda s, d: packet(d, 1, struct.pack("<I", 104) + controller(5)[4:104])),
            "matrix": once(1, lambda s, d: packet(d, 1, controller(5).replace(cells, struct.pack("<H2I", 24, 65000, 65000)))),
            "closed": once(0, lambda s, d: s.close() or b"")}

@@ -99,8 +99,8 @@ def outside(base):
 def inside(base):
     sys.path.insert(0, str(ROOT))
     from v4.devices import controls
-    from v4.devices.outputs import Direct
-    driver, failed = Direct.load(), False
+    from v4.devices.backends.razer import load
+    driver, failed = load(), False
 
     def check(name, ok, detail):
         nonlocal failed

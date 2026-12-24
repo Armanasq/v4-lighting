@@ -652,15 +652,17 @@ int main(void) {{
 # Runs the driver directly in its own process, as LD_PRELOAD only counts from the start.
 DIRECT = """
 import sys, json; sys.path.insert(0, sys.argv[1])
-from v4.devices.outputs import Direct, NotReady
-rows = json.loads(sys.argv[2])
+from v4.devices.backends import razer
+frame = bytes(sum(json.loads(sys.argv[2]), []))
 try:
-    d = Direct()
-except NotReady as error:
+    lights = razer.find(set(), {})
+except razer.NotReady as error:
     sys.exit(str(error))
-print(json.dumps(d.identity()))
-d.draw([[tuple(r[i:i+3]) for i in range(0, 69, 3)] for r in rows], tuple(rows[0][:3]))
-d.close()
+for light in lights:
+    light.draw(frame[:light.device.rows * light.device.columns * 3])
+    light.release()
+if len(lights) < 2:
+    sys.exit("A device was left out")
 """
 
 
@@ -681,11 +683,11 @@ def driver():
     # Hand-copied from OpenRGB's razer_blackwidow_v4_layout: where the V4 has these keys.
     from_table = """import sys; sys.path.insert(0, sys.argv[1])
 from v4.core.layout import KEYS
-from v4.devices.outputs import device_rows
+from v4.devices.backends.razer import device_rows
 for label, row, column, *_ in KEYS:
-    grid = [[0] * 23 for _ in range(8)]
-    grid[row][column] = 1
-    print(label, *[(r, c) for r, line in enumerate(device_rows(grid)) for c, v in enumerate(line) if v == 1], sep="|")"""
+    frame = bytearray(8 * 23 * 3)
+    frame[(row * 23 + column) * 3] = 1
+    print(label, divmod(device_rows(bytes(frame)).index(1) // 3, 23), sep="|")"""
     table = subprocess.run([sys.executable, "-c", from_table, str(APP)], capture_output=True, text=True).stdout.splitlines()
     known = {"H": (3, 8), "Esc": (0, 2), "A": (3, 3), "`": (1, 2), "Q": (2, 3), "M6": (0, 1), "M5": (1, 1), "M1": (5, 1)}
     off = [f"{key}|{place}" for key, place in known.items() if f"{key}|{place}" not in table]
@@ -860,7 +862,7 @@ def setup():
     explained = spin(lambda: "Cancelled" in ui.fix_text["text"], 4)
     dialog(f"sleep .3; chmod 600 '{node}'")
     ui.fix_button.invoke()
-    connected = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus") and not ui.banner.winfo_ismapped(), 8)
+    connected = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus Extended Chroma") and not ui.banner.winfo_ismapped(), 8)
     check("banner", offered and explained and connected, f"offered {offered}, cancel explained {explained}, connected {connected}: {ui.status['text']}")
     ui.close()
 
@@ -884,7 +886,7 @@ while not ipc.receive("quit"):
     root_window.report_callback_exception = lambda *e: crashed.append(repr(e[1]))
     try:
         ui = gui.App(root_window)
-        replaced = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus"), 12)
+        replaced = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus Extended Chroma"), 12)
         ui.close()
     except Exception as error:
         replaced = crashed.append(repr(error))

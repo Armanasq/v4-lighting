@@ -63,7 +63,8 @@ class RazerLight(Light):
 
 
 def find(known, options):
-    nodes = {name: node for name, node in setup.light_nodes().items() if name in DEVICES and DEVICES[name].id not in known}
+    plugged = setup.light_nodes()
+    nodes = {name: plugged[name] for name, device in DEVICES.items() if name in plugged and device.id not in known}
     if not nodes:
         return []
     if not all(os.access(node, os.R_OK | os.W_OK) for node in nodes.values()):
