@@ -5,6 +5,7 @@ Item {
     readonly property var one: K.one
     readonly property bool some: one.count > 0
     readonly property bool single: one.count === 1
+    readonly property bool edged: single && !!(one.ends || {}).edge   // a strip along an edge
     component Head: Txt { size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
     Scroll {
         id: area
@@ -29,6 +30,7 @@ Item {
                 Btn { text: root.one.on ? "On" : "Off"; size: 14; sign: "power"; checked: root.one.on === true; hint: "In this arrangement"; onClicked: K.setOn(!root.one.on) }
                 Btn { visible: root.single; text: "Effects"; size: 14; hint: "Open the page of this device"; onClicked: D.open(root.one.id) }
             }
+            StripStart { visible: root.single && root.one.kind === "strip"; width: parent.width }
             Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
             Head { text: "Light" }
             Row {
@@ -44,9 +46,10 @@ Item {
                 Swatch { color: root.one.color || "white"; say: "One color for the choice"; onPicked: (c, drag) => K.setColor(c, drag) }
                 Txt { height: 30; size: 14; color: T.muted; text: "One color over it" } }
             Head { text: "Place" }
-            Field { width: parent.width; label: "To the right"; value: (root.one.texts || {}).x || ""; unit: K.unit; onEntered: t => K.setNumber("x", t) }
-            Field { width: parent.width; label: "Toward you"; value: (root.one.texts || {}).y || ""; unit: K.unit; onEntered: t => K.setNumber("y", t) }
-            Row { spacing: 6
+            Txt { visible: root.edged; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "It lies along the edge. Pull it away from there to lay it freely." }
+            Field { visible: !root.edged; width: parent.width; label: "To the right"; value: (root.one.texts || {}).x || ""; unit: K.unit; onEntered: t => K.setNumber("x", t) }
+            Field { visible: !root.edged; width: parent.width; label: "Toward you"; value: (root.one.texts || {}).y || ""; unit: K.unit; onEntered: t => K.setNumber("y", t) }
+            Row { visible: !root.edged; spacing: 6
                 Field { width: 172; label: "Turned"; value: (root.one.texts || {}).angle || ""; unit: "°"; onEntered: t => K.setNumber("angle", t) }
                 Btn { width: 34; height: 34; sign: "rotate-ccw"; hint: "Turn left by 90 degrees"; onClicked: K.turn(-90) }
                 Btn { width: 34; height: 34; sign: "rotate-cw"; hint: "Turn right by 90 degrees"; onClicked: K.turn(90) }
@@ -74,13 +77,8 @@ Item {
                     Toggle { checked: root.one.near === true; say: "Use its own effects when they come near"; onToggled: K.setNear(checked); y: 8 }
                     Txt { width: 200; height: 40; wrapMode: Text.WordWrap; maximumLineCount: 2; size: 14; text: "Its own effects when they come near, which are smoother" }
                 }
-                Flow { width: parent.width; spacing: 8
-                    Btn { height: 32; size: 14; text: "Under its edge"; hint: "Below the desk, 3 cm from its edge"; onClicked: K.along("under") }
-                    Btn { height: 32; size: 14; text: "Around the desk"; hint: "Outside its edge, from the back"; onClicked: K.along("desk") }
-                    Btn { visible: K.space.room; height: 32; size: 14; text: "Along the walls"; hint: "From the wall behind the desk"; onClicked: K.along("room") }
-                }
                 Repeater {
-                    model: root.single ? (root.one.bends || []).length : 0
+                    model: root.single && !root.edged ? (root.one.bends || []).length : 0   // on an edge they are those of the desk
                     Row {
                         id: corner
                         required property int index
@@ -91,7 +89,7 @@ Item {
                         Btn { width: 34; height: 34; flat: true; sign: "trash-2"; iconSize: 16; hint: "Remove corner " + (corner.index + 1); onClicked: K.removeCorner(corner.index) }
                     }
                 }
-                Btn { height: 32; size: 14; sign: "plus"; iconSize: 16; text: "Add a corner"; hint: "Then drag it in the picture"; onClicked: K.addCorner() }
+                Btn { visible: !root.edged; height: 32; size: 14; sign: "plus"; iconSize: 16; text: "Add a corner"; hint: "Then drag it in the picture"; onClicked: K.addCorner() }
             }
             Column {
                 visible: root.one.count > 1 && root.one.group === ""; width: parent.width; spacing: 9
