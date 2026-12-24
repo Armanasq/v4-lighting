@@ -56,6 +56,8 @@ wear (backends/hid.py with a keyboard that may store every color, its driver rep
   a day     the same while the lights go off and on every 10 minutes, for two days: at most 40 colors and hand-backs in any 24 hours
   profiles  it works, and two profiles take turns every 10 minutes for two days: the same limit, and the light says that it is reached
   untouched off again before its first color, 50 times: nothing is sent, not even to hand it back
+  no count  a file of changes that is damaged counts as a day that is used up, and is as good as new a day later. Changes from the future, as
+            the clock was wrong, count as made now, also once
 """
 import base64, bisect, http.server, io, json, logging, os, random, re, resource, shutil, socket, statistics, struct, sys, tempfile
 import threading, time
@@ -808,6 +810,16 @@ def wear():
         wait(lambda: hub.devices)
         hub.close()
     check("untouched", not stubs[ids[3]].sent, f"{len(stubs[ids[3]].sent)} sent")
+
+    from v4.core import secrets
+    day, got = worn.DAY, {}
+    for name, text in {"none": None, "cut": '{"changes": [17', "empty": "", "no list": '{"changes": 5}', "odd": '{"changes": [1, "x", null, 999990.0]}', "future": '{"changes": [2000000.0, 3000000.0]}'}.items():
+        if text is not None:
+            (secrets.folder() / "changes-t.json").write_text(text)
+        got[name] = [len(worn.changes("changes-t.json", now=at)) for at in (1e6, 1e6 + day - 1, 1e6 + day + 1)]
+        (secrets.folder() / "changes-t.json").unlink(missing_ok=True)
+    full = [worn.MOST, worn.MOST, 0]
+    check("no count", got == {"none": [0, 0, 0], "cut": full, "empty": full, "no list": full, "odd": full, "future": [2, 2, 0]}, got)
 
 
 def section(name):
