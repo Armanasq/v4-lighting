@@ -35,6 +35,8 @@ Column {
     Column {
         visible: !!root.ends.trouble; width: parent.width; spacing: 8
         Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.ends.trouble || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+        Btn { visible: !!root.ends.short; height: 32; size: 14; text: "The rest hangs off the desk"; hint: "Behind its end. The lights keep their real distance"; onClicked: K.hang(true) }
+        Btn { visible: !!root.ends.hangs; height: 32; size: 14; text: "All of it lies on the way"; hint: "The lights are spread from its start to its end"; onClicked: K.hang(false) }
         Btn { height: 32; size: 14; text: "Use " + (root.ends.laidText || ""); hint: "Take what lies between the ends as the length"; onClicked: K.takeLength() }
     }
 }

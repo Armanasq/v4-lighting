@@ -81,6 +81,11 @@ def _entry(raw, limits, found):
         if good:
             entry["bends"] = tidy_bends(bends, LENGTHS[1])
         fine = fine and good
+    if raw.get("hangs") is not None:
+        good = type(raw["hangs"]) is bool
+        if good and raw["hangs"]:
+            entry["hangs"] = True
+        fine = fine and good
     if raw.get("run") is not None:
         good = _good_run(raw["run"])
         if good:
@@ -217,12 +222,19 @@ def blink(seconds):
 
 # Strips
 
+def hanging(entry):
+    """How many mm of a strip hang off the desk behind its end."""
+    return max(0, entry["length"] - entry["laid"]) if entry.get("hangs") and "length" in entry and "laid" in entry else 0
+
+
 def strip(device, entry):
     """A strip as the user has it: the Device, its outline and its middle line, both from its top left corner.
 
     `bends` are the distances from its start where it turns a right corner, negative for a left one.
+    With "hangs" the lights keep the distance that they have on the typed length. Those behind the end hang there, so they are at the end.
     """
     length, half = entry.get("laid", entry.get("length", device.width)), device.height / 2
+    whole = length + hanging(entry)
     bends = tidy_bends(entry.get("bends", ()), length)
     starts, ways, line = [0, *map(abs, bends)], [(1, 0)], [(0, 0)]
     for bend in bends:
@@ -241,7 +253,7 @@ def strip(device, entry):
     left, top = min(x for x, _ in outline), min(y for _, y in outline)
 
     def bent(x, y):
-        along, off = x * length / device.width, y - half
+        along, off = min(x * whole / device.width, length), y - half
         part = max(i for i, start in enumerate(starts) if start <= max(along, 0))
         (a, b), (from_x, from_y) = ways[part], line[part]
         return from_x + a * (along - starts[part]) - b * off - left, from_y + b * (along - starts[part]) + a * off - top
@@ -288,7 +300,7 @@ def along(now, device, length, what):
 # and maybe "about": the length that locate.py measured, which says how many times it goes around if none was typed since.
 # The mm are what a tape along the edge of the desk or the wall shows, clockwise from that corner, negative the other way.
 # "length" is what the user typed and is only changed by typing. "laid" is there if both ends are set: the way from one to the
-# other, over which the LEDs are spread. "at" is the place that followed; if the entry has another one, somebody moved the
+# other, over which the LEDs are spread, or, with "hangs", only as many as really lie there. "at" is the place that followed; if the entry has another one, somebody moved the
 # strip by hand, so it has left the edge. A strip without "run" lies free, as "x", "y", "angle" and "bends" say.
 
 class Edge:
@@ -418,10 +430,11 @@ def ends(now, device, entry):
                       is not set lies where the length says
     "length"          as typed, or None. "laid" is the way from start to end that the LEDs are spread over
     "off"             laid - length: how many mm the ends and the typed length do not agree by. 0 if they do or nothing was typed
+    "hangs"           how many mm hang off the desk behind its end. "off" is 0 then
     "overlap"         mm that lie on top of its own beginning, because it is longer than the way around"""
     run, tips = _run(now, device, entry), _tips(device, entry)
     typed, laid = entry.get("length"), entry.get("laid", entry.get("length", device.width))
-    found = {"edge": "", "clockwise": None, "length": typed, "laid": laid, "off": round(laid - typed, 2) if typed else 0, "overlap": 0,
+    found = {"edge": "", "clockwise": None, "length": typed, "laid": laid, "off": round(laid - typed, 2) if typed and not hanging(entry) else 0, "hangs": round(hanging(entry), 2), "overlap": 0,
              "start": {"set": True}, "end": {"set": "laid" in entry}}
     if run:
         line = Edge(now, device, run["edge"])

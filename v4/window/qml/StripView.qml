@@ -23,7 +23,7 @@ Item {
             property real rows: D.rowCount
             property real first: root.thing.first
             property real count: D.lightCount
-            property real lights: root.thing.count
+            property real lights: root.thing.seen   // without what hangs off its end
             property real from: root.ends[index] / root.thing.length
             property real to: (root.ends[index + 1] || 0) / root.thing.length
             property real len: ((root.ends[index + 1] || 0) - root.ends[index]) * root.mm
