@@ -88,6 +88,46 @@
    "family": "logitech-receiver",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "046d:c33e",
+   "name": "Logitech G915 (on its cable)",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c343",
+   "name": "Logitech G915 TKL (on its cable)",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c541",
+   "name": "Logitech G915",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c545",
+   "name": "Logitech G915 TKL",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c547",
+   "name": "Logitech G915 or G915 TKL",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }

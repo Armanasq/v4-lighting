@@ -45,6 +45,11 @@ LIGHTS='
 046d c088 02 logitech-c088    Logitech G Pro Wireless (on its cable)
 046d c539 02 logitech-c539    Mouse on a Logitech Lightspeed receiver
 046d c53a 02 logitech-c53a    Logitech Powerplay
+046d c33e 02 logitech-c33e    Logitech G915 (on its cable)
+046d c343 02 logitech-c343    Logitech G915 TKL (on its cable)
+046d c541 02 logitech-c541    Logitech G915
+046d c545 02 logitech-c545    Logitech G915 TKL
+046d c547 02 logitech-c547    Logitech G915 or G915 TKL
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }
