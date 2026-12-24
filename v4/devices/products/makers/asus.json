@@ -664,6 +664,46 @@
    "family": "asus-mouse",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "0b05:1891",
+   "name": "ASUS ROG Balteus",
+   "kind": "mousepad",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1890",
+   "name": "ASUS ROG Balteus Qi",
+   "kind": "mousepad",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18d9",
+   "name": "ASUS ROG Throne",
+   "kind": "headset stand",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18c5",
+   "name": "ASUS ROG Throne QI",
+   "kind": "headset stand",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1994",
+   "name": "ASUS ROG Throne QI GUNDAM",
+   "kind": "headset stand",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }
