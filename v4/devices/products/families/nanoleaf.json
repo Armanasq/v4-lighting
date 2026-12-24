@@ -1,0 +1,20 @@
+{
+ "name": "Nanoleaf Open API",
+ "driver": "network.nanoleaf",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "zones",
+ "keeps": false,
+ "danger": "Its key crosses the network readable, as the interface has no encryption.",
+ "brands": [
+  "Nanoleaf"
+ ],
+ "sources": [
+  "https://nanoleaf.atlassian.net/wiki/spaces/nlapid/pages/2789310530",
+  "https://nanoleaf.atlassian.net/wiki/spaces/nlapid/pages/2296381472"
+ ],
+ "note": "Each panel, or each LED of a strip. The stream is not saved in the light. A picture that another app showed without saving it can't be given back; the light then shows white."
+}

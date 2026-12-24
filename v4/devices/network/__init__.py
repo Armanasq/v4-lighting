@@ -18,10 +18,12 @@ from . import banlanx, homeassistant, hue, pixels, store, wled
 
 from . import govee
 from . import lifx
+from . import nanoleaf
 
 FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels}
 FAMILIES |= {"govee": govee}
 FAMILIES |= {"lifx": lifx}
+FAMILIES |= {"nanoleaf": nanoleaf}
 _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 
