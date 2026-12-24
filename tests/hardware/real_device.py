@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check the driver on the real, connected devices. Takes about 10 seconds.
 
-    /usr/bin/python3 tests/real_device.py            both devices
-    /usr/bin/python3 tests/real_device.py pad        only the mousepad
+    /usr/bin/python3 tests/hardware/real_device.py            both devices
+    /usr/bin/python3 tests/hardware/real_device.py pad        only the mousepad
 
 Close V4 Lighting first (python3 v4lighting.py --quit). It sends only what the app itself sends:
 volatile light frames, then the built-in spectrum effect. Nothing is stored in the device.
@@ -22,9 +22,10 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from v4 import ipc, setup  # noqa: E402
-from v4.outputs import Direct, NotReady  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from v4.core import ipc  # noqa: E402
+from v4.system import setup  # noqa: E402
+from v4.devices.outputs import Direct, NotReady  # noqa: E402
 
 SIZES = {"keyboard": 8 * 23, "pad": 1}
 COLORS = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white": (255, 255, 255)}
@@ -32,7 +33,7 @@ COLORS = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white"
 
 def inputs(node):
     """Input devices of the same USB device; a reset would give them new numbers."""
-    usb = (Path("/sys/class/hidraw") / node.name / "device").resolve().parent.parent
+    usb = (Path("/sys/class/hidraw") / node.name / "device").resolve().parents[2]
     return sorted(str(p.relative_to(usb)) for p in usb.glob("*/*/input/input*"))
 
 

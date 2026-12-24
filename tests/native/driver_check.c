@@ -1,6 +1,6 @@
 /*
  * Attacks the real light driver (v4/native/v4hid.c, included below) with a scripted device.
- * Run it with tests/driver_check.sh. It never opens a file under /dev: open, close, ioctl and both
+ * Run it with tests/native/driver_check.sh. It never opens a file under /dev: open, close, ioctl and both
  * clock calls of the driver are replaced, and time is simulated.
  *
  * Pass criteria, written before the first run. Any miss ends the run with exit code 1.
@@ -306,7 +306,7 @@ static int fake_nanosleep(const struct timespec *wanted, struct timespec *left)
 #define clock_gettime(clock, t) fake_clock(clock, t)
 #define nanosleep(wanted, left) fake_nanosleep(wanted, left)
 #ifndef DRIVER
-#define DRIVER "../v4/native/v4hid.c"
+#define DRIVER "../../v4/native/v4hid.c"
 #endif
 #include DRIVER
 #undef open

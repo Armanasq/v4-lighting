@@ -8,8 +8,9 @@ import time
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox
 
-from . import ipc, layout, settings, setup
-from .color import gradient, rgb
+from ..core import ipc, layout, settings
+from ..core.color import gradient, rgb
+from ..system import setup
 
 BG, SIDE, CARD, RAISED, LINE = "#0f1217", "#151920", "#1a1f28", "#262d39", "#384152"
 TEXT, MUTED, ACCENT, WARN, DARK = "#eef2f8", "#9aa6b8", "#5ee6a8", "#ffc46b", "#0f1217"
@@ -51,10 +52,10 @@ class App:
         root.title("V4 Lighting")
         root.configure(bg=BG)
         root.resizable(False, False)
-        self.icon = tk.PhotoImage(file=str(settings.FOLDER / "v4/icon.png"))
+        self.icon = tk.PhotoImage(file=str(settings.FOLDER / "v4/assets/icon.png"))
         root.iconphoto(True, self.icon)
         root.protocol("WM_DELETE_WINDOW", self.close)
-        from .devices import Devices  # here, because it uses the colors above
+        from .pages.devices import Devices  # here, because it uses the colors above
         self.devices = Devices(self)
         self.build()
         self.show(settings.selected())
@@ -470,7 +471,7 @@ class App:
         card = self.card("This computer", span=2, row=1)
         row = self.line(card)
         if sys.platform != "win32":
-            from . import desktop
+            from ..system import desktop
             on = desktop.starts_at_login()
 
             def login():

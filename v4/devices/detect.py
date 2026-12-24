@@ -9,7 +9,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
-from . import setup
+from ..system import setup
 
 # USB id: kind, Razer's model number, lights. The devices V4 Lighting can light.
 MODELS = {
