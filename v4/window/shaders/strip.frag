@@ -22,12 +22,14 @@ float side(vec2 p, float length_) { return distance(p, vec2(0., clamp(p.y, min(l
 void main() {
     vec2 p = qt_TexCoord0 * size - around;
     float d = distance(p, vec2(clamp(p.x, 0., len), 0.));
-    // Beside a corner each pixel belongs to the nearer part, so that no light counts twice.
-    if (before != 0. && side(p, before) <= d || after != 0. && side(p - vec2(len, 0.), after) < d) discard;
+    // Beside a corner each pixel belongs to the nearer part, so that no light counts twice, and halfway to both by half.
+    float share = 1.;
+    if (before != 0.) share *= clamp(side(p, before) - d + .5, 0., 1.);
+    if (after != 0.) share *= clamp(side(p - vec2(len, 0.), after) - d + .5, 0., 1.);
     float at = mix(from, to, clamp(p.x / max(len, .001), 0., 1.)) * lights - .5;
     vec3 c = mix(one(floor(at)), one(floor(at) + 1.), fract(at));
     float on = clamp(tape + .5 - d, 0., 1.) * tapes, beside = max(d - tape, 0.) / around, fade = 1. - smoothstep(.55, 1., beside);
-    vec3 light = c * (.34 * exp(-12. * beside) + .05 * exp(-4. * beside)) * fade * (1. - tapes);
+    vec3 light = c * (.34 * exp(-12. * beside) + .05 * exp(-4. * beside)) * fade * share * (1. - tapes);
     vec3 k = mix(light, vec3(.016) + c * 1.2, on);
     k = k / (1. + max(max(k.r, max(k.g, k.b)) - .75, 0.));
     k = pow(k, vec3(1. / 2.2)) + (hash(gl_FragCoord.xy) - .5) / 200. * smoothstep(0., .03, max(k.r, max(k.g, k.b)));

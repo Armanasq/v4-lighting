@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic as C
 // The numbers and the light of what is chosen in the room. With nothing chosen, the room itself.
 Item {
     id: root
@@ -7,10 +6,9 @@ Item {
     readonly property bool some: one.count > 0
     readonly property bool single: one.count === 1
     component Head: Txt { size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
-    Flickable {
+    Scroll {
         id: area
-        anchors.fill: parent; contentHeight: (root.some ? chosen : space).height + 8; clip: true; boundsBehavior: Flickable.StopAtBounds
-        C.ScrollBar.vertical: C.ScrollBar {}
+        anchors.fill: parent; contentHeight: (root.some ? chosen : space).height + 8
         Column {
             id: chosen
             visible: root.some; width: area.width - 8; spacing: 9

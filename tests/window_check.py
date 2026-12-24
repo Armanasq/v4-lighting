@@ -42,7 +42,7 @@ room      (the desk is 1400 mm wide, the mousepad 920 x 294 mm, the keyboard 466
   keys      after a click: Right moves it by 1 mm, Shift and Down by 10 mm; no other device moves
   numbers   90 typed as its angle turns it, also in the picture; 99999 to the right ends at the wall, half its width before
             it; words are refused and change nothing
-  wave      a click on the bare desk with a ripple of 500 mm/s: how much later a key is brightest than a nearer one is the
+  wave      a click on the bare desk with a ripple of one wide crest at 500 mm/s: how much later a key is brightest than a nearer one is the
             difference of their distances / 500 within 10 %, in the bytes and in the picture alike. (Not when it first
             passes some level: a wave gets weaker on its way, so the engine alone gives 482 mm/s that way and 501 this way)
   several   Ctrl+A, then the brightness at its middle: half the color on both. Red on the mousepad alone: only it is red
@@ -53,7 +53,7 @@ room      (the desk is 1400 mm wide, the mousepad 920 x 294 mm, the keyboard 466
             this controller gives them one color
   strip     around the desk its middle line is 1410 mm at the back and 710 at each side, under the edge 1330 and 630, and the
             rest meets in front. Along walls 1 m around the desk, 3390 mm at the back and the other 960 half on each side
-  corner    a new one keeps the start of the strip in place. One of 1000 + 1000 mm dragged by 100, 50 mm: the first part is
+  corner    reached with Tab, which scrolls the page, a new one keeps the start of the strip in place. One of 1000 + 1000 mm dragged by 100, 50 mm: the first part is
             1100 mm long, 50 mm lower, and the length stays
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
@@ -438,7 +438,7 @@ def room():
 
     from v4.core import desk, looks, scene
     with w.bridge.store.edit("test") as data:
-        looks.add(data, "Test ripple", [{"pattern": "ripple", "speed": 500., "scale": 600., "decay": 10., "background": 0}])
+        looks.add(data, "Test ripple", [{"pattern": "ripple", "speed": 500., "scale": 600., "decay": 10., "background": 0, "crests": 1., "thickness": 200.}])
         looks.show(data, "Test ripple")
     w.key("Escape")
     w.spin(3)
@@ -531,17 +531,22 @@ def room():
         made, _, line = desk.strip(strip, e)
         return scene.on_desk(scene.Device("", "", "", made.width, made.height, 1, 1, (scene.Led(0, 0, (line[0],)),)), scene.Place(e["x"], e["y"], e["angle"]))[0][1][0]
     old = begins()
-    w.click("Add a corner")
+    for _ in range(30):  # it is below the edge of the page until the keyboard gets there
+        w.key("Tab")
+        if any(face.state().focused and text == "Add a corner" for text, _, _, face in w.controls()):
+            break
+    below = w.rect("Add a corner").bottom() < 900
+    w.key("Space")
+    w.spin(.3)
     moved, corners = max(abs(a - b) for a, b in zip(old, begins())), len(saved(strip.id)["bends"])
-    with w.bridge.store.edit("test") as data:
-        next(e for e in data["desk"]["arrangements"]["My desk"]["devices"] if e["id"] == strip.id).update(x=0, y=0, angle=0, length=2000, bends=[1000])
+    w.bridge._edit("test", lambda data: next(e for e in data["desk"]["arrangements"]["My desk"]["devices"] if e["id"] == strip.id).update(x=0, y=0, angle=0, length=2000, bends=[1000]))
     w.spin(.3)
     old, r, scale = begins(), body("SP548E"), body(pad).width() / 920
     x, y = r.x() + r.width() - 5 * scale, r.y() + 5 * scale
     w.drag([(x + 100 * scale * i / 10, y + 50 * scale * i / 10) for i in range(11)])
     bent, new = saved(strip.id), begins()
     near = 2 / scale
-    check("corner", moved < .05 and corners == 3 and abs(bent["bends"][0] - 1100) < near and bent["length"] == 2000 and abs(new[0] - old[0]) < .1 and abs(new[1] - old[1] - 50) < near,
+    check("corner", below and moved < .05 and corners == 3 and abs(bent["bends"][0] - 1100) < near and bent["length"] == 2000 and abs(new[0] - old[0]) < .1 and abs(new[1] - old[1] - 50) < near,
           f"a new one moved the start by {moved:.2f} mm; dragged by 100, 50: bend at {bent['bends']}, start by {new[0] - old[0]:.1f}, {new[1] - old[1]:.1f}")
     w.shot("room-corner")
     w.quiet()

@@ -218,7 +218,7 @@ Item {
             visible: (named || root.next === thing.id || !thing.on) && hand.what !== "view"
             width: inner.implicitWidth + 20; height: 28
             x: Math.max(root.stage.x + 6, Math.min(root.px(thing.x) - width / 2, root.stage.x + root.stage.width - width - 6))
-            y: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + 9, root.height - 90)); z: named ? 1 : 0
+            y: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + (turner.thing && turner.thing.id === thing.id && turner.down > .5 ? 46 : 9), root.height - 90)); z: named ? 1 : 0
             Rectangle { anchors.fill: parent; radius: 8; color: "#f0101217"; border.width: 1; border.color: tag.thing.placed ? "#40ffffff" : T.lamp }
             Row {
                 id: inner

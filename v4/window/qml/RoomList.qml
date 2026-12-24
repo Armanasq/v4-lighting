@@ -1,15 +1,13 @@
 import QtQuick
-import QtQuick.Controls.Basic as C
 // All devices with their numbers, for everyone who can't or won't use the picture, and the groups.
 Item {
     id: root
     function icon(t) { return {keyboard: "keyboard", laptop: "keyboard", mouse: "mouse", mousepad: "rectangle-horizontal", strip: "minus"}[t.kind] || "lightbulb" }
     Txt { id: title; text: "Room"; size: 25; strong: true; height: 34 }
     Txt { x: title.width + 12; y: 3; height: 34; size: 14; color: T.muted; text: R.things.length + (R.things.length === 1 ? " device" : " devices") }
-    Flickable {
+    Scroll {
         id: area
-        y: 46; width: parent.width; height: parent.height - 46; contentHeight: all.height; clip: true; boundsBehavior: Flickable.StopAtBounds
-        C.ScrollBar.vertical: C.ScrollBar {}
+        y: 46; width: parent.width; height: parent.height - 46; contentHeight: all.height
         Column {
             id: all
             width: area.width; spacing: 4
