@@ -72,6 +72,13 @@ def part(light, rgb):
     return [packet(light // 9 * 9, rgb)]
 
 
+def instead(*there):
+    return [line for line in ANSWERS if line.split()[1] != "000841"] + [says((8, 0x41), 8, 0x41, *there), says((7, 0x41), 7, 0x41)]
+
+
+CRASHED = instead(1, 0, *THERE[2:])  # after a crash: Direct, with the speed, h, s and v that were there. The colors can't be read
+OTHER = 6, 0, 10, 20, 30, 40  # another effect: somebody has chosen that since
+OTHERWISE = {"answers": instead(*OTHER), "frame": lambda rgb: frame(rgb)[:-1] + [o(7, 0x41, 1, 0, *OTHER[2:])], "closing": [o(7, 0x41, *OTHER)]}
 COLOR = (10, 20, 30)
 NEVER = [
     o(9), o(9, 0x41),                                                                         # save
