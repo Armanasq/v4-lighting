@@ -121,11 +121,16 @@ class Bridge(QObject):
                 if preview:
                     drawn = preview.draw(now - self.start)
                     self.colors[row, :len(drawn)] = drawn
+        drawn = np.clip(self.colors, 0, 1) * 255 + .5
+        drawn = drawn.astype(np.uint8)
+        if self.drawn is not None and np.array_equal(drawn, self.drawn):
+            return  # nothing moves, so nothing is drawn: a new picture costs the graphics card the whole window
+        self.drawn = drawn
         for number, id in enumerate(self.devices):
             at = self.first[id]
             own = self.colors[0, at:at + len(self.devices[id].leds)]
             self.pictures.images[f"glow{number}"] = keycaps.image((self.glows[id].picture(own) * 255 + .5).astype(np.uint8))
-        self.pictures.images["colors"] = keycaps.image((np.clip(self.colors, 0, 1) * 255 + .5).astype(np.uint8))
+        self.pictures.images["colors"] = keycaps.image(drawn)
         self.framed.emit()
 
     # Devices
@@ -146,7 +151,7 @@ class Bridge(QObject):
             self.first[id], at = at, at + len(device.leds)
             for name, picture in keycaps.pictures(device, self.family).items():
                 self.pictures.images[f"{name}{number}"] = picture
-        self.colors = np.zeros((ROWS, max(at, 1), 3), np.float32)
+        self.colors, self.drawn = np.zeros((ROWS, max(at, 1), 3), np.float32), None
         self.previews.clear()
         self.version += 1
         if self.device not in known:
