@@ -8,8 +8,9 @@ import time
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox
 
-from . import ipc, layout, settings, setup
-from .color import gradient, rgb
+from ..core import ipc, layout, settings
+from ..core.color import gradient, rgb
+from ..system import setup
 
 BG, SIDE, CARD, RAISED, LINE = "#0f1217", "#151920", "#1a1f28", "#262d39", "#384152"
 TEXT, MUTED, ACCENT, WARN, DARK = "#eef2f8", "#9aa6b8", "#5ee6a8", "#ffc46b", "#0f1217"
@@ -51,9 +52,11 @@ class App:
         root.title("V4 Lighting")
         root.configure(bg=BG)
         root.resizable(False, False)
-        self.icon = tk.PhotoImage(file=str(settings.FOLDER / "v4/icon.png"))
+        self.icon = tk.PhotoImage(file=str(settings.FOLDER / "v4/assets/icon.png"))
         root.iconphoto(True, self.icon)
         root.protocol("WM_DELETE_WINDOW", self.close)
+        from .pages.devices import Devices  # here, because it uses the colors above
+        self.devices = Devices(self)
         self.build()
         self.show(settings.selected())
         if problems:
@@ -174,6 +177,7 @@ class App:
         for style, (number, name, _) in settings.STYLES.items():
             tab(style, f"{number}   {name}", lambda s=style: self.choose(s)).pack(fill="x", pady=(0, px(4)))
         tab("settings", "Settings", lambda: self.show("settings")).pack(side="bottom", fill="x")
+        tab("devices", "Devices", lambda: self.show("devices")).pack(side="bottom", fill="x", pady=(0, px(4)))
         tab("off", "Release lights", lambda: self.choose("off")).pack(side="bottom", fill="x", pady=(0, px(4)))
 
         main = tk.Frame(self.root, bg=BG, padx=px(24), pady=px(20))
@@ -270,7 +274,7 @@ class App:
 
     def show(self, page):
         self.page = page
-        if page != "settings":
+        if page not in ("settings", "devices"):
             self.shown = page
         for key, button in self.tabs.items():
             on = key == page
@@ -283,12 +287,15 @@ class App:
             self.body.rowconfigure(row, weight=0)
         name, about = {
             "settings": ("Settings", "These apply to every style."),
+            "devices": ("Devices", "Keyboards, mice and light controllers connected to this computer."),
             "off": ("Lights released", "Synapse, OpenRazer or the keyboard itself is in control. Pick a style to take over."),
         }.get(page) or settings.STYLES[page][1:]
         self.title.config(text=name)
         self.about.config(text=about)
         if page == "settings":
             self.settings_page()
+        elif page == "devices":
+            self.devices.page()
         elif page != "off":
             p = self.data[page]
             {"aurora": self.aurora_page, "drop": self.drop_page, "music": self.music_page}.get(page, self.basic_page)(p)
@@ -464,7 +471,7 @@ class App:
         card = self.card("This computer", span=2, row=1)
         row = self.line(card)
         if sys.platform != "win32":
-            from . import desktop
+            from ..system import desktop
             on = desktop.starts_at_login()
 
             def login():
@@ -555,6 +562,7 @@ class App:
                 self.root.after(300, ipc.start_service)
             self.status.config(text="●  Starting the lights...", fg=MUTED)
             self.blank()
+        self.devices.follow(frame)
         self.root.after(33, self.tick)
 
     def blank(self):

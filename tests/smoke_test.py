@@ -21,6 +21,16 @@ driver
   rate      Aurora reaches at least 25 frames/s
   replug    unplugged and plugged in again: the lights return within 8 s
   handback  --quit ends with the spectrum effect on both, not stored
+detect
+  usb       on this computer, exactly the devices that `lsusb` lists with an input interface are found
+  names     hand-written entries: a doubled maker name, a missing name, a Bluetooth mouse, a laptop
+            touchpad (left out), two equal mice (both kept), an all-zero serial (not shown)
+  windows   a hand-written PowerShell answer gives the right names, kinds and serial numbers
+  page      both devices with the serial and firmware the simulated devices answer with; an
+            unsupported mouse is listed and not promised; nothing is cut off
+  search    a device plugged in shows up as new after pressing "Search again", and leaves when
+            unplugged; without permission the page offers "Allow access"
+  private   no serial number in status.log or profiles.json
 setup
   outcomes  password dialog: cancelled, refused, no dialog, failed, unknown system, needs replug,
             done; each gives its own message, and "done" is only said when it is true
@@ -60,7 +70,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 SRC = Path(os.environ.get("OPENRAZER_SRC", ""))
 KBD, PAD = "0003:1532:0287.0001", "0003:1532:0C02.0001"
-SECTIONS = ("driver", "setup", "devices", "recovery", "window", "sound")
+SECTIONS = ("driver", "detect", "setup", "devices", "recovery", "window", "sound")
 ICE = (0, 0x6C, 0xB3)
 results, processes = [], []
 
@@ -259,7 +269,8 @@ def window():
     display()
     sys.path.insert(0, str(APP))
     import tkinter as tk
-    from v4 import gui, ipc, settings
+    from v4.core import ipc, settings
+    from v4.ui import window as gui
     root = tk.Tk(className="V4-lighting")
     ui = gui.App(root)
     errors = []
@@ -364,7 +375,7 @@ def sound():
     os.environ["PULSE_SERVER"] = server
     wait((TMP / "pulse").exists)
     sys.path.insert(0, str(APP))
-    from v4.ipc import Live
+    from v4.core.ipc import Live
     live = Live()
     run("--select", "music")
 
@@ -378,12 +389,126 @@ def sound():
     check("tone", silent and heard, f"silence read as none={silent}, tone read as {peak() or 0:.1f} Hz")
 
 
+def detect():
+    import tkinter as tk
+    # This computer, read only and in a process of its own; the independent answer comes from lsusb.
+    buses = {}
+    bus = None
+    for l in subprocess.run(["lsusb", "-t"], capture_output=True, text=True).stdout.splitlines():
+        if "Bus " in l:
+            bus = l.split("Bus ")[1].split(".")[0].zfill(3)
+        elif "Class=Human Interface Device, Driver=usbhid" in l:
+            buses[bus, l.split("Dev ")[1].split(",")[0].zfill(3)] = 1
+    wanted = sorted(l.split("ID ")[1].split()[0] for l in subprocess.run(["lsusb"], capture_output=True, text=True).stdout.splitlines()
+                    if (l.split()[1], l.split()[3].rstrip(":")) in buses)
+    real = {k: v for k, v in os.environ.items() if k != "V4_HIDRAW"}
+    code = "import sys; sys.path.insert(0, sys.argv[1]); from v4.devices import detect; print(*sorted(d.id for d in detect.search() if d.link == 'USB'))"
+    got = subprocess.run([sys.executable, "-c", code, str(APP)], env=real, capture_output=True, text=True).stdout.split()
+    check("usb", got == wanted, f"{len(got)} found, lsusb lists {len(wanted)}")
+
+    sys.path.insert(0, str(APP))
+    lights = fake_lights()
+    from v4.core import ipc
+    from v4.devices import detect as d
+    from v4.ui import window as gui
+
+    def plug(node, bus, number, name, place, serial=""):
+        folder = TMP / "hid" / node / "device"
+        folder.mkdir(parents=True)
+        (folder / "uevent").write_text(f"DRIVER=x\nHID_ID={bus}:0000{number[:4]}:0000{number[5:]}\nHID_NAME={name}\nHID_PHYS={place}\nHID_UNIQ={serial}\n")
+    plug("hidraw20", "0003", "046D:C077", "Logitech Logitech USB Optical Mouse", "usb-a-1/input0", "0000000000")
+    plug("hidraw21", "0003", "046D:C077", "Logitech Logitech USB Optical Mouse", "usb-a-2/input0", "A1B2C3D4")
+    plug("hidraw22", "0005", "004C:0269", "Magic Mouse", "aa:bb:cc:dd:ee:ff", "11:22:33:44:55:66")
+    plug("hidraw23", "0018", "04F3:3208", "ELAN0304:00 04F3:3208", "i2c-ELAN0304:00")
+    plug("hidraw24", "0003", "1234:5678", "", "usb-a-3/input0")
+    seen = [(x.name, x.kind, x.link, x.serial) for x in d.search() if x.id not in d.MODELS]
+    known = sorted([("Logitech USB Optical Mouse", "Mouse", "USB", ""), ("Logitech USB Optical Mouse", "Mouse", "USB", "A1B2C3D4"),
+                    ("Magic Mouse", "Mouse", "Bluetooth", ""), ("Unnamed device", "Other", "USB", "")])
+    check("names", sorted(seen) == known, f"{len(seen)} devices" if sorted(seen) == known else str(seen))
+
+    answer = json.dumps([
+        {"id": r"USB\VID_1532&PID_0287\6&1A2B3C&0&6", "class": "USB", "name": "Razer BlackWidow V4"},
+        {"id": r"USB\VID_1532&PID_0287&MI_02\7&99&0&0002", "class": "HIDClass", "name": "Razer BlackWidow V4"},
+        {"id": r"HID\VID_1532&PID_0287&MI_00\8&1&0&0000", "class": "Keyboard", "name": None},
+        {"id": r"USB\VID_046D&PID_C077\A1B2C3D4", "class": "USB", "name": "USB Optical Mouse"},
+        {"id": r"HID\VID_046D&PID_C077\7&5&0&0000", "class": "Mouse", "name": None},
+        {"id": r"USB\VID_5986&PID_116F\0001", "class": "Camera", "name": "HD Camera"}])
+    seen = sorted((x.id, x.name, x.kind, x.serial) for x in d._windows(answer))
+    check("windows", seen == [("046d:c077", "USB Optical Mouse", "Mouse", "A1B2C3D4"), ("1532:0287", "Razer BlackWidow V4", "Keyboard", "")], str(seen))
+
+    for node in ("hidraw21", "hidraw22", "hidraw24"):
+        shutil.rmtree(TMP / "hid" / node)
+    for folder, name in ((lights["keyboard"], "Razer Razer BlackWidow V4"), (lights["pad"], "Razer Razer Goliathus Extended Chroma")):
+        with open(folder / "device/uevent", "a") as file:
+            file.write(f"HID_NAME={name}\n")
+    display()
+    root = tk.Tk(className="V4-lighting")
+    errors = []
+    root.report_callback_exception = lambda *e: errors.append(repr(e[1]))
+    ui = gui.App(root)
+
+    def words():
+        def walk(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from walk(child)
+        return " | ".join(w["text"] for w in walk(ui.body) if isinstance(w, (tk.Label, tk.Button)))
+
+    def spin(condition, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not condition():
+            root.update()
+            time.sleep(.01)
+        return condition()
+
+    def shot(name):
+        root.update()
+        if os.environ.get("V4_SHOTS"):
+            subprocess.run(["import", "-window", "root", f"{os.environ['V4_SHOTS']}/{name}.png"])
+        return sum(ui.body.grid_bbox(0, row)[3] for row in range(ui.body.grid_size()[1])) <= ui.body.winfo_height()
+    ui.show("devices")
+    listed = spin(lambda: all(text in words() for text in (
+        "Razer BlackWidow V4", "Serial TESTKEYBOARD01", "Model RZ03-0469", "Serial TESTPAD02", "Model RZ02-0250", "Firmware 1.4",
+        "Logitech USB Optical Mouse", "can't light it yet", "Lit by V4 Lighting", "3 found")), 8)
+    fits = shot("devices")
+    check("page", listed and fits, f"listed {listed}, fits {fits}" if listed and fits else words())
+
+    ui.devices.look = lambda: None  # only the button may look now, so that the button is what is tested
+    look = type(ui.devices).look
+    plug("hidraw30", "0003", "1038:1234", "SteelSeries SteelSeries Rival", "usb-a-9/input0")
+    spin(lambda: False, 2.5)
+    unseen = "Rival" not in words()
+    ui.devices.look = lambda: look(ui.devices)
+    ui.devices.looked = time.monotonic() + 100  # and not the timer
+    ui.devices.button.invoke()
+    new = spin(lambda: "SteelSeries Rival" in words() and "New: SteelSeries Rival" in ui.saved["text"], 4)
+    ui.devices.button.invoke()
+    nothing = spin(lambda: "Nothing new" in ui.saved["text"], 4)
+    shutil.rmtree(TMP / "hid/hidraw30")
+    ui.devices.looked = 0
+    gone = spin(lambda: "Rival" not in words(), 4)
+    for i in range(6):  # more than one page
+        plug(f"hidraw4{i}", "0003", f"1038:200{i}", f"Test Pad {i}", f"usb-b-{i}/input0")
+    ui.devices.looked = 0
+    paged = spin(lambda: "1 / 2" in words(), 4) and shot("devices-many")
+    run("--quit")
+    ipc.receive("close")
+    (lights["keyboard"] / "node").chmod(0)
+    denied = spin(lambda: "Allow access" in words() and "Needs permission" in words(), 14) and shot("devices-denied")
+    check("search", unseen and new and nothing and gone and paged and denied and not errors,
+          f"new {unseen and new}, nothing new {nothing}, unplugged {gone}, pages {paged}, permission {denied} {errors or ''}")
+    (lights["keyboard"] / "node").chmod(0o600)
+    ui.close()
+    written = (APP / "status.log").read_text() + (APP / "profiles.json").read_text()
+    check("private", "TESTKEYBOARD01" not in written and "TESTPAD02" not in written, "no serial number written to a file")
+
+
 FAKE = {"keyboard": ("hidraw7", 0x0287, 3), "pad": ("hidraw3", 0x0C02, 0)}
 
 
 def fake_lights(**changes):
     """Simulated devices for the app's own driver. Returns their folders."""
-    subprocess.run(["cc", "-Wall", "-Werror", "-shared", "-fPIC", "-o", TMP / "fake.so", HERE / "tests/fake_hidraw.c", "-ldl"], check=True)
+    subprocess.run(["cc", "-Wall", "-Werror", "-shared", "-fPIC", "-o", TMP / "fake.so", HERE / "tests/support/fake_hidraw.c", "-ldl"], check=True)
     folders = {}
     for name, (node, product, interface) in {**FAKE, **changes}.items():
         folder = folders[name] = TMP / "hid" / node
@@ -437,10 +562,14 @@ static void out(struct razer_report r, unsigned char id) {{
     r.transaction_id.id = id; r.crc = razer_calculate_crc(&r); fwrite(&r, 1, sizeof r, stdout); }}
 int main(void) {{
     out(razer_chroma_standard_get_firmware_version(), 0xFF);
+    out(razer_chroma_standard_get_firmware_version(), 0xFF);
+    out(razer_chroma_standard_get_serial(), 0xFF);
     for (int i = 0; i < 8; i++) out(razer_chroma_extended_matrix_set_custom_frame(i, 0, 22, rgb + i * 69), 0x1F);
     out(razer_chroma_extended_matrix_effect_custom_frame(), 0x1F);
     out(razer_chroma_extended_matrix_effect_spectrum(NOSTORE, BACKLIGHT_LED), 0x1F);
     out(razer_chroma_standard_get_firmware_version(), 0x3F);
+    out(razer_chroma_standard_get_firmware_version(), 0x3F);
+    out(razer_chroma_standard_get_serial(), 0xFF);
     out(razer_chroma_extended_matrix_set_custom_frame(0, 0, 0, rgb), 0x3F);
     out(razer_chroma_extended_matrix_effect_custom_frame(), 0x3F);
     out(razer_chroma_extended_matrix_effect_spectrum(NOSTORE, ZERO_LED), 0x3F);
@@ -453,12 +582,13 @@ int main(void) {{
 # Runs the driver directly in its own process, as LD_PRELOAD only counts from the start.
 DIRECT = """
 import sys, json; sys.path.insert(0, sys.argv[1])
-from v4.outputs import Direct, NotReady
+from v4.devices.outputs import Direct, NotReady
 rows = json.loads(sys.argv[2])
 try:
     d = Direct()
 except NotReady as error:
     sys.exit(str(error))
+print(json.dumps(d.identity()))
 d.draw([[tuple(r[i:i+3]) for i in range(0, 69, 3)] for r in rows], tuple(rows[0][:3]))
 d.close()
 """
@@ -501,8 +631,8 @@ def driver():
         found = {r[10]: r[13:82] for r in reports(keyboard) if r[6:8] == b"\x0f\3"}
         return len(found) == 8 and set(found.values()) == {bytes(ICE) * 23}
     shown = wait(picture, 5)
-    first = [r[6:8] for r in reports(keyboard)][:10]
-    order = first == [b"\0\x81"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
+    first = [r[6:8] for r in reports(keyboard)][:12]
+    order = first == [b"\0\x81", b"\0\x81", b"\0\x82"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
     on_pad = any(r[6:8] == b"\x0f\3" and r[13:16] == bytes(ICE) for r in reports(lights["pad"]))
     check("lights", shown and order and on_pad, f"keyboard {shown}, order {order}, pad {on_pad}")
     before = len(reports(keyboard))
@@ -534,7 +664,7 @@ def driver():
     ends = [reports(folder)[-1] for folder in lights.values()]
     check("handback", all(r[6:8] == b"\x0f\2" and r[8] == 0 and r[10] == 3 for r in ends), "spectrum, not stored")
     everything = [r for folder in lights.values() for r in reports(folder)]
-    legal = [r for r in everything if r[6:8] == b"\0\x81" or (r[6:8] == b"\x0f\3" and r[8] == 0 and r[10] < 8)
+    legal = [r for r in everything if r[6:8] in (b"\0\x81", b"\0\x82") or (r[6:8] == b"\x0f\3" and r[8] == 0 and r[10] < 8)
              or (r[6:8] == b"\x0f\2" and r[8] == 0 and r[10] in (3, 8))]
     check("guard", len(everything) > 500 and len(legal) == len(everything), f"{len(legal)} of {len(everything)} reports are on the list")
 
@@ -552,7 +682,7 @@ def setup():
     node.chmod(0)
     sys.path.insert(0, str(APP))
     import io
-    from v4 import setup as s
+    from v4.system import setup as s
     tools, path = TMP / "tools", os.environ["PATH"]
     sys.stdin = io.StringIO()
 
@@ -589,7 +719,7 @@ def setup():
     def root(*jobs):
         log.write_text("")
         inside = (f"mount --bind {box}/rules /etc/udev/rules.d && mount --bind {box}/udevadm /usr/bin/udevadm && "
-                  f"mount --bind {box}/apt-get /usr/bin/apt-get && exec sh '{APP}/v4/setup-root.sh' \"$@\"")
+                  f"mount --bind {box}/apt-get /usr/bin/apt-get && exec sh '{APP}/v4/system/setup-root.sh' \"$@\"")
         result = subprocess.run(["unshare", "-rm", "sh", "-c", inside, "sh", *jobs], capture_output=True, text=True)
         return result.returncode, log.read_text(), result.stderr
     (box / "rules").mkdir()
@@ -628,7 +758,7 @@ def setup():
     node.chmod(0)
     display()
     import tkinter as tk
-    from v4 import gui
+    from v4.ui import window as gui
     dialog("exit 126")
     root_window = tk.Tk(className="V4-lighting")
     ui = gui.App(root_window)
@@ -652,11 +782,11 @@ def setup():
 
     # An older service: holds the lock, publishes frames of another version, and quits when asked.
     run("--quit")
-    from v4 import ipc
+    from v4.core import ipc
     wait(lambda: (lock := ipc.single_instance("Controller")) and (lock.close() or True), 4)
     old = spawn(sys.executable, "-c", f"""
 import sys, time; sys.path.insert(0, {str(APP)!r})
-from v4 import ipc
+from v4.core import ipc
 lock, live = ipc.single_instance("Controller"), ipc.Live()
 while not ipc.receive("quit"):
     for data in (b'{{"style": "ice"}}', b"[1, 2", b"7", bytes(range(1, 200))):

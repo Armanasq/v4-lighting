@@ -15,8 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT_SCRIPT = HERE / "setup-root.sh"
+PACKAGE = Path(__file__).resolve().parents[1]
+ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 LIGHTS = {("1532", "0287", "3"): "keyboard", ("1532", "0C02", "0"): "pad"}  # vendor, product, interface
@@ -55,7 +55,7 @@ def light_nodes():
 @functools.lru_cache(maxsize=1)
 def _driver_path():
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
-    digest = hashlib.sha256((HERE / "native/v4hid.c").read_bytes()).hexdigest()[:12]
+    digest = hashlib.sha256((PACKAGE / "native/v4hid.c").read_bytes()).hexdigest()[:12]
     return cache / f"v4hid-{platform.machine()}-{digest}.so"
 
 
@@ -71,7 +71,7 @@ def build_driver():
     temp = path.with_suffix(f".{os.getpid()}.tmp")
     result = subprocess.run([compiler, "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-D_FORTIFY_SOURCE=2",
                              "-fstack-protector-strong", "-fvisibility=default", "-shared", "-fPIC",
-                             "-o", str(temp), str(HERE / "native/v4hid.c")], capture_output=True, text=True)
+                             "-o", str(temp), str(PACKAGE / "native/v4hid.c")], capture_output=True, text=True)
     if result.returncode:
         temp.unlink(missing_ok=True)
         raise SetupError("The light driver could not be built: " + _last_line(result.stderr))
@@ -141,7 +141,7 @@ def run(jobs):
 
 def notify(message):
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "--app-name=V4 Lighting", f"--icon={HERE / 'icon.png'}", "V4 Lighting", message],
+        subprocess.run(["notify-send", "--app-name=V4 Lighting", f"--icon={PACKAGE / 'assets/icon.png'}", "V4 Lighting", message],
                        check=False, capture_output=True)
 
 

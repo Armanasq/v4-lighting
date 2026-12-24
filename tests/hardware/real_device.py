@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Check the driver on the real, connected devices. Takes about 10 seconds.
 
-    /usr/bin/python3 tests/real_device.py            both devices
-    /usr/bin/python3 tests/real_device.py pad        only the mousepad
+    /usr/bin/python3 tests/hardware/real_device.py            both devices
+    /usr/bin/python3 tests/hardware/real_device.py pad        only the mousepad
 
 Close V4 Lighting first (python3 v4lighting.py --quit). It sends only what the app itself sends:
 volatile light frames, then the built-in spectrum effect. Nothing is stored in the device.
 
 Pass criteria, written before the first run:
  version   the device answers the read-only version query with a version other than 0.0
+ serial    it answers the read-only serial number query with letters and digits; compare the number
+           on the app's Devices page with the label under the device
  accepted  the device answers "successful" (2) to a red, a green, a blue and a white frame, and
            to the spectrum effect. The status comes from the device's firmware, not from the app
  speed     a full frame takes less than 33 ms, so 30 frames/s fit
@@ -20,9 +22,10 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from v4 import ipc, setup  # noqa: E402
-from v4.outputs import Direct, NotReady  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from v4.core import ipc  # noqa: E402
+from v4.system import setup  # noqa: E402
+from v4.devices.outputs import Direct, NotReady  # noqa: E402
 
 SIZES = {"keyboard": 8 * 23, "pad": 1}
 COLORS = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white": (255, 255, 255)}
@@ -30,7 +33,7 @@ COLORS = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white"
 
 def inputs(node):
     """Input devices of the same USB device; a reset would give them new numbers."""
-    usb = (Path("/sys/class/hidraw") / node.name / "device").resolve().parent.parent
+    usb = (Path("/sys/class/hidraw") / node.name / "device").resolve().parents[2]
     return sorted(str(p.relative_to(usb)) for p in usb.glob("*/*/input/input*"))
 
 
@@ -58,6 +61,9 @@ def main():
             continue
         version = driver.v4_version(device)
         check("version", version > 0, f"firmware {version >> 8}.{version & 255}")
+        serial = ctypes.create_string_buffer(23)
+        error = driver.v4_serial(device, serial)
+        check("serial", error == 0, f"{len(serial.value)} letters and digits, not shown here" if not error else f"error {-error}")
         answers, times = {}, []
         for color, rgb in COLORS.items():
             data = bytes(rgb) * SIZES[name]

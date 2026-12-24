@@ -1,0 +1,44 @@
+"""The interface that every light implements, whatever it is and however it is connected.
+
+A backend is a module in backends/ (USB, or another program on this computer) or network/ (lights on
+the local network) with one function:
+
+    def find(known, options) -> list[Light]
+
+It returns the lights it can drive that are not in `known`, a set of device ids, already opened. It is
+called again every few seconds, so it must be quick and must not repeat work for known lights.
+`options` holds what the user has set for this backend, such as an approved address. It raises
+NotReady if the user has to do something first, and returns [] if there is simply nothing there.
+
+hub.py runs each Light on a thread of its own and always hands it the newest frame. So a Light may
+block, may be slow, and need not know about any other.
+"""
+from abc import ABC, abstractmethod
+
+from ..core.scene import Device
+
+
+class NotReady(Exception):
+    """The lights can't be reached. The message is shown; `fix` names a setup job that solves it."""
+    def __init__(self, message, fix=None):
+        super().__init__(message)
+        self.fix = fix
+
+
+class Light(ABC):
+    """One device that is lit. Raise OSError from any method when it is gone; the hub then drops it."""
+    device: Device
+    fps = 30     # the most frames per second it should get
+    lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
+
+    @abstractmethod
+    def draw(self, frame: bytes):
+        """Show device.rows * device.columns * 3 bytes of RGB, row by row."""
+
+    @abstractmethod
+    def release(self):
+        """Give the device back to its own lighting and close it. Never stores anything in the device."""
+
+    def facts(self):
+        """{"firmware", "serial"} as far as known. Serial numbers are private: never log them."""
+        return {}
