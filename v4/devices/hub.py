@@ -1,0 +1,254 @@
+"""All lights together: finds them, draws on each from a thread of its own, and starts over with one that fails.
+
+    hub = Hub(options)             # {backend: what the user has set for it}
+    hub.draw({id: bytes, ...})     # the newest frame of each device; returns at once
+    hub.close()                    # hands every device back
+
+A device that is missing from a frame is left alone until it is in one again. Every backend looks for its devices on
+its own thread too, so one that hangs holds up nothing. When several backends see one device, the first in the list
+gets it. ponytail: a device plugged in later goes to whichever backend sees it first.
+"""
+import importlib
+import logging
+import re
+import sys
+import threading
+import time
+from collections import defaultdict, deque
+
+from .base import NotReady
+
+BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
+            ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer")
+            ) + ("backends.openrgb", "network")
+LOOK = 3        # seconds between looking for devices
+FIRST = 5       # seconds that a backend waits for the ones before it, the first time
+REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
+HANG = 1        # seconds after which a light that is still busy counts as not responding
+QUICK = .02     # lights that need less than this finish their frames together
+CLOSE = 2       # seconds that all lights together get to be handed back
+_finding = defaultdict(threading.Lock)  # backends keep a connection, so never look twice at once, not even for two hubs
+
+
+def _load():
+    """The backends that exist, best first."""
+    found = {}
+    for name in BACKENDS:
+        try:
+            found[name.rpartition(".")[2]] = importlib.import_module("." + name, __package__).find
+        except (ImportError, AttributeError) as error:
+            logging.info("No support for %s: %s", name, error)
+    return found
+
+
+def _same(first, second):
+    """Whether two backends name the same device, when at least one of them can't tell its USB id."""
+    def words(device):
+        return re.findall(r"[a-z0-9]+", re.sub(r"\brazer\b", "", device.name.lower()))
+    return words(first) == words(second) and not all(re.match(r"[0-9a-f]{4}:[0-9a-f]{4}", d.id) for d in (first, second))
+
+
+class Worker(threading.Thread):
+    """Draws on one light. It alone uses the light from now on."""
+    def __init__(self, hub, light, by):
+        super().__init__(name=light.device.id, daemon=True)
+        self.hub, self.light, self.by, self.id, self.facts = hub, light, by, light.device.id, light.facts()
+        self.jobs, self.busy, self.took, self.drawn, self.end = deque(), 0., 0., 0, 0.
+
+    def run(self):
+        try:
+            self._work(self.light, self.hub)
+        except Exception as error:
+            self.hub.lost(self, error)
+        release(self.light)
+
+    def _work(self, light, hub):
+        seen, start = 0, 0.
+        while True:
+            with hub.changed:
+                while not (hub.closing or self.jobs or hub.count != seen and self.id in hub.frames):
+                    hub.changed.wait()
+                if hub.closing:
+                    return
+                jobs, self.jobs = self.jobs, deque()
+            for job in jobs:
+                self.busy = time.monotonic()
+                job(light)
+                self.busy = 0.
+            # Wait until this light may have a frame, and so that it finishes together with the slower ones.
+            wait = max(start + .8 / light.fps - time.monotonic(), hub.slowest() - self.took if self.took < QUICK else 0)
+            if wait > 0:
+                time.sleep(wait)
+            with hub.changed:
+                seen, frame = hub.count, hub.frames.get(self.id)
+            if frame is None or hub.closing:
+                continue
+            self.busy = start = time.monotonic()
+            light.draw(frame)
+            self.end, self.busy = time.monotonic(), 0.
+            self.took += ((self.end - start) - self.took) * (.2 if self.drawn else 1)
+            self.drawn += 1
+
+    def state(self):
+        if self.busy and time.monotonic() - self.busy > HANG:
+            return "Not responding"
+        return getattr(self.light, "state", None) or "Lit"
+
+
+def release(light):
+    try:
+        light.release()
+    except Exception as error:
+        logging.info("%s was not handed back: %r", light.device.name, error)
+
+
+class Hub:
+    def __init__(self, options=None, backends=None):
+        self.options, self.finds = options or {}, backends or _load()  # {name: find}, best first
+        self.changed = threading.Condition()
+        self.frames, self.count, self.closing = {}, 0, False
+        self.workers, self.problems = {}, {}
+        self.failed = {}  # {id: (backend, times, when it may be tried again)}
+        self.twins = {}   # {id: the id under which another backend already lights it}
+        self.looked = {name: threading.Event() for name in self.finds}
+        self.wake = {name: threading.Event() for name in self.finds}
+        for name in self.finds:
+            threading.Thread(target=self._look, args=(name,), name=f"find {name}", daemon=True).start()
+
+    # What the service uses
+
+    @property
+    def devices(self):
+        with self.changed:
+            return [worker.light.device for worker in self.workers.values()]
+
+    @property
+    def fps(self):
+        with self.changed:
+            return max((worker.light.fps for worker in self.workers.values()), default=30)
+
+    def lead(self, id):
+        worker = self.workers.get(id)
+        return worker.light.lead if worker else 0.
+
+    def draw(self, frames):
+        with self.changed:
+            for id, frame in frames.items():
+                worker = self.workers.get(id)
+                if worker and len(frame) != worker.light.device.rows * worker.light.device.columns * 3:
+                    raise ValueError(f"A frame of {len(frame)} bytes does not fit {worker.light.device.name}")
+            self.frames, self.count = frames, self.count + 1
+            self.changed.notify_all()
+
+    def ask(self, id, job):
+        """Run job(light) on the light's own thread, between two frames. False if there is no such light."""
+        with self.changed:
+            worker = self.workers.get(id)
+            if worker:
+                worker.jobs.append(job)
+                self.changed.notify_all()
+            return bool(worker)
+
+    def lights(self):
+        """How each light is doing, as plain data."""
+        with self.changed:
+            workers = list(self.workers.values())
+        return {w.id: {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
+                       "fps": w.light.fps, "approximate": getattr(w.light, "approximate", False)} for w in workers}
+
+    def facts(self):
+        """What the devices say about themselves. Private: serial numbers are shown but never logged."""
+        with self.changed:
+            return {worker.id: worker.facts for worker in self.workers.values()}
+
+    def status(self):
+        """(whether something is lit, one line for the user, the setup job that solves the problem or None)"""
+        with self.changed:
+            names = [worker.light.device.name for worker in self.workers.values()]
+            problems = [self.problems[name] for name in self.finds if name in self.problems]
+        problem = next((p for p in problems if p.fix), None) or (problems[0] if problems and not names else None)
+        if problem:
+            return bool(names), str(problem), problem.fix
+        if names:
+            return True, " + ".join(names[:2]) + (f" + {len(names) - 2} more" if len(names) > 2 else ""), None
+        looking = not all(event.is_set() for event in self.looked.values())
+        return False, "Connecting..." if looking else "No lights that V4 Lighting can use are connected", None
+
+    def close(self):
+        with self.changed:
+            self.closing = True
+            self.changed.notify_all()
+            workers = list(self.workers.values())
+        for event in self.wake.values():
+            event.set()
+        end = time.monotonic() + CLOSE
+        for worker in workers:
+            worker.join(max(0, end - time.monotonic()))
+            if worker.is_alive():
+                logging.warning("%s did not let go in time", worker.light.device.name)
+
+    # What the threads use
+
+    def slowest(self):
+        with self.changed:
+            return max((worker.took for worker in self.workers.values() if worker.took < QUICK), default=0.)
+
+    def lost(self, worker, error):
+        with self.changed:
+            self.workers.pop(worker.id, None)
+            times = 1 if worker.drawn >= 100 or worker.id not in self.failed else self.failed[worker.id][1] + 1
+            rest = 0 if times == 1 else min(REST[0] * 2 ** (times - 2), REST[1])
+            self.failed[worker.id] = worker.by, times, time.monotonic() + rest
+        logging.warning("Lost %s: %r", worker.light.device.name, error)
+        self.wake[worker.by].set()
+
+    def _known(self, by):
+        """The devices that this backend should not open: lit already, or resting after a failure. For other backends
+        the rest is longer, so that a device that comes back goes to the one that had it."""
+        now = time.monotonic()
+        with self.changed:
+            resting = {id for id, (name, _, until) in self.failed.items() if now < until + (0 if name == by else 3 * LOOK)}
+            return set(self.workers) | resting | {id for id, other in self.twins.items() if other in self.workers}
+
+    def _look(self, by):
+        first = time.monotonic() + FIRST
+        for name in self.finds:
+            if name == by:
+                break
+            self.looked[name].wait(max(0, first - time.monotonic()))
+        while not self.closing:
+            self.wake[by].clear()
+            lights, problem = [], None
+            try:
+                with _finding[by]:
+                    lights = self.finds[by](self._known(by), self.options.get(by) or {})
+            except NotReady as error:
+                problem = error
+            except Exception as error:
+                logging.debug("%s", by, exc_info=True)
+                problem = NotReady(f"The lights did not respond ({type(error).__name__})")
+            if problem and str(problem) != str(self.problems.get(by)):
+                logging.warning("%s: %s", by, problem)
+            for light in lights:
+                self._add(light, by)
+            with self.changed:
+                self.problems.pop(by, None)
+                if problem:
+                    self.problems[by] = problem
+            self.looked[by].set()
+            self.wake[by].wait(LOOK)
+
+    def _add(self, light, by):
+        device, worker = light.device, Worker(self, light, by)
+        with self.changed:
+            twin = next((w.id for w in self.workers.values() if w.by != by and _same(w.light.device, device)), None)
+            if twin:
+                self.twins[device.id] = twin
+            wanted = not (self.closing or twin or device.id in self.workers)
+            if wanted:
+                order = list(self.finds)
+                self.workers = dict(sorted([*self.workers.items(), (device.id, worker)], key=lambda item: order.index(item[1].by)))
+                logging.info("Connected to %s through %s, %dx%d", device.name, by, device.rows, device.columns)
+                worker.start()
+        if not wanted:
+            release(light)

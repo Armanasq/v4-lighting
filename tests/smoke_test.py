@@ -921,7 +921,7 @@ def section(name):
     sys.exit(not results or not all(results))
 
 
-def main():
+def main(script=__file__, title="Smoke test"):
     if not (SRC / "pylib/openrazer/_fake_driver").is_dir():
         sys.exit("Set OPENRAZER_SRC to an OpenRazer source checkout that supports the BlackWidow V4.")
     # A bus that can't start services: otherwise it could launch the installed daemon on the real keyboard.
@@ -929,7 +929,7 @@ def main():
     bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
                    '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>'
                    '</policy></busconfig>')
-    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, __file__, name], text=True,
+    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, script, name], text=True,
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for name in SECTIONS]
     failed, limit = [], time.monotonic() + 60
     for name, process in running:
@@ -941,7 +941,7 @@ def main():
         if process.returncode:
             failed.append(name)
     shutil.rmtree(bus.parent)
-    print("Smoke test:", "FAIL in " + ", ".join(failed) if failed else "PASS")
+    print(f"{title}:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 
 
