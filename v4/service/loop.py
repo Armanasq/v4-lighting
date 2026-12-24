@@ -12,6 +12,8 @@ from ..core.color import rgb
 from ..devices.outputs import NotReady, connect
 from ..engine import inputs, keytest
 from ..engine.effects import Engine
+from ..engine.native import EngineError
+from ..engine.player import Player
 from ..system import focus, setup
 
 RETRY = 3  # seconds between attempts to reach the lights
@@ -39,9 +41,17 @@ class Hotkeys:
                 settings.select(self.actions[self.message.wParam - 100][2])
 
 
+def effects():
+    try:
+        return Player()
+    except EngineError as error:
+        logging.warning("Effects can't cross from device to device: %s", error)
+        return Engine()
+
+
 class Service:
     def __init__(self):
-        self.live, self.engine, self.hotkeys = ipc.Live(), Engine(), Hotkeys()
+        self.live, self.engine, self.hotkeys = ipc.Live(), effects(), Hotkeys()
         self.presses = ipc.Presses()
         self.test = ipc.Live("test")  # what the key tester page wants to see
         self.identified = "", -math.inf  # a device id and when it was asked to blink
@@ -137,14 +147,7 @@ class Service:
     def arrange(self):
         """Where the devices that are switched on stand on the desk: {id: (device, place)}."""
         self.places = desk.places(self.data["desk"], [scene.BLACKWIDOW_V4, scene.GOLIATHUS])
-
-    def key_at(self, point):
-        """The key at a point of the desk, or None."""
-        if scene.BLACKWIDOW_V4.id not in self.places:
-            return None
-        away, key = min((math.dist(point, points[0]), (led.row, led.column))
-                        for led, points in scene.on_desk(*self.places[scene.BLACKWIDOW_V4.id]) if led.row < 6)
-        return key if away < scene.KEY else None
+        self.engine.arrange(self.data)
 
     def connect(self, now):
         if self.output or now < self.retry:
@@ -209,8 +212,10 @@ class Service:
         style, data = self.look
         self.engine.select(style, now)
         keys, points = self.presses.take()
-        for place in [*keys, *filter(None, map(self.key_at, points))]:
+        for place in keys:
             self.engine.press(place)
+        for point in points:
+            self.engine.touch(point)
         frame = {"style": style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         if self.target:
             frame["rule"] = [self.front, self.target]
@@ -227,15 +232,18 @@ class Service:
         else:
             grid, pad = self.engine.frame(data, now, self.output.lead if self.output else 0)
         level = 1 if testing else 0 if self.asleep else self.data["app"]["brightness"] / 100
-        if level != 1:
-            grid = [[tuple(round(v * level) for v in color) for color in row] for row in grid]
-            pad = tuple(round(v * level) for v in pad)
+        levels = [level * (1 if testing else self.data["devices"].get(device, settings.DEVICE)["brightness"] / 100)
+                  for device in (scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id)]
+        if levels[0] != 1:
+            grid = [[tuple(round(v * levels[0]) for v in color) for color in row] for row in grid]
+        if levels[1] != 1:
+            pad = tuple(round(v * levels[1]) for v in pad)
         if not testing:
             grid, pad = self.only(grid, pad, now)
         self.draw(grid, pad)
         source = self.engine.source
         frame.update(ready=bool(self.output), status=self.status, pad=pad, info=source.info if source else "",
-                     keys=[[r << 16 | g << 8 | b for r, g, b in row[:22]] for row in grid[:6]])
+                     keys=[[r << 16 | g << 8 | b for r, g, b in row[:22]] for row in grid[:7]])
         if style == "music" and not testing:
             frame.update(bands=[round(float(v), 3) for v in source.bands], peak=source.peak)
         frame["fix"] = self.fix or getattr(source, "fix", None)

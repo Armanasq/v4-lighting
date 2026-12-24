@@ -9,7 +9,7 @@ import tkinter as tk
 from dataclasses import replace
 from types import SimpleNamespace
 
-from ...core import desk, layout, scene
+from ...core import desk, layout, scene, settings
 from ..window import ACCENT, BG, CARD, DARK, FONT, LINE, MUTED, RAISED, SIDE, TEXT, UNLIT, WARN
 
 INCH = 25.4
@@ -261,6 +261,7 @@ class Desk:
                                highlightthickness=px(1), highlightbackground=CARD, highlightcolor=TEXT, font=(FONT, 10))
         self.list.pack(fill="both", expand=True)
         self.titles = {}
+        self.build_way(low)
 
         def row(*keys):
             line = tk.Frame(low, bg=CARD)
@@ -275,17 +276,73 @@ class Desk:
         self.place_row, self.strip_row = row("x", "y", "angle"), row("length", "bends")
         app.button(self.strip_row, "Run it around the desk", self.wrap, size=9, padx=0, pady=px(5)).grid(
             row=2, columnspan=3, sticky="ew", pady=(px(6), 0))
-        self.place_row.pack(fill="x", pady=(px(8), 0))
+        self.place_row.pack(fill="x", pady=(px(5), 0))
         grid = tk.Frame(low, bg=CARD)
         grid.pack(fill="x", pady=(px(2), 0))
-        grid.columnconfigure((0, 1), weight=1, uniform="button")
+        grid.columnconfigure((0, 1, 2), weight=1, uniform="button")
         self.device_buttons = {}
         for i, (key, text, command) in enumerate((
                 ("left", "Turn left", lambda: self.turn(-90)), ("right", "Turn right", lambda: self.turn(90)),
-                ("front", "To front", lambda: self.restack(True)), ("back", "To back", lambda: self.restack(False)),
-                ("identify", "Identify", self.blink), ("on", "Lights: on", self.toggle_on))):
+                ("identify", "Identify", self.blink), ("front", "To front", lambda: self.restack(True)),
+                ("back", "To back", lambda: self.restack(False)), ("on", "Lights: on", self.toggle_on))):
             button = self.device_buttons[key] = app.button(grid, text, command, size=9, padx=0, pady=px(5))
-            button.grid(row=i // 2, column=i % 2, sticky="ew", pady=(px(6), 0), padx=(0, 0 if i % 2 else px(6)))
+            button.grid(row=i // 3, column=i % 3, sticky="ew", pady=(px(6), 0), padx=(0, 0 if i % 3 == 2 else px(6)))
+
+    def build_way(self, parent):
+        """How the selected device takes part in effects, and its own brightness."""
+        app, px = self.app, self.app.px
+        line = app.line(parent, 5)
+        line.columnconfigure((0, 1, 2), weight=1, uniform="way")
+        self.ways, self.way_line = {}, line
+        for i, (way, text) in enumerate((("flow", "In order"), ("mirror", "Together"), ("own", "Own"))):
+            self.ways[way] = app.button(line, text, lambda w=way: self.behave(mode=w), size=9, padx=0, pady=px(5))
+            self.ways[way].grid(row=0, column=i, sticky="ew", padx=(0, 0 if i == 2 else px(6)))
+        self.style_names = {name: style for style, (_, name, _) in settings.STYLES.items()}
+        self.own_style = tk.StringVar()
+        self.style_box = app.picker(parent, self.own_style, list(self.style_names), 20)
+        self.style_box.bind("<<ComboboxSelected>>", lambda _: self.behave(style=self.style_names[self.own_style.get()]))
+        self.way_text = app.label(parent, "", 8, MUTED)
+        self.way_text.pack(anchor="w", pady=(px(4), 0))
+        head = app.line(parent, 5)
+        app.label(head, "Brightness", 9, MUTED).pack(side="left")
+        self.own_percent = app.label(head, "", 9, ACCENT, True)
+        self.own_percent.pack(side="right")
+        self.own_brightness = tk.Scale(head, from_=0, to=100, showvalue=False, orient="horizontal", bg=ACCENT, troughcolor=RAISED,
+                                       activebackground=TEXT, sliderrelief="flat", relief="flat", sliderlength=px(16),
+                                       width=px(11), bd=0, highlightthickness=px(1), highlightbackground=CARD, highlightcolor=TEXT,
+                                       command=lambda v: self.behave(brightness=int(float(v))))
+        self.own_brightness.pack(side="left", fill="x", expand=True, padx=px(8))
+
+    def behave(self, **updates):
+        e = self.entry
+        if not e:
+            return
+        ways = self.app.data["devices"]
+        new = {**settings.DEVICE, **ways.get(e["id"], {}), **updates}
+        if new != ways.get(e["id"], settings.DEVICE):
+            ways[e["id"]] = new
+            self.app.save()
+        self.show_way()
+
+    def show_way(self):
+        e, app = self.entry, self.app
+        way = app.data["devices"].get(e["id"], settings.DEVICE) if e else settings.DEVICE
+        main = bool(e) and e["id"] == scene.BLACKWIDOW_V4.id
+        for name, button in self.ways.items():
+            on = bool(e) and name == way["mode"]
+            button.config(bg=ACCENT if on else RAISED, fg=DARK if on else TEXT, highlightbackground=ACCENT if on else RAISED,
+                          activebackground=ACCENT if on else LINE, activeforeground=DARK if on else TEXT,
+                          state="normal" if e and not (main and name == "mirror") else "disabled")
+        self.way_text.config(text={"flow": "Effects reach it when they get to its place.", "own": "",
+                                   "mirror": "Shows the keyboard's color at the same moment."}[way["mode"]])
+        shown, hidden = (self.style_box, self.way_text) if way["mode"] == "own" else (self.way_text, self.style_box)
+        self.own_style.set(settings.STYLES[way["style"]][1])
+        if not shown.winfo_manager():
+            hidden.pack_forget()
+            shown.pack(anchor="w", fill="x" if shown is self.style_box else "none", pady=(app.px(4), 0), after=self.way_line)
+        self.own_brightness.config(state="normal" if e else "disabled")
+        self.own_brightness.set(way["brightness"])
+        self.own_percent.config(text=f"{way['brightness']}%")
 
     def entry_box(self, parent, **options):
         px = self.app.px
@@ -858,6 +915,7 @@ class Desk:
             box.config(state="disabled" if value is None else "normal")
 
     def show_buttons(self):
+        self.show_way()
         e, buttons = self.entry, self.device_buttons
 
         def light(button, on):

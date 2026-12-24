@@ -1,4 +1,5 @@
-"""Effects: settings and time in, one frame of (r, g, b) values out. No devices or files here."""
+"""The effects without the native engine, for computers where that can't be built. No waves between devices here:
+player.py does that. Settings and time in, one frame of (r, g, b) values out."""
 import collections
 import math
 import random
@@ -28,6 +29,12 @@ class Engine:
         self.style, self.last, self.phase, self.pad_phase = style, now, 0., 0.
         self.drops.clear()
         self.source = Keys() if style == "drop" else Sound() if style == "music" else None
+
+    def arrange(self, data):
+        """Nothing here knows where devices stand; see player.py."""
+
+    def touch(self, point):
+        """Nor where on the desk a press was."""
 
     def press(self, place):
         """A key clicked on screen counts as pressed, for the styles that react to keys."""
