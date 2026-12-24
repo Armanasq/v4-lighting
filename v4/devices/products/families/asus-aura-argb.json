@@ -9,12 +9,16 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
- "chain": 120,
- "danger": "",
- "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "danger": "Whether it stores anything by itself is not known. OpenRGB says only that it can't save on it.",
+ "license": "facts only: OpenRGB (Martin Hartl, Adam Honse, rytypete) is GPL-2.0-or-later",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraAddressableController.cpp",
-  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp"
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/RGBController_AsusAuraUSB.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/352",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/1086",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/248",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5273"
  ],
- "note": "Each header is one light until \"chains\" says how many hang on it."
+ "note": "Owners disagree: with OpenRGB it works on 1872 in issue 352 and on 18a3 in 5273, but nothing lights up on 1872 in 248 and 1086. A header gets colors only if \"outputs\" says how many lights hang on it."
 }
