@@ -39,7 +39,7 @@ def text(value, limit=60, default=""):
     """A name from the network, safe to show: printable, one line, limited."""
     if not isinstance(value, str):
         return default
-    return "".join(c for c in value[:4 * limit] if c.isprintable())[:limit].strip() or default
+    return " ".join("".join(c if c.isprintable() else " " for c in value[:4 * limit]).split())[:limit].strip() or default
 
 
 def number(value, low, high, default=None):

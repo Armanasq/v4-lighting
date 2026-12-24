@@ -110,7 +110,8 @@ def main(parts):
         sys.exit("Could not build the pretended lights:\n" + build.stderr[-2000:])
     start = time.monotonic()
     try:
-        docker("network", "create", "--internal", "--subnet", SUBNET + "0/24", "--label", LABEL, NET)
+        # Not a bridge: where the host filters bridged packets, the containers would not reach each other.
+        docker("network", "create", "--driver", "macvlan", "--internal", "--subnet", SUBNET + "0/24", "--label", LABEL, NET)
 
         def light(name):
             docker("run", "-d", "--label", LABEL, "--name", f"v4net-light-{name}", "--network", NET, "--ip", AT[name],
@@ -144,7 +145,8 @@ def host(request):
 def events(name, path="/events"):
     """What happened at a pretended light."""
     import urllib.request
-    for _ in range(100):
+    end = time.monotonic() + 15
+    while time.monotonic() < end:
         try:
             with urllib.request.urlopen(f"http://{AT[name]}:8099{path}", timeout=3) as answer:
                 return json.load(answer)
@@ -253,7 +255,7 @@ def in_local():
 
     device = light.place(entry)
     data = {**desk.DEFAULT, "arrangements": {"My desk": {"width": 1400, "depth": 700, "devices": [
-        {"id": device.id, "x": 0, "y": 0, "angle": 0, "length": 3000, "bends": [1000]}]}}}
+        {"id": device.id, "x": 0, "y": 0, "angle": 0, "on": True, "length": 3000, "bends": [1000]}]}}}
     laid, _ = desk.places(data, [device])[device.id]
     check("a strip can be made longer and bent on the desk", device.kind == "strip" and len(laid.leds) == 60
           and 990 < laid.width < 1010 and 1990 < laid.height < 2010, f"{laid.width:.0f} x {laid.height:.0f} mm")
@@ -344,8 +346,8 @@ def in_wled():
     late = [line for line in events("strip") if line[0] >= start]
     check("a still picture stays with few packets", 0 < len(late) <= 9 and all(line[1] == "show" for line in late), f"{len(late)} in 3 s")
     renamed = helper(do="rename", id=ids["strip"], name="Behind the\ndesk")
-    check("rename", "Behind thedesk" in [light["name"] for light in renamed["lights"]])
-    wait(lambda: ids["strip"] in runner.lights and runner.lights[ids["strip"]].device.name == "Behind thedesk", 3)
+    check("rename", "Behind the desk" in [light["name"] for light in renamed["lights"]])
+    wait(lambda: ids["strip"] in runner.lights and runner.lights[ids["strip"]].device.name == "Behind the desk", 3)
     check("the service follows a new name", wait(lambda: getattr(runner.lights.get(ids["strip"]), "online", False), 3))
     time.sleep(.3)
     end = time.monotonic()
@@ -393,11 +395,14 @@ def in_strobe():
             if picture != last and at >= start:
                 steps.append(at)
             last = picture
-        return max((sum(at <= other < at + 1 for other in steps) / 2 for at in steps), default=0)
+        return steps
     fast, slow = flashes(3), flashes(15)
+    fast = max((sum(at <= other < at + 1 for other in fast) / 2 for at in fast), default=0)
+    apart = [b - a for a, b in zip(slow, slow[1:])]  # not counted per second: a fifth change can fall into the same second
     runner.close()
     check("a strobe is slowed to 3 flashes per second", 0 < fast <= 3, fast)
-    check("2 flashes per second pass", slow == 2, slow)
+    check("2 flashes per second pass", len(apart) >= 10 and all(.2 < gap < .3 for gap in apart),
+          f"{len(slow)} changes, {1000 * min(apart, default=0):.0f} to {1000 * max(apart, default=0):.0f} ms apart")
 
 
 def in_vanish():
@@ -428,6 +433,7 @@ class Recorder:
     def __init__(self):
         import socket
         self.sock, self.stop, self.seen = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(3)), False, set()
+        self.answers = 0
         self.sock.settimeout(.1)
         self.thread = threading.Thread(target=self.listen)
         self.thread.start()
@@ -442,6 +448,9 @@ class Recorder:
             if direction != 4 or data[:6] == bytes(6):  # only what goes out, and not to ourselves
                 continue
             kind = data[12:14]
+            if kind == b"\x08\x06" and (data[20:22] == b"\0\2" or data[28:32] == data[38:42]):
+                self.answers += 1  # the system tells its own address, to one who asked or to all after it started
+                continue
             self.seen.add(socket.inet_ntoa(data[30:34]) if kind == b"\x08\x00" else
                           "ARP " + socket.inet_ntoa(data[38:42]) if kind == b"\x08\x06" else "other " + kind.hex())
 
@@ -459,12 +468,12 @@ def in_quiet():
     runner = Runner()
     time.sleep(2)
     seen = recorder.take()
-    check("nothing is sent before a light is added", not seen, seen)
+    check("nothing is sent before a light is added", not seen, seen or f"{recorder.answers} ARP notes by the system about its own address")
     found = helper(do="search")["found"]
     seen = recorder.take()
-    # 224.0.0.22 is where the system announces that it listens to a group; ARP answers go to the light that asks.
+    # 224.0.0.22 is where the system announces that it listens to a group.
     check("a search asks only the group", found and "224.0.0.251" in seen
-          and all(s in ("224.0.0.251", "224.0.0.22") or s.startswith("ARP") for s in seen), seen)
+          and seen <= {"224.0.0.251", "224.0.0.22"}, seen)
     number = helper(do="add", family="wled", address=AT["quiet"])["added"]
     runner.pictures[number] = noise
     time.sleep(2)

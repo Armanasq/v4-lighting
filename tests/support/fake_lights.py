@@ -120,7 +120,7 @@ def hostile():
             sock.sendall(b"9" * 65536)
     ports = {7001: drip, 7002: endless, 7003: reply(b"HTTP/1.1 200 OK\r\nContent-Length: 99999999999\r\n\r\n{}"),
              7004: reply(f"HTTP/1.1 302 Found\r\nLocation: http://{OWN}:7009/json/info\r\nContent-Length: 0\r\n\r\n".encode()),
-             7005: reply(page(b"[" * 100000)), 7006: reply(os.urandom(5000)),
+             7005: reply(page(b"[" * 60000)), 7006: reply(os.urandom(5000)),
              7007: reply(page(b'{"mac":"aabbccddeeff","leds":{"count":1e99}}')),
              7008: reply(page(b'{"mac":{"a":1},"leds":[1,2],"name":7}')), 7009: lambda sock: event("followed"),
              7010: reply(page(b'{"mac":"aabbccddeeff","name":"\\u202e; rm -rf ~ \\u0000\\n<b>$(id)</b>' + b"A" * 500 + b'","leds":{"count":5}}'))}

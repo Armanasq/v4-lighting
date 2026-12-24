@@ -18,6 +18,7 @@ PATIENCE = 2, 30    # seconds between attempts to reach a light, first and longe
 LOOK = 15           # seconds between checks that a light is still there
 TEST = 4            # seconds a test takes
 FLASHES = 3         # per second at most, see Flashes
+SECOND = 1.1        # of the flash limit: the network can bring frames closer together than they were sent
 _LINEAR = bytes(round(255 * (v / 255 / 12.92 if v <= 10 else ((v / 255 + .055) / 1.055) ** 2.4)) for v in range(256))
 
 
@@ -42,7 +43,7 @@ class Flashes:
             if extreme is None or change * direction > 0:
                 turns.append((signal, value, direction))
             elif abs(change) >= step and (step != .1 or min(value, extreme) < .8):
-                if len(times) == times.maxlen and now - times[0] < 1:
+                if len(times) == times.maxlen and now - times[0] < SECOND:
                     return False
                 turns.append((signal, value, 1 if change > 0 else -1))
         for signal, value, direction in turns:
@@ -64,6 +65,9 @@ def place(entry):
         width, height = (max(v) + margin for v in zip(*points))
         leds = tuple(Led(0, i, (point,)) for i, point in enumerate(points))
         return Device(entry["id"], entry["name"], "other", width, height, 1, count, leds)
+    if "zone" in entry:  # one color for a whole strip, the average along it
+        points = tuple(((i + .5) * length / entry["zone"], 5.) for i in range(entry["zone"]))
+        return Device(entry["id"], entry["name"], "strip", length, 10., 1, 1, (Led(0, 0, points),))
     columns = count // rows
     pitch = length / columns
     height = pitch * rows if rows > 1 else length if count == 1 else 10.
@@ -80,6 +84,7 @@ def request(number):
 class NetworkLight(base.Light):
     fps = 30        # how often the hub offers a frame; `rate` decides how many are sent
     rate = 10.      # the most frames per second the family allows
+    calm = 0        # changes smaller than this in every channel are not sent
     keep = None     # seconds after which an unchanged frame is sent again, for real-time modes that run out
     repeat = 0      # times an unchanged frame is sent again at once, for protocols that may lose it
     settle = LOOK   # seconds from connecting to the first check
@@ -90,7 +95,7 @@ class NetworkLight(base.Light):
         self.state, self.gone, self.online = "Connecting", False, False
         self.failed, self.missed, self.retry, self.looked, self.lead = 0, 0, 0., 0., self.delay
         self.flashes, self.sent, self.sent_at, self.again = Flashes(), None, 0., 0
-        self.tested, self.request = None, request(entry["id"])
+        self.tested, self.request, self.own = None, request(entry["id"]), None
 
     # What a family provides
 
@@ -99,6 +104,9 @@ class NetworkLight(base.Light):
 
     def show(self, frame):
         """Send one frame."""
+
+    def play(self, own):
+        """Start one of the light's own effects, see entry["own"]. Our frames stay away until the user takes it back."""
 
     def check(self):
         """Raise OSError if the light is not there any more."""
@@ -124,7 +132,14 @@ class NetworkLight(base.Light):
         try:
             if now - self.looked >= LOOK:
                 self.look(now)
-            if frame == self.sent:
+            own = self.entry.get("own") if self.tested is None else None
+            if own != self.own:
+                if own:
+                    self.play(own)
+                self.own, self.sent = own, None
+            if own:
+                return
+            if frame == self.sent or self.calm and self.sent and any(frame) and max(abs(a - b) for a, b in zip(frame, self.sent)) < self.calm:
                 if self.again and now - self.sent_at >= .1:
                     self.again -= 1
                 elif not self.keep or now - self.sent_at < self.keep:
@@ -172,7 +187,7 @@ class NetworkLight(base.Light):
         return True
 
     def lost(self, error):
-        self.online, self.sent = False, None
+        self.online, self.sent, self.own = False, None, None
         self.failed += 1
         wait = PATIENCE[1] if isinstance(error, net.Refused) else min(PATIENCE[1], PATIENCE[0] * 2 ** min(self.failed - 1, 9))
         self.retry = time.monotonic() + wait
@@ -188,7 +203,7 @@ class NetworkLight(base.Light):
             if self.online:
                 self.restore(before)
                 self.forget()
-        except net.TROUBLE:
+        except (*net.TROUBLE, KeyError, TypeError):  # the last two: a damaged file
             pass  # it is off; the next run gives it back, see remember()
         finally:
             self.online = False

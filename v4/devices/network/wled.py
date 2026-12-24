@@ -13,6 +13,7 @@ from .light import NetworkLight
 NAME, SERVICE, PORT = "WLED", "_wled._tcp.local", 80
 HINT = "WLED lights need no pairing. The address is shown in the WLED app."
 SOURCE = "WLED on the light"
+SIZE = "assumed, for 60 LEDs per metre, until you set it on the desk"
 SECONDS = 2        # after the last packet WLED returns to normal
 ONE_PACKET = 489   # LEDs in one DNRGB packet; more go over DDP, which shows all parts at once
 DDP_PORT, DDP_DATA = 4048, 1440  # bytes in a packet: 480 LEDs, as the specification advises

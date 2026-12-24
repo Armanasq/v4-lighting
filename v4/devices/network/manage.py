@@ -6,8 +6,9 @@ OSError if the light can't be reached. They take up to a few seconds, so never c
 __main__.py offers them as a process. The service notices each change by itself.
 
 A light: id, family, kind ("strip" can be laid out in core/desk.py, "other" can't), name, address, count, rows,
-length (millimetres) and facts, [[name, value, source], ...]: only what the light told, or how it was assumed.
+length (millimetres), own (the effect of its own that it runs, see play()) and facts, [[name, value, source], ...]: only what the light told, or how it was assumed.
 """
+import threading
 import time
 
 from ...core import ipc
@@ -16,10 +17,11 @@ from . import FAMILIES, discovery, light, make, net, store
 
 def _shown(entry):
     module, strip = FAMILIES[entry["family"]], light.place(entry).kind == "strip"
-    facts = [[name, value, module.SOURCE] for name, value in entry.get("facts", ())]
+    facts = [[name, value, *(source or [module.SOURCE])] for name, value, *source in entry.get("facts", ())]
     if strip:
-        facts.append(["Length", f"{entry['length'] / 1000:.2f} m", "assumed, for 60 LEDs per metre, until you set it on the desk"])
-    return {**{key: entry[key] for key in ("id", "family", "name", "address", "count", "length")},
+        facts.append(["Length", f"{entry['length'] / 1000:.2f} m", module.SIZE])
+    return {**{key: entry[key] for key in ("id", "family", "name", "count", "length")},
+            "address": "Bluetooth" if hasattr(module, "nearby") else entry["address"], "own": entry.get("own"),
             "rows": entry.get("rows", 1), "kind": "strip" if strip else "other", "facts": facts}
 
 
@@ -33,29 +35,48 @@ def _entry(number):
 def lights():
     return {"lights": [_shown(entry) for entry in store.lights() if entry["family"] in FAMILIES],
             "network": ", ".join(str(network) for *_, network in discovery.networks()),
-            "families": {family: {"name": module.NAME, "hint": module.HINT} for family, module in FAMILIES.items()}}
+            "families": {family: {"name": module.NAME, "hint": module.HINT, "effects": list(getattr(module, "EFFECTS", ()))}
+                         for family, module in FAMILIES.items()}}
 
 
 def search():
-    """Ask the local network once, for three seconds. "found": family, kind, name, address, port and added."""
-    result = []
-    for item in discovery.search(FAMILIES):
+    """Ask the local network and listen on Bluetooth, for three seconds. "found": family, kind, name, address, port and
+    added; "problem" if a part of it was not possible."""
+    result, found, problem, threads = [], [], [], []
+
+    def look(family, nearby):
+        try:
+            found.extend({"port": 0, **item, "family": family} for item in nearby(3))
+        except OSError as error:
+            problem.append(str(error))
+    for family, module in FAMILIES.items():
+        if hasattr(module, "nearby"):
+            threads.append(threading.Thread(target=look, args=(family, module.nearby), daemon=True))
+            threads[-1].start()
+    found += discovery.search(FAMILIES)
+    for thread in threads:
+        thread.join(10)
+    for item in found:
         family, address, port = item["family"], item["address"], item["port"]
         number = item["serial"] and store.ident(family, item["serial"])
         known = next((entry for entry in store.lights() if entry["id"] == number), None)
-        if known and (known["address"], known["port"]) != (address, port):  # its router gave it a new one
+        if known and port and (known["address"], known["port"]) != (address, port):  # its router gave it a new one
             store.put({**known, "address": address, "port": port})
         result.append({"family": family, "kind": FAMILIES[family].NAME, "name": item["name"] or FAMILIES[family].NAME,
                        "address": address, "port": port, "added": bool(known)})
-    return {**lights(), "found": sorted(result, key=lambda item: (item["name"].lower(), item["address"]))}
+    return {**lights(), "problem": "; ".join(problem), "found": sorted(result, key=lambda item: (item["name"].lower(), item["address"]))}
 
 
 def add(family, address, port=None):
-    """Talk to a light for the first time: one from search(), or any address of the local network."""
+    """Talk to a light for the first time: one from search(), or any address of the local network. The address of a
+    Bluetooth light is private, so search() gives a name for it that works here."""
     if family not in FAMILIES:
         raise ValueError("This kind of light is not supported")
     module = FAMILIES[family]
-    entry, = module.lights(net.local(address), int(net.number(port or module.PORT, 1, 65535)))
+    if hasattr(module, "nearby"):
+        entry, = module.lights(address)
+    else:
+        entry, = module.lights(net.local(address), int(net.number(port or module.PORT, 1, 65535)))
     old = next((e for e in store.lights() if e["id"] == entry["id"]), None)
     if old:  # added again, for example after a change of its LEDs: the user's name stays
         entry["name"] = old["name"]
@@ -66,6 +87,19 @@ def add(family, address, port=None):
 def rename(id, name):
     entry = _entry(id)
     entry["name"] = net.text(name, default=entry["name"])
+    store.put(entry)
+    return lights()
+
+
+def play(id, effect=None, speed=5, brightness=255):
+    """Let the light run an effect of its own, by its number in "effects" of its family from 1, or None for ours again."""
+    entry = _entry(id)
+    if effect is None:
+        entry.pop("own", None)
+    elif not 0 < net.number(effect, 0, 1000) <= len(getattr(FAMILIES[entry["family"]], "EFFECTS", ())):
+        raise ValueError("The light does not have this effect")
+    else:
+        entry["own"] = {"effect": effect, "speed": int(net.number(speed, 1, 10)), "brightness": int(net.number(brightness, 0, 255))}
     store.put(entry)
     return lights()
 

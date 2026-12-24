@@ -6,7 +6,7 @@ import hashlib
 import os
 
 from ...core import secrets
-from . import net
+from . import bluetooth, net
 
 LIGHTS, KEYS = "network.json", "network-keys.json"
 MOST = 4096  # LEDs of one light
@@ -32,10 +32,19 @@ def _list(check):
     return every
 
 
+def _address(value):
+    return value if isinstance(value, str) and bluetooth.ADDRESS.fullmatch(value) else net.local(value)
+
+
+def _own(value):
+    """An effect of the light itself that the user wants instead of ours."""
+    return {key: _number(low, 255)(value[key]) for key, low in (("effect", 1), ("speed", 1), ("brightness", 0))}
+
+
 def _facts(value):
     if not isinstance(value, list) or len(value) > 20:
         raise ValueError
-    return [[_text(40)(name), _text(100)(told)] for name, told in value]
+    return [[_text(40)(name), _text(100)(told), *map(_text(100), source[:1])] for name, told, *source in value]
 
 
 def _flag(value):
@@ -50,13 +59,14 @@ def _point(value):
 
 
 FIELDS = {
-    "id": _text(40), "family": _text(20), "address": net.local, "port": _number(1, 65535), "name": _text(60),
+    "id": _text(40), "family": _text(20), "address": _address, "port": _number(0, 65535), "name": _text(60),
     "count": _number(1, MOST), "length": _number(10, 100000),  # LEDs, and the width of them all in millimetres
 }
 EXTRA = {
     "rows": _number(1, MOST), "points": _list(_point),   # a matrix, or the place of every LED
     "parts": _list(_number(0, 1 << 32)),                 # what the light itself calls them
-    "facts": _facts,                                     # [[name, value], ...] as the light itself told them
+    "zone": _number(2, 1000), "own": _own,               # points of a strip that is lit as one; see light.py
+    "facts": _facts,                                     # [[name, value], ...] as the light itself told them, or with another source
     "door": _text(100), "ref": _text(100), "mode": _text(20), "tls": _flag,
     "universe": _number(0, 63999), "serial": _text(60), "firmware": _text(40), "sync": _number(1, 65535),
 }

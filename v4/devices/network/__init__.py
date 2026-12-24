@@ -1,4 +1,4 @@
-"""Lights on the local network. One module per family; see base.py. Nothing here talks to the internet.
+"""Smart lights, on the local network and over Bluetooth. One module per family; see base.py. Nothing here talks to the internet.
 
     net.py          sockets and web requests that trust nothing
     light.py        what all families share: coming and going, rate and flash limits, test, geometry
@@ -6,15 +6,16 @@
     discovery.py    finding lights when the user presses Search
     manage.py       plain functions for the window: find, add, rename, test and remove a light
     __main__.py     the same functions as a process of its own, with JSON in and out
+    bluetooth.py    the same for Bluetooth
     wled.py, ...    one per family: NAME, HINT, PORT, SOURCE, how to find it, lights() and Light
 
 The service calls find(). It opens no connection: every light connects on its own thread when it gets a frame.
 """
 import logging
 
-from . import store, wled
+from . import banlanx, store, wled
 
-FAMILIES = {"wled": wled}
+FAMILIES = {"banlanx": banlanx, "wled": wled}
 _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 
@@ -30,7 +31,10 @@ def find(known, options):
         _seen[:] = stamp, store.lights()
     entries = {entry["id"]: entry for entry in _seen[1] if entry["family"] in FAMILIES}
     for number, light in list(_running.items()):
-        if entries.get(number) != light.entry:
+        entry = entries.get(number)
+        if entry and {**entry, "own": None} == {**light.entry, "own": None}:
+            light.entry = entry  # the light itself notices a new effect
+        else:
             light.gone = True  # its next draw() ends it, and the hub asks again
             del _running[number]
     found = []
