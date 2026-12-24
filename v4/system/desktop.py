@@ -74,8 +74,11 @@ def _paths():
 
 
 def install():
-    """Add the menu entry, login start and shortcuts. Stops before any change if a shortcut is taken."""
-    own, existing = list(_shortcuts()), _paths()
+    """Add the menu entry, login start and shortcuts. Stops before any change if a shortcut is taken. Returns what to tell the user."""
+    try:
+        own, existing, missing = list(_shortcuts()), _paths(), ""
+    except InstallError:  # another desktop. The menu and the login work the same there
+        own, existing, missing = [], [], "The shortcuts need GNOME. Here, set them in the keyboard settings of your system, with the commands in README.md.\n"
     for path in set(existing) - {entry[0] for entry in own}:
         schema = f"{MEDIA_KEYS}.custom-keybinding:{path}"
         taken = _binding(ast.literal_eval(_gsettings("get", schema, "binding")))
@@ -88,10 +91,15 @@ def install():
         for key, value in (("name", f"V4 Lighting: {name}"), ("binding", keys),
                            ("command", shlex.join(command("--select", style)))):
             _gsettings("set", schema, key, repr(value))
-    _gsettings("set", MEDIA_KEYS, "custom-keybindings",
-               repr(existing + [entry[0] for entry in own if entry[0] not in existing]))
-    _entry(MENU)
-    start_at_login(True)
+    if own:
+        _gsettings("set", MEDIA_KEYS, "custom-keybindings",
+                   repr(existing + [entry[0] for entry in own if entry[0] not in existing]))
+    try:
+        _entry(MENU)
+        start_at_login(True)
+    except OSError as error:
+        raise InstallError(f"{error.filename} can't be written: {error.strerror}") from None
+    return missing
 
 
 def uninstall():

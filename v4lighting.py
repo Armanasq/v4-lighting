@@ -47,7 +47,7 @@ def main():
             if not worked:
                 print(message, file=sys.stderr)
         try:
-            desktop.install() if args.install else desktop.uninstall()
+            print(desktop.install() if args.install else desktop.uninstall() or "", end="")
         except desktop.InstallError as error:
             sys.exit(str(error))
         print("Installed. Open V4 Lighting from the app menu." if args.install else "Removed.")
