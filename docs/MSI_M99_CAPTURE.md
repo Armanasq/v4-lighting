@@ -97,7 +97,9 @@ look like, how fast the speeds are, and whether every change is stored.
 
 Whether `a31c` stores every change is open, so the driver assumes that it does. It never streams: the mouse gets the main color
 of the look, or an effect of its own that comes near, 3 seconds after the last change of a setting. The limit of 6 writes a
-minute, 20 an hour and 50 a day is our choice. How many the memory bears is not published.
+minute and 50 a day is our choice. How many the memory bears is not published: Holtek's data sheets of the HT66FB5x0 and
+HT68FB5x0 give only how long it keeps its data. There was a limit of 20 an hour too. It saved the memory nothing, as the day has its
+own, and left the owner with a mouse that did not change.
 
 **Access on Linux.** hidraw can never reach interface 2, so usbfs is the only way. Two ways to allow it:
 

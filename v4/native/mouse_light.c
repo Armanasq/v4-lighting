@@ -4,7 +4,7 @@
  *     mouse-light set RRGGBB EEPPPP      take this color and this effect with its two values
  *
  * It finds the mouse by itself, takes nothing else from its caller, and writes only what the mouse does not have already.
- * Every write may go to memory that wears out, so there is a hard limit: at most 6 in any minute, 20 in any hour and 50 in
+ * Every write may go to memory that wears out, so there is a hard limit: at most 6 in any minute and 50 in
  * any day, counted in a file that only root can change. A write is counted before it is sent. If it can't be counted, it
  * isn't sent. The file also keeps the lighting that the mouse had before this program, to give back even after a crash.
  *
@@ -25,7 +25,7 @@
 #ifndef LEDGER
 #define LEDGER "/var/lib/v4-lighting/mouse"
 #endif
-enum { PER_MINUTE = 6, PER_HOUR = 20, PER_DAY = 50, MINUTE = 60, HOUR = 3600, DAY = 86400 };
+enum { PER_MINUTE = 6, PER_DAY = 50, MINUTE = 60, DAY = 86400 };
 
 static struct ledger {
     char magic[8];
@@ -38,23 +38,21 @@ static const char MAGIC[8] = "V4mouse1";
 
 static int left_at(int64_t now)
 {
-    int minute = 0, hour = 0, day = 0;
+    int minute = 0, day = 0;
     for (int i = 0; i < PER_DAY; i++) {
         minute += ledger.writes[i] > now - MINUTE;
-        hour += ledger.writes[i] > now - HOUR;
         day += ledger.writes[i] > now - DAY;
     }
-    const int left = PER_HOUR - hour < PER_DAY - day ? PER_HOUR - hour : PER_DAY - day;
-    return PER_MINUTE - minute < left ? PER_MINUTE - minute : left;
+    return PER_MINUTE - minute < PER_DAY - day ? PER_MINUTE - minute : PER_DAY - day;
 }
 
 /* Seconds until `needed` writes are possible. */
 static int64_t wait_for(int needed, int64_t now)
 {
-    static const int SPANS[] = {MINUTE, HOUR, DAY};
+    static const int SPANS[] = {MINUTE, DAY};
     int64_t best = left_at(now) >= needed ? 0 : DAY;
-    for (int i = 0; i < 3 * PER_DAY; i++) { /* only when a write leaves its minute, hour or day can it get better */
-        int64_t then = ledger.writes[i / 3] + SPANS[i % 3] - now;
+    for (int i = 0; i < 2 * PER_DAY; i++) { /* only when a write leaves its minute or day can it get better */
+        int64_t then = ledger.writes[i / 2] + SPANS[i % 2] - now;
         if (then > 0 && then < best && left_at(now + then) >= needed)
             best = then;
     }
