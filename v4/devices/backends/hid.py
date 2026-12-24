@@ -11,6 +11,7 @@ A product that nobody has tried on a real device yet ("proof": "written") stays 
 C driver checks the device again by itself, and every byte that it sends.
 """
 import ctypes
+import errno
 import os
 import time
 
@@ -108,7 +109,8 @@ def find(known, options):
                 lights.append(HidLight(id, product, node, release, (options.get("chains") or {}).get(id)))
             except OSError as error:
                 _later[node] = time.monotonic() + RETRY
-                problem = NotReady(f"The {product['name']} did not answer ({error.strerror})")
+                problem = NotReady(f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it"
+                                   if error.errno == errno.EOPNOTSUPP else f"The {product['name']} did not answer ({error.strerror})")
     if problem and not lights:
         raise problem
     return lights
