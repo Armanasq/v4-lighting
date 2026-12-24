@@ -207,15 +207,16 @@ def snapped(data, x, y, on="desk"):
 def chosen(data, nodes, on="desk"):
     """[region, ...] around these nodes of mesh(), given as (x, y, z): on the desk a polygon around exactly those of each part that hangs
     together, in the room one box around all of them, which may take in others."""
-    every, _ = mesh(data, {}, on)
+    every, apart = mesh(data, {}, on)
     axes = [sorted({node[i] for node in every}) for i in range(3)]
     steps = [axis[1] - axis[0] if len(axis) > 1 else 0. for axis in axes]
     left = {tuple(round((v - axis[0]) / step) if step else 0 for v, axis, step in zip(node, axes, steps)) for node in nodes}
     if not left:
         return []
+    steps = [step or apart for step in steps]  # around the only node of a side it is as wide as the net
     if on == "room":
         (x, a), (y, b), (z, c) = ((axis[0] + (min(v) + max(v)) / 2 * step, (max(v) - min(v) + 1) * step) for v, axis, step in zip(zip(*left), axes, steps))
-        return [valid({"on": on, "shape": "box", "x": x, "y": y, "z": z - c / 2, "width": a, "depth": b, "height": c})]
+        return [valid({"on": on, "shape": "box", "x": x, "y": y, "z": z - c / 2, "width": min(a, SIZES[1]), "depth": min(b, SIZES[1]), "height": c})]
     found = []
     while left:
         part, fresh = set(), {left.pop()}
@@ -264,7 +265,10 @@ def followed(data):
 
     def nearest(value, whole, on):
         """On an axis of mesh(), which goes on beside it: a strip along the desk may hang off."""
-        step = whole / (round(whole / fine[on]) or 1)
+        count = round(whole / fine[on])
+        if not count:
+            return -whole / 2  # the only one
+        step = whole / count
         return math.floor((value + whole / 2) / step + .5) * step - whole / 2
 
     def put(point):
