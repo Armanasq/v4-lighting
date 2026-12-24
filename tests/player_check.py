@@ -12,7 +12,9 @@ places on the desk, never from the engine:
             time on the clock: a wave starts from the middle of all devices, which moves too. The first version of this
             check overlooked that and failed; the times of all three lights showed it.)
   drop      Water Drop at H: the ring reaches L and Num 5 and then the mousepad, each after distance / speed, within
-            15 % (the crest is broad), and not a moment before half of that time
+            15 % (the crest is broad), and not a moment before half of that time. The mousepad's nearest edge is its back one, 180 - 147 =
+            33 against H's 151.9: 118.9 mm, 0.43 s at 273.8 mm/s. (Until 24 Dec 2026 it was the middle of its open side, 358 mm and 1.31 s: a
+            light of one color showed a wave at one place. The user asked for real distances, so now it shows it where it is touched first)
   crossing  two drops at A and Num 5, in the app's own colors: midway both crests arrive together and the light is at least
             1.5 times as bright as either makes it alone; at another light and moment, where one alone gives at least a third
             of its peak there, both together give less than .6 of that: a crest meets a trough. After crossing each goes on:
@@ -28,8 +30,9 @@ places on the desk, never from the engine:
   lasting   a light that must not be streamed is told the rainbow with waves over it too, but none of two that move by themselves
   room      a ring from H, 1000 mm/s, reaches a light on the wall behind the desk, a floor lamp to the left of it and the strip below
             the edge after the straight distance / speed, worked out here from the furniture, within 5 % or two frames (first when
-            10 % of the largest change shows). The strip has one color, and shows the ring at its place nearest to its middle, as
-            engine.h says. With a room but nothing in the air, the frames are the bytes of no room
+            10 % of the largest change shows). The strip has one color, and shows the ring from its place nearest to H on, as
+            engine.h says: (-445, 405, -45) from (-204, 202, 0) is 318 mm. (Until 24 Dec 2026: at its place nearest to its own middle, 0.63 s,
+            replaced for the same reason as in "drop".) With a room but nothing in the air, the frames are the bytes of no room
   strip     87 chips of their own along the edge of a 1200 x 900 desk, from 300 mm right of its back left corner, clockwise. Chips 0, 18,
             50 and 70 are at (-275, -455), (605, -435), (-105, 455) and (-605, -45), see tests/places_check.py, so a ring of 1000 mm/s
             from (100, 50) comes after 629, 700, 454 and 711 ms. Circles of color that spread by 500 mm in 5 s start from the
@@ -37,8 +40,22 @@ places on the desk, never from the engine:
             pass the others 4.90, 7.88 and 3.28 s later, within .2 s and whole circles of 5 s. (The first version had them start
             from (100, 50) as shares of the desk, but engine.h lays pictures out over the lights on it.) Below the desk from 200 mm behind its front right corner, in a room, chips 0 and
             86 are at (565, 275) and (325, 415), 45 mm below the top: 519 and 431 ms. Within 20 ms, less than half a chip
-  one       the same strip with one color and without a room: the ring comes when it reaches the place of the strip nearest to its
-            middle, which lies on the edge and not on the desk, within 20 ms
+  one       the same strip with one color and without a room: the ring comes when it reaches the first place of the strip, the
+            front at y 455 seen from y 50: 405 ms, within 20 ms. (Until 24 Dec 2026: its place nearest to its middle, 520 ms, replaced for the
+            same reason as in "drop")
+  touched   a light of one color shows a ring from a press, water or a beat as soon as it reaches any of its places, and as long as it is at one.
+            By hand, 1000 mm/s from (100, -250) to a mousepad of 920 x 294 at (0, 140) on a 1200 x 600 desk, with a keyboard on it: its back
+            edge is at y -7, so 243 ms, and its farthest corner (-460, 287) 776 ms. At (0, 200) on 1200 x 900: 53 and (-460, 347), so 303 and
+            819 ms. A strip of one color around the desk, its middle line 5 mm outside, from (100, 50): the front at y 305 after 255 ms and
+            the corner (-605, -305) after 789 ms, or 455 and (-605, -455), 405 and 867 ms. First light within 20 ms of the first, dark within
+            20 ms of the last and the ring's own 52 ms, never dark between.
+  brightest while a ring, water, or bass passes, that strip is never darker than 85 % of the brightest of 87 chips of their own in its
+            places, and never more than 5 % brighter than the brightest of them ever is: weaker with distance, as at each place
+  steady    a thin ring (Water Drop, 14 mm) that runs along it, where its points are 50 mm apart, makes it no brighter again once it fades:
+            all rises after the peak together under 5 % of it
+  pieces    the same strip with one color, as its controller reports it: the picture gets 87 lights whose frames are the bytes of the 87 chips above,
+            and the controller one color, the bytes of the strip with one color if something else reaches as far as the chips do, for every
+            effect that is not random. In the service, both of them blink when the strip is to be found
   single    asked for light 33 of the strip, the service makes only that one white, at bytes 99 to 101 of its frame, leaves the
             keyboard as it is, and goes back after 5 s; asked for the whole strip, all of it is white; junk lights nothing
   keyboards Key Glow with the laptop behind the keyboard: G pressed on the laptop lights the laptop's G and nothing on the keyboard, and the
@@ -169,7 +186,7 @@ def water():
     result, fine = [], True
     # The time the crest needs to leave the finger is the same for all, so arrivals are compared with those at L.
     start = None
-    for key, at in ((L, place(L)), (NUM5, place(NUM5)), (PAD, (OPEN, 180))):
+    for key, at in ((L, place(L)), (NUM5, place(NUM5)), (PAD, (place(H)[0], 180 - 294 / 2))):
         distance, values = math.dist((x, y), at), series(alone, key)
         when = first_crest(values)
         start = start if start is not None else when - distance / speed
@@ -283,9 +300,8 @@ def in_room():
     lamp_high = next(t for t in room.now(d)["things"] if t["id"] == "l")
     high = lamp_high["size"][2] - lamp_high["details"]["shade"] / 2
     points = [p[:3] for p in room.lifted(d, [strip])[strip.id][0]]
-    middle = [sum(v) / len(points) for v in zip(*points)]
     wanted = {panel.id: math.dist((x, y, 740), (500, -1750 + 1300 + 10, 1750)), lamp.id: math.dist((x, y, 740), (-1500, 1300, high)),
-              strip.id: math.dist((x, y, 0), min(points, key=lambda p: math.dist(p, middle)))}
+              strip.id: min(math.dist((x, y, 0), p) for p in points)}
     came = {}
     for id in wanted:
         values = [sum(f[id][:3]) for f in found]
@@ -318,25 +334,113 @@ def on_strip():
         p.frames(100 - 1 / rate)
         p.touch(source)
         shown = [p.frames(100 + i / rate)[strip.id] for i in range(round(seconds * rate))]
-        return [[sum(frame[3 * i:3 * i + 3]) for frame in shown] for i in range(len(strip.leds))], [q for _, points in scene.on_desk(*p.places[strip.id]) for q in points]
+        return [[sum(frame[3 * i:3 * i + 3]) for frame in shown] for i in range(len(strip.leds))]
 
     def came(values):
         return next((i for i, v in enumerate(values) if v - values[0] > .1 * (max(values) - values[0])), -rate) / rate
     ring = {"pattern": "ripple", "speed": 1000., "room": 1, "crests": 1, "colors": [0xFFFFFF]}
-    found, _ = frames(chips, "desk", ["back left", 300], ring)
+    found = frames(chips, "desk", ["back left", 300], ring)
     seen = [(came(found[i]), wanted) for i, wanted in ((0, .629), (18, .700), (50, .454), (70, .711))]
-    found, _ = frames(chips, "under", ["front right", -200], ring, in_room=True)
+    found = frames(chips, "under", ["front right", -200], ring, in_room=True)
     seen += [(came(found[i]), wanted) for i, wanted in ((0, .519), (86, .431))]
-    found, _ = frames(chips, "desk", ["back left", 300], {"pattern": "radial", "seconds": 5, "scale": 500, "colors": [0xFFFFFF, 0]}, seconds=5)
+    found = frames(chips, "desk", ["back left", 300], {"pattern": "radial", "seconds": 5, "scale": 500, "colors": [0xFFFFFF, 0]}, seconds=5)
     a = 2 * math.pi / 5 / rate
     phase = [math.atan2(*(sum(v * f(a * i) for i, v in enumerate(found[chip])) for f in (math.sin, math.cos))) / a / rate for chip in (0, 18, 50, 70)]
     order = [((p - phase[2]) % 5, wanted) for p, wanted in zip(phase, (4.90, 2.88, 0, 3.28))]
     check("strip", all(abs(t - wanted) < .02 for t, wanted in seen) and all(abs((t - wanted + 2.5) % 5 - 2.5) < .2 for t, wanted in order),
           f"{', '.join(f'{1000 * t:.0f} ms ({1000 * w:.0f})' for t, w in seen)}; circles {', '.join(f'{t:.2f} s ({w:.2f})' for t, w in order)}")
-    found, points = frames(single, "desk", ["back left", 300], ring)
-    middle = [sum(v) / len(points) for v in zip(*points)]
-    wanted = math.dist(source, min(points, key=lambda q: math.dist(q, middle))) / 1000
-    check("one", abs(came(found[0]) - wanted) < .02, f"{1000 * came(found[0]):.0f} ms (by hand {1000 * wanted:.0f})")
+    found = frames(single, "desk", ["back left", 300], ring)
+    check("one", abs(came(found[0]) - .405) < .02, f"{1000 * came(found[0]):.0f} ms (by hand 405)")
+
+    def bytes_of(strips, name):
+        d = looks.clean(convert.convert(data(), "sync")[0])[0]
+        looks.add(d, "Test", [{"pattern": name}])
+        looks.show(d, "Test")
+        now = d["desk"]["arrangements"]["My desk"]
+        now.update(width=1200, depth=900)
+        now["devices"] = [{"id": strip.id, "on": True, **desk.along(now, strip, strip.width, "desk")} for strip in strips]
+        p = player.Player()
+        p.listen = lambda wanted: None
+        p.arrange(d, [scene.BLACKWIDOW_V4, *strips], {})
+        p.frames(100 - 1 / 30)
+        p.touch(source)
+        return [p.frames(100 + i / 30) for i in range(45)]
+    ends, id = replace(chips, id="t:ends"), single.id
+    random = {"drift", "cycle", "steps", "fixed", "stars", "matrix", "radar", "zones"}  # by the number of the device or light
+    names, wrong = [name for name in native.patterns() if name != "follow"], []
+    for name in names:
+        made, whole = bytes_of([scene.pieces(single)], name), bytes_of([chips], name)
+        wrong += [name] * any(a[id] != b[id] or a[KB] != b[KB] or len(a[id + scene.ONE]) != 3 for a, b in zip(made, whole))
+        if name not in random:
+            wrong += [name + " as one"] * any(a[id + scene.ONE] != b[id] for a, b in zip(made, bytes_of([ends, single], name)))
+    strip, places = scene.pieces(single), {id: ()}
+    service = SimpleNamespace(identified=(id, 10), alone="", devices=[strip], single=set(), asleep=False, places=places,
+                              engine=SimpleNamespace(shown={id: (None, "", 1.)}, meant={}))
+    kept, loop.ipc.collect = loop.ipc.collect, lambda name: None
+    try:
+        blinks = loop.Service.finish(service, {id: bytes(261), id + scene.ONE: bytes(3)}, 10.1, False)
+    finally:
+        loop.ipc.collect = kept
+    check("pieces", strip == replace(chips, together=True) and not wrong and blinks == {id: b"\xff" * 261, id + scene.ONE: b"\xff" * 3},
+          f"{len(names)} effects, different: {', '.join(wrong) or 'none'}")
+
+
+def touched():
+    ring = {"pattern": "ripple", "speed": 1000., "room": 1, "crests": 1, "colors": [0xFFFFFF]}
+    rate, right, seen = 250, True, []
+
+    def strip(chips):
+        points = [(25. + 50 * i, 5.) for i in range(chips)]
+        many = Device("t:strip", "Strip", "strip", 50 * chips, 10, 1, chips, tuple(Led(0, i, (p,)) for i, p in enumerate(points)))
+        return many, replace(many, columns=1, leds=(Led(0, 0, tuple(points)),))
+
+    def film(depth, pad_y, things, layer, source, seconds=1.2, hear=None):
+        """[{device id: the brightest channel of each of its lights}] from the moment of the touch on, or of the beat."""
+        d = looks.clean(convert.convert(data(), "sync")[0])[0]
+        looks.add(d, "Test", [layer])
+        looks.show(d, "Test")
+        now = d["desk"]["arrangements"]["My desk"]
+        now.update(width=1200, depth=depth)
+        now["devices"] = [{"id": id, "on": True, "x": 0, "y": pad_y, "angle": 0} for id in (KB, PAD)]
+        now["devices"] += [{"id": t.id, "on": True, **desk.along(now, t, t.width, "desk")} for t in things if t.kind == "strip"]
+        p = player.Player()
+        p.listen = lambda wanted: None
+        p.arrange(d, [scene.BLACKWIDOW_V4, *things], {})
+        p.frames(100 - 1 / rate)
+        if source:
+            p.touch(source)
+        found = []
+        for i in range(round(seconds * rate)):
+            if hear:
+                p.engines["desk"].bands([hear(i / rate)] * 110)
+            frame = p.frames(100 + i / rate)
+            found.append({t.id: [max(frame[t.id][j:j + 3]) for j in range(0, len(frame[t.id]), 3)] for t in things})
+        return found
+    for depth, pad_y, chips, pad_first, pad_last, first, last in ((600, 140, 72, 243, 776, 255, 789), (900, 200, 87, 303, 819, 405, 867)):
+        many, one = strip(chips)
+        for id, source, begins, ends in ((PAD, (100, -250), pad_first, pad_last), (one.id, (100, 50), first, last)):
+            values = [f[id][0] for f in film(depth, pad_y, [scene.GOLIATHUS, one], ring, source)]
+            lit = [1000 * i / rate for i, v in enumerate(values) if v > .1 * max(values)]
+            dark = sum(v <= .1 * max(values) for v in values[round(lit[0] * rate / 1000):round(lit[-1] * rate / 1000)])
+            right &= abs(lit[0] - begins) <= 20 and -72 <= lit[-1] - ends - 52 <= 20 and not dark
+            seen.append(f"{lit[0]:.0f} to {lit[-1]:.0f} ms (by hand {begins} to {ends + 52}), {dark} dark")
+    check("touched", right, "; ".join(seen))
+    least, most = {}, {}
+    layers = {"ripple": ring, "water": {"pattern": "water"}, "rings": {"pattern": "rings", "background": 0}}
+    for name, layer in layers.items():
+        def beat(t):
+            return max(0., 1 - 6 * t)
+        source, hear = (None, beat) if name == "rings" else ((100, 50), None)
+        alone, chip = ([f[t.id] for f in film(900, 200, [t], layer, source, 2.5, hear)] for t in (one, many))
+        best = [max(f) for f in chip]
+        least[name] = min((a[0] / b for a, b in zip(alone, best) if b >= 25), default=0)
+        most[name] = max(a[0] for a in alone) / max(best)
+    check("brightest", min(least.values()) >= .85 and max(most.values()) <= 1.05,
+          ", ".join(f"{name} {100 * least[name]:.0f} to {100 * most[name]:.0f} %" for name in layers))
+    values = [f[one.id][0] for f in film(900, 200, [one], {"pattern": "drop", "scale": 900, "echo": 0}, (100, 50), 1.6)]
+    peak = values.index(max(values))
+    rose = sum(max(0, b - a) for a, b in zip(values[peak:], values[peak + 1:]))
+    check("steady", values[peak] > 25 and rose < .05 * values[peak], f"peak {values[peak]} of 255, {rose} up again")
 
 
 def single():
@@ -413,6 +517,6 @@ def two_keyboards():
 
 
 if __name__ == "__main__":
-    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), single(), two_keyboards()
+    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

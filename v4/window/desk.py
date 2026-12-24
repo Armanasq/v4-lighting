@@ -50,7 +50,7 @@ class Desk(QObject):
         self.bridge, self.chosen = bridge, []  # ids; the last one is the one whose numbers are shown
         self.start, self.wish, self.lines = {}, None, []  # of a drag: where all began, where it is now, what it snaps to
         self.grip, self.gripped = 0, (None, 0.)  # changes with the same grip are one step to undo
-        self.known, self.now, self.all = {}, {}, []
+        self.known, self.now, self.all, self.told = {}, {}, [], {}
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)
         bridge.lamps.changed.connect(self.changed)
@@ -71,6 +71,11 @@ class Desk(QObject):
         shown = self.bridge._shown()
         self.all = [self._thing(level, e, e["id"] in placed, shown[e["id"]]) for level, e in enumerate(self.now["devices"]) if e["id"] in self.known]
         self.all.sort(key=lambda thing: thing["number"])
+        for e in saved["devices"]:  # how many chips a strip has follows from its length, and every chip must be lit where it is, also after an undo
+            lamp, long = self.bridge.lamps.known.get(e["id"]) or {}, round(e.get("length", 0))
+            if long and lamp.get("spacing") and lamp["length"] != long and self.told.get(e["id"]) != long:
+                self.told[e["id"]] = long  # once, in case it is refused
+                self.bridge.lamps.ask(do="adjust", id=e["id"], length=long)
         self.changed.emit()
 
     def _thing(self, level, e, placed, shown):
@@ -85,7 +90,7 @@ class Desk(QObject):
         where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
         return {"id": e["id"], "name": self.bridge.name(e["id"]), "reported": self.bridge.reported(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
                 "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tall": e.get("tall", furniture.TALL.get(device.kind, furniture.TALL["other"])), "sized": "size" in e or "tall" in e, "tape": device.height, "onPad": on_pad, "line": line,
-                "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds),
+                "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds), "together": device.together,
                 "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
                 "says": f"{self.bridge.name(e['id'])}, {self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
                         f"{'behind' if e['y'] < 0 else 'in front'} of the middle, turned {self._plain(e['angle'], 1)} degrees" + ("" if placed else ", not placed yet") + ("" if e["on"] else ", off"),
@@ -134,7 +139,7 @@ class Desk(QObject):
                 "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(entry.get("length") or last["length"]),
                           "wide": self._text(last["width"]), "deep": self._text(last["height"]), "tall": self._text(last["tall"]),
                           "density": self._plain(lamp["density"], 0) if lamp.get("density") else "", "spacing": self._text(lamp["spacing"]) if lamp.get("spacing") else ""},
-                "lamp": bool(lamp), "near": lamp.get("near") if not self.bridge.lamps.own(last["id"]) else None, "own": self.bridge.lamps.own(last["id"]), "ownEffects": self.bridge.lamps.effects(last["id"]), "pieces": self._pieces(last, lamp),
+                "lamp": bool(lamp), "runs": lamp.get("runs"), "near": lamp.get("near") if not self.bridge.lamps.own(last["id"]) else None, "own": self.bridge.lamps.own(last["id"]), "ownEffects": self.bridge.lamps.effects(last["id"]), "pieces": self._pieces(last, lamp),
                 "ends": self._tips(last, entry), **self._way(last, entry), "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
                 "placed": all(t["placed"] for t in members), "mode": modes.pop() if len(modes) == 1 else "", "profile": shown.pop() if len(shown) == 1 else "Different profiles",
                 "brightness": round(self.bridge._entry(last["id"])["brightness"]), "main": self.bridge._main() in self.chosen, "color": hexed(self._color()),
@@ -189,6 +194,7 @@ class Desk(QObject):
             said.append(f"{thing['length'] / lamp['spacing']:.0f} chips")
         effect = (self.bridge._lit().get(thing["id"]) or {}).get("effect")
         lit = (f"It runs its own effect {effect} now, so the picture is only close to it" if effect else
+               f"The picture shows {thing['count']} pieces as calculated. So far its controller shows one color for all of them" if thing["together"] else
                "Its controller gives all of it one color" if thing["count"] == 1 else f"Its controller lights {thing['count']} pieces, each on its own")
         return (" with ".join(said) + ". " if said else "") + lit + "."
 

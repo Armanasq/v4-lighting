@@ -66,6 +66,8 @@ strip
   back      one click on the card, and within 5 s it gets the profile's Ice Blue
   own       on the Desk page Rainbow stars, the 7th of its effects, at speed 10 and half its
             brightness: the strip is told exactly that, and the page says that the profile is ignored
+  torn      every second picture of the service cannot be read, as when it is just being written: for 2 s the window goes on with the last one and
+            tells the service nothing, also when it takes 0.3 s for one round of its work. Without any picture it starts one at once, and 5 s later tells the old one to end
   away      for 3 s the service does not name the strip, as while it connects again: it stays chosen with its page; after 11 s it is gone
   numbers   4350 mm, 720 LEDs a metre and 50 mm between chips, typed on the Desk page, are 3132 LEDs with 87 chips; the last
             two and the switch for its own effects near ours are what the light's own entry says, asked of its helper
@@ -144,13 +146,14 @@ sizes
   whole     between two clicks no control is there without its name (tiles were, for some milliseconds, in 1 of 100 looks)
 In all sections: Qt and QML report no problem.
 """
+import copy
 import faulthandler, json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "wish", "profiles", "program", "sizes", "room_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "program", "sizes", "room_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -425,7 +428,7 @@ def apart():
     said = {"on": True, "state": says}
 
     def feed():
-        frame = read()
+        frame = copy.deepcopy(read())  # the window keeps what it read
         if frame and said["on"]:
             frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True}
         return frame
@@ -791,7 +794,23 @@ def strip():
     w.spin(2)
     w.shot("strip-numbers")
     light = json.loads(subprocess.run([sys.executable, "-m", "v4.devices.network"], input='{"do": "lights"}', cwd=smoke.APP, capture_output=True, text=True).stdout)["lights"][0]
-    check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, False), f"{said!r} {light['density'], light['spacing'], light['near']}")
+    check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, True), f"{said!r} {light['density'], light['spacing'], light['near']}")
+    w.spin(.3)  # the window stood still while that ran: its own last picture may be too old by now
+    ipc, sent, live = sys.modules["v4.core.ipc"], [], w.bridge.live.read
+    kept, turns, w.bridge.waited = (ipc.send, ipc.start_service), iter(range(10 ** 9)), 1.
+    ipc.send, ipc.start_service, w.bridge.live.read = sent.append, lambda: sent.append("start"), lambda: live() if next(turns) % 2 else None
+    dark, ages = [], []
+    poll = w.bridge.lamps.poll
+    for turn in range(20):
+        w.bridge.lamps.poll = lambda: (poll(), time.sleep(.3 if turn in (7, 8) else 0))
+        w.spin(.1)
+        dark.append(w.bridge.frame is None)
+        ages.append(time.monotonic() - live()["stamp"])
+    torn, w.bridge.waited, w.bridge.lamps.poll = list(sent), 0., poll
+    for at in (1000, 1003, 1006):
+        w.bridge._wake_service(at)
+    ipc.send, ipc.start_service, w.bridge.live.read = *kept, live
+    check("torn", not torn and not any(dark) and sent[len(torn):] == ["start", "quit", "start"], f"{sum(dark)} of 20 dark, sent {torn}, in silence {sent[len(torn):]}, the service's newest picture was up to {max(ages):.2f} s old")
     read = w.bridge.rooms.read
 
     def without():
@@ -809,7 +828,7 @@ def strip():
     w.quiet()
 
 
-def strip_window(again=None):
+def strip_window(again=None, *more):
     """A window with a simulated strip, and what start() and way() ask about it."""
     if again:  # the second window, in its own process
         smoke.APP = Path(again)
@@ -818,7 +837,7 @@ def strip_window(again=None):
         display()
         log = smoke.TMP / "strip.log"
         log.touch()
-        smoke.spawn(sys.executable, smoke.HERE / "tests/support/fake_strip.py", smoke.APP, log)
+        smoke.spawn(sys.executable, smoke.HERE / "tests/support/fake_strip.py", smoke.APP, log, *more)
         wait(lambda: log.read_text(), 15)
         subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
@@ -900,7 +919,7 @@ def start(again=None):
     light.Preview, w.bridge.presses.send, w.bridge.device = real, kept, ""
     from v4.core import scene
     (devices, places), pressed = asked.pop(), asked
-    points = scene.on_desk(next(d for d in devices if d.id == device.id), places[device.id])[0][1]
+    points = [point for _, light_ in scene.on_desk(next(d for d in devices if d.id == device.id), places[device.id]) for point in light_]
     away = max(abs(a - b) for p, q in zip([*pressed, points[0], points[-1]], [(300, 415), (-565, 415), (-565, -415), (300 - 21.75, 415), (565 - (4350 - 21.75 - 3655), 415)]) for a, b in zip(p, q))
     check("engine", len(pressed) == 3 and away < .1, f"pressed at {[tuple(round(v, 1) for v in p) for p in pressed]}, {away:.2f} mm off at most")
     small = min(min(r.width(), r.height()) for r in (w.rect("Start of the strip"), w.rect("End of the strip")))
@@ -1037,7 +1056,7 @@ def way(depth=600):
     said = rows()
     w.shot("way-page")
     w.click("Start here")
-    check("one", any(text == "This controller shows one color for the whole strip" for text, *_ in w.controls()), "")
+    check("one", any("controller shows one color for the whole strip" in text for text, *_ in w.controls()), "")
     check("page", said[1:-1] == list(zip(names, map("{} mm".format, at))) and entry()["run"]["start"] == ["front left", 0], f"{said}")
     undo()
     w.click("Desk", seconds=.6)
@@ -1401,12 +1420,15 @@ def room():
     tv = saved("tv")
     check("wall", tv["angle"] == 270 and tv["x"] == -1970 and abs(tv["y"] - 300) < 60 and abs(tv["z"] + 350 - 1300) < 60, f"at {tv['x']}, {tv['y']}, {tv['z']}, turned {tv['angle']}")
     w.key("Escape")
+    R = next(c for c in w.bridge.children() if type(c).__name__ == "Room")
+    w.spin(10, lambda: not R.property("settling"))  # on a busy computer the light from wall to wall comes later, and is 8.5 on the desk
     x, y, z, _ = core.world(saved())["desk"]
     before, bare = part(x + 500, y + 200, z + 740), w.view.grabWindow()
     assert w.reach("Add: Light strip")
     w.key("Space")
     w.key("Escape")
     w.spin(1)
+    w.spin(10, lambda: not R.property("settling"))
     strip = core.world(saved())["wall-strip"]
     a, b = (round(v) for v in seen(*strip[:3]))
     change = max(abs(getattr(w.view.grabWindow().pixelColor(a, b + i), c)() - getattr(bare.pixelColor(a, b + i), c)()) for i in range(-3, 4) for c in ("red", "green", "blue"))
@@ -1478,6 +1500,23 @@ def room():
     check("wave", len(sent) == 1 and math.dist(sent[0], (650, -300)) < 5, f"at {sent}")
     data, problems = store.clean(json.loads(file.read_text()))[:2]
     check("kept", not problems and data["rooms"]["rooms"][data["rooms"]["current"]] == saved(), f"{len(saved()['things'])} things, problems {problems}")
+    w.quiet()
+
+
+def pieces():
+    """A strip whose controller has a table of 14 pieces. 4350 mm with 50 mm between chips are 87 chips; one color for all of them
+    is 87 chips of 0, 38, 115 (Ice Blue as light) in the table; one slot ends it, so its page says 13 and nothing about one color."""
+    w, *_ = strip_window(None, "pieces")
+    log = smoke.TMP / "strip.log"
+    lay_strip(w, 900)
+    w.reach("Distance between chips in mm")
+    w.write("Distance between chips in mm", "50")
+    came = w.spin(15, lambda: "\n99 1 87 0 38 115 " in log.read_text())
+    w.click("Gear", seconds=.6)
+    w.click("Open SP548E", seconds=.8)
+    said = [t for t, *_ in w.controls() if "controller shows" in t]
+    w.shot("pieces")
+    check("pieces", came and said == ["This controller shows at most 13 runs of color at once along the strip"], f"{said}, {log.read_text().splitlines()[-1][:60]}")
     w.quiet()
 
 

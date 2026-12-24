@@ -43,6 +43,7 @@ struct led {
     double x, y, offset, heat, heated;  /* x, y: in the picture */
     struct v4e_place at;
     int device, row, column, zone, first, points;
+    int around, alone;  /* alone: the only light of its device */
     int place;  /* of several points, the one nearest to their middle */
     uint64_t id;
 };
@@ -651,8 +652,9 @@ static struct rgb drop(const struct frame *f, const struct spot *k)
     const double echo = f->e->look.value[V4E_ECHO];
     EACH_TOUCH(f, p) {
         double u = p->age / f->seconds, r = away(p, k), d = r - f->scale * u;
-        shine(&l, any(f, p->id), p->strength * (bump(d, f->thick) + echo * bump(d + 3.75 * f->thick, .875 * f->thick)) *
-              (f->room > 0 ? faint(f, r) : pow(1 - u, 1.4)));
+        const double level = p->strength * (bump(d, f->thick) + echo * bump(d + 3.75 * f->thick, .875 * f->thick));
+        if (level > .001)  /* most rings are elsewhere: nothing more to work out */
+            shine(&l, any(f, p->id), level * (f->room > 0 ? faint(f, r) : pow(1 - u, 1.4)));
     }
     l.sum = (struct rgb){fmin(1, l.sum.r), fmin(1, l.sum.g), fmin(1, l.sum.b)};  /* here it burns out, as it always did */
     return lit(f, l);
@@ -696,8 +698,9 @@ static struct rgb shockwave(const struct frame *f, const struct spot *k)
         if (inside < -1.6 * edge)  /* not there yet: bump() is 0 from 4 widths on */
             continue;
         double level = inside > 0 ? .5 + .5 * exp(-inside / f->thick) : bump(inside, .4 * edge);
-        shine(&l, ramp(f, .45 * age / f->decay + .25 * clamp(inside / f->scale, 0, 1)),
-              f->intensity * f->strength * p->strength * level * faint(f, r) * exp(-age / f->decay));
+        const double left = f->intensity * f->strength * p->strength * level * faint(f, r) * exp(-age / f->decay);
+        if (left > .001)
+            shine(&l, ramp(f, .45 * age / f->decay + .25 * clamp(inside / f->scale, 0, 1)), left);
     }
     return lit(f, l);
 }
@@ -1315,7 +1318,8 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
 
 /* Order is the pattern's number while running. Save names, not numbers. */
 enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they show at its edge */
-       MOVING = 2 };  /* narrow things pass by, so one light over several places shows one of them: their mean would hide it */
+       MOVING = 2,    /* narrow things pass by, so one light over several places shows one of them: their mean would hide it */
+       TOUCHED = 4 }; /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 11)}}, sync, 0},
@@ -1386,27 +1390,27 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"follow", "Follow", "Shows the color that one light has in the layers below.", 0, V4E_UNUSED, COLORS(0xFFFFFF), {{0, 0, 0}}}, follow, 0},
 
     {{"water", "Water", "Real waves: they add up, cancel out and come back from the edges.", V4E_TO_KEYS, V4E_RAMP,
-      COLORS(0x0078FF, 0x00D2FF, 0xE6FFFF), {WATER(300, 95, 2), BACKGROUND(0)}}, water, ENDLESS | MOVING},
+      COLORS(0x0078FF, 0x00D2FF, 0xE6FFFF), {WATER(300, 95, 2), BACKGROUND(0)}}, water, ENDLESS | MOVING | TOUCHED},
     {{"pond", "Rain on Water", "Drops fall on real water by themselves.", 0, V4E_RAMP, COLORS(0x00A08C, 0x3CDCFF, 0xF0FFF5),
-      {WATER(180, 60, 3), PART(DENSITY, .3), BACKGROUND(0x001E28), SEED}}, water, ENDLESS | MOVING},
+      {WATER(180, 60, 3), PART(DENSITY, .3), BACKGROUND(0x001E28), SEED}}, water, ENDLESS | MOVING | TOUCHED},
     {{"drop", "Water Drop", "Every key press sends one drawn ring across the desk.", V4E_TO_KEYS, V4E_ANY,
       COLORS(0x00DFFF, 0x367AFF, 0x865BFF, 0xA0FFED),
-      {SECONDS(.8, 10, 1.6), SCALE(80, 1500, 438.15), R(THICKNESS, 6, 60, 13.716), PART(ECHO, .36), ROOM(0), BACKGROUND(0)}}, drop, ENDLESS | MOVING},
+      {SECONDS(.8, 10, 1.6), SCALE(80, 1500, 438.15), R(THICKNESS, 6, 60, 13.716), PART(ECHO, .36), ROOM(0), BACKGROUND(0)}}, drop, ENDLESS | MOVING | TOUCHED},
     {{"ripple", "Ripple", "Fine colored rings spread close around each key.", V4E_TO_KEYS, V4E_LOOP, COLORS(0x00F0FF, 0x0050FF, 0xB400FF),
       {SCALE(50, 600, 150), R(SPEED, 50, 2000, 170), R(THICKNESS, 25, 200, 52), R(CRESTS, 1, 6, 3), PART(SHARPNESS, .1),
-       R(STRENGTH, .1, 3, 1.6), R(DECAY, .2, 10, .9), R(INTENSITY, 0, 2, 1), ROOM(0), BACKGROUND(0)}}, ripple, ENDLESS | MOVING},
+       R(STRENGTH, .1, 3, 1.6), R(DECAY, .2, 10, .9), R(INTENSITY, 0, 2, 1), ROOM(0), BACKGROUND(0)}}, ripple, ENDLESS | MOVING | TOUCHED},
     {{"shockwave", "Shockwave", "A blast fills outward from each key, then burns out.", V4E_TO_KEYS, V4E_RAMP,
       COLORS(0xFFFFC8, 0xFF9600, 0xFF1E00, 0x500014),
       {SCALE(50, 800, 105), R(SPEED, 100, 3000, 500), R(THICKNESS, 10, 200, 25), PART(SHARPNESS, .6), R(STRENGTH, .1, 3, 1),
-       R(DECAY, .1, 5, .5), R(INTENSITY, 0, 2, 1), ROOM(0), BACKGROUND(0)}}, shockwave, ENDLESS | MOVING},
+       R(DECAY, .1, 5, .5), R(INTENSITY, 0, 2, 1), ROOM(0), BACKGROUND(0)}}, shockwave, ENDLESS | MOVING | TOUCHED},
     {{"glow", "Key Glow", "Keys light up when pressed and fade out.", V4E_TO_KEYS, V4E_ANY, COLORS(0x00FFC8, 0xFF3CAC, 0x7850FF),
-      {SECONDS(.3, 10, 1.4), SCALE(6, 60, 10.5), BACKGROUND(0)}}, glow, ENDLESS},
+      {SECONDS(.3, 10, 1.4), SCALE(6, 60, 10.5), BACKGROUND(0)}}, glow, ENDLESS | TOUCHED},
     {{"heat", "Heat Map", "The keyboard warms up where you type.", V4E_TO_KEYS, V4E_RAMP, COLORS(0x000A28, 0x0050B4, 0x00C878, 0xFFD200, 0xFF1E00),
       {SECONDS(1, 60, 12), SCALE(8, 60, 17)}}, heat, ENDLESS},
     {{"cross", "Crosshair", "Each press lights its row and column.", V4E_TO_KEYS, V4E_ANY, COLORS(0xFF3C00, 0x00B4FF, 0xFFE600),
-      {SECONDS(.5, 10, 1.2), SCALE(50, 800, 230), BACKGROUND(0)}}, cross, ENDLESS},
+      {SECONDS(.5, 10, 1.2), SCALE(50, 800, 230), BACKGROUND(0)}}, cross, ENDLESS | TOUCHED},
     {{"sparks", "Sparks", "Every press throws sparks in all directions.", V4E_TO_KEYS, V4E_ANY, COLORS(0xFFF0B4, 0xFFB400, 0xFF5000),
-      {SECONDS(.5, 10, 1.1), SCALE(40, 300, 95), BACKGROUND(0)}}, sparks, ENDLESS},
+      {SECONDS(.5, 10, 1.1), SCALE(40, 300, 95), BACKGROUND(0)}}, sparks, ENDLESS | TOUCHED},
 
     {{"music", "Spectrum", "Bars from bass on the left to treble on the right, on every device or once across the desk.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x00C5FF, 0x36FF99, 0xFFDC42, 0xFF4267), {ROOM(0), DEVICE, SOUND(0, .1), BACKGROUND(0)}}, bars, 0},
@@ -1416,13 +1420,13 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {ROOM(0), DESK, SOUND(.02, .25), ORIGIN, BACKGROUND(0x04000C)}}, pulse, 0},
     {{"rings", "Bass Rings", "The bass travels outward from one point, over every device.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x5A00A0, 0xE6003C, 0xFF7800, 0xFFDC50), {DESK, ROOM(0), SOUND(.01, .12), ORIGIN, R(SPEED, 100, 3000, 550), PART(SHARPNESS, .4),
-      SCALE(100, 3000, 700), R(INTENSITY, 0, 2, 1.2), BACKGROUND(0x050008)}}, rings, ENDLESS | MOVING},
+      SCALE(100, 3000, 700), R(INTENSITY, 0, 2, 1.2), BACKGROUND(0x050008)}}, rings, ENDLESS | MOVING | TOUCHED},
     {{"waterfall", "Sound Waterfall", "The spectrum flows away from you, so you see the last moments.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x1E00A0, 0xB400DC, 0xFF1E5A, 0xFF9600, 0xFFF082), {ROOM(0), DEVICE, SOUND(.005, .12), R(SPEED, 40, 1000, 130), BACKGROUND(0x020008)}}, waterfall, 0},
     {{"notes", "Sound Keys", "Each light listens to its own note.", V4E_TO_SOUND, V4E_LOOP, RAINBOW,
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, 0},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
-      COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING},
+      COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -1490,8 +1494,8 @@ static int valid_layout(const struct v4e_layout *l)
             return 0;
     for (int i = 0; i < l->led_count; i++) {
         const struct v4e_led *k = &l->leds[i];
-        if (k->device < 0 || k->device >= l->device_count || k->points < 1 || k->first < 0 || k->points > l->point_count ||
-            k->first > l->point_count - k->points)
+        if (k->device < 0 || k->device >= l->device_count || k->points < 1 || k->around < 0 || k->first < 0 || k->points > l->point_count ||
+            k->around > l->point_count - k->points || k->first > l->point_count - k->points - k->around)
             return 0;
     }
     return 1;
@@ -1564,6 +1568,7 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
         k->zone = from->zone;
         k->first = from->first;
         k->points = from->points;
+        k->around = from->around;
         double nearest = INFINITY;
         for (int j = 0; j < k->points; j++) {
             const struct v4e_point p = e->point[k->first + j], q = hold(desk, p);
@@ -1601,8 +1606,9 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
         }
     }
     for (int i = 0; i < l->led_count; i++) {
-        const struct led *k = &e->led[i];
-        for (int j = 0; lights[k->device] == 1 && j < k->points; j++) {  /* one large light: as large as that light */
+        struct led *k = &e->led[i];
+        k->alone = lights[k->device] == 1;
+        for (int j = 0; k->alone && j < k->points; j++) {  /* one large light: as large as that light */
             const struct v4e_point p = e->point[k->first + j], q = hold(desk, p);
             grow(&e->own[k->device], p.x / KEY, p.y / KEY);
             grow(&e->held[k->device], q.x / KEY, q.y / KEY);
@@ -1875,6 +1881,37 @@ static struct rgb compose(struct rgb b, struct rgb c, const struct v4e_look *loo
     }
 }
 
+/* A wave from a press, a beat or a drop, on the one light of a device: where it is the strongest, so from when it first
+ * touches the light until it has passed all of it. A mean in which strong places count far more, so that no other wave
+ * takes over with a jump. The way from one point to the next is drawn too, or a thin ring would flicker between them. */
+static struct rgb touched(const struct frame *f, draw *paint, const struct led *k, int own)
+{
+    const struct v4e *e = f->e;
+    const int first = k->first + (k->around ? k->points : 0), count = k->around ? k->around : k->points;
+    const double thick = e->look.value[V4E_THICKNESS], grain = thick > 0 ? fmax(6, thick / 8) : 10;  /* a crest is hardly weaker halfway */
+    const struct lab empty = to_lab(e->background);
+    struct lab sum = {0};
+    double all = 0;
+    for (int j = first; j < first + count; j++) {
+        const int next = j + 1 < first + count ? j + 1 : j;
+        const struct v4e_point p = e->point[j], q = e->point[next];
+        const struct v4e_place a = e->place[j], b = e->place[next];
+        const int steps = (int)clamp(ceil(apart(a, b) / grain), 1, 64);
+        for (int n = 0; n < steps; n++) {
+            const double u = (double)n / steps, x = (p.x + (q.x - p.x) * u) / KEY, y = (p.y + (q.y - p.y) * u) / KEY;
+            const struct v4e_place at = {(a.x + (b.x - a.x) * u) / KEY, (a.y + (b.y - a.y) * u) / KEY, (a.z + (b.z - a.z) * u) / KEY};
+            const struct rgb c = paint(f, &(struct spot){x / f->zoom, y / f->zoom, own ? (struct v4e_place){x, y, 0} : at, 0, k, k->id});
+            if (!memcmp(&c, &e->background, sizeof c))
+                continue;
+            const struct lab here = to_lab(c);
+            const double far = pow(here.l - empty.l, 2) + pow(here.a - empty.a, 2) + pow(here.b - empty.b, 2), weight = pow(far, 8);
+            sum = (struct lab){sum.l + weight * here.l, sum.a + weight * here.a, sum.b + weight * here.b, sum.c + weight * here.c};
+            all += weight;
+        }
+    }
+    return all > 0 ? revive((struct lab){sum.l / all, sum.a / all, sum.b / all, sum.c / all}) : e->background;
+}
+
 static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double passed)
 {
     const double *v = e->look.value, seconds = v[V4E_SECONDS] > 0 ? v[V4E_SECONDS] : 1, before = e->previous, step = passed * e->tempo;
@@ -1949,7 +1986,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         struct lab sum = {0};
         const struct v4e_place place = e->place[k->first + k->place];
         int count = 0;
-        for (int j = 0; j < k->points && e->overlay[i] < 0; j++) {
+        const int whole_light = how & TOUCHED && k->alone && k->points > 1;
+        for (int j = 0; j < k->points && e->overlay[i] < 0 && !whole_light; j++) {
             const struct v4e_place real = e->place[k->first + j];
             const struct v4e_point p = held ? hold(e->desk, e->point[k->first + j]) : e->point[k->first + j];
             if (j != k->place && apart(real, place) > beside)
@@ -1964,6 +2002,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         }
         if (e->overlay[i] >= 0)
             c = unpack((uint32_t)e->overlay[i]);
+        else if (whole_light)
+            c = touched(&f, paint, k, own);
         else if (k->points > 1)
             c = revive((struct lab){sum.l / count, sum.a / count, sum.b / count, sum.c / count});
         canvas[i] = normal ? blend(below, c, e->look.opacity) : compose(below, c, &e->look);
@@ -2039,4 +2079,5 @@ int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double
     return 0;
 }
 
+int v4e_middle(const struct v4e *e, int led) { return e && led >= 0 && led < e->led_count ? e->led[led].place : -1; }
 int v4e_calming(const struct v4e *e) { return e ? e->calming : 0; }

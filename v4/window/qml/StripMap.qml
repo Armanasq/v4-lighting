@@ -4,14 +4,16 @@ Item {
     id: root
     property string which                  // its id
     property bool single                   // one light, so one color
+    property bool together                 // the pieces are calculated, but its controller shows one color for all
     readonly property var thing: K.one.id === which ? K.things.find(t => t.id === which) || null : null
     readonly property var box: thing ? [Math.max(K.space.width / 2, Math.abs(thing.x) + thing.across), Math.max(K.space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
     readonly property real s: Math.max(.001, Math.min((stage.width - 80) / 2 / box[0], (stage.height - 84) / 2 / box[1]))
     onWhichChanged: K.select([which], "only")
     Txt {
         id: note
-        visible: root.single; y: 4; width: stage.width - 8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; size: 14; color: T.muted
-        text: "This controller shows one color for the whole strip"; Accessible.role: Accessible.StaticText; Accessible.name: text
+        readonly property int runs: root.thing && K.one.runs || 0
+        visible: root.single || root.together || runs > 0; y: 4; width: stage.width - 8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; size: 14; color: T.muted
+        text: root.together ? "Every piece as calculated. So far this controller shows one color for the whole strip" : root.single ? "This controller shows one color for the whole strip" : "This controller shows at most " + runs + " runs of color at once along the strip"; Accessible.role: Accessible.StaticText; Accessible.name: text
     }
     Item {
         id: stage

@@ -48,6 +48,7 @@ class Room(QObject):
         self.atlas, self.meshes, self.made, self.all = mesh.Atlas(), {}, {}, []
         self.held, self.wish, self.lines = None, None, []
         self.grip, self.gripped = 0, ("", 0.)
+        self.bare = False  # while "Points and waves" shows the room without its light, see nodes.py
 
     able = Property(bool, lambda self: Mesh is not None, constant=True)
 
@@ -237,6 +238,8 @@ class Room(QObject):
             return
         sent = (self.bridge.frame or {}).get("colors", {})
         self.glow.show(self.bridge.colors[:1].clip(0, 1) ** 2.2)
+        if self.bare:
+            return
         found = self.light.frame({id: b64decode(colors) for id, colors in sent.items()})
         flat = np.concatenate([lux.reshape(-1, 3) for _, lux in found] + [np.full((2, 3), ((0.,), (mesh.UNKNOWN * self.light.white,)), "f4")]) / self.light.white
         self.lux.show(flat[np.minimum(self.atlas.index, len(flat) - 1)])
@@ -300,8 +303,9 @@ class Room(QObject):
 
     @Slot(str)
     def select(self, id):
-        self.chosen = id
-        self._refresh()
+        if id != self.chosen:
+            self.chosen = id
+            self._refresh()
 
     def _new(self, kind, now, data):
         one = room.new(now, data["desk"], kind)

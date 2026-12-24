@@ -9,7 +9,7 @@ from base64 import b64encode
 from dataclasses import asdict
 from logging.handlers import RotatingFileHandler
 
-from ..core import calibration, desk, ipc, looks, scene, settings
+from ..core import calibration, desk, ipc, looks, room, scene, settings
 from ..core.color import rgb
 from ..core.store import Store
 from ..devices.hub import Hub
@@ -22,6 +22,11 @@ from ..system import focus, setup
 OVERRIDE = ipc.RUNTIME / "override"
 TRYING = 3  # seconds after the window's last word, see calibration.Session.keep()
 USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
+
+
+def outputs(devices):
+    """The devices, and for a strip that is lit as one also what its controller gets."""
+    return devices + [scene.one(device) for device in devices if device.together]
 
 
 class Hotkeys:
@@ -50,8 +55,9 @@ class Service:
         self.live, self.engine, self.hotkeys = ipc.Live(), None, Hotkeys()
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
-        self.hub, self.devices = None, None
+        self.hub, self.devices, self.connected = None, None, None  # connected: as the hub has them, devices: with the pieces of strips
         self.presses = ipc.Presses()
+        self.points, self.shape, self.turn = ipc.Live("points"), None, 0.  # the lights as the effects see them, for the window
         self.test = ipc.Live("test")  # what the key tester page wants to see
         self.identified, self.alone = ("", -math.inf), ""  # a device id and when it was asked to blink, and which light of it if not all
         self.asked = {}, -math.inf  # what the user tries on the calibration page, and when he did, see calibration.Session.keep()
@@ -92,7 +98,7 @@ class Service:
         if stamp != self.stamp:
             self.measured, self.stamp = calibration.load(), stamp
         if self.data is not before[0] or self.app != before[1]:
-            self.arrange(self.devices)
+            self.arrange(self.connected)
 
     def listen(self, now):
         """What the calibration page asks for."""
@@ -115,8 +121,8 @@ class Service:
 
     def match(self, now):
         """All lights go on and off together while the user compares one with the others. {} if he doesn't, or no longer."""
-        return {device.id: bytes((255 if (now + self.lead(device.id)) % 2 < 1 else 0,)) * 3 * device.rows * device.columns
-                for device in self.devices if device.id not in self.single} if self.trying("delay", now) else {}
+        return {device.id: bytes((255 if (now + self.lead(device.id.removesuffix(scene.ONE))) % 2 < 1 else 0,)) * 3 * device.rows * device.columns
+                for device in outputs(self.devices) if device.id not in self.single} if self.trying("delay", now) else {}
 
     def keep_step(self, now, lights):
         """Let the engine keep to the clock of a light that runs a rainbow of its own, if it was measured. Returns what the window shows of it."""
@@ -160,9 +166,10 @@ class Service:
 
     def arrange(self, devices):
         """Where the devices that are switched on stand on the desk: {id: (device, place)}."""
-        if devices != self.devices:
-            self.devices = devices
-            self.scene.publish({"devices": [asdict(device) for device in devices]})
+        if devices != self.connected:
+            self.connected, self.devices = devices, [scene.pieces(device) for device in devices]
+            self.scene.publish({"devices": [asdict(device) for device in self.devices]})
+        devices = self.devices
         self.places = desk.places(self.data["desk"], devices)
         self.single = {device.id for device in devices if self.hub and self.hub.one_color(device.id)}
         self.leads = {device.id: self.lead(device.id) for device in devices}
@@ -175,6 +182,14 @@ class Service:
                 logging.warning("%s", error)
         if self.engine:
             self.engine.arrange(self.data, devices, self.leads, self.app)
+            self.show_points()
+
+    def show_points(self):
+        """Tell the window where every light is for the engine and how fast a wave goes there, whenever that changes."""
+        shape = {"devices": self.engine.geometry(), "still": sorted(self.single), "desk": room.desk_at(self.data)}
+        if shape != self.shape:
+            self.shape, self.turn = shape, time.monotonic()
+            self.points.publish({**shape, "turn": self.turn})
 
     def connect(self):
         if not self.hub:
@@ -185,7 +200,7 @@ class Service:
             logging.info("%s", status)
             self.notify()
         devices = self.hub.devices or USUAL
-        if devices != self.devices or any(self.lead(name) != lead for name, lead in self.leads.items()):
+        if devices != self.connected or any(self.lead(name) != lead for name, lead in self.leads.items()):
             self.arrange(devices)
 
     def notify(self):
@@ -213,27 +228,28 @@ class Service:
             name, _, self.alone = name.partition("\n")
             self.identified = name, now
         color, found, self.meant = desk.blink(now - self.identified[1]), {}, {}
-        for device in self.devices:
-            if device.id in self.single:
+        for device in outputs(self.devices):
+            name = device.id.removesuffix(scene.ONE)
+            if name in self.single:
                 steady, self.meant[device.id] = self.engine.lasting(device.id) if device.id in self.places else (0, None)
                 found[device.id] = bytes(rgb(steady)) * (device.rows * device.columns)
                 continue
-            level = 1 if testing else 0 if self.asleep else self.engine.shown[device.id][2]
+            level = 1 if testing else 0 if self.asleep else self.engine.shown[name][2]
             found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
-            if not testing and (device.id not in self.places or color is not None and device.id == self.identified[0]):
-                found[device.id] = bytes(rgb(color if device.id == self.identified[0] and color else 0)) * (device.rows * device.columns)
-                if self.alone:
+            if not testing and (name not in self.places or color is not None and name == self.identified[0]):
+                found[device.id] = bytes(rgb(color if name == self.identified[0] and color else 0)) * (device.rows * device.columns)
+                if self.alone and name == device.id:
                     lit = {3 * (led.row * device.columns + led.column) + k for i, led in enumerate(device.leds) if str(i) == self.alone for k in range(3)}
                     found[device.id] = bytes(v if i in lit else 0 for i, v in enumerate(found[device.id]))
-            elif not testing and not self.asleep and device.id in self.engine.meant:
-                self.meant[device.id] = self.engine.meant[device.id]
+            elif not testing and not self.asleep and name in self.engine.meant:
+                self.meant[name] = self.engine.meant[name]
         return found
 
     def step(self):
         now = time.monotonic()
         self.refresh(now)
         if not self.engine:
-            self.arrange(self.devices)
+            self.arrange(self.connected)
         frame = {"stamp": now, "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
         if not self.engine:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
@@ -263,7 +279,7 @@ class Service:
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         if testing:  # full brightness, whatever the settings say
             grid, pad = keytest.led_frame(request, now, 8, 23)
-            frames = {device.id: spread(device, grid, pad) for device in self.devices}
+            frames = {device.id: spread(device, grid, pad) for device in outputs(self.devices)}
         else:
             follows = self.keep_step(now, lights)
             frames = self.engine.frames(now, idle)
@@ -273,7 +289,9 @@ class Service:
         for id, frame_ in self.match(now).items():
             frames[id] = frame_
             self.meant.pop(id, None)
-        self.hub.draw(frames, self.meant)
+        ones = {id.removesuffix(scene.ONE): frames.pop(id) for id in list(frames) if id.endswith(scene.ONE)}
+        self.hub.draw({**frames, **ones}, self.meant)
+        frame.update(points=self.turn, touches=[(point, at) for point, at in self.engine.touches if now - at < 10])
         # "colors" has every device of the "scene" message, light by light.
         frame.update(ready=self.ready, status=self.status, info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
                      colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=self.fix or getattr(sound, "fix", None))

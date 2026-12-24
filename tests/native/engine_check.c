@@ -47,7 +47,7 @@ static struct v4e *table(double left, double top, double right, double bottom)
 {
     struct v4e *e = v4e_create(1);
     struct v4e_device d = {0, 0, 40, 40, 0, 0, 0, 1};
-    struct v4e_led led = {0, 0, 0, 1, 0, 1};
+    struct v4e_led led = {0, 0, 0, 1, 0, 1, 0};
     struct v4e_point p = {0, 0};
     struct v4e_layout l = {&d, &led, &p, 1, 1, 1, 0, left, top, right, bottom, NULL};
     if (!e || v4e_layout(e, &l))
@@ -342,7 +342,7 @@ static void color_checks(void)
 
     e = v4e_create(1);
     struct v4e_device d = {0, 0, 200, 10, 0, 0, 0, 1};
-    struct v4e_led led[3] = {{0, 0, 0, 1, 0, 1}, {0, 0, 1, 1, 1, 1}, {0, 0, 2, 1, 2, 1}};
+    struct v4e_led led[3] = {{0, 0, 0, 1, 0, 1, 0}, {0, 0, 1, 1, 1, 1, 0}, {0, 0, 2, 1, 2, 1, 0}};
     struct v4e_point p[3] = {{-100, 0}, {0, 0}, {100, 0}};
     struct v4e_layout layout = {&d, led, p, 1, 3, 3, 0, 0, 0, 0, 0, NULL};
     struct v4e_look l = look_of("wave");
@@ -393,9 +393,13 @@ static int scatter(struct v4e *e, uint8_t **out, size_t *size)
         int n = below(20) ? 1 : 1 + (int)below(20);
         if (points + n > V4E_POINTS)
             break;
-        k[i] = (struct v4e_led){(int)below((uint32_t)devices), (int)roll() % 100, (int)roll() % 100, (int)roll(), points, n};
+        k[i] = (struct v4e_led){(int)below((uint32_t)devices), (int)roll() % 100, (int)roll() % 100, (int)roll(), points, n, 0};
+        k[i].around = (int)below((uint32_t)n);
+        k[i].points -= k[i].around;
         if (wild && !below(20))
             k[i].first = (int)roll();
+        if (wild && !below(20))
+            k[i].around = (int)roll();
         for (; n--; points++)
             p[points] = (struct v4e_point){wild ? nasty(-4e4, 4e4) : (roll() / 4e6 - 500) * (room && n % 2 ? 40 : 1),
                                              wild ? nasty(-4e4, 4e4) : (roll() / 1e7 - 200) * (room ? 40 : 1)};

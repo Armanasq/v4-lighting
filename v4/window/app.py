@@ -12,6 +12,7 @@ from ..core import ipc, settings
 from .bridge import Bridge
 from .calibrating import Calibrating
 from .desk import Desk
+from .nodes import Nodes
 from .pictures import Pictures
 from .profiles import Profiles
 from .room import Room
@@ -42,7 +43,8 @@ def window(store=None):
     bridge = Bridge(pictures, FAMILY, store)
     view, desk = QQuickView(), Desk(bridge)
     room = Room(bridge, desk)
-    desk.setParent(bridge), room.setParent(bridge)
+    nodes = Nodes(bridge, desk, room)
+    desk.setParent(bridge), room.setParent(bridge), nodes.setParent(bridge)
     view.engine().addImageProvider("v4", pictures)
     context = view.rootContext()
     context.setContextProperty("D", bridge)
@@ -50,6 +52,7 @@ def window(store=None):
     context.setContextProperty("R", room)
     context.setContextProperty("M", Calibrating(bridge))
     context.setContextProperty("P", Profiles(bridge))
+    context.setContextProperty("N", nodes)
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

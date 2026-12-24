@@ -89,8 +89,8 @@ class Bridge(QObject):
             self.scene_now, self.live_devices = message["devices"], [scene.device_from(d) for d in message["devices"]]
             self.lamps.ask(do="lights")
             self._scene()
-        frame = self.live.read() or self.frame  # nothing can be read while the service writes, so the last one counts until it is too old
-        if frame and not now - FRESH < frame["stamp"] <= now + .1:
+        frame = self.live.read() or self.frame  # nothing: read while it was written, so the last one still counts
+        if frame and not -.1 <= time.monotonic() - frame["stamp"] < FRESH:  # not `now`: what came before in here may have taken longer
             frame = None
         before, self.frame = self._status(), frame
         ran = {id: d.get("effect") for id, d in ((self.frame or {}).get("lights") or {}).items()}
@@ -98,7 +98,7 @@ class Bridge(QObject):
             self.ran = ran
             self.lamps.ask(do="lights")
         if frame:
-            self.waited = 0
+            self.waited = 0.
         else:
             self._wake_service(now)
         if before != self._status():
@@ -115,7 +115,7 @@ class Bridge(QObject):
 
     def _wake_service(self, now):
         if now - self.waited > 5:
-            if self.waited:  # it started but shows nothing: an older version may be in the way
+            if self.waited:  # 5 s after a start there is still nothing: an older version may be in the way
                 ipc.send("quit")
             self.waited = now
             ipc.start_service()
@@ -143,8 +143,8 @@ class Bridge(QObject):
         self.drawn = drawn
         for number, id in enumerate(self.devices):
             at = self.first[id]
-            own = self.colors[0, at:at + len(self.devices[id].leds)]
-            self.pictures.images[f"glow{number}"] = keycaps.image((self.glows[id].picture(own) * 255 + .5).astype(np.uint8))
+            own = self.colors[0, at:at + len(self.devices[id].leds)].copy()
+            self.pictures.images[f"glow{number}"] = lambda glow=self.glows[id], own=own: keycaps.image((glow.picture(own) * 255 + .5).astype(np.uint8))
         self.pictures.images["colors"] = keycaps.image(drawn)
         self.framed.emit()
 
@@ -600,7 +600,7 @@ class Bridge(QObject):
         found = next((d for d in self.found if d.id == self.device), None)
         layers = self._layers(self.device)
         look = self._look()
-        return {**self._described(self.device, found), "lights": len(device.leds), "named": keycaps.ours(device),
+        return {**self._described(self.device, found), "lights": len(device.leds), "together": device.together, "named": keycaps.ours(device),
                 "roles": {role: [l for l in layers if l["role"] == role] for role in ("base", "type", "idle")}, "role": self.role,
                 "selection": sorted(self.selected), "whole": len(self.selected) == len(device.leds),
                 "selected": "Nothing selected" if not self.selected else self._where(device, self.selected) + " selected",

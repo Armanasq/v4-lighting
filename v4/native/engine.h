@@ -38,7 +38,10 @@
  *
  * A light of one color that covers several places, such as a strip or a mousepad, shows their mean. Where a
  * pattern has moving things narrower than the light, the mean of them all would hide them, so there it shows
- * only the places close to its middle, within an eighth of a wave.
+ * only the places close to its middle, within an eighth of a wave. If it is the only light of its device, a wave from a
+ * press, a beat or a drop reaches it where it touches it first, and it stays lit until the wave has passed all of it, each
+ * moment as bright as where the wave is strongest. `around` is for such a light of which a part is covered, as a mousepad's by
+ * a keyboard: everything else shows only the part in `points`.
  *
  * A device can be smoothed over time, for lights that take few updates per second: they get the
  * recent average instead of whatever the moment happens to show.
@@ -104,6 +107,7 @@ struct v4e_led {
     int32_t zone;                       /* which block it belongs to, for the Zones pattern. Negative: the same,
                                          * but beside the main lights, so not part of the device's outline */
     int32_t first, points;              /* its sample points; the LED shows their average, see above */
+    int32_t around;                     /* this many more points come after those: all that a wave can touch, if not the same */
 };
 struct v4e_layout {
     const struct v4e_device *devices;
@@ -171,6 +175,9 @@ V4E_API int v4e_follow(struct v4e *e, uint32_t slot, const double *turns, size_t
  * calming keep to real seconds. New tempo and brightness apply at once and without a jump, new looks fade in. */
 V4E_API int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double tempo, double brightness,
                        double time, uint8_t *out, size_t size);
+
+/* Which of the light's points it shows waves at, see above. -1: there is no such light. */
+V4E_API int v4e_middle(const struct v4e *e, int led);
 
 /* 1 while the last frame was smoothed because the picture flashed too fast. */
 V4E_API int v4e_calming(const struct v4e *e);
