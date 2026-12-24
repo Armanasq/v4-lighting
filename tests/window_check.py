@@ -150,7 +150,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "wish", "program", "sizes", "room_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "wish", "profiles", "program", "sizes", "room_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -1578,8 +1578,87 @@ def wish():
     w.quiet()
 
 
+def profile_sizes():
+    sizes("profiles")
+
+
 def room_sizes():
     sizes(True)
+
+
+def profiles():
+    """The Profiles page. Known answers: Ice Blue has the hue 220.2 of "looks" in small too; a ready-made profile is taken once and not twice;
+    what was saved to a file, deleted and loaded has the same effects as before; the pictures take at most 8 ms of a tick, and one
+    more that had begun, so the median is at most 12 ms with the ten water and nature ones in view."""
+    import statistics
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    P, file = next(c for c in w.bridge.children() if type(c).__name__ == "Profiles"), smoke.APP / "looks.json"
+
+    def saved():
+        return json.loads(file.read_text())
+
+    def names():
+        return [one["name"] for one in P.property("mine")]
+    w.click("All profiles, and ready-made ones", seconds=1.5)
+    w.shot("profiles-mine")
+    found = hues(w, w.rect("Ice Blue"))
+    check("small", len(found) and abs(statistics.median(found) - 220.2) < 2, f"hue {statistics.median(found) if len(found) else None} of Ice Blue in its tile")
+    before = saved()
+    w.click("Ready-made, 80", seconds=1)
+    w.shot("profiles-ready")
+    w.click("Nature", seconds=1)
+    took, tick = [], w.bridge.tick
+
+    def timed():
+        begin = time.perf_counter()
+        tick()
+        took.append(1000 * (time.perf_counter() - begin))
+    for _ in range(90):
+        timed()
+        w.spin(.02)
+    w.shot("profiles-nature")
+    check("time", statistics.median(took) <= 12, f"a tick with {len(w.bridge.rows)} pictures takes {statistics.median(took):.1f} ms, at most {max(took):.1f}")
+    w.click("Calm")
+    w.click("Slow Tide", seconds=1)
+    first = saved()
+    w.click("Slow Tide", seconds=1)
+    second = saved()
+    check("take", first["showing"]["look"] == "Slow Tide" and len(first["looks"]) == len(before["looks"]) + 1 == len(second["looks"]) and second["looks"] == first["looks"],
+          f"{len(before['looks'])} profiles, then {len(first['looks'])} and {len(second['looks'])}, showing {first['showing']['look']}")
+    w.click(next(t for t, *_ in w.controls() if t.startswith("Yours, ")), seconds=.6)
+    w.write("Name of the profile", "Evening")
+    w.click("Favorite")
+    star = names()[0] == "Evening"
+    w.click("Favorite")
+    w.click("Earlier in the list")
+    order = names()
+    w.reach("Tempo of all its effects")
+    w.key("Right")
+    w.spin(.3)
+    look = next(l for l in saved()["looks"] if l["name"] == "Evening")
+    check("change", star and order.index("Evening") == len(order) - 2 and look["tempo"] == 1.05 and saved()["showing"]["look"] == "Evening",
+          f"a favorite is first {star}, then place {order.index('Evening') + 1} of {len(order)}, tempo {look['tempo']}")
+    path = smoke.TMP / "evening.json"
+    P.save(w.core.QUrl.fromLocalFile(str(path)))
+    w.click("Delete it")
+    gone = "Evening" not in names()
+    P.load(w.core.QUrl.fromLocalFile(str(path)))
+    w.spin(.3)
+    again = next(l for l in saved()["looks"] if l["name"] == "Evening")
+    strip = lambda look: ([{**layer, "id": 0} for layer in look["layers"]], look["tempo"])  # noqa: E731
+    check("file", gone and strip(again) == strip(look) and w.bridge.message == "Loaded Evening", f"deleted {gone}, then {w.bridge.message!r}")
+    path.write_text("{}")
+    P.load(w.core.QUrl.fromLocalFile(str(path)))
+    bad = w.bridge.message
+    w.write("Search for a profile", "ice bl")
+    left = [t for t, r, *_ in w.controls() if t in names() and r == w.gui.QAccessible.Button]
+    w.shot("profiles-search")
+    check("search", left == ["Ice Blue"] and "no profiles" in bad, f"{left}; an empty file: {bad!r}")
+    w.quiet()
 
 
 def sizes(room_=False):
@@ -1627,6 +1706,15 @@ def sizes(room_=False):
     def fits(seen):
         check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else seen)
         w.quiet()
+    if room_ == "profiles":
+        w.click("All profiles, and ready-made ones", seconds=.6)
+        for size in WIDE:
+            w.view.resize(*size)
+            for shelf in ("Yours", "Ready-made"):
+                w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
+                look(f"profiles {shelf} {size[0]}")
+        fits("3 sizes, 2 shelves")
+        return
     if room_:
         w.click("Room", seconds=1)
         for size in WIDE:

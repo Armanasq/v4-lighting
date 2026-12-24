@@ -25,6 +25,7 @@ from .lamps import Lamps
 
 ROWS = 160          # pictures that can be in view at once, the live one included
 AWAY = 10    # seconds until a device that is gone leaves the desk
+PREVIEWS = .008  # seconds that all previews together may take for a picture
 FRESH = 2.          # seconds after which a frame of the service is too old to show
 KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
@@ -63,7 +64,7 @@ class Bridge(QObject):
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
         self.opened, self.note, self.working, self.closing = None, "", None, False
         self.colors = np.zeros((ROWS, 1, 3), np.float32)
-        self.rows, self.previews = {}, {}  # {what: (row, times in view)}, {what: (source, Preview)}
+        self.rows, self.previews, self.seen = {}, {}, {}  # {what: (row, times in view)}, {what: (source, Preview)}, {what: when it was last drawn}
         self.start = time.monotonic()
         if self.store.problems:
             self.say("Some saved settings were invalid and were left out. The old file is looks.broken.json.")
@@ -128,12 +129,13 @@ class Bridge(QObject):
                 self.colors[0, at:at + len(device.leds)] = light.colors_of(b64decode(sent[id]), self.cells[id])
         self.count += 1
         if self.count % 2 == 0:
-            for what, (row, _) in self.rows.items():
-                preview = self._preview(what)
-                self.colors[row] = 0
+            begin, waiting = time.perf_counter(), sorted(self.rows, key=lambda what: self.seen.get(what, 0))
+            for what in waiting:  # those first that had to wait longest, as a page full of water would take too long
+                preview, row, self.seen[what] = self._preview(what), self.rows[what][0], self.count
                 if preview:
-                    drawn = preview.draw(now - self.start)
-                    self.colors[row, :len(drawn)] = drawn
+                    self.colors[row, preview.order] = preview.draw(now - self.start)
+                if time.perf_counter() - begin > PREVIEWS:
+                    break
         drawn = np.clip(self.colors, 0, 1) * 255 + .5
         drawn = drawn.astype(np.uint8)
         if self.drawn is not None and np.array_equal(drawn, self.drawn):
@@ -319,6 +321,10 @@ class Bridge(QObject):
         """The keyboard that others can mirror."""
         lit = [d for id, d in self.devices.items() if id in self._lit()]
         return next((d.id for d in lit if keycaps.ours(d)), next((d.id for d in lit if d.kind == "keyboard"), None))
+
+    def face(self):
+        """The device that a profile is shown on in small."""
+        return self._main() or next(iter(self.devices), None)
 
     @Property("QVariantList", notify=gear)
     def devicesFound(self):
@@ -852,6 +858,8 @@ class Bridge(QObject):
             if not row:
                 logging.warning("More than %d previews in view", ROWS)
                 return ROWS - 1
+        if not times:
+            self.colors[row] = 0
         self.rows[what] = row, times + 1
         return row
 
@@ -862,12 +870,14 @@ class Bridge(QObject):
             self.rows[what] = row, times - 1
         elif row is not None:
             del self.rows[what]
-            self.previews.pop(what, None)
+            self.previews.pop(what, None), self.seen.pop(what, None)
 
     def _preview(self, what):
         kind, _, rest = what.partition("/")
         if kind == "effect":
             layers = [{"pattern": "sync", "colors": [LAMP]} if rest == STILL else {"pattern": rest}]
+        elif kind == "sample":
+            layers = next(s["look"].get("layers") or [s["look"]] for s in samples.SAMPLES if s["name"] == rest)
         else:
             name, _, number = rest.rpartition("/") if kind == "layer" else (rest, "", "")
             look = looks.find(self.store.data, name)
@@ -880,6 +890,8 @@ class Bridge(QObject):
             lying = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True)  # a strip with its length and corners
             devices, places = [device for device, _ in lying.values()], {id: place for id, (_, place) in lying.items()}
             devices.sort(key=lambda d: d.id != self._main())
+            if kind in ("look", "sample"):  # the page with all of them shows them on one device
+                devices = [d for d in devices if d.id == self.face()]
             try:
                 known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places), devices)
             except (ValueError, native.EngineError) as error:
@@ -891,11 +903,5 @@ class Bridge(QObject):
 class Arranged:
     """A preview whose lights come in the order of the picture, while the engine wants the main device first."""
     def __init__(self, bridge, preview, devices):
-        at, order = 0, []
-        for device in devices:
-            order += [bridge.first[device.id] + i for i in range(len(device.leds))]
-            at += len(device.leds)
-        self.preview, self.order = preview, np.argsort(order)
-
-    def draw(self, now):
-        return self.preview.draw(now)[self.order]
+        order = [bridge.first[device.id] + i for device in devices for i in range(len(device.leds))]
+        self.draw, self.order = preview.draw, order

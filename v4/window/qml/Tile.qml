@@ -9,6 +9,7 @@ Item {
     property string note
     property bool on: false
     property bool near: true         // whether it can be seen; previews out of sight would only cost time
+    property bool quiet: true        // subdued as said above
     signal picked()
     readonly property bool hot: over.hovered || activeFocus
     Accessible.role: Accessible.Button; Accessible.name: name; Accessible.description: note; Accessible.checked: on; Accessible.focusable: true
@@ -20,7 +21,7 @@ Item {
         id: glass
         width: parent.width; height: parent.height - 26; radius: 9; color: "#050608"
         border.width: root.on || root.hot ? 2 : 1; border.color: root.on ? T.lamp : root.hot ? "#d5d8e0" : "#2affffff"
-        Preview { visible: root.near; anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot ? 0 : 1; Behavior on calm { NumberAnimation { duration: 160 } } }
+        Preview { visible: root.near; anchors.fill: parent; anchors.margins: 3; what: root.what; number: root.number; calm: root.hot || !root.quiet ? 0 : 1; Behavior on calm { NumberAnimation { duration: 160 } } }
     }
     Txt { y: parent.height - 22; width: parent.width; text: root.name; size: 14; strong: root.on; color: root.on ? T.lamp : root.hot ? T.text : T.muted }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
