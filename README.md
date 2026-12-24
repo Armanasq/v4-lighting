@@ -91,5 +91,6 @@ as published by the Free Software Foundation, either version 3 of the License, o
 (`GPL-3.0-or-later`). It comes without any warranty. The full text is in [LICENSE](LICENSE).
 
 It learned from other open projects, above all OpenRazer, OpenRGB and liquidctl. The sources are named in the files that owe them
-something: the drivers in `v4/native/` and the product families in `v4/devices/products/families/`. The font (SIL Open Font
+something: the drivers in `v4/native/` and the product families in `v4/devices/products/families/`. The notices of those under the MIT
+License that the smart lights owe something are in [NOTICES](v4/devices/network/NOTICES). The font (SIL Open Font
 License) and the icons in `v4/window/` keep their own licenses, which lie next to them.

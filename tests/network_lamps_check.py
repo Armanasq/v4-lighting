@@ -18,6 +18,11 @@ without one, and the words name the key; the signature is the one that the sourc
 Magic Home: every color begins with 41 and none with 31, which stores it; each model gets its own form, and models without one are refused.
 BanlanX SP63xE and SP64xE: one color, after it stood still for a minute, and five after the last change; 40 changes a day at most, also after
 a new start. All Bluetooth lights are behind a simulated BlueZ that refuses what the real one refuses: a second search of the same program.
+WiZ also: a daily rhythm goes on, and a lamp that was off has its own color again when it is switched on, not our last one.
+Bluetooth ("radio"): while one light gets its pictures or any is connecting, nothing listens for an absent one, unless the user searches;
+that one is lit without listening while BlueZ still knows it from the search.
+A test starts when the lamp is reached, shows each color, and leaves a lamp that can't get its own light back white, not dark.
+Added again, a light keeps what the user set, and lights move with their bridge.
 ELK-BLEDOM and relatives: found although they send no number of a maker; each model gets its own bytes and nothing but on and colors; one that
 lacks the characteristic gets nothing.
 What all families share ("shared"), each number written before its first run:
@@ -273,6 +278,25 @@ def part_wiz():
         light.release()
         time.sleep(.1)
         check(f"gives back {name}", {name: lamp.pilot.get(name) for name in state} == state, lamp.pilot)
+    asleep = {"state": False, "temp": 2700, "dimming": 30}
+    lamp.pilot = {"mac": lamp.mac, "sceneId": 0, **asleep}
+    light = make(number)
+    until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01))
+    light.release()
+    check("off, and with its own white for when it is switched on", {key: lamp.pilot.get(key) for key in (*asleep, "b")} == {**asleep, "b": None}, lamp.pilot)
+    rhythm, take = {"state": True, "sceneId": 14, "speed": 100, "dimming": 100, "schdPsetId": 9}, lamp._set
+
+    def resumes(params):  # README.md L168 and L405: "on" and nothing else is the rhythm of the room
+        if params != {"state": True}:
+            lamp.pilot.pop("schdPsetId", None)
+            return take(params)
+        lamp.pilot = {"mac": lamp.mac, **rhythm}
+    lamp._set, lamp.pilot = resumes, {"mac": lamp.mac, **rhythm}
+    light = make(number)
+    until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01))
+    light.release()
+    check("gives back a daily rhythm", lamp.pilot == {"mac": lamp.mac, **rhythm}, lamp.pilot)
+    lamp._set = take
     light = make(number)
     until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01))
     lamp.firmware, light.online = "1.39.1", False
@@ -341,6 +365,13 @@ def part_models():
         except (ValueError, OSError) as error:
             check(f"model {model:02X} is refused with questions only", {data[:1] for _, data in lamp.heard} <= {b"H", b"\x81"}, (error, lamp.heard))
         lamp.stop()
+    lamp = magic(pattern=0x41, red=9, green=200, blue=30)
+    light = make(manage.add("magichome", HERE(2))["added"])
+    until(light, (255, 0, 0), lambda: near(lamp.shown(), (1, 0, 0), .01))
+    light.release()
+    time.sleep(.1)
+    check("41 is a static color too, and comes back", [lamp.state[key] for key in ("red", "green", "blue")] == [9, 200, 30], lamp.state)
+    lamp.stop()
     lamp = magic()
     light = make(manage.add("magichome", HERE(2))["added"])
     until(light, (255, 0, 0), lambda: near(lamp.shown(), (1, 0, 0), .01))
@@ -566,6 +597,15 @@ def part_elk():
         check("nothing is sent at the end", len(lamp.heard) == start and not bluez.open)
         check("no message was wrong, and it wasn't asked to notify", not lamp.wrong and "AcquireNotify" not in bluez.calls, lamp.wrong[:3])
         private(store.lights(), address)
+        def slow(*what, **how):
+            time.sleep(6 if what[2] == "Connect" else 0)
+            return bluez.call(*what, **how)
+        bluetooth._call, start = slow, len(lamp.heard)
+        told = manage.test(number)
+        got = [data[4:7] for _, data in lamp.heard[start:] if data[2] == 5]
+        want = [bytes(color).translate(light_module.LINEAR) for color in ((200, 0, 0), (0, 200, 0), (0, 0, 200), (200, 200, 200))]
+        check("a test after a slow connection: red, green, blue, and white that stays, as nobody can give its own light back", got == want, (got, told["tested"]))
+        check("the window says so", "white after a test" in told["families"]["elk"]["warning"] and "by its name only" in told["families"]["elk"]["warning"])
         manage.remove(number)
         for (name, handle), (characteristic, *_) in elk.MODELS.items():
             for more in ("", "-1A2B") if name not in ("LEDBLE", "ELK-BLE") else ("",):
@@ -815,7 +855,130 @@ def part_shared():
     check("a family without mDNS asks nothing there", asked and not [goal for goal, _ in asked if goal[1] == 5353], [goal for goal, _ in asked])
 
 
-PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk}
+def part_radio():
+    """In real time, as the lights have threads of their own."""
+    busy, absent, other = (fake.Elk("ELK-BLEDOM") for _ in range(3))
+    addresses = [f"AA:BB:CC:12:34:0{i}" for i in range(3)]
+    here, bluez = [addresses[0], "ELK-BLEDOM", None, busy], Bluez([addresses[0], "ELK-BLEDOM", None, busy], [addresses[1], "ELK-BLEDOM", None, absent])
+    number = next(item["address"] for item in elk.nearby(1) if item["serial"] == addresses[1])
+    manage.add("elk", number)
+    bluez.devices, bluez.heard = [here], False  # that one is switched off now
+    overlaps, scans, moving = [], [], [False]
+
+    def call(path, interface, method, *what, **how):
+        if method == "StartDiscovery":
+            scans.append(moving[0])
+        if method == "Connect":
+            overlaps.append(bluez.searching)
+            for _ in range(10):
+                time.sleep(.1)
+                overlaps.append(bluez.searching)
+        return bluez.call(path, interface, method, *what, **how)
+    bluetooth._call = call
+    running, light = [True], make(number)
+
+    def look():
+        while running[0]:
+            light.draw(bytes((255, 0, 0)))
+            light.retry = min(light.retry, time.monotonic() + .5)
+            time.sleep(.05)
+    thread = threading.Thread(target=look, daemon=True)
+    thread.start()
+    time.sleep(1)
+    check("an absent light is listened for", bluez.searching and scans)
+    bluez.heard = True
+    begin = time.monotonic()
+    link = bluetooth.Link(addresses[0], "fff3", notes=False)
+    check("but not during the Connect of another", overlaps and not any(overlaps), overlaps)
+    data = elk.message(("ELK-BLEDOM", None), (1, 2, 3))
+    for _ in range(10):  # it gets its first pictures
+        link.send(data, sure=False)
+        time.sleep(.05)
+    moving[0], during = True, 0
+    begin, count = time.monotonic(), len(scans)
+    while time.monotonic() < begin + 8:
+        link.send(data, sure=False)
+        during += bluez.searching
+        time.sleep(.05)
+    check("nor while another gets its pictures", not during and len(scans) == count, (during, scans))
+    check("and the user reads how to have it looked for", "Search" in light.state, light.state)
+
+    def stream():
+        while moving[0]:
+            link.send(data, sure=False)
+            time.sleep(.05)
+    streaming = threading.Thread(target=stream, daemon=True)
+    streaming.start()
+    bluez.devices.append([addresses[1], "ELK-BLEDOM", None, absent])  # switched on again
+    count = len(scans)
+    check("the user's search listens all the same", len(elk.nearby(2)) == 2 and len(scans) == count + 1, scans)
+    end = time.monotonic() + 6
+    while not light.online and time.monotonic() < end:
+        time.sleep(.1)
+    check("after it, the light is lit without another one", light.online and len(scans) == count + 1, (light.state, scans))
+    moving[0] = running[0] = False
+    thread.join()
+    streaming.join()
+    light.release()
+    bluez.devices.pop()
+    time.sleep(2.5)
+    running[0], light = True, make(number)  # the other still has its connection, but its picture stands still
+    thread = threading.Thread(target=look, daemon=True)
+    thread.start()
+    time.sleep(1)
+    check("a picture that stands still doesn't keep it from being looked for", bluez.searching, light.state)
+    for _ in range(10):
+        link.send(data, sure=False)
+        time.sleep(.05)
+    check("which ends when that picture moves", not bluez.searching)
+    running[0] = False
+    thread.join()
+    link.close()
+    check("nothing listens any more", not bluez.searching and not bluetooth._listeners)
+
+
+def part_words():
+    """What manage.py and net.py do with names and with what the user has set."""
+    odd = "a\u202eb\u200ec\u2066d\u061ce\u2028f\x1b[31m\x00g\u200fh\ufeffi"
+    said = net.text(odd)
+    check("a name has no control characters or direction marks", not [c for c in said if not c.isprintable()] and said.replace(" ", "") == "abcdef[31mghi", ascii(said))
+    entry = {"id": "banlanx:1", "family": "banlanx", "address": "AA:BB:CC:12:34:56", "port": 0, "name": "SP548E", "count": 1, "zone": 100, "length": 5000,
+             "facts": [["Name", "SP548E"]]}
+    plain = {"id": "wled:1", "family": "wled", "address": HERE(2), "port": 80, "name": "WLED", "count": 60, "length": 1000, "facts": [["Name", "WLED"]]}
+    old = network.banlanx.lights, network.wled.lights
+    network.banlanx.lights = lambda *_: [json.loads(json.dumps(entry))]
+    network.wled.lights = lambda *_: [json.loads(json.dumps(plain))]
+    try:
+        for family, one, address in ("banlanx", entry, "banlanx:1"), ("wled", plain, HERE(2)):
+            manage.add(family, address)
+            manage.rename(one["id"], "Mine")
+            manage.adjust(one["id"], length=2345)
+            if family == "banlanx":
+                manage.play(one["id"], 9)
+            before = manage._entry(one["id"])
+            manage.add(family, address)
+            after = manage._entry(one["id"])
+            check(f"{family} added again keeps its name, length and effect", after == before and after["length"] == 2345, (before, after))
+        plain["facts"].append(["Length", "0.60 m", "the light"])  # one that tells its length
+        plain["length"] = 600
+        manage.add("wled", HERE(2))
+        check("unless it tells its length itself", manage._entry("wled:1")["length"] == 600, manage._entry("wled:1"))
+    finally:
+        network.banlanx.lights, network.wled.lights = old
+    hue, pair, listed = network.hue, network.hue.pair, network.hue.lights
+    hue.pair = lambda address, port, token: ("hue:1", {"key": "k", "pin": "p"})
+    hue.lights = lambda address, port, door, key: []
+    try:
+        manage.add("hue", HERE(3))
+        store.put({"id": "hue:a", "family": "hue", "address": HERE(3), "port": 443, "name": "Lamp", "count": 1, "length": 60, "door": "hue:1", "ref": "x", "mode": "color"})
+        manage.add("hue", HERE(4))
+        check("a bridge added at a new address takes its lights along", manage._entry("hue:a")["address"] == HERE(4), manage._entry("hue:a"))
+    finally:
+        hue.pair, hue.lights = pair, listed
+
+
+PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk, "radio": part_radio,
+         "words": part_words}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)

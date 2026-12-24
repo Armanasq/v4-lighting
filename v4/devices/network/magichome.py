@@ -8,6 +8,8 @@ A color goes out only in the form whose first byte is 41, "persistence false" th
 take this form. Left out: 01 to 03 and those for LEDs one by one (A1 to A7), white ones, B6, Christmas lights and 35 from version 10,
 which want other messages, and 45, 81 and others that the source calls unknown. Nobody says how often a color may come; the only number
 is 2 a second for A3 with a weak network chip (signalrgb-magichome-bridge, README.md L131-137). So one per second goes out.
+An effect of its own comes back at full brightness if the model has a brightness for effects: these models don't tell the old one. (That
+it is in the red byte, base_device.py L714-720, holds only for A2 and A3, L174-177.) 41 is a static color as 61 is, L747.
 ponytail: white is mixed from red, green and blue; a lamp's own white light stays dark while we light it.
 """
 import re
@@ -20,7 +22,7 @@ from .light import CHOSEN, LINEAR, OFF as SWITCHED_OFF, NetworkLight
 NAME, PORT, NEEDS = "Magic Home", 5577, ("address",)
 HINT = "Magic Home lights that their app has set up need no pairing."
 WARNING = ("Slow: one color per second. It gets the message that does not store a color, as far as others found out, but no maker "
-           "confirms that, so prefer calm pictures.")
+           "confirms that, so prefer calm pictures. An effect of its own that it was running comes back at full brightness.")
 SOURCE = "the controller"
 SIZE = "assumed, the controller does not report it, until you set it on the desk"
 ASK, ASK_PORT = b"HF-A11ASSISTHREAD", 48899

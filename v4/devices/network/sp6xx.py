@@ -1,7 +1,7 @@
 """BanlanX SP630E, SP633E to SP635E, SP638E to SP63AE and their SP64xE twins over Bluetooth: controllers for strips, all in one color.
 
 Source: github.com/monty68/uniled, commit 7b2536984403, MIT, custom_components/uniled/lib/ble/banlanx_6xx.py: L676-808 (models and what
-they light), L833-866 (how they are recognized), L897-960 (the frame and the answer), L1142-1145, L1230-1234, L1267-1275 and L1344 (the
+they light), L833-866 (how they are recognized), L897-960 (the frame and the answer), L1142-1145, L1234-1238, L1267-1275 and L1344 (the
 messages). They speak the same frame as the SP548E in banlanx.py, so message() there lets through what goes out.
 
 Nobody says whether they store a color, and an SP548E stores each one that stays. So this light is never streamed, just as the mouse in

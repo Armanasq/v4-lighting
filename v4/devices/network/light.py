@@ -187,7 +187,7 @@ class NetworkLight(base.Light):
                 self.shut()
                 if not self.connect(now):
                     return
-            frame = self.test(now - self.tested) or frame
+            frame = self.test(max(0., now - self.tested)) or frame
         try:
             if now - self.looked >= LOOK:
                 self.visit(now)
@@ -314,6 +314,8 @@ class NetworkLight(base.Light):
             self.lost(error)
             return False
         self.online, self.missed = True, 0
+        if self.tested is not None:
+            self.tested = time.monotonic()  # a slow connection must not eat the time of the test
         if now - self.known.at > REST:
             self.known.tries = min(self.known.tries, TRIES - 1)
         self.looked = time.monotonic() - LOOK + self.settle

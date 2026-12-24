@@ -3,6 +3,8 @@ org.bluez.GattCharacteristic(5) and org.bluez.Adapter(5).
 
 GLib talks to D-Bus. It is part of every Linux desktop and is called directly, so nothing has to be installed.
 Addresses never leave this module in a message or an error. Nothing is paired and no other device is touched.
+Listening takes the radio's time from the connections. So for a light that is absent nobody listens while another one is connecting or
+gets a picture that moves, see _busy(). What the user asks for, as in a search, always goes on.
 """
 import ctypes
 import os
@@ -11,12 +13,23 @@ import select
 import sys
 import threading
 import time
+from collections import deque
+
+from . import net
 
 ADDRESS = re.compile(r"[0-9A-F]{2}(:[0-9A-F]{2}){5}")
 BLUEZ, DEVICE, ADAPTER, CHARACTERISTIC = "org.bluez", "org.bluez.Device1", "org.bluez.Adapter1", "org.bluez.GattCharacteristic1"
 UUID = "0000{}-0000-1000-8000-00805f9b34fb"
 _glib = None
-_radio, _listeners = threading.Lock(), []  # who listens now: BlueZ takes only one search from a program, and one stop ends it
+_radio, _listeners = threading.Lock(), {}  # who listens now, and whether for the user: BlueZ takes only one search from a program, and one stop ends it
+_links, _heard = set(), {}  # the connections; address -> when it was last heard, for lights without a maker's number
+STREAM = 5, 2.  # so many messages in so many seconds are a picture that moves
+FRESH = 40      # seconds for which a light that was heard is worth a connection without listening again
+LATER = "Not found yet. While another Bluetooth light is changing, it is only looked for when you press Search"
+
+
+class _Later(OSError):
+    """Nobody may listen now."""
 
 
 class Foreign(OSError):
@@ -116,14 +129,34 @@ def _objects():
     return _call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")[0]
 
 
-def seen(seconds=0., until=None, silent=False):
+def _busy():
+    return any(link.connecting or link.streams() for link in list(_links))
+
+
+def _hush(radio):
+    """Stop listening for absent lights, at once. Their threads notice it by themselves."""
+    with _radio:
+        absent = [me for me, asked in _listeners.items() if not asked]
+        for me in absent:
+            del _listeners[me]
+        if absent and not _listeners:
+            try:
+                _call(radio, ADAPTER, "StopDiscovery")
+            except OSError:
+                pass
+
+
+def seen(seconds=0., until=None, silent=False, asked=True):
     """[{"address", "name", "maker", "data"}] of all devices whose advertisements BlueZ received, with `maker` the number
-    in them and `data` what follows. `silent`: also those without such a number, with None, while they are heard. Listens for `seconds`, or until until(devices) is true. Connects to nothing."""
+    in them and `data` what follows. `silent`: also those without such a number, with None, while they are heard. Listens for `seconds`, or until until(devices) is true. Connects to nothing.
+    Not `asked` for by the user: ends early, or raises _Later, if another light needs the radio."""
     def devices():
         found = []
         for interfaces in _objects().values():
             device = interfaces.get(DEVICE)
             makers = device and (device.get("ManufacturerData") or ({None: b""} if silent and "RSSI" in device else {}))
+            if device and "RSSI" in device:
+                _heard[device["Address"]] = time.monotonic()
             for maker, data in makers.items() if makers else ():
                 found.append({"address": device["Address"], "name": device.get("Name", ""), "maker": maker, "data": data})
         return found
@@ -136,19 +169,20 @@ def seen(seconds=0., until=None, silent=False):
     me = object()
     try:
         with _radio:
-            _listeners.append(me)
+            if not asked and _busy():
+                raise _Later
+            _listeners[me] = asked
             if len(_listeners) == 1:
                 _call(radio, ADAPTER, "SetDiscoveryFilter", "({'Transport': <'le'>},)")
                 _call(radio, ADAPTER, "StartDiscovery")
         end = time.monotonic() + seconds
-        while time.monotonic() < end and not (until and until(now)):
+        while time.monotonic() < end and me in _listeners and not (until and until(now)):
             time.sleep(.25)
             now = devices()
     finally:
         with _radio:
-            _listeners.remove(me)
             try:
-                if not _listeners:
+                if _listeners.pop(me, None) is not None and not _listeners:
                     _call(radio, ADAPTER, "StopDiscovery")
             except OSError:
                 pass  # it had not started
@@ -162,15 +196,25 @@ class Link:
         if not ADDRESS.fullmatch(address):
             raise ValueError("This is not a Bluetooth address")
         self.path = self.notes = None
-        seen(listen, lambda devices: any(d["address"] == address for d in devices), not notes)  # BlueZ forgets what it has not heard lately
+        self.connecting, self.sent, later = False, deque(maxlen=STREAM[0]), False
+        try:  # BlueZ forgets what it has not heard lately
+            seen(listen, lambda devices: any(d["address"] == address for d in devices), not notes, asked=False)
+        except _Later:
+            later = True
         self.path = next((path for path, i in _objects().items() if i.get(DEVICE, {}).get("Address") == address), None)
+        if not notes and time.monotonic() - _heard.get(address, float("-inf")) > FRESH:
+            self.path = None  # BlueZ remembers it, but trying would take the radio's time too
         if not self.path:
-            raise OSError("Bluetooth: not in range")
+            raise net.Refused(LATER) if later else OSError("Bluetooth: not in range")
+        self.radio = self.path.rpartition("/")[0]
         try:
             # close() doesn't wait for the end of a connection. BlueZ ends it some 2 s later, and with it one made meanwhile.
             end = time.monotonic() + 4
             while _objects().get(self.path, {}).get(DEVICE, {}).get("Connected") and time.monotonic() < end:
                 time.sleep(.1)
+            self.connecting = True
+            _links.add(self)
+            _hush(self.radio)
             _call(self.path, DEVICE, "Connect", timeout=15)
             end = time.monotonic() + 10
             while not (objects := _objects()).get(self.path, {}).get(DEVICE, {}).get("ServicesResolved"):
@@ -187,14 +231,21 @@ class Link:
             self.handle = handle and int(handle[1], 16)
             if notes:
                 self.notes, self.size = _call(self.characteristic, CHARACTERISTIC, "AcquireNotify", "(@a{sv} {},)", want_fd=True)
+            self.connecting = False
         except BaseException:
             self.close()
             raise
 
     def send(self, data, sure=True):
         """Returns when the device has confirmed it. Not `sure`: when it is on its way, for data that is replaced soon anyway."""
+        self.sent.append(time.monotonic())
+        if _listeners and self.streams():
+            _hush(self.radio)
         _call(self.characteristic, CHARACTERISTIC, "WriteValue",
               f"([{', '.join(f'byte {b}' for b in data)}], {{'type': <'{'request' if sure else 'command'}'>}})", timeout=3)
+
+    def streams(self):
+        return len(self.sent) == STREAM[0] and time.monotonic() - self.sent[0] < STREAM[1]
 
     def receive(self, timeout):
         """The next notification, or None if none came in time. Raises OSError when the connection has ended."""
@@ -213,6 +264,7 @@ class Link:
             raise OSError("Bluetooth: connection ended")
 
     def close(self):
+        _links.discard(self)
         if self.notes is not None:
             os.close(self.notes)
             self.notes = None
