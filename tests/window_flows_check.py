@@ -34,6 +34,8 @@ typed     (a value is typed, and then the mouse clicks elsewhere without Return)
 grips     (one Undo takes back one thing the user did)
   picked    the first color of an effect picked, then its second one: Undo brings back only the second
   visits    a slider of the settings moved, the page left and opened again, the slider moved again: Undo brings back the first value
+undone    (looks.json was changed by hand, so there is nothing to go back to)
+  says      a click on Undo says why nothing happens
 """
 import faulthandler
 import json
@@ -47,7 +49,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -323,6 +325,17 @@ def grips():
         w.click("All gear", seconds=.5)
     w.click(f"Undo: {w.bridge.undoText}")
     check("visits", len(set(values)) == 3 and speed() == values[1], f"{values}, one Undo {speed()}")
+    w.quiet()
+
+
+def undone():
+    w, _ = start()
+    w.bridge.setBrightness(80, "")
+    data = saved()
+    (smoke.APP / "looks.json").write_text(json.dumps({**data, "app": {**data["app"], "brightness": 33}}))
+    w.spin(.4)
+    w.click(f"Undo: {w.bridge.undoText}", seconds=.4)
+    check("says", "nothing to go back to" in w.bridge.message, f"brightness {saved()['app']['brightness']}, the window says {w.bridge.message!r}")
     w.quiet()
 
 
