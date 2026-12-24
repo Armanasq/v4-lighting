@@ -10,7 +10,7 @@ Item {
         x: 24; y: 74; spacing: 14; height: 40
         Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
         Txt { height: parent.height; text: "Add lights"; size: 25; strong: true }
-        Txt { height: parent.height; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted; text: D.message || "What is connected but not lit" }
+        Txt { height: parent.height; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted; width: root.width - x - 200; text: D.message || "What is connected but not lit, and lights that have to be looked for" }
     }
     Btn { anchors.right: parent.right; anchors.rightMargin: 24; y: 76; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
     Scroll {
@@ -21,9 +21,13 @@ Item {
             Txt { size: 13; color: T.muted; height: 24; text: "Connected, not lit" }
             Repeater { model: root.all.length
                 AddEntry { required property int index; property var d: root.all[index] || d; width: 288; name: d.name; line: d.line; sign: d.sign; warn: d.try || d.trying; on: d.id === root.one.id; onClicked: A.open(d.id) } }
-            Txt { visible: !root.all.length; width: parent.width; height: 48; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: D.searchBusy ? "Searching" : "Everything that is known to have lights is lit." }
+            Txt { visible: !root.all.length; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: D.searchBusy ? "Searching" : "Everything that is known to have lights is lit." }
+            Item { width: 1; height: 8 }
+            Txt { size: 13; color: T.muted; height: 24; text: "Not found by itself" }
+            AddEntry { width: 288; name: "Network and Bluetooth"; line: "WLED, Hue, Home Assistant, SP548E"; sign: "search"; on: A.at === "network"; onClicked: A.open("network") }
         }
     }
+    AddNetwork { visible: A.at === "network"; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }
     Scroll {
         visible: root.one.id !== ""
         x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; contentHeight: Math.max(left.height, right.y + (right.visible ? right.height : 0)) + 8

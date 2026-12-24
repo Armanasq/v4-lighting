@@ -269,8 +269,16 @@ adding
   card      on the Gear page the power button of the device that is tried takes it out of "on" too, and "Try it" on a card opens the page only
   outputs   30 and 24 typed for outputs 1 and 3 of 4 are [30, 0, 24, 0]; 121 with at most 120 changes nothing and says why
   keyboard  without the laptop's switch in looks.json it is off; Tab and Space switch its keys on: {"keyboard": true}
+network   (no question leaves this computer: the answers are given here, and each question must fit the function in manage.py that it names)
+  silent    opening the page asks nobody; "Search now" asks once, {"do": "search"}
+  add       a found WLED shows its hint, and "Add it" asks for exactly wled, 10.0.0.7, port 80. Then it is marked as added
+  bridge    a Hue bridge at a typed address: the button on it is mentioned; of its two lights one is chosen, and only its id is sent
+  token     a token for Home Assistant is sent once, and is not in the window, status.log or looks.json afterwards; neither shown nor read out while it is typed
+  pixels    E1.31 with 120 LEDs in 1 row from universe 7 go out as numbers; "12a" LEDs ask nobody and say why
+  trouble   what went wrong is said in the words of the helper, and the button can be used again
+  remove    needs two clicks. "Keep it" removes nothing
 adding_sizes
-  fits      as in "sizes", with each device open
+  fits      as in "sizes", with each device open, and the network page with and without a form, a list to choose from and added lights
 sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
@@ -285,7 +293,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "adding_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "adding_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -773,6 +781,131 @@ def adding():
     w.reach("Light SteelSeries KLC")
     w.key("Space")
     check("keyboard", usual is None and options().get("steelseries") == {"keyboard": True}, f"{usual}, then {options().get('steelseries')}")
+    w.quiet()
+
+
+HOUSE = {"found": [{"family": "wled", "kind": "WLED", "name": "Shelf", "address": "10.0.0.7", "port": 80, "added": False},
+                   {"family": "banlanx", "kind": "BanlanX SP548E", "name": "SP548E", "address": "strip-1", "port": 0, "added": False},
+                   {"family": "wled", "kind": "WLED", "name": "Old one", "address": "10.0.0.8", "port": 80, "added": True}]}
+
+
+def house(w):
+    """Answers in the place of the helper. The families are the real ones."""
+    import inspect
+    from v4.devices.network import manage
+    asked, real, wrong = [], manage.lights(), []
+    added = []
+
+    def talk(question, answer):
+        do, rest = question["do"], {key: value for key, value in question.items() if key != "do"}
+        try:
+            inspect.signature(getattr(manage, do)).bind(**rest)
+        except TypeError as error:
+            wrong.append(f"{question}: {error}")
+        if do != "lights":
+            asked.append(question)
+        if rest.get("address") == "10.0.0.99":
+            answer["error"] = "It cannot be reached at this address"
+            return
+        if do == "remove":
+            added[:] = [one for one in added if one["id"] != rest["id"]]
+        if do == "add" and rest["family"] in ("hue", "homeassistant"):
+            answer["choose"] = [{"id": f"{rest['family']}:{n}", "name": name, "added": False} for n, name in ((1, "Ceiling"), (2, "Lamp"))]
+        elif do == "add":
+            added.append({"id": rest["family"] + ":1", "family": rest["family"], "name": "Shelf", "own": None, "count": 60, "length": 1000})
+            answer["added"] = added[-1]["id"]
+        elif do == "choose":
+            added.extend({"id": id, "family": rest["family"], "name": "Lamp", "own": None, "count": 1, "length": 0} for id in rest["ids"])
+            answer["added"] = rest["ids"]
+        answer.update({**real, "lights": list(added)}, **(HOUSE if do == "search" else {}))
+    w.bridge.lamps._talk = talk
+    w.bridge.lamps.ask(do="lights")
+    w.spin(1)
+    return asked, wrong
+
+
+def network():
+    Bytes()
+    display()
+    w = Window()
+    w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
+    asked, wrong = house(w)
+
+    def heard(text):
+        return any(text in one for one, *_ in w.controls()) or any(text in (i.property("text") or "") for i in texts(w.view.contentItem()))
+
+    def last(button, seconds=1):
+        w.click(button)
+        w.spin(seconds)
+        return asked[-1] if asked else None
+    w.click("Add lights")
+    w.click("Network and Bluetooth", seconds=1)
+    before = list(asked)
+    once = last("Search now")
+    check("silent", before == [] and asked == [{"do": "search"}] and heard("Shelf") and heard("Old one"), f"{before}, then {asked}")
+    w.shot("network-found")
+
+    w.click("Add Shelf")
+    w.shot("network-form")
+    hint = heard("WLED lights need no pairing")
+    sent = last("Add it")
+    w.shot("network-added")
+    rows = [text for text, *_ in w.controls() if text.startswith("Add ")]
+    check("add", hint and sent == {"do": "add", "family": "wled", "address": "10.0.0.7", "port": 80} and "Add Shelf" not in rows and "Add SP548E" in rows, f"{sent}, still to add {rows}")
+
+    def kind(name):
+        w.click("Kind of light: Choose the kind")
+        w.click(name)
+    kind("Philips Hue bridge")
+    button = heard("Press the round button")
+    w.write("Address", "10.0.0.9")
+    first = last("I have pressed the button")
+    w.shot("network-offers")
+    w.click("Add Lamp")
+    second = last("Add the chosen ones")
+    check("bridge", button and first == {"do": "add", "family": "hue", "address": "10.0.0.9"} and second == {"do": "choose", "family": "hue", "address": "10.0.0.9", "ids": ["hue:2"]}, f"{first}, {second}")
+
+    kind("Home Assistant")
+    secret = "eyJhbGciOiJIUzI1NiJ9.TESTTOKEN"
+    w.write("Address", "10.0.0.10")
+    w.write("Token", secret)
+    field = next(i for i in texts(w.view.contentItem()) if i.property("text") == secret and i.property("displayText") is not None)  # what is typed is there, but neither shown nor read out
+    told = [face.text(w.gui.QAccessible.Value) for text, _, _, face in w.controls() if text == "Token"]
+    dots = len(told) == 1 and secret not in told[0] and secret not in field.property("displayText")
+    sent = last("Show its lights")
+    left = heard(secret) or any(secret in (smoke.APP / name).read_text() for name in ("status.log", "looks.json") if (smoke.APP / name).exists())
+    again = [q for q in asked if secret in json.dumps(q)]
+    check("token", dots and sent.get("token") == secret and len(again) == 1 and not left, f"read out as {told}, sent {len(again)} time, left over {left}")
+    w.click("Cancel")
+
+    kind("Pixel controller")
+    w.write("Address", "10.0.0.11")
+    w.click("E1.31")
+    w.write("LEDs", "12a")
+    count = len(asked)
+    last("Add it")
+    refused = len(asked) == count and "whole numbers" in w.bridge.message
+    w.write("LEDs", "120")
+    w.write("First universe", "7")
+    sent = last("Add it")
+    check("pixels", refused and sent == {"do": "add", "family": "pixels", "address": "10.0.0.11", "mode": "sacn", "count": 120, "rows": 1, "universe": 7, "zigzag": False}, f"refused {refused}, {sent}")
+
+    kind("WLED")
+    w.write("Address", "10.0.0.99")
+    last("Add it")
+    said = w.bridge.message
+    w.write("Address", "10.0.0.12")
+    sent = last("Add it")
+    check("trouble", said == "It cannot be reached at this address" and sent["address"] == "10.0.0.12", f"{said!r}, then {sent}")
+
+    count = len(asked)
+    w.click("Remove Lamp")
+    w.click("Keep it")
+    kept = len(asked) == count
+    w.click("Remove Lamp")
+    sent = last("Remove it")
+    check("remove", kept and sent == {"do": "remove", "id": "hue:2"} and not heard("Lamp"), f"kept {kept}, {sent}")
+    check("fitting", not wrong, "; ".join(wrong) or f"{len(asked)} questions, each fits its function")
     w.quiet()
 
 
@@ -3459,7 +3592,7 @@ def sizes(page=""):
         return
     if page == "adding":
         w.bridge.known = connected()
-        w.spin(.5)
+        house(w)
         for size in WIDE:
             w.view.resize(*size)
             look(f"adding cards {size[0]}")
@@ -3467,8 +3600,28 @@ def sizes(page=""):
             for name in [one.name for one in w.bridge.known]:
                 w.click(name)
                 look(f"adding {name} {size[0]}")
+            w.click("Network and Bluetooth")
+            look(f"network {size[0]}")
+            w.click("Search now", seconds=.8)
+            w.click("Add SP548E")
+            look(f"network SP548E {size[0]}")
+            if size == WIDE[0]:
+                w.click("Add it", seconds=.8)
+            else:
+                w.click("Cancel")
+            for name in ("Philips Hue bridge", "Home Assistant", "Pixel controller"):
+                w.click("Kind of light: Choose the kind")
+                w.click(name)
+                if name == "Philips Hue bridge":
+                    w.write("Address", "10.0.0.9")
+                    w.click("I have pressed the button", seconds=.8)
+                elif name == "Pixel controller":
+                    w.click("E1.31")
+                    w.write("Rows", "2")
+                look(f"network {name} {size[0]}")
+                w.click("Cancel")
             w.click("All gear")
-        fits("3 sizes, 6 states")
+        fits("3 sizes, 11 states")
         return
     if page == "desk":
         w.click("Desk", seconds=.6)

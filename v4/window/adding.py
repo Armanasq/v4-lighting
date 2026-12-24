@@ -43,6 +43,8 @@ class Adding(QObject):
     def __init__(self, bridge):
         super().__init__(bridge)
         self.bridge, self.chosen, self.since, self.asked = bridge, "", {}, set()
+        self.busy, self.found, self.problem, self.form, self.offers = "", None, "", {}, []  # of the network, see net()
+        bridge.lamps.answered.connect(self._answered)
         bridge.gear.connect(self.changed)
         bridge.changed.connect(self.changed)
         bridge.ticked.connect(self._tick)
@@ -89,9 +91,9 @@ class Adding(QObject):
 
     @Property(str, notify=changed)
     def at(self):
-        """The one that is open, or the first."""
+        """The one that is open, or the first: the id of a device, or "network"."""
         ids = [one["id"] for one in self.waiting]
-        return self.chosen if self.chosen in ids or not ids else ids[0]
+        return self.chosen if self.chosen in (*ids, "network") else ids[0] if ids else "network"
 
     @Slot(str)
     def open(self, id):
@@ -133,3 +135,76 @@ class Adding(QObject):
             return
         counts[at] = int(text)
         self.bridge._edit(f"Lights on output {at + 1}", lambda data: data.setdefault("lights", {}).setdefault(driver(found), {}).setdefault("outputs", {}).update({id: counts}))
+
+    # Lights on the network and over Bluetooth. Every question goes through Lamps, as a process of its own
+
+    @Property("QVariantMap", notify=changed)
+    def net(self):
+        """What the page shows: `busy` names what is asked for just now, `found` is None before the first search, `form` is the light that is about
+        to be added, and `offers` are the lights of a bridge to choose from."""
+        lamps = self.bridge.lamps
+        return {"busy": self.busy, "searched": self.found is not None, "found": self.found or [], "problem": self.problem, "form": self.form, "offers": self.offers,
+                "families": [{**one, "id": id} for id, one in lamps.families.items() if "address" in one["needs"]],
+                "added": [{"id": id, "name": one["name"], "kind": lamps.families.get(one["family"], {}).get("name", "")} for id, one in lamps.known.items()]}
+
+    def _ask(self, busy, **question):
+        if not self.busy:
+            self.busy = busy
+            self.bridge.say("")
+            self.bridge.lamps.ask(**question)
+            self.changed.emit()
+
+    def _answered(self, question, answer):
+        if question["do"] not in ("search", "add", "choose", "test", "remove") or not self.busy:
+            return
+        self.busy = ""
+        if "found" in answer:
+            self.found, self.problem = answer["found"], answer.get("problem", "")
+        elif "choose" in answer:
+            self.offers = [{"id": one["id"], "name": one["name"], "added": one["added"]} for one in answer["choose"]]
+        elif "added" in answer:
+            self.form, self.offers = {}, []
+            self.found = [{**one, "added": one["added"] or (one["family"], one["address"]) == (question["family"], question["address"])} for one in self.found or []]
+            self.bridge.say("Added. Now it can be put on the desk or in the room.", False)
+        self.changed.emit()
+
+    @Slot()
+    def search(self):
+        self._ask("search", do="search")
+
+    @Slot(str, str, int)
+    def fill(self, family, address, port):
+        """Show what a light needs before it is added. This asks nobody."""
+        self.form, self.offers = {**self.bridge.lamps.families[family], "family": family, "address": address, "port": port}, []
+        self.changed.emit()
+
+    @Slot()
+    def fillNothing(self):
+        self.form, self.offers = {}, []
+        self.changed.emit()
+
+    @Slot(str, "QVariantMap")
+    def add(self, address, more):
+        """`more`: what the user has entered for this family, all of it text or on and off."""
+        numbers = {key: value for key, value in more.items() if key in ("count", "rows", "universe", "length")}
+        if any(not str(value).strip().isdecimal() for value in numbers.values()):
+            self.bridge.say("Enter whole numbers")
+        elif self.form and not address.strip() and "address" in self.form["needs"]:
+            self.bridge.say("Enter its address")
+        elif self.form:
+            port = self.form["port"] if address == self.form["address"] else 0
+            self._ask("add", do="add", family=self.form["family"], address=address.strip(), **({"port": port} if port else {}),
+                      **{**more, **{key: int(value) for key, value in numbers.items()}})
+            self.form = {**self.form, "address": address.strip(), "port": port}
+
+    @Slot("QStringList")
+    def choose(self, ids):
+        self._ask("choose", do="choose", family=self.form["family"], address=self.form["address"], ids=list(ids), **({"port": self.form["port"]} if self.form["port"] else {}))
+
+    @Slot(str)
+    def show(self, id):
+        self._ask("test", do="test", id=id)
+
+    @Slot(str)
+    def remove(self, id):
+        self._ask("remove", do="remove", id=id)

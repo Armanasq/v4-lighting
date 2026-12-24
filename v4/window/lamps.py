@@ -15,11 +15,12 @@ from ..core import settings
 
 
 class Lamps(QObject):
-    changed, failed = Signal(), Signal(str)
+    changed, failed, answered = Signal(), Signal(str), Signal(dict, dict)  # answered: a question with "do" and the rest, and what came back
 
     def __init__(self):
         super().__init__()
         self.known, self.questions, self.asking = {}, [{"do": "lights"}], None  # known: {id: an entry of "lights" in manage.py}
+        self.families = {}  # as manage.py describes them
 
     def ask(self, **question):
         """See manage.py for the questions. They go out one after the other; `changed` or `failed` follow.
@@ -49,16 +50,18 @@ class Lamps(QObject):
     def poll(self):
         """Take over an answer that has come, and ask the next question. Called with every picture."""
         if self.asking and not self.asking[0].is_alive():
-            answer, self.asking = self.asking[1], None
+            (_, answer, question), self.asking = self.asking, None
             if "lights" in answer:
+                self.families = answer["families"]
                 if not self.questions:  # else the answer is older than what the user has just chosen
                     self.known = {light["id"]: {**light, "effects": answer["families"][light["family"]]["effects"]} for light in answer["lights"]}
                     self.changed.emit()
             if "error" in answer:
                 self.failed.emit(answer["error"])
+            self.answered.emit(question, answer)
         if self.questions and not self.asking:
-            answer = {}
-            self.asking = threading.Thread(target=self._talk, args=(self.questions.pop(0), answer), daemon=True), answer
+            answer, question = {}, self.questions.pop(0)
+            self.asking = threading.Thread(target=self._talk, args=(question, answer), daemon=True), answer, question
             self.asking[0].start()
 
     @staticmethod
