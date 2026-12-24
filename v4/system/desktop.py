@@ -19,20 +19,23 @@ class InstallError(Exception):
     pass
 
 
+def _quote(part):
+    """For the line Exec, where a string is escaped twice."""
+    return '"' + re.sub(r'([\\"`$])', lambda found: "\\\\" + found[1].replace("\\", "\\\\"), str(part)).replace("%", "%%") + '"'
+
+
 def _entry(path, *arguments):
-    def quote(part):
-        return '"' + re.sub(r'([\\"`$])', r"\\\\\1", str(part)).replace("%", "%%") + '"'
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("[Desktop Entry]\nType=Application\nName=V4 Lighting\n"
                     "Comment=Keyboard and mousepad lighting\nCategories=Settings;HardwareSettings;\n"
-                    f"Exec={' '.join(map(quote, command(*arguments)))}\n"
+                    f"Exec={' '.join(map(_quote, command(*arguments)))}\n"
                     f"Icon={FOLDER / 'v4/assets/icon.png'}\nStartupWMClass=V4-lighting\n", encoding="utf-8")
 
 
 def starts_at_login():
     """Whether this app does. An older program may have left an entry with the same file name."""
     try:
-        return str(FOLDER / "v4lighting.py") in AUTOSTART.read_text(encoding="utf-8")
+        return _quote(FOLDER / "v4lighting.py") in AUTOSTART.read_text(encoding="utf-8")
     except OSError:
         return False
 
