@@ -777,9 +777,9 @@ def room():
     cut = []
     for name in ("Front", "Side", "Corner", "Above"):
         w.click(name, seconds=1)
-        corners = [seen(x, y, z) for x in (-700, 700) for y in (-1750, -950) for z in (0, 760)]  # the desk of 1400 x 800, at the wall
+        corners = [seen(x, y, z) for x in (-700, 700) for y in (-1700, -900) for z in (0, 760)]  # the desk of 1400 x 800, 5 cm from the wall
         if not all(left <= x <= left + wide and top + 52 <= y <= top + high for x, y in corners):
-            cut.append(name)
+            cut.append((name, [(round(x - left), round(y - top)) for x, y in corners], (wide, high)))
     check("views", not cut, f"the desk is whole and clear of the buttons, but for {cut}")
     start, top_ = (0, -1750 + 50 + 400), 740
     pull((*np.add(start, (500, 250)), top_), (*np.add(start, (1200, 750)), top_))
