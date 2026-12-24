@@ -8,9 +8,10 @@ import json
 import logging
 import time
 from collections import deque
+from dataclasses import replace
 
 from ...core import ipc
-from ...core.scene import Device, Led
+from ...core.scene import Device, Led, pieces
 from .. import base
 from . import net
 
@@ -67,9 +68,10 @@ def place(entry):
         width, height = (max(v) + margin for v in zip(*points))
         leds = tuple(Led(0, i, (point,)) for i, point in enumerate(points))
         return Device(entry["id"], entry["name"], "other", width, height, 1, count, leds)
-    if "zone" in entry:  # one color for a whole strip, the average along it
+    if "zone" in entry:  # one color for a whole strip, the average along it, or one for each piece
         points = tuple(((i + .5) * length / entry["zone"], 5.) for i in range(entry["zone"]))
-        return Device(entry["id"], entry["name"], "strip", length, 10., 1, 1, (Led(0, 0, points),))
+        strip = Device(entry["id"], entry["name"], "strip", length, 10., 1, 1, (Led(0, 0, points),))
+        return replace(pieces(strip), together=False) if entry.get("pieces") else strip
     columns = count // rows
     pitch = length / columns
     height = pitch * rows if rows > 1 else length if count == 1 else 10.

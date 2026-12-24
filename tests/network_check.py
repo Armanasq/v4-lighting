@@ -37,6 +37,12 @@ banlanx   the SP548E code, lit by the real devices/hub.py against a pretended co
           tests/hardware/strip_storage.py says STEADY, EACH, NEVER or UNCLEAR for a controller that stores a color that stays, each
           one, none, or something else, and UNCLEAR without a cut or with an early one; the first thing sent after the cut is the
           question for the state; the strip gets back what it showed
+          The same controller when its answer has the table of 14 pieces, for a strip of 87 chips that was added before we knew that:
+          it is stored and has 87 lights within 10 s; 6 blue and 50 red arrive as 5 dark, 1 blue, 43 dark, 1 red, the rest dark; a dot
+          that takes a chip each 1/30 s arrives as one chip, at least 60 of 87, never one behind the last; a rainbow arrives as 13 pieces
+          of 87 chips, no color off by more than 60 of 255 as on a screen (13 even steps of 1530 / 13 are 59 at most from their middle);
+          a picture that stays is sent again after 0.8 to 1.3 s, always (2 s would store it); 1000 chips fit; nothing but a table
+          follows an unconfirmed table; it shows its own table, color and mode again at the end, also after a kill
 pixels    WLED's receiver decodes DDP, E1.31 and Art-Net of 600 LEDs (4 universes) exactly as drawn, at 35 frames/s or more and,
           as E1.31 demands, at most 44; a zigzag matrix arrives with its odd rows turned; a still picture stays; the lights
           are normal within 3 s of release(); wrong sizes, protocols and universes are refused with a text; a controller that
@@ -586,9 +592,11 @@ def in_banlanx():
             return self
 
         def parts(self):
-            n = self.now
+            n, table = self.now, self.now.get("pieces")
             now = bytes((1, 6, 0, n["power"], 0, 0, n["mode"], n["effect"], 1, n["level"], 255, *n["color"], 0, 0, n["speed"], 10, 1, 16, 0,
                          255, 0, 0, 0, 255, 0, 0, 0, 0))
+            if table:
+                now = now[:27] + bytes((14, *table))
             about = b"\0\x28V3.0.19 \6\3\3\0\1\0\1"
             data = b"\1" + b"".join(bytes((kind, 0, len(chunk))) + chunk for kind, chunk in ((1, about), (3, now)))
             pieces = [data[i:i + 14] for i in range(0, len(data), 14)]
@@ -598,15 +606,17 @@ def in_banlanx():
             if not self.there:
                 raise OSError("Bluetooth: connection ended")
             command, values = data[1], tuple(data[6:])
-            if self.loose and command != 0x52:
+            if self.loose and command != self.loose:
                 self.mixed.append(command)  # a real one would take the first bytes of this for those of the color
-            self.loose = not sure
+            self.loose = not sure and command
             self.log.append((time.monotonic(), command, values))
             if command == 2:
                 gone = self.lost.pop(0) if self.lost else ()
                 self.answers, self.due = [part for i, part in enumerate(self.parts()) if i not in gone], time.monotonic() + self.slow
             elif command == 0x52:
                 self.now.update(color=values[:3], level=values[3])
+            elif command == 0x63:
+                self.now.update(mode=7, effect=values[0], pieces=values[1:])
             else:
                 self.now.update(zip({0x50: ("power",), 0x51: ("channel", "level"), 0x53: ("mode", "effect"), 0x54: ("speed",)}[command], values))
 
@@ -792,6 +802,60 @@ def in_banlanx():
     check("its changing colors all differ and none is green", len(set(colors)) == 120 and not any(g == 255 and r < 200 and b < 200 for r, g, b in colors))
     allowed = {2, 0x50, 0x51, 0x52, 0x53, 0x54}
     check("nothing else was ever sent", {command for _, command, _ in device.log} <= allowed)
+
+    # A controller that can light its pieces
+    dark, own_table = (0, 0, 0), (6, 255, 0, 0, 6, 0, 255, 0, 6, 0, 0, 255) + (0,) * 44
+    device.now.update(mode=3, effect=5, color=(9, 8, 7), pieces=own_table)
+    device.mixed, before = [], dict(device.now)
+    manage.adjust(number, near=False)
+    lit = hub.Hub(backends={"network": network.find})
+    wait(lambda: lit.devices, 3)
+
+    def tables(since):
+        return [(at, values[1:]) for at, command, values in device.log if command == 0x63 and at >= since]
+
+    def spread_out(table):
+        return [tuple(table[i + 1:i + 4]) for i in range(0, 56, 4) for _ in range(table[i])]
+
+    def paint(picture, seconds):
+        start = time.monotonic()
+        while time.monotonic() < start + seconds:
+            colors = picture(time.monotonic() - start)
+            for light in lit.devices:
+                lit.draw({number: bytes(v for color in colors for v in color) if light.columns == 87 else bytes(3)}, {})
+            time.sleep(1 / 30)
+        return tables(start)
+    lights_now = wait(lambda: paint(lambda t: [dark] * 87, .1) and lit.devices and lit.devices[0].columns == 87, 10)
+    check("an older entry learns that it has pieces", lights_now and store.lights()[0].get("pieces") is True and not lit.devices[0].together, [lights_now, store.lights()[0], log[-6:]])
+    two = [(0, 0, 255) if n == 6 else (255, 0, 0) if n == 50 else dark for n in range(1, 88)]
+    sent = [table for _, table in paint(lambda t: two, 1)]
+    check("two regions in two colors", sent and sent[-1][:16] == (5, 0, 0, 0, 1, 0, 0, 255, 43, 0, 0, 0, 1, 255, 0, 0)
+          and not any(any(color) for color in spread_out(sent[-1])[50:]), sent[-1:])
+    sent = [spread_out(table) for _, table in paint(lambda t: [(255, 255, 255) if n == int(30 * t) else dark for n in range(87)], 2.95)]
+    places = [[n for n, color in enumerate(colors) if any(color)] for colors in sent[1:]]
+    check("a dot runs chip by chip", len(places) >= 60 and all(len(p) <= 1 for p in places) and sum(places, []) == sorted(sum(places, [])), f"{len(places)} pictures")
+    import colorsys
+    bow = [tuple(round(255 * v) for v in colorsys.hsv_to_rgb(n / 87, 1, 1)) for n in range(87)]
+    sent = paint(lambda t: bow, 5)
+    seen = [tuple(min(range(256), key=lambda v: abs(banlanx.LINEAR[v] - c)) for c in color) for color in spread_out(sent[-1][1])]
+    off = max(abs(a - b) for one, other in zip(bow, seen) for a, b in zip(one, other))
+    check("a rainbow in 13 pieces", sum(n > 0 for n in sent[-1][1][::4]) == 14 and off <= 60, f"off by {off}")
+    gaps = [b - a for (a, _), (b, _) in zip(sent[2:], sent[3:])]
+    check("a picture that stays comes again before it is stored", len(gaps) >= 2 and .8 <= min(gaps) and max(gaps) <= 1.3, [round(gap, 2) for gap in gaps])
+    many = [banlanx.runs(banlanx.fitted([(n * k % 256, n, 0) for k in range(size)], 13 - size // 150)) for n in (0, 77) for size in (2, 149, 150, 151, 449, 1000)]
+    check("strips of up to 1000 chips fit", all(many))
+    killed = dict(device.now)
+    lit.close()
+    check("nothing but a table follows an unconfirmed table", not device.mixed, device.mixed)
+    check("it has its own table, color and mode again", device.now == before and killed["mode"] == 7, device.now)
+    lamp, = network.find(set(), {})
+    lamp.draw(bytes((0, 0, 255)) * 87)
+    middle = dict(device.now)
+    lit = hub.Hub(backends={"network": network.find})
+    wait(lambda: lit.devices, 3)
+    paint(lambda t: [(0, 255, 0)] * 87, 1)
+    lit.close()
+    check("also after a kill", middle["mode"] == 7 and device.now == before, device.now)
     check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
     store.remove(number)
 

@@ -254,6 +254,7 @@ class Hub:
             if wanted:
                 order = list(self.finds)
                 self.workers = dict(sorted([*self.workers.items(), (device.id, worker)], key=lambda item: order.index(item[1].by)))
+                self.frames = {id: frame for id, frame in self.frames.items() if id != device.id}  # it may have another size than before
                 logging.info("Found %s through %s, %dx%d", device.name, by, device.rows, device.columns)
                 worker.start()
         if not wanted:
