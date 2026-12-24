@@ -42,7 +42,7 @@ def hexed(value):
 
 
 class Bridge(QObject):
-    changed, framed, gear, said = Signal(), Signal(), Signal(), Signal()
+    changed, ticked, framed, gear, said = Signal(), Signal(), Signal(), Signal(), Signal()  # framed: other colors than before
 
     def __init__(self, pictures, family, store=None):
         super().__init__()
@@ -98,6 +98,7 @@ class Bridge(QObject):
             self.gear.emit()
             self.changed.emit()
         self._draw(now)
+        self.ticked.emit()
 
     def _wake_service(self, now):
         if now - self.waited > 5:
