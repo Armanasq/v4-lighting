@@ -230,6 +230,7 @@ class Bridge(QObject):
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.lamps.effects(id), "number": self._number(id), "assumed": bool(device and device.assumed),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
+                "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
                 "effects": ", ".join(l["label"] for l in self._layers(id) if l["on"] and l["role"] != "idle")}
 

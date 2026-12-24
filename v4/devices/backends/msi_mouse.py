@@ -3,8 +3,8 @@
 Linux gives the mouse's light controls no device file, and access to the whole mouse would be far more than the light needs.
 So only native/mouse_light.c opens it. The setup job "mouse" installs that. See docs/MSI_M99_CAPTURE.md.
 
-On its siblings every change goes to permanent memory, which wears out. So this light is never streamed: it gets the main
-color of the look, or one of its own effects that comes near it, and only after the choice has stood still. Keys, sound and
+It keeps what it is sent without power (tests/hardware/mouse_storage.py), in a memory that wears out. So this light is never
+streamed: it gets the main color of the look, or one of its own effects that comes near it, and only after the choice has stood still. Keys, sound and
 the app in front change nothing (Light.one_color). The hard limit for changes is in the program that runs as root.
 The mouse keeps its color when the app ends, so that starting it again costs nothing. Its old lighting comes back when the
 user switches the mouse off, see find().
