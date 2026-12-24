@@ -31,8 +31,8 @@ MOUSE_ID = "04d9:a31c"
 # job: (button, what will happen)
 JOBS = {
     "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows, and of "
-                               "those that follow the open LampArray standard. "
-                               "It does not give access to what you type."),
+                               "those that follow the open LampArray standard. In some of these the maker's own commands go the "
+                               "same way, so your programs could send them too. It does not give access to what you type."),
     "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
                               "effect. No other command and no other program gets access to the mouse."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
@@ -131,19 +131,42 @@ def mice():
     return found
 
 
-def lamp_arrays():
-    """Lights of any maker that follow the HID LampArray standard: [(vendor:product, name, /dev node), ...].
+def lamps(description):
+    """Whether the description of an interface has a HID LampArray, and nothing that can report keys or movement of a mouse.
+    The same test as the rule in setup-root.sh, step by step: see there."""
+    found = risky = False
+    page = of = usage = at = 0
+    while at < len(description):
+        kind, size = description[at] & 0xFC, (0, 1, 2, 4)[description[at] & 3]
+        value, at = int.from_bytes(description[at + 1:at + 1 + size], "little"), at + 1 + size
+        if at > len(description) or kind in (0xA4, 0xB4, 0xFC) or (kind in (0x18, 0x28) and size == 4):
+            return False
+        if kind == 0x04:
+            page = of = value & 0xFFFF
+        elif kind == 0x08:
+            usage, of = value & 0xFFFF, value >> 16 if size == 4 else page
+            risky |= usage in (2, 6, 7)
+        elif kind in (0x18, 0x28):
+            risky, of = True, page
+        elif kind in (0x80, 0x90, 0xA0, 0xB0, 0xC0):
+            found |= kind == 0xA0 and (value, of, usage) == (1, 0x59, 1)
+            risky, usage = False, 0
+        if of == 7 or (of == 1 and risky):
+            return False
+    return found
 
-    Only interfaces that do nothing else, by the same test as the rule in setup-root.sh."""
+
+def lamp_arrays():
+    """Lights of any maker that follow the HID LampArray standard: [(vendor:product, name, /dev node), ...]."""
     found = []
     for entry in HIDRAW.glob("hidraw*"):
         try:
-            description = (entry / "device/report_descriptor").read_bytes().hex()
+            description = (entry / "device/report_descriptor").read_bytes()
             facts = dict(line.split("=", 1) for line in (entry / "device/uevent").read_text(errors="replace").splitlines() if "=" in line)
             _, vendor, product = (int(part, 16) for part in facts["HID_ID"].split(":"))
         except (OSError, KeyError, ValueError):
             continue  # unplugged just now
-        if description.startswith("05590901a101") and description.count("a101") == 1 and "0507" not in description:
+        if lamps(description):
             node = HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name
             found.append((facts.get("HID_PHYS", ""), f"{vendor:04x}:{product:04x}", facts.get("HID_NAME", ""), node))
     return [light for _, *light in sorted(found)]

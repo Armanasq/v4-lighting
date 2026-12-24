@@ -124,11 +124,14 @@ check() {
     [ -n "$manager" ] || fail 3 "Install the equivalent of these Debian packages: $names"
 }
 
-# Lights of any maker that follow the HID LampArray standard. The device itself says so at the start of its description,
-# and a second application in it, or a key (usage page 7), keeps it closed. setup.py's lamp_arrays() looks for the same.
+# Lights of any maker that follow the HID LampArray standard. The device says so in the description of an interface, which
+# is read item by item, as the kernel does. Whatever else is there, nothing in it may be a key (usage page 7), a keyboard,
+# a keypad or a mouse (usages 1:6, 1:7 and 1:2). A page also counts for the short usages before it. What makes that hard to
+# follow keeps it closed: long items, saved states, and ranges with long usages or on page 1. setup.py's lamps() decides
+# the same. No quotes inside, and below 1024 characters: older versions of udev take no more.
 lamp_rule() {
     cat <<'RULE'
-PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in 05590901a101*a101*|*0507*) exit 1;; 05590901a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+PROGRAM=="/bin/sh -c 'set -- $$(od -An -v -tu1 %S%p/device/report_descriptor); f=1 k=0 p=0 q=0 u=0; while [ $$# != 0 ]; do h=$$(($$1&252)) n=$$(($$1&3)) v=0; shift; [ $$n != 3 ] || n=4; [ $$# -ge $$n ] || exit 1; case $$n in 1) v=$$1;; 2) v=$$(($$1+$$2*256));; 4) v=$$(($$1+$$2*256+$$3*65536+$$4*16777216));; esac; shift $$n; case $$h in 4) p=$$((v&65535)) q=$$p;; 8) u=$$((v&65535)) q=$$p; [ $$n != 4 ] || q=$$((v>>16)); case $$u in 2|6|7) k=1;; esac;; 24|40) [ $$n != 4 ] || exit 1; k=1 q=$$p;; 160) [ $$v:$$q:$$u != 1:89:1 ] || f=0; k=0 u=0;; 128|144|176|192) k=0 u=0;; 164|180|252) exit 1;; esac; case $$q$$k in 7?|11) exit 1;; esac; done; exit $$f'", TAG+="uaccess"
 RULE
 }
 
