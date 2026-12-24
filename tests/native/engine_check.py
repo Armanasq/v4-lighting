@@ -27,6 +27,10 @@ Python
             them to the newest level over all the time since the last frame.)
   travel    a wave from the keyboard peaks on a second device later by distance / speed, within 5 %
             (a frame is 1.7 % here), also after that device is turned by 90 degrees
+  crossing  two drops 400 mm apart, water as it comes, in light (values above or below the resting water):
+            where both crests arrive together at least 1.3 times what one gives there; where a crest meets the
+            other's trough at most .7 times; beyond the meeting point each goes on: the first peak behind it is
+            as bright and as late as alone, within 5 % and 0.02 s
   first     a touch before the first frame, or together with a new look, shows
   typing    12 presses a second for a minute: brightness of the last 20 s is at most 1.2 times that
             of the 20 s before, and under 2 % of the lights are white
@@ -34,7 +38,7 @@ Python
   slow      a light that is averaged over s seconds covers 1 - 1/e of a change in s, within 3 %, and
             at 10 updates per second changes less from one to the next than when sampled
   far       a lamp 3 m away gets the color of the desk's edge nearest to it, and does not move other colors
-  move      moving a device around and back leaves the others as if it had never moved; under 2 ms.
+  move      moving a device around and back leaves the others as if it had never moved; under 2 ms of processor time.
             (Was: the same bytes after 6 s. While flashing is calmed the smoothing remembers, less every 2 s,
             so then within 2 of 255 after 15 s)
   flicker   no sample, with typing and music, flashes more than 3 times in any second on more than a
@@ -129,6 +133,15 @@ def play(look, seconds, fps=60, rate=0., sound=0, devices=DEVICES, places=PLACES
         yield now, engine.render(look, now)
 
 
+def layers_of(look):
+    return look.get("layers", [look])
+
+
+def reacts_to(look):
+    """The inputs that a look needs: "keys", "sound"."""
+    return {native.patterns()[layer["pattern"]].reacts for layer in layers_of(look)}
+
+
 def film(look, seconds, device=KB, **more):
     """The same as one array: frames x cells x 3."""
     return np.array([np.frombuffer(f[device], np.uint8).reshape(-1, 3) for _, f in play(look, seconds, **more)])
@@ -166,9 +179,9 @@ def sheet(path, looks, moments, scale=.42, rate=2.5, devices=DEVICES, places=PLA
     image = Image.new("RGB", (w * len(moments), h * len(looks)), (34, 34, 38))
     canvas = ImageDraw.Draw(image)
     for row, (title, look) in enumerate(looks):
-        reacts = native.patterns()[look["pattern"]].reacts
+        reacts = reacts_to(look)
         left = list(moments)
-        for now, frames in play(look, moments[-1], rate=rate if reacts == "keys" else 0, sound=60 * (reacts == "sound"),
+        for now, frames in play(look, moments[-1], rate=rate * ("keys" in reacts), sound=60 * ("sound" in reacts),
                                 devices=devices, places=places):
             if left and now >= left[0] - 1e-6:
                 column = len(moments) - len(left)
@@ -414,6 +427,32 @@ def travel():
             f"{max(map(far, targets)):.0f} mm away, time off by {min(errors):+.1%} to {max(errors):+.1%}"
 
 
+def crossing():
+    points = Device("line", "Line", "strip", 700, 1, 1, 2, tuple(Led(0, i, ((350. + x, 0.),)) for i, x in enumerate((0, 200))))
+
+    def light(point, *drops):
+        """The light at a point (0: the middle, 1: 200 mm to the right) for drops at (x, seconds)."""
+        engine, look, seen = native.Engine([points], {}, HOME), {"pattern": "water"}, []
+        for i in range(360):
+            for x, at in drops:
+                if i == round(120 * at):
+                    engine.touch(x, 0, i / 120)
+            seen.append(array(engine.render(look, i / 120)["line"])[point].sum())
+        return np.array(seen) - seen[0]
+    left, right, late = (-200, .1), (200, .1), (200, .1 + 95 / 2 / 300)  # half a wave at the pattern's speed and thickness
+    one, both = light(0, left), light(0, left, right)
+    yield both.max() >= 1.3 * max(one.max(), light(0, right).max()) and one.max() > 60, \
+        f"crests that meet give {both.max() / one.max():.2f} times the light of one ({one.max()} of 765 above the resting water)"
+    crest, both = int(one.argmax()), light(0, left, late)
+    yield both[crest] <= .7 * one[crest], f"a crest in a trough gives {both[crest] / one[crest]:.2f} times its light alone"
+    # the other drop's two crests are over at 200 mm after 150 mm + 190 mm, the first one's come after 550 mm
+    alone, met = light(1, (-350, .1)), light(1, (-350, .1), (350, .1))
+    seen = slice(int(120 * (.1 + 450 / 300)), None)
+    gone, stays = int(met[seen].argmax()) - int(alone[seen].argmax()), met[seen].max() / alone[seen].max()
+    yield abs(stays - 1) <= .05 and abs(gone) <= 2 and alone[seen].max() > 20, \
+        f"after crossing: {stays:.2f} of the light alone ({alone[seen].max()} of 765), {gone / 120:+.3f} s"
+
+
 def first():
     """What is pressed before the first frame, or together with a new look, must show."""
     lost = [[], []]
@@ -492,17 +531,17 @@ def far():
     yield not moved, f"and changes nothing on the desk {sorted(set(moved)) or ''}"
 
 
-def move():
+def move(part, parts):
     wrong, times = [], []
-    for name in native.patterns():
+    for name in list(native.patterns())[part::parts]:
         still, moving = native.Engine(DEVICES, PLACES, HOME), native.Engine(DEVICES, PLACES, HOME)
         for i, ((_, a), (_, b)) in enumerate(zip(*(play({"pattern": name}, 15, engine=e, **inputs(name)) for e in (still, moving)))):
             faint = 2 * (i == 899 and still.calming)
             if i in (0, 899) and max(int(np.abs(array(a[k]) - array(b[k])).max()) for k in a if k != "mouse" or not i) > faint:
                 wrong.append(name)
-            begin = time.perf_counter()
+            begin = time.thread_time()
             moving.arrange(DEVICES, PLACES if not 5 < i < 160 else {**PLACES, "mouse": Place(250 + i % 40, -20, i)}, HOME)
-            times.append(time.perf_counter() - begin)
+            times.append(time.thread_time() - begin)
     yield not wrong, f"moving a device and putting it back leaves no trace on the others {wrong or ''}"
     yield np.median(times) < .002, f"moving a device takes {1000 * np.median(times):.2f} ms"
 
@@ -535,9 +574,9 @@ def flashes(picture, fps):
 def flicker(part, parts):
     seconds, fps, calmed = 10, 60, []
     for s in samples.SAMPLES[part::parts]:
-        name, engine = s["look"]["pattern"], native.Engine([KEYBOARD, PAD], scene.DESK)
-        reacts, frames, calm = native.patterns()[name].reacts, [], 0
-        for _, frame in play(s["look"], seconds, fps, rate=8 if reacts == "keys" else 0, sound=60 * (reacts == "sound"), engine=engine):
+        reacts, engine = reacts_to(s["look"]), native.Engine([KEYBOARD, PAD], scene.DESK)
+        frames, calm = [], 0
+        for _, frame in play(s["look"], seconds, fps, rate=8 * ("keys" in reacts), sound=60 * ("sound" in reacts), engine=engine):
             frames.append(np.frombuffer(frame[KB], np.uint8).reshape(-1, 3)[LISTED])
             calm += engine.calming
         general, red = flashes(np.array(frames), fps)
@@ -616,10 +655,12 @@ def samples_():
     known, wrong = native.patterns(), []
     for s in samples.SAMPLES:
         look = s["look"]
-        extra = set(look) - set(known[look["pattern"]].parameters) - {"pattern", "colors", "brightness", "keys"}
-        outside = [k for k, p in known[look["pattern"]].parameters.items() if k in look and not p.low <= look[k] <= p.high]
-        if extra or outside or not all(0 <= c <= 0xFFFFFF for c in look.get("colors", ())):
-            wrong.append((s["name"], extra, outside))
+        for layer in layers_of(look):
+            ranges = known[layer["pattern"]].parameters
+            extra = set(layer) - set(ranges) - {"pattern", "colors", "brightness", "keys"} - ({"blend", "opacity", "lights"} if "layers" in look else set())
+            outside = [k for k, p in ranges.items() if k in layer and not p.low <= layer[k] <= p.high]
+            if extra or outside or layer.get("blend", "add") not in native.BLENDS or not all(0 <= c <= 0xFFFFFF for c in layer.get("colors", ())):
+                wrong.append((s["name"], extra, outside))
         native.Engine([KEYBOARD]).render(look, 0)
     categories = {s["category"] for s in samples.SAMPLES}
     names, looks = {s["name"] for s in samples.SAMPLES}, {json.dumps(s["look"], sort_keys=True) for s in samples.SAMPLES}
@@ -802,8 +843,8 @@ def broken():
 
 PARTS = {
     "colors": [(c_part, "colors")], "water": [(c_part, "water"), (c_part, "energy")], "fuzz": [(fuzz, seed) for seed in range(1, 13)],
-    "ported": [(ported,)], "same": [(same,)], "rate": [(rate,)], "travel": [(travel,)], "first": [(first,)], "typing": [(typing_,)], "silence": [(silence,)],
-    "slow": [(slow,)], "far": [(far,)], "layers": [(layers,)], "move": [(move,)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
+    "ported": [(ported,)], "same": [(same,)], "rate": [(rate,)], "travel": [(travel,)], "crossing": [(crossing,)], "first": [(first,)], "typing": [(typing_,)], "silence": [(silence,)],
+    "slow": [(slow,)], "far": [(far,)], "layers": [(layers,)], "move": [(move, i, 12) for i in range(12)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
     "samples": [(samples_,)], "limits": [(limits,)], "windows": [(windows,)], "broken": [(broken,)], "time": [(time_,)],
 }
 
@@ -816,9 +857,9 @@ def run(names):
     if "fuzz" in names:
         c_program("fuzz", "-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all")
     begin, bad = time.monotonic(), 0
-    for group in ([n for n in names if n not in ("time", "move")], [n for n in names if n in ("time", "move")]):
+    for group in ([n for n in names if n != "time"], [n for n in names if n == "time"]):
         jobs = [(name, work, arguments) for name in group for work, *arguments in PARTS[name]]
-        with concurrent.futures.ThreadPoolExecutor(os.cpu_count() if len(group) > 2 else 1) as pool:
+        with concurrent.futures.ThreadPoolExecutor(1 if group == ["time"] else os.cpu_count()) as pool:
             for (name, *_), (lines, seconds) in zip(jobs, pool.map(lambda job: alone(*job[1:]), jobs)):
                 for ok, text in lines:
                     bad += ok is False
