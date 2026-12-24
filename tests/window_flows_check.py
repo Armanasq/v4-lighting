@@ -31,6 +31,9 @@ typed     (a value is typed, and then the mouse clicks elsewhere without Return)
   profile   a new name for the profile, then a click on another one: the first has the new name, the second keeps its own
   number    a place for the keyboard, then a click on the mousepad in the picture: the keyboard is there, the mousepad stays
   unit      150 cm as the width of the desk, then a click on "mm": 1500 mm
+grips     (one Undo takes back one thing the user did)
+  picked    the first color of an effect picked, then its second one: Undo brings back only the second
+  visits    a slider of the settings moved, the page left and opened again, the slider moved again: Undo brings back the first value
 """
 import faulthandler
 import json
@@ -44,7 +47,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -291,6 +294,35 @@ def typed():
     w.click("Snap")
     wide = saved()["desk"]["arrangements"]["My desk"]["width"]
     check("unit", wide == 1500, f"{wide} mm, {w.bridge.message!r}")
+    w.quiet()
+
+
+def grips():
+    w, _ = start("Ember")
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    colors = lambda: layers()[0].get("colors")
+
+    def pick(number, across):
+        w.click(f"Color {number}", seconds=.4)
+        r = w.rect("Color as a number")
+        w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(round(r.x() + across * 212), r.y() - 60))
+        w.spin(.2)
+        w.key("Escape")
+        w.spin(.2)
+        return colors()
+    before, first, second = colors(), pick(1, .3), pick(2, .7)
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("picked", before != first != second and colors() == first, f"{before}, {first}, {second}, one Undo {colors()}")
+    w.click("All gear", seconds=.5)
+    speed = lambda: saved()["change"]["speed"]
+    values = [speed()]
+    for across in (.3, .8):
+        w.click("Settings", seconds=.6)
+        w.click("Speed over the desk", across)
+        values.append(speed())
+        w.click("All gear", seconds=.5)
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("visits", len(set(values)) == 3 and speed() == values[1], f"{values}, one Undo {speed()}")
     w.quiet()
 
 
