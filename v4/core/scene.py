@@ -8,6 +8,7 @@ import json
 import math
 from dataclasses import asdict, dataclass
 
+from . import layout_titan
 from .layout import KEYS
 
 KEY = 19.05  # standard distance between keys
@@ -30,6 +31,7 @@ class Device:
     rows: int     # size of the frame its driver expects
     columns: int
     leds: tuple
+    assumed: str = ""  # what here was neither measured nor published, in words for the user
 
 
 @dataclass(frozen=True)
@@ -77,9 +79,20 @@ def _key_leds(width, height):
                  + [Led(row, column, ((x, y),)) for row, column, x, y in bars])
 
 
-BLACKWIDOW_V4 = Device("1532:0287", "BlackWidow V4", "keyboard", 466, 152, 8, 23, _key_leds(466, 152))
+BLACKWIDOW_V4 = Device("1532:0287", "BlackWidow V4", "keyboard", 466, 152, 8, 23, _key_leds(466, 152),
+                       "The exact place of the keys in the body, and the order of the lights in the side bars")
 GOLIATHUS = Device("1532:0c02", "Goliathus Extended Chroma", "mousepad", 920, 294, 1, 1,
                    (Led(0, 0, edge(920, 294, 48)),))
+# The whole laptop, 397 x 330 mm (Tom's Hardware's review). The column of a light is the USB HID usage code of its key.
+TITAN_KEYBOARD = Device("1038:113a", "Titan GT77HX keyboard", "keyboard", 397, 330, 1, 256,
+                        tuple(Led(0, usage, ((x, y),)) for usage, (_, x, y) in sorted(layout_titan.KEYS.items())),
+                        "That the laptop has the US keyboard")
+# Reviews by Tom's Hardware and notebookcheck: besides its keys, this laptop has lights in the exhausts at the back and
+# in the logo on the lid, and no light bar. No source says what 1038:1146 controls or how many lights it has.
+TITAN_REAR = Device("1038:1146", "Titan GT77HX rear lights", "strip", 397, 8, 1, 1,
+                    (Led(0, 0, tuple(((i + .5) * 397 / 16, 4) for i in range(16))),),
+                    "Which lights these are, their size and place, and that they all have one color")
+DEVICES = {device.id: device for device in (BLACKWIDOW_V4, GOLIATHUS, TITAN_KEYBOARD, TITAN_REAR)}
 DESK = {BLACKWIDOW_V4.id: Place(-140, -40), GOLIATHUS.id: Place()}  # until the user arranges it
 
 
@@ -94,4 +107,8 @@ if __name__ == "__main__":  # python3 -m v4.scene
     assert device_from(json.loads(json.dumps(asdict(BLACKWIDOW_V4)))) == BLACKWIDOW_V4
     ring = edge(920, 294, 48)
     assert len(set(ring)) == 48 and all(x in (0, 920) or y in (0, 294) for x, y in ring)
-    print("ok:", len(at), "lights")
+    at = {led.column: led.points[0] for led in TITAN_KEYBOARD.leds}
+    assert len(at) == 99 and all(0 < x < 397 and 0 < y < 330 for x, y in at.values()), "the Titan has 99 keys"
+    assert min(math.dist(a, b) for a in at.values() for b in at.values() if a != b) > 13, "two keys share a place"
+    assert math.isclose(at[0x0D][0] - at[0x0B][0], 19.05, abs_tol=.1), "H to J is one key"  # places are in tenths
+    print("ok:", len(DEVICES), "devices")
