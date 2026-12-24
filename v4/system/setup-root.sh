@@ -155,13 +155,21 @@ LIGHTS='
 1038 1878 03 steelseries-1878 SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless
 1038 187a 03 steelseries-187a SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless Wired
 1038 1890 03 steelseries-1890 SteelSeries Aerox 3 Wireless Gen 2
+03f0 0490 01 hyperx-0490      HyperX Pulsefire Surge (HP)
 03f0 068e 02 hyperx-068e      HyperX Pulsefire Dart (Wireless)
 03f0 088e 01 hyperx-088e      HyperX Pulsefire Dart (Wired)
 03f0 08c2 02 hyperx-08c2      HyperX Eve 1800 (HP)
 03f0 098f 02 hyperx-098f      HyperX Alloy Origins Core (HP)
 03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
+03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
+0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
+0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
+0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro
+0951 16dc 02 hyperx-16dc      HyperX Alloy FPS RGB
+0951 16de 01 hyperx-16de      HyperX Pulsefire Core
 0951 16e1 02 hyperx-16e1      HyperX Pulsefire Dart (Wireless)
 0951 16e2 01 hyperx-16e2      HyperX Pulsefire Dart (Wired)
+0951 16e4 01 hyperx-16e4      HyperX Pulsefire Raid
 0951 16e6 02 hyperx-16e6      HyperX Alloy Origins Core
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
