@@ -13,7 +13,7 @@ import time
 
 from ...core import secrets
 from . import banlanx, bluetooth, net, store
-from .light import LINEAR, NetworkLight
+from .light import CHOSEN, LINEAR, OFF, NetworkLight
 
 NAME, PORT, NEEDS = "BanlanX SP63xE and SP64xE", None, ()
 HINT = "Connects over Bluetooth without pairing. The BanlanX app on a phone can't be connected at the same time."
@@ -95,7 +95,13 @@ class Light(NetworkLight):
         return self.now
 
     def check(self):
-        self.controller.state()
+        return self.controller.state()
+
+    def away(self, state):
+        return OFF if not state["power"] else CHOSEN if state["mode"] != banlanx.SOLID else ""
+
+    def shows(self, state, frame):
+        return {"power": 1, "mode": banlanx.SOLID, "brightness": 255, "color": list(frame.translate(LINEAR))}.items() <= state.items()
 
     def draw(self, frame):
         if frame != self.wanted_color:
@@ -121,8 +127,7 @@ class Light(NetworkLight):
         return found
 
     def ready(self, frame, now):
-        same = {"power": 1, "mode": banlanx.SOLID, "brightness": 255, "color": list(frame.translate(LINEAR))}
-        if self.sent is None and same.items() <= self.now.items():
+        if self.sent is None and self.shows(self.now, frame):
             self.state = self.lit  # it shows this already, from before a new start
             return False
         made = self._changes()

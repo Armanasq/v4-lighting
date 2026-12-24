@@ -17,7 +17,7 @@ import re
 import time
 
 from . import net, store
-from .light import LINEAR, NetworkLight
+from .light import CHOSEN, LINEAR, OFF, NetworkLight
 
 NAME, PORT, NEEDS = "WiZ", 38899, ("address",)
 HINT = "WiZ lights that the WiZ app has set up need no pairing. Some with newer firmware want a key, and say so."
@@ -139,14 +139,16 @@ def lights(address, port, token=""):
 
 
 class Light(NetworkLight):
-    rate, calm = 1., 6
+    rate, calm, asks = 1., 6, True
     lamp = None
 
     def open(self):
         self.lamp = Lamp(self.entry["address"], self.entry["port"], self.key.get("key"))
         if store.ident("wiz", self.lamp.mac) != self.entry["id"]:
             raise net.Refused("Another light has this address now. Search again")
-        now = self.lamp.now
+        return self._state(self.lamp.now)
+
+    def _state(self, now):
         if now.get("state") is not True:
             return {"state": False}
         before = {"state": True, "dimming": int(net.number(now.get("dimming"), 1, 100, 100))}
@@ -162,10 +164,18 @@ class Light(NetworkLight):
 
     def check(self):
         start = time.monotonic()
-        self.lamp.ask("getPilot")
+        now = self.lamp.ask("getPilot")
         self.measured(time.monotonic() - start)
+        return self._state(now)
+
+    def away(self, state):
+        return OFF if not state["state"] else CHOSEN if "sceneId" in state or "temp" in state else ""
+
+    def shows(self, state, frame):
+        return pilot(frame).items() <= state.items()
 
     def show(self, frame):
+        self.leaves()
         self.lamp.set(**pilot(frame))
 
     def restore(self, before):

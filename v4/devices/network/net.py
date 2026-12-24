@@ -167,13 +167,13 @@ class Http:
         def stop():  # a socket's own timeout restarts with every byte, so a slow drip would hold us for ever
             late.set()
             try:
-                connection.sock.shutdown(socket.SHUT_RDWR)
-            except (OSError, AttributeError):
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
                 pass
         if self.connection is None:
             self.connect(timeout)
-        connection = self.connection
-        connection.sock.settimeout(timeout)
+        connection, sock = self.connection, self.connection.sock  # http.client forgets the socket at "Connection: close"
+        sock.settimeout(timeout)
         deadline = threading.Timer(2 * timeout, stop)
         deadline.daemon = True
         deadline.start()

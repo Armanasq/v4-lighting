@@ -15,6 +15,7 @@ The service calls find(). It opens no connection: every light connects on its ow
 import logging
 
 from . import banlanx, homeassistant, hue, pixels, store, wled
+from .light import _known
 from . import elk, magichome, sp6xx, wiz
 
 from . import govee
@@ -51,6 +52,8 @@ def find(known, options):
             light.entry = entry  # the light itself notices a new effect
         else:
             light.gone = True  # its next draw() ends it, and the hub asks again
+            if not entry:
+                _known.pop(number, None)  # added again, it is a new one
             del _running[number]
     found = []
     for number, entry in entries.items():
