@@ -358,15 +358,14 @@ class Page:
                             else "Press every key once. The keys that worked turn green above.")
         self.hint.config(text=self.advice())
         if not self.led:
-            for place in self.app.keys:
-                self.app.paint(place, None)
+            self.app.preview.blank()
 
     def pointed(self):
         """The key under the mouse in the picture, or None."""
         view = self.app.preview
         x, y = view.winfo_pointerx() - view.winfo_rootx(), view.winfo_pointery() - view.winfo_rooty()
         items = view.find_overlapping(x, y, x, y)
-        return next((place for place, item in self.app.keys.items() if item in items), None)
+        return next((place for place, item in view.lights.items() if item in items), None)
 
     def advice(self):
         if self.asking and not self.led:

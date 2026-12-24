@@ -49,6 +49,7 @@ class Styles:
         ui.choices(card, [(False, "Single ring"), (True, "Double ring")], p["echo"],
                    lambda v: ui.change(p, echo=v))
         ui.speed(card, p, "Ripple speed", "seconds to cross", 30)
+        ui.demos.controls(card)
         self.info = ui.label(card, "", 9, WARN)
         self.info.pack(anchor="w", pady=(px(6), 0))
 

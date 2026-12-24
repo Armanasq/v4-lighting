@@ -50,88 +50,7 @@ from smoke_test import check, wait
 
 SECTIONS = ("keys", "lights", "large")
 
-# What gui.py and service.py need, applied to a private copy while they don't have it. Remove after merging.
-HOOKS = {"ui/window.py": [
-    ("        self.graph = self.info = self.fix = self.working = None\n",
-     "        self.graph = self.info = self.fix = self.working = self.tester = None\n"),
-    ('''        tab("off", "Release lights", lambda: self.choose("off")).pack(side="bottom", fill="x", pady=(0, px(4)))
-''', '''        tab("off", "Release lights", lambda: self.choose("off")).pack(side="bottom", fill="x", pady=(0, px(4)))
-        tab("tester", "Key tester", lambda: self.page == "tester" or self.show("tester")).pack(
-            side="bottom", fill="x", pady=(0, px(4)))
-'''),
-    ('''        from .pages.devices import Devices  # here, because it uses the colors above
-        self.devices = Devices(self)
-''', '''        from .demos import Demos  # here, because they use the colors above
-        from .pages.devices import Devices
-        self.demos, self.devices = Demos(self), Devices(self)
-'''),
-    ('''        if page not in ("settings", "devices"):
-            self.shown = page
-''', '''        if page not in ("settings", "devices", "tester"):
-            self.shown = page
-'''),
-    ("        self.graph = self.info = None\n",
-     "        self.graph = self.info = self.tester = None\n"),
-    ('''            "settings": ("Settings", "These apply to every style."),
-''', '''            "settings": ("Settings", "These apply to every style."),
-            "tester": ("Key tester", "Press the real keys. They don't work this window while this page is open."),
-'''),
-    ('''            self.devices.page()
-        elif page != "off":
-''', '''            self.devices.page()
-        elif page == "tester":
-            from .pages.tester import Page
-            self.tester = Page(self)
-        elif page != "off":
-'''),
-    ('''        self.speed(card, p, "Ripple speed", "seconds to cross", 30)
-''', '''        self.speed(card, p, "Ripple speed", "seconds to cross", 30)
-        self.demos.controls(card)
-'''),
-    ('''    def paint(self, place, value):
-        if self.painted.get(place) == value:
-''', '''    def paint(self, place, value):
-        if self.tester:
-            value = self.tester.color(place, value)
-        if self.painted.get(place, -1) == value:  # None is a color too: unlit
-'''),
-], "service/loop.py": [
-    ("from ..engine.effects import Engine\n",
-     "from ..engine import keytest\nfrom ..engine.effects import Engine\n"),
-    ('''        self.idle = inputs.idle_reader()
-''', '''        self.test = ipc.Live("test")  # what the key tester page wants to see
-        self.idle = inputs.idle_reader()
-'''),
-    ('''        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
-        if self.style == "off":
-''', '''        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
-        request = self.test.read()
-        testing = keytest.testing(request, now)
-        if self.style == "off" and not testing:
-'''),
-    ('''        grid, pad = self.engine.frame(self.data, now, self.output.lead if self.output else 0)
-        level = 0 if self.asleep else self.data["app"]["brightness"] / 100
-''', '''        if testing:  # full brightness, whatever the settings say
-            grid, pad = keytest.led_frame(request, now, self.engine.rows, self.engine.columns)
-            frame.update(style="test", asleep=False)
-        else:
-            grid, pad = self.engine.frame(self.data, now, self.output.lead if self.output else 0)
-        level = 1 if testing else 0 if self.asleep else self.data["app"]["brightness"] / 100
-'''),
-]}
-
-
 def prepare():
-    """Bring the private copy of the app into the state after the merge, and import from it."""
-    for name, hooks in HOOKS.items():
-        path = smoke.APP / "v4" / name
-        text = path.read_text()
-        if "tester" not in text and "keytest" not in text:
-            for old, new in hooks:
-                if text.count(old) != 1:
-                    sys.exit(f"FAIL  {name} has changed, this hook no longer fits:\n{old}")
-                text = text.replace(old, new)
-            path.write_text(text)
     sys.path.insert(0, str(smoke.APP))
 
 
@@ -193,11 +112,11 @@ class Host:
 
     def on_screen(self, place):
         view = self.ui.preview
-        x, y = view.coords(self.ui.legends[place])
+        x, y = view.coords(self.ui.preview.legends[place])
         return view.winfo_rootx() + x, view.winfo_rooty() + y
 
     def fill(self, place):
-        return self.ui.preview.itemcget(self.ui.keys[place], "fill")
+        return self.ui.preview.itemcget(self.ui.preview.lights[place], "fill")
 
     def widgets(self, widget=None):
         for child in (widget or self.ui.body).winfo_children():
@@ -315,7 +234,7 @@ def keys():
     for code, place in codes.items():
         if tester.NAMES[place] == "Fn":
             continue
-        before = {p: host.fill(p) for p in ui.keys if p != place}
+        before = {p: host.fill(p) for p in ui.preview.lights if p != place}
         hands.key(code, True)
         shown = spin(lambda: host.fill(place) == held, 1) and before == {p: host.fill(p) for p in before}
         named = page.name["text"] == f"{tester.NAMES[place]}   code {code}"

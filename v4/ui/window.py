@@ -4,7 +4,7 @@ import threading
 import time
 import tkinter as tk
 
-from ..core import ipc, settings
+from ..core import ipc, scene, settings
 from ..system import setup
 from .preview import Preview
 from .theme import (  # noqa: F401  pages may import their colors from here too
@@ -31,16 +31,26 @@ class App(Widgets):
         root.iconphoto(True, self.icon)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.style_lists()
-        from .pages.apps import Apps  # here, because a page may import from this module
+        from .demos import Demos  # here, because a page may import from this module
+        from .pages.apps import Apps
+        from .pages.desk import Desk
         from .pages.devices import Devices
         from .pages.profiles import Profiles
         from .pages.settings import Settings
         from .pages.styles import Styles
+        from .pages.tester import Page as Tester
         self.styles, self.profiles, self.apps = Styles(self), Profiles(self), Apps(self)
-        self.devices, self.settings = Devices(self), Settings(self)
+        self.devices, self.settings, self.demos = Devices(self), Settings(self), Demos(self)
+        self.desk = Desk(self, lambda x, y: self.presses.send((x, y), on_desk=True), self.identify)
+
+        def test():
+            self.tester = Tester(self)
+            self.preview.shown = self.tester.color
         self.pages = {
             "profiles": ("Profiles", "Save complete looks and switch between them.", self.profiles.show),
             "apps": ("Apps", "Give an app its own lights. They change when its window comes to the front.", self.apps.show),
+            "desk": ("Desk", "Arrange your devices the way they stand, and switch each one's lights on or off.", self.desk.page),
+            "tester": ("Key tester", "Press the real keys. They don't work this window while this page is open.", test),
             "devices": ("Devices", "Keyboards, mice and light controllers connected to this computer.", self.devices.page),
             "settings": ("Settings", "These apply to every style.", self.settings.show),
         }
@@ -103,7 +113,14 @@ class App(Widgets):
             self.set(values, key, value)
         self.show(self.page)
 
+    def identify(self, device):
+        if self.shown == "off":
+            self.note("The lights are released. Pick a style first.", WARN)
+        else:
+            ipc.leave("identify", device)
+
     def close(self):
+        self.desk.leave()
         if self.pending:
             self.flush()
         if self.next:
@@ -126,7 +143,7 @@ class App(Widgets):
             tab(style, f"{number}   {name}", lambda s=style: self.choose(s)).pack(fill="x", pady=(0, px(4)))
         tab("off", "Release lights", lambda: self.choose("off")).pack(side="bottom", fill="x")
         for page, (name, *_) in reversed(self.pages.items()):
-            tab(page, name, lambda p=page: self.show(p)).pack(side="bottom", fill="x", pady=(0, px(4)))
+            tab(page, name, lambda p=page: self.page == p == "tester" or self.show(p)).pack(side="bottom", fill="x", pady=(0, px(4)))
 
         main = tk.Frame(self.root, bg=BG, padx=px(24), pady=px(20))
         main.pack(side="left", fill="both", expand=True)
@@ -235,6 +252,10 @@ class App(Widgets):
         # Building a page again must not take the keyboard focus away from where the user was in it.
         focus = str(self.root.tk.call("focus"))
         place = next((i for i, w in enumerate(tree(self.body)) if str(w) == focus), None) if page == self.page else None
+        self.desk.leave()
+        self.preview.shown = None
+        if page != self.page:
+            self.note("")  # it was about the page before
         self.page = page
         if page not in self.pages:
             self.shown = page
@@ -313,7 +334,16 @@ class App(Widgets):
             self.status.config(text="●  Starting the lights...", fg=MUTED)
             self.preview.blank()
         self.devices.follow(frame)
+        self.desk.follow([scene.BLACKWIDOW_V4, scene.GOLIATHUS], self.desk_colors(frame))
         self.next = self.root.after(33, self.tick)
+
+    def desk_colors(self, frame):
+        """{device id: color of each LED, None if unknown}. Empty without a fresh frame, which shows all as off."""
+        if not frame or frame["style"] == "off" or time.monotonic() - frame["stamp"] > 2:
+            return {}
+        (r, g, b), keys = frame["pad"], {(r, c): v for r, row in enumerate(frame["keys"]) for c, v in enumerate(row)}
+        return {scene.BLACKWIDOW_V4.id: [keys.get((led.row, led.column)) for led in scene.BLACKWIDOW_V4.leds],
+                scene.GOLIATHUS.id: [r << 16 | g << 8 | b]}
 
     def come_forward(self):
         self.root.deiconify()

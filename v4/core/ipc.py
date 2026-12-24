@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from .layout import KEYS
-from .settings import FOLDER
+from .settings import FOLDER, write
 
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
@@ -49,6 +49,22 @@ def receive(name):
         return True
     except OSError:
         return False
+
+
+def leave(name, text):
+    """Like send(), with a text for collect(name) in the other process. A newer one replaces it."""
+    RUNTIME.mkdir(mode=0o700, exist_ok=True)
+    write(RUNTIME / name, text)
+
+
+def collect(name):
+    """The text left by another process, once, or None."""
+    try:
+        text = (RUNTIME / name).read_text(encoding="utf-8")
+        (RUNTIME / name).unlink()
+        return text
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def _shared(name, size):

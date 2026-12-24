@@ -7,6 +7,8 @@ import shutil
 import time
 from pathlib import Path
 
+from . import desk
+
 FOLDER = Path(__file__).resolve().parents[2]
 CONFIG = FOLDER / "profiles.json"
 SELECTION = FOLDER / "style.txt"
@@ -171,6 +173,8 @@ def clean(raw):
         data[style] = _look(style, raw.get(style, {}), f"{style}.", problems)
     data["profiles"] = _profiles(raw.get("profiles", []), problems)
     data["apps"] = _rules(raw.get("apps", {}), problems)
+    data["desk"], damaged = desk.clean(raw.get("desk"))
+    problems += damaged
     data["profile"] = data["profile"] if data.get("profile") in [p["name"] for p in data["profiles"]] else ""
     data["undo"], last = None, raw.get("undo")
     if last:

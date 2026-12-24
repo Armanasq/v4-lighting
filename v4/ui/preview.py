@@ -11,6 +11,7 @@ class Preview(tk.Canvas):
         super().__init__(parent, width=px(900), height=px(278), bg=BG, highlightthickness=0)
         self.px, self.touch = px, touch
         self.touched = self.followed = None
+        self.shown = None  # function(place, color of the light) giving the color to show instead
         unit, left, top = 35, 34, 30
         self.pad = self.shape(6, 6, 888, 266, 22, fill=CARD, outline=UNLIT, width=self.px(6))
         self.lights, self.legends, self.painted = {}, {}, {}
@@ -49,6 +50,8 @@ class Preview(tk.Canvas):
         self.painted.clear()
 
     def paint(self, place, value):
+        if self.shown:
+            value = self.shown(place, value)
         if self.painted.get(place, "") == value:
             return
         self.painted[place] = value

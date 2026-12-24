@@ -4,7 +4,7 @@ import math
 import random
 
 from ..core import layout
-from .window import MUTED
+from .theme import MUTED
 
 _SPOTS = {(row, column): (x + width / 2, row) for _, row, column, x, width, *_ in layout.KEYS}  # in key units
 _LETTERS = {**{label.lower(): (row, column) for label, row, column, *_ in layout.KEYS if len(label) == 1 and column < 15},

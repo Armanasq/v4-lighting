@@ -69,6 +69,12 @@ window (no OpenRazer daemon on purpose)
   login     a startup entry left by another program shows as off; switching it on replaces it with
             this app's, and switching it off removes it
   second    opening the app twice leaves one window; --quit ends the window and the service
+desk (the real window, service and driver; judged by the bytes the simulated devices get)
+  switch    "Lights" turns off only the selected device, and on again
+  identify  only the selected device blinks white, and the style is back after 5 s
+  touch     Water Drop: a press on the desk where H is drawn first lights H, which the V4 has at row 3,
+            column 8 (OpenRGB); a press beside the keyboard lights nothing
+  tester    the LED test shows FF0000 on every light and ends when the page is left
 features (the real service and window, and two real apps with the window classes Alpha and Beta. There is
 no window manager, so the test sets _NET_ACTIVE_WINDOW and _NET_CLIENT_LIST on the root as one does)
   old       settings without the new keys keep every value; keys this version does not know survive
@@ -106,7 +112,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 SRC = Path(os.environ.get("OPENRAZER_SRC", ""))
 KBD, PAD = "0003:1532:0287.0001", "0003:1532:0C02.0001"
-SECTIONS = ("driver", "detect", "setup", "devices", "recovery", "window", "features", "sound")
+SECTIONS = ("driver", "detect", "setup", "devices", "recovery", "window", "desk", "features", "sound")
 ICE = (0, 0x6C, 0xB3)
 results, processes = [], []
 
@@ -804,6 +810,93 @@ def features():
     ui.show("apps"), fits("apps-wayland")
     check("wayland", "Wayland does not let apps see" in texts() and len([w for w in gui.tree(ui.body) if isinstance(w, tk.Button) and w["text"] == "Remove"]) == 5
           and not clipped and not errors, "explained, rules still listed")
+    ui.close()
+
+
+def desk():
+    """The Desk page through the real service and driver, down to the bytes the simulated devices get."""
+    import tkinter as tk
+    lights = fake_lights()
+    display()
+    sys.path.insert(0, str(APP))
+    from v4.core import scene, settings
+    from v4.ui import window as gui
+    settings.select("ice")
+    root, errors = tk.Tk(), []
+    ui = gui.App(root)
+    root.geometry("+0+0")
+    root.report_callback_exception = lambda *e: errors.append(repr(e[1]))
+
+    def spin(condition=lambda: False, seconds=3.):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not condition():
+            root.update()
+            time.sleep(.005)
+        return condition()
+
+    def shot(name):
+        spin(seconds=.2)
+        if os.environ.get("V4_SHOTS"):
+            subprocess.run(["import", "-window", "root", f"{os.environ['V4_SHOTS']}/{name}.png"])
+
+    def last(name):
+        """The colors a device was last told, row after row."""
+        rows = {r[10]: r[13:16 if name == "pad" else 82] for r in reports(lights[name]) if r[6:8] == b"\x0f\3"}
+        return b"".join(rows[row] for row in sorted(rows))
+    ice, dark = bytes(ICE), bytes(552)
+    keyboard, pad = scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id
+    ui.show("desk")
+    page = ui.desk
+    began = spin(lambda: len(last("keyboard")) == 552 and last("pad") == ice, 8)
+
+    def toggle(device):
+        page.select([device])
+        page.device_buttons["on"].invoke()
+    toggle(pad)
+    no_pad = spin(lambda: last("pad") == bytes(3)) and ice in last("keyboard")
+    toggle(pad), toggle(keyboard)
+    no_keys = spin(lambda: last("keyboard") == dark and last("pad") == ice)
+    toggle(keyboard)
+    both = spin(lambda: ice in last("keyboard") and last("pad") == ice)
+    check("switch", began and no_pad and no_keys and both, f"start {began}, pad off {no_pad}, keyboard off {no_keys}, both {both}")
+
+    page.select([pad])
+    page.device_buttons["identify"].invoke()
+    blinks = spin(lambda: last("pad") == b"\xff" * 3) and ice in last("keyboard")
+    ends = spin(lambda: False, 5.3) or last("pad") == ice
+    check("identify", blinks and ends, f"only the mousepad blinks white {blinks}, style back after 5 s {ends}")
+    shot("desk")
+
+    ui.choose("drop")
+    ui.show("desk")
+    still = spin(lambda: last("keyboard") == dark)
+    entry = next(e for e in page.now["devices"] if e["id"] == keyboard)
+    place = scene.Place(entry["x"], entry["y"], entry["angle"])
+    h = next(points[0] for led, points in scene.on_desk(scene.BLACKWIDOW_V4, place) if (led.row, led.column) == (3, 7))
+
+    def at_h():
+        k = last("keyboard")
+        return any(k) and max(range(184), key=lambda i: sum(k[3 * i:3 * i + 3])) == 3 * 23 + 8
+    page.press(*h)
+    ring = spin(at_h, 2)
+    spin(seconds=2.2)
+    page.press(-690, 340)
+    spin(seconds=.4)
+    beside = last("keyboard") == dark
+    check("touch", still and ring and beside, f"H on the desk lights the V4's H {ring}, a press beside it nothing {beside}")
+
+    ui.show("tester")
+    page = ui.tester
+    page.show_led("red")
+    one = b"\xff\0\0"  # column 0 has no light beside the six rows of keys
+    all_red = (bytes(3) + one * 22) * 6 + one * 23 * 2
+    red = spin(lambda: last("pad") == b"\xff\0\0" and last("keyboard") == all_red)
+    ui.show("desk")
+    back = spin(lambda: last("keyboard") == dark)
+    check("tester", red and back and not errors, f"LED test red {red}, over when the page closes {back} {errors or ''}")
+    for name in ("tester", "drop"):
+        ui.show(name)
+        shot(name)
     ui.close()
 
 

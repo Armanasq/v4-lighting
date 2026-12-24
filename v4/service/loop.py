@@ -1,14 +1,16 @@
 """The lighting service: one background process that renders and owns the devices."""
 import contextlib
 import logging
+import math
 import signal
 import sys
 import time
 from logging.handlers import RotatingFileHandler
 
-from ..core import ipc, settings
+from ..core import desk, ipc, scene, settings
+from ..core.color import rgb
 from ..devices.outputs import NotReady, connect
-from ..engine import inputs
+from ..engine import inputs, keytest
 from ..engine.effects import Engine
 from ..system import focus, setup
 
@@ -41,8 +43,11 @@ class Service:
     def __init__(self):
         self.live, self.engine, self.hotkeys = ipc.Live(), Engine(), Hotkeys()
         self.presses = ipc.Presses()
+        self.test = ipc.Live("test")  # what the key tester page wants to see
+        self.identified = "", -math.inf  # a device id and when it was asked to blink
         self.idle = inputs.idle_reader()
         self.data, _ = settings.load()
+        self.arrange()
         self.style, self.stamp = settings.selected(), None
         self.output, self.status, self.retry, self.check = None, "Connecting...", 0, 0
         self.asleep, self.fix, self.notified = False, None, False
@@ -73,6 +78,7 @@ class Service:
             if stamp != self.stamp:
                 self.stamp = stamp
                 self.data, problems = settings.read()
+                self.arrange()
                 if problems:
                     logging.warning("Ignored invalid settings: %s", ", ".join(problems))
         except (OSError, ValueError) as error:
@@ -128,6 +134,18 @@ class Service:
             return found["style"], {**self.data, found["style"]: found["settings"]}
         return target or self.style, self.data
 
+    def arrange(self):
+        """Where the devices that are switched on stand on the desk: {id: (device, place)}."""
+        self.places = desk.places(self.data["desk"], [scene.BLACKWIDOW_V4, scene.GOLIATHUS])
+
+    def key_at(self, point):
+        """The key at a point of the desk, or None."""
+        if scene.BLACKWIDOW_V4.id not in self.places:
+            return None
+        away, key = min((math.dist(point, points[0]), (led.row, led.column))
+                        for led, points in scene.on_desk(*self.places[scene.BLACKWIDOW_V4.id]) if led.row < 6)
+        return key if away < scene.KEY else None
+
     def connect(self, now):
         if self.output or now < self.retry:
             return
@@ -173,31 +191,52 @@ class Service:
             self.status = "Reconnecting..."
             self.retry = time.monotonic() + RETRY
 
+    def only(self, grid, pad, now):
+        """Leave the devices dark that are switched off on the Desk page, and blink the one to identify."""
+        name = ipc.collect("identify")
+        if name:
+            self.identified = name, now
+        color = desk.blink(now - self.identified[1])
+        shown = {device: None if device in self.places else 0 for device in (scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id)}
+        if color is not None:
+            shown[self.identified[0]] = color
+        keys, mousepad = shown[scene.BLACKWIDOW_V4.id], shown[scene.GOLIATHUS.id]
+        return (grid if keys is None else [[rgb(keys)] * len(row) for row in grid]), pad if mousepad is None else rgb(mousepad)
+
     def step(self):
         now = time.monotonic()
         self.refresh(now)
         style, data = self.look
         self.engine.select(style, now)
-        for place in self.presses.take()[0]:
+        keys, points = self.presses.take()
+        for place in [*keys, *filter(None, map(self.key_at, points))]:
             self.engine.press(place)
         frame = {"style": style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         if self.target:
             frame["rule"] = [self.front, self.target]
-        if style == "off":
+        request = self.test.read()
+        testing = keytest.testing(request, now)
+        if style == "off" and not testing:
             self.release()
             self.live.publish({**frame, "ready": False, "status": "Released"})
             return .05
         self.connect(now)
-        grid, pad = self.engine.frame(data, now, self.output.lead if self.output else 0)
-        level = 0 if self.asleep else self.data["app"]["brightness"] / 100
+        if testing:  # full brightness, whatever the settings say
+            grid, pad = keytest.led_frame(request, now, self.engine.rows, self.engine.columns)
+            frame.update(style="test", asleep=False)
+        else:
+            grid, pad = self.engine.frame(data, now, self.output.lead if self.output else 0)
+        level = 1 if testing else 0 if self.asleep else self.data["app"]["brightness"] / 100
         if level != 1:
             grid = [[tuple(round(v * level) for v in color) for color in row] for row in grid]
             pad = tuple(round(v * level) for v in pad)
+        if not testing:
+            grid, pad = self.only(grid, pad, now)
         self.draw(grid, pad)
         source = self.engine.source
         frame.update(ready=bool(self.output), status=self.status, pad=pad, info=source.info if source else "",
                      keys=[[r << 16 | g << 8 | b for r, g, b in row[:22]] for row in grid[:6]])
-        if style == "music":
+        if style == "music" and not testing:
             frame.update(bands=[round(float(v), 3) for v in source.bands], peak=source.peak)
         frame["fix"] = self.fix or getattr(source, "fix", None)
         self.live.publish(frame)
