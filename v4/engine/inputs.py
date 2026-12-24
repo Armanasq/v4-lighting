@@ -12,40 +12,9 @@ import time
 
 import numpy as np
 
-from ..core.layout import WINDOWS_KEYS, X11_KEYS
+from ..core.keys import key_reader, x11
 
 WINDOWS = sys.platform == "win32"
-
-
-def _x11():
-    name = ctypes.util.find_library("X11")
-    if not name:
-        raise RuntimeError("Key presses need an X11 session.")
-    x = ctypes.CDLL(name)
-    x.XOpenDisplay.restype = ctypes.c_void_p
-    x.XQueryKeymap.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-    x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
-    x.XDefaultRootWindow.restype = ctypes.c_ulong
-    display = x.XOpenDisplay(None)
-    if not display:
-        raise RuntimeError("Key presses need an X11 session.")
-    return x, display
-
-
-def key_reader():
-    """Return a function giving the LED positions held down now. No text, no history."""
-    if WINDOWS:
-        state = ctypes.windll.user32.GetAsyncKeyState
-        return lambda: {place for vk, place in WINDOWS_KEYS.items() if state(vk) & 0x8000}
-    if os.environ.get("XDG_SESSION_TYPE") == "wayland":
-        raise RuntimeError("Wayland hides key presses from apps. Log in with 'Ubuntu on Xorg' for this effect.")
-    x, display = _x11()
-    held = ctypes.create_string_buffer(32)
-
-    def read():
-        x.XQueryKeymap(display, held)
-        return {place for code, place in X11_KEYS.items() if held.raw[code >> 3] >> (code & 7) & 1}
-    return read
 
 
 def idle_reader():
@@ -67,7 +36,7 @@ def idle_reader():
     if not name or os.environ.get("XDG_SESSION_TYPE") == "wayland":
         return None
     try:
-        x, display = _x11()
+        x, display = x11()
     except RuntimeError:
         return None
     query = ctypes.CDLL(name).XScreenSaverQueryInfo
