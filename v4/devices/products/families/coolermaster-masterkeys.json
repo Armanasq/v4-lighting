@@ -1,0 +1,22 @@
+{
+ "name": "Cooler Master MasterKeys Pro L and Pro S",
+ "driver": "backends.hid",
+ "native": "coolermaster_masterkeys",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "danger": "OpenRGB marks all keyboards of Cooler Master as saving by themselves, but libcmmk says that only the command 50 55 saves, and that is never sent.",
+ "license": "adapted from OpenRGB (Tam D; GPL-2.0-or-later); facts from libcmmk (LGPL-3.0-or-later)",
+ "sources": [
+  "https://github.com/chmod222/libcmmk/blob/7d33287d86da2457439defe77d3109b434782135/PROTOCOL.md",
+  "https://github.com/chmod222/libcmmk/blob/7d33287d86da2457439defe77d3109b434782135/src/libcmmk.c",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardV1Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardDevices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/467"
+ ],
+ "note": "One owner of a Pro S had to update the firmware before single keys could be lit (merge request 467)."
+}
