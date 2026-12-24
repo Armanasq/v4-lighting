@@ -269,7 +269,8 @@ def window():
     display()
     sys.path.insert(0, str(APP))
     import tkinter as tk
-    from v4 import gui, ipc, settings
+    from v4.core import ipc, settings
+    from v4.ui import window as gui
     root = tk.Tk(className="V4-lighting")
     ui = gui.App(root)
     errors = []
@@ -374,7 +375,7 @@ def sound():
     os.environ["PULSE_SERVER"] = server
     wait((TMP / "pulse").exists)
     sys.path.insert(0, str(APP))
-    from v4.ipc import Live
+    from v4.core.ipc import Live
     live = Live()
     run("--select", "music")
 
@@ -401,13 +402,15 @@ def detect():
     wanted = sorted(l.split("ID ")[1].split()[0] for l in subprocess.run(["lsusb"], capture_output=True, text=True).stdout.splitlines()
                     if (l.split()[1], l.split()[3].rstrip(":")) in buses)
     real = {k: v for k, v in os.environ.items() if k != "V4_HIDRAW"}
-    code = "import sys; sys.path.insert(0, sys.argv[1]); from v4 import detect; print(*sorted(d.id for d in detect.search() if d.link == 'USB'))"
+    code = "import sys; sys.path.insert(0, sys.argv[1]); from v4.devices import detect; print(*sorted(d.id for d in detect.search() if d.link == 'USB'))"
     got = subprocess.run([sys.executable, "-c", code, str(APP)], env=real, capture_output=True, text=True).stdout.split()
     check("usb", got == wanted, f"{len(got)} found, lsusb lists {len(wanted)}")
 
     sys.path.insert(0, str(APP))
     lights = fake_lights()
-    from v4 import detect as d, gui, ipc
+    from v4.core import ipc
+    from v4.devices import detect as d
+    from v4.ui import window as gui
 
     def plug(node, bus, number, name, place, serial=""):
         folder = TMP / "hid" / node / "device"
@@ -505,7 +508,7 @@ FAKE = {"keyboard": ("hidraw7", 0x0287, 3), "pad": ("hidraw3", 0x0C02, 0)}
 
 def fake_lights(**changes):
     """Simulated devices for the app's own driver. Returns their folders."""
-    subprocess.run(["cc", "-Wall", "-Werror", "-shared", "-fPIC", "-o", TMP / "fake.so", HERE / "tests/fake_hidraw.c", "-ldl"], check=True)
+    subprocess.run(["cc", "-Wall", "-Werror", "-shared", "-fPIC", "-o", TMP / "fake.so", HERE / "tests/support/fake_hidraw.c", "-ldl"], check=True)
     folders = {}
     for name, (node, product, interface) in {**FAKE, **changes}.items():
         folder = folders[name] = TMP / "hid" / node
@@ -579,7 +582,7 @@ int main(void) {{
 # Runs the driver directly in its own process, as LD_PRELOAD only counts from the start.
 DIRECT = """
 import sys, json; sys.path.insert(0, sys.argv[1])
-from v4.outputs import Direct, NotReady
+from v4.devices.outputs import Direct, NotReady
 rows = json.loads(sys.argv[2])
 try:
     d = Direct()
@@ -679,7 +682,7 @@ def setup():
     node.chmod(0)
     sys.path.insert(0, str(APP))
     import io
-    from v4 import setup as s
+    from v4.system import setup as s
     tools, path = TMP / "tools", os.environ["PATH"]
     sys.stdin = io.StringIO()
 
@@ -716,7 +719,7 @@ def setup():
     def root(*jobs):
         log.write_text("")
         inside = (f"mount --bind {box}/rules /etc/udev/rules.d && mount --bind {box}/udevadm /usr/bin/udevadm && "
-                  f"mount --bind {box}/apt-get /usr/bin/apt-get && exec sh '{APP}/v4/setup-root.sh' \"$@\"")
+                  f"mount --bind {box}/apt-get /usr/bin/apt-get && exec sh '{APP}/v4/system/setup-root.sh' \"$@\"")
         result = subprocess.run(["unshare", "-rm", "sh", "-c", inside, "sh", *jobs], capture_output=True, text=True)
         return result.returncode, log.read_text(), result.stderr
     (box / "rules").mkdir()
@@ -755,7 +758,7 @@ def setup():
     node.chmod(0)
     display()
     import tkinter as tk
-    from v4 import gui
+    from v4.ui import window as gui
     dialog("exit 126")
     root_window = tk.Tk(className="V4-lighting")
     ui = gui.App(root_window)
@@ -779,11 +782,11 @@ def setup():
 
     # An older service: holds the lock, publishes frames of another version, and quits when asked.
     run("--quit")
-    from v4 import ipc
+    from v4.core import ipc
     wait(lambda: (lock := ipc.single_instance("Controller")) and (lock.close() or True), 4)
     old = spawn(sys.executable, "-c", f"""
 import sys, time; sys.path.insert(0, {str(APP)!r})
-from v4 import ipc
+from v4.core import ipc
 lock, live = ipc.single_instance("Controller"), ipc.Live()
 while not ipc.receive("quit"):
     for data in (b'{{"style": "ice"}}', b"[1, 2", b"7", bytes(range(1, 200))):

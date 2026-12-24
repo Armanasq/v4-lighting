@@ -6,8 +6,8 @@ import shlex
 import subprocess
 from pathlib import Path
 
-from .ipc import command
-from .settings import FOLDER, STYLES
+from ..core.ipc import command
+from ..core.settings import FOLDER, STYLES
 
 MEDIA_KEYS = "org.gnome.settings-daemon.plugins.media-keys"
 KEY_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/"
@@ -26,7 +26,7 @@ def _entry(path, *arguments):
     path.write_text("[Desktop Entry]\nType=Application\nName=V4 Lighting\n"
                     "Comment=Keyboard and mousepad lighting\nCategories=Settings;HardwareSettings;\n"
                     f"Exec={' '.join(map(quote, command(*arguments)))}\n"
-                    f"Icon={FOLDER / 'v4/icon.png'}\nStartupWMClass=V4-lighting\n", encoding="utf-8")
+                    f"Icon={FOLDER / 'v4/assets/icon.png'}\nStartupWMClass=V4-lighting\n", encoding="utf-8")
 
 
 def starts_at_login():

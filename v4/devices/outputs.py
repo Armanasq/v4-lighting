@@ -6,14 +6,8 @@ import os
 import sys
 import time
 
-from . import setup
-
-
-class NotReady(Exception):
-    """The lights can't be reached. The message is shown; `fix` names a setup job that solves it."""
-    def __init__(self, message, fix=None):
-        super().__init__(message)
-        self.fix = fix
+from ..system import setup
+from .base import NotReady
 
 
 class Direct:

@@ -5,9 +5,11 @@ import sys
 import time
 from logging.handlers import RotatingFileHandler
 
-from . import inputs, ipc, settings, setup
-from .effects import Engine
-from .outputs import NotReady, connect
+from ..core import ipc, settings
+from ..devices.outputs import NotReady, connect
+from ..engine import inputs
+from ..engine.effects import Engine
+from ..system import setup
 
 RETRY = 3  # seconds between attempts to reach the lights
 
