@@ -23,6 +23,10 @@ Pass criteria, written before the first run:
  more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
+ kept       (only if the product list says that a change may be stored, "keeps") the same frame is never sent again, also not after a second, and through
+            the app a color that goes on changing is not sent at all
+ places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
+ shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
  cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
 import importlib.util
@@ -61,7 +65,7 @@ def outputs(f):
     return list(f.OUTPUTS) if getattr(f, "TOLD", False) else []
 
 
-def device(folder, f, number=None, release=None, interface=None, descriptor=None, name="hidraw70"):
+def device(folder, f, number=None, release=None, interface=None, descriptor=None, name="hidraw70", serial=None):
     """A folder as /sys has it, with the simulated device in it. Returns the folder of its files."""
     number, interface = number or f.ID, f.INTERFACE if interface is None else interface
     usb = folder / f"usb-{name}"
@@ -71,8 +75,9 @@ def device(folder, f, number=None, release=None, interface=None, descriptor=None
     entry = folder / name
     entry.mkdir()
     (entry / "device").symlink_to(real)
-    place = f"usb-0000:00:14.0-7/input{interface}"
-    (real / "uevent").write_text(f"HID_ID=0003:0000{number[:4].upper()}:0000{number[5:].upper()}\nHID_NAME=Test\nHID_PHYS={place}\nHID_UNIQ=\n")
+    place, serial = f"usb-0000:00:14.0-7/input{interface}", getattr(f, "SERIAL", "") if serial is None else serial
+    (entry / "serial").write_text(serial)
+    (real / "uevent").write_text(f"HID_ID=0003:0000{number[:4].upper()}:0000{number[5:].upper()}\nHID_NAME=Test\nHID_PHYS={place}\nHID_UNIQ={serial}\n")
     (real / "report_descriptor").write_bytes(descriptor or f.DESCRIPTOR)
     (entry / "node").touch()
     (entry / "identity").write_text(f"{number[:4]} {number[5:]} {place}")
@@ -118,10 +123,10 @@ def inside(family, folder):
                               (ctypes.c_int * len(said))(*said), len(said)), error.value
 
     wrong = []
-    for i, (number, release, interface) in enumerate(f.OTHERS):
-        entry = device(folder, f, number, release, interface, name=f"hidraw{80 + i}")
+    for i, (number, release, interface, *more) in enumerate(f.OTHERS):  # more: {"serial" or "descriptor": another one}
+        entry = device(folder, f, number, release, interface, name=f"hidraw{80 + i}", **(more[0] if more else {}))
         handle, error = opened(entry, release)
-        wrong += [(number, release, interface, error)] * bool(handle or sent(entry))
+        wrong += [(number, release, interface, *more, error)] * bool(handle or sent(entry))
     entry = device(folder, f, descriptor=f.DESCRIPTOR + KEYS, name="hidraw79")
     handle, error = opened(entry)
     check("others", not wrong and not handle and error == -13 and not sent(entry), f"{len(f.OTHERS)} others and one with keys (error {error}); {wrong or 'all refused'}")
@@ -140,6 +145,10 @@ def inside(family, folder):
     handle, error = opened(entry)
     count, version, first = driver.hl_lights(handle), driver.hl_version(handle), sent(entry)
     check("opening", plain(first) == f.OPENING and count == f.LIGHTS and version == f.VERSION, f"error {error}, {count} lights, version {version:x}, {len(first)} reports")
+    if hasattr(f, "LIGHT_PLACES"):
+        place = (ctypes.c_int32 * 3)()
+        places = [tuple(place) for i in range(count) if not driver.hl_place(handle, i, place)]
+        check("places", places == f.LIGHT_PLACES and driver.hl_place(handle, count, place) < 0, f"{len(places)}, wrong: {[pair for pair in zip(places, f.LIGHT_PLACES) if pair[0] != pair[1]][:3]}")
     rgb = colors(count)
     error, whole = driver.hl_frame(handle, rgb, len(rgb)), sent(entry)
     light = count * 2 // 3
@@ -151,6 +160,9 @@ def inside(family, folder):
     begin = time.monotonic()
     errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
     check("still", not any(errors) and not sent(entry) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
+    if families()[family.partition("@")[0]]["keeps"]:
+        time.sleep(1.1)
+        check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
     for i in range(8):
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
@@ -206,12 +218,19 @@ def inside(family, folder):
 
 def through_app(family, folder):
     import time
+    from v4.core.layout import USAGES
     from v4.devices import hub
     from v4.devices.backends import hid
-    from v4.devices.products import products
+    from v4.devices.products import dangers, families, products
     f = told(family)
     entry = device(Path(folder), f)
-    product = next(p for p in products()[f.ID] if p["family"] == family.partition("@")[0])
+    product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
+    hid.STILL = .1
+    if "match" in families()[family.partition("@")[0]]:
+        for i, number in enumerate(dangers()):
+            device(Path(folder), f, number, name=f"hidraw{200 + i}")
+        found = [number for number, *_ in hid.connected()]
+        check("shared", found == [f.ID] and len(dangers()) > 20, f"{len(dangers())} numbers of shared.json with the same description; found {found}")
     lights, problem = [], ""
     h = hub.Hub({}, {"hid": hid.find})
     time.sleep(.5)
@@ -232,9 +251,21 @@ def through_app(family, folder):
         time.sleep(.05)
     lights = h.devices
     rgb = colors(f.LIGHTS)
+    places = lights and next(iter(h.workers.values())).light.places
+    if lights and families()[family.partition("@")[0]]["keeps"]:
+        hid.STILL, _ = 2, sent(entry)
+        for i in range(12):
+            h.draw({lights[0].id: bytes([20 * i]) * (lights[0].rows * lights[0].columns * 3)})
+            time.sleep(.05)
+        check("kept, in the app", not (moving := sent(entry)), f"{len(moving)} reports while the color changes")
+        hid.STILL = .1
     if lights:
-        h.draw({lights[0].id: rgb})
-        time.sleep(.6)
+        frame = bytearray(lights[0].rows * lights[0].columns * 3)
+        for i, place in enumerate(places or range(0, len(rgb), 3)):
+            frame[place:place + 3] = rgb[i * 3:i * 3 + 3]
+        for _ in range(6):
+            h.draw({lights[0].id: bytes(frame)})
+            time.sleep(.1)
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
     h.close()
@@ -242,6 +273,9 @@ def through_app(family, folder):
     tested = product["proof"] == "tested"
     check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(f.frame(rgb)):] == f.frame(rgb) and last[-len(f.CLOSING):] == f.CLOSING
           and proof == (["tested on a real device"] if tested else ["written from the standard, not tried"]), f"{lights and lights[0].name}; before consent {len(before)} reports: {status[1][:70]!r}")
+    if hasattr(f, "LIGHT_PLACES"):
+        wrong = [(i, place) for i, (place, (*_, key)) in enumerate(zip(places or (), f.LIGHT_PLACES)) if key in USAGES and divmod(place // 3, lights[0].columns) != USAGES[key]]
+        check("places in the app", places and not wrong and len(set(places)) == f.LIGHTS, f"{lights and (lights[0].width, lights[0].height)} mm; wrong: {wrong}")
 
 
 def cases(family, folder):

@@ -2,6 +2,7 @@
  *     node         what the driver opens
  *     identity     "vendor product place", as hidraw tells them
  *     descriptor   the bytes of the report descriptor
+ *     serial       the text of its serial number, if it has one
  *     answers      what it says, a line each: "o STARTS REPLY": after an output report that starts so, REPLY can be read.
  *                  "f STARTS REPLY": after such a feature report the next question gets REPLY. "a STARTS REPLY": to such a
  *                  question. All in hex with the report number in front; "-" is nothing. The first line that fits counts.
@@ -134,6 +135,14 @@ int ioctl(int fd, unsigned long request, ...)
         *(struct hidraw_devinfo *)argument = (struct hidraw_devinfo){3, (short)vendor, (short)product};
         return 0;
     case 5: strncpy(argument, place, size); return (int)strlen(place) + 1;
+    case 8:
+        memset(argument, 0, size);
+        if ((f = fopen(file(fd, "serial"), "r"))) {
+            size_t got = fread(argument, 1, size - 1, f);
+            fclose(f);
+            return (int)got + 1;
+        }
+        return 1;
     case 6:
         keep(fd, 'f', argument, size);
         said[fd]->next_size = reply(fd, 'f', argument, size, said[fd]->next);

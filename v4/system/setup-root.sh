@@ -20,6 +20,7 @@ RULES=/etc/udev/rules.d/70-v4-lighting.rules
 MOUSE=/usr/local/libexec/v4-lighting/mouse-light             # setup.py reads it too
 MOUSE_RULE=/usr/share/polkit-1/actions/v4lighting.mouse.policy
 MOUSE_COUNT=/var/lib/v4-lighting
+QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
 OPENRGB_DEVICES=$(dirname "$0")/openrgb-devices.txt
 # The one list of what may be opened: vendor, product, interface, name in the app. setup.py reads it too.
@@ -367,6 +368,7 @@ check() {
             access|remove-access|remove-mouse) ;;
             mouse) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which the light of the mouse needs. Install it (polkit) and try again"
                 names="$names $(echo $(packages mouse))" ;;
+            qmk-access) ;;
             openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
             compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
@@ -376,7 +378,7 @@ check() {
     if [ -e /etc/NIXOS ]; then
         fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:+the equivalent of these Debian packages: }${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
     fi
-    case " $* " in *" access "*|*" openrgb-access "*)
+    case " $* " in *" access "*|*" qmk-access "*|*" openrgb-access "*)
         command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
     esac
     [ -n "$names" ] || return 0
@@ -402,6 +404,28 @@ lamp_rule() {
     cat <<'RULE'
 PROGRAM=="/bin/sh -c 'set -- $$(od -An -v -tu1 %S%p/device/report_descriptor); f=1 k=0 p=0 q=0 u=0; while [ $$# != 0 ]; do h=$$(($$1&252)) n=$$(($$1&3)) v=0; shift; [ $$n != 3 ] || n=4; [ $$# -ge $$n ] || exit 1; case $$n in 1) v=$$1;; 2) v=$$(($$1+$$2*256));; 4) v=$$(($$1+$$2*256+$$3*65536+$$4*16777216));; esac; shift $$n; case $$h in 4) p=$$((v&65535)) q=$$p;; 8) u=$$((v&65535)) q=$$p; [ $$n != 4 ] || q=$$((v>>16)); case $$u in 2|6|7) k=1;; esac;; 24|40) [ $$n != 4 ] || exit 1; k=1 q=$$p;; 160) [ $$v:$$q:$$u != 1:89:1 ] || f=0; k=0 u=0;; 128|144|176|192) k=0 u=0;; 164|180|252) exit 1;; esac; case $$q$$k in 7?|11) exit 1;; esac; done; exit $$f'", TAG+="uaccess"
 RULE
+}
+
+# Keyboards of any maker with QMK firmware, by the start of the description of their "raw HID" (usage FF60:61). It never reports keys by
+# itself. But it is also how a keyboard is set up, and most firmware tells there which keys are pressed when it is asked. So this is not
+# part of the job "access": the user is told that and decides. A second application in it or keys (page 7, in any form) keep it closed.
+qmk_rule() {
+    cat <<'RULE'
+PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*0507*|*060700*|*[012]b????0700*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+RULE
+}
+
+allow_qmk_access() {
+    mkdir -p "${QMK_RULES%/*}"
+    trap 'rm -f "$QMK_RULES.new"' EXIT
+    cat > "$QMK_RULES.new" <<RULES
+# Installed by V4 Lighting for keyboards with QMK firmware. Remove it with: v4lighting.py --uninstall
+SUBSYSTEM!="hidraw", GOTO="v4_qmk_end"
+$(qmk_rule)
+LABEL="v4_qmk_end"
+RULES
+    mv -f "$QMK_RULES.new" "$QMK_RULES"
+    reload_rules installed
 }
 
 # Its description has nothing about keys: usage page 7, however that is written, or a keyboard (usage 1:6). setup.py's
@@ -522,7 +546,7 @@ RULES
 }
 
 remove_access() {
-    rm -f "$RULES" "$OPENRGB_RULES"
+    rm -f "$RULES" "$QMK_RULES" "$OPENRGB_RULES"
     echo "$LEDS" | while read -r _ name file; do
         for light in /sys/class/leds/$name/$file; do [ -z "$file" ] || [ ! -e "$light" ] || chmod go-w "$light"; done
     done
@@ -593,6 +617,7 @@ main() {
                 names=$(packages mouse); [ -z "$names" ] || install $names
                 allow_mouse "$here" ;;
             remove-mouse) remove_mouse ;;
+            qmk-access) allow_qmk_access ;;
             openrgb-access) allow_openrgb_access ;;
             remove-access) remove_access ;;
             qt)
