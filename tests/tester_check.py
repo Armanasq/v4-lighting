@@ -20,7 +20,7 @@ keys
   controls  Tab, Space, Enter, Alt and arrows change no page, button or focus; a click on a tab leaves
   privacy   keys typed while another window has the focus are not counted, and the page says it is paused
   wayland   with a Wayland session the page still counts presses in its own window, without repeats
-  closed    opening the page 300 times leaves no connection behind (X allows 256)
+  closed    opening the page 80 times leaves no connection behind (this X server allows 64)
 lights
   channel   10,000 presses from another process, read while they come and only afterwards: all, in order
   bounded   40,000 unread presses: no wait, no growth, the newest 16,384 arrive
@@ -34,9 +34,10 @@ lights
   demos     typing spells its sentence, the wave goes left to right, 20 per second is 20 +-10%
   walk      for 8x23 and 6x22 LEDs: one LED at a time, every LED once, the mousepad last
   led       red at 50% brightness and with the lights released: FF0000 everywhere, then the style is back
-  unknown   there are 74 (8 x 23 - 110). For three of them the bytes at the keyboard hold that one light and nothing
-            else. Answer, Back, Skip, Stop and a double click do what they say; the file and the text hold the
-            answers; a new page goes on where it stopped; a damaged file starts empty
+  unknown   there are 74 (8 x 23 - 110): two runs of 9, asked as one question each, then 56 one by one. In the bytes at
+            the keyboard a run is 6.0 to 6.8 in this order, never two at a time, and a single light is alone. Answer,
+            Back, Skip, Stop and a double click do what they say; a run that is somewhere else joins the second
+            part; file and text hold the answers; a new page goes on where it stopped; a damaged file starts empty
   killed    the window is killed (SIGKILL) during the LED test: over within 1.5 s; during a demo: no press more
 large and keys
   fits      at 96 and 192 dpi nothing on the page or the Water Drop page is cut off, in every state
@@ -64,20 +65,20 @@ HOOKS = {"gui.py": [
 ''', '''            view.tag_bind(tag, "<Button-1>", lambda _, p=place: self.follow(p))
         self.simulator = tester.Simulator(self)
 '''),
-    ('''        if page != "settings":
+    ('''        if page not in ("settings", "devices"):
             self.shown = page
-''', '''        if page not in ("settings", "tester"):
+''', '''        if page not in ("settings", "devices", "tester"):
             self.shown = page
 '''),
     ("        self.graph = self.info = None\n",
      "        self.graph = self.info = self.tester = None\n"),
     ('''            "settings": ("Settings", "These apply to every style."),
 ''', '''            "settings": ("Settings", "These apply to every style."),
-            "tester": ("Key tester", "Press the real keys and watch them above. While this page is open they don't work this window."),
+            "tester": ("Key tester", "Press the real keys and watch them light up. While this page is open they don't work this window."),
 '''),
-    ('''            self.settings_page()
+    ('''            self.devices.page()
         elif page != "off":
-''', '''            self.settings_page()
+''', '''            self.devices.page()
         elif page == "tester":
             self.tester = tester.Page(self)
         elif page != "off":
@@ -90,9 +91,11 @@ HOOKS = {"gui.py": [
 ''', '''        self.preview.config(cursor="hand2" if active or self.page == "drop" else "")
 '''),
     ('''    def paint(self, place, value):
+        if self.painted.get(place) == value:
 ''', '''    def paint(self, place, value):
         if self.tester:
             value = self.tester.color(place, value)
+        if self.painted.get(place, -1) == value:  # None is a color too: unlit
 '''),
     ("outline=TEXT if place == self.followed else color)",
      "outline=TEXT if place in (self.followed, self.simulator.held) else color)"),
@@ -103,12 +106,12 @@ HOOKS = {"gui.py": [
 ''', '''        self.presses, self.test = ipc.Presses(), ipc.Live("test")  # presses made on screen, and the LED test
         self.idle = inputs.idle_reader()
 '''),
-    ('''        frame = {"style": self.style, "stamp": now, "asleep": self.asleep}
+    ('''        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         if self.style == "off":
 ''', '''        keys, points = self.presses.take()  # always emptied, so no old press shows up later
         if hasattr(self.engine.source, "pressed"):
             self.engine.source.pressed.extend(keys + [tester.nearest_key(point) for point in points])
-        frame = {"style": self.style, "stamp": now, "asleep": self.asleep}
+        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         request = self.test.read()
         testing = tester.testing(request, now)
         if self.style == "off" and not testing:
@@ -141,7 +144,7 @@ def prepare():
 
 def display(dpi=96):
     r, w = os.pipe()
-    smoke.spawn("Xvfb", "-displayfd", w, "-screen", "0", f"{1250 * dpi // 96}x{960 * dpi // 96}x24", "-dpi", dpi,
+    smoke.spawn("Xvfb", "-displayfd", w, "-screen", "0", f"{1250 * dpi // 96}x{960 * dpi // 96}x24", "-dpi", dpi, "-maxclients", 64,
                 pass_fds=[w], stderr=subprocess.DEVNULL)
     os.environ["DISPLAY"] = ":" + os.read(r, 16).decode().strip()
 
@@ -253,10 +256,14 @@ def fits(host, size):
     page.show_led("walk")
     host.spin(seconds=1.2)
     problems += host.cut(f"{size}-walk")
-    page.ask_about()
+    page.survey(tester.RUNS)
     host.spin(seconds=.3)
-    problems += host.cut(f"{size}-unknown")
-    page.answers = {place: tester.ANSWERS[i % 6] for i, place in enumerate(tester.UNKNOWN[:-3])}
+    problems += host.cut(f"{size}-run")
+    page.answers = {**dict.fromkeys(tester.RUNS, "somewhere else"),
+                    **{(place,): tester.ANSWERS[i % 6] for i, place in enumerate(tester.UNKNOWN[:-3])}}
+    page.survey(tester._others(page.answers))
+    host.spin(seconds=.3)
+    problems += host.cut(f"{size}-single")
     page.result()
     problems += host.cut(f"{size}-result")
     page.show_led(None)
@@ -310,7 +317,7 @@ def keys():
     ui.choose("ice")
     ui.show("tester")
     page = ui.tester
-    spin(lambda: page.active, 2)
+    spin()
     held, tested, untested = "#5ee6a8", "#2c6350", "#232a35"
     bad = []
     for code, place in codes.items():
@@ -321,12 +328,12 @@ def keys():
         shown = spin(lambda: host.fill(place) == held, 1) and before == {p: host.fill(p) for p in before}
         named = page.name["text"] == f"{tester.NAMES[place]}   code {code}"
         hands.key(code, False)
-        if not (shown and named and spin(lambda: host.fill(place) == tested, 1)):
+        if not (spin(lambda: host.fill(place) == tested, 1) and shown and named):
             bad.append(f"{tester.NAMES[place]} ({shown}, {named}, {host.fill(place)})")
     counted = page.count["text"]
     last = page.monitor.last
     hands.tap(134), spin()
-    check("each", not bad and counted == "103 of 103 tested" and page.monitor.last == last and host.fill((5, 11)) == "#000000",
+    check("each", not bad and counted == "103 of 103 tested" and page.monitor.last == last and host.fill((5, 12)) == "#000000",
           f"{counted}. {'; '.join(bad)}")
 
     page.restart(), spin()
@@ -356,10 +363,10 @@ def keys():
     first = page.monitor.keys[3, 7]
     inside = first.chatter == 1 and first.presses == 2 and abs(first.gap - real) <= 2
     named = page.chatter["text"]
-    double(44, .060)
-    other = page.monitor.keys[3, 8]
+    double(46, .060)
+    other = page.monitor.keys[3, 10]
     check("chatter", inside and named == f"Chatter: H (1x, {first.gap} ms)" and host.fill((3, 7)) == "#ffc46b"
-          and other.presses == 2 and not other.chatter, f"{named}; the test measured {real:.1f} ms; J: {other.chatter}")
+          and other.presses == 2 and not other.chatter, f"{named}; the test measured {real:.1f} ms; L: {other.chatter}")
 
     tester.STUCK = 1.5
     hands.key(55, True)
@@ -401,7 +408,7 @@ def keys():
     os.environ["XDG_SESSION_TYPE"] = "wayland"
     ui.show("tester")
     page = ui.tester
-    spin(lambda: page.active, 1)
+    spin()
     hands.key(43, True), spin(seconds=1), hands.key(43, False), spin()
     hands.tap(23), spin()
     real = double(44, .008)
@@ -411,7 +418,7 @@ def keys():
           f"H {h and h.presses} press of {h and h.hold} ms, J chatter {j and j.gap} ms, measured {real:.1f}")
     os.environ["XDG_SESSION_TYPE"] = "x11"
 
-    for _ in range(300):
+    for _ in range(80):
         ui.show("tester")
     spin(lambda: ui.tester.active, 1), hands.tap(43), spin()
     check("closed", len(ui.tester.monitor.tested()) == 1 and not host.errors, "; ".join(host.errors) or "still reads keys")
@@ -490,7 +497,7 @@ def lights():
         test.memory[:len(junk)] = junk
         strange += tester.testing(test.read(), 1.)
     for junk in (None, 7, [], {}, {"show": []}, *({"show": "red", "stamp": 1, "start": 1, **more} for more in (
-            {"show": {}}, {"stamp": "x"}, {"stamp": float("nan")}, {"start": -1e300}, {"show": "single"}, {"show": "single", "light": 3}))):
+            {"show": {}}, {"stamp": "x"}, {"stamp": float("nan")}, {"start": -1e300}, {"show": "lights"}, {"show": "lights", "lights": 3}))):
         strange += tester.testing(junk, 1.)
     check("garbage", not lost and not strange, f"{lost} lost, {strange} strange")
 
@@ -551,7 +558,7 @@ def lights():
         results.append(reader.take()[0])
     ui.simulator.play("random")
     spin(seconds=.5)
-    ui.show("ice")  # leaving the page ends a demo
+    ui.choose("ice")  # leaving the page ends a demo
     spin(seconds=.1), reader.take(), spin(seconds=.3)
     ended = reader.take() == ([], []) and ui.simulator.demo is None
     said = "".join(tester.NAMES[p].lower().replace("space", " ") for p in results[0])
@@ -588,36 +595,50 @@ def lights():
         rows = {r[10]: r[13:82] for r in smoke.reports(keyboard)[-60:] if r[6:8] == b"\x0f\3"}
         return {(r, c): bytes(data[c * 3:c * 3 + 3]) for r, data in rows.items() for c in range(23) if any(data[c * 3:c * 3 + 3])}
     ui.choose("ice"), ui.show("tester")
-    page, bytes_ok = ui.tester, []
+    page, done = ui.tester, {"count": len(tester.UNKNOWN) == 74}
     host.press("Unknown lights...")
     spin(lambda: page.replies[0]["state"] == "normal", 5)
-    first = tester.UNKNOWN[:4]
-    for place, reply in ((first[0], "Nothing lit"), (first[1], "A key"), (first[2], "Left edge")):
-        bytes_ok.append(page.light == place and spin(lambda: sent() == {place: b"\xff\xff\xff"}, 1.5))
-        spin(seconds=.3), host.press(reply)
-        host.press("Front edge")  # the second half of a double click
-    skipped = page.light == first[3] and (host.press("Skip") or page.light == tester.UNKNOWN[4])
-    host.press("Back"), host.press("Back")
-    returned = page.light == first[2]
-    spin(seconds=.35), host.press("Right edge")
-    resumed = page.light == first[3]
+    order = []
+
+    def look():
+        now = sent()
+        if order[-1:] != [now]:
+            order.append(now)
+    spin(look, 3.5)
+    white = b"\xff\xff\xff"
+    run = [now for now in order if b"\x00\x36\x5a" not in now.values()]  # without the Ice Blue from before
+    done["run"] = run[:10] == [*({(6, column): white} for column in range(9)), {}]
+    host.press("Left edge, back to front")
+    host.press("Nothing lit")  # the second half of a double click
+    second = page.question == tester.RUNS[1]
+    host.press("Back")
+    done["back"] = second and page.question == tester.RUNS[0]
+    spin(seconds=.35), host.press("Left edge, front to back"), spin(seconds=.35)
+    host.press("Somewhere else")
+    done["second part"] = page.led is None and bool(host.press("Ask about the other 65 lights") or page.led)
+    singles = [(place,) for place in tester.UNKNOWN[:4]]
+    done["single"] = page.question == singles[0] and spin(lambda: sent() == {tester.UNKNOWN[0]: white}, 1.5)
+    spin(seconds=.35), host.press("Nothing lit")
+    done["skip"] = page.question == singles[1] and bool(host.press("Skip") or page.question == singles[2])
+    spin(seconds=.35), host.press("Wheel or media key")
     host.press("Stop"), spin(seconds=.1)
-    text = next(w for w in host.widgets() if w.winfo_class() == "Text").get("1.0", "end")
+    text = next(w for w in host.widgets() if w.winfo_class() == "Text").get("1.0", "end").strip()
     host.press("Copy")
-    names = ["%d.%d" % place for place in first]
-    told = (host.root.clipboard_get().strip() == text.strip() and f"nothing lit (1): {names[0]}\na key (1): {names[1]}\nright edge (1): "
-            f"{names[2]}\nnot answered (71): {names[3]} " in text)
-    stored = json.loads((smoke.APP / "lights.json").read_text()) == dict(zip(names, ("nothing lit", "a key", "right edge")))
-    stopped = spin(lambda: everywhere(0x00365A, "ice"), 1)
+    names = ["%d.%d" % place for (place,) in singles]
+    done["text"] = host.root.clipboard_get() == text and text.splitlines()[1:5] == [
+        "6.0 to 6.8: left edge, front to back", "7.0 to 7.8: somewhere else", f"nothing lit (1): {names[0]}",
+        f"wheel or media key (1): {names[2]}"] and f"not answered (63): {names[1]} {names[3]} " in text
+    done["file"] = json.loads((smoke.APP / "lights.json").read_text()) == {
+        "6": "left edge, front to back", "7": "somewhere else", names[0]: "nothing lit", names[2]: "wheel or media key"}
+    done["stop"] = spin(lambda: everywhere(0x00365A, "ice"), 1)
     ui.show("settings"), ui.show("tester")
-    ui.tester.ask_about()
-    again = ui.tester.light == first[3] and ui.tester.answers[first[1]] == "a key"
+    ui.tester.survey(tester.RUNS)
+    ui.tester.survey(tester._others(ui.tester.answers))
+    done["goes on"] = ui.tester.question == singles[1]
     (smoke.APP / "lights.json").write_text('["damaged')
-    empty = tester.load_lights() == {}
-    everything = dict(unknown=len(tester.UNKNOWN) == 74, bytes=all(bytes_ok), skip=skipped, back=returned, resumed=resumed, text=told,
-                      file=stored, stop=stopped, goes_on=again, damaged=empty)
-    check("unknown", all(everything.values()), "failed: " + ", ".join(k for k, v in everything.items() if not v)
-          if not all(everything.values()) else f"lights {', '.join(names[:3])} alone in the driver's bytes")
+    done["damaged file"] = tester.load_lights() == {}
+    check("unknown", all(done.values()), "failed: " + ", ".join(k for k, ok in done.items() if not ok) if not all(done.values())
+          else f"run of 9 and light {names[0]} alone in the driver's bytes")
     errors = host.errors
     ui.close()
 

@@ -142,6 +142,8 @@ def _raw_events():
             or xi.XISelectEvents(display, x.XDefaultRootWindow(display), ctypes.byref(selection), 1)):
         x.XCloseDisplay(display)
         return None
+    x.XFlush.argtypes = [ctypes.c_void_p]
+    x.XFlush(display)  # start now, not at the first take()
     event = _Cookie()
 
     def take():

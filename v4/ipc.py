@@ -14,7 +14,7 @@ from .settings import FOLDER
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
 SIZE = 16384
-VERSION = 3  # of the shared frame; raise it when its fields change
+VERSION = 4  # of the shared frame; raise it when its fields change
 
 
 def single_instance(name):
