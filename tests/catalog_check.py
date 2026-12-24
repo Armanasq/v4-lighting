@@ -23,7 +23,8 @@ Pass criteria, written before the first run:
  lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once
  shared     a keyboard with a number of shared.json has no way, though OpenRGB lists that number, keeps its own name and is not
             called what OpenRGB calls it; the note is the danger. One that declares HID LampArray keeps that way. The number next to
-            it is still OpenRGB's. The checker finds each of 7 mistakes in shared.json, exactly once
+            it is still OpenRGB's. The checker finds each of 9 mistakes in shared.json, exactly once: also a number that
+            openrgb-devices.txt opens, and one that OpenRGB lights whose detector has no name here
             With QMK's usage and Vial's mark on such a number our own drivers stay away from it too
  another    a mouse with the number of the M99 Pro but another release, or none, has no driver and is not called that. With two
             products of one number, each is found by its own facts, and none if both fit
@@ -226,13 +227,17 @@ mistakes = [
     wrong(family={"needs": ["release"]}), wrong(product={"id": "FFF0:0001"}), wrong(product={"kind": "lamp"}), wrong(product={"proof": "sure"}),
     wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}])]
 check("lists: 15 mistakes, each found once", mistakes == [1] * 15, mistakes)
+check("lists: the name for all of a maker is missing", wrong(product={"id": "046d:0a5c", "openrgb": ["x"]}) == 1 and wrong(product={"id": "046d:0a5c", "openrgb": ["Logitech HID++ 2.0"]}) == 0)
+check("lists: OpenRGB's names are missing", wrong(product={"id": "1e71:2001"}) == 1 and wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 0
+      and wrong(product={"id": "1e71:2001", "proof": "tested"}) == 0)
 mistakes = [wrong(family={"match": match}) for match in ({}, {"usage": "ff60"}, {"usage": "ff60:0061", "vendor": "3434:0001"}, {"usage": "ff60:0061", "name": "x"})]
 check("lists: a wrong match is found", mistakes == [1] * 4 and not wrong(family={"match": {"usage": "ff60:0061", "vendor": "3434", "serial": "x"}}), mistakes)
 check("lists: right ones pass", wrong() == wrong(family={"needs": ["release"]}, product=release, more=[{**PRODUCT, "when": {"release": "0200"}}]) == 0)
 SHARED = {"ids": ["fff0:0002"], "danger": "x", "sources": ["x"]}
 mistakes = [len([*products.problems({"f": FAMILY}, {"m": {"maker": "M", "products": [PRODUCT]}}, [{**SHARED, **new}])]) for new in (
-    {}, {"danger": ""}, {"sources": []}, {"danger": None}, {"ids": ["FFF0:0002"]}, {"ids": ["fff0:0002"] * 2}, {"ids": ["fff0:0001"]}, {"note": "x"})]
-check("shared: 7 mistakes, each found once", mistakes == [0] + [1] * 7, mistakes)
+    {}, {"danger": ""}, {"sources": []}, {"danger": None}, {"ids": ["FFF0:0002"]}, {"ids": ["fff0:0002"] * 2}, {"ids": ["fff0:0001"]}, {"note": "x"},
+    {"ids": ["1e71:2001"], "openrgb": [name for name, *_ in products.others()["1e71:2001"]]}, {"ids": ["3151:5029"]})]
+check("shared: 9 mistakes, each found once", mistakes == [0] + [1] * 9, mistakes)
 
 drivers = {device.id for device in razer.DEVICES.values()} | {steelseries.LaptopKeyboard.device.id, steelseries.RearLights.device.id, setup.MOUSE_ID}
 hids = {(*own["id"].split(":"), f"{own['interface']:x}") for found in products.products().values() for own in found
@@ -299,6 +304,12 @@ if RGB and shutil.which("cc"):
     both = {row[0] for row in ROWS if any(key.startswith("openrazer") for key in row[4])}
     wrong = {id for id in devices if id not in both and not set(devices[id]) <= set(mine.get(id, {}))}
     check("names: OpenRGB's, word for word", not wrong, wrong)
+    wrong = {own["id"]: own.get("openrgb") for found in products.products().values() for own in found
+             if own["proof"] == "written" and set(own.get("openrgb", ())) != {*devices.get(own["id"], ()), *devices.get(own["id"][:5] + "*", ())}}
+    check("names: the products have those of all their detectors", not wrong, wrong)
+    wrong = [entry for entry in products._shared() if set(entry.get("openrgb", ())) != {name for id in entry["ids"] for name in devices.get(id, ())}]
+    check("names: so do the numbers that must get nothing, and no other device has such a name", not wrong and
+          {id for id in devices if products.left_alone().keys() & set(devices[id])} == {id for id in devices if id in products.dangers()}, wrong)
     any_ = {"*/*/*"}
     wrong = {id: (set().union(*devices[id].values()), set().union(*mine[id].values())) for id in devices
              if id in mine and set().union(*devices[id].values()) - any_ != set().union(*mine[id].values()) and "bus" not in set().union(*mine[id].values())}

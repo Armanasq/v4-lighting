@@ -11,7 +11,8 @@ v4/
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
-                     hub.py: runs all lights at once. shapes.py: where lights are if no source says it
+                     untried.py: which of them stay dark until the user asks. hub.py: runs all lights at once.
+                     shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. openrgb.py: other brands, through OpenRGB. serial.py: strips that the
                      user has named on a serial port. kernel.py: lights that Linux drives itself
@@ -46,6 +47,7 @@ tests/
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
   start_check.py     from a fresh download to working lights: setup, building, first start, saving, in namespaces without network or devices
+  network_*_check.py lights on the network, against pretended ones; searches/ holds every question that a search may send
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
@@ -92,9 +94,10 @@ have a new version, then `catalog_check.py`.
 2. A driver sends only reports on its allow-list, which checks every byte. The list comes from a published source
    that is named in the code.
 3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
+   One that nobody has tried gets nothing until the user switches it on, and then never from two programs.
 4. OpenRGB is not ours and keeps none of these rules, so it is off until the user switches it on and has read `RISK`. The
-   server that the app starts listens on this computer only, has the devices that the app drives itself switched off,
-   and can't open the memory bus (`native/no_smbus.c`) unless the user allows that too.
+   server that the app starts listens on this computer only, has the devices switched off that the app drives itself or that
+   must get nothing (`products/shared.json`), and can't open the memory bus (`native/no_smbus.c`) unless the user allows that too.
 5. The interface that lights a QMK keyboard also sets it up, and can tell which keys are pressed. So it has its own job, `qmk-access`, that
    says so, and is never part of `access`.
 6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `profiles.json`.

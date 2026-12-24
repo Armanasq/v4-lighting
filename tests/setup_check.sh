@@ -591,9 +591,10 @@ opened() {  # what the rule for OpenRGB alone does with each connected device
     mv /tmp/rule $RULE
 }
 out=$(python3 /t/ask.py openrgb-access); says openrgb-access "^True\|Done"
-listed=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup
-text = open(sys.argv[1]).read(); print(sum(f"\"{v}\", ATTRS" in line and p in line for line in text.splitlines() for v, p, _ in setup.LIGHTS), text.count("V4_OPENRGB}=\""))' $OTHER)
-that openrgb-list "$listed (devices of ours in the list, vendors)" [ "${listed%% *}" = 0 -a "${listed#* }" -gt 90 ]
+listed=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.devices.products import dangers, products
+kept = {*dangers(), *(id for id, found in products().items() for one in found if one["proof"] == "tested")}
+text = open(sys.argv[1]).read(); print(sum(f"\"{id[:4]}\", ATTRS" in line and id[5:] in line for line in text.splitlines() for id in kept), text.count("V4_OPENRGB}=\""))' $OTHER)
+that openrgb-list "$listed (proven devices of ours and shared numbers in the list, vendors)" [ "${listed%% *}" = 0 -a "${listed#* }" -gt 90 ]
 opened > /tmp/shipped
 that openrgb-shipped "with the real list $(grep -c ' open ' /tmp/shipped) of $(wc -l < /tmp/shipped) connected interfaces opened, none with keys" sh -c '! grep -q " open keys" /tmp/shipped'
 if [ -n "$(ls /sys/class/hidraw 2>/dev/null)" ]; then

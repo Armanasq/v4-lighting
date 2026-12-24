@@ -1,0 +1,25 @@
+{
+ "name": "Alienware and Dell G lights (AW-ELC)",
+ "driver": "backends.hid",
+ "native": "alienware_elc",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "zones",
+ "keeps": false,
+ "fps": 1,
+ "danger": "The same controller takes commands that erase its memory, that store and that change what the power button shows. The driver sends none of them.",
+ "brands": [
+  "Alienware",
+  "Dell"
+ ],
+ "license": "adapted from OpenRGB, GPL-2.0-or-later (Gabriel Marcano). Facts only from awelc-ctl (GPL-3.0-or-later) and alienfx-leds (GPL-3.0)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AlienwareController/AlienwareController.cpp",
+  "https://github.com/ahpqmiranda/awelc-ctl/blob/68171cbdec710ead6abc1d1e84327df3a01e80f1/docs/protocol.md",
+  "https://github.com/Zeecka/alienfx-leds/blob/a34fa1f19d184588478b1b1eb4578487d00060ce/src/alienfix/protocol.py",
+  "https://github.com/Zeecka/alienfx-leds/issues/6"
+ ],
+ "note": "About one change in a second, as the controller needs pauses. On some computers one of the zones is the power button."
+}

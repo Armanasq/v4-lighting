@@ -24,6 +24,10 @@ openrgb
   bytes     for protocols 1 to 6: Direct mode and colors arrive with exactly the bytes the protocol describes
   back      release restores the mode, or the colors, that the server had; a device never drawn on gets nothing
   usb       a device at /dev/hidrawN gets its USB id; it is not taken if it is known; one without Direct mode is not used
+  shared    a device whose USB number is in products/shared.json gets no packet in 2 s of drawing, in a server that this app did not
+            start, and the reason is said; its neighbour is lit. Known by its hidraw node, by the path that Windows gives, or by
+            OpenRGB's name for it. When only a place is given that tells no number, it is left alone as long as one of those numbers
+            is connected, but not memory and others on another bus; from another computer it is, unless OpenRGB's name for it is known
   bad       garbage, silence, a packet of 4 GB of which 100 MB come, a million devices, an answer cut short, a matrix larger than its bytes
             and a closed connection each give a message within 3 s and less than 20 MB more memory
   changed   after the server says its list changed no device gets another's colors, and drawing goes on within 1 s
@@ -355,6 +359,34 @@ def openrgb():
     ids = [light.device.id for light in backend.find(set(), {"address": server.address})]
     check("usb", ids == ["046d:c33f"] and not backend.find({"046d:c33f"}, {"address": server.address}), f"{ids}")
     server.close()
+
+    (hid.parents[1] / "hidraw8/device").mkdir(parents=True)
+    danger = hid.parents[1] / "hidraw8/device/uevent"
+    said, wrong = {"node": "HID: /dev/hidraw8", "Windows": r"HID: \\?\hid#vid_16d2&pid_1f11&mi_00#7&1", "place": "HID: 0001:0005:00", "name": "?", "bus": "I2C: Bus 1, Address 0x50"}, []
+
+    def tried(what, close, remote=False, name="Board"):
+        """The numbers of the devices that got something from a hub, of 0, `what`, and 1, a keyboard next to it. And what is said."""
+        danger.write_text(f"HID_ID=0003:0000{'258A:00001007' if close else '046D:0000C330'}\nHID_PHYS=usb-1/input0\n")
+        server = OpenRGBServer(devices=2, make=lambda version, name: controller(
+            version, name=names[int(name[-1])], location=said[what] if name[-1] == "0" else "HID: /dev/hidraw9"))
+        names, backend.HERE = (name, "HyperX Alloy Elite 2"), () if remote else ("127.0.0.1",)
+        hub = Hub({"openrgb": {"address": server.address}}, {"openrgb": backend.find})
+        end = time.monotonic() + (3 if what == "node" else 1)
+        while time.monotonic() < end:
+            draw(hub, .1)
+            hub.wake["openrgb"].set()  # look again at once
+        got, problem = {device for device, *_ in server.writes()}, str(hub.problems.get("openrgb", ""))
+        hub.close()
+        server.close()
+        return got, problem
+    for case, want in ((("node", True), {1}), (("node", False), {0, 1}), (("Windows", False), {1}), (("place", True), {1}), (("place", False), {0, 1}),
+                       (("name", False, False, "ZET Fury Pro"), {1}), (("bus", True), {0, 1}), (("node", True, True), {1}), (("node", True, True, "HyperX Alloy Elite 2"), {0, 1})):
+        got, problem = tried(*case)
+        if got != want or case == ("node", True) and "stopped one from moving the pointer" not in problem:
+            wrong.append((*case, got, problem))
+    backend.HERE = ("localhost", "127.0.0.1")
+    danger.unlink()  # unplugged
+    check("shared", not wrong, wrong or "9 devices, each with a neighbour that is lit")
 
     def once(kind, reply):
         return lambda server, device, asked: reply(server, device) if asked == kind else None
@@ -702,6 +734,9 @@ def section(name):
     (base.TMP / "rt").mkdir(mode=0o700)
     os.environ.pop("DISPLAY", None)
     os.environ.update(XDG_CONFIG_HOME=str(base.TMP / "cfg"), XDG_SESSION_TYPE="x11", PULSE_SERVER="unix:/nonexistent", XDG_RUNTIME_DIR=str(base.TMP / "rt"), V4_HIDRAW=str(base.TMP / "hid"), XDG_CACHE_HOME=str(base.TMP / "cache"))
+    from v4.core import ipc
+    if ipc.RUNTIME != base.TMP / "rt/v4-lighting":  # something imported it before the line above, and it is the folder of the app in use
+        sys.exit(f"FAIL  this check would write to {ipc.RUNTIME}")
     try:
         globals()[name]()
     finally:

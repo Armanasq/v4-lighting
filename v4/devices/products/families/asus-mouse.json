@@ -16,5 +16,5 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraMouseController/AsusAuraMouseDevices.h",
   "https://github.com/seerge/g-helper/blob/ddece35f5cb3b19b46ad88db1e06d3db036f511f/app/Peripherals/Mouse/AsusMouse.cs"
  ],
- "note": ""
+ "note": "When it is switched off here, it gets back what it told at the start; if it told nothing, it stays soft white. If the program crashed, the last colors count as what was there. Gladius III AimPoint (1a70, 1a72): OpenRGB knows one light and g-helper three zones; here it is one light."
 }

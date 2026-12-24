@@ -1,0 +1,4 @@
+{
+ "service": "_home-assistant._tcp.local",
+ "source": "https://developers.home-assistant.io"
+}

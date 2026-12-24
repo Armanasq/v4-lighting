@@ -2,12 +2,11 @@
 product list (devices/products): its family names the file in native/, and here nothing depends on a product. A family with "match"
 needs no list: it knows its devices of any maker by what they declare. If several do, the most particular is asked first.
 
-    "lights": {"hid": {"on": ["048d:6006"],                     products that the user wants to try
-                       "outputs": {"16d5:2a08": [30, 0, 24]}}}   how many lights are on each output of a hub or mainboard
+    "lights": {"hid": {"outputs": {"16d5:2a08": [30, 0, 24]}}}     how many lights are on each output of a hub or mainboard
 
 An output that can't say its number itself gets no colors before the user has said it.
 
-A product that nobody has tried on a real device yet ("proof": "written") stays dark until the user asks for it. The
+A product that nobody has tried on a real device yet stays dark until the user asks for it, see untried.py. The
 C driver checks the device again by itself, and every byte that it sends.
 """
 import ctypes
@@ -18,7 +17,7 @@ import time
 
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
-from .. import shapes
+from .. import shapes, untried
 from ..base import TESTED, WRITTEN, Light, NotReady
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
@@ -81,6 +80,7 @@ class HidLight(Light):
             self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
         self.one_color = family["keeps"]  # then it gets only what the user has set, and only when that stands still
+        self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
 
     def facts(self):
         version = self.driver.hl_version(self.handle)
@@ -125,20 +125,22 @@ def connected():
     for family, match in matching():
         for number, name, node in setup.declared(**match):
             if number not in products() and number not in dangers():  # a number of shared.json is nobody's: a wrong command can break it
-                itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written"})
+                itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written",
+                                                                  "openrgb": untried.known_as(number, every=True)})
     for (number, node), fitting in sorted(itself.items()):
         add(number, fitting, node, "")
     return found
 
 
 def find(known, options):
-    lights, problem, wanted, outputs = [], None, options.get("on") or [], options.get("outputs") or {}
+    lights, problem, outputs = [], None, options.get("outputs") or {}
     for id, fitting, node, release in connected():
         product = fitting[0]
         if id in known or time.monotonic() < _later.get(node, 0):
             continue
-        if product["proof"] != "tested" and product["id"] not in wanted:
-            problem = problem or NotReady(f"There is a driver for the {product['name']}, but nobody has tried it on a real one. Switch it on to try it")
+        refused = untried.refusal(product, options)
+        if refused:
+            problem = problem or refused
         elif not os.access(node, os.R_OK | os.W_OK):
             problem = NotReady("V4 Lighting needs permission to control the lights", "qmk-access" if "match" in families()[product["family"]] else "access")
         else:

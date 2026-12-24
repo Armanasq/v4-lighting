@@ -1,6 +1,6 @@
 """Lights that Linux itself drives, one color each: the controllers DualSense and DualShock 4, the Logitech G13 and G510.
 
-    "lights": {"kernel": {"on": ["054c:0ce6"]}}    products that the user wants to try. Nobody has yet, so all are off
+Nobody has tried them yet, so each stays dark until the user asks for it: see untried.py.
 
 Linux shows a light as a folder in /sys/class/leds (Documentation/leds/leds-class-multicolor.rst): "multi_index" names the
 colors, "multi_intensity" takes a number for each, and the light shows them times brightness / max_brightness. Only the color
@@ -16,7 +16,7 @@ import itertools
 import os
 
 from ...system import setup
-from .. import shapes
+from .. import shapes, untried
 from ..base import Light, NotReady
 
 PRODUCTS = {"054c:05c4": ("Sony DualShock 4", "other"), "054c:09cc": ("Sony DualShock 4", "other"), "054c:0ba0": ("Sony DualShock 4", "other"),
@@ -72,7 +72,7 @@ class KernelLight(Light):
 
 
 def find(known, options):
-    lights, problem, wanted, there = [], None, options.get("on"), setup.kernel_lights()
+    lights, problem, there = [], None, setup.kernel_lights()
     for gone in _ids.keys() - there.keys():
         del _ids[gone]
     for (number, device), files in there.items():
@@ -83,8 +83,9 @@ def find(known, options):
         id = _ids[number, device]
         if id in known:
             continue
-        if number not in (wanted if isinstance(wanted, list) else ()):
-            problem = problem or NotReady(f"Linux can set the light of the {PRODUCTS[number][0]}, but nobody has tried it with this app. Switch it on to try it")
+        refused = untried.refusal({"id": number, "name": PRODUCTS[number][0], "proof": "written", "openrgb": untried.known_as(number)}, options)
+        if refused:
+            problem = problem or refused
         elif not all(os.access(file, os.R_OK | os.W_OK) for file in files):
             problem = NotReady("V4 Lighting needs permission to control the lights", "access")
         else:
