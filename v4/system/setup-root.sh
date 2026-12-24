@@ -666,6 +666,7 @@ SUBSYSTEM!="hidraw", GOTO="v4_openrgb_end"
 $models
 $(openrgb_rule)
 LABEL="v4_openrgb_end"
+    [ -n "$models" ] || fail 1 "the list of devices for OpenRGB is damaged. Get V4 Lighting again"
 RULES
     mv -f "$OPENRGB_RULES.new" "$OPENRGB_RULES"
     reload_rules installed
