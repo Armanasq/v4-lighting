@@ -26,6 +26,7 @@ LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
 HANG = 1        # seconds after which a light that is still busy counts as not responding, or the time for 5 of its frames
+SMOOTH = 30     # frames per second at least, for the window, also if all lights are slower
 QUICK = .02     # lights that need less than this finish their frames together
 _finding = defaultdict(threading.Lock)  # backends keep a connection, so never look twice at once, not even for two hubs
 
@@ -82,7 +83,8 @@ class Worker(threading.Thread):
                 job(light)
                 self.busy = 0.
             # Wait until this light may have a frame, and so that it finishes together with the slower ones.
-            wait = max(start + .8 / light.fps - time.monotonic(), hub.slowest() - self.took if self.took < QUICK else 0)
+            # One as fast as the frames come begins a little early, or it would miss every other one.
+            wait = max(start + (.8 if light.fps >= hub.fps else 1) / light.fps - time.monotonic(), hub.slowest() - self.took if self.took < QUICK else 0)
             if wait > 0:
                 time.sleep(wait)
             with hub.changed:
@@ -140,7 +142,7 @@ class Hub:
     @property
     def fps(self):
         with self.changed:
-            return max((worker.light.fps for worker in self.workers.values()), default=30)
+            return max([SMOOTH, *(worker.light.fps for worker in self.workers.values())])
 
     def lead(self, id):
         worker = self.workers.get(id)

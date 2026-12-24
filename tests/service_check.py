@@ -341,6 +341,31 @@ def one_fails():
     return len(opened) == 1 and lit == sorted([first[0], "good"]), f"opened {len(opened)} times, lit {lit}"
 
 
+@part
+def slow():
+    """Only a light that takes 2 frames a second: the service still makes at least 25 pictures a second for the window (counted by the pause it asks
+    for, not by the clock of a busy computer), and the light gets no more than its 2. Beside a light of 30, one of 20 gets no more than 20 and
+    the one of 30 no more than 38 (its own pause is .8 of a frame, so that it never misses one)."""
+    def rate(light, seconds):
+        begin = light.frames[-1][0]
+        run(seconds)
+        return (len([at for at, _ in light.frames if at > begin]) - 1) / (light.frames[-1][0] - begin)
+    lazy = one("lazy", 2)
+    service, edit, run = serving(lazy)
+    pause = max(service.step() for _ in range(3))
+    alone = rate(lazy, 5)
+    service.release()
+    fast, middle = one("fast", 30), one("middle", 20)
+    service, edit, run = serving(fast, middle)
+    run(1)
+    begin = len(fast.frames), time.monotonic()
+    beside = rate(middle, 5)
+    usual = (len(fast.frames) - begin[0]) / (time.monotonic() - begin[1])
+    service.release()
+    return pause <= 1 / 25 and alone <= 2.05 and beside <= 20.5 and usual <= 38, \
+        f"a picture every {1000 * pause:.0f} ms; the slow light got {alone:.1f}, the one of 20 {beside:.1f}, the one of 30 {usual:.1f} frames a second"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):
