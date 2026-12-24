@@ -13,8 +13,8 @@ from pathlib import Path
 
 from ..system import setup
 
-# USB id: kind, Razer's model number, lights. The devices V4 Lighting can light. From Razer's and OpenRazer's
-# lists, not from the devices: they report neither.
+# USB id: kind, model number, lights. The devices V4 Lighting can light. Typed in here by hand: the devices
+# report neither the model number nor, in a way read so far, their lights.
 MODELS = {
     "1532:0287": ("Keyboard", "RZ03-0469", "a light in every key, a light bar on each side"),
     "1532:0c02": ("Mousepad", "RZ02-0250", "one light zone around the edge"),
@@ -78,7 +78,7 @@ def functions(descriptor):
 def published(number):
     """((name, value, source), ...) about a model, from lists. Nothing of this was read from the device."""
     if number in MODELS:
-        yield "Model number", MODELS[number][1], "Razer's product list"
+        yield "Model number", MODELS[number][1], "a list in this app"
         yield "Lights", MODELS[number][2], "OpenRazer and OpenRGB"
     vendor = number[:4]
     for path in USB_IDS:

@@ -24,11 +24,15 @@ driver
   handback  --quit ends with the spectrum effect on both, not stored
 detect
   usb       on this computer, exactly the devices that `lsusb` lists with an input interface are found
+  facts     on this computer, each device's release, power and number of interfaces are what `lsusb -v`
+            prints, and its number of mouse buttons is what the kernel's own parser found
   names     hand-written entries: a doubled maker name, a missing name, a Bluetooth mouse, a laptop
             touchpad (left out), two equal mice (both kept), an all-zero serial (not shown)
   windows   a hand-written PowerShell answer gives the right names, kinds and serial numbers
   page      both devices with the serial and firmware the simulated devices answer with; an
             unsupported mouse is listed and not promised; nothing is cut off
+  sources   the details say what the device answered; the model number, which it does not report, stands
+            only under "Not from the device"
   search    a device plugged in shows up as new after pressing "Search again", and leaves when
             unplugged; without permission the page offers "Allow access"
   private   no serial number in status.log or profiles.json
@@ -922,6 +926,7 @@ def sound():
 
 
 def detect():
+    import re
     import tkinter as tk
     # This computer, read only and in a process of its own; the independent answer comes from lsusb.
     buses = {}
@@ -937,6 +942,28 @@ def detect():
     code = "import sys; sys.path.insert(0, sys.argv[1]); from v4.devices import detect; print(*sorted(d.id for d in detect.search() if d.link == 'USB'))"
     got = subprocess.run([sys.executable, "-c", code, str(APP)], env=real, capture_output=True, text=True).stdout.split()
     check("usb", got == wanted, f"{len(got)} found, lsusb lists {len(wanted)}")
+    # The kernel reads the same descriptors with its own parser: bits 0x110 to 0x117 of a KEY mask are mouse buttons.
+    kernel = {}
+    for block in Path("/proc/bus/input/devices").read_text().split("\n\n"):
+        fields = dict(l[3:].split("=", 1) for l in block.splitlines() if l[:3] in ("P: ", "B: ") and "=" in l and l[3:6] in ("Phy", "KEY"))
+        if fields.get("Phys", "").startswith("usb-") and "KEY" in fields:
+            mask = int("".join(word.zfill(16) for word in fields["KEY"].split()), 16)
+            port = fields["Phys"].split("/input")[0]
+            kernel[port] = max(kernel.get(port, 0), bin(mask >> 0x110 & 0xFF).count("1"))
+    code = """import json, re, sys; sys.path.insert(0, sys.argv[1]); from v4.devices import detect
+print(json.dumps([[d.id, d.port, dict(d.facts)] for d in detect.search() if d.link == "USB"]))"""
+    told = json.loads(subprocess.run([sys.executable, "-c", code, str(APP)], env=real, capture_output=True, text=True).stdout or "[]")
+    wrong = []
+    for number, port, facts in told:
+        text = subprocess.run(["lsusb", "-v", "-d", number], capture_output=True, text=True).stdout
+        value = {l.split()[0]: l.split(None, 1)[1] for l in text.splitlines() if len(l.split()) > 1}
+        buttons = int((re.search(r"with (\d+) buttons", facts.get("Works as", "")) or [0, 0])[1])
+        for ours, theirs in ((facts.get("Device release", "").lstrip("0"), value.get("bcdDevice")),
+                             (facts.get("Power it may draw", "").replace(" ", ""), value.get("MaxPower")),
+                             (facts.get("USB interfaces"), value.get("bNumInterfaces")), (buttons, kernel.get(port, 0))):
+            if ours != theirs:
+                wrong.append((number, ours, theirs))
+    check("facts", len(told) == len(wanted) and not wrong, f"{len(told)} devices agree with lsusb and the kernel" if not wrong else str(wrong))
 
     sys.path.insert(0, str(APP))
     lights = fake_lights()
@@ -1000,10 +1027,18 @@ def detect():
         return sum(ui.body.grid_bbox(0, row)[3] for row in range(ui.body.grid_size()[1])) <= ui.body.winfo_height()
     ui.show("devices")
     listed = spin(lambda: all(text in words() for text in (
-        "Razer BlackWidow V4", "Serial TESTKEYBOARD01", "Model RZ03-0469", "Serial TESTPAD02", "Model RZ02-0250", "Firmware 1.4",
+        "Razer BlackWidow V4", "Serial TESTKEYBOARD01", "Serial TESTPAD02", "Firmware 1.4",
         "Logitech USB Optical Mouse", "can't light it yet", "Lit by V4 Lighting", "3 found")), 8)
     fits = shot("devices")
     check("page", listed and fits, f"listed {listed}, fits {fits}" if listed and fits else words())
+    ui.devices.open(next(x for x in ui.devices.found if x.id == "1532:0287"))
+    text = words()
+    told, _, lists = text.partition("Not from the device")
+    sources = all(t in told for t in ("TESTKEYBOARD01", "1.4", "code 06, UK in OpenRazer's list", "Answered by the device at")) \
+        and "RZ03-0469" not in told and "RZ03-0469 (a list in this app)" in lists
+    fits = shot("devices-details")
+    ui.devices.open(None)
+    check("sources", sources and fits, f"sources {sources}, fits {fits}" if sources and fits else text)
 
     ui.devices.look = lambda: None  # only the button may look now, so that the button is what is tested
     look = type(ui.devices).look
@@ -1096,6 +1131,12 @@ int main(void) {{
     out(razer_chroma_standard_get_firmware_version(), 0xFF);
     out(razer_chroma_standard_get_firmware_version(), 0xFF);
     out(razer_chroma_standard_get_serial(), 0xFF);
+    out(get_razer_report(0x00, 0x86, 0x02), 0xFF); /* razer_attr_read_kbd_layout */
+    out(razer_chroma_extended_matrix_get_brightness(NOSTORE, BACKLIGHT_LED), 0x1F);
+    out(razer_chroma_standard_get_led_state(NOSTORE, GAME_LED), 0xFF);
+    out(razer_chroma_standard_get_led_state(NOSTORE, MACRO_LED), 0xFF);
+    out(razer_chroma_standard_get_led_effect(NOSTORE, MACRO_LED), 0xFF);
+    out(razer_chroma_misc_get_polling_rate2(), 0x1F);
     for (int i = 0; i < 8; i++) out(razer_chroma_extended_matrix_set_custom_frame(i, 0, 22, rgb + i * 69), 0x1F);
     out(razer_chroma_extended_matrix_effect_custom_frame(), 0x1F);
     out(razer_chroma_extended_matrix_effect_spectrum(NOSTORE, BACKLIGHT_LED), 0x1F);
@@ -1177,8 +1218,8 @@ for label, row, column, *_ in KEYS:
         return len(found) == 8 and all(
             found[r] == (bytes(3) if r < 6 else bytes(ICE)) + bytes(ICE) * 22 for r in found)
     shown = wait(picture, 5)
-    first = [r[6:8] for r in reports(keyboard)][:12]
-    order = first == [b"\0\x81", b"\0\x81", b"\0\x82"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
+    first = [r[6:8] for r in reports(keyboard)][:18]
+    order = first == [b"\0\x81", b"\0\x81", b"\0\x82", b"\0\x86", b"\x0f\x84", b"\3\x80", b"\3\x80", b"\3\x82", b"\0\xc0"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
     on_pad = any(r[6:8] == b"\x0f\3" and r[13:16] == bytes(ICE) for r in reports(lights["pad"]))
     check("lights", shown and order and on_pad, f"keyboard {shown}, order {order}, pad {on_pad}")
     before = len(reports(keyboard))
@@ -1210,7 +1251,7 @@ for label, row, column, *_ in KEYS:
     ends = [reports(folder)[-1] for folder in lights.values()]
     check("handback", all(r[6:8] == b"\x0f\2" and r[8] == 0 and r[10] == 3 for r in ends), "spectrum, not stored")
     everything = [r for folder in lights.values() for r in reports(folder)]
-    legal = [r for r in everything if r[6:8] in (b"\0\x81", b"\0\x82") or (r[6:8] == b"\x0f\3" and r[8] == 0 and r[10] < 8)
+    legal = [r for r in everything if (r[7] >= 0x80 and r[8] == 0) or (r[6:8] == b"\x0f\3" and r[8] == 0 and r[10] < 8)
              or (r[6:8] == b"\x0f\2" and r[8] == 0 and r[10] in (3, 8))]
     check("guard", len(everything) > 500 and len(legal) == len(everything), f"{len(legal)} of {len(everything)} reports are on the list")
 

@@ -8,6 +8,7 @@ import time
 
 from ..system import setup
 from .base import NotReady
+from .controls import Controls
 
 
 def device_rows(grid):
