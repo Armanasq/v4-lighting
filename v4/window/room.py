@@ -16,6 +16,7 @@ from .bridge import WHITE, hexed
 
 INCH = 25.4
 WALLS = "left", "back", "right", "front"
+UNDER = 30.  # mm from the edge of the desk to a strip below it
 NAMES = {"x": "Position", "y": "Position", "angle": "Angle", "length": "Length", "width": "Width of the desk", "depth": "Depth of the desk",
          **dict.fromkeys(WALLS, "Size of the room")}
 
@@ -75,7 +76,8 @@ class Room(QObject):
 
     @staticmethod
     def _plain(value, digits):
-        text = f"{value:.{digits}f}".rstrip("0").rstrip(".")
+        text = f"{value:.{digits}f}"
+        text = text.rstrip("0").rstrip(".") if digits else text
         return "0" if text == "-0" else text
 
     def _text(self, mm):
@@ -109,11 +111,26 @@ class Room(QObject):
         modes, shown, bends = {t["mode"] for t in members}, {t["look"] for t in members}, entry.get("bends", [])
         state = (self.bridge._lit().get(last["id"]) or {}).get("state", "")
         return {**last, "count": len(members), "title": last["name"] if len(members) == 1 else f"{len(members)} devices", "state": state,
-                "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(last["length"])},
-                "bends": [{"at": self._text(abs(b)), "right": b > 0} for b in bends], "strip": last["kind"] == "strip", "on": any(t["on"] for t in members),
+                "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(last["length"]),
+                          "density": self._plain(entry["density"], 0) if "density" in entry else "", "pitch": self._text(entry["pitch"]) if "pitch" in entry else ""},
+                "pieces": self._pieces(last, entry),
+                "bends": [{"at": self._text(abs(b)), "right": b > 0} for b in bends], "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
                 "placed": all(t["placed"] for t in members), "mode": modes.pop() if len(modes) == 1 else "", "profile": shown.pop() if len(shown) == 1 else "Different profiles",
                 "brightness": round(self.bridge._entry(last["id"])["brightness"]), "main": self.bridge._main() in self.chosen, "color": hexed(self._color()),
                 "group": next((name for name, ids in self._groups().items() if set(ids) == set(self.chosen)), "")}
+
+    @staticmethod
+    def _pieces(thing, entry):
+        """What the numbers of a strip mean for its light."""
+        if thing["kind"] != "strip":
+            return ""
+        length, said = thing["length"], []
+        if "density" in entry:
+            said.append(f"{length / 1000 * entry['density']:.0f} LEDs")
+        if "pitch" in entry:
+            said.append(f"{length / entry['pitch']:.0f} pieces")
+        lit = "Its controller gives all of it one color" if thing["count"] == 1 else f"Its controller lights {thing['count']} pieces, each on its own"
+        return (" in ".join(said) + ". " if said else "") + lit + "."
 
     # Choosing
 
@@ -241,6 +258,9 @@ class Room(QObject):
         if not self.wish or not self.chosen or set(self.chosen) != set(self.start):
             return
         (kind, *how), self.wish = self.wish, None
+        if kind == "corner":
+            self._bend(*how)
+            return
         if kind == "turn":
             self._turn(self.start, how[0], f"room{self.grip}")
             return
@@ -307,7 +327,7 @@ class Room(QObject):
 
     @Slot(str, str)
     def setNumber(self, key, text):
-        value = self._read(text, "" if key == "angle" else self.unit)
+        value = self._read(text, "" if key in ("angle", "density") else self.unit)
         if value is None:
             return
         spots = self._spots()
@@ -316,6 +336,9 @@ class Room(QObject):
             self._move(spots, *((value - x, 0) if key == "x" else (0, value - y)))
         elif key == "angle":
             self._turn(spots, value)
+        elif key in desk.FACTS:
+            value = desk.bounded(value, desk.FACTS[key])
+            self._change("Numbers of the strip", lambda _, members: members[-1].update({key: value}))
         elif key == "length":
             self._reshape("Length", lambda e: e.update(length=desk.bounded(value, desk.LENGTHS)))
         elif key in ("width", "depth"):
@@ -328,22 +351,23 @@ class Room(QObject):
                 now["room"] = walls
             self._change(NAMES[key], change)
 
-    def _reshape(self, text, change):
-        """Change a strip while its start stays where it is."""
-        def start(e):
-            made, _, line = desk.strip(self.known[e["id"]], e)
-            x, y = self._turned(line[0][0] - made.width / 2, line[0][1] - made.height / 2, e["angle"])
-            return e["x"] + x, e["y"] + y
+    def _begin(self, e):
+        """Where a strip begins, on the desk."""
+        made, _, line = desk.strip(self.known[e["id"]], e)
+        x, y = self._turned(line[0][0] - made.width / 2, line[0][1] - made.height / 2, e["angle"])
+        return e["x"] + x, e["y"] + y
 
+    def _reshape(self, text, change, drag=None):
+        """Change a strip. Its start stays where it is, or goes where `change` says."""
         def edit(_, members):
-            e = members[-1] if members[-1]["id"] == self.chosen[-1] else next(e for e in members if e["id"] == self.chosen[-1])
+            e = next(e for e in members if e["id"] == self.chosen[-1])
             e.setdefault("length", self.known[e["id"]].width)
-            before = start(e)
-            change(e)
+            old = self._begin(e)
+            x, y = change(e) or old
             e["bends"] = desk.tidy_bends(e.get("bends", []), e["length"])
-            after = start(e)
-            e.update(x=round(e["x"] + before[0] - after[0], 2), y=round(e["y"] + before[1] - after[1], 2))
-        self._change(f"{text} of {self._name()}", edit)
+            now_x, now_y = self._begin(e)
+            e.update(x=round(e["x"] + x - now_x, 2), y=round(e["y"] + y - now_y, 2))
+        self._change(f"{text} of {self._name()}", edit, drag)
 
     @Slot()
     def addCorner(self):
@@ -368,22 +392,76 @@ class Room(QObject):
     def removeCorner(self, number):
         self._reshape("Corner", lambda e: e["bends"].pop(number))
 
+    @Slot(int)
+    def grabCorner(self, number):
+        """Hold a corner, counted from 0."""
+        e = next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])
+        self.grip += 1
+        self.start = {e["id"]: (number + 1, copy.deepcopy(e))}
+
+    @Slot(float, float, float)
+    def dragCorner(self, x, y, distance):
+        self.wish = "corner", x, y, distance
+
+    def _bend(self, x, y, distance):
+        """Bring the held corner here. The other corners stay in their lines, and the end takes up the length."""
+        (k, was), device = self.start[self.chosen[-1]], self.known[self.chosen[-1]]
+        lines, half = [], device.height / 2
+        if self.snap:
+            walls = [[-self.now["width"] / 2, self.now["width"] / 2], [-self.now["depth"] / 2, self.now["depth"] / 2]]
+            if "room" in self.now:
+                walls = [low_high + [self.now["room"][axis] + 2 * half, self.now["room"][axis + 2] - 2 * half] for axis, low_high in enumerate(walls)]
+            spot = [x, y]
+            for axis in (0, 1):  # beside an edge, on either side of it
+                near = min((edge + side for edge in walls[axis] for side in (-half, half)), key=lambda at: abs(at - spot[axis]))
+                if abs(near - spot[axis]) <= distance:
+                    spot[axis] = near
+                    lines.append((axis, near))
+            x, y = spot
+        begin = self._begin(was)
+        _, _, line = desk.strip(device, was)
+        points = [(a - line[0][0], b - line[0][1]) for a, b in line]
+        way = [((c - a) / math.dist((a, b), (c, d)), (d - b) / math.dist((a, b), (c, d))) for (a, b), (c, d) in zip(points, points[1:])]
+        dx, dy = (new - old for new, old in zip(self._turned(x - begin[0], y - begin[1], -was["angle"]), points[k]))
+        before, after = (dx * way[k - 1][0] + dy * way[k - 1][1]), (dx * way[k][0] + dy * way[k][1])
+        points[k - 1] = points[k - 1][0] + after * way[k][0], points[k - 1][1] + after * way[k][1]  # its line moves sideways
+        points[k] = points[k][0] + dx, points[k][1] + dy
+        points[k + 1] = points[k + 1][0] + before * way[k - 1][0], points[k + 1][1] + before * way[k - 1][1]
+        parts = [(c - a) * u + (d - b) * v for (a, b), (c, d), (u, v) in zip(points, points[1:], way)][:-1]
+        if min(parts) < 1 or sum(parts) > was.get("length", device.width) - 1:
+            return  # no strip can lie like that
+        moved = self._turned(*points[0], was["angle"])
+
+        def change(e):
+            at, bends = 0, []
+            for part, bend in zip(parts, was["bends"]):
+                at += part
+                bends.append(round(math.copysign(at, bend), 2))
+            e["bends"] = bends
+            return begin[0] + moved[0], begin[1] + moved[1]
+        self._reshape("Corner", change, f"room{self.grip}")
+        self.lines = [list(line) for line in lines]
+        self.guided.emit()
+
     @Slot(str)
     def along(self, what):
-        """Lay the strip along the back of the desk or of the room and, if it is longer, around the corners."""
+        """Lay the strip along the back of a rectangle and, if it is longer, around its corners. desk: outside its edge,
+        under: below the desk, room: inside the walls."""
         device = self.known[self.chosen[-1]]
 
         def change(now, members):
             e = next(e for e in members if e["id"] == device.id)
-            length, (left, back, right, front) = e.get("length", device.width), desk.walls_of(now)
-            if what == "desk":
-                e.update(desk.around(now, device, length))
-                return
-            # The same around a rectangle that is smaller by the strip, so that it lies inside the walls.
-            inner = {"width": right - left - 2 * device.height, "depth": front - back - 2 * device.height}
-            spot = desk.around(inner, device, length)
+            half = now["width"] / 2, now["depth"] / 2
+            left, back, right, front = desk.walls_of(now) if what == "room" else (-half[0], -half[1], *half)
+            inset = {"desk": 0, "under": UNDER + device.height, "room": device.height}[what]  # around() lays it outside
+            inner = {"width": right - left - 2 * inset, "depth": front - back - 2 * inset}
+            spot = desk.around(inner, device, e.get("length", device.width))
             e.update({**spot, "x": spot["x"] + (left + right) / 2, "y": spot["y"] + (back + front) / 2})
-        self._change(f"{self._name()} along the {'desk' if what == 'desk' else 'walls'}", change)
+        around = 2 * (self.now["width"] + self.now["depth"]) + (4 * device.height if what == "desk" else -8 * UNDER - 4 * device.height)
+        long = next(e for e in self.now["devices"] if e["id"] == device.id).get("length", device.width)
+        self._change(f"{self._name()} " + {"desk": "around the desk", "under": "under the desk", "room": "along the walls"}[what], change)
+        if what != "room" and long > around:
+            self.bridge.say(f"The strip is {self._text(long - around)} {self.unit} longer than the way around, so its ends overlap.", trouble=False)
 
     # The arrangement
 

@@ -59,9 +59,13 @@ Item {
                 visible: root.single && root.one.strip === true; width: parent.width; spacing: 9
                 Head { text: "Strip" }
                 Field { width: parent.width; label: "Length"; value: (root.one.texts || {}).length || ""; unit: R.unit; onEntered: t => R.setNumber("length", t) }
-                Row { spacing: 8
-                    Btn { height: 32; size: 14; text: "Along the desk"; hint: "Along the back of the desk and around it"; onClicked: R.along("desk") }
-                    Btn { visible: R.space.room; height: 32; size: 14; text: "Along walls"; hint: "Along the back wall and around the room"; onClicked: R.along("room") }
+                Field { width: parent.width; label: "LEDs per metre"; labelWidth: 112; value: (root.one.texts || {}).density || ""; onEntered: t => R.setNumber("density", t) }
+                Field { width: parent.width; label: "Between chips"; labelWidth: 112; say: "Distance between chips"; value: (root.one.texts || {}).pitch || ""; unit: R.unit; onEntered: t => R.setNumber("pitch", t) }
+                Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: root.one.pieces || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Flow { width: parent.width; spacing: 8
+                    Btn { height: 32; size: 14; text: "Around the desk"; hint: "Outside its edge, from the back"; onClicked: R.along("desk") }
+                    Btn { height: 32; size: 14; text: "Under its edge"; hint: "Below the desk, 3 cm from its edge"; onClicked: R.along("under") }
+                    Btn { visible: R.space.room; height: 32; size: 14; text: "Along the walls"; hint: "From the wall behind the desk"; onClicked: R.along("room") }
                 }
                 Repeater {
                     model: root.single ? (root.one.bends || []).length : 0
@@ -75,7 +79,7 @@ Item {
                         Btn { width: 34; height: 34; flat: true; sign: "trash-2"; iconSize: 16; hint: "Remove corner " + (corner.index + 1); onClicked: R.removeCorner(corner.index) }
                     }
                 }
-                Btn { height: 32; size: 14; sign: "plus"; iconSize: 16; text: "Add a corner"; onClicked: R.addCorner() }
+                Btn { height: 32; size: 14; sign: "plus"; iconSize: 16; text: "Add a corner"; hint: "Then drag it in the picture"; onClicked: R.addCorner() }
             }
             Column {
                 visible: root.one.count > 1 && root.one.group === ""; width: parent.width; spacing: 9

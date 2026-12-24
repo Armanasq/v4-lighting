@@ -1,23 +1,34 @@
 /*
- * steelseries: the keys of an MSI Titan GT77HX 13V (SteelSeries KLC, USB 1038:113a), over Linux hidraw.
+ * steelseries: the lights of an MSI Titan GT77HX 13V, over Linux hidraw. Two controllers by SteelSeries:
+ * the keys (KLC, USB 1038:113a) and the rear lights (ALC, 1038:1146).
  *
- * This keyboard is built in. It can't be unplugged, and a mistake stored in it would stay. A bad effect
- * report (0x0B), stored with 0x09, has ended the backlight of two such laptops for good:
- * github.com/Askannz/msi-perkeyrgb/issues/24. Hence the safety rules:
+ * Both are built in. They can't be unplugged, and a mistake stored in them would stay. A bad effect report (0x0B),
+ * stored with 0x09, has ended the backlight of two laptops for good (github.com/Askannz/msi-perkeyrgb/issues/24).
+ * One owner's 1146 vanished from USB after a program had sent it zones it does not have. That this was the cause is
+ * not proven (M-Control-Releases, docs/gt77-alc-usb-followup.md). Hence the safety rules:
  *
- *  1. Only this USB product, only interface 0, and only if it declares exactly the reports expected here.
- *     Checked on the open file itself, not on its name. Interface 1 carries media keys.
+ *  1. Only the USB product that the caller names, only interface 0, and only if it declares exactly the reports expected
+ *     here. Checked on the open file itself, not on its name. Interface 1 carries media keys.
  *  2. No color is sent until the controller has answered a read-only version query.
- *  3. allowed() is the only way out. It passes two reports, and checks every byte but the colors:
- *       output, 64 bytes    10, zeros                          what version are you?
- *       feature, 524 bytes  0c 00 66 00, 130 x (key, R, G, B)  show these colors, ff = no key
- *     Never sent: 09 (store in flash), 0b (effects), 0e and 0d (the key table that 09 stores), firmware.
- *  4. Colors are volatile: nothing is stored, and the next start brings back the keyboard's own lights.
- *  5. Reports are spaced out, and a half that did not change is not sent again.
+ *  3. allowed() is the only way out. It passes these reports, and checks every byte but the colors:
+ *       output, 64 bytes    10, zeros                              what version are you?
+ *       feature, 524 bytes  0c 00 66 00, 130 x (key, R, G, B)      113a only: show these colors, ff = no key
+ *       feature, 524 bytes  0c 00 1d 00, 29 x (zone, R, G, B), 0s  1146 only: zones 0 to 28 in order, always all
+ *     Never sent: 09 (store in flash), 0b (effects), 0e and 0d (the table that 09 stores), firmware.
+ *  4. Colors are volatile: nothing is stored, and the next start brings back the laptop's own lights.
+ *  5. Reports are spaced out, and one that did not change is not sent again.
  *
  * Sources that lit a 113a with this report: OpenRGB (MSILaptopController, merge requests 3670 and 4000),
  * and M-Helper (issue 9, pull request 11). Half a frame is 64 keys as in OpenRGB, because the firmware
  * ignores entries after about the 100th. tests/native/steelseries_check.sh compares with OpenRGB's code.
+ *
+ * No source has lit a 1146 with this report yet. What it rests on:
+ *  - 29 zones, 0 to 28: M-Control-Releases v1.4.6, from SteelSeries' own description of this controller.
+ *  - The layout, with the count of zones in byte 2: the same report lit its relatives 1132 (ge66-lighting), 114b and 1169
+ *    (M-Helper) and 1161 (Linux kernel patch, version 8). On 1169 its owner saw that nothing is saved.
+ *  - Zeros after the zones: SteelSeries' own software does so on 1169 (recorded by M-Helper), the Linux patch on 1161 and
+ *    ge66-lighting on 1132. msi-raider-rgb wants ff there, but its count includes the unused entries. The 114b reads
+ *    just as many entries as the count says. Should the 1146 read on, then zeros mean zone 0, which exists; ff does not.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -34,11 +45,11 @@
 
 enum { QUERY = 64, FEATURE = 524, HEADER = 4, ENTRY = 4, ENTRIES = (FEATURE - HEADER) / ENTRY };
 enum { GET_VERSION = 0x10, SET_COLORS = 0x0C, KEYBOARD = 0x66, NO_KEY = 0xFF };
-enum { HALVES = 2, HALF = 64, USAGES = 256 };
+enum { HALVES = 2, HALF = 64, USAGES = 256, ZONES = 29 };
 #define REPORT_GAP_NS 10000000L /* SteelSeries' own software and msi-perkeyrgb leave 10 ms */
 #define FRAME_GAP_NS 50000000L  /* SteelSeries' own software sends 20 frames per second */
 #define REFRESH_NS 1000000000L  /* resend everything, in case Fn keys or sleep changed the lights */
-#define REST 0x80               /* gray level of every key after release */
+#define REST 0x80               /* gray level of every light after release */
 
 /* USB HID usage codes of the 99 keys. 66 is the power key, f0 is Fn. */
 static const uint8_t KEYS[] = {
@@ -52,30 +63,39 @@ static const uint8_t KEYS[] = {
 enum { KEY_COUNT = sizeof KEYS };
 _Static_assert((int)KEY_COUNT > (int)HALF && (int)KEY_COUNT <= HALVES * HALF, "every key has a place in one of the halves");
 
-/* What interface 0 declares: vendor page, 64 bytes in, 64 out, 524 feature. */
+/* What interface 0 of both declares: vendor page, 64 bytes in, 64 out, 524 feature. */
 static const uint8_t DESCRIPTOR[] = {
     0x06, 0xC0, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x06, 0xC1, 0xFF, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x09, 0xF0,
     0x95, 0x40, 0x81, 0x02, 0x09, 0xF1, 0x95, 0x40, 0x91, 0x02, 0x09, 0xF2, 0x96, 0x0C, 0x02, 0xB1, 0x02, 0xC0,
 };
 
-struct klc_device {
+struct steel_device {
+    struct chip *chip; /* never changes, also when the handle is closed and given out again */
     int fd, version;
-    struct klc_device *next;
+    struct steel_device *next;
 };
-/* There is one such keyboard, so what it shows is kept once and not for each handle. */
-static struct {
+/* There is one of each in the laptop, so what it shows is kept once and not for each handle. */
+static struct chip {
+    const uint16_t product;
+    const int parts;     /* reports in a full frame */
+    const size_t length; /* bytes of RGB in a frame */
+    pthread_mutex_t lock;
+    struct steel_device *closed; /* as in v4hid.c: kept, never freed, so a handle used after steel_close is an error */
     int drawn;
     struct timespec last_report, last_frame, last_refresh;
     uint8_t shown[HALVES][FEATURE + 1];
-} keyboard;
+} chips[] = {
+    {.product = 0x113A, .parts = HALVES, .length = USAGES * 3, .lock = PTHREAD_MUTEX_INITIALIZER},
+    {.product = 0x1146, .parts = 1, .length = ZONES * 3, .lock = PTHREAD_MUTEX_INITIALIZER},
+};
+static int is_rear(const struct chip *chip) { return chip->product == 0x1146; }
 
-/* As in v4hid.c: closed devices are kept, never freed, so a handle used after klc_close is an error. */
-static struct klc_device *closed;
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 #define RETURN_LOCKED(d, call) do { \
-        pthread_mutex_lock(&lock); \
-        int result_ = (d) && (d)->fd >= 0 ? (call) : -EBADF; \
-        pthread_mutex_unlock(&lock); \
+        if (!(d)) \
+            return -EBADF; \
+        pthread_mutex_lock(&(d)->chip->lock); \
+        int result_ = (d)->fd >= 0 ? (call) : -EBADF; \
+        pthread_mutex_unlock(&(d)->chip->lock); \
         return result_; \
     } while (0)
 
@@ -100,7 +120,7 @@ static int is_key(uint8_t usage)
     return memchr(KEYS, usage, KEY_COUNT) != NULL;
 }
 
-static int allowed(const uint8_t *report, size_t size)
+static int allowed(const struct chip *chip, const uint8_t *report, size_t size)
 {
     size_t i = 1;
     if (size == QUERY && report[0] == GET_VERSION) {
@@ -108,9 +128,17 @@ static int allowed(const uint8_t *report, size_t size)
             i++;
         return i == size;
     }
-    if (size != FEATURE || report[0] != SET_COLORS || report[1] || report[2] != KEYBOARD || report[3])
+    if (size != FEATURE || report[0] != SET_COLORS || report[1] || report[2] != (is_rear(chip) ? ZONES : KEYBOARD) || report[3])
         return 0;
     const uint8_t *entry = report + HEADER;
+    if (is_rear(chip)) {
+        for (i = 0; i < ZONES; i++, entry += ENTRY)
+            if (entry[0] != i)
+                return 0;
+        while (entry < report + FEATURE && !*entry)
+            entry++;
+        return entry == report + FEATURE;
+    }
     for (i = 0; i < HALF && is_key(entry[0]); i++)
         entry += ENTRY;
     if (!i)
@@ -122,23 +150,23 @@ static int allowed(const uint8_t *report, size_t size)
 }
 
 /* `out` has one extra leading byte: hidraw's report number, always 0 here. */
-static int send_report(int fd, const uint8_t *out, size_t size)
+static int send_report(struct chip *chip, int fd, const uint8_t *out, size_t size)
 {
-    if (out[0] || !allowed(out + 1, size - 1))
+    if (out[0] || !allowed(chip, out + 1, size - 1))
         return -EPERM;
-    keep_gap(&keyboard.last_report, REPORT_GAP_NS);
+    keep_gap(&chip->last_report, REPORT_GAP_NS);
     ssize_t sent = size == QUERY + 1 ? write(fd, out, size) : ioctl(fd, HIDIOCSFEATURE(FEATURE + 1), out);
     int error = sent < 0 ? -errno : (size_t)sent == size ? 0 : -EIO;
-    clock_gettime(CLOCK_MONOTONIC, &keyboard.last_report);
+    clock_gettime(CLOCK_MONOTONIC, &chip->last_report);
     return error;
 }
 
 /* Ask once and wait up to 0.4 s. The answer is minor, major, 0, 0. */
-static int ask_version(int fd)
+static int ask_version(struct chip *chip, int fd)
 {
     uint8_t out[QUERY + 1] = {0, GET_VERSION}, in[QUERY];
     struct pollfd ready = {.fd = fd, .events = POLLIN};
-    int error = send_report(fd, out, sizeof out);
+    int error = send_report(chip, fd, out, sizeof out);
     if (error)
         return error;
     error = -ETIMEDOUT;
@@ -156,7 +184,7 @@ static int ask_version(int fd)
     return error;
 }
 
-static int is_lighting(int fd)
+static int is_lighting(const struct chip *chip, int fd)
 {
     struct hidraw_devinfo info;
     struct hidraw_report_descriptor declared = {.size = sizeof DESCRIPTOR};
@@ -166,101 +194,129 @@ static int is_lighting(int fd)
         ioctl(fd, HIDIOCGRDESCSIZE, &size) < 0 || ioctl(fd, HIDIOCGRDESC, &declared) < 0)
         return -errno;
     const char *end = strrchr(place, '/');
-    return info.bustype == BUS_USB && (uint16_t)info.vendor == 0x1038 && (uint16_t)info.product == 0x113A &&
+    return info.bustype == BUS_USB && (uint16_t)info.vendor == 0x1038 && (uint16_t)info.product == chip->product &&
            end && !strcmp(end, "/input0") && size == sizeof DESCRIPTOR &&
            !memcmp(declared.value, DESCRIPTOR, sizeof DESCRIPTOR) ? 0 : -ENODEV;
 }
 
-/* Open a hidraw node. On failure returns NULL and stores a negative error in *error. */
-struct klc_device *klc_open(const char *path, int *error)
+/* Open the hidraw node of USB product 0x113a or 0x1146. On failure returns NULL and stores a negative error in *error. */
+struct steel_device *steel_open(const char *path, int product, int *error)
 {
-    struct klc_device *d = NULL;
+    struct steel_device *d = NULL;
+    struct chip *chip = chips;
+    while (chip < chips + sizeof chips / sizeof *chips && chip->product != product)
+        chip++;
+    if (chip == chips + sizeof chips / sizeof *chips) {
+        *error = -ENODEV;
+        return NULL;
+    }
     int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW), version;
-    pthread_mutex_lock(&lock);
-    version = fd < 0 ? -errno : is_lighting(fd);
+    pthread_mutex_lock(&chip->lock);
+    version = fd < 0 ? -errno : is_lighting(chip, fd);
     if (!version)
-        version = ask_version(fd);
+        version = ask_version(chip, fd);
     if (version > 0) {
-        d = closed ? closed : malloc(sizeof *d);
+        d = chip->closed ? chip->closed : malloc(sizeof *d);
         if (!d)
             version = -ENOMEM;
-        else if (d == closed)
-            closed = d->next;
+        else if (d == chip->closed)
+            chip->closed = d->next;
     }
-    keyboard.drawn = 0; /* it may have been reset since */
+    chip->drawn = 0; /* it may have been reset since */
     if (d)
-        *d = (struct klc_device){.fd = fd, .version = version};
+        *d = (struct steel_device){.chip = chip, .fd = fd, .version = version};
     else if (fd >= 0)
         close(fd);
     *error = d ? 0 : version;
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&chip->lock);
     return d;
 }
 
-/* The firmware version the keyboard gave when it was opened: major << 8 | minor. */
-int klc_version(struct klc_device *d)
+/* The firmware version the controller gave when it was opened: major << 8 | minor. */
+int steel_version(struct steel_device *d)
 {
     RETURN_LOCKED(d, d->version);
 }
 
-static int frame(int fd, const uint8_t *rgb, size_t length)
+static void set(uint8_t *entry, uint8_t light, const uint8_t *rgb)
 {
-    if (!rgb || length != USAGES * 3)
+    entry[0] = light;
+    memcpy(entry + 1, rgb + light * 3, 3);
+}
+
+/* The color report for one part of a frame. */
+static void fill(const struct chip *chip, int part, const uint8_t *rgb, uint8_t *report)
+{
+    uint8_t *entry = report + HEADER;
+    memset(report, 0, FEATURE);
+    report[0] = SET_COLORS;
+    report[2] = is_rear(chip) ? ZONES : KEYBOARD;
+    if (is_rear(chip))
+        for (int zone = 0; zone < ZONES; zone++)
+            set(entry + zone * ENTRY, (uint8_t)zone, rgb);
+    else
+        for (int i = 0; i < ENTRIES; i++, entry += ENTRY)
+            if (i < HALF && part * HALF + i < KEY_COUNT)
+                set(entry, KEYS[part * HALF + i], rgb);
+            else
+                entry[0] = NO_KEY;
+}
+
+static int frame(struct chip *chip, int fd, const uint8_t *rgb, size_t length)
+{
+    if (!rgb || length != chip->length)
         return -EINVAL;
-    keep_gap(&keyboard.last_report, REPORT_GAP_NS); /* here too, so that the frame gap counts from its first report */
-    keep_gap(&keyboard.last_frame, FRAME_GAP_NS);
-    int refresh = !keyboard.drawn || since(&keyboard.last_refresh) >= REFRESH_NS, error = 0;
-    clock_gettime(CLOCK_MONOTONIC, &keyboard.last_frame);
+    keep_gap(&chip->last_report, REPORT_GAP_NS); /* here too, so that the frame gap counts from its first report */
+    keep_gap(&chip->last_frame, FRAME_GAP_NS);
+    int refresh = !chip->drawn || since(&chip->last_refresh) >= REFRESH_NS, error = 0;
+    clock_gettime(CLOCK_MONOTONIC, &chip->last_frame);
     if (refresh)
-        keyboard.last_refresh = keyboard.last_frame;
-    keyboard.drawn = 0; /* until every report has gone out, so an error leads to a full resend */
-    for (int half = 0; half < HALVES && !error; half++) {
-        uint8_t out[FEATURE + 1] = {0, SET_COLORS, 0, KEYBOARD};
-        for (int i = 0; i < ENTRIES; i++) {
-            const int key = half * HALF + i;
-            uint8_t *entry = out + 1 + HEADER + i * ENTRY;
-            entry[0] = i < HALF && key < KEY_COUNT ? KEYS[key] : NO_KEY;
-            if (entry[0] != NO_KEY)
-                memcpy(entry + 1, rgb + entry[0] * 3, 3);
-        }
-        if (!refresh && !memcmp(keyboard.shown[half], out, sizeof out))
+        chip->last_refresh = chip->last_frame;
+    chip->drawn = 0; /* until every report has gone out, so an error leads to a full resend */
+    for (int part = 0; part < chip->parts && !error; part++) {
+        uint8_t out[FEATURE + 1] = {0};
+        fill(chip, part, rgb, out + 1);
+        if (!refresh && !memcmp(chip->shown[part], out, sizeof out))
             continue;
-        memcpy(keyboard.shown[half], out, sizeof out);
-        error = send_report(fd, out, sizeof out);
+        memcpy(chip->shown[part], out, sizeof out);
+        error = send_report(chip, fd, out, sizeof out);
     }
-    keyboard.drawn = !error;
+    chip->drawn = !error;
     return error;
 }
 
-/* Show one frame: 256 * 3 bytes of RGB, one color for each HID usage code. Returns 0 or a negative error. */
-int klc_frame(struct klc_device *d, const uint8_t *rgb, size_t length)
+/* Show one frame of RGB: 256 * 3 bytes for the keys, one color for each HID usage code, or 29 * 3 for the zones of the
+ * rear lights. Returns 0 or a negative error. */
+int steel_frame(struct steel_device *d, const uint8_t *rgb, size_t length)
 {
-    RETURN_LOCKED(d, frame(d->fd, rgb, length));
+    RETURN_LOCKED(d, frame(d->chip, d->fd, rgb, length));
 }
 
-static int release(int fd)
+static int release(struct chip *chip, int fd)
 {
     uint8_t rgb[USAGES * 3];
     memset(rgb, REST, sizeof rgb);
-    keyboard.drawn = 0;
-    return frame(fd, rgb, sizeof rgb);
+    chip->drawn = 0;
+    return frame(chip, fd, rgb, chip->length);
 }
 
-/* Leave every key readable. The keyboard has no documented and harmless way back to its own lights;
- * those return at the next start of the computer. */
-int klc_release(struct klc_device *d)
+/* Leave every light soft white, so keys stay readable. There is no documented and harmless way back to the laptop's own
+ * lights; those return at the next start of the computer. */
+int steel_release(struct steel_device *d)
 {
-    RETURN_LOCKED(d, release(d->fd));
+    RETURN_LOCKED(d, release(d->chip, d->fd));
 }
 
-void klc_close(struct klc_device *d)
+void steel_close(struct steel_device *d)
 {
-    pthread_mutex_lock(&lock);
-    if (d && d->fd >= 0) {
+    if (!d)
+        return;
+    pthread_mutex_lock(&d->chip->lock);
+    if (d->fd >= 0) {
         close(d->fd);
         d->fd = -1;
-        d->next = closed;
-        closed = d;
+        d->next = d->chip->closed;
+        d->chip->closed = d;
     }
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&d->chip->lock);
 }

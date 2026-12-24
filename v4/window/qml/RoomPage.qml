@@ -134,36 +134,46 @@ Item {
     }
     MouseArea {
         id: hand
-        property string what: ""            // turn, move, frame, view or, until the mouse has moved, "" 
+        property string what: ""            // turn, corner, move, frame, view or, until the mouse has moved, "" 
         property string hit: ""
+        property int corner: -1             // of the chosen strip, under the mouse
         property point from
         property point first
         readonly property bool aiming: turner.visible && Math.hypot(mouseX - turner.x - 13, mouseY - turner.y - 13) < 16
         x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-        cursorShape: what === "view" ? Qt.ClosedHandCursor : aiming || what === "turn" ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
+        cursorShape: what === "view" ? Qt.ClosedHandCursor : aiming || corner >= 0 || what === "turn" ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
+        function cornerAt(e) {              // -1 for none
+            const t = turner.thing
+            if (!t || t.line.length < 3 || R.ids.length > 1) return -1
+            const a = -t.angle * Math.PI / 180, x0 = root.mx(e.x + x) - t.x, y0 = root.my(e.y + y) - t.y, u = x0 * Math.cos(a) - y0 * Math.sin(a), v = x0 * Math.sin(a) + y0 * Math.cos(a)
+            return t.line.slice(1, -1).findIndex(p => Math.hypot(p[0] - u, p[1] - v) * root.s < 11)
+        }
         function under(e) { return R.at(root.mx(e.x + x), root.my(e.y + y), 6 / root.s) }
         onPressed: e => {
             from = Qt.point(e.x, e.y); first = root.mid; what = ""
             hit = under(e)
             if (e.button !== Qt.LeftButton) { what = "view"; root.fitted = ""; return }
             if (aiming) { what = "turn"; R.grab(); return }
+            corner = cornerAt(e)
+            if (corner >= 0) { what = "corner"; R.grabCorner(corner); return }
             if (!hit) { view.forceActiveFocus(); return }
             if (e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) R.select([hit], "toggle")
             else if (R.ids.indexOf(hit) < 0) R.select([hit], "only")
             holds.itemAt(R.things.findIndex(t => t.id === hit)).forceActiveFocus(Qt.MouseFocusReason)
         }
         onPositionChanged: e => {
-            if (!pressed) { root.pointed = aiming ? "" : under(e); return }
+            if (!pressed) { corner = cornerAt(e); root.pointed = aiming ? "" : under(e); return }
             const dx = e.x - from.x, dy = e.y - from.y
             if (what === "" && Math.hypot(dx, dy) > 4) { what = hit ? "move" : "frame"; if (hit) R.grab() }
             if (what === "view") root.mid = Qt.point(first.x - dx / root.s, first.y - dy / root.s)
             else if (what === "turn") R.aim(root.mx(e.x + x), root.my(e.y + y))
+            else if (what === "corner") R.dragCorner(root.mx(e.x + x), root.my(e.y + y), 7 / root.s)
             else if (what === "move") R.drag(dx / root.s, dy / root.s, 7 / root.s)
         }
         onReleased: e => {
             const a = root.mx(Math.min(e.x, from.x) + x), b = root.my(Math.min(e.y, from.y) + y), more = (e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0
-            if (what === "turn" || what === "move") R.drop()
+            if (["turn", "move", "corner"].indexOf(what) >= 0) R.drop()
             else if (what === "frame") R.frame(a, b, Math.abs(e.x - from.x) / root.s, Math.abs(e.y - from.y) / root.s, more)
             else if (what === "" && !more) { if (hit) R.select([hit], "only"); root.wave(root.mx(e.x + x), root.my(e.y + y)) }
             what = ""

@@ -48,8 +48,13 @@ room      (the desk is 1400 mm wide, the mousepad 920 x 294 mm, the keyboard 466
   several   Ctrl+A, then the brightness at its middle: half the color on both. Red on the mousepad alone: only it is red
   group     saved from the choice, and one click chooses the same again
   off       the mousepad switched off is dark and the keyboard is not; the Test button makes it blink white, and only it
-  strip     an invented strip of 5000 mm along the desk: its middle line is 1410 mm at the back and 710 at each side, the rest
-            meets in front. Along walls 1 m around the desk it lies inside them; a new corner keeps its start in place
+  four      with the laptop's keyboard and rear lights and the owner's strip added to the window: all at their real size
+  numbers of the strip     4350 mm, 720 LEDs a metre and 50 mm between chips are 3132 LEDs in 87 pieces, and the page says that
+            this controller gives them one color
+  strip     around the desk its middle line is 1410 mm at the back and 710 at each side, under the edge 1330 and 630, and the
+            rest meets in front. Along walls 1 m around the desk, 3390 mm at the back and the other 960 half on each side
+  corner    a new one keeps the start of the strip in place. One of 1000 + 1000 mm dragged by 100, 50 mm: the first part is
+            1100 mm long, 50 mm lower, and the length stays
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
   threads   fewer than 8 threads of Python and its libraries: OpenBLAS once started one for each of the 32 processors, and
@@ -383,6 +388,10 @@ def room():
     def saved(id):
         return next((e for e in json.loads((smoke.APP / "looks.json").read_text())["desk"]["arrangements"]["My desk"]["devices"] if e["id"] == id), None)
 
+    def body(name):
+        """The device in the picture. Its name also stands in the list, but there without numbers."""
+        return next(rect for text, _, rect, _ in w.controls() if text.startswith(name + ", "))
+
     def write(field, text):
         w.click(field, .3)
         w.test.keyClick(w.view, w.core.Qt.Key_A, w.core.Qt.ControlModifier)
@@ -392,9 +401,9 @@ def room():
         w.spin(.2)
 
     def pull(name, dx):
-        x, y = w.rect(name).x() + 30, w.rect(name).center().y() + 55 * (name == pad)
+        x, y = body(name).x() + 30, body(name).center().y() + 55 * (name == pad)
         w.drag([(x + dx * i / 10, y) for i in range(11)])
-    big, small, width = w.rect(pad), w.rect(keyboard), 1440 - 276 - 316
+    big, small, width = body(pad), body(keyboard), 1440 - 276 - 316
     scale = big.width() / 920
     new = saved(on) is None and "not placed yet" in next(text for text, *_ in w.controls() if text.startswith(pad))
     check("scale", abs(big.width() / small.width() - 920 / 466) < .01 and 1400 * scale > .9 * width and new, f"{big.width()} and {small.width()} pixels, {1000 * scale:.0f} pixels a metre, new {new}")
@@ -416,7 +425,7 @@ def room():
     check("keys", (end["x"], end["y"]) == (241, start["y"] + 10) and saved(off) is None, f"from {start['x']}, {start['y']} to {end['x']}, {end['y']}")
 
     write("Turned in degrees", "90")
-    turned, tall = saved(on)["angle"], w.rect(pad)
+    turned, tall = saved(on)["angle"], body(pad)
     write("Turned in degrees", "0")
     write("To the right in mm", "99999")
     far = saved(on)["x"]
@@ -433,7 +442,7 @@ def room():
         looks.show(data, "Test ripple")
     w.key("Escape")
     w.spin(3)
-    middle, scale = w.rect(keyboard).center(), w.rect(pad).width() / 920
+    middle, scale = body(keyboard).center(), body(pad).width() / 920
     spot = w.core.QPoint(round(middle.x() - 500 * scale), middle.y())
     leds = scene.BLACKWIDOW_V4.leds
     distance = {(led.row, led.column): ((led.points[0][0] - 233 + 500) ** 2 + (led.points[0][1] - 76) ** 2) ** .5 for led in leds}
@@ -489,19 +498,33 @@ def room():
     w.click(f"Turn {pad} on")
     check("off", dark and blinks == {((255, 255, 255),), ((0, 0, 0),)} and kept, f"dark {dark}, blinking {blinks}, keyboard as before {kept}")
 
-    strip = scene.Device("wled:test", "Test strip", "strip", 5000, 10., 1, 50, tuple(scene.Led(0, i, ((100. * i + 50, 5.),)) for i in range(50)))
-    w.bridge.live_devices = [*w.bridge.live_devices, strip]
+    # The owner's strip as its controller reports it: 5 m, one color. The laptop's keyboard and rear lights are 397 mm wide.
+    strip = scene.Device("banlanx:test", "SP548E", "strip", 5000, 10., 1, 1, (scene.Led(0, 0, tuple((50. * i + 25, 5.) for i in range(100))),))
+    w.bridge.live_devices = [*w.bridge.live_devices, scene.TITAN_KEYBOARD, scene.TITAN_REAR, strip]
     w.bridge._scene()
-    w.spin(.3)
-    w.click("In the list: Test strip")
-    w.click("Along the desk")
-    around = saved(strip.id)
-    w.shot("room-strip")
+    w.spin(.4)
+    scale = body(pad).width() / 920
+    wide = [body(d.name).width() / scale for d in (scene.TITAN_KEYBOARD, scene.TITAN_REAR)]
+    check("four", all(abs(v - 397) < 2 / scale for v in wide) and len(w.bridge.shapes) == 5, f"{[round(v) for v in wide]} mm in the picture, 397 expected")
+    w.click("In the list: SP548E")
+    write("Length in mm", "4350")
+    write("LEDs per metre", "720")
+    write("Distance between chips in mm", "50")
+    said = " ".join(text for text, *_ in w.controls() if "pieces" in text)
+    check("numbers of the strip", (saved(strip.id)["length"], saved(strip.id)["density"], saved(strip.id)["pitch"]) == (4350, 720, 50) and "3132 LEDs in 87 pieces" in said and "one color" in said and w.view.rootContext().contextProperty("R").one["texts"]["density"] == "720", said)
+    paths = {}
+    for name in ("Around the desk", "Under its edge"):
+        w.click(name)
+        paths[name] = saved(strip.id)["bends"]
+        w.shot("room-" + name.split()[0].lower())
     w.key("Escape")
     w.click("Lights in the room")
-    w.click("In the list: Test strip")
-    w.click("Along walls")
+    w.click("In the list: SP548E")
+    w.click("Along the walls")
     walls, inside = w.bridge.store.data["desk"]["arrangements"]["My desk"]["room"], saved(strip.id)
+    w.shot("room-walls")
+    good = paths == {"Around the desk": [760, 1470, 2880, 3590], "Under its edge": [880, 1510, 2840, 3470]} and walls == [-1700, -1350, 1700, 1350]
+    check("strip", good and inside["bends"] == [480, 3870] and abs(inside["y"] - (-1350 + (480 + 5) / 2)) < .01, f"{paths}, walls {inside['bends']} at y {inside['y']}")
 
     def begins():
         e = saved(strip.id)
@@ -510,10 +533,17 @@ def room():
     old = begins()
     w.click("Add a corner")
     moved, corners = max(abs(a - b) for a, b in zip(old, begins())), len(saved(strip.id)["bends"])
-    w.shot("room-walls")
-    # The room is 3400 mm wide. The middle line lies 5 mm inside the walls: 3390 along the back, the other 1610 half on each side.
-    good = around["bends"] == [1085, 1795, 3205, 3915] and walls == [-1700, -1350, 1700, 1350] and inside["bends"] == [805, 4195]
-    check("strip", good and abs(inside["y"] - (-1350 + (805 + 5) / 2)) < .01 and moved < .05 and corners == 3, f"desk {around['bends']}, walls {inside['bends']} at y {inside['y']}, its start moved {moved:.2f} mm")
+    with w.bridge.store.edit("test") as data:
+        next(e for e in data["desk"]["arrangements"]["My desk"]["devices"] if e["id"] == strip.id).update(x=0, y=0, angle=0, length=2000, bends=[1000])
+    w.spin(.3)
+    old, r, scale = begins(), body("SP548E"), body(pad).width() / 920
+    x, y = r.x() + r.width() - 5 * scale, r.y() + 5 * scale
+    w.drag([(x + 100 * scale * i / 10, y + 50 * scale * i / 10) for i in range(11)])
+    bent, new = saved(strip.id), begins()
+    near = 2 / scale
+    check("corner", moved < .05 and corners == 3 and abs(bent["bends"][0] - 1100) < near and bent["length"] == 2000 and abs(new[0] - old[0]) < .1 and abs(new[1] - old[1] - 50) < near,
+          f"a new one moved the start by {moved:.2f} mm; dragged by 100, 50: bend at {bent['bends']}, start by {new[0] - old[0]:.1f}, {new[1] - old[1]:.1f}")
+    w.shot("room-corner")
     w.quiet()
 
 
