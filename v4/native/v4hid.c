@@ -32,9 +32,10 @@
 #include <unistd.h>
 
 enum { REPORT = 90, ARGUMENTS = 8, CHECKSUM = 88, MAX_ROWS = 8, MAX_COLUMNS = 23 };
-enum { CLASS_INFO = 0x00, GET_VERSION = 0x81, GET_SERIAL = 0x82, CLASS_LIGHT = 0x0F, SET_EFFECT = 0x02, SET_FRAME = 0x03 };
+enum { CLASS_INFO = 0x00, GET_VERSION = 0x81, GET_SERIAL = 0x82, GET_LAYOUT = 0x86, CLASS_LIGHT = 0x0F, SET_EFFECT = 0x02, SET_FRAME = 0x03 };
 enum { STORE_NONE = 0x00, EFFECT_SPECTRUM = 0x03, EFFECT_FRAME = 0x08 };
 enum { SERIAL_TRANSACTION = 0xFF, SERIAL_SIZE = 0x16 }; /* 22 characters, for both devices */
+enum { LAYOUT_TRANSACTION = 0xFF, LAYOUT_SIZE = 0x02, KEYBOARD = 0x0287 }; /* OpenRazer asks only keyboards */
 enum { VERSION_SIZE = 0x02, FRAME_SIZE = 0x47, SHOW_FRAME_SIZE = 0x0C, EFFECT_SIZE = 0x06 };
 enum { REPLY_NEW = 0x00, REPLY_BUSY = 0x01, REPLY_OK = 0x02, REPLY_REFUSED = 0x03, REPLY_TIMEOUT = 0x04, REPLY_UNSUPPORTED = 0x05 };
 /* What calls return besides the errors of the system itself. v4/controls.py has the same list. */
@@ -159,6 +160,8 @@ static int listed(const struct model *model, const uint8_t *report)
         return size == VERSION_SIZE && transaction == model->version_transaction ? 0 : -1;
     if (class == CLASS_INFO && command == GET_SERIAL)
         return size == SERIAL_SIZE && transaction == SERIAL_TRANSACTION ? 0 : -1;
+    if (class == CLASS_INFO && command == GET_LAYOUT)
+        return model->product == KEYBOARD && size == LAYOUT_SIZE && transaction == LAYOUT_TRANSACTION ? 0 : -1;
     if (class == CLASS_LIGHT && command == SET_FRAME)
         return size == FRAME_SIZE && transaction == model->transaction && !a[1] && a[2] < model->rows && !a[3] &&
                a[4] == model->columns - 1 ? 5 + model->columns * 3 : -1;
@@ -282,6 +285,21 @@ static int serial(struct v4_device *d, char *text)
     }
     text[n] = 0;
     return n ? 0 : -ENODATA;
+}
+
+static int layout(struct v4_device *d)
+{
+    uint8_t in[REPORT + 1];
+    if (d->model->product != KEYBOARD)
+        return UNSUPPORTED;
+    int error = query(d, LAYOUT_TRANSACTION, CLASS_INFO, GET_LAYOUT, LAYOUT_SIZE, NULL, 0, in);
+    return error ? error : in[1 + ARGUMENTS];
+}
+
+/* The keyboard's code for its language version, 0 to 255, or a negative error. */
+int v4_layout(struct v4_device *d)
+{
+    RETURN_LOCKED(d, layout(d));
 }
 
 /* The device's firmware version as major << 8 | minor, or a negative error. */

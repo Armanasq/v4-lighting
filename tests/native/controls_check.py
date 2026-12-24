@@ -38,7 +38,7 @@ def prepare(base):
         (folder / "identity").write_text(f"1532 {product:04x} {place}")
         (folder / "node").touch()
         (folder / "sent").touch()
-    (base / "bus/usb/x/input/input5").mkdir(parents=True)  # what inputs() in real_device.py looks for
+    (base / "bus/usb/x/y/input/input5").mkdir(parents=True)  # what inputs() in real_device.py looks for
     (base / "run").mkdir(mode=0o700)
     subprocess.run(["cc", "-shared", "-fPIC", "-o", base / "fake.so", ROOT / "tests/support/fake_hidraw.c", "-ldl"], check=True)
     return {**os.environ, "V4_HIDRAW": str(base / "bus/usb"), "LD_PRELOAD": str(base / "fake.so"), "V4_PAUSE": "0",

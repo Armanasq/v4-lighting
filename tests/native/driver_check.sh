@@ -24,7 +24,7 @@ check() { # driver, program, more flags
 if "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fvisibility=default \
     -shared -fPIC -o "$work/driver.so" "$driver"; then
     names=$(nm -D --defined-only "$work/driver.so" | awk '{print $3}' | sort | tr '\n' ' ')
-    wanted="v4_abilities v4_brightness v4_close v4_effect v4_frame v4_game_mode v4_macro_blink v4_macro_light v4_open v4_polling_rate \
+    wanted="v4_abilities v4_brightness v4_close v4_effect v4_frame v4_game_mode v4_layout v4_macro_blink v4_macro_light v4_open v4_polling_rate \
 v4_release v4_serial v4_set_brightness v4_set_game_mode v4_set_macro_blink v4_set_macro_light v4_set_polling_rate v4_status v4_version "
     [ "$names" = "$wanted" ] && echo "PASS  build, exports $names" || fail "exports $names"
 else
@@ -90,6 +90,7 @@ void openrazer(int product, int what, int option, int storage, uint8_t *out)
     case 200: r = razer_chroma_standard_get_firmware_version(), id = keyboard ? 0xFF : 0x3F; break;
     case 201: r = razer_chroma_extended_matrix_effect_custom_frame(); break;
     case 202: r = razer_chroma_standard_get_serial(), id = 0xFF; break;
+    case 203: r = get_razer_report(0x00, 0x86, 0x02), id = 0xFF; break; /* as razer_attr_read_kbd_layout does */
     default: r = razer_chroma_extended_matrix_set_custom_frame(what - 210, 0, keyboard ? 22 : 0, rgb + 69 * (what - 210));
     }
     r.transaction_id.id = id;
@@ -145,6 +146,7 @@ broken answer-part      'P8 \|S1 \|P11 '          's/if (reply\[2\] || reply\[3\
 broken answer-command   'P8 \|S1 \|P11 '          's/ || reply\[7\] != command)/)/' &
 broken answer-light     'P8 \|P11 '               's/(s->value == 2 \&\& value\[1\] != s->light) || //' &
 broken serial-bytes     'S1 '                     "s/c\[n\] <= 'Z'/c[n] <= 255/" &
+broken layout-of-pad    'P14 .*on the other device'                     's/^    if (d->model->product != KEYBOARD)/    if (0)/; s/return model->product == KEYBOARD \&\& size/return size/' &
 broken short-reply      'P8 '                     's/if (result != REPORT + 1)/if (result > REPORT + 1)/' &
 broken short-write      'P7 \|P11 '               's/result == sizeof out ? 0 : -EIO/0/' &
 broken endless-busy     'P5 more than'            's/attempt < 20/attempt >= 0/' &
