@@ -128,6 +128,22 @@
    "family": "logitech-g915",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "0738:2221",
+   "name": "Logitech X56 stick",
+   "kind": "gamepad",
+   "family": "logitech-x56",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0738:a221",
+   "name": "Logitech X56 throttle",
+   "kind": "gamepad",
+   "family": "logitech-x56",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }

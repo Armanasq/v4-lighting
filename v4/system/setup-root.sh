@@ -50,6 +50,8 @@ LIGHTS='
 046d c541 02 logitech-c541    Logitech G915
 046d c545 02 logitech-c545    Logitech G915 TKL
 046d c547 02 logitech-c547    Logitech G915 or G915 TKL
+0738 2221 02 logitech-2221    Logitech X56 stick
+0738 a221 02 logitech-a221    Logitech X56 throttle
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }
