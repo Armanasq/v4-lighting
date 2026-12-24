@@ -39,17 +39,21 @@ places on the desk, never from the engine:
             86 are at (565, 275) and (325, 415), 45 mm below the top: 519 and 431 ms. Within 20 ms, less than half a chip
   one       the same strip with one color and without a room: the ring comes when it reaches the place of the strip nearest to its
             middle, which lies on the edge and not on the desk, within 20 ms
+  single    asked for light 33 of the strip, the service makes only that one white, at bytes 99 to 101 of its frame, leaves the
+            keyboard as it is, and goes back after 5 s; asked for the whole strip, all of it is white; junk lights nothing
   settings  40 kinds of damaged device settings never raise and give valid ones
 """
 import math
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from v4.core import convert, desk, looks, room, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.engine import player  # noqa: E402
+from v4.service import loop  # noqa: E402
 
 KB, PAD, FPS = scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, 60
 KEYBOARD_X, KEYBOARD_Y = -140, 140  # the middle of the keyboard on the default desk
@@ -328,7 +332,27 @@ def on_strip():
     check("one", abs(came(found[0]) - wanted) < .02, f"{1000 * came(found[0]):.0f} ms (by hand {1000 * wanted:.0f})")
 
 
+def single():
+    strip = Device("t:strip", "Strip", "strip", 4350, 10, 1, 87, tuple(Led(0, i, ((25. + 50 * i, 5.),)) for i in range(87)))
+    devices, asked = [scene.BLACKWIDOW_V4, strip], []
+    service = SimpleNamespace(identified=("", -math.inf), alone="", devices=devices, single=set(), asleep=False, places={d.id: () for d in devices},
+                              engine=SimpleNamespace(shown={d.id: (None, "", 1.) for d in devices}, meant={}))
+    frames, kept, loop.ipc.collect = {d.id: bytes([9]) * 3 * d.rows * d.columns for d in devices}, loop.ipc.collect, lambda name: asked.pop() if asked else None
+
+    def shown(text, now, later=0.):
+        asked.append(text)
+        found = loop.Service.finish(service, frames, now, False)
+        return loop.Service.finish(service, frames, now + later, False) if later else found
+    try:
+        one, whole = shown("t:strip\n33", 10), shown("t:strip", 20)
+        fine = one["t:strip"] == bytes(99) + b"\xff" * 3 + bytes(3 * 53) and one[KB] == frames[KB] and whole["t:strip"] == b"\xff" * 261
+        fine = fine and shown("t:strip\n33", 30, 5.1) == frames and not any(any(shown("t:strip\n" + junk, 40)["t:strip"]) for junk in ("87", "-1", "x", "3\n3"))
+    finally:
+        loop.ipc.collect = kept
+    check("single", fine, "one chip of 87")
+
+
 if __name__ == "__main__":
-    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip()
+    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), single()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))
