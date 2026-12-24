@@ -72,6 +72,9 @@ start     (a desk of 1200 x 900 mm and a strip 10 mm wide under its edge, so its
           clockwise from the front right corner is x = 600 - 300 = 300, y = 450 - 35 = 415 from the middle of the desk)
   typed     Front right, along the front and 300 typed on the Desk page: looks.json says so, and the LEDs start at 300, 415. The
             mark called Start is drawn there within 1.5 pixels
+  engine    pressed on its own page at its start, 865 and 1695 mm from there, a wave starts at 300, 415 and at the corners -565, 415
+            and -565, -415; and the previews get its first and last of 100 points 21.75 mm (half
+            of 4350 / 100) from its ends
   hit       both marks can be hit on 24 x 24 pixels or more
   dragged   Start dragged to the left side, 200 mm from its front corner, is x = -565, y = 450 - 200 = 250 within 10 mm; it is
             still under the edge, as long and as clockwise as before, and it is one step to undo
@@ -80,6 +83,19 @@ start     (a desk of 1200 x 900 mm and a strip 10 mm wide under its edge, so its
             further apart, and one click takes 600
   turned    one click there, and it runs the other way from the same start; the key Right moves the start by 10 mm to the right
   kept      another window, opened after this one was closed, shows the same start
+way, way_deep (the same strip, on the owner's desk of 1200 x 600, and on 1200 x 900 with the last two. From its start 300 mm before the front right corner it
+          passes, by hand, front left at 865, back left at 1395 or 1695, back right at 2525 or 2825, front right at 3055 or 3655, and
+          on 600 front left again at 3055 + 1130 = 4185. y of the front is 300 - 35 = 265 or 415)
+  list      the rows say that in this order, between Start and End, and the numbers stand within 1.5 pixels of their corners
+  light     the mouse over row 2 lights up its corner in the picture, and over this corner its row
+  here      "Start here" in row 1 starts it at the front left corner, in the picture at -565, 265 or 415; the click on the back right
+            corner of the picture at 565, -265 or -415. Each is one step to undo and the typed length stays
+  drag      row 3, back right, dragged above row 1: the numbers in the picture change before it is let go. It starts there and goes
+            to back left at 1130, the other way round; one Undo brings all of it back
+  never     row 2 dragged below row 3 is no way around a desk: everything stays, and the window says why
+  keyboard  Up on row 2 starts at the back left corner and goes down to front left, 530 or 830 mm, and stays on this corner
+  page      the same rows on the strip's own page; the first one's "Start here" there does the same
+  free      pulled off the edge its rows are Corner 1 to 4; row 2 moved up by keyboard: its first part is as long as the second was
 room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A place in the picture is worked out here from
             the angles of the view, by a camera of 40 degrees, and so is the place in the room under the mouse)
   opens     a room of 4000 x 3500 x 2500 mm with the desk in the middle of its back wall, and nothing is saved by looking
@@ -116,7 +132,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "room", "program", "sizes", "room_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "room", "program", "sizes", "room_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -422,6 +438,8 @@ def apart():
     w.click("With the others again")
     back = saved()["devices"][mouse]["mode"], [t for t in words() if "of its own" in t]
     check("own", quiet and alone == ("own", True, True) and back == ("flow", []), f"{alone}, after one click {back}")
+    from v4.devices import detect
+    w.bridge.found = [*w.bridge.found, detect.Found(mouse, "test", "Test mouse", "Mouse", "USB")]  # it stays connected
     w.click(f"Switch {name} off, back to its own lighting")
     said["on"], w.bridge.live_devices = False, w.bridge.live_devices[:-1]  # as the service does then
     w.bridge._scene()
@@ -758,7 +776,8 @@ def strip():
     w.quiet()
 
 
-def start(again=None):
+def strip_window(again=None):
+    """A window with a simulated strip, and what start() and way() ask about it."""
     if again:  # the second window, in its own process
         smoke.APP = Path(again)
     else:
@@ -778,7 +797,7 @@ def start(again=None):
         """A place of the desk in the window, from its picture there."""
         items = [w.view.contentItem()]
         page = next(item for item in items if items.extend(item.childItems()) or item.objectName() == "desk from above" and item.isVisible())
-        at = page.mapToScene(w.core.QPointF(page.width() / 2 + x * page.width() / 1200, page.height() / 2 + y * page.height() / 900))
+        at = page.mapToScene(w.core.QPointF(page.width() / 2 + x * page.width() / 1200, page.height() / 2 + y * page.height() / w.bridge.store.data["desk"]["arrangements"]["My desk"]["depth"]))
         return at.x(), at.y()
 
     def shown(name):
@@ -800,17 +819,16 @@ def start(again=None):
     def pull(name, x, y):
         a, b = shown(name), pixel(x, y)
         w.drag([(a[0] + (b[0] - a[0]) * i / 12, a[1] + (b[1] - a[1]) * i / 12) for i in range(13)])
-    ready = w.spin(15, lambda: any("SP548E" in text for text, *_ in w.controls()))
-    if again:
-        w.click("Desk", seconds=.6)
-        w.click("In the list: SP548E")
-        print(json.dumps([entry()["run"]["start"], shown("Start of the strip"), next(text for text, *_ in w.controls() if text.startswith("Start of the strip"))]))
-        return
-    assert ready, "no strip"
+    assert w.spin(15, lambda: any("SP548E" in text for text, *_ in w.controls())), "no strip"
+    return w, entry, pixel, shown, near, lights, pull
+
+
+def lay_strip(w, depth):
+    """On the Desk page: the desk 1200 mm wide, the strip 4350 mm long, 300 mm along the front from the front right corner under its edge."""
     w.click("Desk", seconds=.6)
     w.reach("mm")
     w.key("Space")
-    for field, text in (("Width of the desk in mm", "1200"), ("Depth of the desk in mm", "900")):
+    for field, text in (("Width of the desk in mm", "1200"), ("Depth of the desk in mm", str(depth))):
         w.reach(field)
         w.write(field, text)
     w.click("In the list: SP548E", seconds=.6)
@@ -824,10 +842,34 @@ def start(again=None):
         w.click(new)
     w.click("the front")
     w.write("Start, distance from the corner in mm", "300")
+
+
+def start(again=None):
+    w, entry, pixel, shown, near, lights, pull = strip_window(again)
+    if again:
+        w.click("Desk", seconds=.6)
+        w.click("In the list: SP548E")
+        print(json.dumps([entry()["run"]["start"], shown("Start of the strip"), next(text for text, *_ in w.controls() if text.startswith("Start of the strip"))]))
+        return
+    lay_strip(w, 900)
     w.shot("start-desk")
     run, (first, _) = entry()["run"], lights()
     check("typed", run["start"] == ["front right", 300] and run["edge"] == "under" and max(abs(first[0] - 300), abs(first[1] - 415)) < .1 and near("Start of the strip", 300, 415) < 1.5,
           f"{run['start']}, the light starts at {first[0]:.1f}, {first[1]:.1f}, the mark is {near('Start of the strip', 300, 415):.1f} pixels off")
+    asked, kept, device = [], w.bridge.presses.send, next(d for d in w.bridge.live_devices if "banlanx" in d.id)
+    from v4.window import light
+    real, w.bridge.presses.send = light.Preview, lambda place, **_: asked.append(place)
+    w.bridge.device = device.id
+    for along in (0, 865, 1695):
+        w.bridge.press(0, along / 4350 * device.width, device.height / 2)
+    light.Preview = lambda data, layers, devices, places: asked.append((devices, places)) or real(data, layers, devices, places)
+    w.bridge._preview("effect/wave")
+    light.Preview, w.bridge.presses.send, w.bridge.device = real, kept, ""
+    from v4.core import scene
+    (devices, places), pressed = asked.pop(), asked
+    points = scene.on_desk(next(d for d in devices if d.id == device.id), places[device.id])[0][1]
+    away = max(abs(a - b) for p, q in zip([*pressed, points[0], points[-1]], [(300, 415), (-565, 415), (-565, -415), (300 - 21.75, 415), (565 - (4350 - 21.75 - 3655), 415)]) for a, b in zip(p, q))
+    check("engine", len(pressed) == 3 and away < .1, f"pressed at {[tuple(round(v, 1) for v in p) for p in pressed]}, {away:.2f} mm off at most")
     small = min(min(r.width(), r.height()) for r in (w.rect("Start of the strip"), w.rect("End of the strip")))
     check("hit", small >= 24, f"{small} pixels")
 
@@ -865,6 +907,121 @@ def start(again=None):
     said = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import window_check; window_check.start(sys.argv[2])", smoke.HERE / "tests", smoke.APP], capture_output=True, text=True, timeout=40)
     lines = [line for line in said.stdout.splitlines() if line.startswith("[[")]
     check("kept", bool(lines) and json.loads(lines[-1])[0] == ["front right", 290], lines[-1] if lines else said.stderr[-300:])
+
+
+def way_deep():
+    way(900)
+
+
+def way(depth=600):
+    w, entry, pixel, shown, near, lights, pull = strip_window()
+    K = next(c for c in w.bridge.children() if type(c).__name__ == "Desk")
+    names = ["Front left", "Back left", "Back right", "Front right"]
+
+    def rows():
+        found = [text for text, role, _, _ in w.controls() if role == w.gui.QAccessible.ListItem and not text.startswith("In the list")]
+        return [(text.split(" corner")[0].split(",")[0], text.rsplit("after ", 1)[-1]) for text in found]
+
+    def middle(name):
+        r = w.rect(name)
+        return r.x() + 90, r.center().y()
+
+    def places():
+        """The numbers in the picture: {text: (x, y) in pixels}."""
+        items, found = [w.view.contentItem()], {}
+        for item in items:
+            items.extend(item.childItems())
+            if item.property("text") and item.isVisible() and re.fullmatch(r"\d(, \d)*", str(item.property("text"))) and item.mapToScene(w.core.QPointF()).x() < 1100:
+                at = item.mapToScene(w.core.QPointF(item.width() / 2, item.height() / 2))
+                found[item.property("text")] = at.x(), at.y()
+        return found
+
+    def undo():
+        w.click(f"Undo: {w.bridge.undoText}")
+    lay_strip(w, depth)
+    at = {600: [865, 1395, 2525, 3055, 4185], 900: [865, 1695, 2825, 3655]}[depth]
+    y = depth / 2 - 35
+    assert w.reach("Start") and w.reach("End")  # the page scrolls to the list
+    was = entry()
+    said, drawn = rows(), places()
+    texts = ["1, 5", "2", "3", "4"] if depth == 600 else ["1", "2", "3", "4"]
+    off = max(max(abs(a - b) for a, b in zip(drawn.get(text, (0, 0)), pixel(*place))) for text, place in zip(texts, ((-565, y), (-565, -y), (565, -y), (565, y))))
+    good = said == [("Start", said[0][1]), *zip((names + names), map("{} mm".format, at)), ("End", "4350 mm")]
+    w.shot(f"way-{depth}")
+    check("list", good and off < 1.5, f"{depth}: {said}, numbers {off:.1f} pixels off")
+
+    w.test.mouseMove(w.view, w.core.QPoint(*middle("Back left corner")))
+    w.spin(.3)
+    by_row = K.litRow
+    w.test.mouseMove(w.view, w.core.QPoint(*map(round, pixel(565, -y))))
+    w.spin(.3)
+    w.shot(f"way-corner-{depth}")
+    check("light", (by_row, K.litRow) == (2, 3), f"{depth}: {by_row}, {K.litRow}")
+
+    w.click("Start here")
+    one = entry(), lights()[0]
+    undo()
+    back = entry() == was
+    w.click("Start here in the picture: Back right")
+    two = entry(), lights()[0]
+    undo()
+    good = near_(one[1], (-565, y)) and near_(two[1], (565, -y)) and one[0]["run"]["start"] == ["front left", 0] and one[0]["length"] == two[0]["length"] == 4350
+    check("here", good and back and entry() == was, f"{depth}: {one[1]}, {two[1]}, undone {back and entry() == was}")
+
+    assert w.reach("Start") and w.reach("End")
+    (x, a), b = middle("Back right corner"), w.rect("Front left corner").y() + 8
+    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(x, a))
+    for i in range(13):
+        w.test.mouseMove(w.view, w.core.QPoint(x, round(a + (b - a) * i / 12)))
+        w.spin(.04)
+    w.spin(.2)
+    during = places()
+    w.shot(f"way-drag-{depth}")
+    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(x, b))
+    w.spin(.3)
+    now, first, begins = entry(), rows()[1], lights()[0]
+    live = "1" in during and max(abs(p - q) for p, q in zip(during["1"], pixel(-565, -y))) < 1.5
+    undo()
+    check("drag", live and near_(begins, (565, -y)) and first == ("Back left", "1130 mm") and not now["run"]["clockwise"] and entry() == was,
+          f"{depth}: shown at once {live}, starts at {begins}, then {first}, undone {entry() == was}")
+
+    assert w.reach("Start") and w.reach("End")
+    (x, a), b = middle("Back left corner"), w.rect("Back right corner").bottom() - 8
+    w.drag([(x, a + (b - a) * i / 8) for i in range(9)])
+    check("never", entry() == was and "in turn" in w.bridge.message, f"{depth}: {w.bridge.message!r}")
+
+    w.reach("Back left corner")
+    w.key("Up")
+    w.spin(.3)
+    now, first, begins = entry(), rows()[1], lights()[0]
+    check("keyboard", near_(begins, (-565, -y)) and first == ("Front left", f"{depth - 70} mm") and now["length"] == 4350, f"{depth}: {begins}, then {first}")
+    undo()
+    if depth == 600:
+        w.quiet()
+        return
+    w.click("Gear", seconds=.6)
+    w.click("Open SP548E", seconds=.8)
+    said = rows()
+    w.shot("way-page")
+    w.click("Start here")
+    check("page", said[1:-1] == list(zip(names, map("{} mm".format, at))) and entry()["run"]["start"] == ["front left", 0], f"{said}")
+    undo()
+    w.click("Desk", seconds=.6)
+    w.bridge._edit("test", lambda data: next(e for e in data["desk"]["arrangements"]["My desk"]["devices"] if "banlanx" in e["id"]).update(x=20))
+    w.spin(.4)
+    was = [abs(b) for b in entry()["bends"]]
+    w.reach("Corner 2")
+    said = [name for name, _ in rows()]
+    w.shot("way-free")
+    w.key("Up")
+    w.spin(.3)
+    now = [abs(b) for b in entry()["bends"]]
+    check("free", said == ["Start", "Corner 1", "Corner 2", "Corner 3", "Corner 4", "End"] and now == [was[1] - was[0], was[1], *was[2:]], f"{said}, {was} to {now}")
+    w.quiet()
+
+
+def near_(a, b):
+    return max(abs(p - q) for p, q in zip(a, b)) < .1
 
 
 def program():
@@ -1184,6 +1341,11 @@ def sizes(room_=False):
             w.spin(.02)
     check("whole", not half, f"{half} controls without a name in 72 looks")
     w.click("All gear")
+    read = w.bridge.live.read
+    w.bridge.live.read = lambda: (frame := read()) and {**frame, "follows": {"device": "1532:0287", "name": "Goliathus Extended Chroma", "seconds": 3.694, "assumed": False}}
+    w.spin(.3)
+    look("gear leads 1100")
+    w.bridge.live.read = read
     w.click("Goliathus Extended Chroma in sync with the desk")
     look("gear alone 1100")
     look_of = w.bridge._lit
@@ -1191,7 +1353,7 @@ def sizes(room_=False):
     w.bridge.gear.emit()
     look("gear own pace 1100")
     w.bridge._lit = look_of
-    w.click("Goliathus Extended Chroma in sync with the desk")
+    w.click("With the others again")
     for size in WIDE:
         w.view.resize(*size)
         look(f"gear {size[0]}")

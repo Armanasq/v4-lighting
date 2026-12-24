@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from base64 import b64decode
+from dataclasses import replace
 
 import numpy as np
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -200,7 +201,7 @@ class Bridge(QObject):
 
     def _status(self):
         f = self.frame
-        return f and (f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
+        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
                       [(id, d["state"], d.get("effect")) for id, d in f["lights"].items()])
 
     def name(self, id):
@@ -233,12 +234,14 @@ class Bridge(QObject):
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
         own = self.lamps.own(id)
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
+        follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.lamps.effects(id), "number": self._number(id), "assumed": bool(device and device.assumed),
                 "switch": id in SWITCHES, "on": self._switched_on(id),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
+                "leads": f"The others follow it, {follows['seconds']:.1f} s" if follows.get("device") == id else "",
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
                 "effects": ", ".join(l["label"] for l in self._layers(id) if l["on"] and l["role"] != "idle")}
 
@@ -628,10 +631,12 @@ class Bridge(QObject):
     def press(self, number, x, y):
         """A click on a device presses it for the lights. Nothing is typed anywhere. x and y: mm on the device."""
         device = self.devices[self.device]
-        spot = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True).get(self.device)
-        if not self.press_key(device, number) and spot:
-            point = scene.Device("", "", "", device.width, device.height, 1, 1, (scene.Led(0, 0, ((x, y),)),))
-            self.presses.send(scene.on_desk(point, spot[1])[0][1][0], on_desk=True)
+        if self.press_key(device, number):
+            return
+        touched = replace(device, leds=(scene.Led(0, 0, ((x, y),)),))  # it lies on the desk where a light there would, on a strip around its corners
+        spot = desk.places(self.store.data["desk"], [touched if d is device else d for d in self.devices.values()], everything=True).get(self.device)
+        if spot:
+            self.presses.send(scene.on_desk(*spot)[0][1][0], on_desk=True)
 
     def press_key(self, device, number):
         """Press the key with this light, if the service knows it as a key. Returns whether it does."""
@@ -862,8 +867,8 @@ class Bridge(QObject):
         source = layers, self.store.data["groups"]
         known = self.previews.get(what)
         if not known or known[0] != source:
-            devices = list(self.devices.values())
-            places = {id: place for id, (_, place) in desk.places(self.store.data["desk"], devices, everything=True).items()}
+            lying = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True)  # a strip with its length and corners
+            devices, places = [device for device, _ in lying.values()], {id: place for id, (_, place) in lying.items()}
             devices.sort(key=lambda d: d.id != self._main())
             try:
                 known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places), devices)

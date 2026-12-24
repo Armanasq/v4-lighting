@@ -31,6 +31,7 @@ Item {
                 Btn { visible: root.single; text: "Effects"; size: 14; hint: "Open the page of this device"; onClicked: D.open(root.one.id) }
             }
             StripStart { visible: root.single && root.one.kind === "strip"; width: parent.width }
+            StripWay { visible: root.single && root.one.kind === "strip"; width: parent.width }
             Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
             Head { text: "Light" }
             Row {
@@ -75,21 +76,8 @@ Item {
                 Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: root.one.pieces || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Row { visible: typeof root.one.near === "boolean"; spacing: 10
                     Toggle { checked: root.one.near === true; say: "Use its own effects when they come near"; onToggled: K.setNear(checked); y: 8 }
-                    Txt { width: 200; height: 40; wrapMode: Text.WordWrap; maximumLineCount: 2; size: 14; text: "Its own effects when they come near, which are smoother" }
+                    Txt { width: 200; height: 40; wrapMode: Text.WordWrap; maximumLineCount: 2; size: 14; text: "Its own effects: smoother, but they run along the strip" }
                 }
-                Repeater {
-                    model: root.single && !root.edged ? (root.one.bends || []).length : 0   // on an edge they are those of the desk
-                    Row {
-                        id: corner
-                        required property int index
-                        readonly property var bend: (root.one.bends || [])[index] || {at: "", right: true}
-                        spacing: 6
-                        Field { width: 172; label: "Corner " + (index + 1) + " at"; labelWidth: 78; value: corner.bend.at; unit: K.unit; onEntered: t => K.setCorner(corner.index, t) }
-                        Btn { width: 34; height: 34; sign: corner.bend.right ? "rotate-cw" : "rotate-ccw"; hint: "Corner " + (corner.index + 1) + " turns " + (corner.bend.right ? "right" : "left"); onClicked: K.flipCorner(corner.index) }
-                        Btn { width: 34; height: 34; flat: true; sign: "trash-2"; iconSize: 16; hint: "Remove corner " + (corner.index + 1); onClicked: K.removeCorner(corner.index) }
-                    }
-                }
-                Btn { visible: !root.edged; height: 32; size: 14; sign: "plus"; iconSize: 16; text: "Add a corner"; hint: "Then drag it in the picture"; onClicked: K.addCorner() }
             }
             Column {
                 visible: root.one.count > 1 && root.one.group === ""; width: parent.width; spacing: 9
