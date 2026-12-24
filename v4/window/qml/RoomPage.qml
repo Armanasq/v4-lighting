@@ -37,9 +37,9 @@ Item {
         const a = to[0] * Math.PI / 180, t = to[1] * Math.PI / 180
         const right = [Math.cos(a), -Math.sin(a), 0], up = [-Math.sin(a) * Math.sin(t), -Math.cos(a) * Math.sin(t), Math.cos(t)], back = [Math.sin(a) * Math.cos(t), Math.cos(a) * Math.cos(t), Math.sin(t)]
         const half = [view.width / 2 - 24, view.height / 2 - 62], m = [0, 0, s.height / 2], dot = (p, v) => p[0] * v[0] + p[1] * v[1] + p[2] * v[2]
-        // The corners of the room, but not the upper end of two walls that are not drawn, and those of everything in it.
+        // The corners of the room, but not the upper end of two walls that are not drawn, unless nodes are there, and those of everything in it.
         const ends = [[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]]
-        const points = ends.filter(c => !(c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01)).map(c => [c[0] * s.width / 2, c[1] * s.depth / 2, c[2] * s.height])
+        const points = ends.filter(c => L.shown || !(c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01)).map(c => [c[0] * s.width / 2, c[1] * s.depth / 2, c[2] * s.height])
         for (const o of R.things) for (const c of ends) {
             const b = o.angle * Math.PI / 180, u = c[0] * o.size[0] / 2, v = c[1] * o.size[1] / 2
             points.push([o.x + u * Math.cos(b) - v * Math.sin(b), o.y + u * Math.sin(b) + v * Math.cos(b), o.z + c[2] * o.size[2]])
@@ -78,17 +78,23 @@ Item {
         Vector3dAnimation { target: root; property: "middle"; to: fly.middle; duration: 320; easing.type: Easing.InOutCubic }
     }
     Component.onCompleted: { R.enter(); look("free"); shown = true; stage.forceActiveFocus() }
-    Component.onDestruction: R.leave()
+    Component.onDestruction: { R.leave(); if (L.place === "room") L.place = "" }   // the next page may be there already
+    Connections { target: L; property bool was: false; function onChanged() { if (L.shown !== was) { was = L.shown; if (root.seenFrom && !N.on) root.look(root.seenFrom) } } }
+    Binding { target: L; property: "place"; value: root.Window.visibility === Window.Hidden || root.Window.visibility === Window.Minimized ? "" : "room" }
+    function tell() { V.see(eye, axes.right, axes.up, axes.back, k) }   // from where V is looked at
 
     component Surface: CustomMaterial {
         property TextureInput falling: TextureInput { texture: Texture { textureData: R.falling; minFilter: Texture.Linear; magFilter: Texture.Linear; mipFilter: Texture.None } }
         property TextureInput glowing: TextureInput { texture: Texture { textureData: R.glowing; minFilter: Texture.Nearest; magFilter: Texture.Nearest; mipFilter: Texture.None } }
         property real gain: 1.25
         property real work: root.work
+        property real strength: 1
         shadingMode: CustomMaterial.Unshaded
         vertexShader: "../shaders/room.vert"; fragmentShader: "../shaders/room.frag"
     }
     Surface { id: surface }
+    Surface { id: behind; gain: .3; work: root.work * .5 }       // walls behind lit nodes, which would look dark before bright ones
+    Surface { id: glass; gain: .3; strength: V.strength; sourceBlend: CustomMaterial.SrcAlpha; destinationBlend: CustomMaterial.OneMinusSrcAlpha }
 
     Rectangle { anchors.fill: parent; color: "#08090b" }
     FocusScope {
@@ -129,7 +135,7 @@ Item {
                 PerspectiveCamera { id: camera; z: root.away; fieldOfView: 40; clipNear: Math.max(20, root.away / 60); clipFar: root.away + 40000 }
             }
             RoomNodes { id: net; screen: Qt.vector2d(view.width, view.height) }
-            Model { geometry: R.sides; materials: N.on ? net.walls : surface }   // seen only from inside
+            Model { geometry: R.sides; materials: N.on ? net.walls : L.shown ? behind : surface }   // seen only from inside
             Repeater3D {
                 // One model for each thing for as long as it is there. A count would make all of them anew with every new thing,
                 // and Qt does not draw a shape again that is let go of and taken up at once.
@@ -148,7 +154,7 @@ Item {
                     required property string which
                     property var thing: root.placed[which] || thing
                     readonly property vector3d there: Qt.vector3d(thing.x, thing.y, thing.z)
-                    geometry: R.shape(thing.id); materials: N.on ? net.things : surface;
+                    geometry: R.shape(thing.id); materials: N.on ? net.things : L.shown && V.strength < 1 ? glass : surface
                     position: root.scene(thing.x, thing.y, thing.z); eulerRotation.y: -thing.angle
                     // What hangs on a wall that is not drawn is not drawn either, unless it is the one being changed.
                     visible: thing.chosen || !thing.faces.length || (root.eye.x - thing.x) * thing.faces[0] + (root.eye.y - thing.y) * thing.faces[1] > 0
@@ -281,13 +287,22 @@ Item {
                 NumberAnimation { target: mark; property: "size"; from: 8; to: 30; duration: 280 }
                 NumberAnimation { target: mark; property: "opacity"; from: .9; to: 0; duration: 280 } }
         }
+        HoverHandler { enabled: L.on; onHoveredChanged: tell(); onPointChanged: tell(); function tell() { const p = point.position; root.tell(); if (hovered && p.y > 60) L.over(p.x - view.width / 2, p.y - view.height / 2, 12); else L.over(0, 0, -1) } }
+        Rectangle {
+            visible: L.shown; x: parent.width - width - 8; y: 60; width: fader.width + 24; height: 34; radius: 9; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
+            Row { id: fader; x: 12; height: parent.height; spacing: 10
+                Txt { height: 34; size: 14; color: T.muted; text: "Things" }
+                Fader { width: 100; from: .1; to: 1; value: V.strength; say: "How clearly things are drawn"; onChanged: v => V.setStrength(v) } }
+        }
+        NetSays { anchors.fill: parent; line: 60; at: n => root.seen(Qt.vector3d(n.x, n.y, n.z)) }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter; y: 16; spacing: 8
             Btn { sign: "zoom-out"; hint: "Smaller"; onClicked: root.zoom(.8) }
             Btn { sign: "zoom-in"; hint: "Larger"; onClicked: root.zoom(1.25) }
             Segment { height: 36; value: root.seenFrom; onPicked: n => root.look(n)
                 options: [{name: "free", label: "Corner"}, {name: "above", label: "Above"}, {name: "front", label: "Front"}, {name: "side", label: "Side"}] }
-            Btn { sign: "activity"; text: view.width > 640 ? "Points and waves" : ""; hint: text ? "Every light at its place, and how waves get there" : "Points and waves"; checkable: true; checked: N.on; onClicked: { N.show(checked); root.look(root.seenFrom || "free") } }
+            Btn { sign: "net"; text: view.width > 760 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: { if (N.on) { N.show(false); root.look(root.seenFrom || "free") } L.toggle() } }
+            Btn { sign: "activity"; text: view.width > 640 ? "Points and waves" : ""; hint: text ? "Every light at its place, and how waves get there" : "Points and waves"; checkable: true; checked: N.on; onClicked: { if (checked && L.on) L.toggle(); N.show(checked); root.look(root.seenFrom || "free") } }
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"

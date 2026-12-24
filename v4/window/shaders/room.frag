@@ -29,10 +29,11 @@ void MAIN()
     vec3 n = normalize(side);
     // The work light is only in the picture: as from the sky and a little from the user's side, so that shapes can be told apart.
     vec3 seen = base * (texture(falling, cell).rgb * gain + work * vec3(.94, .97, 1.) * (.42 + .30 * n.y + .16 * n.z + .10 * n.x));
-    if (lamp.x < -.5) seen = paint.rgb;
-    else if (lamp.y > 0.) seen += texelFetch(glowing, ivec2(int(lamp.x + .5), 0), 0).rgb * lamp.y;
+    vec3 own = lamp.x < -.5 || lamp.y <= 0. ? vec3(0.) : texelFetch(glowing, ivec2(int(lamp.x + .5), 0), 0).rgb * lamp.y;
+    seen = lamp.x < -.5 ? paint.rgb : seen + own;
     float most = max(seen.r, max(seen.g, seen.b));   // like film, but one factor for all three, so that a hue stays what it is
     seen *= most < .55 ? 1. : (.55 + .45 * (1. - exp(-(most - .55) / .45))) / most;
     seen = pow(max(seen, 0.), vec3(1. / 2.2)) + (hash(FRAGCOORD.xy) - .5) / 200.;
-    FRAGCOLOR = vec4(seen, 1.);
+    float edge = strength < 1. ? clamp(length(fwidth(n)) * 2.5, 0., 1.) : 0.;   // like glass, whose edges are seen
+    FRAGCOLOR = vec4(mix(seen, vec3(.42, .48, .58), edge * .7), max(max(strength, edge * .5), clamp(2.5 * max(own.r, max(own.g, own.b)), 0., 1.)));   // and its light
 }

@@ -270,7 +270,7 @@ Item {
     HoverHandler { enabled: L.on; onHoveredChanged: tell(); onPointChanged: tell(); function tell() { const p = point.position, s = root.stage; if (hovered && p.x > s.x && p.x < s.x + s.width && p.y > s.y + 60 && p.y < root.foot) L.over(root.mx(p.x), root.my(p.y), Math.min(12 / root.s, G.mesh.apart * .5)); else L.over(0, 0, -1) } }
     NetSays { x: root.stage.x; width: root.stage.width; height: root.foot; line: G.alone.kind && root.editing ? 164 : 120; at: n => Qt.point(root.px(n.x) - x, root.py(n.y)) }
     Binding { target: L; property: "place"; value: root.Window.visibility === Window.Hidden || root.Window.visibility === Window.Minimized ? "" : "desk" }
-    Component.onDestruction: L.place = ""
+    Component.onDestruction: if (L.place === "desk") L.place = ""   // the next page may be there already
     Row {
         x: root.stage.x + 8; y: 76; spacing: 8
         Segment { height: 36; pad: 12; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "preview", label: "Preview"}]; onPicked: n => G.setTab(n) }

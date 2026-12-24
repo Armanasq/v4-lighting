@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick3D
-// "Points and waves" inside the picture of the room: a node for every light, and what the room is drawn with meanwhile.
+// "Points and waves" inside the picture of the room: a node for every light, and what the room is drawn with meanwhile. And "Simulate":
+// the nodes of the mesh and the lines between them in the light they have now.
 Node {
     id: root
     property vector2d screen: Qt.vector2d(1, 1)   // pixels of the picture
@@ -34,14 +35,35 @@ Node {
             }
         }
     }
-    Model {
-        visible: N.on; geometry: N.dots
+    component Dots: Model {
+        id: dots
+        property var light: R.glowing
         materials: CustomMaterial {
-            property TextureInput glowing: TextureInput { texture: Texture { textureData: R.glowing; minFilter: Texture.Nearest; magFilter: Texture.Nearest; mipFilter: Texture.None } }
+            property TextureInput glowing: TextureInput { texture: Texture { textureData: dots.light; minFilter: Texture.Nearest; magFilter: Texture.Nearest; mipFilter: Texture.None } }
             property vector2d screen: root.screen
             shadingMode: CustomMaterial.Unshaded; cullMode: Material.NoCulling
             sourceBlend: CustomMaterial.SrcAlpha; destinationBlend: CustomMaterial.OneMinusSrcAlpha
             vertexShader: "../shaders/nodes.vert"; fragmentShader: "../shaders/nodes.frag"
         }
     }
+    Dots { visible: N.on; geometry: N.dots }
+    readonly property bool live: L.shown && L.place === "room"
+    Model {   // the net between its nodes, with their light
+        visible: root.live; depthBias: -10000; geometry: V.wires
+        materials: CustomMaterial {
+            property TextureInput glowing: TextureInput { texture: Texture { textureData: L.colors; minFilter: Texture.Nearest; magFilter: Texture.Nearest; mipFilter: Texture.None } }
+            shadingMode: CustomMaterial.Unshaded; cullMode: Material.NoCulling
+            sourceBlend: CustomMaterial.SrcAlpha; destinationBlend: CustomMaterial.OneMinusSrcAlpha
+            vertexShader: "../shaders/wires.vert"; fragmentShader: "../shaders/wires.frag"
+        }
+    }
+    Model {   // the edges of the room and of what stands in it, or nobody could tell where a node is
+        visible: root.live; geometry: V.edges
+        materials: CustomMaterial {
+            shadingMode: CustomMaterial.Unshaded; cullMode: Material.NoCulling
+            sourceBlend: CustomMaterial.SrcAlpha; destinationBlend: CustomMaterial.OneMinusSrcAlpha
+            vertexShader: "../shaders/wires.vert"; fragmentShader: "../shaders/edges.frag"
+        }
+    }
+    Dots { visible: root.live; depthBias: -20000; geometry: V.cloud; light: L.colors }
 }

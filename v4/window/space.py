@@ -12,6 +12,8 @@ PARTS = {"place": A.PositionSemantic, "normal": A.NormalSemantic, "light": A.Tex
 
 
 class Mesh(QQuick3DGeometry):
+    kind = QQuick3DGeometry.PrimitiveType.Triangles
+
     def show(self, shape):
         corners, triangles = shape.arrays()
         corners = corners.copy()
@@ -19,7 +21,7 @@ class Mesh(QQuick3DGeometry):
             corners[name] = corners[name][:, TO_QT]
         self.clear()
         self.setStride(CORNER.itemsize)
-        self.setPrimitiveType(QQuick3DGeometry.PrimitiveType.Triangles)
+        self.setPrimitiveType(self.kind)
         for name, meaning in PARTS.items():
             self.addAttribute(meaning, CORNER.fields[name][1], A.F32Type)
         self.addAttribute(A.IndexSemantic, 0, A.U32Type)
@@ -33,6 +35,10 @@ class Mesh(QQuick3DGeometry):
         """For a page that is opened again: Qt draws nothing there of what has not been set since."""
         self.setVertexData(self.vertexData())
         self.update()
+
+
+class Wires(Mesh):
+    kind = QQuick3DGeometry.PrimitiveType.Lines
 
 
 class Picture(QQuick3DTextureData):

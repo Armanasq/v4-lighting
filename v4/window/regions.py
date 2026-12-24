@@ -23,6 +23,7 @@ NEW = "New region"
 
 class Regions(QObject):
     changed, hovered = Signal(), Signal()
+    on = "desk"                         # where they are measured from. The mesh of the room is in volumes.py
 
     def __init__(self, bridge, table):
         super().__init__(bridge)
@@ -41,7 +42,7 @@ class Regions(QObject):
         bridge.ticked.connect(self._carry)
 
     data = property(lambda self: self.bridge.store.data)
-    all = property(lambda self: {name: region for name, region in self.data["regions"].items() if region["on"] == "desk"})
+    all = property(lambda self: {name: region for name, region in self.data["regions"].items() if region["on"] == self.on})
     region = property(lambda self: self.draft or self.all.get(self.name))
 
     def _refresh(self):
@@ -138,12 +139,15 @@ class Regions(QObject):
         spots = [spot for a, b in zip(corners, corners[1:] + corners[:1]) for spot in (a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))]
         return [{"x": x, "y": y, "kind": "side" if 0 in side else "size", "says": says} for (x, y), (side, says) in zip(spots, SIDES.items())]
 
+    def _nodes(self):
+        return regions.mesh(self.data, self.bridge.where, self.on)
+
     def _mesh(self):
         """The net over the desk, to see and to snap to. Effects have a net of their own in the engine, which this one does not change."""
         self.bridge.regions_lights()
         if self.net is None or self.net["of"] is not self.bridge.standing:
-            was, (self.nodes, apart) = [node[:2] for node in self.nodes], regions.mesh(self.data, self.bridge.where)
-            if was != [node[:2] for node in self.nodes]:  # another spacing or another desk
+            was, (self.nodes, apart) = [node[:3] for node in self.nodes], self._nodes()
+            if was != [node[:3] for node in self.nodes]:  # another spacing or another desk
                 self.picked, self.node = set(), -1
             lit = [i for i, node in enumerate(self.nodes) if node[3]]
             self.net = {"of": self.bridge.standing, "xs": sorted({node[0] for node in self.nodes}), "ys": sorted({node[1] for node in self.nodes}), "apart": apart, "lit": lit,
