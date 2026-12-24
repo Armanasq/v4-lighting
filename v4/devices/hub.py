@@ -26,7 +26,6 @@ FIRST = 5       # seconds that a backend waits for the ones before it, the first
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
 HANG = 1        # seconds after which a light that is still busy counts as not responding
 QUICK = .02     # lights that need less than this finish their frames together
-CLOSE = 2       # seconds that all lights together get to be handed back
 _finding = defaultdict(threading.Lock)  # backends keep a connection, so never look twice at once, not even for two hubs
 
 
@@ -179,9 +178,9 @@ class Hub:
             workers = list(self.workers.values())
         for event in self.wake.values():
             event.set()
-        end = time.monotonic() + CLOSE
+        begin = time.monotonic()
         for worker in workers:
-            worker.join(max(0, end - time.monotonic()))
+            worker.join(max(0, begin + worker.light.closing - time.monotonic()))
             if worker.is_alive():
                 logging.warning("%s did not let go in time", worker.light.device.name)
 

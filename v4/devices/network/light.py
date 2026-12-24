@@ -87,6 +87,7 @@ class NetworkLight(base.Light):
     calm = 0        # changes smaller than this in every channel are not sent
     keep = None     # seconds after which an unchanged frame is sent again, for real-time modes that run out
     repeat = 0      # times an unchanged frame is sent again at once, for protocols that may lose it
+    closing = 5     # an SP548E over Bluetooth needed 3.0
     settle = LOOK   # seconds from connecting to the first check
     delay = .02     # seconds between arrival at the light and light, as far as published
 
