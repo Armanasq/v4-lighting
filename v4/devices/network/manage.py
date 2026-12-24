@@ -40,6 +40,7 @@ def _shown(entry):
     return {**{key: entry[key] for key in ("id", "family", "name", "count", "length")},
             "address": "Bluetooth" if hasattr(module, "nearby") else entry["address"], "own": entry.get("own"), "proof": module.Light.proof,
             "near": entry.get("near", False) if module.Light.like is not light.NetworkLight.like else None,
+            "runs": module.most(entry["zone"]) if entry.get("pieces") else None,
             "density": entry.get("density"), "spacing": entry.get("spacing"),
             "leds": round(entry["length"] * entry["density"] / 1000) if "density" in entry else None,
             "chips": round(entry["length"] / entry["spacing"]) if "spacing" in entry else None,

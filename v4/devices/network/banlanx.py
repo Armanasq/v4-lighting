@@ -155,6 +155,11 @@ def runs(colors):
     return [v for piece in found + [[0, 0, 0, 0]] * (SLOTS - len(found)) for v in piece] if len(found) <= SLOTS else None
 
 
+def most(chips):
+    """How many runs of color a strip of so many chips can show at once: one slot ends the table, and a long run takes one for each 150."""
+    return SLOTS - 1 - chips // 150
+
+
 class Controller:
     def __init__(self, address):
         self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC), (), 0.  # seconds the last whole answer took
@@ -303,7 +308,7 @@ class Light(NetworkLight):
         # is hardly seen on a screen, and was the "abrupt" that its user saw in slow changes on 24 December 2026.
         if self.keep:
             colors = list(zip(*[iter(frame)] * 3))
-            table = runs(fitted(colors, SLOTS - 1 - len(colors) // 150))  # one ends it, and a long one takes a slot for each 150 chips
+            table = runs(fitted(colors, most(len(colors))))
             self.controller.send(PIECES, 1, *(v if i % 4 == 0 else LINEAR[v] for i, v in enumerate(table)), sure=not self.again and bool(self.controller.loose))
         else:
             self.controller.send(COLOR, *frame.translate(LINEAR), 255, sure=not self.again)

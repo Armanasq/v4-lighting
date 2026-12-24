@@ -11,8 +11,9 @@ Item {
     onWhichChanged: K.select([which], "only")
     Txt {
         id: note
-        visible: root.single || root.together; y: 4; width: stage.width - 8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; size: 14; color: T.muted
-        text: root.together ? "Every piece as calculated. So far this controller shows one color for the whole strip" : "This controller shows one color for the whole strip"; Accessible.role: Accessible.StaticText; Accessible.name: text
+        readonly property int runs: root.thing && K.one.runs || 0
+        visible: root.single || root.together || runs > 0; y: 4; width: stage.width - 8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; size: 14; color: T.muted
+        text: root.together ? "Every piece as calculated. So far this controller shows one color for the whole strip" : root.single ? "This controller shows one color for the whole strip" : "This controller shows at most " + runs + " runs of color at once along the strip"; Accessible.role: Accessible.StaticText; Accessible.name: text
     }
     Item {
         id: stage

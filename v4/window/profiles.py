@@ -1,0 +1,157 @@
+"""What the Profiles page shows and can do, under the name `P`: the user's profiles, and ready-made ones to take."""
+import json
+import re
+from pathlib import Path
+
+from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+
+from ..core import looks
+from ..core.store import read_looks
+from ..engine import native, samples
+
+NEW = [{"pattern": "sync", "colors": [0xFFDF9E]}]
+
+
+def layers_of(sample):
+    return sample["look"].get("layers") or [sample["look"]]
+
+
+def plain(layers):
+    """The layers without their numbers and what is as usual anyway, to see which show the same."""
+    result = []
+    for layer in layers:
+        pattern = native.patterns().get(layer["pattern"])
+        usual = {name: p.default for name, p in pattern.parameters.items()} if pattern else {}
+        if layer["pattern"] == "sync" and len(layer.get("colors", ())) == 1:  # one color has no pace
+            usual["seconds"] = layer.get("seconds")
+        result.append({key: value for key, value in layer.items() if key != "id" and usual.get(key, ...) != value})
+    return result
+
+
+class Profiles(QObject):
+    changed = Signal()
+
+    def __init__(self, bridge):
+        super().__init__(bridge)
+        self.bridge = bridge
+        bridge.changed.connect(self.changed)
+
+    data = property(lambda self: self.bridge.store.data)
+
+    @Property("QVariantList", notify=changed)
+    def mine(self):
+        return [{"name": l["name"], "what": f"look/{l['name']}", "favorite": l["favorite"], "on": l["name"] == self.bridge.current, "note": "One of your favorites" if l["favorite"] else ""}
+                for l in looks.in_order(self.data)]
+
+    @Property("QVariantList", notify=changed)
+    def ready(self):
+        found, mine = [], [(look, plain(look["layers"])) for look in self.data["looks"]]
+        for sample in samples.SAMPLES:
+            look = self._taken(sample, mine)
+            found.append({"name": sample["name"], "what": f"sample/{sample['name']}", "category": sample["category"], "on": bool(look) and look["name"] == self.bridge.current,
+                          "note": sample["category"] + (", already one of yours" if look else "")})
+        return found
+
+    categories = Property("QVariantList", lambda self: list(dict.fromkeys(s["category"] for s in samples.SAMPLES)), constant=True)
+
+    @Property(int, notify=changed)
+    def number(self):
+        """In D.shapes, the device that shows them in small."""
+        return next((i for i, id in enumerate(self.bridge.devices) if id == self.bridge.face()), 0)
+
+    def _taken(self, sample, mine=None):
+        """The user's profile that is this sample, unchanged. `mine` spares the work if all are asked for."""
+        wanted = plain(layers_of(sample))
+        return next((look for look, layers in mine or [(l, plain(l["layers"])) for l in self.data["looks"]] if layers == wanted), None)
+
+    @Property("QVariantMap", notify=changed)
+    def one(self):
+        """The profile that shows now."""
+        look = looks.find(self.data, self.bridge.current)
+        if not look:
+            return {}
+        group = [l["name"] for l in looks.in_order(self.data) if l["favorite"] == look["favorite"]]
+        alone = [self.bridge.name(id) for id, entry in self.data["devices"].items() if entry["mode"] == "own" and entry["look"].casefold() == look["name"].casefold() and id in self.bridge.devices]
+        apps = [app for app, rule in self.data["rules"].items() if look["name"].casefold() in {str(name).casefold() for name in (rule.get("look"), *rule.get("devices", {}).values())}]
+        return {"name": look["name"], "favorite": look["favorite"], "tempo": round(look["tempo"] * 100), "first": group[0] == look["name"], "last": group[-1] == look["name"],
+                "single": len(self.data["looks"]) == 1, "layers": len(look["layers"]),
+                "used": (f"Shown by {', '.join(alone)} also on its own. " if alone else "") + (f"Used by {len(apps)} app rule{'s' * (len(apps) != 1)}." if apps else "")}
+
+    def _change(self, text, change, drag=None):
+        """`change` gets the data and the profile that shows."""
+        name = self.bridge.current
+        return self.bridge._edit(text, lambda data: change(data, looks.find(data, name)), drag)
+
+    @Slot(str)
+    def take(self, name):
+        """Show a ready-made profile. The first time it becomes one of the user's own."""
+        sample = next(s for s in samples.SAMPLES if s["name"] == name)
+        known = self._taken(sample)
+        if known:
+            self.bridge.show(known["name"])
+            return
+        self.bridge._edit(f"Take {name}", lambda data: looks.show(data, looks.add(data, name, layers_of(sample), sample["category"])))
+
+    @Slot()
+    def new(self):
+        self.bridge._edit("New profile", lambda data: looks.show(data, looks.add(data, "New profile", NEW)))
+
+    @Slot(str)
+    def rename(self, name):
+        self._change("Rename the profile", lambda data, look: looks.rename(data, look["name"], name))
+
+    @Slot(bool)
+    def star(self, on):
+        self._change("Favorite" if on else "No favorite any more", lambda _, look: look.update(favorite=on))
+
+    @Slot(int, str)
+    def setTempo(self, percent, drag):
+        self._change("Tempo", lambda _, look: look.update(tempo=percent / 100), drag)
+
+    @Slot()
+    def copy(self):
+        self._change("Copy the profile", lambda data, look: looks.show(data, looks.duplicate(data, look["name"])))
+
+    @Slot()
+    def remove(self):
+        self._change(f"Delete {self.bridge.current}", lambda data, look: looks.delete(data, look["name"]))
+
+    @Slot(int)
+    def move(self, by):
+        """One place earlier or later, among the favorites or among the others."""
+        def change(data, look):
+            group = [l["name"] for l in looks.in_order(data) if l["favorite"] == look["favorite"]]
+            to = group.index(look["name"]) + by
+            if 0 <= to < len(group):
+                a, b = ([l["name"] for l in data["looks"]].index(name) for name in (look["name"], group[to]))
+                data["looks"][a], data["looks"][b] = data["looks"][b], data["looks"][a]
+        self._change("Order of the profiles", change)
+
+    # Files
+
+    @Property(str, notify=changed)
+    def fileName(self):
+        return re.sub(r"[^\w -]", "_", self.bridge.current) + ".json"
+
+    @Slot(QUrl)
+    def save(self, url):
+        name = self.bridge.current
+        try:
+            with open(url.toLocalFile(), "w", encoding="utf-8") as file:
+                json.dump(looks.exported(self.data, [name]), file, indent=1, ensure_ascii=False)
+        except (OSError, ValueError) as error:
+            self.bridge.say(f"Could not save: {getattr(error, 'strerror', None) or error}")
+            return
+        self.bridge.say(f"Saved {name}", trouble=False)
+
+    @Slot(QUrl)
+    def load(self, url):
+        try:
+            found, problems = read_looks(Path(url.toLocalFile()))
+        except (OSError, ValueError) as error:
+            self.bridge.say(f"Could not load: {getattr(error, 'strerror', None) or error}".replace("looks", "profiles"))
+            return
+        if found and self.bridge._edit(f"Load {len(found)} profile{'s' * (len(found) != 1)}", lambda data: looks.show(data, looks.bring_in(data, found)[0])) and not problems:
+            self.bridge.say(f"Loaded {', '.join(l['name'] for l in found[:3])}" + (f" and {len(found) - 3} more" if len(found) > 3 else ""), trouble=False)
+        elif problems or not found:
+            self.bridge.say("Damaged and left out: " + ", ".join(problems) if problems else "There are no profiles in this file.")

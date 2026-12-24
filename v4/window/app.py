@@ -10,9 +10,11 @@ from PySide6.QtQuick import QQuickView
 
 from ..core import ipc, settings
 from .bridge import Bridge
+from .calibrating import Calibrating
 from .desk import Desk
 from .nodes import Nodes
 from .pictures import Pictures
+from .profiles import Profiles
 from .room import Room
 
 HERE = Path(__file__).parent
@@ -48,6 +50,8 @@ def window(store=None):
     context.setContextProperty("D", bridge)
     context.setContextProperty("K", desk)
     context.setContextProperty("R", room)
+    context.setContextProperty("M", Calibrating(bridge))
+    context.setContextProperty("P", Profiles(bridge))
     context.setContextProperty("N", nodes)
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)

@@ -100,6 +100,20 @@ way, way_deep (the same strip, on the owner's desk of 1200 x 600, and on 1200 x 
   one       the strip's own page says that its controller has one color, as the simulated one has
   page      the same rows on the strip's own page; the first one's "Start here" there does the same
   free      pulled off the edge its rows are Corner 1 to 4; row 2 moved up by keyboard: its first part is as long as the second was
+calibration (a made-up mouse whose rainbow takes 11.07 s and was red 900 s ago, with a made-up clock; the presses are real)
+  opens     two clicks from Gear to its running test: Calibration, Start. Before that the page says how many minutes and to look at the mouse
+  tap       a letter, Space, Tab, F5, Shift and a click are counted: "6 of 10". The field is brighter than before right after a press. A second press
+            within .25 s is not counted and does not flash
+  keys      while another window has the keyboard it says "Click here first" and nothing is counted; one click there, and it goes on
+  early     Escape after 10 at red and 2 at green stays on the page and says that red is kept; the round is 11.07 within .02 s
+  result    started again and pressed to its end, the page says so in words with "11.0", and the item is good
+  leave     another page chosen in the middle of a test ends it, and says so there
+  eye       Earlier, a little says 50 ms earlier; "They are together now" saves it
+  forget    "Forget" makes the item new again, and "Take it back" good
+  due       10 days later the button on Gear says that something is due
+  numbers   an empty field is refused and said; 13 lux typed at 50 cm are 13 x .5 x .5 = 3.25 candela
+  slider    dragged to its right end and kept: 500 ms earlier
+  copy      the text has the name and the round, and no id
 room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A place in the picture is worked out here from
             the angles of the view, by a camera of 40 degrees, and so is the place in the room under the mouse)
   opens     a room of 4000 x 3500 x 2500 mm with the desk in the middle of its back wall, and nothing is saved by looking
@@ -119,6 +133,8 @@ room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A 
   kept      looks.json read again by core/looks.py is the same room without a problem
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
+  alive     a window that had to start the service, and 6 s later cannot read one frame because it is just being written, lets the service
+            run: it is asked neither to quit nor started again; with nothing to read for 3 s it does start it
   threads   fewer than 8 threads of Python and its libraries: OpenBLAS once started one for each of the 32 processors, and
             they kept 27 of them busy on the owner's computer
   quit      --quit ends the window and the service within 5 s
@@ -137,7 +153,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "room", "program", "sizes", "room_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "program", "sizes", "room_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -812,7 +828,7 @@ def strip():
     w.quiet()
 
 
-def strip_window(again=None):
+def strip_window(again=None, *more):
     """A window with a simulated strip, and what start() and way() ask about it."""
     if again:  # the second window, in its own process
         smoke.APP = Path(again)
@@ -821,7 +837,7 @@ def strip_window(again=None):
         display()
         log = smoke.TMP / "strip.log"
         log.touch()
-        smoke.spawn(sys.executable, smoke.HERE / "tests/support/fake_strip.py", smoke.APP, log)
+        smoke.spawn(sys.executable, smoke.HERE / "tests/support/fake_strip.py", smoke.APP, log, *more)
         wait(lambda: log.read_text(), 15)
         subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
@@ -1057,6 +1073,166 @@ def way(depth=600):
     w.quiet()
 
 
+def calibration():
+    Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window((1440, 900))
+    from v4.core import calibration as cal, secrets
+    assert str(smoke.TMP) in os.environ["XDG_CONFIG_HOME"]
+    mouse, read, clock = "04d9:a31c", w.bridge.live.read, {"now": time.monotonic() - 900}
+
+    first = clock["now"]
+
+    def feed():
+        frame = read()
+        if frame:
+            frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": "Lit", "fps": 2, "map": "", "proof": "", "effect": "rainbow",
+                                      "clock": {"effect": "0301ff", "since": 100., "number": "12"}, "steady": True}
+        return frame
+    w.bridge.live.read = feed
+    w.spin(1)
+    M = next(c for c in w.bridge.children() if type(c).__name__ == "Calibrating")
+    name = "Test mouse"
+
+    def texts():
+        items, found = [w.view.contentItem()], []
+        for item in items:
+            if item.isVisible():
+                items.extend(item.childItems())
+                if isinstance(item.property("text"), str):
+                    found.append(item.property("text"))
+        return found
+
+    def says(part):
+        return any(part in text for text in texts())
+
+    def began():
+        M.running[1].time = lambda: clock["now"]
+
+    def bright():
+        image, r = w.view.grabWindow(), w.rect("Press when it is at its most " + M.session["step"]["color"])
+        return image.pixelColor(r.x() + 20, r.y() + 20).lightness()
+
+    def press(key="A", turn=1., wait=.05):
+        clock["now"] += 11.07 * turn
+        w.test.keyClick(w.view, getattr(w.core.Qt, "Key_" + key))
+        w.spin(wait)
+
+    def item(kind="round"):
+        return next(i for i in cal.listed(feed()["lights"]) if i["id"].startswith(kind))
+    w.click("Calibration", seconds=.8)
+    w.shot("cal-page")
+    told = says("About 4 minutes") and says(f"Look at {name} all the time") and says("Not measured yet")
+    w.click("Start now", seconds=.4)
+    began()
+    check("opens", told and says("0 of 10"), f"told {told}")
+
+    dark = bright()
+    press("A", 0)
+    flashed = bright()
+    w.spin(.8)
+    after = bright()
+    w.test.keyClick(w.view, w.core.Qt.Key_A)  # the made-up clock stands still
+    again, count = bright(), M.session["step"]["have"]
+    for key in ("Space", "Tab", "F5", "Shift"):
+        press(key)
+    clock["now"] += 11.07
+    r = w.rect("Press when it is at its most " + M.session["step"]["color"])
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, r.center())
+    w.spin(.1)
+    w.shot("cal-tap")
+    check("tap", says("6 of 10") and count == 1 and flashed > dark + 40 and after == again == dark, f"{M.session['step']['have']}, lightness {dark}, {flashed}, {after}, {again}")
+
+    other = w.gui.QWindow()
+    other.setGeometry(0, 0, 80, 80)
+    other.show()
+    other.requestActivate()
+    w.spin(.6)
+    lost = says("Click here first")
+    w.shot("cal-lost")
+    r = w.rect("Press when it is at its most " + M.session["step"]["color"])
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, r.center())
+    other.close()
+    w.view.requestActivate()
+    w.spin(.6)
+    check("keys", lost and says("6 of 10") and not says("Click here first"), f"said so {lost}, then {M.session['step']['have']}")
+
+    for _ in range(4):
+        press()
+    press("A", 1 / 3)
+    press()
+    w.key("Escape")
+    w.spin(.3)
+    found = item()["constants"][0]["value"]
+    check("early", M.session["id"] == "" and says("What you finished is kept: red") and abs(found - 11.07) < .02 and says("The mouse's own rainbow"), f"{w.bridge.message!r}, {found}")
+    w.shot("cal-early")
+
+    turns = (clock["now"] - first) / 11.07
+    clock["now"] += 11.07 * (1 - turns % 1)
+    w.click("Do it again")
+    began()
+    for color, at in (("red", 0), ("green", 1 / 3), ("blue", 2 / 3)):
+        step = M.session["step"]
+        if not step or step["color"] != color:
+            continue
+        for i in range(step["of"]):
+            press("A", (at if color == "red" and i == 0 else 1 / 3 if i == 0 else 1))
+    w.spin(.3)
+    w.shot("cal-result")
+    check("result", M.session["done"] and M.session["good"] and says("Done, and saved") and says("11.0") and item()["state"] == "good", f"{M.session['result']}")
+    w.click("Keep it")
+
+    w.click("Do it again")
+    began()
+    press("A", 0)
+    w.click("Desk", seconds=.6)
+    check("leave", M.session["id"] == "" and says("Stopped. No color was finished"), f"{w.bridge.message!r}")
+    w.click("Gear", seconds=.6)
+    w.click("Calibration", seconds=.6)
+    M.start("eye/" + mouse)
+    w.spin(.3)
+    w.click("Earlier, a little")
+    moved = says("50 ms earlier")
+    w.shot("cal-eye")
+    w.click("They are together now")
+    check("eye", moved and M.session["good"] and item("eye")["state"] == "good", f"{moved}, {M.session['result']}")
+    w.click("Keep it")
+
+    M.start("candela/1532:0c02")
+    w.spin(.3)
+    empty = says("undefined")
+    w.click("Save")
+    refused = says("please enter a number")
+    w.click("The meter shows in lux")
+    for letter in "13":
+        w.test.keyClick(w.view, letter)
+    w.click("Save")
+    w.shot("cal-numbers")
+    check("numbers", not empty and refused and abs(cal.load()["1532:0c02"]["constants"]["candela"]["value"] - 3.25) < 1e-9, f"refused {refused}, {M.session.get('result')}")
+    M.start("delay/1532:0c02")
+    w.spin(.3)
+    w.click("Sent earlier", .99)
+    w.click("Keep it")
+    check("slider", cal.load()["1532:0c02"]["constants"]["delay"]["value"] == 500 and M.session["good"], f"{M.session.get('result')}")
+    M.stop()
+    w.click("Copy all as text")
+    text = w.gui.QGuiApplication.clipboard().text()
+    check("copy", name in text and "11.0" in text and mouse not in text and "a31c" not in text, repr(text))
+    w.click("Forget")
+    new = item()["state"]
+    w.click("Take it back")
+    check("forget", new == "never" and item()["state"] == "good", f"{new}, then {item()['state']}")
+    cal.change(mouse, lambda entry: entry["constants"]["phase"].update(when=time.time() - 864000))
+    w.spin(1.2)
+    w.shot("cal-due")
+    w.click("All gear", seconds=.6)
+    w.shot("cal-gear")
+    face = next(face for text, _, _, face in w.controls() if text == "Calibration")
+    check("due", face.text(w.gui.QAccessible.Description) == "Something is due", "")
+    w.quiet()
+
+
 def near_(a, b):
     return max(abs(p - q) for p, q in zip(a, b)) < .1
 
@@ -1094,7 +1270,39 @@ def program():
     words += json.dumps([text for text, *_ in w.controls()])
     secret = re.compile("TESTKEYBOARD01|TESTPAD02")
     check("private", secret.search(facts) and not secret.search(words + log + (smoke.APP / "status.log").read_text()), f"{len(words)} characters of names")
+    w.spin(6)
+    read, asked, real, missed = w.bridge.live.read, [], (ipc.send, ipc.start_service), [1]
+    ipc.send, ipc.start_service = asked.append, lambda: asked.append("start")
+    w.bridge.live.read = lambda: None if missed and missed.pop() else read()
+    w.spin(1)
+    once, missed = list(asked), None
+    w.bridge.live.read = lambda: None
+    w.spin(3)
+    ipc.send, ipc.start_service = real
+    check("alive", once == [] and asked == ["start"], f"after one missed frame {once}, after 3 s without any {asked}")
     w.quiet()
+
+
+def eye(w, page):
+    """Where a place of the room is in the window, worked out from the camera's angles."""
+    import math
+    import numpy as np
+    left, top, wide, high = 276, 60, w.view.width() - 276 - 316, w.view.height() - 60
+
+    def camera():
+        yaw, tilt = (math.radians(page.property(name)) for name in ("yaw", "tilt"))
+        right = np.array([math.cos(yaw), -math.sin(yaw), 0])
+        back = np.array([math.sin(yaw) * math.cos(tilt), math.cos(yaw) * math.cos(tilt), math.sin(tilt)])
+        up = np.array([-math.sin(yaw) * math.sin(tilt), -math.cos(yaw) * math.sin(tilt), math.cos(tilt)])
+        middle = page.property("middle")
+        return np.array([middle.x(), middle.y(), middle.z()]) + back * page.property("away"), right, up, back
+
+    def seen(*place):
+        eye, right, up, back = camera()
+        way, k = np.array(place, float) - eye, high / 2 / math.tan(math.radians(20))
+        far = -way @ back
+        return left + wide / 2 + way @ right * k / far, top + high / 2 - way @ up * k / far
+    return seen
 
 
 def room():
@@ -1120,19 +1328,7 @@ def room():
         now = data["rooms"][data["current"]] if data["current"] else None
         return next((t for t in (now or {"things": []})["things"] if t["id"] == id), None) if id else now
 
-    def camera():
-        yaw, tilt = (math.radians(page.property(name)) for name in ("yaw", "tilt"))
-        right = np.array([math.cos(yaw), -math.sin(yaw), 0])
-        back = np.array([math.sin(yaw) * math.cos(tilt), math.cos(yaw) * math.cos(tilt), math.sin(tilt)])
-        up = np.array([-math.sin(yaw) * math.sin(tilt), -math.cos(yaw) * math.sin(tilt), math.cos(tilt)])
-        middle = page.property("middle")
-        return np.array([middle.x(), middle.y(), middle.z()]) + back * page.property("away"), right, up, back
-
-    def seen(*place):
-        eye, right, up, back = camera()
-        way, k = np.array(place, float) - eye, high / 2 / math.tan(math.radians(20))
-        far = -way @ back
-        return left + wide / 2 + way @ right * k / far, top + high / 2 - way @ up * k / far
+    seen = eye(w, page)
 
     def pull(start, end, steps=8, modifier=None):
         a, b = np.array(seen(*start)), np.array(seen(*end))
@@ -1224,12 +1420,15 @@ def room():
     tv = saved("tv")
     check("wall", tv["angle"] == 270 and tv["x"] == -1970 and abs(tv["y"] - 300) < 60 and abs(tv["z"] + 350 - 1300) < 60, f"at {tv['x']}, {tv['y']}, {tv['z']}, turned {tv['angle']}")
     w.key("Escape")
+    R = next(c for c in w.bridge.children() if type(c).__name__ == "Room")
+    w.spin(10, lambda: not R.property("settling"))  # on a busy computer the light from wall to wall comes later, and is 8.5 on the desk
     x, y, z, _ = core.world(saved())["desk"]
     before, bare = part(x + 500, y + 200, z + 740), w.view.grabWindow()
     assert w.reach("Add: Light strip")
     w.key("Space")
     w.key("Escape")
     w.spin(1)
+    w.spin(10, lambda: not R.property("settling"))
     strip = core.world(saved())["wall-strip"]
     a, b = (round(v) for v in seen(*strip[:3]))
     change = max(abs(getattr(w.view.grabWindow().pixelColor(a, b + i), c)() - getattr(bare.pixelColor(a, b + i), c)()) for i in range(-3, 4) for c in ("red", "green", "blue"))
@@ -1304,8 +1503,201 @@ def room():
     w.quiet()
 
 
+def pieces():
+    """A strip whose controller has a table of 14 pieces. 4350 mm with 50 mm between chips are 87 chips; one color for all of them
+    is 87 chips of 0, 38, 115 (Ice Blue as light) in the table; one slot ends it, so its page says 13 and nothing about one color."""
+    w, *_ = strip_window(None, "pieces")
+    log = smoke.TMP / "strip.log"
+    lay_strip(w, 900)
+    w.reach("Distance between chips in mm")
+    w.write("Distance between chips in mm", "50")
+    came = w.spin(15, lambda: "\n99 1 87 0 38 115 " in log.read_text())
+    w.click("Gear", seconds=.6)
+    w.click("Open SP548E", seconds=.8)
+    said = [t for t, *_ in w.controls() if "controller shows" in t]
+    w.shot("pieces")
+    check("pieces", came and said == ["This controller shows at most 13 runs of color at once along the strip"], f"{said}, {log.read_text().splitlines()[-1][:60]}")
+    w.quiet()
+
+
+def room_strip():
+    """A strip under a desk of 1200 x 900 that starts at 300, 415 of the desk and runs clockwise. Of its 4350 mm, 865 lead to the front left
+    corner, 830 to the back, 1130 to the right, 830 to the front, and 695 are left: it ends at 565 - 695 = -130, 415. The desk stands
+    50 mm from the wall at -1750, so its middle is at 0, -1250, and the strip hangs 20 mm below a top of 25 mm at 740 mm."""
+    w, *_ = strip_window()
+    lay_strip(w, 900)
+    w.click("Room", seconds=1.5)
+    items = [w.view.contentItem()]
+    page = next(i for i in items if items.extend(i.childItems()) or i.metaObject().className().startswith("RoomPage"))
+    seen = eye(w, page)
+
+    def off(name, *place):
+        middle = w.rect(name).center()
+        return max(abs(a - b) for a, b in zip((middle.x(), middle.y()), seen(*place)))
+
+    def marks():
+        return [text for text, *_ in w.controls() if text.startswith(("Start of", "End of"))]
+    before = marks()
+    at = w.core.QPoint(*map(round, seen(0, -1250, 740)))
+    w.test.mouseMove(w.view, at)
+    w.spin(.4)
+    w.shot("room-strip")
+    far = off("Start of SP548E", 300, -835, 695), off("End of SP548E", -130, -835, 695)
+    check("pointed", before == [] and max(far) < 2, f"{far} px off, before {before}")
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, at)
+    w.spin(.3)
+    w.click("Turn right by 90 degrees")
+    w.spin(.6)
+    data = json.loads((smoke.APP / "looks.json").read_text())["rooms"]
+    x, y = next((t["x"], t["y"]) for t in data["rooms"][data["current"]]["things"] if t["kind"] == "desk")
+    w.shot("room-strip-turned")
+    far = off("Start of SP548E", x - 415, y + 300, 695), off("End of SP548E", x - 415, y - 130, 695)
+    check("turned", max(far) < 2, f"{far} px off, the desk at {x}, {y}")
+    w.quiet()
+
+
+def wish():
+    """A color for a wall. What must come true whatever the room is: for a red wall no light may give any green or blue, for a blue
+    one no red, the picture shows the wall in that color, and the profile shown before is the same as ever after an undo."""
+    from base64 import b64decode
+    import numpy as np
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    w.click("Room", seconds=2)
+    items = [w.view.contentItem()]
+    page = next(i for i in items if items.extend(i.childItems()) or i.metaObject().className().startswith("RoomPage"))
+    page.setProperty("work", 0.)
+    seen, file = eye(w, page), smoke.APP / "looks.json"
+
+    def most():
+        """The most red, green and blue that any light gets."""
+        return np.concatenate([np.frombuffer(b64decode(c), np.uint8).reshape(-1, 3) for c in w.bridge.frame["colors"].values()]).max(0).tolist()
+
+    def ask(wall, color):
+        w.reach("Light on: " + wall)
+        w.key("Space")
+        w.write("Color as a number", color)
+        w.key("Escape")
+        w.spin(1.5)
+        return most()
+
+    def wall():
+        image, (a, b) = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888), seen(0, -1749, 1100)
+        data = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
+        return data[round(b) - 12:round(b) + 12, 3 * round(a) - 36:3 * round(a) + 36].reshape(-1, 3).mean(0).round().tolist()
+    before = json.loads(file.read_text())
+    red = ask("Back wall", "#FF0000")
+    now, picture = json.loads(file.read_text()), wall()
+    w.shot("wish-red")
+    kept = next(l for l in before["looks"] if l["name"] == "Ice Blue") == next(l for l in now["looks"] if l["name"] == "Ice Blue")
+    check("red", red[0] > 100 and red[1:] == [0, 0] and picture[0] > 20 and max(picture[1:]) < picture[0] / 5 and kept and now["showing"]["look"] == "Room light",
+          f"brightest {red}, the wall in the picture {picture}, Ice Blue kept {kept}, shown {now['showing']['look']}")
+    both = ask("Left wall", "#0000FF")
+    w.shot("wish-both")
+    now = json.loads(file.read_text())
+    look = next(l for l in now["looks"] if l["name"] == "Room light")
+    check("both", both[1] == 0 and both[0] > 0 and both[2] > 0 and look["wanted"]["faces"] == {"back": 0xFF0000, "left": 0x0000FF} and len(now["looks"]) == len(before["looks"]) + 1,
+          f"brightest {both}, {look['wanted']}")
+    w.reach("Light on: Back wall")
+    w.key("Space")
+    w.click("Remove", seconds=1.5)
+    blue = most()
+    for _ in range(3):
+        w.click(f"Undo: {w.bridge.undoText}")
+    now = json.loads(file.read_text())
+    back = w.spin(5, lambda: lights.all("keyboard", ICE))
+    check("undo", blue[:2] == [0, 0] and blue[2] > 100 and now["showing"]["look"] == "Ice Blue" and now["looks"] == before["looks"] and back, f"only the left wall: {blue}, then {now['showing']['look']}")
+    w.bridge.setMode("1532:0287", "own")
+    ask("Ceiling", "#00FF00")
+    used = {part["device"] for look in json.loads(file.read_text())["looks"] if "wanted" in look for layer in look["layers"] for part in layer["lights"]}
+    check("apart", used and "1532:0287" not in used, f"with the keyboard on its own, the profile lights {len(used)} other devices")
+    w.quiet()
+
+
+def profile_sizes():
+    sizes("profiles")
+
+
 def room_sizes():
     sizes(True)
+
+
+def profiles():
+    """The Profiles page. Known answers: Ice Blue has the hue 220.2 of "looks" in small too; a ready-made profile is taken once and not twice;
+    what was saved to a file, deleted and loaded has the same effects as before; the pictures take at most 8 ms of a tick, and one
+    more that had begun, so the median is at most 12 ms with the ten water and nature ones in view."""
+    import statistics
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    P, file = next(c for c in w.bridge.children() if type(c).__name__ == "Profiles"), smoke.APP / "looks.json"
+
+    def saved():
+        return json.loads(file.read_text())
+
+    def names():
+        return [one["name"] for one in P.property("mine")]
+    w.click("All profiles, and ready-made ones", seconds=1.5)
+    w.shot("profiles-mine")
+    found = hues(w, w.rect("Ice Blue"))
+    check("small", len(found) and abs(statistics.median(found) - 220.2) < 2, f"hue {statistics.median(found) if len(found) else None} of Ice Blue in its tile")
+    before = saved()
+    w.click("Ready-made, 80", seconds=1)
+    w.shot("profiles-ready")
+    w.click("Nature", seconds=1)
+    took, tick = [], w.bridge.tick
+
+    def timed():
+        begin = time.perf_counter()
+        tick()
+        took.append(1000 * (time.perf_counter() - begin))
+    for _ in range(90):
+        timed()
+        w.spin(.02)
+    w.shot("profiles-nature")
+    check("time", statistics.median(took) <= 12, f"a tick with {len(w.bridge.rows)} pictures takes {statistics.median(took):.1f} ms, at most {max(took):.1f}")
+    w.click("Calm")
+    w.click("Slow Tide", seconds=1)
+    first = saved()
+    w.click("Slow Tide", seconds=1)
+    second = saved()
+    check("take", first["showing"]["look"] == "Slow Tide" and len(first["looks"]) == len(before["looks"]) + 1 == len(second["looks"]) and second["looks"] == first["looks"],
+          f"{len(before['looks'])} profiles, then {len(first['looks'])} and {len(second['looks'])}, showing {first['showing']['look']}")
+    w.click(next(t for t, *_ in w.controls() if t.startswith("Yours, ")), seconds=.6)
+    w.write("Name of the profile", "Evening")
+    w.click("Favorite")
+    star = names()[0] == "Evening"
+    w.click("Favorite")
+    w.click("Earlier in the list")
+    order = names()
+    w.reach("Tempo of all its effects")
+    w.key("Right")
+    w.spin(.3)
+    look = next(l for l in saved()["looks"] if l["name"] == "Evening")
+    check("change", star and order.index("Evening") == len(order) - 2 and look["tempo"] == 1.05 and saved()["showing"]["look"] == "Evening",
+          f"a favorite is first {star}, then place {order.index('Evening') + 1} of {len(order)}, tempo {look['tempo']}")
+    path = smoke.TMP / "evening.json"
+    P.save(w.core.QUrl.fromLocalFile(str(path)))
+    w.click("Delete it")
+    gone = "Evening" not in names()
+    P.load(w.core.QUrl.fromLocalFile(str(path)))
+    w.spin(.3)
+    again = next(l for l in saved()["looks"] if l["name"] == "Evening")
+    strip = lambda look: ([{**layer, "id": 0} for layer in look["layers"]], look["tempo"])  # noqa: E731
+    check("file", gone and strip(again) == strip(look) and w.bridge.message == "Loaded Evening", f"deleted {gone}, then {w.bridge.message!r}")
+    path.write_text("{}")
+    P.load(w.core.QUrl.fromLocalFile(str(path)))
+    bad = w.bridge.message
+    w.write("Search for a profile", "ice bl")
+    left = [t for t, r, *_ in w.controls() if t in names() and r == w.gui.QAccessible.Button]
+    w.shot("profiles-search")
+    check("search", left == ["Ice Blue"] and "no profiles" in bad, f"{left}; an empty file: {bad!r}")
+    w.quiet()
 
 
 def sizes(room_=False):
@@ -1353,6 +1745,15 @@ def sizes(room_=False):
     def fits(seen):
         check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else seen)
         w.quiet()
+    if room_ == "profiles":
+        w.click("All profiles, and ready-made ones", seconds=.6)
+        for size in WIDE:
+            w.view.resize(*size)
+            for shelf in ("Yours", "Ready-made"):
+                w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
+                look(f"profiles {shelf} {size[0]}")
+        fits("3 sizes, 2 shelves")
+        return
     if room_:
         w.click("Room", seconds=1)
         for size in WIDE:
@@ -1366,7 +1767,17 @@ def sizes(room_=False):
             w.click("In the room", across=.7)
             look(f"room list {size[0]}")
             w.click("Add")
-        fits("3 sizes, 5 states")
+        w.click("Gear")
+        w.click("Calibration", seconds=.6)
+        for size in WIDE:
+            w.view.resize(*size)
+            look(f"calibration {size[0]}")
+            for number, kind in enumerate(("slider", "numbers")):
+                starts = [r for text, _, r, _ in w.controls() if text == "Start"]
+                w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, starts[number].center())
+                look(f"calibration {kind} {size[0]}")
+                w.key("Escape")
+        fits("3 sizes, 8 states")
         return
     w.click("Open Goliathus Extended Chroma")
     half = 0

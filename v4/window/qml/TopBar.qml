@@ -91,6 +91,7 @@ Item {
             }
         }
         Btn { flat: true; sign: "chevron-right"; hint: "Next profile"; anchors.verticalCenter: parent.verticalCenter; onClicked: D.step(1) }
+        Btn { flat: true; sign: "layout-grid"; hint: "All profiles, and ready-made ones"; checked: window.place === "profiles" && !D.page.id; anchors.verticalCenter: parent.verticalCenter; onClicked: window.go("profiles") }
     }
     Row {
         id: always

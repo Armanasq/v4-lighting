@@ -12,9 +12,9 @@ from base64 import b64decode
 import numpy as np
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, furniture, room
+from ..core import desk, furniture, looks, room
 from ..engine.room_light import RoomLight
-from . import mesh
+from . import mesh, wishes
 from .bridge import hexed
 from .desk import measure, plain, read
 
@@ -27,6 +27,7 @@ ON_TOP = {"monitor", "speakers", "pc", "plant", "light bar"}  # what is put on a
 LAMPS = "bulb", "floor lamp", "light panel", "light bar", "wall strip"
 ORDER = ("desk", "chair", "monitor", "tv", "pc", "speakers", "shelf", "cabinet", "table", "sofa", "bed", "plant", "window", "door", *LAMPS)
 GRID, SIZES = 50, ("wide", "deep", "tall")
+FACES = {"back": "Back wall", "front": "Front wall", "left": "Left wall", "right": "Right wall", "ceiling": "Ceiling", "floor": "Floor"}
 SIDES = {"width": "Width of the room", "depth": "Depth of the room", "height": "Height of the room"}
 
 
@@ -82,11 +83,15 @@ class Room(QObject):
         self.devices = [d for d in self.bridge.live_devices if d.id in self.bridge.devices]
         if self.chosen not in {t["id"] for t in self.now["things"]}:
             self.chosen = ""
-        self.light.arrange({"desk": self.data["desk"], "rooms": {"current": "room", "rooms": {"room": self.now}}}, self.devices)
+        self.light.arrange(self._drawn(), self.devices)
         self._shape()
         at = room.world(self.now)
         self.all = [self._thing(t, at[t["id"]]) for t in self.now["things"]]
         self.changed.emit()
+
+    def _drawn(self):
+        """The saved data with the room as it is drawn, which nobody has saved yet if it is the one to start with."""
+        return {"desk": self.data["desk"], "rooms": {"current": "room", "rooms": {"room": self.now}}}
 
     def _shape(self):
         """Make the shapes anew of what looks different. What only moved keeps its own."""
@@ -142,6 +147,18 @@ class Room(QObject):
     @Slot(str, result=QObject)
     def shape(self, id):
         return self.meshes.get(id)
+
+    @Slot(str, result="QVariantList")
+    def tips(self, id):
+        """Where the strips on this thing start and end."""
+        found = []
+        for spot in room.spots(self._drawn(), self.devices).values() if self.now else ():
+            line = [p for light in spot.points for p in light]
+            if spot.owner == id and spot.device.kind == "strip" and len(line) > 1 and not any(f.id == spot.device.id for f in self.bridge.found):
+                # The first light is in the middle of the first piece, so the strip starts half a step before it.
+                found += [{"first": first, "device": self.bridge.name(spot.device.id), **{k: p + (p - q) / 2 for k, p, q in zip("xyz", *pair)}}
+                          for first, pair in ((False, line[:-3:-1]), (True, line[:2]))]
+        return found
 
     @Property("QVariantMap", notify=changed)
     def space(self):
@@ -226,6 +243,45 @@ class Room(QObject):
         found = self.light.frame({id: b64decode(colors) for id, colors in sent.items()})
         flat = np.concatenate([lux.reshape(-1, 3) for _, lux in found] + [np.full((2, 3), ((0.,), (mesh.UNKNOWN * self.light.white,)), "f4")]) / self.light.white
         self.lux.show(flat[np.minimum(self.atlas.index, len(flat) - 1)])
+
+    # A color for a wall, and all lights to match. The wishes are part of the profile that comes of them: looks["wanted"] is
+    # {"faces": {surface: color}, "reached": {surface: color}, "error": as match() says}
+
+    def _wanted(self):
+        look = looks.find(self.data, self.data["showing"]["look"])
+        found = look.get("wanted") if look else None
+        return found if isinstance(found, dict) and all(isinstance(found.get(key), dict) for key in ("faces", "reached")) else {"faces": {}, "reached": {}}
+
+    @Property("QVariantMap", notify=changed)
+    def wishes(self):
+        now = self._wanted()
+        match = max(0, round(100 - 100 * now.get("error", 1)))
+        return {"faces": [{"face": face, "label": label, "wanted": hexed(now["faces"][face]) if face in now["faces"] else "",
+                           "reached": hexed(now["reached"][face]) if face in now["reached"] else ""} for face, label in FACES.items()],
+                "text": f"Match {match} %. " + ("The colors on the right are what your lights can do." if match >= 70 else
+                        "Parts are too far from any light or too near to one." if len(now["faces"]) == 1 else "Too few lights reach only one of these surfaces.") if now["faces"] else ""}
+
+    @Slot(str, str)
+    def wishFor(self, face, color):
+        """Bring this surface to a color with all lights that show the profile, or with "" stop asking for it."""
+        now = self._wanted()
+        faces = {**now["faces"], face: int(color[1:], 16)} if color else {f: c for f, c in now["faces"].items() if f != face}
+        able = [d for d in self.devices if self.bridge._entry(d.id)["mode"] == "flow" and not self.bridge.lamps.own(d.id)]
+        frames, reached, error = self.light.match(faces, devices={d.id for d in able}) if faces else ({}, {}, 1.)
+        if faces and not frames:
+            self.bridge.say("The light in the room is not worked out yet. Try again in a moment." if able else "No light here shows the profile. Set one to \"With the desk\".")
+            return
+        layers, name = wishes.layers(frames, able), FACES[face]
+
+        def change(data):
+            look = looks.find(data, data["showing"]["look"])
+            if "wanted" not in look:  # the profile shown until now stays as it is
+                look = looks.find(data, looks.add(data, "Room light", []))
+            look["wanted"] = {"faces": faces, "reached": reached, "error": round(error, 3)}
+            if faces:  # without any wish left the colors stay
+                look["layers"] = looks.numbered(layers)
+            looks.show(data, look["name"])
+        self.bridge._edit(f"Color on the {name.lower()}" if color else f"No color for the {name.lower()}", change)
 
     # Changes. All of them go through _change()
 

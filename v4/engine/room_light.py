@@ -607,18 +607,20 @@ class RoomLight:
             self._drawn = shown, colors, [(s, lux[s.start:s.start + s.rows * s.columns].reshape(s.rows, s.columns, 3)) for s in shown.surfaces]
         return self._drawn[2]
 
-    def match(self, wanted, level=.5):
+    def match(self, wanted, level=.5, devices=None):
         """The nearest that the lights can bring some surfaces to these colors: (frames, reached, error).
 
         wanted: {one of room.SURFACES or the id of a thing: 0xRRGGBB}, as an eye sees it there. `level` is how bright, of
         what the surface gets on average with everything white. `frames` are for frame() and for the devices. `reached` is the mean
         color of each surface then, on the same scale as `wanted`, and `error` the root mean square of what is missing or
-        too much anywhere on them, as a share of what was wanted: 0 is perfect, 1 no better than darkness."""
+        too much anywhere on them, as a share of what was wanted: 0 is perfect, 1 no better than darkness.
+        `devices` are the ids of those that may be used, None is all; the others count as dark."""
         shown, rows, goals, weights, faces = self._shown, [], [], [], {}
+        used = np.array([devices is None or e.device in devices for e in shown.emitters], bool)
         for one in shown.surfaces:
             name = one.thing or one.face
-            if name in wanted and shown.emitters:
-                seen = shown.matrix[one.start:one.start + one.rows * one.columns].astype(float) * np.array(one.color)[:, None]
+            if name in wanted and used.any():
+                seen = shown.matrix[one.start:one.start + one.rows * one.columns].astype(float) * np.array(one.color)[:, None] * used
                 scale = level * seen.sum(2).mean() or 1.
                 size = math.dist((0, 0, 0), one.right) * math.dist((0, 0, 0), one.down) / len(seen)
                 rows.append(seen / scale)
@@ -637,10 +639,11 @@ class RoomLight:
             reached[name] = int.from_bytes(_value(mean).tolist(), "big")
         frames, at, values = {}, 0, _value(colors.T)
         for device, groups in shown.cells.items():
-            frame = np.zeros((shown.sizes[device], 3), np.uint8)
-            for i, cells in enumerate(groups):
-                frame[cells] = values[at + i]
-            frames[device] = frame.tobytes()
+            if used[at]:
+                frame = np.zeros((shown.sizes[device], 3), np.uint8)
+                for i, cells in enumerate(groups):
+                    frame[cells] = values[at + i]
+                frames[device] = frame.tobytes()
             at += len(groups)
         return frames, reached, math.sqrt(missing / whole) if whole else math.sqrt(missing)
 

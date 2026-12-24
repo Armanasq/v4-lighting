@@ -1,0 +1,95 @@
+import QtQuick
+import QtQuick.Dialogs
+import QtQuick.Controls.Basic as C
+// Every profile as it looks on the gear, one click to show it. The ready-made ones become the user's own when they are taken.
+Item {
+    id: root
+    property string shelf: "mine"        // mine, or a category of the ready-made ones, or "" for all of them
+    property string words
+    readonly property var wanted: words.toLowerCase().split(" ").filter(w => w)
+    readonly property var shown: (shelf === "mine" ? P.mine : P.ready.filter(p => !shelf || p.category === shelf)).filter(p => wanted.every(w => (p.name + " " + (p.category || "")).toLowerCase().indexOf(w) >= 0))
+    readonly property var one: P.one
+    FileDialog { id: saving; title: "Save the profile"; fileMode: FileDialog.SaveFile; defaultSuffix: "json"; nameFilters: ["Profiles (*.json)"]; onAccepted: P.save(selectedFile) }
+    FileDialog { id: loading; title: "Load profiles"; nameFilters: ["Profiles (*.json)", "All files (*)"]; onAccepted: P.load(selectedFile) }
+    Row {
+        x: 24; y: 74; spacing: 14; height: 40
+        Txt { height: parent.height; text: "Profiles"; size: 25; strong: true }
+        Segment { anchors.verticalCenter: parent.verticalCenter; value: root.shelf === "mine" ? "mine" : "ready"; onPicked: n => root.shelf = n === "mine" ? "mine" : ""
+            options: [{name: "mine", label: "Yours, " + P.mine.length}, {name: "ready", label: "Ready-made, " + P.ready.length}] }
+    }
+    Rectangle {
+        id: search
+        anchors.right: side.left; anchors.rightMargin: 38; y: 76; width: 220; height: 36; radius: 8; color: T.well; border.width: box.activeFocus ? 2 : 1; border.color: box.activeFocus ? T.lamp : T.line
+        Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; ink: T.muted }
+        C.TextField {
+            id: box
+            x: 30; width: parent.width - 32; height: parent.height; font.family: family; font.pixelSize: 15; color: T.text; selectByMouse: true; background: null
+            placeholderText: "Search"; placeholderTextColor: T.muted; Accessible.name: "Search for a profile"
+            onTextChanged: root.words = text
+            Keys.onEscapePressed: e => { e.accepted = text !== ""; text = "" }
+        }
+    }
+    Flow {
+        id: kinds
+        visible: root.shelf !== "mine"
+        x: 24; y: 126; width: side.x - 62; spacing: 8
+        Repeater {
+            model: [""].concat(P.categories)
+            Btn { required property string modelData; height: 32; size: 14; text: modelData || "All"; checked: root.shelf === modelData; onClicked: root.shelf = modelData }
+        }
+    }
+    GridView {
+        id: grid
+        readonly property int across: Math.max(2, Math.floor(width / 230))
+        x: 24; y: kinds.visible ? kinds.y + kinds.height + 14 : 126; width: side.x - 48; height: root.height - y - 20
+        clip: true; boundsBehavior: Flickable.StopAtBounds; cellWidth: Math.floor(width / across); cellHeight: cellWidth * .52 + 34
+        model: root.shown.length; cacheBuffer: 0; topMargin: 4
+        C.ScrollBar.vertical: C.ScrollBar {}
+        delegate: Item {
+            id: cell
+            required property int index
+            property var profile: root.shown[index] || profile
+            width: grid.cellWidth; height: grid.cellHeight
+            Tile {
+                id: tile
+                x: 4; y: 2; width: parent.width - 14; height: parent.height - 12; number: P.number; quiet: false
+                what: cell.profile.what; name: cell.profile.name; note: cell.profile.note; on: cell.profile.on
+                onPicked: root.shelf === "mine" ? D.show(cell.profile.name) : P.take(cell.profile.name)
+                onActiveFocusChanged: if (activeFocus) grid.positionViewAtIndex(cell.index, GridView.Contain)
+                Icon { visible: cell.profile.favorite === true; name: "star"; size: 14; ink: T.lamp; x: parent.width - 16; y: parent.height - 19 }
+            }
+        }
+        Txt { visible: !root.shown.length; width: parent.width; height: 120; horizontalAlignment: Text.AlignHCenter; size: 17; color: T.muted; text: "No profile is called that." }
+    }
+    Panel { x: side.x - 16; y: side.y - 14; width: side.width + 32; height: side.height + 28 }
+    Scroll {
+        id: side
+        x: root.width - width - 40; y: 90; width: 280; height: root.height - y - 34; contentHeight: about.height
+        Column {
+            id: about
+            width: side.width; spacing: 11
+            Txt { text: "Showing now"; size: 14; color: T.muted; height: 20 }
+            Field { width: parent.width; say: "Name of the profile"; value: root.one.name || ""; onEntered: t => P.rename(t) }
+            Strip { width: parent.width; height: 6; colors: D.currentColors }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: root.one.layers === 1 ? "One effect. " + root.one.used : root.one.layers + " effects on top of each other. " + root.one.used }
+            Row { spacing: 8
+                Btn { sign: "star"; size: 14; text: "Favorite"; checked: root.one.favorite === true; hint: "Favorites come first in every list"; onClicked: P.star(!root.one.favorite) }
+                Btn { sign: "chevron-left"; hint: "Earlier in the list"; enabled: root.one.first === false; onClicked: P.move(-1) }
+                Btn { sign: "chevron-right"; hint: "Later in the list"; enabled: root.one.last === false; onClicked: P.move(1) }
+            }
+            Txt { text: "Tempo of all its effects"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
+            Row { spacing: 8
+                Fader { width: side.width - 64; from: 25; to: 400; stepSize: 5; value: root.one.tempo || 100; say: "Tempo of all its effects"; onChanged: (v, drag) => P.setTempo(v, drag) }
+                Txt { width: 56; height: 28; strong: true; horizontalAlignment: Text.AlignRight; text: root.one.tempo + " %" }
+            }
+            Rectangle { width: parent.width; height: 1; color: "#2effffff" }
+            Btn { width: parent.width; sign: "copy"; size: 14; text: "Copy it"; onClicked: P.copy() }
+            Btn { width: parent.width; sign: "save"; size: 14; text: "Save it to a file"; onClicked: { saving.selectedFile = saving.currentFolder + "/" + encodeURIComponent(P.fileName); saving.open() } }
+            Btn { width: parent.width; sign: "trash-2"; size: 14; text: "Delete it"; hint: "Undo brings it back"; enabled: root.one.single === false; onClicked: P.remove() }
+            Rectangle { width: parent.width; height: 1; color: "#2effffff" }
+            Btn { width: parent.width; sign: "plus"; size: 14; text: "New, with one color"; onClicked: { root.shelf = "mine"; P.new() } }
+            Btn { width: parent.width; sign: "arrow-down"; size: 14; text: "Load from a file"; onClicked: loading.open() }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: D.message && D.messageIsTrouble ? T.warn : T.muted; text: D.message || "Its effects are changed on the page of each device, under Gear." }
+        }
+    }
+}
