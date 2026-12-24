@@ -249,7 +249,7 @@ void hl_close(struct hl *h);
 
 /* Open a hidraw node. `release` is bcdDevice, which hidraw does not tell. On failure NULL and a negative error in *error:
  * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer, -ENODATA nobody says how many
- * lights a hub has. `outputs`: the lights on each of its first `count` outputs, if the user said so. */
+ * lights a hub has, -E2BIG too many lights. `outputs`: the lights on each of its first `count` outputs, if the user said so. */
 struct hl *hl_open(const char *path, int release, int *error, const int *outputs, int count)
 {
     pthread_mutex_lock(&hl_list);
@@ -274,11 +274,11 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
 #ifdef HL_STATE
     memset(&h->own, 0, sizeof h->own);
 #endif
-    *error = h->fd < 0 ? -errno : count > HL_OUTPUTS ? -EINVAL : hl_know(h->fd, release, &h->facts);
+    *error = h->fd < 0 ? -errno : count > HL_OUTPUTS ? -E2BIG : hl_know(h->fd, release, &h->facts);
     if (!*error)
         *error = FAMILY.start(h);
     if (!*error && (h->lights < 1 || h->lights > HL_LIGHTS))
-        *error = -EPROTO;
+        *error = h->lights < 1 ? -EPROTO : -E2BIG;
     pthread_mutex_unlock(&h->lock);
     if (!*error)
         return h;

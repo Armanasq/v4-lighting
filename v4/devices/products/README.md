@@ -7,7 +7,7 @@ hundreds of brands sell devices that talk in only a few ways:
 |---|---|---|---|
 | How it talks | `families/` | one protocol, with its driver, its dangers and its sources | `razer.json` |
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
-| What must get nothing | `shared.json` | USB numbers of many products, where the commands of one can break another | |
+| What must get nothing | `shared.json` | USB numbers where a wrong command can break the device, mostly because many products share them | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
 A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and

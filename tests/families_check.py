@@ -6,7 +6,7 @@
 tests/families/<family>.py says what a device should get. It is written from the sources and not from the driver, so the
 two can disagree. If the products of a family differ, VARIANTS names some and choose() switches the file to one: "nollie@16".
 OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. OWN lights
-it has even so. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
+it has even so, and with outputs like those in TOO_MANY it must not be opened. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
 Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
@@ -22,6 +22,7 @@ Pass criteria, written before the first run:
             within 2 seconds
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
+ too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
  cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
 import importlib.util
@@ -209,6 +210,16 @@ def through_app(family, folder):
             before += [str(problem)] * (not str(problem).startswith("Enter how many") and wrong != {f.ID: [1] * 33}) + sent(entry)
         before += lights
         hid._later.clear()
+    said = []
+    for many in getattr(f, "TOO_MANY", ()):
+        try:
+            said += [f"{len(hid.find((), {'on': [f.ID], 'outputs': {f.ID: many}})[0].device.leds)} lights accepted"]
+        except hid.NotReady as problem:
+            said += [str(problem)] * ("too many lights" not in str(problem))
+        said += sent(entry)
+        hid._later.clear()
+    if hasattr(f, "TOO_MANY"):
+        check("too many", not said, f"{len(f.TOO_MANY)} numbers of lights; wrong: {said[:3]}")
     h = hub.Hub({"hid": {"on": [f.ID], "outputs": {f.ID: outputs(f)}, **getattr(f, "OPTIONS", {})}}, {"hid": hid.find})
     until = time.monotonic() + 8
     while not h.devices and time.monotonic() < until:
