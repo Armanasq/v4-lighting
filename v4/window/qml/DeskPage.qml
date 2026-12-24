@@ -30,7 +30,7 @@ Item {
     function beside(t) { return Math.abs(t.x) - t.across > K.space.width / 2 || Math.abs(t.y) - t.down > K.space.depth / 2 }
     function fit() {
         if (!fitted || !(stage.width > 100 && stage.height > 200)) return
-        const d = K.space, w = d.walls
+        const d = K.space, w = d.box
         let box = fitted === "room" ? w.slice() : [-d.width / 2, -d.depth / 2, d.width / 2, d.depth / 2]
         if (fitted === "desk") for (const t of K.things) if (!beside(t))
             box = [Math.min(box[0], t.x - t.across), Math.min(box[1], t.y - t.down), Math.max(box[2], t.x + t.across), Math.max(box[3], t.y + t.down)]
@@ -85,8 +85,10 @@ Item {
             e.accepted = true
         }
         Rectangle {   // the room; without one, nothing is said about walls
+            objectName: "walls from above"
             visible: K.space.room; x: root.px(K.space.walls[0]) - 4; y: root.py(K.space.walls[1]) - 4
             width: (K.space.walls[2] - K.space.walls[0]) * root.s + 8; height: (K.space.walls[3] - K.space.walls[1]) * root.s + 8
+            transform: Rotation { origin.x: 4 - K.space.walls[0] * root.s; origin.y: 4 - K.space.walls[1] * root.s; angle: K.space.turn }   // around the middle of the desk
             color: "#0f1114"; border.width: 4; border.color: "#4a4f5a"
         }
         RectangularShadow { anchors.fill: table; radius: 8; blur: 50; offset.y: 14; color: "#c0000000" }

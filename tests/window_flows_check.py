@@ -59,6 +59,15 @@ strip     (the same with a strip: Escape while the mouse holds it, the mouse goe
   row       a row of its way, dragged up in the list: the same
   corner    a corner of its own, with the strip off the edge: the same
   page      its end, on the page of the strip: the same, and the page stays open; the next Escape closes it
+walls     (the desk, 1600 x 800, stands in a room of 4000 x 3500, with its middle at 0, -1300 there: its walls are 1200, 50, 1200 and 2650 mm away)
+  numbers   the Desk page says 120, 5, 120 and 265 cm, and that the walls are those of the room. None of them can be typed there, as Room has them
+  way       one click there opens Room
+  on        with a strip along the walls "Lights in the room" can't be switched off, and the page says that it is the strip
+  off       with the strip around the desk it can, and then stays off
+  aslant    with the desk at 300, -200 and turned by 30 degrees the corner of the room at 2000, 1750 is drawn at 2447.2, 838.8 from the
+            middle of the desk, and every light of the strip along the walls, 10 mm wide, lies 5 mm from one of the drawn walls
+  inside    with a desk like that a box of 100 x 100, square to the room and put with its middle 21.5 mm from the wall on the right, comes to lie
+            at that wall: at 2375.4, 814.2 from the middle of the desk. A lamp in the corner of the room is still there when the file is read again
 setup     (setup beside the window, replaced by one that installs nothing)
   failed    its message looks like a failure, whatever the message before was
   worked    its message does not
@@ -76,7 +85,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "setup"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "setup"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -543,6 +552,82 @@ def strip():
     stays = bool(w.bridge.device)
     w.key("Escape")
     check("page", good and stays and not w.bridge.device, f"{said}, the page stays open {stays}, then {bool(w.bridge.device)}")
+    w.quiet()
+
+
+def walls():
+    w, *_ = wc.strip_window()
+    from v4.core import desk, looks, scene
+    table = part(w, "K")
+    names = ["left wall", "wall behind it", "right wall", "wall behind you"]
+
+    def stand(x, y, angle):
+        w.bridge._edit("test", lambda data: data.update(rooms={"current": "R", "rooms": {"R": {"width": 4000, "depth": 3500, "things": [
+            {"id": "d", "kind": "desk", "desk": "My desk", "x": x, "y": y, "angle": angle}]}}}))
+        w.spin(.4)
+    stand(0, -1300, 0)
+    w.click("Desk", seconds=.6)
+    w.click("Lights in the room", seconds=.4)
+    said = {name: next((text for text, *_ in w.controls() if text.startswith(f"From the desk to the {name}")), "") for name in names}
+    typed = [name for name in names if any(role == w.gui.QAccessible.EditableText and text.startswith(f"From the desk to the {name}") for text, role, *_ in w.controls())]
+    heard = [text for text, *_ in w.controls() if "walls are those" in text]
+    w.shot("walls")
+    check("numbers", [text.split(", ")[-1] for text in said.values()] == ["120 cm", "5 cm", "120 cm", "265 cm"] and not typed and heard, f"{list(said.values())}, to type {typed}, {heard}")
+    go = [text for text, *_ in w.controls() if text == "Change the walls in Room"]
+    if go:
+        w.click(go[0], seconds=1)
+    check("way", w.view.rootObject().property("place") == "room", f"the page {w.view.rootObject().property('place')}")
+
+    def lie(name):
+        w.click("Desk", seconds=.6)
+        w.click("In the list: SP548E", seconds=.4)
+        w.reach(name)
+        w.key("Space")
+        w.key("Escape")
+        w.spin(.3)
+
+    def shows():
+        return table.property("space")["room"]
+    lie("Along the walls")
+    w.click("Lights in the room", seconds=.4)
+    heard = [text for text, *_ in w.controls() if "SP548E lies along the walls" in text]
+    w.shot("walls-on")
+    check("on", shows() and heard, f"on {shows()}, {heard}, {w.bridge.message!r}")
+    lie("Around the desk")
+    w.click("Lights in the room", seconds=.4)
+    check("off", not shows(), f"on {shows()}, {w.bridge.message!r}")
+
+    w.click("Lights in the room", seconds=.4)
+    lie("Along the walls")
+    stand(300, -200, 30)
+    w.click("With the walls", seconds=.4)
+    w.shot("walls-aslant")
+    items = [w.view.contentItem()]
+    for item in items:
+        items.extend(item.childItems())
+    drawn, board = (next(item for item in items if item.objectName() == name) for name in ("walls from above", "desk from above"))
+    scale, middle, thick = board.width() / 1600, board.mapToScene(w.core.QPointF(board.width() / 2, board.height() / 2)), 4
+
+    def spot(x, y):
+        at = drawn.mapToScene(w.core.QPointF(x, y))
+        return (at.x() - middle.x()) / scale, (at.y() - middle.y()) / scale
+    right, front = drawn.width() - thick, drawn.height() - thick
+    corners = [spot(thick, thick), spot(right, thick), spot(right, front), spot(thick, front)]
+    off = math.dist(corners[2], (2447.24, 838.75))
+    strip_ = next(id for id in w.bridge.devices if "banlanx" in id)
+    made, place = desk.places(w.bridge.store.data["desk"], w.bridge.live_devices)[strip_]  # what the engine gets
+    lies = [min(abs((d[0] - c[0]) * (y - c[1]) - (d[1] - c[1]) * (x - c[0])) / math.dist(c, d) for c, d in zip(corners, corners[1:] + corners[:1]))
+            for _, light in scene.on_desk(made, place) for x, y in light]
+    check("aslant", off < 1.5 / scale and len(lies) > 50 and all(abs(far - 5) < 1.5 / scale for far in lies),
+          f"the corner {off:.1f} mm off, a pixel is {1 / scale:.1f} mm, {len(lies)} lights {min(lies):.1f} to {max(lies):.1f} mm from the drawn walls")
+
+    box = scene.Device("t:box", "Box", "other", 100, 100, 1, 1, (scene.Led(0, 0, ((50., 50.),)),))
+    put = desk.settle(w.bridge.store.data["desk"]["arrangements"]["My desk"], box, 2400, 800, -30)
+    again = json.loads(json.dumps(w.bridge.store.data))
+    again["desk"]["arrangements"]["My desk"]["devices"].append({"id": "t:box", "x": 2350, "y": 800, "angle": 330, "on": True})
+    kept = looks.clean(again)[0]["desk"]["arrangements"]["My desk"]["devices"][-1]
+    check("inside", math.dist((put["x"], put["y"]), (2375.35, 814.24)) < .1 and (kept["x"], kept["y"]) == (2350, 800),
+          f"at {put['x']:.1f}, {put['y']:.1f}; after reading at {kept['x']:.1f}, {kept['y']:.1f}")
     w.quiet()
 
 

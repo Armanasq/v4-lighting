@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, furniture, ipc, looks
+from ..core import desk, furniture, ipc, looks, room
 from ..engine import native
 from . import keycaps
 from .bridge import WHITE, hexed
@@ -122,10 +122,25 @@ class Desk(QObject):
         """The desk and the walls, in mm to draw and as text to change."""
         left, back, right, front = desk.walls_of(self.now)
         width, depth = self.now["width"], self.now["depth"]
-        free = -left - width / 2, -back - depth / 2, right - width / 2, front - depth / 2
-        return {"width": width, "depth": depth, "walls": [left, back, right, front], "room": "room" in self.now,
+        turn = self.now.get("turn", 0)
+        c, s = abs(math.cos(math.radians(turn))), abs(math.sin(math.radians(turn)))
+        x, y = (width * c + depth * s) / 2, (width * s + depth * c) / 2  # how far its corners reach toward the walls
+        free = [max(way, 0) for way in (-left - x, -back - y, right - x, front - y)]
+        corners = list(zip(*(self._turned(a, b, turn) for a in (left, right) for b in (back, front))))
+        return {"width": width, "depth": depth, "walls": [left, back, right, front], "turn": turn, "box": [*map(min, corners), *map(max, corners)], "room": "room" in self.now,
+                "from": self._from(), "along": self._along(),
                 "texts": {"width": self._text(width), "depth": self._text(depth), **dict(zip(WALLS, map(self._text, free)))},
                 "size": f"{self._text(right - left)} x {self._text(front - back)} {self.unit}"}
+
+    def _from(self):
+        """The name of the room, of the page Room, in which this desk stands. Then its walls are the walls here, see room.walled()."""
+        rooms = self.data["rooms"]
+        now = room.now(self.data)
+        return rooms["current"] if now and any(t["kind"] == "desk" and t["desk"] == self.data["desk"]["current"] for t in now["things"]) else ""
+
+    def _along(self):
+        """The strips along the walls, which keep those here while they are the walls of a room."""
+        return " and ".join(self.bridge.name(e["id"]) for e in self.now["devices"] if e.get("run", {}).get("edge") == "room") if self._from() else ""
 
     @Property("QVariantMap", notify=changed)
     def one(self):
@@ -439,6 +454,8 @@ class Desk(QObject):
             self._strip("Length", lambda now, device, e: desk.set_length(now, device, e, value))
         elif key in ("width", "depth"):
             self._change(NAMES[key], lambda now, _: now.update({key: desk.bounded(value, desk.WIDTHS if key == "width" else desk.DEPTHS)}))
+        elif self._from():
+            self.bridge.say("The walls are those of the room. Change them on the page Room.")
         else:
             def change(now, _):
                 at, half = WALLS.index(key), now["width" if key in ("left", "right") else "depth"] / 2
@@ -649,7 +666,7 @@ class Desk(QObject):
         lines, half = [], device.height / 2
         if self.snap:
             walls = [[-self.now["width"] / 2, self.now["width"] / 2], [-self.now["depth"] / 2, self.now["depth"] / 2]]
-            if "room" in self.now:
+            if "room" in self.now and not self.now.get("turn"):
                 walls = [low_high + [self.now["room"][axis] + 2 * half, self.now["room"][axis + 2] - 2 * half] for axis, low_high in enumerate(walls)]
             spot = [x, y]
             for axis in (0, 1):  # beside an edge, on either side of it
