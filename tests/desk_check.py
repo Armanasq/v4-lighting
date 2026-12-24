@@ -106,7 +106,7 @@ def table_1400():
 
 def on_the_desk(data):
     """Whether data has only the documented fields, with finite numbers on the desk. Written apart from clean()."""
-    if set(data) != {"unit", "snap", "current", "arrangements"} or data["unit"] not in ("mm", "in"):
+    if set(data) != {"unit", "snap", "current", "arrangements"} or data["unit"] not in ("cm", "mm", "in"):
         return False
     if type(data["snap"]) is not bool or data["current"] not in data["arrangements"]:
         return False
@@ -493,7 +493,7 @@ def window(dpi):
     first_shot = ui.shot(f"around-{dpi}")
     entry(LONG).update(x=0, y=0, angle=0, bends=[])
     page.refresh()
-    for key, text in (("length", "1000"), ("bends", "300, -700")):
+    for key, text in (("length", "100"), ("bends", "30, -70")):  # in cm, the unit it starts with
         page.fields[key][0].focus_set()
         ui.spin()
         ui.do("type", text), ui.do("key", "Return")
@@ -537,7 +537,7 @@ def window(dpi):
     ui.do("key", "ctrl+z")
     one_step = where()
     tab_to(page.fields["x"][0])
-    ui.do("type", "123.5"), ui.do("key", "Return")
+    ui.do("type", "12.35"), ui.do("key", "Return")
     typed = where()[0]
     ui.do("type", "nonsense"), ui.do("key", "Return")
     nonsense = where()[0]

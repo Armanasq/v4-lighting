@@ -36,12 +36,14 @@ keys
   drag      three sliders (all lights, one device, one effect) follow over 20 places, and each is one undo step
   speed     the seconds of the wave at its lowest and highest: the color at H turns about as often as the slider says
   keyboard  without a mouse: Tab reaches the effects, Return puts one on, Escape goes back to all gear
-room      (the desk is 1600 mm wide, the mousepad 920 x 294 mm, the keyboard 466 mm wide; numbers by hand from that)
+desk      (the desk is 1600 mm wide, the mousepad 920 x 294 mm, the keyboard 466 mm wide; numbers by hand from that)
   scale     the picture of the mousepad is 920 / 466 times as wide as the one of the keyboard, and the desk with what is on
             it fills the page in one direction. Both are new and say so until they are placed
   drag      100 pixels to the right are 100 / scale mm in looks.json, a drag is one step to undo, and that brings it back
   snap      the mousepad dragged near the right edge of the desk ends exactly at it, at x = 800 - 460 = 340
   keys      after a click: Right moves it by 1 mm, Shift and Down by 10 mm; no other device moves
+  size      in cm, as a new user has it: 90 and 30 typed as the size of the mousepad are 900 and 300 mm in looks.json and 900 / 920
+            of the picture before; "Standard size" brings 920 back and leaves nothing of it in the file
   numbers   90 typed as its angle turns it, also in the picture; 99999 to the right ends at the wall, half its width before
             it; words are refused and change nothing
   wave      a click on the bare desk with a ripple of one wide crest at 500 mm/s: how much later a key is brightest than a nearer one is the
@@ -82,7 +84,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "keys", "room", "strip", "program", "sizes")
+SECTIONS = ("looks", "keys", "desk", "strip", "program", "sizes")
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
@@ -417,14 +419,14 @@ def keys():
     w.quiet()
 
 
-def room():
+def desk():
     import numpy as np
     lights = Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
     w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
-    w.click("Room", seconds=.6)
+    w.click("Desk", seconds=.6)
     w.shot("room")
     pad, keyboard, on, off = "Goliathus Extended Chroma", "BlackWidow V4", "1532:0c02", "1532:0287"
 
@@ -463,6 +465,18 @@ def room():
 
     write("Turned in degrees", "90")
     turned, tall = saved(on)["angle"], body(pad)
+    write("Width of the device in cm", "90")
+    write("Depth of the device in cm", "30")
+    size, seen = saved(on).get("size"), body(pad).height() / tall.height()
+    w.reach("Standard size")
+    w.key("Space")
+    w.spin(.3)
+    w.shot("desk-size")
+    check("size", size == [900, 300] and abs(seen - 900 / 920) < .004 and "size" not in saved(on), f"{size}, {seen:.3f} of the picture before, then {saved(on).get('size')}")
+    w.click("Choose nothing")
+    w.reach("mm")
+    w.key("Space")
+    w.click("In the list: " + pad)
     write("Turned in degrees", "0")
     write("To the right in mm", "99999")
     far = saved(on)["x"]
@@ -610,7 +624,9 @@ def strip():
     w.click("Follow the profile")
     followed = w.spin(5, lambda: told(0x52)[0][:3] == ICE)
     check("back", followed and told(0x53)[0] == (1, 1) and not any("Runs its own effect" in text for text, *_ in w.controls()), f"told {told(0x52)[0]}")
-    w.click("Room", seconds=.6)
+    w.click("Desk", seconds=.6)
+    w.reach("mm")
+    w.key("Space")
     w.click("In the list: SP548E")
     w.click("Own effect")
     w.click("Own effect: Rainbow flow")
@@ -725,7 +741,7 @@ def sizes():
                 w.click(tab)
                 look(f"{name.split()[0]} {tab} {size[0]}")
             w.click("All gear")
-        w.click("Room")
+        w.click("Desk")
         look(f"room {size[0]}")
         w.click("In the list: BlackWidow V4")
         look(f"room one {size[0]}")

@@ -21,8 +21,9 @@ UPRIGHT = {"z": (-2000, 3000), "tall": (0, 1000), "spread": (1, 360)}
 AIMS = "up", "down", "front", "back", "all"         # and where it shines, "aim"
 # A new desk: the usual size for office work under EN 527-1, mm. Read in other publications, not in the standard itself.
 USUAL = 1600, 800
+UNITS = {"cm": 10, "mm": 1, "in": 25.4}  # that sizes are shown and typed in, in mm; everything saved is in mm
 MOST = {"arrangements": 50, "devices": 100, "bends": 20}
-DEFAULT = {"unit": "mm", "snap": True, "current": "My desk",
+DEFAULT = {"unit": "cm", "snap": True, "current": "My desk",
            "arrangements": {"My desk": {"width": USUAL[0], "depth": USUAL[1], "devices": []}}}  # devices from bottom to top
 
 
@@ -130,9 +131,9 @@ def clean(raw):
         else:
             found[name] = _arrangement(value, "desk." + name, problems)
     found = found or copy.deepcopy(DEFAULT["arrangements"])
-    data = {"unit": raw.get("unit", "mm"), "snap": raw.get("snap", True),
+    data = {"unit": raw.get("unit", "cm"), "snap": raw.get("snap", True),
             "current": raw.get("current", next(iter(found))), "arrangements": found}
-    for key, good, usual in (("unit", data["unit"] in ("mm", "in"), "mm"), ("snap", type(data["snap"]) is bool, True),
+    for key, good, usual in (("unit", isinstance(data["unit"], str) and data["unit"] in UNITS, "cm"), ("snap", type(data["snap"]) is bool, True),
                              ("current", tidy_name(data["current"]) in found, next(iter(found)))):
         if not good:
             problems.append("desk." + key)

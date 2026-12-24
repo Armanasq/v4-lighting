@@ -9,8 +9,8 @@ from PySide6.QtQuick import QQuickView
 
 from ..core import ipc, settings
 from .bridge import Bridge
+from .desk import Desk
 from .pictures import Pictures
-from .room import Room
 
 HERE = Path(__file__).parent
 FAMILY = "Barlow Semi Condensed"
@@ -36,12 +36,12 @@ def window(store=None):
     """The window and its bridge. Call `bridge.tick()` about 30 times a second."""
     pictures = Pictures(HERE / "icons")
     bridge = Bridge(pictures, FAMILY, store)
-    view, room = QQuickView(), Room(bridge)
-    room.setParent(bridge)
+    view, desk = QQuickView(), Desk(bridge)
+    desk.setParent(bridge)
     view.engine().addImageProvider("v4", pictures)
     context = view.rootContext()
     context.setContextProperty("D", bridge)
-    context.setContextProperty("R", room)
+    context.setContextProperty("K", desk)
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")
