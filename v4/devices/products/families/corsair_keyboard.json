@@ -1,0 +1,24 @@
+{
+ "name": "Corsair keyboards of the older protocol",
+ "driver": "backends.hid",
+ "native": "corsair_keyboard",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 25,
+ "danger": "Newer models under the same maker's number need messages that also change what keys do. They are not here.",
+ "license": "new code. OpenRGB is GPL-2.0-or-later (Adam Honse), OpenLinkHub GPL-3.0 or later (Nikola Jurkovic); facts only from ckb-next (GPL-2.0)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairPeripheralController/CorsairPeripheralController.cpp",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/k70luxrgb/k70luxrgb.go",
+  "https://github.com/ckb-next/ckb-next/blob/e22eaf2fba7f93764b4c6d4413bb83eeca75d10a/src/daemon/led_keyboard.c"
+ ],
+ "note": "The lights hold until it is unplugged, the app gives them back or another program sets them. The keyboard's own effect may return only after it was unplugged: other programs give it back only after they also changed the keys. Typing does not change. With older firmware the lights share an interface with the keys; then this driver refuses it. K68 RED, K70 LUX and Strafe RED only have red lights."
+}

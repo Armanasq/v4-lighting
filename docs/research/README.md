@@ -24,5 +24,8 @@ project; what is inferred is marked so in the files. Each entry has its sources,
   OpenRGB issues 2679 and 5951.
 - Tuya and TP-Link lights need an account or a key from a cloud, so they stay with Home Assistant.
 
+Left out of the ASUS Aura boards on purpose: 1867 and 18a5, as no report shows how they describe themselves; 1889, the ROG Aura Terminal, a
+box of its own that nobody has looked at yet; 1aa6 and 1bed, which OpenRGB lights only after a message that may be stored; 1b29, which is a pump.
+
 A family is built only after its messages were read again in the source, and its simulated device is described by someone who
 has not seen the driver. What failed on the way stands in the commit messages and in `docs/HARDWARE.md`.

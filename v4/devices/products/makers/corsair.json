@@ -1,0 +1,137 @@
+{
+ "maker": "Corsair",
+ "products": [
+  {
+   "id": "1b1c:1b20",
+   "name": "Corsair Strafe RGB",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair Strafe"
+   ]
+  },
+  {
+   "id": "1b1c:1b33",
+   "name": "Corsair K70 LUX RGB",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair K70 LUX RGB"
+   ]
+  },
+  {
+   "id": "1b1c:1b36",
+   "name": "Corsair K70 LUX",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair K70 LUX"
+   ]
+  },
+  {
+   "id": "1b1c:1b37",
+   "name": "Corsair K65 LUX RGB",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair K65 LUX RGB"
+   ]
+  },
+  {
+   "id": "1b1c:1b39",
+   "name": "Corsair K65 RGB RAPIDFIRE",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair K65 RGB RAPIDFIRE"
+   ]
+  },
+  {
+   "id": "1b1c:1b3f",
+   "name": "Corsair K68 RED",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair K68 RED"
+   ]
+  },
+  {
+   "id": "1b1c:1b44",
+   "name": "Corsair Strafe RED",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair Strafe Red"
+   ]
+  },
+  {
+   "id": "1b1c:1ba5",
+   "name": "Corsair K68 RED SHADOW",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair K68 RED SHADOW"
+   ]
+  },
+  {
+   "id": "1b1c:0a34",
+   "name": "Corsair ST100 RGB",
+   "kind": "headset stand",
+   "family": "corsair_st100",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "Corsair ST100 RGB"
+   ]
+  },
+  {
+   "id": "1b1c:1b3b",
+   "name": "Corsair MM800 RGB Polaris",
+   "kind": "mousepad",
+   "family": "corsair_mm800",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "Corsair MM800 RGB Polaris"
+   ]
+  },
+  {
+   "id": "1b1c:1b9b",
+   "name": "Corsair MM700 RGB",
+   "kind": "mousepad",
+   "family": "corsair_mm700",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair MM700"
+   ]
+  },
+  {
+   "id": "1b1c:1bc9",
+   "name": "Corsair MM700 RGB 3XL",
+   "kind": "mousepad",
+   "family": "corsair_mm700",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Corsair MM700 3XL"
+   ]
+  }
+ ]
+}

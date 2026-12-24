@@ -5,8 +5,9 @@
 
 tests/families/<family>.py says what a device should get. It is written from the sources and not from the driver, so the
 two can disagree. If the products of a family differ, VARIANTS names some and choose() switches the file to one: "nollie@16".
-OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. MARK is how
-many bytes of a frame's first report have no color, and after() how many ms must follow a report. Pass criteria, written before the first run:
+OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. OWN lights
+it has even so. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
+Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
@@ -19,10 +20,10 @@ many bytes of a frame's first report have no color, and after() how many ms must
  never      every report of NEVER is refused. Of 40000 changed reports each one that may go out is valid() for the sources
  gone       unplugged after each of the first reports: an error within a second, and no crash. A silent device: an error
             within 2 seconds
+ more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
-            outputs are known if the user has to say them; then the colors arrive
- chains     of families with headers that can't be asked for their length: one light for a header, or as many as the user said and
-            the rest dark. A setting that makes no sense counts as none, and no length gets over the family's
+            outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
+ cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
 import importlib.util
 import os
@@ -31,6 +32,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -155,6 +157,7 @@ def inside(family, folder):
     gaps = [(b[2] - a[2]) / 1e6 for a, b in zip(fast, fast[1:])]
     mark = getattr(f, "MARK", 4)
     begins = [when for way, report, when in fast if (way, report[:mark]) == (fast[0][0], fast[0][1][:mark])]
+    begins = begins[::getattr(f, "SAME", 1)]  # so many reports of one frame begin like its first
     per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
     early = [a[1][:3].hex(" ") for a, b in zip(fast, fast[1:]) if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
     check("pace", min(gaps) >= f.GAP and not early and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms{f'; too early after {early[:3]}' if early else ''}")
@@ -163,6 +166,22 @@ def inside(family, folder):
     driver.hl_close(handle)
     after = driver.hl_frame(handle, rgb, len(rgb)), driver.hl_release(handle), driver.hl_lights(handle)
     check("closing", last == f.CLOSING and all(a < 0 for a in after) and not sent(entry), f"{len(last)} reports, afterwards {after}")
+
+    wrong = []
+    for i, other in enumerate(getattr(f, "MORE", ())):
+        entry = device(folder, other, name=f"hidraw{200 + i}")
+        handle, error = opened(entry, other.RELEASE)
+        count, first = driver.hl_lights(handle), plain(sent(entry))
+        shown = colors(max(count, 0))
+        driver.hl_frame(handle, shown, len(shown))
+        whole = plain(sent(entry))
+        driver.hl_release(handle)
+        last = plain(sent(entry))
+        driver.hl_close(handle)
+        wrong += [(other.ID, error, count, what) for what, ok in (("opening", first == other.OPENING), ("lights", count == other.LIGHTS),
+                                                                  ("frame", whole == other.frame(shown)), ("closing", last == other.CLOSING)) if not ok]
+    if hasattr(f, "MORE"):
+        check("more", not wrong, f"{len(f.MORE)} other products or answers; {wrong or 'all as described'}")
 
     slow, crashes = 0, []
     steps = len(f.OPENING) + len(f.frame(rgb))
@@ -200,9 +219,11 @@ def through_app(family, folder):
     time.sleep(.5)
     before, status = sent(entry), h.status()
     h.close()
-    for wrong in ({}, {f.ID: 30}, {f.ID: ["30"]}, {f.ID: [70000]}, {f.ID: [1] * 33}) if outputs(f) else ():
+    for wrong in ({}, {f.ID: 30}, {f.ID: ["30"]}, {f.ID: [70000]}, {f.ID: [-3]}, {f.ID: [5, True]}, {f.ID: [1] * 33}) if outputs(f) else ():
         try:
             lights = hid.find((), {"untried": [f.ID], "outputs": wrong})
+            if len(lights[0].device.leds) == getattr(f, "OWN", 0) and plain(sent(entry)) == f.OPENING:
+                lights = lights[0].close() or []
         except hid.NotReady as problem:
             before += [str(problem)] * (not str(problem).startswith("Enter how many") and wrong != {f.ID: [1] * 33}) + sent(entry)
         before += lights
@@ -225,28 +246,21 @@ def through_app(family, folder):
           and proof == (["tested on a real device"] if tested else ["written from the standard, not tried"]), f"{lights and lights[0].name}; before consent {len(before)} reports: {status[1][:70]!r}")
 
 
-def chains(family, folder):
-    """The driver lights each header as if the longest chain hung on it. What the user sees is as long as the user said."""
+def cases(family, folder):
     from v4.devices.backends import hid
-    from v4.devices.products import families, products
-    f, chain = told(family), families()[family]["chain"]
-    product, (headers, first) = next(p for p in products()[f.ID] if p["family"] == family), divmod(f.LIGHTS, chain)
-    entry, wrong = device(Path(folder), f, name="hidraw71"), []
-    for said, lengths in (None, [None] * headers), ([], [None] * headers), ("12", [None] * headers), ([5], [5] + [None] * (headers - 1)), (
-            [0, chain + 9, -3, True, 7], [0, chain, 0, None][:headers]):
-        light = hid.HidLight(f.ID, product, entry / "node", f.RELEASE, chains=said)
-        count = first + sum(1 if n is None else n for n in lengths)
-        rgb = colors(count)
-        whole, at = rgb[:first * 3], first
-        for n in lengths:
-            whole += rgb[at * 3:][:3] * chain if n is None else rgb[at * 3:][:n * 3] + bytes((chain - n) * 3)
-            at += 1 if n is None else n
+    from v4.devices.products import products
+    f = told(family)
+    product, wrong = next(p for p in products()[f.ID] if p["family"] == family), []
+    for i, case in enumerate(f.CASES):
+        entry = device(Path(folder), f, name=f"hidraw{40 + i}")
+        (entry / "answers").write_text("\n".join(case["answers"]) + "\n")
+        light, rgb = hid.HidLight(f.ID, product, entry / "node", f.RELEASE, case["outputs"]), colors(case["lights"])
+        opening = plain(sent(entry))
         light.draw(rgb)
-        got = plain(sent(entry))[len(f.OPENING):]
-        wrong += [said] * (len(light.device.leds) != count or got != f.frame(whole))
+        drawn = plain(sent(entry))
         light.release()
-        sent(entry)
-    check("chains", not wrong, f"{headers} headers, told in 5 ways; wrong: {wrong}")
+        wrong += [case["name"]] * ((len(light.device.leds), opening, drawn, plain(sent(entry))) != (case["lights"], case["opening"], case["frame"](rgb), case["closing"]))
+    check("cases", not wrong, f"{len(f.CASES)} cases; wrong: {wrong}")
 
 
 def allow_list(family, f, folder):
@@ -258,8 +272,7 @@ def allow_list(family, f, folder):
     names = subprocess.run(["nm", "-D", "--defined-only", library], capture_output=True, text=True).stdout.split()[2::3]
     check("build", not app.returncode and set(names) == {f"hl_{n}" for n in ("open", "lights", "place", "version", "frame", "release", "close")}, app.stderr[-300:])
     built = subprocess.run(["cc", "-std=gnu11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f'-DDRIVER="{native}"', f"-DLIGHTS={f.LIGHTS}",
-                            f"-DVENDOR=0x{f.ID[:4]}", f"-DPRODUCT=0x{f.ID[5:]}", f"-DOUTPUTS={','.join(map(str, getattr(f, 'OUTPUTS', [0])))}",
-                            "-o", program, HERE / "native/hid_light_check.c", "-pthread"], capture_output=True, text=True)
+                            "-o", program, HERE / "native/hid_light_check.c", HERE / "support/fake_hid.c", "-pthread", "-ldl"], capture_output=True, text=True)
     dice, good = random.Random(7), f.OPENING + f.frame(colors(f.LIGHTS)) + f.CLOSING
     changed = []
     for _ in range(40000):
@@ -276,7 +289,7 @@ def allow_list(family, f, folder):
         changed.append((dice.choice("ofa") if dice.random() < .1 else way, bytes(report)))
     asked = good + f.NEVER + changed
     descriptors = [f.DESCRIPTOR, KEYS, f.DESCRIPTOR + KEYS, f.DESCRIPTOR + b"\x06", bytes.fromhex("0b060001 00a101c0".replace(" ", ""))]
-    run = subprocess.run([program], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True)
+    run = subprocess.run([program, device(folder, f) / "node", f.RELEASE or "0", *map(str, outputs(f))], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True)
     said = [line == "1" for line in run.stdout.split()]
     if built.returncode or run.returncode or len(said) != len(asked) + len(descriptors):
         return check("never", False, (built.stderr + run.stderr)[-600:])
@@ -287,30 +300,37 @@ def allow_list(family, f, folder):
           f"{len(f.NEVER)} by name refused: {refused}; {len(out)} of {len(changed)} changed ones may go out, of these wrong: {[(w, r[:12].hex(' ')) for w, r in wrong[:3]]}")
 
 
-def main(names):
-    if names[:1] in (["--inside"], ["--app"], ["--chains"]):
-        {"--inside": inside, "--app": through_app, "--chains": chains}[names[0]](*names[1:])
-        return not all(results)
+def one(family):
+    print(family)
+    f = told(family)
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
-        every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
-                 for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
-        for family in every:
-            print(family)
-            f = told(family)
-            (folder / family).mkdir()
-            allow_list(family, f, folder / family)
-            for part in ("--inside", "--app", *["--chains"] * hasattr(f, "OPTIONS")):
-                place = folder / family / part[2:]
-                (place / "run").mkdir(parents=True)
-                (place / "hid").mkdir()
-                run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
-                    **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache")})
-                print(run.stdout, end="")
-                results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
-                if run.returncode and "FAIL" not in run.stdout:
-                    check(part[2:], False, run.stderr[-900:])
+        allow_list(family, f, folder)
+        for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES")):
+            place = folder / part[2:]
+            (place / "run").mkdir(parents=True)
+            (place / "hid").mkdir()
+            run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
+                **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache")})
+            print(run.stdout, end="")
+            if run.returncode and "FAIL" not in run.stdout:
+                check(part[2:], False, run.stderr[-900:])
+
+
+def main(names):
+    parts = {"--one": one, "--inside": inside, "--app": through_app, "--cases": cases}
+    if names[:1] and names[0] in parts:
+        parts[names[0]](*names[1:])
+        return not all(results)
+    every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
+             for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
+    with ThreadPoolExecutor(4) as pool:
+        for family, run in zip(every, pool.map(lambda family: subprocess.run([sys.executable, "-B", __file__, "--one", family], capture_output=True, text=True), every)):
+            print(run.stdout, end="", flush=True)
+            results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
+            if run.returncode and "FAIL" not in run.stdout or "PASS" not in run.stdout:
+                check(family, False, run.stderr[-900:])
     print(f"Families check: {'PASS' if results and all(results) else 'FAIL'}, {sum(results)} of {len(results)}")
     return not (results and all(results))
 

@@ -212,6 +212,7 @@ mistakes = [
     wrong(family={"needs": ["release"]}), wrong(product={"id": "FFF0:0001"}), wrong(product={"kind": "lamp"}), wrong(product={"proof": "sure"}),
     wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}])]
 check("lists: 15 mistakes, each found once", mistakes == [1] * 15, mistakes)
+check("lists: the name for all of a maker is missing", wrong(product={"id": "046d:0a5c", "openrgb": ["x"]}) == 1 and wrong(product={"id": "046d:0a5c", "openrgb": ["Logitech HID++ 2.0"]}) == 0)
 check("lists: OpenRGB's names are missing", wrong(product={"id": "1e71:2001"}) == 1 and wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 0
       and wrong(product={"id": "1e71:2001", "proof": "tested"}) == 0)
 check("lists: right ones pass", wrong() == wrong(family={"needs": ["release"]}, product=release, more=[{**PRODUCT, "when": {"release": "0200"}}]) == 0)
@@ -287,7 +288,7 @@ if RGB and shutil.which("cc"):
     wrong = {id for id in devices if id not in both and not set(devices[id]) <= set(mine.get(id, {}))}
     check("names: OpenRGB's, word for word", not wrong, wrong)
     wrong = {own["id"]: own.get("openrgb") for found in products.products().values() for own in found
-             if own["proof"] == "written" and set(own.get("openrgb", ())) != set(devices.get(own["id"], ()))}
+             if own["proof"] == "written" and set(own.get("openrgb", ())) != {*devices.get(own["id"], ()), *devices.get(own["id"][:5] + "*", ())}}
     check("names: the products have those of all their detectors", not wrong, wrong)
     wrong = [entry for entry in products._shared() if set(entry.get("openrgb", ())) != {name for id in entry["ids"] for name in devices.get(id, ())}]
     check("names: so do the numbers that must get nothing, and no other device has such a name", not wrong and

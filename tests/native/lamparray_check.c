@@ -28,6 +28,10 @@
  *   L11 refused: descriptors of a keyboard, a mouse, a maker's own channel, a LampArray together with a keyboard
  *       in either order, one with an input report, and every descriptor that was cut short
  *   L12 four threads on one device: one call at a time
+ *   L13 with something else on the interface, understand() finds the same reports as without it, if that is a maker's own
+ *       channel, on either side. Refused: keys, a mouse, a second LampArray, and a feature report of others with a number
+ *       of the LampArray. 300000 damaged ones of these: no finding from the sanitizers. (Added later, when such interfaces
+ *       were allowed. L2 and L11 are about parse(), which gets only the LampArray.)
  *  Known answers: the sizes of the reports in Microsoft's list (ArduinoHidForWindows, LampArrayReportDescriptor.h):
  *  22, 2, 28, 50 and 1 bytes after the report number. A first frame for 156 lamps is 1 + 20 reports, the same frame
  *  again 0, one changed lamp 1. After a second the driver takes over again, 1 report, and the frame after that is
@@ -662,6 +666,38 @@ static void *worker(void *data)
     return NULL;
 }
 
+static void shared(void)
+{
+    static struct layout l, alone;
+    static const uint8_t SAME[] = "\x06\xc0\xff\x09\x01\xa1\x01\x85\x04\x09\xf0\x75\x08\x95\x40\xb1\x02\xc0";
+    static const uint8_t THEIRS[] = "\x06\xc0\xff\x09\x01\xa1\x01\x85\x40\x09\xf0\x75\x08\x95\x40\xb1\x02\x09\xf1\x81\x02\xc0";
+    const struct { const uint8_t *data; size_t size; int fine; const char *name; } more[] = {{THEIRS, sizeof THEIRS - 1, 1, "a maker's channel"},
+        {KEYS, sizeof KEYS - 1, 0, "keys"}, {MOUSE, sizeof MOUSE - 1, 0, "a mouse"}, {EMPTY, sizeof EMPTY - 1, 0, "a second LampArray"},
+        {SAME, sizeof SAME - 1, 0, "the same report number"}};
+    uint8_t both[1024];
+    part = "shared";
+    CHECK(!parse(&alone, RAZER, sizeof RAZER - 1), "the real descriptor is refused");
+    for (int i = 0; i < 5; i++)
+        for (int first = 0; first < 2; first++) {
+            const size_t n = sizeof RAZER - 1 + more[i].size;
+            if (first) joined(both, more[i].data, more[i].size, RAZER, sizeof RAZER - 1);
+            else joined(both, RAZER, sizeof RAZER - 1, more[i].data, more[i].size);
+            const int error = understand(&l, both, n);
+            CHECK((error == 0) == more[i].fine, "L13 %s %s the LampArray gave %d", more[i].name, first ? "before" : "after", error);
+            CHECK(error || !memcmp(&l, &alone, sizeof l), "L13 other reports with %s", more[i].name);
+        }
+    for (int i = 0; i < 300000; i++) {
+        const size_t n = sizeof RAZER - 1 + sizeof THEIRS - 1;
+        uint8_t *bad = malloc(n);
+        joined(bad, RAZER, sizeof RAZER - 1, THEIRS, sizeof THEIRS - 1);
+        for (uint32_t k = 1 + rnd(4); k; k--)
+            bad[rnd((uint32_t)n)] = (uint8_t)rnd(256);
+        understand(&l, bad, n);
+        free(bad);
+    }
+    puts("PASS  shared: a maker's channel changes nothing, keys and mice are refused, 300000 damaged ones");
+}
+
 int main(int count, char **words)
 {
     long many = count > 1 ? atol(words[1]) : 100000;
@@ -670,6 +706,7 @@ int main(int count, char **words)
     known_answers();
     puts("PASS  known answers: sizes, 21 reports for 156 lamps, 0 for the same frame, 1 for one lamp, all after a second");
     descriptors();
+    shared();
     gate();
     random_calls(many);
     part = "threads";

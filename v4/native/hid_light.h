@@ -210,6 +210,19 @@ static inline int hl_answer(struct hl *h, const uint8_t *begins, size_t length, 
     return -ETIMEDOUT;
 }
 
+/* Send an output report to a device that answers every one: what was still to be read is dropped, then its answer is waited
+ * for, at most `ms`, and dropped too. So the device sets the pace, and one that doesn't answer is only slower. */
+static inline int hl_say(struct hl *h, const uint8_t *report, size_t size, int ms)
+{
+    uint8_t heard[HL_REPORT];
+    struct pollfd ready = {.fd = h->fd, .events = POLLIN};
+    for (int i = 0; i < 64 && poll(&ready, 1, 0) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) > 0; i++) {}
+    int error = hl_send(h, HL_OUTPUT, report, size);
+    if (!error && poll(&ready, 1, ms) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) < 0)
+        error = -errno;
+    return error;
+}
+
 static inline int hl_know(int fd, int release, struct hl_facts *f)
 {
     struct hidraw_devinfo info;

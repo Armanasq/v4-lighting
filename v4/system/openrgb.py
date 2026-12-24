@@ -46,8 +46,9 @@ FLATPAK = "org.openrgb.OpenRGB"
 RULES = [Path(folder, name) for folder in ("/etc/udev/rules.d", "/usr/lib/udev/rules.d", "/lib/udev/rules.d")
          for name in ("70-v4-openrgb.rules", "60-openrgb.rules")]
 PORT, PROC = 6742, Path("/proc")
-# OpenRGB's names for the devices that this app drives itself (docs/HARDWARE.md). The last is 1038:113a, in versions after 1.0.
-OURS = "Razer Blackwidow V4", "Razer Goliathus Extended", "MSI GE68HX Keyboard"
+# OpenRGB's names for the devices that this app drives itself (docs/HARDWARE.md). The third is 1038:113a, in versions after 1.0. The last
+# is, since 1.0, for whatever has the HID LampArray standard and no other detector that is on: so also for the BlackWidow V4 without its own.
+OURS = "Razer Blackwidow V4", "Razer Goliathus Extended", "MSI GE68HX Keyboard", "HID LampArray Device"
 NOTE = ipc.RUNTIME / "openrgb.json"  # which process this app started
 AGAIN = 60  # seconds until a server that ended by itself is started again
 _failed = 0.

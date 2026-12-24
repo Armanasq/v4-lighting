@@ -23,7 +23,7 @@ CONTROLS = "each light", "zones", "one color", "effects"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "chain": int}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
 PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "openrgb": list}
 
@@ -138,6 +138,9 @@ def problems(families, makers, shared=()):
                 yield f"{here}: \"interface\" must say which USB interface has the lights"
             if product["proof"] == "written" and not product.get("openrgb") and any(key.startswith("openrgb") for entry in others().get(product["id"], ()) for key in entry[3]):
                 yield f"{here}: OpenRGB lights it too, so \"openrgb\" must list the names of OpenRGB's detectors for it"
+            # A detector for all of a maker takes the device as soon as its own is off (DetectionManager.cpp there, RunHIDDetector).
+            elif product["proof"] == "written" and (every := {name for name, *_ in others().get(product["id"][:5] + "*", ())} - {*product.get("openrgb", ())}):
+                yield f"{here}: \"openrgb\" must also have {', '.join(every)}, OpenRGB's detector for everything of this maker"
             for key in family.get("needs", ()) if family else ():
                 if key not in when:
                     yield f"{here}: its family needs \"{key}\" in \"when\", because its USB number is not enough"
