@@ -23,7 +23,7 @@ Item {
             onPressed: (light, more, x, y) => { if (root.many) D.select([light], more ? "toggle" : "only"); D.press(light, x, y) }
         }
     }
-    Loader { active: root.strip; x: root.before; y: 160; width: root.room; height: root.height - root.below - 56 - y - 6; sourceComponent: StripMap { which: root.page.id || "" } }
+    Loader { active: root.strip; x: root.before; y: 160; width: root.room; height: root.height - root.below - 56 - y - 6; sourceComponent: StripMap { which: root.page.id || ""; single: root.page.lights === 1 } }
     MouseArea {   // a frame around keys selects them
         id: box
         property point from

@@ -95,6 +95,7 @@ way, way_deep (the same strip, on the owner's desk of 1200 x 600, and on 1200 x 
             to back left at 1130, the other way round; one Undo brings all of it back
   never     row 2 dragged below row 3 is no way around a desk: everything stays, and the window says why
   keyboard  Up on row 2 starts at the back left corner and goes down to front left, 530 or 830 mm, and stays on this corner
+  one       the strip's own page says that its controller has one color, as the simulated one has
   page      the same rows on the strip's own page; the first one's "Start here" there does the same
   free      pulled off the edge its rows are Corner 1 to 4; row 2 moved up by keyboard: its first part is as long as the second was
 room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A place in the picture is worked out here from
@@ -1020,6 +1021,7 @@ def way(depth=600):
     said = rows()
     w.shot("way-page")
     w.click("Start here")
+    check("one", any(text == "This controller shows one color for the whole strip" for text, *_ in w.controls()), "")
     check("page", said[1:-1] == list(zip(names, map("{} mm".format, at))) and entry()["run"]["start"] == ["front left", 0], f"{said}")
     undo()
     w.click("Desk", seconds=.6)

@@ -3,13 +3,19 @@ import QtQuick
 Item {
     id: root
     property string which                  // its id
+    property bool single                   // one light, so one color
     readonly property var thing: K.one.id === which ? K.things.find(t => t.id === which) || null : null
     readonly property var box: thing ? [Math.max(K.space.width / 2, Math.abs(thing.x) + thing.across), Math.max(K.space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
     readonly property real s: Math.max(.001, Math.min((stage.width - 80) / 2 / box[0], (stage.height - 84) / 2 / box[1]))
     onWhichChanged: K.select([which], "only")
+    Txt {
+        id: note
+        visible: root.single; y: 4; width: stage.width - 8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; size: 14; color: T.muted
+        text: "This controller shows one color for the whole strip"; Accessible.role: Accessible.StaticText; Accessible.name: text
+    }
     Item {
         id: stage
-        width: root.width - (root.wide ? 536 : 268); height: parent.height
+        y: note.visible ? note.height + 6 : 0; width: root.width - (root.wide ? 536 : 268); height: parent.height - y
         Rectangle {
             objectName: "desk from above"; anchors.centerIn: parent; width: K.space.width * root.s; height: K.space.depth * root.s; radius: 4; border.width: 1; border.color: "#3a3e47"
             gradient: Gradient { GradientStop { position: 0; color: "#1c1e23" } GradientStop { position: 1; color: "#141519" } }
