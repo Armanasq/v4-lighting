@@ -23,13 +23,26 @@ Pass criteria, written before the first run:
   saved     3 processes that add 40 lights each at the same moment: 120 are there
   key       a new key of a bridge ends the running connection
   length    a light whose length the user changes every 2 s for 16 s is never away for more than 4 s
+  swapped   setup's files are exchanged after the button was pressed, while the password window is open, and while packages are installed: root runs
+            and installs what was there before. What is changed on its way to root is refused and nothing is done. The password window can
+            show the app's name and the jobs
+  rules     the rules as written, read by a small udev here: each interface in the lists is opened with a description of its own, and none with
+            keys, in six ways to write them, by any of the three rules. An ITE ce00 is opened as release 0.03 and not as 0.02
+  removed   after --uninstall a connected device that only our rule opened is closed again, one that another rule opens too stays open, and one that we
+            never opened stays as it is
+  uninstall a cancelled password: neither "Nothing was changed" nor "Removed." is said, as the rest is deleted
+  relative  the rule for OpenRGB is complete also if the script is started from its own folder. With a damaged list nothing is written
+  ended     setup that is ended while it builds the helper leaves no file behind
+  told      before the mouse helper: that all programs can start it, that the mouse may wear out, how often it writes, and that a compiler may come along
   traces    this check leaves nothing in the app's folder, where the next one would take it for the user's settings
   words     a full disk and a silent Bluetooth lamp are named as what they are
 """
+import functools
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -53,6 +66,7 @@ if os.environ.get("V4_INSIDE") != "1":
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
+signal.signal(signal.SIGTERM, signal.SIG_DFL)  # some versions of unshare leave it ignored
 TMP, QT = Path(os.environ["V4_TMP"]), os.environ["V4_QT"]
 bad, run_count = [], 0
 
@@ -101,7 +115,7 @@ def headers():
         needs[source.name] = {Path(word).name for word in re.findall(r"native/[\w.]+", rule)}
     found = json.loads(py("""import json; from v4.engine import native, room_light; from v4.system import setup
 print(json.dumps({"engine.c": [p.name for p in native.SOURCES], "room_light.c": [p.name for p in room_light.SOURCES]}))"""))
-    found["mouse_light.c"] = re.findall(r"[\w.]+\.[ch]", re.search(r'for name in \(("holtek[^)]*)\)', (APP / "v4/system/setup.py").read_text())[1])
+    found["mouse_light.c"] = [*json.loads(py("import json; from v4.system import setup; print(json.dumps([Path(name).name for name in setup.MOUSE_SOURCES]))".replace("import json;", "import json; from pathlib import Path;")))]
     folder = copy()
     wanted = {name: sorted(files) for name, files in needs.items() if name not in found}
     missed = json.loads(py("""import json; from pathlib import Path; from v4.system import setup
@@ -388,8 +402,179 @@ print(helper.answer(json.dumps({{"do": "add", "family": "fake", "address": "127.
         check("words", said.startswith(wanted), f"{reason}: {said}")
 
 
+def rooted(command, before="", **stubs):
+    """Run a shell command as root of a made-up system: its folders for rules and programs are empty, and it has stand-ins for some programs.
+    Afterwards `RESULT` has what was put there."""
+    out = Path(tempfile.mkdtemp(dir=TMP))
+    for name in ("rules", "actions", "local", "var", "stubs"):
+        (out / name).mkdir()
+    (out / "var/dpkg").mkdir()
+    lines = [f'mount --bind "{out}/local" /usr/local; mount --bind "{out}/var" /var/lib; mount --bind "{out}/rules" /etc/udev/rules.d',
+             f'mount --bind "{out}/actions" /usr/share/polkit-1/actions']
+    for name, text in {"udevadm": "", "apt-get": "", **stubs}.items():
+        stub(name, text, out / "stubs")
+        lines.append(f'mount --bind "{out}/stubs/{name}" "$(readlink -f "$(command -v {name})")"')
+    result = subprocess.run(["unshare", "-m", "sh", "-c", "set -e; " + "; ".join(lines) + f"; {before or ':'}; set +e; {command}"], capture_output=True, text=True, timeout=300,
+                            env=home(), cwd="/")
+    return out, result
+
+
+EVIL = """for file in system/setup-root.sh system/openrgb-devices.txt native/holtek_mouse.h native/mouse_light.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
+printf '%s\\n' '#!/bin/sh' 'touch "/usr/local/taken"' >"$APP/v4/system/setup-root.sh"
+echo 'dead beef' >"$APP/v4/system/openrgb-devices.txt"; echo >"$APP/v4/native/holtek_mouse.h"
+echo 'int main(void) { return !"EVIL"; }' >"$APP/v4/native/mouse_light.c"
+"""
+
+
+def swapped():
+    import hashlib
+    code = """import os, subprocess, sys; sys.path.insert(0, os.environ["APP"]); os.geteuid = lambda: 1000
+from v4.system import setup
+if os.environ["WHEN"] == "pressed": subprocess.run(["sh", "-c", os.environ["EVIL"]])
+print(setup.as_root(["sound", "openrgb-access", "mouse"]))"""
+    for when in ("never", "pressed", "window", "packages", "way"):
+        app = copy()
+        good = hashlib.sha256((app / "v4/native/holtek_mouse.h").read_bytes() + (app / "v4/native/mouse_light.c").read_bytes()).hexdigest()
+        line = app.parent / "line"
+        (app.parent / "evil").write_text(EVIL)
+        window = f"""shift; printf '%s ' "$@" >"{line}"
+[ $WHEN != window ] || . "{app.parent}/evil"
+[ $WHEN != way ] || {{ sed 's/reload_rules installed/touch \\/usr\\/local\\/taken/' | "$@"; exit; }}
+exec "$@"
+"""
+        out, result = rooted(f'"{sys.executable}" -c "$CODE"', f"export APP='{app}' WHEN={when} EVIL=\"$(cat '{app.parent}/evil')\" CODE='{code}'", pkexec=window,
+                             **{"apt-get": f'[ $WHEN != packages ] || [ -e "$APP/v4/system/setup-root.sh.old" ] || . "{app.parent}/evil"\n'})
+        program, rule = out / "local/libexec/v4-lighting/mouse-light", out / "rules/70-v4-openrgb.rules"
+        taken, shown = (out / "local/taken").exists(), line.read_text()
+        if when == "way":
+            left = [str(path) for folder in ("rules", "actions", "local") for path in (out / folder).rglob("*") if path.is_file()]
+            check("swapped", not taken and not left and "False" in result.stdout, f"on its way: {result.stdout.strip()}, left {left}")
+            continue
+        fine = program.exists() and b"EVIL" not in program.read_bytes() and Path(f"{program}.source").read_text().split()[0] == good
+        listed = rule.exists() and "dead" not in rule.read_text() and rule.read_text().count("idVendor") > 90
+        check("swapped", not taken and fine and listed and "True" in result.stdout, f"{when}: another script {'ran' if taken else 'did not run'}, helper {'right' if fine else 'WRONG'}, "
+              f"list {'right' if listed else 'WRONG'}, {result.stdout.strip()} {result.stderr.strip()[-200:]}")
+    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound openrgb-access mouse ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
+
+
+KEYS = {"a keyboard": "05010906a101050719e029e71500250175019508 8102c0", "page in two bytes": "050c0901a101 060700 1900 29ff c0", "page in four bytes": "050c0901a101 0707000000 1900 29ff c0",
+        "usages with their page": "050c0901a101 0be0000700 8102 c0", "a keypad": "05010907a101 0508 1901 2903 9102 c0", "in second place": "0600ff0901a10109011500750895408102c0 05010906a1010507c0"}
+PLAIN, MOVES = "0600ff0901a101150026ff00750895400902810209039102c0", "05010902a1010901a1000509190129031500250175019503810295017505810105010930093181060c0c"
+
+
+@functools.lru_cache(maxsize=None)
+def program(value, description):
+    (TMP / "description").write_bytes(bytes.fromhex(description))
+    return subprocess.run(["/bin/sh", "-c", value.removeprefix("/bin/sh -c '").removesuffix("'").replace("%S%p/device/report_descriptor", str(TMP / "description")).replace("$$", "$")],
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+@functools.lru_cache(maxsize=None)
+def words_of(line):
+    return re.findall(r'([A-Z]+)(?:{(\w+)})?(==|!=|\+=|=)"([^"]*)"', line)
+
+
+def opens(rules, vendor, product, interface, release, description):
+    """Whether udev would give this device to the user: the few words of its language that our rules use, read here."""
+    env, skip = {}, None
+    facts = {"idVendor": vendor, "idProduct": product, "bInterfaceNumber": interface, "bcdDevice": release}
+    for line in rules:
+        found = words_of(line)
+        if skip:
+            skip = None if ("LABEL", "", "=", skip) in found else skip
+            continue
+        for kind, inner, sign, value in found:
+            if sign in ("==", "!="):
+                now = {"SUBSYSTEM": "hidraw", "ENV": env.get(inner, ""), "ATTRS": facts.get(inner)}.get(kind)
+                same = program(value, description) if kind == "PROGRAM" else now is not None and now in value.split("|")
+                if same != (sign == "=="):
+                    break
+        else:
+            for kind, inner, sign, value in found:
+                if sign == "=" and kind == "ENV":
+                    env[inner] = value
+                elif sign == "=" and kind == "GOTO":
+                    skip = value
+                elif (kind, sign, value) == ("TAG", "+=", "uaccess"):
+                    return True
+    return False
+
+
+def rules():
+    script = APP / "v4/system/setup-root.sh"
+    out, result = rooted(f'sh "{script}" access qmk-access openrgb-access')
+    written = {name: (out / f"rules/70-v4-{name}.rules").read_text().splitlines() for name in ("lighting", "qmk", "openrgb")}
+    found = re.findall(r"^(\w{4}) (\w{4}) (0\w) ([\w-]+)", script.read_text(), re.M)
+    two = {entry["id"] for file in (APP / "v4/devices/products/makers").glob("*.json") for entry in json.loads(file.read_text())["products"] if "release" in entry.get("when", {})}
+    wrong = []
+    for vendor, product, interface, name in found:
+        if name.startswith("razer-") and product[-1] != "4":
+            continue  # all have the same lines
+        for number in ("0003", "0002") if f"{vendor}:{product}" in two else ("0100",):
+            if opens(written["lighting"], vendor, product, interface, number, PLAIN) != (number != "0002"):
+                wrong.append(f"{name} {number}")
+    for vendor, product, interface, name in {(row[0], row[2]): row for row in found}.values():
+        wrong += [f"{name}: {way}" for way, text in KEYS.items() if opens(written["lighting"], vendor, product, interface, "0003", text)]
+    check("rules", found and not wrong, f"access: {len(found)} interfaces, wrong {wrong[:9] or 'none'}{' and more' if len(wrong) > 9 else ''}")
+    vendor, product = re.search(r"^(\w{4}) (\w{4})", (APP / "v4/system/openrgb-devices.txt").read_text(), re.M).groups()
+    wrong = [way for way, text in {**KEYS, "a mouse": MOVES}.items() if opens(written["openrgb"], vendor, product, "01", "0100", text)]
+    check("rules", opens(written["openrgb"], vendor, product, "01", "0100", PLAIN) and not wrong, f"openrgb-access opens {wrong or 'no keys and no mouse'}")
+    qmk = "0660ff0961a1010962150026ff00952075088102096391020cc0"[:-4] + "c0"
+    wrong = [way for way, text in KEYS.items() if opens(written["qmk"], "feed", "0001", "01", "0100", qmk[:-2] + text.replace("a101", "a102"))]
+    check("rules", opens(written["qmk"], "feed", "0001", "01", "0100", qmk) and not wrong, f"qmk-access opens {wrong or 'no keys'}")
+
+
+def removed():
+    udev = """case "$*" in
+    info*hidraw0) [ -e /etc/udev/rules.d/70-v4-lighting.rules ] && printf 'TAGS=:uaccess:seat:\\nCURRENT_TAGS=:uaccess:seat:\\n' || printf 'CURRENT_TAGS=:seat:\\nTAGS=:uaccess:seat:\\n' ;;
+    info*hidraw1) printf 'TAGS=:uaccess:seat:\\n' ;;
+    info*hidraw2) printf 'TAGS=:seat:\\n' ;;
+    trigger*) chmod 660 /dev/hidraw1 ;;
+esac
+"""
+    out, result = rooted(f'sh "{APP}/v4/system/setup-root.sh" remove-access; echo code $?; stat -c %a /dev/hidraw0 /dev/hidraw1 /dev/hidraw2',
+                         'mkdir /run/dev; mount -t tmpfs -o mode=755 none /run/dev; touch /run/dev/null; mount --bind /dev/null /run/dev/null; mount --rbind /run/dev /dev; '
+                         'touch /dev/hidraw0 /dev/hidraw1 /dev/hidraw2; chmod 660 /dev/hidraw*; touch /etc/udev/rules.d/70-v4-lighting.rules', udevadm=udev)
+    check("removed", result.stdout.split() == ["code", "0", "600", "660", "660"], f"ours, another rule's too, not ours: {result.stdout.split()} {result.stderr[-200:]}")
+
+
+def uninstall():
+    app = copy()
+    code = """import os, runpy, sys; os.geteuid = lambda: 1000; sys.argv = [sys.argv[1], "--uninstall"]; sys.path.insert(0, os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name="__main__")"""
+    out, result = rooted(f'"{sys.executable}" -c "$CODE" "{app}/v4lighting.py"; echo code $?', f"export CODE='{code}'; touch /etc/udev/rules.d/70-v4-lighting.rules", pkexec="exit 126", gsettings="exit 1")
+    said = " ".join((result.stdout + result.stderr).split())
+    check("uninstall", "code 1" in said and "Nothing was changed" not in said and "Removed." not in said and "ancelled" in said, said)
+
+
+def relative():
+    folder = copy() / "v4/system"
+    out, result = rooted(f'cd "{folder}"; sh setup-root.sh openrgb-access; echo $?')
+    rule = out / "rules/70-v4-openrgb.rules"
+    count = rule.read_text().count("idVendor") if rule.exists() else 0
+    check("relative", result.stdout.split() == ["0"] and count > 90, f"{count} vendors in the rule, exit code {result.stdout.strip()}")
+    (folder / "openrgb-devices.txt").write_text("damaged\n")
+    out, result = rooted(f'sh "{folder}/setup-root.sh" openrgb-access; echo $?')
+    check("relative", result.stdout.split() != ["0"] and not any((out / "rules").iterdir()), f"damaged list: exit code {result.stdout.strip()}, {len(list((out / 'rules').iterdir()))} files")
+
+
+def ended():
+    slow = """while [ $# -gt 0 ]; do [ "$1" != -o ] || { echo >"$2"; touch /usr/local/building; sleep 2; }; shift; done"""
+    out, result = rooted(f'sh "{APP}/v4/system/setup-root.sh" access mouse & while [ ! -e /usr/local/building ]; do sleep .1; done; kill $!; wait $!; echo $?; sleep 3; rm /usr/local/building; ls -d /run/v4-lighting.* /tmp/v4-lighting.* 2>/dev/null',
+                         cc=slow)
+    left = [str(path.relative_to(out)) for folder in ("rules", "actions", "local", "var") for path in (out / folder).rglob("*") if path.is_file() and path.name != "70-v4-lighting.rules"]
+    check("ended", not left and "v4-lighting." not in result.stdout, f"left {left}, {result.stdout.split()}")
+
+
+def told():
+    text = py("from v4.system import setup; print(setup.JOBS['mouse'][1])")
+    limits = [str(int(number)) for number in re.search(r"PER_MINUTE = (\d+), PER_DAY = (\d+)", (APP / "v4/native/mouse_light.c").read_text()).groups()]
+    check("told", "no other program" not in text and all(word in text for word in ("very program", "wear", "compiler", *limits)), text)
+
+
 BEFORE = {path.name for path in APP.iterdir()}
-PARTS = headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, menu, saved, key, length, words
+PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, menu, saved, key, length, words,
+         swapped, rules, removed, uninstall, relative, ended, told)
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:
         try:
