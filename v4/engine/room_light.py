@@ -5,6 +5,9 @@
     if light.version != seen: ...           a new picture is ready, take light.surfaces again
     for surface, lux in light.frame(frames): ...    frames: {device id: bytes}, as the service sends them
 
+Call gc.collect() and gc.freeze() once when the window is built. While something is dragged Python otherwise looks through all
+objects of the program for garbage about once a second, and nothing is drawn for 10 ms or more.
+
 Each surface is a grid of patches, and `lux` is its rows x columns x 3 of float32: the light that arrives, linear, in
 lux for the assumed lumens. What an eye sees there is lux x surface.color; exposure and tone mapping belong to the window,
 and `light.white` is the light on a usual lit place with every lamp white, to set the exposure by.
@@ -12,27 +15,31 @@ and `light.white` is the light on a usual lit place with every lamp white, to se
 The other way round, light.match({"back": 0xFF8000}) finds the colors of all lamps that bring the back wall nearest to
 that color.
 
-First comes the direct light, with shadows, and soon after what the walls and things pass on to each other. For that each
+First comes the direct light, with shadows, and once nothing has moved for a moment what the walls and things pass on to each other. For that each
 light gets a column that says what it alone gives to each patch at full brightness; a frame is these columns times the
-colors of the moment. So moving something costs a new computation, and changing colors costs next to nothing.
+colors of the moment. So changing colors costs next to nothing, and moving something a new computation, of what the move
+can have changed: see v4r_direct in room_light.c.
 (Precomputed light transport; see Ng, Ramamoorthi and Hanrahan 2003 and Hasan, Pellacini and Bala 2006. The code is ours.)
 
 Physics: inverse square, cosine, shadows, the solid angle of near patches, any number of bounces between matt surfaces of the
 colors in room.py. Assumed or left out: lumens of most devices and how they spread their light, that no surface is shiny,
 that light through a lampshade or past a device's own body is not weakened, no daylight.
 """
+import contextlib
 import copy
 import ctypes
 import functools
+import logging
 import math
 import os
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
 
-from ..core import room
+from ..core import desk, room
 from . import native
 
 SOURCES = [native.NATIVE / "room_light.c"]
@@ -40,7 +47,10 @@ FINE, COARSE = 12000, 4       # patches to aim for in all; patches of the pictur
 CLOSE = 30.                   # mm: patches on top of what lights stand on
 PATCH = np.dtype([("middle", "f4", 3), ("across", "f4", 3), ("down", "f4", 3), ("front", "f4", 3)])
 SOLID = np.dtype([("middle", "f4", 3), ("half", "f4", 3), ("c", "f4"), ("s", "f4"), ("ball", "f4"), ("round", "i4"), ("thing", "i4")])
+LIGHTS = np.dtype([("aim", "f4", 3), ("power", "f4"), ("lumens", "f4"), ("own", "i4"), ("first", "i4"), ("points", "i4"), ("fresh", "i4")])
 OFF = .5                      # as in room_light.c
+THREADS = max(1, min(16, (os.cpu_count() or 2) // 2))
+STILL = .1                    # seconds without a move before the bounces are computed
 LIGHT = ((np.arange(256) / 255) ** 2.2).astype("f4")  # of a color value
 
 
@@ -66,6 +76,9 @@ class Surface:
     start: int     # its first patch among all
 
 
+_surface = functools.lru_cache(maxsize=2048)(Surface)  # most stay as they are; new ones each time make the garbage collector stop all for 10 ms
+
+
 def linear(color):
     """The light of an 0xRRGGBB color, 0 to 1 for each channel. A plain power of 2.2, as in window/light.py."""
     return tuple(((color >> at & 255) / 255) ** 2.2 for at in (16, 8, 0))
@@ -85,16 +98,22 @@ ROOM = (("floor", (-1, -1, -1), (2, 0, 0), (0, 2, 0)), ("ceiling", (1, -1, 1), (
         ("front", (1, 1, 1), (-2, 0, 0), (0, 0, -2)), ("left", (-1, 1, 1), (0, -2, 0), (0, 0, -2)), ("right", (1, -1, 1), (0, 2, 0), (0, 0, -2)))
 
 
+@functools.lru_cache(maxsize=512)
+def _middles(rows, columns):
+    """How far along the sides of a rectangle its patches lie, 0 to 1."""
+    v, u = (g.reshape(-1, 1) for g in np.mgrid[0:rows, 0:columns] + .5)
+    return u / columns, v / rows
+
+
 def _grid(corner, right, down, rows, columns):
     """The patches of a flat rectangle, row by row."""
-    corner, right, down = (np.asarray(v, np.float64) for v in (corner, right, down))
-    found = np.zeros(rows * columns, PATCH)
-    v, u = (g.ravel()[:, None] for g in np.mgrid[0:rows, 0:columns] + .5)
-    found["middle"] = corner + u / columns * right + v / rows * down
-    found["across"], found["down"] = right / columns / 2, down / rows / 2
-    front = np.cross(right, down)
-    found["front"] = front / np.linalg.norm(front)
-    return found
+    (a, b, c), (d, e, f), (u, v) = right, down, _middles(rows, columns)
+    front = b * f - c * e, c * d - a * f, a * e - b * d
+    size = math.hypot(*front)
+    found = np.empty((rows * columns, 12), "f4")
+    found[:, :3] = u * np.array(right, float) + v * np.array(down, float) + corner
+    found[:, 3:] = [*(p / columns / 2 for p in right), *(p / rows / 2 for p in down), *(p / size for p in front)]
+    return found.view(PATCH)[:, 0]
 
 
 def _pipe(solid, rows, columns):
@@ -115,33 +134,65 @@ def _pipe(solid, rows, columns):
     return found.ravel()
 
 
+@functools.lru_cache(maxsize=2048)
+def _faces(solid, lies):
+    """(face, corner, right, down, its lengths, the solid if round) of each face of a part. `lies`: on the floor, so nothing is below it."""
+    half, found = np.array(solid.size) / 2, []
+    for face, *lines in BOX:
+        if face == "bottom" and lies:
+            continue
+        if solid.shape == "cylinder" and face not in ("top", "bottom"):
+            if face == "front":
+                around = math.pi * (half[0] + half[1])
+                found.append(("side", (0., 0., 0.), (0., around, 0.), (0., 0., -solid.size[2]), (around, solid.size[2]), solid))
+            continue
+        corner, right, down = ((*room.turned(*(v * half)[:2], solid.angle), (v * half)[2]) for v in np.array(lines, float))
+        found.append((face, *(tuple(map(float, v)) for v in (np.add(corner, solid.middle), right, down)), (math.hypot(*right), math.hypot(*down)), None))
+    return found
+
+
+@functools.lru_cache(maxsize=8192)
+def _patches(corner, right, down, pipe, rows, columns):
+    """The patches of one face. What didn't move keeps its own, as making them all takes longer than lighting them."""
+    return _pipe(pipe, rows, columns) if pipe else _grid(corner, right, down, rows, columns)
+
+
+@functools.lru_cache(maxsize=4)
+def _joins(shapes):
+    """For ((rows, columns, coarse rows, coarse columns), ...) of the faces: which coarse patch each patch lies in, and four coarse
+    ones with their weights, to draw between them without steps."""
+    parents, places, weights, start = [], [], [], 0
+    for rows, columns, few_rows, few_columns in shapes:
+        row, column = np.mgrid[0:rows, 0:columns]
+        parents.append((start + row * few_rows // rows * few_columns + column * few_columns // columns).ravel())
+        ends = []
+        for many, few in ((rows, few_rows), (columns, few_columns)):
+            at = np.clip((np.arange(many) + .5) * few / many - .5, 0, few - 1)
+            low = np.minimum(at.astype(int), max(0, few - 2))
+            ends.append((low, np.minimum(low + 1, few - 1), at - low))
+        (r0, r1, v), (c0, c1, u) = ends
+        places.append(np.stack([(start + r[:, None] * few_columns + c).ravel() for r in (r0, r1) for c in (c0, c1)], 1))
+        weights.append(np.stack([(a[:, None] * b).ravel() for a in (1 - v, v) for b in (1 - u, u)], 1))
+        start += few_rows * few_columns
+    return np.concatenate(parents), np.concatenate(places), np.concatenate(weights).astype("f4")
+
+
 def surfaces(now, close=()):
-    """([Surface, ...], patches, coarse patches, which coarse patch each patch lies in, rows and columns of the coarse ones).
+    """([Surface, ...], patches, coarse patches, rows and columns of each surface in both, as _joins() takes them).
 
     `close` are the things that lights stand on: their tops get finer patches, for the glow around a keyboard."""
-    sides = []  # thing, part, face, corner, right, down, color, solid if round
+    sides = []  # thing, part, face, corner, right, down, lengths, solid if round, color
     half = np.array([now["width"], now["depth"], now["height"]]) / 2
-    for face, corner, right, down in ROOM:
-        one = now["surfaces"][face]
-        sides.append(("", 0, face, corner * half + (0, 0, half[2]), right * half, down * half, paint(**one), None))
+    for face, *lines in ROOM:
+        corner, right, down = (tuple((v * half + (0, 0, half[2] * (not i))).tolist()) for i, v in enumerate(np.array(lines, float)))
+        sides.append(("", 0, face, corner, right, down, (math.hypot(*right), math.hypot(*down)), None, paint(**now["surfaces"][face])))
     for solid in room.solids(now):
-        half, angle = np.array(solid.size) / 2, solid.angle
         color = tuple(min(.95, c) for c in linear(solid.color))
-        for face, *lines in BOX:
-            if face == "bottom" and solid.middle[2] - half[2] < 1:  # it lies on the floor
-                continue
-            if solid.shape == "cylinder" and face not in ("top", "bottom"):
-                if face == "front":
-                    sides.append((solid.thing, solid.part, "side", (0, 0, 0), (0, math.pi * (half[0] + half[1]), 0), (0, 0, -solid.size[2]), color, solid))
-                continue
-            corner, right, down = ((*room.turned(*(v * half)[:2], angle), (v * half)[2]) for v in np.array(lines, float))
-            sides.append((solid.thing, solid.part, face, np.add(corner, solid.middle), right, down, color, None))
-    lengths = [(math.hypot(*right), math.hypot(*down)) for _, _, _, _, right, down, _, _ in sides]
-    cell = math.sqrt(sum(a * b for a, b in lengths) / FINE)
-    near = max(CLOSE, math.sqrt(sum(a * b for (a, b), side in zip(lengths, sides) if side[2] == "top" and side[0] in close) / FINE))
-    found, fine, coarse, parents, shapes = [], [], [], [], []
-    start = many = 0
-    for (thing, part, face, corner, right, down, color, pipe), (wide, high) in zip(sides, lengths):
+        sides += [(solid.thing, solid.part, *face, color) for face in _faces(solid, solid.middle[2] - solid.size[2] / 2 < 1)]
+    cell = math.sqrt(sum(math.prod(side[6]) for side in sides) / FINE)
+    near = max(CLOSE, math.sqrt(sum(math.prod(side[6]) for side in sides if side[2] == "top" and side[0] in close) / FINE))
+    found, fine, coarse, shapes, start = [], [], [], [], 0
+    for thing, part, face, corner, right, down, (wide, high), pipe, color in sides:
         size = min(cell, near) if face == "top" and thing in close else cell
         small = [max(1, round(v / size)) for v in (wide, high)]                   # patches along its sides
         if pipe:
@@ -152,21 +203,36 @@ def surfaces(now, close=()):
         few = [min(a, b) for a, b in zip(few, small)]
         small = [b * max(1, round(a / b)) for a, b in zip(small, few)]            # whole patches in each of those
         (columns, rows), (few_columns, few_rows) = small, few
-        make = (lambda r, c: _pipe(pipe, r, c)) if pipe else (lambda r, c: _grid(corner, right, down, r, c))  # noqa: B023
-        fine.append(make(rows, columns))
-        coarse.append(make(few_rows, few_columns))
-        row, column = np.mgrid[0:rows, 0:columns]
-        parents.append((many + row * few_rows // rows * few_columns + column * few_columns // columns).ravel())
-        found.append(Surface(thing, part, face, rows, columns, tuple(map(float, corner)), tuple(map(float, right)), tuple(map(float, down)),
-                             tuple(fine[-1]["front"][0].tolist()), color, start))
-        shapes.append((few_rows, few_columns))
-        start, many = start + rows * columns, many + few_rows * few_columns
-    return found, np.concatenate(fine), np.concatenate(coarse), np.concatenate(parents), shapes
+        fine.append(_patches(corner, right, down, pipe, rows, columns))
+        coarse.append(_patches(corner, right, down, pipe, few_rows, few_columns))
+        found.append(_surface(thing, part, face, rows, columns, corner, right, down, tuple(fine[-1]["front"][0].tolist()), color, start))
+        shapes.append((rows, columns, few_rows, few_columns))
+        start += rows * columns
+    return found, _joined(fine), _joined(coarse), tuple(shapes)
 
 
 def area(patches):
     """Square metres of each patch."""
     return 4e-6 * np.linalg.norm(patches["across"], axis=1) * np.linalg.norm(patches["down"], axis=1)
+
+
+def lights(given):
+    """(LIGHTS, points) for the kernel, from [(points, aim, power, lumens, own), ...]."""
+    found, first = np.zeros(len(given), LIGHTS), 0
+    for one, (points, aim, power, lumens, own) in zip(found, given):
+        one["aim"], one["power"], one["lumens"], one["own"], one["first"], one["points"], one["fresh"] = aim, power, lumens, own, first, len(points), 1
+        first += len(points)
+    return found, np.array([p for points, *_ in given for p in points], "f4").reshape(-1, 3)
+
+
+def _plain(records):
+    """Their bytes, a row for each, to compare them all at once."""
+    return records.view(np.uint32).reshape(len(records), records.itemsize // 4)
+
+
+def _joined(records):
+    """np.concatenate for records of 4-byte fields; NumPy does it field by field, a hundred times slower."""
+    return np.concatenate([_plain(one) for one in records]).view(records[0].dtype)[:, 0]
 
 
 def _solids(now):
@@ -182,18 +248,28 @@ def _solids(now):
 
 # The kernel, in C or without a compiler in NumPy
 
-@functools.lru_cache(maxsize=1)
+_one_at_a_time = threading.Lock()
+
+
 def kernel():
+    with _one_at_a_time:  # or every thread that asks before it is there compiles its own
+        return _kernel()
+
+
+@functools.lru_cache(maxsize=1)
+def _kernel():
     try:
-        lib = ctypes.CDLL(str(native.build(sources=SOURCES)))
+        path = str(native.build(sources=SOURCES))
+        # A frame takes less time than getting Python's lock back from a busy thread, so it keeps it.
+        lib, short = ctypes.CDLL(path), ctypes.PyDLL(path)
     except (native.EngineError, OSError):
         return Slow
-    pointer, size, real = ctypes.c_void_p, ctypes.c_size_t, ctypes.c_float
-    lib.v4r_direct.argtypes = [pointer, size, pointer, size, pointer, size, pointer, real, real, ctypes.c_int32, pointer]
+    pointer, size = ctypes.c_void_p, ctypes.c_size_t
+    lib.v4r_direct.argtypes = [pointer, size, pointer, size, pointer, size, pointer, pointer, size, pointer, pointer, pointer]
     lib.v4r_exchange.argtypes = [pointer, size, pointer, size, pointer, size, pointer]
-    lib.v4r_frame.argtypes = [pointer, size, size, pointer, pointer]
-    lib.v4r_direct.restype = lib.v4r_exchange.restype = lib.v4r_frame.restype = None
-    return Fast(lib)
+    short.v4r_frame.argtypes = [pointer, size, size, pointer, pointer]
+    lib.v4r_direct.restype = lib.v4r_exchange.restype = short.v4r_frame.restype = None
+    return Fast(lib, short)
 
 
 def _dense(*arrays):
@@ -202,15 +278,28 @@ def _dense(*arrays):
 
 
 class Fast:
-    def __init__(self, lib):
-        self.lib = lib
+    def __init__(self, lib, short):
+        self.lib, self.short = lib, short
 
-    def direct(self, patches, solids, points, aim, power, lumens, own):
-        patches, solids, points, aim = _dense(patches, solids, np.asarray(points, "f4"), np.asarray(aim, "f4"))
-        out = np.zeros(len(patches), "f4")
-        self.lib.v4r_direct(patches.ctypes.data, len(patches), solids.ctypes.data, len(solids), points.ctypes.data, len(points),
-                            aim.ctypes.data, power, lumens, own, out.ctypes.data)
-        return out
+    def direct(self, patches, solids, lights, points, out, moved=None, stale=None, pool=None):
+        """Write the lux of each light on each patch into `out`, patches x lights. With `stale` (a byte for each patch), `moved` (solids as they
+        were and are) and "fresh" in the lights only what these can have changed; the rest of `out` stays. All threads of a `pool` work on it."""
+        patches, solids, lights, points = _dense(patches, solids, lights, points)
+        assert out.flags.c_contiguous and out.shape == (len(patches), len(lights)) and out.dtype == np.float32
+        moved = solids[:0] if moved is None else _dense(moved)[0]
+        taken = ctypes.c_size_t(0)
+        work = functools.partial(self.lib.v4r_direct, patches.ctypes.data, len(patches), solids.ctypes.data, len(solids), moved.ctypes.data, len(moved),
+                                 None if stale is None else stale.ctypes.data, lights.ctypes.data, len(lights), points.ctypes.data, out.ctypes.data,
+                                 ctypes.addressof(taken))
+        # Each thread gets one call and not a slice after the other: whoever draws waits for Python's lock whenever they come back for more.
+        busy = []
+        try:
+            for _ in range(THREADS if pool else 0):
+                busy.append(pool.submit(work))
+            work()
+        finally:  # not before the last one is done with the arrays
+            for one in busy:
+                one.result()
 
     def exchange(self, to, source, solids):
         to, source, solids = _dense(to, source, solids)
@@ -221,7 +310,7 @@ class Fast:
     def frame(self, matrix, colors):
         matrix, colors = _dense(matrix, colors)
         out = np.empty((len(matrix), 3), "f4")
-        self.lib.v4r_frame(matrix.ctypes.data, len(matrix), matrix.shape[2], colors.ctypes.data, out.ctypes.data)
+        self.short.v4r_frame(matrix.ctypes.data, len(matrix), matrix.shape[2], colors.ctypes.data, out.ctypes.data)
         return out
 
 
@@ -255,7 +344,13 @@ def _open(solids, a, b, own=-1):
 class Slow:
     """The same in NumPy: some hundred times slower, and the test for the kernel."""
     @staticmethod
-    def direct(patches, solids, points, aim, power, lumens, own):
+    def direct(patches, solids, lights, points, out, moved=None, stale=None, pool=None):  # all of it, whatever moved
+        for one, column in zip(lights, out.T):
+            here = points[one["first"]:one["first"] + one["points"]]
+            column[:] = Slow._direct(patches, solids, here, one["aim"], one["power"], one["lumens"], one["own"])
+
+    @staticmethod
+    def _direct(patches, solids, points, aim, power, lumens, own):
         middle, across, down, front = (patches[name].astype(float) for name in ("middle", "across", "down", "front"))
         wide, high = np.linalg.norm(across, axis=1), np.linalg.norm(down, axis=1)
         size, total = np.maximum(wide, high), np.zeros(len(patches))
@@ -337,20 +432,11 @@ def _covered(patches, solids):
     return free
 
 
-def _between(surfaces, coarse_shapes):
-    """For every patch of the picture four coarse ones and their weights, to draw between them without steps."""
-    places, weights, start = [], [], 0
-    for one, (rows, columns) in zip(surfaces, coarse_shapes):
-        ends = []
-        for many, few in ((one.rows, rows), (one.columns, columns)):
-            at = np.clip((np.arange(many) + .5) * few / many - .5, 0, few - 1)
-            low = np.minimum(at.astype(int), max(0, few - 2))
-            ends.append((low, np.minimum(low + 1, few - 1), at - low))
-        (r0, r1, v), (c0, c1, u) = ends
-        places.append(np.stack([(start + r[:, None] * columns + c).ravel() for r in (r0, r1) for c in (c0, c1)], 1))
-        weights.append(np.stack([(a[:, None] * b).ravel() for a in (1 - v, v) for b in (1 - u, u)], 1))
-        start += rows * columns
-    return np.concatenate(places), np.concatenate(weights).astype("f4")
+def _behind():
+    """This thread leaves the processor to the one that draws, which otherwise waits up to 20 ms for it on a busy computer."""
+    if sys.platform == "linux":  # elsewhere it would be for the whole program
+        with contextlib.suppress(OSError):
+            os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)
 
 
 @dataclass
@@ -362,25 +448,38 @@ class _Picture:
     matrix: np.ndarray    # patches x 3 x emitters: lux at full brightness
     white: float
     bounced: bool
+    job: int              # the number of the call of arrange() that it shows
+
+
+@dataclass
+class _Last:
+    """What the direct light was computed from, to see what a move changes."""
+    fine: np.ndarray
+    solids: np.ndarray
+    lights: np.ndarray
+    points: np.ndarray
 
 
 class RoomLight:
     """See above. The computation has a thread of its own, everything else is for the thread that draws.
     With wait=True arrange() returns when all is done."""
     def __init__(self, wait=False):
-        self.version, self._shown, self._indirect = 0, _Picture([], [], {}, {}, np.zeros((0, 3, 0), "f4"), 1., True), None
-        self._wait, self._job, self._news, self._drawn = wait, None, threading.Condition(), None
-        self._pool = ThreadPoolExecutor(max(1, min(8, (os.cpu_count() or 2) // 2)))
+        self._shown, self.version = _Picture([], [], {}, {}, np.zeros((0, 3, 0), "f4"), 1., True, 0), 0
+        self._wait, self._job, self._asked, self._news, self._drawn = wait, None, 0, threading.Condition(), None
+        self.direct, self._last, self._emitters, self._desk, self._indirect = np.zeros((0, 0), "f4"), None, (None, []), (None, {}), None
+        self._pool = ThreadPoolExecutor(THREADS, initializer=_behind)
         if not wait:
             threading.Thread(target=self._run, daemon=True).start()
 
     surfaces = property(lambda self: self._shown.surfaces)
     white = property(lambda self: self._shown.white)
-    bounced = property(lambda self: self._shown.bounced)  # False while the bounces are still those from before the last move
+    # False while the picture, or only its bounces, is still that from before the last move
+    bounced = property(lambda self: self._shown.bounced and self._shown.job == self._asked)
 
     def arrange(self, data, devices):
         """Take over where everything is. Without a room there are no surfaces."""
-        job = copy.deepcopy({key: data[key] for key in ("desk", "rooms")}) if room.now(data) else None, list(devices)
+        self._asked += 1
+        job = self._asked, copy.deepcopy({key: data[key] for key in ("desk", "rooms")}) if room.now(data) else None, list(devices)
         if self._wait:
             self._compute(job)
             return
@@ -393,62 +492,94 @@ class RoomLight:
             with self._news:
                 self._news.wait_for(lambda: self._job is not None)
                 job, self._job = self._job, None
-            self._compute(job)
+            try:
+                self._compute(job)
+            except Exception as error:  # the next move gets another chance; a thread that ended would leave the light as it is for good
+                if "shutdown" in str(error):  # of the pool, as the program ends
+                    return
+                logging.exception("The light of the room could not be computed")
 
     def _show(self, picture):
         self._shown, self.version = picture, self.version + 1
 
     def _compute(self, job):
-        data, known = job
+        number, data, known = job
         if not data:
-            self._show(_Picture([], [], {}, {}, np.zeros((0, 3, 0), "f4"), 1., True))
+            self._show(_Picture([], [], {}, {}, np.zeros((0, 3, 0), "f4"), 1., True, number))
             return
-        now, emitters, devices = room.now(data), room.emitters(data, known), {d.id: d for d in known}
-        names, close = {t["id"]: i for i, t in enumerate(now["things"])}, {e.owner for e in emitters}
-        found, fine, coarse, parents, shapes = surfaces(now, close)
+        now, devices = room.now(data), {d.id: d for d in known}
+        names, at = {t["id"]: i for i, t in enumerate(now["things"])}, room.world(now)
+        # Where the lights are takes a while to find out, and changes only with the desks and lamps.
+        cause = data["desk"], known, now["lumens"], [(t, at[t["id"]]) for t in now["things"] if t.get("device") or t["kind"] == "desk"]
+        if self._emitters[0] != cause:
+            if self._desk[0] != (data["desk"], known):
+                full = copy.deepcopy(data["desk"])  # or a free place on it is looked for each time, for every lamp in the room
+                desk.fill(full["arrangements"][full["current"]], known)
+                self._desk = (data["desk"], known), full
+            self._emitters = cause, room.emitters({**data, "desk": self._desk[1]}, known)
+        emitters = self._emitters[1]
+        found, fine, coarse, shapes = surfaces(now, {e.owner for e in emitters})
         solids = _solids(now)
         cells = {}
         for e in emitters:
             leds, columns = devices[e.device].leds, devices[e.device].columns
             cells.setdefault(e.device, []).append([leds[i].row * columns + leds[i].column for i in e.lights])
         lamps = {t["id"] for t in now["things"] if t.get("device")}  # a lamp doesn't shade itself
+        given = lights([(e.points, e.aim, _power(e.spread), e.lumens, names[e.owner] if e.owner in lamps else -1) for e in emitters])
+        self._light(fine, solids, *given)
+        key = [(s.thing, s.part, s.face, s.rows, s.columns) for s in found], [(e.device, e.lights) for e in emitters]
 
-        def column(e):
-            return kernel().direct(fine, solids, e.points, e.aim, _power(e.spread), e.lumens, names[e.owner] if e.owner in lamps else -1)
-        direct = np.stack(list(self._pool.map(column, emitters)), 1) if emitters else np.zeros((len(fine), 0), "f4")
-        places, weights = _between(found, shapes)
-        shape = [(s.thing, s.part, s.face, s.rows, s.columns) for s in found], [(e.device, e.lights) for e in emitters]
-
-        def picture(indirect, bounced):
-            matrix = np.repeat(direct[:, None, :], 3, 1)
-            if indirect is not None:
-                for k in range(4):
-                    matrix += weights[:, k, None, None] * indirect[places[:, k]]
-            lit = matrix.sum(2).mean(1)
-            return _Picture(found, emitters, cells, {id: devices[id].rows * devices[id].columns for id in cells}, matrix, float(np.percentile(lit, 90)) or 1. if len(lit) else 1., bounced)
-        old = self._indirect[1] if self._indirect and self._indirect[0] == shape else None
+        def show(bounced):
+            matrix = self.direct[:, None, :] + (self._indirect[1] if self._indirect and self._indirect[0] == key else np.zeros((1, 3, 1), "f4"))
+            lit = kernel().frame(matrix, np.ones((3, len(emitters)), "f4")).mean(1)
+            self._show(_Picture(found, emitters, cells, {id: devices[id].rows * devices[id].columns for id in cells}, matrix,
+                                float(np.percentile(lit, 90)) or 1. if len(lit) else 1., bounced, number))
         if not self._wait:
-            self._show(picture(old, False))
-            if self._job is not None:  # it moved on
-                return
-        self._indirect = shape, self._bounce(direct, found, fine, coarse, parents, solids)
-        self._show(picture(self._indirect[1], True))
+            show(False)
+            with self._news:
+                if self._news.wait_for(lambda: self._job is not None, STILL):  # it moves on
+                    return
+        parents, places, weights = _joins(shapes)
+        bounced = self._bounce(found, fine, coarse, parents, solids)
+        if bounced is not None:
+            self._indirect = key, sum(weights[:, k, None, None] * bounced[places[:, k]] for k in range(4))
+            show(True)
 
-    def _bounce(self, direct, found, fine, coarse, parents, solids):
-        """What arrives at each coarse patch by way of others, coarse patches x 3 x emitters."""
+    def _light(self, fine, solids, lights, points):
+        """Bring self.direct up to date."""
+        last, self._last = self._last, None  # if this fails halfway, all is computed the next time
+        moved = stale = None
+        if last and len(last.fine) == len(fine) and len(last.solids) == len(solids) and len(last.lights) == len(lights):
+            stale = (_plain(fine) != _plain(last.fine)).any(1).astype(np.uint8)
+            other = (_plain(solids) != _plain(last.solids)).any(1)
+            moved = _joined([last.solids[other], solids[other]])
+            for one, before in zip(lights, last.lights):
+                here, there = (p[k["first"]:k["first"] + k["points"]] for p, k in ((points, one), (last.points, before)))
+                one["fresh"] = any(one[name].tobytes() != before[name].tobytes() for name in ("aim", "power", "lumens", "own")) or not np.array_equal(here, there)
+        else:
+            self.direct = np.empty((len(fine), len(lights)), "f4")
+        if len(lights) and (stale is None or stale.any() or len(moved) or lights["fresh"].any()):
+            kernel().direct(fine, solids, lights, points, self.direct, moved, stale, self._pool)
+        self._last = _Last(fine, solids, lights, points)
+
+    def _bounce(self, found, fine, coarse, parents, solids):
+        """What arrives at each coarse patch by way of others, coarse patches x 3 x emitters. None if something moves meanwhile."""
         size = area(fine) * _covered(fine, solids)
         order = np.argsort(parents, kind="stable")
         starts = np.flatnonzero(np.diff(parents[order], prepend=-1))
-        total = np.add.reduceat((direct * area(fine)[:, None])[order], starts)
+        total = np.add.reduceat((self.direct * area(fine)[:, None])[order], starts)
         first = total / np.maximum(np.add.reduceat(size[order], starts), 1e-12)[:, None]
         parts = np.array_split(np.arange(len(coarse)), max(1, len(coarse) // 16))
-        share = np.concatenate(list(self._pool.map(lambda part: kernel().exchange(coarse[part], coarse, solids), parts)))
+        share = list(self._pool.map(lambda part: None if self._job else kernel().exchange(coarse[part], coarse, solids), parts))
+        if any(one is None for one in share):
+            return None
+        share = np.concatenate(share)
         # The room is closed, so whatever a patch looks at is a patch, and its shares add up to 1 but for the few rays that were looked at.
         seen = share.sum(1)
         share /= np.where(seen > 1e-3, seen, 1)[:, None]
         colors = np.empty((len(coarse), 3), "f4")
         colors[parents] = np.repeat([one.color for one in found], [one.rows * one.columns for one in found], 0)
-        result = np.empty((len(coarse), 3, direct.shape[1]), "f4")
+        result = np.empty((len(coarse), 3, first.shape[1]), "f4")
         for c in range(3):
             one = arriving = share @ (colors[:, c, None] * first)
             while one.max(initial=0) > 1e-4 * arriving.max(initial=0):  # one bounce after the other, until they no longer count
@@ -460,13 +591,16 @@ class RoomLight:
     def frame(self, frames):
         """[(surface, lux)] for the colors in `frames`, {device id: rows x columns x 3 bytes}. A device without a frame is dark."""
         shown = self._shown
+        if not shown.surfaces:
+            return []
         colors = np.zeros((3, len(shown.emitters)), "f4")
         at = 0
         for device, groups in shown.cells.items():
             if frames.get(device):
                 light = LIGHT[np.frombuffer(frames[device], np.uint8).reshape(-1, 3)]
-                for i, cells in enumerate(groups):
-                    colors[:, at + i] = light[cells].mean(0)
+                many = [len(cells) for cells in groups]
+                each = light[[cell for cells in groups for cell in cells]]
+                colors[:, at:at + len(groups)] = (np.add.reduceat(each, np.cumsum([0, *many[:-1]])) / np.array(many, "f4")[:, None]).T
             at += len(groups)
         if not self._drawn or self._drawn[0] is not shown or not np.array_equal(self._drawn[1], colors):
             lux = kernel().frame(shown.matrix, colors)
