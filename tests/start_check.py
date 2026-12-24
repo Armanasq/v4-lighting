@@ -23,6 +23,7 @@ Pass criteria, written before the first run:
   saved     3 processes that add 40 lights each at the same moment: 120 are there
   key       a new key of a bridge ends the running connection
   length    a light whose length the user changes every 2 s for 16 s is never away for more than 4 s
+  traces    this check leaves nothing in the app's folder, where the next one would take it for the user's settings
   words     a full disk and a silent Bluetooth lamp are named as what they are
 """
 import json
@@ -278,7 +279,6 @@ def folder():
     check("folder", result.returncode == 1 and len(lines) == 1 and "can't write there" in lines[0], f"--select: {len(lines)} lines, the last: {lines[-1:]}")
     subprocess.run(["umount", app], check=True)
     subprocess.run([sys.executable, app / "v4lighting.py", "--quit"], env=env)
-    py("from v4.core.store import Store; Store()", env=env)
     subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(app)!r}); from v4.core.store import Store; Store().choose('sync'); from v4.engine import native; native.build()"], env=env)
     subprocess.run(["mount", "--bind", app, app], check=True)
     subprocess.run(["mount", "-o", "remount,bind,ro", app], check=True)
@@ -388,6 +388,7 @@ print(helper.answer(json.dumps({{"do": "add", "family": "fake", "address": "127.
         check("words", said.startswith(wanted), f"{reason}: {said}")
 
 
+BEFORE = {path.name for path in APP.iterdir()}
 PARTS = headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, menu, saved, key, length, words
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:
@@ -395,5 +396,6 @@ for part in PARTS:
             part()
         except Exception as error:
             check(part.__name__, False, f"the check itself ended: {error!r}")
+check("traces", {path.name for path in APP.iterdir()} == BEFORE, "the folder of the app itself has nothing new in it")
 print(f"{run_count - len(bad)} of {run_count} passed" + (f". Failed: {', '.join(dict.fromkeys(bad))}" if bad else ""))
 sys.exit(bool(bad))
