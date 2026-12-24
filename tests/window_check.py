@@ -1238,7 +1238,7 @@ def start(again=None):
     w.bridge.device = device.id
     for along in (0, 865, 1695):
         w.bridge.press(0, along / 4350 * device.width, device.height / 2)
-    light.Preview = lambda data, layers, devices, places: asked.append((devices, places)) or real(data, layers, devices, places)
+    light.Preview = lambda data, layers, devices, places, *more: asked.append((devices, places)) or real(data, layers, devices, places, *more)
     w.bridge._preview("effect/wave")
     light.Preview, w.bridge.presses.send, w.bridge.device = real, kept, ""
     from v4.core import scene
