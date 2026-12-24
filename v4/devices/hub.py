@@ -55,11 +55,14 @@ class Worker(threading.Thread):
         self.jobs, self.busy, self.took, self.drawn, self.end = deque(), 0., 0., 0, 0.
 
     def run(self):
+        lost = None
         try:
             self._work(self.light, self.hub)
         except Exception as error:
-            self.hub.lost(self, error)
+            lost = error
         release(self.light)
+        if lost:  # only now may it be opened again: earlier, that would take our last color for its own and keep that
+            self.hub.lost(self, lost)
 
     def _work(self, light, hub):
         seen, start = 0, 0.
