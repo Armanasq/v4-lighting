@@ -65,6 +65,7 @@ sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
             be clicked has a name and is 24 pixels or larger, except single lights, which have the size of the drawing
+  whole     between two clicks no control is there without its name (tiles were, for some milliseconds, in 1 of 100 looks)
 In all sections: Qt and QML report no problem.
 """
 import json, os, re, shutil, signal, subprocess, sys, tempfile, time
@@ -621,6 +622,16 @@ def sizes():
                     wrong.append(f"{where}: {name!r} lies over another control")
                 if rect.x() < 0 or rect.right() > width:
                     wrong.append(f"{where}: {name!r} is outside")
+    w.click("Open Goliathus Extended Chroma")
+    half = 0
+    for role in ("type", "idle", "base") * 8:  # what a screen reader meets right after a click
+        w.bridge.chooseRole(role)
+        for _ in range(3):
+            w.app.processEvents()
+            half += sum(not name for name, role_, _, face in w.controls() if role_ in clickable and face.state().focusable)
+            w.spin(.02)
+    check("whole", not half, f"{half} controls without a name in 72 looks")
+    w.click("All gear")
     for size in ((1100, 700), (1440, 900), (1920, 1080)):
         w.view.resize(*size)
         look(f"gear {size[0]}")

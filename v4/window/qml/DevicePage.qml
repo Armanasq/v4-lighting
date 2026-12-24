@@ -81,12 +81,18 @@ Item {
             options: root.page.role === "type" ? [{name: "keys", label: "From your typing", icon: "zap"}] : [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: "music"}]
         }
         Txt { anchors.right: parent.right; height: 34; size: 14; color: T.muted; text: root.shelf === "keys" ? "Previews show typing" : root.shelf === "sound" ? "Previews show a test sound" : root.many ? "One click puts it on the selected lights" : "One click puts it on" }
-        GridView {
+        Scroll {   // not a GridView: that builds what is out of sight bit by bit, and a screen reader met tiles without a name
             id: grid
-            readonly property int across: Math.max(1, Math.floor(width / 136))
-            y: 46; width: parent.width + 10; height: parent.height - 46 + 10; clip: true; cellWidth: width / across; cellHeight: 98; boundsBehavior: Flickable.StopAtBounds
-            model: D.effects.filter(p => root.shelf === (p.reacts || "moving"))
-            delegate: Tile { required property var modelData; width: grid.cellWidth - 10; height: 90; what: modelData.what; number: Math.max(0, root.page.number); name: modelData.label; note: modelData.about; on: D.chosen.pattern === modelData.name; onPicked: D.putEffect(modelData.name) }
+            y: 46; width: parent.width + 10; height: parent.height - 46 + 10; contentHeight: tiles.height
+            Grid {
+                id: tiles
+                columns: Math.max(1, Math.floor(grid.width / 136)); rowSpacing: 8; columnSpacing: 10
+                Repeater {
+                    model: D.effects.filter(p => root.shelf === (p.reacts || "moving"))
+                    Tile { required property var modelData; width: grid.width / tiles.columns - 10; height: 90; near: y + height > grid.contentY && y < grid.contentY + grid.height
+                        what: modelData.what; number: Math.max(0, root.page.number); name: modelData.label; note: modelData.about; on: D.chosen.pattern === modelData.name; onPicked: D.putEffect(modelData.name) }
+                }
+            }
         }
     }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 74 - 46 }
