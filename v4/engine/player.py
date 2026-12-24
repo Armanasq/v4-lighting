@@ -48,7 +48,9 @@ class Player:
         groups = {}
         for name, (look, mode, _) in self.shown.items():  # the main device comes first, as the engine wants it
             if look:
-                groups.setdefault(name if mode == "own" else "desk", []).append(name)
+                source = self.main.id if mode == "mirror" else name
+                groups.setdefault(source if self.shown[source][1] == "own" else "desk", []).append(name)
+        self.drawn_by = {name: key for key, names in groups.items() for name in names}
         before, self.looks = getattr(self, "looks", {}), {key: self.shown[names[0]][0] for key, names in groups.items()}
         self.stage, stage = {key: self.stage[key] for key in groups if key in self.engines}, getattr(self, "stage", {})
         self.engines = {key: engine for key, engine in self.engines.items()
@@ -223,7 +225,7 @@ class Player:
         "from": the point at which it counts if that is on another device}} for the window."""
         found = {}
         for name, (look, mode, _) in self.shown.items():
-            key = name if mode == "own" else "desk"
+            key = self.drawn_by.get(name)
             if key not in self.engines or name not in self.engines[key].points:
                 continue
             engine, source = self.engines[key], self.main.id if mode == "mirror" else name

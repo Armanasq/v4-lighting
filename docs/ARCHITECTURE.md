@@ -32,6 +32,7 @@ tests/
   window_check.py    the window, clicked, down to the bytes that simulated devices get
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
+  service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   structure_check.py the rules below
   steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
   mouse_check.py     the M99 Pro mouse from the look down to the bytes, against a simulated one
