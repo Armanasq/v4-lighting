@@ -18,7 +18,7 @@ from pathlib import Path
 
 from ..system import setup
 from . import detect
-from .products import PROOFS, families, fits, matching, others, products
+from .products import PROOFS, dangers, families, fits, matching, others, products
 
 OWN_DRIVER, OPENRAZER, OPENRGB, LAMPARRAY = "own driver", "OpenRazer", "OpenRGB", "HID LampArray"
 CHROMA = "Razer Chroma"  # Windows only, through Razer Synapse
@@ -74,7 +74,8 @@ def describe(number, port="", name="", maker="", kind="", **facts):
     ours, entries, notes = products().get(number, []), others().get(number, []), []
     fitting = [product for product in ours if fits(product, facts)]
     own = fitting[0] if len(fitting) == 1 else None  # two that fit: the list can't tell them apart, so neither is taken
-    if not ours and facts.get("recognized"):
+    danger = dangers().get(number)
+    if facts.get("recognized") and not ours and not danger:
         own = {"name": "", "maker": "", "kind": "keyboard", "family": facts["recognized"][0], "proof": "written"}
     family = own and families()[own["family"]]
     by = {project for *_, projects in entries for project in projects}
@@ -82,8 +83,8 @@ def describe(number, port="", name="", maker="", kind="", **facts):
     here = [entry for entry in entries if model in entry[3].get("models", [model])]  # OpenRGB asks for the laptop's model
     title = " or ".join(dict.fromkeys(entry[0] for entry in here))
     ways = [OWN_DRIVER] * bool(own and sys.platform in family["systems"])
-    if shared:
-        notes.append(f"could also be: {title}. Its USB number is that of {shared}")
+    if danger or shared:
+        notes.append(danger or f"could also be: {title}. Its USB number is that of {shared}")
         here, title, by = [], "", set()
     elif sys.platform == "win32":
         if number.startswith("1532:") and kind in ("keyboard", "mouse", "mousepad", "headset", "keypad"):
@@ -103,8 +104,8 @@ def describe(number, port="", name="", maker="", kind="", **facts):
         notes.append(f"OpenRGB asks every {every[0][1]} device whether it has lights; no list names this one")
     if ours and not own:
         notes.append(f"has the USB number of {' and '.join(product['name'] for product in ours)}, but is not known to be one")
-    known = ours or by - {"openrazer dark"} or ways
-    kinds, makers = {entry[2] for entry in here or entries if not shared}, {entry[1] for entry in here}
+    known = ours or danger or by - {"openrazer dark"} or ways
+    kinds, makers = {entry[2] for entry in here or entries if not (danger or shared)}, {entry[1] for entry in here}
     return Connected(
         number, port, (own and own["name"]) or title or name or _usb_ids().get(number) or UNKNOWN,
         (own and own["maker"]) or (makers.pop() if len(makers) == 1 else "") or _usb_ids().get(number[:4]) or maker or UNKNOWN,

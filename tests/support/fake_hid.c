@@ -129,8 +129,9 @@ int ioctl(int fd, unsigned long request, ...)
     case 2:
         memcpy(((struct hidraw_report_descriptor *)argument)->value, described, length);
         return 0;
-    case 3: /* the first question after opening: nothing waits in a file that was just opened, also if its number was used before */
-        said[fd]->count = said[fd]->next_size = 0;
+    case 3: /* the first question after open(): what another device on this number had left to say is gone */
+        said[fd]->count = 0;
+        said[fd]->next_size = 0;
         *(struct hidraw_devinfo *)argument = (struct hidraw_devinfo){3, (short)vendor, (short)product};
         return 0;
     case 5: strncpy(argument, place, size); return (int)strlen(place) + 1;

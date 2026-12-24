@@ -116,6 +116,10 @@ class Volumes(Regions):
             found.append([low + (high - low) * i / steps for i in range(steps + 1)] if steps else [low])
         return found
 
+    def _sides(self):
+        now = room.now(self.data)
+        return now["width"], now["depth"], now["height"]
+
     def _nodes(self):
         if math.prod(map(len, self._axes())) > MANY:
             return [], self.data["mesh"][self.on]

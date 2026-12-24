@@ -7,8 +7,12 @@ Item {
     readonly property var node: L.node
     visible: L.on
     Rectangle {
-        visible: L.why !== ""; x: 8; y: root.line; width: why.implicitWidth + 28; height: 34; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.warn
-        Txt { id: why; x: 14; height: parent.height; size: 14; text: L.why; Accessible.role: Accessible.StaticText; Accessible.name: text }
+        id: says
+        readonly property real more: finer.visible ? finer.width : 0
+        readonly property var net: L.place === "room" ? V : G
+        visible: L.why !== ""; x: 8; y: root.line; width: Math.min(why.implicitWidth + 28 + more, root.width - 16); height: Math.max(34, why.implicitHeight + 14); radius: 9; color: "#f0101217"; border.width: 1; border.color: T.warn
+        Txt { id: why; x: 14; width: parent.width - 28 - parent.more; height: parent.height; size: 14; wrapMode: Text.WordWrap; text: L.why; Accessible.role: Accessible.StaticText; Accessible.name: text }
+        Btn { id: finer; visible: says.visible && says.net.mesh.over !== "" && L.why.indexOf(says.net.mesh.finestText) >= 0; anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter; height: 28; size: 13; text: "Use " + says.net.mesh.finestText; hint: "The finest mesh that Simulate can show"; onClicked: says.net.setApart(says.net.mesh.finest) }
     }
     Rectangle {
         readonly property point place: visible ? root.at(root.node) : Qt.point(0, 0)

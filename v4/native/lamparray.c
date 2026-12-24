@@ -4,8 +4,9 @@
  *
  * The device describes its own reports, so nothing here depends on a model or on a report number. Safety rules:
  *
- *  1. Only an interface whose one and only application is a LampArray, read from the open file itself. One that also
- *     carries keys, movement, or a maker's own channel is refused, and so is a description this can't fully follow.
+ *  1. Only an interface with one LampArray, read from the open file itself. One that can also report keys or a mouse is
+ *     refused, and so is a LampArray this can't fully follow. Whatever else is there, such as volume keys or a maker's own
+ *     channel, is only stepped over: it gets no report, and none of its feature reports may have a number of the LampArray.
  *  2. allowed() is the only way out. It passes three reports, and every byte that has no meaning must be zero:
  *       which lamp do you want to tell about?   needed to read where the lamps are; changes nothing
  *       new colors for some lamps               each lamp exists, once, with levels that it says it has
@@ -121,7 +122,7 @@ static struct field *place(struct layout *l, uint32_t kind, uint32_t usage, uint
 static int parse(struct layout *l, const uint8_t *data, size_t length)
 {
     static const uint8_t NEEDED[][8] = {{ATTRIBUTES, LAMP_COUNT, WIDTH, HEIGHT, INTERVAL}, {REQUEST, LAMP_ID},
-        {RESPONSE, LAMP_ID, X, Y, RED_LEVELS, GREEN_LEVELS, BLUE_LEVELS, GAIN_LEVELS}, {RESPONSE, PROGRAMMABLE},
+        {RESPONSE, LAMP_ID, X, Y, RED_LEVELS, GREEN_LEVELS, BLUE_LEVELS}, {RESPONSE, PROGRAMMABLE},
         {UPDATE, LAMP_COUNT, FLAGS}};
     uint32_t usages[MAX_USAGES], used = 0, page = 0, size = 0, count = 0, id = 0, kind = 0, depth = 0, applications = 0;
     uint32_t bits[256] = {0}, seen[FIELDS] = {0};
@@ -210,11 +211,77 @@ static int parse(struct layout *l, const uint8_t *data, size_t length)
     /* The largest LampCount that an update may have is the number of slots (26.11.1). */
     max = l->report[UPDATE].field[LAMP_COUNT].max;
     l->slots = max < 1 ? 0 : max < MAX_SLOTS ? (uint32_t)max : MAX_SLOTS;
+    /* Many Razer devices have no intensity, neither here nor among the levels. And some descriptions name the colors of the
+     * first lamps only: then only those places are used, as an update may always be about fewer lamps. */
+    const int gain = l->report[RESPONSE].field[GAIN_LEVELS].size != 0;
     for (uint32_t i = 0; i < l->slots; i++)
         for (int c = 0; c < CHANNELS; c++)
-            if (!l->slot[i].lamp.size || !l->slot[i].channel[c].size)
-                return -EPROTO;
+            if (!l->slot[i].lamp.size || !l->slot[i].channel[c].size == (c < GAIN - RED || gain))
+                l->slots = i;
     return l->slots ? 0 : -EPROTO;
+}
+
+/* Take all but the LampArray out of a description, for parse(): items that don't belong to it become "physical minimum",
+ * which says nothing about lamps. Marks the feature reports of others. Not 0 if something here can report keys or a mouse,
+ * by the same test as the system rule (lamp_rule() in system/setup-root.sh). */
+static int only_lamps(uint8_t *data, size_t length, uint8_t *others)
+{
+    uint32_t page = 0, of = 0, usage = 0, id = 0, depth = 0;
+    int risky = 0, ours = 0;
+    size_t first = 0; /* of the items since the last main one: what was said about usages belongs to the next */
+    for (size_t at = 0; at < length;) {
+        const size_t start = at;
+        const uint8_t head = data[at++], kind = head & 0xFC;
+        const size_t bytes = (head & 3) == 3 ? 4 : head & 3;
+        uint32_t value = 0;
+        if (at + bytes > length || kind == 0xA4 || kind == 0xB4 || kind == 0xFC || ((kind == 0x18 || kind == 0x28) && bytes == 4))
+            return -EPROTO;
+        for (size_t i = 0; i < bytes; i++)
+            value |= (uint32_t)data[at + i] << 8 * i;
+        at += bytes;
+        if (kind == 0x04) {
+            page = of = value & 0xFFFF;
+        } else if (kind == 0x84) {
+            id = value & 0xFF;
+        } else if (kind == 0x08) {
+            usage = value & 0xFFFF;
+            of = bytes == 4 ? value >> 16 : page;
+            risky |= usage == 2 || usage == 6 || usage == 7;
+        } else if (kind == 0x18 || kind == 0x28) {
+            risky = 1;
+            of = page;
+        }
+        if (of == 7 || (of == 1 && risky)) /* before a main item clears it, and after every other one */
+            return -EPROTO;
+        if ((head & 0x0C) != 0)
+            continue;
+        if (kind == 0xA0 && !depth++)
+            ours = value == 1 && of == LIGHTING && usage == 1;
+        const int keep = ours && kind != 0x80 && kind != 0x90;
+        if (kind == 0xB0 && !ours)
+            others[id] = 1;
+        for (size_t i = first; !keep && i <= start; i += 1 + ((data[i] & 3) == 3 ? 4 : data[i] & 3))
+            if ((data[i] & 0x0C) != 0x04)
+                data[i] = 0x34 | (data[i] & 3);
+        if (kind == 0xC0 && depth && !--depth)
+            ours = 0;
+        first = at;
+        usage = 0;
+        risky = 0;
+    }
+    return 0;
+}
+
+static int understand(struct layout *l, uint8_t *data, size_t length)
+{
+    uint8_t others[256] = {0};
+    int error = only_lamps(data, length, others);
+    if (!error)
+        error = parse(l, data, length);
+    for (int i = 0; i < KINDS && !error; i++)
+        if (l->report[i].id && others[l->report[i].id])
+            error = -EPROTO;
+    return error;
 }
 
 /* Talking to the device */
@@ -344,7 +411,7 @@ static int describe(struct la_device *d)
     declared.size = (uint32_t)size;
     if (ioctl(d->fd, HIDIOCGRDESC, &declared) < 0)
         return -errno;
-    return parse(&d->layout, declared.value, (size_t)size);
+    return understand(&d->layout, declared.value, (size_t)size);
 }
 
 /* Open a hidraw node and read all about its lamps. On failure returns NULL and stores a negative error in *error. */

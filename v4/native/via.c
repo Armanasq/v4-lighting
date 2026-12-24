@@ -45,12 +45,12 @@ static int start(struct hl *h)
     uint8_t in[MESSAGE] = {0};
     int error = ASK(h, 1, in, ASK_VERSION);
     if (!error && (in[1] || in[2] < 0x0B || in[2] > 0x0D)) /* 07 meant something else before; what comes later nobody knows */
-        return -EOPNOTSUPP;
+        return -EPROTONOSUPPORT;
     for (int channel = MATRIX; !error && !h->own.channel && channel >= STRIP; channel--) {
         error = ASK(h, 3, in, GET, (uint8_t)channel, EFFECT);
         if (!error)
             h->own.channel = (uint8_t)channel;
-        else if (error == -EOPNOTSUPP && channel == MATRIX)
+        else if (error == -EPROTONOSUPPORT && channel == MATRIX)
             error = 0;
     }
     h->own.effect = in[3];

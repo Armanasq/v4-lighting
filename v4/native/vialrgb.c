@@ -53,7 +53,7 @@ static int start(struct hl *h)
     uint8_t in[MESSAGE];
     int error = ASK(h, 2, in, GET, INFO);
     if (!error && (in[2] != 1 || in[3])) /* the only version there is; without VialRGB the message comes back as it was */
-        return -EOPNOTSUPP;
+        return -EPROTONOSUPPORT;
     h->own.brightest = in[4];
     if (!error)
         error = ASK(h, 2, in, GET, LIGHTS_THERE);
@@ -61,7 +61,7 @@ static int start(struct hl *h)
         return error;
     h->lights = in[2] | in[3] << 8;
     if (!h->lights || !h->own.brightest)
-        return -EOPNOTSUPP;
+        return -EPROTONOSUPPORT;
     if (h->lights > HL_LIGHTS)
         return -EPROTO;
     error = ASK(h, 2, in, GET, MODE);

@@ -21,7 +21,7 @@ CODES = {0: 0x29, 1: 0x14, 2: 0x1A, 3: 0x08, 4: 0x15, 5: 0x17, 11: 0x04, 10: 0x1
 # rgb_get_led_idx() refuses only rows > MATRIX_ROWS. Row 4 of 4 is read from behind matrix_co, where g_led_config has x and y of the lights: here
 # (0, 0), (20, 0), (40, 0). The 20 looks like the light without a key; the key map has no row 4 and answers KC_NO.
 BEHIND = [0, 0, 20, 0, 40, 0]
-PLACES = [(-1, -1, CODES.get(i, 0) if CODES.get(i, 0) <= 0xE7 else 0) for i in range(LIGHTS)]
+LIGHT_PLACES = [(-1, -1, CODES.get(i, 0) if CODES.get(i, 0) <= 0xE7 else 0) for i in range(LIGHTS)]
 
 
 def o(*message):

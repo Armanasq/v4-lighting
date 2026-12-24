@@ -81,3 +81,15 @@ service watches both, renders, sends frames to the devices and shares each frame
 
 To add a style: describe it in `STYLES` and `DEFAULTS` (`settings.py`) and render it in `effects.py`.
 Run `smoke_test.py` after any change; its first lines say how.
+
+## License
+
+Copyright (C) 2026 Arman Asgharpoor Golroudbari
+
+V4 Lighting is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version
+(`GPL-3.0-or-later`). It comes without any warranty. The full text is in [LICENSE](LICENSE).
+
+It learned from other open projects, above all OpenRazer, OpenRGB and liquidctl. The sources are named in the files that owe them
+something: the drivers in `v4/native/` and the product families in `v4/devices/products/families/`. The font (SIL Open Font
+License) and the icons in `v4/window/` keep their own licenses, which lie next to them.

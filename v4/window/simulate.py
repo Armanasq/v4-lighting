@@ -87,19 +87,21 @@ class Simulation(QObject):
     def _told(self, told):
         """The colors, three bytes for each node of this window, and otherwise why there are none."""
         net = self.net
+        finest = net.mesh["finest"] and net.mesh["finestText"]
+        many = f"Too many nodes to show their light. {finest} is the finest that can be shown." if finest else "There are too many nodes to show their light. A wider spacing helps."
         apart, count = net.mesh["apart"], len(net.nodes)
         if self.bridge.off:
             return None, "The lights are off, and so are the nodes."
         if self.shown_on == "room" and not room.now(self.bridge.store.data):
             return None, "This is only an example of a room. Set its size or move something in it, then its nodes show their light."
         if not count:
-            return None, "There are too many nodes to show their light. A wider spacing helps."
+            return None, many
         if not told:
             return None, "" if self.raw else "Waiting for the light of the nodes."
         if told.get("on") != self.shown_on:
             return None, ""
         if not told.get("colors"):
-            return None, {"many": "There are too many nodes to show their light. A wider spacing helps.",
+            return None, {"many": many,
                           "own": "Every device shows something of its own, so the profile lights no node."}.get(told.get("why"), "The nodes have no light now.")
         raw = b64decode(told["colors"])
         return (raw, "") if told.get("count") == count and abs(told.get("apart", 0) - apart) < .01 and len(raw) == 3 * count else (None, "")

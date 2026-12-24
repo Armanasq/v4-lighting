@@ -85,7 +85,7 @@ int main(void)
     int error = 0, worst = 0, frames = 40, shows = 0;
     firmware_start();
     int size = firmware_state(before);
-    struct hl *h = hl_open("/dev/null", 0, &error);
+    struct hl *h = hl_open("/dev/null", 0, &error, NULL, 0);
     if (!h)
         return printf("not opened: %d\n", error), 1;
     int lights = hl_lights(h), opening = messages, keys = 0;

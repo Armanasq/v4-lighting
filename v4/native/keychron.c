@@ -93,15 +93,15 @@ static int start(struct hl *h)
     uint8_t in[MESSAGE] = {0};
     int error = ASK(h, 1, in, 0xA2);
     if (!error && in[1]) /* without these messages the same bytes come back, or FF */
-        return -EOPNOTSUPP;
+        return -EPROTONOSUPPORT;
     error = error ? error : ASK(h, 2, in, OWN, VERSION);
     if (!error && (in[2] || in[3] != 1 || in[4]))
-        return -EOPNOTSUPP;
+        return -EPROTONOSUPPORT;
     error = error ? error : OWN(h, in, COUNT);
     if (error)
         return error;
     if (!in[3])
-        return -EOPNOTSUPP;
+        return -EPROTONOSUPPORT;
     h->lights = in[3];
     if (h->lights > TOLD)
         return -EPROTO;

@@ -2,7 +2,9 @@
  * A "device" is a folder with: node (opened by the driver), identity ("vendor product place"),
  * sent (every report written, 90 bytes each). A file named gone or mute makes it fail, and one named
  * deaf makes it accept settings without changing them. With one named leaves, the keyboard is gone
- * right after its polling rate was changed. Settings last as long as this process. */
+ * right after its polling rate was changed. Settings last as long as this process. With one named busy it always
+ * says so, and with one named asleep it answers as a receiver does whose mouse is not there. One named ends has a
+ * number: the device is unplugged once it got that many reports. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -75,13 +77,28 @@ int ioctl(int fd, unsigned long request, ...)
         snprintf(path, sizeof path, "%s/sent", folder);
         f = fopen(path, "ab");
         fwrite(last[fd], 1, 90, f);
+        long got = ftell(f) / 90, most;
         fclose(f);
+        snprintf(path, sizeof path, "%s/ends", folder);
+        if ((f = fopen(path, "r"))) {
+            int known = fscanf(f, "%ld", &most) == 1 && got >= most;
+            fclose(f);
+            snprintf(path, sizeof path, "%s/gone", folder);
+            if (known)
+                fclose(fopen(path, "w"));
+        }
         return size;
     case 0x07:
         *(unsigned char *)data = 0;
         memcpy((char *)data + 1, last[fd], 90);
         snprintf(path, sizeof path, "%s/mute", folder);
         ((unsigned char *)data)[1] = access(path, F_OK) ? 2 : 5;
+        snprintf(path, sizeof path, "%s/busy", folder);
+        if (!access(path, F_OK))
+            ((unsigned char *)data)[1] = 1;
+        snprintf(path, sizeof path, "%s/asleep", folder);
+        if (!access(path, F_OK))
+            ((unsigned char *)data)[1] = 4;
         if (product == 0x0287 && last[fd][7] >= 0x80 && setting(last[fd]))
             ((unsigned char *)data)[last[fd][6] ? 11 : 10] = *setting(last[fd]);
         else if (last[fd][6] == 0 && last[fd][7] == 0x81)

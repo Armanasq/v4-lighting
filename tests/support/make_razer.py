@@ -1,0 +1,284 @@
+"""Writes everything the app knows about Razer models that nobody here has tried, from OpenRazer's source, read as text.
+
+    python3 tests/support/make_razer.py OPENRAZER_SOURCE OPENRGB_SOURCE [--check]
+
+Four places get the same models: products/makers/razer.json, the tables in native/v4hid.c and system/setup-root.sh (between their
+marks), and system/openrgb-devices.txt loses them, because two programs must not send to one device. --check writes nothing and
+says whether they are up to date. A model is only in if each statement about it in OpenRazer's driver is one of those below, letter
+for letter. Otherwise it is left out, and the reason is printed. Nothing is guessed.
+
+OpenRazer sends to its older keyboards over interface 1, which reports keys too, and this app opens nothing that does. OpenRGB
+reaches many of them over interface 2. That is used only where OpenRGB's reports are the same as OpenRazer's, byte for byte.
+"""
+import json
+import re
+import sys
+from collections import Counter
+from functools import lru_cache
+from pathlib import Path
+
+from make_catalog import hardware
+
+V4 = Path(__file__).resolve().parents[2] / "v4"
+JSON, DRIVER, RULES, OPENRGB = (V4 / name for name in (
+    "devices/products/makers/razer.json", "native/v4hid.c", "system/setup-root.sh", "system/openrgb-devices.txt"))
+CALL = r"request = razer_%s; request\.transaction_id\.id = (0x\w\w); (want_response = false; )?break;"
+ROW = r"\(%sstart_col, stop_col, \(unsigned char\*\)&buf\[offset\]%s\)"
+FRAMES = {"extended": "chroma_extended_matrix_set_custom_frame" + ROW % ("row_id, ", ""),
+          "extended exact": "chroma_extended_matrix_set_custom_frame2" + ROW % ("row_id, ", ", 0"),
+          "standard": "chroma_standard_matrix_set_custom_frame" + ROW % ("row_id, ", ""),
+          "one row": "chroma_misc_one_row_set_custom_frame" + ROW % ("", "")}
+SHOWS = {"extended": r"chroma_extended_matrix_effect_custom_frame\(\)", "standard": r"chroma_standard_matrix_effect_custom_frame\(NOSTORE\)"}
+SHOWN = {"extended": "extended", "extended exact": "extended", "standard": "standard", "one row": "standard"}  # what goes with what
+STORE = r"(?:VARSTORE|razer_get_active_varstore\(device\))"  # this driver sends NOSTORE (0) in its place
+BACKS = {"extended": rf"chroma_extended_matrix_effect_spectrum\({STORE}, (\w+)\)", "mouse": rf"chroma_mouse_extended_matrix_effect_spectrum\({STORE}, (\w+)\)",
+         "standard": r"chroma_standard_matrix_effect_spectrum\(\)()", "extended ": r"naga_trinity_effect_spectrum\(\)()"}
+PLACES = (r"\*report_index = (0x\w+); \*response_index = \1; \*wait = (\w+); break;",
+          r"()(?:index = (?P<index>0x\w+); )?return razer_get_usb_response\(hdev, index, request, index, response, (\w+)\);(?: break;)?",
+          r"return razer_get_usb_response\(hdev, (0x\w+), request, \1, response, (\w+)\);(?: break;)?")
+ZONES = "logo", "scroll", "left", "right", "backlight"  # the order in which backends/openrazer.py hands them back
+# OpenRazer switches these to "driver mode" before they get colors, a command that this driver never sends. OpenRazer says that
+# all its accessories but four need it "just to function". OpenRGB (a4d6ce27, RazerController.cpp) sends it to only three, and
+# lights the others below without it; the Goliathus Extended (0c02) here works without it too.
+WITHOUT_MODE = {0x007E, 0x0215, 0x0517, 0x0518, 0x0C00, 0x0C01, 0x0C02, 0x0C04, 0x0C05, 0x0C06, 0x0C08, 0x0F08, 0x0F09, 0x0F0D, 0x0F13, 0x0F1A, 0x0F1D,
+                0x0F20, 0x0F21, 0x0F28, 0x0F2B}
+
+
+OPENRGB_FRAMES = {"RAZER_MATRIX_TYPE_STANDARD": ("standard", 4), "RAZER_MATRIX_TYPE_EXTENDED": ("extended", 5)}  # and the bytes before the colors
+
+
+class Left(Exception):
+    """Why a model is left out."""
+
+
+class Source:
+    """One of OpenRazer's drivers."""
+    def __init__(self, folder, name):
+        self.name = f"driver/{name}.c"
+        text = (folder / self.name).read_text()  # without comments, every line in its place
+        self.text = re.sub(r'("(?:\\.|[^"\\\n])*")|/\*.*?\*/|//[^\n]*', lambda m: m[1] or re.sub(r"[^\n]", " ", m[0]), text, flags=re.S)
+        header = (folder / f"driver/{name}.h").read_text()
+        self.ids = {int(value, 16): key for key, value in re.findall(r"#define\s+(USB_DEVICE_ID_RAZER_\w+)\s+(0x\w+)", header)}
+        self.numbers = {key: int(value) for key, value in re.findall(r"#define\s+(RAZER_\w+_WAIT_US)\s+(\d+)\s*$", header, re.M)}
+
+    def function(self, name):
+        """(its body, where that starts)"""
+        found = re.findall(rf"^[\w *]*\b{name}\([^;{{]*\)\n\{{", self.text, re.M)
+        if len(found) != 1:
+            raise SystemExit(f"{self.name}: {len(found)} functions {name}")
+        start = self.text.index(found[0]) + len(found[0])
+        return self.text[start:self.text.index("\n}", start)], start
+
+    @lru_cache(maxsize=None)
+    def switch(self, name):
+        """{case: (its statements, up to the break or return, and its line)} of the one switch in a function."""
+        body, offset = self.function(name)
+        if len(re.findall(r"\bswitch\b", body)) != 1:
+            raise SystemExit(f"{self.name}: {name} has not one switch")
+        at = last = body.index("{", body.index("switch")) + 1
+        depth, labels, statements, found, ended = 0, [], [], {}, False
+        while depth or body[at] != "}":
+            sign = body[at]
+            depth += (sign in "{(") - (sign in "})")
+            if not depth and sign in ":;":
+                words = " ".join(body[last:at + 1].split())
+                last = at + 1
+                if sign == ":":
+                    case = re.fullmatch(r"case (\w+):|(default):", words)
+                    if not case:
+                        raise SystemExit(f"{self.name}: {name} has the label {words}")
+                    if ended:
+                        labels, statements, ended = [], [], False
+                    labels.append((case[1] or case[2], len(statements), self.text.count("\n", 0, offset + at) + 1))
+                else:
+                    statements.append(words)
+                    ended = words == "break;" or ended
+                    for label, first, line in labels:
+                        found.setdefault(label, (statements, first, line))
+            at += 1
+        return {label: (" ".join(statements[first:]), line) for label, (statements, first, line) in found.items()}
+
+    def case(self, name, id):
+        """What a function does for one model: (statements, line), or that of its default."""
+        cases = self.switch(name)
+        return cases.get(self.ids[id]) or cases["default"]
+
+
+def match(patterns, words, what):
+    """(name of the one pattern that is all there is, the match)"""
+    found = [(name.strip(), hit) for name, pattern in patterns.items() if (hit := re.fullmatch(CALL % pattern, words))]
+    if len(found) != 1:
+        raise Left(f"{what}: {words[:110]}")
+    return found[0]
+
+
+def detectors(folder):
+    """{id: OpenRGB's names for the device}, to switch them off in the OpenRGB that this app starts."""
+    ids = dict(re.findall(r"#define\s+(RAZER_\w+_PID)\s+(0x\w+)", (folder / "Controllers/RazerController/RazerDevices.h").read_text()))
+    found = {}
+    for name, id in re.findall(r'^REGISTER_HID_DETECTOR\w*\( *"([^"]+)",.*?RAZER_VID, *(\w+)', (folder / "Controllers/RazerController/RazerControllerDetect.cpp").read_text(), re.M):
+        found.setdefault(int(ids[id], 16), {})[name] = None
+    return found
+
+
+def interface_two(folder):
+    """{id: (kind of frame, its length byte, transaction, rows, columns, where that stands)} of what OpenRGB lights over interface 2."""
+    folder /= "Controllers/RazerController"
+    devices, detect = "RazerDevices.cpp", "RazerControllerDetect.cpp"
+    texts = {name: (folder / name).read_text() for name in (devices, detect, "RazerDevices.h")}
+    ids = {name: int(value, 16) for name, value in re.findall(r"#define\s+(RAZER_\w+_PID)\s+(0x\w+)", texts["RazerDevices.h"])}
+    found = {}
+
+    def line(name, hit):
+        return texts[name].count("\n", 0, hit.start()) + 1
+    for hit in re.finditer(r"^REGISTER_HID_DETECTOR_IPU\(.*RAZER_VID, *(\w+), *0x02, *0x01, *0x02\);", texts[detect], re.M):
+        row = re.search(rf'\n    {hit[1]},\n    \w+,\n    (\w+),\n    (0x\w\w),\n    \w+,\n    (\d+),\n    (\d+),', texts[devices])
+        kind, before = OPENRGB_FRAMES.get(row[1], (row[1], 0))
+        found[ids[hit[1]]] = (kind, before + 3 * int(row[4]), row[2].lower(), int(row[3]), int(row[4]),
+                              f"OpenRGB, RazerController/{detect}, line {line(detect, hit)} (interface 2), {devices}, line {line(devices, row) + 1} (the same reports)")
+    return found
+
+
+def model(source, id, attribute, lights, second):
+    """The entry "protocol" of one model, the lines of the driver where it comes from, and a second source or None."""
+    get, write = "razer_attr_read_firmware_version", "razer_attr_write_matrix_"
+    (rows, columns), methods, lines = attribute("MATRIX_DIMS"), attribute("METHODS"), {}
+
+    def case(name, what):
+        words, lines[what] = source.case(name, id)
+        return words
+
+    words = case(write + "custom_frame", "frame")
+    if "razer_set_device_mode" in words:
+        raise Left("a frame needs a change of the device mode")
+    if "razer_send_argb_msg" in words:
+        raise Left("its frames are 320 bytes long, on another interface than the rest")
+    frame, first = match(FRAMES, words, "frame")
+    show, after = match(SHOWS, case(write + "effect_custom", "show"), "show")
+    if show != SHOWN[frame] or bool(first[2]) != bool(after[2]) or rows > 9 or columns > 25 or (frame == "one row" and rows > 1):
+        raise Left(f"{show} after {frame}, {rows} x {columns}")
+    if source.name.endswith("accessory_driver.c") and id not in WITHOUT_MODE:
+        probe = source.function("razer_accessory_probe")[0]
+        exempt = re.search(r"((?:case \w+:\s*)+)break;\s*default:\s*err = razer_set_device_mode\(dev, 0x03, 0x00\);", probe)
+        if source.ids[id] not in re.findall(r"case (\w+):", exempt[1]):
+            raise Left('OpenRazer: "Needs to be in Driver mode just to function"')
+    # Handed back as backends/openrazer.py does it: one effect for all lights, or else one for each of them.
+    if "set_spectrum_effect" in methods:
+        backs = [match(BACKS, case(write + "effect_spectrum", "hand back"), "hand back")]
+    else:
+        zones = [zone for zone in ZONES if f"set_{zone}_spectrum" in methods]
+        if not zones:
+            raise Left("OpenRazer has no effect to hand its lights back")
+        backs = [match(BACKS, case(write + "effect_spectrum_common", "hand back"), "hand back")] * len(zones)
+    back, hit = backs[0]
+    names = {"led_id": [lights[f"{zone}"] for zone in ZONES if f"set_{zone}_spectrum" in methods], "": [0]}
+    leds = names.get(hit[1]) or [lights[hit[1]]]
+    if len(leds) != len(backs) and hit[1]:
+        raise Left(f"hand back: {hit[0][:110]}")
+    if source.name.endswith("kbd_driver.c"):
+        version = re.findall(r"request = razer_chroma_standard_get_firmware_version\(\);\s*request\.transaction_id\.id = (0x\w\w);\s*err", source.function(get)[0])
+        lines["version"] = source.text.count("\n", 0, source.function(get)[1]) + 1
+    else:
+        version = re.findall(r"^request\.transaction_id\.id = (0x\w\w); break;$", case(get, "version"))
+    if len(version) != 1:
+        raise Left("OpenRazer does not ask for its version")
+    words = case("razer_get_report_params" if source.name.endswith("kbd_driver.c") else "razer_get_report", "interface and pause")
+    place = next(filter(None, (re.fullmatch(pattern, words) for pattern in PLACES)), None)
+    if not place:
+        raise Left(f"interface and pause: {words[:110]}")
+    interface, other = int(place.groupdict().get("index") or place[1] or "0", 0), None
+    if source.name.endswith("kbd_driver.c") and interface == 1:
+        *theirs, other = second.get(id) or [None]
+        ours = [frame, {"standard": 0x46, "extended": 0x47}.get(frame), first[1].lower(), rows, columns]
+        if not other:
+            raise Left("its colors go over interface 1, which reports keys too, and OpenRGB doesn't know it")
+        if theirs != ours or first[1] != after[1]:
+            raise Left(f"its colors go over interface 1, which reports keys too. OpenRGB uses interface 2, with other reports: {theirs}, not {ours}")
+        interface = 2
+    return {"interface": interface, "rows": rows, "columns": columns, "frame": frame, "back": back, "lights": leds,
+            "transactions": {"version": version[0].lower(), "frame": first[1].lower(), "show": after[1].lower(), "back": hit[hit.re.groups - 1].lower()},
+            "pause": source.numbers[place[place.re.groups]], "checksum": not first[2]}, lines, other
+
+
+def read(folder, rgb):
+    """([product, ...], {id: why it is left out}) of all models of OpenRazer that have a frame."""
+    sources = [Source(folder, f"razer{name}_driver") for name in ("kbd", "mouse", "accessory")]
+    release = re.search(r'version="([\d.]+)"', (folder / "daemon/setup.py").read_text())[1]
+    numbers = {name: int(value, 16) for name, value in re.findall(r"#define (\w+_LED)\s+(0x\w+)", (folder / "driver/razercommon.h").read_text())}
+    mouse = sources[1]  # the zones, by the name in OpenRazer's service and by the constant
+    lights = {**numbers, **{zone: numbers[light] for zone, light in re.findall(
+        r"razer_attr_write_(\w+)_matrix_effect_spectrum\([^{]*\{\s*return razer_attr_write_matrix_effect_spectrum_common\(dev, attr, buf, count, (\w+)\);", mouse.text)}}
+    others = {row[0]: row for row in json.loads((V4 / "devices/products/others.json").read_text())["devices"] if any(key.startswith("openrazer") for key in row[4])}
+    products, left, without, second, names = [], {}, 0, interface_two(rgb), detectors(rgb)
+    for path, name, attribute in hardware(folder):
+        id = attribute("USB_PID")
+        if not attribute("HAS_MATRIX"):
+            without += 1
+            continue
+        number = f"1532:{id:04x}"
+        kind = next(method[16:] for method in attribute("METHODS") if method.startswith("get_device_type_"))
+        try:
+            source, = [s for s in sources if s.ids.get(id) in s.switch("razer_attr_write_matrix_custom_frame")]
+            protocol, lines, other = model(source, id, attribute, lights, second)
+        except Left as reason:
+            left[number] = str(reason)
+            continue
+        protocol["openrgb"] = list(names.get(id, ()))
+        where = ", ".join(f"{line} ({what})" for what, line in lines.items())
+        products.append({"id": number, "name": others[number][1], "kind": others[number][3] if kind != "accessory" or others[number][3] != "mouse" else "accessory",
+                         "family": "razer", "proof": "written", "protocol": protocol,
+                         "sources": [f"OpenRazer {release}, {source.name}, lines {where}", f"OpenRazer {release}, {path.relative_to(folder)}, class {name} (rows, columns)",
+                                     *([other] if other else [])]})
+    return sorted(products, key=lambda product: product["id"]), left, without
+
+
+def c_row(product):
+    p, name = product["protocol"], lambda *words: "_".join(words).upper().replace(" ", "_")
+    t = p["transactions"]
+    return (f"    {{0x{product['id'][5:].upper()}, {p['interface']}, {name(p['frame'])}, {', '.join('0x' + t[key][2:].upper() for key in ('frame', 'show', 'back', 'version'))}, "
+            f"{name('back', p['back'])}, {{{', '.join(f'0x{light:02X}' for light in p['lights'])}}}, {len(p['lights'])}, {int(not p['checksum'])}, {p['pause']}, "
+            f"{p['rows']}, {p['columns']}, 0}}, /* {product['name'].removeprefix('Razer ')} */")
+
+
+def between(text, lines, comment):
+    """The text with these lines between its two marks."""
+    first, last = f"{comment}make_razer.py writes from here", f"{comment}to here"
+    head, rest = text.split(first)
+    note, rest = rest.split("\n", 1)
+    return f"{head}{first}{note}\n" + "".join(line + "\n" for line in lines) + last + rest.split(last)[1]
+
+
+def files(products):
+    """{path: what has to be in it}"""
+    before = json.loads(JSON.read_text(encoding="utf-8"))
+    tested = [product for product in before["products"] if product["proof"] == "tested"]
+    written = [product for product in products if product["id"] not in {own["id"] for own in tested}]
+    unusual = [product["name"] for product in written if not re.fullmatch(r"[\w .,()+/&%-]+", product["name"])]
+    if unusual:
+        raise SystemExit(f"these names could end the text around them: {unusual}")
+    ids = {product["id"][5:] for product in written}
+    text = json.dumps({**before, "products": tested}, indent=1, ensure_ascii=False).removesuffix("\n ]\n}")
+    text += "".join(",\n  " + json.dumps(product, ensure_ascii=False) for product in written) + "\n ]\n}\n"
+    lines = [line for line in OPENRGB.read_text().splitlines()]
+    left = [line if not line.startswith("1532 ") else " ".join(word for word in line.split() if word not in ids) for line in lines]
+    return {JSON: text, DRIVER: between(DRIVER.read_text(), map(c_row, written), "    // "),
+            RULES: between(RULES.read_text(), (f"1532 {p['id'][5:]} 0{p['protocol']['interface']} razer-{p['id'][5:]:<11} {p['name']}" for p in written), "# "),
+            OPENRGB: "\n".join(line for line in left if line != "1532") + "\n"}, written
+
+
+def main(folder, rgb, *options):
+    products, left, without = read(folder, rgb)
+    texts, written = files(products)
+    old = [str(path.relative_to(V4)) for path, text in texts.items() if path.read_text(encoding="utf-8") != text]
+    print(len(written), "models,", dict(Counter(product["protocol"]["frame"] for product in written)), "and", without, "without frames in OpenRazer")
+    for number, reason in sorted(left.items()):
+        print("left out", number, reason)
+    if options == ("--check",):
+        print("not up to date: " + ", ".join(old) if old else "all four files are up to date")
+        return bool(old)
+    for path, text in texts.items():
+        path.write_text(text, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    sys.exit(main(*(Path(argument).resolve() for argument in sys.argv[1:3]), *sys.argv[3:]))

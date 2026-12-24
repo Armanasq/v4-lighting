@@ -22,7 +22,7 @@ KEYS = [(5, 20, (1, 0), 0x2B), (20, 20, (1, 1), 0x14), (30, 20, (1, 2), 0x1A), (
         (100, 57, (4, 9), 0x5221),  # MO(1)
         (112, 64, None, 0), (224, 0, (0, 15), 0xE7), (0, 0, (0, 0), 0x29)]
 # Q to P is 90 units and 9 keys, Q to Z 25 units and 2 rows: 1905 and 1524 um in a unit, both without a rest.
-PLACES = [(x * (9 * 19050 // 90) + 9525, y * (2 * 19050 // 25) + 9525, code if code <= 0xE7 else 0) for x, y, _, code in KEYS]
+LIGHT_PLACES = [(x * (9 * 19050 // 90) + 9525, y * (2 * 19050 // 25) + 9525, code if code <= 0xE7 else 0) for x, y, _, code in KEYS]
 
 
 def o(*message):

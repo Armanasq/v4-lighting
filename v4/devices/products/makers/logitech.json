@@ -1,0 +1,149 @@
+{
+ "maker": "Logitech",
+ "products": [
+  {
+   "id": "046d:0a5b",
+   "name": "Logitech G933",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0a5c",
+   "name": "Logitech G633",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0a78",
+   "name": "Logitech G560",
+   "kind": "speaker",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:0a87",
+   "name": "Logitech G935",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0a89",
+   "name": "Logitech G635",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0ab5",
+   "name": "Logitech G733",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0afe",
+   "name": "Logitech G733",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:0b1f",
+   "name": "Logitech G733",
+   "kind": "headset",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "046d:c088",
+   "name": "Logitech G Pro Wireless (on its cable)",
+   "kind": "mouse",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c539",
+   "name": "Mouse on a Logitech Lightspeed receiver",
+   "kind": "mouse",
+   "family": "logitech-receiver",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c53a",
+   "name": "Logitech Powerplay",
+   "kind": "mousepad",
+   "family": "logitech-receiver",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c33e",
+   "name": "Logitech G915 (on its cable)",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c343",
+   "name": "Logitech G915 TKL (on its cable)",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c541",
+   "name": "Logitech G915",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c545",
+   "name": "Logitech G915 TKL",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "046d:c547",
+   "name": "Logitech G915 or G915 TKL",
+   "kind": "keyboard",
+   "family": "logitech-g915",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0738:2221",
+   "name": "Logitech X56 stick",
+   "kind": "gamepad",
+   "family": "logitech-x56",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0738:a221",
+   "name": "Logitech X56 throttle",
+   "kind": "gamepad",
+   "family": "logitech-x56",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

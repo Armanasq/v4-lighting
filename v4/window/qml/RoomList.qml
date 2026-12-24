@@ -21,7 +21,7 @@ Item {
     Txt { visible: root.adding; y: 44; width: parent.width; height: 36; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "Drag one into the room. A click puts it where there is space." }
     Scroll {
         id: area
-        y: root.adding ? 86 : 48; width: parent.width; height: parent.height - y; contentHeight: (root.adding ? tiles : rows).height + 8; interactive: root.kind === ""
+        y: root.adding ? 86 : 48; width: parent.width; height: parent.height - y - 54; contentHeight: (root.adding ? tiles : rows).height + 8; interactive: root.kind === ""
         Grid {
             id: tiles
             visible: root.adding; columns: 2; spacing: 8
@@ -78,6 +78,7 @@ Item {
             }
         }
     }
+    DeskList.Part { y: parent.height - 50; sign: "layout-grid"; text: "Mesh of " + V.mesh.text; more: V.mesh.sum; hint: "How close its nodes are, and the resolution of the effects"; onPicked: V.setTab("mesh") }
     Rectangle {   // on its way into the picture
         parent: root.page; visible: root.kind !== "" && !root.there; z: 20
         x: root.at.x + root.page.before + 12; y: root.at.y + 60 + 12; width: name.implicitWidth + 24; height: 30; radius: 8; color: "#f0101217"; border.width: 1; border.color: T.lamp

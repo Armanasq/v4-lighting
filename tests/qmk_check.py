@@ -96,7 +96,7 @@ def rule():
             for label, (descriptor, right) in made.items():
                 path.write_bytes(descriptor)
                 opens = subprocess.run(["/bin/sh", "-c", text]).returncode == 0
-                wrong += [(name, label, opens)] * (opens != (right == usage) or setup.only(descriptor, usage) != opens)
+                wrong += [(name, label, opens)] * (opens != (right == usage) or (setup.lamps(descriptor) if name == "lamp_rule" else setup.only(descriptor, usage)) != opens)
     check("rule", not wrong, f"{len(made)} descriptors, 2 rules; wrong: {wrong}")
     access = re.search(r"^allow_access\(\).*?^}", script, re.S | re.M)[0]
     possible = subprocess.run(["/bin/sh", ROOT / "v4/system/setup-root.sh", "--check", "qmk-access"], capture_output=True, text=True)

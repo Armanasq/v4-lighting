@@ -1,15 +1,17 @@
 # The product list
 
-This folder says which lights V4 Lighting knows and which driver is right for each. It has three levels, because
+This folder says which lights V4 Lighting knows and which driver is right for each. It has these levels, because
 hundreds of brands sell devices that talk in only a few ways:
 
 | Level | Folder | One file is | Example |
 |---|---|---|---|
 | How it talks | `families/` | one protocol, with its driver, its dangers and its sources | `razer.json` |
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
+| What must get nothing | `shared.json` | USB numbers of many products, where the commands of one can break another | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
-A device that is plugged in gets the first of these that fits:
+A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
+the app says what the danger is:
 
 1. a product in `makers/`, if everything in its `when` is true; if no product has its number, a family that knows it by itself (`match`);
 2. an open standard that the device itself declares, such as HID LampArray;
@@ -30,6 +32,9 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
   maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
 - `model`, `lights`, `sources`: if you know them.
+- `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
+  that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
+  don't change these lines by hand. It also says which models it leaves out, and why.
 
 Then run this. It says in words what is wrong:
 
@@ -61,7 +66,8 @@ If the devices of a protocol say themselves that they speak it, no list is neede
 ```
 
 `usage` is what the interface must declare, and nothing else beside it. `vendor` and `serial` (a part of the serial text) can be added. If
-several families fit, the one that asks for more is tried first, and if its driver says `EOPNOTSUPP` after it asked the device, the next.
+several families fit, the one that asks for more is tried first, and if its driver says `EPROTONOSUPPORT` after it asked the device, the next.
+A number in `shared.json` is never matched.
 `vialrgb.json` is an example. The product `ID` in its test is a made-up one.
 
 A product stays `written` until someone saw the right colors on a real one. Until then the app asks before it lights it.

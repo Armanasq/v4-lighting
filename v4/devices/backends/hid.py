@@ -2,7 +2,10 @@
 product list (devices/products): its family names the file in native/, and here nothing depends on a product. A family with "match"
 needs no list: it knows its devices of any maker by what they declare. If several do, the most particular is asked first.
 
-    "lights": {"hid": {"on": ["048d:6006"]}}    products that the user wants to try
+    "lights": {"hid": {"on": ["048d:6006"],                     products that the user wants to try
+                       "outputs": {"16d5:2a08": [30, 0, 24]}}}   how many lights are on each output of a hub or mainboard
+
+An output that can't say its number itself gets no colors before the user has said it.
 
 A product that nobody has tried on a real device yet ("proof": "written") stays dark until the user asks for it. The
 C driver checks the device again by itself, and every byte that it sends.
@@ -18,7 +21,7 @@ from ...system import setup
 from .. import shapes
 from ..base import TESTED, WRITTEN, Light, NotReady
 from ..detect import shown
-from ..products import families, fits, matching, products
+from ..products import dangers, families, fits, matching, products
 from . import lamparray
 
 RETRY = 30  # seconds before a device that did not answer is asked again
@@ -33,7 +36,7 @@ def load(name):
     except setup.SetupError as error:
         raise NotReady(str(error), "compiler") from None
     driver.hl_open.restype = ctypes.c_void_p
-    driver.hl_open.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+    driver.hl_open.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.c_int]
     driver.hl_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
     driver.hl_place.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int32)]
     for function in (driver.hl_lights, driver.hl_version, driver.hl_release, driver.hl_close):
@@ -59,15 +62,15 @@ def placed(id, name, lamps):
 class HidLight(Light):
     state = None
 
-    def __init__(self, id, product, node, release):
+    def __init__(self, id, product, node, release, outputs=()):
         family = families()[product["family"]]
         self.driver, error = load(family["native"]), ctypes.c_int()
-        self.handle = self.driver.hl_open(str(node).encode(), int(release or "0", 16), ctypes.byref(error))
+        self.handle = self.driver.hl_open(str(node).encode(), int(release or "0", 16), ctypes.byref(error), (ctypes.c_int * len(outputs))(*outputs), len(outputs))
         if not self.handle:
             raise OSError(-error.value, os.strerror(-error.value))
         count = self.driver.hl_lights(self.handle)
         rows, columns = product.get("shape") or family.get("shape") or (1, count)
-        if rows * columns != count:
+        if rows * columns != count or not count:
             self.close()
             raise OSError(None, f"it has {count} lights and not {rows} x {columns}")
         place, self.places, self.wanted, self.since = (ctypes.c_int32 * 3)(), None, None, 0.
@@ -121,7 +124,7 @@ def connected():
             add(number, fitting, node, release)
     for family, match in matching():
         for number, name, node in setup.declared(**match):
-            if number not in products():
+            if number not in products() and number not in dangers():  # a number of shared.json is nobody's: a wrong command can break it
                 itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written"})
     for (number, node), fitting in sorted(itself.items()):
         add(number, fitting, node, "")
@@ -129,28 +132,31 @@ def connected():
 
 
 def find(known, options):
-    lights, problem, wanted = [], None, options.get("on") or []
+    lights, problem, wanted, outputs = [], None, options.get("on") or [], options.get("outputs") or {}
     for id, fitting, node, release in connected():
-        name = fitting[0]["name"]
+        product = fitting[0]
         if id in known or time.monotonic() < _later.get(node, 0):
             continue
-        if fitting[0]["proof"] != "tested" and fitting[0]["id"] not in wanted:
-            problem = problem or NotReady(f"There is a driver for the {name}, but nobody has tried it on a real one. Switch it on to try it")
+        if product["proof"] != "tested" and product["id"] not in wanted:
+            problem = problem or NotReady(f"There is a driver for the {product['name']}, but nobody has tried it on a real one. Switch it on to try it")
         elif not os.access(node, os.R_OK | os.W_OK):
-            problem = NotReady("V4 Lighting needs permission to control the lights", "qmk-access" if "match" in families()[fitting[0]["family"]] else "access")
+            problem = NotReady("V4 Lighting needs permission to control the lights", "qmk-access" if "match" in families()[product["family"]] else "access")
         else:
             for product in fitting:
                 try:
-                    lights.append(HidLight(id, product, node, release))
+                    said = outputs.get(id) or outputs.get(product["id"]) or ()
+                    said = said if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()
+                    lights.append(HidLight(id, product, node, release, said))
+                    _later.pop(node, None)  # another family may have failed before
+                    break
                 except OSError as error:
                     _later[node] = time.monotonic() + RETRY
-                    problem = NotReady(f"The {name} did not answer ({error.strerror})")
-                    if error.errno == errno.EOPNOTSUPP:
-                        problem = NotReady(f"The {name} answers, but has no lights that V4 Lighting can control")
-                        continue  # it said so itself, so the next family may ask
-                else:
-                    _later.pop(node, None)
-                break
+                    problem = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
+                                        errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
+                                        errno.EPROTONOSUPPORT: f"The {product['name']} answers, but has no lights that V4 Lighting can control",
+                                        }.get(error.errno, f"The {product['name']} did not answer ({error.strerror})"))
+                    if error.errno != errno.EPROTONOSUPPORT:  # it said so itself, so the next family may ask
+                        break
     if problem and not lights:
         raise problem
     return lights

@@ -1,6 +1,8 @@
-"""The app's own driver (native/v4hid.c), straight to the BlackWidow V4 and Goliathus. Needs no other software.
+"""The app's own driver (native/v4hid.c), straight to Razer devices. Needs no other software.
 
-Only these two: the driver checks each device and every byte it sends, and other models are not tested.
+The BlackWidow V4 and Goliathus were tried on real ones. The others come from OpenRazer's source (see
+tests/support/make_razer.py) and get only colors. Where OpenRazer has such a device, it keeps it: see setup.light_nodes().
+The driver checks each device and every byte it sends, with a list of its own.
 """
 import ctypes
 import os
@@ -8,10 +10,21 @@ import time
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS
 from ...system import setup
-from ..base import TESTED, Light, NotReady
+from .. import products, shapes
+from ..base import TESTED, WRITTEN, Light, NotReady
 from ..controls import Controls
 
-DEVICES = {"keyboard": BLACKWIDOW_V4, "pad": GOLIATHUS}
+UNTRIED = {setup.UNTRIED + id[5:]: product for id, found in products.products().items() for product in found if "protocol" in product}
+
+
+def _device(product):
+    """The shape that backends/openrazer.py gives it, which has the same two numbers."""
+    kind = {"laptop": "keyboard"}.get(product["kind"], product["kind"])
+    return shapes.matrix(product["id"], product["name"], kind if kind in ("keyboard", "keypad", "mouse", "mousepad", "headset") else "other",
+                         product["protocol"]["rows"], product["protocol"]["columns"])
+
+
+DEVICES = {"keyboard": BLACKWIDOW_V4, "pad": GOLIATHUS, **{name: _device(product) for name, product in UNTRIED.items()}}
 
 
 def device_rows(frame):
@@ -36,7 +49,35 @@ def load():
     return driver
 
 
-class RazerLight(Light):
+class RazerColors(Light):
+    """A model that gets only colors. Its frames are not answered, so only a missing device ends it."""
+
+    def __init__(self, driver, node, device, product):
+        error = ctypes.c_int()
+        self.driver, self.device = driver, device
+        self.proof = TESTED if product["proof"] == "tested" else WRITTEN
+        self.fps = min(30, 1e6 / (product["protocol"]["pause"] * (device.rows + 1)))
+        self.handle = driver.v4_open(str(node).encode(), ctypes.byref(error))
+        if not self.handle:
+            raise NotReady(f"{device.name} did not answer ({os.strerror(-error.value)})")
+        version = driver.v4_version(self.handle)
+        self._facts = {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "", "serial": ""}
+
+    def facts(self):
+        return self._facts
+
+    def draw(self, frame):
+        error = self.driver.v4_frame(self.handle, frame, len(frame))
+        if error:
+            raise OSError(-error, os.strerror(-error))
+
+    def release(self):
+        self.driver.v4_release(self.handle)
+        self.driver.v4_close(self.handle)
+        self.handle = None
+
+
+class RazerLight(RazerColors):
     """`controls` has the device's own features: brightness, Game Mode and so on. Reach it with Hub.ask()."""
     map = "published"
     proof = TESTED  # both of its models, see docs/HARDWARE.md
@@ -62,20 +103,8 @@ class RazerLight(Light):
                 "layout": self.driver.v4_layout(self.handle),  # negative: it doesn't tell
                 "settings": self.controls.read(), "read": time.strftime("%H:%M")}
 
-    def facts(self):
-        return self._facts
-
     def draw(self, frame):
-        if self.device is BLACKWIDOW_V4:
-            frame = device_rows(frame)
-        error = self.driver.v4_frame(self.handle, frame, len(frame))
-        if error:
-            raise OSError(-error, os.strerror(-error))
-
-    def release(self):
-        self.driver.v4_release(self.handle)
-        self.driver.v4_close(self.handle)
-        self.handle = None
+        super().draw(device_rows(frame) if self.device is BLACKWIDOW_V4 else frame)
 
 
 def find(known, options):
@@ -83,14 +112,14 @@ def find(known, options):
     nodes = {name: plugged[name] for name, device in DEVICES.items() if name in plugged and device.id not in known}
     if not nodes:
         return []
-    if not all(os.access(node, os.R_OK | os.W_OK) for node in nodes.values()):
-        raise NotReady("V4 Lighting needs permission to control the lights", "access")
-    driver, lights, problem = load(), [], None
-    for name, node in nodes.items():
+    open_ones = {name: node for name, node in nodes.items() if os.access(node, os.R_OK | os.W_OK)}
+    problem = NotReady("V4 Lighting needs permission to control the lights", "access") if len(open_ones) < len(nodes) else None
+    driver, lights = load() if open_ones else None, []
+    for name, node in open_ones.items():
         try:
-            lights.append(RazerLight(driver, node, DEVICES[name]))
+            lights.append(RazerColors(driver, node, DEVICES[name], UNTRIED[name]) if name in UNTRIED else RazerLight(driver, node, DEVICES[name]))
         except NotReady as error:
-            problem = error  # the other device still works without it
+            problem = problem or error  # the other devices still work without it
     if problem and not lights:
         raise problem
     return lights

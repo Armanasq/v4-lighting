@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Check the backend for light strips on a serial port, against tests/support/serial_strips.py: receivers that someone else wrote
+from the firmware of such strips and not from the backend. A pseudo terminal is the port. No real port is opened: the backend
+only sees names in a temporary folder.
+
+Pass criteria, written before the first run:
+ bytes     the 11 frames that were worked out by hand (without those for OpenRGB's way to count for Skydimo) come out byte for byte, for all three protocols
+ nothing   without options, for a strip that is off, and for 13 wrong settings: no port is opened, not even one that is there, and
+           nothing is sent. Settings that name nothing on this computer give no lights and no complaint
+ start     a board that is reset by the opening gets no byte before it says that it listens, and then whole frames only. One that says
+           nothing gets the first after 3 to 3.5 s
+ frames    through the hub: the strip shows what was drawn, in all three protocols; the receiver finds nothing wrong; "proof" says that
+           nobody has tried it
+ line      frames come no faster than the speed allows: 60 lights at 115200 baud are 186 bytes or 16.1 ms, and 1.8 ms on the strip, so
+           55 in a second. 300 lights: 11. What the hub offers above that is left out, not queued
+ too much  settings with a frame of more than 0.8 s are refused, and so are more lights than a protocol can take
+ release   the last frame is dark and whole; what never got a frame gets no byte
+ gone      unplugged after 0, 1, 5 or 40 frames, and in the middle of one: an error within a second; find() then gives the strip again
+           when it is back
+ stuck     a port that takes no more data: an error after its time and half a second
+ busy      a second program, and one that has the port already: "another program uses it", in both directions
+ private   the name of the port is in no message, no log, no id and no error, also with everything logged
+"""
+import fcntl
+import io
+import logging
+import os
+import pty
+import sys
+import tempfile
+import termios
+import threading
+import time
+import tty
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent), str(HERE)]
+from support import serial_strips as strips  # noqa: E402
+from v4.devices import base, hub  # noqa: E402
+from v4.devices.backends import serial  # noqa: E402
+
+SECRET = "usb-Maker_Strip_SERIALNUMBER123-if00"
+results, log = [], io.StringIO()
+logging.basicConfig(stream=log, level=logging.DEBUG)
+serial.PORTS = Path(tempfile.mkdtemp(prefix="v4-serial-"))
+
+
+def check(name, ok, detail=""):
+    results.append(bool(ok))
+    print(f"{'PASS' if ok else 'FAIL'}  {name:<9} {detail}", flush=True)
+
+
+class Board(threading.Thread):
+    """A strip on the other end of a pseudo terminal. It is reset when it is made, as by the opening of the port."""
+    def __init__(self, strip, boots=False, reads=True):
+        super().__init__(daemon=True)
+        self.strip, self.reads, self.first, self.raw, self.sent = strip, reads, None, bytearray(), 0
+        self.master, self.slave = pty.openpty()
+        tty.setraw(self.slave)
+        os.set_blocking(self.master, False)
+        self.port = serial.PORTS / SECRET
+        self.port.unlink(missing_ok=True)
+        self.port.symlink_to(os.ttyname(self.slave))
+        self.plugged, self.born = True, time.monotonic()
+        if boots:
+            strip.restart(self.born)
+        self.start()
+
+    def run(self):
+        while self.plugged:
+            now = time.monotonic()
+            try:
+                data = os.read(self.master, 65536) if self.reads else b""
+            except BlockingIOError:
+                data = b""
+            if data and self.first is None:
+                self.first = now
+            self.raw += data
+            self.strip.feed(data, now)
+            if self.strip.sent:
+                os.write(self.master, self.strip.sent)
+                self.strip.sent.clear()
+            time.sleep(.001)
+
+    def fill(self, room):
+        """Nobody reads, and only `room` more bytes fit: a pseudo terminal alone holds 22 kB."""
+        os.set_blocking(self.slave, False)
+        try:
+            while True:
+                os.write(self.slave, bytes(1000))
+        except BlockingIOError:
+            os.read(self.master, room) if room else None
+
+    def unplug(self):
+        self.plugged = False
+        self.join()
+        for end in (self.master, self.slave):
+            os.close(end)
+        self.port.unlink()
+
+
+def options(protocol="adalight", count=2, speed=2000000, **more):
+    return {"strips": [{"on": True, "port": str(serial.PORTS / SECRET), "protocol": protocol, "speed": speed, "count": count, "name": "Desk strip", **more}]}
+
+
+def find(known=(), **settings):
+    serial._later.clear()
+    return serial.find(set(known), options(**settings))
+
+
+def problem(job):
+    try:
+        return job()
+    except (base.NotReady, OSError) as error:
+        return error
+
+
+def draw_until(light, frame, done, seconds):
+    end = time.monotonic() + seconds
+    while not done() and time.monotonic() < end:
+        light.draw(frame)
+        time.sleep(.002)
+    return done()
+
+
+def flat(colors):
+    return bytes(part for color in colors for part in color)
+
+
+# bytes
+wrong = [(name, len(colors)) for name, vectors in strips.VECTORS.items() if name != "skydimo last index"
+         for colors, data in vectors if serial.encode(name, flat(colors)) != data]
+frames = sum(len(vectors) for name, vectors in strips.VECTORS.items() if name != "skydimo last index")
+check("bytes", not wrong and frames == 11, f"{frames} frames, wrong: {wrong}")
+
+# nothing
+opened, really = [], os.open
+os.open = lambda path, *more, **named: (opened.append(str(path)), really(path, *more, **named))[1]
+board = Board(strips.Adalight(2))
+good = options()["strips"][0]
+BAD = [{"port": None}, {"port": "/dev/ttyUSB0"}, {"port": os.ttyname(board.slave)}, {"port": f"{serial.PORTS}/../{serial.PORTS.name}/{SECRET}"}, {"port": f"{serial.PORTS}/.."},
+       {"protocol": "gcode"}, {"protocol": ["awa"]}, {"speed": 1200}, {"speed": "115200"}, {"count": 0}, {"count": True}, {"count": 5000}, {"port": ["x"]}]
+answers = [problem(lambda: serial.find(set(), {"strips": [{**good, **bad}]})) for bad in BAD]
+silent = [problem(lambda: serial.find(set(), o)) for o in ({}, {"strips": None}, {"strips": ["x", 5, None]}, {"strips": [{**good, "on": False}]}, {"strips": [{**good, "on": 1}]},
+                                                          {"strips": [{**good, "port": "serial:000000000000"}]}, {"strips": [{**good, "port": f"{serial.PORTS}/other"}]})]
+listed = serial.ports()
+time.sleep(.05)
+check("nothing", not opened and not board.raw and all(isinstance(a, base.NotReady) for a in answers) and silent == [[]] * 7 and list(listed.values()) == [str(board.port)],
+      f"opened {opened}, answers {[str(a)[:70] for a in answers if not isinstance(a, base.NotReady)]}, {len(board.raw)} bytes; {answers[5]}")
+
+# start: named by the id that stands for the port, which finds the same one
+light, = find(port=next(iter(listed)))
+os.open = really
+rgb = [(1, 2, 3), (250, 0, 7)]
+draw_until(light, flat(rgb), lambda: board.strip.frames, 4)
+mute, mute_first = board, board.first and board.first - board.born
+light.release()
+board.unplug()
+board = Board(strips.Adalight(2), boots=True)  # says "Ada" after 1.1 s
+light, = find()
+draw_until(light, flat(rgb), lambda: len(board.strip.frames) > 5, 4)
+clean = not board.strip.wrong and board.strip.frames[-1][1] == rgb and board.first - board.born > 1.1
+light.release()
+board.unplug()
+waited = []
+for protocol in ("skydimo", "awa"):
+    silent_board = Board(strips.MAKE[protocol](2))
+    silent_board.strip.greeting = b""
+    light, = find(protocol=protocol)
+    begun = time.monotonic()
+    draw_until(light, flat(rgb), lambda: silent_board.strip.frames, 5)
+    waited.append(silent_board.first - begun)
+    light.release()
+    silent_board.unplug()
+check("start", clean and mute_first and not mute.strip.wrong and all(3 <= w < 3.5 for w in waited),
+      f"reset board: first byte after {board.first - board.born:.2f} s, wrong {board.strip.wrong[:2]}; silent ones after {[round(w, 2) for w in waited]} s")
+
+# frames, line and release, through the hub
+serial.START = .2
+shown, speeds, dark, proofs = [], {}, [], set()
+for protocol, count, speed in (("adalight", 60, 115200), ("skydimo", 300, 115200), ("awa", 300, 2000000), ("adalight", 300, 115200)):
+    board = Board(strips.MAKE[protocol](count))
+    serial._later.clear()
+    h = hub.Hub({"serial": options(protocol, count, speed)}, {"serial": serial.find})
+    until = time.monotonic() + 3
+    while not h.devices and time.monotonic() < until:
+        time.sleep(.01)
+    id, number, begun = h.devices[0].id, 0, time.monotonic()
+    while time.monotonic() < begun + 1.6:
+        number += 1
+        h.draw({id: bytes((i * 7 + number * 3) & 255 for i in range(3 * count))})
+        time.sleep(1 / 120)
+    last = bytes((i * 7 + number * 3) & 255 for i in range(3 * count))
+    time.sleep(.3)
+    times = [at for at, _ in board.strip.frames]
+    speeds[protocol, count] = round((len(times) - 1) / (times[-1] - times[0]), 1)
+    shown.append(flat(board.strip.frames[-1][1]) == last and not board.strip.wrong)
+    proofs |= {(light["proof"], light["fps"], light["map"]) for light in h.lights().values()}
+    h.close()
+    time.sleep(.05)
+    dark.append(board.strip.frames[-1][1] == [(0, 0, 0)] * count and not board.strip.waiting and not board.strip.wrong)
+    board.unplug()
+    print(f"      {protocol} {count}: {speeds[protocol, count]} frames in a second")
+check("frames", all(shown) and {p for p, *_ in proofs} == {base.WRITTEN}, f"{shown}, {proofs}")
+# By hand: 906 bytes at 115200 are 78.6 ms, and 9 ms on the strip: 11.4. AWA: 909 at 2000000 are 4.5 + 9 ms: 73, cut to 60
+check("line", 40 <= speeds["adalight", 60] <= 56 and 8 <= speeds["adalight", 300] <= 11.5 and 8 <= speeds["skydimo", 300] <= 11.5 and 40 <= speeds["awa", 300] <= 74
+      and {f for _, f, _ in proofs} == {55, 11, 60}, f"{speeds}")
+
+# too much. By hand: 4096 lights at 115200 are 1.07 s, at 230400 0.53 + 0.12
+opened_none = [isinstance(problem(lambda: find(protocol=p, count=c, speed=s)), base.NotReady) for p, c, s in (
+    ("adalight", 4096, 115200), ("adalight", 4097, 4000000), ("awa", 3010, 4000000), ("skydimo", 1025, 4000000))]
+check("too much", all(opened_none) and serial.checked({**good, "count": 4096, "speed": 230400}) and serial.checked({**good, "protocol": "awa", "count": 3009}), f"{opened_none}")
+
+# release
+board = Board(strips.Awa(2))
+light, = find(protocol="awa")
+light.release()
+time.sleep(.05)
+check("release", all(dark) and not board.raw, f"{dark}, unused: {len(board.raw)} bytes")
+board.unplug()
+
+# gone
+slow, missed, back = 0., [], []
+for after in (0, 1, 5, 40):
+    board = Board(strips.Adalight(2))
+    light, = find()
+    light.state = "Lit"
+    for _ in range(after):
+        light.draw(flat(rgb))
+    begun = time.monotonic()
+    board.unplug()
+    if not isinstance(problem(lambda: light.draw(flat(rgb))), OSError):
+        missed.append(after)
+    problem(light.release)
+    slow = max(slow, time.monotonic() - begun)
+    empty = find()
+    board = Board(strips.Adalight(2))
+    again = find()
+    back.append(empty == [] and len(again) == 1)
+    again[0].release()
+    board.unplug()
+board = Board(strips.Adalight(4000), reads=False)  # more than the line holds, so the frame waits in the middle
+light, = find(count=4000)
+light.state, error = "Lit", []
+board.fill(4000)
+drawing = threading.Thread(target=lambda: error.append(problem(lambda: light.draw(bytes(12000)))))
+begun = time.monotonic()
+drawing.start()
+time.sleep(.1)
+board.unplug()
+drawing.join(3)
+middle, gone = time.monotonic() - begun, error
+problem(light.release)
+check("gone", not missed and slow < 1 and all(back) and isinstance(error[0], OSError) and middle < 1, f"slowest {slow:.2f} s, in the middle {middle:.2f} s: {error}; not noticed after {missed}")
+
+# stuck
+board = Board(strips.Adalight(4000), reads=False)
+light, = find(count=4000)
+light.state = "Lit"
+board.fill(0)
+begun = time.monotonic()
+error = problem(lambda: light.draw(bytes(12000)))
+took = time.monotonic() - begun
+board.reads = True
+problem(light.release)
+board.unplug()
+check("stuck", isinstance(error, OSError) and light.takes + .4 < took < light.takes + .7, f"{error} after {took:.2f} s")
+
+# busy
+board = Board(strips.Adalight(2))
+light, = find()
+twice = problem(find)
+theirs = problem(lambda: os.open(os.ttyname(board.slave), os.O_RDWR | os.O_NOCTTY))
+light.release()
+fcntl.ioctl(board.slave, termios.TIOCNXCL)  # a real port forgets this by itself, when the last one closes it
+other = os.open(os.ttyname(board.slave), os.O_RDWR | os.O_NOCTTY)
+fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+locked = problem(find)
+os.close(other)
+check("busy", all(isinstance(e, base.NotReady) and "another program" in str(e) for e in (twice, locked)) and (isinstance(theirs, OSError) or os.geteuid() == 0), f"{twice} | {locked} | {theirs}")
+board.unplug()
+
+# private: also a port that can't be opened, with everything that the hub logs
+(serial.PORTS / SECRET).write_text("not a port")
+strange = problem(find)
+(serial.PORTS / SECRET).chmod(0)
+closed = problem(find)
+h = hub.Hub({"serial": options()}, {"serial": serial.find})
+time.sleep(.3)
+told = str(h.status()) + str(h.lights())
+h.close()
+(serial.PORTS / SECRET).unlink()
+said = log.getvalue() + told + "".join(map(str, (*answers, *silent, twice, locked, strange, closed, error, *gone))) + next(iter(listed))
+check("private", "SERIALNUMBER" not in said and str(serial.PORTS / "x")[:-1] + "usb" not in said and "Found Desk strip" in said and isinstance(strange, base.NotReady)
+      and isinstance(closed, base.NotReady) and "group" in str(closed), f"{len(log.getvalue().splitlines())} log lines; {strange} | {closed}")
+serial.PORTS.rmdir()
+
+print("Serial check:", "PASS" if all(results) else "FAIL")
+sys.exit(not all(results))

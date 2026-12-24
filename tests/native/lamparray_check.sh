@@ -86,6 +86,11 @@ broken leaked-file    'L6 '                     '/^struct la_device \*la_open/,/
 broken use-after-close 'AddressSanitizer'       '/^void la_close/,/^}/s/^        d->fd = -1;/        free(d); if (0)/' &
 broken no-lock        'L12 '                    's/pthread_mutex_lock(&(d)->lock);//; s/pthread_mutex_unlock(&(d)->lock);//' &
 wait
+broken other-keys     'L13 keys'                's/if (of == 7 || (of == 1 \&\& risky))/if (0)/' &
+broken others-kept    'L13 '                    's/const int keep = ours \&\& /const int keep = /' &
+broken same-number    'L13 the same report'     's/others\[id\] = 1;/;/' &
+broken cut-other      'AddressSanitizer'        's/if (at + bytes > length || kind == 0xA4/if (kind == 0xA4/' &
+wait
 cat "$work"/*.result
 grep -q '^FAIL' "$work"/*.result && bad=1
 [ $bad = 0 ] && echo "LampArray driver check: PASS" || echo "LampArray driver check: FAIL"

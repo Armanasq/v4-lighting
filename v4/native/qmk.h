@@ -31,7 +31,7 @@ static inline int qmk_ask(struct hl *h, const uint8_t *message, size_t size, siz
     for (int others = 0; !got && others < 16; others++) {
         got = hl_answer(h, message, 0, answer, MESSAGE);
         if (got == MESSAGE && !memcmp(answer + 1, message + 1, same - 1) && (answer[0] == message[0] || answer[0] == 0xFF))
-            return answer[0] == message[0] ? 0 : -EOPNOTSUPP;
+            return answer[0] == message[0] ? 0 : -EPROTONOSUPPORT;
         got = got < 0 ? got : 0;
     }
     return got ? got : -EPROTO;
