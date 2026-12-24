@@ -165,7 +165,6 @@ class Service:
             self.devices = devices
             self.scene.publish({"devices": [asdict(device) for device in devices]})
         self.places = desk.places(self.data["desk"], devices)
-        self.single = {device.id for device in devices if self.hub and self.hub.one_color(device.id)}
         self.leads = {device.id: self.lead(device.id) for device in devices}
         if not self.engine and time.monotonic() >= self.retry:
             self.retry = time.monotonic() + 3
@@ -263,6 +262,7 @@ class Service:
         self.asleep = bool(limit and not sound and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
+        self.single = {id for id, light in lights.items() if light["steady"]}  # of now: after "off" the same devices come back to a new hub
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         if testing:  # full brightness, whatever the settings say
             grid, pad = keytest.led_frame(request, now, 8, 23)
