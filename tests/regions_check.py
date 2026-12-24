@@ -19,6 +19,15 @@ Pass criteria, written before the first run. Expected values are worked out by h
             it is blue. With the red one alone it is dark, and with the box around the mouse it is red
   mesh      1200 x 600 mm at 50 mm has 25 x 13 = 325 nodes, and the ten lights above are at 10 of them; a room of 4000 x 3500 x 2500 at
             500 mm has 9 x 8 x 6 = 432
+  edited    a box of 200 x 100 around (100, 50), turned by 90 degrees, has its first corner at (150, -50). Made 300 wide with its left side
+            held, which lies at the back at y = -50, it goes to y = 250, so its middle is (100, 100). An L made twice as wide has its points twice as far
+            apart. Dragging the last corner of an unturned box, (0, 100), to (-100, 200) leaves the other three where they are and makes it
+            300 x 200. A corner added after the first is at (100, 0), and it holds the same places as before; taken away again it is the box.
+            Three corners are the least. (37, -81) snaps to (50, -100) on a net of 50 mm
+  chosen    on 1200 x 600 at 50 mm: the nodes from (0, 0) to (100, 50) make a box from -25 to 125 and -25 to 75; a ring of 8 nodes
+            around (0, 0) holds those 8 of all 325 and not the middle; two nodes apart make two regions, two that touch only by a corner
+            two as well; 200 random choices of nodes give regions that hold exactly the chosen ones. In a room 3500 mm deep nodes lie 250 beside
+            the middle: (0, 250, 500) and (500, 250, 1000) make a box of 1000 x 500 x 1000 around (250, 250), its lower side at 250
   kept      damaged regions are dropped and reported, good ones stay, 1000 random ones never raise; a renamed one is renamed in every
             layer; a profile in a file has no regions, so that layer shows everywhere there; old files get no regions and the usual net
 """
@@ -121,6 +130,50 @@ def lasting():
     check("lasting", found == [0x0000FF, 0, 0xFF0000], [f"{value:06x}" for value in found])
 
 
+def edited():
+    def near(a, b):
+        return len(a) == len(b) and all(math.dist(p, q) < .02 for p, q in zip(a, b))
+    turned, flat, corner = box(100, 50, 200, 100, 90), box(100, 50, 200, 100), [[-100, -100], [0, -100], [0, 0], [100, 0], [100, 100], [-100, 100]]
+    before = copy.deepcopy(turned), copy.deepcopy(flat)
+    wide, ell = regions.resized(turned, 300, 100, (-1, 0)), box(0, 0, 200, 200, shape="polygon", points=corner)
+    double, pulled, more = regions.resized(ell, 400, 200), regions.put_corner(flat, 3, -100, 200), regions.add_corner(flat, 0)
+    less = regions.drop_corner(more, 1)
+    try:
+        regions.drop_corner(regions.drop_corner(less, 0), 0)
+        least = False
+    except ValueError:
+        least = True
+    places = [(x, y) for x in range(-20, 230, 7) for y in range(-20, 130, 7)]
+    found = {"corner": near(regions.outline(turned)[:1], [(150, -50)]), "held": near([(wide["x"], wide["y"])], [(100, 100)]) and wide["width"] == 300,
+             "double": near(regions.outline(double), [(2 * x, y) for x, y in corner]),
+             "pulled": near(regions.outline(pulled), [(0, 0), (200, 0), (200, 100), (-100, 200)]) and (pulled["width"], pulled["depth"]) == (300, 200),
+             "added": near(regions.outline(more)[1:2], [(100, 0)]) and all(regions.holds(more, *p) == regions.holds(flat, *p) for p in places),
+             "dropped": near(regions.outline(less), regions.outline(flat)), "least": least, "given ones untouched": (turned, flat) == before,
+             "snapped": near([regions.snapped(data_of([{"pattern": "sync"}], {}), 37, -81)], [(50, -100)]),
+             "valid": all(regions.valid(region) == region for region in (wide, double, pulled, more, less))}
+    check("edited", all(found.values()), [name for name, good in found.items() if not good])
+
+
+def chosen():
+    data = data_of([{"pattern": "sync"}], {})
+    every = [node[:3] for node in regions.mesh(data, {})[0]]
+
+    def exact(nodes):
+        parts = regions.chosen(data, nodes)
+        return {node for node in every if any(regions.holds(part, *node) for part in parts)} == set(nodes)
+    block = regions.chosen(data, [node for node in every if 0 <= node[0] <= 100 and 0 <= node[1] <= 50])
+    ring = [node for node in every if max(abs(node[0]), abs(node[1])) == 50]
+    rng = random.Random(7)
+    found = {"block": len(block) == 1 and sorted(regions.outline(block[0])) == [(-25, -25), (-25, 75), (125, -25), (125, 75)],
+             "ring": len(ring) == 8 and exact(ring) and len(regions.chosen(data, ring)) == 1,
+             "apart": len(regions.chosen(data, [(0, 0, 0), (200, 0, 0)])) == 2, "corner": len(regions.chosen(data, [(0, 0, 0), (50, 50, 0)])) == 2,
+             "random": all(exact(rng.sample(every, rng.randint(1, 160))) for _ in range(200)), "none": regions.chosen(data, []) == []}
+    data["rooms"] = room.clean({"current": "R", "rooms": {"R": {"width": 4000, "depth": 3500, "height": 2500, "things": []}}}, data["desk"])[0]
+    volume, = regions.chosen(data, [(0, 250, 500), (500, 250, 1000)], "room")
+    found["room"] = [volume[key] for key in ("on", "x", "y", "z", "width", "depth", "height")] == ["room", 250, 250, 250, 1000, 500, 1000]
+    check("chosen", all(found.values()), [name for name, good in found.items() if not good])
+
+
 def kept():
     data = data_of([{"pattern": "sync", "lights": [{"region": "Zone"}]}], {"Zone": box(0, 0, 200, 100)})
     bad = {"No shape": {"on": "desk"}, "Huge": box(0, 0, 200, 100) | {"width": 1e9}, "Two points": box(0, 0, 9, 9) | {"shape": "polygon", "points": [[0, 0], [1, 1]]},
@@ -139,6 +192,6 @@ def kept():
 
 
 if __name__ == "__main__":
-    shapes(), places(), shown(), lasting(), kept()
+    shapes(), places(), shown(), lasting(), edited(), chosen(), kept()
     print("Regions check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

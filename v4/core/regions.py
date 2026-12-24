@@ -23,7 +23,7 @@ import math
 from . import desk, room, scene
 
 SHAPES = "box", "ellipse", "polygon"
-MOST = 100, 100         # regions, and points of one
+MOST = 100, 1000        # regions, and points of one
 SIZES = 5, 20000        # mm, of a side
 LEVEL = -300, 500       # mm from the top of the desk: what a region of the desk takes in
 USUAL = {"x": 0., "y": 0., "z": 0., "angle": 0., "width": 400., "depth": 200., "height": 500.}
@@ -54,6 +54,8 @@ def valid(raw, _=""):
         if not isinstance(points, list) or not 3 <= len(points) <= MOST[1] or not all(
                 isinstance(p, list) and len(p) == 2 and all(_within(v, (-SIZES[1], SIZES[1])) for v in p) for p in points):
             raise ValueError
+        for key, values in zip(("width", "depth"), zip(*points)):  # follow from its points
+            found[key] = round(max(values) - min(values), 2)
     return found
 
 
@@ -130,6 +132,122 @@ def mesh(data, where, on="desk"):
                     taken.add(tuple(min(max(math.floor((v - low) * n / (high - low) + .5), 0), n) if n else 0 for v, (low, high), n in zip(point, sides, counts)))
     axes = [[low + (high - low) * i / n for i in range(n + 1)] if n else [low] for (low, high), n in zip(sides, counts)]
     return [(x, y, z, (i, j, k) in taken) for k, z in enumerate(axes[2]) for j, y in enumerate(axes[1]) for i, x in enumerate(axes[0])], apart
+
+
+# Editing. Each gives a new region and leaves the one it got as it is. Places are in mm from the middle of the desk or of the room.
+
+def _corners(region):
+    """Its corners as measured from its x and y, before it is turned."""
+    if region["shape"] == "polygon":
+        return region["points"]
+    x, y = region["width"] / 2, region["depth"] / 2
+    if region["shape"] == "ellipse":
+        return [(x * math.cos(i * math.tau / 48), y * math.sin(i * math.tau / 48)) for i in range(48)]
+    return [(-x, -y), (x, -y), (x, y), (-x, y)]
+
+
+def outline(region):
+    """[(x, y), ...] of its corners as they lie on the desk. An ellipse has 48."""
+    return [(region["x"] + a, region["y"] + b) for a, b in (room.turned(x, y, region["angle"]) for x, y in _corners(region))]
+
+
+def _around(region, points):
+    """The region as a polygon with these corners, measured from its x and y, which move to the middle of it."""
+    x, y = ((max(values) + min(values)) / 2 for values in zip(*points))
+    a, b = room.turned(x, y, region["angle"])
+    return valid({**region, "shape": "polygon", "x": round(region["x"] + a, 2), "y": round(region["y"] + b, 2),
+                  "points": [[round(p - x, 2), round(q - y, 2)] for p, q in points]})
+
+
+def drawn(points, on="desk", **more):
+    """A polygon with corners at these places. Raises ValueError with fewer than three."""
+    if len(points) < 3:
+        raise ValueError("A region needs at least three corners.")
+    return _around(valid({"on": on, "shape": "box", **more}) | {"x": 0., "y": 0., "angle": 0.}, points)
+
+
+def resized(region, width, depth, hold=(0, 0)):
+    """With another size. `hold` is the side that stays: -1 left or back, 1 right or front, 0 the middle, before it is turned."""
+    width, depth = desk.bounded(width, SIZES), desk.bounded(depth, SIZES)
+    a, b = room.turned(hold[0] * (region["width"] - width) / 2, hold[1] * (region["depth"] - depth) / 2, region["angle"])
+    found = {**region, "x": round(region["x"] + a, 2), "y": round(region["y"] + b, 2), "width": width, "depth": depth}
+    if region["shape"] == "polygon":
+        found["points"] = [[round(x * width / max(region["width"], .01), 2), round(y * depth / max(region["depth"], .01), 2)] for x, y in region["points"]]
+    return valid(found)
+
+
+def put_corner(region, i, x, y):
+    points = list(_corners(region))
+    points[i] = room.turned(x - region["x"], y - region["y"], -region["angle"])
+    return _around(region, points)
+
+
+def add_corner(region, i):
+    """In the middle of the side that begins at corner i."""
+    points = list(_corners(region))
+    (a, b), (c, d) = points[i], points[(i + 1) % len(points)]
+    return _around(region, [*points[:i + 1], ((a + c) / 2, (b + d) / 2), *points[i + 1:]])
+
+
+def drop_corner(region, i):
+    points = list(_corners(region))
+    if len(points) <= 3:
+        raise ValueError("A region needs at least three corners.")
+    return _around(region, points[:i] + points[i + 1:])
+
+
+def snapped(data, x, y, on="desk"):
+    """The crossing of the net nearest to a place."""
+    nodes, _ = mesh(data, {}, on)
+    return min((node[:2] for node in nodes), key=lambda node: math.dist(node, (x, y)), default=(x, y))
+
+
+def chosen(data, nodes, on="desk"):
+    """[region, ...] around these nodes of mesh(), given as (x, y, z): on the desk a polygon around exactly those of each part that hangs
+    together, in the room one box around all of them, which may take in others."""
+    every, _ = mesh(data, {}, on)
+    axes = [sorted({node[i] for node in every}) for i in range(3)]
+    steps = [axis[1] - axis[0] if len(axis) > 1 else 0. for axis in axes]
+    left = {tuple(round((v - axis[0]) / step) if step else 0 for v, axis, step in zip(node, axes, steps)) for node in nodes}
+    if not left:
+        return []
+    if on == "room":
+        (x, a), (y, b), (z, c) = ((axis[0] + (min(v) + max(v)) / 2 * step, (max(v) - min(v) + 1) * step) for v, axis, step in zip(zip(*left), axes, steps))
+        return [valid({"on": on, "shape": "box", "x": x, "y": y, "z": z - c / 2, "width": a, "depth": b, "height": c})]
+    found = []
+    while left:
+        part, fresh = set(), {left.pop()}
+        while fresh:
+            part |= fresh
+            fresh = {(i + a, j + b, 0) for i, j, _ in fresh for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))} & left
+            left -= fresh
+        found.append(drawn([(axes[0][0] + (i - .5) * steps[0], axes[1][0] + (j - .5) * steps[1]) for i, j in _rim(part)]))
+    return found
+
+
+def _rim(cells):
+    """The way around cells (i, j, 0) from corner to corner. A hole is reached by a way there and the same way back, which
+    holds() counts twice and so not at all."""
+    sides = {}  # {corner: the next ones}, with the cell on the right hand
+    for i, j, _ in cells:
+        for a, b, c, d, e, f in ((i, j, i + 1, j, 0, -1), (i + 1, j, i + 1, j + 1, 1, 0), (i + 1, j + 1, i, j + 1, 0, 1), (i, j + 1, i, j, -1, 0)):
+            if (i + e, j + f, 0) not in cells:
+                sides.setdefault((a, b), []).append((c, d))
+    ways = []
+    while sides:
+        at = first = min(sides)
+        way = []
+        while not way or at != first:
+            way.append(at)
+            after = sides[at].pop()
+            if not sides[at]:
+                del sides[at]
+            at = after
+        ways.append([b for a, b, c in zip(way[-1:] + way, way, way[1:] + way[:1]) if (b[0] - a[0], b[1] - a[1]) != (c[0] - b[0], c[1] - b[1])])
+    whole = ways[0]  # the outer one, as it has the corner farthest left
+    for hole in ways[1:]:
+        whole = [*whole, whole[0], *hole, hole[0]]
+    return whole
 
 
 def clean_mesh(raw, problems):
