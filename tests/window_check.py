@@ -774,7 +774,13 @@ def room():
     check("light", r < .03 * b and abs(hue - want) < 10 and dark and black <= 4, f"hue {hue:.0f} of light, {want:.0f} expected, red {r / b:.3f} of blue; brightest in the dark {black}")
     page.setProperty("work", .3)
 
-    w.click("Above", seconds=1)
+    cut = []
+    for name in ("Front", "Side", "Corner", "Above"):
+        w.click(name, seconds=1)
+        corners = [seen(x, y, z) for x in (-700, 700) for y in (-1750, -950) for z in (0, 760)]  # the desk of 1400 x 800, at the wall
+        if not all(left <= x <= left + wide and top + 52 <= y <= top + high for x, y in corners):
+            cut.append(name)
+    check("views", not cut, f"the desk is whole and clear of the buttons, but for {cut}")
     start, top_ = (0, -1750 + 50 + 400), 740
     pull((*np.add(start, (500, 250)), top_), (*np.add(start, (1200, 750)), top_))
     first = saved("desk")

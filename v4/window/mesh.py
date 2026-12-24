@@ -22,7 +22,7 @@ CORNER = np.dtype([("place", "f4", 3), ("normal", "f4", 3), ("light", "f4", 2), 
 ROUND = {"sofa": 70., "bed": 45., "chair": 30., "plant": 300., "bulb": 30.}  # mm; everything else has edges of 5
 PLAIN, FLOOR, WOOD = 1., .5, .25      # what is drawn on a surface, in the fourth value of its color
 LIT = {"bulb": (0,), "light panel": (0,), "light bar": (0,), "floor lamp": (2,)}  # the parts that shine if the thing is a light
-DARK, CAP = (.012, .012, .014), (.02, .02, .023)
+DARK, CAP, BODY = (.012, .012, .014), (.02, .02, .023), (.035, .035, .039)
 
 
 class Atlas:
@@ -195,18 +195,22 @@ def _pieces(shape, points, first, width, light, high=5., closed=False):
     if len(every) == 1:
         shape.block(every[0], (width * 2, width * 2, high), 2, DARK, light, own=(which[0], 1.3), count=1)
         return
-    steps = np.linalg.norm(np.diff(every, axis=0), axis=1)
-    usual = np.median(steps)
-    for i, place in enumerate(every):
-        near = [j % len(every) for j in (i - 1, i + 1) if closed or 0 <= j < len(every)]
-        near = [j for j in near if 0 < np.linalg.norm(every[j] - place) < 2.5 * usual] or [i]
-        way = every[near[-1]] - every[near[0] if len(near) > 1 else i]
-        long = np.linalg.norm(way) / max(1, len(near)) if len(near) > 1 else np.linalg.norm(way)
-        if abs(way[2]) > abs(way[0]) + abs(way[1]):  # up a wall
-            size, angle = (width, high, long + .5), 0
-        else:
-            size, angle = (max(long, 3) + .5, width, high), math.degrees(math.atan2(way[1], way[0]))
-        shape.block(place, size, 1.5, DARK, light, angle=angle, own=(which[i], 1.3), count=1)
+    ends = [(i, (i + 1) % len(every)) for i in range(len(every) - (not closed))]
+    usual = np.median([np.linalg.norm(every[j] - every[i]) for i, j in ends])
+    for i, j in ends:
+        a, b = every[i], every[j]
+        if not 0 < np.linalg.norm(b - a) < 2.5 * usual:  # nothing between two separate rows, but they still shine themselves
+            for one in {i, j}:
+                shape.block(every[one], (width, width, high), 1.5, DARK, light, own=(which[one], 1.3), count=1)
+            continue
+        middle = (a + b) / 2
+        for start, end, lamp in [(a, b, which[i])] if which[i] == which[j] else [(a, middle, which[i]), (middle, b, which[j])]:
+            way = end - start
+            if abs(way[2]) > abs(way[0]) + abs(way[1]):  # up a wall
+                size, angle = (width, high, abs(way[2]) + .5), 0
+            else:
+                size, angle = (np.linalg.norm(way) + width * .4, width, high), math.degrees(math.atan2(way[1], way[0]))  # a little longer, to close the corners
+            shape.block((start + end) / 2, size, 1.5, DARK, light, angle=angle, own=(lamp, 1.3), count=1)
 
 
 def _device(shape, device, points, first, made, place, above, high, light):
@@ -217,7 +221,7 @@ def _device(shape, device, points, first, made, place, above, high, light):
         return
     body, low = tall * .5 if device.kind in ("keyboard", "keypad") else max(1., tall - 1), high + above
     round_ = {"mouse": min(made.width, made.height) * .3, "headset": 40.}.get(device.kind, 2.)
-    shape.block((place.x, place.y, low + body / 2), (made.width, made.height, body), round_, DARK, light, angle=place.angle)
+    shape.block((place.x, place.y, low + body / 2), (made.width, made.height, body), round_, tuple(c * (2 if device.kind == "mouse" else 1) for c in BODY), light, angle=place.angle)
     spots, sx, sy = keycaps.spots(device), made.width / device.width, made.height / device.height
 
     def at(x, y):
@@ -236,7 +240,7 @@ def _device(shape, device, points, first, made, place, above, high, light):
     if rest:
         shown = [[(x, y, low + body + .5) for x, y, _ in points[i]] for i in rest]
         if len(rest) == 1 and len(shown[0]) == 1:
-            shape.block(shown[0][0], (made.width * .3, made.height * .2, 2), 1, DARK, light, angle=place.angle, own=(first + rest[0], 1.2), count=1)
+            shape.block(shown[0][0], (*[min(made.width, made.height) * .3] * 2, 3), 1.5, DARK, light, own=(first + rest[0], 1.2), round_=True)
         elif len(rest) == 1:
             _pieces(shape, shown, first + rest[0], 5., light, 3., closed=device.kind == "mousepad")
         else:
