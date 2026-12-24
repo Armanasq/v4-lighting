@@ -6,7 +6,16 @@ OSError if the light can't be reached. They take up to a few seconds, so never c
 __main__.py offers them as a process. The service notices each change by itself.
 
 A light: id, family, kind ("strip" can be laid out in core/desk.py, "other" can't), name, address, count, rows,
-length (millimetres), own (the effect of its own that it runs, see play()) and facts, [[name, value, source], ...]: only what the light told, or how it was assumed.
+length (millimetres), proof (how well this family is tested), own (the effect of its own that it runs, see play()) and
+facts, [[name, value, source], ...]: only what the light told, or how it was assumed.
+
+"needs" of a family names what add() wants from the user:
+
+    family     needs
+    wled       address
+    banlanx    nothing: search() gives the name that add() takes as its address
+    pixels     address, mode ("ddp", "sacn" or "artnet"), count (LEDs) and, if they differ from the usual: rows, zigzag
+               (every second row runs backwards), universe (the first one), length (millimetres)
 """
 import threading
 import time
@@ -18,10 +27,10 @@ from . import FAMILIES, discovery, light, make, net, store
 def _shown(entry):
     module, strip = FAMILIES[entry["family"]], light.place(entry).kind == "strip"
     facts = [[name, value, *(source or [module.SOURCE])] for name, value, *source in entry.get("facts", ())]
-    if strip:
+    if strip and not any(fact[0] == "Length" for fact in facts):
         facts.append(["Length", f"{entry['length'] / 1000:.2f} m", module.SIZE])
     return {**{key: entry[key] for key in ("id", "family", "name", "count", "length")},
-            "address": "Bluetooth" if hasattr(module, "nearby") else entry["address"], "own": entry.get("own"),
+            "address": "Bluetooth" if hasattr(module, "nearby") else entry["address"], "own": entry.get("own"), "proof": module.Light.proof,
             "rows": entry.get("rows", 1), "kind": "strip" if strip else "other", "facts": facts}
 
 
@@ -35,7 +44,8 @@ def _entry(number):
 def lights():
     return {"lights": [_shown(entry) for entry in store.lights() if entry["family"] in FAMILIES],
             "network": ", ".join(str(network) for *_, network in discovery.networks()),
-            "families": {family: {"name": module.NAME, "hint": module.HINT, "effects": list(getattr(module, "EFFECTS", ()))}
+            "families": {family: {"name": module.NAME, "hint": module.HINT, "needs": list(module.NEEDS), "proof": module.Light.proof,
+                                  "warning": getattr(module, "WARNING", ""), "effects": list(getattr(module, "EFFECTS", ()))}
                          for family, module in FAMILIES.items()}}
 
 
@@ -67,7 +77,7 @@ def search():
     return {**lights(), "problem": "; ".join(problem), "found": sorted(result, key=lambda item: (item["name"].lower(), item["address"]))}
 
 
-def add(family, address, port=None):
+def add(family, address, port=None, **layout):
     """Talk to a light for the first time: one from search(), or any address of the local network. The address of a
     Bluetooth light is private, so search() gives a name for it that works here."""
     if family not in FAMILIES:
@@ -76,7 +86,8 @@ def add(family, address, port=None):
     if hasattr(module, "nearby"):
         entry, = module.lights(address)
     else:
-        entry, = module.lights(net.local(address), int(net.number(port or module.PORT, 1, 65535)))
+        port = port or module.PORT
+        entry, = module.lights(net.local(address), port and int(net.number(port, 1, 65535)), **layout)
     old = next((e for e in store.lights() if e["id"] == entry["id"]), None)
     if old:  # added again, for example after a change of its LEDs: the user's name stays
         entry["name"] = old["name"]

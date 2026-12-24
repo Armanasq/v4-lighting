@@ -85,6 +85,7 @@ class NetworkLight(base.Light):
     fps = 30        # how often the hub offers a frame; `rate` decides how many are sent
     rate = 10.      # the most frames per second the family allows
     calm = 0        # changes smaller than this in every channel are not sent
+    lit = "Lit"     # the state while it is connected
     keep = None     # seconds after which an unchanged frame is sent again, for real-time modes that run out
     repeat = 0      # times an unchanged frame is sent again at once, for protocols that may lose it
     closing = 5     # an SP548E over Bluetooth needed 3.0
@@ -183,7 +184,7 @@ class NetworkLight(base.Light):
         except net.TROUBLE as error:
             self.lost(error)
             return False
-        self.online, self.state, self.sent, self.missed = True, "Lit", None, 0
+        self.online, self.state, self.sent, self.missed = True, self.lit, None, 0
         self.looked = time.monotonic() - LOOK + self.settle
         return True
 

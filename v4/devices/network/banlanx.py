@@ -12,14 +12,16 @@ of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
 import time
 
 from . import bluetooth, net, store
+from ..base import TESTED
 from .light import NetworkLight
 
-NAME, PORT = "BanlanX SP548E", None
+NAME, PORT, NEEDS = "BanlanX SP548E", None, ()
 HINT = "Connects over Bluetooth without pairing. The BanlanX app on a phone can't be connected at the same time."
 SOURCE = "the controller"
 SIZE = "assumed, the controller does not report it, until you set it on the desk"
 MAKER, MODELS, SPI_RGB = 20563, {0x63: "SP548E", 0x69: "SP548E"}, 0x06
 CHARACTERISTIC = "ffe1"
+WARNING = "It may store every color in its memory, which wears it out. Prefer a still color or one of its own effects."
 QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED = 0x02, 0x50, 0x51, 0x52, 0x53, 0x54
 SOLID, DYNAMIC = 1, 3          # modes
 ASKS = 4
@@ -80,7 +82,7 @@ def state(parts):
 
 class Controller:
     def __init__(self, address):
-        self.link, self.known = bluetooth.Link(address, CHARACTERISTIC), ()
+        self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC), (), 0.  # seconds the last whole answer took
 
     def send(self, command, *values):
         self.link.send(message(command, *values, known=self.known))
@@ -90,8 +92,9 @@ class Controller:
         for _ in range(ASKS):
             while self.link.receive(0) is not None:
                 pass  # left over
+            start = time.monotonic()
             self.send(QUERY, 1)
-            parts, end = [], time.monotonic() + 1  # the slowest whole answer took 0.26 s
+            parts, end = [], start + 1  # the slowest whole answer took 0.26 s
             while not parts or len(parts[-1]) > 5 and parts[-1][4] + 1 < parts[-1][3]:  # until the last part
                 part = self.link.receive(end - time.monotonic())
                 if part is None:
@@ -99,7 +102,7 @@ class Controller:
                 parts.append(part)
             if parts and (len(parts[0]) < 6 or len(parts) >= parts[0][3]):
                 found = state(parts)
-                self.known = found["mode"], found["effect"]
+                self.known, self.took = (found["mode"], found["effect"]), time.monotonic() - start
                 return found
         raise TimeoutError("Bluetooth: no answer")
 
@@ -141,6 +144,7 @@ def lights(number, port=None):
 
 
 class Light(NetworkLight):
+    proof = TESTED
     rate = 2.      # colors per second at most, see above
     calm = 6       # a change of less than this in every channel is not sent
     delay = .05
@@ -148,9 +152,8 @@ class Light(NetworkLight):
 
     def open(self):
         self.controller = Controller(self.entry["address"])
-        start = time.monotonic()
         before = self.controller.state()
-        self.measured(time.monotonic() - start)
+        self.measured(self.controller.took)  # not the asking again: that would plan its colors up to 0.5 s too early
         self.solid, self.speed = False, before["speed"]
         return before
 
