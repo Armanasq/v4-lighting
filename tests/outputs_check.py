@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks how frames get to the devices: devices/hub.py and the backends, in five sections at the same time.
+"""Checks how frames get to the devices: devices/hub.py and the backends, in six sections at the same time.
 
     OPENRAZER_SRC=/path/to/openrazer /usr/bin/python3 tests/outputs_check.py
 
@@ -51,8 +51,13 @@ hub (simulated lights)
   finder    a backend that hangs while looking, or raises nonsense, does not keep others from being lit
   shapes    every light of every generic shape lies on its device and in its frame
   private   no serial number of any light in the log
+wear (backends/hid.py with a keyboard that may store every color, its driver replaced by a stub; the clock runs 20000 times as fast)
+  tries     every message times out, for a day: at most 3 tries, each with one hand-back, then none. The light and the status line say so
+  a day     the same while the lights go off and on every 10 minutes, for two days: at most 40 colors and hand-backs in any 24 hours
+  profiles  it works, and two profiles take turns every 10 minutes for two days: the same limit, and the light says that it is reached
+  untouched off again before its first color, 50 times: nothing is sent, not even to hand it back
 """
-import base64, http.server, io, json, logging, os, random, resource, shutil, socket, statistics, struct, sys, tempfile
+import base64, bisect, http.server, io, json, logging, os, random, re, resource, shutil, socket, statistics, struct, sys, tempfile
 import threading, time
 from pathlib import Path
 
@@ -64,7 +69,7 @@ from v4.devices import shapes
 from v4.devices.base import Light, NotReady
 from v4.devices.hub import Hub
 
-SECTIONS = ("openrazer", "service", "openrgb", "chroma", "hub")
+SECTIONS = ("openrazer", "service", "openrgb", "chroma", "hub", "wear")
 log = io.StringIO()
 
 
@@ -725,6 +730,84 @@ def hub():
     ten()
     skew()
     check("private", "PRIVATE77" not in log.getvalue() and "Found " in log.getvalue(), f"{len(log.getvalue().splitlines())} log lines")
+
+
+def wear():
+    import errno
+    from types import SimpleNamespace
+    from v4.devices import hub as hubs
+    from v4.devices import wear as worn
+    from v4.devices.backends import hid
+    FAST, HOUR, epoch = 20000, 3600, time.time()
+    clock = SimpleNamespace(monotonic=lambda: time.monotonic() * FAST, time=lambda: epoch + time.monotonic() * FAST, sleep=lambda seconds: time.sleep(max(0, seconds) / FAST),
+                            strftime=time.strftime, localtime=time.localtime)
+    hubs.time = hid.time = worn.time = clock
+    hubs.LOOK = .002  # real seconds, 40 s on that clock
+
+    class Stub:
+        """A driver as hid.load() returns it. `sent`: when a color or a hand-back went out."""
+        def __init__(self, answer):
+            self.answer, self.sent, self.shown = answer, [], None
+            for name, value in (("hl_open", 1), ("hl_lights", 1), ("hl_place", -errno.EOPNOTSUPP), ("hl_version", 0), ("hl_close", 0)):
+                setattr(self, name, lambda *_, value=value: value)
+
+        def hl_frame(self, _, rgb, length):
+            if rgb == self.shown:
+                return 0  # as in hid_light.h
+            self.shown = None if self.answer else rgb
+            return self.send()
+
+        def hl_release(self, _):
+            self.shown = None
+            return self.send()
+
+        def send(self):
+            self.sent.append(clock.time())
+            time.sleep(.0001)
+            return self.answer
+    stubs = {f"feed:000{i}": Stub(answer) for i, answer in enumerate((-errno.ETIMEDOUT, -errno.ETIMEDOUT, 0, 0))}
+    ids, opening = list(stubs), threading.local()
+    hid.load = lambda name: stubs[opening.id]
+
+    def find(id):
+        def look(known, options):
+            opening.id = id
+            return [] if id in known else [hid.HidLight(id, {"family": "via", "name": "Keyboard", "kind": "keyboard", "proof": "written"}, "", "")]
+        return look
+
+    def run(id, hours, change=None, color=lambda n: b"\x10\x20\x30"):
+        """Light it for some hours. With `change`, the lights go off and on again so many hours after another."""
+        hub, begin, n, told = Hub(backends={f"wear {id}": find(id)}), clock.monotonic(), 0, set()
+        while (now := clock.monotonic() - begin) < hours * HOUR:
+            if change and now > (n + 1) * change * HOUR:
+                n += 1
+                hub.close()
+                hub = Hub(backends={f"wear {id}": find(id)})
+            hub.draw({id: color(int(now // (HOUR / 6)))})
+            told |= {re.sub(r"\d+ (s|minutes)$", "", light["state"]) for light in hub.lights().values()} | {hub.status()[1]}
+            time.sleep(.0002)
+        hub.close()
+        return told
+
+    def most(sent):
+        late = .03 * FAST  # a color goes out 5 to 16 real ms after it was counted, as the file is written first
+        return max((bisect.bisect_left(sent, at + 24 * HOUR - late) - i for i, at in enumerate(sent)), default=0)
+    said, parts = {}, []
+    for id, arguments in zip(ids, ((24,), (48, 1 / 6), (48, None, lambda n: bytes((n % 2 * 100, 50, 50))))):
+        parts.append(threading.Thread(target=lambda id=id, arguments=arguments: said.update({id: run(id, *arguments)})))
+        parts[-1].start()
+    for part in parts:
+        part.join()
+    sent = {id: stub.sent for id, stub in stubs.items()}
+    told = [text for text in said[ids[0]] if "3 times" in text]
+    check("tries", 2 <= len(sent[ids[0]]) <= 6 and len(told) == 2 and all("off and on" in text for text in told), f"{len(sent[ids[0]])} in a day; {told}")
+    check("a day", 20 < most(sent[ids[1]]) <= 40, f"at most {most(sent[ids[1]])} in 24 h, {len(sent[ids[1]])} in 48 h")
+    check("profiles", 20 < most(sent[ids[2]]) <= 40 and any("used up" in text for text in said[ids[2]]), f"at most {most(sent[ids[2]])} in 24 h; {sorted(said[ids[2]])}")
+    for _ in range(50):
+        hub = Hub(backends={"untouched": find(ids[3])})
+        wait(lambda: hub.devices)
+        hub.close()
+    check("untouched", not stubs[ids[3]].sent, f"{len(stubs[ids[3]].sent)} sent")
 
 
 def section(name):

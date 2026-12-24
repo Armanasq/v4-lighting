@@ -370,7 +370,8 @@ def one(family):
             (place / "run").mkdir(parents=True)
             (place / "hid").mkdir()
             run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
-                **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache")})
+                **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache"),
+                "XDG_CONFIG_HOME": str(place / "config")})
             print(run.stdout, end="")
             if run.returncode and "FAIL" not in run.stdout:
                 check(part[2:], False, run.stderr[-900:])

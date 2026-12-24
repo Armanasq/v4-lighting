@@ -46,6 +46,7 @@ static int start(struct hl *h)
     int error = ASK(h, 1, in, ASK_VERSION);
     if (!error && (in[1] || in[2] < 0x0B || in[2] > 0x0D)) /* 07 meant something else before; what comes later nobody knows */
         return -EPROTONOSUPPORT;
+    int version = in[2];
     for (int channel = MATRIX; !error && !h->own.channel && channel >= STRIP; channel--) {
         error = ASK(h, 3, in, GET, (uint8_t)channel, EFFECT);
         if (!error)
@@ -56,6 +57,13 @@ static int start(struct hl *h)
     h->own.effect = in[3];
     if (!error && h->own.effect >= EFFECTS)
         return -EPROTO;
+    error = error ? error : qmk_lit(h->own.effect);
+    if (!error && version == 0x0B && h->own.channel == MATRIX) { /* QMK 0.19.0: there channel 3 sets the color of the strip (via.c line 711) */
+        error = ASK(h, 3, in, GET, STRIP, EFFECT);
+        if (error != -EPROTONOSUPPORT)
+            return error ? error : -EOPNOTSUPP;
+        error = 0;
+    }
     if (!error && !(error = ASK(h, 3, in, GET, h->own.channel, BRIGHTNESS)))
         h->own.brightness = in[3];
     if (!error && !(error = ASK(h, 3, in, GET, h->own.channel, COLOR)))
@@ -90,5 +98,5 @@ static int release(struct hl *h)
 
 static const struct hl_family FAMILY = {
     .fits = fits, .allowed = allowed, .start = start, .frame = frame, .release = release,
-    .report_gap = 1 * HL_MS, .frame_gap = 33 * HL_MS, .again = 0, /* the gaps are ours, as in vialrgb.c */
+    .report_gap = 1 * HL_MS, .frame_gap = 33 * HL_MS, .again = 0, .asks = 1, /* the gaps are ours, as in vialrgb.c */
 };

@@ -21,13 +21,13 @@
 #include <stdint.h>
 enum { TOLD = 255 }; /* a light has one byte, and FF is none */
 struct hl_state {
-    uint8_t effect, brightness, type, colors[TOLD][3], key[TOLD], has[TOLD];
+    uint8_t effect, brightness, type, ours, colors[TOLD][3], key[TOLD], has[TOLD]; /* ours: its effect was set to 23 */
 };
 #define HL_STATE
 #include "qmk.h"
 
 enum { OWN = 0xA8, VERSION = 1, COUNT = 5, ROW, TYPE, SET_TYPE, COLORS, SET_COLORS, SET = 7, GET = 8, KEY = 4, MATRIX = 3, BRIGHTNESS = 1, EFFECT = 2,
-       STILL = 0, TYPES = 5, PER_KEY = 23, EFFECTS = 25, ROWS = 32, COLUMNS = 24 };
+       STILL = 0, TYPES = 5, PER_KEY = 23, EFFECTS = 25, ROWS = 32, COLUMNS = 24, LEAST = 48 };
 
 static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t size)
 {
@@ -106,7 +106,7 @@ static int start(struct hl *h)
     if (h->lights > TOLD)
         return -EPROTO;
     if (!(error = ASK(h, 3, in, GET, MATRIX, EFFECT)))
-        h->own.effect = in[3];
+        error = qmk_lit(h->own.effect = in[3]);
     if (!error && !(error = ASK(h, 3, in, GET, MATRIX, BRIGHTNESS)))
         h->own.brightness = in[3];
     if (!error && !(error = OWN(h, in, TYPE)))
@@ -148,11 +148,14 @@ static int send_colors(struct hl *h, uint8_t colors[TOLD][3], uint8_t old[TOLD][
     return error;
 }
 
-/* The effect goes first: while the light is switched off, the firmware ignores the brightness. */
+/* The effect goes first: while the light is switched off, the firmware ignores the brightness. Setting an effect makes every light at least 48 of
+ * 255 bright until the brightness is set (rgb_matrix.c line 608), so dark keys would flash. Later it is set only if a key of the keyboard changed it. */
 static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
 {
-    uint8_t in[MESSAGE], colors[TOLD][3], before[TOLD][3], brightness = converted(h, rgb, colors), was = old ? converted(h, old, before) : 0;
-    int error = old ? 0 : ASK(h, 3, in, SET, MATRIX, EFFECT, PER_KEY);
+    uint8_t in[MESSAGE] = {0}, colors[TOLD][3], before[TOLD][3], brightness = converted(h, rgb, colors), was = old ? converted(h, old, before) : 0;
+    int error = old || !h->own.ours ? 0 : ASK(h, 3, in, GET, MATRIX, EFFECT);
+    error = error || old || in[3] == PER_KEY ? error : ASK(h, 3, in, SET, MATRIX, EFFECT, PER_KEY);
+    h->own.ours = !error;
     error = error || old ? error : OWN(h, in, SET_TYPE, STILL);
     error = error ? error : send_colors(h, colors, old ? before : NULL);
     return error || (old && brightness == was) ? error : ASK(h, 3, in, SET, MATRIX, BRIGHTNESS, brightness);
@@ -163,9 +166,11 @@ static int release(struct hl *h)
 {
     uint8_t in[MESSAGE];
     int error = OWN(h, in, SET_TYPE, h->own.type);
+    h->own.ours = 0;
     error = error ? error : send_colors(h, h->own.colors, NULL);
     error = error ? error : qmk_brightness(h, MATRIX, h->own.brightness);
-    return error ? error : ASK(h, 3, in, SET, MATRIX, EFFECT, h->own.effect);
+    error = error ? error : ASK(h, 3, in, SET, MATRIX, EFFECT, h->own.effect);
+    return error || h->own.brightness > 2 * LEAST ? error : qmk_brightness(h, MATRIX, h->own.brightness); /* the effect has made it brighter */
 }
 
 static int place(struct hl *h, int light, int32_t place[3])
@@ -178,5 +183,5 @@ static int place(struct hl *h, int light, int32_t place[3])
 static const struct hl_family FAMILY = {
     .fits = fits, .allowed = allowed, .start = start, .frame = frame, .release = release, .place = place,
     /* The gaps are ours, as in vialrgb.c. Again: with a new effect the firmware takes its stored brightness, and its own keys change both. */
-    .report_gap = 1 * HL_MS, .frame_gap = 33 * HL_MS, .again = 1000 * HL_MS,
+    .report_gap = 1 * HL_MS, .frame_gap = 33 * HL_MS, .again = 1000 * HL_MS, .asks = 1,
 };

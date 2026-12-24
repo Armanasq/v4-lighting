@@ -1,7 +1,8 @@
 """Products that nobody has tried on a real device ("proof": "written" in the product list) stay dark until the user asks for each.
 
-    "lights": {"untried": {"on": ["1532:0044", "048d:6006"]}}     in looks.json, for the drivers of all makers
+    "lights": {"untried": {"on": ["1532:0044", "048d:6006", "feed:0001 Corne"]}}     in looks.json, for the drivers of all makers
 
+With the name behind the number only the one that is called so: makers of small series take any number, and share some.
 The lights that Linux drives itself (backends/kernel.py) and keyboards that
 say themselves how they talk ("match") are not in the product list, but wait in the same way. Until then OpenRGB may light such a product. Afterwards never both: an OpenRGB that this app started starts again without it before
 the first report of our own driver goes out, and one that the user started keeps it. The hub gives each backend this list as "untried".
@@ -20,7 +21,7 @@ def known_as(id, every=False):
 
 def names(options):
     """What OpenRGB calls the devices that it must leave alone: the products that were chosen, and always those of products/shared.json, also by number."""
-    return sorted({*left_alone(), *dangers()} | {name for id in options.get("untried", ()) for product in products().get(id) or [{"proof": "written", "openrgb": known_as(id, every=True)}]
+    return sorted({*left_alone(), *dangers()} | {name for id in options.get("untried", ()) for product in products().get(id[:9]) or [{"proof": "written", "openrgb": known_as(id[:9], every=True)}]
                                      if product["proof"] == "written" for name in product.get("openrgb", ())})
 
 
@@ -28,7 +29,7 @@ def refusal(product, options):
     """Why the app's own driver must not even open this product now, as NotReady, or None."""
     if product["proof"] == "tested":
         return None
-    if product["id"] not in options.get("untried", ()):
+    if not {product["id"], f"{product['id']} {product['name']}"} & {*options.get("untried", ())}:
         return NotReady(f"There is a driver for the {product['name']}, but nobody has tried it on a real one. Switch it on to try it")
     busy = openrgb.in_the_way(product.get("openrgb", ()))
     return NotReady(f"The {product['name']} waits: {busy}") if busy else None

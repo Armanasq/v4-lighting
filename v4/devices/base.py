@@ -48,7 +48,8 @@ class Light(ABC):
 
     @abstractmethod
     def draw(self, frame: bytes):
-        """Show device.rows * device.columns * 3 bytes of RGB, row by row."""
+        """Show device.rows * device.columns * 3 bytes of RGB, row by row. False if nothing was sent because it waits: only what was sent
+        shows that the light still works."""
 
     @abstractmethod
     def release(self):
