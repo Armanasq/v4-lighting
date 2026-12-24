@@ -57,6 +57,8 @@ NEAR = {
 }
 FASTEST = 7, 1.5   # speed for patterns of this many seconds and less. Not more: 10 might flash too fast
 SLOWEST = 1, 40.
+FLOWS = "Rainbow flow", "Wave", "Rainbow comet", "Comet", "Rainbow meteor", "Meteor"  # these travel along the strip. One chip lights
+FLOWING = 6, 10    # 50 mm there, so slow ones are seen to jump: its user found 4 stepping and 10 smooth
 BYTE = range(256)
 ALLOWED = {QUERY: (range(1, 2),), POWER: (range(2),), BRIGHTNESS: (range(1), BYTE), COLOR: (BYTE,) * 4, SPEED: (range(1, 11),)}
 
@@ -182,6 +184,8 @@ def near(pattern, colors, seconds):
     if not effect:
         return None
     (fast, short), (slow, long) = FASTEST, SLOWEST
+    if effect.startswith(FLOWS):
+        slow, fast = FLOWING
     part = math.log(min(max(seconds, short), long) / short) / math.log(long / short)
     return effect, round(fast + (slow - fast) * part)
 

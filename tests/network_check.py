@@ -700,7 +700,7 @@ def in_banlanx():
     start = time.monotonic()
     draw(lambda t: (int(80 * t), 0, 0), 3, *rainbow)
     got = messages(start)
-    check("a rainbow wave becomes its own flow", got[-4:] == [(0x50, 1), (0x53, 3, 1), (0x54, 4), (0x51, 0, 255)] and len(got) <= 6
+    check("a rainbow wave becomes its own flow", got[-4:] == [(0x50, 1), (0x53, 3, 1), (0x54, 8), (0x51, 0, 255)] and len(got) <= 6
           and lit.lights()[number]["effect"] == "Rainbow flow", got)
     start = time.monotonic()
     draw(lambda t: (9, 9, 9), 2.5, *rainbow, lambda t: max(.5, 1 - t / 2))

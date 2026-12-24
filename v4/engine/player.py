@@ -126,14 +126,16 @@ class Player:
         return found
 
     def meaning(self, name, engine, look):
-        """What a device shows, for a light that has effects of its own: {"pattern", "colors", "seconds", "level"} of the only
-        layer that moves there by itself, without what reacts to keys or sound. "pattern" is "" if that isn't one layer."""
+        """What a device shows, for a light that has effects of its own: {"pattern", "colors", "seconds", "level"} of the layer
+        that moves there by itself, without what reacts to keys or sound. Of several it is the highest one that covers the others,
+        or else the lowest. "pattern" is "" if there is none."""
         _, mode, level = self.shown[name]
         layers = [layer for layer in look["layers"] if layer["pattern"] in self.patterns and not self.patterns[layer["pattern"]].reacts
                   and engine.reaches(layer, name)]
-        if mode == "mirror" or len(layers) != 1:
+        if mode == "mirror" or not layers:
             return {"pattern": "", "colors": [], "seconds": 0., "level": level}
-        return self.described(self.patterns[layers[0]["pattern"]], layers[0], look["tempo"], level)
+        layer = next((layer for layer in reversed(layers) if layer.get("blend", "normal") == "normal"), layers[0])
+        return self.described(self.patterns[layer["pattern"]], layer, look["tempo"], level)
 
     def close(self):
         self.listen(set())

@@ -42,7 +42,7 @@ __attribute__((constructor)) static void mouse_load(void)
 }
 __attribute__((destructor)) static void mouse_store(void)
 {
-    FILE *file = getenv("FAKE_MOUSE") ? fopen(getenv("FAKE_MOUSE"), "wb") : NULL;
+    FILE *file = getenv("FAKE_MOUSE") ? fopen(getenv("FAKE_MOUSE"), "r+b") : NULL; /* not "wb": a reader would find it empty */
     if (file) {
         fwrite(&mouse, sizeof mouse, 1, file);
         fclose(file);
