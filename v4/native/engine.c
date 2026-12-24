@@ -653,6 +653,8 @@ static struct rgb shockwave(const struct frame *f, const struct spot *k)
     EACH_TOUCH(f, p) {
         /* The front starts at the set speed and slows down as it nears its full size. */
         double inside = f->scale * (1 - exp(-f->speed * p->age / f->scale)) - away(p, k), edge = .15 + 1.2 * (1 - f->sharp);
+        if (inside < -1.6 * edge)  /* not there yet: bump() is 0 from 4 widths on */
+            continue;
         double level = inside > 0 ? .5 + .5 * exp(-inside / f->thick) : bump(inside, .4 * edge);
         shine(&l, ramp(f, .45 * p->age / f->decay + .25 * clamp(inside / f->scale, 0, 1)),
               f->intensity * f->strength * p->strength * level * exp(-p->age / f->decay));

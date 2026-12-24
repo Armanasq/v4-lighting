@@ -38,7 +38,7 @@ Python
   slow      a light that is averaged over s seconds covers 1 - 1/e of a change in s, within 3 %, and
             at 10 updates per second changes less from one to the next than when sampled
   far       a lamp 3 m away gets the color of the desk's edge nearest to it, and does not move other colors
-  move      moving a device around and back leaves the others as if it had never moved; under 2 ms of processor time.
+  move      moving a device around and back leaves the others as if it had never moved.
             (Was: the same bytes after 6 s. While flashing is calmed the smoothing remembers, less every 2 s,
             so then within 2 of 255 after 15 s)
   flicker   no sample, with typing and music, flashes more than 3 times in any second on more than a
@@ -53,7 +53,8 @@ Python
   limits    33 devices, 4097 points or a missing layout are refused and the old layout stays; damaged
             values in a look are left out
   windows   with ziglang installed: builds a Windows DLL that exports the 11 functions
-  time      a frame takes under 1 ms of processor time for 2 devices and for 10, with the water running
+  time      a frame takes under 1 ms of processor time for 2 devices and for 10, with the water
+            running; moving a device under 2 ms
   broken    copies of the engine with one deliberate mistake each must fail the part that covers it
 """
 import collections
@@ -532,18 +533,15 @@ def far():
 
 
 def move(part, parts):
-    wrong, times = [], []
+    wrong = []
     for name in list(native.patterns())[part::parts]:
         still, moving = native.Engine(DEVICES, PLACES, HOME), native.Engine(DEVICES, PLACES, HOME)
         for i, ((_, a), (_, b)) in enumerate(zip(*(play({"pattern": name}, 15, engine=e, **inputs(name)) for e in (still, moving)))):
             faint = 2 * (i == 899 and still.calming)
             if i in (0, 899) and max(int(np.abs(array(a[k]) - array(b[k])).max()) for k in a if k != "mouse" or not i) > faint:
                 wrong.append(name)
-            begin = time.thread_time()
             moving.arrange(DEVICES, PLACES if not 5 < i < 160 else {**PLACES, "mouse": Place(250 + i % 40, -20, i)}, HOME)
-            times.append(time.thread_time() - begin)
     yield not wrong, f"moving a device and putting it back leaves no trace on the others {wrong or ''}"
-    yield np.median(times) < .002, f"moving a device takes {1000 * np.median(times):.2f} ms"
 
 
 def flashes(picture, fps):
@@ -797,6 +795,12 @@ def time_():
         order = sorted(cost, key=cost.get)
         yield cost[order[-1]] < 1, f"{len(devices)} devices, {sum(len(d.leds) for d in devices)} lights: median {cost[order[len(order) // 2]]:.2f} ms, " \
             f"water {cost['water']:.2f}, pond {cost['pond']:.2f}, slowest {order[-1]} {cost[order[-1]]:.2f} ms a frame"
+    took = []
+    for i in range(200):
+        begin = clock()
+        engine.arrange(ten, {**spots, "mouse": Place(i, -20, i)})
+        took.append(clock() - begin)
+    yield np.median(took) < .002, f"moving one of 10 devices: {1000 * np.median(took):.2f} ms"
     old, took = effects.Engine(), []
     old.resize(KEYBOARD.rows, KEYBOARD.columns)
     old.select("aurora")

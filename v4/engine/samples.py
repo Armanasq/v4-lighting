@@ -176,7 +176,7 @@ SAMPLES = [
     _sample("Typing", "Crossing Waves", "water", colors=[0x0032FF, 0x9600FF, 0xFF0078, 0xFFE600], decay=3.5,
             intensity=1.3, damping=0.0, background=0x00041E),
     _sample("Typing", "Across the Desk", "water", colors=[0x00508C, 0x00D2FF, 0xFFFFFF], speed=380, thickness=130,
-            strength=2.4, decay=5.0, damping=0.0, intensity=1.7, background=0x00060F),
+            strength=2.2, decay=4.5, damping=0.0, intensity=1.4, background=0x00060F),
     _layered("Typing", "Aurora on Water",
              {"pattern": "borealis", "colors": [0x2BFF88, 0x00D8A8, 0x4A5CFF, 0xB02CFF], "seconds": 14,
               "background": 0x000610, "opacity": 0.45},
