@@ -23,6 +23,7 @@ from .change import Change
 OVERRIDE = ipc.RUNTIME / "override"
 TRYING = 3  # seconds after the window's last word, see calibration.Session.keep()
 ENDING = 10  # seconds that another service may need to let its lights go
+NOTICED = .002  # seconds that a light must be later than planned: laying the picture out anew holds every light up for a moment
 USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
 
 
@@ -221,7 +222,7 @@ class Service:
             logging.info("%s", status)
             self.notify()
         devices = self.hub.devices or USUAL
-        if devices != self.connected or any(self.lead(name) != lead for name, lead in self.leads.items()):
+        if devices != self.connected or any(abs(self.lead(name) - lead) > NOTICED for name, lead in self.leads.items()):
             self.arrange(devices)
 
     def notify(self):

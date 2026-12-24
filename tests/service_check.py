@@ -744,6 +744,29 @@ def asleep():
             and frames == kept == 1 and not failed and color() == "9 8 7"), f"{told}"
 
 
+@part
+def uneven():
+    """A network light measures its way anew ten times a second, each time some microseconds else: the picture is not laid out anew for that
+    (20 lights without a place of their own, 3 s, at most once), as it stands still meanwhile. When the way takes 80 ms longer, it is."""
+    lamp = one("wiz:lamp")
+    service, edit, run = serving(lamp, *(one(f"wiz:{n}") for n in range(19)))
+    run(1)
+    arranged, arrange = [], service.engine.arrange
+
+    def counting(*arguments):
+        arranged.append(arguments[2]["wiz:lamp"])
+        return arrange(*arguments)
+    service.engine.arrange = counting
+    begin = time.monotonic()
+    for i in range(30):
+        lamp.lead = .02 + i % 3 * 1e-5
+        run(max(0, begin + i / 10 - time.monotonic()))
+    calm, lamp.lead = len(arranged), .1
+    run(1)
+    service.release()
+    return calm <= 1 and arranged[calm:] == [.1], f"laid out {calm} times in 3 s, then with {arranged[calm:]}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):
