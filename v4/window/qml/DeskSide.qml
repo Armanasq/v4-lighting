@@ -30,9 +30,9 @@ Item {
                 Btn { text: root.one.on ? "On" : "Off"; size: 14; sign: "power"; checked: root.one.on === true; hint: "In this arrangement"; onClicked: K.setOn(!root.one.on) }
                 Btn { visible: root.single; text: "Effects"; size: 14; hint: "Open the page of this device"; onClicked: D.open(root.one.id) }
             }
+            Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
             StripStart { visible: root.single && root.one.kind === "strip"; width: parent.width }
             StripWay { visible: root.single && root.one.kind === "strip"; width: parent.width }
-            Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
             Head { text: "Light" }
             Row {
                 spacing: 8

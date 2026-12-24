@@ -66,6 +66,7 @@ strip
   back      one click on the card, and within 5 s it gets the profile's Ice Blue
   own       on the Desk page Rainbow stars, the 7th of its effects, at speed 10 and half its
             brightness: the strip is told exactly that, and the page says that the profile is ignored
+  away      for 3 s the service does not name the strip, as while it connects again: it stays chosen with its page; after 11 s it is gone
   numbers   4350 mm, 720 LEDs a metre and 50 mm between chips, typed on the Desk page, are 3132 LEDs with 87 chips; the last
             two and the switch for its own effects near ours are what the light's own entry says, asked of its helper
 start     (a desk of 1200 x 900 mm and a strip 10 mm wide under its edge, so its middle line is 30 + 5 mm inside: by hand, 300 mm
@@ -752,7 +753,7 @@ def strip():
     w.reach("mm")
     w.key("Space")
     w.click("In the list: SP548E")
-    w.click("Own effect")
+    w.click("Own effect")  # in view without scrolling
     w.click("Own effect: Rainbow flow")
     w.click("Rainbow stars")
     w.click("Speed of the own effect", .98)
@@ -761,7 +762,8 @@ def strip():
     w.shot("strip-own")
     page = any("ignores the profile" in text for text, *_ in w.controls())
     check("own", done and page, f"mode {told(0x53)[0]}, speed {told(0x54)[0]}, brightness {told(0x51)[0]}")
-    w.click("Follows the profile")
+    w.reach("Follows the profile")
+    w.key("Space")
     for field, text in (("Length in mm", "4350"), ("LEDs per metre", "720"), ("Distance between chips in mm", "50")):
         w.reach(field)
         w.write(field, text)
@@ -773,6 +775,20 @@ def strip():
     w.shot("strip-numbers")
     light = json.loads(subprocess.run([sys.executable, "-m", "v4.devices.network"], input='{"do": "lights"}', cwd=smoke.APP, capture_output=True, text=True).stdout)["lights"][0]
     check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, False), f"{said!r} {light['density'], light['spacing'], light['near']}")
+    read = w.bridge.rooms.read
+
+    def without():
+        message = read()
+        return message and {**message, "devices": [d for d in message["devices"] if "banlanx" not in d["id"]]}
+
+    def chosen():
+        return any(text == "Length in mm" for text, *_ in w.controls())
+    w.spin(20, lambda: any("banlanx" in d["id"] for d in (read() or {"devices": []})["devices"]))  # the switch above made it connect again
+    w.bridge.away, w.bridge.rooms.read = 0, without
+    w.spin(3)
+    kept = chosen()
+    w.spin(8)
+    check("away", kept and not chosen(), f"chosen after 3 s {kept}, after 11 s {chosen()}")
     w.quiet()
 
 

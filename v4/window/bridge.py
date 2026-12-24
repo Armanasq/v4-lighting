@@ -24,6 +24,7 @@ from . import keycaps, light
 from .lamps import Lamps
 
 ROWS = 160          # pictures that can be in view at once, the live one included
+AWAY = 10    # seconds until a device that is gone leaves the desk
 FRESH = 2.          # seconds after which a frame of the service is too old to show
 KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
@@ -57,6 +58,7 @@ class Bridge(QObject):
         self.lamps.changed.connect(self.gear)
         self.lamps.changed.connect(self.changed)
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
+        self.away = 0  # since when a device is missing
         self.found, self.searching, self.search_text, self.held = [], None, "", {}
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
         self.opened, self.note, self.working, self.closing = None, "", None, False
@@ -82,7 +84,7 @@ class Bridge(QObject):
         self._finish_search()
         self.lamps.poll()
         message = self.rooms.read()
-        if message and message["devices"] != self.scene_now:
+        if message and message["devices"] != self.scene_now and not self._blinks(message["devices"], now):
             self.scene_now, self.live_devices = message["devices"], [scene.device_from(d) for d in message["devices"]]
             self.lamps.ask(do="lights")
             self._scene()
@@ -101,6 +103,12 @@ class Bridge(QObject):
             self.changed.emit()
         self._draw(now)
         self.ticked.emit()
+
+    def _blinks(self, devices, now):
+        """Whether a device is only away for a moment, as while a light starts again with new settings. It stays chosen then."""
+        away = self.scene_now is not None and {d.id for d in self.live_devices} - {d["id"] for d in devices}
+        self.away = (self.away or now) if away else 0
+        return away and now - self.away < AWAY
 
     def _wake_service(self, now):
         if now - self.waited > 5:
