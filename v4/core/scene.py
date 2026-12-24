@@ -60,9 +60,14 @@ def edge(width, height, count):
 
 # ponytail: body sizes are published ones, the key block is assumed centered; measure if a few mm ever show.
 def _key_leds(width, height):
+    """Keys, the four media keys above the number pad, and a bar of 9 lights on each side (row 6)."""
     left, top = (width - 23.75 * KEY) / 2, (height - 6.25 * KEY) / 2
-    return tuple(Led(row, column, ((left + (x + size / 2) * KEY, top + (row + .5 + .25 * (row > 0)) * KEY),))
-                 for _, row, column, x, size, *_ in KEYS)
+    keys = [(row, column, x + size / 2) for _, row, column, x, size, *_ in KEYS]
+    keys += [(0, 18 + i, 20.25 + i) for i in range(4)]
+    # The order of the lights in the bars, back to front, is assumed.
+    bars = [(6, i + 9 * side, side * width, (i + .5) * height / 9) for side in (0, 1) for i in range(9)]
+    return tuple([Led(row, column, ((left + x * KEY, top + (row + .5 + .25 * (row > 0)) * KEY),)) for row, column, x in keys]
+                 + [Led(row, column, ((x, y),)) for row, column, x, y in bars])
 
 
 BLACKWIDOW_V4 = Device("1532:0287", "BlackWidow V4", "keyboard", 466, 152, 8, 23, _key_leds(466, 152))
@@ -73,12 +78,12 @@ DESK = {BLACKWIDOW_V4.id: Place(-140, -40), GOLIATHUS.id: Place()}  # until the 
 
 if __name__ == "__main__":  # python3 -m v4.scene
     at = {(led.row, led.column): led.points[0] for led in BLACKWIDOW_V4.leds}
-    assert len(at) == len(KEYS), "two keys share an LED"
+    assert len(at) == len(BLACKWIDOW_V4.leds) == len(KEYS) + 4 + 18, "two lights share a place in the frame"
     assert math.isclose(at[3, 8][0] - at[3, 7][0], 19.05), "H to J is one key"
-    assert all(0 < x < 466 and 0 < y < 152 for x, y in at.values()), "a key lies outside the keyboard"
+    assert all(0 <= x <= 466 and 0 < y < 152 for x, y in at.values()), "a light lies outside the keyboard"
     corner = Device("t", "t", "other", 100, 40, 1, 1, (Led(0, 0, ((100, 20),)),))
     (_, ((x, y),)), = on_desk(corner, Place(10, 5, 90))  # the right end turns to point at the user
     assert math.isclose(x, 10) and math.isclose(y, 55), (x, y)
     ring = edge(920, 294, 48)
     assert len(set(ring)) == 48 and all(x in (0, 920) or y in (0, 294) for x, y in ring)
-    print("ok:", len(at), "keys")
+    print("ok:", len(at), "lights")

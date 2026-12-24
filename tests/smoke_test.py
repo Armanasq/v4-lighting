@@ -15,6 +15,7 @@ driver
   bytes     every report is identical to the one OpenRazer's own C code builds
   guard     in the whole run, only version queries, frames and two effects leave the driver,
             always with storage 0, so the device's flash is never written
+  places    H, Esc, A, `, Q, M6, M5 and M1 land on the lights where OpenRGB's layout has them
   refuse    a wrong product, a wrong interface or a device that rejects the query: no light command
   lights    Ice Blue through the service: 8 rows of 23 x 006CB3, then the frame effect; pad same
   quiet     a still picture is resent about once a second, not 30 times (5 to 20 reports/s)
@@ -46,7 +47,7 @@ devices
   dim       50% brightness -> 00 36 5A (108/2 and 179/2 rounded)
   config    red saved for Ice Blue reaches the LEDs
   sync      all LEDs equal; 6-color wheel in 11.0 s -> hue moves 360/11 = 32.7 deg/s, +-5%
-  aurora    keys differ; pad follows key [3,7] (H in OpenRazer's own key map)
+  aurora    keys differ; pad follows H, which the V4 has at row 3, column 8 (OpenRGB, razerdash)
   rate      at least 25 frames/s of the 30 asked for
   off       both devices get Spectrum and effect sync is restored within 2 s
 recovery
@@ -57,9 +58,13 @@ recovery
 window (no OpenRazer daemon on purpose)
   pages     every page and every Aurora option opens and nothing is cut off
   preview   Ice Blue shows as #006cb3 on every key, with "Preview only" in the status
+  bright    dragging the brightness on a style page with a real mouse dims the live picture to the shown
+            percentage within 1 s, without opening another page; Ctrl+Up and the wheel raise it again
   edits     clicking a key, a motion and a pad mode ends up in profiles.json
   import    export then import gives back the same settings; a wrong file changes nothing
   drop      dark at rest; pressing H lights a ring centered on H
+  login     a startup entry left by another program shows as off; switching it on replaces it with
+            this app's, and switching it off removes it
   second    opening the app twice leaves one window; --quit ends the window and the service
 sound
   tone      a 1000 Hz tone on a private sound server reads as 1000 Hz +-1%, silence as none
@@ -153,7 +158,8 @@ def read(device, size):
 
 def keys():
     d = read(KBD, 576)
-    return {(d[r * 72], c): tuple(d[r * 72 + 3 + 3 * c:r * 72 + 6 + 3 * c]) for r in range(8) for c in range(23)}
+    return {(d[r * 72], c): tuple(d[r * 72 + 3 + 3 * c:r * 72 + 6 + 3 * c]) for r in range(8) for c in range(23)
+            if c or r > 5}  # the V4 has no light in column 0 of its key rows
 
 
 def pad():
@@ -180,10 +186,9 @@ def lit():
 
 def devices():
     _, manager = razer()
-    from openrazer_daemon.keyboard import KEY_MAPPING
     run("--select", "ice")
     wait(lit)
-    check("frame", len(keys()) == 184, "keyboard 576 bytes, pad 6 bytes")
+    check("frame", len(keys()) == 178, "keyboard 576 bytes, pad 6 bytes")
     check("ice", wait(lambda: all_are(ICE), 2), f"{set(keys().values())}, pad {pad()}")
     edit(lambda d: d.update(app={"brightness": 50}))
     check("dim", wait(lambda: all_are((0, 0x36, 0x5A)), 2), f"{set(keys().values())}")
@@ -194,7 +199,7 @@ def devices():
     time.sleep(.5)
 
     def hue():
-        return colorsys.rgb_to_hsv(*(v / 255 for v in keys()[0, 0]))[0]
+        return colorsys.rgb_to_hsv(*(v / 255 for v in keys()[0, 1]))[0]
     uniform = len(set(keys().values())) == 1
     h0, t0 = hue(), time.monotonic()
     time.sleep(4)
@@ -208,12 +213,12 @@ def devices():
     end = time.monotonic() + 4
     while time.monotonic() < end:
         now = keys()
-        follow.add(now[3, 7]), other.add(now[1, 3]), pads.append(pad())
+        follow.add(now[3, 8]), other.add(now[1, 3]), pads.append(pad())
         changes, last = changes + (now != last), now
     hit, control = (sum(p in seen for p in pads) / len(pads) for seen in (follow, other))
     distinct = len(set(keys().values()))
-    check("aurora", KEY_MAPPING["H"] == (3, 7) and distinct > 90 and hit > .9 and control < .5,
-          f"{distinct}/184 distinct, pad matches H {hit:.0%}, an unrelated key {control:.0%}")
+    check("aurora", distinct > 90 and hit > .9 and control < .5,
+          f"{distinct}/178 distinct, pad matches H {hit:.0%}, an unrelated key {control:.0%}")
     check("rate", changes / 4 >= 25, f"{changes / 4:.1f} frames/s")
 
     clear()
@@ -316,6 +321,31 @@ def window():
     blue = spin(lambda: all(color(k) == "#006cb3" for k in ui.keys), 5)
     check("preview", blue and "Preview only" in ui.status["text"], ui.status["text"])
 
+    bar = ui.brightness
+    def at(percent):
+        x, y = bar.coords(percent)
+        return str(bar.winfo_rootx() + x), str(bar.winfo_rooty() + y)
+    subprocess.run(["xdotool", "mousemove", *at(100), "mousedown", "1"], check=True)
+    spin(seconds=.1)
+    subprocess.run(["xdotool", "mousemove", *at(50)], check=True)
+    spin(seconds=.1)
+    subprocess.run(["xdotool", "mouseup", "1"], check=True)
+    spin(seconds=.1)
+    shown = int(ui.percent["text"].rstrip("%"))
+    expected = {"#%02x%02x%02x" % tuple(round(v * p / 100) for v in ICE) for p in (shown,)}
+    dimmed = spin(lambda: {color(k) for k in ui.keys} == expected, 1)
+    if shots:
+        subprocess.run(["import", "-window", "root", f"{shots}/brightness.png"])
+    subprocess.run(["xdotool", "click", "4"], check=True)
+    wheel = spin(lambda: ui.percent["text"] == f"{shown + 5}%", 1)
+    root.focus_force()
+    for _ in range(6):
+        subprocess.run(["xdotool", "key", "ctrl+Up"], check=True)
+        spin(seconds=.05)
+    full = spin(lambda: {color(k) for k in ui.keys} == {"#006cb3"} and ui.percent["text"] == "100%", 1)
+    check("bright", 45 <= shown <= 55 and dimmed and wheel and full and ui.page == "ice",
+          f"dragged to {shown}%, live {dimmed}, wheel {wheel}, keyboard {full}")
+
     def press(text):
         def walk(widget):
             for child in widget.winfo_children():
@@ -342,6 +372,16 @@ def window():
     (TMP / "wrong.json").write_text('{"a": 1}')
     ui.import_from(TMP / "wrong.json")
     check("import", same and ui.data == before and "Could not" in ui.saved["text"], ui.saved["text"])
+
+    entry = Path(os.environ["XDG_CONFIG_HOME"]) / "autostart/v4-lighting.desktop"
+    entry.parent.mkdir(exist_ok=True)
+    entry.write_text('[Desktop Entry]\nType=Application\nExec="/usr/bin/python3" "/home/x/aurora.py" --resume\n')
+    ui.show("settings")
+    press("Start at login: off")
+    ours = entry.read_text()
+    press("Start at login: on")
+    check("login", f'{APP}/v4lighting.py' in ours and "--service" in ours and "aurora.py" not in ours and not entry.exists(),
+          "replaced, then removed")
 
     ui.choose("drop")
     spin(seconds=.6)
@@ -570,7 +610,7 @@ int main(void) {{
     out(razer_chroma_standard_get_firmware_version(), 0x3F);
     out(razer_chroma_standard_get_firmware_version(), 0x3F);
     out(razer_chroma_standard_get_serial(), 0xFF);
-    out(razer_chroma_extended_matrix_set_custom_frame(0, 0, 0, rgb), 0x3F);
+    out(razer_chroma_extended_matrix_set_custom_frame(0, 0, 0, rgb + 3), 0x3F);
     out(razer_chroma_extended_matrix_effect_custom_frame(), 0x3F);
     out(razer_chroma_extended_matrix_effect_spectrum(NOSTORE, ZERO_LED), 0x3F);
 }}""")
@@ -604,9 +644,22 @@ def driver():
     lights = fake_lights()
     result = direct()
     sent = reports(lights["keyboard"]) + reports(lights["pad"])
-    wanted = openrazer_reports(rows)
+    wanted = openrazer_reports([[0, 0, 0] + row[:66] for row in rows[:6]] + rows[6:])
     check("bytes", result.returncode == 0 and sent == wanted,
           f"{len(sent)} reports, {sum(a == b for a, b in zip(sent, wanted))} of {len(wanted)} identical {result.stderr[-300:]}")
+
+    # Hand-copied from OpenRGB's razer_blackwidow_v4_layout: where the V4 has these keys.
+    from_table = """import sys; sys.path.insert(0, sys.argv[1])
+from v4.core.layout import KEYS
+from v4.devices.outputs import device_rows
+for label, row, column, *_ in KEYS:
+    grid = [[0] * 23 for _ in range(8)]
+    grid[row][column] = 1
+    print(label, *[(r, c) for r, line in enumerate(device_rows(grid)) for c, v in enumerate(line) if v == 1], sep="|")"""
+    table = subprocess.run([sys.executable, "-c", from_table, str(APP)], capture_output=True, text=True).stdout.splitlines()
+    known = {"H": (3, 8), "Esc": (0, 2), "A": (3, 3), "`": (1, 2), "Q": (2, 3), "M6": (0, 1), "M5": (1, 1), "M1": (5, 1)}
+    off = [f"{key}|{place}" for key, place in known.items() if f"{key}|{place}" not in table]
+    check("places", len(table) == 110 and not off, f"{len(known)} keys where OpenRGB has them" if not off else f"wrong: {off}")
 
     refused = []
     keyboard = lights["keyboard"]
@@ -629,7 +682,8 @@ def driver():
 
     def picture():
         found = {r[10]: r[13:82] for r in reports(keyboard) if r[6:8] == b"\x0f\3"}
-        return len(found) == 8 and set(found.values()) == {bytes(ICE) * 23}
+        return len(found) == 8 and all(
+            found[r] == (bytes(3) if r < 6 else bytes(ICE)) + bytes(ICE) * 22 for r in found)
     shown = wait(picture, 5)
     first = [r[6:8] for r in reports(keyboard)][:12]
     order = first == [b"\0\x81", b"\0\x81", b"\0\x82"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
