@@ -1,4 +1,4 @@
-"""What the Room page shows and can do, under the name `R`: the desk and the room from above, and what is chosen there.
+"""What the Desk page shows and can do, under the name `K`: the desk and what lies on it, from above, and what is chosen there.
 
 Positions are those of core/desk.py: millimetres from the middle of the desk, x right, y toward the user. The page
 turns them into pixels and back. Changes are edits of the bridge, so its undo covers them.
@@ -9,18 +9,38 @@ import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, ipc, looks
+from ..core import desk, furniture, ipc, looks
 from ..engine import native
 from . import keycaps
 from .bridge import WHITE, hexed
 
-INCH = 25.4
 WALLS = "left", "back", "right", "front"
 NAMES = {"x": "Position", "y": "Position", "angle": "Angle", "length": "Length", "width": "Width of the desk", "depth": "Depth of the desk",
          **dict.fromkeys(WALLS, "Size of the room")}
 
 
-class Room(QObject):
+def plain(value, digits):
+    text = f"{value:.{digits}f}"
+    text = text.rstrip("0").rstrip(".") if digits else text
+    return "0" if text == "-0" else text
+
+
+def measure(mm, unit):
+    return plain(mm / desk.UNITS[unit], 1 if unit == "mm" else 2)
+
+
+def read(text, unit):
+    """The number that somebody typed, in mm if `unit` is a unit of length, with or without the unit behind it. Or None."""
+    text = text.strip().lower().rstrip("°")
+    ending = next((u for u in desk.UNITS if unit in desk.UNITS and text.endswith(u)), "")
+    try:
+        value = float(text.removesuffix(ending).strip().replace(",", ".").replace("−", "-"))
+    except ValueError:
+        return None
+    return value * desk.UNITS.get(ending or unit, 1) if desk.number(value) else None
+
+
+class Desk(QObject):
     changed, guided = Signal(), Signal()
 
     def __init__(self, bridge):
@@ -54,7 +74,7 @@ class Room(QObject):
     def _thing(self, level, e, placed, shown):
         """A device for the page. `line` is the middle of a strip, corner by corner, from the middle of its box."""
         device = self.known[e["id"]]
-        made, line = device, []
+        made, line = desk.shaped(device, e), []
         if device.kind == "strip":
             made, _, line = desk.strip(device, e)
             line = [[x - made.width / 2, y - made.height / 2] for x, y in line]
@@ -62,7 +82,7 @@ class Room(QObject):
         on_pad = device.kind != "mousepad" and any(self.known[o["id"]].kind == "mousepad" and self._over(o, e) for o in self.now["devices"][:level] if o["id"] in self.known)
         where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
         return {"id": e["id"], "name": self.bridge.name(e["id"]), "reported": self.bridge.reported(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
-                "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tape": device.height, "onPad": on_pad, "line": line,
+                "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tall": e.get("tall", furniture.TALL.get(device.kind, furniture.TALL["other"])), "sized": "size" in e or "tall" in e, "tape": device.height, "onPad": on_pad, "line": line,
                 "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds),
                 "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
                 "says": f"{self.bridge.name(e['id'])}, {self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
@@ -72,16 +92,13 @@ class Room(QObject):
     def _over(self, pad, e):
         """Whether the middle of a device is on this mousepad."""
         x, y = self._turned(e["x"] - pad["x"], e["y"] - pad["y"], -pad["angle"])
-        return abs(x) < self.known[pad["id"]].width / 2 and abs(y) < self.known[pad["id"]].height / 2
+        shape = self._shape(pad)
+        return abs(x) < shape.width / 2 and abs(y) < shape.height / 2
 
-    @staticmethod
-    def _plain(value, digits):
-        text = f"{value:.{digits}f}"
-        text = text.rstrip("0").rstrip(".") if digits else text
-        return "0" if text == "-0" else text
+    _plain = staticmethod(plain)
 
     def _text(self, mm):
-        return self._plain(mm / INCH, 2) if self.unit == "in" else self._plain(mm, 1)
+        return measure(mm, self.unit)
 
     unit = Property(str, lambda self: self.data["desk"]["unit"], notify=changed)
     snap = Property(bool, lambda self: self.data["desk"]["snap"], notify=changed)
@@ -113,6 +130,7 @@ class Room(QObject):
         state = self.bridge.state(last["id"])
         return {**last, "count": len(members), "title": last["name"] if len(members) == 1 else f"{len(members)} devices", "state": state,
                 "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(last["length"]),
+                          "wide": self._text(last["width"]), "deep": self._text(last["height"]), "tall": self._text(last["tall"]),
                           "density": self._plain(lamp["density"], 0) if lamp.get("density") else "", "spacing": self._text(lamp["spacing"]) if lamp.get("spacing") else ""},
                 "lamp": bool(lamp), "near": lamp.get("near") if not self.bridge.lamps.own(last["id"]) else None, "own": self.bridge.lamps.own(last["id"]), "ownEffects": self.bridge.lamps.effects(last["id"]), "pieces": self._pieces(last, lamp),
                 "bends": [{"at": self._text(abs(b)), "right": b > 0} for b in bends], "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
@@ -264,14 +282,14 @@ class Room(QObject):
             self._bend(*how)
             return
         if kind == "turn":
-            self._turn(self.start, how[0], f"room{self.grip}")
+            self._turn(self.start, how[0], f"desk{self.grip}")
             return
         dx, dy, distance = how
         x0, y0, _ = self.start[self.chosen[-1]]
         x, y, lines = x0 + dx, y0 + dy, []
         if self.snap:
             x, y, lines = desk.snapped(self.now, self.known, self.chosen[-1], x, y, distance, self.chosen)
-        self._move(self.start, x - x0, y - y0, f"room{self.grip}")
+        self._move(self.start, x - x0, y - y0, f"desk{self.grip}")
         self.lines = [list(line) for line in lines]
         self.guided.emit()
 
@@ -286,7 +304,7 @@ class Room(QObject):
         if self.gripped[0] != (what, tuple(self.chosen)) or time.monotonic() - self.gripped[1] > 1:
             self.grip += 1
         self.gripped = (what, tuple(self.chosen)), time.monotonic()
-        return f"room{self.grip}"
+        return f"desk{self.grip}"
 
     @Slot(float, float)
     def nudge(self, dx, dy):
@@ -317,15 +335,11 @@ class Room(QObject):
     # Numbers
 
     def _read(self, text, unit):
-        try:
-            value = float(text.strip().rstrip("°").removesuffix(unit).strip().replace(",", ".").replace("−", "-"))
-        except ValueError:
-            value = math.nan
-        if not desk.number(value):
+        value = read(text, unit)
+        if value is None:
             self.bridge.say("Please enter a number.")
             self.changed.emit()  # so that the field shows the old one again
-            return None
-        return value * INCH if unit == "in" else value
+        return value
 
     @Slot(str, str)
     def setNumber(self, key, text):
@@ -338,6 +352,16 @@ class Room(QObject):
             self._move(spots, *((value - x, 0) if key == "x" else (0, value - y)))
         elif key == "angle":
             self._turn(spots, value)
+        elif key in ("wide", "deep", "tall"):
+            def change(now, members):
+                e, one = members[-1], self.known[self.chosen[-1]]
+                if key == "tall":
+                    e["tall"] = desk.bounded(value, desk.UPRIGHT["tall"])
+                    return
+                size = e.get("size", [one.width, one.height])
+                e["size"] = [desk.bounded(value, desk.SIZES), size[1]] if key == "wide" else [size[0], desk.bounded(value, desk.SIZES)]
+                e.update(desk.settle(now, self._shape(e), e["x"], e["y"], e["angle"]))
+            self._change(f"Size of {self._name()}", change)
         elif key in ("density", "spacing"):  # not an edit of the desk, so undo does not know it
             self.bridge.lamps.ask(do="adjust", id=self.chosen[-1], **{key: value})
         elif key == "length":
@@ -351,6 +375,19 @@ class Room(QObject):
                 walls[at] = round(min(half + max(value, 0), desk.FAR), 2) * (-1 if at < 2 else 1)
                 now["room"] = walls
             self._change(NAMES[key], change)
+
+    @Slot()
+    def standardSize(self):
+        """The size of the device as its maker or its shape file gives it, instead of a typed one."""
+        def change(now, members):
+            e = members[-1]
+            e.pop("size", None), e.pop("tall", None)
+            e.update(desk.settle(now, self._shape(e), e["x"], e["y"], e["angle"]))
+        self._change(f"Standard size of {self._name()}", change)
+
+    @Slot()
+    def standardDesk(self):
+        self._change("Standard size of the desk", lambda now, _: now.update(zip(("width", "depth"), desk.USUAL)))
 
     def _begin(self, e):
         """Where a strip begins, on the desk."""
@@ -440,7 +477,7 @@ class Room(QObject):
                 bends.append(round(math.copysign(at, bend), 2))
             e["bends"] = bends
             return begin[0] + moved[0], begin[1] + moved[1]
-        self._reshape("Corner", change, f"room{self.grip}")
+        self._reshape("Corner", change, f"desk{self.grip}")
         self.lines = [list(line) for line in lines]
         self.guided.emit()
 
@@ -517,7 +554,8 @@ class Room(QObject):
         if id and id == self.bridge._main():
             thing = next(t for t in self.all if t["id"] == id)
             a, b = self._turned(x - thing["x"], y - thing["y"], -thing["angle"])
-            a, b = a + thing["width"] / 2, b + thing["height"] / 2
+            own = self.known[id]
+            a, b = (a / thing["width"] + .5) * own.width, (b / thing["height"] + .5) * own.height
             key = next((s.light for s in self.bridge.spots[id] if s.cap and s.x <= a < s.x + s.w and s.y <= b < s.y + s.h), -1)
             if self.bridge.press_key(self.known[id], key):
                 return True

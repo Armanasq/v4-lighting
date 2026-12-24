@@ -13,6 +13,7 @@ data
   hostile   NaN, infinite, huge, wrong types, duplicates and junk names never raise; the result has only
             finite numbers on the desk, passes through JSON and cleaning again unchanged, and the good
             entry beside the bad ones is kept as it was
+  usual     a new arrangement is 1600 x 800 mm; one saved as 1400 x 700 keeps its size
   unknown   a device nobody knows is kept for later and not shown to the lights; unplugging keeps the place
   owner     the owner's devices, on a 1400 x 700 desk: mousepad 23 mm from the front edge, so its middle is
             y = 350 - 23 - 147 = 180; keyboard at (-140, 140) and mouse at (260, 180) wholly on it; the laptop
@@ -98,9 +99,14 @@ def check(name, ok, detail=""):
 
 # Data
 
+def table_1400():
+    """The desk that the numbers above are worked out for."""
+    return desk.clean({"arrangements": {"My desk": {"width": 1400, "depth": 700}}, "current": "My desk"})[0]
+
+
 def on_the_desk(data):
     """Whether data has only the documented fields, with finite numbers on the desk. Written apart from clean()."""
-    if set(data) != {"unit", "snap", "current", "arrangements"} or data["unit"] not in ("mm", "in"):
+    if set(data) != {"unit", "snap", "current", "arrangements"} or data["unit"] not in ("cm", "mm", "in"):
         return False
     if type(data["snap"]) is not bool or data["current"] not in data["arrangements"]:
         return False
@@ -164,7 +170,9 @@ def data():
 
     def inside(a, b):
         return a[0] >= b[0] and a[1] >= b[1] and a[2] <= b[2] and a[3] <= b[3]
-    new, _ = desk.clean(None)
+    usual = [desk.size(data) for data in (desk.clean(None)[0], desk.clean({"arrangements": {"A": {}}, "current": "A"})[0], table_1400())]
+    check("usual", usual == [(1600, 800), (1600, 800), (1400, 700)], f"{usual}")
+    new = table_1400()
     table = (-700, -350, 700, 350)
     short = replace(LONG, width=600, leds=())
     own = desk.places(new, [KEYBOARD, PAD, LAPTOP, M99, short])
@@ -239,7 +247,7 @@ def make_host(devices):
         def __init__(self, root):
             self.root, self.scale, self.pending = root, root.winfo_fpixels("1i") / 96, None
             self.file = TMP / "desk.json"
-            self.data = {"desk": desk.clean(None)[0], "devices": {}}
+            self.data = {"desk": table_1400(), "devices": {}}
             self.pressed, self.identified, self.errors = [], [], []
             root.report_callback_exception = lambda *e: self.errors.append(repr(e[1]))
             root.configure(bg=gui.BG)
@@ -485,7 +493,7 @@ def window(dpi):
     first_shot = ui.shot(f"around-{dpi}")
     entry(LONG).update(x=0, y=0, angle=0, bends=[])
     page.refresh()
-    for key, text in (("length", "1000"), ("bends", "300, -700")):
+    for key, text in (("length", "100"), ("bends", "30, -70")):  # in cm, the unit it starts with
         page.fields[key][0].focus_set()
         ui.spin()
         ui.do("type", text), ui.do("key", "Return")
@@ -529,7 +537,7 @@ def window(dpi):
     ui.do("key", "ctrl+z")
     one_step = where()
     tab_to(page.fields["x"][0])
-    ui.do("type", "123.5"), ui.do("key", "Return")
+    ui.do("type", "12.35"), ui.do("key", "Return")
     typed = where()[0]
     ui.do("type", "nonsense"), ui.do("key", "Return")
     nonsense = where()[0]
@@ -602,7 +610,7 @@ def window(dpi):
     check("saved", desk.clean(loaded) == (ui.data["desk"], []) and on_the_desk(loaded), f"{len(ui.file.read_text())} bytes")
 
     for name, devices in (("6", SIX), ("owner", OWNER)):
-        ui.data["desk"] = desk.clean(None)[0]
+        ui.data["desk"] = table_1400()
         page.follow(devices, {})
         ui.show()
         ui.spin(.2)
