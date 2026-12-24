@@ -73,9 +73,10 @@ class Player:
         return {"pattern": pattern.name, "colors": list(layer.get("colors") or pattern.colors), "seconds": seconds / tempo, "level": level}
 
     def seen(self, name):
-        """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it."""
+        """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it. A strip
+        is where its points are."""
         device, place = self.places[name]
-        if len(device.leds) > 1 or device.width <= desk.STRETCH or name in self.lifted:
+        if device.kind == "strip" or len(device.leds) > 1 or device.width <= desk.STRETCH or name in self.lifted:
             return device
         return replace(device, leds=desk.open_side(device, place, [other for key, other in self.places.items() if key != name]))
 

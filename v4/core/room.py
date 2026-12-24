@@ -369,7 +369,8 @@ def _on_desk(board, device, entry, place):
         usual, aim = entry.get("length", device.width) / 1000 * LUMENS["strip"], "up"
         points = [p for _, where in scene.on_desk(device, place) for p in where]
         beside = sum(abs(x) > board["size"][0] / 2 - 15 or abs(y) > board["size"][1] / 2 - 15 for x, y in points)
-        if beside > len(points) / 2 and "z" not in entry:
+        under = entry.get("run", {}).get("edge") == "under"  # laid there before that was saved, it counts as lying on the desk
+        if (under or beside > len(points) / 2) and "z" not in entry:
             return -board["details"]["top"] - HANGS, entry.get("aim", "down"), usual
         if entry.get("z", 0) < 0:  # below the top
             tall, aim = 0, "down"
