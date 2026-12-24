@@ -768,7 +768,11 @@ def strip():
     check("pinned", ran and "Rainbow flow" in said and not after(), f"{said!r}, then {after()} colors")
     w.click("Follow the profile")
     followed = w.spin(5, lambda: told(0x52)[0][:3] == (0, 38, 115))  # ICE as light, by the published formula of sRGB
-    check("back", followed and told(0x53)[0] == (1, 1) and not any("Runs its own effect" in text for text, *_ in w.controls()), f"told {told(0x52)[0]}")
+    since, words = time.monotonic(), lambda: [text for text, *_ in w.controls() if "Runs its own effect" in text]
+    left = words()
+    check("back", followed and told(0x53)[0] == (1, 1) and not left, f"told {told(0x52)[0]} in time {followed}, mode {told(0x53)[0]}, the page says {left}")
+    if left:
+        print("          the page changed", w.spin(5, lambda: not words()), f"after {time.monotonic() - since:.2f} s more")
     w.click("Desk", seconds=.6)
     w.reach("mm")
     w.key("Space")

@@ -298,8 +298,9 @@ class Service:
                      for device in self.devices if device.id in lights and device.id not in self.single}
             # ponytail: a strip whose controller has one color (scene.ONE) changes at once and only its picture spreads; add it if one is used
             frames = self.change.spread(frames, shows, now, self.engine, self.data["change"]["speed"], self.leads)
-            for id in self.change.going:
-                self.meant.pop(id, None)
+            for id in self.change.going:  # no effect of its own that comes near the look, but one that the user chose for the light goes on
+                if id in self.meant:
+                    self.meant[id] = {**self.meant[id], "pattern": ""}
         for id, frame_ in self.match(now).items():
             frames[id] = frame_
             self.meant.pop(id, None)
