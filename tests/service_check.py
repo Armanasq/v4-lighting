@@ -116,6 +116,39 @@ def own():
     return told == [[RED, RED, WHITE], [WHITE, WHITE, RED]], f"keyboard, mousepad, strip: {told}"
 
 
+@part
+def many():
+    """More than one engine takes (32 devices, 4096 points): the keyboard, matrices of 64 x 64 and 60 x 60, a strip of 60 m with 60 lights and 40
+    lamps. The service goes on and every light of each is lit, also while the window asks for the mesh of the desk. It is one picture: under a
+    wave over the whole desk, lamps in two corners and all others between them, each lamp and the smaller matrix have exactly the color
+    that they have with only the keyboard and the corners there."""
+    def matrix(n):
+        return Device(f"m{n}", f"Matrix {n}", "other", 640, 640, n, n, tuple(Led(r, c, ((10 * c + 5., 10 * r + 5.),)) for r in range(n) for c in range(n)))
+    lamps = [shapes.matrix(f"l:{i}", f"Lamp {i}", "mouse", 1, 1) for i in range(40)]  # narrow: a wide one shows what is beside the things on it
+    lights = [Seen(device) for device in (scene.BLACKWIDOW_V4, matrix(64), matrix(60), strip("long", 60, 1000), *lamps)]
+    service, edit, run = serving(*lights)
+    run(1)
+    ipc.Live("mesh").publish({"on": "desk", "stamp": time.monotonic()})
+    run(.3)
+    dark = [light.device.id for light in lights if {light.frames[-1][1][3 * (led.row * light.device.columns + led.column):][:3] for led in light.device.leds} != {WHITE}]
+    service.release()
+    found, devices = data(), [light.device for light in lights if light.device.id not in ("m64", "long")]
+    looks.show(found, "Wave")
+    corners = {"l:0": (-650, -300), "l:39": (650, 300), KB: (0, 0), "m60": (0, 0)}
+    found["desk"]["arrangements"]["My desk"].update(width=1400, depth=700, devices=[
+        {"id": device.id, "on": True, **dict(zip("xy", corners.get(device.id, (30 * i - 600, 13 * i - 250)))), "angle": 0} for i, device in enumerate(devices)])
+    whole, apart, now = player.Player(), [], time.monotonic()
+    whole.arrange(found, devices, {})
+    together = whole.frames(now)
+    for device in devices[1:]:
+        few = player.Player()
+        few.arrange(found, [d for d in devices if d.id in (KB, "l:0", "l:39", device.id)], {})
+        if few.frames(now)[device.id] != together[device.id]:
+            apart.append(device.id)
+    return not dark and not apart and len(set(together[lamp.id] for lamp in lamps)) > 10 and set(together) == {d.id for d in devices}, \
+        f"{len(lights)} devices, {len(whole.engines)} engines; not lit: {dark}; another picture than with few: {apart}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):

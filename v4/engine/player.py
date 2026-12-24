@@ -16,6 +16,7 @@ from .inputs import Keys, Sound
 from .keytest import RAZER_GRIDS
 from .leader import Leader
 
+CORNERS = "/corners"  # no light, see fitting()
 FOLLOWED = 3, 7  # H, in the middle of the keyboard: what a mirroring device shows
 
 
@@ -50,12 +51,8 @@ class Player:
             if look:
                 source = self.main.id if mode == "mirror" else name
                 groups.setdefault(source if self.shown[source][1] == "own" else "desk", []).append(name)
-        self.drawn_by = {name: key for key, names in groups.items() for name in names}
-        before, self.looks = getattr(self, "looks", {}), {key: self.shown[names[0]][0] for key, names in groups.items()}
-        self.stage, stage = {key: self.stage[key] for key in groups if key in self.engines}, getattr(self, "stage", {})
-        self.engines = {key: engine for key, engine in self.engines.items()
-                        if key in groups and not (self.afresh and before[key]["name"] != self.looks[key]["name"])}
-        for key, names in groups.items():
+        before, self.looks, wanted, self.drawn_by = getattr(self, "looks", {}), {}, {}, {}
+        for group, names in groups.items():
             ones = {self.ones[name].id: (self.ones[name], self.places[name][1]) for name in names if name in self.ones}
             where = [self.seen(name) for name in names] + [one for one, _ in ones.values()], \
                 {**{name: self.places[name][1] for name in names}, **{name: place for name, (_, place) in ones.items()}}, area, leads, None, None, self.lifted, \
@@ -66,14 +63,21 @@ class Player:
                     lights = where[6].get(device.id) or [points for _, points in scene.on_desk(device, where[1][device.id])]
                     at[device.id] = [tuple(self.pixel(point) for point in points) for points in lights]
                 where = *where[:7], {name: tuple(self.pixel(point) for point in points) for name, points in where[7].items()}, at
-            if key == "desk" and self.net and self.net[0]:  # last, so all others keep their numbers
-                mesh, lifted, _ = self.net
-                where = [*where[0], mesh], {**where[1], mesh.id: scene.Place()}, *where[2:6], {**where[6], **({mesh.id: lifted} if lifted else {})}, *where[7:]
+            for number, part in enumerate(fitting(where)):
+                key = group + "+" * number
+                if key == "desk" and self.net and self.net[0]:  # last, so all others keep their numbers
+                    mesh, lifted, _ = self.net
+                    part = [*part[0], mesh], {**part[1], mesh.id: scene.Place()}, *part[2:6], {**part[6], **({mesh.id: lifted} if lifted else {})}, *part[7:]
+                wanted[key], self.looks[key] = part, self.shown[names[0]][0]
+                self.drawn_by.update({device.id: key for device in part[0]})
+        stage, self.stage = getattr(self, "stage", {}), wanted
+        self.engines = {key: engine for key, engine in self.engines.items()
+                        if key in wanted and not (self.afresh and before[key]["name"] != self.looks[key]["name"])}
+        for key, where in wanted.items():
             if key not in self.engines:
                 self.engines[key] = native.Engine(*where)
             elif where != stage[key]:
                 self.engines[key].arrange(*where)
-            self.stage[key] = where
         self.keys = {device.id: self.keys_of(device) for device in devices if device.kind == "keyboard" or device is self.main}
         self.inside = next((device.id for device in devices if device.inside and device.kind == "keyboard"), "")
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
@@ -194,6 +198,7 @@ class Player:
             found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
         self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)
         self.waiting = []
+        found.pop(CORNERS, None)
         for name, copies in self.copies.items():
             frame = bytearray(found[name])
             for cell, source in copies:
@@ -228,18 +233,43 @@ class Player:
             key = self.drawn_by.get(name)
             if key not in self.engines or name not in self.engines[key].points:
                 continue
-            engine, source = self.engines[key], self.main.id if mode == "mirror" else name
+            source = self.main.id if mode == "mirror" else name
+            engine, its = self.engines[key], self.engines[self.drawn_by[source]]
             layer = next((layer for layer in reversed(look["layers"]) if layer.get("on", True) and layer.get("when") != "idle" and layer["pattern"] in self.patterns
-                          and self.patterns[layer["pattern"]].reacts == "keys" and engine.reaches(layer, source)), None)
+                          and self.patterns[layer["pattern"]].reacts == "keys" and its.reaches(layer, source)), None)
             front = layer and native.front(layer, look["tempo"], any(other in self.lifted for other in engine.points))
             found[name] = {"points": engine.points[name], "middles": engine.middles[name], "way": engine.ways.get(name), "front": front and [front.speed, front.reach, front.slows], "from": None}
             if mode == "mirror" and name != source:
                 cells = [(led.row, led.column) for led in self.main.leds]
-                found[name]["from"] = engine.points[source][cells.index(FOLLOWED) if FOLLOWED in cells else 0][0]
+                found[name]["from"] = its.points[source][cells.index(FOLLOWED) if FOLLOWED in cells else 0][0]
         return found
 
     def close(self):
         self.listen(set())
+
+
+def fitting(where):
+    """What Engine() takes, in as many parts as engines are needed for it. All draw one picture, each a part of it: many patterns are as large as
+    what they light, so each part also has places at the corners of the whole. ponytail: the Follow pattern sees only the lights of its own part, and
+    a device with more than POINTS - 4 points, which leaves no room for corners, is as large as itself."""
+    devices, places, area, *_, lifted, _, at = (*where, None)[:9]
+    parts, used = [[]], 0
+    lights = {d.id: [[point[-2:] for point in light] for light in (at or {}).get(d.id) or lifted.get(d.id) or [p for _, p in scene.on_desk(d, places[d.id])]] for d in devices}
+    for device in devices:
+        count = sum(map(len, lights[device.id])) + len(where[7].get(device.id, ()))
+        if parts[-1] and (len(parts[-1]) > native.DEVICES - 3 or used + count > native.POINTS - 4):  # and the mesh, and these corners
+            parts.append([])
+            used = 0
+        parts[-1].append(device)
+        used += count
+    if len(parts) == 1:
+        return [where]
+    middles = [(tuple(sum(v) / len(light) for v in zip(*light)), all(area[0] <= x <= area[2] and area[1] <= y <= area[3] for x, y in light))
+               for found in lights.values() for light in found]
+    corners = [(edge(x for (x, _), _ in some), edge(y for (_, y), _ in some)) for some in (middles, [one for one in middles if one[1]]) if some for edge in (min, max)]
+    rest = scene.Device(CORNERS, "Corners", "other", 0., 0., 1, len(corners), tuple(scene.Led(0, i, (point,)) for i, point in enumerate(corners)))
+    return [([*part, rest] if sum(len(light) for d in part for light in lights[d.id]) <= native.POINTS - 4 else part, {**places, rest.id: scene.Place()}, *where[2:])
+            for part in parts]
 
 
 def neighbors(device):
