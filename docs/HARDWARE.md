@@ -8,12 +8,41 @@ Ubuntu 22.04, GNOME on X11.
 | Razer BlackWidow V4 (RZ03-0469) | 1532:0287, interface 3 | 8x23 frame. Keys in rows 0-5, one column further right than in `core/layout.py`; column 0 is empty. Row 6 is the light bars: columns 0-8 left, 9-17 right. Row 7 is unused (OpenRGB, razerdash) | works, tested on the device |
 | Razer Goliathus Extended Chroma (RZ02-0250) | 1532:0c02, interface 0 | one zone (OpenRGB, OpenRazer), effects and brightness in the device | works, tested on the device |
 | SteelSeries KLC, the laptop's own per-key keyboard | 1038:113a, interface 0 | One volatile report: feature, 524 bytes, `0c 00 66 00` and 130 x (key, R, G, B). OpenRGB (merge requests 3670 and 4000) and M-Helper (issue 9) lit a 113a with it, in other MSI models. 99 keys, places measured in a photo, see `core/layout_titan.py` | driver `backends/steelseries.py`, tested only against a simulated keyboard. First try: `tests/hardware/laptop_keyboard.py` |
-| SteelSeries ALC, probably the lights at the back of the laptop | 1038:1146, interface 0 | Same report sizes as the KLC. No source documents this id. Reviews (Tom's Hardware, notebookcheck) find lights in the rear exhausts and the lid logo, and no light bar | no driver: commands not proven. On the desk its size and lights are assumed |
+| SteelSeries ALC, the lights at the back of the laptop | 1038:1146, interface 0 | 29 zones, 0 to 28. Color report: feature, 524 bytes, `0c 00 1d 00`, 29 x (zone, R, G, B), then zeros. See below for what is proven | driver `backends/steelseries.py`, tested only against simulated lights. First try, after the keyboard: `tests/hardware/laptop_keyboard.py rear`. Where each zone is, is assumed |
 | MSI M99 Pro mouse (Holtek chip, calls itself E-Signal) | 04d9:a31c | three light areas by its manual: rear, dragon shield, wheel. Interface 2 is the configuration channel; Linux gives it no driver because it has no IN endpoint. Commands are published only for its sibling 04d9:a09f | no driver: commands not proven. Next: a recording, see MSI_M99_CAPTURE.md |
 | Lights on the local network | | no model named by the owner yet | to do |
 
 Interface 1 of the KLC and ALC carries media keys, and interfaces 0 and 1 of the mouse carry its movement and keys.
 Lighting must never open them for writing.
 
+## The rear lights, 1038:1146
+
+Nobody has published that they lit this controller with single colors. What the driver rests on:
+
+| Claim | Source | For this controller? |
+|---|---|---|
+| It is the rear light controller of the GT77 (`msi-gt77-alc`) | steelseriesgg-linux, `docs/development/gg-parity.md`; M-Control-Releases v1.3.43, for board MS-17Q2 | yes, names from SteelSeries' own software |
+| Exactly 29 zones, 0 to 28 | M-Control-Releases v1.4.6, from SteelSeries' description | yes, one source |
+| It reacts to commands on this board | M-Control-Releases v1.3.45: a user saw the rear lights follow an effect | yes, but with another report |
+| The color report `0c 00 count 00`, with the number of zones as count | lit 1132 (ge66-lighting), 114b and 1169 (M-Helper), 1161 (Linux kernel patch, version 8) | no, relatives only |
+| Zeros after the last zone | SteelSeries' own software on 1169 (recorded by M-Helper), the Linux patch on 1161, ge66-lighting on 1132 | no, relatives only |
+| The version query `10` | ge66-lighting on 1132 | no, relatives only |
+| Which zone is where, and whether the logo on the lid is one | nobody. M-Control found no reliable way to the lid's logo | unknown |
+
+One owner's 1146 vanished from USB and had not come back by 31 October 2026. The program had sent it a table of 53 zones,
+made for another laptop. That this was the cause is not proven (M-Control-Releases, `docs/gt77-alc-usb-followup.md`).
+So the driver refuses every count but 29, every other order of zones, and the keyboard's report. The hardware test looks
+in `/sys` after every picture whether both controllers are still there, and sends nothing more if one is not.
+
+## The keys: 99 here, 103 in SteelSeries' software
+
+M-Control-Releases v1.3.45 counts 103 codes in SteelSeries' configuration for this keyboard, in groups of 42, 36 and 25. It
+names two that the driver does not have: `e8`, the CHERRY logo on the palm rest, and `48`, marked as a place without a light.
+If the 99 here are all among them, two more are left. They are not named, and the full list is not published. `e8` has only this one source, so the driver refuses it.
+The hardware test asks what the logo does while all keys are green.
+
+## Never
+
 Never send the KLC the reports `09` (stores in flash) and `0b` (effects): together they ended the backlight of two laptops
-for good (github.com/Askannz/msi-perkeyrgb/issues/24). The driver can't send them, nor `0e` and `0d`.
+for good (github.com/Askannz/msi-perkeyrgb/issues/24). The driver can't send them to either
+controller, nor `0e` and `0d`.

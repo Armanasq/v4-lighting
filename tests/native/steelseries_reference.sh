@@ -1,8 +1,10 @@
 #!/bin/sh
-# Shows where the digest in steelseries_check.sh comes from. Usage: steelseries_reference.sh <OpenRGB checkout>
+# Shows where the digests in steelseries_check.sh come from.
+# Usage: steelseries_reference.sh <OpenRGB checkout> [ge66-lighting checkout]
 #   git clone --depth 1 https://gitlab.com/CalcProgrammer1/OpenRGB
+#   git clone --depth 1 https://github.com/Negraldi/ge66-lighting
 # Compiles the untouched MSILaptopController.cpp of OpenRGB against stand-ins for its libraries and runs it
-# in a sandbox without network, devices or home folder. No code of OpenRGB (GPL) is part of this project.
+# in a sandbox without network, devices or home folder. No code of theirs (GPL) is part of this project.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 theirs=$(cd "$1/Controllers/MSILaptopController" && pwd)
@@ -38,3 +40,18 @@ bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin
     --tmpfs /tmp --ro-bind "$work" /stand-in --ro-bind "$theirs" /theirs --ro-bind "$here/steelseries_reference.cpp" /harness.cpp \
     --clearenv --setenv PATH /usr/bin ${DUMP:+--setenv DUMP 1} --chdir /tmp \
     sh -c 'g++ -std=c++17 -I/stand-in -I/theirs -o /tmp/run /harness.cpp /theirs/MSILaptopController.cpp && exec /tmp/run "$@"' - $keys
+
+# The rear lights. ge66-lighting drives 1132, a relative with another number of zones. Its function gives the layout; the
+# 29 zones come from M-Control-Releases v1.4.6. With DUMP set it prints the report too.
+[ $# -lt 2 ] || bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --tmpfs /tmp --ro-bind "$(cd "$2" && pwd)/ge66_lighting/model.py" /model/model.py --clearenv ${DUMP:+--setenv DUMP 1} --chdir /tmp /usr/bin/python3 -B -I -c '
+import os, sys
+sys.path.insert(0, "/model")
+from model import direct_write
+digest = 14695981039346656037
+report = b"\0" + direct_write([(zone, *((at * 7 + 3) & 255 for at in range(zone * 3, zone * 3 + 3))) for zone in range(29)])
+for byte in report:
+    digest = (digest ^ byte) * 1099511628211 % 2 ** 64
+if "DUMP" in os.environ:
+    print(report.hex())
+print(f"{digest:016x}")'
