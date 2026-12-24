@@ -111,6 +111,7 @@ class Strip(Light):
     state = "Starting"
 
     def __init__(self, id, port, protocol, speed, count, name, length):
+        self.settings = port, protocol, speed, count, name, length
         self.protocol, self.device = protocol, place({"id": id, "name": name, "count": count, "length": length})
         self.takes = duration(protocol, speed, count)
         self.fps, self.lead = max(1, min(FAST, int(1 / self.takes))), min(.5, self.takes)
@@ -124,6 +125,9 @@ class Strip(Light):
             os.close(self.port)
             raise OSError(error.args[0], error.args[1]) from None
         self.started, self.free, self.heard = time.monotonic(), 0., b""
+
+    def same(self, options):
+        return self.settings in [settings for settings, _ in wanted(options)]
 
     def set_up(self, speed):
         fcntl.flock(self.port, fcntl.LOCK_EX | fcntl.LOCK_NB)  # not while another program uses it...
@@ -180,15 +184,21 @@ class Strip(Light):
             os.close(self.port)
 
 
-def find(known, options):
-    lights, problem, seen = [], None, set(known)
+def wanted(options):
+    """(what the user has set, or None, and what is wrong with it) for each strip that is switched on."""
     strips = options.get("strips")
     for strip in strips if isinstance(strips, list) else ():
-        if not isinstance(strip, dict) or strip.get("on") is not True:
-            continue
-        try:
-            settings = checked(strip)
-        except ValueError as error:
+        if isinstance(strip, dict) and strip.get("on") is True:
+            try:
+                yield checked(strip), None
+            except ValueError as error:
+                yield None, error
+
+
+def find(known, options):
+    lights, problem, seen = [], None, set(known)
+    for settings, error in wanted(options):
+        if error:
             problem = NotReady(f"A strip on a serial port is not set up right: {error}")
             continue
         port, name = settings[0], settings[4]

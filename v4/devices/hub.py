@@ -21,7 +21,8 @@ from .base import NotReady
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
              "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("backends.openrgb", "network")
-ALONE = {"msi_mouse", "steelseries"}  # what the user sets for these can start them again without the others, see adopt()
+ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried"}  # what the user sets for these can start them again without the others, see adopt()
+CHOSEN = {"razer", "hid", "kernel", "openrgb"}  # these ask which untried products the user has switched on
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
@@ -161,19 +162,24 @@ class Hub:
         """Take over what the user has set without touching the lights that it is not about: a Bluetooth light that is connected again
         can lose what the user allowed for its connection. False if that needs a new hub, as the drivers must share the devices anew."""
         changed = {name for name in {**self.options, **options} if self.options.get(name) != options.get(name)}
-        if not changed <= ALONE or (options.get("openrgb") or {}).get("on"):
+        old, new = set(chosen(self.options)), set(chosen(options))
+        with self.changed:
+            taken = any(w.id[:9] in new - old or w.by == "openrgb" for w in self.workers.values()) and new - old  # another backend may have it
+        if not changed <= ALONE or taken or (options.get("openrgb") or {}).get("on") and changed - {"hid", "serial"}:
             return False
         before, self.options = self.options, options
         with self.changed:
             for worker in self.workers.values():
                 if worker.by in changed:
-                    new = options.get(worker.by) or {}
-                    if worker.light.tune and new.get("on") == (before.get(worker.by) or {}).get("on"):
-                        worker.jobs.append(lambda light, new=new: light.tune(new))
-                    else:
+                    said = options.get(worker.by) or {}
+                    if worker.light.tune and said.get("on") == (before.get(worker.by) or {}).get("on"):
+                        worker.jobs.append(lambda light, said=said: light.tune(said))
+                    elif not worker.light.same(said):
                         worker.leaving = True
+                if worker.by in CHOSEN and worker.id[:9] in old - new:
+                    worker.leaving = True
             self.changed.notify_all()
-        for name in changed & self.wake.keys():
+        for name in (changed | (CHOSEN if old != new else set())) & self.wake.keys():
             self.wake[name].set()
         return True
 
@@ -244,6 +250,8 @@ class Hub:
     def left(self, worker):
         with self.changed:
             self.workers.pop(worker.id, None)
+            times = self.failed[worker.id][1] if worker.id in self.failed else 0  # no failure, but its backend gets it back before others
+            self.failed[worker.id] = worker.by, times, time.monotonic()
         self.wake[worker.by].set()
 
     def _known(self, by):
@@ -256,6 +264,11 @@ class Hub:
             busy = {thread.id for thread in threading.enumerate() if isinstance(thread, Worker) and thread.hub is not self}
             return set(self.workers) | busy | resting | {id for id, other in self.twins.items() if other in self.workers}
 
+    def _said(self, by):
+        """What the user has set for this backend, and the products that he chose if it asks for them."""
+        options = self.options
+        return {**(options.get(by) or {}), **({"untried": chosen(options)} if by in CHOSEN else {})}
+
     def _look(self, by):
         first = time.monotonic() + FIRST
         for name in self.finds:
@@ -267,15 +280,15 @@ class Hub:
             with _finding[by]:  # until each light has a thread or is let go: another hub may look right after
                 if self.closing:  # while this one waited
                     return
-                lights, problem, options = [], None, self.options.get(by) or {}
+                lights, problem, options = [], None, self._said(by)
                 try:
-                    lights = self.finds[by](self._known(by), {**options, "untried": chosen(self.options)})
+                    lights = self.finds[by](self._known(by), options)
                 except NotReady as error:
                     problem = error
                 except Exception as error:
                     logging.debug("%s", by, exc_info=True)
                     problem = NotReady(f"The lights did not respond ({type(error).__name__})")
-                changed = options != (self.options.get(by) or {})  # in the meantime
+                changed = options != self._said(by)  # in the meantime
                 for light in lights:
                     release(light) if changed else self._add(light, by)
             if changed:

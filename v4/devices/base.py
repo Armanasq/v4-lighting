@@ -88,6 +88,10 @@ class Light(ABC):
     tune = None   # tune(options), if it can take over new options while it runs
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
 
+    def same(self, options):
+        """Whether it would be opened in the same way with these options, and so may stay as it is while the user changes them."""
+        return False
+
     @abstractmethod
     def draw(self, frame: bytes):
         """Show device.rows * device.columns * 3 bytes of RGB, row by row."""

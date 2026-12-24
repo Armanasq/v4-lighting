@@ -59,6 +59,13 @@ def placed(id, name, lamps):
     return device, [3 * (row * device.columns + column) for row, column in cells], "device" if all(x >= 0 for x, *_ in lamps) else "assumed"
 
 
+def outputs(options, id):
+    """How many lights are on each output, as the user said for this device or for all of its model."""
+    known = options.get("outputs")
+    said = known.get(id) or known.get(id[:9]) if isinstance(known, dict) else None
+    return tuple(said) if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()
+
+
 class HidLight(Light):
     state = None
 
@@ -82,6 +89,10 @@ class HidLight(Light):
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
         self.one_color = family["keeps"]  # then it gets only what the user has set, and only when that stands still
         self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
+        self.outputs = tuple(outputs)
+
+    def same(self, options):
+        return outputs(options, self.device.id) == self.outputs
 
     def facts(self):
         version = self.driver.hl_version(self.handle)
@@ -131,9 +142,10 @@ def connected():
 
 
 def find(known, options):
-    lights, problem, outputs = [], None, options.get("outputs") or {}
+    lights, problem = [], None
     for id, fitting, node, release in connected():
         product = fitting[0]
+        said = outputs(options, id)
         if id in known or time.monotonic() < _later.get(node, 0):
             continue
         refused = untried.refusal(product, options)
@@ -144,8 +156,6 @@ def find(known, options):
         else:
             for product in fitting:
                 try:
-                    said = outputs.get(id) or outputs.get(product["id"]) or ()
-                    said = said if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()
                     lights.append(HidLight(id, product, node, release, said))
                     _later.pop(node, None)  # another family may have failed before
                     break
