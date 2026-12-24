@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ...core.scene import TITAN_KEYBOARD, TITAN_REAR
 from ...system import setup
-from ..base import Light, NotReady
+from ..base import TESTED, Light, NotReady
 
 BOARD = Path("/sys/class/dmi/id/board_name")
 BOARDS = {"MS-17Q2"}  # Titan GT77HX 13V
@@ -67,6 +67,7 @@ class LaptopLight(Light):
 
 class LaptopKeyboard(LaptopLight):
     device, node, switch = TITAN_KEYBOARD, "laptop-keyboard", "keyboard"
+    proof = TESTED
 
 
 class RearLights(LaptopLight):

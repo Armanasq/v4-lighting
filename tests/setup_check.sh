@@ -45,6 +45,8 @@
 #             accepts it. Of the devices connected to this computer, real udev opens the light interfaces and
 #             no other interface of the same devices, and no opened one has keys: neither usage page 7 nor usage
 #             1:6 in its report descriptor. As a control, the same reading finds keys in a closed one.
+#             The rule for OpenRGB: accepted by udev's checker, opens none of the devices that this app drives itself,
+#             and with a list that names every connected device it opens some, but none with keys or a mouse.
 # outdated    A rule of an older version: offered again if a connected device is not covered, else not.
 #             (The device files are simulated in this case.)
 # full        Full disk: said so, and an older rule stays whole. full-packages: the same for packages and the driver.
@@ -343,7 +345,7 @@ import sys, tarfile, tempfile, pathlib; sys.path.insert(0, "/app")
 from v4.system import qt
 folder = pathlib.Path(tempfile.mkdtemp())
 for address, digest, size in qt.PACKAGES["x86_64"][1]:
-    qt._fetch(address, digest, size, folder / pathlib.Path(address).name, lambda have: None)
+    qt.fetch("Qt", qt.SOURCE + address, digest, size, folder / pathlib.Path(address).name, lambda have: None)
 with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as out:
     for file in folder.iterdir(): out.add(file, file.name)' | tar -x -C "$WORK/wheels"
     fi
@@ -578,16 +580,40 @@ else
     echo "NOTE connected no supported device is connected, so the rule was not tried on one"
 fi
 
+OTHER=/etc/udev/rules.d/70-v4-openrgb.rules
+opened() {  # what the rule for OpenRGB alone does with each connected device
+    mv $RULE /tmp/rule; udevadm control --reload; find /run/udev/data -type f -delete  # it remembers tags
+    for entry in /sys/class/hidraw/hidraw*; do
+        udevadm test $entry 2>&1 | grep -q ':uaccess:' && state=open || state=closed
+        mouse=$(od -An -v -tx1 $entry/device/report_descriptor | tr -d ' \n' | grep -q 05010902 && echo mouse || echo no-mouse)
+        echo "$(sed -n 's/^HID_ID=.*:0000\(....\):0000\(....\)$/\1:\2/p' $entry/device/uevent) $state $(python3 /t/keys.py $entry/device/report_descriptor) $mouse"
+    done
+    mv /tmp/rule $RULE
+}
+out=$(python3 /t/ask.py openrgb-access); says openrgb-access "^True\|Done"
+listed=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup
+text = open(sys.argv[1]).read(); print(sum(f"\"{v}\", ATTRS" in line and p in line for line in text.splitlines() for v, p, _ in setup.LIGHTS), text.count("V4_OPENRGB}=\""))' $OTHER)
+that openrgb-list "$listed (devices of ours in the list, vendors)" [ "${listed%% *}" = 0 -a "${listed#* }" -gt 90 ]
+opened > /tmp/shipped
+that openrgb-shipped "with the real list $(grep -c ' open ' /tmp/shipped) of $(wc -l < /tmp/shipped) connected interfaces opened, none with keys" sh -c '! grep -q " open keys" /tmp/shipped'
+if [ -n "$(ls /sys/class/hidraw 2>/dev/null)" ]; then
+    mkdir /tmp/all; cp -r /app/v4/system/setup-root.sh /tmp/all
+    cat /sys/class/hidraw/*/device/uevent | sed -n 's/^HID_ID=.*:0000\(....\):0000\(....\)$/\1 \2/p' | tr A-F a-f | sort -u > /tmp/all/openrgb-devices.txt
+    sh /tmp/all/setup-root.sh openrgb-access; opened > /tmp/named; sort /tmp/named | uniq -c
+    that openrgb-open "some" grep -q " open no-keys no-mouse" /tmp/named
+    that openrgb-keys "nothing with keys or a mouse is open" sh -c '! grep -q " open keys\| open .* mouse" /tmp/named && grep -q "closed keys" /tmp/named'
+fi
+
 $ROOT remove-access; $ROOT remove-access; code=$?
-that remove "twice, exit code $code" [ $code = 0 -a ! -e $RULE ]
+that remove "twice, exit code $code" [ $code = 0 -a ! -e $RULE -a ! -e $OTHER ]
 rm $(command -v udevadm)
 out=$(python3 /t/ask.py access); says no-udev "^False\|This system has no udev"
 that no-udev-rule "not written" [ ! -e $RULE ]
 SH
     # Arch has the newest udev, with a checker for rules.
     run rule-syntax "${IMAGE[arch]}" --network none <<'SH'
-$ROOT access >/dev/null
-out=$(udevadm verify --no-summary $RULE; echo "exit code $?"); echo "$out"
+$ROOT access >/dev/null; $ROOT openrgb-access >/dev/null
+out=$(udevadm verify --no-summary $RULE ${RULE%/*}/70-v4-openrgb.rules; echo "exit code $?"); echo "$out"
 says syntax "^exit code 0$"
 SH
 }

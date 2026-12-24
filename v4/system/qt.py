@@ -6,19 +6,15 @@ archives, so this needs no pip, no python3-venv and no password, and the system'
 """
 import ctypes
 import errno
-import hashlib
-import http.client
 import os
 import platform
 import shutil
-import ssl
 import subprocess
 import sys
-import time
-import urllib.error
-import urllib.request
 import zipfile
 from pathlib import Path
+
+from .fetch import FetchError as QtError, fetch
 
 # To update: take the new addresses, hashes and sizes from https://pypi.org/pypi/PySide6-Essentials/json and
 # https://pypi.org/pypi/shiboken6/json, and the limits from requires_python and the manylinux number in the names.
@@ -46,11 +42,6 @@ LIBRARIES = ("libEGL.so.1", "libGL.so.1", "libX11-xcb.so.1", "libdbus-1.so.3", "
              "libxcb-cursor.so.0", "libxcb-icccm.so.4", "libxcb-image.so.0", "libxcb-keysyms.so.1", "libxcb-randr.so.0",
              "libxcb-render-util.so.0", "libxcb-shape.so.0", "libxcb-shm.so.0", "libxcb-sync.so.1", "libxcb-xfixes.so.0",
              "libxcb-xkb.so.1", "libxkbcommon.so.0", "libxkbcommon-x11.so.0")
-TRIES = 5
-
-
-class QtError(Exception):
-    pass
 
 
 def load():
@@ -70,8 +61,8 @@ def load():
 
 def problem():
     """Why Qt can't be used, or "". Tried in another process, so a half working Qt never stays in this one."""
-    code = "import runpy, sys; runpy.run_path(sys.argv[1])['load']()"
-    result = subprocess.run([sys.executable, "-B", "-c", code, __file__], capture_output=True, text=True, errors="replace")
+    code = "import sys; sys.path.insert(0, sys.argv[1]); from v4.system.qt import load; load()"
+    result = subprocess.run([sys.executable, "-B", "-c", code, str(Path(__file__).resolve().parents[2])], capture_output=True, text=True, errors="replace")
     lines = result.stderr.strip().splitlines()
     return (lines[-1].split(": ", 1)[-1] if lines else f"it ended with code {result.returncode}") if result.returncode else ""
 
@@ -100,43 +91,6 @@ def refusal():
     return ""
 
 
-def _fetch(address, digest, size, part, progress):
-    """Download one file, going on where an earlier try stopped."""
-    failures, have = 0, part.stat().st_size if part.exists() else 0
-    while have < size:
-        before, reason = have, "The connection was closed"
-        request = urllib.request.Request(SOURCE + address, headers={"Range": f"bytes={have}-"} if have else {})
-        try:
-            with urllib.request.urlopen(request, timeout=30) as answer:
-                if answer.status != 206:
-                    have = 0  # it starts from the beginning
-                with open(part, "ab" if have else "wb") as file:
-                    while have < size and (data := answer.read(1 << 16)):
-                        file.write(data)
-                        have += len(data)
-                        progress(have)
-        except urllib.error.HTTPError as error:
-            raise QtError(f"The server that has Qt answered: {error.code} {error.reason}. Try again later.") from error
-        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError, ssl.SSLError) as error:
-            reason = getattr(error, "reason", None) or error
-            if isinstance(reason, ssl.SSLCertVerificationError):
-                raise QtError("The server that has Qt could not prove who it is. Check the date of this computer and "
-                              f"that the package ca-certificates is installed. ({reason.verify_message})") from error
-        failures = 0 if have > before else failures + 1
-        if failures == TRIES:
-            raise QtError("Qt could not be downloaded. Check the internet connection and try again; it goes on where "
-                          f"it stopped. ({reason})")
-        if have < size:
-            time.sleep(1)
-    with open(part, "rb") as file:
-        found = hashlib.sha256()
-        while data := file.read(1 << 20):
-            found.update(data)
-    if found.hexdigest() != digest:
-        part.unlink()
-        raise QtError("The download of Qt was damaged and is deleted. Try again.")
-
-
 def download(report=lambda percent: None):
     """Get the private copy. report(percent) may raise QtError to stop; the next call goes on from there."""
     import fcntl
@@ -161,7 +115,7 @@ def download(report=lambda percent: None):
                 raise QtError(f"The disk is too full: Qt needs {needed // 10**6} MB in {DATA}, and {free // 10**6} MB are free.")
             finished = 0
             for (address, digest, size), part in zip(files, parts):
-                _fetch(address, digest, size, part, lambda have: report((finished + have) * 95 // total))
+                fetch("Qt", SOURCE + address, digest, size, part, lambda have: report((finished + have) * 95 // total))
                 finished += size
             new = DATA / "qt.new"
             shutil.rmtree(new, ignore_errors=True)
