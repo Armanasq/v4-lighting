@@ -43,6 +43,8 @@ def valid(raw, _=""):
         if raw["on"] == "desk" and key in ("z", "height"):
             found.pop(key, None)
             continue
+        if raw["shape"] == "polygon" and key in ("width", "depth"):
+            continue  # follow from its points, also where these lie in one line
         found[key] = value = raw.get(key, usual)
         if not _within(value, SIZES if key in ("width", "depth", "height") else (-SIZES[1], SIZES[1])):
             raise ValueError
@@ -54,7 +56,7 @@ def valid(raw, _=""):
         if not isinstance(points, list) or not 3 <= len(points) <= MOST[1] or not all(
                 isinstance(p, list) and len(p) == 2 and all(_within(v, (-SIZES[1], SIZES[1])) for v in p) for p in points):
             raise ValueError
-        for key, values in zip(("width", "depth"), zip(*points)):  # follow from its points
+        for key, values in zip(("width", "depth"), zip(*points)):
             found[key] = round(max(values) - min(values), 2)
     return found
 
