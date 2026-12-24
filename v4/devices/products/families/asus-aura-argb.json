@@ -1,0 +1,20 @@
+{
+ "name": "ASUS Aura controllers for addressable lights",
+ "driver": "backends.hid",
+ "native": "asus_aura",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "chain": 120,
+ "danger": "",
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraAddressableController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp"
+ ],
+ "note": "Each header is one light until \"chains\" says how many hang on it."
+}

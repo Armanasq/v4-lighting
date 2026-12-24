@@ -34,6 +34,20 @@ LIGHTS='
 048d 6006 01 ite-6006         ITE 8291
 048d 600b 01 ite-600b         ITE 8291
 048d ce00 01 ite-ce00         ITE 8291
+0b05 1872 00 aura-1872        ASUS Aura, addressable headers
+0b05 18a3 00 aura-18a3        ASUS Aura, addressable headers
+0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
+0b05 1939 02 aura-1939        ASUS Aura, mainboards
+0b05 19af 02 aura-19af        ASUS Aura, mainboards
+1e71 2001 00 nzxt-2001        NZXT HUE 2
+1e71 2002 00 nzxt-2002        NZXT HUE 2 Ambient
+1e71 2006 00 nzxt-2006        NZXT Smart Device V2
+1e71 2009 00 nzxt-2009        NZXT RGB and Fan Controller
+1e71 200d 00 nzxt-200d        NZXT Smart Device V2
+1e71 200e 00 nzxt-200e        NZXT RGB and Fan Controller
+1e71 200f 00 nzxt-200f        NZXT Smart Device V2
+1e71 2010 00 nzxt-2010        NZXT RGB and Fan Controller
+1e71 2020 00 nzxt-2020        NZXT RGB and Fan Controller with 6 light channels
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }
