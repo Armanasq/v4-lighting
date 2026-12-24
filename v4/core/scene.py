@@ -4,8 +4,9 @@ x runs right and y runs toward the user. An LED is one color with one or more sa
 has one, a single-zone mousepad has many along its edge and shows their average.
 Patterns see only desk positions, so an effect crosses from one device to the next by itself.
 """
+import json
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from .layout import KEYS
 
@@ -36,6 +37,12 @@ class Place:
     x: float = 0.  # the device's center on the desk
     y: float = 0.
     angle: float = 0.  # degrees, clockwise as seen from above
+
+
+def device_from(data):
+    """The Device that dataclasses.asdict() and JSON made plain."""
+    leds = tuple(Led(led["row"], led["column"], tuple(map(tuple, led["points"]))) for led in data["leds"])
+    return Device(**{**data, "leds": leds})
 
 
 def on_desk(device, place):
@@ -84,6 +91,7 @@ if __name__ == "__main__":  # python3 -m v4.scene
     corner = Device("t", "t", "other", 100, 40, 1, 1, (Led(0, 0, ((100, 20),)),))
     (_, ((x, y),)), = on_desk(corner, Place(10, 5, 90))  # the right end turns to point at the user
     assert math.isclose(x, 10) and math.isclose(y, 55), (x, y)
+    assert device_from(json.loads(json.dumps(asdict(BLACKWIDOW_V4)))) == BLACKWIDOW_V4
     ring = edge(920, 294, 48)
     assert len(set(ring)) == 48 and all(x in (0, 920) or y in (0, 294) for x, y in ring)
     print("ok:", len(at), "lights")

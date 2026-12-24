@@ -15,8 +15,8 @@ from .settings import FOLDER, write
 
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
-SIZE = 16384
-VERSION = 5  # of the shared frame; raise it when its fields change
+SIZE = 1 << 20  # of which only the used part takes memory: lights in the thousands still fit
+VERSION = 6  # of the shared frame; raise it when its fields change
 
 
 def single_instance(name):
@@ -112,7 +112,7 @@ class Live:
     def read(self):
         """The latest frame, or None if there is none, it is being written, or another version wrote it."""
         try:
-            frame = json.loads(self.memory[:].split(b"\0", 1)[0])
+            frame = json.loads(self.memory[:max(0, self.memory.find(b"\0", 0))])
         except (ValueError, RecursionError):
             return None
         return frame if isinstance(frame, dict) and frame.get("version") == VERSION else None

@@ -15,7 +15,8 @@ old file  profiles.json has the same bytes and time after converting, and a seco
 bad       10 looks, 9 broken in 9 ways: those are named and dropped, the good one survives; one broken layer
           drops that layer and names it, not the look; the damaged file is kept beside it
 future    unknown fields, patterns, devices and groups survive load, edit and save
-edit      a change goes into the open look at once; duplicate makes an equal, independent look
+edit      a change goes into the open look at once; duplicate makes an equal, independent look. The engine
+          gets the layers that are on, and idle ones only once the user has been away as long as they say
 undo      200 random edits, all undone: the first data again; all redone: the last. Checked against copies
 restart   the same with the process ended between every step
 drag      100 changes with one token are one step; a new edit after undo drops the redo steps
@@ -347,6 +348,17 @@ def edit():
         {"id": 2, "pattern": "p", "lights": [{"device": "d1", "keys": ["W"]}, {"keys": ["S"]}, {"group": "numpad"}]},
         {"id": 3, "pattern": "p", "lights": [{"device": "d2", "keys": ["S"]}]},
         {"id": 4, "pattern": "p", "lights": []}, {"id": 5, "pattern": "p"}]}
+    # effects for some keys in the three roles: always, when you type, when idle
+    data["looks"][0]["layers"] = [
+        {"id": 1, "pattern": "base"}, {"id": 2, "pattern": "ripple", "when": "typing", "lights": [{"device": KEYS, "keys": ["W"]}]},
+        {"id": 3, "pattern": "stars", "when": "idle"}, {"id": 4, "pattern": "rain", "when": "idle", "after": 300},
+        {"id": 5, "pattern": "fire", "when": "idle", "after": 5, "on": False}]
+    data, problems = looks.clean(data)
+    look = data["looks"][0]
+    assert not problems and looks.wakes(look) == [60, 300]
+    for idle, expected in ((0, [1, 2]), (59.9, [1, 2]), (60, [1, 2, 3]), (300, [1, 2, 3, 4])):
+        assert [entry["id"] for entry in looks.drawable(data, look, idle)["layers"]] == expected, idle
+    assert looks.drawable(data, look, 99)["layers"][2] == {"id": 3, "pattern": "stars"}
     return "ok"
 
 

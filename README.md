@@ -74,7 +74,7 @@ service watches both, renders, sends frames to the devices and shares each frame
 |---|---|
 | `color.py`, `effects.py` | Settings and time in, one frame of colors out. No devices or files |
 | `inputs.py` | Key presses, idle time and playback |
-| `outputs.py` | OpenRazer and Razer Chroma. A new device is one class here |
+| `devices/` | One module per family of lights, and `hub.py` that runs them all |
 | `service.py` | The loop: watch settings, render, draw, reconnect |
 | `gui.py`, `layout.py` | The window, and the one table of keys, LEDs and key codes |
 | `settings.py`, `ipc.py`, `desktop.py` | Validated settings, process communication, Linux menu and shortcuts |

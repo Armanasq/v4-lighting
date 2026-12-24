@@ -1,7 +1,7 @@
 """The keyboard: LED position, shape and system key codes of every key, in one table.
 
 Rows and columns are those of Razer's Chroma grid on Windows. Sent directly to a BlackWidow V4, every
-key sits one column further right; devices/outputs.py takes care of that.
+key sits one column further right; the backends in devices/ take care of that.
 """
 
 KEYS = []  # (label, row, column, x, width, Windows virtual key, X11 keycode), sizes in key units

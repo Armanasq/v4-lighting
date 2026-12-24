@@ -15,6 +15,8 @@ A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777
   lights    where it shows. Missing: everywhere. []: nowhere. Otherwise any of {"device"}, {"group"},
             {"device", "keys"} and {"device", "cells": [[row, column]]} together. It masks, it doesn't squeeze
   blend     normal, add, lighten, multiply or screen
+  when      "typing" marks a layer that reacts to keys, for the window to list it so: its pattern does the reacting.
+            "idle" shows the layer only after "after" seconds (60) without a key or the mouse. Missing: always
   "follow"  is the pattern that shows one light of the layers below: "from": {"device", "keys"} or
             {"device", "cells"}
   Everything else is a parameter of the pattern. What is missing is the pattern's default: never fill it in.
@@ -33,6 +35,7 @@ from .layout import GROUPS
 from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 
 VERSION, LAYERS, MODES = 1, 16, ("flow", "mirror", "own")
+IDLE = 60  # seconds until an idle layer shows, if it doesn't say
 RESERVED = {"next", "off", *STEPS}  # what --select takes besides names
 BLENDS = ("normal", "add", "lighten", "multiply", "screen")
 SHOWN = {"mode": "flow", "look": "", "brightness": 100}  # a device without an entry
@@ -78,8 +81,10 @@ def _lights(value):
     return isinstance(value, list) and all(map(_part, value))
 
 
+_WINDOW = {"on", "label", "when", "after"}  # what the engine doesn't get
 _LAYER = {"pattern": lambda v: isinstance(v, str) and bool(v), "colors": _colors, "keys": _overlay, "lights": _lights,
           "from": _part, "opacity": _number, "seconds": _number, "on": lambda v: type(v) is bool,
+          "when": lambda v: isinstance(v, str), "after": lambda v: _number(v) and v >= 0,
           "label": lambda v: isinstance(v, str), "blend": lambda v: isinstance(v, str)}
 
 
@@ -318,16 +323,22 @@ def shown(data, devices, app="", main=None):
     return result
 
 
-def drawable(data, look):
-    """What the engine gets: the tempo and the layers that are on, with the user's groups replaced by their lights."""
+def drawable(data, look, idle=0.):
+    """What the engine gets: the tempo and the layers to show after `idle` seconds without a key or the mouse,
+    with the user's groups replaced by their lights. It changes only with the data and as time passes wakes()."""
     layers = []
     for entry in look["layers"]:
-        if not entry.get("on", True):
+        if not entry.get("on", True) or entry.get("when") == "idle" and idle < entry.get("after", IDLE):
             continue
         if "lights" in entry:
             entry = {**entry, "lights": [part for one in entry["lights"] for part in _spelled(data, one)]}
-        layers.append({key: value for key, value in entry.items() if key not in ("on", "label")})
+        layers.append({key: value for key, value in entry.items() if key not in _WINDOW})
     return {"tempo": look["tempo"], "layers": layers}
+
+
+def wakes(look):
+    """The idle times in seconds at which drawable() changes."""
+    return sorted({entry.get("after", IDLE) for entry in look["layers"] if entry.get("when") == "idle" and entry.get("on", True)})
 
 
 def _spelled(data, part):
