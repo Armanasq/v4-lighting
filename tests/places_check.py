@@ -21,6 +21,10 @@ its edge, 1130 + 830 + 1130 + 830 = 3920 mm. Everything within .02 mm.
               With "hangs" the lights stay 50 mm apart: chip 0 at (-565, -240), chip 5 at (-565, 10), chip 49 at 2475 mm, which is
               (280, -265), chip 76 at (-565, 240), and chips 77 to 86 all at the end, (-565, 260); 505 mm hang there. Without it, or
               with a typed length that is shorter than the way, all is as it was
+  behind      a free strip from (0, 0) with right turns at 200 and 1000 mm and its end set at 1500; 600 is typed, and then the end is not known any
+              more: it goes 200 right and 400 down to (200, 400), with one corner. An end set right at a corner, from 300 to 301 mm beside the
+              one before in steps of .01, is found there. 20 m typed, the longest there is, and 100 mm between the ends outside the
+              desk: five times 4240 more would be too long, so it goes around four times, 17060 mm, and ends at its end
   swap        begins at its other end and lies where it lay: chip i is where chip 86 - i was, for one or both ends set
   point       a point beside the edge means the nearest place on it, outside and at a corner too
   free        a free strip from (0, 0) to (300, 400) is 500 mm long, off by -100 from the typed 600, and points there; with a corner
@@ -405,9 +409,34 @@ def hangs():
     assert chips(now, entry) == spread and near(spread[0], (-565, -265 + 3845 / 87 / 2))
 
 
+def behind():
+    now = table()
+    entry = {"id": STRIP.id, "x": 0, "y": 0, "angle": 0, "on": True, "length": 1500, "bends": [200, 1000]}
+    desk.set_start(now, STRIP, entry, (0, 0))
+    tip = desk.ends(now, STRIP, entry)["end"]
+    desk.set_end(now, STRIP, entry, (tip["x"], tip["y"]))
+    desk.set_length(now, STRIP, entry, 600)
+    desk.set_end(now, STRIP, entry, None)
+    about = desk.ends(now, STRIP, entry)
+    assert near((about["start"]["x"], about["start"]["y"], about["end"]["x"], about["end"]["y"]), (0, 0, 200, 400)), about
+    assert [(at["mm"], at["right"]) for at in desk.way(now, STRIP, entry)] == [(200, True)]
+    before = chips(now, entry)
+    desk.swap_ends(now, STRIP, entry)
+    assert all(near(a, b, .05) for a, b in zip(chips(now, entry), before[::-1]))
+    for mm in range(30000, 30101):
+        entry = laid(now, "under", ["back left", mm / 100])
+        desk.set_end(now, STRIP, entry, ["back right", 0])
+        end = desk.ends(now, STRIP, entry)["end"]
+        assert near((end["x"], end["y"]), (565, -415)), (mm, end)
+    entry = laid(now, "desk", ["back left", 300], length=20000)
+    desk.set_end(now, STRIP, entry, ["back left", 400])
+    about = desk.ends(now, STRIP, entry)
+    assert about["laid"] == 17060 and near((about["end"]["x"], about["end"]["y"]), (-200, -455)), about
+
+
 if __name__ == "__main__":
     bad = 0
-    for part in (clockwise, around, below, walls, ends, swap, point, free, resize, order, old, exact, scattered, refused, damaged, hangs):
+    for part in (clockwise, around, below, walls, ends, swap, point, free, resize, order, old, exact, scattered, refused, damaged, hangs, behind):
         try:
             part()
             print(f"PASS  {part.__name__}")
