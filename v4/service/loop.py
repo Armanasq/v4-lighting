@@ -6,9 +6,11 @@ import sys
 import time
 from logging.handlers import RotatingFileHandler
 
-from . import focus, inputs, ipc, settings, setup
-from .effects import Engine
-from .outputs import NotReady, connect
+from ..core import ipc, settings
+from ..devices.outputs import NotReady, connect
+from ..engine import inputs
+from ..engine.effects import Engine
+from ..system import focus, setup
 
 RETRY = 3  # seconds between attempts to reach the lights
 OVERRIDE = ipc.RUNTIME / "override"
@@ -51,6 +53,7 @@ class Service:
             self.override = OVERRIDE.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             self.override = ""
+        self.devices = {}  # what the devices say about themselves; private, never logged
 
     def refresh(self, now):
         """Pick up a new selection or edited settings."""
@@ -130,6 +133,7 @@ class Service:
         self.retry = now + RETRY
         try:
             self.output = connect()
+            self.devices = self.output.identity()
         except Exception as error:
             status = str(error) if isinstance(error, NotReady) else "The lights did not respond"
             if status != self.status:
@@ -173,7 +177,7 @@ class Service:
         self.refresh(now)
         style, data = self.look
         self.engine.select(style, now)
-        frame = {"style": style, "stamp": now, "asleep": self.asleep}
+        frame = {"style": style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         if self.target:
             frame["rule"] = [self.front, self.target]
         if style == "off":

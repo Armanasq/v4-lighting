@@ -28,7 +28,7 @@ def main():
         group.add_argument("--setup", action="store_true", help="install anything that is still missing")
     args = parser.parse_args()
 
-    from v4 import ipc, settings
+    from v4.core import ipc, settings
     if args.select is not None:
         try:
             name = settings.choose(args.select)
@@ -41,7 +41,7 @@ def main():
         ipc.send("quit")
         ipc.send("close")
     elif getattr(args, "install", False) or getattr(args, "uninstall", False):
-        from v4 import desktop, setup
+        from v4.system import desktop, setup
         if args.uninstall and setup.RULES.exists():
             print("Removing the system rule needs your password.")
             subprocess.run([shutil.which("pkexec") or "sudo", "/bin/sh", str(setup.ROOT_SCRIPT), "remove-access"], check=False)
@@ -51,17 +51,17 @@ def main():
             sys.exit(str(error))
         print("Installed. Open V4 Lighting from the app menu." if args.install else "Removed.")
     elif getattr(args, "setup", False):
-        from v4 import setup
+        from v4.system import setup
         jobs = setup.missing()
         print("Missing: " + (", ".join(jobs) or "nothing"))
         worked, message = setup.run(jobs)
         sys.exit(None if worked and not print(message) else message)
     elif args.service:
-        from v4 import service
-        service.run()
+        from v4.service import loop
+        loop.run()
     else:
-        from v4 import gui
-        gui.run()
+        from v4.ui import window
+        window.run()
 
 
 if __name__ == "__main__":
@@ -75,7 +75,7 @@ if __name__ == "__main__":
             sys.exit(f"Python is missing {error.name}. Run: py -3.13 -m pip install -r requirements-windows.txt")
         if "--service" in sys.argv:
             sys.exit(f"Python is missing {error.name}. Open V4 Lighting to install it.")
-        from v4 import setup
+        from v4.system import setup
         worked, message = setup.offer(job)
         if not worked:
             sys.exit(message)

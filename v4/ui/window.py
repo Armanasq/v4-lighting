@@ -8,8 +8,9 @@ import time
 import tkinter as tk
 from tkinter import colorchooser, filedialog, font, messagebox, ttk
 
-from . import ipc, layout, settings, setup
-from .color import gradient, rgb
+from ..core import ipc, layout, settings
+from ..core.color import gradient, rgb
+from ..system import setup
 
 BG, SIDE, CARD, RAISED, LINE = "#0f1217", "#151920", "#1a1f28", "#262d39", "#384152"
 TEXT, MUTED, ACCENT, WARN, DARK = "#eef2f8", "#9aa6b8", "#5ee6a8", "#ffc46b", "#0f1217"
@@ -60,14 +61,18 @@ class App:
         root.title("V4 Lighting")
         root.configure(bg=BG)
         root.resizable(False, False)
-        self.icon = tk.PhotoImage(file=str(settings.FOLDER / "v4/icon.png"))
+        self.icon = tk.PhotoImage(file=str(settings.FOLDER / "v4/assets/icon.png"))
         root.iconphoto(True, self.icon)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.style_lists()
-        from .pages import Apps, Profiles  # here, because they use the colors above
+        from .pages.apps import Apps  # here, because the pages use the colors above
+        from .pages.devices import Devices
+        from .pages.profiles import Profiles
+        self.devices = Devices(self)
         self.pages = {
             "profiles": ("Profiles", "Save complete looks and switch between them.", Profiles(self).show),
             "apps": ("Apps", "Give an app its own lights. They change when its window comes to the front.", Apps(self).show),
+            "devices": ("Devices", "Keyboards, mice and light controllers connected to this computer.", self.devices.page),
             "settings": ("Settings", "These apply to every style.", self.settings_page),
         }
         self.build()
@@ -566,7 +571,7 @@ class App:
         card = self.card("This computer", span=2, row=1)
         row = self.line(card)
         if sys.platform != "win32":
-            from . import desktop
+            from ..system import desktop
             on = desktop.starts_at_login()
 
             def login():
@@ -658,11 +663,14 @@ class App:
             self.draw(frame)
         elif frame is not None or now - self.started > 5:
             if now - self.started > 5:
+                if self.started:  # it started but shows nothing: an older version may be in the way
+                    ipc.send("quit")
                 self.started = now
-                ipc.start_service()
+                self.root.after(300, ipc.start_service)
             self.status_text = None
             self.status.config(text="●  Starting the lights...", fg=MUTED)
             self.blank()
+        self.devices.follow(frame)
         self.root.after(33, self.tick)
 
     def come_forward(self):
