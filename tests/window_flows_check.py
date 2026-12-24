@@ -43,6 +43,10 @@ dark      (the page of a device while the lights are off)
   lists     it lists the effects of the profile, as it does while they are on
   put       an effect clicked three times is one more in the profile, not three
   own       the keyboard has a profile of its own: a clicked effect goes there, and not into the one of the desk
+keyboard  (without a mouse: Space opens a list, then up to 3 times Down or Tab)
+  profiles  the keyboard is in the list of profiles
+  choice    in the list of profiles for a device on the Desk page
+  color     in the picker of a color
 """
 import faulthandler
 import json
@@ -56,7 +60,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -394,6 +398,36 @@ def dark():
     w.click("Cycle", seconds=.4)
     changed = [look["name"] for look in saved()["looks"] if look != before[look["name"]]]
     check("own", changed == [saved()["devices"][KEYBOARD]["look"]], f"the profile of the keyboard is {saved()['devices'][KEYBOARD]['look']!r}, changed {changed}")
+    w.quiet()
+
+
+def keyboard():
+    w, _ = start()
+    names = {profile["name"] for profile in w.bridge.profiles}
+
+    def goes(opener, wanted):
+        """What has the keyboard after the list was opened."""
+        found = w.reach(opener)
+        w.key("Space")
+        w.spin(.3)
+        seen = []
+        for key in ("", "Down", "Tab", "Tab", "Tab"):
+            if key:
+                w.key(key)
+            seen += [text for text, _, _, face in w.controls() if face.state().focused and text]
+        w.key("Escape")
+        w.spin(.2)
+        return found and bool(set(seen) & wanted), seen
+    good, seen = goes("Profile Ice Blue", names)
+    check("profiles", good, f"{seen}")
+    w.click("Desk", seconds=.6)
+    w.click("In the list: BlackWidow V4", seconds=.4)
+    good, seen = goes("Profile of the choice: Ice Blue", names)
+    check("choice", good, f"{seen}")
+    w.click("Gear", seconds=.5)
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    good, seen = goes("Color 1", {"Color as a number"})
+    check("color", good, f"{seen}")
     w.quiet()
 
 
