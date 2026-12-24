@@ -376,6 +376,294 @@
     1,
     5
    ]
+  },
+  {
+   "id": "0b05:18dd",
+   "name": "ASUS ROG Gladius II Core",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1845",
+   "name": "ASUS ROG Gladius II",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:1877",
+   "name": "ASUS ROG Gladius II Origin",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:18b1",
+   "name": "ASUS ROG Gladius II Origin COD",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:18a0",
+   "name": "ASUS ROG Gladius II Wireless",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:197b",
+   "name": "ASUS ROG Gladius III",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1c8d",
+   "name": "ASUS ROG Gladius III Core",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:197d",
+   "name": "ASUS ROG Gladius III Wireless USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:197f",
+   "name": "ASUS ROG Gladius III Wireless 2.4Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a70",
+   "name": "ASUS ROG Gladius III Wireless AimPoint USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a72",
+   "name": "ASUS ROG Gladius III Wireless AimPoint 2.4Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18e5",
+   "name": "ASUS ROG Chakram (Wireless)",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18e3",
+   "name": "ASUS ROG Chakram (Wired)",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1958",
+   "name": "ASUS ROG Chakram Core",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a18",
+   "name": "ASUS ROG Chakram X USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a1a",
+   "name": "ASUS ROG Chakram X 2.4GHz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1977",
+   "name": "ASUS ROG Spatha X USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1979",
+   "name": "ASUS ROG Spatha X 2.4GHz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1846",
+   "name": "ASUS ROG Pugio",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:1906",
+   "name": "ASUS ROG Pugio II (Wired)",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1908",
+   "name": "ASUS ROG Pugio II (Wireless)",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1847",
+   "name": "ASUS ROG Strix Impact",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:18e1",
+   "name": "ASUS ROG Strix Impact II",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1956",
+   "name": "ASUS ROG Strix Impact II Electro Punk",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:19d2",
+   "name": "ASUS ROG Strix Impact II Moonlight White",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1947",
+   "name": "ASUS ROG Strix Impact II Wireless USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1949",
+   "name": "ASUS ROG Strix Impact II Wireless 2.4 Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a88",
+   "name": "ASUS ROG Strix Impact III",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:195c",
+   "name": "ASUS ROG Keris",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:195e",
+   "name": "ASUS ROG Keris Wireless USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1960",
+   "name": "ASUS ROG Keris Wireless 2.4Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a66",
+   "name": "ASUS ROG Keris Wireless AimPoint USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a68",
+   "name": "ASUS ROG Keris Wireless AimPoint 2.4Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1910",
+   "name": "ASUS TUF Gaming M3",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1a9b",
+   "name": "ASUS TUF Gaming M3 Gen II",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:1898",
+   "name": "ASUS TUF Gaming M5",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }

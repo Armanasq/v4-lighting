@@ -67,6 +67,42 @@ LIGHTS='
 0b05 1c5e 01 asus-1c5e        ASUS TUF Gaming K3 GEN II MIKU EDITION
 0b05 1945 02 asus-1945        ASUS TUF Gaming K1
 0b05 1899 02 asus-1899        ASUS TUF Gaming K5
+0b05 18dd 00 asus-18dd        ASUS ROG Gladius II Core
+0b05 1845 02 asus-1845        ASUS ROG Gladius II
+0b05 1877 02 asus-1877        ASUS ROG Gladius II Origin
+0b05 18b1 02 asus-18b1        ASUS ROG Gladius II Origin COD
+0b05 18a0 02 asus-18a0        ASUS ROG Gladius II Wireless
+0b05 197b 00 asus-197b        ASUS ROG Gladius III
+0b05 1c8d 00 asus-1c8d        ASUS ROG Gladius III Core
+0b05 197d 00 asus-197d        ASUS ROG Gladius III Wireless USB
+0b05 197f 00 asus-197f        ASUS ROG Gladius III Wireless 2.4Ghz
+0b05 1a70 00 asus-1a70        ASUS ROG Gladius III Wireless AimPoint USB
+0b05 1a72 00 asus-1a72        ASUS ROG Gladius III Wireless AimPoint 2.4Ghz
+0b05 18e5 00 asus-18e5        ASUS ROG Chakram (Wireless)
+0b05 18e3 00 asus-18e3        ASUS ROG Chakram (Wired)
+0b05 1958 00 asus-1958        ASUS ROG Chakram Core
+0b05 1a18 00 asus-1a18        ASUS ROG Chakram X USB
+0b05 1a1a 00 asus-1a1a        ASUS ROG Chakram X 2.4GHz
+0b05 1977 00 asus-1977        ASUS ROG Spatha X USB
+0b05 1979 00 asus-1979        ASUS ROG Spatha X 2.4GHz
+0b05 1846 02 asus-1846        ASUS ROG Pugio
+0b05 1906 00 asus-1906        ASUS ROG Pugio II (Wired)
+0b05 1908 00 asus-1908        ASUS ROG Pugio II (Wireless)
+0b05 1847 02 asus-1847        ASUS ROG Strix Impact
+0b05 18e1 00 asus-18e1        ASUS ROG Strix Impact II
+0b05 1956 00 asus-1956        ASUS ROG Strix Impact II Electro Punk
+0b05 19d2 00 asus-19d2        ASUS ROG Strix Impact II Moonlight White
+0b05 1947 00 asus-1947        ASUS ROG Strix Impact II Wireless USB
+0b05 1949 00 asus-1949        ASUS ROG Strix Impact II Wireless 2.4 Ghz
+0b05 1a88 00 asus-1a88        ASUS ROG Strix Impact III
+0b05 195c 00 asus-195c        ASUS ROG Keris
+0b05 195e 00 asus-195e        ASUS ROG Keris Wireless USB
+0b05 1960 00 asus-1960        ASUS ROG Keris Wireless 2.4Ghz
+0b05 1a66 00 asus-1a66        ASUS ROG Keris Wireless AimPoint USB
+0b05 1a68 00 asus-1a68        ASUS ROG Keris Wireless AimPoint 2.4Ghz
+0b05 1910 01 asus-1910        ASUS TUF Gaming M3
+0b05 1a9b 02 asus-1a9b        ASUS TUF Gaming M3 Gen II
+0b05 1898 02 asus-1898        ASUS TUF Gaming M5
 1e71 2001 00 nzxt-2001        NZXT HUE 2
 1e71 2002 00 nzxt-2002        NZXT HUE 2 Ambient
 1e71 2006 00 nzxt-2006        NZXT Smart Device V2
