@@ -96,8 +96,14 @@ def wled(count, name="Desk strip", matrix="", receive="1"):
 
 def hostile():
     """Every kind of wrong answer, one per port, and garbage to everyone who searches."""
+    def hear(sock):
+        try:
+            event("heard", sock.recv(4096).decode("latin-1"))
+        except TimeoutError:
+            pass
+
     def drip(sock):
-        sock.recv(4096)
+        hear(sock)
         sock.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n")
         while True:
             time.sleep(.3)
@@ -105,16 +111,17 @@ def hostile():
 
     def reply(data):
         def run(sock):
-            sock.recv(4096)
+            hear(sock)
             sock.sendall(data)
-            time.sleep(.2)
+            sock.settimeout(.2)
+            hear(sock)
         return run
 
     def page(body, extra=b""):
         return b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n%s\r\n%s" % (len(body), extra, body)
 
     def endless(sock):
-        sock.recv(4096)
+        hear(sock)
         sock.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
         while True:
             sock.sendall(b"9" * 65536)

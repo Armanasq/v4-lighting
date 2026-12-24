@@ -129,7 +129,7 @@ class Http:
             self.connection.close()
             self.connection = None
 
-    def _connect(self, timeout):
+    def connect(self, timeout):
         if self.tls:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             context.check_hostname, context.verify_mode = False, ssl.CERT_NONE  # replaced by the pin below
@@ -171,7 +171,7 @@ class Http:
             except (OSError, AttributeError):
                 pass
         if self.connection is None:
-            self._connect(timeout)
+            self.connect(timeout)
         connection = self.connection
         connection.sock.settimeout(timeout)
         deadline = threading.Timer(2 * timeout, stop)

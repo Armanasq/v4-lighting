@@ -206,7 +206,7 @@ class NetworkLight(base.Light):
             if self.online:
                 self.restore(before)
                 self.forget()
-        except (*net.TROUBLE, KeyError, TypeError):  # the last two: a damaged file
+        except (*net.TROUBLE, KeyError, TypeError, AttributeError):  # the last three: a damaged file
             pass  # it is off; the next run gives it back, see remember()
         finally:
             self.online = False

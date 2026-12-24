@@ -17,9 +17,11 @@ facts, [[name, value, source], ...]: only what the light told, or how it was ass
     pixels     address, mode ("ddp", "sacn" or "artnet"), count (LEDs) and, if they differ from the usual: rows, zigzag
                (every second row runs backwards), universe (the first one), length (millimetres)
     hue        address, button (the user presses the one on the bridge, then calls add() within 30 seconds)
+    homeassistant  address, token (a long-lived access token of the user)
 
 A bridge has many lights: add() connects to it and returns "choose", a list of its lights, and choose() adds some.
-Later add() lists them again without the button or token.
+Later add() lists them again without the button or token. "bridges" names those that have a key: family, address, port;
+forget() removes one with all its lights.
 """
 import threading
 import time
@@ -86,13 +88,13 @@ def search():
     return {**lights(), "problem": "; ".join(problem), "found": sorted(result, key=lambda item: (item["name"].lower(), item["address"]))}
 
 
-def _bridge(family, address, port, token="", tls=False):
+def _bridge(family, address, port, token=""):
     """All lights of a bridge. Pairs with it if there is no key yet or a new token."""
     module, address = FAMILIES[family], net.local(address)
     port = int(net.number(port or module.PORT, 1, 65535))
     door = next((door for door, place in store.doors().items() if door.startswith(family + ":") and place == (address, port)), None)
     if token or not door:
-        door, key = module.pair(address, port, token, tls)
+        door, key = module.pair(address, port, token)
         store.set_key(door, {**key, "address": address, "port": port})
     return module.lights(address, port, door, store.key(door))
 

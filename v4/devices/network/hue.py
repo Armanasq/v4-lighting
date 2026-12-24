@@ -35,7 +35,7 @@ def _about(ask):
     return number, net.text(config.get("name"), default="Hue bridge"), net.text(config.get("swversion"), 40)
 
 
-def pair(address, port, token="", tls=True):
+def pair(address, port, token=""):
     """(door, key). Works only for some seconds after the button was pressed."""
     web = net.Http(address, port, tls=True)
     try:
