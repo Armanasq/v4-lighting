@@ -96,8 +96,8 @@ def _thing(raw, room, desks):
                 fine = False
     if raw["kind"] == "desk":
         name = raw.get("desk", desks["current"])
-        known = isinstance(name, str) and name in desks["arrangements"]
-        thing["desk"], fine = name if known else desks["current"], fine and known
+        fine = fine and isinstance(name, str)
+        thing["desk"] = name if isinstance(name, str) and name in desks["arrangements"] else desks["current"]  # its own was renamed or deleted
         board = desks["arrangements"][thing["desk"]]
         thing["size"][:2] = board["width"], board["depth"]
     if raw["kind"] == "wall strip":

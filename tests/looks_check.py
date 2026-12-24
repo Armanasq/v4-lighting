@@ -38,6 +38,7 @@ hostile   numbers no float can hold, 500 lists in each other, half characters an
 grip      a drag that moves a device now this way, now that way is as large as its beginning and its end say, and an
           equal token after a new start or for something else begins a new step
 too many  the 101st region is refused in words, not dropped in silence
+moved     the arrangement that the desk in the room has can be renamed and deleted, and the room follows
 speed     loading 200 looks with 8 layers each takes under 50 ms, and one edit during a drag under 5 ms
 """
 import copy
@@ -857,6 +858,28 @@ def too_many():
     return "ok"
 
 
+def moved():
+    from v4.core import room
+    store = Store(folder("moved", {"looks.json": simple("A", desk={"current": "Old", "arrangements": {
+        "Old": {"width": 1000, "depth": 700, "devices": []}, "Two": {"width": 2000, "depth": 900, "devices": []}}})}))
+    with store.edit("Room") as data:
+        data["rooms"] = {"current": "R", "rooms": {"R": room.starter(data["desk"])}}
+
+    def board():
+        thing = store.data["rooms"]["rooms"]["R"]["things"][0]
+        return thing["desk"], thing["size"][:2]
+    assert board() == ("Old", [1000, 700])
+    with store.edit("Rename") as data:  # as the window does it
+        data["desk"]["arrangements"] = {"New" if name == "Old" else name: one for name, one in data["desk"]["arrangements"].items()}
+        data["desk"]["current"] = "New"
+    assert board() == ("New", [1000, 700]), board()
+    with store.edit("Delete") as data:
+        del data["desk"]["arrangements"]["New"]
+        data["desk"]["current"] = "Two"
+    assert board() == ("Two", [2000, 900]) and store.undo() and board() == ("New", [1000, 700]) and store.undo() and board() == ("Old", [1000, 700])
+    return "ok"
+
+
 def differences():
     """changes.py on random data, with copies as the truth."""
     rng = random.Random(7)
@@ -889,7 +912,7 @@ def differences():
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
     convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
-    disk, kept, hostile, grip, too_many, speed)}
+    disk, kept, hostile, grip, too_many, moved, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
