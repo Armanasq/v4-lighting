@@ -15,6 +15,7 @@ of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
 import itertools
 import math
 import time
+from collections import deque
 
 from . import bluetooth, net, store
 from ..base import TESTED
@@ -31,6 +32,8 @@ QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED, PIECES = 0x02, 0x50, 0x51, 0x52, 0
 SOLID, DYNAMIC, CUSTOM = 1, 3, 7   # modes
 SLOTS = 14     # pieces in its table, each of 0 to 150 chips and one color
 ASKS = 4
+FAST = 60      # frames a second that we ask for; the link decides how many of them are sent
+STAY, CLOSE = 2.5, 100.   # borders between pieces stay while the sum of squares they are off by is at most so many times the least, and this for each chip
 COLORS = "red", "green", "blue", "yellow", "cyan", "purple", "white"
 _PAIRS = [f"{a} and {b}" for i, a in enumerate(COLORS) for b in COLORS[i + 1:]]
 EFFECTS = (  # of DYNAMIC, counted from 1
@@ -103,12 +106,16 @@ def state(parts):
             "brightness": now[7], "color": list(now[9:12]), "speed": now[14], "pieces": list(table)}
 
 
-def fitted(colors, most=SLOTS):
+def fitted(colors, most=SLOTS, last=None):
     """The same colors with at most `most` runs of equal ones, near the ones that change the picture least: first the two neighbors
     join that lose least by it, again and again, then every border moves while that helps.
+    A border that moves makes a chip jump from one color to the next, however slowly the picture changes. So the borders of the
+    picture before, in the list `last`, stay while they are not much worse. The list then has the new ones.
     ponytail: not always the best of all, as that takes a search through all divisions for each frame."""
     borders = [0, *(i for i in range(1, len(colors)) if colors[i] != colors[i - 1]), len(colors)]
     if len(borders) - 1 <= most:
+        if last is not None:
+            last[:] = borders
         return list(colors)
     sums = [(0, 0, 0)]
     for r, g, b in colors:
@@ -138,6 +145,13 @@ def fitted(colors, most=SLOTS):
                 borders[i], moved = best, True
         if not moved:
             break
+    if last is not None:
+        if last and last[-1] == len(colors) and len(last) > most // 2:
+            whole = sum(v * v for color in colors for v in color)
+            new, old = (whole - sum(kept(a, b) for a, b in zip(ends, ends[1:])) for ends in (borders, last))
+            if old <= STAY * new + CLOSE * len(colors):
+                borders = list(last)
+        last[:] = borders
     return [tuple(round((y - x) / (b - a)) for x, y in zip(sums[a], sums[b])) for a, b in zip(borders, borders[1:]) for _ in range(b - a)]
 
 
@@ -164,6 +178,7 @@ class Controller:
     def __init__(self, address):
         self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC), (), 0.  # seconds the last whole answer took
         self.loose = None  # the last color or table, while it is not confirmed
+        self.turns = deque(maxlen=2)  # seconds between two turns of the link: a confirmation takes two of them, or more
 
     def send(self, command, *values, sure=True):
         """Only a color or a table may go out unconfirmed, for a quick change. The controller has one buffer: what comes right after
@@ -174,8 +189,11 @@ class Controller:
             sure = True
         if self.loose and self.loose[1] != command:
             self.link.send(self.loose)
+        start = time.monotonic()
         self.link.send(data, sure)
         self.loose = None if sure else data
+        if sure:
+            self.turns.append((time.monotonic() - start) / 2)
 
     def state(self):
         """Ask, and ask again when a part of the answer was lost: on a real one that happened to 10 of 53 answers of 15 parts."""
@@ -265,7 +283,7 @@ def near(pattern, colors, seconds):
 
 class Light(NetworkLight):
     proof = TESTED
-    rate = 40.     # colors a second at most. It took 40 without delay; the frames that come are 30
+    rate = 40.     # colors a second at most. It took 40 without delay. For pieces the link decides, see show()
     repeat = 1     # the last color comes again, confirmed
     delay = .05
     controller = played = None
@@ -282,7 +300,7 @@ class Light(NetworkLight):
         self.controller = Controller(self.entry["address"])
         before = self.controller.state()
         self.measured(self.controller.took)  # not the asking again: that would plan its colors up to 0.5 s too early
-        self.solid, self.speed, self.played = False, before["speed"], {}
+        self.solid, self.speed, self.played, self.borders = False, before["speed"], {}, []
         if before["pieces"] and not self.entry.get("pieces"):  # added before we knew that it can do this
             for entry in store.lights():
                 if entry["id"] == self.entry["id"]:
@@ -290,7 +308,7 @@ class Light(NetworkLight):
             raise OSError("starts again, region by region")
         # Each message starts anew the 2 s that a picture must stay before its memory takes it (read in the dump, and as measured with
         # colors). So while we light its pieces, one comes every second, and nothing that we show wears that memory out.
-        self.keep = 1. if self.entry.get("pieces") else None
+        self.keep, self.fps = (1., FAST) if self.entry.get("pieces") else (None, 30)
         return before
 
     def check(self):
@@ -308,8 +326,12 @@ class Light(NetworkLight):
         # is hardly seen on a screen, and was the "abrupt" that its user saw in slow changes on 24 December 2026.
         if self.keep:
             colors = list(zip(*[iter(frame)] * 3))
-            table = runs(fitted(colors, most(len(colors))))
+            table = runs(fitted(colors, most(len(colors)), self.borders))
             self.controller.send(PIECES, 1, *(v if i % 4 == 0 else LINEAR[v] for i, v in enumerate(table)), sure=not self.again and bool(self.controller.loose))
+            # Of two pictures in one turn of the link the controller only shows the second, and a light that moves leaves out a place.
+            # On 24 December 2026 the turns came each 45 ms, and each 15 ms after the laptop was told to.
+            # A tenth more than the turns: frames come 60 times a second, and one that is a little early must not wait for the next.
+            self.rate = 1.1 / max(min(self.controller.turns), .001)
         else:
             self.controller.send(COLOR, *frame.translate(LINEAR), 255, sure=not self.again)
 

@@ -90,7 +90,8 @@ class Desk(QObject):
         where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
         return {"id": e["id"], "name": self.bridge.name(e["id"]), "reported": self.bridge.reported(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
                 "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tall": e.get("tall", furniture.TALL.get(device.kind, furniture.TALL["other"])), "sized": "size" in e or "tall" in e, "tape": device.height, "onPad": on_pad, "line": line,
-                "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds), "together": device.together,
+                "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds),
+                "seen": len(device.leds) * (1 - desk.hanging(e) / e["length"]) if desk.hanging(e) else len(device.leds), "together": device.together,
                 "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
                 "says": f"{self.bridge.name(e['id'])}, {self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
                         f"{'behind' if e['y'] < 0 else 'in front'} of the middle, turned {self._plain(e['angle'], 1)} degrees" + ("" if placed else ", not placed yet") + ("" if e["on"] else ", off"),
@@ -162,6 +163,9 @@ class Desk(QObject):
                 tip["says"] = f"{self._text(tip['x'])}, {self._text(tip['y'])} {self.unit} from the middle of the desk"
         off = said["off"]
         said["trouble"] = "" if abs(off) < 1 else f"Its ends are {self._text(abs(off))} {self.unit} {'further apart' if off > 0 else 'closer together'} than the length you typed."
+        if said["hangs"]:
+            said["trouble"] = f"{self._text(said['hangs'])} {self.unit} of it hang off the desk behind its end."
+        said["short"] = off < -1  # so the rest may hang there
         said["laidText"] = f"{self._text(said['laid'])} {self.unit}"
         return said
 
@@ -516,6 +520,11 @@ class Desk(QObject):
     def freeEnd(self):
         """Its end lies where the typed length says again."""
         self._strip("End", lambda now, device, e: desk.set_end(now, device, e, None))
+
+    @Slot(bool)
+    def hang(self, on):
+        """What is longer than the way to its end hangs off the desk there; or its lights are spread over that way."""
+        self._strip("End", lambda now, device, e: e.update(hangs=True) if on else e.pop("hangs", None))
 
     @Slot()
     def takeLength(self):

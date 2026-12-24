@@ -42,7 +42,9 @@ banlanx   the SP548E code, lit by the real devices/hub.py against a pretended co
           that takes a chip each 1/30 s arrives as one chip, at least 60 of 87, never one behind the last; a rainbow arrives as 13 pieces
           of 87 chips, no color off by more than 60 of 255 as on a screen (13 even steps of 1530 / 13 are 59 at most from their middle);
           a picture that stays is sent again after 0.8 to 1.3 s, always (2 s would store it); 1000 chips fit; nothing but a table
-          follows an unconfirmed table; it shows its own table, color and mode again at the end, also after a kill
+          follows an unconfirmed table; when a confirmation takes 90 ms, as on the real link at first, so that it has 22.2 turns a second,
+          18 to 22.2 pictures a second are sent, and 45 to 60 when it takes 30 ms; a rainbow that flows through 87 chips in 11 s changes
+          no chip by more than a tenth of its light, as on a screen, from table to table, in 99 of 100 (it wants .02); it shows its own table, color and mode again at the end, also after a kill
 pixels    WLED's receiver decodes DDP, E1.31 and Art-Net of 600 LEDs (4 universes) exactly as drawn, at 35 frames/s or more and,
           as E1.31 demands, at most 44; a zigzag matrix arrives with its odd rows turned; a still picture stays; the lights
           are normal within 3 s of release(); wrong sizes, protocols and universes are refused with a text; a controller that
@@ -580,6 +582,7 @@ def in_banlanx():
     class Controller:
         """Keeps what it is told. Its answer has the layout of UniLED's decoder, in parts of 14 bytes like the real one."""
         def __init__(self):
+            self.trip = 0  # seconds until a message is confirmed
             self.lost = []  # the numbers of the parts that the next answers lose on their way
             self.slow, self.due = 0, 0.  # seconds an answer takes, and when it has arrived
             self.loose, self.mixed = False, []
@@ -609,6 +612,7 @@ def in_banlanx():
             if self.loose and command != self.loose:
                 self.mixed.append(command)  # a real one would take the first bytes of this for those of the color
             self.loose = not sure and command
+            time.sleep(self.trip if sure else 0)
             self.log.append((time.monotonic(), command, values))
             if command == 2:
                 gone = self.lost.pop(0) if self.lost else ()
@@ -817,13 +821,14 @@ def in_banlanx():
     def spread_out(table):
         return [tuple(table[i + 1:i + 4]) for i in range(0, 56, 4) for _ in range(table[i])]
 
-    def paint(picture, seconds):
-        start = time.monotonic()
+    def paint(picture, seconds, rate=30):
+        start = due = time.monotonic()
         while time.monotonic() < start + seconds:
             colors = picture(time.monotonic() - start)
             for light in lit.devices:
                 lit.draw({number: bytes(v for color in colors for v in color) if light.columns == 87 else bytes(3)}, {})
-            time.sleep(1 / 30)
+            due = max(due + 1 / rate, time.monotonic())
+            time.sleep(max(0, due - time.monotonic()))
         return tables(start)
     lights_now = wait(lambda: paint(lambda t: [dark] * 87, .1) and lit.devices and lit.devices[0].columns == 87, 10)
     check("an older entry learns that it has pieces", lights_now and store.lights()[0].get("pieces") is True and not lit.devices[0].together, [lights_now, store.lights()[0], log[-6:]])
@@ -837,11 +842,22 @@ def in_banlanx():
     import colorsys
     bow = [tuple(round(255 * v) for v in colorsys.hsv_to_rgb(n / 87, 1, 1)) for n in range(87)]
     sent = paint(lambda t: bow, 5)
-    seen = [tuple(min(range(256), key=lambda v: abs(banlanx.LINEAR[v] - c)) for c in color) for color in spread_out(sent[-1][1])]
+    screen = [min(range(256), key=lambda v: abs(banlanx.LINEAR[v] - c)) for c in range(256)]
+    seen = [tuple(screen[c] for c in color) for color in spread_out(sent[-1][1])]
     off = max(abs(a - b) for one, other in zip(bow, seen) for a, b in zip(one, other))
     check("a rainbow in 13 pieces", sum(n > 0 for n in sent[-1][1][::4]) == 14 and off <= 60, f"off by {off}")
     gaps = [b - a for (a, _), (b, _) in zip(sent[2:], sent[3:])]
     check("a picture that stays comes again before it is stored", len(gaps) >= 2 and .8 <= min(gaps) and max(gaps) <= 1.3, [round(gap, 2) for gap in gaps])
+    flow, rates = lambda t: [tuple(round(255 * v) for v in colorsys.hsv_to_rgb((n / 87 - t / 11) % 1, 1, 1)) for n in range(87)], {}
+    for device.trip in (.09, .03):
+        paint(lambda t: bow, 5)  # it stays, so every second one is confirmed, and the last two confirmations count
+        sent = paint(flow, 4, 59)[5:]
+        rates[device.trip] = (len(sent) - 1) / (sent[-1][0] - sent[0][0])
+    device.trip = 0
+    check("as many pictures as the link has turns", 18 <= rates[.09] <= 22.2 and 45 <= rates[.03] <= 60, rates)
+    shown = [[screen[v] for color in spread_out(table)[:87] for v in color] for _, table in sent]
+    jumps = sorted(max(abs(a - b) for a, b in zip(one[n:n + 3], other[n:n + 3])) / 255 for one, other in zip(shown, shown[1:]) for n in range(0, 261, 3))
+    check("a slow flow has no jumps", jumps[int(.99 * len(jumps))] <= .1, f"99 of 100 at most {jumps[int(.99 * len(jumps))]:.2f}, the largest {jumps[-1]:.2f}")
     many = [banlanx.runs(banlanx.fitted([(n * k % 256, n, 0) for k in range(size)], 13 - size // 150)) for n in (0, 77) for size in (2, 149, 150, 151, 449, 1000)]
     check("strips of up to 1000 chips fit", all(many))
     killed = dict(device.now)

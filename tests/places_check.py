@@ -17,6 +17,10 @@ its edge, 1130 + 830 + 1130 + 830 = 3920 mm. Everything within .02 mm.
   ends        the end set to 380 mm from the back left corner: 4320 mm lie between the ends, 30 less than the typed 4350, which
               stays as typed. The chips are 4320 / 87 apart, chip 86 at 4295.17 mm. Without the end it is as before. The other
               length that fits these ends, 80 mm, is taken when 100 is typed
+  hangs       below a desk of 1200 x 600, from the back left corner down and around to 40 mm from the front left one, so 3320 + 525 = 3845 mm.
+              With "hangs" the lights stay 50 mm apart: chip 0 at (-565, -240), chip 5 at (-565, 10), chip 49 at 2475 mm, which is
+              (280, -265), chip 76 at (-565, 240), and chips 77 to 86 all at the end, (-565, 260); 505 mm hang there. Without it, or
+              with a typed length that is shorter than the way, all is as it was
   swap        begins at its other end and lies where it lay: chip i is where chip 86 - i was, for one or both ends set
   point       a point beside the edge means the nearest place on it, outside and at a corner too
   free        a free strip from (0, 0) to (300, 400) is 500 mm long, off by -100 from the typed 600, and points there; with a corner
@@ -381,9 +385,29 @@ def damaged():
             assert near(chips(now, kept)[86], chips(now, entry)[86], .05), case
 
 
+def hangs():
+    now = table(1200, 600)
+    entry = laid(now, "under", ["back left", 0], clockwise=False)
+    desk.set_end(now, STRIP, entry, ["front left", 40])
+    spread, entry["hangs"] = chips(now, entry), True
+    about, at = desk.ends(now, STRIP, entry), chips(now, entry)
+    assert (about["laid"], about["hangs"], about["off"]) == (3845, 505, 0), about
+    for chip, place in ((0, (-565, -240)), (5, (-565, 10)), (49, (280, -265)), (76, (-565, 240)), *((n, (-565, 260)) for n in range(77, 87))):
+        assert near(at[chip], place), (chip, at[chip])
+    data = saved(now, entry)
+    assert desk.clean(json.loads(json.dumps(data))) == (data, [])
+    assert "hangs" not in desk.clean(saved(now, {**entry, "hangs": 1}))[0]["arrangements"]["A"]["devices"][0]
+    desk.set_length(now, STRIP, entry, 3800)
+    about = desk.ends(now, STRIP, entry)
+    assert (about["hangs"], about["off"]) == (0, 45), about
+    desk.set_length(now, STRIP, entry, 4350)
+    del entry["hangs"]
+    assert chips(now, entry) == spread and near(spread[0], (-565, -265 + 3845 / 87 / 2))
+
+
 if __name__ == "__main__":
     bad = 0
-    for part in (clockwise, around, below, walls, ends, swap, point, free, resize, order, old, exact, scattered, refused, damaged):
+    for part in (clockwise, around, below, walls, ends, swap, point, free, resize, order, old, exact, scattered, refused, damaged, hangs):
         try:
             part()
             print(f"PASS  {part.__name__}")
