@@ -229,10 +229,12 @@ def declared(usage, **more):
 @functools.lru_cache(maxsize=None)
 def _driver_path(name):
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
-    source = (PACKAGE / f"native/{name}.c").read_bytes()
-    shared = b"".join((PACKAGE / "native" / file).read_bytes() for file in ("qmk.h", "hid_light.h")
-                      if f'"{file}"'.encode() in source or b'"qmk.h"' in source and file == "hid_light.h")
-    digest = hashlib.sha256(source + shared).hexdigest()[:12]
+    files, source = [f"{name}.c"], b""
+    for file in files:  # which grows: a header can have headers of its own
+        text = (PACKAGE / "native" / file).read_bytes()
+        source += text
+        files += [more for more in re.findall(r'^#include "([\w.]+)"', text.decode(), re.M) if more not in files]
+    digest = hashlib.sha256(source).hexdigest()[:12]
     return cache / f"{name}-{platform.machine()}-{digest}.so"
 
 
