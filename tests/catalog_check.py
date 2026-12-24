@@ -25,6 +25,7 @@ Pass criteria, written before the first run:
             products of one number, each is found by its own facts, and none if both fit
  itself     a keyboard that no list has, with Vial's mark in its serial text and QMK's usage: our driver "vialrgb", and the serial text is nowhere.
             Not without the mark, not with the mark but another usage, and not if that interface has keys. A wrong "match" in a family is found
+            Without the mark Keychron's own driver for their number, and VIA's for any other
  report     has the id and the descriptors, no serial number
  drivers    products/makers has exactly the devices that backends/razer.py, steelseries.py and msi_mouse.py take and those of the drivers on hid_light.h, and setup-root.sh
             allows no other
@@ -177,6 +178,8 @@ with tempfile.TemporaryDirectory() as folder:
     ways = [{device.id: (device.name, device.way, device.family) for device in found} for found in (marked, plain)]
     check("itself: known by its mark and its usage", ways[0]["feed:0001"] == ("Board", catalog.OWN_DRIVER, "vialrgb") and ways[0]["feed:0002"][2] == ways[0]["feed:0003"][2] == ""
           and "vialrgb" not in [family for *_, family in ways[1].values()], ways)
+    check("itself: the family that asks for more comes first", (more := {device.id: device.family for device in computer(Path(folder) / "makers", [("3434:0001", "K", {1: RAW}), *boards], serial="")})
+          == {"3434:0001": "keychron", "feed:0001": "via", "feed:0002": "", "feed:0003": ""}, more)
     check("itself: the serial text is nowhere", "PRIVATE1" not in repr(marked) and "f64c2b3c" not in repr(marked), marked)
     said = computer(Path(folder) / "report", [("fff0:0001", "Lamp", {0: MOUSE, 1: LAMPS}, "0102")], ask=lambda: catalog.report("fff0:0001"))
     check("report", LAMPS.hex() in said and '"0102"' in said and '"fff0:0001"' in said and "PRIVATE1" not in said, said)

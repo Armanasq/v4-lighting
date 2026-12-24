@@ -41,10 +41,11 @@ FILES = {  # in QMK_SRC: (where it is from, start of its SHA-256)
     "keychron/keychron_rgb.c": (KEYCHRON + "keyboards/keychron/common/rgb/keychron_rgb.c", "f3d747d0ddd62f0e"),
     "keychron/keychron_rgb_type.h": (KEYCHRON + "keyboards/keychron/common/rgb/keychron_rgb_type.h", "62c887df5d0e9a2f"),
     "keychron/via.c": (KEYCHRON + "quantum/via.c", "760c38b8368f8341"), "keychron/via.h": (KEYCHRON + "quantum/via.h", "282af86241830291"),
+    "qmk/via.c": (QMK + "quantum/via.c", "002f68bbe024ca3b"), "qmk/via.h": (QMK + "quantum/via.h", "fdf2231eb0ba8699"),
 }
 DRIVERS = {
     "vialrgb": ("vial", "-DVIAL", 104, 26, 5), "keychron": ("keychron", "-DKEYCHRON", 87, 26, 8),
-    "keychron, per-key colors before": ("keychron", "-DKEYCHRON -DSHOWN=23", 87, 26, 8),
+    "keychron, per-key colors before": ("keychron", "-DKEYCHRON -DSHOWN=23", 87, 26, 8), "via": ("qmk", "-DVIA_ONLY", 1, 0, 5),
 }  # its folder, how qmk_firmware.c is built, lights, keys, how far a channel may be off
 SOURCES = Path(os.environ["QMK_SRC"]) if os.environ.get("QMK_SRC") else None
 results = []

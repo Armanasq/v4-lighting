@@ -17,6 +17,8 @@ two can disagree. Pass criteria, written before the first run:
  gone       unplugged after each of the first reports: an error within a second, and no crash. A silent device: an error
             within 2 seconds
  app        through the hub: nothing is sent before the user asked for a product that nobody tried; then the colors arrive
+ kept       (only if the product list says that a change may be stored, "keeps") the same frame is never sent again, also not after a second, and through
+            the app a color that goes on changing is not sent at all
  places     (only if the family tells PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
 """
 import importlib.util
@@ -131,6 +133,9 @@ def inside(family, folder):
     begin = time.monotonic()
     errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
     check("still", not any(errors) and not sent(entry) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
+    if families()[family]["keeps"]:
+        time.sleep(1.1)
+        check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
     for i in range(8):
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
@@ -170,7 +175,7 @@ def through_app(family, folder):
     from v4.core.layout import USAGES
     from v4.devices import hub
     from v4.devices.backends import hid
-    from v4.devices.products import products
+    from v4.devices.products import families, products
     f = told(family)
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family), {"proof": "written"})  # or it recognizes its devices by itself
@@ -187,6 +192,13 @@ def through_app(family, folder):
     lights = h.devices
     rgb = colors(f.LIGHTS)
     places = lights and next(iter(h.workers.values())).light.places
+    if lights and families()[family]["keeps"]:
+        hid.STILL, _ = 2, sent(entry)
+        for i in range(12):
+            h.draw({lights[0].id: bytes([20 * i]) * (lights[0].rows * lights[0].columns * 3)})
+            time.sleep(.05)
+        check("kept, in the app", not (moving := sent(entry)), f"{len(moving)} reports while the color changes")
+        hid.STILL = .1
     if lights:
         frame = bytearray(lights[0].rows * lights[0].columns * 3)
         for i, place in enumerate(places or range(0, len(rgb), 3)):
