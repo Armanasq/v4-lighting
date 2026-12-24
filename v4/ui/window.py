@@ -43,7 +43,7 @@ class App:
         self.root = root
         self.scale = root.winfo_fpixels("1i") / 96
         self.data, problems = settings.load()
-        self.live = ipc.Live()
+        self.live, self.presses, self.touched = ipc.Live(), ipc.Presses(), None
         self.page = self.shown = None
         self.pending = None
         self.swatch_page = {}
@@ -188,8 +188,11 @@ class App:
         self.title.pack(side="left")
         self.status = self.label(head, "", 10, MUTED, True)
         self.status.pack(side="right")
-        self.about = self.label(main, "", 10, MUTED)
-        self.about.pack(anchor="w", pady=(px(2), px(12)))
+        under = self.under = tk.Frame(main, bg=BG)
+        under.pack(fill="x", pady=(px(2), px(12)))
+        self.about = self.label(under, "", 10, MUTED)
+        self.about.pack(side="left")
+        self.build_brightness(under)
         self.build_banner(main)
         self.build_preview(main)
         self.body = tk.Frame(main, bg=BG, width=px(900), height=px(448))
@@ -198,6 +201,31 @@ class App:
         self.body.columnconfigure((0, 1), weight=1, uniform="half")
         self.saved = self.label(main, "", 9, MUTED)
         self.saved.pack(anchor="w", pady=(px(10), 0))
+
+    def build_brightness(self, parent):
+        """Next to the live picture on every page, because its effect is judged by looking."""
+        def change(value):
+            self.set(self.data["app"], "brightness", int(float(value)))
+            self.percent.config(text=f"{int(float(value))}%")
+
+        def step(amount):
+            self.brightness.set(self.brightness.get() + amount)
+            change(self.brightness.get())
+        self.percent = self.label(parent, "", 10, ACCENT, True, width=5)
+        self.percent.config(anchor="e")
+        self.percent.pack(side="right")
+        self.brightness = tk.Scale(parent, from_=0, to=100, showvalue=False, orient="horizontal", command=change,
+                                   length=self.px(220), bg=ACCENT, troughcolor=RAISED, activebackground=TEXT,
+                                   sliderrelief="flat", relief="flat", sliderlength=self.px(18), width=self.px(16), bd=0,
+                                   highlightthickness=self.px(1), highlightbackground=BG, highlightcolor=TEXT)
+        self.brightness.pack(side="right", padx=self.px(8))
+        self.label(parent, "Brightness", 10).pack(side="right")
+        for widget in (self.brightness, self.percent):
+            widget.bind("<Button-4>", lambda _: step(5))
+            widget.bind("<Button-5>", lambda _: step(-5))
+            widget.bind("<MouseWheel>", lambda event: step(5 if event.delta > 0 else -5))
+        self.root.bind("<Control-Up>", lambda _: step(10))
+        self.root.bind("<Control-Down>", lambda _: step(-10))
 
     def build_banner(self, parent):
         """Shown only while something is missing that the app can install itself."""
@@ -217,7 +245,7 @@ class App:
         action, explanation = setup.JOBS[job]
         self.fix_text.config(text=f"{status}. {explanation}", fg=TEXT)
         self.fix_button.config(text=action, state="normal")
-        self.banner.pack(after=self.about, fill="x", pady=(0, self.px(12)))
+        self.banner.pack(after=self.under, fill="x", pady=(0, self.px(12)))
 
     def start_fix(self):
         """Run setup beside the window, so it keeps painting while the password dialog is open."""
@@ -260,7 +288,9 @@ class App:
                                           width=self.px(2), tags=tag)
             self.legends[place] = view.create_text(self.px(px + (width * unit - 4) / 2), self.px(py + (unit - 4) / 2),
                                                    text=text, fill=MUTED, font=(FONT, 7), tags=tag)
-            view.tag_bind(tag, "<Button-1>", lambda _, p=place: self.follow(p))
+        view.bind("<Button-1>", self.touch)
+        view.bind("<B1-Motion>", self.touch)
+        view.bind("<ButtonRelease-1>", lambda _: setattr(self, "touched", None))
 
     # Pages
 
@@ -290,6 +320,8 @@ class App:
             "devices": ("Devices", "Keyboards, mice and light controllers connected to this computer."),
             "off": ("Lights released", "Synapse, OpenRazer or the keyboard itself is in control. Pick a style to take over."),
         }.get(page) or settings.STYLES[page][1:]
+        self.brightness.set(self.data["app"]["brightness"])
+        self.percent.config(text=f"{self.data['app']['brightness']}%")
         self.title.config(text=name)
         self.about.config(text=about)
         if page == "settings":
@@ -460,12 +492,7 @@ class App:
     def settings_page(self):
         app = self.data["app"]
         card = self.card("Lights", span=2)
-
-        def brightness(position):
-            self.set(app, "brightness", round(position / 100))
-            return f"{app['brightness']}%"
-        self.slider(card, "Brightness", app["brightness"] * 100, brightness, top=0)
-        self.label(card, "Turn off when the computer is idle", 10, MUTED).pack(anchor="w", pady=(self.px(12), self.px(6)))
+        self.label(card, "Turn off when the computer is idle", 10, MUTED).pack(anchor="w", pady=(0, self.px(6)))
         self.choices(card, [(0, "Never"), (5, "5 min"), (15, "15 min"), (30, "30 min"), (60, "1 hour")],
                      app["idle_minutes"], lambda v: self.change(app, idle_minutes=v))
         card = self.card("This computer", span=2, row=1)
@@ -518,6 +545,24 @@ class App:
 
     # Live preview
 
+    def touch(self, event):
+        """A click on a key, or dragging across keys, presses them for the lights. Nothing is typed anywhere."""
+        hit = {tag for item in self.preview.find_overlapping(event.x, event.y, event.x, event.y)
+               for tag in self.preview.gettags(item)}
+        place = next((place for place in self.keys if "key%d_%d" % place in hit), None)
+        if place == self.touched:
+            return
+        self.touched = place
+        if place is None:
+            return
+        self.presses.send(place)
+        self.follow(place)
+        if self.page in settings.STYLES and self.page != "drop" and not self.followed:
+            color = self.painted.get(place)
+            self.note(f"{self.preview.itemcget(self.legends[place], 'text') or 'Space'}: "
+                      f"{'no light' if color is None else '#%06X' % color}. "
+                      "This style does not react to keys. Water Drop does.")
+
     def follow(self, place):
         if self.page == "aurora" and self.data["aurora"]["pad"]["mode"] == "key" and place[1] < 22:
             self.set(self.data["aurora"]["pad"], "key", list(place))
@@ -527,7 +572,7 @@ class App:
         pad = self.data["aurora"]["pad"]
         active = self.page == "aurora" and pad["mode"] == "key"
         self.followed = tuple(pad["key"]) if active else None
-        self.preview.config(cursor="hand2" if active else "")
+        self.preview.config(cursor="hand2" if active or self.page == "drop" else "")
         self.painted.clear()
 
     def paint(self, place, value):
