@@ -27,6 +27,10 @@ waves     (the button beside "This profile does not answer clicks")
   own       with both devices on a profile of their own: afterwards a profile that shows does answer, and the button is gone
 lamps     (two devices with the same name, as two lamps of one kind have)
   same      in the list of lights for a bulb in the room each has an entry of its own, and choosing the second gives the second
+typed     (a value is typed, and then the mouse clicks elsewhere without Return)
+  profile   a new name for the profile, then a click on another one: the first has the new name, the second keeps its own
+  number    a place for the keyboard, then a click on the mousepad in the picture: the keyboard is there, the mousepad stays
+  unit      150 cm as the width of the desk, then a click on "mm": 1500 mm
 """
 import faulthandler
 import json
@@ -40,7 +44,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -262,6 +266,31 @@ def lamps():
         room.setLight(name)
         chosen.append((next(t.get("device") for t in next(iter(saved()["rooms"]["rooms"].values()))["things"] if t["kind"] == "bulb"), room.property("one")["device"]))
     check("same", len(set(options)) == 3 and [id for id, _ in chosen] == [d.id for d in room.devices] and [name for _, name in chosen] == options[1:], f"{options}: {chosen}")
+    w.quiet()
+
+
+def typed():
+    w, _ = start()
+    w.click("All profiles, and ready-made ones", seconds=.8)
+    begin(w, "Name of the profile", "Mine")
+    w.click("Ember", seconds=.5)
+    w.click("Favorite")  # takes the keyboard from the field
+    names = [look["name"] for look in saved()["looks"]]
+    check("profile", {"Mine", "Ember"} <= set(names) and "Ice Blue" not in names, f"{names}, {w.bridge.message!r}")
+    w.click("Desk", seconds=.8)
+    w.click("In the list: BlackWidow V4")
+    begin(w, "To the right in cm", "5")
+    r = w.rect("Goliathus Extended Chroma")
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(r.right() - 20, r.center().y()))
+    w.spin(.4)
+    places = {e["id"]: e["x"] for e in saved()["desk"]["arrangements"]["My desk"]["devices"]}
+    check("number", part(w, "K").property("ids") == [PAD] and places == {KEYBOARD: 50}, f"chosen {part(w, 'K').property('ids')}, saved places {places}")
+    w.key("Escape")
+    begin(w, "Width of the desk in cm", "150")
+    w.click("mm")
+    w.click("Snap")
+    wide = saved()["desk"]["arrangements"]["My desk"]["width"]
+    check("unit", wide == 1500, f"{wide} mm, {w.bridge.message!r}")
     w.quiet()
 
 
