@@ -173,10 +173,10 @@ class Link:
             self.close()
             raise
 
-    def send(self, data):
-        """Returns when the device has confirmed it."""
+    def send(self, data, sure=True):
+        """Returns when the device has confirmed it. Not `sure`: when it is on its way, for data that is replaced soon anyway."""
         _call(self.characteristic, CHARACTERISTIC, "WriteValue",
-              f"([{', '.join(f'byte {b}' for b in data)}], {{'type': <'request'>}})", timeout=3)
+              f"([{', '.join(f'byte {b}' for b in data)}], {{'type': <'{'request' if sure else 'command'}'>}})", timeout=3)
 
     def receive(self, timeout):
         """The next notification, or None if none came in time. Raises OSError when the connection has ended."""

@@ -576,6 +576,7 @@ def in_banlanx():
         def __init__(self):
             self.lost = []  # the numbers of the parts that the next answers lose on their way
             self.slow, self.due = 0, 0.  # seconds an answer takes, and when it has arrived
+            self.loose, self.mixed = False, []
             self.now, self.log, self.there, self.answers = dict(channel=0, power=1, mode=1, effect=1, level=200, color=(9, 8, 7), speed=4), [], True, []
 
         def __call__(self, address, characteristic):
@@ -593,10 +594,13 @@ def in_banlanx():
             pieces = [data[i:i + 14] for i in range(0, len(data), 14)]
             return [bytes((0x53, 2, 0, len(pieces), i, len(piece))) + piece for i, piece in enumerate(pieces)]
 
-        def send(self, data):
+        def send(self, data, sure=True):
             if not self.there:
                 raise OSError("Bluetooth: connection ended")
             command, values = data[1], tuple(data[6:])
+            if self.loose and command != 0x52:
+                self.mixed.append(command)  # a real one would take the first bytes of this for those of the color
+            self.loose = not sure
             self.log.append((time.monotonic(), command, values))
             if command == 2:
                 gone = self.lost.pop(0) if self.lost else ()
@@ -671,11 +675,12 @@ def in_banlanx():
     wait(lambda: lit.devices, 3)
     before = dict(device.now)
     sent = draw(lambda t: (int(50 * t), 0, 200), 4)
-    check("at most two colors per second", 6 <= len(sent) <= 8, f"{len(sent)} of 120 in 4 s")
+    steps = [max(abs(a - b) for a, b in zip(*pair)) for pair in zip(sent, sent[1:])]
+    check("a slow change has no step that can be seen", len(sent) >= 60 and max(steps) <= 6, f"{len(sent)} of 120 in 4 s, steps up to {max(steps)} of 255")
     sent = draw(lambda t: (0, 100, 0), 2)
-    check("an unchanged color is sent once", sent == [(0, 100, 0)], sent)
+    check("an unchanged color is sent twice, the second time confirmed", sent == [(0, 100, 0)] * 2 and not device.loose, sent)
     draw(lambda t: (3, 3, 3), 1)
-    check("black is black", draw(lambda t: (0, 0, 0), 1) == [(0, 0, 0)])
+    check("black is black", draw(lambda t: (0, 0, 0), 1) == [(0, 0, 0)] * 2)
     device.there = False
     draw(lambda t: (0, 0, 90), 1)
     told = lit.lights()[number]["state"]
@@ -700,13 +705,13 @@ def in_banlanx():
     start = time.monotonic()
     draw(lambda t: (int(80 * t), 0, 0), 3, *rainbow)
     got = messages(start)
-    check("a rainbow wave becomes its own flow", got[-4:] == [(0x50, 1), (0x53, 3, 1), (0x54, 10), (0x51, 0, 255)] and len(got) <= 6
+    check("a rainbow wave becomes its own flow", got[-4:] == [(0x50, 1), (0x53, 3, 1), (0x54, 10), (0x51, 0, 255)] and {m[0] for m in got[:-4]} <= {0x52}
           and lit.lights()[number]["effect"] == "Rainbow flow", got)
     start = time.monotonic()
     draw(lambda t: (9, 9, 9), 2.5, *rainbow, lambda t: max(.5, 1 - t / 2))
     check("a moved brightness is sent when it rests", messages(start) == [(0x51, 0, 128)], messages(start))
     dark = draw(lambda t: (0, 0, 0), 1, None)
-    check("it goes dark with all lights", dark == [(0, 0, 0)] and device.now["mode"] == 1 and lit.lights()[number]["effect"] == "", dark)
+    check("it goes dark with all lights", dark == [(0, 0, 0)] * 2 and device.now["mode"] == 1 and lit.lights()[number]["effect"] == "", dark)
     draw(lambda t: (9, 9, 9), 1.5, *rainbow)
     again = device.now["mode"]
     draw(lambda t: (0, 66, 0), 1, "steps", rainbow[1])
@@ -733,6 +738,7 @@ def in_banlanx():
     wait(lambda: draw(lambda t: (0, 0, 90), .1) and False or lit.lights().get(number, {}).get("state") == "Lit", 8)
     manage.play(number, 9, speed=7)
     until(3)
+    check("nothing but a color ever follows an unconfirmed color", not device.mixed, device.mixed)
     check("the address stays private", address not in published and "aabbcc123456" not in published.lower())
     lit.close()
     check("it shows its own color again", device.now == before, device.now)
@@ -756,11 +762,11 @@ def in_banlanx():
         device.now.update(mode=3, effect=5, color=(9, 8, 7))
         before, kept, plain, began, gone = dict(device.now), [(9, 8, 7)], device.send, time.monotonic(), []
 
-        def send(data):
+        def send(data, sure=True):
             if data[1] == 0x52 and not gone and len(device.colors(began)) == 1 + cut:
                 device.there = False
                 gone.append(time.monotonic())
-            plain(data)
+            plain(data, sure)
             if data[1] == 0x52 and (way == "EACH" or way == "STEADY" and tuple(data[6:9]) == (0, 255, 0)):  # the others never stay
                 kept.append(tuple(data[6:9]))
         device.send = send
