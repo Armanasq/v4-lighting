@@ -11,12 +11,14 @@ v4/
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
-    backends/        USB lights and other programs: one module per family
+    backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
+                     HID LampArray standard. openrgb.py: other brands, through OpenRGB
     network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process
   ui/                window.py: the frame of the window. widgets.py: its building blocks. preview.py, theme.py
     pages/           one module per page
-  system/            installing what is missing, menu entry, shortcuts, login startup, the app in front
+  system/            installing what is missing, menu entry, shortcuts, login startup, the app in front.
+                     openrgb.py: finds, gets, starts and stops OpenRGB
   native/            C: device drivers and the rendering engine
   assets/
 tests/
@@ -25,6 +27,8 @@ tests/
   outputs_check.py   the hub and its backends against simulated devices and servers
   structure_check.py the rules below
   steelseries_check.py  the laptop keyboard, against a simulated one
+  lamparray_check.py LampArray, against Microsoft's own example of such a device
+  openrgb_check.py   getting, starting and stopping the real OpenRGB, where it can't reach any device
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
   hardware/          checks on the real devices, run by hand
@@ -50,10 +54,19 @@ says what each device shows. `core/store.py` keeps `looks.json` and the undo his
 `profiles.json`, once, and leaves that file alone. The window and the service still use `core/settings.py` and
 `profiles.json`; both change over together with the new window.
 
+## How sure a light is
+
+Every `Light` says how it was proven, and `Hub.lights()` passes it on as `proof`, for the window to show: on a real
+device, with another project's own program, or only written from its standard. A simulated device that was written here
+proves nothing but consistency, so it counts as the last. In the same way `map` says who gave the places of the LEDs.
+
 ## Safety of devices
 
 1. No firmware commands and no writes to a device's permanent memory.
 2. A driver sends only reports on its allow-list, which checks every byte. The list comes from a published source
    that is named in the code.
 3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
-4. Serial numbers and network keys are private. They are never logged, exported or put in `profiles.json`.
+4. OpenRGB is not ours and keeps none of these rules, so it is off until the user switches it on and has read `RISK`. The
+   server that the app starts listens on this computer only, has the devices that the app drives itself switched off,
+   and can't open the memory bus (`native/no_smbus.c`) unless the user allows that too.
+5. Serial numbers and network keys are private. They are never logged, exported or put in `profiles.json`.

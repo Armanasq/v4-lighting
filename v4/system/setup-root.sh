@@ -16,6 +16,8 @@ export PATH DEBIAN_FRONTEND NEEDRESTART_MODE ZYPP_LOCK_TIMEOUT LC_ALL
 unset LANGUAGE
 umask 022
 RULES=/etc/udev/rules.d/70-v4-lighting.rules
+OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
+OPENRGB_DEVICES=$(dirname "$0")/openrgb-devices.txt
 # The one list of what may be opened: vendor, product, interface, name in the app. setup.py reads it too.
 # Only interfaces that carry lighting and nothing else. The others report keys and movement and stay closed.
 LIGHTS='
@@ -85,6 +87,7 @@ check() {
     for job; do
         case $job in
             access|remove-access) ;;
+            openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
             compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
         esac
@@ -93,7 +96,7 @@ check() {
     if [ -e /etc/NIXOS ]; then
         fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:+the equivalent of these Debian packages: }${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
     fi
-    case " $* " in *" access "*)
+    case " $* " in *" access "*|*" openrgb-access "*)
         command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
     esac
     [ -n "$names" ] || return 0
@@ -144,6 +147,33 @@ $(lamp_rule)
 LABEL="v4_end"
 RULES
     mv -f "$RULES.new" "$RULES"
+    reload_rules installed
+}
+
+# The devices that OpenRGB lights. Its own rules open all of a device, also what is typed on it, and the memory bus. These
+# open only interfaces with nothing about keys (usage page 7), keyboards or mice (usages 1:6 and 1:2) in their description.
+# Page 1 in its long form (060100) is odd enough to stay closed too.
+openrgb_rule() {
+    cat <<'RULE'
+ENV{V4_OPENRGB}=="1", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *0507*|*060700*|*05010906*|*05010902*|*060100*) exit 1;; ?*) exit 0;; esac; exit 1'", TAG+="uaccess"
+RULE
+}
+
+allow_openrgb_access() {
+    mkdir -p "${OPENRGB_RULES%/*}"
+    trap 'rm -f "$OPENRGB_RULES.new"' EXIT
+    # Only lines of hexadecimal numbers get into the rule, whatever is in the file.
+    models=$(grep -E '^[0-9a-f]{4}( [0-9a-f]{4})+$' "$OPENRGB_DEVICES" | while read -r vendor products; do
+        echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$(echo "$products" | tr ' ' '|')\", ENV{V4_OPENRGB}=\"1\""
+    done)
+    cat > "$OPENRGB_RULES.new" <<RULES
+# Installed by V4 Lighting for OpenRGB. Remove it with: v4lighting.py --uninstall
+SUBSYSTEM!="hidraw", GOTO="v4_openrgb_end"
+$models
+$(openrgb_rule)
+LABEL="v4_openrgb_end"
+RULES
+    mv -f "$OPENRGB_RULES.new" "$OPENRGB_RULES"
     reload_rules installed
 }
 
@@ -206,7 +236,8 @@ main() {
     for job; do
         case $job in
             access) allow_access ;;
-            remove-access) rm -f "$RULES"; reload_rules removed ;;
+            openrgb-access) allow_openrgb_access ;;
+            remove-access) rm -f "$RULES" "$OPENRGB_RULES"; reload_rules removed ;;
             qt)
                 [ "$manager" != apt-get ] || apt_refresh  # only a fresh list says whether it has PySide6
                 names=$(echo $(packages qt)); install $names ;;
