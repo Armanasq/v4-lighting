@@ -8,7 +8,11 @@ Over and over, always a single region that moves on by one region a step:
 and then for 10 s the first ten regions red and the last ten blue. The question for each color: does it leave out regions?
 
     python3 tests/hardware/strip_steps.py soft [minutes]
-A soft dot that fades from region to region, green at 10 regions a second (0.5 m/s) and blue at 20, one picture for each turn of the
+    python3 tests/hardware/strip_steps.py one [minutes]
+The smallest unit that the controller can light, alone and white in the middle of the strip for 20 s; then for 12 s the first unit blue,
+the last one green and any unit after it red. "told": the controller itself tells the same table. How long the unit is, only its user sees.
+
+A soft dot (soft) that fades from region to region, green at 10 regions a second (0.5 m/s) and blue at 20, one picture for each turn of the
 link. The rhythm of the link is measured anew before each round, so the same dot shows what a faster link changes.
 
 Measured first, without any change of the light, criteria written before the first run:
@@ -24,9 +28,23 @@ from v4.devices.network import banlanx, store  # noqa: E402
 from v4.devices.network.banlanx import BRIGHTNESS, CUSTOM, MODE, PIECES, POWER, QUERY, SPEED, runs  # noqa: E402
 
 
+def smallest(count):
+    """Two pictures: a single unit in the middle, white, all others dark; and the first unit blue, the last that we count on green,
+    whatever comes after it red. Red anywhere means that the strip has more units than we think, so each is shorter."""
+    return table(count, {count // 2: (255, 255, 255)}), table(count + 140, {0: (0, 0, 255), count - 1: (0, 255, 0), **{n: (255, 0, 0) for n in range(count, count + 140)}})
+
+
 def soft(count, at, color):
     """A dot of light in the middle of region `at`, which may lie between two. The strip gives light in proportion to the numbers."""
     return table(count, {n: tuple(round(v * max(0., 1 - abs(n - at) / 1.5)) for v in color) for n in range(count) if abs(n - at) < 1.5})
+
+
+def hold(strip, picture, seconds):
+    """Sent again each second, before the controller's memory would store it."""
+    for _ in range(round(seconds)):
+        strip.send(PIECES, 1, *picture)
+        time.sleep(.9)
+    return strip.state()["pieces"] == picture
 
 
 def grid(times):
@@ -47,12 +65,21 @@ def table(count, colors):  # {region from 0: color}
     return runs([colors.get(n, (0, 0, 0)) for n in range(count)])
 
 
-def main(minutes, smooth=False):
+def main(minutes, smooth=False, one=False):
     entry = next(e for e in store.lights() if e["family"] == "banlanx")
     count = round(entry["length"] / entry["spacing"])
     strip = banlanx.Controller(entry["address"])
     before = strip.state()
     try:
+        end, smooth = time.monotonic() + 60 * minutes, smooth and not one
+        while one and time.monotonic() < end:
+            strip.send(POWER, 1)
+            strip.send(BRIGHTNESS, 0, 255)
+            for name, picture, seconds in zip(("one unit", "both ends"), smallest(count), (20, 12)):
+                print("PASS" if hold(strip, picture, seconds) else "FAIL", " told  ", name, flush=True)
+        if one:
+            return
+
         def turns(number=60):
             times = []
             for _ in range(number):
@@ -132,5 +159,5 @@ def main(minutes, smooth=False):
 
 
 if __name__ == "__main__":
-    words = [word for word in sys.argv[1:] if word != "soft"]
-    main(float(words[0]) if words else 5, "soft" in sys.argv)
+    words = [word for word in sys.argv[1:] if word not in ("soft", "one")]
+    main(float(words[0]) if words else 5, "soft" in sys.argv, "one" in sys.argv)
