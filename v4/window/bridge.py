@@ -416,17 +416,23 @@ class Bridge(QObject):
     @Slot(str, str)
     def setMode(self, id, mode):
         """flow, mirror or own. The first time on its own, a device gets a copy of the profile it shows."""
-        name = self.devices[id].name
-        shown = self._shown()[id][0]
+        self.change_modes([id], mode)
+        self._settle()
+
+    def change_modes(self, ids, mode):
+        shown, names = self._shown(), {id: self.devices[id].name for id in ids}
 
         def change(data):
-            entry = {**looks.SHOWN, **data["devices"].get(id, {})}
-            if mode == "own" and not looks.find(data, entry["look"]):
-                copied = looks.duplicate(data, (shown or looks.find(data, data["showing"]["look"]))["name"])
-                entry["look"] = looks.rename(data, copied, looks.free_name([l["name"] for l in data["looks"]], name))
-            looks.set_device(data, id, mode=mode, look=entry["look"])
-        self._edit({"flow": f"{name} with the desk", "mirror": f"{name} mirrors the keyboard", "own": f"{name} on its own"}[mode], change)
-        self._settle()
+            for id, name in names.items():
+                entry = {**looks.SHOWN, **data["devices"].get(id, {})}
+                if mode == "own" and not looks.find(data, entry["look"]):
+                    copied = looks.duplicate(data, (shown[id][0] or looks.find(data, data["showing"]["look"]))["name"])
+                    entry["look"] = looks.rename(data, copied, looks.free_name([l["name"] for l in data["looks"]], name))
+                looks.set_device(data, id, mode=mode, look=entry["look"])
+        self._edit(self.together(ids) + {"flow": " with the desk", "mirror": " mirroring the keyboard", "own": " on its own"}[mode], change)
+
+    def together(self, ids):
+        return self.devices[ids[0]].name if len(ids) == 1 else f"{len(ids)} devices"
 
     @Slot(str)
     def open(self, id):
@@ -540,14 +546,18 @@ class Bridge(QObject):
     def press(self, number, x, y):
         """A click on a device presses it for the lights. Nothing is typed anywhere. x and y: mm on the device."""
         device = self.devices[self.device]
-        place = (device.leds[number].row, device.leds[number].column) if number >= 0 else None
-        if keycaps.ours(device) and self.device == self._main() and place in KEY_AT:
-            self.presses.send(place)
-            return
         spot = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True).get(self.device)
-        if spot:
+        if not self.press_key(device, number) and spot:
             point = scene.Device("", "", "", device.width, device.height, 1, 1, (scene.Led(0, 0, ((x, y),)),))
             self.presses.send(scene.on_desk(point, spot[1])[0][1][0], on_desk=True)
+
+    def press_key(self, device, number):
+        """Press the key with this light, if the service knows it as a key. Returns whether it does."""
+        place = (device.leds[number].row, device.leds[number].column) if number >= 0 else None
+        known = keycaps.ours(device) and device.id == self._main() and place in KEY_AT
+        if known:
+            self.presses.send(place)
+        return known
 
     # Effects
 
@@ -607,14 +617,17 @@ class Bridge(QObject):
                 layer.update(when="typing", blend="add")
             elif role == "idle":
                 layer.update(when="idle", after=300)
-            # Base layers stay below those for typing, and both below those for idle times.
-            order = {"base": 0, "type": 1, "idle": 2}
-            above = [i for i, l in enumerate(stack["layers"]) if order[self._role(l)] > order[role]]
-            number.append(looks.add_layer(stack, layer, above[0] if above else None))
+            number.append(self.put_layer(stack, layer, role))
         where = self._where(device, self.selected)
         if self._edit(f"{'One color' if still else pattern.label} on {where if where != 'Its light' else device.name}", change):
             self.layer = number[0]
             self.changed.emit()
+
+    def put_layer(self, look, layer, role):
+        """Base layers stay below those for typing, and both below those for idle times. Returns the new layer's id."""
+        order = {"base": 0, "type": 1, "idle": 2}
+        above = [i for i, l in enumerate(look["layers"]) if order[self._role(l)] > order[role]]
+        return looks.add_layer(look, layer, above[0] if above else None)
 
     @staticmethod
     def _role(layer):

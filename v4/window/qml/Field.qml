@@ -1,0 +1,31 @@
+import QtQuick
+import QtQuick.Controls.Basic as C
+// A number to type. Up and down change it by one, with Shift by ten.
+Item {
+    id: root
+    property string label
+    property string value
+    property string unit
+    property string say: label
+    property real labelWidth: 96
+    signal entered(string text)
+    height: 34
+    Txt { width: root.labelWidth; height: parent.height; text: root.label; size: 14; color: T.muted }
+    C.TextField {
+        id: box
+        x: root.label ? root.labelWidth : 0; width: parent.width - x; height: parent.height
+        text: root.value; font.family: family; font.pixelSize: 15; font.weight: Font.Medium; color: T.text; selectByMouse: true
+        rightPadding: tail.implicitWidth + 14; leftPadding: 10
+        Accessible.name: root.say + (root.unit ? " in " + (root.unit === "°" ? "degrees" : root.unit) : "")
+        background: Rectangle { radius: 8; color: T.well; border.width: box.activeFocus ? 2 : 1; border.color: box.activeFocus ? T.lamp : T.line }
+        function done() { if (text !== root.value) root.entered(text); text = Qt.binding(() => root.value) }
+        function step(by) { const n = parseFloat(text.replace(",", ".")); if (!isNaN(n)) { root.entered("" + Math.round((n + by) * 100) / 100); text = Qt.binding(() => root.value) } }
+        onActiveFocusChanged: if (activeFocus) selectAll(); else done()
+        onAccepted: { done(); selectAll() }
+        Keys.onPressed: e => {
+            if (e.key === Qt.Key_Escape && text !== root.value) { text = Qt.binding(() => root.value); e.accepted = true }
+            else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { step((e.key === Qt.Key_Up ? 1 : -1) * (e.modifiers & Qt.ShiftModifier ? 10 : 1)); e.accepted = true }
+        }
+        Txt { id: tail; anchors.right: parent.right; anchors.rightMargin: 10; height: parent.height; text: root.unit; size: 13; color: T.muted }
+    }
+}

@@ -1,0 +1,524 @@
+"""What the Room page shows and can do, under the name `R`: the desk and the room from above, and what is chosen there.
+
+Positions are those of core/desk.py: millimetres from the middle of the desk, x right, y toward the user. The page
+turns them into pixels and back. Changes are edits of the bridge, so its undo covers them.
+"""
+import copy
+import math
+import time
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from ..core import desk, ipc, looks
+from ..engine import native
+from . import keycaps
+from .bridge import WHITE, hexed
+
+INCH = 25.4
+WALLS = "left", "back", "right", "front"
+NAMES = {"x": "Position", "y": "Position", "angle": "Angle", "length": "Length", "width": "Width of the desk", "depth": "Depth of the desk",
+         **dict.fromkeys(WALLS, "Size of the room")}
+
+
+class Room(QObject):
+    changed, guided = Signal(), Signal()
+
+    def __init__(self, bridge):
+        super().__init__()
+        self.bridge, self.chosen = bridge, []  # ids; the last one is the one whose numbers are shown
+        self.start, self.wish, self.lines = {}, None, []  # of a drag: where all began, where it is now, what it snaps to
+        self.grip, self.gripped = 0, (None, 0.)  # changes with the same grip are one step to undo
+        self.known, self.now, self.all = {}, {}, []
+        bridge.changed.connect(self._refresh)
+        bridge.framed.connect(self._carry)
+        self._refresh()
+
+    # What is there
+
+    @property
+    def data(self):
+        return self.bridge.store.data
+
+    def _refresh(self):
+        self.known = {d.id: d for d in self.bridge.live_devices if d.id in self.bridge.devices}
+        saved = self.data["desk"]["arrangements"][self.data["desk"]["current"]]
+        self.now, placed = copy.deepcopy(saved), {e["id"] for e in saved["devices"]}
+        desk.fill(self.now, list(self.known.values()))
+        self.chosen = [id for id in self.chosen if id in self.known]
+        shown = self.bridge._shown()
+        self.all = [self._thing(level, e, e["id"] in placed, shown[e["id"]]) for level, e in enumerate(self.now["devices"]) if e["id"] in self.known]
+        self.all.sort(key=lambda thing: thing["number"])
+        self.changed.emit()
+
+    def _thing(self, level, e, placed, shown):
+        """A device for the page. `line` is the middle of a strip, corner by corner, from the middle of its box."""
+        device = self.known[e["id"]]
+        made, line = device, []
+        if device.kind == "strip":
+            made, _, line = desk.strip(device, e)
+            line = [[x - made.width / 2, y - made.height / 2] for x, y in line]
+        across, down = desk.reach(made, e["angle"])
+        on_pad = device.kind != "mousepad" and any(self.known[o["id"]].kind == "mousepad" and self._over(o, e) for o in self.now["devices"][:level] if o["id"] in self.known)
+        where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
+        return {"id": e["id"], "name": device.name, "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
+                "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tape": device.height, "onPad": on_pad, "line": line,
+                "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds),
+                "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
+                "says": f"{device.name}, {self._text(abs(e['x']))} {self.unit} {'left' if e['x'] < 0 else 'right'} and {self._text(abs(e['y']))} {self.unit} "
+                        f"{'behind' if e['y'] < 0 else 'in front'} of the middle, turned {self._plain(e['angle'], 1)} degrees" + ("" if placed else ", not placed yet") + ("" if e["on"] else ", off"),
+                "look": shown[0]["name"] if shown[0] else "Off", "mode": shown[1]}
+
+    def _over(self, pad, e):
+        """Whether the middle of a device is on this mousepad."""
+        x, y = self._turned(e["x"] - pad["x"], e["y"] - pad["y"], -pad["angle"])
+        return abs(x) < self.known[pad["id"]].width / 2 and abs(y) < self.known[pad["id"]].height / 2
+
+    @staticmethod
+    def _plain(value, digits):
+        text = f"{value:.{digits}f}".rstrip("0").rstrip(".")
+        return "0" if text == "-0" else text
+
+    def _text(self, mm):
+        return self._plain(mm / INCH, 2) if self.unit == "in" else self._plain(mm, 1)
+
+    unit = Property(str, lambda self: self.data["desk"]["unit"], notify=changed)
+    snap = Property(bool, lambda self: self.data["desk"]["snap"], notify=changed)
+    things = Property("QVariantList", lambda self: self.all, notify=changed)
+    ids = Property("QVariantList", lambda self: self.chosen, notify=changed)
+    guides = Property("QVariantList", lambda self: self.lines, notify=guided)
+    arrangement = Property(str, lambda self: self.data["desk"]["current"], notify=changed)
+    arrangements = Property("QVariantList", lambda self: list(self.data["desk"]["arrangements"]), notify=changed)
+
+    @Property("QVariantMap", notify=changed)
+    def space(self):
+        """The desk and the walls, in mm to draw and as text to change."""
+        left, back, right, front = desk.walls_of(self.now)
+        width, depth = self.now["width"], self.now["depth"]
+        free = -left - width / 2, -back - depth / 2, right - width / 2, front - depth / 2
+        return {"width": width, "depth": depth, "walls": [left, back, right, front], "room": "room" in self.now,
+                "texts": {"width": self._text(width), "depth": self._text(depth), **dict(zip(WALLS, map(self._text, free)))},
+                "size": f"{self._text(right - left)} x {self._text(front - back)} {self.unit}"}
+
+    @Property("QVariantMap", notify=changed)
+    def one(self):
+        """What is chosen: the numbers of the last one, and what all of them show."""
+        if not self.chosen:
+            return {"count": 0}
+        members = [thing for id in self.chosen for thing in self.all if thing["id"] == id]
+        last, entry = members[-1], next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])
+        modes, shown, bends = {t["mode"] for t in members}, {t["look"] for t in members}, entry.get("bends", [])
+        state = (self.bridge._lit().get(last["id"]) or {}).get("state", "")
+        return {**last, "count": len(members), "title": last["name"] if len(members) == 1 else f"{len(members)} devices", "state": state,
+                "texts": {"x": self._text(last["x"]), "y": self._text(last["y"]), "angle": self._plain(last["angle"], 1), "length": self._text(last["length"])},
+                "bends": [{"at": self._text(abs(b)), "right": b > 0} for b in bends], "strip": last["kind"] == "strip", "on": any(t["on"] for t in members),
+                "placed": all(t["placed"] for t in members), "mode": modes.pop() if len(modes) == 1 else "", "profile": shown.pop() if len(shown) == 1 else "Different profiles",
+                "brightness": round(self.bridge._entry(last["id"])["brightness"]), "main": self.bridge._main() in self.chosen, "color": hexed(self._color()),
+                "group": next((name for name, ids in self._groups().items() if set(ids) == set(self.chosen)), "")}
+
+    # Choosing
+
+    @Slot("QVariantList", str)
+    def select(self, ids, how):
+        """how: only, add or toggle."""
+        ids = [str(id) for id in ids]
+        old = [] if how == "only" else [id for id in self.chosen if id not in ids]
+        self.chosen = old + [id for id in ids if id in self.known and not (how == "toggle" and id in self.chosen)]
+        self._refresh()
+
+    @Slot(float, float, float, result=str)
+    def at(self, x, y, reach):
+        """The device at this point, the top one, or "". `reach` is how many mm beside it still count."""
+        return next((t["id"] for t in sorted(self.all, key=lambda t: -t["level"]) if self._hit(t, x, y, reach)), "")
+
+    @staticmethod
+    def _turned(x, y, angle):
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        return x * c - y * s, x * s + y * c
+
+    def _hit(self, thing, x, y, reach):
+        x, y = self._turned(x - thing["x"], y - thing["y"], -thing["angle"])
+        if not thing["line"]:
+            return abs(x) <= max(thing["width"] / 2, reach) and abs(y) <= max(thing["height"] / 2, reach)
+        return any(math.dist((x, y), (min(max(x, min(a, c)), max(a, c)), min(max(y, min(b, d)), max(b, d)))) <= thing["tape"] / 2 + reach
+                   for (a, b), (c, d) in zip(thing["line"], thing["line"][1:]))
+
+    @Slot(float, float, float, float, bool)
+    def frame(self, x, y, width, height, more):
+        """Choose what has its middle in this frame, or the whole of it if it is a strip."""
+        def inside(t):
+            points = [self._turned(a, b, t["angle"]) for a, b in t["line"]] or [(0, 0)]
+            return all(x <= t["x"] + a <= x + width and y <= t["y"] + b <= y + height for a, b in points)
+        self.select([t["id"] for t in self.all if inside(t)], "add" if more else "only")
+
+    def _groups(self):
+        """The groups made of whole devices. Others are of keys and belong to the device's own page."""
+        return {name: [part["device"] for part in parts] for name, parts in self.data["groups"].items() if parts and all(part.keys() == {"device"} for part in parts)}
+
+    @Property("QVariantList", notify=changed)
+    def groups(self):
+        return [{"name": name, "ids": ids, "on": set(ids) == set(self.chosen)} for name, ids in self._groups().items()]
+
+    @Slot(str)
+    def saveGroup(self, name):
+        name, ids = desk.tidy_name(name) or looks.free_name(list(self.data["groups"]), "Group"), list(self.chosen)
+        if name in self.data["groups"] and name not in self._groups():
+            self.bridge.say(f"There is already a group of keys named {name}.")
+            return
+        self.bridge._edit(f"Group {name}", lambda data: data["groups"].update({name: [{"device": id} for id in ids]}))
+
+    @Slot(str)
+    def deleteGroup(self, name):
+        if any({"group": name} == part for look in self.data["looks"] for layer in look["layers"] for part in layer.get("lights", ())):
+            self.bridge.say(f"A profile uses the group {name}, so it stays.")
+            return
+        self.bridge._edit(f"Delete the group {name}", lambda data: data["groups"].pop(name, None))
+
+    # Moving. Everything that changes a place goes through _change()
+
+    def _change(self, text, change, drag=None):
+        """One step. `change(now, members)` gets the arrangement and the entries of what is chosen, which are placed by that."""
+        devices = list(self.known.values())
+
+        def edit(data):
+            saved = data["desk"]["arrangements"][data["desk"]["current"]]
+            now, keep = copy.deepcopy(saved), {e["id"] for e in saved["devices"]} | set(self.chosen)
+            desk.fill(now, devices)
+            change(now, [e for e in now["devices"] if e["id"] in self.chosen])
+            desk.fill(now, devices)
+            now["devices"] = [e for e in now["devices"] if e["id"] in keep]
+            saved.clear()
+            saved.update(now)
+        return self.bridge._edit(text, edit, drag)
+
+    def _name(self):
+        return self.bridge.together(self.chosen)
+
+    def _spots(self):
+        return {e["id"]: (e["x"], e["y"], e["angle"]) for e in self.now["devices"] if e["id"] in self.chosen}
+
+    def _shape(self, e):
+        return desk.shaped(self.known[e["id"]], e)
+
+    def _move(self, start, dx, dy, drag=None):
+        """Move together from `start`, no further than all of them can go."""
+        def change(now, members):
+            ends = [(desk.settle(now, self._shape(e), start[e["id"]][0] + dx, start[e["id"]][1] + dy, e["angle"]), start[e["id"]]) for e in members]
+            right, down = min((end["x"] - x for end, (x, _, _) in ends), key=abs), min((end["y"] - y for end, (_, y, _) in ends), key=abs)
+            for e in members:
+                x, y, _ = start[e["id"]]
+                e.update(x=round(x + right, 2), y=round(y + down, 2))
+        self._change(f"Move {self._name()}", change, drag)
+
+    def _turn(self, start, angle, drag=None):
+        """Turn the last one to `angle`, and the others around it."""
+        x0, y0, a0 = start[self.chosen[-1]]
+
+        def change(now, members):
+            for e in members:
+                x, y, a = start[e["id"]]
+                dx, dy = self._turned(x - x0, y - y0, angle - a0)
+                e.update(desk.settle(now, self._shape(e), x0 + dx, y0 + dy, a + angle - a0))
+        self._change(f"Turn {self._name()}", change, drag)
+
+    @Slot()
+    def grab(self):
+        self.start, self.grip = self._spots(), self.grip + 1
+
+    @Slot(float, float, float)
+    def drag(self, dx, dy, distance):
+        """Mm since grab(). The change follows with the next picture, however often the mouse reports."""
+        self.wish = "move", dx, dy, distance
+
+    @Slot(float, float)
+    def aim(self, x, y):
+        """Turn the last chosen one so that its upper side points here."""
+        x0, y0, _ = self.start[self.chosen[-1]]
+        angle = math.degrees(math.atan2(x - x0, y0 - y))
+        right = round(angle / 90) * 90
+        self.wish = "turn", right if self.snap and abs(angle - right) < 5 else round(angle)
+
+    def _carry(self):
+        if not self.wish or not self.chosen or set(self.chosen) != set(self.start):
+            return
+        (kind, *how), self.wish = self.wish, None
+        if kind == "turn":
+            self._turn(self.start, how[0], f"room{self.grip}")
+            return
+        dx, dy, distance = how
+        x0, y0, _ = self.start[self.chosen[-1]]
+        x, y, lines = x0 + dx, y0 + dy, []
+        if self.snap:
+            x, y, lines = desk.snapped(self.now, self.known, self.chosen[-1], x, y, distance, self.chosen)
+        self._move(self.start, x - x0, y - y0, f"room{self.grip}")
+        self.lines = [list(line) for line in lines]
+        self.guided.emit()
+
+    @Slot()
+    def drop(self):
+        self._carry()
+        self.wish, self.lines = None, []
+        self.guided.emit()
+
+    def _again(self, what):
+        """The grip for keys: presses in quick succession are one step."""
+        if self.gripped[0] != (what, tuple(self.chosen)) or time.monotonic() - self.gripped[1] > 1:
+            self.grip += 1
+        self.gripped = (what, tuple(self.chosen)), time.monotonic()
+        return f"room{self.grip}"
+
+    @Slot(float, float)
+    def nudge(self, dx, dy):
+        if self.chosen:
+            self._move(self._spots(), dx, dy, self._again("move"))
+
+    @Slot(float)
+    def turn(self, by):
+        if self.chosen:
+            self._turn(self._spots(), self._spots()[self.chosen[-1]][2] + by, self._again("turn") if abs(by) < 90 else None)
+
+    @Slot(bool)
+    def stack(self, front):
+        def change(now, members):
+            rest = [e for e in now["devices"] if e["id"] not in self.chosen]
+            now["devices"] = rest + members if front else members + rest
+        self._change(f"{self._name()} {'on top' if front else 'to the bottom'}", change)
+
+    @Slot()
+    def keep(self):
+        """The places are right as they are."""
+        self._change(f"Place {self._name()}", lambda now, members: None)
+
+    @Slot(bool)
+    def setOn(self, on):
+        self._change(f"{self._name()} {'on' if on else 'off'}", lambda now, members: [e.update(on=on) for e in members])
+
+    # Numbers
+
+    def _read(self, text, unit):
+        try:
+            value = float(text.strip().rstrip("°").removesuffix(unit).strip().replace(",", ".").replace("−", "-"))
+        except ValueError:
+            value = math.nan
+        if not desk.number(value):
+            self.bridge.say("Please enter a number.")
+            self.changed.emit()  # so that the field shows the old one again
+            return None
+        return value * INCH if unit == "in" else value
+
+    @Slot(str, str)
+    def setNumber(self, key, text):
+        value = self._read(text, "" if key == "angle" else self.unit)
+        if value is None:
+            return
+        spots = self._spots()
+        if key in ("x", "y"):
+            x, y, _ = spots[self.chosen[-1]]
+            self._move(spots, *((value - x, 0) if key == "x" else (0, value - y)))
+        elif key == "angle":
+            self._turn(spots, value)
+        elif key == "length":
+            self._reshape("Length", lambda e: e.update(length=desk.bounded(value, desk.LENGTHS)))
+        elif key in ("width", "depth"):
+            self._change(NAMES[key], lambda now, _: now.update({key: desk.bounded(value, desk.WIDTHS if key == "width" else desk.DEPTHS)}))
+        else:
+            def change(now, _):
+                at, half = WALLS.index(key), now["width" if key in ("left", "right") else "depth"] / 2
+                walls = list(desk.walls_of(now))
+                walls[at] = round(min(half + max(value, 0), desk.FAR), 2) * (-1 if at < 2 else 1)
+                now["room"] = walls
+            self._change(NAMES[key], change)
+
+    def _reshape(self, text, change):
+        """Change a strip while its start stays where it is."""
+        def start(e):
+            made, _, line = desk.strip(self.known[e["id"]], e)
+            x, y = self._turned(line[0][0] - made.width / 2, line[0][1] - made.height / 2, e["angle"])
+            return e["x"] + x, e["y"] + y
+
+        def edit(_, members):
+            e = members[-1] if members[-1]["id"] == self.chosen[-1] else next(e for e in members if e["id"] == self.chosen[-1])
+            e.setdefault("length", self.known[e["id"]].width)
+            before = start(e)
+            change(e)
+            e["bends"] = desk.tidy_bends(e.get("bends", []), e["length"])
+            after = start(e)
+            e.update(x=round(e["x"] + before[0] - after[0], 2), y=round(e["y"] + before[1] - after[1], 2))
+        self._change(f"{text} of {self.known[self.chosen[-1]].name}", edit)
+
+    @Slot()
+    def addCorner(self):
+        """In the middle of the longest straight part, turning right."""
+        def change(e):
+            ends = [0, *(abs(b) for b in e.get("bends", [])), e["length"]]
+            low, high = max(zip(ends, ends[1:]), key=lambda part: part[1] - part[0])
+            e["bends"] = [*e.get("bends", []), round((low + high) / 2, 1)]
+        self._reshape("New corner", change)
+
+    @Slot(int, str)
+    def setCorner(self, number, text):
+        value = self._read(text, self.unit)
+        if value is not None:
+            self._reshape("Corner", lambda e: e["bends"].__setitem__(number, math.copysign(abs(value), e["bends"][number])))
+
+    @Slot(int)
+    def flipCorner(self, number):
+        self._reshape("Corner", lambda e: e["bends"].__setitem__(number, -e["bends"][number]))
+
+    @Slot(int)
+    def removeCorner(self, number):
+        self._reshape("Corner", lambda e: e["bends"].pop(number))
+
+    @Slot(str)
+    def along(self, what):
+        """Lay the strip along the back of the desk or of the room and, if it is longer, around the corners."""
+        device = self.known[self.chosen[-1]]
+
+        def change(now, members):
+            e = next(e for e in members if e["id"] == device.id)
+            length, (left, back, right, front) = e.get("length", device.width), desk.walls_of(now)
+            if what == "desk":
+                e.update(desk.around(now, device, length))
+                return
+            # The same around a rectangle that is smaller by the strip, so that it lies inside the walls.
+            inner = {"width": right - left - 2 * device.height, "depth": front - back - 2 * device.height}
+            spot = desk.around(inner, device, length)
+            e.update({**spot, "x": spot["x"] + (left + right) / 2, "y": spot["y"] + (back + front) / 2})
+        self._change(f"{device.name} along the {'desk' if what == 'desk' else 'walls'}", change)
+
+    # The arrangement
+
+    @Slot(bool)
+    def setRoom(self, on):
+        self._change("Show the room" if on else "Only the desk", lambda now, _: now.update(room=list(desk.walls_of(now))) if on else now.pop("room", None))
+
+    @Slot(str)
+    def setUnit(self, unit):
+        self.bridge._edit("Unit", lambda data: data["desk"].update(unit=unit))
+
+    @Slot(bool)
+    def setSnap(self, on):
+        self.bridge._edit("Snapping", lambda data: data["desk"].update(snap=on))
+
+    @Slot(str)
+    def choose(self, name):
+        self.bridge._edit(f"Arrangement {name}", lambda data: data["desk"].update(current=name))
+
+    @Slot()
+    def copyArrangement(self):
+        def change(data):
+            all_ = data["desk"]["arrangements"]
+            name = looks.free_name(list(all_), data["desk"]["current"])
+            all_[name] = copy.deepcopy(all_[data["desk"]["current"]])
+            data["desk"]["current"] = name
+        self.bridge._edit("New arrangement", change)
+
+    @Slot(str)
+    def rename(self, name):
+        name, old = desk.tidy_name(name), self.arrangement
+        if name in ("", old):
+            return
+        if name in self.arrangements:
+            self.bridge.say(f"There is already an arrangement named {name}.")
+            return
+
+        def change(data):
+            data["desk"]["arrangements"] = {name if k == old else k: v for k, v in data["desk"]["arrangements"].items()}
+            data["desk"]["current"] = name
+        self.bridge._edit(f"Rename {old}", change)
+
+    @Slot()
+    def deleteArrangement(self):
+        def change(data):
+            if len(data["desk"]["arrangements"]) > 1:
+                del data["desk"]["arrangements"][data["desk"]["current"]]
+                data["desk"]["current"] = next(iter(data["desk"]["arrangements"]))
+        self.bridge._edit(f"Delete the arrangement {self.arrangement}", change)
+
+    # Light
+
+    @Slot(float, float, result=bool)
+    def press(self, x, y):
+        """Start a wave here, or press the key that is here. Returns whether it could."""
+        id = self.at(x, y, 0)
+        if id and id == self.bridge._main():
+            thing = next(t for t in self.all if t["id"] == id)
+            a, b = self._turned(x - thing["x"], y - thing["y"], -thing["angle"])
+            a, b = a + thing["width"] / 2, b + thing["height"] / 2
+            key = next((s.light for s in self.bridge.spots[id] if s.cap and s.x <= a < s.x + s.w and s.y <= b < s.y + s.h), -1)
+            if self.bridge.press_key(self.known[id], key):
+                return True
+        far = max(abs(x), abs(y)) > ipc.Presses.DESK
+        if far:
+            self.bridge.say(f"Waves can start up to {self._text(ipc.Presses.DESK)} {self.unit} from the middle of the desk.")
+        else:
+            self.bridge.presses.send((x, y), on_desk=True)
+        return not far
+
+    @Property(str, notify=changed)
+    def calm(self):
+        """The profile, if nothing in it answers a press."""
+        def answers(look):
+            return any(l.get("on", True) and l.get("when") != "idle" and (p := native.patterns().get(l["pattern"])) and p.reacts == "keys" for l in look["layers"])
+        shown = [look for look, *_ in self.bridge._shown().values() if look]
+        return shown[0]["name"] if shown and not any(map(answers, shown)) else ""
+
+    @Slot()
+    def addWaves(self):
+        """Put water over the profile of the room. It answers presses on every device that shows it."""
+        name = self.bridge.current
+        self.bridge._edit(f"Waves in {name}", lambda data: self.bridge.put_layer(looks.find(data, name), {"pattern": "water", "blend": "add"}, "type"))
+
+    @Slot(str)
+    def identify(self, id):
+        ipc.leave("identify", id)
+        self.bridge.say(f"{self.known[id].name} blinks white for 5 seconds.", trouble=False)
+
+    @Slot(int, str)
+    def setBrightness(self, value, drag):
+        self.bridge._edit(f"Brightness of {self._name()}", lambda data: [looks.set_device(data, id, brightness=value) for id in self.chosen], drag)
+
+    @Slot(str)
+    def setMode(self, mode):
+        self.bridge.change_modes([id for id in self.chosen if mode != "mirror" or id != self.bridge._main()], mode)
+
+    @Slot(str)
+    def setProfile(self, name):
+        """This profile for the chosen devices, whatever the others show."""
+        self.bridge._edit(f"{name} on {self._name()}", lambda data: [looks.set_device(data, id, mode="own", look=name) for id in self.chosen])
+
+    def _painted(self, look, ids):
+        """The layer that gives exactly these devices one color, if the look has one."""
+        return next((l for l in look["layers"] if self.bridge._still(l) and l.get("on", True) and "lights" in l
+                     and sorted(map(str, l["lights"])) == sorted(str({"device": id}) for id in ids)), None)
+
+    def _color(self):
+        shown = self.bridge._shown()
+        look = shown[self.chosen[-1]][0]
+        layer = look and self._painted(look, self._sharing(shown)[look["name"]])
+        return (layer or {}).get("colors", WHITE)[0]
+
+    def _sharing(self, shown):
+        """The chosen devices by the name of the profile they show."""
+        found = {}
+        for id in self.chosen:
+            if shown[id][0]:
+                found.setdefault(shown[id][0]["name"], []).append(id)
+        return found
+
+    @Slot(str, str)
+    def setColor(self, color, drag):
+        """One color on the chosen devices, over what they show."""
+        value, sharing = int(color.lstrip("#")[-6:], 16), self._sharing(self.bridge._shown())
+        if not sharing:
+            self.bridge.say("Turn the lights on first.")
+
+        def change(data):
+            for name, ids in sharing.items():
+                look = looks.find(data, name)
+                layer = self._painted(look, ids)
+                if layer:
+                    layer["colors"] = [value]
+                else:
+                    self.bridge.put_layer(look, {"pattern": "sync", "colors": [value], "lights": [{"device": id} for id in ids]}, "base")
+        if sharing:
+            self.bridge._edit(f"Color of {self._name()}", change, drag)
