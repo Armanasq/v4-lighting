@@ -1,6 +1,8 @@
 /* Test only: loaded with LD_PRELOAD, it answers hidraw calls the way the devices do.
  * A "device" is a folder with: node (opened by the driver), identity ("vendor product place"),
- * sent (every report written, 90 bytes each). A file named gone or mute makes it fail. */
+ * sent (every report written, 90 bytes each). A file named gone or mute makes it fail, and one named
+ * deaf makes it accept settings without changing them. With one named leaves, the keyboard is gone
+ * right after its polling rate was changed. Settings last as long as this process. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -12,6 +14,19 @@
 #include <unistd.h>
 
 static unsigned char last[1024][90];
+/* The settings of the keyboard: brightness, Game Mode, macro light, macro blink, polling rate (1000 Hz). */
+static unsigned char settings[5] = {200, 0, 0, 0, 8};
+
+static unsigned char *setting(const unsigned char *report)
+{
+    switch (report[6] << 8 | (report[7] & 0x7F)) {
+    case 0x0F04: return &settings[0];
+    case 0x0300: return &settings[report[9] == 8 ? 1 : 2];
+    case 0x0302: return &settings[3];
+    case 0x0040: return &settings[4];
+    }
+    return NULL;
+}
 
 int ioctl(int fd, unsigned long request, ...)
 {
@@ -49,6 +64,14 @@ int ioctl(int fd, unsigned long request, ...)
         if (size != 91 || *(unsigned char *)data)
             return errno = EINVAL, -1;
         memcpy(last[fd], (char *)data + 1, 90);
+        snprintf(path, sizeof path, "%s/deaf", folder);
+        if (product == 0x0287 && last[fd][7] < 0x80 && setting(last[fd]) && access(path, F_OK))
+            *setting(last[fd]) = last[fd][last[fd][6] ? 10 : 9];
+        snprintf(path, sizeof path, "%s/leaves", folder);
+        if (last[fd][6] == 0 && last[fd][7] == 0x40 && !access(path, F_OK)) {
+            snprintf(path, sizeof path, "%s/gone", folder);
+            fclose(fopen(path, "w"));
+        }
         snprintf(path, sizeof path, "%s/sent", folder);
         f = fopen(path, "ab");
         fwrite(last[fd], 1, 90, f);
@@ -59,9 +82,13 @@ int ioctl(int fd, unsigned long request, ...)
         memcpy((char *)data + 1, last[fd], 90);
         snprintf(path, sizeof path, "%s/mute", folder);
         ((unsigned char *)data)[1] = access(path, F_OK) ? 2 : 5;
-        ((unsigned char *)data)[9] = 1;
-        ((unsigned char *)data)[10] = 4;
-        if (last[fd][7] == 0x82)
+        if (product == 0x0287 && last[fd][7] >= 0x80 && setting(last[fd]))
+            ((unsigned char *)data)[last[fd][6] ? 11 : 10] = *setting(last[fd]);
+        else if (last[fd][6] == 0 && last[fd][7] == 0x81)
+            ((unsigned char *)data)[9] = 1, ((unsigned char *)data)[10] = 4;
+        if (last[fd][6] == 0 && last[fd][7] == 0x86)
+            ((unsigned char *)data)[9] = 6;
+        if (last[fd][6] == 0 && last[fd][7] == 0x82)
             memcpy((char *)data + 9, product == 0x0287 ? "TESTKEYBOARD01" : "TESTPAD02", product == 0x0287 ? 14 : 9);
         return size;
     }

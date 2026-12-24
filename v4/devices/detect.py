@@ -1,23 +1,32 @@
 """Finds the connected keyboards, mice, mousepads and light controllers.
 
 It only reads what the system already knows about them and never sends anything to a device,
-so it is safe with hardware the app does not support.
+so it is safe with hardware the app does not support. What a device says about itself is kept
+apart from what lists say about its model: see `facts` and published().
 """
 import json
 import re
 import subprocess
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 from ..system import setup
 
-# USB id: kind, Razer's model number, lights. The devices V4 Lighting can light.
+# USB id: kind, model number, lights. The devices V4 Lighting can light. Typed in here by hand: the devices
+# report neither the model number nor, in a way read so far, their lights.
 MODELS = {
     "1532:0287": ("Keyboard", "RZ03-0469", "a light in every key, a light bar on each side"),
     "1532:0c02": ("Mousepad", "RZ02-0250", "one light zone around the edge"),
 }
 KINDS = (("Mousepad", r"mouse ?(pad|mat)|goliathus|firefly|strider"), ("Headset", r"headset|headphone|kraken|blackshark"),
          ("Keyboard", r"keyboard|blackwidow|huntsman"), ("Mouse", r"mouse"))
+USB_IDS = Path("/usr/share/hwdata/usb.ids"), Path("/usr/share/misc/usb.ids"), Path("/var/lib/usbutils/usb.ids")
+# What a device can declare in its HID report descriptor: (usage page, usage), from the HID Usage Tables.
+FUNCTIONS = {(1, 2): "mouse", (1, 6): "keyboard", (1, 0x80): "power keys", (12, 1): "media keys",
+             (0x59, 1): "map of its lights (HID LampArray)"}
+LAYOUTS = {1: "US", 2: "Greek", 3: "German", 4: "French", 5: "Russian", 6: "UK", 7: "Nordic", 0x0A: "Turkish", 0x0C: "Japanese",
+           0x0F: "Swiss", 0x10: "Spanish", 0x11: "Italian", 0x12: "Portuguese", 0x81: "US for Mac"}  # OpenRazer's layout_ids
 BOOT = {"1": "Keyboard", "2": "Mouse"}  # USB's own code for what a device types or points with
 
 
@@ -29,15 +38,88 @@ class Found:
     kind: str
     link: str  # USB or Bluetooth
     serial: str = ""
+    facts: tuple = ()  # ((name, value), ...) from the device's USB and HID descriptors
 
 
-def _describe(number, port, name, link, boot, serial=""):
+def functions(descriptor):
+    """What a HID report descriptor declares: ([function, ...], number of mouse buttons)."""
+    found, buttons, page, usages, depth, last, place, count, top = [], 0, 0, [], 0, 0, 0, 0, None
+    while place < len(descriptor):
+        head = descriptor[place]
+        if head == 0xFE:  # a long item; none are defined
+            place += 3 + (descriptor[place + 1] if place + 1 < len(descriptor) else 0)
+            continue
+        size = (0, 1, 2, 4)[head & 3]
+        value, kind = int.from_bytes(descriptor[place + 1:place + 1 + size], "little"), head & 0xFC
+        place += 1 + size
+        if kind == 0x04:
+            page = value
+        elif kind == 0x94:
+            count = value
+        elif kind == 0x08:
+            usages.append((value >> 16, value & 0xFFFF) if size == 4 else (page, value))
+        elif kind == 0x28:
+            last = value
+        elif kind == 0xA0:
+            if depth == 0 and usages:
+                top = usages[-1]
+                name = FUNCTIONS.get(top, "the maker's own channel" if top[0] >= 0xFF00 else None)
+                found += [name] if name and name not in found else []
+            depth += 1
+        elif kind == 0xC0:
+            depth -= 1
+        elif kind == 0x80 and page == 9 and top == (1, 2) and not value & 1:
+            buttons += min(count, last or count)
+        if kind in (0x80, 0x90, 0xA0, 0xB0, 0xC0):  # these use up what was said about usages
+            usages, last = [], 0
+    return found, buttons
+
+
+def published(number):
+    """((name, value, source), ...) about a model, from lists. Nothing of this was read from the device."""
+    if number in MODELS:
+        yield "Model number", MODELS[number][1], "a list in this app"
+        yield "Lights", MODELS[number][2], "OpenRazer and OpenRGB"
+    vendor = number[:4]
+    for path in USB_IDS:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as file:
+                name = next((line[4:].strip() for line in file if line.lower().startswith(vendor + " ")), None)
+        except OSError:
+            continue
+        if name:
+            yield "USB number belongs to", name, "the public USB id list"
+        return
+
+
+def _describe(number, port, name, link, boot, serial="", facts=()):
     """Names come from the device, so they are cut to something that can be shown."""
     name = re.sub(r"\s+", " ", "".join(c if c.isprintable() else " " for c in name)).strip()[:60]
     name = re.sub(r"^(\S+) (?=\1 )", "", name) or "Unnamed device"  # "Razer Razer BlackWidow V4"
     kind = MODELS[number][0] if number in MODELS else next(
         (kind for kind, words in KINDS if re.search(words, name, re.I)), BOOT.get(boot, "Other"))
-    return Found(number, port, name, kind, link, serial if re.fullmatch(r"(?=.*[1-9A-Za-z])[\w.-]{4,64}", serial) else "")
+    return Found(number, port, name, kind, link, serial if re.fullmatch(r"(?=.*[1-9A-Za-z])[\w.-]{4,64}", serial) else "", tuple(facts))
+
+
+def _usb_facts(interface, descriptors):
+    """What the USB device that has this interface folder tells about itself. Lines it does not give are left out."""
+    def text(name):
+        try:
+            return "".join(c for c in (interface.parent / name).read_text(errors="replace").strip() if c.isprintable())[:60]
+        except OSError:
+            return ""
+    release, speed = text("bcdDevice"), text("speed")
+    found, buttons = [], 0
+    for descriptor in descriptors:
+        more, count = functions(descriptor)
+        found += [name for name in more if name not in found]
+        buttons = max(buttons, count)
+    names = [f"{name} with {buttons} buttons" if name == "mouse" and buttons else name for name in found]
+    facts = (("Maker", text("manufacturer")), ("Product", text("product")),
+             ("Device release", f"{int(release[:2])}.{release[2:]}" if re.fullmatch(r"\d{4}", release) else ""),
+             ("Works as", ", ".join(names)), ("Connection", speed and f"{speed} Mbit/s"),
+             ("Power it may draw", re.sub(r"(?=mA)", " ", text("bMaxPower"))), ("USB interfaces", text("bNumInterfaces")))
+    return tuple((name, value) for name, value in facts if value)
 
 
 def _linux():
@@ -56,12 +138,17 @@ def _linux():
             boot = str(int(((entry / "device").resolve().parent / "bInterfaceProtocol").read_text(), 16))
         except (OSError, ValueError):
             boot = ""
+        try:
+            descriptor = (entry / "device/report_descriptor").read_bytes()
+        except OSError:
+            descriptor = b""
         serial = facts.get("HID_UNIQ", "") if bus == 3 else ""  # over Bluetooth this is its address
         groups.setdefault((f"{vendor:04x}:{product:04x}", port, "USB" if bus == 3 else "Bluetooth"), []).append(
-            (interface, facts.get("HID_NAME", ""), boot, serial))
+            (interface, facts.get("HID_NAME", ""), boot, serial, (entry / "device").resolve().parent, descriptor))
     for (number, port, link), parts in groups.items():
-        _, name, boot, serial = min(parts)  # the first interface says what the device mainly is
-        yield _describe(number, port, name, link, boot, serial)
+        parts.sort()
+        _, name, boot, serial, folder, _ = parts[0]  # the first interface says what the device mainly is
+        yield _describe(number, port, name, link, boot, serial, _usb_facts(folder, [part[-1] for part in parts]))
 
 
 POWERSHELL = r"""[Console]::OutputEncoding = [Text.Encoding]::UTF8

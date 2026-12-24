@@ -8,6 +8,14 @@ import time
 
 from ..system import setup
 from .base import NotReady
+from .controls import Controls
+
+
+def device_rows(grid):
+    """The frame as the BlackWidow V4 itself counts it. In its key rows column 0 has no light and every key
+    is one column further right than in core/layout.py. The light bars, in row 6, are not shifted.
+    Sources that agree: OpenRGB's razer_blackwidow_v4_layout, and razerdash, which lit each light of a real one."""
+    return [[(0, 0, 0), *row[:-1]] for row in grid[:6]] + list(grid[6:])
 
 
 class Direct:
@@ -40,7 +48,7 @@ class Direct:
         driver.v4_open.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
         driver.v4_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
         driver.v4_serial.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status):
+        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status, driver.v4_layout):
             function.argtypes = [ctypes.c_void_p]
         return driver
 
@@ -62,12 +70,16 @@ class Direct:
             if device:
                 version, serial = self.driver.v4_version(device), ctypes.create_string_buffer(23)
                 known = self.driver.v4_serial(device, serial) == 0
+                product = int(number[5:], 16)
                 found[number] = {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "",
-                                 "serial": serial.value.decode() if known else ""}
+                                 "serial": serial.value.decode() if known else "",
+                                 "layout": self.driver.v4_layout(device),  # negative: it doesn't tell
+                                 "settings": Controls(self.driver, device, product).read(),
+                                 "read": time.strftime("%H:%M")}
         return found
 
     def draw(self, grid, pad):
-        data = bytes(value for row in grid for color in row for value in color)
+        data = bytes(value for row in device_rows(grid) for color in row for value in color)
         self._check(self.driver.v4_frame(self.keyboard, data, len(data)))
         if self.pad:
             self._check(self.driver.v4_frame(self.pad, bytes(pad), 3))
@@ -109,7 +121,7 @@ class OpenRazer:
                 for d in (self.keyboard, self.pad) if d}
 
     def draw(self, grid, pad):
-        for r, row in enumerate(grid):
+        for r, row in enumerate(device_rows(grid)):
             for c, color in enumerate(row):
                 self.matrix.matrix[r, c] = color
         self.matrix.draw()
