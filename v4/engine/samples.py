@@ -42,6 +42,10 @@ def _sample(category, name, pattern, **look):
     return {"name": name, "category": category, "look": {"pattern": pattern, **look}}
 
 
+def _layered(category, name, *layers):
+    return {"name": name, "category": category, "look": {"layers": list(layers)}}
+
+
 SAMPLES = [
     _sample("Classic", "Synced Rainbow", "sync", colors=[0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF],
             seconds=11),
@@ -74,6 +78,13 @@ SAMPLES = [
     _sample("Vivid", "Mosaic Shuffle", "steps", colors=[0xFF50A0, 0xFF9632, 0xFFF03C, 0x50E678, 0x50AAFF],
             seconds=2.5, softness=0.4),
     _sample("Vivid", "Double Helix", "helix", colors=[0x00F0FF, 0xFF0090], seconds=4, scale=300),
+    _sample("Vivid", "Relay", "scanner", colors=[0x00E5FF, 0xFF3CB4], seconds=7, scale=70, softness=0.7,
+            background=0x00040A),
+    _layered("Vivid", "Meteor Shower",
+             {"pattern": "stars", "colors": [0x6478B4, 0xB4C8FF], "density": 0.3, "seconds": 5,
+              "background": 0x02020C},
+             {"pattern": "comets", "colors": [0xFFFFFF, 0x78C8FF, 0xFFB45A], "seconds": 4, "density": 0.6,
+              "scale": 130, "blend": "add"}),
 
     _sample("Nature", "Campfire", "fire", colors=[0x0A0000, 0x780A00, 0xE63200, 0xFF7800, 0xFFD03C], seconds=1.8,
             density=0.5),
@@ -86,8 +97,12 @@ SAMPLES = [
     _sample("Nature", "Thunderstorm", "lightning", seconds=3, density=0.7),
     _sample("Nature", "Sunset Sky", "gradient", colors=[0x2A0A5E, 0xA3186E, 0xFF3C5A, 0xFF8A3C, 0xFFD25A],
             direction=90, spread=1),
-    _sample("Nature", "Rain on a Lake", "pond", colors=[0x00A08C, 0x3CDCFF, 0xF0FFF5], density=0.5, edges=1,
-            reflection=0.7, background=0x001E28),
+    _sample("Nature", "Rain on a Lake", "pond", colors=[0x00A08C, 0x3CDCFF, 0xF0FFF5], density=0.5, strength=1.6,
+            intensity=1.6, edges=1, reflection=0.7, background=0x001E28),
+    _layered("Nature", "Storm at Sea",
+             {"pattern": "ocean", "seconds": 5},
+             {"pattern": "lightning", "colors": [0x000000, 0x060A1E, 0xFFFFFF], "seconds": 2.5, "density": 0.6,
+              "blend": "add"}),
 
     _sample("Retro", "Red Scanner", "scanner", colors=[0xFF0000], seconds=2.6),
     _sample("Retro", "Code Rain", "matrix", seconds=3),
@@ -123,6 +138,11 @@ SAMPLES = [
             keys={"↑ ↓ ← →": 0xFFFFFF}),
     _sample("Gaming", "Power Up", "shockwave", colors=[0xFFFFC8, 0x00F0FF, 0x0050FF, 0x280078], background=0x000414,
             keys={"W A S D": 0x00FF96}),
+    _layered("Gaming", "Control Room",
+             {"pattern": "wave", "colors": [0x0A0032, 0x003C78, 0x0A0032], "seconds": 8, "scale": 900},
+             {"pattern": "glow", "colors": [0x00FFC8, 0xFF3CAC], "seconds": 1.2, "scale": 20, "blend": "lighten"},
+             {"pattern": "map", "lights": [{"keys": ["W", "A", "S", "D", "Esc"]}],
+              "keys": {"W A S D": 0xFFFFFF, "Esc": 0xFF2020}}),
 
     _sample("Focus", "Soft White", "sync", colors=[0xFFD8B0]),
     _sample("Focus", "Quiet Blue", "gradient", colors=[0x0A2850, 0x14468C], direction=0),
@@ -130,6 +150,10 @@ SAMPLES = [
     _sample("Focus", "Home Row", "map", background=0x0A141E,
             keys={"F J": 0xFFB43C, "A S D G H K L ;": 0x1E6EC8, "Space": 0x14465A}),
     _sample("Focus", "Night Shift", "sync", colors=[0x1E0500, 0x5A1400, 0xA03200], seconds=30),
+    _layered("Focus", "Edges Only",
+             {"pattern": "sync", "colors": [0x101418]},
+             {"pattern": "gradient", "colors": [0x2850C8, 0x00A0A0],
+              "lights": [{"group": "function"}, {"group": "navigation"}, {"group": "numpad"}], "opacity": 0.8}),
 
     _sample("Typing", "Water", "water"),
     _sample("Typing", "Harbor", "water", colors=[0x0064FF, 0x00D2FF, 0xE6FFFF], edges=1, reflection=0.9, decay=2.6,
@@ -137,7 +161,7 @@ SAMPLES = [
     _sample("Typing", "Bath Tub", "water", colors=[0x003C46, 0x00A08C, 0x3CE6C8, 0xDCFFF0], edges=2, reflection=0.85,
             decay=2.2, speed=350, background=0x00191E),
     _sample("Typing", "Wide Swell", "water", colors=[0x190064, 0x5A1EDC, 0xDC1E8C, 0xFFBE3C], thickness=220,
-            speed=420, crests=1, decay=2.4, background=0x0A0028),
+            speed=420, crests=1, decay=2.4, background=0x0A0028, strength=2.2, intensity=1.7),
     _sample("Typing", "Fine Ripples", "water", colors=[0x3CB4FF, 0xC8F5FF, 0xFFFFFF], thickness=70, speed=130,
             crests=3, sharpness=0.1, damping=0.0, background=0x001428),
     _sample("Typing", "Colored Waves", "water", colors=[0xFF50A0, 0xFF9632, 0xFFF03C, 0x50E678, 0x50AAFF], color_by=3,
@@ -149,6 +173,14 @@ SAMPLES = [
     _sample("Typing", "Sparks", "sparks"),
     _sample("Typing", "Neon Keys", "glow", colors=[0xFF0090, 0xB400FF, 0x0078FF, 0x00F5D2], seconds=1.8, scale=16,
             background=0x06000F),
+    _sample("Typing", "Crossing Waves", "water", colors=[0x0032FF, 0x9600FF, 0xFF0078, 0xFFE600], decay=3.5,
+            intensity=1.3, damping=0.0, background=0x00041E),
+    _sample("Typing", "Across the Desk", "water", colors=[0x00508C, 0x00D2FF, 0xFFFFFF], speed=380, thickness=130,
+            strength=2.2, decay=4.5, damping=0.0, intensity=1.4, background=0x00060F),
+    _layered("Typing", "Aurora on Water",
+             {"pattern": "borealis", "colors": [0x2BFF88, 0x00D8A8, 0x4A5CFF, 0xB02CFF], "seconds": 14,
+              "background": 0x000610, "opacity": 0.45},
+             {"pattern": "water", "colors": [0x0050A0, 0x00FFD2, 0xFFFFFF], "decay": 3.0, "blend": "add"}),
 
     _sample("Music", "Spectrum", "music"),
     _sample("Music", "Sunset Bars", "music", colors=[0x2A0A5E, 0xA3186E, 0xFF3C5A, 0xFF8A3C, 0xFFD25A]),
@@ -156,6 +188,10 @@ SAMPLES = [
     _sample("Music", "Bass Pulse", "pulse"),
     _sample("Music", "Bass Rings", "rings"),
     _sample("Music", "Waterfall", "waterfall"),
-    _sample("Music", "Beats on Water", "splash"),
+    _sample("Music", "Beats on Water", "splash", intensity=1.5),
     _sample("Music", "Sound Mosaic", "notes"),
+    _layered("Music", "Drums and Notes",
+             {"pattern": "rings", "colors": [0x1400A0, 0xB400FF, 0xFF3C96], "background": 0x04000C},
+             {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
+              "lights": [{"group": "function"}, {"group": "numpad"}]}),
 ]
