@@ -959,8 +959,9 @@ static struct rgb water(const struct frame *f, const struct spot *k)
     const struct v4e *e = f->e;
     const int by = (int)e->look.value[V4E_COLOR_BY];
     double h = e->water.awake ? height_at(&e->water, k->x * KEY, k->y * KEY, f->clock) : 0;
+    h *= .65;                            /* one drop's crest stays below full, so that two that meet stand out */
     h /= sqrt(sqrt(1 + h * h * h * h));  /* never above 1, and nearly unchanged up to 0.7 */
-    const double size = pow(fabs(h), 1 + 3 * f->sharp), level = sqrt(clamp(size * f->intensity, 0, 1));
+    const double size = pow(fabs(h), .7 + 3.3 * f->sharp), level = sqrt(clamp(size * f->intensity, 0, 1));
     if (h <= 0)
         return dim(e->background, 1 - .8 * clamp(-h * f->intensity, 0, 1));
     if (by == V4E_BY_HEIGHT)
@@ -1098,8 +1099,8 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
 #define DESK PART(SPREAD, 0)      /* laid out on the whole desk unless asked otherwise */
 #define DEVICE PART(SPREAD, 1)    /* pictures with a top and a bottom suit one device at a time */
 #define ORIGIN R(ORIGIN_X, 0, 1, .5), R(ORIGIN_Y, 0, 1, .5)
-#define WATER R(SPEED, 100, 2000, 300), R(THICKNESS, 60, 400, 115), R(CRESTS, 1, 6, 2), R(SHARPNESS, 0, 1, .3), \
-              R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .1), R(DECAY, .2, 20, 1.8), R(INTENSITY, 0, 2, 1), \
+#define WATER R(SPEED, 100, 2000, 300), R(THICKNESS, 60, 400, 95), R(CRESTS, 1, 6, 2), R(SHARPNESS, 0, 1, .15), \
+              R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .03), R(DECAY, .2, 20, 2.5), R(INTENSITY, 0, 2, 1), \
               R(EDGES, 0, 2, V4E_OPEN), R(REFLECTION, 0, 1, .8), R(COLOR_BY, 0, 3, V4E_BY_HEIGHT)
 #define SOUND(attack, release) R(ATTACK, 0, 1, attack), R(RELEASE, 0, 3, release), R(FLOOR, 0, .9, .12), PART(AUTO_GAIN, 1)
 #define COUNT(...) (sizeof (uint32_t[]){__VA_ARGS__} / sizeof(uint32_t))
