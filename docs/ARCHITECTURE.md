@@ -24,7 +24,7 @@ tests/
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   structure_check.py the rules below
-  steelseries_check.py  the laptop keyboard, against a simulated one
+  steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
   hardware/          checks on the real devices, run by hand

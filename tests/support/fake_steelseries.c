@@ -1,7 +1,8 @@
-/* Test only: loaded with LD_PRELOAD, it answers for a SteelSeries KLC keyboard. A "device" is a folder with
+/* Test only: loaded with LD_PRELOAD, it answers for the SteelSeries controllers of the laptop. A "device" is a folder with
  * node (opened by the driver) and identity ("vendor product place"). Every report the driver sends is added to
  * sent: 8 bytes monotonic time in ns, 8 bytes size, the report. A file named gone makes every call fail, mute keeps the
- * version query unanswered, and refuse makes the keyboard refuse colors. */
+ * version query unanswered, and refuse makes the controller refuse colors. A file named vanish holds a number,
+ * 0 or 1, and a path: after that many more reports the file at that path is gone, as in /sys, and with 1 this device too. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -42,6 +43,30 @@ static void keep(int fd, const void *report, size_t size)
     fwrite(head, 1, sizeof head, f);
     fwrite(report, 1, size, f);
     fclose(f);
+    int left, too;
+    char other[4096];
+    if (!(f = fopen(file(fd, "vanish"), "r")))
+        return;
+    int read = fscanf(f, "%d %d %4095[^\n]", &left, &too, other);
+    fclose(f);
+    if (read != 3 || --left < 0)
+        return;
+    f = fopen(file(fd, "vanish"), "w");
+    fprintf(f, "%d %d %s\n", left, too, other);
+    fclose(f);
+    if (!left)
+        unlink(other);
+    if (!left && too)
+        fclose(fopen(file(fd, "gone"), "w"));
+}
+
+static int identity(int fd, unsigned *vendor, unsigned *product, char place[200])
+{
+    FILE *f = fopen(file(fd, "identity"), "r");
+    int count = f ? fscanf(f, "%x %x %199s", vendor, product, place) : 0;
+    if (f)
+        fclose(f);
+    return count == 3;
 }
 
 int ioctl(int fd, unsigned long request, ...)
@@ -58,10 +83,8 @@ int ioctl(int fd, unsigned long request, ...)
         return errno = ENODEV, -1;
     unsigned vendor, product;
     char place[200];
-    FILE *f = fopen(file(fd, "identity"), "r");
-    if (!f || fscanf(f, "%x %x %199s", &vendor, &product, place) != 3)
+    if (!identity(fd, &vendor, &product, place))
         return errno = EIO, -1;
-    fclose(f);
     switch (_IOC_NR(request)) {
     case 1:
         *(int *)data = sizeof DESCRIPTOR - 1;
@@ -112,6 +135,9 @@ ssize_t read(int fd, void *data, size_t size)
         return real(fd, data, size);
     asked[fd] = 0;
     memset(data, 0, size);
-    ((unsigned char *)data)[0] = 13; /* like the USB release 01.13 in this laptop */
+    unsigned vendor, product = 0;
+    char place[200];
+    identity(fd, &vendor, &product, place);
+    ((unsigned char *)data)[0] = product == 0x1146 ? 8 : 13; /* like the USB releases 01.08 and 01.13 in this laptop */
     return (ssize_t)size;
 }

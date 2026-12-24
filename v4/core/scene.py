@@ -87,11 +87,12 @@ GOLIATHUS = Device("1532:0c02", "Goliathus Extended Chroma", "mousepad", 920, 29
 TITAN_KEYBOARD = Device("1038:113a", "Titan GT77HX keyboard", "keyboard", 397, 330, 1, 256,
                         tuple(Led(0, usage, ((x, y),)) for usage, (_, x, y) in sorted(layout_titan.KEYS.items())),
                         "That the laptop has the US keyboard")
-# Reviews by Tom's Hardware and notebookcheck: besides its keys, this laptop has lights in the exhausts at the back and
-# in the logo on the lid, and no light bar. No source says what 1038:1146 controls or how many lights it has.
-TITAN_REAR = Device("1038:1146", "Titan GT77HX rear lights", "strip", 397, 8, 1, 1,
-                    (Led(0, 0, tuple(((i + .5) * 397 / 16, 4) for i in range(16))),),
-                    "Which lights these are, their size and place, and that they all have one color")
+# 29 zones, from SteelSeries' description of 1038:1146 (M-Control-Releases v1.4.6). Reviews by Tom's Hardware and
+# notebookcheck: besides its keys, this laptop has lights in the exhausts along the back and in the logo on the lid. No
+# source says which zone is where; the walk in tests/hardware/laptop_keyboard.py asks the user.
+TITAN_REAR = Device("1038:1146", "Titan GT77HX rear lights", "strip", 397, 8, 1, 29,
+                    tuple(Led(0, i, (((i + .5) * 397 / 29, 4),)) for i in range(29)),
+                    "The place of each of the 29 lights: drawn as one row along the back, left to right. One or more may be in the logo on the lid")
 DEVICES = {device.id: device for device in (BLACKWIDOW_V4, GOLIATHUS, TITAN_KEYBOARD, TITAN_REAR)}
 DESK = {BLACKWIDOW_V4.id: Place(-140, -40), GOLIATHUS.id: Place()}  # until the user arranges it
 
