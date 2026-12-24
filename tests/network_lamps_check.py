@@ -18,6 +18,8 @@ without one, and the words name the key; the signature is the one that the sourc
 Magic Home: every color begins with 41 and none with 31, which stores it; each model gets its own form, and models without one are refused.
 BanlanX SP63xE and SP64xE: one color, after it stood still for a minute, and five after the last change; 40 changes a day at most, also after
 a new start. All Bluetooth lights are behind a simulated BlueZ that refuses what the real one refuses: a second search of the same program.
+ELK-BLEDOM and relatives: found although they send no number of a maker; each model gets its own bytes and nothing but on and colors; one that
+lacks the characteristic gets nothing.
 """
 import colorsys
 import io
@@ -46,7 +48,7 @@ os.makedirs(folder.name + "/config")
 
 import fake_lamps_net as fake  # noqa: E402
 from v4.devices import network  # noqa: E402
-from v4.devices.network import light as light_module, bluetooth, magichome, manage, net, sp6xx, store, wiz  # noqa: E402
+from v4.devices.network import light as light_module, bluetooth, elk, magichome, manage, net, sp6xx, store, wiz  # noqa: E402
 
 HERE, EVERYBODY = "10.213.78.{}".format, "10.213.78.255"
 KEY = "00112233445566778899aabbccddeeff"
@@ -362,7 +364,7 @@ class Bluez:
                     about.update({} if data is None else {"ManufacturerData": {20563: data}}, **({"RSSI": -60} if self.searching else {}))
                 found[f"/org/bluez/hci0/dev_{i:03}"] = {bluetooth.DEVICE: about}
                 for n, uuid in enumerate(sorted(getattr(lamp, "characteristics", {"ffe1"}))):
-                    handle = getattr(lamp, "handle", None) or 40 + n
+                    handle = (getattr(lamp, "handle", None) or 40) + n
                     found[f"/org/bluez/hci0/dev_{i:03}/service0009/char{handle:04x}/{i:03}"] = {
                         bluetooth.CHARACTERISTIC: {"UUID": bluetooth.UUID.format(uuid), "Flags": []}}
             return [found]
@@ -517,7 +519,59 @@ def part_sp6xx():
         check("20000 damaged answers", not wrong, wrong[:2])
 
 
-PARTS = {"wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx}
+def part_elk():
+    lamp, address = fake.Elk("ELK-BLEDOM"), "AA:BB:CC:12:34:56"
+    others = ["Watch", "MELK-OA10", "DMRRBA-007", "ELK-BTCW", "XSL-1", "LED LIGHT STRIP", "SP548E", ""]
+    bluez = Bluez([address, "ELK-BLEDOM", None, lamp], *([f"AA:BB:CC:12:34:0{i}", name, None, lamp] for i, name in enumerate(others)))
+    found = manage.search()
+    check("search finds it without a maker's number, and nothing that speaks otherwise", [item["name"] for item in found["found"]] == ["ELK-BLEDOM"], found)
+    check("no address in what is found, and nothing was sent", address not in json.dumps(found) and not lamp.heard and "Connect" not in bluez.calls)
+    check("other lights don't see those without a number", bluetooth.seen(1) == [], bluetooth.seen(1))
+    with Clock():
+        number = manage.add("elk", found["found"][0]["address"])["added"]
+        check("not lit by being added", not lamp.heard)
+        light = make(number)
+        for color in COLORS:
+            check(f"shows {color}", until(light, color, lambda: near(lamp.shown(), linear(color), .01)), (lamp.shown(), linear(color)))
+        until(light, (0, 0, 0), lambda: lamp.shown() == fake.BLACK)
+        check("black is dark", lamp.shown() == fake.BLACK)
+        check("on once", [data for _, data in lamp.heard].count(bytes.fromhex("7e0004f00001ff00ef")) == 1)
+        check("the red of the source", bytes.fromhex("7e000503ff000000ef") in [data for _, data in lamp.heard])
+        start = len(lamp.heard)
+        paint(light, 10, rainbow)
+        check("a moving picture: 9 to 11 colors in 10 s", 9 <= len(lamp.heard) - start <= 11, len(lamp.heard) - start)
+        paint(light, 1.5, lambda t: (200, 100, 0))
+        start = len(lamp.heard)
+        paint(light, 60, lambda t: (200, 100, 0))
+        check("a picture that stands still: none in a minute", len(lamp.heard) == start)
+        bluez.open.clear()
+        check("lost when the connection ends", until(light, (200, 100, 0), lambda: not light.online, 40), light.state)
+        check("comes back by itself, on and with a color", until(light, (0, 255, 0), lambda: near(lamp.shown(), (0, 1, 0), .01), 12), light.state)
+        start = len(lamp.heard)
+        light.release()
+        check("nothing is sent at the end", len(lamp.heard) == start and not bluez.open)
+        check("no message was wrong, and it wasn't asked to notify", not lamp.wrong and "AcquireNotify" not in bluez.calls, lamp.wrong[:3])
+        private(store.lights(), address)
+        manage.remove(number)
+        for (name, handle), (characteristic, *_) in elk.MODELS.items():
+            for more in ("", "-1A2B") if name not in ("LEDBLE", "ELK-BLE") else ("",):
+                lamp = fake.Elk(name + more, handle)
+                Bluez([address, name + more, None if more else b"\x01", lamp])
+                item, = elk.nearby(3)
+                light = make(manage.add("elk", item["address"])["added"])
+                good = until(light, (255, 128, 0), lambda: near(lamp.shown(), linear((255, 128, 0)), .01))
+                light.release()
+                check(f"{name + more}, characteristic {characteristic}, handle {handle}", good and not lamp.wrong and len(lamp.heard) == 2
+                      and characteristic in lamp.characteristics, (light.state, lamp.wrong[:2], lamp.heard))
+                manage.remove(light.entry["id"])
+        lamp = fake.Elk("LEDBLE")
+        lamp.characteristics = {"ffd9", "ffd5"}  # as those have it that led-ble knows
+        bluez = Bluez([address, "LEDBLE-7F", None, lamp])
+        says("a LEDBLE with the other protocol", "another language", manage.add, "elk", elk.nearby(3)[0]["address"])
+        check("gets nothing and is let go", not lamp.heard and not bluez.open and not store.lights())
+
+
+PARTS = {"wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)

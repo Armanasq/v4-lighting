@@ -1,0 +1,27 @@
+{
+ "name": "ELK-BLEDOM and relatives",
+ "driver": "network.elk",
+ "bus": "bluetooth",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "danger": "",
+ "sources": [
+  "https://github.com/dave-code-ruiz/elkbledom",
+  "https://github.com/FergusInLondon/ELK-BLEDOM"
+ ],
+ "note": "Known by their Bluetooth names. LEDBLE also names lights with another protocol; those lack the characteristic and get nothing. MELK, DMRRBA, ELK-BTCW, XSL- and LED LIGHT STRIP are left out. Whether a color is stored is not known, so one per second at most, and it can't be asked what it showed before.",
+ "brands": [
+  "ELK-BLEDOM",
+  "ELK-BLEDOB",
+  "ELK-BLEDDM",
+  "ELK-BTC",
+  "ELK-BULB",
+  "ELK-LAMPL",
+  "JACKYLED",
+  "XROCKER"
+ ],
+ "license": "elkbledom MIT; the other has none, only facts were taken"
+}
