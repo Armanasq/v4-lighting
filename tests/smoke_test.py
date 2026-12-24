@@ -1425,9 +1425,10 @@ def _signal(groups, number):
 
 
 @contextlib.contextmanager
-def sections(script, names):
+def sections(script, names, most=None):
     """[(name, process)]: every section runs `script` in a process of its own, on a bus that can't start services. Otherwise
-    it could launch the installed daemon on the real keyboard. When this ends, also by Ctrl+C or kill, all of them end."""
+    it could launch the installed daemon on the real keyboard. When this ends, also by Ctrl+C or kill, all of them end.
+    To be read in order. At most `most` run at the same time, or all: the others start while the ones before them are read."""
     bus = Path(tempfile.mkdtemp(prefix="v4bus-")) / "bus.conf"
     bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
                    '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>'
@@ -1435,12 +1436,16 @@ def sections(script, names):
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, lambda *_: sys.exit("Interrupted"))
     running = []
+
+    def started():
+        for number in range(len(names)):
+            for name in names[len(running):number + (most or len(names))]:  # a group each, to reach the bus even if dbus-run-session was killed
+                running.append((name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, script, name], text=True,
+                                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                                                       env={**os.environ, "V4_PRIVATE_BUS": "1"})))
+            yield running[number]
     try:
-        for name in names:  # a group each, to reach the bus even if dbus-run-session was killed
-            running.append((name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, script, name], text=True,
-                                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
-                                                   env={**os.environ, "V4_PRIVATE_BUS": "1"})))
-        yield running
+        yield started()
     finally:
         groups = {process.pid for _, process in running}
         for number, seconds in ((signal.SIGTERM, 15), (signal.SIGKILL, 2)):  # section() cleans up after SIGTERM

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check of the window (v4/window): the real window, service and driver, clicked with a mouse, down to the bytes that
-simulated devices get. In five sections that run at the same time.
+simulated devices get. In sections, two at a time: with all at once the computer is too busy for their time limits.
 
     /usr/bin/python3 tests/window_check.py [section ...]          V4_SHOTS=/some/folder also saves screenshots
 
@@ -1918,7 +1918,7 @@ def sizes(room_=False):
 
 def main(names):
     begin, failed = time.monotonic(), []
-    with smoke.sections(__file__, names or SECTIONS) as running:
+    with smoke.sections(__file__, names or SECTIONS, 2) as running:
         for name, process in running:
             try:
                 said = process.communicate(timeout=100)[0]
