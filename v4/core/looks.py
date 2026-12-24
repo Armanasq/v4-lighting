@@ -140,7 +140,9 @@ def _look(entry, name, problems):
             problems.append(f"look {name!r}, layer {number}" + (f": {problem}" if problem != "layer" else ""))
         else:
             layers.append(layer)
-    look = {"name": name, **entry, "layers": numbered(layers)}
+    if len(layers) > LAYERS:
+        problems.append(f"look {name!r}, its top {len(layers) - LAYERS} layers: {LAYERS} are the most that can be shown")
+    look = {"name": name, **entry, "layers": numbered(layers[:LAYERS])}
     look["name"] = name
     for key, good, usual in (("category", _text, "Mine"), ("favorite", lambda v: type(v) is bool, False),
                              ("tempo", lambda v: _number(v) and .25 <= v <= 4, 1.), ("original", _text, "")):
