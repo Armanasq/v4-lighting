@@ -30,12 +30,13 @@ C.ScrollView {
         Grid {
             id: big
             columns: root.lit.length === 1 ? 1 : 2; spacing: 16
-            Repeater { model: root.lit; LitCard { required property var modelData; device: modelData; width: (root.availableWidth - 48 - 16 * (big.columns - 1)) / big.columns; height: root.tall } }
+            Repeater { model: root.lit.length   // a number: with the list itself every edit would make new cards and end a drag
+                LitCard { required property int index; device: root.lit[index] || device; width: (root.availableWidth - 48 - 16 * (big.columns - 1)) / big.columns; height: root.tall } }
         }
         Grid {
             id: small
             columns: 3; spacing: 16
-            Repeater { model: root.waiting; WaitingCard { required property var modelData; device: modelData; width: (root.availableWidth - 48 - 32) / 3; height: 196 } }
+            Repeater { model: root.waiting.length; WaitingCard { required property int index; device: root.waiting[index] || device; width: (root.availableWidth - 48 - 32) / 3; height: 196 } }
         }
         Txt { visible: !D.devicesFound.length && !D.searchBusy; width: parent.width; height: 160; horizontalAlignment: Text.AlignHCenter; size: 17; color: T.muted
             text: "No keyboard, mouse or light was found. Plug one in and search again." }
