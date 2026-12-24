@@ -72,6 +72,9 @@ start     (a desk of 1200 x 900 mm and a strip 10 mm wide under its edge, so its
           clockwise from the front right corner is x = 600 - 300 = 300, y = 450 - 35 = 415 from the middle of the desk)
   typed     Front right, along the front and 300 typed on the Desk page: looks.json says so, and the LEDs start at 300, 415. The
             mark called Start is drawn there within 1.5 pixels
+  engine    pressed on its own page at its start, 865 and 1695 mm from there, a wave starts at 300, 415 and at the corners -565, 415
+            and -565, -415; and the previews get its first and last of 100 points 21.75 mm (half
+            of 4350 / 100) from its ends
   hit       both marks can be hit on 24 x 24 pixels or more
   dragged   Start dragged to the left side, 200 mm from its front corner, is x = -565, y = 450 - 200 = 250 within 10 mm; it is
             still under the edge, as long and as clockwise as before, and it is one step to undo
@@ -331,7 +334,7 @@ def looks():
     red = w.spin(3, lambda: lights.all("keyboard", (255, 0, 0)))
     check("own", alone and red and lights.all("pad", ICE), f"keyboard {set(lights.frame('keyboard').values())}, pad {lights.frame('pad')}")
     w.click("All gear")
-    w.click(syncs)
+    w.click("With the others again")
     check("back", w.spin(3, lambda: lights.all("pad", (255, 0, 0))), f"pad {lights.frame('pad')}")
 
     w.click("Turn the lights off")
@@ -422,6 +425,8 @@ def apart():
     w.click("With the others again")
     back = saved()["devices"][mouse]["mode"], [t for t in words() if "of its own" in t]
     check("own", quiet and alone == ("own", True, True) and back == ("flow", []), f"{alone}, after one click {back}")
+    from v4.devices import detect
+    w.bridge.found = [*w.bridge.found, detect.Found(mouse, "test", "Test mouse", "Mouse", "USB")]  # it stays connected
     w.click(f"Switch {name} off, back to its own lighting")
     said["on"], w.bridge.live_devices = False, w.bridge.live_devices[:-1]  # as the service does then
     w.bridge._scene()
@@ -828,6 +833,20 @@ def start(again=None):
     run, (first, _) = entry()["run"], lights()
     check("typed", run["start"] == ["front right", 300] and run["edge"] == "under" and max(abs(first[0] - 300), abs(first[1] - 415)) < .1 and near("Start of the strip", 300, 415) < 1.5,
           f"{run['start']}, the light starts at {first[0]:.1f}, {first[1]:.1f}, the mark is {near('Start of the strip', 300, 415):.1f} pixels off")
+    asked, kept, device = [], w.bridge.presses.send, next(d for d in w.bridge.live_devices if "banlanx" in d.id)
+    from v4.window import light
+    real, w.bridge.presses.send = light.Preview, lambda place, **_: asked.append(place)
+    w.bridge.device = device.id
+    for along in (0, 865, 1695):
+        w.bridge.press(0, along / 4350 * device.width, device.height / 2)
+    light.Preview = lambda data, layers, devices, places: asked.append((devices, places)) or real(data, layers, devices, places)
+    w.bridge._preview("effect/wave")
+    light.Preview, w.bridge.presses.send, w.bridge.device = real, kept, ""
+    from v4.core import scene
+    (devices, places), pressed = asked.pop(), asked
+    points = scene.on_desk(next(d for d in devices if d.id == device.id), places[device.id])[0][1]
+    away = max(abs(a - b) for p, q in zip([*pressed, points[0], points[-1]], [(300, 415), (-565, 415), (-565, -415), (300 - 21.75, 415), (565 - (4350 - 21.75 - 3655), 415)]) for a, b in zip(p, q))
+    check("engine", len(pressed) == 3 and away < .1, f"pressed at {[tuple(round(v, 1) for v in p) for p in pressed]}, {away:.2f} mm off at most")
     small = min(min(r.width(), r.height()) for r in (w.rect("Start of the strip"), w.rect("End of the strip")))
     check("hit", small >= 24, f"{small} pixels")
 
@@ -1191,7 +1210,7 @@ def sizes(room_=False):
     w.bridge.gear.emit()
     look("gear own pace 1100")
     w.bridge._lit = look_of
-    w.click("Goliathus Extended Chroma in sync with the desk")
+    w.click("With the others again")
     for size in WIDE:
         w.view.resize(*size)
         look(f"gear {size[0]}")

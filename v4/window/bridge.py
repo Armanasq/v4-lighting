@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from base64 import b64decode
+from dataclasses import replace
 
 import numpy as np
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -628,10 +629,12 @@ class Bridge(QObject):
     def press(self, number, x, y):
         """A click on a device presses it for the lights. Nothing is typed anywhere. x and y: mm on the device."""
         device = self.devices[self.device]
-        spot = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True).get(self.device)
-        if not self.press_key(device, number) and spot:
-            point = scene.Device("", "", "", device.width, device.height, 1, 1, (scene.Led(0, 0, ((x, y),)),))
-            self.presses.send(scene.on_desk(point, spot[1])[0][1][0], on_desk=True)
+        if self.press_key(device, number):
+            return
+        touched = replace(device, leds=(scene.Led(0, 0, ((x, y),)),))  # it lies on the desk where a light there would, on a strip around its corners
+        spot = desk.places(self.store.data["desk"], [touched if d is device else d for d in self.devices.values()], everything=True).get(self.device)
+        if spot:
+            self.presses.send(scene.on_desk(*spot)[0][1][0], on_desk=True)
 
     def press_key(self, device, number):
         """Press the key with this light, if the service knows it as a key. Returns whether it does."""
@@ -862,8 +865,8 @@ class Bridge(QObject):
         source = layers, self.store.data["groups"]
         known = self.previews.get(what)
         if not known or known[0] != source:
-            devices = list(self.devices.values())
-            places = {id: place for id, (_, place) in desk.places(self.store.data["desk"], devices, everything=True).items()}
+            lying = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True)  # a strip with its length and corners
+            devices, places = [device for device, _ in lying.values()], {id: place for id, (_, place) in lying.items()}
             devices.sort(key=lambda d: d.id != self._main())
             try:
                 known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places), devices)
