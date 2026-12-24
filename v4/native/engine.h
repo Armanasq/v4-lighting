@@ -162,6 +162,10 @@ V4E_API void v4e_bands(struct v4e *e, const float *levels, size_t count);
 /* For one slot, one value per LED: a fixed color, V4E_PATTERN, or V4E_BELOW where the layer is not. NULL clears. */
 V4E_API int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t count);
 
+/* The place in the cycle, 0 to 1, that a slot shows from now on, one for each device, instead of going on by itself: for lights that
+ * follow the clock of another one. Give it before every frame. NULL: it goes on by itself again, from where it is. */
+V4E_API int v4e_follow(struct v4e *e, uint32_t slot, const double *turns, size_t count);
+
 /* Writes 3 bytes per LED in the layout's order. Returns 0, or -1 if anything is missing, a slot is wrong or
  * used twice, or `size` is wrong. `tempo` is how fast time runs for the patterns, 1 as it is; sound and
  * calming keep to real seconds. New tempo and brightness apply at once and without a jump, new looks fade in. */

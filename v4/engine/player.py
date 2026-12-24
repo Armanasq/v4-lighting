@@ -8,9 +8,12 @@ from dataclasses import replace
 
 from ..core import desk, looks, room, scene
 from ..core.color import rgb
+from ..core.keys import INSIDE
+from ..core.layout import USAGES
 from . import native
 from .inputs import Keys, Sound
 from .keytest import RAZER_GRIDS
+from .leader import Leader
 
 FOLLOWED = 3, 7  # H, in the middle of the keyboard: what a mirroring device shows
 
@@ -20,6 +23,7 @@ class Player:
     def __init__(self):
         self.patterns = native.patterns()
         self.engines, self.sources, self.waiting = {}, {}, []  # engines: {"desk" or a device id: Engine}
+        self.leader = None
 
     def arrange(self, data, devices, leads, app=""):
         """Take over what to show, which devices there are, where they stand and how late each responds."""
@@ -43,8 +47,8 @@ class Player:
             elif where != stage[key]:
                 self.engines[key].arrange(*where)
             self.stage[key] = where
-        where = self.lifted.get(self.main.id) or [points for _, points in scene.on_desk(*self.places[self.main.id])]
-        self.keys = {(led.row, led.column): points[0][:3] for led, points in zip(self.main.leds, where)}
+        self.keys = {device.id: self.keys_of(device) for device in devices if device.kind == "keyboard" or device is self.main}
+        self.inside = next((device.id for device in devices if device.inside and device.kind == "keyboard"), "")
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
         self.drawn, self.meant = {}, {}
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
@@ -90,10 +94,34 @@ class Player:
             elif kind not in wanted and kind in self.sources:
                 self.sources.pop(kind).stop.set()
 
-    def press(self, place):
-        """A key clicked on screen counts as pressed, for the effects that react to keys."""
-        if place in self.keys:
-            self.touch(self.keys[place])
+    def follow(self, now, clock):
+        """From now on keep to the clock of another light, {"round", "red", "green", "blue"} as Leader.set() takes them, or to none."""
+        if clock:
+            self.leader = self.leader or Leader()
+            self.leader.set(now, **clock)
+        else:
+            self.leader = None
+
+    @property
+    def led(self):
+        """Whether anything in the last frame kept to that clock."""
+        return any(engine.led for engine in self.engines.values())
+
+    def keys_of(self, device):
+        """{key as (row, column) of the table in layout.py: where it is}. Empty if nobody knows which light is which key."""
+        where = self.lifted.get(device.id) or [points for _, points in scene.on_desk(*self.places[device.id])]
+        found = {(led.row, led.column): points[0][:3] for led, points in zip(device.leds, where)}
+        if (device.rows, device.columns) == (1, 256):  # one column for each USB HID usage code
+            return {key: found[0, usage] for usage, key in USAGES.items() if (0, usage) in found}
+        return found if device.id == self.main.id or (device.rows, device.columns) in RAZER_GRIDS else {}
+
+    def press(self, place, board=""):
+        """A key went down, on the keyboard `board` as keys.boards() names it. Without one, as for a key clicked on screen, or
+        if that keyboard has no lights we know, it counts for the main one."""
+        name = self.inside if board == INSIDE else next((name for name in self.keys if board and name.startswith(board)), "")
+        point = self.keys.get(name, {}).get(place) or self.keys[self.main.id].get(place)
+        if point:
+            self.touch(point)
 
     def touch(self, point):
         """The same anywhere, (x, y) or (x, y, z) in mm from the middle of the desk's top."""
@@ -103,8 +131,10 @@ class Player:
         """{device id: its colors, row by row}. `idle` is the time in seconds without a key or the mouse."""
         keys, sound = self.sources.get("keys"), self.sources.get("sound")
         while keys and keys.pressed:
-            self.press(keys.pressed.popleft())
+            self.press(*keys.pressed.popleft())
         found = {name: bytes(3 * device.rows * device.columns) for name, (device, _) in self.places.items()}
+        if self.leader:
+            self.leader.tick(now)
         for key, engine in self.engines.items():
             for x, y, *z in self.waiting:
                 engine.touch(x, y, now, 1., *z)
@@ -114,7 +144,7 @@ class Player:
             if self.drawn.get(key, (None,))[0] != passed:
                 self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle)
                 self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1]})
-            found.update(engine.render(self.drawn[key][1], now))
+            found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
         self.waiting = []
         for name, copies in self.copies.items():
             frame = bytearray(found[name])

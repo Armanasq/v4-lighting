@@ -41,18 +41,25 @@ places on the desk, never from the engine:
             middle, which lies on the edge and not on the desk, within 20 ms
   single    asked for light 33 of the strip, the service makes only that one white, at bytes 99 to 101 of its frame, leaves the
             keyboard as it is, and goes back after 5 s; asked for the whole strip, all of it is white; junk lights nothing
+  keyboards Key Glow with the laptop behind the keyboard: G pressed on the laptop lights the laptop's G and nothing on the keyboard, and the
+            other way round. A press nobody can place counts for the main keyboard, as before. The system's list, copied from this
+            computer, names them 1532:0287 (as lsusb does), "inside" for the PS/2 one, and nothing for a damaged list
+  dark      no effect that waits for keys lights anything before the first press: 0 of 255 on both. Only Heat Map has a color for cold
+  spectrum  one loud band after the other: Spectrum lights both keyboards for all 32 of them, though they stand side by side. Laid out on
+            the whole desk, neither shows all
   settings  40 kinds of damaged device settings never raise and give valid ones
 """
 import math
 import sys
+import tempfile
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from v4.core import convert, desk, looks, room, scene, settings  # noqa: E402
+from v4.core import convert, desk, keys, layout, looks, room, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
-from v4.engine import player  # noqa: E402
+from v4.engine import native, player  # noqa: E402
 from v4.service import loop  # noqa: E402
 
 KB, PAD, FPS = scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, 60
@@ -352,7 +359,60 @@ def single():
     check("single", fine, "one chip of 87")
 
 
+LISTED = """I: Bus=0011 Vendor=0001 Product=0001 Version=ab83
+N: Name="AT Translated Set 2 keyboard"
+P: Phys=isa0060/serio0/input0
+
+I: Bus=0003 Vendor=1532 Product=0287 Version=0111
+N: Name="Razer Razer BlackWidow V4"
+"""
+
+
+def two_keyboards():
+    board, laptop = scene.BLACKWIDOW_V4, scene.TITAN_KEYBOARD
+    saved = looks.clean(convert.convert(data(), "drop")[0])[0]
+    saved["desk"] = {**saved["desk"], "devices": {**saved["desk"].get("devices", {}), KB: {"x": -250, "y": 100}, laptop.id: {"x": 250, "y": -200}}}
+    ours, key = [board, laptop], layout.NAMES["G"]
+    at = {KB: key[0] * board.columns + key[1], laptop.id: 0x0A}  # 0x0A is G in the USB HID usage table
+
+    def lit(source):
+        next(look for look in saved["looks"] if look["name"] == saved["showing"]["look"])["layers"] = [{"pattern": "glow", "id": 1}]
+        play = player.Player()
+        play.listen = lambda wanted: None  # nobody types here
+        play.arrange(saved, ours, {})
+        play.frames(1.)
+        play.press(key, source)
+        play.frames(1.01)
+        frames = play.frames(1.1)
+        return {id: (max(frames[id][3 * cell:3 * cell + 3]) > 60, max(frames[id])) for id, cell in at.items()}
+    seen = {source: lit(source) for source in (keys.INSIDE, KB, "", "1234:5678")}
+    with tempfile.NamedTemporaryFile("w") as file:
+        file.write(LISTED)
+        file.flush()
+        names = keys.boards(file.name)
+    check("keyboards", seen[keys.INSIDE][laptop.id][0] and seen[keys.INSIDE][KB] == (False, 0) and all(
+        seen[other][KB][0] and seen[other][laptop.id] == (False, 0) for other in (KB, "", "1234:5678"))
+        and names == {"AT Translated Set 2 keyboard": keys.INSIDE, "Razer Razer BlackWidow V4": KB} and keys.boards("/nowhere") == {}, f"{seen}")
+
+    places = {KB: scene.Place(-250), laptop.id: scene.Place(250)}
+
+    def top(layer, feed=lambda engine: None):
+        engine = native.Engine(ours, places)
+        look = looks.drawable({"groups": {}}, {"tempo": 1., "layers": [layer]})
+        for i in range(12):
+            feed(engine)
+            frames = engine.render(look, 1 + i / 30)
+        return [max(frames[device.id]) for device in ours]
+    idle = {name: top({"pattern": name}) for name, pattern in native.patterns().items() if pattern.reacts == "keys" and name != "heat"}
+    check("dark", len(idle) >= 7 and all(light == [0, 0] for light in idle.values()), str(idle))
+    shown = {}
+    for spread in ({}, {"spread": 0}):
+        bands = [top({"pattern": "music", "auto_gain": 0, "floor": 0, **spread}, lambda e, b=b: e.bands([float(b == i) for i in range(32)])) for b in range(32)]
+        shown[len(spread)] = [sum(light[i] > 60 for light in bands) for i in (0, 1)]
+    check("spectrum", shown[0] == [32, 32] and max(shown[1]) < 32, f"bands shown by keyboard and laptop: {shown[0]}, on the whole desk {shown[1]}")
+
+
 if __name__ == "__main__":
-    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), single()
+    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), single(), two_keyboards()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

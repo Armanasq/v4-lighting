@@ -35,7 +35,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
-SWITCHES = {setup.MOUSE_ID: ("msi_mouse", "on")}  # lights that can be left alone: where in "lights" of looks.json, on if it is not there
+SWITCHES = {}  # {setup.MOUSE_ID: ("msi_mouse", "on")} once it can be switched on again too: see "switch" in window_check.py
 UNKNOWN = {"1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
            "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
 

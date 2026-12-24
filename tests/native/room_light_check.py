@@ -23,6 +23,14 @@ Pass criteria, written before the first run. The known answers come from outside
             direct light right, the bounces follow
   odd       (added after a room without lamps had stopped the computation) the smallest and the largest room, no lamps, 200
             things with 100 lamps: finite, nothing below 0, light where there is a lamp, and the matrix under 100 MB
+  follow    written before the drag was made faster. The owner's room, and a page that calls arrange() and frame() 60 times a second for
+            3 s while the chair, a bulb, or the desk with all on it is dragged: at least 20 new pictures a second, half of them of a
+            place at most .1 s old, and neither call ever takes the page more than 8 ms, until the bounces are there too. The end is
+            within .1 % of a new computation. The largest gap between two pictures is told, and the load of the machine
+            (added after the first runs: a full garbage collection stops the page for 10 ms, so it calls gc.freeze() like the window should)
+  parts     only what a move can change is computed anew: after each of 40 random moves, lifts, turns and changes of size, color
+            and lamps, the direct light is that of a new computation, bit by bit
+  once      eight threads that ask for the kernel at once, with nothing built yet, compile it once
   colors    a red wall beside a white lamp gives its neighbors red light and never more blue or green than a black one
   match     written before the first run. One lamp and a white back wall: the best brightness is a * t / a * a, summed over the wall, within
             1 %. The least squares found for the owner's room are at most .1 % above what SciPy's lsq_linear finds. Red wanted on a
@@ -31,9 +39,12 @@ Pass criteria, written before the first run. The known answers come from outside
   time      the owner's room, 4 devices and 10 lamps and 12 pieces of furniture: a frame takes at most 1.67 ms of processor time (5 %
             of a core at 30 a second), direct light under 1 s, and arrange() returns within 5 ms
 """
+import gc
 import math
 import os
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -70,6 +81,13 @@ def data(things=(), devices=(), gray=None, **more):
     return {"desk": desks, "rooms": rooms}
 
 
+def direct(k, patches, solids, points, aim, power, lumens, own=-1):
+    """The lux that one light gives."""
+    out = np.full((len(patches), 1), np.nan, "f4")
+    k.direct(patches, solids, *room_light.lights([(points, aim, power, lumens, own)]), out)
+    return out[:, 0]
+
+
 def lit(d, devices, gray=None):
     """The light of a room, its patches, their uncovered area in m2 and the lux of each with all lamps white."""
     light, usual = RoomLight(wait=True), room_light.linear
@@ -90,11 +108,11 @@ def square():
     c, s = .5, math.sin(math.radians(60))
     tilted = np.zeros(1, PATCH)
     tilted[0] = (0, -1000, 0), (5 * c, -5 * s, 0), (0, 0, -5), (s, c, 0)
-    at, wanted = kernel().direct(np.concatenate([small, tilted]), NONE, [(0, 0, 0)], (0, 0, 0), 0, 100, -1), 100 / 4 / math.pi * np.array([1, .25, .5])
+    at, wanted = direct(kernel(), np.concatenate([small, tilted]), NONE, [(0, 0, 0)], (0, 0, 0), 0, 100), 100 / 4 / math.pi * np.array([1, .25, .5])
     yield np.allclose(at, wanted, rtol=.005), f"all around: {at.round(3)} lx, by hand {wanted.round(3)}"
     beside = small[:1].copy()
     beside["middle"][0, 0] = 1000
-    at = kernel().direct(np.concatenate([small[:1], beside]), NONE, [(0, 0, 0)], (0, -1, 0), room_light._power(120), 100, -1)
+    at = direct(kernel(), np.concatenate([small[:1], beside]), NONE, [(0, 0, 0)], (0, -1, 0), room_light._power(120), 100)
     # Beside: cos 45 leaving, cos 45 arriving, half for the longer way.
     yield np.allclose(at, 100 / math.pi * np.array([1, .25]), rtol=.005), f"matt: {at.round(3)} lx, by hand {100 / math.pi:.3f} and {25 / math.pi:.3f}"
 
@@ -222,10 +240,10 @@ def tracer():
 
 def fallback():
     now = room.now(data([*FURNITURE[:3], FURNITURE[4], BULB]))
-    _, fine, coarse, _, _ = surfaces(now)
+    _, fine, coarse, _ = surfaces(now)
     solids, some = _solids(now), np.random.default_rng(2).permutation(len(fine))[:1500]
     for name, points, aim, power in (("all around", [(-200, 100, 2100)], (0, 0, 0), 0), ("near, aimed", [(300 + 90 * i, -1200, 745) for i in range(4)], (.6, 0, .8), 2.5)):
-        a, b = (k.direct(fine[some], solids, points, aim, power, 300, 1) for k in (kernel(), Slow))
+        a, b = (direct(k, fine[some], solids, points, aim, power, 300, 1) for k in (kernel(), Slow))
         yield b.max() > 0 and np.abs(a - b).max() <= .001 * b.max(), f"direct, {name}: {np.abs(a - b).max() / b.max():.4%} apart"
     to, source = coarse[::23], coarse[::17]
     a, b = kernel().exchange(to, source, solids), Slow.exchange(to, source, solids)
@@ -266,6 +284,91 @@ def drag():
     while light.version == version:
         time.sleep(.001)
     yield light.surfaces == [] and light.frame(white) == [], "without a room there are no surfaces"
+
+
+def follow():
+    white = None
+    for id, path in (("chair", lambda i: (200 - 8 * i, -300 + 6 * i, 0)), ("l2", lambda i: (-300 + 8 * i, 300 - 4 * i, 2300)), ("desk", lambda i: (300 - 5 * i, -1200 + 4 * i, 0))):
+        d, devices = owners()
+        light, white, now = RoomLight(), {k.id: b"\xff" * (3 * k.rows * k.columns) for k in devices}, room.now(d)
+        angle = room.world(now)[id][3]
+        light.arrange(d, devices)
+        while not (light.version and light.bounced):
+            time.sleep(.001)
+        gc.collect()
+        gc.freeze()  # as the window should, see room_light.py
+        version, came, ages, moved, slow = light.version, [], [], {}, [0., 0.]
+
+        def page(what, *arguments):
+            begin = time.perf_counter()
+            result = (light.arrange, light.frame)[what](*arguments)  # noqa: B023
+            slow[what] = max(slow[what], time.perf_counter() - begin)  # noqa: B023
+            return result
+
+        def look():
+            nonlocal version
+            if light.version != version:
+                version = light.version
+                shown = next(s for s in light.surfaces if s.thing == id and s.face == "top").corner  # noqa: B023
+                if shown in moved:  # not again when only the bounces came
+                    came.append(time.perf_counter())
+                    ages.append(came[-1] - moved.pop(shown))
+            page(1, white)
+        corners = []
+        for i in range(180):  # beforehand, so that the page of this check has no more to do than a real one
+            room.put(now, id, *path(i), angle)
+            corners.append(next(s for s in surfaces(now)[0] if s.thing == id and s.face == "top").corner)
+        begin = time.perf_counter()
+        for i, corner in enumerate(corners):
+            room.put(now, id, *path(i), angle)
+            moved[corner] = time.perf_counter()
+            page(0, d, devices)
+            while time.perf_counter() < begin + (i + 1) / 60:
+                time.sleep(.001)
+            look()
+        rate, gap = sum(t < begin + 3 for t in came) / 3, max(np.diff([begin, *came]))
+        while not light.bounced and time.perf_counter() < begin + 20 or time.perf_counter() < begin + 3.2:
+            time.sleep(1 / 60)
+            look()
+        final = np.concatenate([v.reshape(-1, 3) for _, v in light.frame(white)])
+        anew = lit(d, devices)[3]
+        off = np.abs(final - anew).max() / anew.max()
+        yield rate >= 20 and np.median(ages) <= .1 and max(slow) <= .008 and off <= .001, \
+            f"{id}: {rate:.0f} pictures a second, {1000 * np.median(ages):.0f} ms behind, at most {1000 * gap:.0f} between two; the page waited at most " \
+            f"{1000 * slow[0]:.1f} ms in arrange() and {1000 * slow[1]:.1f} in frame(); the end is {off:.4%} off; load {os.getloadavg()[0] if hasattr(os, 'getloadavg') else -1:.0f} on {os.cpu_count()} cores"
+
+
+def parts():
+    d, devices = owners()
+    now, dice, light, apart = room.now(d), np.random.default_rng(6), RoomLight(wait=True), []
+    light.arrange(d, devices)
+    for i in range(40):
+        one = now["things"][dice.integers(len(now["things"]))]
+        if i % 8 == 5:
+            one["color"] = int(dice.integers(1 << 24))
+        elif i % 8 == 6:
+            one["size"] = [v * dice.uniform(.8, 1.2) for v in one["size"]]
+        elif i % 8 == 7:
+            now["lumens"]["l3"] = int(dice.integers(100, 900))
+        else:
+            x, y, z, angle = room.world(now)[one["id"]]
+            room.put(now, one["id"], x + dice.normal(0, 200), y + dice.normal(0, 200), z + dice.choice([0, 0, 150]), angle + dice.choice([0, 30]))
+        light.arrange(d, devices)
+        fresh = RoomLight(wait=True)
+        fresh.arrange(d, devices)
+        if not np.array_equal(light.direct, fresh.direct):
+            apart.append((i, one["id"], float(np.abs(light.direct - fresh.direct).max()) if light.direct.shape == fresh.direct.shape else "shape"))
+    yield not apart, f"40 changes, {len(apart)} unlike a new computation {apart[:3]}"
+
+
+def once():
+    code = "import threading, subprocess, sys; sys.path.insert(0, sys.argv[1]); from v4.engine import room_light, native; run, made = subprocess.run, []\n" \
+           "native.subprocess.run = lambda *a, **k: made.append(1) or run(*a, **k)\n" \
+           "all = [threading.Thread(target=room_light.kernel) for _ in range(8)]; [t.start() for t in all]; [t.join() for t in all]\n" \
+           "print(len(made), type(room_light.kernel()).__name__)"
+    with tempfile.TemporaryDirectory() as folder:
+        said = subprocess.run([sys.executable, "-c", code, str(ROOT)], env={**os.environ, "XDG_CACHE_HOME": folder}, capture_output=True, text=True)
+    yield said.stdout.split() == ["1", "Fast"], f"compiled {said.stdout.strip() or said.stderr[-300:]}"
 
 
 def colors():
@@ -369,7 +472,7 @@ def match():
     yield worst <= .001, f"SciPy finds {worst:.4%} less, of the light wanted"
 
 
-PARTS = {"square": square, "factors": factors, "energy": energy, "shadow": shadow, "tracer": tracer, "fallback": fallback, "drag": drag, "odd": odd, "match": match, "colors": colors, "time": times}
+PARTS = {"square": square, "factors": factors, "energy": energy, "shadow": shadow, "tracer": tracer, "fallback": fallback, "drag": drag, "follow": follow, "parts": parts, "once": once, "odd": odd, "match": match, "colors": colors, "time": times}
 
 if __name__ == "__main__":
     bad = 0

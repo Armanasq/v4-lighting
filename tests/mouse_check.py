@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the MSI M99 Pro from the look down to the mouse: service, hub, backend and root helper, with a simulated mouse.
 
-    python3 tests/mouse_check.py          about 75 seconds; needs a C compiler
+    python3 tests/mouse_check.py          about 90 seconds; needs a C compiler
 
 No real device is opened: the helper is built with tests/support/fake_mouse.h, and /sys is a folder of this check. pkexec
 is left out. The helper and the bytes on the wire are checked by tests/native/mouse_check.sh.
@@ -23,6 +23,13 @@ Pass criteria, written before the first run. "Writes" are counted by the simulat
  dark      switched off on the desk: 1 write, effect 0, the color stays. Switched on again: 1 write
  options   color 123456 and effect "wave" at speed 1 arrive as 12 34 56 and as 04 01 ff; with "wave" another look gives no write
  limit     6 writes in a minute, then none; the light stays and says until when. After that minute it takes the newest color
+ trying    with the real waiting times and a made-up clock: 2000 people try ten effects, one after the other, in five minutes in all, each
+           for as long as chance has it: never more than 2 of them are written, the last one always is. A single choice after a
+           quiet day arrives after 60 to 61 seconds, and until then the state says in words how long it takes
+ kept      40 of the 50 changes of a day are for looks: the 41st is not written, and the state says why; starting the rainbow on purpose
+           is, at once, 10 times. A restart of the app changes nothing about that. When the root program says that its day is used
+           up, looks write nothing for 24 hours, and on purpose works as soon as it allows it. A start on purpose writes nothing
+           if the look is not a rainbow or the mouse runs it already
  failed    a transfer fails: the light stays and says so, and the helper is not started again in the next 3 s
  gone      unplugged: gone from the app within 3 s. Plugged in again: back
  effects   all effects, speeds and brightnesses pass the helper's own test. The defaults are those that the makers' tools send:
@@ -91,6 +98,8 @@ def shows(color, effect):
 
 def later(seconds):
     os.environ["FAKE_NOW"] = str(int(os.environ["FAKE_NOW"]) + seconds)
+    if seconds > 86400:
+        (TMP / "config/v4-lighting" / msi_mouse.LOG).unlink(missing_ok=True)  # what the backend itself counted in the last day
 
 
 def new_mouse():
@@ -303,6 +312,118 @@ def changing():
     writes(option())
 
 
+class Pretended:
+    """The root program as the backend sees it, on a made-up clock that also stands in for the backend's own."""
+    def __init__(self):
+        self.now, self.color, self.effect, self.changes, self.sets = 1e9, "000000", "08ff00", [], 0
+
+    def monotonic(self):
+        return self.now
+
+    localtime, strftime = staticmethod(time.localtime), staticmethod(time.strftime)
+    time = monotonic
+
+    def left(self, now=None):
+        now = now or self.now
+        return min(6 - sum(at > now - 60 for at in self.changes), 50 - sum(at > now - 86400 for at in self.changes))
+
+    def ask(self, *arguments):
+        code = 0
+        if arguments[0] == "set":
+            needed = (arguments[1] != self.color) + (arguments[2] != self.effect)
+            if needed > self.left():
+                code = msi_mouse.FULL
+            elif needed:
+                self.color, self.effect, self.sets = *arguments[1:], self.sets + 1
+                self.changes += [self.now] * needed
+        wait = 0 if self.left() > 0 else next(s for s in range(86402) if self.left(self.now + s) > 0)
+        return code, {"color": self.color, "effect": self.effect, "release": "3.06", "left": self.left(), "wait": wait}
+
+
+def sparing():
+    import numpy as np
+    chance = np.random.default_rng(5)
+    real = msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice
+    msi_mouse.STILL, msi_mouse.AGAIN = USUAL
+    msi_mouse.setup.mice = lambda: [here]
+    here = (TMP / "usb/1-8", "10")
+    log = TMP / "config/v4-lighting" / msi_mouse.LOG
+
+    def fresh():
+        log.unlink(missing_ok=True)
+        fake = Pretended()
+        msi_mouse.ask, msi_mouse.time = fake.ask, fake
+        return fake, msi_mouse.Mouse(here, {})
+
+    def show(fake, light, value, seconds, step=1.):
+        end = fake.now + seconds
+        while fake.now < end:
+            light.draw(value.to_bytes(3, "big"))
+            fake.now += step
+    try:
+        most, last = 0, True
+        for _ in range(2000):
+            fake, light = fresh()
+            holds = chance.exponential(1, 10)
+            for number, seconds in enumerate(300 * holds / holds.sum()):
+                show(fake, light, 0x102030 + number, seconds, 5.)
+            show(fake, light, 0x102030 + number, 400, 5.)
+            most, last = max(most, fake.sets), last and fake.color == f"{0x102030 + number:06x}"
+        fake, light = fresh()
+        words, start = [], fake.now
+        while not fake.sets and fake.now < start + 100:
+            show(fake, light, 0x123456, .5, .5)
+            words.append(light.state)
+        took = fake.now - start
+        check("trying", most <= 2 and last and 60 <= took <= 61.5 and words[0] == "Follows in 60 s" and words[-2] == "Follows in 1 s" and words[-1] is None,
+              f"at most {most} written; one choice after {took:.0f} s: {words[0]!r} ... {words[-2]!r}, {words[-1]}")
+
+        def tries(light, fake, count, color):
+            before = len(fake.changes)
+            for number in range(count):
+                show(fake, light, color + number, 400, 20.)
+            return len(fake.changes) - before
+        fake, light = fresh()
+        looks_, text = tries(light, fake, 50, 0x200000), light.state
+        light = msi_mouse.Mouse(here, {})
+        after, purpose = tries(light, fake, 5, 0x300000), []
+        light.start()
+        refused = len(fake.changes), light.state
+        for number in range(12):
+            light.look = {"pattern": "sync", "colors": RAINBOW, "seconds": 11 if number % 2 else 1, "level": 1.}
+            show(fake, light, 0x400000, 40, 20.)
+            light.start()
+            purpose.append(fake.effect)
+            light.start()
+            fake.now += 60
+        first = looks_, after, refused, len(fake.changes), purpose[:3], fake.now - 1e9 < 86400
+
+        fake, light = fresh()
+        fake.changes = [fake.now - 3600] * 50
+        light = msi_mouse.Mouse(here, {})
+        light.look = {"pattern": "sync", "colors": RAINBOW, "seconds": 11, "level": 1.}
+        show(fake, light, 0x400000, 1000, 20.)
+        light.start()
+        none, said = fake.sets, light.state
+        fake.now = 1e9 + 86400 - 3600 + 1
+        show(fake, light, 0x400000, 1000, 20.)
+        quiet = fake.sets
+        light.start()
+        started = fake.sets, fake.effect
+        light.look = None
+        show(fake, light, 0x500000, 1500, 20.)
+        still = fake.sets
+        fake.now = 1e9 + 86400 + 60
+        show(fake, light, 0x500000, 400, 20.)
+        later_ = fake.sets, fake.color
+        check("kept", first[:2] == (40, 0) and refused[0] == 40 and first[3] == 50 and purpose[:3] == ["0304ff", "0301ff", "0304ff"] and first[5] and "today" in text
+              and (none, quiet, started, still, later_) == (0, 0, (1, "0301ff"), 1, (2, "500000")) and "limit" in said,
+              f"{first}, {text!r}, {refused[1]!r}; day used up: {none, quiet, started, still, later_}, {said!r}")
+    finally:
+        msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice = real
+        log.unlink(missing_ok=True)
+
+
 def limits():
     service.release()
     new_mouse()
@@ -398,10 +519,12 @@ try:
     build()
     new_mouse()
     plug(10)
-    setup.USB, msi_mouse.STILL = TMP / "usb", .3  # real: 3 s
+    setup.USB, USUAL = TMP / "usb", (msi_mouse.STILL, msi_mouse.AGAIN)
+    msi_mouse.STILL = msi_mouse.AGAIN = .3  # real: 60 and 300 s, see sparing()
     access()
     msi_mouse.COMMAND = [str(TMP / "helper")]
     effects()
+    sparing()
     new_mouse()
     finding()
     hub._load = lambda: {"msi_mouse": msi_mouse.find, "beside": lambda known, options: [] if BLACKWIDOW_V4.id in known else [Beside()]}
