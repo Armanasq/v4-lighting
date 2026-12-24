@@ -1,0 +1,25 @@
+{
+ "name": "ASRock Polychrome USB",
+ "driver": "backends.hid",
+ "native": "asrock_polychrome",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "danger": "The sources disagree about storing: OpenRGB says once that the board saves with each update, but the author of diy-rgb-tools found that nothing survives a restart without the command 12, which is never sent.",
+ "license": "adapted from OpenRGB (Ed Kambulow, Shady Nawara; GPL-2.0-or-later); facts from open-polychrome (MIT) and diy-rgb-tools (no license)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ASRockPolychromeUSBController/ASRockPolychromeUSBController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ASRockPolychromeUSBController/RGBController_ASRockPolychromeUSB.cpp",
+  "https://github.com/ch-elaine/diy-rgb-tools/tree/d11ea4c7375162198d8db45c2b68d0300462a57e",
+  "https://github.com/cnlohr/open-polychrome",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4440",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2894",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5852",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4837"
+ ],
+ "note": "A strip or fan on an addressable header gets colors only if you enter how many lights it has, in the order of the headers. The other headers go dark meanwhile. With OpenRGB some boards showed only the first color of a zone (issues 4440, 2894), swapped red and green (5852) or did not react (4837)."
+}

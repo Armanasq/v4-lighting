@@ -97,6 +97,7 @@ LIGHTS='
 0738 a221 02 logitech-a221    Logitech X56 throttle
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
+26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
