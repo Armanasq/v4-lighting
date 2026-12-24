@@ -94,3 +94,8 @@ if __name__ == "__main__":
             sys.exit(message)
         os.environ["V4_INSTALLED"] = job
         os.execv(sys.executable, [sys.executable, *sys.argv])  # start again with the new part
+    except OSError as error:
+        from v4.core.settings import FOLDER
+        if not str(error.filename).startswith(str(FOLDER)) or os.access(FOLDER, os.W_OK):
+            raise
+        stop(f"V4 Lighting keeps its settings in its own folder and can't write there: {FOLDER}. Move it to a folder of yours and open it again.")

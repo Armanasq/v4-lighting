@@ -361,8 +361,11 @@ def run():
     if not lock:
         return
     ipc.receive("quit")  # one from before. From now on it counts, also while the first start still builds the engine
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[
-        RotatingFileHandler(settings.FOLDER / "status.log", maxBytes=100000, backupCount=1, encoding="utf-8")])
+    try:
+        log = RotatingFileHandler(settings.FOLDER / "status.log", maxBytes=100000, backupCount=1, encoding="utf-8")
+    except OSError:  # a folder that can't be written is no reason to stay dark
+        log = logging.NullHandler()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[log])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so logging out still releases the lights
     logging.info("Service started")
     try:
