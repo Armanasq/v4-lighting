@@ -16,6 +16,14 @@ export PATH DEBIAN_FRONTEND NEEDRESTART_MODE ZYPP_LOCK_TIMEOUT LC_ALL
 unset LANGUAGE
 umask 022
 RULES=/etc/udev/rules.d/70-v4-lighting.rules
+# The one list of what may be opened: vendor, product, interface, name in the app. setup.py reads it too.
+# Only interfaces that carry lighting and nothing else. The others report keys and movement and stay closed.
+LIGHTS='
+1532 0287 03 keyboard         Razer BlackWidow V4
+1532 0c02 00 pad              Razer Goliathus Extended Chroma
+1038 113a 00 laptop-keyboard  SteelSeries KLC in MSI laptops
+1038 1146 00 laptop-bar       SteelSeries ALC in MSI laptops
+'
 
 fail() { echo "V4: $2" >&2; exit "$1"; }
 
@@ -23,6 +31,9 @@ fail() { echo "V4: $2" >&2; exit "$1"; }
 find_manager() {
     ID='' ID_LIKE=''
     [ ! -r /etc/os-release ] || . /etc/os-release
+    # Image-based systems may hide it, but the names of the packages stay the same.
+    if command -v transactional-update >/dev/null; then manager=zypper; return; fi
+    if command -v rpm-ostree >/dev/null; then manager=dnf; return; fi
     for name in $ID $ID_LIKE; do
         case $name in
             debian|ubuntu) manager=apt-get ;;
@@ -66,7 +77,7 @@ check() {
     done
     names=${names# }
     if [ -e /etc/NIXOS ]; then
-        fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
+        fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:+the equivalent of these Debian packages: }${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
     fi
     case " $* " in *" access "*)
         command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
@@ -92,17 +103,19 @@ reload_rules() {
 }
 
 allow_access() {
-    # Only the light interfaces: keyboard 03 (no key data on it) and mousepad 00.
     # uaccess gives access to the person logged in at this computer, not to everyone.
+    # Two steps, because the product and the interface are different parents of the device for udev.
     mkdir -p "${RULES%/*}"
     trap 'rm -f "$RULES.new"' EXIT
-    cat > "$RULES.new" <<'RULES'
+    models=$(echo "$LIGHTS" | while read -r vendor product interface _; do
+        [ -z "$vendor" ] || echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS}=\"$interface\""
+    done)
+    cat > "$RULES.new" <<RULES
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_end"
-ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0287", ENV{V4_LIGHTS}="03"
-ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0c02", ENV{V4_LIGHTS}="00"
-ENV{V4_LIGHTS}=="03", ATTRS{bInterfaceNumber}=="03", TAG+="uaccess"
+$models
 ENV{V4_LIGHTS}=="00", ATTRS{bInterfaceNumber}=="00", TAG+="uaccess"
+ENV{V4_LIGHTS}=="03", ATTRS{bInterfaceNumber}=="03", TAG+="uaccess"
 LABEL="v4_end"
 RULES
     mv -f "$RULES.new" "$RULES"

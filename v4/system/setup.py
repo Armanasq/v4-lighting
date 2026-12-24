@@ -19,11 +19,13 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
-LIGHTS = {("1532", "0287", "3"): "keyboard", ("1532", "0C02", "0"): "pad"}  # vendor, product, interface
+# (vendor, product, interface): name. From the list in the root script, so the rule and the app can't differ.
+LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in
+          re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)}
 
 # job: (button, what will happen)
 JOBS = {
-    "access": ("Allow access", "This adds one system rule for the light controls of your keyboard and mousepad. "
+    "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows. "
                                "It does not give access to what you type."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
@@ -57,9 +59,9 @@ PROBLEMS = (
     (r"get lock|System management is locked",
      "Another program is installing software. Try again when it is finished."),
     (r"[Tt]emporary failure resolving|[Cc]ould not (resolve|connect)|[Cc]ouldn't (resolve|connect)|[Uu]nreachable|"
-     r"[Tt]imed out|[Tt]imeout was reached|Resolving timed out",
+     r"[Tt]imed out|[Tt]imeout was reached|Operation too slow|[Cc]onnection (reset|refused|failed)",
      "The download servers can't be reached. Check the internet connection and try again."),
-    (r"failed retrieving file|unknown trust|corrupted package|pacman could not install",
+    (r"returned error: 404|error: target not found|unknown trust|corrupted package",
      "The package list of this system is out of date. Update the system first:  sudo pacman -Syu  Then try again."),
     (r"dpkg was interrupted|[Uu]nmet dependencies|fix-broken install' ",
      "An earlier installation on this system was left unfinished. Repair it first:  sudo apt --fix-broken install"),
@@ -71,7 +73,7 @@ class SetupError(Exception):
 
 
 def light_nodes():
-    """Find the /dev nodes that carry lighting: {"keyboard": path, "pad": path}."""
+    """Find the /dev nodes that carry lighting: {name in LIGHTS: path}, only for connected devices."""
     found = {}
     for entry in sorted(HIDRAW.glob("hidraw*")):
         try:
@@ -80,7 +82,7 @@ def light_nodes():
             continue  # unplugged just now
         identity = re.search(r"HID_ID=\w+:0000(\w{4}):0000(\w{4})", text)
         place = re.search(r"HID_PHYS=.*/input(\d+)$", text, re.M)
-        name = identity and place and LIGHTS.get((*identity.groups(), place[1]))
+        name = identity and place and LIGHTS.get((identity[1].lower(), identity[2].lower(), place[1]))
         if name:
             found.setdefault(name, HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name)
     return found
@@ -120,6 +122,7 @@ def build_driver():
 def done(job):
     """Check the result itself, not whether an installer said it worked."""
     if job == "access":
+        # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
         nodes = light_nodes()
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes.values()) if nodes else RULES.exists()
     if job == "compiler":
@@ -140,7 +143,9 @@ def missing():
 def _last_line(text):
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     errors = [line for line in lines if re.match(r"(E:|error|Error|fatal|V4:)", line) or ": error" in line]
-    return (errors or lines or ["no details given"])[-1].removeprefix("V4: ")
+    last = (errors or lines or ["no details given"])[-1]
+    cause = [line for line in errors if not line.startswith("V4: ")]
+    return last.removeprefix("V4: ") + (f" ({cause[-1]})" if last.startswith("V4: ") and cause else "")
 
 
 def by_hand(jobs):
@@ -172,7 +177,7 @@ def _refusal(jobs):
         return _last_line(possible.stderr)
     system = Path("/usr/bin/python3")
     if {"numpy", "tk"} & set(jobs) and system.exists() and Path(sys.executable).resolve() != system.resolve():
-        start = shlex.join([str(system), str(HERE.parent / "v4lighting.py")])
+        start = shlex.join([str(system), str(PACKAGE.parent / "v4lighting.py")])
         return f"The app was started with {sys.executable}, which can't use the packages of this system. Start it with:\n{start}"
     if "compiler" in jobs:
         try:
@@ -237,7 +242,7 @@ def run(jobs):
     if not worked or not left:
         return worked, message
     if left == ["access"]:
-        return False, ("The rule is installed. Unplug the keyboard and mousepad and plug them back in to finish."
+        return False, ("The rule is installed. Unplug the devices and plug them back in, or restart the computer, to finish."
                        if _at_the_computer() else
                        "The rule is installed. It gives access to the person logged in at the screen of this computer, and "
                        "that is not you now. Log in there to control the lights.")
