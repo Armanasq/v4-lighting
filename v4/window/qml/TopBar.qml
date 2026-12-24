@@ -79,7 +79,7 @@ Item {
             id: tab
             readonly property var first: D.apart[0] || {name: "", text: "", waits: false}
             parent: root; visible: D.apart.length > 0 && !list.visible; z: 1
-            x: middle.x + profile.x + (profile.width - width) / 2; y: 55; height: 22; width: Math.min(said.implicitWidth + 44, 420)
+            x: middle.x + profile.x + (profile.width - width) / 2; y: 54; height: 24; width: Math.min(said.implicitWidth + 44, 420)
             Accessible.name: said.text; Accessible.description: "Opens the list of profiles"
             onClicked: list.visible ? list.close() : list.open()
             HoverHandler { cursorShape: Qt.PointingHandCursor }
