@@ -24,10 +24,11 @@ class Glow:
         x, y = np.meshgrid((np.arange(columns) + .5) * width / columns - AROUND, (np.arange(rows) + .5) * height / rows - AROUND)
         self.reach = np.zeros((rows * columns, len(device.leds)), np.float32)
         keys = device.kind in ("keyboard", "keypad")
+        crowd = max(1, len(device.leds) / 30)  # a panel of 256 lights is one bright area, not 256 lamps
         for i, led in enumerate(device.leds):
             # Light on the edge shines sideways onto the desk, light under keys mostly upward.
             edge = any(min(px, py, device.width - px, device.height - py) < 1 for px, py in led.points)
-            strength, wide = (.6, 28.) if edge else (.055, 20.) if keys else (.5, 24.)
+            strength, wide = (.6, 28.) if edge else (.055, 20.) if keys else (.5 / crowd, 24.)
             for px, py in led.points:
                 d2 = (x - px) ** 2 + (y - py) ** 2
                 self.reach[:, i] += (strength / max(1, len(led.points) / 14) * (
