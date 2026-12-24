@@ -127,7 +127,7 @@ class Desk(QObject):
             return {"count": 0}
         members = [thing for id in self.chosen for thing in self.all if thing["id"] == id]
         last, entry = members[-1], next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])
-        modes, shown, bends = {t["mode"] for t in members}, {t["look"] for t in members}, entry.get("bends", [])
+        modes, shown = {t["mode"] for t in members}, {t["look"] for t in members}
         lamp = self.bridge.lamps.known.get(last["id"], {})  # what it says about itself, if it is on the network or on Bluetooth
         state = self.bridge.state(last["id"])
         return {**last, "count": len(members), "title": last["name"] if len(members) == 1 else f"{len(members)} devices", "state": state,
@@ -135,7 +135,7 @@ class Desk(QObject):
                           "wide": self._text(last["width"]), "deep": self._text(last["height"]), "tall": self._text(last["tall"]),
                           "density": self._plain(lamp["density"], 0) if lamp.get("density") else "", "spacing": self._text(lamp["spacing"]) if lamp.get("spacing") else ""},
                 "lamp": bool(lamp), "near": lamp.get("near") if not self.bridge.lamps.own(last["id"]) else None, "own": self.bridge.lamps.own(last["id"]), "ownEffects": self.bridge.lamps.effects(last["id"]), "pieces": self._pieces(last, lamp),
-                "ends": self._tips(last, entry), "bends": [{"at": self._text(abs(b)), "right": b > 0} for b in bends], "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
+                "ends": self._tips(last, entry), **self._way(last, entry), "strip": last["kind"] == "strip" and not any(f.id == last["id"] for f in self.bridge.found), "on": any(t["on"] for t in members),
                 "placed": all(t["placed"] for t in members), "mode": modes.pop() if len(modes) == 1 else "", "profile": shown.pop() if len(shown) == 1 else "Different profiles",
                 "brightness": round(self.bridge._entry(last["id"])["brightness"]), "main": self.bridge._main() in self.chosen, "color": hexed(self._color()),
                 "group": next((name for name, ids in self._groups().items() if set(ids) == set(self.chosen)), "")}
@@ -150,13 +150,33 @@ class Desk(QObject):
             if said["edge"]:
                 at, ahead = desk.CORNERS.index(tip["corner"]), tip["mm"] >= 0
                 tip.update(corner=CORNERS[tip["corner"]], ahead=ahead, sides=[SIDES[at], SIDES[at - 1]], text=self._text(abs(tip["mm"])))
+                tip["short"] = f"{tip['text']} {self.unit} from {tip['corner'].lower()}" if tip["mm"] else f"At the {tip['corner'].lower()} corner"
                 tip["says"] = f"{tip['text']} {self.unit} from the corner {tip['corner'].lower()}, along {SIDES[at if ahead else at - 1]}"
             else:
+                tip["short"] = ""
                 tip["says"] = f"{self._text(tip['x'])}, {self._text(tip['y'])} {self.unit} from the middle of the desk"
         off = said["off"]
         said["trouble"] = "" if abs(off) < 1 else f"Its ends are {self._text(abs(off))} {self.unit} {'further apart' if off > 0 else 'closer together'} than the length you typed."
         said["laidText"] = f"{self._text(said['laid'])} {self.unit}"
         return said
+
+    def _way(self, thing, entry):
+        """The corners of a strip in its order, and what is drawn at them: also at those of the desk that it does not pass."""
+        if thing["kind"] != "strip":
+            return {"way": [], "corners": []}
+        device, said, drawn = self.known[thing["id"]], desk.ends(self.now, self.known[thing["id"]], entry), {}
+        passed = desk.way(self.now, device, entry)
+        for row, at in enumerate(passed, 1):
+            known = drawn.setdefault(at["corner"] or row, {"x": at["x"], "y": at["y"], "corner": CORNERS.get(at["corner"], ""), "rows": []})
+            known["rows"].append(row)
+        if said["edge"]:
+            edge = desk.Edge(self.now, device, said["edge"])
+            for number, corner in enumerate(CORNERS):
+                x, y = edge.point(sum(edge.sides[:number]))
+                if math.dist((x, y), (said["start"]["x"], said["start"]["y"])) > 1:
+                    drawn.setdefault(corner, {"x": x, "y": y, "corner": CORNERS[corner], "rows": []})
+        return {"way": [{"name": f"{CORNERS[at['corner']]} corner" if at["corner"] else "", "right": at["right"], "at": self._text(at["mm"])} for at in passed],
+                "corners": [{**at, "text": ", ".join(map(str, at["rows"]))} for at in drawn.values()]}
 
     def _pieces(self, thing, lamp):
         """What the numbers of a strip mean for its light, and what it shows now."""
@@ -303,6 +323,9 @@ class Desk(QObject):
             return
         if kind == "tip":
             self._tip(*how)
+            return
+        if kind == "row":
+            self._row(*how)
             return
         if kind == "turn":
             self._turn(self.start, how[0], f"desk{self.grip}")
@@ -492,6 +515,70 @@ class Desk(QObject):
     def takeLength(self):
         """What lies between its ends is its length."""
         self._strip("Length", lambda now, device, e: desk.set_length(now, device, e, desk.ends(now, device, e)["laid"]))
+
+    # The way of a strip: rows are its start, 0, then its corners, then its end
+
+    lightened = Signal()
+    litRow = Property(int, lambda self: self._lit, notify=lightened)
+    _lit = -1
+
+    @Slot(int, bool)
+    def light(self, row, on):
+        """This row is under the mouse, in the list or in the picture, or no longer."""
+        if on or self._lit == row:
+            self._lit = row if on else -1
+            self.lightened.emit()
+
+    @Slot(int)
+    def startHere(self, row):
+        self._strip("Start", lambda now, device, e: desk.start_at(now, device, e, row - 1))
+
+    @Slot(str)
+    def startCorner(self, corner):
+        self.setTip("start", corner, True, "0")
+
+    @Slot(int)
+    def grabRow(self, row):
+        self.grip += 1
+        self.start, self.moved = {self.chosen[-1]: (row, copy.deepcopy(next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])))}, True
+
+    @Slot(int)
+    def moveRow(self, to):
+        self.wish = "row", to
+
+    def _row(self, to):
+        """As if it had been moved from where it was taken, wherever it has been since."""
+        row, was = self.start[self.chosen[-1]]
+
+        def change(now, device, e):
+            e.clear()
+            e.update(copy.deepcopy(was))
+            self.moved = desk.reorder(now, device, e, row, to) or row == to
+        self._strip("Way", change, f"desk{self.grip}")
+
+    @Slot()
+    def dropRow(self):
+        self.drop()
+        self._explain()
+
+    def _explain(self):
+        if not self.moved:
+            self.bridge.say("Along an edge the strip passes its corners in turn, so it goes on as before. The first corner says where it starts, the second which way round.", trouble=False)
+
+    @Slot(int, int, result=int)
+    def shiftRow(self, row, by):
+        """Move a row by keyboard. Returns where it is now."""
+        was, name = self.one["way"], None
+        if 0 < row <= len(was):
+            name = was[row - 1]["name"]
+        to = min(max(row + by, 0), len(was) + 1)
+        if to == row:
+            return row
+        self.grabRow(row)
+        self._row(to)
+        self._explain()
+        now = [at["name"] for at in self.one["way"]]
+        return 0 if row == 0 else len(now) + 1 if name is None else to if not name else now.index(name) + 1 if name in now else 0
 
     @Slot()
     def addCorner(self):

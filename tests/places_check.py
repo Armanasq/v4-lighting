@@ -22,6 +22,15 @@ its edge, 1130 + 830 + 1130 + 830 = 3920 mm. Everything within .02 mm.
   free        a free strip from (0, 0) to (300, 400) is 500 mm long, off by -100 from the typed 600, and points there; with a corner
               its ends slide along their own parts and the corner stays; no part gets shorter than 1 mm
   resize      the desk 100 mm wider: the start is still 300 mm from the corner, so 50 mm further left. Moved by hand it is free
+  order       below the desk, from 300 mm left of the front right corner, clockwise. On 1200 x 900 it passes front left at 865 mm, back
+              left at 865 + 830 = 1695, back right at 2825, front right at 3655; on 1200 x 600 at 865, 1395, 2525, 3055 and front left
+              again at 4185. Started at its first corner it goes from (-565, 415) or (-565, 265) and passes the next ones at 830, 1960,
+              2790, 3920 or 530, 1660, 2190, 3320 and 3320 + 530 = 3850. The third one first: from the back right corner the other way, 1130, 1960, 3090, 3920 or
+              1130, 1660, 2790, 3320. The second one first: from the back left corner down, 830 or 530 to the front left one. The second
+              and third swapped do not exist, and nothing changes. The start below the second: there, still clockwise. The end above the
+              first: 865 mm from the start, typed length as before. A free strip 200 right, 300 down, 400 right from (-300, 0), with its
+              second corner first: 300 right, 200 up, 400 right, so it ends at (400, -200); started at its first corner, (-100, 0), it goes
+              300 down and 600 right to (500, 300), and at its second straight to (800, 300)
   old         along() gives the places it gave before there were ends, for 200 sizes and lengths (the old formula is copied
               here), and a desk saved then stays as it is, is recognized as lying on its edge, and can be set from there
   exact       clicks right on chips 0, 86, 33, 62 of the strip below the desk, from 300 mm right of the back left corner: the start to
@@ -190,6 +199,56 @@ def resize():
     assert desk.ends(wide, STRIP, moved)["edge"] == "" and near(chips(table(1400), moved)[0], chips(wide, moved)[0])
 
 
+def order():
+    names = ["front left", "back left", "back right", "front right"]
+    for depth, first, around, third, second in ((900, [865, 1695, 2825, 3655], [830, 1960, 2790, 3920], [1130, 1960, 3090, 3920], [830, 1960, 2790, 3920]),
+                                                (600, [865, 1395, 2525, 3055, 4185], [530, 1660, 2190, 3320, 3850], [1130, 1660, 2790, 3320], [530, 1660, 2190, 3320, 3850])):
+        now, y = table(depth=depth), depth / 2 - 35
+
+        def new():
+            return laid(now, "under", ["front right", 300])
+
+        def goes(entry, at, start, corners, clockwise):
+            passed, about = desk.way(now, STRIP, entry), desk.ends(now, STRIP, entry)
+            assert near([c["mm"] for c in passed], at) and [c["corner"] for c in passed] == corners, passed
+            assert near((about["start"]["x"], about["start"]["y"]), start) and (about["clockwise"], about["length"], about["edge"]) == (clockwise, 4350, "under"), about
+        entry = new()
+        goes(entry, first, (300, y), (names + names)[:len(first)], True)
+        assert near([entry_["x"] for entry_ in desk.way(now, STRIP, entry)][:4], [-565, -565, 565, 565])
+        desk.start_at(now, STRIP, entry, 0)
+        goes(entry, around, (-565, y), (names[1:] + names)[:len(around)], True)
+        entry = new()
+        assert desk.reorder(now, STRIP, entry, 3, 1)
+        goes(entry, third, (565, -y), ["back left", "front left", "front right", "back right"], False)
+        entry = new()
+        assert desk.reorder(now, STRIP, entry, 2, 0)
+        goes(entry, second, (-565, -y), ["front left", "front right", "back right", "back left", "front left"][:len(second)], False)
+        entry = new()
+        assert not desk.reorder(now, STRIP, entry, 2, 3) and entry == new()
+        assert desk.reorder(now, STRIP, entry, 0, 2)
+        goes(entry, third, (-565, -y), names[2:] + names[:2], True)
+        entry = new()
+        assert desk.reorder(now, STRIP, entry, len(first) + 1, 1)
+        about = desk.ends(now, STRIP, entry)
+        assert (about["laid"], about["length"], about["end"]["corner"], about["end"]["mm"]) == (865, 4350, "front left", 0), about
+    entry = {"id": STRIP.id, "x": 0, "y": 0, "angle": 0, "on": True, "length": 900, "bends": [200, -500]}
+    desk.set_start(now, STRIP, entry, (-300, 0))
+
+    def lies(entry, *places):
+        about = desk.ends(now, STRIP, entry)
+        assert near([about[tip][at] for tip in ("start", "end") for at in "xy"], [v for place in places for v in place]) and about["length"] == 900, about
+    moved, one, two = (copy.deepcopy(entry) for _ in range(3))
+    lies(entry, (-300, 0), (300, 300))
+    assert desk.reorder(now, STRIP, moved, 2, 1) and moved["bends"] == [-300, 500]
+    lies(moved, (-300, 0), (400, -200))
+    desk.start_at(now, STRIP, one, 0)
+    lies(one, (-100, 0), (500, 300))
+    desk.start_at(now, STRIP, two, 1)
+    lies(two, (-100, 300), (800, 300))
+    assert desk.reorder(now, STRIP, entry, 0, 2)
+    lies(entry, (300, 300), (-300, 0))
+
+
 def before_ends(now, device, length, what):
     """along() as it was in 86aded8."""
     x, y = now["width"] / 2, now["depth"] / 2
@@ -324,7 +383,7 @@ def damaged():
 
 if __name__ == "__main__":
     bad = 0
-    for part in (clockwise, around, below, walls, ends, swap, point, free, resize, old, exact, scattered, refused, damaged):
+    for part in (clockwise, around, below, walls, ends, swap, point, free, resize, order, old, exact, scattered, refused, damaged):
         try:
             part()
             print(f"PASS  {part.__name__}")

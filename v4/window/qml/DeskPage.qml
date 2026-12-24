@@ -163,7 +163,7 @@ Item {
             holds.itemAt(K.things.findIndex(t => t.id === hit)).forceActiveFocus(Qt.MouseFocusReason)
         }
         onPositionChanged: e => {
-            if (!pressed) { corner = cornerAt(e); root.pointed = aiming ? "" : under(e); return }
+            if (!pressed) { const was = corner; corner = cornerAt(e); if (was !== corner) { K.light(was + 1, false); if (corner >= 0) K.light(corner + 1, true) } root.pointed = aiming ? "" : under(e); return }
             const dx = e.x - from.x, dy = e.y - from.y
             if (what === "" && Math.hypot(dx, dy) > (hit === K.one.id && K.one.ends && K.one.ends.edge ? 40 : 4))   // a strip does not come off its edge by a small slip
                 { what = hit ? "move" : "frame"; if (hit) K.grab() }

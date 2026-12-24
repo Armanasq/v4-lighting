@@ -348,11 +348,14 @@ def _turned(x, y, angle):
     return x * c - y * s, x * s + y * c
 
 
-def _tips(device, entry):
-    """Where a strip starts and ends, on the desk."""
+def _points(device, entry):
+    """Where a strip starts, turns and ends, on the desk."""
     shape, _, line = strip(device, entry)
-    return [tuple(at + by for at, by in zip((entry["x"], entry["y"]), _turned(x - shape.width / 2, y - shape.height / 2, entry["angle"])))
-            for x, y in (line[0], line[-1])]
+    return [tuple(at + by for at, by in zip((entry["x"], entry["y"]), _turned(x - shape.width / 2, y - shape.height / 2, entry["angle"]))) for x, y in line]
+
+
+def _tips(device, entry):
+    return _points(device, entry)[::len(entry.get("bends", ())) + 1]
 
 
 def _hold(device, entry, point, tip=0):
@@ -513,6 +516,83 @@ def swap_ends(now, device, entry):
     entry["bends"] = [round(math.copysign(was["laid"] - abs(bend), -bend), 2) for bend in reversed(bends)]
     entry["angle"] = round(entry["angle"] + 180 + 90 * turns, 2) % 360
     _hold(device, entry, (was["end"]["x"], was["end"]["y"]))
+
+
+def way(now, device, entry):
+    """The corners in the order the strip passes them: {"corner": one of CORNERS, "" for a free strip, "mm": how far from its
+    start, "right": whether it turns right there, "x", "y"}. A strip that goes around more than once passes some again."""
+    run, bends = _run(now, device, entry), entry.get("bends", ())
+    line = Edge(now, device, run["edge"]) if run else None
+    places = {corner: line.point(sum(line.sides[:i])) for i, corner in enumerate(CORNERS)} if run else {"": (0, 0)}
+    return [{"corner": min(places, key=lambda name: math.dist(places[name], (x, y))), "mm": abs(bend), "right": bend > 0, "x": round(x, 2), "y": round(y, 2)}
+            for bend, (x, y) in zip(bends, _points(device, entry)[1:])]
+
+
+def start_at(now, device, entry, number):
+    """Start at the corner with this place in way(), from 0. The rest of the way stays: a free strip leaves out what was before it."""
+    at = way(now, device, entry)[number]
+    if at["corner"]:
+        return set_start(now, device, entry, [at["corner"], 0])
+    bends = entry["bends"]
+    entry["angle"] = round(entry["angle"] + 90 * sum(1 if bend > 0 else -1 for bend in bends[:number + 1]), 2) % 360
+    entry["bends"] = [round(math.copysign(abs(bend) - at["mm"], bend), 2) for bend in bends[number + 1:]]
+    if "laid" in entry:  # its end was set and stays
+        entry["laid"] = round(entry["laid"] - at["mm"], 2)
+    _hold(device, entry, (at["x"], at["y"]))
+
+
+def reorder(now, device, entry, row, to):
+    """Move a row of the list [start, corners as in way(), end] to another place in it. Returns whether that changed the way.
+
+    On an edge only the ways around it exist. The first corner says where it starts and the others which way round, whichever
+    of the two comes nearer. The start moved below a corner is at this corner, and so is the end moved above one.
+    A free strip goes its parts in the new order, each with the turn at its end. Its start or end moved swaps both."""
+    run, passed = _run(now, device, entry), way(now, device, entry)
+    end = len(passed) + 1
+    if row == to or not run and not passed or not (0 <= row <= end and 0 <= to <= end):
+        return False
+    if row in (0, end):
+        if not run:
+            swap_ends(now, device, entry)
+        elif not passed:
+            return False
+        else:
+            at = passed[min(max(to, 1), end - 1) - 1]
+            if row:
+                entry["run"] = {**run, "end": [at["corner"], 0], "about": at["mm"]}  # it may pass this corner more than once
+                _lay(now, device, entry)
+            else:
+                set_start(now, device, entry, [at["corner"], 0])
+        return True
+    to = min(max(to, 1), end - 1)
+    if row == to:
+        return False
+    if not run:
+        start, bends = _tips(device, entry)[0], entry["bends"]
+        parts = [(abs(bend) - (abs(bends[i - 1]) if i else 0), bend) for i, bend in enumerate(bends)]
+        parts.insert(to - 1, parts.pop(row - 1))
+        at, entry["bends"] = 0, []
+        for long, turn in parts:
+            at += long
+            entry["bends"].append(round(math.copysign(at, turn), 2))
+        _hold(device, entry, start)
+        return True
+    order = [at["corner"] for at in passed]
+    first = order[0]
+    order.insert(to - 1, order.pop(row - 1))
+    order = list(dict.fromkeys(order))
+    order += [corner for corner in CORNERS if corner not in order]
+    here = CORNERS.index(order[0])
+
+    def far(clockwise):
+        around = [CORNERS[(here + (i if clockwise else -i)) % 4] for i in range(4)]
+        return sum(abs(order.index(corner) - i) for i, corner in enumerate(around)), clockwise != run["clockwise"]
+    clockwise = min((True, False), key=far)
+    if order[0] == first and clockwise == run["clockwise"]:
+        return False
+    entry["run"] = {**run, "clockwise": clockwise, "start": [order[0], 0]}
+    _lay(now, device, entry)
+    return True
 
 
 # Places
