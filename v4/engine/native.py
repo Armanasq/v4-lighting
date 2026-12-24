@@ -18,6 +18,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 from ctypes import POINTER, Structure, byref, c_char_p, c_double, c_float, c_int, c_int32, c_int64, c_size_t, c_uint32, c_void_p
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,22 +55,19 @@ def build(target=None):
             raise EngineError("The lighting engine needs a C compiler to be built" +
                               (". Run: py -m pip install ziglang" if windows else ""))
         compiler = [sys.executable, "-m", "ziglang", "cc"]
-    temp = path.with_suffix(f".{os.getpid()}.tmp")
     try:
         cache.mkdir(parents=True, exist_ok=True)
-        result = subprocess.run([*compiler, *flags, "-o", str(temp), str(SOURCES[0]), *([] if windows else ["-lm"])],
-                                capture_output=True, text=True)
-        if result.returncode:
-            errors = [line.strip() for line in result.stderr.splitlines() if "error" in line]
-            raise EngineError("The lighting engine could not be built: " + (errors or ["no details given"])[0])
-        temp.replace(path)
+        with tempfile.TemporaryDirectory(dir=cache) as folder:  # compilers may leave more than the library
+            temp = Path(folder) / path.name
+            result = subprocess.run([*compiler, *flags, "-o", str(temp), str(SOURCES[0]), *([] if windows else ["-lm"])],
+                                    capture_output=True, text=True)
+            if result.returncode:
+                errors = [line.strip() for line in result.stderr.splitlines() if "error" in line]
+                raise EngineError("The lighting engine could not be built: " + (errors or ["no details given"])[0])
+            temp.replace(path)
     except OSError as error:
         if not path.exists():  # on Windows another process may have just put it there, and hold it open
             raise EngineError(f"The lighting engine could not be built: {error}") from None
-    finally:
-        for left in cache.glob(temp.stem + "*"):  # zig leaves a .pdb and a .lib beside a .dll
-            if left != path:
-                left.unlink(missing_ok=True)
     return path
 
 

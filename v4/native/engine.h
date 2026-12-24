@@ -32,8 +32,10 @@
  * display. The ends of a mix are returned untouched, so chosen colors come out exactly.
  *
  * Calming. Repeated flashes over a large area can cause seizures (WCAG 2.3.1: no more than three in
- * one second). When more than a quarter of a device's LEDs complete a third flash within one second,
- * that device is smoothed over time until the flashing stops. v4e_calming() says when that happens.
+ * one second, for brightness and for saturated red). When more than a quarter of a device's LEDs each
+ * finish a third flash within one second, at the same time (within a tenth of a second), that device is
+ * smoothed over time until the flashing stops. For red a sixth is enough. v4e_calming() says when that
+ * happens.
  */
 #ifndef V4_ENGINE_H
 #define V4_ENGINE_H
