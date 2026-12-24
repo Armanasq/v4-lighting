@@ -34,7 +34,9 @@ class Regions(QObject):
         self.away = {"mesh": False}        # what this window doesn't show: "mesh" and device ids. Their light goes on
         self.grip, self.gripped = 0, (None, 0.)
         self.over, self.made = "", {}
-        self.net = None, {}
+        self.faint, self.solo = 1., ("", "")  # how strongly devices are drawn while regions are edited; what is shown alone: "region" or "device", and which
+        self.net, self.nodes = None, []
+        self.picked, self.node = set(), -1  # numbers in self.nodes, and the one that the arrow keys are at
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)
 
@@ -43,6 +45,8 @@ class Regions(QObject):
     region = property(lambda self: self.draft or self.all.get(self.name))
 
     def _refresh(self):
+        if self.solo[0] == "region" and self.solo[1] not in self.all:
+            self.solo = "", ""
         if self.name not in self.all and not self.held:
             self.name, self.grasp = "", -1
         elif self.grasp >= len(self._handles()):
@@ -82,10 +86,13 @@ class Regions(QObject):
             shown[self.name or NEW] = self.draft
         for name, region in shown.items():
             chosen = name == (self.name or self.draft and NEW)
-            found.append({"name": name, "color": hexed(region["color"]), "shown": region["shown"] or chosen, "eye": region["shown"], "chosen": chosen, "x": region["x"], "y": region["y"],
+            found.append({"name": name, "color": hexed(region["color"]), "shown": (region["shown"] or chosen) and self._alone(name, chosen), "eye": region["shown"], "chosen": chosen, "x": region["x"], "y": region["y"],
                           "outline": [[x, y] for x, y in regions.outline(region)], "size": self._size(region),
                           "says": f"{name}, {SHAPES[region['shape']].lower()}, {self._size(region)}" + ("" if region["shown"] else ", hidden")})
         return found
+
+    def _alone(self, name, chosen=False):
+        return self.solo[0] != "region" or self.solo[1] == name or chosen
 
     def _size(self, region):
         return f"{self._text(region['width'])} × {self._text(region['depth'])} {self.table.unit}"
@@ -132,16 +139,50 @@ class Regions(QObject):
         return [{"x": x, "y": y, "kind": "side" if 0 in side else "size", "says": says} for (x, y), (side, says) in zip(spots, SIDES.items())]
 
     def _mesh(self):
-        """The net over the desk, to see and to snap to. Effects are worked out at the exact place of each light."""
+        """The net over the desk, to see and to snap to. Effects have a net of their own in the engine, which this one does not change."""
         self.bridge.regions_lights()
-        if self.net[0] != self.bridge.standing:
-            nodes, apart = regions.mesh(self.data, self.bridge.where)
-            lit = sum(node[3] for node in nodes)
-            self.net = self.bridge.standing, {"xs": sorted({node[0] for node in nodes}), "ys": sorted({node[1] for node in nodes}), "apart": apart,
-                                              "says": f"{lit} of {len(nodes)} nodes have a light"}
-        return {**self.net[1], "text": f"{self._text(self.net[1]['apart'])} {self.table.unit}", "shown": not self.away["mesh"]}
+        if self.net is None or self.net["of"] is not self.bridge.standing:
+            was, (self.nodes, apart) = [node[:2] for node in self.nodes], regions.mesh(self.data, self.bridge.where)
+            if was != [node[:2] for node in self.nodes]:  # another spacing or another desk
+                self.picked, self.node = set(), -1
+            lit = [i for i, node in enumerate(self.nodes) if node[3]]
+            self.net = {"of": self.bridge.standing, "xs": sorted({node[0] for node in self.nodes}), "ys": sorted({node[1] for node in self.nodes}), "apart": apart, "lit": lit,
+                        "says": f"{len(lit)} of {len(self.nodes)} nodes have a light"}
+        return {**{key: value for key, value in self.net.items() if key != "of"}, "text": f"{self._text(self.net['apart'])} {self.table.unit}", "number": self._text(self.net["apart"]), "shown": not self.away["mesh"]}
 
-    hidden = Property("QVariantList", lambda self: [what for what, away in self.away.items() if away], notify=changed)
+    def _hidden(self):
+        """The devices that the picture leaves out."""
+        kind, which = self.solo
+        if kind == "device":
+            return [id for id in self.table.known if id != which]
+        found = {id for id, away in self.away.items() if away and id != "mesh"}
+        if kind == "region":
+            found |= set(self.table.known) - {part["device"] for part in self.bridge.regions_lights().get(which, ())}
+        return [*found]
+
+    @Property("QVariantMap", notify=changed)
+    def alone(self):
+        kind, which = self.solo
+        return {"kind": kind, "which": which, "name": self.bridge.name(which) if kind == "device" else which}
+
+    @Property("QVariantMap", notify=changed)
+    def choice(self):
+        """The chosen nodes, and what a region around them would hold."""
+        self._kept("mesh", self._mesh)  # which knows whether they are still there
+        lit = sum(self.nodes[i][3] for i in self.picked)
+        many = f"{len(self.picked)} node{'' if len(self.picked) == 1 else 's'} chosen, {lit} with a light" if self.picked else "No node is chosen"
+        return {"nodes": sorted(self.picked), "at": self.node, "text": many, "devices": self._kept("choice", self._choice)}
+
+    def _choice(self):
+        found = {}
+        for region in regions.chosen(self.data, [self.nodes[i][:3] for i in self.picked]):
+            for part in regions.lights({**self.data, "regions": {"": region}}, self.bridge.where)[""]:
+                found.setdefault(part["device"], []).extend(map(tuple, part["cells"]))
+        return [{"id": id, "name": self.bridge.name(id), "text": f"{len(cells)} of {len(self.bridge.where[id])}" if len(self.bridge.where[id]) > 1 else "Its light",
+                 "lights": [i for i, led in enumerate(self.table.known[id].leds) if (led.row, led.column) in cells]} for id, cells in found.items() if id in self.table.known]
+
+    hidden = Property("QVariantList", _hidden, notify=changed)
+    strength = Property(float, lambda self: self.faint, notify=changed)
     tab = Property(str, lambda self: self.mode, notify=changed)
     tool = Property(str, lambda self: self.pen, notify=changed)
     points = Property("QVariantList", lambda self: [list(dot) for dot in self.dots], notify=changed)
@@ -162,7 +203,7 @@ class Regions(QObject):
     def setTab(self, tab):
         self._leave()
         self.mode, self.name = tab, self.name if tab == "regions" else ""
-        if tab == "regions" and self.table.ids:
+        if tab != "layout" and self.table.ids:
             self.table.select([], "only")
         self._show()
 
@@ -191,6 +232,12 @@ class Regions(QObject):
     @Slot(result=bool)
     def cancel(self):
         """One step back: out of what the mouse holds, the drawing, the tool, the corner, then the region. Whether there was one."""
+        if self.mode == "preview":
+            self.setTab("layout")
+            return True
+        if self.mode == "mesh" and self.picked:
+            self.pickNone()
+            return True
         if self.mode != "regions":
             return False
         if self.held or self.dots or self.pen != "arrow" or self.grasp >= 0:
@@ -207,7 +254,7 @@ class Regions(QObject):
     @Slot(float, float, result=str)
     def at(self, x, y):
         """The region at this point. Of several the smallest, as another one may cover all of it."""
-        return min((name for name, region in self.all.items() if region["shown"] and regions.holds(region, x, y)),
+        return min((name for name, region in self.all.items() if region["shown"] and self._alone(name) and regions.holds(region, x, y)),
                    key=lambda name: self.all[name]["width"] * self.all[name]["depth"], default="")
 
     @Slot(float, float, float, result=int)
@@ -221,6 +268,106 @@ class Regions(QObject):
         """Show or hide the net or a device in this window. A device keeps its light."""
         self.away[what] = not self.away.get(what)
         self._show()
+
+    @Slot(str, str)
+    def isolate(self, kind, which):
+        """Show only this region with the devices in it, or only this device; a second time shows all again."""
+        self.solo = ("", "") if self.solo == (kind, which) else (kind, which)
+        self._show()
+
+    @Slot(float)
+    def setStrength(self, value):
+        self.faint = desk.bounded(value, (0, 1))
+        self._show()
+
+    # Nodes of the net
+
+    def _node(self, x, y):
+        """The number of the nearest node."""
+        across, down = (min(range(len(axis)), key=lambda i: abs(axis[i] - at)) for axis, at in ((self.mesh["xs"], x), (self.mesh["ys"], y)))
+        return down * len(self.mesh["xs"]) + across
+
+    @Slot(float, float, bool)
+    def pick(self, x, y, more):
+        self.node = self._node(x, y)
+        self.picked = self.picked ^ {self.node} if more else {self.node}
+        self._show()
+
+    @Slot(float, float, float, float, bool)
+    def pickFrame(self, x, y, u, v, more):
+        """All nodes in the frame between two corners."""
+        (x, u), (y, v) = sorted((x, u)), sorted((y, v))
+        self.picked = (self.picked if more else set()) | {i for i, node in enumerate(self.nodes) if x <= node[0] <= u and y <= node[1] <= v}
+        self._show()
+
+    @Slot(float, float, float, float, bool)
+    def brush(self, x, y, u, v, away):
+        """Choose the nodes along this way, or take them away from the choice."""
+        steps = math.ceil(math.dist((x, y), (u, v)) / self.mesh["apart"] * 2) or 1
+        under = {self._node(x + (u - x) * i / steps, y + (v - y) * i / steps) for i in range(steps + 1)}
+        self.picked = self.picked - under if away else self.picked | under
+        self._show()
+
+    @Slot(int, int, bool)
+    def goNode(self, dx, dy, more):
+        """The arrow keys: to the next node; with `more` both are chosen. The first press goes to the middle of the desk."""
+        across, down = len(self.mesh["xs"]), len(self.mesh["ys"])
+        was = {self.node} if self.node >= 0 else set()
+        if was:
+            self.node = min(max(self.node // across + dy, 0), down - 1) * across + min(max(self.node % across + dx, 0), across - 1)
+        else:
+            self.node = down // 2 * across + across // 2
+        if more:
+            self.picked = self.picked | was | {self.node}
+        self._show()
+
+    @Property(str, notify=changed)
+    def nodeSays(self):
+        if not 0 <= self.node < len(self.nodes):
+            return "Nodes of the mesh"
+        x, y, _, lit = self.nodes[self.node]
+        return f"Node {self._text(x)}, {self._text(y)} {self.table.unit}, {'has a light' if lit else 'no light'}{', chosen' if self.node in self.picked else ''}"
+
+    @Slot()
+    def toggleNode(self):
+        if self.node >= 0:
+            self.picked = self.picked ^ {self.node}
+            self._show()
+
+    @Slot()
+    def pickLit(self):
+        self.picked = set(self.mesh["lit"])
+        self._show()
+
+    @Slot()
+    def pickNone(self):
+        self.picked = set()
+        self._show()
+
+    @Slot(str)
+    def setSpacing(self, text):
+        value = read(text, self.table.unit)
+        if value is None:
+            self.bridge.say("Please enter a number.")
+            self._show()
+        else:
+            self.bridge._edit("Spacing of the mesh", lambda data: data["mesh"].update(desk=desk.bounded(value, regions.MESH["desk"][1:])))
+
+    @Slot()
+    def surround(self):
+        """A region around the chosen nodes, or one around each part of them."""
+        made, names = regions.chosen(self.data, [self.nodes[i][:3] for i in sorted(self.picked)]), []
+        used = [r["color"] for r in self.all.values()]
+
+        def edit(data):
+            for region in made:
+                names.append(looks.free_name([*data["regions"]], "Region"))
+                data["regions"][names[-1]] = {**region, "color": min(COLORS, key=used.count)}
+                used.append(data["regions"][names[-1]]["color"])
+        if made and self.bridge._edit("New region" if len(made) == 1 else f"{len(made)} new regions", edit):
+            self.picked, self.node = set(), -1
+            self.setTab("regions")
+            self.choose(names[0])
 
     # Changing
 

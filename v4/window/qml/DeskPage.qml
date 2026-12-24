@@ -3,10 +3,12 @@ import QtQuick.Effects
 // The desk and what is around it from above, to scale, with the lights as they are now. A click starts a wave there.
 Item {
     id: root
-    readonly property real before: 276
-    readonly property real after: 316
+    readonly property bool layout: G.tab === "layout"
+    readonly property bool preview: G.tab === "preview"   // the desk and nothing else
+    readonly property real before: preview ? 0 : 276
+    readonly property real after: preview ? 0 : 316
     readonly property rect stage: Qt.rect(before, 60, width - before - after, foot - 60)
-    readonly property real foot: editing ? height - layers.height - 16 : height   // the lower end of the picture
+    readonly property real foot: tab === "regions" ? height - layers.height - 16 : height   // the lower end of the picture
     property point mid: Qt.point(0, 0)     // the point of the desk in the middle of the stage, mm
     property real s: 1                     // pixels per millimetre
     property string fitted: K.space.room && K.things.some(t => beside(t)) ? "room" : "desk"   // "" once the user has zoomed or moved the view
@@ -14,9 +16,10 @@ Item {
     onWallsChanged: show(walls ? "room" : "desk")
     property string held: ""               // the device that has the keyboard
     property string pointed: ""
-    readonly property bool editing: G.tab === "regions"    // the regions, instead of the devices
-    onEditingChanged: { held = ""; pointed = ""; fit(); (editing ? over : view).forceActiveFocus() }
-    readonly property string next: editing ? "" : (K.things.find(t => !t.placed) || {id: ""}).id   // one new device after the other asks for its place
+    readonly property bool editing: G.tab === "regions" || G.tab === "mesh"    // instead of the devices
+    readonly property string tab: G.tab
+    onTabChanged: { held = ""; pointed = ""; fit(); (tab === "regions" ? over : tab === "mesh" ? nodes : view).forceActiveFocus() }
+    readonly property string next: !layout ? "" : (K.things.find(t => !t.placed) || {id: ""}).id   // one new device after the other asks for its place
     function px(x) { return stage.x + stage.width / 2 + (x - mid.x) * s }
     function py(y) { return stage.y + stage.height / 2 + (y - mid.y) * s }
     function mx(x) { return (x - stage.x - stage.width / 2) / s + mid.x }
@@ -40,6 +43,7 @@ Item {
     }
     function help() {
         const one = G.one
+        if (tab === "mesh") return nodes.painting ? "Paint over the nodes. With Shift the brush takes them away" : "Click nodes or pull a frame. Shift adds. By keyboard: arrows and Space"
         return G.tool === "polygon" ? G.points.length > 2 ? "Click the first corner or press Enter to close it" : "Click where the corners go. Backspace takes the last one back" :
                G.tool !== "arrow" ? "Hold the button down and pull the shape open. Escape stops" :
                !one.name ? G.list.length ? "Click a region to change it, or draw another one" : "Choose a shape above and draw a region over a part of the desk" :
@@ -97,7 +101,7 @@ Item {
                 id: spill
                 required property int index
                 property var thing: K.things[index] || thing
-                active: thing.on && !thing.onPad && root.seen(thing.id); x: root.px(thing.x); y: root.py(thing.y); rotation: thing.angle
+                active: thing.on && !thing.onPad && root.seen(thing.id); x: root.px(thing.x); y: root.py(thing.y); rotation: thing.angle; opacity: root.editing ? G.strength : 1
                 sourceComponent: thing.line.length ? tape : flat
                 Component { id: tape; Item { StripView { thing: spill.thing; mm: root.s; body: false } } }
                 Component { id: flat; Item { DeviceView { anchors.centerIn: parent; number: spill.thing.number; wide: shape ? spill.thing.width / shape.width : 1; high: shape ? spill.thing.height / shape.height : 1; glow: .8; body: false; mm: root.s; thin: 0 } } }
@@ -115,7 +119,7 @@ Item {
                 readonly property bool shown: thing.chosen || root.pointed === thing.id
                 x: root.px(thing.x) - width / 2; y: root.py(thing.y) - height / 2; z: thing.level
                 width: Math.max(thing.width * root.s, small ? 16 : 0); height: Math.max(thing.height * root.s, small ? 16 : 0); rotation: thing.angle
-                visible: root.seen(thing.id); activeFocusOnTab: !root.editing
+                visible: root.seen(thing.id); opacity: root.editing ? G.strength : 1; activeFocusOnTab: root.layout
                 onActiveFocusChanged: if (activeFocus) root.held = thing.id; else if (root.held === thing.id) root.held = ""
                 Accessible.role: Accessible.Button; Accessible.name: thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen
                 Accessible.onPressAction: K.select([thing.id], "only")
@@ -157,7 +161,7 @@ Item {
         property point from
         property point first
         readonly property bool aiming: turner.visible && Math.hypot(mouseX - turner.x - 13, mouseY - turner.y - 13) < 16
-        visible: !root.editing; x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; hoverEnabled: true
+        visible: root.layout; x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: what === "view" ? Qt.ClosedHandCursor : aiming || corner >= 0 || what === "turn" ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
         function cornerAt(e) {              // -1 for none
@@ -222,7 +226,7 @@ Item {
         function room(at, by, low, high) { return by > .001 ? (high - at) / by : by < -.001 ? (low - at) / by : 1e6 }   // from here to the edge of the picture
         readonly property real up: !thing ? 0 : Math.max(20, Math.min(thing.height * root.s / 2 + 26, room(root.px(thing.x), across, root.stage.x + 20, root.stage.x + root.stage.width - 20),
                                                                      room(root.py(thing.y), down, root.stage.y + 66, root.height - 66)))
-        visible: !root.editing && thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge); width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp
+        visible: root.layout && thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge); width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp
         x: thing ? root.px(thing.x) + across * up - 13 : 0; y: thing ? root.py(thing.y) + down * up - 13 : 0
         Icon { anchors.centerIn: parent; name: "rotate-cw"; size: 14; ink: T.lamp }
     }
@@ -233,7 +237,7 @@ Item {
             required property int index
             property var thing: K.things[index] || thing
             readonly property bool named: thing.chosen && K.ids.length === 1 && !marks.active || root.pointed === thing.id || root.held === thing.id
-            visible: (named || root.next === thing.id || !thing.on) && !root.editing && hand.what !== "view"
+            visible: (named || root.next === thing.id || !thing.on) && root.layout && hand.what !== "view"
             width: inner.implicitWidth + 20; height: 28
             x: Math.max(root.stage.x + 6, Math.min(root.px(thing.x) - width / 2, root.stage.x + root.stage.width - width - 6))
             y: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + (turner.thing && turner.thing.id === thing.id && turner.down > .5 ? 46 : 9), root.height - 90)); z: named ? 1 : 0
@@ -253,15 +257,28 @@ Item {
         sourceComponent: EndMarks { thing: turner.thing; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: Qt.rect(root.stage.x + 6, root.stage.y + 6, root.stage.width - 12, root.stage.height - 60) }
     }
     DeskRegions { id: over; anchors.fill: parent; page: root; visible: root.editing }
+    DeskNodes { id: nodes; anchors.fill: parent; page: root; visible: root.tab === "mesh" }
+    MouseArea { visible: root.preview; x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; cursorShape: Qt.CrossCursor; onClicked: e => root.wave(root.mx(e.x + x), root.my(e.y + y)); onWheel: e => root.zoom(Math.pow(1.0018, e.angleDelta.y), e.x + x, e.y + y) }
+    Rectangle {   // what is shown alone
+        visible: root.editing && G.alone.kind !== ""; x: root.stage.x + 8; y: 120; width: only.implicitWidth + 20; height: 36; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.lamp
+        Row { id: only; x: 14; height: parent.height; spacing: 6
+            Txt { height: parent.height; size: 14; text: "Only " + G.alone.name + " is shown" }
+            Btn { width: 30; height: 30; anchors.verticalCenter: parent.verticalCenter; flat: true; sign: "x"; iconSize: 16; hint: "Show everything again"; onClicked: G.isolate(G.alone.kind, G.alone.which) } }
+    }
     Row {
         x: root.stage.x + 8; y: 76; spacing: 8
-        Segment { height: 36; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "regions", label: "Regions"}]; onPicked: n => G.setTab(n) }
+        Segment { height: 36; pad: 12; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "preview", label: "Preview"}]; onPicked: n => G.setTab(n) }
         Row {
-            visible: root.editing; spacing: 4; leftPadding: 8
+            visible: root.tab === "regions"; spacing: 4; leftPadding: 8
             Repeater {
                 model: [["arrow", "mouse-pointer-2", "Choose, move and pull regions"], ["box", "draw-box", "Draw a rectangle"], ["ellipse", "draw-ellipse", "Draw an ellipse"], ["polygon", "draw-polygon", "Draw a polygon, corner by corner"]]
                 Btn { required property var modelData; sign: modelData[1]; hint: modelData[2]; checked: G.tool === modelData[0]; onClicked: G.setTool(modelData[0]) }
             }
+        }
+        Row {
+            visible: root.tab === "mesh"; spacing: 4; leftPadding: 8
+            Btn { sign: "mouse-pointer-2"; hint: "Choose nodes one by one or with a frame"; checked: !nodes.painting; onClicked: nodes.painting = false }
+            Btn { sign: "pencil"; hint: "Choose nodes with a brush"; checked: nodes.painting; onClicked: nodes.painting = true }
         }
     }
     Row {
@@ -281,20 +298,22 @@ Item {
         Txt { x: 6; height: 16; size: 13; color: T.muted; text: scale.span + " " + K.unit }
     }
     Rectangle {   // one line of help, or what went wrong
-        readonly property bool calm: !root.editing && K.calm !== "" && !D.message
+        readonly property bool calm: root.layout && K.calm !== "" && !D.message
         x: root.stage.x + (root.stage.width - width) / 2; y: root.foot - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
         Row {
             id: said
             anchors.centerIn: parent; spacing: 10
             Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                text: D.message || (parent.parent.calm ? "This profile does not answer clicks" : root.editing ? root.help() : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
+                text: D.message || (parent.parent.calm ? "This profile does not answer clicks" : root.preview ? "Click anywhere to start a wave" : root.editing ? root.help() : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
             Btn { visible: parent.parent.calm; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; primary: true; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
         }
     }
-    Rectangle { y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }
-    DeskList { keys: e => over.key(e); x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
-    DeskLayers { id: layers; visible: root.editing; x: root.stage.x + 4; width: root.stage.width - 8; height: Math.min(wanted, Math.max(108, root.height * .27)); y: root.height - height - 16 }
-    Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
-    DeskSide { visible: !region.active; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8 }
-    Loader { id: region; active: root.editing && G.one.name !== ""; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8; sourceComponent: DeskRegion {} }
+    Rectangle { visible: !root.preview; y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }
+    DeskList { visible: !root.preview; picture: view; keys: e => over.key(e); x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
+    DeskLayers { id: layers; visible: root.tab === "regions"; x: root.stage.x + 4; width: root.stage.width - 8; height: Math.min(wanted, Math.max(108, root.height * .27)); y: root.height - height - 16 }
+    Panel { id: side; visible: !root.preview; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
+    DeskSide { visible: !root.preview && !region.active; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8 }
+    Loader { id: region; active: root.tab === "mesh" || root.tab === "regions" && G.one.name !== ""; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8; sourceComponent: root.tab === "mesh" ? net : zone
+        Component { id: zone; DeskRegion {} }
+        Component { id: net; DeskMesh {} } }
 }

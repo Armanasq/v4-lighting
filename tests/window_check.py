@@ -86,6 +86,20 @@ layers    (the effect layers under the desk, with the region and the 31 keys of 
   switch    its switch off: all Ice Blue; on again: the keys white
   order     dragged below the other one: all Ice Blue; Shift and Up brings it back
   gone      with the region deleted the row says so and the keys are Ice Blue. As many Undos as steps bring back the file as it was
+mesh      (a desk of 1600 x 800 mm; the keyboard as above, and the mousepad of 920 x 294 around (0, 230))
+  nodes     at 50 mm 33 x 17 = 561; the page counts as many with a light as there are places nearest to a light, worked out here. 10 cm
+            typed: 17 x 9 = 153. 99999 ends at 500 mm: 4 x 3 = 12. One Undo each
+  frame     from (-310, 140) to (-190, 260) are the 9 nodes from (-300, 150) to (-200, 250), and Shift with a click at (0, -300) makes it 10. "Make a region"
+            of the 9 is one from -325 to -175 and from 125 to 275 with the keys in there, which the page counted before
+  brush     painted from (200, -300) to (400, -300) are 5 nodes; with Shift over (300, -300) two parts of 2 are left, and they
+            become two regions in one step
+  keys      the first arrow goes to the middle, (0, 0); Shift and Right twice choose it, (50, 0) and (100, 0); Space takes the last one away
+  open      the button beside the keyboard opens its page with exactly these keys selected
+  alone     a region shown alone leaves the keyboard in it and neither the mousepad nor the other region; the light of all goes on
+  faint     the slider at its middle is .55, as it goes from .1 to 1. Qt draws each part of the keyboard's picture that strongly, so with only
+            the keyboard on the desk it is then .55 (one part) to 1 - .45 x .45 = .80 (two over each other) of the way from the bare
+            desk to its full picture; in Layout everything is as it was
+  preview   neither lists nor regions are there, only the devices and the tabs; a click starts a wave; Escape leads back
 strip
   pinned    with the real service and a simulated SP548E that is pinned to its own effect 1, Rainbow flow: it runs that (the
             controller's mode 3), gets no color after that, and the card says so
@@ -179,7 +193,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "room_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -328,6 +342,14 @@ def hues(w, rect):
     return np.where(high == r, (g - b) / spread % 6, np.where(high == g, (b - r) / spread + 2, (r - g) / spread + 4)) * 60
 
 
+def texts(item):
+    """All that is visible in an item of the window."""
+    for child in item.childItems():
+        if child.isVisible():
+            yield child
+            yield from texts(child)
+
+
 def looks():
     lights = Bytes()
     for folder, name in ((lights.folders["keyboard"], "Razer Razer BlackWidow V4"), (lights.folders["pad"], "Razer Razer Goliathus Extended Chroma")):
@@ -444,7 +466,8 @@ def looks():
 
 
 def apart():
-    """A mouse that the service lights, with what it says about itself given here: at its limit, with a profile of its own, switched off."""
+    """A mouse that the service lights, with what it says about itself given here: at its limit, with a profile of its own, switched off.
+    The longest of these notices is there in full below the bar, over no control, on Gear and Desk, 1100 and 1440 wide (`whole`)."""
     Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
@@ -476,6 +499,18 @@ def apart():
     w.click(tab)
     check("waits", shown and words().count(tab) == 1 and "Profile Ice Blue" in words() and "Ember" in words(), f"{shown} under the profile, {words().count(tab)} in the open list")
     w.key("Escape")
+    said["state"] = "Keeps its light today: its changes for looks are used up"
+    whole = []
+    for width, page in ((1100, "Gear"), (1100, "Desk"), (1440, "Desk"), (1440, "Gear")):
+        w.view.resize(width, 900)
+        w.click(page, seconds=.6)
+        found = w.controls()
+        rect = next(r for t, _, r, _ in found if t == f"{name}: {said['state']}")
+        over = [t for t, role, r, face in found if t and face.state().focusable and r.intersects(rect) and r != rect]
+        cut = [item.property("text") for item in texts(w.view.contentItem()) if item.property("truncated") and said["state"] in (item.property("text") or "")]
+        whole.append([rect.y() < 60, rect.x() < 0 or rect.right() > width, over, cut])
+        w.shot(f"apart-long-{page}-{width}")
+    check("whole", whole == [[False, False, [], []]] * 4, f"on the bar, outside, over what, cut off: {whole}")
     said["state"] = "Lit"
     w.spin(.6)
     quiet = not [t for t in words() if says in t]
@@ -795,6 +830,18 @@ def desk():
     w.quiet()
 
 
+def on_desk(w):
+    """at(x, y): the pixel of a place on the desk, in mm from its middle, by the pictures of the keyboard and the mousepad in it."""
+    def body(name):
+        return next(rect for text, _, rect, _ in w.controls() if text.startswith(name + ", "))
+
+    def at(x, y, dx=0, dy=0):
+        pad, keyboard = body("Goliathus Extended Chroma"), body("BlackWidow V4")
+        scale = pad.width() / 920
+        return keyboard.x() + keyboard.width() / 2 + (x + 140) * scale + dx, keyboard.y() + keyboard.height() / 2 + (y - 190) * scale + dy
+    return at
+
+
 def regions():
     lights = Bytes()
     display()
@@ -807,16 +854,9 @@ def regions():
     leds, white = scene.BLACKWIDOW_V4.leds, (255, 255, 255)
     cells = {(led.row, led.column + (led.row < 6)) for led in leds}
 
-    def body(name):
-        return next(rect for text, _, rect, _ in w.controls() if text.startswith(name + ", "))
+    at = on_desk(w)
 
-    def at(x, y, dx=0, dy=0):
-        """The pixel of a place on the desk, beside it if wanted."""
-        pad, keyboard = body("Goliathus Extended Chroma"), body("BlackWidow V4")
-        scale = pad.width() / 920
-        return keyboard.x() + keyboard.width() / 2 + (x + 140) * scale + dx, keyboard.y() + keyboard.height() / 2 + (y - 190) * scale + dy
-
-    def pull(a, b, seen=None):
+    def pull(a, b):
         (x, y), (u, v) = a, b
         w.drag([(x + (u - x) * i / 8, y + (v - y) * i / 8) for i in range(9)] + [b])
 
@@ -1062,6 +1102,146 @@ def layers():
     w.spin(.3)
     same = all(w.bridge.store.data[key] == began[key] for key in ("looks", "regions"))
     check("gone", gone and names[0].startswith("One color 2, Left keys (deleted)") and same and shows(set()), f"{names}, all undone {same}")
+    w.quiet()
+
+
+def mesh():
+    import numpy as np
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    w.click("Desk", seconds=.6)
+    w.click("Mesh", seconds=.5)
+    from v4.core import scene
+    at, shift, plain = on_desk(w), w.core.Qt.ShiftModifier, w.core.Qt.NoModifier
+    keys = {i: (led.points[0][0] - 373, led.points[0][1] + 114) for i, led in enumerate(scene.BLACKWIDOW_V4.leds)}
+    pad = [(x - 460, y + 83) for x, y in scene.GOLIATHUS.leds[0].points]
+
+    def says(what):
+        return any(text == what for text, *_ in w.controls())
+
+    def click(place, how=plain):
+        w.test.mouseClick(w.view, w.core.Qt.LeftButton, how, w.core.QPoint(*map(round, place)))
+        w.spin(.15)
+
+    def pull(a, b, how=plain):
+        w.drag([(a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8) for i in range(9)], how)
+
+    def saved():
+        return json.loads((smoke.APP / "looks.json").read_text()).get("regions", {})
+
+    def steps():
+        return len(w.bridge.store.steps["done"])
+    taken = {(int((x + 800) / 50 + .5), int((y + 400) / 50 + .5)) for x, y in [*keys.values(), *pad]}
+    first, before = says(f"{len(taken)} of 561 nodes have a light"), steps()
+    w.shot("mesh")
+    w.write("Spacing of the mesh in cm", "10")
+    wide = any(text.endswith(" of 153 nodes have a light") for text, *_ in w.controls())
+    w.write("Spacing of the mesh in cm", "99999")
+    far = any(text.endswith(" of 12 nodes have a light") for text, *_ in w.controls())
+    many = steps() - before
+    w.bridge.undo(), w.bridge.undo()
+    w.spin(.3)
+    check("nodes", first and wide and far and many == 2 and says(f"{len(taken)} of 561 nodes have a light"), f"{len(taken)} with a light by hand {first}, 153 {wide}, 12 {far}, {many} steps")
+
+    inside = {i for i, (x, y) in keys.items() if -325 <= x <= -175 and 125 <= y <= 275}
+    pull(at(-310, 140), at(-190, 260))
+    nine = any(text.startswith("9 nodes chosen, ") for text, *_ in w.controls())
+    click(at(0, -300), shift)
+    ten = any(text.startswith("10 nodes chosen, ") for text, *_ in w.controls())
+    click(at(0, -300), shift)
+    w.shot("mesh-chosen")
+    w.click("Open", seconds=.6)
+    opened = w.bridge.device == "1532:0287" and w.bridge.selected == inside
+    w.shot("mesh-open")
+    w.click("Desk", seconds=.6)
+    check("open", opened, f"{len(w.bridge.selected)} keys selected, {len(inside)} by hand")
+    before = steps()
+    w.click("Make a region")
+    region = saved().get("Region", {})
+    said = says(f"BlackWidow V4: {len(inside)} of 132")
+    check("frame", nine and ten and [region.get(key) for key in ("x", "y", "width", "depth")] == [-250, 200, 150, 150] and steps() == before + 1 and said, f"9 {nine}, 10 {ten}, {region}, {len(inside)} keys {said}")
+
+    w.click("Mesh", seconds=.4)
+    w.click("Choose nodes with a brush")
+    pull(at(200, -300), at(400, -300))
+    five = any(text.startswith("5 nodes chosen, 0 ") for text, *_ in w.controls())
+    click(at(300, -300), shift)
+    four = any(text.startswith("4 nodes chosen, 0 ") for text, *_ in w.controls())
+    w.shot("mesh-brush")
+    before = steps()
+    w.click("Make a region")
+    two = sorted((r["x"], r["y"], r["width"], r["depth"]) for name, r in saved().items() if name != "Region")
+    check("brush", five and four and two == [(225, -300, 100, 50), (375, -300, 100, 50)] and steps() == before + 1, f"5 {five}, 4 {four}, {two}")
+
+    w.click("Mesh", seconds=.4)
+    w.key("Right")
+    middle = any(text.startswith("Node 0, 0 cm") for text, *_ in w.controls())
+    for _ in range(2):
+        w.test.keyClick(w.view, w.core.Qt.Key_Right, shift)
+        w.spin(.1)
+    three = any(text.startswith("3 nodes chosen") for text, *_ in w.controls())
+    last = any(text == "Node 10, 0 cm, no light, chosen" for text, *_ in w.controls())
+    w.key("Space")
+    check("keys", middle and three and last and any(text.startswith("2 nodes chosen") for text, *_ in w.controls()), f"middle {middle}, three {three}, last {last}")
+
+    corners = at(-150, 114), at(93, 266)  # now, as the keyboard will be hidden
+    def shade():
+        """How bright the picture of the keyboard is, right of the region on it. With the net hidden, as its rings are brighter than keys."""
+        (x, y), (u, v) = corners
+        image = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888)
+        data = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
+        return float(data[round(y):round(v), round(x) * 3:round(u) * 3].mean())
+    w.key("Escape")
+    w.click("Regions", seconds=.4)
+    w.click("Hide the mesh")
+    w.click("Layout", seconds=.4)
+    before = shade()
+    w.click("Regions", seconds=.4)
+    w.click("Hide Goliathus Extended Chroma")
+    clear = shade()
+    w.click("How clearly devices are drawn")
+    faint = shade()
+    w.shot("mesh-faint")
+    w.click("Hide BlackWidow V4")
+    bare = shade()
+    w.click("Layout", seconds=.4)
+    again = shade()
+    w.click("Regions", seconds=.4)
+    w.click("Show BlackWidow V4"), w.click("Show Goliathus Extended Chroma")
+    w.click("How clearly devices are drawn", .97)
+    check("faint", clear > bare + 10 and bare + .55 * (clear - bare) - 1 < faint < bare + .8 * (clear - bare) + 1 and abs(again - before) < 1, f"alone {clear:.1f}, bare desk {bare:.1f}, so {bare + .55 * (clear - bare):.1f} to {bare + .8 * (clear - bare):.1f} expected: {faint:.1f}; Layout {before:.1f}, then {again:.1f}")
+
+    w.reach("Region Region")
+    w.key("Tab")
+    asked = [text for text, _, _, face in w.controls() if face.state().focused]
+    w.key("Return")
+    w.spin(.3)
+    names = [text for text, *_ in w.controls()]
+    shown = [name for name in ("BlackWidow V4, ", "Goliathus Extended Chroma, ") if any(text.startswith(name) for text in names)]
+    w.shot("mesh-alone")
+    lit = not w.spin(1) and lights.all("keyboard", ICE) and lights.all("pad", ICE)
+    w.click("Show everything again")
+    both = all(any(text.startswith(name) for text, *_ in w.controls()) for name in ("BlackWidow V4, ", "Goliathus Extended Chroma, "))
+    check("alone", asked[-1:] == ["Show only Region"] and shown == ["BlackWidow V4, "] and lit and both, f"asked {asked}, shown {shown}, lit {lit}, then both {both}")
+
+    from v4.core import looks
+    with w.bridge.store.edit("test") as data:
+        looks.add(data, "Test ripple", [{"pattern": "ripple", "speed": 500., "scale": 600., "decay": 10., "background": 0, "crests": 1., "thickness": 200.}])
+        looks.show(data, "Test ripple")
+    w.spin(3)
+    w.click("Preview", seconds=.5)
+    names = [text for text, *_ in w.controls()]
+    w.shot("mesh-preview")
+    bare = not any(text.startswith(("In the list", "In the scene", "Region ", "Effect to add")) for text in names) and any(text.startswith("BlackWidow V4, ") for text in names)
+    dark = lights.all("keyboard", (0, 0, 0))
+    click(at(-140, 190))
+    wave = w.spin(2, lambda: max(max(color) for color in lights.frame("keyboard").values()) > 60)
+    w.key("Escape")
+    w.spin(.3)
+    check("preview", bare and dark and wave and any(text.startswith("In the list") for text, *_ in w.controls()), f"bare {bare}, dark {dark}, wave {wave}")
     w.quiet()
 
 
@@ -1945,6 +2125,10 @@ def profile_sizes():
     sizes("profiles")
 
 
+def desk_sizes():
+    sizes("desk")
+
+
 def room_sizes():
     sizes(True)
 
@@ -2167,12 +2351,6 @@ def sizes(room_=False):
     clickable = (roles.Button, roles.CheckBox, roles.RadioButton, roles.Slider, roles.EditableText, roles.Dial)
     wrong = []
 
-    def texts(item):
-        for child in item.childItems():
-            if child.isVisible():
-                yield child
-                yield from texts(child)
-
     def seen(face, rect):
         """What is left of a control in the lists it scrolls in, which also get no click outside themselves."""
         item = face.object()
@@ -2230,6 +2408,29 @@ def sizes(room_=False):
                 w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
                 look(f"profiles {shelf} {size[0]}")
         fits("3 sizes, 2 shelves, 3 states of the Studio, settings and facts")
+        return
+    if room_ == "desk":
+        w.click("Desk", seconds=.6)
+        for size in WIDE:
+            w.view.resize(*size)
+            look(f"desk {size[0]}")
+            w.click("In the list: BlackWidow V4")
+            look(f"desk one {size[0]}")
+            w.key("Escape")
+            w.click("Add a region", seconds=.4)
+            look(f"desk region {size[0]}")
+            w.click("Shape: Rectangle")
+            w.click("Polygon")
+            w.click("Corner 1 of Region")
+            look(f"desk corner {size[0]}")
+            w.click("Delete this region")
+            w.click("Mesh", seconds=.5)
+            w.click("All with a light")
+            look(f"desk mesh {size[0]}")
+            w.click("Preview")
+            look(f"desk preview {size[0]}")
+            w.click("Layout")
+        fits("3 sizes, 6 states")
         return
     if room_:
         w.click("Room", seconds=1)
@@ -2289,21 +2490,7 @@ def sizes(room_=False):
                 w.click(tab)
                 look(f"{name.split()[0]} {tab} {size[0]}")
             w.click("All gear")
-        w.click("Desk")
-        look(f"desk {size[0]}")
-        w.click("In the list: BlackWidow V4")
-        look(f"desk one {size[0]}")
-        w.key("Escape")
-        w.click("Add a region", seconds=.4)
-        look(f"desk region {size[0]}")
-        w.click("Shape: Rectangle")
-        w.click("Polygon")
-        w.click("Corner 1 of Region")
-        look(f"desk corner {size[0]}")
-        w.click("Delete this region")
-        w.click("Layout")
-        w.click("Gear")
-    fits("3 sizes, 4 pages, 4 tabs")
+    fits("3 sizes, 3 pages, 4 tabs")
 
 
 def main(names):
