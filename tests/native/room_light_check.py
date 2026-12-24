@@ -361,6 +361,8 @@ def _near(d, now, strip, every, solids):
     got = light.direct[leg.start:][:leg.rows * leg.columns].sum(1).reshape(leg.rows, leg.columns)
     yield np.abs(got - true).max() <= .05 * true.max(), f"leg, {len(strip.leds)} lights: patches of {leg.right[0] / leg.columns:.0f} x {-leg.down[2] / leg.rows:.0f} mm are " \
         f"{np.abs(got - true).max() / true.max():.1%} off at most, {got.mean(1)[:5].round()} lx from the top, by hand {true.mean(1)[:5].round()}"
+    drops, wanted = (v.mean(1)[1:] / v.mean(1)[:-1] for v in (got, true))
+    yield not ((drops < 1 / 3) & (wanted >= .4)).any(), f"leg, {len(strip.leds)} lights: from one patch down to the next {drops[:4].round(2)} is left, by hand {wanted[:4].round(2)}"
     back = next(s for s in light.surfaces if s.face == "back" and not s.thing)
     lux = light.direct[back.start:][:back.rows * back.columns].sum(1).reshape(back.rows, back.columns)
     x, z = -750 + 2000, 2500 - 640  # from the top left of the wall, seen from inside
