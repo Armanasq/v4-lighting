@@ -3,9 +3,12 @@
 Logitech x8070 v7: tables 2 and 4 (questions), 6 and 7 (setZoneEffect: fixed color is effect ID 1, param4 = 2 is no ramp,
 persistence 0 is RAM only), 14 (setSwControl: owner, sync events). The number of the feature and its version: Solaar's dump
 of a 0AFE. libratbag hidpp20.c: this headset answers getInfo with error 5 and has 2 zones. The form of an error: Solaar base.py.
+Logitech's draft of HID++ 2.0: every feature is looked up at the root (0), which tells its number and type, and then at the
+feature set (1), which must tell the same. A type with 40 (hidden) or 20 (internal) is none of ours. iroot.rst: the root tells the version too.
 """
 ID, RELEASE, INTERFACE, LIGHTS = "046d:0afe", "0100", 3, 2
-OTHERS = [("046d:0afe", "0100", 0), ("046d:0afe", "0100", 2), ("046d:0ac4", "0100", 3), ("1532:0afe", "0100", 3)]  # 0ac4: G535, no lights
+OTHERS = [("046d:0afe", "0100", 0), ("046d:0afe", "0100", 2), ("046d:0ac4", "0100", 3), ("046d:0a87", "0100", 3), ("1532:0afe", "0100", 3)]
+# 0ac4: G535, no lights. 0a87: G935, version 0 of feature 8070.
 # Made up as Logitech's "HID++ 2.0 Collection Usages" describes it: page FF43, usage 0202, long reports only.
 DESCRIPTOR = bytes.fromhex("0643ff0a0202a101851175089513150026ff000902810009029100c0")
 FIXED = [1, 1]  # the effect number of "fixed color" in each zone: made up, OpenRGB uses 1 for the similar G933
@@ -13,8 +16,8 @@ GAP, FPS, MARK, VERSION = 1, 20, 5, 0
 
 
 def say(feature, function, *data):
-    """A long report to the headset itself, software id D."""
-    return "o", bytes([0x11, 0xFF, feature, function << 4 | 0xD, *data]).ljust(20, b"\0")
+    """A long report to the headset itself, software id 5."""
+    return "o", bytes([0x11, 0xFF, feature, function << 4 | 5, *data]).ljust(20, b"\0")
 
 
 def answer(question, *data):
@@ -22,17 +25,29 @@ def answer(question, *data):
     return f"o {question[1].hex()} {(question[1][:4] + bytes(data)).ljust(20, bytes(1)).hex()}"
 
 
-ROOT, INFO = say(0, 0, 0x80, 0x70), say(4, 0)
+def feature(id, number, version=0, kind=0):
+    """The two questions for a feature, and the two answers: number, type, version; and id, type."""
+    first, second = say(0, 0, *id.to_bytes(2, "big")), say(1, 1, number)
+    return [first, second], [answer(first, number, kind, version), answer(second, *id.to_bytes(2, "big"), kind)]
+
+
+(SET, SAYS), (ROOT, TELLS) = feature(1, 1), feature(0x8070, 4, 3)
+INFO = say(4, 0)
 ZONES = [say(4, 1, zone) for zone in range(2)]
 EFFECTS = [[say(4, 2, zone, effect) for effect in range(FIXED[zone] + 1)] for zone in range(2)]
 TAKE, GIVE = say(4, 8, 1, 0), say(4, 8, 0, 0)
-OPENING = [ROOT, INFO, ZONES[0], *EFFECTS[0], ZONES[1], *EFFECTS[1]]
+OPENING = [*SET, *ROOT, INFO, ZONES[0], *EFFECTS[0], ZONES[1], *EFFECTS[1]]
 CLOSING = [GIVE]
 # Feature 8070 is number 4, version 3. getInfo is refused. Zones: logo and primary, 4 effects each; first "disabled", then "fixed color".
-ANSWERS = [answer(ROOT, 4, 0, 3), f"o {INFO[1].hex()} {bytes([0x11, 0xFF, 0xFF, 4, 0x0D, 5]).ljust(20, bytes(1)).hex()}",
+ANSWERS = [*SAYS, *TELLS, f"o {INFO[1].hex()} {bytes([0x11, 0xFF, 0xFF, 4, 5, 5]).ljust(20, bytes(1)).hex()}",
            answer(ZONES[0], 0, 0, 2, 4, 1), answer(ZONES[1], 1, 0, 1, 4, 1),
            *(answer(EFFECTS[zone][effect], zone, effect, 0, effect) for zone in range(2) for effect in range(2)),
-           answer(TAKE), answer(GIVE), "o 11ff043d 11ff043d" + "00" * 16]
+           answer(TAKE), answer(GIVE), "o 11ff0435 11ff0435" + "00" * 16]
+# Answers that make it another device: the feature set isn't number 1, or names another feature or type, 8070 is hidden, or its version
+# is 0 or 1, which can't say "not stored" (change log of x8070), though it can hand over the lights. With these nothing of 8070 is asked.
+STRANGERS = [([answer(SET[0], 2), *ANSWERS], OPENING[:1]), ([answer(SET[1], 0, 3), *ANSWERS], OPENING[:2]), ([answer(ROOT[0]), *ANSWERS], OPENING[:3]),
+             ([answer(ROOT[1], 0x80, 0x71), *ANSWERS], OPENING[:4]), ([answer(ROOT[1], 0x80, 0x70, 0x40), *ANSWERS], OPENING[:4]),
+             *(([*feature(0x8070, 4, version, kind)[1], *ANSWERS], OPENING[:4]) for version, kind in ((3, 0x60), (3, 0x40), (3, 0x20), (0, 0), (1, 0)))]
 
 
 def part(light, rgb):
@@ -57,17 +72,19 @@ NEVER = [
     *changed(TAKE, 4, 2, 255), *changed(TAKE, 5, 1), *changed(GIVE, 5, 1), *changed(TAKE, 6, 1),
     *(say(4, function, *data) for function in (4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15) for data in ((), (0, 1, 1), (0, 2, 1))),
     say(4, 1, 2), say(4, 1, 255), say(4, 2, 0, 4), say(4, 2, 2, 0), say(4, 0, 1),
-    *(say(0, 0, *feature) for feature in ((0, 0xC2), (0, 0xD0), (0x81, 0), (0x81, 1), (0x18, 2), (0x80, 0x71), (0, 0))), say(0, 1),
-    *(say(feature, function, 1) for feature in (1, 2, 3, 5, 6, 7, 8, 255) for function in (0, 1, 2, 3, 8)),  # keys, equalizer, sidetone, power
-    *(r for report in (COLOR, TAKE, GIVE, ROOT) for r in changed(report, 1, 0, 1, 2, 254)),   # another device number
-    *(r for report in (COLOR, TAKE) for low in (0, 1, 8, 14, 15) for r in changed(report, 3, report[1][3] & 0xF0 | low)),  # software id
+    *(say(0, 0, *feature) for feature in ((0, 3), (0, 5), (0, 0xC2), (0, 0xD0), (0x81, 0), (0x81, 1), (0x18, 2), (0x80, 0x71), (0, 0))), say(0, 1),
+    *(say(1, function, 1) for function in range(16) if function != 1), say(1, 1), say(1, 1, 0, 4), say(1, 1, 4, 1), say(1, 1, 4, 0, 1),  # feature set
+    *(say(feature, function, 1) for feature in (2, 3, 5, 6, 7, 8, 255) for function in (0, 1, 2, 3, 8)),  # keys, equalizer, sidetone, power
+    *(r for report in (COLOR, TAKE, GIVE, *SET, *ROOT) for r in changed(report, 1, 0, 1, 2, 254)),   # another device number
+    *(r for report in (COLOR, TAKE, SET[1]) for low in (0, 1, 7, 8, 10, 11, 13, 15) for r in changed(report, 3, report[1][3] & 0xF0 | low)),  # software id
     *(("o", COLOR[1][:size]) for size in (0, 1, 7, 19)), ("o", COLOR[1] + b"\0"), ("o", COLOR[1] + bytes(44)),
-    *(("o", b"\x12" + COLOR[1][1:] + bytes(more)) for more in (0, 44)), *(("o", b"\x10" + r[1][1:7]) for r in (COLOR, TAKE, GIVE, INFO)),
+    *(("o", b"\x12" + COLOR[1][1:] + bytes(more)) for more in (0, 44)), *(("o", b"\x10" + r[1][1:7]) for r in (COLOR, TAKE, GIVE, INFO, SET[1])),
     *(("o", bytes([0x10, 0xFF, sub, 0xB5, 3, 0, 0])) for sub in (0x80, 0x81, 0x82, 0x83)), ("f", COLOR[1]), ("a", COLOR[1])]
 
 
 def valid(way, r):
-    """Whether such a report may go out to this headset: a question of the opening, who owns the lights, or a zone's fixed color."""
-    if (way, r) in OPENING + [TAKE, GIVE]:
+    """Whether such a report may go out to this headset: a question of the opening, one for
+    a feature by its number, who owns the lights, or a zone's fixed color."""
+    if (way, r) in OPENING + [TAKE, GIVE] or way == "o" and len(r) == 20 and r[:4] == b"\x11\xff\x01\x15" and r[4] and not any(r[5:]):
         return True
-    return way == "o" and len(r) == 20 and r[:4] == b"\x11\xff\x04\x3d" and r[4] < 2 and r[5] == FIXED[r[4]] and r[9] == 2 and not any(r[10:])
+    return way == "o" and len(r) == 20 and r[:4] == b"\x11\xff\x04\x35" and r[4] < 2 and r[5] == FIXED[r[4]] and r[9] == 2 and not any(r[10:])

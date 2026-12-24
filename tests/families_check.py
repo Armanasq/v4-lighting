@@ -8,7 +8,7 @@ two can disagree. If the products of a family differ, VARIANTS names some and ch
 OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. OWN lights
 it has even so, and with outputs like those in TOO_MANY it must not be opened. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
 CHANGED is the one light to change, if not every light of the frame is on the device. ASKS = False: opening asks nothing, but each
-report of a frame must be answered, so a silent device gives an error there.
+report of a frame must be answered, so a silent device gives an error there. BRIEF are variants of a slow family that only get the checks build and never.
 Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
@@ -137,7 +137,7 @@ def inside(family, folder):
     if hasattr(f, "STRANGERS"):
         wrong = []
         for i, (answers, asked) in enumerate(f.STRANGERS):
-            entry = device(folder, f, name=f"hidraw{60 + i}")
+            entry = device(folder, f, name=f"hidraw{400 + i}")
             (entry / "answers").write_text("\n".join(answers) + "\n")
             handle, error = opened(entry)
             got = plain(sent(entry))
@@ -227,7 +227,9 @@ def through_app(family, folder):
     from v4.devices import hub
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
+    from v4.system import openrgb
     f = told(family)
+    openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
     hid.STILL = .1
@@ -243,7 +245,7 @@ def through_app(family, folder):
     h.close()
     for wrong in ({}, {f.ID: 30}, {f.ID: ["30"]}, {f.ID: [70000]}, {f.ID: [-3]}, {f.ID: [5, True]}, {f.ID: [1] * 33}) if outputs(f) else ():
         try:
-            lights = hid.find((), {"on": [f.ID], "outputs": wrong})
+            lights = hid.find((), {"untried": [f.ID], "outputs": wrong})
             if len(lights[0].device.leds) == getattr(f, "OWN", 0) and plain(sent(entry)) == f.OPENING:
                 lights = lights[0].close() or []
         except hid.NotReady as problem:
@@ -253,14 +255,14 @@ def through_app(family, folder):
     said = []
     for many in getattr(f, "TOO_MANY", ()):
         try:
-            said += [f"{len(hid.find((), {'on': [f.ID], 'outputs': {f.ID: many}})[0].device.leds)} lights accepted"]
+            said += [f"{len(hid.find((), {'untried': [f.ID], 'outputs': {f.ID: many}})[0].device.leds)} lights accepted"]
         except hid.NotReady as problem:
             said += [str(problem)] * ("too many lights" not in str(problem))
         said += sent(entry)
         hid._later.clear()
     if hasattr(f, "TOO_MANY"):
         check("too many", not said, f"{len(f.TOO_MANY)} numbers of lights; wrong: {said[:3]}")
-    h = hub.Hub({"hid": {"on": [f.ID], "outputs": {f.ID: outputs(f)}, **getattr(f, "OPTIONS", {})}}, {"hid": hid.find})
+    h = hub.Hub({"hid": {"outputs": {f.ID: outputs(f)}, **getattr(f, "OPTIONS", {})}, "untried": {"on": [f.ID]}}, {"hid": hid.find})
     until = time.monotonic() + 8
     while not h.devices and time.monotonic() < until:
         time.sleep(.05)
@@ -281,6 +283,7 @@ def through_app(family, folder):
         for _ in range(6):
             h.draw({lights[0].id: bytes(frame)})
             time.sleep(.1)
+        time.sleep(2 / f.FPS if f.FPS < 5 else 0)  # a slow one
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
     h.close()
@@ -354,7 +357,7 @@ def one(family):
         folder = Path(folder)
         subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
         allow_list(family, f, folder)
-        for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES")):
+        for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES")) if family.partition("@")[2] not in getattr(f, "BRIEF", ()) else ():
             place = folder / part[2:]
             (place / "run").mkdir(parents=True)
             (place / "hid").mkdir()

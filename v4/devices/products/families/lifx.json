@@ -1,0 +1,20 @@
+{
+ "name": "LIFX LAN protocol",
+ "driver": "network.lifx",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "zones",
+ "keeps": false,
+ "danger": "Stored: not known. LIFX does not say whether a lamp keeps each color in its memory, so it gets at most one per second. Some lamps start again and again when requests overlap, so there is only ever one at a time.",
+ "brands": [
+  "LIFX"
+ ],
+ "sources": [
+  "https://lan.developer.lifx.com/docs",
+  "https://github.com/LIFX/products/blob/6bf0f423f4a7/products.json"
+ ],
+ "note": "Each zone of a strip, tile, candle or ceiling light, and one color for a lamp. Old strips (LIFX Z before firmware 2.77) are lit in one color. The switch has no light and is refused."
+}

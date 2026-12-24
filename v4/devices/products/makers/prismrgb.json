@@ -7,7 +7,10 @@
    "kind": "strip",
    "family": "nollie",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "Nollie 8_OS2"
+   ]
   },
   {
    "id": "16d5:2c08",
@@ -15,7 +18,10 @@
    "kind": "strip",
    "family": "nollie",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Prism8 8_OS2_1"
+   ]
   }
  ]
 }

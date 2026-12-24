@@ -61,7 +61,7 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     return error ? error : set(h, SHOW, 1);
 }
 
-/* No source reads what was there before, so soft white stays until the monitor is switched off or its own menu sets an effect. */
+/* No source reads what was there before, so it ends in soft white. What ends that is not known. */
 static int release(struct hl *h)
 {
     uint8_t rest[LIGHTS_THERE * 3];

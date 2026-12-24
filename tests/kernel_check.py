@@ -6,6 +6,8 @@ from the backend. No real light is read or set: the app looks only into a tempor
 Pass criteria, written before the first run. All but "rule" once as in Linux 7.2 and once as before it:
  nothing   without options, with others, and with a product switched on that is not there: no file in the folder changes. The
            message says that nobody has tried it
+ openrgb   with a DualSense switched on: an OpenRGB that the app starts is told to leave it alone, and one that the user started keeps
+           it: no file changes, and the message says so. The G13, which OpenRGB doesn't know, is lit
  find      with all products and everything else switched on: exactly the DualSense, DualShock 4, G510 and G13, by their USB numbers. The
            other 12 lights (11 before 7.2), one of them the stored color of the G510, never change
  color     through the hub: four colors, each shown within 1/255 of what was drawn; "proof" says that nobody has tried it
@@ -39,15 +41,16 @@ if "V4_HIDRAW" not in os.environ:  # start again with simulated lights only
                                                                        "XDG_CONFIG_HOME": folder}).returncode)
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 from support import kernel_leds  # noqa: E402
-from v4.devices import base, hub  # noqa: E402
+from v4.devices import base, hub, untried  # noqa: E402
 from v4.devices.backends import kernel  # noqa: E402
-from v4.system import setup  # noqa: E402
+from v4.system import openrgb, setup  # noqa: E402
 
 ROOT = Path(os.environ["V4_HIDRAW"])
+openrgb.PROC = Path(os.environ["XDG_RUNTIME_DIR"]) / "proc"  # an OpenRGB of whoever runs this is not looked for
 results = []
 OURS = {"054c:0ce6": ["input25:rgb:indicator"], "054c:09cc": ["input26:red", "input26:green", "input26:blue"],
         "046d:c22d": ["g15::kbd_backlight"], "046d:c21c": ["g13:rgb:kbd_backlight"]}
-ALL = {"on": [*OURS, "1038:1122", "0db0:1901", "0b05:19b6"]}
+ALL = {"untried": [*OURS, "1038:1122", "0db0:1901", "0b05:19b6"]}
 
 
 def check(name, ok, detail=""):
@@ -101,11 +104,20 @@ def text(folders, name, file="multi_intensity"):
 for newest in (True, False):
     folders, old = plug(newest), "" if newest else "older Linux: "
     before = contents()
-    messages = [problem(lambda: kernel.find(set(), options)) for options in ({}, {"on": None}, {"on": "054c:0ce6"}, {"on": ["054c:0df2"]}, {"on": {"x": 1}})]
+    messages = [problem(lambda: kernel.find(set(), options)) for options in ({}, {"untried": []}, {"on": ["054c:0ce6"]}, {"untried": ["054c:0df2"]})]
     time.sleep(.01)
     check("nothing", not changed(before) and all(isinstance(m, base.NotReady) and "nobody has tried" in str(m) for m in messages), f"{old}{messages[0]}")
 
-    h = hub.Hub({"kernel": ALL}, {"kernel": kernel.find})
+    theirs = openrgb.PROC / "999999"
+    theirs.mkdir(parents=True)
+    (theirs / "stat").write_text("999999 (openrgb) S 1 999999 999999 0")
+    (theirs / "comm").write_text("openrgb\n")
+    waits, g13 = problem(lambda: kernel.find(set(), {"untried": ["054c:0ce6"]})), find(options={"untried": ["046d:c21c"]})
+    shutil.rmtree(openrgb.PROC)
+    check("openrgb", "did not start" in str(waits) and list(g13) == ["046d:c21c"] and not changed(before) and "Sony DualSense" in untried.names({"untried": ["054c:0ce6"]})
+          and "Sony DualSense" not in untried.names({}), f"{old}{waits}")
+
+    h = hub.Hub({"untried": {"on": ALL["untried"]}}, {"kernel": kernel.find})
     until = time.monotonic() + 3
     while len(h.devices) < 4 and time.monotonic() < until:
         time.sleep(.01)

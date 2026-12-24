@@ -2,9 +2,8 @@
 
     python3 tests/support/make_razer.py OPENRAZER_SOURCE OPENRGB_SOURCE [--check]
 
-Four places get the same models: products/makers/razer.json, the tables in native/v4hid.c and system/setup-root.sh (between their
-marks), and system/openrgb-devices.txt loses them, because two programs must not send to one device. --check writes nothing and
-says whether they are up to date. A model is only in if each statement about it in OpenRazer's driver is one of those below, letter
+Three places get the same models: products/makers/razer.json, and the tables in native/v4hid.c and system/setup-root.sh (between
+their marks). --check writes nothing and says whether they are up to date. A model is only in if each statement about it in OpenRazer's driver is one of those below, letter
 for letter. Otherwise it is left out, and the reason is printed. Nothing is guessed.
 
 OpenRazer sends to its older keyboards over interface 1, which reports keys too, and this app opens nothing that does. OpenRGB
@@ -20,8 +19,8 @@ from pathlib import Path
 from make_catalog import hardware
 
 V4 = Path(__file__).resolve().parents[2] / "v4"
-JSON, DRIVER, RULES, OPENRGB = (V4 / name for name in (
-    "devices/products/makers/razer.json", "native/v4hid.c", "system/setup-root.sh", "system/openrgb-devices.txt"))
+JSON, DRIVER, RULES = (V4 / name for name in (
+    "devices/products/makers/razer.json", "native/v4hid.c", "system/setup-root.sh"))
 CALL = r"request = razer_%s; request\.transaction_id\.id = (0x\w\w); (want_response = false; )?break;"
 ROW = r"\(%sstart_col, stop_col, \(unsigned char\*\)&buf\[offset\]%s\)"
 FRAMES = {"extended": "chroma_extended_matrix_set_custom_frame" + ROW % ("row_id, ", ""),
@@ -113,7 +112,7 @@ def match(patterns, words, what):
 
 
 def detectors(folder):
-    """{id: OpenRGB's names for the device}, to switch them off in the OpenRGB that this app starts."""
+    """{id: OpenRGB's names for the device}, to switch them off in the OpenRGB that this app starts, once the user wants our driver."""
     ids = dict(re.findall(r"#define\s+(RAZER_\w+_PID)\s+(0x\w+)", (folder / "Controllers/RazerController/RazerDevices.h").read_text()))
     found = {}
     for name, id in re.findall(r'^REGISTER_HID_DETECTOR\w*\( *"([^"]+)",.*?RAZER_VID, *(\w+)', (folder / "Controllers/RazerController/RazerControllerDetect.cpp").read_text(), re.M):
@@ -223,10 +222,9 @@ def read(folder, rgb):
         except Left as reason:
             left[number] = str(reason)
             continue
-        protocol["openrgb"] = list(names.get(id, ()))
         where = ", ".join(f"{line} ({what})" for what, line in lines.items())
         products.append({"id": number, "name": others[number][1], "kind": others[number][3] if kind != "accessory" or others[number][3] != "mouse" else "accessory",
-                         "family": "razer", "proof": "written", "protocol": protocol,
+                         "family": "razer", "proof": "written", **({"openrgb": list(names[id])} if id in names else {}), "protocol": protocol,
                          "sources": [f"OpenRazer {release}, {source.name}, lines {where}", f"OpenRazer {release}, {path.relative_to(folder)}, class {name} (rows, columns)",
                                      *([other] if other else [])]})
     return sorted(products, key=lambda product: product["id"]), left, without
@@ -256,14 +254,10 @@ def files(products):
     unusual = [product["name"] for product in written if not re.fullmatch(r"[\w .,()+/&%-]+", product["name"])]
     if unusual:
         raise SystemExit(f"these names could end the text around them: {unusual}")
-    ids = {product["id"][5:] for product in written}
     text = json.dumps({**before, "products": tested}, indent=1, ensure_ascii=False).removesuffix("\n ]\n}")
     text += "".join(",\n  " + json.dumps(product, ensure_ascii=False) for product in written) + "\n ]\n}\n"
-    lines = [line for line in OPENRGB.read_text().splitlines()]
-    left = [line if not line.startswith("1532 ") else " ".join(word for word in line.split() if word not in ids) for line in lines]
     return {JSON: text, DRIVER: between(DRIVER.read_text(), map(c_row, written), "    // "),
-            RULES: between(RULES.read_text(), (f"1532 {p['id'][5:]} 0{p['protocol']['interface']} razer-{p['id'][5:]:<11} {p['name']}" for p in written), "# "),
-            OPENRGB: "\n".join(line for line in left if line != "1532") + "\n"}, written
+            RULES: between(RULES.read_text(), (f"1532 {p['id'][5:]} 0{p['protocol']['interface']} razer-{p['id'][5:]:<11} {p['name']}" for p in written), "# ")}, written
 
 
 def main(folder, rgb, *options):
@@ -274,7 +268,7 @@ def main(folder, rgb, *options):
     for number, reason in sorted(left.items()):
         print("left out", number, reason)
     if options == ("--check",):
-        print("not up to date: " + ", ".join(old) if old else "all four files are up to date")
+        print("not up to date: " + ", ".join(old) if old else "all three files are up to date")
         return bool(old)
     for path, text in texts.items():
         path.write_text(text, encoding="utf-8")

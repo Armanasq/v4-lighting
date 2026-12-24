@@ -7,7 +7,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT Hue 2"
+   ]
   },
   {
    "id": "1e71:2002",
@@ -15,7 +18,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT Hue 2 Ambient"
+   ]
   },
   {
    "id": "1e71:2006",
@@ -23,7 +29,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT Smart Device V2"
+   ]
   },
   {
    "id": "1e71:2009",
@@ -31,7 +40,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT RGB & Fan Controller"
+   ]
   },
   {
    "id": "1e71:200d",
@@ -39,7 +51,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT Smart Device V2"
+   ]
   },
   {
    "id": "1e71:200e",
@@ -47,7 +62,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT RGB & Fan Controller"
+   ]
   },
   {
    "id": "1e71:200f",
@@ -55,7 +73,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT Smart Device V2"
+   ]
   },
   {
    "id": "1e71:2010",
@@ -63,7 +84,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT RGB & Fan Controller"
+   ]
   },
   {
    "id": "1e71:2020",
@@ -71,7 +95,10 @@
    "kind": "accessory",
    "family": "nzxt-hue2",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "NZXT RGB & Fan Controller"
+   ]
   }
  ]
 }

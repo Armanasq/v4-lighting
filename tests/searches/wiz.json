@@ -1,0 +1,6 @@
+{
+ "to": "broadcast",
+ "port": 38899,
+ "hex": "7b226d6574686f64223a22726567697374726174696f6e222c22706172616d73223a7b2270686f6e654d6163223a22414141414141414141414141222c227265676973746572223a66616c73652c2270686f6e654970223a22312e322e332e34222c226964223a2231227d7d",
+ "source": "https://github.com/sbidy/pywizlight, commit e5a45481383e, pywizlight/discovery.py, REGISTER_MESSAGE: asks the light to forget a phone that was never there"
+}

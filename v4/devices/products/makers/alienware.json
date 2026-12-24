@@ -1,0 +1,27 @@
+{
+ "maker": "Alienware",
+ "products": [
+  {
+   "id": "187c:0550",
+   "name": "Alienware or Dell G computer (AW-ELC)",
+   "kind": "laptop",
+   "family": "alienware_elc",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "Dell G Series LED Controller"
+   ]
+  },
+  {
+   "id": "187c:0551",
+   "name": "Alienware or Dell G computer (AW-ELC)",
+   "kind": "laptop",
+   "family": "alienware_elc",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "Dell G Series LED Controller"
+   ]
+  }
+ ]
+}
