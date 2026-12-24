@@ -149,6 +149,76 @@ def many():
         f"{len(lights)} devices, {len(whole.engines)} engines; not lit: {dark}; another picture than with few: {apart}"
 
 
+@part
+def switched():
+    """A backend that needs 1 s to look, and five hubs one after another, .1 s each, as if the user pressed a switch five times: on, off, on, off,
+    and on at the end; and the same with off at the end. A search that waited while its hub was closed opens nothing any more: with "on" at the
+    end the device is opened by the first search, which had begun, and by the last hub; with "off" only by the first. It is never open twice at
+    once, and what was opened by a closed hub is handed back before it is opened again."""
+    def press(answers):
+        events, now = [], [0]
+
+        class Device_(Seen):
+            def release(self):
+                time.sleep(.1)
+                now[0] -= 1
+                events.append("back")
+
+        def find(known, options):
+            time.sleep(1)
+            if not options.get("on") or "d:1" in known:
+                return []
+            now[0] += 1
+            events.append("open" if now[0] == 1 else "open twice")
+            return [Device_(shapes.matrix("d:1", "Device", "mouse", 1, 1))]
+        for on in answers:
+            last = hub.Hub({"slow": {"on": on}}, backends={"slow": find})
+            time.sleep(.1)
+            if len(hubs) < len(answers) - 1:
+                last.close()
+            hubs.append(last)
+        time.sleep(7)
+        lit = len(last.devices)
+        last.close()
+        hubs.clear()
+        return events, lit
+    hubs = []
+    on, off = press((True, False, True, False, True)), press((True, False, True, True, False))
+    return on == (["open", "back", "open", "back"], 1) and off == (["open", "back"], 0), f"on at the end {on}, off at the end {off}"
+
+
+@part
+def slow_end():
+    """A light needs 4 s for a frame when the hub closes, which waits 2 s for it. The next hub does not open the device before the first has let
+    it go, and then does within 5 s."""
+    events = []
+
+    class Heavy(Seen):
+        def draw(self, frame):
+            time.sleep(work[0])
+
+        def release(self):
+            events.append("back")
+
+    def find(known, options):
+        if "d:1" in known:
+            return []
+        events.append("open")
+        return [Heavy(shapes.matrix("d:1", "Device", "mouse", 1, 1))]
+    work = [4]
+    first = hub.Hub({}, backends={"heavy": find})
+    time.sleep(.5)
+    first.draw({"d:1": bytes(3)})
+    time.sleep(.2)
+    first.close()
+    second = hub.Hub({}, backends={"heavy": find})
+    work[0] = 0
+    time.sleep(7.5)
+    lit = len(second.devices)
+    second.close()
+    return events == ["open", "back", "open", "back"] and lit == 1, f"{events}, lit again {lit}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):

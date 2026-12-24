@@ -250,7 +250,9 @@ class Hub:
         now = time.monotonic()
         with self.changed:
             resting = {id for id, (name, _, until) in self.failed.items() if now < until + (0 if name == by else 3 * LOOK)}
-            return set(self.workers) | resting | {id for id, other in self.twins.items() if other in self.workers}
+            # What a hub that closed did not get back in time is still in use there.
+            busy = {thread.id for thread in threading.enumerate() if isinstance(thread, Worker) and thread.hub is not self}
+            return set(self.workers) | busy | resting | {id for id, other in self.twins.items() if other in self.workers}
 
     def _look(self, by):
         first = time.monotonic() + FIRST
@@ -260,23 +262,24 @@ class Hub:
             self.looked[name].wait(max(0, first - time.monotonic()))
         while not self.closing:
             self.wake[by].clear()
-            lights, problem, options = [], None, self.options.get(by) or {}
-            try:
-                with _finding[by]:
+            with _finding[by]:  # until each light has a thread or is let go: another hub may look right after
+                if self.closing:  # while this one waited
+                    return
+                lights, problem, options = [], None, self.options.get(by) or {}
+                try:
                     lights = self.finds[by](self._known(by), {**options, "untried": chosen(self.options)})
-            except NotReady as error:
-                problem = error
-            except Exception as error:
-                logging.debug("%s", by, exc_info=True)
-                problem = NotReady(f"The lights did not respond ({type(error).__name__})")
-            if options != (self.options.get(by) or {}):  # they changed in the meantime
+                except NotReady as error:
+                    problem = error
+                except Exception as error:
+                    logging.debug("%s", by, exc_info=True)
+                    problem = NotReady(f"The lights did not respond ({type(error).__name__})")
+                changed = options != (self.options.get(by) or {})  # in the meantime
                 for light in lights:
-                    release(light)
+                    release(light) if changed else self._add(light, by)
+            if changed:
                 continue
             if problem and str(problem) != str(self.problems.get(by)):
                 logging.warning("%s: %s", by, problem)
-            for light in lights:
-                self._add(light, by)
             with self.changed:
                 self.problems.pop(by, None)
                 if problem:
