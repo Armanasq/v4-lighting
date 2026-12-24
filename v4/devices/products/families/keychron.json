@@ -21,5 +21,6 @@
   "https://github.com/Keychron/qmk_firmware/blob/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/common/rgb/per_key_rgb.c",
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/QMKController/QMKKeychronController/QMKKeychronController.cpp"
  ],
- "note": "One brightness for all lights: dark ones are too bright. Which keyboards have these messages is known only after they were asked"
+ "note": "One brightness for all lights: dark ones are too bright. Which keyboards have these messages is known only after they were asked",
+ "warn": "Its light must be switched on before. If you press a light key of this keyboard while V4 Lighting runs, the keyboard keeps our effect, brightness or speed as its own, also after you unplug it, until you choose others."
 }

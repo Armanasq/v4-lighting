@@ -8,8 +8,10 @@ A device that is missing from a frame is left alone until it is in one again. Ev
 its own thread too, so one that hangs holds up nothing. When several backends see one device, the first in the list
 gets it. ponytail: a device plugged in later goes to whichever backend sees it first.
 """
+import errno
 import importlib
 import logging
+import math
 import re
 import sys
 import threading
@@ -24,6 +26,7 @@ BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
 ALONE = {"msi_mouse", "steelseries"}  # what the user sets for these can start them again without the others, see adopt()
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
+TRIES = 3       # so often a light that wears out with every change may fail, one time after another; then it is left alone
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
 HANG = 1        # seconds after which a light that is still busy counts as not responding, or the time for 5 of its frames
 QUICK = .02     # lights that need less than this finish their frames together
@@ -92,10 +95,10 @@ class Worker(threading.Thread):
             if len(frame) != light.device.rows * light.device.columns * 3:
                 raise ValueError(f"a frame of {len(frame)} bytes")
             self.busy = start = time.monotonic()
-            light.draw(frame)
+            sent = light.draw(frame) is not False
             self.end, self.busy = time.monotonic(), 0.
             self.took += ((self.end - start) - self.took) * (.2 if self.drawn else 1)
-            self.drawn += 1
+            self.drawn += sent
 
     def state(self):
         if self.busy and time.monotonic() - self.busy > max(HANG, 5 / self.light.fps):
@@ -124,6 +127,7 @@ class Hub:
         self.frames, self.looks, self.count, self.closing = {}, {}, 0, False
         self.workers, self.problems = {}, {}
         self.failed = {}  # {id: (backend, times, when it may be tried again)}
+        self.stopped = {}  # {id: what lights() says about a light that is left alone}
         self.twins = {}   # {id: the id under which another backend already lights it}
         self.looked = {name: threading.Event() for name in self.finds}
         self.wake = {name: threading.Event() for name in self.finds}
@@ -189,9 +193,14 @@ class Hub:
         "clock": see Light. "steady": every change wears it out, so nothing may blink there. "effects": see Light."""
         with self.changed:
             workers = list(self.workers.values())
-        return {w.id: {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
-                       "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
-                       "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "effects": w.light.effects} for w in workers}
+            stopped = dict(self.stopped)
+        return stopped | {w.id: self._about(w) for w in workers}
+
+    @staticmethod
+    def _about(w):
+        return {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
+                "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
+                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "effects": w.light.effects}
 
     def facts(self):
         """What the devices say about themselves. Private: serial numbers are shown but never logged."""
@@ -202,10 +211,10 @@ class Hub:
         """(whether something is lit, one line for the user, the setup job that solves the problem or None)"""
         with self.changed:
             names = [worker.light.device.name for worker in self.workers.values()]
-            problems = [self.problems[name] for name in self.finds if name in self.problems]
-        problem = next((p for p in problems if p.fix), None) or (problems[0] if problems and not names else None)
+            problems = [self.problems[name] for name in self.finds if name in self.problems] + [f"{light['name']}: {light['state']}" for light in self.stopped.values()]
+        problem = next((p for p in problems if getattr(p, "fix", None)), None) or (problems[0] if problems and not names else None)
         if problem:
-            return bool(names), str(problem), problem.fix
+            return bool(names), str(problem), getattr(problem, "fix", None)
         if names:
             return True, " + ".join(names[:2]) + (f" + {len(names) - 2} more" if len(names) > 2 else ""), None
         looking = not all(event.is_set() for event in self.looked.values())
@@ -233,8 +242,13 @@ class Hub:
     def lost(self, worker, error):
         with self.changed:
             self.workers.pop(worker.id, None)
-            times = 1 if worker.drawn >= 100 or worker.id not in self.failed else self.failed[worker.id][1] + 1
+            steady = worker.light.one_color  # it draws seldom, so once is enough to show that it works. Being unplugged is no failure
+            well = worker.drawn >= 1 or getattr(error, "errno", None) == errno.ENODEV if steady else worker.drawn >= 100
+            times = 1 if well or worker.id not in self.failed else self.failed[worker.id][1] + 1
             rest = 0 if times == 1 else min(REST[0] * 2 ** (times - 2), REST[1])
+            if steady and times >= TRIES:  # each try may wear it out
+                rest = math.inf
+                self.stopped[worker.id] = {**self._about(worker), "clock": None, "state": f"Left alone: it failed {times} times. Switch the lights off and on to try again"}
             self.failed[worker.id] = worker.by, times, time.monotonic() + rest
         logging.warning("Lost %s: %r", worker.light.device.name, error)
         self.wake[worker.by].set()
@@ -252,6 +266,19 @@ class Hub:
             resting = {id for id, (name, _, until) in self.failed.items() if now < until + (0 if name == by else 3 * LOOK)}
             return set(self.workers) | resting | {id for id, other in self.twins.items() if other in self.workers}
 
+    def _give_back(self, by):
+        """Hand back the lights of a backend that must not be lit any more, such as one that another program lights now. The next look
+        says why, as the backend then refuses to open it."""
+        with self.changed:
+            workers = [worker for worker in self.workers.values() if worker.by == by and not worker.leaving]
+        for worker in workers:
+            why = worker.light.refused()
+            if why:
+                logging.warning("%s is given back: %s", worker.light.device.name, why)
+                with self.changed:
+                    worker.leaving = True
+                    self.changed.notify_all()
+
     def _look(self, by):
         first = time.monotonic() + FIRST
         for name in self.finds:
@@ -263,6 +290,7 @@ class Hub:
             lights, problem, options = [], None, self.options.get(by) or {}
             try:
                 with _finding[by]:
+                    self._give_back(by)
                     lights = self.finds[by](self._known(by), {**options, "untried": chosen(self.options)})
             except NotReady as error:
                 problem = error

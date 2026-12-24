@@ -13,6 +13,8 @@ Pass criteria, written before the first run. Expected values are worked out by h
   put       a thing taken from the desk to the floor and back stays where it was put, to .02 mm; removing the desk leaves
             what stood on it in place, on the floor; a thing cannot stand on what it carries
   walls     a TV let go near the right wall of a 4000 wide room hangs on it, x = 2000 - 60 / 2, looking left (angle 90)
+  grown     a desk of 1200 x 800 stands 50 from the back wall of a 3500 deep room, y = -1300. On the Desk page it becomes 1600 deep: it
+            stands at that wall, y = -1750 + 800. 1000 wide instead: a PC that stood 550 to the right on it stands on its edge, 500
   below     over the desk: the desk, 740. Over a pc on it: the pc, 740 + 460. Beside it: the floor
   strip     the owner's: 4350 mm around the lower edge of a 1200 x 900 desk hangs 45 mm below its top, shines down, its
             points stay within 20 mm of the edge, and its light comes from straight pieces of at most 200 mm that
@@ -131,6 +133,18 @@ def walls():
     assert near(at(d, "tv"), (0, 1720, 2500 - 700, 180)), at(d, "tv")
 
 
+def grown():
+    d = data([{"id": "desk", "kind": "desk", "x": 0, "y": -1300}, {"id": "pc", "kind": "pc", "on": "desk", "x": 550, "y": 0, "angle": 30}])
+    for size, back, x in ((dict(depth=1600), -950, 550), (dict(width=1000, depth=800), -1300, 500)):
+        now = copy.deepcopy(d)
+        now["desk"]["arrangements"]["My desk"].update(size)
+        rooms, problems = room.clean(now["rooms"], now["desk"])
+        there = {"rooms": rooms}
+        assert not problems and near(at(there, "desk"), (0, back, 0, 0)), at(there, "desk")
+        assert near(at(there, "pc"), (x, back, 740, 30)), at(there, "pc")
+        assert room.clean(copy.deepcopy(rooms), now["desk"]) == (rooms, [])
+
+
 def below():
     d = data([{"id": "d", "kind": "desk"}, {"id": "p", "kind": "pc", "on": "d", "x": 300}, {"id": "b", "kind": "bulb"}])
     r = room.now(d)
@@ -229,7 +243,7 @@ def emitters():
 
 if __name__ == "__main__":
     bad = 0
-    for part in (hostile, nothing, turned, put, walls, below, strip, under, path, parts, lifted, emitters):
+    for part in (hostile, nothing, turned, put, walls, grown, below, strip, under, path, parts, lifted, emitters):
         try:
             part()
             print(f"PASS  {part.__name__}")

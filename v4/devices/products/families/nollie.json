@@ -26,5 +26,6 @@
   "https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/",
   "https://www.pjrc.com/how-much-current-do-ws2812-neopixel-leds-really-use/"
  ],
- "note": "you enter how many lights are on each output, unless the hub says so"
+ "note": "you enter how many lights are on each output, unless the hub says so",
+ "warn": "Enter the real number of lights on each output. Bright pictures are dimmed so that the hub's plug and fuse are not overloaded."
 }

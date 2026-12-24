@@ -28,6 +28,10 @@ Pass criteria, written before the first run. Expected values are worked out by h
             around (0, 0) holds those 8 of all 325 and not the middle; two nodes apart make two regions, two that touch only by a corner
             two as well; 200 random choices of nodes give regions that hold exactly the chosen ones. In a room 3500 mm deep nodes lie 250 beside
             the middle: (0, 250, 500) and (500, 250, 1000) make a box of 1000 x 500 x 1000 around (250, 250), its lower side at 250
+  coarse    a desk of 300 x 200 mm and a room of 1000 x 1000 x 1800 at the widest nets, 500 and 2000 mm: 200 is less than half of 500, so the desk
+            has one row of two nodes, at its back edge, and the room one column of two, at its back left corner. The effects see every
+            light at one of these nodes and nowhere else, and a region around both nodes of the desk holds its middle. A region around all nodes of
+            a room of 20 x 20 x 8 m is made and holds the whole room
   kept      damaged regions are dropped and reported, good ones stay, 1000 random ones never raise; a renamed one is renamed in every
             layer; a profile in a file has no regions, so that layer shows everywhere there; old files get no regions and the usual net
 """
@@ -174,6 +178,23 @@ def chosen():
     check("chosen", all(found.values()), [name for name, good in found.items() if not good])
 
 
+def coarse():
+    def small(room_, mesh):
+        return looks.clean({"looks": [{"name": "T", "layers": []}], "mesh": {**mesh, "effects": ["desk", "room"]}, "desk": {"arrangements": {"D": {"width": 300, "depth": 200, "devices": []}}},
+                            "rooms": {"current": "R", "rooms": {"R": {**dict(zip(("width", "depth", "height"), room_)), "things": []}}}})[0]
+    data = small((1000, 1000, 1800), {"desk": 500, "room": 2000})
+    table, whole = ([node[:3] for node in regions.mesh(data, {}, on)[0]] for on in ("desk", "room"))
+    put = regions.followed(data)
+    seen = {put((x, y)) for x in range(-150, 151, 10) for y in range(-100, 101, 10)}
+    high = {put((x, y, z, 1, 1))[:3] for x in (-400, 400) for y in (-400, 400) for z in (700, 1700)}
+    part, = regions.chosen(data, table)
+    big = small((20000, 20000, 8000), {"desk": 50, "room": 500})
+    hall, = regions.chosen(big, [node[:3] for node in regions.mesh(big, {}, "room")[0]], "room")
+    found = {"desk": table == [(-150, -100, 0), (150, -100, 0)], "room": whole == [(-500, -500, 0), (-500, -500, 1800)], "effects": seen == {node[:2] for node in table},
+             "in the air": high == set(whole), "region": regions.holds(part, 0, 0), "hall": all(regions.holds(hall, x, y, z) for x in (-9999, 9999) for y in (-9999, 9999) for z in (1, 7999))}
+    check("coarse", all(found.values()), [name for name, good in found.items() if not good])
+
+
 def kept():
     data = data_of([{"pattern": "sync", "lights": [{"region": "Zone"}]}], {"Zone": box(0, 0, 200, 100)})
     bad = {"No shape": {"on": "desk"}, "Huge": box(0, 0, 200, 100) | {"width": 1e9}, "Two points": box(0, 0, 9, 9) | {"shape": "polygon", "points": [[0, 0], [1, 1]]},
@@ -192,6 +213,6 @@ def kept():
 
 
 if __name__ == "__main__":
-    shapes(), places(), shown(), lasting(), edited(), chosen(), kept()
+    shapes(), places(), shown(), lasting(), edited(), chosen(), coarse(), kept()
     print("Regions check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

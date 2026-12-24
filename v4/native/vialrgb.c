@@ -66,6 +66,7 @@ static int start(struct hl *h)
         return -EPROTO;
     error = ASK(h, 2, in, GET, MODE);
     memcpy(h->own.before, in + 2, sizeof h->own.before);
+    error = error ? error : qmk_lit(in[2] | in[3]); /* also 0: an effect without a number of Vial's, as Starlight (qmk_id_to_vialrgb_id) */
     const uint8_t *q = NULL, *p = NULL, *z = NULL;
     for (int i = 0; i < h->lights && i < TOLD && !error; i++) {
         uint8_t *at = h->own.at[i];
@@ -124,5 +125,5 @@ static int release(struct hl *h)
 static const struct hl_family FAMILY = {
     .fits = qmk_fits, .allowed = allowed, .start = start, .frame = frame, .release = release, .place = place,
     /* The firmware draws every 16 ms, and its USB takes a message a ms. The gaps are ours. Again: its own keys can change the effect. */
-    .report_gap = 1 * HL_MS, .frame_gap = 33 * HL_MS, .again = 1000 * HL_MS, .serial = "vial:f64c2b3c",
+    .report_gap = 1 * HL_MS, .frame_gap = 33 * HL_MS, .again = 1000 * HL_MS, .serial = "vial:f64c2b3c", .asks = 1,
 };

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The only part of V4 Lighting that runs as root. It accepts the job names below and nothing else.
+# The only part of V4 Lighting that runs as root. It accepts the job names below and nothing else, but for the USB number in "qmk-access:3434:0e20".
 # With --check first, it only says whether the jobs are possible here. That needs no password.
 # Exit codes: 1 failed, 2 wrong use, 3 unknown distribution, 4 not possible on this system,
 #             5 worked, but only counts after a restart.
@@ -486,6 +486,14 @@ packages() {  # job -> package names here
     esac
 }
 
+# Only this form may get into a rule: vendor and product as udev writes them.
+usb_number() {
+    case $1 in
+        [0-9a-f][0-9a-f][0-9a-f][0-9a-f]:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+        *) fail 2 "not a USB number like 3434:0e20: $1" ;;
+    esac
+}
+
 # Refuse before anything is changed. Runs without root too, and on NixOS without any other program.
 check() {
     names=
@@ -494,7 +502,8 @@ check() {
             access|remove-access|remove-mouse) ;;
             mouse) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which the light of the mouse needs. Install it (polkit) and try again"
                 names="$names $(echo $(packages mouse))" ;;
-            qmk-access) ;;
+            qmk-access) ;;  # without a number only this question can be asked, see main
+            qmk-access:*) usb_number "${job#*:}" ;;
             openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
             compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
@@ -504,7 +513,7 @@ check() {
     if [ -e /etc/NIXOS ]; then
         fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:+the equivalent of these Debian packages: }${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
     fi
-    case " $* " in *" access "*|*" qmk-access "*|*" openrgb-access "*)
+    case " $* " in *" access "*|*" qmk-access"*|*" openrgb-access "*)
         command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
     esac
     [ -n "$names" ] || return 0
@@ -537,16 +546,24 @@ RULE
 # part of the job "access": the user is told that and decides. A second application in it or keys (page 7, in any form) keep it closed.
 qmk_rule() {
     cat <<'RULE'
-PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*0507*|*060700*|*[012]b????0700*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*0507*|*060700*|*0707000000*|*[012]b????0700*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
 RULE
 }
 
+# For the keyboards that the user agreed to: this one, and those that the rule already has. A rule for all of them, from an older version, goes away.
 allow_qmk_access() {
+    usb_number "$1"
+    all=$({ echo "$1"
+            sed -n 's/^ATTRS{idVendor}=="\([0-9a-f]\{4\}\)", ATTRS{idProduct}=="\([0-9a-f]\{4\}\)", GOTO="v4_qmk_ask"$/\1:\2/p' "$QMK_RULES" 2>/dev/null || true
+          } | sort -u)
     mkdir -p "${QMK_RULES%/*}"
     trap 'rm -f "$QMK_RULES.new"' EXIT
     cat > "$QMK_RULES.new" <<RULES
-# Installed by V4 Lighting for keyboards with QMK firmware. Remove it with: v4lighting.py --uninstall
+# Installed by V4 Lighting for keyboards with QMK firmware that you agreed to. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_qmk_end"
+$(for number in $all; do echo "ATTRS{idVendor}==\"${number%:*}\", ATTRS{idProduct}==\"${number#*:}\", GOTO=\"v4_qmk_ask\""; done)
+GOTO="v4_qmk_end"
+LABEL="v4_qmk_ask"
 $(qmk_rule)
 LABEL="v4_qmk_end"
 RULES
@@ -732,6 +749,7 @@ main() {
     find_manager
     check "$@"
     [ -z "$only_check" ] || { echo "$names"; exit 0; }
+    case " $* " in *" qmk-access "*) fail 2 "qmk-access needs the number of the keyboard" ;; esac
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
     here=$(cd "$(dirname "$0")" && pwd)
     cd /
@@ -743,7 +761,7 @@ main() {
                 names=$(packages mouse); [ -z "$names" ] || install $names
                 allow_mouse "$here" ;;
             remove-mouse) remove_mouse ;;
-            qmk-access) allow_qmk_access ;;
+            qmk-access:*) allow_qmk_access "${job#*:}" ;;
             openrgb-access) allow_openrgb_access ;;
             remove-access) remove_access ;;
             qt)

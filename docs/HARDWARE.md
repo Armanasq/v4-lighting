@@ -27,10 +27,12 @@ Lighting must never open them for writing.
 ## Other Razer devices, none of them here
 
 111 more Razer models in `devices/products/makers/razer.json` get their colors from the same driver, with OpenRazer's own
-reports. `tests/razer_check.py` compares each of them with OpenRazer's C code. Nobody has tried one on a real device, so
-each stays dark until the user switches it on (`devices/untried.py`), and until then OpenRGB may light it. They get colors,
-one read-only question and the effect that hands the lights back, and no other command. If OpenRazer's kernel driver holds
-the device, it is left to OpenRazer. An interface whose description has keys is never opened, and the system rule gives no
+reports, but for one byte: an effect that hands the lights back has storage 0, where OpenRazer has 1 or the active profile, so
+that nothing is written into the device. (The oldest models have no such byte.) `tests/razer_check.py` compares each of them
+with OpenRazer's C code. Nobody has tried one on a real device, so each stays dark until the user switches it on
+(`devices/untried.py`), and until then OpenRGB may light it. They get colors, one read-only question and the effect that hands
+the lights back, and no other command. What the device said to a frame is read every 10 s, so that the window doesn't call one
+lit that refuses. If OpenRazer's kernel driver holds the device, it is left to OpenRazer. An interface whose description has keys is never opened, and the system rule gives no
 access to it. That leaves many older keyboards and the Blades to OpenRazer; `tests/support/make_razer.py` prints which, and
 why.
 

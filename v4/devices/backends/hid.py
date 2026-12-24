@@ -14,10 +14,11 @@ import errno
 import math
 import os
 import time
+from functools import partial
 
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
-from .. import shapes, untried
+from .. import shapes, untried, wear
 from ..base import TESTED, WRITTEN, Light, NotReady
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
@@ -81,6 +82,7 @@ class HidLight(Light):
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
         self.one_color = family["keeps"]  # then it gets only what the user has set, and only when that stands still
         self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
+        self.shown, self.sent, self.log = None, False, f"changes-{id.replace(':', '-')}.json"
 
     def facts(self):
         version = self.driver.hl_version(self.handle)
@@ -95,15 +97,26 @@ class HidLight(Light):
                 self.wanted, self.since = frame, now
             wait = self.since + STILL - now
             self.state = f"Follows in {math.ceil(wait)} s" if wait > 0 else None
-            if wait > 0:
-                return
+            if wait > 0 or frame == self.shown:
+                return False
+            if len(wear.changes(self.log)) > wear.MOST - 2:  # one is kept for the hand-back
+                self.state = "Keeps its light today: its changes are used up"
+                return False
+            wear.changes(self.log, 1)  # before it is sent: one that fails may have changed it
+        self.shown, self.sent = None, True
         error = self.driver.hl_frame(self.handle, frame, len(frame))
         if error:
             raise OSError(-error, os.strerror(-error))
+        self.shown = frame
 
     def release(self):
-        self.driver.hl_release(self.handle)
-        self.close()
+        try:
+            if self.one_color and self.sent:
+                wear.changes(self.log, 1)
+        finally:
+            if self.sent or not self.one_color:  # where nothing was drawn there is nothing to hand back
+                self.driver.hl_release(self.handle)
+            self.close()
 
     def close(self):
         self.driver.hl_close(self.handle)
@@ -142,13 +155,14 @@ def find(known, options):
         if refused:
             problem = problem or refused
         elif not os.access(node, os.R_OK | os.W_OK):
-            problem = NotReady("V4 Lighting needs permission to control the lights", "qmk-access" if "match" in families()[product["family"]] else "access")
+            problem = NotReady("V4 Lighting needs permission to control the lights", f"qmk-access:{product['id']}" if "match" in families()[product["family"]] else "access")
         else:
             for product in fitting:
                 try:
                     said = outputs.get(id) or outputs.get(product["id"]) or ()
                     said = said if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()
                     lights.append(HidLight(id, product, node, release, said))
+                    lights[-1].refused = partial(untried.refusal, product, options)
                     _later.pop(node, None)  # another family may have failed before
                     break
                 except OSError as error:
@@ -156,6 +170,8 @@ def find(known, options):
                     problem = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
                                         errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
                                         errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
+                                        errno.ESHUTDOWN: f"Switch on the light of the {product['name']} with its own keys, or choose another effect there: V4 Lighting "
+                                                         "could not give back a light that is off, or an effect that the keyboard has no name for",
                                         errno.EPROTONOSUPPORT: f"The {product['name']} answers, but has no lights that V4 Lighting can control",
                                         }.get(error.errno, f"The {product['name']} did not answer ({error.strerror})"))
                     if error.errno != errno.EPROTONOSUPPORT:  # it said so itself, so the next family may ask

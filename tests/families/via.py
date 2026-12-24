@@ -29,6 +29,11 @@ ANSWERS += [says((7, 2, 2, effect), 7, 2, 2, effect) for effect in (1, EFFECT)]
 ANSWERS += [says((7, 2, 4, HUE, SAT), 7, 2, 4, HUE, SAT), says((7, 2, 4), 7, 2, 4), says((7, 2, 1, BRIGHT), 7, 2, 1, BRIGHT), says((7, 2, 1), 7, 2, 1)]
 # Brightness is read again: with a limit below 255 the firmware rounds down, and then it must be set one higher. This one has no limit.
 CLOSING = [o(7, 2, 4, HUE, SAT), o(7, 2, 1, BRIGHT), o(8, 2, 1), o(7, 2, 2, EFFECT)]
+# While the light is off the keyboard says 0 for its effect. Setting that later would only switch it off again, with our effect left behind it.
+# Version 000B is QMK 0.19.0, whose channel 3 sets the color and speed of channel 2 (via.c lines 707 and 711): with both, neither is lit.
+STRANGERS = [([*ANSWERS[:2], says((8, 2, 2), 8, 2, 2, 0)], OPENING[:3]),
+             ([says((1,), 1, 0, 0x0C), says((8, 3, 2), 8, 3, 2, 0)], OPENING[:2]),
+             ([says((1,), 1, 0, 0x0B), says((8, 3, 2), 8, 3, 2, 7), says((8, 2, 2), 8, 2, 2, 9)], OPENING[:3])]
 
 
 def hsv(r, g, b):

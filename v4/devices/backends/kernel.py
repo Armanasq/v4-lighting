@@ -14,6 +14,7 @@ Sources: github.com/torvalds/linux a79543c1, drivers/hid/hid-playstation.c and h
 """
 import itertools
 import os
+from functools import partial
 
 from ...system import setup
 from .. import shapes, untried
@@ -83,7 +84,8 @@ def find(known, options):
         id = _ids[number, device]
         if id in known:
             continue
-        refused = untried.refusal({"id": number, "name": PRODUCTS[number][0], "proof": "written", "openrgb": untried.known_as(number)}, options)
+        product = {"id": number, "name": PRODUCTS[number][0], "proof": "written", "openrgb": untried.known_as(number)}
+        refused = untried.refusal(product, options)
         if refused:
             problem = problem or refused
         elif not all(os.access(file, os.R_OK | os.W_OK) for file in files):
@@ -91,6 +93,7 @@ def find(known, options):
         else:
             try:
                 lights.append(KernelLight(id, files))
+                lights[-1].refused = partial(untried.refusal, product, options)
             except (OSError, ValueError) as error:
                 problem = NotReady(f"The light of the {PRODUCTS[number][0]} can't be used ({getattr(error, 'strerror', None) or error})")
     if problem and not lights:

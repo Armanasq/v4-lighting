@@ -103,7 +103,7 @@ def _numbered():
         yield number, number + (f"#{seen[number]}" if seen[number] > 1 else ""), shown(name), node
 
 
-def find(known, options):
+def find(known, options):  # also for a number of products/shared.json: there only the maker's commands are the danger, see products/README.md
     new = [light for light in _numbered() if light[0] not in DEVICES and light[1] not in known and light[3] not in _open]
     if not new:
         return []
