@@ -9,6 +9,8 @@ volatile light frames, then the built-in spectrum effect. Nothing is stored in t
 
 Pass criteria, written before the first run:
  version   the device answers the read-only version query with a version other than 0.0
+ serial    it answers the read-only serial number query with letters and digits; compare the number
+           on the app's Devices page with the label under the device
  accepted  the device answers "successful" (2) to a red, a green, a blue and a white frame, and
            to the spectrum effect. The status comes from the device's firmware, not from the app
  speed     a full frame takes less than 33 ms, so 30 frames/s fit
@@ -58,6 +60,9 @@ def main():
             continue
         version = driver.v4_version(device)
         check("version", version > 0, f"firmware {version >> 8}.{version & 255}")
+        serial = ctypes.create_string_buffer(23)
+        error = driver.v4_serial(device, serial)
+        check("serial", error == 0, f"{len(serial.value)} letters and digits, not shown here" if not error else f"error {-error}")
         answers, times = {}, []
         for color, rgb in COLORS.items():
             data = bytes(rgb) * SIZES[name]

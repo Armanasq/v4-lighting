@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks the light driver without touching a real device. Usage: tests/driver_check.sh [seed]
-# Passes only if: the driver builds as the app builds it and exports six functions, gcc -fanalyzer
+# Passes only if: the driver builds as the app builds it and exports seven functions, gcc -fanalyzer
 # (and cppcheck, if installed) say nothing, driver_check.c passes, and driver_check.c fails, for the
 # expected reason, on every deliberately broken copy of the driver. See driver_check.c for its criteria.
 set -u
@@ -21,7 +21,7 @@ check() { # driver, program, more flags
 if "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fvisibility=default \
     -shared -fPIC -o "$work/driver.so" "$driver"; then
     names=$(nm -D --defined-only "$work/driver.so" | awk '{print $3}' | sort | tr '\n' ' ')
-    [ "$names" = "v4_close v4_frame v4_open v4_release v4_status v4_version " ] && echo "PASS  build, exports $names" || fail "exports $names"
+    [ "$names" = "v4_close v4_frame v4_open v4_release v4_serial v4_status v4_version " ] && echo "PASS  build, exports $names" || fail "exports $names"
 else
     fail "build"
 fi
@@ -60,7 +60,9 @@ wait
 broken interface        'P2 wrote'                's/end \&\& !strcmp(end, expected)/end/' &
 broken bus              'P2 wrote'                's/info.bustype == BUS_USB \&\& //' &
 broken version-ignored  'P8\|P3'                  's/if (status != REPLY_OK || .*/if (!status)/' &
-broken version-part     'P8 '                     's/ || reply\[2\] || reply\[3\]//' &
+broken version-part     'P8 \|S1 '                     's/ || reply\[2\] || reply\[3\]//' &
+broken serial-bytes     'S1 '                     "s/c\[n\] <= 'Z'/c[n] <= 255/" &
+broken serial-command   'P8 \|S1 '                's/ || reply\[7\] != command//' &
 broken short-reply      'P8 '                     's/if (result != REPORT + 1)/if (result > REPORT + 1)/' &
 broken short-write      'P7 '                     's/result == sizeof out ? 0 : -EIO/0/' &
 broken endless-busy     'P5 more than'            's/attempt < 20/attempt >= 0/' &

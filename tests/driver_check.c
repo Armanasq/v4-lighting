@@ -17,6 +17,8 @@
  *   P7  a frame that reports success is exactly what the simulated device shows, and with no
  *       injected fault a legal frame always succeeds
  *   P8  a version or status is returned only if a complete, matching reply carried it
+ *   S1  a serial number is returned only if a complete, matching reply carried exactly it, and only
+ *       letters and digits: 22 at most, never empty (added with v4_serial, before its first run)
  *   P9  wrong lengths, NULL and closed handles give an error and no report
  *  In total: P10  at least 1000000 random calls, no finding from the address and undefined
  *  behaviour sanitizers, and one call at a time on a device shared by four threads.
@@ -86,7 +88,8 @@ static int64_t now_ns = 100000000000;
 static int fault_percent, only_fault;       /* only_fault: force one kind, 0 = any */
 static long call_ioctls, call_reports, call_faults;
 static int frame_begins;                    /* the next report is the first of a frame */
-static int reply_complete, reply_good, reply_status, reply_version;
+static int reply_complete, reply_good, reply_status, reply_version, serial_good;
+static char reply_serial[23];
 static atomic_int inside;
 static int threads;
 
@@ -107,6 +110,9 @@ static const char *legal(uint16_t product, const uint8_t *r)
     if (r[2] || r[3] || r[4] || r[89]) return "header or reserved byte";
     if (r[6] == 0x00 && r[7] == 0x81) {
         if (r[1] != (keyboard ? 0xFF : 0x3F) || r[5] != 2) return "version query header";
+        end = 8;
+    } else if (r[6] == 0x00 && r[7] == 0x82) { /* get_serial in razerkbd_driver.c and razeraccessory_driver.c */
+        if (r[1] != 0xFF || r[5] != 0x16) return "serial query header";
         end = 8;
     } else if (r[6] == 0x0F && (r[7] == 0x02 || r[7] == 0x03)) {
         if (r[8] != 0) return "STORAGE BYTE: this would write to flash";
@@ -177,16 +183,18 @@ static int device_get(struct file *f, size_t size, uint8_t *data)
     int length = 91;
     CHECK(size == 91 && data[0] == 0, "asked for %zu bytes, number %d", size, data[0]);
     now_ns += rnd(1000000);
-    reply_complete = reply_good = 0;
+    reply_complete = reply_good = serial_good = 0;
     if (f->gone)
         return failed(ENODEV);
     memcpy(r, f->last, 90);
     r[0] = 2;
     if (r[6] == 0 && r[7] == 0x81)
         r[8] = 1, r[9] = 4;
+    if (r[6] == 0 && r[7] == 0x82)
+        memcpy(r + 8, "PM0123456789XyZ", 15);
     if (fault()) {
         faults++, call_faults++;
-        switch (only_fault ? only_fault : 1 + (int)rnd(8)) {
+        switch (only_fault ? only_fault : 1 + (int)rnd(9)) {
         case 1: return any_error();
         case 2: length = (int)rnd(91); break;                     /* a short reply that looks fine */
         case 3: r[0] = 1; break;                                  /* busy */
@@ -195,6 +203,7 @@ static int device_get(struct file *f, size_t size, uint8_t *data)
         case 6: r[6] = 0x0F, r[7] = 0x03; break;                  /* the reply to an earlier frame */
         case 7: for (int i = 0; i < 90; i++) r[i] = (uint8_t)rnd(256); break;
         case 8: r[0] = 2, r[6] = 0, r[7] = (uint8_t)rnd(256), r[8] = (uint8_t)rnd(256); break;
+        case 9: r[8 + rnd(23)] = (uint8_t)rnd(256); break;        /* a good answer with odd content */
         }
     }
     memcpy(data, reply, (size_t)length);
@@ -202,6 +211,10 @@ static int device_get(struct file *f, size_t size, uint8_t *data)
     reply_status = r[0];
     reply_good = reply_complete && r[0] == 2 && !r[2] && !r[3] && !r[6] && r[7] == 0x81;
     reply_version = r[8] * 256 + r[9];
+    memcpy(reply_serial, r + 8, 22);
+    serial_good = reply_complete && r[0] == 2 && !r[2] && !r[3] && !r[6] && r[7] == 0x82 && reply_serial[0];
+    for (const char *c = reply_serial; *c; c++)
+        serial_good &= strchr("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", *c) != NULL;
     f->trusted |= reply_good;
     return length;
 }
@@ -370,6 +383,18 @@ static int do_version(struct v4_device *d)
     return result;
 }
 
+static int do_serial(struct v4_device *d)
+{
+    char *text = malloc(23); /* exactly the promised size, so the sanitizer sees any more */
+    begin();
+    serial_good = 0;
+    int result = v4_serial(d, text);
+    end();
+    CHECK(result < 0 ? call_faults > 0 : serial_good && !strcmp(text, reply_serial), "S1 serial %d, good reply %d", result, serial_good);
+    free(text);
+    return result;
+}
+
 static int do_status(struct v4_device *d)
 {
     begin();
@@ -409,6 +434,8 @@ static void do_closed(struct v4_device *d)
             return; /* the driver has given this handle out again */
     begin();
     CHECK(v4_frame(d, rgb, 552) == -EBADF && v4_frame(d, rgb, 3) == -EBADF, "P9 frame on a closed device");
+    char text[23];
+    CHECK(v4_serial(d, text) == -EBADF, "P9 serial on a closed device");
     CHECK(v4_release(d) == -EBADF && v4_version(d) == -EBADF && v4_status(d) == -EBADF, "P9 call on a closed device");
     v4_close(d);
     CHECK(!call_ioctls, "P9 a closed device was used");
@@ -418,11 +445,11 @@ static void do_closed(struct v4_device *d)
 /* The gate itself: whatever is asked of send_report, it passes exactly what legal() passes. */
 static void do_gate(struct v4_device *d)
 {
-    static const uint8_t COMMANDS[][3] = {{0x0F, 0x03, 0x47}, {0x0F, 0x02, 0x0C}, {0x0F, 0x02, 0x06}, {0x00, 0x81, 0x02}};
+    static const uint8_t COMMANDS[][3] = {{0x0F, 0x03, 0x47}, {0x0F, 0x02, 0x0C}, {0x0F, 0x02, 0x06}, {0x00, 0x81, 0x02}, {0x00, 0x82, 0x16}};
     const int keyboard = file_of(d)->is->product == 0x0287;
-    const uint8_t *base = COMMANDS[rnd(4)];
+    const uint8_t *base = COMMANDS[rnd(5)];
     uint8_t command[3] = {base[0], base[1], base[2]}, r[90] = {0};
-    size_t count = command[1] == 0x81 ? 0 : command[1] == 0x02 ? 3 : keyboard ? 74 : 8;
+    size_t count = command[1] == 0x81 || command[1] == 0x82 ? 0 : command[1] == 0x02 ? 3 : keyboard ? 74 : 8;
     uint8_t arguments[256] = {0};
     if (command[1] == 0x03) {
         arguments[2] = (uint8_t)rnd(keyboard ? 8 : 1);
@@ -440,7 +467,7 @@ static void do_gate(struct v4_device *d)
         case 2: count = rnd(rnd(4) ? 81 : 257); break;
         case 3: arguments[rnd(80)] = (uint8_t)rnd(256); break;
         }
-    r[1] = command[1] == 0x81 ? (keyboard ? 0xFF : 0x3F) : keyboard ? 0x1F : 0x3F;
+    r[1] = command[1] == 0x82 ? 0xFF : command[1] == 0x81 ? (keyboard ? 0xFF : 0x3F) : keyboard ? 0x1F : 0x3F;
     r[5] = command[2], r[6] = command[0], r[7] = command[1];
     memcpy(r + 8, arguments, count < 80 ? count : 80);
     for (int i = 2; i < 88; i++)
@@ -493,6 +520,8 @@ static void targeted(void)
             }
     CHECK(do_open(0, &IDENTITIES[0]) == 0 && do_version(devices[0]) == 0x0104, "known version 01 04");
     CHECK(do_status(devices[0]) == 2, "known status 2");
+    char text[23];
+    CHECK(do_serial(devices[0]) == 0 && !v4_serial(devices[0], text) && !strcmp(text, "PM0123456789XyZ"), "S1 known serial");
 
     part = "frames";
     const long before = reports;
@@ -627,7 +656,7 @@ int main(int count, char **values)
         } else if (what < 70)
             kinds[2]++, do_gate(d);
         else if (what < 78)
-            kinds[3]++, do_version(d);
+            kinds[3]++, rnd(2) ? do_version(d) : do_serial(d);
         else if (what < 84)
             kinds[4]++, do_status(d);
         else if (what < 90)
@@ -644,7 +673,7 @@ int main(int count, char **values)
         do_close(i);
     fault_percent = 0;
     parallel();
-    printf("PASS  %ld random calls, seed %llu: %ld opens (%ld refused), %ld frames (%ld shown), %ld gate, %ld version, %ld status,\n"
+    printf("PASS  %ld random calls, seed %llu: %ld opens (%ld refused), %ld frames (%ld shown), %ld gate, %ld version and serial, %ld status,\n"
            "      %ld release, %ld on closed handles, %ld close; %ld reports, all legal; %ld injected faults; 4 threads\n",
            random_calls, (unsigned long long)seed, kinds[0], refused, kinds[1], shown, kinds[2], kinds[3], kinds[4], kinds[5], kinds[6], kinds[7],
            reports - first_reports, faults);
