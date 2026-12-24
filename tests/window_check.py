@@ -79,6 +79,13 @@ regions   (a desk of 1600 x 800 with a net of 50 mm. The keyboard, 466 x 152, ha
   keyboard  without a mouse: the button for a new region, three times Right, a corner reached with Tab and moved by Left
   name      a new name is also in the layer that is limited to it, so the light stays
   delete    Delete takes it away, its keys are Ice Blue, the page names the profile; Undo brings light and region back
+layers    (the effect layers under the desk, with the region and the 31 keys of `drawn` above)
+  add       "One color" added there is on top and white on both devices; the list says so, and the one below is still Ice Blue
+  limit     its choice set to the region: these keys white, all else Ice Blue; a click on its row chooses the region, and that of the
+            other row chooses none. Set to Everywhere again it is white on both, without "lights" in looks.json
+  switch    its switch off: all Ice Blue; on again: the keys white
+  order     dragged below the other one: all Ice Blue; Shift and Up brings it back
+  gone      with the region deleted the row says so and the keys are Ice Blue. As many Undos as steps bring back the file as it was
 strip
   pinned    with the real service and a simulated SP548E that is pinned to its own effect 1, Rainbow flow: it runs that (the
             controller's mode 3), gets no color after that, and the card says so
@@ -852,7 +859,7 @@ def regions():
           and len(said) == 2 and said[0] == f"BlackWidow V4: {len(expected)} of 132", f"{numbers()}, {steps() - before} step, {len(expected)} keys by hand; {said}")
 
     w.click("Effect only here: No effect of its own")
-    w.click("One color")
+    w.click("One color", last=True)  # the one in the list, not the layer below the desk
     lit = w.spin(4, lambda: white_keys() == expected)
     rest = {color for cell, color in lights.frame("keyboard").items() if cell in cells - expected}
     check("effect", lit and {(2, 4), (3, 3), (3, 4), (3, 5)} <= expected and rest == {ICE} and lights.all("pad", ICE), f"{len(white_keys())} white keys, not by hand {sorted(white_keys() - expected)}, missing {sorted(expected - white_keys())}, the others {rest}, pad {lights.frame('pad')}")
@@ -980,6 +987,81 @@ def regions():
     w.click(f"Undo: {w.bridge.undoText}")
     back = w.spin(3, lambda: white_keys() == expected)
     check("delete", deleted and dark and "Ice Blue" in note and back and "Keyboard zone" in saved(), f"deleted {deleted}, dark {dark}: {note}; back {back}")
+    w.quiet()
+
+
+def layers():
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    from v4.core import scene
+    leds, white = scene.BLACKWIDOW_V4.leds, (255, 255, 255)
+    cells = {(led.row, led.column + (led.row < 6)) for led in leds}
+    zone = {(led.row, led.column + (led.row < 6)) for led in leds if 23 <= led.points[0][0] <= 173 and 36 <= led.points[0][1] <= 136}
+    w.bridge._edit("test", lambda data: data["regions"].update({"Left keys": {"on": "desk", "shape": "box", "x": -275, "y": 200, "width": 150, "depth": 100}}))
+    w.click("Desk", seconds=.6)
+    w.click("Regions", seconds=.5)
+    file, began, steps = smoke.APP / "looks.json", copy.deepcopy(w.bridge.store.data), len(w.bridge.store.steps["done"])
+
+    def shows(keys, pad=ICE):
+        """Exactly these keys white, the other ones Ice Blue."""
+        return w.spin(4, lambda: {cell: color for cell, color in lights.frame("keyboard").items() if cell in cells} == {cell: white if cell in keys else ICE for cell in cells} and lights.all("pad", pad))
+
+    def saved():
+        return next(look for look in json.loads(file.read_text())["looks"] if look["name"] == "Ice Blue")["layers"]
+
+    def rows():
+        return [(text, rect) for text, role, rect, _ in w.controls() if role == w.gui.QAccessible.ListItem and "from the top" in text]
+
+    def pick(name, option):
+        w.click(next(text for text, *_ in w.controls() if text.startswith(name + ": ")))
+        w.click(option, last=True)
+    first = [text for text, _ in rows()]
+    w.click("Effect to add: Add an effect")
+    w.click("One color", last=True)  # the one in the list, not the row
+    everywhere = shows(cells, white)
+    names = [text for text, _ in rows()]
+    w.shot("layers-two")
+    check("add", first == ["One color, Everywhere, layer 1 from the top"] and everywhere and names == ["One color 2, Everywhere, layer 1 from the top", "One color 1, Everywhere, layer 2 from the top"], f"{first}, then {names}, white {everywhere}")
+
+    pick("One color 2 shows in", "Left keys")
+    limited, entry = shows(zone), saved()[1].get("lights")
+    chosen = []
+    for text, rect in reversed(rows()):
+        w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(rect.x() + 200, rect.center().y()))
+        w.spin(.2)
+        chosen.append(any(t == "Delete this region" for t, *_ in w.controls()))
+    w.shot("layers-region")
+    pick("One color 2 shows in", "Everywhere")
+    again = shows(cells, white) and "lights" not in saved()[1]
+    pick("One color 2 shows in", "Left keys")
+    check("limit", len(zone) == 31 and limited and entry == [{"region": "Left keys"}] and chosen == [False, True] and again and shows(zone), f"{len(zone)} keys, {entry}, region chosen {chosen}, everywhere again {again}")
+
+    w.click("One color 2 shows")
+    off = shows(set())
+    w.click("One color 2 shows")
+    check("switch", off and shows(zone), f"off {off}")
+
+    (_, top), (_, low) = rows()
+    x = top.x() + 200
+    w.drag([(x, top.center().y()), (x, top.center().y() + 12), (x, low.center().y())])
+    below = shows(set())
+    w.reach("One color 2")
+    w.test.keyClick(w.view, w.core.Qt.Key_Up, w.core.Qt.ShiftModifier)
+    w.spin(.3)
+    check("order", below and shows(zone), f"dragged below {below}")
+
+    w.click("Region Left keys")
+    w.click("Delete this region")
+    gone, names = shows(set()), [text for text, _ in rows()]
+    w.shot("layers-gone")
+    for _ in range(len(w.bridge.store.steps["done"]) - steps):
+        w.bridge.undo()
+    w.spin(.3)
+    same = all(w.bridge.store.data[key] == began[key] for key in ("looks", "regions"))
+    check("gone", gone and names[0].startswith("One color 2, Left keys (deleted)") and same and shows(set()), f"{names}, all undone {same}")
     w.quiet()
 
 

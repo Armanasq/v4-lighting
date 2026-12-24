@@ -42,8 +42,12 @@ class Studio(QObject):
             role = self.bridge._role(layer)
             on = [{"id": id, "name": self.bridge.name(id), "covers": self._covers(layer, device)} for id, device in self.bridge.devices.items()]
             names = [d["name"] for d in on if d["covers"] != "none"]
+            where = "On all devices" if len(names) == len(on) else "On nothing here" if not names else names[0] if len(names) == 1 else f"On {len(names)} devices"
+            parts = layer.get("lights")
+            region = parts[0].get("region") if parts and all(part == parts[0] and part.keys() == {"region"} for part in parts) else None
             found.append({"id": layer["id"], "label": labels[layer["id"]], "on": layer.get("on", True), "role": role, "devices": on,
-                          "where": "On all devices" if len(names) == len(on) else "On nothing here" if not names else names[0] if len(names) == 1 else f"On {len(names)} devices",
+                          "where": f"In {region}" if region else where, "limited": region in self.data["regions"],
+                          "scope": "Everywhere" if parts is None else where if not region else region if region in self.data["regions"] else f"{region} (deleted)",
                           "what": f"layer/{look['name']}/{layer['id']}",
                           "number": next((i for i, d in enumerate(on) if d["covers"] != "none" and (i == self.number or on[self.number]["covers"] == "none")), 0)})
         return found
@@ -126,6 +130,16 @@ class Studio(QObject):
             if on:
                 layer["lights"].append({"device": device})
         self._edit(f"{self._name(number)} {'on' if on else 'away from'} {self.bridge.name(device)}", change)
+
+    @Slot(int, str)
+    def limit(self, number, region):
+        """Show a layer only in this region, or everywhere again with ""."""
+        def change(_, look):
+            layer = looks.layer(look, number)
+            layer.pop("lights", None)
+            if region:
+                layer["lights"] = [{"region": region}]
+        self._edit(f"{self._name(number)} {'in ' + region if region else 'everywhere'}", change)
 
     @Slot(int, str)
     def setWhen(self, number, role):

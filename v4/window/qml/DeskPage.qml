@@ -5,7 +5,8 @@ Item {
     id: root
     readonly property real before: 276
     readonly property real after: 316
-    readonly property rect stage: Qt.rect(before, 60, width - before - after, height - 60)
+    readonly property rect stage: Qt.rect(before, 60, width - before - after, foot - 60)
+    readonly property real foot: editing ? height - layers.height - 16 : height   // the lower end of the picture
     property point mid: Qt.point(0, 0)     // the point of the desk in the middle of the stage, mm
     property real s: 1                     // pixels per millimetre
     property string fitted: K.space.room && K.things.some(t => beside(t)) ? "room" : "desk"   // "" once the user has zoomed or moved the view
@@ -57,6 +58,7 @@ Item {
     }
     onWidthChanged: fit()
     onHeightChanged: fit()
+    onFootChanged: fit()
     Component.onCompleted: fit()
     Connections { target: K; function onChanged() { if (!hand.pressed) root.fit() } }
     Rectangle { anchors.fill: parent; color: "#08090b" }
@@ -263,7 +265,7 @@ Item {
         }
     }
     Row {
-        x: root.stage.x + root.stage.width - width - 8; y: root.height - 92; spacing: 6
+        x: root.stage.x + root.stage.width - width - 8; y: root.foot - 92; spacing: 6
         Btn { sign: "zoom-out"; hint: "Smaller"; onClicked: root.zoom(.8, root.px(root.mid.x), root.py(root.mid.y)) }
         Btn { sign: "zoom-in"; hint: "Larger"; onClicked: root.zoom(1.25, root.px(root.mid.x), root.py(root.mid.y)) }
         Btn { text: "Whole desk"; size: 14; hint: "Show all of the desk"; checked: root.fitted === "desk"; onClicked: root.show("desk") }
@@ -273,14 +275,14 @@ Item {
         id: scale
         readonly property real unit: ({mm: 1, cm: 10})[K.unit] || 25.4
         readonly property real span: [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(n => n * unit * root.s >= 54) || 0
-        x: root.stage.x + 8; y: root.height - 84; width: span * unit * root.s; height: 24
+        x: root.stage.x + 8; y: root.foot - 84; width: span * unit * root.s; height: 24
         Rectangle { y: 19; width: parent.width; height: 2; color: T.muted }
         Rectangle { y: 14; width: 2; height: 7; color: T.muted } Rectangle { x: parent.width - 2; y: 14; width: 2; height: 7; color: T.muted }
         Txt { x: 6; height: 16; size: 13; color: T.muted; text: scale.span + " " + K.unit }
     }
     Rectangle {   // one line of help, or what went wrong
         readonly property bool calm: !root.editing && K.calm !== "" && !D.message
-        x: root.stage.x + (root.stage.width - width) / 2; y: root.height - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
+        x: root.stage.x + (root.stage.width - width) / 2; y: root.foot - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
         Row {
             id: said
             anchors.centerIn: parent; spacing: 10
@@ -291,6 +293,7 @@ Item {
     }
     Rectangle { y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }
     DeskList { keys: e => over.key(e); x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
+    DeskLayers { id: layers; visible: root.editing; x: root.stage.x + 4; width: root.stage.width - 8; height: Math.min(wanted, Math.max(108, root.height * .27)); y: root.height - height - 16 }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
     DeskSide { visible: !region.active; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8 }
     Loader { id: region; active: root.editing && G.one.name !== ""; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8; sourceComponent: DeskRegion {} }

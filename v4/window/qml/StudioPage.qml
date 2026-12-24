@@ -52,19 +52,12 @@ Item {
                     Txt { x: 106; y: 34; height: 16; width: parent.width - 106 - 6; size: 13; color: T.muted; text: (one.entry.role === "type" ? "Typing. " : one.entry.role === "idle" ? "Idle. " : "") + one.entry.where }
                 }
             }
-            MouseArea {                      // over the rows, which are made anew when one is dropped
+            Reorder {
                 id: drag
-                property int row: -1
-                property int to: -1
-                property real first
-                anchors.fill: parent; preventStealing: true; cursorShape: row >= 0 ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-                function at(y) { return Math.max(0, Math.min(root.layers.length - 1, Math.floor(y / root.step))) }
-                onPressed: e => first = e.y
-                onPositionChanged: e => { if (row < 0 && Math.abs(e.y - first) > 5) row = at(first); if (row >= 0) to = at(e.y) }
-                onReleased: e => { const from = row, goal = to; row = to = -1; if (from < 0) S.choose(root.layers[at(e.y)].id); else if (goal !== from) S.move(root.layers[from].id, goal) }
-                onCanceled: row = to = -1
+                anchors.fill: parent; count: root.layers.length; step: root.step
+                onPicked: row => S.choose(root.layers[row].id)
+                onMoved: (row, to) => S.move(root.layers[row].id, to)
             }
-            Rectangle { visible: drag.row >= 0 && drag.to !== drag.row; y: (drag.to + (drag.to > drag.row ? 1 : 0)) * root.step - 5; width: parent.width; height: 3; radius: 1.5; color: T.lamp }
             Repeater {                       // over that, to be clicked
                 model: root.layers.length
                 Row {
