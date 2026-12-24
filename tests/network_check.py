@@ -25,7 +25,8 @@ quiet     recorded on the wire: nothing is sent with no light added, only the mD
           light after that, nothing after it is removed
 banlanx   the SP548E code, lit by the real devices/hub.py against a pretended controller in the same process (no Bluetooth):
           of all commands 0 to 255 with up to 5 values only the six allowed ones can be sent, none that sets it up; 20000
-          damaged answers raise only ValueError; an answer that loses a part is asked for again, 4 times at most; colors that change 30 times a second are sent at most twice per
+          damaged answers raise only ValueError; an answer that loses a part is asked for again, 4 times at most; when an answer takes 0.225 s, as measured on the real one, the
+          planned delay is 0.1625 s within 0.03 s, also when the middle or last part of the first answer is lost; colors that change 30 times a second are sent at most twice per
           second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
           the run before was killed; a lost connection is reported and comes back; its address is neither in the
           id nor in what the hub publishes or logs; without GLib a search still works and says why
@@ -533,6 +534,7 @@ def in_banlanx():
         """Keeps what it is told. Its answer has the layout of UniLED's decoder, in parts of 14 bytes like the real one."""
         def __init__(self):
             self.lost = []  # the numbers of the parts that the next answers lose on their way
+            self.slow, self.due = 0, 0.  # seconds an answer takes, and when it has arrived
             self.now, self.log, self.there, self.answers = dict(channel=0, power=1, mode=1, effect=1, level=200, color=(9, 8, 7), speed=4), [], True, []
 
         def __call__(self, address, characteristic):
@@ -557,14 +559,16 @@ def in_banlanx():
             self.log.append((time.monotonic(), command, values))
             if command == 2:
                 gone = self.lost.pop(0) if self.lost else ()
-                self.answers = [part for i, part in enumerate(self.parts()) if i not in gone]
+                self.answers, self.due = [part for i, part in enumerate(self.parts()) if i not in gone], time.monotonic() + self.slow
             elif command == 0x52:
                 self.now.update(color=values[:3], level=values[3])
             else:
                 self.now.update(zip({0x50: ("power",), 0x51: ("channel", "level"), 0x53: ("mode", "effect"), 0x54: ("speed",)}[command], values))
 
         def receive(self, timeout):
-            return self.answers.pop(0) if self.answers else None
+            left = self.due - time.monotonic() if self.answers else timeout if self.slow else 0
+            time.sleep(max(0, min(left, timeout)))
+            return self.answers.pop(0) if self.answers and left <= max(0, timeout) else None
 
         def close(self):
             pass
@@ -604,6 +608,15 @@ def in_banlanx():
     facts = {name: (value, source) for name, value, source in added["facts"]}
     check("it can be added", added["kind"] == "strip" and facts["Model code"][0] == "63" and facts["Length"][1].startswith("assumed")
           and address not in json.dumps(added), added["facts"])
+    device.slow, leads = .225, {}
+    for name, lost in (("nothing", []), ("middle", [(1,)]), ("last", [(last,)])):
+        device.lost, (light,) = list(lost), network.find(set(), {})
+        light.draw(bytes(3))
+        leads[name] = round(light.lead, 3)
+        light.release()
+    device.slow, device.lost = 0, []
+    check("a lost part does not make the planned delay longer", all(abs(lead - .1625) <= .03 for lead in leads.values()), leads)
+
     lit = hub.Hub(backends={"network": network.find})
 
     def draw(picture, seconds):
