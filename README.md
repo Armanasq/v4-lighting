@@ -96,9 +96,9 @@ The lights at the back of the MSI Titan stay off, whatever you choose: nobody ha
 - The app's own drivers for USB devices check every byte before it goes out and send only what is on their list. Each list comes from a
   published source that is named in the driver.
 - Never on a list: new firmware, new meanings for keys and buttons, and settings of a mouse's sensor.
-- Nothing is meant to stay in a device, with three exceptions. The MSI M99 Pro mouse may keep every change, so the app counts and limits them.
-  The SP548E keeps the last steady color. Some keyboards that are lit over VIA store each color, and most of them can't be told apart, so all
-  of them get only a color that stands still.
+- Nothing is meant to stay in a device, but some store what they get, or nobody knows whether they do. Devices that may store each color get
+  one still picture, and the app says so on their card. The MSI M99 Pro mouse runs an effect of its own, and the app counts and limits the
+  changes. The SP548E keeps the last steady color.
 - A device that the app does not know gets nothing.
 - Serial numbers and network keys are never logged or exported.
 

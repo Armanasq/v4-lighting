@@ -118,10 +118,15 @@ def tried(found):
     return getattr(found, "tried", bool(found.family) and PROOFS["written"] not in found.note)
 
 
-def option(found):
-    """The driver whose options in "lights" of looks.json have the list "on" that lets a connected device be tried although nobody has, or ""."""
-    name = families()[found.family]["driver"].rpartition(".")[2] if found.family and OWN_DRIVER in found.ways else ""
-    return name if name in ("hid", "kernel") and not tried(found) else ""
+def untried(found):
+    """Whether our driver waits until the user switches this one on, see untried.py."""
+    return OWN_DRIVER in found.ways and not tried(found)
+
+
+def risk(family):
+    """(what can go wrong with a device of this family, or "", whether each color may stay in it)."""
+    family = families().get(family) or {"danger": "", "keeps": False}
+    return family["danger"], family["keeps"]
 
 
 def serial():

@@ -3,7 +3,7 @@ import QtQuick
 Item {
     id: root
     readonly property var all: A.waiting
-    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", after: "", fix: ""})
+    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", danger: "", keeps: false, after: "", fix: ""})
     readonly property var one: all.find(d => d.id === A.at) || none
     readonly property bool wide: width >= 1300
     Row {
@@ -62,6 +62,12 @@ Item {
                 Icon { x: 18; y: 13; name: "triangle-alert"; ink: T.warn; size: 20 }
                 Txt { id: told; x: 50; y: 12; width: parent.width - 68; wrapMode: Text.WordWrap; size: 15; text: root.one.told; Accessible.role: Accessible.StaticText; Accessible.name: text }
             }
+            Item {   // before anything is switched on
+                visible: root.one.danger !== ""; width: parent.width; height: danger.height + 24
+                Panel { anchors.fill: parent }
+                Icon { x: 18; y: 13; name: "triangle-alert"; ink: T.warn; size: 20 }
+                Txt { id: danger; x: 50; y: 12; width: parent.width - 68; wrapMode: Text.WordWrap; size: 14; text: root.one.danger; Accessible.role: Accessible.StaticText; Accessible.name: text }
+            }
             Item {
                 visible: root.one.try || root.one.switch === true
                 width: parent.width; height: go.height + 28
@@ -75,7 +81,8 @@ Item {
                     Txt { text: root.one.try ? "Try it" : "Light it"; size: 17; strong: true; height: 26 }
                     Txt { visible: root.one.try === true; width: parent.width; wrapMode: Text.WordWrap; size: 14; strong: true; color: T.warn; text: "Nobody has tried this on a real one yet." }
                     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
-                        text: root.one.try ? ["V4 Lighting sends it colors, with messages that others have published for it.", root.one.after].join(" ").trim() : "It gets the colors of the profile, like the others." }
+                        text: [root.one.try ? "V4 Lighting sends it " + (root.one.keeps ? "one still picture, and the next only after your profile has stood still," : "colors,") + " with messages that others have published for it."
+                                            : "It gets the colors of the profile, like the others." + (root.one.tried ? " This was tried on a real one." : ""), root.one.after].join(" ").trim() }
                 }
             }
             Item {

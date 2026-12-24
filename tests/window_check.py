@@ -262,11 +262,17 @@ adding
   says      a mainboard whose driver was never tried: "Nobody has tried this on a real one yet.", the sentence of the list about it, what it
             shows after it is switched off, and a switch. The lights at the back of the laptop (1038:1146) and a mouse that shares
             its number with others have their reason and no switch. What is not known about "after" is not said
-  try       the switch puts exactly this id into "on" of "hid", and only then. While it is dark there is no question; lit for 2 s
+  danger    on the page of each device with a switch stands the "danger" of its family, word for word as in families/<family>.json, before
+            anything is switched on. One that may store each color gets "one still picture", the others don't say that. The laptop's keyboard,
+            which was tried on a real one, says that, and that soft white stays (steelseries.py: "All soft white"), not its own lighting
+  still     the card of a light that the service calls steady says "One still picture, as it may store each color", and only then
+  try       the switch puts exactly this id into "on" of "untried", and only then. While it is dark there is no question; lit for 2 s
             neither; lit for 4 s "Do you see the colors?" is there
-  yes       keeps it on, writes the id to "seen" and does not ask again. It still counts as never tried
+  yes       keeps it on, writes the id to "seen" and does not ask again. It still counts as never tried. "lights" stays as it was, as the service
+            starts all lights anew when that changes
   no        takes it out of "on"; the numbers of its outputs stay
-  card      on the Gear page the power button of the device that is tried takes it out of "on" too, and "Try it" on a card opens the page only
+  card      on the Gear page the power button of the device that is tried takes it out of "on" too, and "Try it" on a card opens the page only.
+            "Switch on" on the card of the laptop's keyboard does the same
   outputs   30 and 24 typed for outputs 1 and 3 of 4 are [30, 0, 24, 0]; 121 with at most 120 changes nothing and says why
   keyboard  without the laptop's switch in looks.json it is off; Tab and Space switch its keys on: {"keyboard": true}
 network   (no question leaves this computer: the answers are given here, and each question must fit the function in manage.py that it names)
@@ -275,6 +281,7 @@ network   (no question leaves this computer: the answers are given here, and eac
   bridge    a Hue bridge at a typed address: the button on it is mentioned; of its two lights one is chosen, and only its id is sent
   token     a token for Home Assistant is sent once, and is not in the window, status.log or looks.json afterwards; neither shown nor read out while it is typed
   pixels    E1.31 with 120 LEDs in 1 row from universe 7 go out as numbers; "12a" LEDs ask nobody and say why
+  danger    the form of each family shows the "danger" from its file in products/families, if it has one, before anything is asked
   trouble   what went wrong is said in the words of the helper, and the button can be used again
   remove    needs two clicks. "Keep it" removes nothing
 ports     (a port made for this check, whose name has a serial number in it. The service does not know its folder and never opens it)
@@ -664,7 +671,7 @@ def apart():
     check("effect", options == [None, {"effect": "ripple"}, {"effect": "wave", "speed": 4, "brightness": 0}, {"effect": "wave", "speed": 4}, {}]
           and only == ["Brightness of the own effect"] and waits == [True], f"{options}, sliders of Ripple {only}, the reason for the wait can be read whole {waits}")
     w.click("All gear")
-    from v4.devices import detect
+    from v4.devices import catalog, detect
     w.bridge.found = [*w.bridge.found, detect.Found(mouse, "test", "Test mouse", "Mouse", "USB")]  # it stays connected
     w.click(f"Switch {name} off, back to its own lighting")
     said["on"], w.bridge.live_devices = False, w.bridge.live_devices[:-1]  # as the service does then
@@ -672,7 +679,10 @@ def apart():
     w.spin(.6)
     off = saved()["lights"]["msi_mouse"], [f["note"] for f in w.bridge.devicesFound if f["id"] == mouse]
     w.shot("apart-off")
-    w.reach("Switch on")
+    w.bridge.known = [catalog.Connected(mouse, "1-1", name, "MSI", "mouse", catalog.OWN_DRIVER, (catalog.OWN_DRIVER,), "", "holtek-mouse")]
+    w.reach("Switch on")  # shows first what can go wrong
+    w.key("Space")
+    w.reach(f"Light {name}")
     w.key("Space")
     check("switch", off[0] == {"on": False} and off[1] and "switched it off" in off[1][0] and saved()["lights"]["msi_mouse"] == {"on": True}, f"{off}, then {saved()['lights']}")
     w.quiet()
@@ -688,6 +698,7 @@ def connected():
     return [made("0b05:18f3", "Test mainboard", "mainboard", (*own, catalog.OPENRGB), "asus-aura", never, tried=False, after="own", outputs=(4, 120),
                  about="It forgets its colors when the computer is switched off."),
             made("1b1c:0001", "Test pad", "mousepad", own, "corsair_mm700", never, tried=False),
+            made("3434:0001", "Test board", "keyboard", own, "via", never, tried=False),
             made("1038:1146", "SteelSeries ALC", "strip", own, "steelseries-laptop", never, tried=False),
             made("1038:113a", "SteelSeries KLC", "keyboard", own, "steelseries-laptop", "", tried=True),
             made("258a:1007", "Test mouse", "mouse", (), "", "", blocked=True, about="Many mice have this number, and a wrong message has broken some.")]
@@ -698,7 +709,7 @@ def adding():
     display()
     w = Window()
     w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
-    board, read, lit, path = "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
+    steady, board, read, lit, path = "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
     w.bridge.known = connected()
     w.bridge.setBrightness(90, "")  # the first step makes the file
 
@@ -706,6 +717,8 @@ def adding():
         frame = copy.deepcopy(read())
         if frame:
             frame["why"] = {"258a:1007": "Nothing is ever sent to it."}
+            for id, light in frame["lights"].items():
+                light["steady"] = id == steady
             for id in lit:
                 frame["lights"][id] = {"name": "Test mainboard", "kind": "other", "by": "hid", "state": "Lit", "fps": 20, "map": "", "proof": "", "effect": "", "clock": None}
         return frame
@@ -722,9 +735,9 @@ def adding():
         return any(text in one for one in words())
     before = path.read_bytes()
     w.click("Try it")  # the first card with one
-    own_page = heard("Try Test mainboard") or heard("Try Test pad")
+    own_page = heard("Try Test mainboard") or heard("Try Test pad") or heard("Try Test board")
     said = {}
-    for name in ("Test mainboard", "Test pad", "SteelSeries ALC", "SteelSeries KLC", "Test mouse"):
+    for name in ("Test mainboard", "Test pad", "Test board", "SteelSeries ALC", "SteelSeries KLC", "Test mouse"):
         w.click(name)
         w.shot("adding-" + name.replace(" ", "-"))
         said[name] = words()
@@ -737,7 +750,12 @@ def adding():
     good = [has("Test mainboard", after), has("Test mainboard", "It forgets its colors"), not has("Test pad", "Switched off again"),
             has("SteelSeries ALC", "so it stays off"), has("Test mouse", "Nothing is ever sent to it."), has("Test mouse", "Many mice have this number"),
             any(never in (i.property("text") or "") for i in texts(w.view.contentItem())) is False]
-    check("says", all(good) and switches == ["Test mainboard", "Test pad", "SteelSeries KLC"], f"{good}, switches {switches}")
+    check("says", all(good) and switches == ["Test mainboard", "Test pad", "Test board", "SteelSeries KLC"], f"{good}, switches {switches}")
+    risks = {one.name: json.loads((Path(__file__).parents[1] / f"v4/devices/products/families/{one.family}.json").read_text())["danger"] for one in w.bridge.known if one.family}
+    stands = {name: has(name, risks[name]) for name in switches if risks[name]}
+    laptop = has("SteelSeries KLC", "tried on a real one"), has("SteelSeries KLC", "soft white until the computer starts again"), has("SteelSeries KLC", "own lighting back")
+    check("danger", stands == {"Test mainboard": True, "Test board": True, "SteelSeries KLC": True} and [name for name in said if has(name, "one still picture")] == ["Test board"]
+          and laptop == (True, True, False) and not has("SteelSeries ALC", risks["SteelSeries ALC"]), f"{stands}, {laptop}")
 
     w.click("Test mainboard")
     shown = any(never == i.property("text") for i in texts(w.view.contentItem()))
@@ -750,7 +768,7 @@ def adding():
     early = heard(question)
     late = w.spin(4, lambda: heard(question))
     w.shot("adding-asks")
-    check("try", shown and first == {"hid": {"on": [board]}} and not dark and not early and late, f"{first}, asked while dark {dark}, after 2 s {early}, later {late}")
+    check("try", shown and first == {"untried": {"on": [board]}} and not dark and not early and late, f"{first}, asked while dark {dark}, after 2 s {early}, later {late}")
 
     w.write("Output 1 in lights", "30")
     w.write("Output 3 in lights", "24")
@@ -758,16 +776,17 @@ def adding():
     w.write("Output 2 in lights", "121")
     check("outputs", typed == {board: [30, 0, 24, 0]} and options()["hid"]["outputs"] == typed and "120" in w.bridge.message, f"{typed}, {w.bridge.message!r}")
 
+    kept = options()
     w.click("Yes")
     w.spin(5)
-    kept = options()["hid"]
-    check("yes", kept["on"] == [board] and kept["seen"] == [board] and not heard(question) and any(never == i.property("text") for i in texts(w.view.contentItem())), f"{kept}")
+    seen = json.loads(path.read_text()).get("seen")
+    check("yes", kept == options() == {"untried": {"on": [board]}, "hid": {"outputs": typed}} and seen == [board] and not heard(question) and any(never == i.property("text") for i in texts(w.view.contentItem())), f"{kept}, seen {seen}")
     w.click("Try Test mainboard")
     w.click("Try Test mainboard")
     w.spin(6, lambda: heard(question))
     again = heard(question)
     w.click("No")
-    check("no", again and options()["hid"] == {"on": [], "seen": [], "outputs": typed}, f"asked again {again}, {options()}")
+    check("no", again and options() == {"untried": {"on": []}, "hid": {"outputs": typed}} and json.loads(path.read_text())["seen"] == [], f"asked again {again}, {options()}")
 
     del lit[:]
     w.spin(.5)  # the reason why it is dark comes in above the switch
@@ -775,14 +794,22 @@ def adding():
     w.click("All gear")
     w.spin(.5)
     w.shot("adding-card")
-    on = options()["hid"]["on"]
+    on = options()["untried"]["on"]
     off = next(t for t in words() if t.startswith("Switch Test mainboard off")) if heard("Switch Test mainboard off") else ""
     if off:
         w.click(off)
-    check("card", on == [board] and off == "Switch Test mainboard off, back to its own lighting" and options()["hid"]["on"] == [], f"{on}, {off!r}, {options()}")
+    check("card", on == [board] and off == "Switch Test mainboard off, back to its own lighting" and options()["untried"]["on"] == [], f"{on}, {off!r}, {options()}")
+
+    calm = "One still picture, as it may store each color"
+    lights = [d["id"] for d in w.bridge.devicesFound if d["lit"]]
+    check("still", steady in lights and len(lights) > 1 and words().count(calm) == 1, f"{lights}, said {words().count(calm)} times")
 
     w.click("Add lights")
-    w.click("SteelSeries KLC")
+    w.click("Test mainboard")
+    w.click("All gear")
+    w.reach("Switch on")
+    w.key("Space")
+    w.spin(.5)
     usual = options().get("steelseries")
     w.reach("Light SteelSeries KLC")
     w.key("Space")
@@ -895,6 +922,16 @@ def network():
     w.write("First universe", "7")
     sent = last("Add it")
     check("pixels", refused and sent == {"do": "add", "family": "pixels", "address": "10.0.0.11", "mode": "sacn", "count": 120, "rows": 1, "universe": 7, "zigzag": False}, f"refused {refused}, {sent}")
+
+    risks = {id: json.loads(file.read_text())["danger"] for id in w.bridge.lamps.families if (file := Path(__file__).parents[1] / f"v4/devices/products/families/{id}.json").exists()}
+    unsaid, count = [], len(asked)
+    for id, danger in risks.items():
+        w.view.rootContext().contextProperty("A").fill(id, "", 0)
+        w.spin(.3)
+        unsaid += [id] * (not heard(danger))
+    w.view.rootContext().contextProperty("A").fillNothing()
+    w.spin(.3)
+    check("danger", not unsaid and len(asked) == count, f"families with a list {[*risks]}, not said for {unsaid}")
 
     kind("WLED")
     w.write("Address", "10.0.0.99")

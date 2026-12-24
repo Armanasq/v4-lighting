@@ -6,6 +6,7 @@ Item {
     property var device
     // A shape that is only guessed is not drawn as if it were known.
     readonly property bool drawn: device.number >= 0 && (!device.assumed || device.kind.includes("keyboard"))
+    function ask() { A.open(device.id); window.go("adding") }   // nothing is switched on before the user has read what can go wrong
     Panel { anchors.fill: parent }
     Item {
         id: picture
@@ -31,8 +32,8 @@ Item {
         Item { width: 1; height: 4 }
         Row { spacing: 8; Icon { name: "triangle-alert"; ink: T.warn; size: 16; anchors.verticalCenter: parent.verticalCenter } Txt { text: "Not lit"; strong: true; color: T.warn } }
         Txt { text: root.device.note; size: 14; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; verticalAlignment: Text.AlignTop }
-        Btn { visible: root.device.switch && !root.device.on; height: 32; size: 14; sign: "power"; iconSize: 16; text: "Switch on"; hint: "Light " + root.device.name + " with the others"; onClicked: D.switchOn(root.device.id, true) }
+        Btn { visible: root.device.switch && !root.device.on; height: 32; size: 14; sign: "power"; iconSize: 16; text: "Switch on"; hint: "What that means for " + root.device.name; onClicked: root.ask() }
         Btn { visible: root.device.fix !== ""; height: 32; size: 14; text: D.status.action; onClicked: D.fix() }
-        Btn { visible: root.device.setup && root.device.fix === ""; height: 32; size: 14; text: "Try it"; hint: "What that means for " + root.device.name; onClicked: { A.open(root.device.id); window.go("adding") } }
+        Btn { visible: root.device.setup && root.device.fix === ""; height: 32; size: 14; text: "Try it"; hint: "What that means for " + root.device.name; onClicked: root.ask() }
     }
 }

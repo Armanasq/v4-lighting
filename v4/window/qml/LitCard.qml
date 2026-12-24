@@ -22,11 +22,12 @@ Item {
         Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: "unlink"; size: 15; ink: T.lamp }
         Txt { id: apart; x: 34; width: parent.width - 46; height: parent.height; size: 14; strong: true; color: T.lamp; text: "Profile of its own" }
     }
+    readonly property bool still: device.slow && device.state === "Lit"
     Rectangle {   // why it shows something else now, in full
-        visible: root.device.state !== "Lit" && root.device.state !== "Connecting"; z: 2; x: 14; y: picture.height - height - 12; width: Math.min(why.implicitWidth + 46, root.width - 28); height: why.height + 12; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.warn
+        visible: root.still || root.device.state !== "Lit" && root.device.state !== "Connecting"; z: 2; x: 14; y: picture.height - height - 12; width: Math.min(why.implicitWidth + 46, root.width - 28); height: why.height + 12; radius: 9; color: "#f0101217"; border.width: 1; border.color: root.still ? T.line : T.warn
         Accessible.role: Accessible.StaticText; Accessible.name: why.text
-        Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: "triangle-alert"; size: 15; ink: T.warn }
-        Txt { id: why; x: 34; y: 6; width: root.width - 28 - 46; size: 14; wrapMode: Text.WordWrap; color: T.warn; text: root.device.state }
+        Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: root.still ? "info" : "triangle-alert"; size: 15; ink: root.still ? T.muted : T.warn }
+        Txt { id: why; x: 34; y: 6; width: root.width - 28 - 46; size: 14; wrapMode: Text.WordWrap; color: root.still ? T.text : T.warn; text: root.still ? "One still picture, as it may store each color" : root.device.state }
     }
     Btn { id: stop; visible: root.device.switch === true; z: 2; anchors.right: parent.right; anchors.margins: 12; y: 12; width: 36; sign: "power"; checked: true; hint: "Switch " + root.device.name + " off" + root.device.back; onClicked: D.switchOn(root.device.id, false) }
     MouseArea {

@@ -37,7 +37,7 @@ WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
 # Lights that can be left alone: where in "lights" of looks.json, and what counts if it is not there
-SWITCHES = {setup.MOUSE_ID: ("msi_mouse", "on", True), "1038:113a": ("steelseries", "keyboard", False)}
+SWITCHES = {setup.MOUSE_ID: ("msi_mouse", "on", True, "own"), "1038:113a": ("steelseries", "keyboard", False, "start")}
 UNKNOWN = {"1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off."}
 
 
@@ -279,8 +279,8 @@ class Bridge(QObject):
         follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else "Bluetooth" if listed and listed.port == "Bluetooth" else "USB" if listed else self._link(id), "lit": bool(lit),
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "assumed": bool(device and device.assumed),
-                "switch": self.switchable(id), "on": self._switched_on(id), "trying": bool(self.trying(id)), "setup": not lit and not self.trying(id) and bool(listed and adding.driver(listed)),
-                "back": ", back to its own lighting" if id in SWITCHES or getattr(listed, "after", "") == "own" else "",
+                "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
+                "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
@@ -319,16 +319,25 @@ class Bridge(QObject):
     def is_lit(self, id):
         return any(one.partition("#")[0] == id for one in self._lit())
 
+    def tried(self, data=None):
+        """The products that the user lets be tried although nobody has before, see devices/untried.py. Anyone may have edited the file."""
+        said = (data or self.store.data).get("lights", {}).get("untried")
+        on = said.get("on") if isinstance(said, dict) else None
+        return on if isinstance(on, list) else []
+
     def trying(self, id):
-        """The driver, by its name in "lights" of looks.json, that the user lets try this device although nobody has before, or ""."""
-        options = self.store.data.get("lights", {})
-        return next((name for name, one in options.items() if isinstance(one, dict) and isinstance(one.get("on"), list) and id.partition("#")[0] in one["on"]), "")
+        return id.partition("#")[0] in self.tried()
+
+    @staticmethod
+    def after(id, listed):
+        """What it shows when we let go of it, a key of AFTER in adding.py."""
+        return SWITCHES[id][3] if id in SWITCHES else getattr(listed, "after", "unknown")
 
     def switchable(self, id):
-        return id in SWITCHES or bool(self.trying(id))
+        return id in SWITCHES or self.trying(id)
 
     def _switched_on(self, id):
-        driver, key, usual = SWITCHES.get(id, ("", "", True))
+        driver, key, usual, _ = SWITCHES.get(id, ("", "", True, ""))
         return self.store.data.get("lights", {}).get(driver, {}).get(key, usual) is not False
 
     @Slot(str, bool)
@@ -336,10 +345,14 @@ class Bridge(QObject):
         """Light a device, or leave it alone. One that is only being tried can be switched off here, and on only where it says what that means."""
         text, trying, number = f"Switch {self.name(id)} {'on' if on else 'off'}", self.trying(id), id.partition("#")[0]
         if id in SWITCHES:
-            driver, key, _ = SWITCHES[id]
+            driver, key, *_ = SWITCHES[id]
             self._edit(text, lambda data: data.setdefault("lights", {}).setdefault(driver, {}).update({key: on}))
         elif trying and not on:
-            self._edit(text, lambda data: data["lights"][trying].update({key: [one for one in data["lights"][trying].get(key, []) if one != number] for key in ("on", "seen")}))
+            def change(data):
+                data["lights"]["untried"]["on"] = [one for one in self.tried(data) if one != number]
+                if isinstance(data.get("seen"), list):
+                    data["seen"] = [one for one in data["seen"] if one != number]
+            self._edit(text, change)
 
     @Property("QVariantList", notify=changed)
     def apart(self):
@@ -380,9 +393,9 @@ class Bridge(QObject):
         if id in UNKNOWN:
             return UNKNOWN[id]
         if not self._switched_on(id):
-            return "You switched it off here. It shows its own lighting." if SWITCHES[id][2] else "Off until you switch it on. It shows its own lighting."
+            return "You switched it off here. It shows its own lighting." if SWITCHES[id][2] else "Off until you switch it on."
         known = self._listed(id)
-        if known and id not in SWITCHES and not self.trying(id) and catalog.OWN_DRIVER in known.ways and adding.driver(known):
+        if known and id not in SWITCHES and not self.trying(id) and adding.untried(known):
             return "Its driver was never tried on a real one. You can try it."
         if not (known.ways if known else id in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, *SWITCHES}):
             return self._told(id) or "V4 Lighting has no driver for it yet."
