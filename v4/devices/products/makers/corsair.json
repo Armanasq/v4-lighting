@@ -96,6 +96,22 @@
    "family": "corsair_mm800",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "1b1c:1b9b",
+   "name": "Corsair MM700 RGB",
+   "kind": "mousepad",
+   "family": "corsair_mm700",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bc9",
+   "name": "Corsair MM700 RGB 3XL",
+   "kind": "mousepad",
+   "family": "corsair_mm700",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

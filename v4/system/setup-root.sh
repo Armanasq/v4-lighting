@@ -46,6 +46,8 @@ LIGHTS='
 1b1c 1ba5 01 corsair-1ba5     Corsair K68 RED SHADOW
 1b1c 0a34 00 corsair-0a34     Corsair ST100 RGB
 1b1c 1b3b 00 corsair-1b3b     Corsair MM800 RGB Polaris
+1b1c 1b9b 01 corsair-1b9b     Corsair MM700 RGB
+1b1c 1bc9 01 corsair-1bc9     Corsair MM700 RGB 3XL
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }
