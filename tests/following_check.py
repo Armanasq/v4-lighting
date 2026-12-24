@@ -18,7 +18,15 @@ up to 0.02 % within the hour; green comes at 0.337 and blue at 0.547 of it. The 
            5 minutes later at most 1/10 of a round in 95 of 100
  course    when the mouse is red, green and blue, every light is within 12 of 255 of pure red, green and blue, also with the palette the other way
            round; a light that is 0.2 s late gets it 0.2 s before; halfway between red and green it is yellow
- smooth    at 60 frames a second nothing changes by more than 30 of 255 in a frame: at the start, at a step of 0.4 s, at the end
+ smooth    at 60 frames a second, following makes no larger jump in a frame than the same look makes by itself, without following, at the speed
+           of the mouse's fastest part: at the start, at a step of 0.4 s, at the end. The first limit, 30 of 255, was a wrong guess: 71 was
+           measured, but the look by itself makes 48 at its usual 11 s, as colors are mixed in equal steps of lightness. Arman approved this
+           change on 24 December 2026
+ start     the app's own start of the rainbow, with the real driver of the mouse and a pretended root program: after "start" one write, the
+           others keep to the round measured before, as if it was red at that moment, and "assumed" is said in the frame and on the page.
+           The pretended mouse in truth began 0.3 s later: the lights are 0.05 to 0.11 of a round apart, and one correction makes it at most
+           0.05 and no longer assumed. The app started anew: the same without a write. Plugged in again, asleep in between, or another effect
+           on the mouse: nothing follows, and nothing says so. Never measured: the lights go their own pace also after a start
  service   the real service with simulated lights: it follows within 1/20 of a round, says so in its frames, and takes "earlier" at once;
            one correction puts right a mouse that was plugged in again; it goes its own pace of 11 s after a write to the mouse, with following
            switched off, and with a look that is no rainbow; the mouse is never written to
@@ -175,77 +183,99 @@ def drawing():
             step = abs(here - before).max()
             most, usual = max(most, step), max(usual, step if 400 < i < 590 else 0)
         before = here
-    check("smooth", most <= 30 and usual > 0, f"at most {most:.0f} in a frame, {usual:.0f} while it just follows")
+    green, blue = PLACES["green"], PLACES["blue"]
+    fastest = 3 * ROUND * min(green, blue - green, 1 - blue)  # the seconds of a round that goes all the way as the fastest third of the mouse's
+    engine = native.Engine([keyboard])
+    own = [color(engine.render({"pattern": "sync", "colors": RAINBOW, "seconds": fastest}, 200 + i / 60)[keyboard.id][3 * key:]) for i in range(1200)]
+    limit = max(abs(b - a).max() for a, b in zip(own, own[1:]))
+    check("smooth", most <= limit and usual > 0, f"at most {most:.0f} of 255 in a frame, {usual:.0f} while it just follows; by itself at a round of {fastest:.2f} s it makes {limit:.0f}")
+
+
+class Stage:
+    """The real service with a simulated keyboard and what `find` gives as the mouse."""
+    def __init__(self, find):
+        from v4.devices import hub
+        from v4.devices.base import Light
+        from v4.service import loop
+        settings.FOLDER = TMP / "app"
+        settings.FOLDER.mkdir(exist_ok=True)
+        loop.Store.__init__.__defaults__ = (settings.FOLDER,)
+
+        class Keyboard(Light):
+            device, frames = scene.BLACKWIDOW_V4, []
+
+            def draw(self, frame):
+                self.frames.append((time.monotonic(), frame))
+
+            def release(self):
+                pass
+        self.keyboard = Keyboard()
+        self.keyboard.frames = []
+        hub._load = lambda: {"mouse": find, "beside": lambda known, options: [] if self.keyboard.device.id in known else [self.keyboard]}
+        loop.Player.listen = lambda self, wanted: None
+        loop.inputs.idle_reader = lambda: lambda: 0.
+        loop.focus.watch = lambda: (lambda: "", None)
+        self.service, self.published, self.leader = loop.Service(), [], Leader()
+        publish = self.service.live.publish
+        self.service.live.publish = lambda frame: (self.published.append(frame), publish(frame))
+
+    def run(self, seconds, session=None):
+        end, told = time.monotonic() + seconds, 0.
+        while time.monotonic() < end:
+            if session and time.monotonic() - told > 1:
+                told = time.monotonic()
+                session.keep()
+            time.sleep(max(.001, min(self.service.step(), .02)))
+
+    def apart(self, red):
+        """Rounds that the keyboard is off a mouse that was red then: by which moment of the last second fits its colors best."""
+        self.leader.set(0., ROUND, red, PLACES["green"], PLACES["blue"])
+        led = scene.BLACKWIDOW_V4.leds[0]
+        key = 3 * (led.row * scene.BLACKWIDOW_V4.columns + led.column)
+        frames = [(at, color(frame[key:])) for at, frame in self.keyboard.frames if at > time.monotonic() - 1.2]
+        offsets = np.arange(-.5, .5, .005)
+
+        def shown(at):
+            hue = self.leader.turn(tuple(RAINBOW), at) * 6
+            return np.array([255 * min(1, max(0, abs((hue - shift + 3) % 6 - 3) * sign + add)) for shift, sign, add in ((0, -1, 2), (2, -1, 2), (4, -1, 2))])
+        return float(offsets[np.argmin([sum(abs(shown(at + offset * ROUND) - c).sum() for at, c in frames) for offset in offsets])])
+
+    def pace(self):
+        """Whether it goes its own way."""
+        return self.published[-1]["follows"] is None
+
+
+def tapped(start):
+    return [[name, [float(start + (n + place) * ROUND + chance.normal(0, .05)) for n in range(first, first + 6)]] for name, place, first in (("red", 0, 0), ("green", .337, 6), ("blue", .547, 11))]
 
 
 def serving():
-    from v4.devices import hub, shapes
+    from v4.devices import shapes
     from v4.devices.base import Light
-    from v4.service import loop
-    settings.FOLDER = TMP / "app"
-    settings.FOLDER.mkdir()
-    loop.Store.__init__.__defaults__ = (settings.FOLDER,)
 
-    class Seen(Light):
+    class Mouse(Light):
+        one_color, effect = True, "neon"
+
         def __init__(self, device):
             self.device, self.frames = device, []
+            self.clock = {"effect": "0301ff", "since": time.monotonic() - 100, "number": "13"}
 
         def draw(self, frame):
             self.frames.append((time.monotonic(), frame))
 
         def release(self):
             pass
-
-    class Mouse(Seen):
-        one_color, effect = True, "neon"
-
-        def __init__(self, device):
-            super().__init__(device)
-            self.clock = {"effect": "0301ff", "since": time.monotonic() - 100, "number": "13"}
-
-    keyboard, mouse = Seen(scene.BLACKWIDOW_V4), Mouse(shapes.matrix("04d9:a31c", "Mouse", "mouse", 1, 1))
-    hub._load = lambda: {"made up": lambda known, options: [light for light in (keyboard, mouse) if light.device.id not in known]}
-    loop.Player.listen = lambda self, wanted: None
-    loop.inputs.idle_reader = lambda: lambda: 0.
-    loop.focus.watch = lambda: (lambda: "", None)
+    mouse = Mouse(shapes.matrix("04d9:a31c", "Mouse", "mouse", 1, 1))
+    stage = Stage(lambda known, options: [] if mouse.device.id in known else [mouse])
+    service, published, run, apart, pace = stage.service, stage.published, stage.run, stage.apart, stage.pace
     start = time.monotonic() - 60.  # when the made-up mouse was red
-    key = scene.BLACKWIDOW_V4.leds[0].row * 23 + scene.BLACKWIDOW_V4.leds[0].column
-    leader = Leader()
-    service = loop.Service()
-    published = []
-    publish = service.live.publish
-    service.live.publish = lambda frame: (published.append(frame), publish(frame))
-
-    def run(seconds, session=None):
-        end, told = time.monotonic() + seconds, 0.
-        while time.monotonic() < end:
-            if session and time.monotonic() - told > 1:
-                told = time.monotonic()
-                session.keep()
-            time.sleep(max(.001, min(service.step(), .02)))
-
-    def apart(red):
-        """Rounds that the keyboard is off a mouse that was red then: by which moment of the last second fits its colors best."""
-        leader.set(0., ROUND, red, PLACES["green"], PLACES["blue"])
-        frames = [(at, color(frame[3 * key:])) for at, frame in keyboard.frames if at > time.monotonic() - 1.2]
-        offsets = np.arange(-.5, .5, .005)
-
-        def shown(at):
-            hue = leader.turn(tuple(RAINBOW), at) * 6
-            return np.array([255 * min(1, max(0, abs((hue - shift + 3) % 6 - 3) * sign + add)) for shift, sign, add in ((0, -1, 2), (2, -1, 2), (4, -1, 2))])
-        return float(offsets[np.argmin([sum(abs(shown(at + offset * ROUND) - c).sum() for at, c in frames) for offset in offsets])])
-
-    def pace():
-        """Whether it goes its own way: how much of a round of 11 s it went in the last second."""
-        return published[-1]["follows"] is None
 
     try:
         run(1.5)
         lights = service.hub.lights()
         before = pace()
         id, began = mouse.device.id, cal.clock(mouse.clock)
-        taps = [[name, [float(start + (n + place) * ROUND + chance.normal(0, .05)) for n in range(first, first + 6)]] for name, place, first in (("red", 0, 0), ("green", .337, 6), ("blue", .547, 11))]
-        fit = cal.learn(id, began, taps, [])
+        fit = cal.learn(id, began, tapped(start), [])
         run(2.5)
         follows, off = published[-1]["follows"], apart(start)
 
@@ -306,8 +336,94 @@ def serving():
         service.release()
 
 
+def starting():
+    from v4.devices.backends import msi_mouse
+    from v4.system import setup
+    late, state = .3, {"color": "006cb3", "effect": "08ff00", "writes": 0, "red": None}
+
+    def ask(*arguments):
+        if arguments[0] == "set":
+            state.update(color=arguments[1], effect=arguments[2], writes=state["writes"] + 1, red=time.monotonic() + late)
+        return 0, {"color": state["color"], "effect": state["effect"], "release": "3.06", "left": 5, "wait": 0}
+    usb = TMP / "usb"
+    folder = usb / "1-8"
+    (folder / "power").mkdir(parents=True)
+
+    def plug(number, seconds=50.):
+        """`seconds` ago; the kernel counts on, so this is written again before each start of the app."""
+        state["power"] = time.monotonic() - seconds
+        for name, text in (("idVendor", "04d9"), ("idProduct", "a31c"), ("devnum", number), ("power/connected_duration", f"{1000 * seconds:.0f}")):
+            (folder / name).write_text(text)
+    plug("21")
+    msi_mouse.ask, setup.USB, setup.done = ask, usb, lambda job: True
+    id, item = setup.MOUSE_ID, lambda: {i["id"]: i for i in cal.listed(stage.service.hub.lights())}.get(f"eye/{setup.MOUSE_ID}", {})
+    cal.reset(f"round/{id}")
+    stage = Stage(msi_mouse.find)
+    try:
+        def there():
+            for _ in range(80):
+                stage.run(.1)
+                if id in stage.service.hub.lights():
+                    return
+        there()
+        stage.run(1)
+        waiting = state["writes"], stage.service.hub.lights()[id]["state"]
+        cal.rouse(id)
+        stage.run(1.5)
+        unknown = state["writes"], state["effect"], stage.pace()
+        state.update(effect="08ff00")
+        cal.learn(id, {"effect": "0301ff", "since": 1., "number": "3", "disturbed": True}, tapped(100.), [])
+        stage.service.release()
+        stage.service.devices = None
+        plug("21", time.monotonic() - state["power"])
+        there()
+        stage.run(1)
+        before = state["writes"], stage.pace(), item()
+        cal.rouse(id)
+        stage.run(2.5)
+        assumed = state["writes"], (stage.published[-1]["follows"] or {}).get("assumed"), item().get("state"), item().get("reason", "")[:27], stage.apart(state["red"])
+
+        stage.service.release()  # the app is started anew
+        plug("21", time.monotonic() - state["power"])
+        stage = Stage(msi_mouse.find)
+        there()
+        stage.run(2.5)
+        anew = state["writes"], (stage.published[-1]["follows"] or {}).get("assumed"), stage.apart(state["red"])
+        session = cal.start(f"eye/{id}", stage.service.hub.lights())
+        session.answer(-300)
+        stage.run(2, session)
+        session.finish()
+        stage.run(1.5)
+        seen = state["writes"], stage.published[-1]["follows"]["assumed"], item()["state"], stage.apart(state["red"])
+
+        ends = {}
+        real = time.clock_gettime
+        time.clock_gettime = lambda which: real(which) + 60 * (which == time.CLOCK_BOOTTIME)
+        stage.run(.4)
+        ends["asleep"] = stage.pace(), item()["state"]
+        time.clock_gettime = real
+        stage.run(.4)
+        ends["back"] = not stage.pace(), "invalid"
+        effect = state["effect"]
+        stage.service.hub.ask(id, lambda light: light.write(("00ff00", "08ff00")))
+        stage.run(.6)
+        ends["steady"] = stage.pace(), "invalid" if not item() else item()["state"]
+        state.update(effect=effect, writes=2)
+        stage.service.release()
+        plug("22", 3.)
+        there()
+        stage.run(1)
+        ends["plugged in again"] = stage.pace(), item()["state"]
+        check("start", waiting[0] == 0 and waiting[1].startswith("Follows in ") and unknown == (1, "0301ff", True) and before == (1, True, {}) and assumed[:3] == (2, True, "due")
+              and all(.05 <= abs(found) <= .11 for found in (assumed[4], anew[2])) and anew[:2] == (2, True) and seen[:3] == (2, False, "good") and abs(seen[3]) <= .05
+              and all(end == (True, "invalid") for end in ends.values()),
+              f"waiting {waiting}, never measured {unknown}, assumed {assumed}, started anew {anew}, corrected {seen}, {ends}")
+    finally:
+        stage.service.release()
+
+
 try:
-    for part in (people, drawing, serving):
+    for part in (people, drawing, serving, starting):
         part()
 finally:
     shutil.rmtree(TMP, ignore_errors=True)

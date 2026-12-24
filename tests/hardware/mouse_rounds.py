@@ -4,6 +4,7 @@
     python3 tests/hardware/mouse_rounds.py          a small window opens. About 23 rounds of the mouse
     python3 tests/hardware/mouse_rounds.py          again later, at the time it says: 6 rounds, which make it far more exact
     python3 tests/hardware/mouse_rounds.py new      forgets the taps and starts again
+    python3 tests/hardware/mouse_rounds.py import FILE    takes over the round and the colors from a copy of the first version's notes
 
 The same as the calibration page of the app, for when the page is not there: the fit, the steps and the file are v4/core/calibration.py.
 
@@ -54,15 +55,19 @@ def begin(new, clock=time.monotonic):
 
 
 def take_over(id, clock):
-    """The taps of the first version, if they are of this mouse as it is now."""
+    """The taps of the first version. If they are of this mouse as it is now they also say where in its round it is, else only the round."""
     try:
         notes = json.loads(NOTES.read_text())
-        fits = notes["groups"] and notes["number"] == clock["number"] and abs(notes["power"] - clock["since"]) < 2 and notes["effect"] == clock["effect"]
+        same = notes["number"] == clock["number"] and abs(notes["power"] - clock["since"]) < 2 and notes["effect"] == clock["effect"]
+        took(id, notes, calibration.clock(clock) if same else None)
     except (OSError, ValueError, KeyError, TypeError):
         return
-    if fits and not calibration.load().get(id, {}).get("runs"):
-        calibration.learn(id, calibration.clock(clock), notes["groups"], [])
     NOTES.unlink()
+
+
+def took(id, notes, now=None):
+    if notes["groups"] and not calibration.load().get(id, {}).get("runs"):
+        calibration.learn(id, now or {"effect": notes["effect"], "since": notes["power"], "number": notes["number"], "disturbed": True}, notes["groups"], [])
 
 
 def window(taps):
@@ -116,6 +121,11 @@ def window(taps):
 
 
 def main():
+    if sys.argv[1:2] == ["import"]:  # only the file is read, and the mouse is not asked
+        took(setup.MOUSE_ID, json.loads(Path(sys.argv[2]).read_text()))
+        known = calibration.load()[setup.MOUSE_ID]["constants"]
+        print("\n".join(f"{name}: {known[name]['value']:.4f} +- {known[name]['error']:.4f} {known[name]['unit']}" for name in ("round", "green", "blue") if name in known))
+        return 0
     try:
         taps = begin("new" in sys.argv[1:])
     except (OSError, ValueError) as error:

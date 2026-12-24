@@ -173,7 +173,7 @@ class NetworkLight(base.Light):
         look = self.look
         if look is None or self.tested is not None or not look["level"]:
             return None
-        own = self.entry.get("own") or (self.like(look) if self.entry.get("near", True) else None)
+        own = self.entry.get("own") or (self.like(look) if self.entry.get("near", False) else None)
         own = own and {**own, "brightness": round(own["brightness"] * look["level"])}
         if own != self.asked:
             self.asked, self.since = own, now

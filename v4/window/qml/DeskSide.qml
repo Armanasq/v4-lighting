@@ -30,9 +30,9 @@ Item {
                 Btn { text: root.one.on ? "On" : "Off"; size: 14; sign: "power"; checked: root.one.on === true; hint: "In this arrangement"; onClicked: K.setOn(!root.one.on) }
                 Btn { visible: root.single; text: "Effects"; size: 14; hint: "Open the page of this device"; onClicked: D.open(root.one.id) }
             }
+            Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
             StripStart { visible: root.single && root.one.kind === "strip"; width: parent.width }
             StripWay { visible: root.single && root.one.kind === "strip"; width: parent.width }
-            Own { visible: root.single && (device.ownEffects || []).length > 0; width: parent.width; device: root.one }
             Head { text: "Light" }
             Row {
                 spacing: 8
@@ -76,7 +76,7 @@ Item {
                 Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: root.one.pieces || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Row { visible: typeof root.one.near === "boolean"; spacing: 10
                     Toggle { checked: root.one.near === true; say: "Use its own effects when they come near"; onToggled: K.setNear(checked); y: 8 }
-                    Txt { width: 200; height: 40; wrapMode: Text.WordWrap; maximumLineCount: 2; size: 14; text: "Its own effects when they come near, which are smoother" }
+                    Txt { width: 200; height: 40; wrapMode: Text.WordWrap; maximumLineCount: 2; size: 14; text: "Its own effects: smoother, but they run along the strip" }
                 }
             }
             Column {

@@ -24,6 +24,7 @@ from . import keycaps, light
 from .lamps import Lamps
 
 ROWS = 160          # pictures that can be in view at once, the live one included
+AWAY = 10    # seconds until a device that is gone leaves the desk
 FRESH = 2.          # seconds after which a frame of the service is too old to show
 KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
@@ -34,7 +35,7 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
-SWITCHES = {}  # {setup.MOUSE_ID: ("msi_mouse", "on")} once it can be switched on again too: see "switch" in window_check.py
+SWITCHES = {setup.MOUSE_ID: ("msi_mouse", "on")}  # lights that can be left alone: where in "lights" of looks.json, on if it is not there
 UNKNOWN = {"1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
            "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
 
@@ -57,6 +58,7 @@ class Bridge(QObject):
         self.lamps.changed.connect(self.gear)
         self.lamps.changed.connect(self.changed)
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
+        self.away = 0  # since when a device is missing
         self.found, self.searching, self.search_text, self.held = [], None, "", {}
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
         self.opened, self.note, self.working, self.closing = None, "", None, False
@@ -82,7 +84,7 @@ class Bridge(QObject):
         self._finish_search()
         self.lamps.poll()
         message = self.rooms.read()
-        if message and message["devices"] != self.scene_now:
+        if message and message["devices"] != self.scene_now and not self._blinks(message["devices"], now):
             self.scene_now, self.live_devices = message["devices"], [scene.device_from(d) for d in message["devices"]]
             self.lamps.ask(do="lights")
             self._scene()
@@ -101,6 +103,12 @@ class Bridge(QObject):
             self.changed.emit()
         self._draw(now)
         self.ticked.emit()
+
+    def _blinks(self, devices, now):
+        """Whether a device is only away for a moment, as while a light starts again with new settings. It stays chosen then."""
+        away = self.scene_now is not None and {d.id for d in self.live_devices} - {d["id"] for d in devices}
+        self.away = (self.away or now) if away else 0
+        return away and now - self.away < AWAY
 
     def _wake_service(self, now):
         if now - self.waited > 5:
@@ -201,7 +209,7 @@ class Bridge(QObject):
 
     def _status(self):
         f = self.frame
-        return f and (f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
+        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
                       [(id, d["state"], d.get("effect")) for id, d in f["lights"].items()])
 
     def name(self, id):
@@ -234,12 +242,14 @@ class Bridge(QObject):
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
         own = self.lamps.own(id)
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
+        follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.lamps.effects(id), "number": self._number(id), "assumed": bool(device and device.assumed),
                 "switch": id in SWITCHES, "on": self._switched_on(id),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
+                "leads": f"The others follow it, {follows['seconds']:.1f} s" if follows.get("device") == id else "",
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
                 "effects": ", ".join(l["label"] for l in self._layers(id) if l["on"] and l["role"] != "idle")}
 

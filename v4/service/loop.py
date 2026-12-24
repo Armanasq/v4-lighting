@@ -95,11 +95,17 @@ class Service:
         if self.data is not before[0] or self.app != before[1]:
             self.arrange(self.devices)
 
-    def trying(self, kind, now):
-        """What the user tries now for {"device": id, kind: a number}, or {}."""
+    def listen(self, now):
+        """What the calibration page asks for."""
         text = ipc.collect(calibration.REQUEST)
         if text:
             self.asked = calibration.tried(text), now
+        if self.asked[0].get("start"):
+            self.hub.ask(self.asked[0]["device"], lambda light: light.start())
+            self.asked = {}, -math.inf
+
+    def trying(self, kind, now):
+        """What the user tries now for {"device": id, kind: a number}, or {}."""
         return self.asked[0] if kind in self.asked[0] and now - self.asked[1] < TRYING else {}
 
     def lead(self, id):
@@ -120,7 +126,7 @@ class Service:
             clock = light["clock"] and calibration.leading(self.measured, id, light["clock"], tried.get("red") if tried.get("device") == id else None)
             if clock:
                 self.engine.follow(now, clock)
-                return {"device": id, "name": light["name"], "seconds": clock["round"]}
+                return {"device": id, "name": light["name"], "seconds": clock["round"], "assumed": calibration.assumed(self.measured, id)}
         self.engine.follow(now, None)
         return None
 
@@ -250,6 +256,7 @@ class Service:
             self.live.publish({**frame, "status": "Released"})
             return .05
         self.connect()
+        self.listen(now)
         sound = self.engine.sources.get("sound")
         idle = self.idle() if self.idle else 0.
         limit = self.data["app"]["idle_minutes"] * 60
@@ -263,7 +270,7 @@ class Service:
         else:
             follows = self.keep_step(now, lights)
             frames = self.engine.frames(now, idle)
-            # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds"} or None
+            # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
             frame["follows"] = follows if self.engine.led else None
         frames = self.finish(frames, now, testing)
         if spreads and not testing:

@@ -651,6 +651,8 @@ def in_banlanx():
     number, = (light["address"] for light in banlanx.nearby(0))
     added = manage.add("banlanx", number)["lights"][0]
     facts = {name: (value, source) for name, value, source in added["facts"]}
+    check("its own effects, which run along the strip wherever that lies, are only shown if the user wants", added["near"] is False)
+    manage.adjust(number, near=True)
     check("it can be added", added["kind"] == "strip" and facts["Model code"][0] == "63" and facts["Length"][1].startswith("assumed")
           and address not in json.dumps(added), added["facts"])
     device.slow, leads = .225, {}
