@@ -39,6 +39,10 @@ undone    (looks.json was changed by hand, so there is nothing to go back to)
 elsewhere (the page of a device is open, and a shortcut chooses another profile)
   settings  the settings shown are those of an effect that the page lists
   undo      the same after an effect was put on and taken back with Undo
+dark      (the page of a device while the lights are off)
+  lists     it lists the effects of the profile, as it does while they are on
+  put       an effect clicked three times is one more in the profile, not three
+  own       the keyboard has a profile of its own: a clicked effect goes there, and not into the one of the desk
 """
 import faulthandler
 import json
@@ -52,7 +56,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -365,6 +369,31 @@ def elsewhere():
     w.click(f"Undo: {w.bridge.undoText}", seconds=.4)
     w.shot("elsewhere-undone")
     check("undo", put > 0 and w.bridge.chosen["id"] in listed(), f"settings of {w.bridge.chosen['id']}, listed {listed()}")
+    w.quiet()
+
+
+def dark():
+    w, _ = start()
+    w.click("Turn the lights off", seconds=.5)
+    w.spin(10, lambda: w.bridge.frame and w.bridge.frame["status"] == "Released")
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    w.shot("dark")
+    listed = lambda: [layer["label"] for role in w.bridge.page["roles"].values() for layer in role]
+    before = len(layers())
+    check("lists", len(listed()) == before, f"{listed()} of {before} in the profile")
+    for _ in range(3):
+        w.click("Drift", seconds=.4)
+    w.shot("dark-put")
+    check("put", len(layers()) <= before + 1, f"{before} before, {[layer['pattern'] for layer in layers()]} now, the page lists {listed()}, {w.bridge.message!r}")
+    w.bridge.togglePower()
+    w.bridge.setMode(KEYBOARD, "own")
+    w.bridge.togglePower()
+    w.click("All gear", seconds=.5)
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    before = {look["name"]: look for look in saved()["looks"]}
+    w.click("Cycle", seconds=.4)
+    changed = [look["name"] for look in saved()["looks"] if look != before[look["name"]]]
+    check("own", changed == [saved()["devices"][KEYBOARD]["look"]], f"the profile of the keyboard is {saved()['devices'][KEYBOARD]['look']!r}, changed {changed}")
     w.quiet()
 
 
