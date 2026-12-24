@@ -138,8 +138,8 @@ broken gate-model       'P14 '                    's/s->product != model->produc
 broken gate-speed       'P14 '                    's/a\[4\] >= 1 \&\& a\[4\] <= e->options/a[4] <= 200/' &
 broken argument-bounds  'overflow'                's/count > CHECKSUM - ARGUMENTS/count > 1000/' &
 broken frame-length     'heap-buffer-overflow'    's/!rgb || length != m->rows \* width/!rgb || !length/' &
-broken interface        'P2 wrote'                's/end \&\& !strcmp(end, expected)/end/' &
-broken bus              'P2 wrote'                's/info.bustype == BUS_USB \&\& //' &
+broken interface        'P2 wrote'                's/ \&\& interface == MODELS\[i\].interface//' &
+broken bus              'P2 wrote'                's/info->bustype == BUS_USB \&\& //' &
 broken version-ignored  'P8 \|P3 \|S1 \|P11 '     's/^    return status == REPLY_OK ? 0 : .*/    return 0;/' &
 wait
 broken answer-part      'P8 \|S1 \|P11 '          's/if (reply\[2\] || reply\[3\] || /if (/' &
@@ -147,16 +147,16 @@ broken answer-command   'P8 \|S1 \|P11 '          's/ || reply\[7\] != command)/
 broken answer-light     'P8 \|P11 '               's/(s->value == 2 \&\& value\[1\] != s->light) || //' &
 broken serial-bytes     'S1 '                     "s/c\[n\] <= 'Z'/c[n] <= 255/" &
 broken layout-of-pad    'P14 .*on the other device'                     's/^    if (d->model->product != KEYBOARD)/    if (0)/; s/return model->product == KEYBOARD \&\& size/return size/' &
-broken short-reply      'P8 '                     's/if (result != REPORT + 1)/if (result > REPORT + 1)/' &
-broken short-write      'P7 \|P11 '               's/result == sizeof out ? 0 : -EIO/0/' &
-broken endless-busy     'P5 more than'            's/attempt < 20/attempt >= 0/' &
+broken short-reply      'P8 '                     's/if ((size_t)result != size)/if ((size_t)result > size)/' &
+broken short-write      'P7 \|P11 '               's/(size_t)result == size ? 0 : -EIO/0/' &
+broken endless-busy     'P5 more than'            's/attempt < ATTEMPTS \&\& attempt \* gap_ns < ANSWER_NS/attempt >= 0/' &
 wait
-broken no-pause         'P4 '                     's/^    pause_ns(REPORT_GAP_NS);//' &
+broken no-pause         'P4 '                     's/^    pause_ns(gap_ns);//' &
 broken no-frame-gap     'P4 '                     's/if (early > 0/if (d->drawn \&\& early > 0/' &
 broken error-forgotten  'P7 '                     's/d->drawn = !error;/d->drawn = 1;/' &
-broken leaked-file      'P6 '                     's/^        close(found.fd);//; s/^    if (found.fd >= 0)//' &
+broken leaked-file      'P6 '                     's/^    close(found.fd);//' &
 broken use-after-close  'AddressSanitizer'        's/^        d->fd = -1;/        free(d); if (d)/' &
-broken no-lock          'P10 \|P5 \|P7 \|P1 '     's/pthread_mutex_lock(&lock);//; s/pthread_mutex_unlock(&lock);//' &
+broken no-lock          'P10 \|P5 \|P7 \|P1 '     's/pthread_mutex_\(un\)*lock(&[^;]*);//' &
 broken not-restored     'P12 '                    's/for (int row = 0;/for (int row = 1;/' &
 wait
 broken restored-anyway  'P12 '                    's/if (!error \&\& (keep || /if (!error \&\& (/' &

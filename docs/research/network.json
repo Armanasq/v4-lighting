@@ -1,0 +1,1014 @@
+{
+ "families": [
+  {
+   "id": "govee_lan",
+   "name": "Govee LAN API",
+   "brands": [
+    "Govee"
+   ],
+   "transport": "udp",
+   "way": "own",
+   "rank": 1,
+   "discover": "Send {\"msg\":{\"cmd\":\"scan\",\"data\":{\"account_topic\":\"reserve\"}}} to 239.255.255.250:4001 and listen on UDP 4002; the reply has ip, device, sku and versions. Fits PROBE = (group, port, data, answers). Reads only.",
+   "messages": "JSON to UDP 4003: turn {value 0|1}; brightness {value 1-100}; colorwc {color{r,g,b}, colorTemInKelvin 0}; devStatus {} is answered on 4002 (official). Not documented by Govee: cmd 'razer' with data.pt = base64 of BB len16be B0 mode count RGB*count xor, len = 2+3*count; on BB0001B1010A, off BB0001B1000B.",
+   "stored_or_volatile": "colorwc/brightness: not published; unknown. razer mode: ends by itself about 60 s after the last frame (one project's bench plus OpenRGB's write-up)",
+   "control": "one color (official); zones (undocumented razer mode)",
+   "fps": "one color: 10/s is LumiSync's own cap. razer: 40/s is LedFx's default; 60/s was measured on H608B and H61D3 only; H6810 reportedly shows 25/s",
+   "models": "301 model codes in Govee's own LAN list, read December 2026; 283 lines with a model code in govee-local-api",
+   "ha_installs": 18608,
+   "needs_key": "no key, but the user must switch on 'LAN Control' for each light in the Govee app",
+   "danger": "No harm found. Commands sent back to back are lost: leave 0.12-0.25 s and read devStatus back. razer: with a wrong zone count most models show nothing, some stretch it; the count is not reported by the light. Port 4002 can be used by one program at a time unless shared",
+   "license": "protocol facts; govee-local-api Apache-2.0; OpenRGB GPL-2.0-or-later and LedFx GPL-3.0: read, do not copy",
+   "sources": [
+    "https://app-h5.govee.com/user-manual/wlan-guide",
+    "https://github.com/Galorhallen/govee-local-api/blob/18aa5338fe3a/src/govee_local_api/message.py#L37-L95",
+    "https://github.com/Galorhallen/govee-local-api/blob/18aa5338fe3a/src/govee_local_api/controller.py#L43-L50",
+    "https://github.com/CalcProgrammer1/OpenRGB/blob/a4d6ce27d8c0/Controllers/GoveeController/GoveeController.cpp#L345-L410",
+    "https://github.com/andyed/suffuse/blob/6190f082e6e4/references/lan-razer.md#L86-L125",
+    "https://github.com/LedFx/LedFx/blob/ecdd09a73a46/docs/devices/govee.md",
+    "https://github.com/Minlor/LumiSync/blob/ef32968f4f48/lumisync/drivers/govee_lan.py#L33-L36"
+   ],
+   "test_device": "none found that plays the device. Independent clients to compare bytes with: OpenRGB, LedFx",
+   "unknown": "whether colorwc is written to flash; zone count per model; whether razer mode stays in future firmware"
+  },
+  {
+   "id": "lifx_lan",
+   "name": "LIFX LAN protocol",
+   "brands": [
+    "LIFX"
+   ],
+   "transport": "udp",
+   "way": "own",
+   "rank": 2,
+   "discover": "mDNS _lifx._udp.local (firmware 4.110 and newer), and UDP broadcast of GetService (packet 2, tagged=1, target 0) to port 56700; reply StateService (3). Reads only.",
+   "messages": "36 byte header, little-endian, protocol 1024, source not 0 or 1. SetColor 102: reserved u8, hue, saturation, brightness, kelvin u16, duration ms u32. SetExtendedColorZones 510: up to 82 zones a packet. Set64 715: 64 colors for matrix lights, CopyFrameBuffer 716 for larger ones. LightGet 101 reads the state. Ask for ack (45), not for a state",
+   "stored_or_volatile": "not published; unknown; the documentation read says nothing about memory",
+   "control": "each light|zones|one color, by model",
+   "fps": "20 messages/s to a device: LIFX's former V2 documentation, read in a copy; LedFx caps single bulbs at 20. lifx-async sends the next frame only when the last was acknowledged",
+   "models": "194 products in LIFX's list, 153 with color, 27 with zones, 32 matrix",
+   "ha_installs": 8839,
+   "needs_key": "no",
+   "danger": "Color 1000 and BR30 with firmware 1.22 restarted again and again for about 80 minutes; Home Assistant sent six requests within 2 ms right after each start (one user, with captures). One request at a time, wait for the answer, long pause after a loss. LIFX itself warns of 'excessive message rates'",
+   "license": "documentation bound by LIFX Developer Terms; LIFX/products and public-protocol have no license file; lifx-async UPL-1.0",
+   "sources": [
+    "https://lan.developer.lifx.com/docs/communicating-with-device",
+    "https://lan.developer.lifx.com/docs/packet-contents",
+    "https://lan.developer.lifx.com/docs/changing-a-device",
+    "https://github.com/LIFX/products/blob/6bf0f423f4a7/products.json",
+    "https://github.com/LIFX/public-protocol/blob/9289015784bd/protocol.yml#L817-L1572",
+    "https://github.com/moritzs/lifx-protocol-docs/blob/3de97af19703/README.md#L75",
+    "https://github.com/home-assistant/core/issues/198033",
+    "https://github.com/Djelibeybi/lifx-async/pull/369",
+    "https://github.com/Djelibeybi/lifx-async/blob/49e07e8e01ba/src/lifx/animation/animator.py#L357-L368",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/zeroconf.py#L803"
+   ],
+   "test_device": "Djelibeybi/lifx-emulator, UPL-1.0, active; not by LIFX",
+   "unknown": "flash; the current official rate (several official pages refused the reader)"
+  },
+  {
+   "id": "wiz",
+   "name": "WiZ local UDP",
+   "brands": [
+    "Philips WiZ",
+    "WiZ",
+    "others with WiZ inside"
+   ],
+   "transport": "udp",
+   "way": "own",
+   "rank": 3,
+   "discover": "UDP broadcast to port 38899: {\"method\":\"registration\",\"params\":{\"phoneMac\":\"AAAAAAAAAAAA\",\"register\":false,\"phoneIp\":\"1.2.3.4\",\"id\":\"1\"}}; reply has result.mac. register:false makes the bulb drop a registration. Home Assistant also uses the host name wiz_* and 5 address prefixes",
+   "messages": "UDP 38899: setPilot {r,g,b,dimming}; getPilot, getSystemConfig, getModelConfig read. RGBIC lights: sceneId 258 with 'elm', at most 12 runs of zones. Newer firmware: params.sigTs plus env 'pro' and hmac = base64 HMAC-SHA256 of the compact params",
+   "stored_or_volatile": "not published; unknown",
+   "control": "one color; zones on some",
+   "fps": "not published",
+   "models": "module names, no model list found",
+   "ha_installs": 25508,
+   "needs_key": "older firmware no. Newer firmware refuses unsigned setPilot (-32602): the user exports udp_signing_key once from the WiZ app. Home Assistant's config flow, read at this commit, has no field for it",
+   "danger": "Firmware 1.39.1: 12 of 12 bulbs hung some minutes after an off/on until power was cut, with every program and without flooding (one user). A single dim command also hung one. Refuse firmware 1.39.1 (getSystemConfig tells the version) and do not send 'off'",
+   "license": "pywizlight MIT; WiZ has not published this protocol where I looked",
+   "sources": [
+    "https://github.com/sbidy/pywizlight/blob/e5a45481383e/pywizlight/discovery.py#L15-L21",
+    "https://github.com/sbidy/pywizlight/blob/e5a45481383e/README.md#L290-L361",
+    "https://github.com/sbidy/pywizlight/blob/e5a45481383e/pywizlight/utils.py#L29-L48",
+    "https://github.com/sbidy/pywizlight/issues/222",
+    "https://github.com/sbidy/pywizlight/pull/216",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/components/wiz/config_flow.py"
+   ],
+   "test_device": "https://github.com/sbidy/pywizlight/blob/e5a45481383e/pywizlight/tests/fake_bulb.py#L954-L1076 (MIT)",
+   "unknown": "flash; safe rate; which models already refuse unsigned messages"
+  },
+  {
+   "id": "nanoleaf",
+   "name": "Nanoleaf Open API with stream control",
+   "brands": [
+    "Nanoleaf"
+   ],
+   "transport": "http|udp",
+   "way": "own",
+   "rank": 4,
+   "discover": "mDNS _nanoleafapi._tcp.local, port 16021. Home Assistant also: _nanoleafms._tcp, SSDP st Nanoleaf_aurora:light, nanoleaf:nl29/nl42/nl52/nl69, inanoleaf:nl81",
+   "messages": "POST /api/v1/new gives auth_token. PUT /api/v1/<token>/effects {\"write\":{\"command\":\"display\",\"animType\":\"extControl\",\"extControlVersion\":\"v2\"}}, then UDP 60222, big-endian: count u16, then id u16, R, G, B, W=0, transition u16 (x 100 ms) for each. 'display' is documented as not saved. Panel places come with the device information",
+   "stored_or_volatile": "volatile: stream and 'display' are not saved (official). state/effect must be read before and given back",
+   "control": "each light (Essentials strips and strings)|zones = panels|one color (A19)",
+   "fps": "30/s is LedFx's default, which notes 'problems with too fast udp packets'; no official rate found",
+   "models": "9 Wi-Fi Essentials in the official list; panels (Light Panels, Canvas, Shapes, Lines, Elements...) not counted",
+   "ha_installs": 6997,
+   "needs_key": "token: hold the power button 5-7 s, or 'Connect to API' in the app; 30 s window",
+   "danger": "Bluetooth- or Thread-only models have no such interface. No hang reported in what I read",
+   "license": "documentation bound by Nanoleaf's terms; aionanoleaf2: GPL-3.0 text in the repository, LGPLv3+ on PyPI; Hyperion MIT",
+   "sources": [
+    "https://nanoleaf.atlassian.net/wiki/spaces/nlapid/pages/2296381472",
+    "https://nanoleaf.atlassian.net/wiki/spaces/nlapid/pages/2789310530",
+    "https://nanoleaf.atlassian.net/wiki/spaces/nlapid/pages/3410591752",
+    "https://github.com/hyperion-project/hyperion.ng/blob/15c47e2a635d/libsrc/leddevice/dev_net/LedDeviceNanoleaf.cpp#L61-L67",
+    "https://github.com/LedFx/LedFx/blob/ecdd09a73a46/ledfx/devices/nanoleaf.py#L866",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/zeroconf.py#L905-L912",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/ssdp.py#L242-L261"
+   ],
+   "test_device": "NotBlue-Dev/virtualNanoleaf (MIT, 2021): API only, no UDP stream and no mDNS",
+   "unknown": "the panel documentation's text (the page gave only its contents); official rate; what happens when the stream stops"
+  },
+  {
+   "id": "twinkly",
+   "name": "Twinkly (xled)",
+   "brands": [
+    "Twinkly"
+   ],
+   "transport": "http|udp",
+   "way": "own",
+   "rank": 5,
+   "discover": "UDP broadcast of 01 'discover' to port 5555; reply: address in reverse order, 'OK', device id. GET /xled/v1/gestalt needs no login",
+   "messages": "HTTP 80: POST login with a challenge, POST verify, POST led/mode {mode: rt}. Then UDP 7777: version 3 header 03, 8 byte token, 00 00, fragment number, up to 900 bytes; RGB, or W first for RGBW. Version 1 and 2 for older firmware. Restore mode and brightness",
+   "stored_or_volatile": "volatile: rt mode ends by itself in 'movie' (time not stated). Never send led/movie: that uploads",
+   "control": "each light",
+   "fps": "the light says it: frame_rate in gestalt (25 in one documented example)",
+   "models": "no count found",
+   "ha_installs": 8598,
+   "needs_key": "no key, but a login",
+   "danger": "Only one login at a time: a new one throws out the app or Home Assistant. Pro/Plus and Lightwall do not take it. If the computer dies, brightness may stay changed",
+   "license": "no official protocol found; xled MIT (last push 2023); ttls BSD-2-Clause on PyPI; LedFx GPL-3.0",
+   "sources": [
+    "https://xled-docs.readthedocs.io/en/latest/protocol_details.html",
+    "https://xled-docs.readthedocs.io/en/latest/rest_api.html",
+    "https://github.com/scrool/xled/blob/ccfd69922ff3/xled/control.py#L908-L945",
+    "https://github.com/scrool/xled/blob/ccfd69922ff3/xled/discover.py#L41-L43",
+    "https://github.com/LedFx/LedFx/blob/ecdd09a73a46/docs/devices/twinkly.md",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/dhcp.py"
+   ],
+   "test_device": "none usable found (twinklyjs/twinkly-emulator is empty)",
+   "unknown": "LedFx's developers have no such light either; fallback time; model count"
+  },
+  {
+   "id": "magichome_wifi",
+   "name": "Magic Home / LEDENET / Zengge Wi-Fi",
+   "brands": [
+    "Magic Home",
+    "Magic Hue",
+    "Surp Life",
+    "LEDENET",
+    "Arilux",
+    "Daybetter",
+    "Nexlux",
+    "SuperlightingLED",
+    "Brizled",
+    "Koopower",
+    "Offdarks",
+    "LiteWRX",
+    "Armacost",
+    "about 60 names in flux_led's README"
+   ],
+   "transport": "tcp",
+   "way": "own",
+   "rank": 6,
+   "discover": "UDP broadcast of 'HF-A11ASSISTHREAD' to port 48899, best from source port 48899 (older ones need it); reply 'address,mac,model'. Do not broadcast flux_led's other questions (AT+LVER, AT+SOCKB): the same AT port also changes settings and restarts the device",
+   "messages": "TCP 5577, last byte = sum of all. State 81 8A 8B. One color: 41 R G B W mask 0F sum, where 41 is documented as not kept and 31 as kept. Wrapped messages and 59 (zones) for addressable 0xA2, 0xA3 and later",
+   "stored_or_volatile": "chosen by the first byte: 0x31 kept, 0x41 not kept (flux_led). Whether each clone obeys is unknown; HSV messages of addressable models unknown",
+   "control": "one color|zones",
+   "fps": "at most 5/s: a bridge for model 0xA3 drops to 2/s and pauses 3 s every 15 frames 'to protect' the controller. Nothing official",
+   "models": "33 model numbers tested by flux_led, 1 untested",
+   "ha_installs": 9436,
+   "needs_key": "no",
+   "danger": "Small network chip: that bridge's author reports that it must be spared. Never send 0x62 (LED setup), AT+Z or AT+SOCKB=",
+   "license": "flux_led LGPL-3.0-or-later: do not copy code into a differently licensed app; the bytes are facts",
+   "sources": [
+    "https://github.com/lightinglibs/flux_led/blob/cea6348fc676/flux_led/scanner.py#L162-L171",
+    "https://github.com/lightinglibs/flux_led/blob/cea6348fc676/flux_led/protocol.py#L1063-L1114",
+    "https://github.com/lightinglibs/flux_led/blob/cea6348fc676/README.md#L157-L286",
+    "https://github.com/RisingStar1/signalrgb-magichome-bridge/blob/aae3dd41163d/README.md#L136-L139",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/dhcp.py"
+   ],
+   "test_device": "https://github.com/lightinglibs/flux_led/blob/cea6348fc676/examples/mockdevice.py (LGPL-3.0, small)",
+   "unknown": "safe rate; flash behavior of clones"
+  },
+  {
+   "id": "banlanx_sp6xx",
+   "name": "BanlanX SP63xE / SP64xE",
+   "brands": [
+    "BanlanX",
+    "SPLED",
+    "no-brand"
+   ],
+   "transport": "ble",
+   "way": "own",
+   "rank": 7,
+   "discover": "Bluetooth manufacturer number 20563 (already used for the SP548E), first data byte = model 0x1F-0x29 and 0x2C-0x35, second 0x10",
+   "messages": "The same frame as banlanx.py: 53 cmd 00 01 00 length data. 50 power, 51 brightness, 52 color R G B level. Service ffe0, characteristic ffe1",
+   "stored_or_volatile": "unknown for these. On the SP548E this project measured that a color that stays is stored, moving ones are not",
+   "control": "one color|effects only",
+   "fps": "not published",
+   "models": "21 names in UniLED's table",
+   "ha_installs": 373,
+   "needs_key": "no; one connection at a time",
+   "danger": "Treat as storing. banlanx.py's state() accepts only SPI RGB (0x06); other types need their own check. One UniLED user saw the controller apparently restart when it was queried right after 'Effect Length' 1 was set: leave time between messages",
+   "license": "UniLED MIT; its last push is January 2025",
+   "sources": [
+    "https://github.com/monty68/uniled/blob/7b2536984403/custom_components/uniled/lib/ble/banlanx_6xx.py#L686-L930",
+    "https://github.com/monty68/uniled/blob/7b2536984403/custom_components/uniled/manifest.json"
+   ],
+   "test_device": "none found; the user's SP548E shares the frame only",
+   "unknown": "whether the SP548E's piece table (0x63) exists here; flash; nobody here has one"
+  },
+  {
+   "id": "elk_bledom",
+   "name": "ELK-BLEDOM and relatives (7E ... EF)",
+   "brands": [
+    "ELK-BLEDOM",
+    "ELK-BLEDOB",
+    "ELK-BTC",
+    "ELK-BULB",
+    "MELK",
+    "XROCKER",
+    "JACKYLED",
+    "sold under many names; apps duoCo Strip, Lotus Lantern, Lotus Lamp X"
+   ],
+   "transport": "ble",
+   "way": "own",
+   "rank": 8,
+   "discover": "Bluetooth name ELK*, MELK*, XROCKER*, JACKYLED*, LED-* (its manifest also has DMRRBA*, another protocol). LEDBLE* is ambiguous: led-ble treats it as Zengge, elkbledom as this family. Decide after connecting: characteristic fff3 (or ffe1), never by name alone",
+   "messages": "9 bytes: color 7E 00 05 03 R G B 00 EF; byte 2, byte 8, on/off and brightness differ between models (elkbledom's models.json has 27 entries; the most common name, ELK-BLEDOM, has two: 7E 07 05 03 R G B 0A EF and the one above; LED- and JACKYLED swap green and blue; XROCKER uses 7B ... BF; DMRRBA is another protocol). Some MELK need a handshake first",
+   "stored_or_volatile": "not published; unknown: send only colors that stay, few of them",
+   "control": "one color|effects only",
+   "fps": "not published",
+   "models": "27 entries in elkbledom's models.json",
+   "ha_installs": 1291,
+   "needs_key": "no; one connection at a time, so close the phone app",
+   "danger": "No checksum. Some models answer a query and elkbledom reads a color from it, others have none (LEDBLE-, MELK-OA21, MELK-OF21): there the former look can't be restored. A wrong dialect does nothing or shows wrong colors",
+   "license": "elkbledom MIT; FergusInLondon/ELK-BLEDOM has no license",
+   "sources": [
+    "https://github.com/dave-code-ruiz/elkbledom/blob/1a8a89510f20/custom_components/elkbledom/models.json",
+    "https://github.com/dave-code-ruiz/elkbledom/blob/1a8a89510f20/custom_components/elkbledom/manifest.json",
+    "https://github.com/FergusInLondon/ELK-BLEDOM/blob/3f5248ee5521/PROTCOL.md"
+   ],
+   "test_device": "none found",
+   "unknown": "flash; rate; how many models really exist. bluetooth.py lists only devices with manufacturer data and Link needs notifications: both must change, and names must come from an approved list"
+  },
+  {
+   "id": "yeelight",
+   "name": "Yeelight LAN and music mode",
+   "brands": [
+    "Yeelight",
+    "Xiaomi"
+   ],
+   "transport": "tcp",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "M-SEARCH to 239.255.255.250:1982, ST: wifi_bulb. Home Assistant also: _miio._udp name yeelink-*",
+   "messages": "JSON lines to TCP 55443: set_rgb, set_bright, set_power. set_music [1, our address, our port]: the lamp connects to us and takes commands without limit",
+   "stored_or_volatile": "documented: set_default stores; whether set_rgb is kept is not said",
+   "control": "one color; zones on some (not verified)",
+   "fps": "60 commands/min for each connection, 144/min for all; none in music mode (official)",
+   "models": "not counted",
+   "ha_installs": 12427,
+   "needs_key": "LAN control must be switched on in the app",
+   "danger": "Music mode needs an open port on this computer, which a firewall blocks",
+   "license": "python-yeelight (GitLab): license not verified",
+   "sources": [
+    "https://www.yeelight.com/download/Yeelight_Inter-Operation_Spec.pdf",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/components/yeelight/manifest.json",
+    "https://github.com/hyperion-project/hyperion.ng/blob/15c47e2a635d/libsrc/leddevice/dev_net/LedDeviceYeelight.cpp#L50-L86"
+   ],
+   "test_device": "nowplaylab/yeelight-lan has a strip emulator (MIT)",
+   "unknown": "close call for the 8th place: 12,427 Home Assistant homes"
+  },
+  {
+   "id": "lednetwf_ble",
+   "name": "Zengge Bluetooth (LEDnetWF, IOTBT)",
+   "brands": [
+    "Zengge",
+    "Surplife",
+    "Magic Hue",
+    "Ollny",
+    "Minetom",
+    "Briturn",
+    "Philips Chromabright strings"
+   ],
+   "transport": "ble",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "Names LEDnetWF*, IOTWF*, IOTB*; manufacturer number 0x5A00-0x5CFF; product number in bytes 8-9 of its data",
+   "messages": "8 byte transport header, then e.g. 31 R G B WW CW mode persist sum (0F = not kept) or 3B A1 ...; service ffff, characteristic ff01",
+   "stored_or_volatile": "byte in the message: F0 kept, 0F not",
+   "control": "one color|zones|each light on some",
+   "fps": "not published",
+   "models": "62 products in the vendor database that the project ships",
+   "ha_installs": 380,
+   "needs_key": "no",
+   "danger": "Several command families; wrong one is ignored",
+   "license": "lednetwf_ble MIT, partly from taking the vendor's apps apart",
+   "sources": [
+    "https://github.com/8none1/lednetwf_ble/blob/59127da0f83b/protocol_docs/02_manufacturer_data.md",
+    "https://github.com/8none1/lednetwf_ble/blob/59127da0f83b/protocol_docs/04_connection_transport.md",
+    "https://github.com/8none1/lednetwf_ble/blob/59127da0f83b/custom_components/lednetwf_ble/protocol.py#L2391-L2445"
+   ],
+   "test_device": "none found",
+   "unknown": "next in line after ELK-BLEDOM"
+  },
+  {
+   "id": "triones",
+   "name": "Triones / HappyLighting",
+   "brands": [
+    "Triones",
+    "HappyLighting",
+    "QHM",
+    "LEDBlue",
+    "Dream",
+    "no-brand"
+   ],
+   "transport": "ble",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "Home Assistant led_ble: names LEDnet*, BLE-LED*, LEDBLE*, Triones*, LEDBlue*, Dream~*, QHM-*, AP-*, LD-0003, Trick-*",
+   "messages": "Service ffd5, characteristic ffd9: 56 R G B 00 F0 AA; on/off CC 23 33 / CC 24 33",
+   "stored_or_volatile": "unknown; led-ble sends its commands with persist=True",
+   "control": "one color|effects only",
+   "fps": "not published",
+   "models": "10 name patterns",
+   "ha_installs": 1215,
+   "needs_key": "no",
+   "danger": "As ELK-BLEDOM. Through led-ble every color may be stored",
+   "license": "led-ble Apache-2.0; saberlight no license",
+   "sources": [
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/bluetooth.py#L801-L841",
+    "https://github.com/Bluetooth-Devices/led-ble/blob/978eb8ab82bb/src/led_ble/led_ble.py#L196-L253",
+    "https://github.com/madhead/saberlight/blob/fa4ba53c8bec/protocols/Triones/protocol.md#L225-L300"
+   ],
+   "test_device": "none found",
+   "unknown": "flash"
+  },
+  {
+   "id": "banlanx_old",
+   "name": "BanlanX / LED Chord / LED Hue SP1xxE, SP60xE, SP61xE, SP62xE",
+   "brands": [
+    "BanlanX",
+    "SPLED"
+   ],
+   "transport": "ble",
+   "way": "none yet",
+   "rank": null,
+   "discover": "Manufacturer numbers 20563, 5053, 21301, 63517, 0 and name SP1*; service ffe0",
+   "messages": "Four different message sets: SP107E/SP110E 4 bytes R G B cmd; SP601E AA 29 05; SP602E/608E 88 89 05; SP611E/617E A0 ...",
+   "stored_or_volatile": "unknown",
+   "control": "one color|effects only",
+   "fps": "not published",
+   "models": "about 15 names",
+   "ha_installs": 373,
+   "needs_key": "no",
+   "danger": "Manufacturer number 0 is not proof of anything",
+   "license": "UniLED MIT",
+   "sources": [
+    "https://github.com/monty68/uniled/blob/7b2536984403/README.md",
+    "https://github.com/monty68/uniled/blob/7b2536984403/custom_components/uniled/manifest.json"
+   ],
+   "test_device": "none",
+   "unknown": "reach it through UniLED in Home Assistant"
+  },
+  {
+   "id": "mohuan",
+   "name": "MohuanLED BJ_LED",
+   "brands": [
+    "Mohuan",
+    "no-brand"
+   ],
+   "transport": "ble",
+   "way": "none yet",
+   "rank": null,
+   "discover": "Name BJ_LED*",
+   "messages": "69 96 02 01 01 on, 69 96 02 01 00 off, 69 96 05 02 R G B ... color; written without answer",
+   "stored_or_volatile": "unknown",
+   "control": "one color",
+   "fps": "not published",
+   "models": "1 pattern",
+   "ha_installs": null,
+   "needs_key": "no",
+   "danger": "one small source",
+   "license": "MIT (Walkercito/MohuanLED-Bluetooth_LED)",
+   "sources": [
+    "https://github.com/Walkercito/MohuanLED-Bluetooth_LED/blob/5f6c94092fb2/bluelights/manager.py#L16-L107",
+    "https://github.com/Tech-Morph/MohuanLED_HA/blob/cf739a2fe9b4/custom_components/mohuanled/manifest.json"
+   ],
+   "test_device": "none",
+   "unknown": "everything else"
+  },
+  {
+   "id": "govee_ble",
+   "name": "Govee over Bluetooth",
+   "brands": [
+    "Govee"
+   ],
+   "transport": "ble",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "Names Govee_*, GVH*, ihoment_* are used by projects; not read in full here",
+   "messages": "20 byte frames ending in xor, 33 05 ...; newer models encrypt after a handshake",
+   "stored_or_volatile": "unknown",
+   "control": "one color|zones",
+   "fps": "not published",
+   "models": "61 H-codes in the README of teh-hippo/ha-govee-led-ble",
+   "ha_installs": 612,
+   "needs_key": "newer models: key exchange",
+   "danger": "Home Assistant's own govee_ble is for sensors, not lights",
+   "license": "MIT (teh-hippo/ha-govee-led-ble)",
+   "sources": [
+    "https://github.com/teh-hippo/ha-govee-led-ble/blob/4ec8858d4a88/README.md#L43-L53",
+    "https://github.com/justinmahood/wavefront/blob/ed64d13f48e4/docs/PROTOCOL.md"
+   ],
+   "test_device": "none",
+   "unknown": "use the LAN where there is one"
+  },
+  {
+   "id": "idotmatrix",
+   "name": "iDotMatrix displays",
+   "brands": [
+    "iDotMatrix"
+   ],
+   "transport": "ble",
+   "way": "none yet",
+   "rank": null,
+   "discover": "Name IDM-*",
+   "messages": "Whole display 07 00 02 02 R G B; one pixel 0A 00 05 01 00 R G B x y; pictures as PNG after 05 00 04 01 01",
+   "stored_or_volatile": "unknown; pictures may be stored",
+   "control": "each light (as pictures)",
+   "fps": "not published",
+   "models": "16x16, 32x32, 64x64",
+   "ha_installs": 82,
+   "needs_key": "no",
+   "danger": "uploads",
+   "license": "python3-idotmatrix-library GPL-3.0, archived; 8none1/idotmatrix has no license",
+   "sources": [
+    "https://github.com/derkalle4/python3-idotmatrix-library/blob/507a17ab49ea/idotmatrix/modules/fullscreenColor.py",
+    "https://github.com/derkalle4/python3-idotmatrix-library/blob/507a17ab49ea/idotmatrix/modules/image.py#L58-L77"
+   ],
+   "test_device": "none",
+   "unknown": "rate and flash; a display, hardly a light"
+  },
+  {
+   "id": "tuya",
+   "name": "Tuya / Smart Life Wi-Fi",
+   "brands": [
+    "Tuya",
+    "LSC",
+    "Gosund",
+    "Teckin",
+    "thousands of no-brand names"
+   ],
+   "transport": "tcp",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "Only listen: devices broadcast on UDP 6666 (3.1, plain) and 6667 (3.2 and newer, fixed key); 3.5 answers a question to 7000",
+   "messages": "TCP 6668, versions 3.1 to 3.5, AES with the local key, data points for color",
+   "stored_or_volatile": "unknown",
+   "control": "one color, scenes",
+   "fps": "not published",
+   "models": "not countable",
+   "ha_installs": 181670,
+   "needs_key": "yes: local_key, made in Tuya's cloud when pairing",
+   "danger": "The key changes when the device is paired again (from general knowledge, not read here). Home Assistant's own Tuya integration is cloud_push, so it is not local; tuya-local and localtuya are, as add-ons",
+   "license": "tinytuya MIT; tuya-local MIT",
+   "sources": [
+    "https://github.com/jasonacox/tinytuya/blob/a263fe51aa45/PROTOCOL.md#L12-L50",
+    "https://github.com/jasonacox/tinytuya/blob/a263fe51aa45/tinytuya/core/const.py#L7-L10",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/components/tuya/manifest.json",
+    "https://github.com/make-all/tuya-local",
+    "https://github.com/esauvisky/Tuyeasie"
+   ],
+   "test_device": "tinytuya server is a client gateway, not a device",
+   "unknown": ""
+  },
+  {
+   "id": "kasa_tapo",
+   "name": "TP-Link Kasa and Tapo",
+   "brands": [
+    "TP-Link",
+    "Kasa",
+    "Tapo"
+   ],
+   "transport": "udp|tcp|http",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "UDP broadcast to 9999 (old) and 20002 (new); 20004 is also used",
+   "messages": "JSON; new devices with encryption (KLAP, AES)",
+   "stored_or_volatile": "unknown",
+   "control": "one color; zones on strips",
+   "fps": "not published",
+   "models": "15 Kasa and 13 Tapo bulbs and strips in python-kasa's list",
+   "ha_installs": 85961,
+   "needs_key": "new devices: the user's TP-Link account name and password",
+   "danger": "needs account data",
+   "license": "python-kasa GPL-3.0-or-later",
+   "sources": [
+    "https://github.com/python-kasa/python-kasa/blob/44bf98c8c2b5/kasa/discover.py#L12-L16",
+    "https://github.com/python-kasa/python-kasa/blob/44bf98c8c2b5/kasa/discover.py#L421-L429",
+    "https://github.com/python-kasa/python-kasa/blob/44bf98c8c2b5/SUPPORTED.md"
+   ],
+   "test_device": "python-kasa tests/fakeprotocol_*.py (GPL-3.0-or-later)",
+   "unknown": ""
+  },
+  {
+   "id": "shelly",
+   "name": "Shelly",
+   "brands": [
+    "Shelly"
+   ],
+   "transport": "http",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "mDNS _shelly._tcp (second generation on), _http._tcp name shelly*",
+   "messages": "RGB.Set, light calls over HTTP or WebSocket",
+   "stored_or_volatile": "initial_state 'restore_last' suggests that states are kept (inferred)",
+   "control": "one color",
+   "fps": "not published",
+   "models": "not counted",
+   "ha_installs": 157300,
+   "needs_key": "optional password",
+   "danger": "mostly relays",
+   "license": "official documentation; aioshelly Apache-2.0",
+   "sources": [
+    "https://shelly-api-docs.shelly.cloud/gen2/General/mDNS/",
+    "https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/RGB",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/zeroconf.py#L1016"
+   ],
+   "test_device": "",
+   "unknown": ""
+  },
+  {
+   "id": "tasmota",
+   "name": "Tasmota",
+   "brands": [
+    "any flashed device"
+   ],
+   "transport": "http|mqtt",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "through MQTT; Home Assistant finds it there",
+   "messages": "Color, Dimmer; Art-Net receiver in its light driver",
+   "stored_or_volatile": "saves states unless told otherwise (SaveData; from the lights page's 'savedata 0' example, inferred)",
+   "control": "one color|each light by Art-Net",
+   "fps": "not published",
+   "models": "",
+   "ha_installs": 43893,
+   "needs_key": "optional",
+   "danger": "slow messages may be written to flash",
+   "license": "GPL-3.0",
+   "sources": [
+    "https://tasmota.github.io/docs/Lights/",
+    "https://github.com/arendst/Tasmota/blob/development/tasmota/tasmota_xdrv_driver/xdrv_04_light_artnet.ino"
+   ],
+   "test_device": "",
+   "unknown": "its Art-Net can be used with the pixels family now"
+  },
+  {
+   "id": "esphome",
+   "name": "ESPHome",
+   "brands": [
+    "self-built"
+   ],
+   "transport": "tcp",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "mDNS _esphomelib._tcp",
+   "messages": "native API; its e131 component takes E1.31",
+   "stored_or_volatile": "kept if configured; written at most once a minute by default (official)",
+   "control": "one color|each light by E1.31",
+   "fps": "E1.31 as the pixels family",
+   "models": "",
+   "ha_installs": 170930,
+   "needs_key": "optional encryption key",
+   "danger": "",
+   "license": "MIT for Python, GPL-3.0 for the C++ runtime (LICENSE read)",
+   "sources": [
+    "https://esphome.io/components/preferences/",
+    "https://github.com/esphome/esphome/tree/dev/esphome/components/e131",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/zeroconf.py#L531"
+   ],
+   "test_device": "ESPHome itself",
+   "unknown": ""
+  },
+  {
+   "id": "elgato",
+   "name": "Elgato Key Light, Light Strip",
+   "brands": [
+    "Elgato"
+   ],
+   "transport": "http",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "mDNS _elg._tcp, port 9123",
+   "messages": "PUT /elgato/lights with numberOfLights and lights[on, brightness, hue, saturation or temperature]",
+   "stored_or_volatile": "unknown",
+   "control": "one color; most are white only",
+   "fps": "not published",
+   "models": "few",
+   "ha_installs": 4064,
+   "needs_key": "no",
+   "danger": "",
+   "license": "python-elgato MIT",
+   "sources": [
+    "https://github.com/frenck/python-elgato/blob/bc4627d950c8/src/elgato/elgato.py#L399-L472",
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/zeroconf.py#L516"
+   ],
+   "test_device": "",
+   "unknown": "easy later: one HTTP message"
+  },
+  {
+   "id": "hyperion",
+   "name": "Hyperion / HyperHDR",
+   "brands": [
+    "self-built"
+   ],
+   "transport": "tcp|udp",
+   "way": "pixels",
+   "rank": null,
+   "discover": "SSDP urn:hyperion-project.org:device:basic:1",
+   "messages": "JSON 19444, flatbuffers, protobuf (ports not read here)",
+   "stored_or_volatile": "volatile",
+   "control": "each light",
+   "fps": "",
+   "models": "",
+   "ha_installs": 1565,
+   "needs_key": "optional token",
+   "danger": "It is another lighting program; V4 can light the same controllers itself",
+   "license": "both MIT",
+   "sources": [
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/ssdp.py#L182-L187",
+    "https://github.com/hyperion-project/hyperion.ng",
+    "https://github.com/awawa-dev/HyperHDR"
+   ],
+   "test_device": "the programs themselves",
+   "unknown": "not worth a family"
+  },
+  {
+   "id": "cololight",
+   "name": "LifeSmart Cololight",
+   "brands": [
+    "Cololight",
+    "LifeSmart"
+   ],
+   "transport": "udp",
+   "way": "none yet",
+   "rank": null,
+   "discover": "SSDP and mDNS in Hyperion",
+   "messages": "UDP 8900",
+   "stored_or_volatile": "unknown",
+   "control": "each light on newer ones",
+   "fps": "not read",
+   "models": "few",
+   "ha_installs": 159,
+   "needs_key": "no",
+   "danger": "",
+   "license": "Hyperion MIT, pycololight MIT",
+   "sources": [
+    "https://github.com/hyperion-project/hyperion.ng/blob/15c47e2a635d/libsrc/leddevice/dev_net/LedDeviceCololight.cpp"
+   ],
+   "test_device": "",
+   "unknown": ""
+  },
+  {
+   "id": "pixel_protocols",
+   "name": "DDP, E1.31, Art-Net, OPC, MQTT",
+   "brands": [
+    "Falcon",
+    "ESPixelStick",
+    "QuinLED",
+    "xLights",
+    "WLED"
+   ],
+   "transport": "udp|tcp",
+   "way": "exists (pixels.py); OPC and MQTT skipped",
+   "rank": null,
+   "discover": "none; address from the user",
+   "messages": "see v4/devices/network/pixels.py",
+   "stored_or_volatile": "volatile",
+   "control": "each light",
+   "fps": "as the controller allows",
+   "models": "",
+   "ha_installs": null,
+   "needs_key": "no",
+   "danger": "OPC has no known consumer product in what I read; MQTT has no common color message and is reached through Home Assistant",
+   "license": "open standards",
+   "sources": [
+    "v4/devices/network/pixels.py",
+    "https://github.com/LedFx/LedFx/blob/ecdd09a73a46/ledfx/devices/open_pixel_control.py"
+   ],
+   "test_device": "xLights, OLA, WLED",
+   "unknown": ""
+  },
+  {
+   "id": "matter_zigbee",
+   "name": "Matter, Zigbee, Z-Wave lamps",
+   "brands": [
+    "IKEA",
+    "Innr",
+    "Osram/Ledvance",
+    "Aqara",
+    "Sengled",
+    "hundreds more"
+   ],
+   "transport": "bridge",
+   "way": "homeassistant",
+   "rank": null,
+   "discover": "none by us; mDNS _matter._tcp shows only commissioned devices",
+   "messages": "light.turn_on through homeassistant.py",
+   "stored_or_volatile": "unknown; the existing WARNING stays right",
+   "control": "one color",
+   "fps": "1/s as now",
+   "models": "",
+   "ha_installs": 152991,
+   "needs_key": "bridge token",
+   "danger": "slow radio network",
+   "license": "Home Assistant Apache-2.0",
+   "sources": [
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/zeroconf.py#L858"
+   ],
+   "test_device": "Home Assistant with virtual lights",
+   "unknown": ""
+  },
+  {
+   "id": "hue_ble",
+   "name": "Philips Hue over Bluetooth",
+   "brands": [
+    "Philips Hue"
+   ],
+   "transport": "ble",
+   "way": "hue bridge or homeassistant",
+   "rank": null,
+   "discover": "Service UUID 0000fe0f-...",
+   "messages": "read, not studied",
+   "stored_or_volatile": "unknown",
+   "control": "one color",
+   "fps": "",
+   "models": "",
+   "ha_installs": 281,
+   "needs_key": "pairing",
+   "danger": "",
+   "license": "HueBLE MIT",
+   "sources": [
+    "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/bluetooth.py#L377-L380"
+   ],
+   "test_device": "",
+   "unknown": ""
+  }
+ ],
+ "projects": [
+  {
+   "name": "home-assistant/core",
+   "url": "https://github.com/home-assistant/core",
+   "license": "Apache-2.0",
+   "last_push": "2026-12-24",
+   "use": "discovery rules (homeassistant/generated)",
+   "note": "license file read; copy with notice and mark changes"
+  },
+  {
+   "name": "Galorhallen/govee-local-api",
+   "url": "https://github.com/Galorhallen/govee-local-api",
+   "license": "Apache-2.0",
+   "last_push": "2026-12-21",
+   "use": "Govee models and messages",
+   "note": ""
+  },
+  {
+   "name": "Djelibeybi/lifx-async",
+   "url": "https://github.com/Djelibeybi/lifx-async",
+   "license": "UPL-1.0",
+   "last_push": "2026-12-24",
+   "use": "LIFX, used by Home Assistant",
+   "note": ""
+  },
+  {
+   "name": "Djelibeybi/lifx-emulator",
+   "url": "https://github.com/Djelibeybi/lifx-emulator",
+   "license": "UPL-1.0",
+   "last_push": "2026-12-24",
+   "use": "LIFX test device",
+   "note": ""
+  },
+  {
+   "name": "LIFX/products",
+   "url": "https://github.com/LIFX/products",
+   "license": "no license file",
+   "last_push": "2026-12-08",
+   "use": "list of 194 products",
+   "note": ""
+  },
+  {
+   "name": "LIFX/public-protocol",
+   "url": "https://github.com/LIFX/public-protocol",
+   "license": "no license file; LIFX Developer Terms",
+   "last_push": "2026-09-10",
+   "use": "message definitions",
+   "note": ""
+  },
+  {
+   "name": "mclarkk/lifxlan",
+   "url": "https://github.com/mclarkk/lifxlan",
+   "license": "MIT",
+   "last_push": "2026-09-11",
+   "use": "older LIFX library",
+   "note": ""
+  },
+  {
+   "name": "sbidy/pywizlight",
+   "url": "https://github.com/sbidy/pywizlight",
+   "license": "MIT",
+   "last_push": "2026-12-22",
+   "use": "WiZ and its fake bulb",
+   "note": ""
+  },
+  {
+   "name": "lightinglibs/flux_led",
+   "url": "https://github.com/lightinglibs/flux_led",
+   "license": "LGPL-3.0 (PyPI: LGPL-3.0-or-later)",
+   "last_push": "2026-12-21",
+   "use": "Magic Home Wi-Fi",
+   "note": ""
+  },
+  {
+   "name": "Bluetooth-Devices/led-ble",
+   "url": "https://github.com/Bluetooth-Devices/led-ble",
+   "license": "Apache-2.0",
+   "last_push": "2026-12-21",
+   "use": "Zengge/Triones Bluetooth",
+   "note": "needs flux_led (LGPL)"
+  },
+  {
+   "name": "dave-code-ruiz/elkbledom",
+   "url": "https://github.com/dave-code-ruiz/elkbledom",
+   "license": "MIT",
+   "last_push": "2026-12-13",
+   "use": "ELK dialects",
+   "note": ""
+  },
+  {
+   "name": "8none1/lednetwf_ble",
+   "url": "https://github.com/8none1/lednetwf_ble",
+   "license": "MIT",
+   "last_push": "2026-12-23",
+   "use": "Zengge Bluetooth",
+   "note": ""
+  },
+  {
+   "name": "monty68/uniled",
+   "url": "https://github.com/monty68/uniled",
+   "license": "MIT",
+   "last_push": "2025-01-06",
+   "use": "BanlanX",
+   "note": ""
+  },
+  {
+   "name": "Bojumbo/banlanx",
+   "url": "https://github.com/Bojumbo/banlanx",
+   "license": "MIT",
+   "last_push": "2026-03-05",
+   "use": "SP53x/SP54x, already used",
+   "note": ""
+  },
+  {
+   "name": "loebi-ch/aionanoleaf2",
+   "url": "https://github.com/loebi-ch/aionanoleaf2",
+   "license": "GPL-3.0 on GitHub, LGPLv3+ on PyPI",
+   "last_push": "2026-10-19",
+   "use": "Nanoleaf",
+   "note": ""
+  },
+  {
+   "name": "scrool/xled",
+   "url": "https://github.com/scrool/xled",
+   "license": "MIT",
+   "last_push": "2023-11-02",
+   "use": "Twinkly protocol",
+   "note": ""
+  },
+  {
+   "name": "jschlyter/ttls",
+   "url": "https://github.com/jschlyter/ttls",
+   "license": "BSD-2-Clause (PyPI); GitHub detects none",
+   "last_push": "2026-10-24",
+   "use": "Twinkly in Home Assistant",
+   "note": ""
+  },
+  {
+   "name": "jasonacox/tinytuya",
+   "url": "https://github.com/jasonacox/tinytuya",
+   "license": "MIT",
+   "last_push": "2026-12-23",
+   "use": "Tuya protocol",
+   "note": ""
+  },
+  {
+   "name": "make-all/tuya-local",
+   "url": "https://github.com/make-all/tuya-local",
+   "license": "MIT",
+   "last_push": "2026-12-24",
+   "use": "Tuya in Home Assistant, local",
+   "note": ""
+  },
+  {
+   "name": "python-kasa/python-kasa",
+   "url": "https://github.com/python-kasa/python-kasa",
+   "license": "GPL-3.0-or-later (PyPI)",
+   "last_push": "2026-12-16",
+   "use": "Kasa/Tapo",
+   "note": ""
+  },
+  {
+   "name": "home-assistant-libs/aiohue",
+   "url": "https://github.com/home-assistant-libs/aiohue",
+   "license": "Apache-2.0",
+   "last_push": "2026-12-24",
+   "use": "Hue",
+   "note": ""
+  },
+  {
+   "name": "frenck/python-elgato",
+   "url": "https://github.com/frenck/python-elgato",
+   "license": "MIT",
+   "last_push": "2026-12-22",
+   "use": "Elgato",
+   "note": ""
+  },
+  {
+   "name": "Bluetooth-Devices/govee-ble",
+   "url": "https://github.com/Bluetooth-Devices/govee-ble",
+   "license": "Apache-2.0",
+   "last_push": "2026-12-21",
+   "use": "Govee sensors, not lights",
+   "note": ""
+  },
+  {
+   "name": "derkalle4/python3-idotmatrix-library",
+   "url": "https://github.com/derkalle4/python3-idotmatrix-library",
+   "license": "GPL-3.0",
+   "last_push": "2025-06-05",
+   "use": "iDotMatrix",
+   "note": "archived"
+  },
+  {
+   "name": "LedFx/LedFx",
+   "url": "https://github.com/LedFx/LedFx",
+   "license": "GPL-3.0",
+   "last_push": "2026-12-24",
+   "use": "rates and pitfalls; read only",
+   "note": ""
+  },
+  {
+   "name": "CalcProgrammer1/OpenRGB",
+   "url": "https://github.com/CalcProgrammer1/OpenRGB",
+   "license": "GPL-2.0 (GitHub); -or-later in file headers per a third party",
+   "last_push": "",
+   "use": "has network controllers for Govee, LIFX, Nanoleaf, WiZ, Yeelight, Kasa, Elgato, Hue, DDP, E1.31",
+   "note": "a second way for the long tail"
+  },
+  {
+   "name": "hyperion-project/hyperion.ng",
+   "url": "https://github.com/hyperion-project/hyperion.ng",
+   "license": "MIT",
+   "last_push": "2026-12-24",
+   "use": "Nanoleaf, Yeelight, Cololight code that may be reused",
+   "note": ""
+  },
+  {
+   "name": "esphome/esphome",
+   "url": "https://github.com/esphome/esphome",
+   "license": "MIT (Python) and GPL-3.0 (C++), LICENSE read",
+   "last_push": "2026-12-24",
+   "use": "",
+   "note": ""
+  },
+  {
+   "name": "arendst/Tasmota",
+   "url": "https://github.com/arendst/Tasmota",
+   "license": "GPL-3.0",
+   "last_push": "2026-12-24",
+   "use": "",
+   "note": ""
+  },
+  {
+   "name": "wled/WLED",
+   "url": "https://github.com/wled/WLED",
+   "license": "EUPL-1.2",
+   "last_push": "2026-12-24",
+   "use": "",
+   "note": ""
+  }
+ ],
+ "note": "ha_installs: homes that use the Home Assistant integration, of 613,604 that report integrations, or the same count for add-on integrations (analytics.home-assistant.io, read 25 December 2026). Homes, not devices."
+}

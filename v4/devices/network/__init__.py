@@ -15,6 +15,8 @@ The service calls find(). It opens no connection: every light connects on its ow
 import logging
 
 from . import banlanx, homeassistant, hue, pixels, store, wled
+from .light import _known
+from . import elk, magichome, sp6xx, wiz
 
 from . import govee
 from . import lifx
@@ -22,6 +24,10 @@ from . import nanoleaf
 from . import twinkly
 
 FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels}
+FAMILIES["wiz"] = wiz
+FAMILIES["magichome"] = magichome
+FAMILIES["sp6xx"] = sp6xx
+FAMILIES["elk"] = elk
 FAMILIES |= {"govee": govee}
 FAMILIES |= {"lifx": lifx}
 FAMILIES |= {"nanoleaf": nanoleaf}
@@ -46,6 +52,8 @@ def find(known, options):
             light.entry = entry  # the light itself notices a new effect
         else:
             light.gone = True  # its next draw() ends it, and the hub asks again
+            if not entry:
+                _known.pop(number, None)  # added again, it is a new one
             del _running[number]
     found = []
     for number, entry in entries.items():

@@ -1,0 +1,813 @@
+{
+ "maker": "ASUS",
+ "products": [
+  {
+   "id": "0b05:1872",
+   "name": "ASUS Aura addressable headers",
+   "kind": "motherboard",
+   "family": "asus-aura-argb",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18a3",
+   "name": "ASUS Aura addressable headers",
+   "kind": "motherboard",
+   "family": "asus-aura-argb",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18f3",
+   "name": "ASUS Aura mainboard",
+   "kind": "motherboard",
+   "family": "asus-aura",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:1939",
+   "name": "ASUS Aura mainboard",
+   "kind": "motherboard",
+   "family": "asus-aura",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:19af",
+   "name": "ASUS Aura mainboard",
+   "kind": "motherboard",
+   "family": "asus-aura",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:18aa",
+   "name": "ASUS TUF Gaming K7",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:194b",
+   "name": "ASUS TUF Gaming K3",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:1a83",
+   "name": "ASUS ROG Azoth USB",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    16
+   ]
+  },
+  {
+   "id": "0b05:1a85",
+   "name": "ASUS ROG Azoth 2.4GHz",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    16
+   ]
+  },
+  {
+   "id": "0b05:18f8",
+   "name": "ASUS ROG Strix Scope",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:1951",
+   "name": "ASUS ROG Strix Scope RX",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:1b12",
+   "name": "ASUS ROG Strix Scope RX EVA-02 Edition",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:19f6",
+   "name": "ASUS ROG Strix Scope NX Wireless Deluxe USB",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:19f8",
+   "name": "ASUS ROG Strix Scope NX Wireless Deluxe 2.4GHz",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:190c",
+   "name": "ASUS ROG Strix Scope TKL",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    26
+   ]
+  },
+  {
+   "id": "0b05:1954",
+   "name": "ASUS ROG Strix Scope TKL PNK LTD",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    26
+   ]
+  },
+  {
+   "id": "0b05:1a05",
+   "name": "ASUS ROG Strix Scope RX TKL Wireless Deluxe",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    26
+   ]
+  },
+  {
+   "id": "0b05:19d0",
+   "name": "ASUS ROG Strix Scope NX TKL Moonlight White",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    26
+   ]
+  },
+  {
+   "id": "0b05:1ab3",
+   "name": "ASUS ROG Strix Scope II",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:1ab5",
+   "name": "ASUS ROG Strix Scope II RX",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    24
+   ]
+  },
+  {
+   "id": "0b05:1aae",
+   "name": "ASUS ROG Strix Scope II 96 Wireless USB",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    19
+   ]
+  },
+  {
+   "id": "0b05:1b78",
+   "name": "ASUS ROG Strix Scope II 96 RX Wireless USB",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    19
+   ]
+  },
+  {
+   "id": "0b05:1875",
+   "name": "ASUS ROG Strix Flare",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    26
+   ]
+  },
+  {
+   "id": "0b05:18cf",
+   "name": "ASUS ROG Strix Flare PNK LTD",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    26
+   ]
+  },
+  {
+   "id": "0b05:18af",
+   "name": "ASUS ROG Strix Flare CoD Black Ops 4 Edition",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    26
+   ]
+  },
+  {
+   "id": "0b05:19fe",
+   "name": "ASUS ROG Strix Flare II",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    30
+   ]
+  },
+  {
+   "id": "0b05:19fc",
+   "name": "ASUS ROG Strix Flare II Animate",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    30
+   ]
+  },
+  {
+   "id": "0b05:193c",
+   "name": "ASUS ROG Falchion (Wired)",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    5,
+    16
+   ]
+  },
+  {
+   "id": "0b05:193e",
+   "name": "ASUS ROG Falchion (Wireless)",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    5,
+    16
+   ]
+  },
+  {
+   "id": "0b05:1b30",
+   "name": "ASUS TUF Gaming K3 GEN II",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    19
+   ]
+  },
+  {
+   "id": "0b05:1c5e",
+   "name": "ASUS TUF Gaming K3 GEN II MIKU EDITION",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    19
+   ]
+  },
+  {
+   "id": "0b05:1945",
+   "name": "ASUS TUF Gaming K1",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    1,
+    5
+   ]
+  },
+  {
+   "id": "0b05:1899",
+   "name": "ASUS TUF Gaming K5",
+   "kind": "keyboard",
+   "family": "asus-keyboard",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    1,
+    5
+   ]
+  },
+  {
+   "id": "0b05:18dd",
+   "name": "ASUS ROG Gladius II Core",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1845",
+   "name": "ASUS ROG Gladius II",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:1877",
+   "name": "ASUS ROG Gladius II Origin",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:18b1",
+   "name": "ASUS ROG Gladius II Origin COD",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:18a0",
+   "name": "ASUS ROG Gladius II Wireless",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:197b",
+   "name": "ASUS ROG Gladius III",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1c8d",
+   "name": "ASUS ROG Gladius III Core",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:197d",
+   "name": "ASUS ROG Gladius III Wireless USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:197f",
+   "name": "ASUS ROG Gladius III Wireless 2.4Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a70",
+   "name": "ASUS ROG Gladius III Wireless AimPoint USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a72",
+   "name": "ASUS ROG Gladius III Wireless AimPoint 2.4Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18e5",
+   "name": "ASUS ROG Chakram (Wireless)",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18e3",
+   "name": "ASUS ROG Chakram (Wired)",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1958",
+   "name": "ASUS ROG Chakram Core",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a18",
+   "name": "ASUS ROG Chakram X USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a1a",
+   "name": "ASUS ROG Chakram X 2.4GHz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1977",
+   "name": "ASUS ROG Spatha X USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1979",
+   "name": "ASUS ROG Spatha X 2.4GHz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1846",
+   "name": "ASUS ROG Pugio",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:1906",
+   "name": "ASUS ROG Pugio II (Wired)",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1908",
+   "name": "ASUS ROG Pugio II (Wireless)",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1847",
+   "name": "ASUS ROG Strix Impact",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:18e1",
+   "name": "ASUS ROG Strix Impact II",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1956",
+   "name": "ASUS ROG Strix Impact II Electro Punk",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:19d2",
+   "name": "ASUS ROG Strix Impact II Moonlight White",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1947",
+   "name": "ASUS ROG Strix Impact II Wireless USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1949",
+   "name": "ASUS ROG Strix Impact II Wireless 2.4 Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a88",
+   "name": "ASUS ROG Strix Impact III",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:195c",
+   "name": "ASUS ROG Keris",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:195e",
+   "name": "ASUS ROG Keris Wireless USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1960",
+   "name": "ASUS ROG Keris Wireless 2.4Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a66",
+   "name": "ASUS ROG Keris Wireless AimPoint USB",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1a68",
+   "name": "ASUS ROG Keris Wireless AimPoint 2.4Ghz",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1910",
+   "name": "ASUS TUF Gaming M3",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1a9b",
+   "name": "ASUS TUF Gaming M3 Gen II",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:1898",
+   "name": "ASUS TUF Gaming M5",
+   "kind": "mouse",
+   "family": "asus-mouse",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:1891",
+   "name": "ASUS ROG Balteus",
+   "kind": "mousepad",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1890",
+   "name": "ASUS ROG Balteus Qi",
+   "kind": "mousepad",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18d9",
+   "name": "ASUS ROG Throne",
+   "kind": "headset stand",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:18c5",
+   "name": "ASUS ROG Throne QI",
+   "kind": "headset stand",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1994",
+   "name": "ASUS ROG Throne QI GUNDAM",
+   "kind": "headset stand",
+   "family": "asus-stand",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1bb4",
+   "name": "ASUS ROG STRIX XG27UCG",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1bc9",
+   "name": "ASUS ROG STRIX XG27ACDNG",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1c9b",
+   "name": "ASUS ROG SWIFT PG32UCDMR",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1b2b",
+   "name": "ASUS ROG SWIFT PG32UCDM",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1bca",
+   "name": "ASUS ROG SWIFT PG32UCDP",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1ba3",
+   "name": "ASUS ROG STRIX XG27AQDMG",
+   "kind": "monitor",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0b05:1ac8",
+   "name": "ASUS ROG Aura Monitor Light Bar",
+   "kind": "light",
+   "family": "asus-monitor",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0b05:198c",
+   "name": "ASUS ROG Strix XG27AQ",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1919",
+   "name": "ASUS ROG Strix XG279Q",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1933",
+   "name": "ASUS ROG Strix XG27W",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1968",
+   "name": "ASUS ROG Strix XG32VC",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:19b9",
+   "name": "ASUS ROG PG32UQ",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:186e",
+   "name": "ASUS ROG Strix XG32VQ",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  }
+ ]
+}

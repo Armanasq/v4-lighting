@@ -1,0 +1,27 @@
+{
+ "name": "Logitech G915 and G915 TKL (HID++ features 8071 and 8081)",
+ "driver": "backends.hid",
+ "native": "logitech",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 20,
+ "danger": "The effect \"off\" that other programs send first may be stored in the keyboard. It is not sent.",
+ "brands": [
+  "Logitech"
+ ],
+ "license": "facts only: OpenRGB and Solaar are GPL-2.0-or-later",
+ "sources": [
+  "https://drive.google.com/drive/folders/0BxbRzx7vEV7eWmgwazJ3NUFfQ28",
+  "https://github.com/CalcProgrammer1/OpenRGB/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LogitechController",
+  "https://github.com/pwr-Solaar/Solaar/tree/e7304c4c451cc9bb4f206a914844525e67856a28/lib/logitech_receiver"
+ ],
+ "note": "Whether the colors show without that effect is not known. The keyboard doesn't dim by itself while the app has its lights, so its battery lasts shorter."
+}

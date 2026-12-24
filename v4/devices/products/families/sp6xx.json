@@ -1,0 +1,20 @@
+{
+ "name": "BanlanX SP63xE and SP64xE",
+ "driver": "network.sp6xx",
+ "bus": "bluetooth",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": true,
+ "danger": "Whether it stores every color, which wears its memory out, is not known. So it gets one only after a look has stood still, 40 times a day at most.",
+ "sources": [
+  "https://github.com/monty68/uniled"
+ ],
+ "note": "SP630E, SP633E to SP635E, SP638E to SP63AE and their SP64xE twins, if they are set up for a strip with colors. Those for white strips are left out. The SP548E has a driver of its own, network.banlanx.",
+ "brands": [
+  "BanlanX",
+  "SPLED"
+ ],
+ "license": "MIT"
+}

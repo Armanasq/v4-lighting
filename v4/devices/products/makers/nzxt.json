@@ -1,0 +1,77 @@
+{
+ "maker": "NZXT",
+ "products": [
+  {
+   "id": "1e71:2001",
+   "name": "NZXT HUE 2",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2002",
+   "name": "NZXT HUE 2 Ambient",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2006",
+   "name": "NZXT Smart Device V2",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2009",
+   "name": "NZXT RGB & Fan Controller",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:200d",
+   "name": "NZXT Smart Device V2",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:200e",
+   "name": "NZXT RGB & Fan Controller",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:200f",
+   "name": "NZXT Smart Device V2",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2010",
+   "name": "NZXT RGB & Fan Controller",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2020",
+   "name": "NZXT RGB & Fan Controller with 6 light channels",
+   "kind": "accessory",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  }
+ ]
+}

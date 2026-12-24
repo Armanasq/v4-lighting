@@ -1,0 +1,25 @@
+{
+ "name": "Logitech zones (HID++ feature 8070) on the device's own cable or dongle",
+ "driver": "backends.hid",
+ "native": "logitech",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "zones",
+ "keeps": false,
+ "fps": 20,
+ "danger": "Another value in the last byte of a color writes it into the device for good. Other functions of the same feature change what it does at start.",
+ "brands": [
+  "Logitech"
+ ],
+ "license": "facts only: OpenRGB and Solaar are GPL-2.0-or-later, libratbag and g560-led MIT",
+ "sources": [
+  "https://drive.google.com/drive/folders/0BxbRzx7vEV7eWmgwazJ3NUFfQ28",
+  "https://github.com/CalcProgrammer1/OpenRGB/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LogitechController",
+  "https://github.com/pwr-Solaar/Solaar/tree/e7304c4c451cc9bb4f206a914844525e67856a28/lib/logitech_receiver",
+  "https://github.com/libratbag/libratbag/blob/f77322f9c8fa3d6ef27685628a5bed8080954ac9/src/hidpp20.c",
+  "https://github.com/claudiosanches/g560-led/blob/e09c01336ed57563272475b182d9ab4f702d066a/g560-led.py"
+ ],
+ "note": "The device says which zones it has. Where they sit is not known here. A G933 doesn't give its lights back: the last color stays until it is off."
+}

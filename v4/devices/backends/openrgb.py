@@ -18,6 +18,7 @@ from ...core.scene import BLACKWIDOW_V4, TITAN_KEYBOARD, TITAN_REAR, Device, Led
 from ...system import openrgb, setup
 from .. import shapes
 from ..base import PROGRAM, Light, NotReady
+from ..products import products
 from .razer import device_rows
 
 HEADER = struct.Struct("<4sIII")  # "ORGB", device, packet, size of what follows
@@ -309,7 +310,8 @@ def _start(memory):
     if not openrgb.program():
         raise NotReady("OpenRGB is not installed. It covers devices of many other brands", "openrgb")
     try:
-        problem = openrgb.start(memory, lambda: setup.build_driver("no_smbus"))
+        problem = openrgb.start(memory, lambda: setup.build_driver("no_smbus"),
+                                [name for found in products().values() for product in found for name in product.get("protocol", {}).get("openrgb", ())])
     except setup.SetupError as error:
         raise NotReady(str(error), "compiler") from None
     raise NotReady(problem or "OpenRGB is starting")

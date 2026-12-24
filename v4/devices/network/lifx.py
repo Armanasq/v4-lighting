@@ -278,6 +278,7 @@ class Light(NetworkLight):
             hue, saturation, value = hsv(frame[i:i + 3])
             colors.append([0, 0, round(65535 * value), self.color[3]] if self.mode == "white" else
                           [round(65536 * hue) % 65536, round(65535 * saturation), round(65535 * value), WHITE])
+        self.leaves()
         self._send(colors)
         if not self.on and any(frame):
             self._power(True)

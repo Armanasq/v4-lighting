@@ -94,7 +94,7 @@ def search():
             store.set_key(door, {**store.key(door), "address": address, "port": port})
         result.append({"family": family, "kind": FAMILIES[family].NAME, "name": item["name"] or FAMILIES[family].NAME,
                        "address": address, "port": port, "added": bool(known)})
-    return {**lights(), "problem": "; ".join(problem), "found": sorted(result, key=lambda item: (item["name"].lower(), item["address"]))}
+    return {**lights(), "problem": "; ".join(dict.fromkeys(problem)), "found": sorted(result, key=lambda item: (item["name"].lower(), item["address"]))}
 
 
 def _bridge(family, address, port, token=""):

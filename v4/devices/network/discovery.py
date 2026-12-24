@@ -132,7 +132,7 @@ def search(families, seconds=3.):
     asked, found = {}, {}
     by_service = {module.SERVICE: family for family, module in families.items() if getattr(module, "SERVICE", None)}
     for _, own, network in networks():
-        probes = [(None, MDNS, question(sorted(by_service)), MDNS[1], MDNS[0])]
+        probes = [(None, MDNS, question(sorted(by_service)), MDNS[1], MDNS[0])] if by_service else []
         for family, module in families.items():
             if hasattr(module, "PROBE"):
                 group, port, data, answers = module.PROBE

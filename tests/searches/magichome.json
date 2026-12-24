@@ -1,0 +1,6 @@
+{
+ "to": "broadcast",
+ "port": 48899,
+ "hex": "48462d4131314153534953544852454144",
+ "source": "https://github.com/lightinglibs/flux_led, commit cea6348fc676, flux_led/scanner.py, DISCOVER_MESSAGE and DISCOVERY_PORT"
+}

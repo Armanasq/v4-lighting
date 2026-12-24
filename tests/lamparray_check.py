@@ -17,6 +17,13 @@ Pass criteria, written before the first run:
  rule      the shell test in the system rule, as udev would run it, opens Microsoft's descriptor and the real one of a
            BlackWidow V4, and none of a keyboard, a mouse, or a LampArray together with a keyboard. setup.lamp_arrays()
            decides the same for all of them
+ others    real descriptors of public reports (tests/support/lamp_descriptors.json) in which something else shares the
+           interface: opened if nothing there can report keys or a mouse, and then the driver finds its six reports. 27
+           made-up ones, each with one thing after or before a real LampArray: keys and mice in every way that the HID
+           standard has to write them are refused; bytes that only look like it are not. Rule, app and driver agree
+ places    colors for three lamps go where these descriptors say, counted by hand: on a BlackWidow V4, which has no intensity,
+           and on a Legion Pro 7, which names the colors of two lamps in a report that has places for eight
+ damaged   600 real and made-up descriptors with random changes: the rule and the app always decide the same
  find *    40 lights of 70 x 55 mm at 33 ms, as LampArray.ino says, the first at 3 x 8 mm and the last at 66 x 44 mm;
            the map comes from the device; the strip still shows the example's own blue
  draw *    every light of the strip has the color of its place in the frame
@@ -28,7 +35,10 @@ Pass criteria, written before the first run:
  left out  nothing is opened for ids that the app has its own driver for, or knows to be a risk
  hub *     through the hub the strip gets its colors, and lights() says map "device" and the words of `proof`
 """
+import ctypes
+import json
 import os
+import random
 import re
 import struct
 import subprocess
@@ -148,6 +158,103 @@ for name, (descriptor, _) in descriptors.items():
     opened = subprocess.run(["/bin/sh", "-c", command.replace("%S%p", str(folder))]).returncode == 0
     answers[name] = opened, len(setup.lamp_arrays()) == 1
 check("rule", len(REAL) == 327 and all(answers[name] == (wanted, wanted) for name, (_, wanted) in descriptors.items()), f"{answers}")
+
+# others. The driver is asked through a copy that exports the function which reads a description
+(ROOT / "ask.c").write_text(f"""#include <string.h>
+#include <sys/ioctl.h>
+static unsigned char *sent_to;
+static int keep(int fd, unsigned long request, const void *report) {{
+    (void)fd;
+    memcpy(sent_to, report, _IOC_SIZE(request));
+    sent_to += 64;
+    return (int)_IOC_SIZE(request);
+}}
+#define ioctl(fd, request, report) keep(fd, request, report)
+#include "{setup.PACKAGE}/native/lamparray.c"
+int show(uint8_t *data, size_t size, const uint8_t *rgb, uint8_t *out) {{ /* three lamps with 255 levels, each report in 64 bytes */
+    static struct la_device d;
+    memset(&d, 0, sizeof d);
+    int error = understand(&d.layout, data, size);
+    d.count = 3;
+    for (int i = 0; i < 3; i++) d.lamp[i] = (struct lamp){{.value[PROGRAMMABLE] = 1, .level = {{255, 255, 255, 1}}}};
+    sent_to = out;
+    return error ? error : frame(&d, rgb, 9);
+}}
+int ask(uint8_t *data, size_t size, int *sizes) {{
+    static struct layout l;
+    int error = understand(&l, data, size), kinds[] = {{ATTRIBUTES, REQUEST, RESPONSE, UPDATE, CONTROL}};
+    for (int i = 0; i < 5; i++) sizes[i] = l.report[kinds[i]].size;
+    return error;
+}}""")
+subprocess.run(["gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC", "-o", ROOT / "ask.so", ROOT / "ask.c"], check=True)
+ask, show = ctypes.CDLL(str(ROOT / "ask.so")).ask, ctypes.CDLL(str(ROOT / "ask.so")).show
+
+
+def driver(descriptor):
+    sizes = (ctypes.c_int * 5)()
+    return [*sizes] if not ask(ctypes.create_string_buffer(descriptor, len(descriptor)), ctypes.c_size_t(len(descriptor)), sizes) else None
+
+
+def rule(descriptor):
+    (ROOT / "ask.bin").write_bytes(descriptor)
+    return subprocess.run(["/bin/sh", "-c", command.replace("%S%p/device/report_descriptor", str(ROOT / "ask.bin"))], stderr=subprocess.DEVNULL).returncode == 0
+
+
+VENDOR = "0600ff0901a101 %s 7508 9501 8102 c0"  # an application of a maker, with the usages of one input in it
+SHARED = {  # what stands next to the LampArray, and whether it may be opened
+    "volume keys": ("050c0901a101 85f0 19b529b7 150025017501 9503 8102 c0", True), "power button": ("05010980a101 85f0 0981 7508 9501 8102 c0", True),
+    "maker's channel": (VENDOR % "0902", True), "usage 6 of a maker": (VENDOR % "0906", True), "0507 in a number": (VENDOR % "260507 0901", True),
+    "05010906 in a number": (VENDOR % "2705010906 0901", True), "maker's keyboard-like application": ("0600ff0906a101c0", True),
+    "keyboard": (KEYBOARD.hex(), False), "keypad": ("05010907a101c0", False), "mouse": (MOUSE.hex(), False), "keys of a maker": (VENDOR % "05071904291d", False),
+    "page in two bytes": (VENDOR % "0607001904291d", False), "page in four bytes": (VENDOR % "07070000001904291d", False), "page above 16 bits": (VENDOR % "07070001001904291d", False),
+    "long usage": (VENDOR % "0b04000700", False), "long usages, a range": (VENDOR % "1b040007002b1d000700", False), "range over page 7": (VENDOR % "1bffff06002b1d000700", False),
+    "page after the usage": (VENDOR % "09040507", False), "keyboard, page after": ("09060501a101c0", False), "keyboard, long": ("0b06000100a101c0", False),
+    "keyboard, usage in two bytes": ("05010a0600a101c0", False), "keyboard, usage in a range": ("050119062907a101c0", False), "page 7 that was saved": ("0507a40600ffb40904", False),
+    "saved state": ("a4b4", False), "long item": ("fe0200aabb", False), "cut": ("050c09", False), "a second LampArray": ("05590901a101c0", None)}
+wrong, real = [], json.loads((HERE / "tests/support/lamp_descriptors.json").read_text())
+for entry in real:
+    data = bytes.fromhex(entry["descriptor"])
+    if (rule(data), setup.lamps(data), driver(data) in ([23, 3, 29, 51, 2], [23, 3, 28, 43, 2])) != (entry["opened"],) * 3:
+        wrong.append((entry["name"], rule(data), setup.lamps(data), driver(data)))
+for name, (more, wanted) in SHARED.items():
+    more = bytes.fromhex(more)
+    for data in (REAL + more, more + REAL) if name != "cut" else (REAL + more,):
+        if wanted is None:  # nothing to type there, but the driver can't tell which one is meant
+            wanted_all = True, True, None
+        else:
+            wanted_all = wanted, wanted, driver(REAL) if wanted else None
+        if (rule(data), setup.lamps(data), driver(data)) != wanted_all:
+            wrong.append((name, rule(data), setup.lamps(data), driver(data)))
+same_number = REAL + bytes.fromhex("0600ff0901a1018504090275089508b102c0")  # a report of the maker with the number of the lamps' update
+wrong += [("same report number", driver(same_number))] * (driver(same_number) is not None)
+check("others", not wrong and len(real) == 6 and len(SHARED) == 27 and driver(REAL) == [23, 3, 29, 51, 2], f"{len(real)} real, {len(SHARED)} made up, wrong: {wrong}")
+
+# places
+def shown(name):
+    data, = [bytes.fromhex(entry["descriptor"]) for entry in real if name in entry["name"]]
+    out = ctypes.create_string_buffer(256)
+    return show(ctypes.create_string_buffer(data, len(data)), ctypes.c_size_t(len(data)), bytes(range(1, 10)), out), out.raw
+
+
+# number 6: autonomous mode off. Number 4: how many lamps, last report, 8 lamps of two bytes, then colors: three bytes each
+razer = shown("volume keys") == (0, (b"\6\0".ljust(64, b"\0") + (b"\4\3\1" + b"\0\0\1\0\2\0".ljust(16, b"\0") + bytes(range(1, 10))).ljust(64, b"\0")).ljust(256, b"\0"))
+# and four bytes each, with the intensity at 1 of 1. The third lamp comes in a second report
+legion = shown("Legion") == (0, (b"\6\0".ljust(64, b"\0") + (b"\4\2\0" + b"\0\0\1\0".ljust(16, b"\0") + b"\1\2\3\1\4\5\6\1").ljust(64, b"\0")
+                                 + (b"\4\1\1" + b"\2\0".ljust(16, b"\0") + b"\7\10\11\1").ljust(64, b"\0")).ljust(256, b"\0"))
+check("places", razer and legion, f"without intensity {razer}, two of eight {legion}")
+
+# damaged
+chance, differ, opened = random.Random(1), [], 0
+pool = [bytes.fromhex(entry["descriptor"]) for entry in real] + [REAL + bytes.fromhex(more) for more, _ in SHARED.values()]
+for i in range(600):
+    data = bytearray(pool[i % len(pool)])
+    for _ in range(chance.randint(1, 3)):
+        at = chance.randrange(len(data))
+        data[at:at + chance.choice((0, 1, 1))] = bytes(chance.choice((chance.randrange(256), 5, 7, 9, 1, 6)) for _ in range(chance.choice((0, 1, 1, 2))))
+    opened += rule(bytes(data))
+    if rule(bytes(data)) != setup.lamps(bytes(data)):
+        differ.append(data.hex())
+check("damaged", not differ and 60 < opened < 540, f"{opened} of 600 opened by both, different: {differ[:1]}")
 
 # left out
 folder = plug(REAL, vendor="00001532", product="00000287")

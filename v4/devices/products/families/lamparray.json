@@ -7,7 +7,7 @@
  ],
  "control": "each light",
  "keeps": false,
- "danger": "",
+ "danger": "On some devices the maker's own commands go through the same interface. The driver never sends any, but whoever has access could.",
  "sources": [
   "https://usb.org/document-library/hid-usage-tables-15"
  ],

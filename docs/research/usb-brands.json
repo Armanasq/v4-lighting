@@ -1,0 +1,1195 @@
+{
+ "about": {
+  "date": "2026-12-25",
+  "computers_seen": "Number in 'Status (N)' on https://linux-hardware.org/?id=usb:VVVV-PPPP: computers in that sample, Linux only; null = no page or number",
+  "method": "Source files read; nothing was run on a device"
+ },
+ "standards": [
+  {
+   "id": "hid-lamparray",
+   "name": "HID LampArray (USB HID Lighting and Illumination page 0x59; Windows calls it Dynamic Lighting)",
+   "way": "own",
+   "rank": 1,
+   "detect_without_sending": "The HID report descriptor holds a top-level collection with usage page 0x59, usage 0x01. Readable from /sys/class/hidraw/*/device/report_descriptor for USB (bus 0003) and I2C (bus 0018).",
+   "how_colors_are_sent": "Six feature reports: attributes, attributes request, attributes response, multi update (up to 8 lamps), range update, control (AutonomousMode). Report ids are free (ASUS uses 0x41-0x46), so they must be parsed. The device gives lamp count, positions and the shortest update interval.",
+   "control": "each light",
+   "stored_or_volatile": "volatile: AutonomousMode=1 gives the lights back to the device",
+   "speed": "device states it: 3 ms ASUS TUF, 21 ms Legion T5, 50 ms Klipsch",
+   "platforms": "Linux: hidraw, but not where the interface has no interrupt endpoint. Windows: Windows.Devices.Lights, while Windows' own lighting service holds some interfaces exclusively.",
+   "proven_products": [
+    {
+     "name": "ASUS boards with controller 0b05:19af, after Dynamic Lighting is switched on in the BIOS",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3557"
+    },
+    {
+     "name": "ASUS ROG Omni Receiver 0b05:1ace (needs a vendor unlock command 02 73 first)",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3984"
+    },
+    {
+     "name": "ASUS TUF A16 FA608UM / A18 FA808UP, 0b05:19b6 over I2C, 1 lamp",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3922"
+    },
+    {
+     "name": "Lenovo Legion T5 30IAS10, 17ef:c955, 70 lamps, no interrupt endpoint",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6106"
+    },
+    {
+     "name": "Lenovo Legion 9 18IAX10, 048d:c903",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6047"
+    },
+    {
+     "name": "Acer Predator Helios 16 PH16-73, 0d62:a00a, 14 + 16 lamps",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3597"
+    },
+    {
+     "name": "HP Omen Max 16 keyboard, 0d62:54bf interface 4",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6039"
+    },
+    {
+     "name": "Gigabyte B850 AORUS ELITE X3D (logo only by this way)",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6157"
+    },
+    {
+     "name": "Gigabyte X670E AORUS MASTER with lighting firmware 1.0.0.9 (reported; descriptor not shown)",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4744"
+    },
+    {
+     "name": "MSI MEG Z790 GODLIKE with new firmware (reported)",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5881"
+    },
+    {
+     "name": "Lenovo Legion K510 Mini Pro 17ef:619a (reported)",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5575"
+    },
+    {
+     "name": "Klipsch ProMedia Lumina, 1 lamp, no interrupt endpoint",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6021"
+    },
+    {
+     "name": "Razer Turret for Xbox One",
+     "evidence": "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3583"
+    },
+    {
+     "name": "Tuxedo notebooks with NB04 WMI: the Linux driver itself makes a LampArray node",
+     "evidence": "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/drivers/platform/x86/tuxedo/nb04/wmi_ab.c"
+    }
+   ],
+   "counter_examples": [
+    "ROG Zephyrus G16 GU605CR 0b05:19b6 has none on Linux although the maker's page lists Zephyrus G16: https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5767",
+    "Logitech receivers show LAMPARRAY nodes on Windows that belong to the installed driver (inferred): https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5001"
+   ],
+   "model_lists": [
+    "https://www.asus.com/support/faq/1051416/ (ASUS)",
+    "https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/dynamic-lighting-devices (brands only; says devices may work 'via a native FW implementation, or through a VHF driver')"
+   ],
+   "danger": "No damage report found. Do not send the vendor protocol to a LampArray interface: OpenRGB hung on 0b05:19af that way.",
+   "simulated_device": "Microsoft ArduinoHidForWindows (MIT); V4 already has tests/lamparray_check.py",
+   "license": "Specification: usb.org HID Usage Tables. OpenRGB's implementation is GPL-2.0-only: do not copy.",
+   "gaps_in_v4": [
+    "lamp_arrays() in v4/system/setup.py:131 and lamp_rule() in v4/system/setup-root.sh:125 accept only interfaces whose descriptor starts with LampArray and has one collection; combined interfaces are skipped",
+    "interfaces without an interrupt endpoint get no hidraw node on Linux; they need usbfs control transfers"
+   ],
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HIDLampArrayController/HIDLampArrayControllerDetect.cpp#L50",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3557",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3783",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6106"
+   ],
+   "unknown": "How many sold products really have it. No complete list was found."
+  },
+  {
+   "id": "linux-led-multicolor",
+   "name": "Linux LED class, multicolor",
+   "way": "own",
+   "rank": 3,
+   "detect_without_sending": "/sys/class/leds/*/ holds multi_intensity and multi_index",
+   "how_colors_are_sent": "Write max to brightness, then the numbers in the order of multi_index to multi_intensity",
+   "control": "one color per LED device",
+   "stored_or_volatile": "decided by the kernel driver; no save command is offered in this interface",
+   "speed": "not measured",
+   "platforms": "Linux only. Files belong to root: a udev rule is needed.",
+   "drivers": {
+    "hid-playstation (DualShock 4, DualSense, DualSense Edge; USB and Bluetooth)": "in 6.8",
+    "hid-lg-g15 (Logitech G510, G13)": "multicolor seen in 6.18",
+    "uniwill-acpi (Uniwill/Tuxedo notebooks)": "7.0",
+    "hid-lenovo-go, hid-lenovo-go-s": "7.1",
+    "hid-oxp (OneXPlayer)": "7.2",
+    "hid-msi (MSI Claw)": "7.3",
+    "hid-steelseries (MSI Raider A18 HX keyboard as one color)": "7.3"
+   },
+   "danger": "hid-msi has a SYNC_TO_ROM command; whether color changes use it was not established. asus-wmi kbd_rgb_mode (not multicolor): the first number 1 saves to the BIOS, only 0 may be used.",
+   "simulated_device": "A folder of plain files (idea, not run)",
+   "license": "Interface use has no license effect",
+   "sources": [
+    "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/Documentation/leds/leds-class-multicolor.rst",
+    "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/Documentation/ABI/testing/sysfs-class-led-multicolor",
+    "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/drivers/hid/hid-playstation.c",
+    "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/drivers/platform/asus/asus-wmi.c#L1067-L1112"
+   ],
+   "unknown": "Exact first kernel release per driver: only 6.8, 6.12, 6.18, 7.0-7.3 were compared"
+  },
+  {
+   "id": "vialrgb",
+   "name": "VialRGB (QMK keyboards with Vial firmware)",
+   "way": "own",
+   "rank": 4,
+   "detect_without_sending": "USB serial number contains 'vial:f64c2b3c' and the interface has usage page 0xFF60, usage 0x61",
+   "how_colors_are_sent": "32-byte raw HID. Ask: 08 40 version, 08 42 modes, 08 43 LED count, 08 44 LED position. Draw: 07 41 set mode Direct, 07 42 first(LE16) count(<=9) HSV... Never send 09 (save).",
+   "control": "each light",
+   "stored_or_volatile": "volatile: written to a RAM array and _noeeprom functions; 09 saves",
+   "speed": "100 keys = 12 packets per frame",
+   "platforms": "Linux and Windows",
+   "models": "184 rules.mk files in vial-qmk name VIALRGB_ENABLE (code search 2026-12-25; keymaps, not sold products)",
+   "danger": "No damage report found; firmware checks the LED index and limits brightness",
+   "simulated_device": "None found; the firmware's C functions are small enough to compile as a check (idea)",
+   "license": "GPL-2.0-or-later (firmware and vial-gui)",
+   "sources": [
+    "https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/quantum/vialrgb.c#L91-L115",
+    "https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/quantum/vialrgb.c#L161-L191",
+    "https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/quantum/vialrgb.h#L11-L22",
+    "https://github.com/vial-kb/vial-gui/blob/aef8222a/src/main/python/util.py#L20"
+   ],
+   "unknown": "Real speed. led_info mishandles index 256 and above in the firmware read here."
+  },
+  {
+   "id": "via-v3",
+   "name": "VIA protocol v3 lighting",
+   "way": "skip",
+   "detect_without_sending": "0xFF60/0x61 only says raw HID; the protocol version must be asked",
+   "how_colors_are_sent": "07 03 <value id> ...: brightness, effect, speed, one hue/saturation",
+   "control": "one color",
+   "stored_or_volatile": "volatile (_noeeprom), 09 saves",
+   "models": "472 definitions in the-via/keyboards name qmk_rgb_matrix (code search)",
+   "license": "GPL-2.0-or-later; the-via/keyboards GPL-3.0",
+   "sources": [
+    "https://github.com/qmk/qmk_firmware/blob/master/quantum/via.c"
+   ],
+   "unknown": "Not planned: one color, and it must send to recognize"
+  },
+  {
+   "id": "qmk-openrgb",
+   "name": "QMK 'OpenRGB protocol'",
+   "way": "skip",
+   "detect_without_sending": "none; the user types the ids",
+   "control": "each light",
+   "stored_or_volatile": "volatile Direct",
+   "sources": [
+    "https://github.com/qmk/qmk_firmware/pull/10961",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/QMKController/QMKOpenRGBController/QMKOpenRGBControllerDetect.cpp#L172"
+   ],
+   "unknown": "",
+   "note": "Pull request into QMK was closed unmerged; five incompatible revisions"
+  },
+  {
+   "id": "openrgb-network",
+   "name": "OpenRGB network protocol",
+   "way": "openrgb",
+   "detect_without_sending": "TCP 6742; OpenRGB does the recognizing, and does send to devices",
+   "how_colors_are_sent": "Packets starting 'ORGB', protocol 6",
+   "control": "each light where the device has Direct",
+   "stored_or_volatile": "depends on the mode: use only modes without the AUTOMATIC_SAVE flag",
+   "models": "285 HID/serial detector functions, 1198 USB ids (own count)",
+   "license": "Separate program: no license effect on V4",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Documentation/OpenRGBSDK.md",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/NetworkProtocol.h#L28",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/README.md"
+   ],
+   "danger": "README: 'There have been issues in the past with certain hardware getting damaged/bricked'",
+   "unknown": "",
+   "note": "The plugin interface is C++/Qt inside OpenRGB's process: no use for a Python app"
+  },
+  {
+   "id": "windows-sdks",
+   "name": "Makers' programs on Windows",
+   "way": "sdk",
+   "detect_without_sending": "The maker's program must run",
+   "items": [
+    {
+     "name": "Razer Chroma REST",
+     "how": "HTTP http://localhost:54235/razer/chromasdk, 15 s timeout, heartbeat",
+     "source": "https://assets.razerzone.com/dev_portal/REST/html/index.html"
+    },
+    {
+     "name": "SteelSeries GameSense",
+     "how": "HTTP JSON; address in %PROGRAMDATA%/SteelSeries/SteelSeries Engine 3/coreProps.json; 15 s timeout; bitmap for keyboards",
+     "license": "no LICENSE file",
+     "source": "https://github.com/SteelSeries/gamesense-sdk"
+    },
+    {
+     "name": "Logitech LED SDK",
+     "how": "Windows DLL, needs G HUB; file LED_SDK_9.00.zip",
+     "license": "not read",
+     "source": "https://www.logitechg.com/en-us/innovation/developer-lab.html"
+    },
+    {
+     "name": "Corsair iCUE SDK",
+     "how": "Windows DLL, needs iCUE",
+     "license": "no license file in repository; terms not confirmed",
+     "source": "https://github.com/CorsairOfficial/cue-sdk"
+    },
+    {
+     "name": "ASUS Aura SDK",
+     "how": "download page still up; interface and terms not stated there",
+     "license": "not read",
+     "source": "https://www.asus.com/campaign/aura/us/SDK.php"
+    },
+    {
+     "name": "MSI Mystic Light SDK",
+     "how": "not checked: maker's page answered 403",
+     "license": "not read",
+     "source": "https://www.msi.com/Landing/mystic-light-rgb-gaming-pc/download"
+    }
+   ],
+   "control": "varies",
+   "stored_or_volatile": "not established",
+   "sources": [],
+   "unknown": "Whether these DLLs may be shipped with a GPL program. Do not bundle; HTTP ones need no maker code."
+  }
+ ],
+ "families": [
+  {
+   "id": "hid-lamparray",
+   "name": "HID LampArray",
+   "brands": [
+    "ASUS",
+    "Lenovo",
+    "Acer",
+    "HP",
+    "Gigabyte",
+    "MSI",
+    "Razer",
+    "Klipsch",
+    "Tuxedo"
+   ],
+   "way": "own",
+   "detect": "usage page 0x59, usage 0x01 in the descriptor",
+   "stored_or_volatile": "volatile",
+   "control": "each light",
+   "fps": "device states it (3-50 ms per update seen)",
+   "models": "see standards.proven_products",
+   "danger": "none found",
+   "license": "specification; OpenRGB file is GPL-2.0-only",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3557",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6106"
+   ],
+   "proof": "Reports from owners in OpenRGB; V4's own driver was tested only against Microsoft's example",
+   "unknown": "number of sold products",
+   "rank": 1,
+   "computers_seen": {
+    "0d62:54bf": 10
+   }
+  },
+  {
+   "id": "asus-aura-usb-board",
+   "name": "ASUS Aura USB, mainboards and addressable headers",
+   "brands": [
+    "ASUS"
+   ],
+   "way": "own",
+   "detect": "0b05:19af only with usage page 0xFF72, usage 0xA1. 0b05:18f3, 1939, 1aa6, 1bed, 1867, 1872, 18a3, 18a5: OpenRGB names no usage page; read the descriptor first and refuse page 0x59.",
+   "stored_or_volatile": "volatile while EC 3F 55 (commit) is never sent",
+   "control": "each light",
+   "fps": "not measured; 20 LEDs per 65-byte packet, so 120 LEDs = 6 packets",
+   "models": "9 controller ids; each covers many boards",
+   "danger": "Every read needs a timeout (OpenRGB hung). EC 3F 55 saves. EC 52 53 00 01 switches newer firmware to the old protocol: whether that lasts after power-off is unknown.",
+   "license": "GPL-2.0-or-later (OpenRGB), GPL-3.0-or-later (liquidctl)",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp#L99-L230",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraMainboardController.cpp#L133-L170",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraMainboardController.cpp#L289-L372",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBControllerDetect.cpp#L149-L158",
+    "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/aura_led.py",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3557"
+   ],
+   "proof": "liquidctl marks 19af as tested, 18f3 and 1939 as needing tests; its tests/test_aura_led.py holds a simulated device",
+   "unknown": "usage pages of the ids other than 19af; whether EC 52 lasts",
+   "rank": 2,
+   "computers_seen": {
+    "0b05:19af": 4788,
+    "0b05:18f3": 3200,
+    "0b05:1939": null,
+    "0b05:1aa6": 187,
+    "0b05:1872": 635,
+    "0b05:1867": 219
+   },
+   "messages": {
+    "ask firmware": "EC 82",
+    "ask table": "EC B0",
+    "set channel to direct": "EC 35 <channel> 00 00 FF",
+    "colors": "EC 40 <channel | 80 on last | 10 above 255> <offset> <count up to 20> RGB...",
+    "never": "EC 3F 55"
+   }
+  },
+  {
+   "id": "linux-led-multicolor",
+   "name": "Linux LED class, multicolor",
+   "brands": [
+    "Sony",
+    "Logitech",
+    "Lenovo",
+    "MSI",
+    "OneXPlayer",
+    "Tuxedo/Uniwill"
+   ],
+   "way": "kernel",
+   "detect": "multi_intensity and multi_index in /sys/class/leds/*",
+   "stored_or_volatile": "kernel driver decides",
+   "control": "one color",
+   "fps": "not measured",
+   "models": "see standards",
+   "danger": "see standards",
+   "license": "interface only",
+   "sources": [
+    "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/Documentation/leds/leds-class-multicolor.rst"
+   ],
+   "proof": "kernel drivers; not run here",
+   "unknown": "whether MSI Claw stores each change",
+   "rank": 3,
+   "computers_seen": {
+    "054c:0ce6": 409,
+    "054c:09cc": 368,
+    "054c:05c4": 192
+   }
+  },
+  {
+   "id": "vialrgb",
+   "name": "VialRGB",
+   "brands": [
+    "custom QMK keyboards",
+    "Raspberry Pi 500+",
+    "YMDK"
+   ],
+   "way": "own",
+   "detect": "serial 'vial:f64c2b3c' + 0xFF60/0x61",
+   "stored_or_volatile": "volatile",
+   "control": "each light",
+   "fps": "12 packets per 100 keys",
+   "models": "184 build files",
+   "danger": "none found",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/quantum/vialrgb.c#L91-L191",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/QMKController/QMKVialRGBController/QMKVialRGBControllerDetect.cpp#L93-L94"
+   ],
+   "proof": "firmware source read; not run",
+   "unknown": "speed; whether the two boards OpenRGB lists carry the Vial serial",
+   "rank": 4,
+   "computers_seen": {}
+  },
+  {
+   "id": "keychron-qmk",
+   "name": "Keychron per-key raw HID",
+   "brands": [
+    "Keychron"
+   ],
+   "way": "own",
+   "detect": "vendor 3434, 0xFF60/0x61, then A2 must answer with the RGB feature",
+   "stored_or_volatile": "volatile; A8 02 saves, never send",
+   "control": "each light",
+   "fps": "9 LEDs per packet",
+   "models": "63 boards per the repository description",
+   "danger": "The firmware does not compare first+count with its LED count: a wrong index writes past the array. Ask the count (A8 05) and bound every packet.",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://github.com/Keychron/qmk_firmware/blob/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/common/rgb/keychron_rgb.c#L196-L210",
+    "https://github.com/Keychron/qmk_firmware/blob/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/common/rgb/keychron_rgb.c#L284-L288",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/QMKController/QMKKeychronController/QMKKeychronControllerDetect.cpp#L55"
+   ],
+   "proof": "firmware source read; OpenRGB supports it",
+   "unknown": "positions are not sent by the keyboard",
+   "rank": 5,
+   "computers_seen": {}
+  },
+  {
+   "id": "wooting",
+   "name": "Wooting RGB",
+   "brands": [
+    "Wooting"
+   ],
+   "way": "own",
+   "detect": "31e3:11xx-15xx (and 03eb:ff01/ff02) with usage page 0x1337 (V2) or 0xFF55 (V3)",
+   "stored_or_volatile": "volatile",
+   "control": "each light",
+   "fps": "one report per frame on V3; not measured",
+   "models": "13 ids in OpenRGB",
+   "danger": "none found",
+   "license": "MPL-2.0, notice for incompatible licenses not found in the files read",
+   "sources": [
+    "https://github.com/WootingKb/wooting-rgb-sdk",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/WootingKeyboardController/WootingV3KeyboardController/WootingV3KeyboardController.cpp#L57-L74",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/WootingKeyboardController/WootingKeyboardControllerDetect.cpp#L190-L206"
+   ],
+   "proof": "the maker's own library",
+   "unknown": "no simulated device found",
+   "rank": 8,
+   "computers_seen": {
+    "31e3:1310": 10,
+    "31e3:1230": 19
+   },
+   "messages": {
+    "V3 frame": "04 D1 DA 0B then RGB565, low byte first"
+   }
+  },
+  {
+   "id": "nzxt-hue2",
+   "name": "NZXT Hue 2 / Smart Device V2 / RGB & Fan Controller",
+   "brands": [
+    "NZXT"
+   ],
+   "way": "own",
+   "detect": "22 ids of vendor 1e71; no usage page is named by OpenRGB",
+   "stored_or_volatile": "volatile (Direct)",
+   "control": "each light",
+   "fps": "20 LEDs per packet, then one apply packet",
+   "models": "22 ids",
+   "danger": "The same device drives fans: allow only the light reports 22 10/11 and 22 A0",
+   "license": "GPL-2.0-or-later (OpenRGB), GPL-3.0-or-later (liquidctl)",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NZXTHue2Controller/NZXTHue2Controller.cpp#L518-L580",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NZXTHue2Controller/NZXTHue2ControllerDetect.cpp#L50-L71",
+    "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/smart_device.py"
+   ],
+   "proof": "liquidctl has tests with a simulated device",
+   "unknown": "2024 Plus models use other messages (#L802-L900)",
+   "rank": 7,
+   "computers_seen": {
+    "1e71:2007": 380,
+    "1e71:2006": 200,
+    "1e71:200e": 3
+   }
+  },
+  {
+   "id": "corsair-lighting-node",
+   "name": "Corsair Lighting Node / Commander Pro / LS100 / LT100",
+   "brands": [
+    "Corsair"
+   ],
+   "way": "own",
+   "detect": "1b1c:0c0b 0c10 0c1a 0c1e 0c23 1d00 1d04",
+   "stored_or_volatile": "volatile (software state 38 .. 02)",
+   "control": "each light",
+   "fps": "colors sent as separate red, green, blue packets",
+   "models": "7 ids",
+   "danger": "Commander Pro also drives fans: allow only 32-34, 37, 38. Repeat within 5 s or it returns to its own effect.",
+   "license": "GPL-2.0-or-later (OpenRGB), GPL-3.0-or-later (liquidctl)",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairLightingNodeController/CorsairLightingNodeController.cpp#L243-L306",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairLightingNodeController/CorsairLightingNodeController.h#L20-L40",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairLightingNodeController/CorsairLightingNodeControllerDetect.cpp#L44-L50",
+    "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/commander_pro.py"
+   ],
+   "proof": "liquidctl uses effects, not direct colors; direct is only in OpenRGB",
+   "unknown": "speed; each packet waits for an answer of up to 15 ms",
+   "rank": 6,
+   "computers_seen": {
+    "1b1c:0c10": 257,
+    "1b1c:0c0b": 389
+   }
+  },
+  {
+   "id": "razer",
+   "name": "Razer USB (90-byte feature report)",
+   "brands": [
+    "Razer"
+   ],
+   "way": "openrazer",
+   "detect": "1532:<id> from the list",
+   "stored_or_volatile": "volatile frame; some mice store colors in OpenRazer (VARSTORE)",
+   "control": "each light / zones",
+   "fps": "not measured here",
+   "models": "226 products in V4's catalog via OpenRazer, 202 ids in OpenRGB",
+   "danger": "No proven damage; #3867 is an unproven report",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://github.com/openrazer/openrazer",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/3867"
+   ],
+   "proof": "V4's own driver for two products; OpenRazer has a fake driver",
+   "unknown": "",
+   "computers_seen": {
+    "1532:0043": 199,
+    "1532:0084": 624,
+    "1532:0067": 417
+   }
+  },
+  {
+   "id": "logitech-hidpp",
+   "name": "Logitech HID++ 2.0",
+   "brands": [
+    "Logitech"
+   ],
+   "way": "openrgb",
+   "detect": "046d with vendor pages FF00/FF43/FFA0; features must be asked",
+   "stored_or_volatile": "volatile software control; storage is a separate setting",
+   "control": "each light (8080, 8081) or zones (8070, 8071)",
+   "fps": "14 keys per packet on 8080",
+   "models": "48 ids in OpenRGB",
+   "danger": "none found",
+   "license": "GPL-2.0-or-later; g810-led is GPL-3.0-only",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LogitechController",
+    "https://github.com/pwr-Solaar/Solaar"
+   ],
+   "proof": "OpenRGB, Solaar tests with fakes",
+   "unknown": "",
+   "note": "About 13,600 lines in OpenRGB: too much work to rewrite",
+   "computers_seen": {
+    "046d:c08b": 3562,
+    "046d:c092": 1622,
+    "046d:c084": 989,
+    "046d:c332": 1156,
+    "046d:c336": 1073,
+    "046d:c33f": 269,
+    "046d:c539": 2768,
+    "046d:c547": 1294,
+    "046d:c53a": 313
+   }
+  },
+  {
+   "id": "corsair-peripheral",
+   "name": "Corsair keyboards, mice (V1, V2), Commander Core, iCUE Link",
+   "brands": [
+    "Corsair"
+   ],
+   "way": "openrgb",
+   "detect": "1b1c:<id>",
+   "stored_or_volatile": "volatile (Direct)",
+   "control": "each light",
+   "fps": "needs repeats: V2 50 s, iCUE Link 1 s",
+   "models": "80 peripheral ids + 8 hubs",
+   "danger": "none found",
+   "license": "GPL-2.0-or-later (OpenRGB); OpenLinkHub GPL-3.0-or-later; ckb-next version 2 text, facts only",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairPeripheralV2Controller",
+    "https://github.com/jurkovic-nikola/OpenLinkHub"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {
+    "1b1c:0c1c": 334,
+    "1b1c:0c3f": 147,
+    "1b1c:1b2d": 372,
+    "1b1c:1b2e": 300,
+    "1b1c:1b55": 101,
+    "1b1c:1b62": 39
+   }
+  },
+  {
+   "id": "steelseries",
+   "name": "SteelSeries Apex, QCK, Sensei, Rival, Aerox, Arctis",
+   "brands": [
+    "SteelSeries",
+    "MSI laptops"
+   ],
+   "way": "openrgb",
+   "detect": "1038:<id>",
+   "stored_or_volatile": "Apex, QCK, Sensei volatile; Rival 3/5, Arctis Nova 3: saving exists, Rival 5 'saves the current state automatically'",
+   "control": "each light / zones",
+   "fps": "not measured",
+   "models": "75 ids",
+   "danger": "MSI laptop keyboard (KLC): msi-perkeyrgb reports a firmware fault that kills the light",
+   "license": "GPL-2.0-or-later; rivalcfg WTFPL; msi-perkeyrgb MIT",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesRival5Controller/SteelSeriesRival5Controller.cpp#L80",
+    "https://github.com/Askannz/msi-perkeyrgb/issues/24"
+   ],
+   "proof": "V4 already drives 1038:113a/1146 itself",
+   "unknown": "",
+   "computers_seen": {
+    "1038:113a": 237,
+    "1038:161a": 276,
+    "1038:1824": 157,
+    "1038:1702": 162
+   }
+  },
+  {
+   "id": "asus-aura-peripherals",
+   "name": "ASUS Aura keyboards, mice, monitors, laptops",
+   "brands": [
+    "ASUS"
+   ],
+   "way": "openrgb",
+   "detect": "0b05:<id>",
+   "stored_or_volatile": "volatile (Direct); older Cerberus/Sagaris store",
+   "control": "each light / zones",
+   "fps": "not measured",
+   "models": "about 90 ids",
+   "danger": "none found",
+   "license": "GPL-2.0-or-later; asusctl MPL-2.0",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController",
+    "https://gitlab.com/asus-linux/asusctl"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {
+    "0b05:1866": 1139,
+    "0b05:19b6": 1411,
+    "0b05:1854": 189
+   }
+  },
+  {
+   "id": "gigabyte-fusion2-usb",
+   "name": "Gigabyte RGB Fusion 2 USB",
+   "brands": [
+    "Gigabyte"
+   ],
+   "way": "openrgb",
+   "detect": "048d:8297 5702 5711 8950, 0414:a100; page 0xFF89, usage 0xCC",
+   "stored_or_volatile": "volatile strip colors; CC 5E and CC 47 store",
+   "control": "each light on headers, zones on the board",
+   "fps": "19 LEDs per packet",
+   "models": "5 ids, many boards",
+   "danger": "Owners report dead headers and crashes after sleep; Gigabyte's own firmware 1.0.0.9 is cited as bricking. CC 48 00 switches LampArray off.",
+   "license": "GPL-2.0-or-later, but the board table GigabyteFusion2USB_Devices is GPL-2.0-only",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GigabyteRGBFusion2USBController",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/1766",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2050",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5849",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6157"
+   ],
+   "proof": "liquidctl has tests for 5702 and 8297 (effects)",
+   "unknown": "",
+   "note": "Most-seen controller of the sample, but the table cannot be copied into a GPL-3 app",
+   "computers_seen": {
+    "048d:5702": 5418,
+    "048d:8297": 1817,
+    "048d:5711": 672
+   }
+  },
+  {
+   "id": "asrock-polychrome-usb",
+   "name": "ASRock Polychrome USB",
+   "brands": [
+    "ASRock"
+   ],
+   "way": "openrgb",
+   "detect": "26ce:01a2 and one more id",
+   "stored_or_volatile": "volatile Direct in OpenRGB",
+   "control": "each light / zones",
+   "fps": "not measured",
+   "models": "2 ids",
+   "danger": "X570 Taichi light damage reported",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ASRockPolychromeUSBController",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/1294"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {
+    "26ce:01a2": 2780
+   }
+  },
+  {
+   "id": "msi-mystic-light-board",
+   "name": "MSI Mystic Light mainboards",
+   "brands": [
+    "MSI"
+   ],
+   "way": "openrgb",
+   "detect": "1462:7xxx, 0db0:<id>",
+   "stored_or_volatile": "a save byte is part of the packet",
+   "control": "zones; each light on newer firmware",
+   "fps": "not measured",
+   "models": "110 ids",
+   "danger": "BRICKED BOARDS reported. Source: 'had a bricking risk in the past'. Never write our own.",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIMotherboardController/MSIMotherboardControllerDetect.cpp#L28-L36",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/389",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/1244",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4092"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {
+    "0db0:0076": 1203,
+    "1462:7c56": 757,
+    "1462:7c02": null,
+    "1462:7d25": 251
+   }
+  },
+  {
+   "id": "lenovo-4zone",
+   "name": "Lenovo 4-zone laptops (Legion 5, IdeaPad Gaming)",
+   "brands": [
+    "Lenovo"
+   ],
+   "way": "openrgb",
+   "detect": "048d:c955 c963 c965 c973 c975 c984 c985 with page 0xFF89, usage 0xCC",
+   "stored_or_volatile": "unknown: only a static profile is sent",
+   "control": "zones (4)",
+   "fps": "one 33-byte feature report",
+   "models": "7 ids",
+   "danger": "none found",
+   "license": "GPL-2.0-or-later; L5P-Keyboard-RGB GPL-3.0",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LenovoControllers/Lenovo4ZoneUSBController/Lenovo4ZoneUSBController.cpp#L28-L46",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LenovoControllers/Lenovo4ZoneUSBController/Lenovo4ZoneUSBControllerDetect.cpp#L48-L55"
+   ],
+   "proof": "",
+   "unknown": "whether every report is stored; until known, do not animate it",
+   "note": "First candidate to add once storage is known",
+   "computers_seen": {
+    "048d:c955": 88,
+    "048d:c963": 36,
+    "048d:c965": 166,
+    "048d:c975": 81,
+    "048d:c985": 61
+   }
+  },
+  {
+   "id": "lenovo-legion-perkey",
+   "name": "Lenovo Legion per-key laptops",
+   "brands": [
+    "Lenovo"
+   ],
+   "way": "openrgb",
+   "detect": "048d:<id>",
+   "stored_or_volatile": "volatile (Direct), except Legion 9: static profile stays",
+   "control": "each light",
+   "fps": "not measured",
+   "models": "about 14 ids",
+   "danger": "none found",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LenovoControllers",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3811"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {
+    "048d:c100": 717,
+    "048d:c101": 489
+   }
+  },
+  {
+   "id": "alienware-elc",
+   "name": "Alienware / Dell G lighting (AW-ELC)",
+   "brands": [
+    "Alienware",
+    "Dell"
+   ],
+   "way": "openrgb",
+   "detect": "187c:0550, 187c:0551",
+   "stored_or_volatile": "effects stored in slots; a save to EEPROM exists",
+   "control": "zones, effects only",
+   "fps": "slow: 60 ms per command, 1 s after play",
+   "models": "2 ids",
+   "danger": "The driver checks for a crashed controller",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AlienwareController/AlienwareController.cpp#L389"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {
+    "187c:0550": 735,
+    "187c:0551": 128
+   }
+  },
+  {
+   "id": "hp-acer-laptops",
+   "name": "HP Omen, Acer Nitro/Predator laptops",
+   "brands": [
+    "HP",
+    "Acer"
+   ],
+   "way": "openrgb",
+   "detect": "0cf2:5130 and others",
+   "stored_or_volatile": "volatile Direct in OpenRGB",
+   "control": "zones / each light",
+   "fps": "not measured",
+   "models": "few",
+   "danger": "none found",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AcerNitroHidKeyboardController",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3597"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {
+    "0cf2:5130": null
+   }
+  },
+  {
+   "id": "hyperx",
+   "name": "HyperX",
+   "brands": [
+    "HyperX",
+    "HP"
+   ],
+   "way": "openrgb",
+   "detect": "0951/03f0:<id>",
+   "stored_or_volatile": "keyboards and mats volatile; microphones and Pulsefire Dart can store",
+   "control": "each light / zones",
+   "fps": "mats and microphones need repeats (5 s)",
+   "models": "about 40 ids",
+   "danger": "Microphones can hang when closed",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXKeyboardController"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {
+    "0951:16e4": 37
+   }
+  },
+  {
+   "id": "roccat-cm-thermaltake-lianli",
+   "name": "Roccat, Cooler Master, Thermaltake Riing, Lian Li, Ducky, Cherry",
+   "brands": [
+    "Roccat",
+    "Cooler Master",
+    "Thermaltake",
+    "Lian Li",
+    "Ducky",
+    "Cherry"
+   ],
+   "way": "openrgb",
+   "detect": "listed ids",
+   "stored_or_volatile": "mostly volatile Direct; Cherry keyboards store each change; Cooler Master MM711 and Ducky One can store",
+   "control": "each light / zones",
+   "fps": "not measured",
+   "models": "about 160 ids",
+   "danger": "Cherry: do not animate",
+   "license": "GPL-2.0-or-later; Lian Li Uni Hub SL files GPL-2.0-only",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ThermaltakeRiingController",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LianLiController",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CherryKeyboardController"
+   ],
+   "proof": "",
+   "unknown": "Grouping of several protocols, kept together because all go the same way",
+   "computers_seen": {
+    "0cf2:a100": null,
+    "0cf2:a102": 103,
+    "1e7d:3098": 176,
+    "04d9:0348": 124,
+    "2516:0047": 21
+   }
+  },
+  {
+   "id": "glorious-sinowealth-mice",
+   "name": "Glorious Model O/D and other Sinowealth mice",
+   "brands": [
+    "Glorious"
+   ],
+   "way": "blocked",
+   "detect": "258a:<id>",
+   "stored_or_volatile": "each change is stored",
+   "control": "one color / effects",
+   "fps": "must not be animated",
+   "models": "7 in V4's catalog",
+   "danger": "Partial writes soft-brick; keyboards sharing 258a:0049/0016 were bricked",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SinowealthController/SinowealthControllerDetect.cpp#L457",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5951",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6174"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {}
+  },
+  {
+   "id": "smbus-ram-boards",
+   "name": "Lights on the memory bus: DDR4/DDR5 RAM, older mainboards",
+   "brands": [
+    "Corsair",
+    "G.Skill",
+    "Kingston/HyperX",
+    "Crucial",
+    "ASUS",
+    "ASRock",
+    "Gigabyte",
+    "MSI"
+   ],
+   "way": "openrgb",
+   "detect": "needs bus probing: sends",
+   "stored_or_volatile": "ENE volatile Direct; ASRock, EVGA store",
+   "control": "each light / zones",
+   "fps": "slow bus, not measured",
+   "models": "not counted",
+   "danger": "OpenRGB: 'risk of bricking your motherboard, RGB controller, and RAM' with wrong transactions. Needs root/i2c on Linux, PawnIO and administrator on Windows.",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/cli.cpp",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Documentation/SMBusAccess.md",
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/645"
+   ],
+   "proof": "V4 blocks it unless allowed (native/no_smbus.c): keep",
+   "unknown": "",
+   "computers_seen": {}
+  },
+  {
+   "id": "gpu-i2c",
+   "name": "Graphics cards",
+   "brands": [
+    "ASUS",
+    "Gigabyte",
+    "MSI",
+    "EVGA",
+    "Palit",
+    "Colorful",
+    "Zotac",
+    "PowerColor"
+   ],
+   "way": "openrgb",
+   "detect": "PCI ids, then I2C",
+   "stored_or_volatile": "volatile or stored by family; PowerColor, Zotac v2 store each change",
+   "control": "zones / each light",
+   "fps": "not measured",
+   "models": "about 740 detector entries in the largest families",
+   "danger": "PowerColor RX 9070 XT Red Devil: controller died from flash wear, confirmed by the maker",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6164"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {}
+  },
+  {
+   "id": "nvme-xpg-s40g",
+   "name": "XPG Spectrix S40G drive",
+   "brands": [
+    "ADATA XPG"
+   ],
+   "way": "blocked",
+   "detect": "NVMe id",
+   "stored_or_volatile": "unknown",
+   "control": "each light",
+   "fps": "",
+   "models": "1",
+   "danger": "A dead drive reported: never",
+   "license": "GPL-2.0-or-later",
+   "sources": [
+    "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/3240"
+   ],
+   "proof": "",
+   "unknown": "",
+   "computers_seen": {}
+  },
+  {
+   "id": "nintendo-xbox",
+   "name": "Nintendo and Xbox controllers",
+   "brands": [
+    "Nintendo",
+    "Microsoft"
+   ],
+   "way": "none",
+   "detect": "",
+   "stored_or_volatile": "",
+   "control": "",
+   "fps": "",
+   "models": "0",
+   "danger": "",
+   "license": "",
+   "sources": [],
+   "proof": "",
+   "unknown": "No color light found in the Linux drivers looked at; not checked deeply",
+   "computers_seen": {}
+  }
+ ],
+ "projects": [
+  {
+   "name": "OpenRGB",
+   "spdx": "GPL-2.0-or-later (1914 files); GPL-2.0-only (18 files)",
+   "last_activity": "1.1, 2026-10-16; commit 2026-12-22",
+   "facts": "yes",
+   "translate_into_gpl3": "yes, except the 18 GPL-2.0-only files and those without a header",
+   "link": "separate program over the network: free",
+   "note": "GPL-2.0-only: HIDLampArrayController, HIDLampArrayControllerDetect, RGBController_HIDLampArray, GigabyteFusion2USB_Devices, LianLiUniHubSLController, Mountain60, ManualDevicesSettingsPage. No header: Sinowealth keyboard files, AsusAuraCoreLaptopDevices, PhilipsHueSettingsHandler, hid_util.h",
+   "url": "https://gitlab.com/CalcProgrammer1/OpenRGB"
+  },
+  {
+   "name": "openrazer",
+   "spdx": "GPL-2.0-or-later; artwork CC-BY-SA-4.0",
+   "last_activity": "2026-12-08",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "yes",
+   "note": "",
+   "url": "https://github.com/openrazer/openrazer"
+  },
+  {
+   "name": "liquidctl",
+   "spdx": "GPL-3.0-or-later",
+   "last_activity": "2026-06-16",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "yes",
+   "note": "best second source with simulated devices",
+   "url": "https://github.com/liquidctl/liquidctl"
+  },
+  {
+   "name": "OpenLinkHub",
+   "spdx": "GPL-3.0-or-later",
+   "last_activity": "2026-12-24",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "separate program (Go)",
+   "note": "",
+   "url": "https://github.com/jurkovic-nikola/OpenLinkHub"
+  },
+  {
+   "name": "ckb-next",
+   "spdx": "GPL version 2 text; no headers in files read",
+   "last_activity": "2026-10-21",
+   "facts": "yes",
+   "translate_into_gpl3": "no, until the authors confirm 'or later'",
+   "link": "no",
+   "note": "",
+   "url": "https://github.com/ckb-next/ckb-next"
+  },
+  {
+   "name": "libratbag",
+   "spdx": "MIT",
+   "last_activity": "2026-12-07",
+   "facts": "yes",
+   "translate_into_gpl3": "yes, keep notice",
+   "link": "yes",
+   "note": "its mouse writes are stored profiles",
+   "url": "https://github.com/libratbag/libratbag"
+  },
+  {
+   "name": "Solaar",
+   "spdx": "GPL-2.0-or-later in headers, setup.py says GPLv2",
+   "last_activity": "2026-08-18",
+   "facts": "yes",
+   "translate_into_gpl3": "yes by headers",
+   "link": "yes by headers",
+   "note": "",
+   "url": "https://github.com/pwr-Solaar/Solaar"
+  },
+  {
+   "name": "asusctl",
+   "spdx": "MPL-2.0",
+   "last_activity": "6.3.8, 2026-06-02; last commit says the project moved",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "yes",
+   "note": "new home not looked up",
+   "url": "https://gitlab.com/asus-linux/asusctl"
+  },
+  {
+   "name": "vial-qmk / vial-gui",
+   "spdx": "GPL-2.0-or-later",
+   "last_activity": "2026-07-26 / 2026-05-25",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "yes",
+   "note": "",
+   "url": "https://github.com/vial-kb"
+  },
+  {
+   "name": "Keychron qmk_firmware",
+   "spdx": "GPL-2.0-or-later",
+   "last_activity": "commit 57e682ca, date not noted",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "yes",
+   "note": "",
+   "url": "https://github.com/Keychron/qmk_firmware"
+  },
+  {
+   "name": "wooting-rgb-sdk",
+   "spdx": "MPL-2.0",
+   "last_activity": "2026-12-04",
+   "facts": "yes",
+   "translate_into_gpl3": "yes, MPL files stay MPL",
+   "link": "yes",
+   "note": "",
+   "url": "https://github.com/WootingKb/wooting-rgb-sdk"
+  },
+  {
+   "name": "rivalcfg",
+   "spdx": "WTFPL",
+   "last_activity": "2026-11-16",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "yes",
+   "note": "",
+   "url": "https://github.com/flozz/rivalcfg"
+  },
+  {
+   "name": "msi-perkeyrgb",
+   "spdx": "MIT",
+   "last_activity": "date not noted",
+   "facts": "yes",
+   "translate_into_gpl3": "yes, keep notice",
+   "link": "yes",
+   "note": "",
+   "url": "https://github.com/Askannz/msi-perkeyrgb"
+  },
+  {
+   "name": "g810-led",
+   "spdx": "GPL-3.0-only",
+   "last_activity": "2023",
+   "facts": "yes",
+   "translate_into_gpl3": "only if V4 is GPL-3.0-only as a whole",
+   "link": "no for 'or later'",
+   "note": "",
+   "url": "https://github.com/MatMoul/g810-led"
+  },
+  {
+   "name": "tuxedo-drivers",
+   "spdx": "GPL-2.0-or-later",
+   "last_activity": "date not noted",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "kernel",
+   "note": "",
+   "url": "https://github.com/tuxedocomputers/tuxedo-drivers"
+  },
+  {
+   "name": "Linux kernel",
+   "spdx": "GPL-2.0-only as a whole; the HID light drivers read are GPL-2.0-or-later",
+   "last_activity": "2026-12-24",
+   "facts": "yes",
+   "translate_into_gpl3": "only from files marked or-later",
+   "link": "using /sys files: free",
+   "note": "",
+   "url": "https://github.com/torvalds/linux"
+  },
+  {
+   "name": "RGB.NET",
+   "spdx": "LGPL-2.1",
+   "last_activity": "2026-12-24",
+   "facts": "yes",
+   "translate_into_gpl3": "yes",
+   "link": "yes",
+   "note": "C#",
+   "url": "https://github.com/DarthAffe/RGB.NET"
+  },
+  {
+   "name": "cue-sdk",
+   "spdx": "no license file; proprietary terms not confirmed",
+   "last_activity": "not noted",
+   "facts": "yes",
+   "translate_into_gpl3": "no",
+   "link": "no: do not ship",
+   "note": "",
+   "url": "https://github.com/CorsairOfficial/cue-sdk"
+  },
+  {
+   "name": "gamesense-sdk",
+   "spdx": "no license file",
+   "last_activity": "2024-08-13",
+   "facts": "yes",
+   "translate_into_gpl3": "no",
+   "link": "HTTP calls need no maker code",
+   "note": "",
+   "url": "https://github.com/SteelSeries/gamesense-sdk"
+  }
+ ]
+}

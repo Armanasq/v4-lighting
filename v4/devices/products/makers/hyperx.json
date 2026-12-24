@@ -1,0 +1,133 @@
+{
+ "maker": "HyperX",
+ "products": [
+  {
+   "id": "03f0:0490",
+   "name": "HyperX Pulsefire Surge (HP)",
+   "kind": "mouse",
+   "family": "hyperx-surge",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "03f0:068e",
+   "name": "HyperX Pulsefire Dart (Wireless)",
+   "kind": "mouse",
+   "family": "hyperx-dart",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "03f0:088e",
+   "name": "HyperX Pulsefire Dart (Wired)",
+   "kind": "mouse",
+   "family": "hyperx-dart",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "03f0:08c2",
+   "name": "HyperX Eve 1800 (HP)",
+   "kind": "keyboard",
+   "family": "hyperx-eve",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "03f0:098f",
+   "name": "HyperX Alloy Origins Core (HP)",
+   "kind": "keyboard",
+   "family": "hyperx-alloy-origins-core",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "03f0:0cc2",
+   "name": "HyperX Origins 2 65 (HP)",
+   "kind": "keyboard",
+   "family": "hyperx-origins-2",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "03f0:0d8f",
+   "name": "HyperX Pulsefire Core (HP)",
+   "kind": "mouse",
+   "family": "hyperx-pulsefire",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0951:16be",
+   "name": "HyperX Alloy Elite RGB",
+   "kind": "keyboard",
+   "family": "hyperx-alloy-elite",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0951:16d3",
+   "name": "HyperX Pulsefire Surge",
+   "kind": "mouse",
+   "family": "hyperx-surge",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0951:16d7",
+   "name": "HyperX Pulsefire FPS Pro",
+   "kind": "mouse",
+   "family": "hyperx-pulsefire",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0951:16dc",
+   "name": "HyperX Alloy FPS RGB",
+   "kind": "keyboard",
+   "family": "hyperx-alloy-fps",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0951:16de",
+   "name": "HyperX Pulsefire Core",
+   "kind": "mouse",
+   "family": "hyperx-pulsefire",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0951:16e1",
+   "name": "HyperX Pulsefire Dart (Wireless)",
+   "kind": "mouse",
+   "family": "hyperx-dart",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0951:16e2",
+   "name": "HyperX Pulsefire Dart (Wired)",
+   "kind": "mouse",
+   "family": "hyperx-dart",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0951:16e4",
+   "name": "HyperX Pulsefire Raid",
+   "kind": "mouse",
+   "family": "hyperx-raid",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "0951:16e6",
+   "name": "HyperX Alloy Origins Core",
+   "kind": "keyboard",
+   "family": "hyperx-alloy-origins-core",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

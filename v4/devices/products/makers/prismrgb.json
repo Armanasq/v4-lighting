@@ -1,0 +1,21 @@
+{
+ "maker": "PrismRGB",
+ "products": [
+  {
+   "id": "16d5:1f01",
+   "name": "PrismRGB Prism 8 or Nollie 8 (firmware 2)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "16d5:2c08",
+   "name": "PrismRGB Prism 8 (firmware 2.1)",
+   "kind": "strip",
+   "family": "nollie",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

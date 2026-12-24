@@ -6,11 +6,13 @@ is decided here. A light that is off costs one attempt per half minute, on its o
 import hashlib
 import json
 import logging
+import os
 import time
 from collections import deque
-from dataclasses import replace
+from contextlib import suppress
+from dataclasses import dataclass, replace
 
-from ...core import ipc
+from ...core import ipc, secrets
 from ...core.scene import Device, Led, pieces
 from .. import base
 from . import net
@@ -21,6 +23,11 @@ TEST = 4            # seconds a test takes
 SETTLED = .5        # seconds that an effect of the light's own must be wanted before it starts, so that a moved slider sends one
 FLASHES = 3         # per second at most, see Flashes
 SECOND = 1.1        # of the flash limit: the network can bring frames closer together than they were sent
+TRIES = 7           # times that a color goes out again if nobody knows whether the light has it, each after twice the pause
+REST = 3600         # seconds after which a new connection is worth one more
+OFF, CHOSEN = "Switched off", "Shows what was chosen in another app"  # the state of a light that is left alone
+UNSURE = "Does not say whether it has this color, so it is not sent again. The next color will be"
+FRAMES = 8          # the last ones are kept in a file, for a light that was changing when the app was killed
 LINEAR = bytes(round(255 * (v / 255 / 12.92 if v <= 10 else ((v / 255 + .055) / 1.055) ** 2.4)) for v in range(256))  # a color as on a screen, to light
 
 
@@ -85,6 +92,19 @@ def request(number):
     return "test-" + hashlib.sha256(number.encode()).hexdigest()[:16]
 
 
+@dataclass
+class Known:
+    """What stays known of a light when its Light is made anew, after a change of its name for example."""
+    frame: bytes = None        # sent last, and not given back since
+    at: float = float("-inf")  # when that left, on time.monotonic()
+    tries: int = 0             # how often it went out again
+    on: bool = False           # it was seen to be on, and not in a scene, since we lit it
+    left: str = ""             # OFF or CHOSEN: someone else did that, so it is left alone
+
+
+_known = {}  # id -> Known
+
+
 class NetworkLight(base.Light):
     fps = 30        # how often the hub offers a frame; `rate` decides how many are sent
     rate = 10.      # the most frames per second the family allows
@@ -95,6 +115,7 @@ class NetworkLight(base.Light):
     closing = 5     # an SP548E over Bluetooth needed 3.0
     settle = LOOK   # seconds from connecting to the first check
     delay = .02     # seconds between arrival at the light and light, as far as published
+    asks = False    # whether check() comes before each frame, so that one that was switched off elsewhere is not lit again. For slow ones
 
     def __init__(self, entry, key=None):
         self.entry, self.key, self.device = entry, key or {}, place(entry)
@@ -103,14 +124,25 @@ class NetworkLight(base.Light):
         self.flashes, self.sent, self.sent_at, self.again = Flashes(), None, 0., 0
         self.tested, self.request, self.own = None, request(entry["id"]), None
         self.asked, self.since = None, 0.  # the own effect that was wanted last, and since when
+        # A color stays there without us and may be stored each time. So it is only sent with a need, and `rate` counts from when it left.
+        self.slow = self.rate <= 1
+        self.known, self.kept, self.count = _known.setdefault(entry["id"], Known()), False, 0
+        if self.known.at < 0:  # another process may have had it
+            with suppress(OSError):
+                self.known.at = time.monotonic() - max(0., time.time() - self._mark().stat().st_mtime)
 
     # What a family provides
 
     def open(self):
-        """Connect, take over and return the state to give back at the end, or None if it returns by itself."""
+        """Connect, take over and return the state to give back at the end, or None if it returns by itself. While the light is
+        left alone nobody calls show(), so what changes the light belongs there."""
 
     def show(self, frame):
         """Send one frame."""
+
+    def leaves(self):
+        """The time until the next frame counts from here. For a show() that waits for a confirmation after its last message."""
+        self.known.at = time.monotonic()
 
     def play(self, own):
         """Show one of the light's own effects, see entry["own"], or change its speed or brightness. No frames come meanwhile."""
@@ -119,7 +151,19 @@ class NetworkLight(base.Light):
         """The own effect that comes near a look, see Player.meant, in the form of entry["own"], or None."""
 
     def check(self):
-        """Raise OSError if the light is not there any more."""
+        """Raise OSError if the light is not there any more. May return what it shows, in the form of open(), for away()."""
+
+    def away(self, state):
+        """OFF or CHOSEN if this state, from open() or check(), is not from a frame of ours, but someone else switched it off or
+        chose a scene. "" if it shows some color, or for a light that can't tell. See heed()."""
+        return ""
+
+    def shows(self, state, frame):
+        """Whether this state is what the light tells while it shows this frame. None if that can't be said."""
+
+    def ready(self, frame, now):
+        """Whether a frame that differs from the last one may go out now. For a light that wears out with every change."""
+        return True
 
     def restore(self, before):
         """Show again what open() found."""
@@ -132,20 +176,28 @@ class NetworkLight(base.Light):
     def draw(self, frame):
         if self.gone:
             raise OSError("removed or changed by the user")
-        now = time.monotonic()
+        now, known = time.monotonic(), self.known
         if not self.online and not self.connect(now):
             return
         if ipc.receive(self.request):
             self.tested = now
         if self.tested is not None:
+            if known.left:  # but now its user wants to see it: from the start, as it may show something new
+                known.left, known.on, self.online = "", False, False
+                self.shut()
+                if not self.connect(now):
+                    return
             frame = self.test(now - self.tested) or frame
         try:
             if now - self.looked >= LOOK:
                 self.visit(now)
+            if known.left:
+                return
             own = self.wanted(now)
             if own != self.own:
                 if own:
                     self.play(own)
+                    self.note(json.dumps(own).encode(), True)
                 self.own, self.sent = own, None
             if own:
                 return
@@ -154,7 +206,7 @@ class NetworkLight(base.Light):
                     self.again -= 1
                 elif not self.keep or now - self.sent_at < self.keep:
                     return
-            elif now - self.sent_at < 1 / self.rate:
+            elif self.slow and not self.due(frame, now) or not self.slow and now - self.sent_at < 1 / self.rate or not self.ready(frame, now):
                 return
             elif self.flashes.allow(frame, now):
                 self.again = self.repeat
@@ -162,13 +214,42 @@ class NetworkLight(base.Light):
                 return
             else:
                 frame = self.sent
-            self.show(frame)
+            known.tries = known.tries + 1 if frame == known.frame else 0
+            known.on = known.on and any(frame)
+            known.frame, at = frame, known.at
+            self.note(frame)
+            try:
+                self.show(frame)
+            finally:
+                if known.at == at:
+                    self.leaves()
             self.sent, self.sent_at = frame, now
             self.failed = 0
+            if self.state == UNSURE:
+                self.state = self.lit
+            if self.asks and not known.on:  # see soon that it is lit, to notice when it is not any more
+                self.looked = min(self.looked, now - LOOK + 2)
         except net.Busy:
             self.sent_at = now + 1  # nothing for a second longer than usual
+            known.at = max(known.at, time.monotonic()) + 1
         except net.TROUBLE as error:
             self.lost(error)
+
+    def due(self, frame, now):
+        """Whether a slow light may have this frame now. Waits for the last moment, after asking it, so that none goes to one that is off."""
+        known = self.known
+        if frame == known.frame and known.tries >= TRIES:
+            self.state = UNSURE
+            return False
+        pause = max(1 / self.rate, 2 ** known.tries if frame == known.frame else 0)
+        if time.monotonic() < known.at + pause - .3:
+            return False
+        if self.asks and time.monotonic() - self.looked > .5:
+            self.visit(now)
+            if known.left or frame == self.sent:
+                return False
+        time.sleep(max(0., known.at + pause - time.monotonic()))
+        return True
 
     def wanted(self, now):
         """The own effect to show now: the one the user set, or one that comes near the look. None for our frames."""
@@ -185,25 +266,56 @@ class NetworkLight(base.Light):
         """Wi-Fi loses a packet now and then, so only the second miss in a row counts."""
         self.looked = now
         try:
-            self.check()
+            state = self.check()
             self.missed = 0
         except OSError:
             self.missed += 1
             if self.missed > 1:
                 raise
             self.looked = now - LOOK + 1
+        else:
+            if state is not None:
+                self.heed(state)
+
+    def heed(self, state, back=False):
+        """What someone else did to a light that we had lit stays: it is left alone until it is switched on there again, or here (a new
+        start of the lights, or a test). `back`: it has just been reached again. If it is on then, someone may have cut its power and
+        switched it on, so it is lit, whatever it shows."""
+        known, why = self.known, self.away(state)
+        if known.left:
+            if known.left == OFF != why or back and not why:
+                known.left, known.on, known.frame, self.sent, self.state, self.kept = "", False, None, None, self.lit, False
+                self.remember(state)
+            else:
+                known.left = self.state = why or known.left
+        elif known.frame is None:
+            return
+        elif known.on and why and any(known.frame) and not (back and why == CHOSEN):
+            known.left = self.state = why
+            self.forget()  # what it shows is what its user wants
+            logging.info("%s light: %s", self.entry["family"], why)
+        else:
+            known.on = not why and any(known.frame)
+            if self.slow and self.shows(state, known.frame):
+                self.sent, known.tries = known.frame, 0
+                self.state = self.lit if self.state == UNSURE else self.state
 
     def connect(self, now):
         if now < self.retry:
             return False
         try:
             before = self.open()
+            self.state, self.sent = self.lit, None
             if before is not None:
-                self.remember(before)
+                if not self.known.left:
+                    self.remember(before)
+                self.heed(before, True)
         except net.TROUBLE as error:
             self.lost(error)
             return False
-        self.online, self.state, self.sent, self.missed = True, self.lit, None, 0
+        self.online, self.missed = True, 0
+        if now - self.known.at > REST:
+            self.known.tries = min(self.known.tries, TRIES - 1)
         self.looked = time.monotonic() - LOOK + self.settle
         logging.info("%s light: answers after %.1f s", self.entry["family"], time.monotonic() - self.began)
         return True
@@ -223,14 +335,21 @@ class NetworkLight(base.Light):
         self.shut()
 
     def release(self):
-        before = self.recall()
+        before, known = self.recall(), self.known
         try:
-            if self.online:
+            if self.online and not known.left:
+                if self.slow and known.frame is not None:
+                    time.sleep(min(1., max(0., known.at + 1 / self.rate - time.monotonic())))
                 self.restore(before)
                 self.forget()
         except (*net.TROUBLE, KeyError, TypeError, AttributeError):  # the last three: a damaged file
             pass  # it is off; the next run gives it back, see remember()
         finally:
+            if self.online and self.slow:
+                known.at = time.monotonic()
+                self._touch()
+            if not self.gone:  # the user switched the lights off, so with the next start he wants them lit
+                known.left, known.on, known.tries = "", False, 0
             self.online = False
             self.shut()
 
@@ -242,25 +361,64 @@ class NetworkLight(base.Light):
         value = seconds / 2 + self.delay
         self.lead = value if self.lead == self.delay else .8 * self.lead + .2 * value
 
-    # Lights without a real-time mode keep our last color if the app is killed. What they showed before is
-    # kept in a file until they have it back, so the next run returns it and not our own last color.
+    # Lights without a real-time mode keep our last color if the app is killed. What they showed before is kept in a private file until
+    # they have it back, so the next run returns it and not our own last color, also after a reboot. What we sent last is in a second file:
+    # if the light shows something else by then, its user has changed it, and that is what it gets back.
+
+    def _file(self, kind):
+        return self.request.replace("test", kind)
+
+    def _mark(self):
+        """An empty file that ends with the session: when the light was given back, and that this session has a file of what it showed."""
+        return ipc.RUNTIME / self._file("left")
+
+    def _touch(self):
+        with suppress(OSError):
+            ipc.RUNTIME.mkdir(mode=0o700, exist_ok=True)
+            self._mark().touch()
 
     def remember(self, before):
-        ipc.RUNTIME.mkdir(mode=0o700, exist_ok=True)
+        if self.kept:
+            return  # by this run
+        name = self._file("before")
+        if not ((secrets.folder() / name).exists() and self._ours(before)):
+            secrets.write(name, {"before": before})
+            (secrets.folder() / self._file("sent")).unlink(missing_ok=True)
+            self._touch()
+        self.kept = True
+
+    def _ours(self, state):
+        """Whether the light still shows what an earlier run sent last."""
         try:
-            with open(ipc.RUNTIME / self.request.replace("test", "before"), "x", encoding="utf-8") as file:
-                json.dump(before, file)
-        except FileExistsError:
-            pass
+            data = (secrets.folder() / self._file("sent")).read_bytes()
+        except OSError:
+            return False
+        size = self.device.rows * self.device.columns * 3
+        sent = [data[at:at + size] for at in range(0, len(data), size)]
+        with suppress(ValueError):
+            if data.startswith(b'{"'):
+                sent = [json.loads(data)]
+        said = [self.shows(state, one) for one in sent]
+        return any(said) or None in said and self._mark().exists()
+
+    def note(self, sent, own=False):
+        """Write down what is sent: a frame in one of FRAMES places, or an effect of its own. In place and without waiting for the disk, as
+        this may be 40 times a second. ponytail: after a power cut the last half minute of a moving picture can be missing."""
+        if self.kept:
+            self.count = 0 if own else self.count + 1
+            with suppress(OSError), open(os.open(secrets.folder() / self._file("sent"), os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600), "wb") as file:
+                if self.count < 2:
+                    file.truncate(0)
+                file.seek(max(0, self.count - 1) % FRAMES * len(sent))
+                file.write(sent)
 
     def recall(self):
-        try:
-            return json.loads((ipc.RUNTIME / self.request.replace("test", "before")).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
+        return secrets.read(self._file("before")).get("before")
 
     def forget(self):
-        (ipc.RUNTIME / self.request.replace("test", "before")).unlink(missing_ok=True)
+        self.kept, self.known.frame = False, None
+        for kind in "before", "sent":
+            (secrets.folder() / self._file(kind)).unlink(missing_ok=True)
 
     def test(self, seconds):
         """Red, green, blue, then white with the first quarter red: that is where the light begins."""

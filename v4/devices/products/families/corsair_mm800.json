@@ -1,0 +1,20 @@
+{
+ "name": "Corsair MM800 RGB Polaris mouse mat",
+ "driver": "backends.hid",
+ "native": "corsair_mat",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 25,
+ "danger": "",
+ "license": "new code. OpenRGB is GPL-2.0-or-later (Adam Honse), OpenLinkHub GPL-3.0 or later (Nikola Jurkovic); facts only from ckb-next (GPL-2.0)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairPeripheralController/CorsairPeripheralController.cpp",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/mm800/mm800.go",
+  "https://github.com/ckb-next/ckb-next/blob/e22eaf2fba7f93764b4c6d4413bb83eeca75d10a/src/daemon/led_mousepad.c"
+ ],
+ "note": ""
+}

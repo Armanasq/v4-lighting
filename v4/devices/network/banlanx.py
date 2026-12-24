@@ -175,6 +175,8 @@ def most(chips):
 
 
 class Controller:
+    read = staticmethod(state)  # what an answer says. sp6xx.py has another one
+
     def __init__(self, address):
         self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC), (), 0.  # seconds the last whole answer took
         self.loose = None  # the last color or table, while it is not confirmed
@@ -209,7 +211,7 @@ class Controller:
                     break
                 parts.append(part)
             if parts and (len(parts[0]) < 6 or len(parts) >= parts[0][3]):
-                found = state(parts)
+                found = self.read(parts)
                 self.known, self.took = (found["mode"], found["effect"]), time.monotonic() - start
                 return found
         raise TimeoutError("Bluetooth: no answer")
@@ -310,6 +312,16 @@ class Light(NetworkLight):
         # colors). So while we light its pieces, one comes every second, and nothing that we show wears that memory out.
         self.keep, self.fps = (1., FAST) if self.entry.get("pieces") else (None, 30)
         return before
+
+    def shows(self, state, frame):
+        """Only asked in a new start. Of its pieces the place of each is not compared, only the way in which we light them."""
+        if isinstance(frame, dict):
+            ours = {"mode": DYNAMIC, **frame}
+        elif self.entry.get("pieces"):
+            ours = {"mode": CUSTOM, "speed": 10, "brightness": 255}
+        else:
+            ours = {"mode": SOLID, "brightness": 255, "color": list(frame.translate(LINEAR))}
+        return {"power": 1, **ours}.items() <= state.items()
 
     def check(self):
         if self.controller.loose:  # in the middle of a change: a confirmed color tells as much, in a third of the time
