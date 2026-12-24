@@ -84,6 +84,7 @@ class Bridge(QObject):
         self.away = 0  # since when a device is missing
         self.found, self.searching, self.search_text, self.held = [], None, "", {}
         self.standing, self.where, self.inside, self.lifted = None, {}, {}, {}  # see regions_lights()
+        self.staged, self.stage = None, None  # see _stage()
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
         self.opened, self.note, self.working, self.closing = None, "", None, False
         self.colors, self.fresh = np.zeros((ROWS, 1, 3), np.float32), set()  # and its rows that may have changed since they were drawn
@@ -642,6 +643,19 @@ class Bridge(QObject):
             self.standing, self.inside = now, regions.lights(data, self.where)
         return self.inside
 
+    def _stage(self):
+        """Every device with its place, and what else the engine needs so that a small picture shows an effect as it is on the desk and in the
+        room, on the mesh too if effects follow it. The same object until some of that changes."""
+        now = self.store.data["revision"], self.devices
+        if now != self.staged:
+            data, lying = self.store.data, desk.places(self.store.data["desk"], list(self.devices.values()), everything=True)  # a strip with its length and corners
+            (width, depth), lifted, put = desk.size(data["desk"]), room.lifted(data, list(self.devices.values())), regions.followed(data)
+            at = {id: [tuple(map(put, points)) for points in lifted.get(id) or [points for _, points in scene.on_desk(*both)]] for id, both in lying.items()} if put else None
+            fresh, self.staged = (lying, {"desk": (-width / 2, -depth / 2, width / 2, depth / 2), "room": lifted, "at": at}), now
+            if fresh != self.stage:
+                self.stage = fresh
+        return self.stage
+
     def covered(self, layer, device):
         return light.covered(self.store.data, layer, device, self.regions_lights())
 
@@ -954,16 +968,16 @@ class Bridge(QObject):
             layers = [l for l in look["layers"] if kind == "look" and l.get("when") != "idle" or str(l["id"]) == number] if look else []
             if kind == "layer":  # alone, at full strength
                 layers = [{**l, "blend": "normal", "opacity": 1.} for l in layers]
-        source = layers, self.store.data["groups"], self.regions_lights()
+        source = layers, self.store.data["groups"], self.regions_lights(), self._stage()
         known = self.previews.get(what)
         if not known or known[0] != source:
-            lying = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True)  # a strip with its length and corners
+            lying, stage = source[3]
             devices, places = [device for device, _ in lying.values()], {id: place for id, (_, place) in lying.items()}
             devices.sort(key=lambda d: d.id != self._main())
             if kind in ("look", "sample"):  # the page with all of them shows them on one device
                 devices = [d for d in devices if d.id == self.face()]
             try:
-                known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places, source[2]), devices)
+                known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places, source[2], stage), devices)
             except (ValueError, native.EngineError) as error:
                 logging.warning("No preview of %s: %s", what, error)
                 known = self.previews[what] = source, None
