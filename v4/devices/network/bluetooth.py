@@ -9,12 +9,18 @@ import os
 import re
 import select
 import sys
+import threading
 import time
 
 ADDRESS = re.compile(r"[0-9A-F]{2}(:[0-9A-F]{2}){5}")
 BLUEZ, DEVICE, ADAPTER, CHARACTERISTIC = "org.bluez", "org.bluez.Device1", "org.bluez.Adapter1", "org.bluez.GattCharacteristic1"
 UUID = "0000{}-0000-1000-8000-00805f9b34fb"
 _glib = None
+_radio, _listeners = threading.Lock(), []  # who listens now: BlueZ takes only one search from a program, and one stop ends it
+
+
+class Foreign(OSError):
+    """The device lacks the characteristic that the messages go to."""
 
 
 class _Error(ctypes.Structure):
@@ -110,14 +116,15 @@ def _objects():
     return _call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")[0]
 
 
-def seen(seconds=0., until=None):
+def seen(seconds=0., until=None, silent=False):
     """[{"address", "name", "maker", "data"}] of all devices whose advertisements BlueZ received, with `maker` the number
-    in them and `data` what follows. Listens for `seconds`, or until until(devices) is true. Connects to nothing."""
+    in them and `data` what follows. `silent`: also those without such a number, with None, while they are heard. Listens for `seconds`, or until until(devices) is true. Connects to nothing."""
     def devices():
         found = []
         for interfaces in _objects().values():
             device = interfaces.get(DEVICE)
-            for maker, data in (device.get("ManufacturerData") or {}).items() if device else ():
+            makers = device and (device.get("ManufacturerData") or ({None: b""} if silent and "RSSI" in device else {}))
+            for maker, data in makers.items() if makers else ():
                 found.append({"address": device["Address"], "name": device.get("Name", ""), "maker": maker, "data": data})
         return found
     now = devices()
@@ -126,28 +133,36 @@ def seen(seconds=0., until=None):
     radio = next((path for path, interfaces in _objects().items() if interfaces.get(ADAPTER, {}).get("Powered")), None)
     if not radio:
         raise OSError("Bluetooth is off")
+    me = object()
     try:
-        _call(radio, ADAPTER, "SetDiscoveryFilter", "({'Transport': <'le'>},)")
-        _call(radio, ADAPTER, "StartDiscovery")
+        with _radio:
+            _listeners.append(me)
+            if len(_listeners) == 1:
+                _call(radio, ADAPTER, "SetDiscoveryFilter", "({'Transport': <'le'>},)")
+                _call(radio, ADAPTER, "StartDiscovery")
         end = time.monotonic() + seconds
         while time.monotonic() < end and not (until and until(now)):
             time.sleep(.25)
             now = devices()
     finally:
-        try:
-            _call(radio, ADAPTER, "StopDiscovery")
-        except OSError:
-            pass  # it had not started
+        with _radio:
+            _listeners.remove(me)
+            try:
+                if not _listeners:
+                    _call(radio, ADAPTER, "StopDiscovery")
+            except OSError:
+                pass  # it had not started
     return now
 
 
 class Link:
-    """A connection to one device: messages out to one characteristic, and its notifications back."""
-    def __init__(self, address, characteristic, listen=5.):
+    """A connection to one device: messages out to one characteristic, and its notifications back. Without `notes` for a device that
+    sends none; `handle` is the number of the characteristic, if BlueZ says it."""
+    def __init__(self, address, characteristic, listen=5., notes=True):
         if not ADDRESS.fullmatch(address):
             raise ValueError("This is not a Bluetooth address")
         self.path = self.notes = None
-        seen(listen, lambda devices: any(d["address"] == address for d in devices))  # BlueZ forgets what it has not heard lately
+        seen(listen, lambda devices: any(d["address"] == address for d in devices), not notes)  # BlueZ forgets what it has not heard lately
         self.path = next((path for path, i in _objects().items() if i.get(DEVICE, {}).get("Address") == address), None)
         if not self.path:
             raise OSError("Bluetooth: not in range")
@@ -167,8 +182,11 @@ class Link:
                 ((path, i[CHARACTERISTIC].get("Flags", [])) for path, i in objects.items()
                  if path.startswith(self.path + "/") and i.get(CHARACTERISTIC, {}).get("UUID") == uuid), (None, []))
             if not self.characteristic:
-                raise OSError("Bluetooth: another kind of device")
-            self.notes, self.size = _call(self.characteristic, CHARACTERISTIC, "AcquireNotify", "(@a{sv} {},)", want_fd=True)
+                raise Foreign("Bluetooth: another kind of device")
+            handle = re.search("/char([0-9a-f]{4})", self.characteristic)
+            self.handle = handle and int(handle[1], 16)
+            if notes:
+                self.notes, self.size = _call(self.characteristic, CHARACTERISTIC, "AcquireNotify", "(@a{sv} {},)", want_fd=True)
         except BaseException:
             self.close()
             raise
@@ -188,6 +206,11 @@ class Link:
                 raise OSError("Bluetooth: connection ended")
             return data
         return None
+
+    def check(self):
+        """Raises OSError when the connection has ended, for a device that sends no notifications."""
+        if not _objects().get(self.path, {}).get(DEVICE, {}).get("Connected"):
+            raise OSError("Bluetooth: connection ended")
 
     def close(self):
         if self.notes is not None:

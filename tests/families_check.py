@@ -361,7 +361,7 @@ def main(names):
         return not all(results)
     every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
              for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(8) as pool:
         for family, run in zip(every, pool.map(lambda family: subprocess.run([sys.executable, "-B", __file__, "--one", family], capture_output=True, text=True), every)):
             print(run.stdout, end="", flush=True)
             results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
