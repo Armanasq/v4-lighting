@@ -207,6 +207,7 @@ def _rule(value, _):
 def _device(value, _):
     value = {**SHOWN, **value} if isinstance(value, dict) else {}
     if value.get("mode") not in MODES or not isinstance(value["look"], str) or len(value["look"]) > NAME_LENGTH \
+            or not isinstance(value.get("name", ""), str) or len(value.get("name", "")) > NAME_LENGTH \
             or not (_number(value["brightness"]) and 0 <= value["brightness"] <= 100) or not _finite(value):
         raise ValueError
     return value

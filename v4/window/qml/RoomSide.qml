@@ -14,7 +14,8 @@ Item {
             visible: root.some; width: area.width - 8; spacing: 9
             Item {
                 width: parent.width; height: 46
-                Txt { text: root.one.title || ""; size: 19; strong: true; width: parent.width - 36; height: 26 }
+                Name { visible: root.single; device: root.one; size: 19; width: parent.width - 36; height: 26 }
+                Txt { visible: !root.single; text: root.one.title || ""; size: 19; strong: true; width: parent.width - 36; height: 26 }
                 Txt { y: 27; height: 18; size: 14; width: parent.width; color: root.one.state === "Lit" || root.one.state === "Connecting" || !root.single ? T.muted : T.warn; text: root.single ? [root.one.type, root.one.state].filter(v => v).join("  ·  ") : "Changes go to all of them" }
                 Btn { anchors.right: parent.right; width: 30; height: 30; flat: true; sign: "x"; iconSize: 17; hint: "Choose nothing"; onClicked: R.select([], "only") }
             }

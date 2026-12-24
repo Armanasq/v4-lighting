@@ -40,7 +40,7 @@ Item {
         x: 16; y: 74; spacing: 12
         Btn { sign: "chevron-left"; hint: window.place === "room" ? "Back to the room" : "All gear"; onClicked: D.open(""); anchors.verticalCenter: parent.verticalCenter }
         Column {
-            Txt { text: root.page.name || ""; size: 21; strong: true; height: 25; width: 218; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 15 }
+            Name { device: root.page; size: 21; height: 27; width: 218 }
             Txt { text: root.many ? root.page.kind + ", " + root.page.lights + " lights" : root.page.kind + ", one light"; size: 14; color: T.muted; height: 17 }
         }
     }

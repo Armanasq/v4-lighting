@@ -26,7 +26,7 @@ Item {
     }
     Item {
         x: 20; y: picture.height + 12; width: parent.width - 40; height: 132
-        Txt { text: root.device.name; size: 22; strong: true; height: 28; width: parent.width * .52 }
+        Name { device: root.device; size: 22; height: 28; width: parent.width * .52 }
         Txt { id: facts; y: 28; text: [root.device.kind, root.device.link].join("  ·  "); size: 14; color: T.muted; height: 20 }
         Txt { x: facts.width; y: 28; visible: root.device.state !== "Lit"; text: "  ·  " + root.device.state; size: 14; color: root.device.state === "Connecting" ? T.muted : T.warn; height: 20 }
         Column {

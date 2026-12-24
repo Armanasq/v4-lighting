@@ -187,6 +187,22 @@ class Bridge(QObject):
                       [(id, d["state"]) for id, d in f["lights"].items()])
 
     def name(self, id):
+        return self._entry(id).get("name") or self.reported(id)
+
+    @Slot(str, str)
+    def rename(self, id, name):
+        """The user's own name for a device. Nothing or the reported name brings the reported one back."""
+        name, old = desk.tidy_name(name), self.name(id)
+        if name == old:
+            return
+
+        def change(data):
+            looks.set_device(data, id, name=name)
+            if name in ("", self.reported(id)):
+                del data["devices"][id]["name"]
+        self._edit(f"Rename {old}", change)
+
+    def reported(self, id):
         """What a device calls itself, and only if it says nothing the name of its model."""
         found, device = next((d for d in self.found if d.id == id), None), self.devices.get(id)
         return found.name if found and (found.name != detect.NAMELESS or not device) else device.name if device else id
@@ -199,7 +215,7 @@ class Bridge(QObject):
             kind = "Light" if device.kind == "other" else device.kind.capitalize()
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
-        return {"id": id, "name": self.name(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
+        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
                 "state": "" if not lit else "Switched off in the room" if dark else lit["state"], "number": self._number(id), "assumed": bool(device and device.assumed),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],

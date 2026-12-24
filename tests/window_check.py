@@ -26,6 +26,8 @@ looks
   links     the simulated keyboard and mousepad are on USB for the system and say so; the mouse and the laptop's
             lights without a driver say why they are not lit; a light the system does not list never says USB
   off       the power button gives both devices back (spectrum effect), and a second click lights them again
+  name      a click on a name and "Side pad" typed: it is called that everywhere, also on its button, and in looks.json;
+            the button in the field brings back the name that the device reports, and Escape leaves everything as it is
   kept      looks.json holds what was clicked; closing the window leaves the lights on
 keys
   effect    "Movement" keys and the effect One color with FF0000: exactly the four lights above are red in the bytes
@@ -279,6 +281,24 @@ def looks():
     w.shot("off")
     w.click("Turn the lights on")
     check("off", gone and w.spin(5, lambda: lights.all("keyboard", (255, 0, 0)) and not lights.released()), f"given back {gone}")
+    own = "Razer Goliathus Extended Chroma"
+
+    def called():
+        return json.loads((smoke.APP / "looks.json").read_text())["devices"]["1532:0c02"].get("name")
+    w.click("Rename " + own, .2)
+    w.shot("rename")
+    for letter in "Side pad":
+        w.test.keyClick(w.view, letter)
+    w.key("Return")
+    w.spin(.2)
+    named = called(), w.rect("Open Side pad").width() > 0, w.rect("Brightness of Side pad").width() > 0
+    w.click("Rename Side pad", .2)
+    w.click("Back to " + own)
+    back = called(), w.rect("Open " + own).width() > 0
+    w.click("Rename " + own, .2)
+    w.test.keyClick(w.view, "X")
+    w.key("Escape")
+    check("name", named == ("Side pad", True, True) and back == (None, True) and called() is None and w.rect("Open " + own) and not w.bridge.page, f"{named}, then {back}")
     saved = json.loads((smoke.APP / "looks.json").read_text())
     from v4.core import ipc
     w.view.close()
@@ -453,7 +473,8 @@ def room():
     while time.monotonic() - begin < 2.6:
         w.spin(.01)
         frame = lights.frame("keyboard")
-        sent[time.monotonic()] = [max(frame.get(place, (0,))) for place in cells]
+        # The keyboard counts its keys from column 1, as W above shows, and the lights of its sides, in row 6, from 0.
+        sent[time.monotonic()] = [max(frame.get((row, column + (row < 6)), (0,))) for row, column in cells]
         drawn[w.bridge.frame["stamp"]] = w.bridge.colors[0, first:first + len(cells)].max(1) * 255
 
     def speed(seen):

@@ -61,7 +61,7 @@ class Room(QObject):
         across, down = desk.reach(made, e["angle"])
         on_pad = device.kind != "mousepad" and any(self.known[o["id"]].kind == "mousepad" and self._over(o, e) for o in self.now["devices"][:level] if o["id"] in self.known)
         where = f"{self._text(e['x'])}, {self._text(e['y'])} {self.unit}, {self._plain(e['angle'], 1)}°"
-        return {"id": e["id"], "name": self.bridge.name(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
+        return {"id": e["id"], "name": self.bridge.name(e["id"]), "reported": self.bridge.reported(e["id"]), "kind": device.kind, "type": "Light" if device.kind == "other" else device.kind.capitalize(), "number": self.bridge._number(e["id"]), "level": level, "x": e["x"], "y": e["y"],
                 "angle": e["angle"], "width": made.width, "height": made.height, "across": across, "down": down, "tape": device.height, "onPad": on_pad, "line": line,
                 "length": sum(math.dist(a, b) for a, b in zip(line, line[1:])), "first": self.bridge.first[e["id"]], "count": len(device.leds),
                 "on": e["on"], "placed": placed, "chosen": e["id"] in self.chosen, "where": where,
