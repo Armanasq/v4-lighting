@@ -6,7 +6,7 @@ import ntpath
 import os
 import sys
 
-OWN = "V4-lighting"  # the window class of our own window
+OWN = "V4-lighting"  # our own window: its class on Linux, and what we call our own process on Windows
 
 
 def watch():
@@ -84,6 +84,8 @@ def _windows():
         return process.value
 
     def app(process):
+        if process == os.getpid():
+            return OWN
         handle = kernel.OpenProcess(0x1000, False, process)  # enough for the name, also of elevated programs
         if not handle:
             return None
@@ -104,5 +106,5 @@ def _windows():
                 processes.add(owner(window))
             return True
         user.EnumWindows(visit(add), 0)
-        return {name for name in map(app, processes - {os.getpid()}) if name}
+        return {name for name in map(app, processes) if name and name != OWN}
     return front, everything
