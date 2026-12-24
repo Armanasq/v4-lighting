@@ -2,6 +2,7 @@ import QtQuick
 // All devices with their numbers, for everyone who can't or won't use the picture, and the groups.
 Item {
     id: root
+    property Item picture            // gets the keys that a device in the list has no use for, such as the arrows
     function icon(t) { return {keyboard: "keyboard", laptop: "keyboard", mouse: "mouse", mousepad: "rectangle-horizontal", strip: "minus"}[t.kind] || "lightbulb" }
     property var keys                // what the picture does with a key, for the row of a region
     component Part: Item {            // a line of the scene that is no device
@@ -84,11 +85,11 @@ Item {
                     width: all.width; height: 50
                     activeFocusOnTab: true
                     function choose(more) { G.setTab("layout"); K.select([thing.id], more ? "toggle" : "only") }
-                    Keys.onReturnPressed: choose(false); Keys.onSpacePressed: choose(true)
+                    Keys.forwardTo: root.picture; Keys.onReturnPressed: choose(false); Keys.onSpacePressed: choose(true)
                     Accessible.role: Accessible.ListItem; Accessible.name: "In the list: " + thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen; Accessible.onPressAction: choose(false)
                     Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 9; color: row.thing.chosen ? "#26ffdf9e" : over.hovered ? "#14ffffff" : "transparent"; border.width: row.activeFocus ? 2 : row.thing.chosen ? 1 : 0; border.color: row.activeFocus ? T.lamp : "#8cffdf9e" }
                     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { acceptedModifiers: Qt.KeyboardModifierMask; onTapped: row.choose((point.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0) }
+                    TapHandler { acceptedModifiers: Qt.KeyboardModifierMask; onTapped: { row.forceActiveFocus(Qt.MouseFocusReason); row.choose((point.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0) } }
                     Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: root.icon(row.thing); size: 20; ink: row.thing.chosen ? T.lamp : T.muted }
                     Txt { x: 41; y: 6; height: 20; width: parent.width - 41 - 40; text: row.thing.name; strong: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; opacity: row.thing.on ? 1 : .55 }
                     Txt { x: 41; y: 26; height: 17; width: parent.width - 41 - 40; size: 13; color: row.thing.placed ? T.muted : T.lamp; text: row.thing.placed ? row.thing.where : "New: place me" }

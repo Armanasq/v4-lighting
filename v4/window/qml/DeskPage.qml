@@ -309,7 +309,7 @@ Item {
         }
     }
     Rectangle { visible: !root.preview; y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }
-    DeskList { visible: !root.preview; keys: e => over.key(e); x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
+    DeskList { visible: !root.preview; picture: view; keys: e => over.key(e); x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
     DeskLayers { id: layers; visible: root.tab === "regions"; x: root.stage.x + 4; width: root.stage.width - 8; height: Math.min(wanted, Math.max(108, root.height * .27)); y: root.height - height - 16 }
     Panel { id: side; visible: !root.preview; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
     DeskSide { visible: !root.preview && !region.active; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8 }
