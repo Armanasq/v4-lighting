@@ -25,6 +25,8 @@ USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/device
 # (vendor, product, interface): name. From the list in the root script, so the rule and the app can't differ.
 LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in
           re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)}
+LEDS = HIDRAW / "leds" if "V4_HIDRAW" in os.environ else Path("/sys/class/leds")
+KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)  # driver, name, file: also from there
 MOUSE = Path(re.search(r"^MOUSE=(\S+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
 
@@ -32,7 +34,8 @@ MOUSE_ID = "04d9:a31c"
 JOBS = {
     "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows, and of "
                                "those that follow the open LampArray standard. In some of these the maker's own commands go the "
-                               "same way, so your programs could send them too. It does not give access to what you type."),
+                               "same way, so your programs could send them too. Every program on this computer may then also set the "
+                               "color of PlayStation controllers and of the Logitech G13 and G510. It does not give access to what you type."),
     "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
                               "effect. No other command and no other program gets access to the mouse."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
@@ -117,6 +120,18 @@ def light_nodes():
         if name:
             found.setdefault(name, node)
     return found
+
+
+def kernel_lights():
+    """{(vendor:product, device): [the files that set its color]} of the lights that Linux drives itself. For three files: red, green, blue."""
+    found = {}
+    for driver, name, file in KERNEL_LIGHTS:
+        for light in sorted(LEDS.glob(name)):
+            device = (light / "device").resolve()
+            number = re.fullmatch(r"\w{4}:(\w{4}:\w{4})\.\w+", device.name)
+            if number and (device / "driver").resolve().name == driver and (light / file).exists():
+                found.setdefault((number[1].lower(), device.name), []).append(light.resolve() / file)
+    return {device: files for device, files in found.items() if len(files) == (3 if files[0].name == "brightness" else 1)}
 
 
 def mice():
@@ -209,7 +224,7 @@ def done(job):
     """Check the result itself, not whether an installer said it worked."""
     if job == "access":
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
-        nodes = [*light_nodes().values(), *(node for *_, node in lamp_arrays())]
+        nodes = [*light_nodes().values(), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files)]
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else RULES.exists()
     if job == "mouse":
         try:

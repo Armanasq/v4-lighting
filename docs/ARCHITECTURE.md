@@ -14,7 +14,7 @@ v4/
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. openrgb.py: other brands, through OpenRGB. serial.py: strips that the
-                     user has named on a serial port
+                     user has named on a serial port. kernel.py: lights that Linux drives itself
     network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
@@ -39,6 +39,7 @@ tests/
   following_check.py    all lights keep to the rainbow that the mouse runs by itself, over an hour and after a restart
   lamparray_check.py LampArray, against Microsoft's own example of such a device
   serial_check.py    strips on a serial port, against receivers written from the firmware of such strips
+  kernel_check.py    lights that Linux drives itself, against folders like those of its drivers
   openrgb_check.py   getting, starting and stopping the real OpenRGB, where it can't reach any device
   families_check.py  every driver on native/hid_light.h, against simulated devices that families/ describes from the sources
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from

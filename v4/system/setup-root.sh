@@ -36,6 +36,17 @@ LIGHTS='
 048d ce00 01 ite-ce00         ITE 8291
 '
 
+# Lights that Linux drives itself (/sys/class/leds): its driver, name of the light, the one file that sets the color. Only drivers whose
+# source shows that no color is stored in the device: see devices/backends/kernel.py. setup.py reads this list too.
+LEDS='
+playstation input*:rgb:indicator    multi_intensity
+playstation input*:red              brightness
+playstation input*:green            brightness
+playstation input*:blue             brightness
+lg-g15      g13:rgb:kbd_backlight   multi_intensity
+lg-g15      g15::kbd_backlight      multi_intensity
+'
+
 fail() { echo "V4: $2" >&2; exit "$1"; }
 
 # Which package manager is the system's own? Another one can be installed as an ordinary program.
@@ -137,7 +148,7 @@ RULE
 
 reload_rules() {
     udevadm control --reload || fail 5 "The rule is $1. Restart the computer to finish"
-    udevadm trigger --subsystem-match=hidraw --action=change || true  # setup.py checks the result
+    udevadm trigger --subsystem-match=hidraw --subsystem-match=leds --action=change || true  # setup.py checks the result
     udevadm settle --timeout=5 || true
 }
 
@@ -152,8 +163,13 @@ allow_access() {
     tags=$(echo "$LIGHTS" | while read -r _ _ interface _; do
         [ -z "$interface" ] || echo "ENV{V4_LIGHTS_$interface}==\"1\", ATTRS{bInterfaceNumber}==\"$interface\", TAG+=\"uaccess\""
     done | sort -u)
+    # Files in /sys can't be given to one person, so these are for every program here: a color, and nothing else of the device.
+    leds=$(echo "$LEDS" | while read -r driver name file; do
+        [ -z "$driver" ] || echo "SUBSYSTEM==\"leds\", DRIVERS==\"$driver\", KERNEL==\"$name\", TEST==\"$file\", RUN+=\"/bin/chmod a+w /sys%p/$file\""
+    done)
     cat > "$RULES.new" <<RULES
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
+$leds
 SUBSYSTEM!="hidraw", GOTO="v4_end"
 $models
 $tags
@@ -230,6 +246,14 @@ RULES
     reload_rules installed
 }
 
+remove_access() {
+    rm -f "$RULES" "$OPENRGB_RULES"
+    echo "$LEDS" | while read -r _ name file; do
+        for light in /sys/class/leds/$name/$file; do [ -z "$file" ] || [ ! -e "$light" ] || chmod go-w "$light"; done
+    done
+    reload_rules removed
+}
+
 # No package is ever removed, and changed settings files are kept.
 apt() { apt-get -y --no-remove --no-install-recommends -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@"; }
 
@@ -295,7 +319,7 @@ main() {
                 allow_mouse "$here" ;;
             remove-mouse) remove_mouse ;;
             openrgb-access) allow_openrgb_access ;;
-            remove-access) rm -f "$RULES" "$OPENRGB_RULES"; reload_rules removed ;;
+            remove-access) remove_access ;;
             qt)
                 [ "$manager" != apt-get ] || apt_refresh  # only a fresh list says whether it has PySide6
                 names=$(echo $(packages qt)); install $names ;;
