@@ -7,19 +7,19 @@
  *     00, 08 02 12                     which product is it? Nothing more is sent if the answer is another one than USB says
  *     00, 08 01 03 00 02               the program sets the lights; 01 instead of 02 gives them back
  *     00, 08 0d 00 01                  open the lights as number 0
- *     00, 08 05 01 00                  close number 0: only if it was still open, from a program that ended without closing it
+ *     00, 08 05 01 00                  close number 0: before the lights are given back, and if a program ended without doing it
  *     00, 08 06 00 09 00 00 00, then   the colors: 3 x red, 3 x green, 3 x blue
  *     00, 08 12                        still here, every 20 s, together with the colors
  *
  * Each has an answer of 64 bytes: 00, the second byte of the question, an error or 0, and what was asked for.
  *
- * From OpenRGB a4d6ce27, Controllers/CorsairPeripheralV2Controller/CorsairPeripheralV2Controller.cpp lines 216 to 243, 295 to 350,
- * 381 to 420 and CorsairPeripheralV2Devices.cpp lines 1869 to 1950: by Chris M (Dr_No), 07 Aug 2022, GPL-2.0-or-later. It uses number 1 and opens it anew
- * for every frame. From OpenLinkHub 4bf0a064, src/devices/mm700/mm700.go lines 98 to 116, 470 to 515 and 1496 to 1512 (Nikola Jurkovic,
- * GPL-3.0 or later): the messages as they are here. Code written new.
- * Only facts from ckb-next e22eaf2f, src/daemon/bragi_common.c lines 169 to 199 (the ckb-next developers, GPL-2.0): what to do when it is
- * open already. And from a record of Corsair's own program with an MM700, in its issue 842: the answers, and all messages but the sign of
- * life and the two that close or give back.
+ * From OpenRGB a4d6ce27, Controllers/CorsairPeripheralV2Controller/CorsairPeripheralV2Controller.cpp lines 216 to 243, 295 to 350, 381 to
+ * 420 and CorsairPeripheralV2Devices.cpp lines 1869 to 1950: by Chris M (Dr_No), 07 Aug 2022, GPL-2.0-or-later. It uses number 1 and opens
+ * it anew for every frame. From OpenLinkHub 4bf0a064, src/devices/mm700/mm700.go lines 98 to 116, 470 to 515 and 1496 to 1512 (Nikola
+ * Jurkovic, GPL-3.0 or later): the messages as they are here. Code written new.
+ * Only facts from ckb-next e22eaf2f, src/daemon/bragi_common.c lines 169 to 199 and device_bragi.c lines 38 to 45 (the ckb-next developers,
+ * GPL-2.0): when to close. And from a record of Corsair's own program with an MM700, in its issue 842: the answers, and all messages but
+ * the sign of life and the two that close or give back.
  * Never tried by this project on a real one. For the 3XL there is no record; OpenRGB and OpenLinkHub treat both alike.
  */
 #include <stdint.h>
@@ -100,6 +100,7 @@ static int release(struct hl *h)
 {
     uint8_t answer[ANSWER];
     h->own.open = 0;
+    say(h, CLOSE, sizeof CLOSE, NULL, answer); /* whatever comes of it: it may not have been open, and the next one must go out */
     int error = say(h, DEVICE, sizeof DEVICE, NULL, answer);
     return error > 0 ? -EIO : error;
 }

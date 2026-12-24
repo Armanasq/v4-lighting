@@ -6,7 +6,8 @@
 Pass criteria, written before the first run:
 
  trace      the MM700 gets, byte for byte, what Corsair's own program sent to a real one (recorded in ckb-next's issue 842), for all white
- sisters    each product of makers/corsair.json opens at its interface and gets the frame of tests/families/<its family>.py
+ sisters    each product of makers/corsair.json opens at its interface and gets the frame of tests/families/<its family>.py. A keyboard is
+            told twice to use its own effect, 30 ms apart
  stranger   an MM700 that says it is another product: refused after that one question
  left open  an MM700 whose lights are still open: closed and opened once more, and an error if that does not help. No colors then
  alive      an unchanged frame on an MM700: nothing, and when it is due only the sign of life and the colors, not the start again
@@ -54,8 +55,13 @@ def inside(folder):
         handle, error = opened(other, entry)
         sent(entry)
         rgb = colors(f.LIGHTS)
-        if not handle or other.hl_frame(handle, rgb, len(rgb)) or plain(sent(entry)) != f.frame(rgb):
+        wanted = f.frame(rgb, number) if product["family"] == "corsair_keyboard" else f.frame(rgb)
+        if not handle or other.hl_frame(handle, rgb, len(rgb)) or plain(sent(entry)) != wanted:
             wrong.append((product["name"], error))
+        if product["family"] == "corsair_keyboard" and handle:
+            other.hl_release(handle)
+            first, second = sent(entry)
+            wrong += [(product["name"], "given back too fast")] * (second[2] - first[2] < 30e6)
     check("sisters", len(products) > 10 and not wrong, f"{len(products)} products; {wrong or 'all as described'}")
 
     entry = device(folder, mat, "1b1c:1bc9", name="stranger")

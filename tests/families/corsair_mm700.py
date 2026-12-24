@@ -1,15 +1,15 @@
 """What a Corsair MM700 RGB should get. Written from these sources and not from the driver: the USB trace of the maker's own program in issue
-842 of ckb-next and OpenLinkHub mm700 (these two decide), ckb-next led_bragi.c, device_bragi.c, bragi_common.c and bragi_proto.h, and
-OpenRGB CorsairPeripheralV2Controller."""
+842 of ckb-next and OpenLinkHub mm700 (these two decide), ckb-next led_bragi.c, device_bragi.c (it decides how the lights are given back),
+bragi_common.c and bragi_proto.h, and OpenRGB CorsairPeripheralV2Controller."""
 ID, RELEASE, INTERFACE, LIGHTS = "1b1c:1b9b", "0100", 1, 3
 # Its other interfaces, another vendor, and Corsair's MM800, K70 RGB, K100, K57, a wireless receiver and Harpoon Wireless.
 OTHERS = [("1b1c:1b9b", "0100", 0), ("1b1c:1b9b", "0100", 2), ("1532:1b9b", "0100", 1), *((f"1b1c:{product}", "0100", 1) for product in (
     "1b3b", "1b13", "1b7c", "1b6e", "1ba6", "1b5e"))]
 DESCRIPTOR = bytes.fromhex("0642ff0901a101150026ff007508954009018102954009019102c0")  # as seen on relatives
 # From the trace: 0, the command again, 0 for no error, and to the question for the product 1b9b, low byte first. The device has no report
-# numbers, so what is read begins with the message itself.
+# numbers, so what is read begins with the message itself. The trace has no answer to closing a handle (5): assumed to look like the others.
 ANSWERS = [f"o {begins} {bytes(answer).ljust(64, bytes(1)).hex()}" for begins, answer in (
-    ("00080212", (0, 2, 0, 0x9B, 0x1B)), ("00080103", (0, 1)), ("00080d00", (0, 13)), ("00080600", (0, 6)))]
+    ("00080212", (0, 2, 0, 0x9B, 0x1B)), ("00080103", (0, 1)), ("00080d00", (0, 13)), ("00080600", (0, 6)), ("00080501", (0, 5)))]
 VERSION = 0
 GAP, FPS = 2.5, 25  # ms between reports, frames in a second: chosen by this project
 
@@ -19,7 +19,7 @@ def out(*message):
 
 
 OPENING = [out(8, 2, 0x12)]  # which product are you?
-CLOSING = [out(8, 1, 3, 0, 1)]  # mode: the device itself
+CLOSING = [out(8, 5, 1, 0), out(8, 1, 3, 0, 1)]  # closes handle 0; mode: the device itself
 
 
 def part(light, rgb):
@@ -54,5 +54,5 @@ def valid(way, r):
         return False
     if r[1:8] == b"\x08\x06\0\x09\0\0\0":
         return not any(r[17:])
-    # Not in frame(), but known: closing handle 0, when the device says that it is open already, and the sign of life every 20 to 50 s.
+    # The only one that is not sent here: the sign of life (0x12), which the sources send every 20 to 50 s.
     return r[1:6] in (b"\x08\1\3\0\1", b"\x08\1\3\0\2", b"\x08\x0d\0\1\0", b"\x08\5\1\0\0", b"\x08\x12\0\0\0", b"\x08\2\x12\0\0") and not any(r[6:])

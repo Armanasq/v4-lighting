@@ -2,22 +2,6 @@
  "maker": "Corsair",
  "products": [
   {
-   "id": "1b1c:1b13",
-   "name": "Corsair K70 RGB",
-   "kind": "keyboard",
-   "family": "corsair_keyboard",
-   "proof": "written",
-   "interface": 1
-  },
-  {
-   "id": "1b1c:1b17",
-   "name": "Corsair K65 RGB",
-   "kind": "keyboard",
-   "family": "corsair_keyboard",
-   "proof": "written",
-   "interface": 1
-  },
-  {
    "id": "1b1c:1b20",
    "name": "Corsair Strafe RGB",
    "kind": "keyboard",
