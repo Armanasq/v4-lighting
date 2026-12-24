@@ -1,0 +1,148 @@
+"""The lights the user has added (network.json) and the keys of those that need one (network-keys.json).
+
+Both are private files, see core/secrets.py. Only the helper process writes them; the service reads.
+"""
+import hashlib
+import os
+
+from ...core import secrets
+from . import net
+
+LIGHTS, KEYS = "network.json", "network-keys.json"
+MOST = 4096  # LEDs of one light
+
+
+def _text(limit):
+    def check(value):
+        if not isinstance(value, str) or value != net.text(value, limit):
+            raise ValueError
+        return value
+    return check
+
+
+def _number(low, high, kind=int):
+    return lambda value: kind(net.number(value, low, high))
+
+
+def _list(check):
+    def every(value):
+        if not isinstance(value, list) or not 1 <= len(value) <= 2 * MOST:
+            raise ValueError
+        return [check(v) for v in value]
+    return every
+
+
+def _facts(value):
+    if not isinstance(value, list) or len(value) > 20:
+        raise ValueError
+    return [[_text(40)(name), _text(100)(told)] for name, told in value]
+
+
+def _flag(value):
+    if type(value) is not bool:
+        raise ValueError
+    return value
+
+
+def _point(value):
+    x, y = value
+    return [float(net.number(v, -1e5, 1e5)) for v in (x, y)]
+
+
+FIELDS = {
+    "id": _text(40), "family": _text(20), "address": net.local, "port": _number(1, 65535), "name": _text(60),
+    "count": _number(1, MOST), "length": _number(10, 100000),  # LEDs, and the width of them all in millimetres
+}
+EXTRA = {
+    "rows": _number(1, MOST), "points": _list(_point),   # a matrix, or the place of every LED
+    "parts": _list(_number(0, 1 << 32)),                 # what the light itself calls them
+    "facts": _facts,                                     # [[name, value], ...] as the light itself told them
+    "door": _text(100), "ref": _text(100), "mode": _text(20), "tls": _flag,
+    "universe": _number(0, 63999), "serial": _text(60), "firmware": _text(40), "sync": _number(1, 65535),
+}
+
+
+def clean(entry):
+    """A complete, valid entry, or ValueError. Nothing in the file is trusted either."""
+    if not isinstance(entry, dict):
+        raise ValueError("not a light")
+    result = {}
+    for key, check in {**FIELDS, **EXTRA}.items():
+        if key in entry:
+            try:
+                result[key] = check(entry[key])
+            except (TypeError, ValueError) as error:
+                raise ValueError(str(error) or f"wrong {key}") from None
+        elif key in FIELDS:
+            raise ValueError(f"no {key}")
+    count = result["count"]
+    if len(result.get("points", ())) not in (0, count) or count % result.get("rows", 1):
+        raise ValueError("wrong number of LEDs")
+    return result
+
+
+def lights():
+    found = []
+    entries = secrets.read(LIGHTS).get("lights")
+    for entry in entries if isinstance(entries, list) else ():
+        try:
+            found.append(clean(entry))
+        except ValueError:
+            continue
+    return found
+
+
+def ident(family, *parts):
+    """A stable id for profiles.json that gives away neither serial number nor address: a hash with a secret, since
+    all hardware addresses of a maker could be tried in minutes. Removing and adding a light keeps its place."""
+    salt = secrets.read(LIGHTS).get("salt")
+    if not isinstance(salt, str) or len(salt) != 32:
+        salt = os.urandom(16).hex()
+        secrets.write(LIGHTS, {**secrets.read(LIGHTS), "salt": salt})
+    return f"{family}:{hashlib.blake2b(repr(parts).encode(), key=salt.encode(), digest_size=6).hexdigest()}"
+
+
+def stamp():
+    return secrets.stamp(LIGHTS), secrets.stamp(KEYS)
+
+
+def put(entry):
+    """Add a light, or replace it where it was."""
+    entry, saved = clean(entry), lights()
+    places = [i for i, old in enumerate(saved) if old["id"] == entry["id"]]
+    if places:
+        saved[places[0]] = entry
+    else:
+        saved.append(entry)
+    _save(saved)
+
+
+def remove(number):
+    """Forget a light, and its key if no other light needs it."""
+    _save([entry for entry in lights() if entry["id"] != number])
+
+
+def _save(entries):
+    before = {entry.get("door") for entry in lights()}
+    secrets.write(LIGHTS, {**secrets.read(LIGHTS), "lights": entries})
+    for door in before - {entry.get("door") for entry in entries}:
+        set_key(door, None)
+
+
+def key(door):
+    value = secrets.read(KEYS).get(door)
+    return value if isinstance(value, dict) else None
+
+
+def doors():
+    """Keys that no light uses yet: paired, but nothing added."""
+    return sorted(set(secrets.read(KEYS)) - {entry.get("door") for entry in lights()})
+
+
+def set_key(door, value):
+    keys = secrets.read(KEYS)
+    if keys.pop(door, None) is None and not value:
+        return
+    if value:
+        keys[door] = value
+    secrets.write(KEYS, keys)

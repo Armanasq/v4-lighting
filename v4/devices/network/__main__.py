@@ -1,0 +1,41 @@
+"""The functions of manage.py as a process:  python -m v4.devices.network
+
+One JSON object on standard input names a function and its values; one JSON object comes back on standard output.
+A window of any kind can use it without waiting, and a light that hangs or sends garbage can at worst end this process.
+
+    {"do": "search"}                                          {"found": [...], "lights": [...], ...}
+    {"do": "add", "family": "wled", "address": "10.0.0.7"}    {"added": "wled:5f...", "lights": [...], ...}
+    {"do": "test", "id": "wled:5f..."}                        {"error": "Off or unreachable"}
+"""
+import inspect
+import json
+import logging
+import sys
+
+from . import manage, net
+
+ACTIONS = {function.__name__: function for function in (
+    manage.lights, manage.search, manage.add, manage.rename, manage.test, manage.remove)}
+
+
+def answer(text):
+    try:
+        ask = json.loads(text)
+        action = ACTIONS[ask.pop("do")]
+        inspect.signature(action).bind(**ask)
+    except (ValueError, RecursionError, AttributeError, KeyError, TypeError):
+        return {"error": "This request makes no sense"}
+    try:
+        return action(**ask)
+    except TimeoutError:
+        return {"error": "No answer. Is it switched on and in the same network?"}
+    except OSError:
+        return {"error": "It cannot be reached at this address"}
+    except (*net.TROUBLE, TypeError) as error:
+        plain = type(error) in (ValueError, net.Refused, net.Busy) and str(error)  # not a parser's own words
+        return {"error": plain or "The answer makes no sense. Is this the right kind of light?"}
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.CRITICAL)
+    print(json.dumps(answer(sys.stdin.read(1 << 20))))
