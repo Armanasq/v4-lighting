@@ -14,5 +14,6 @@
   "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/drivers/hid/hid-lg-g15.c"
  ],
  "license": "facts only: GPL-2.0",
- "note": "off until you switch it on"
+ "note": "off until you switch it on",
+ "warn": "If a game or Steam sets the color of a controller too, both change it in turn, and afterwards the controller gets the color that Linux knew before. A DualSense whose light a program had switched off shows its usual blue afterwards."
 }

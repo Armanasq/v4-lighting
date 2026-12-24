@@ -7,6 +7,10 @@ colors, "multi_intensity" takes a number for each, and the light shows them time
 is written, never the brightness: what is dimmed or switched off on the device stays so. The DualShock 4 has a plain light
 for each color instead, and there the brightness is the color.
 
+Games and Steam send a color past Linux (hidraw), so its files don't show it: both then overwrite each other, and at the end the light gets
+what the files said. A DualSense that nobody has touched is blue but reads 0 0 0, just like one that a program has set to black. The first is the
+common case, so both get the blue. The user is told ("warn" in families/kernel.json).
+
 The files belong to root. The list of what may be opened, by driver, name and file, is LEDS in system/setup-root.sh, and
 only drivers are in it whose source shows that they don't store a color in the device. Not in it, for example: MSI Claw (stores each
 one), g15::power_on_backlight_val (is the stored one), and asus::kbd_backlight, whose kbd_rgb_mode can store into the BIOS.
@@ -17,10 +21,9 @@ import os
 from ...system import setup
 from .. import shapes, untried
 from ..base import Light, NotReady, keep_ids
+from ..products import families, products
 
-PRODUCTS = {"054c:05c4": ("Sony DualShock 4", "other"), "054c:09cc": ("Sony DualShock 4", "other"), "054c:0ba0": ("Sony DualShock 4", "other"),
-            "054c:0ce6": ("Sony DualSense", "other"), "054c:0df2": ("Sony DualSense Edge", "other"), "046d:c21c": ("Logitech G13", "keypad"),
-            "046d:c22d": ("Logitech G510", "keyboard"), "046d:c22e": ("Logitech G510", "keyboard")}  # the last one with headphones plugged in
+PRODUCTS = {id: product for id, found in products().items() for product in found if families()[product["family"]]["driver"] == "backends.kernel"}
 _ids = {}  # {(USB number, device): its id}, see keep_ids()
 
 
@@ -46,7 +49,8 @@ class KernelLight(Light):
                 raise ValueError("not a light with red, green and blue")
             if self.before == ["0 0 0"] and id.startswith("054c:"):
                 self.before = ["0 0 128"]  # the DualSense is blue at first, but its driver says 0 0 0 until a color is set
-        self.device = shapes.matrix(id, *PRODUCTS[id[:9]], 1, 1)
+        product = PRODUCTS[id[:9]]
+        self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", 1, 1)
 
     def draw(self, frame):
         if len(self.files) == 1:
@@ -79,7 +83,8 @@ def find(known, options):
         id = _ids[number, device]
         if id in known:
             continue
-        refused = untried.refusal({"id": number, "name": PRODUCTS[number][0], "proof": "written", "openrgb": untried.known_as(number)}, options)
+        # Not by the name in the list with which OpenRGB asks every Logitech device: it has no lights for these
+        refused = untried.refusal({**PRODUCTS[number], "openrgb": untried.known_as(number)}, options)
         if refused:
             problem = problem or refused
         elif not all(os.access(file, os.R_OK | os.W_OK) for file in files):
@@ -88,7 +93,7 @@ def find(known, options):
             try:
                 lights.append(KernelLight(id, files))
             except (OSError, ValueError) as error:
-                problem = NotReady(f"The light of the {PRODUCTS[number][0]} can't be used ({getattr(error, 'strerror', None) or error})")
+                problem = NotReady(f"The light of the {PRODUCTS[number]['name']} can't be used ({getattr(error, 'strerror', None) or error})")
     if problem and not lights:
         raise problem
     return lights

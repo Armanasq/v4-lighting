@@ -33,7 +33,9 @@ Pass criteria, written before the first run:
             Without the mark Keychron's own driver for their number, and VIA's for any other
  report     has the id and the descriptors, no serial number
  drivers    products/makers has exactly the devices that backends/razer.py, steelseries.py and msi_mouse.py take and those of the drivers on hid_light.h, and setup-root.sh
-            allows no other
+            allows no other. Since 25 Dec 2026 also the 8 lights that Linux drives itself (backends/kernel.py): the window has to
+            know them to offer them. Their numbers are written here by hand from the kernel's own tables, ps_devices in hid-playstation.c
+            and lg_g15_devices in hid-lg-g15.c. setup-root.sh must NOT open these in its list LIGHTS: only the file with their color is
  windows    from a made-up Get-PnpDevice answer: BlackWidow through Razer Chroma, no OpenRazer, no own driver
  count rgb  grep counts as many REGISTER_ lines as the generator used, plus those inside #ifdef ENABLE_UNTESTED. The C
             preprocessor, with OpenRGB's own macros, gives exactly the same ids and names as the file; whatever the file
@@ -243,7 +245,9 @@ drivers = {device.id for device in razer.DEVICES.values()} | {steelseries.Laptop
 hids = {(*own["id"].split(":"), f"{own['interface']:x}") for found in products.products().values() for own in found
         if products.families()[own["family"]]["driver"] == "backends.hid"}  # this backend takes what the list says, and the root script the interface
 drivers |= {f"{vendor}:{product}" for vendor, product, _ in hids}
-check("drivers", hids <= set(setup.LIGHTS) and drivers == set(products.products()) and {f"{vendor}:{product}" for vendor, product, _ in setup.LIGHTS} | {setup.MOUSE_ID} == drivers
+linux = {"054c:05c4", "054c:09cc", "054c:0ba0", "054c:0ce6", "054c:0df2", "046d:c21c", "046d:c22d", "046d:c22e"}
+check("drivers", hids <= set(setup.LIGHTS) and drivers | linux == set(products.products()) and not drivers & linux
+      and {id for id, found in products.products().items() for own in found if own["family"] == "kernel"} == linux and {f"{vendor}:{product}" for vendor, product, _ in setup.LIGHTS} | {setup.MOUSE_ID} == drivers
       and steelseries.BOARDS == {own["when"]["board"] for found in products.products().values() for own in found if own["family"] == "steelseries-laptop"}, drivers)
 
 # The file, counted in other ways.
