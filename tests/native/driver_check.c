@@ -952,6 +952,8 @@ static void targeted(void)
         LATER; CHECK(do_put(board, kind, kind == POLL ? 500 : 0, 0) == 0, "second change");
         CHECK(do_release(board) == 0 && f->value[kind] == was, "P12 setting %d not put back", kind);
         CHECK(do_release(board) == 0 && call_reports == 1, "put back twice");
+        LATER; CHECK(do_put(board, kind, FIRST[kind], 0) == 0, "a change");
+        LATER; CHECK(do_put(board, kind, kind == POLL ? 8000 / was : was, 0) == 0 && do_release(board) == 0 && call_reports == 1, "P12 setting %d put back twice", kind);
         LATER; CHECK(do_put(board, kind, FIRST[kind], 1) == 0 && do_release(board) == 0 && call_reports == 1, "P12 kept setting %d was touched", kind);
         /* every kind of bad answer has its own error, and none passes for success */
         static const struct { int fault, error; } ANSWERS[] = {{2, -EPROTO}, {3, -ETIMEDOUT}, {5, -EPROTO}, {6, -EPROTO}, {13, -EREMOTEIO}, {10, -EOPNOTSUPP}, {11, -ETIMEDOUT}};

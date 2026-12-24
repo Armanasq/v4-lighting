@@ -514,7 +514,7 @@ static int set(struct v4_device *d, int name, int value, int keep)
         if (first && (error == UNSUPPORTED || error == REFUSED) && read_setting(d, s) == now)
             d->settings[name].saved = 0; /* so there is nothing to put back */
     }
-    if (!error && keep)
+    if (!error && (keep || value == d->settings[name].before))
         d->settings[name].saved = 0;
     return error;
 }

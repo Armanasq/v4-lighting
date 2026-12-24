@@ -157,7 +157,7 @@ broken use-after-close  'AddressSanitizer'        's/^        d->fd = -1;/      
 broken no-lock          'P10 \|P5 \|P7 \|P1 '     's/pthread_mutex_lock(&lock);//; s/pthread_mutex_unlock(&lock);//' &
 broken not-restored     'P12 '                    's/for (int row = 0;/for (int row = 1;/' &
 wait
-broken restored-anyway  'P12 '                    's/if (!error \&\& keep)/if (keep \&\& name < 0)/' &
+broken restored-anyway  'P12 '                    's/if (!error \&\& (keep || /if (!error \&\& (/' &
 broken not-read-back    'P11 '                    's/after == value ? 0 : NO_EFFECT/0/' &
 broken unknown-before   'P12 \|P11 '              's/^    if (now < 0)/    if (now < -9999)/' &
 broken no-slider-pause  'P13 '                    's/if (since(&d->changed\[what\]) < gap)/if (since(\&d->changed[what]) < 0)/' &
@@ -166,6 +166,7 @@ if [ -n "$extra" ]; then
     broken like-openrazer 'P15 \|P14 '            's/{0x0287, MACRO_BLINK, 0x03, 0x02, 0x82, 0x1F/{0x0287, MACRO_BLINK, 0x03, 0x02, 0x82, 0xFF/' &
 fi
 wait
+python3 "$here/controls_check.py" || fail "controls_check.py"
 cat "$work"/*.result
 grep -q '^FAIL' "$work"/*.result && bad=1
 if [ $bad = 1 ]; then echo "Driver check: FAIL"
