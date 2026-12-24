@@ -1,7 +1,7 @@
 """Ready-made looks and palettes, as plain data.
 
 A look goes to native.Engine.render() as it is. Only what differs from the pattern's defaults is
-listed. Positions in "keys" are names from core/layout.py; LShift, KP7 and the like as in native.key_name().
+listed. Positions in "keys" are names from core/layout.py.
 """
 
 PALETTES = {
