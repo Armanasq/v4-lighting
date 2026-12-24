@@ -16,9 +16,15 @@ WIDTHS, DEPTHS = (300, 5000), (200, 3000)  # smallest and largest desk, mm
 LENGTHS = 50, 20000  # of a light strip, mm
 SIZES = 20, 3000  # width and depth of any other device, mm
 UNDER = 30  # mm from the edge of the desk to a strip below it
+# For room.py: mm from the desk's top to the bottom of the device, mm from there to its lights, degrees that the light spreads.
+UPRIGHT = {"z": (-2000, 3000), "tall": (0, 1000), "spread": (1, 360)}
+AIMS = "up", "down", "front", "back", "all"         # and where it shines, "aim"
+# A new desk: the usual size for office work under EN 527-1, mm. Read in other publications, not in the standard itself.
+USUAL = 1600, 800
+UNITS = {"cm": 10, "mm": 1, "in": 25.4}  # that sizes are shown and typed in, in mm; everything saved is in mm
 MOST = {"arrangements": 50, "devices": 100, "bends": 20}
-DEFAULT = {"unit": "mm", "snap": True, "current": "My desk",
-           "arrangements": {"My desk": {"width": 1400, "depth": 700, "devices": []}}}  # devices from bottom to top
+DEFAULT = {"unit": "cm", "snap": True, "current": "My desk",
+           "arrangements": {"My desk": {"width": USUAL[0], "depth": USUAL[1], "devices": []}}}  # devices from bottom to top
 
 
 # Saved data
@@ -51,11 +57,17 @@ def _entry(raw, limits, found):
     entry = {"id": name, "x": bounded(raw["x"], limits[::2]), "y": bounded(raw["y"], limits[1::2]),
              "angle": round(angle, 2) % 360 if number(angle) else 0, "on": on is not False}
     fine = number(angle) and type(on) is bool
-    length, bends = raw.get("length"), raw.get("bends")
-    if length is not None:
-        if number(length):
-            entry["length"] = bounded(length, LENGTHS)
-        fine = fine and number(length)
+    bends = raw.get("bends")
+    for key, ends in {"length": LENGTHS, **UPRIGHT}.items():
+        if raw.get(key) is not None:
+            if number(raw[key]):
+                entry[key] = bounded(raw[key], ends)
+            fine = fine and number(raw[key])
+    if raw.get("aim") is not None:
+        good = isinstance(raw["aim"], str) and raw["aim"] in AIMS
+        if good:
+            entry["aim"] = raw["aim"]
+        fine = fine and good
     if raw.get("size") is not None:
         size = raw["size"]
         good = isinstance(size, list) and len(size) == 2 and all(map(number, size))
@@ -75,7 +87,7 @@ def _arrangement(raw, where, problems):
         problems.append(where)
         raw = {}
     result = {}
-    for key, limits, usual in (("width", WIDTHS, 1400), ("depth", DEPTHS, 700)):
+    for key, limits, usual in (("width", WIDTHS, USUAL[0]), ("depth", DEPTHS, USUAL[1])):
         value = raw.get(key, usual)
         if not number(value):
             problems.append(f"{where}.{key}")
@@ -119,9 +131,9 @@ def clean(raw):
         else:
             found[name] = _arrangement(value, "desk." + name, problems)
     found = found or copy.deepcopy(DEFAULT["arrangements"])
-    data = {"unit": raw.get("unit", "mm"), "snap": raw.get("snap", True),
+    data = {"unit": raw.get("unit", "cm"), "snap": raw.get("snap", True),
             "current": raw.get("current", next(iter(found))), "arrangements": found}
-    for key, good, usual in (("unit", data["unit"] in ("mm", "in"), "mm"), ("snap", type(data["snap"]) is bool, True),
+    for key, good, usual in (("unit", isinstance(data["unit"], str) and data["unit"] in UNITS, "cm"), ("snap", type(data["snap"]) is bool, True),
                              ("current", tidy_name(data["current"]) in found, next(iter(found)))):
         if not good:
             problems.append("desk." + key)

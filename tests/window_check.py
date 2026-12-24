@@ -36,12 +36,14 @@ keys
   drag      three sliders (all lights, one device, one effect) follow over 20 places, and each is one undo step
   speed     the seconds of the wave at its lowest and highest: the color at H turns about as often as the slider says
   keyboard  without a mouse: Tab reaches the effects, Return puts one on, Escape goes back to all gear
-room      (the desk is 1400 mm wide, the mousepad 920 x 294 mm, the keyboard 466 mm wide; numbers by hand from that)
+desk      (the desk is 1600 mm wide, the mousepad 920 x 294 mm, the keyboard 466 mm wide; numbers by hand from that)
   scale     the picture of the mousepad is 920 / 466 times as wide as the one of the keyboard, and the desk with what is on
             it fills the page in one direction. Both are new and say so until they are placed
   drag      100 pixels to the right are 100 / scale mm in looks.json, a drag is one step to undo, and that brings it back
-  snap      the mousepad dragged near the right edge of the desk ends exactly at it, at x = 700 - 460 = 240
+  snap      the mousepad dragged near the right edge of the desk ends exactly at it, at x = 800 - 460 = 340
   keys      after a click: Right moves it by 1 mm, Shift and Down by 10 mm; no other device moves
+  size      in cm, as a new user has it: 90 and 30 typed as the size of the mousepad are 900 and 300 mm in looks.json and 900 / 920
+            of the picture before; "Standard size" brings 920 back and leaves nothing of it in the file
   numbers   90 typed as its angle turns it, also in the picture; 99999 to the right ends at the wall, half its width before
             it; words are refused and change nothing
   wave      a click on the bare desk with a ripple of one wide crest at 500 mm/s: how much later a key is brightest than a nearer one is the
@@ -51,8 +53,8 @@ room      (the desk is 1400 mm wide, the mousepad 920 x 294 mm, the keyboard 466
   group     saved from the choice, and one click chooses the same again
   off       the mousepad switched off is dark and the keyboard is not; the Test button makes it blink white, and only it
   four      with the laptop's keyboard and rear lights and the owner's strip added to the window: all at their real size
-  strip     around the desk its middle line is 1410 mm at the back and 710 at each side, under the edge 1330 and 630, and the
-            rest meets in front. Along walls 1 m around the desk, 3390 mm at the back and the other 960 half on each side
+  strip     around the desk its middle line is 1610 mm at the back and 810 at each side, under the edge 1530 and 730, and the
+            rest meets in front. Along walls 1 m around the desk, 3590 mm at the back and the other 760 half on each side
   corner    reached with Tab, which scrolls the page, a new one keeps the start of the strip in place. One of 1000 + 1000 mm dragged by 100, 50 mm: the first part is
             1100 mm long, 50 mm lower, and the length stays
 strip
@@ -82,7 +84,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "keys", "room", "strip", "program", "sizes")
+SECTIONS = ("looks", "keys", "desk", "strip", "program", "sizes")
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
@@ -417,14 +419,14 @@ def keys():
     w.quiet()
 
 
-def room():
+def desk():
     import numpy as np
     lights = Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
     w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
-    w.click("Room", seconds=.6)
+    w.click("Desk", seconds=.6)
     w.shot("room")
     pad, keyboard, on, off = "Goliathus Extended Chroma", "BlackWidow V4", "1532:0c02", "1532:0287"
 
@@ -443,7 +445,7 @@ def room():
     big, small, width = body(pad), body(keyboard), 1440 - 276 - 316
     scale = big.width() / 920
     new = saved(on) is None and "not placed yet" in next(text for text, *_ in w.controls() if text.startswith(pad))
-    check("scale", abs(big.width() / small.width() - 920 / 466) < .01 and 1400 * scale > .9 * width and new, f"{big.width()} and {small.width()} pixels, {1000 * scale:.0f} pixels a metre, new {new}")
+    check("scale", abs(big.width() / small.width() - 920 / 466) < .01 and 1600 * scale > .9 * width and new, f"{big.width()} and {small.width()} pixels, {1000 * scale:.0f} pixels a metre, new {new}")
 
     w.click("Snap")
     before = w.bridge.store.data["revision"]
@@ -452,17 +454,29 @@ def room():
     w.click(f"Undo: {w.bridge.undoText}")
     check("drag", abs(moved["x"] + 140 - 100 / scale) < 1.5 / scale and steps > 3 and saved(off) is None, f"from -140 to {moved['x']}, {-140 + 100 / scale:.1f} expected, {steps} edits, after undo {saved(off)}")
     w.click(f"Undo: {w.bridge.undoText}")
-    pull(pad, 240 * scale - 4)
-    check("snap", saved(on)["x"] == 240, f"x = {saved(on)['x']}")
+    pull(pad, 340 * scale - 4)
+    check("snap", saved(on)["x"] == 340, f"x = {saved(on)['x']}")
     start = saved(on)
     w.key("Right")
     w.test.keyClick(w.view, w.core.Qt.Key_Down, w.core.Qt.ShiftModifier)
     w.spin(.2)
     end = saved(on)
-    check("keys", (end["x"], end["y"]) == (241, start["y"] + 10) and saved(off) is None, f"from {start['x']}, {start['y']} to {end['x']}, {end['y']}")
+    check("keys", (end["x"], end["y"]) == (341, start["y"] + 10) and saved(off) is None, f"from {start['x']}, {start['y']} to {end['x']}, {end['y']}")
 
     write("Turned in degrees", "90")
     turned, tall = saved(on)["angle"], body(pad)
+    write("Width of the device in cm", "90")
+    write("Depth of the device in cm", "30")
+    size, seen = saved(on).get("size"), body(pad).height() / tall.height()
+    w.reach("Standard size")
+    w.key("Space")
+    w.spin(.3)
+    w.shot("desk-size")
+    check("size", size == [900, 300] and abs(seen - 900 / 920) < .004 and "size" not in saved(on), f"{size}, {seen:.3f} of the picture before, then {saved(on).get('size')}")
+    w.click("Choose nothing")
+    w.reach("mm")
+    w.key("Space")
+    w.click("In the list: " + pad)
     write("Turned in degrees", "0")
     write("To the right in mm", "99999")
     far = saved(on)["x"]
@@ -470,7 +484,7 @@ def room():
     w.shot("room-numbers")
     same, note = saved(on)["x"], w.bridge.message
     write("To the right in mm", "0")
-    check("numbers", turned == 90 and tall.height() > 3 * tall.width() and far == 700 + 1000 - 460 and same == far and note and saved(on)["x"] == 0,
+    check("numbers", turned == 90 and tall.height() > 3 * tall.width() and far == 800 + 1000 - 460 and same == far and note and saved(on)["x"] == 0,
           f"angle {turned}, {tall.width()}x{tall.height()} pixels, right end {far}, then {same}: {note}")
 
     from v4.core import desk, looks, scene
@@ -557,8 +571,8 @@ def room():
     w.click("Along the walls")
     walls, inside = w.bridge.store.data["desk"]["arrangements"]["My desk"]["room"], saved(strip.id)
     w.shot("room-walls")
-    good = paths == {"Around the desk": [760, 1470, 2880, 3590], "Under its edge": [880, 1510, 2840, 3470]} and walls == [-1700, -1350, 1700, 1350]
-    check("strip", good and inside["bends"] == [480, 3870] and abs(inside["y"] - (-1350 + (480 + 5) / 2)) < .01, f"{paths}, walls {inside['bends']} at y {inside['y']}")
+    good = paths == {"Around the desk": [560, 1370, 2980, 3790], "Under its edge": [680, 1410, 2940, 3670]} and walls == [-1800, -1400, 1800, 1400]
+    check("strip", good and inside["bends"] == [380, 3970] and abs(inside["y"] - (-1400 + (380 + 5) / 2)) < .01, f"{paths}, walls {inside['bends']} at y {inside['y']}")
 
     def begins():
         e = saved(strip.id)
@@ -610,7 +624,9 @@ def strip():
     w.click("Follow the profile")
     followed = w.spin(5, lambda: told(0x52)[0][:3] == ICE)
     check("back", followed and told(0x53)[0] == (1, 1) and not any("Runs its own effect" in text for text, *_ in w.controls()), f"told {told(0x52)[0]}")
-    w.click("Room", seconds=.6)
+    w.click("Desk", seconds=.6)
+    w.reach("mm")
+    w.key("Space")
     w.click("In the list: SP548E")
     w.click("Own effect")
     w.click("Own effect: Rainbow flow")
@@ -725,7 +741,7 @@ def sizes():
                 w.click(tab)
                 look(f"{name.split()[0]} {tab} {size[0]}")
             w.click("All gear")
-        w.click("Room")
+        w.click("Desk")
         look(f"room {size[0]}")
         w.click("In the list: BlackWidow V4")
         look(f"room one {size[0]}")
