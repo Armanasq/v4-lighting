@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke test: the real app, end to end, in six sections that run at the same time.
+"""Smoke test: the real app, end to end, in sections that run at the same time.
 
     OPENRAZER_SRC=/path/to/openrazer /usr/bin/python3 tests/smoke_test.py
 
@@ -69,6 +69,34 @@ window (no OpenRazer daemon on purpose)
   login     a startup entry left by another program shows as off; switching it on replaces it with
             this app's, and switching it off removes it
   second    opening the app twice leaves one window; --quit ends the window and the service
+features (the real service and window, and two real apps with the window classes Alpha and Beta. There is
+no window manager, so the test sets _NET_ACTIVE_WINDOW and _NET_CLIENT_LIST on the root as one does)
+  old       settings without the new keys keep every value; keys this version does not know survive
+  damaged   of 8 profiles 7 are bad in 7 ways: those are named and dropped, the good one survives
+  names     trimmed; refused: empty, 41 characters, two lines, a style key, next, off, next-profile,
+            previous-profile, one that differs only in case. 40 characters is fine
+  select    --select "NIGHT" lights the color saved in Night; an unknown name exits with 2, lists the
+            profiles and changes nothing
+  cycle     next-profile and previous-profile step through the favorites only, and around the end
+  rule      Alpha in front: its color. Left: the user's color. Meanwhile neither profiles.json nor
+            style.txt is written
+  manual    a style chosen while Alpha is in front wins, also the same style again and also after a
+            service restart; the rule is back when Alpha comes to the front the next time
+  restart   service killed with Alpha in front: the new one shows the rule and still knows the way back
+  vanish    the window in front is destroyed but still named on the root: the service lives, user's color
+  deleted   the rule's profile is deleted: the user's color, and the page says so
+  outside   a profile applied with --select reaches the open window, whose next edit does not undo it
+  slider    a brightness set from outside moves the slider and its number
+  manage    save, favorite, duplicate, rename (the rule follows), move, update, search and delete by
+            clicking, each checked in profiles.json; saying no to delete keeps it
+  undo      edits not saved anywhere, then a profile applied and one more: Undo brings them back
+  files     one exported profile imports again under a free name; importing settings without
+            profiles keeps the present ones; export then import of everything changes nothing
+  capture   the list has Alpha and Beta but not V4 Lighting; "in 3 seconds" finds the one in front,
+            and adding a rule by clicking makes the lights follow it
+  layout    60 profiles and 40 rules with 40 wide letters: nothing is cut off on any page or state
+  keyboard  pressing a button with the space bar keeps the focus on it
+  wayland   the page says why it can't work and still lists the rules
 sound
   tone      a 1000 Hz tone on a private sound server reads as 1000 Hz +-1%, silence as none
 """
@@ -78,7 +106,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 SRC = Path(os.environ.get("OPENRAZER_SRC", ""))
 KBD, PAD = "0003:1532:0287.0001", "0003:1532:0C02.0001"
-SECTIONS = ("driver", "detect", "setup", "devices", "recovery", "window", "sound")
+SECTIONS = ("driver", "detect", "setup", "devices", "recovery", "window", "features", "sound")
 ICE = (0, 0x6C, 0xB3)
 results, processes = [], []
 
@@ -277,6 +305,7 @@ def window():
     display()
     sys.path.insert(0, str(APP))
     import tkinter as tk
+    from tkinter import filedialog
     from v4.core import ipc, settings
     from v4.ui import window as gui
     root = tk.Tk(className="V4-lighting")
@@ -292,7 +321,7 @@ def window():
         return condition()
 
     def color(place):
-        return ui.preview.itemcget(ui.keys[place], "fill")
+        return ui.preview.itemcget(ui.preview.lights[place], "fill")
     shots = os.environ.get("V4_SHOTS")
 
     def cut(name):
@@ -321,7 +350,7 @@ def window():
     check("pages", not clipped and not errors, "; ".join(clipped + errors) or "14 pages, nothing cut off")
 
     ui.choose("ice")
-    blue = spin(lambda: all(color(k) == "#006cb3" for k in ui.keys), 5)
+    blue = spin(lambda: all(color(k) == "#006cb3" for k in ui.preview.lights), 5)
     check("preview", blue and "Preview only" in ui.status["text"], ui.status["text"])
 
     bar = ui.brightness
@@ -336,7 +365,7 @@ def window():
     spin(seconds=.1)
     shown = int(ui.percent["text"].rstrip("%"))
     expected = {"#%02x%02x%02x" % tuple(round(v * p / 100) for v in ICE) for p in (shown,)}
-    dimmed = spin(lambda: {color(k) for k in ui.keys} == expected, 1)
+    dimmed = spin(lambda: {color(k) for k in ui.preview.lights} == expected, 1)
     if shots:
         subprocess.run(["import", "-window", "root", f"{shots}/brightness.png"])
     subprocess.run(["xdotool", "click", "4"], check=True)
@@ -345,7 +374,7 @@ def window():
     for _ in range(6):
         subprocess.run(["xdotool", "key", "ctrl+Up"], check=True)
         spin(seconds=.05)
-    full = spin(lambda: {color(k) for k in ui.keys} == {"#006cb3"} and ui.percent["text"] == "100%", 1)
+    full = spin(lambda: {color(k) for k in ui.preview.lights} == {"#006cb3"} and ui.percent["text"] == "100%", 1)
     check("bright", 45 <= shown <= 55 and dimmed and wheel and full and ui.page == "ice",
           f"dragged to {shown}%, live {dimmed}, wheel {wheel}, keyboard {full}")
 
@@ -357,7 +386,7 @@ def window():
         next(w for w in walk(ui.body) if isinstance(w, tk.Button) and w["text"] == text).invoke()
     ui.choose("aurora")
     press("Steps"), press("Follow key")
-    x, y = ui.preview.coords(ui.legends[2, 2])  # the Q key
+    x, y = ui.preview.coords(ui.preview.legends[2, 2])  # the Q key
     ui.preview.event_generate("<Motion>", x=x, y=y), root.update()
     ui.preview.event_generate("<Button-1>", x=x, y=y)
     spin(seconds=.4)
@@ -366,14 +395,14 @@ def window():
           f"hold {saved['hold']}, pad {saved['pad']['mode']} {saved['pad']['key']}")
 
     copy = TMP / "export.json"
-    gui.filedialog.asksaveasfilename = lambda **_: str(copy)
-    ui.export()
+    filedialog.asksaveasfilename = lambda **_: str(copy)
+    ui.settings.export()
     before = json.loads(json.dumps(ui.data))
     ui.set(ui.data["ice"], "colors", [1])
-    ui.import_from(copy)
+    ui.settings.import_from(copy)
     same = ui.data == before
     (TMP / "wrong.json").write_text('{"a": 1}')
-    ui.import_from(TMP / "wrong.json")
+    ui.settings.import_from(TMP / "wrong.json")
     check("import", same and ui.data == before and "Could not" in ui.saved["text"], ui.saved["text"])
 
     entry = Path(os.environ["XDG_CONFIG_HOME"]) / "autostart/v4-lighting.desktop"
@@ -388,11 +417,11 @@ def window():
 
     ui.choose("drop")
     spin(seconds=.6)
-    dark = all(color(k) == "#000000" for k in ui.keys)
+    dark = all(color(k) == "#000000" for k in ui.preview.lights)
     subprocess.run(["xdotool", "key", "h"], check=True)
     ring = spin(lambda: color((3, 7)) != "#000000", 2)
     spin(seconds=.25)
-    glow = {k: sum(int(color(k)[i:i + 2], 16) for i in (1, 3, 5)) for k in ui.keys}
+    glow = {k: sum(int(color(k)[i:i + 2], 16) for i in (1, 3, 5)) for k in ui.preview.lights}
     row = {c: v for (r, c), v in glow.items() if r == 3 and v and c < 15}
     middle = sum(c * v for c, v in row.items()) / max(1, sum(row.values()))
     check("drop", dark and ring and abs(middle - 7) < 1, f"dark at rest={dark}, ring center column {middle:.1f}, H is 7")
@@ -400,13 +429,13 @@ def window():
         subprocess.run(["import", "-window", "root", f"{shots}/drop-ring.png"])
 
     def over(place):
-        x, y = ui.preview.coords(ui.legends[place])
+        x, y = ui.preview.coords(ui.preview.legends[place])
         return str(int(ui.preview.winfo_rootx() + x)), str(int(ui.preview.winfo_rooty() + y))
-    spin(lambda: all(color(k) == "#000000" for k in ui.keys), 4)
+    spin(lambda: all(color(k) == "#000000" for k in ui.preview.lights), 4)
     subprocess.run(["xdotool", "mousemove", *over((3, 7)), "click", "1"], check=True)
     ring = spin(lambda: color((3, 7)) != "#000000", 1)
     spin(seconds=.25)
-    glow = {c: sum(int(color((3, c))[i:i + 2], 16) for i in (1, 3, 5)) for c in range(1, 15) if (3, c) in ui.keys}
+    glow = {c: sum(int(color((3, c))[i:i + 2], 16) for i in (1, 3, 5)) for c in range(1, 15) if (3, c) in ui.preview.lights}
     middle = sum(c * v for c, v in glow.items()) / max(1, sum(glow.values()))
     if shots:
         subprocess.run(["import", "-window", "root", f"{shots}/click-ring.png"])
@@ -436,6 +465,346 @@ def window():
     closed = wait(lambda: first.poll() is not None, 4)
     ended = wait(lambda: (lock := ipc.single_instance("Controller")) and (lock.close() or True), 4)
     check("second", code == 0 and count == 1 and closed and ended, f"windows {count}, window closed={closed}, service ended={ended}")
+
+
+def fake_window_manager():
+    """Returns set(name, windows), which writes a list of windows on the root as a window manager does."""
+    import ctypes
+    x = ctypes.CDLL("libX11.so.6")
+    x.XOpenDisplay.restype, x.XDefaultRootWindow.restype = ctypes.c_void_p, ctypes.c_ulong
+    display = ctypes.c_void_p(x.XOpenDisplay(None))
+    root = ctypes.c_ulong(x.XDefaultRootWindow(display))
+    x.XInternAtom.restype = ctypes.c_ulong
+
+    def put(name, windows):
+        atom = ctypes.c_ulong(x.XInternAtom(display, name.encode(), False))
+        x.XChangeProperty(display, root, atom, ctypes.c_ulong(33), 32, 0, (ctypes.c_ulong * len(windows))(*windows), len(windows))
+        x.XSync(display, False)
+    return put
+
+
+def features():
+    display()
+    sys.path.insert(0, str(APP))
+    import tkinter as tk
+    from tkinter import filedialog, messagebox
+    from v4.core import ipc, settings
+    from v4.ui import window as gui
+    CONFIG, STYLE = settings.CONFIG, settings.SELECTION
+    RED, GREEN, WHITE = 0xFF0000, 0x00FF00, 0xFFFFFF
+    BLUE = 0x006CB3
+
+    raw = json.loads(json.dumps(settings.DEFAULTS))  # a file of a version before profiles, with changes
+    raw["ember"]["seconds"], raw["aurora"]["pad"]["key"], raw["sync"]["colors"] = 2.2, [2, 5], [1, 2, 3]
+    old, problems = settings.clean(raw)
+    kept = all(old[k][key] == value for k in raw for key, value in raw[k].items())
+    newer = {**raw, "later": {"a": [1]}, "ice": {**raw["ice"], "shine": 3}}
+    again = settings.clean(settings.clean(newer)[0])[0]
+    check("old", kept and not problems and old["profiles"] == [] and old["apps"] == {} and again["later"] == {"a": [1]}
+          and again["ice"]["shine"] == 3, f"{len(raw)} groups unchanged={kept}")
+
+    def look(name, color, style="ember", favorite=False):
+        return {"name": name, "favorite": favorite, "style": style, "settings": {"seconds": 4.0, "colors": [color]}}
+    bad = [{**look("Speed", RED), "settings": {"seconds": 900}}, look("nIGHT", RED), {**look("Lava", RED), "style": "lava"},
+           {**look("List", RED), "style": []}, {"name": 5}, "text", look("Off", RED)]
+    data, problems = settings.clean({**raw, "profiles": [look("Night", RED), *bad]})
+    check("damaged", [p["name"] for p in data["profiles"]] == ["Night"] and len(problems) == 7, ", ".join(problems))
+
+    def refused(name):
+        try:
+            return not settings.valid_name(name, {"night"})
+        except ValueError:
+            return True
+    wrong = [n for n in ("", "  ", "a" * 41, "a\nb", "Ice", "next", "OFF", "next-profile", "Previous-Profile", "NIGHT ") if not refused(n)]
+    check("names", not wrong and settings.valid_name("  x y ") == "x y" and not refused("W" * 40), f"wrongly accepted: {wrong}")
+
+    # The service and the command line.
+    live = ipc.Live()
+
+    def lit():
+        frame = live.read()
+        fresh = frame and time.monotonic() - frame["stamp"] < .5 and "keys" in frame
+        return {key for row in frame["keys"] for key in row} if fresh else None
+
+    def shows(color, seconds=3.):
+        return wait(lambda: lit() == {color}, seconds)
+
+    def stays(color, seconds=.4):
+        return shows(color) and not wait(lambda: lit() not in ({color}, None), seconds)
+
+    def service():
+        """Start the one service. It must be this process that draws, or a restart would test nothing."""
+        process = app("--service")
+        started = time.monotonic()
+        wait(lambda: (live.read() or {"stamp": 0})["stamp"] > started, 5)
+        if process.poll() is not None:
+            raise RuntimeError("another service was running")
+        return process
+
+    def select(name):
+        return subprocess.run([sys.executable, str(APP / "v4lighting.py"), "--select", name], capture_output=True, text=True, timeout=10)
+    raw["ice"]["colors"], raw["app"] = [BLUE], {"brightness": 100, "idle_minutes": 0}
+    raw["profiles"] = [look("Night", RED), look("Day", GREEN, favorite=True), look("Snow", WHITE, "ice", True)]
+    settings.save(raw)
+    STYLE.write_text("ice")
+    running = service()
+    first = shows(BLUE)
+    named = select("NIGHT")
+    night = shows(RED) and STYLE.read_text() == "ember" and named.stdout == "Night\n"
+    before = CONFIG.read_bytes(), STYLE.read_bytes()
+    unknown = select("nothing")
+    check("select", first and night and unknown.returncode == 2 and "Night" in unknown.stderr and "Day" in unknown.stderr
+          and before == (CONFIG.read_bytes(), STYLE.read_bytes()), unknown.stderr.splitlines()[-1])
+    seen = []
+    for step in ("next", "next", "next", "previous", "previous"):
+        seen.append(select(step + "-profile").stdout.strip())
+    check("cycle", seen == ["Day", "Snow", "Day", "Snow", "Day"] and shows(GREEN), " ".join(seen))
+
+    # Two real apps, and focus moving between them.
+    def window_of(name):
+        find = ["xdotool", "search", "--onlyvisible", "--class", f"^{name}$"]
+        wait(lambda: subprocess.run(find, capture_output=True).stdout, 5)
+        return int(subprocess.run(find, capture_output=True, text=True).stdout.split()[0])
+    windows = {}
+    for name in ("Alpha", "Beta"):
+        process = spawn(sys.executable, "-c", "import sys, tkinter; tkinter.Tk(className=sys.argv[1]).mainloop()", name)
+        windows[name] = process, window_of(name)
+    root_property = fake_window_manager()
+    root_property("_NET_CLIENT_LIST", [w for _, w in windows.values()])
+
+    def front(name):
+        root_property("_NET_ACTIVE_WINDOW", [windows[name][1]])
+    front("Beta")
+    select("ice")
+    edit(lambda d: (d.update(apps={"alpha": "Night"}), d["ice"].update(colors=[BLUE])))
+    calm = stays(BLUE)
+    before = settings.stamp(CONFIG), settings.stamp(STYLE)
+    front("Alpha")
+    there = stays(RED)
+    front("Beta")
+    back = stays(BLUE)
+    check("rule", calm and there and back and before == (settings.stamp(CONFIG), settings.stamp(STYLE)),
+          f"before {calm}, in front {there}, left {back}, files untouched")
+
+    front("Alpha")
+    shows(RED)
+    select("ice")  # the style that is selected already
+    same = stays(BLUE)
+    os.utime(STYLE, (time.time() - 60,) * 2)  # a service also trusts a choice of the last seconds; not tested here
+    time.sleep(.3)
+    running.kill(), running.wait()
+    running = service()
+    after = stays(BLUE)
+    front("Beta")
+    time.sleep(.4)
+    front("Alpha")
+    check("manual", same and after and shows(RED), f"same style again {same}, after a restart {after}, next time the rule")
+
+    running.kill(), running.wait()
+    running = service()
+    resumed = stays(RED)
+    front("Beta")
+    check("restart", resumed and stays(BLUE) and STYLE.read_text() == "ice", f"rule shown again {resumed}, then back")
+
+    front("Alpha")
+    shows(RED)
+    windows["Alpha"][0].kill(), windows["Alpha"][0].wait()
+    gone = stays(BLUE)
+    check("vanish", gone and running.poll() is None, f"service running={running.poll() is None}")
+
+    # The window.
+    root = tk.Tk(className="V4-lighting")
+    ui = gui.App(root)
+    errors = []
+    root.report_callback_exception = lambda *e: errors.append(repr(e[1]))
+
+    def spin(condition=lambda: False, seconds=.1):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not condition():
+            root.update()
+            time.sleep(.01)
+        return condition()
+
+    def button(text, place=0):
+        return [w for w in gui.tree(ui.body) if isinstance(w, tk.Button) and w["text"] == text][place]
+
+    def press(text, place=0):
+        button(text, place).invoke()
+        spin()
+
+    def field(variable):
+        return next(w for w in gui.tree(ui.body) if isinstance(w, tk.Entry) and str(w["textvariable"]) == str(variable))
+
+    def saved():
+        return json.loads(CONFIG.read_text())
+
+    def order():
+        return [p["name"] for p in settings.in_order(saved())]
+
+    def texts():
+        return " | ".join(str(w["text"]) for w in gui.tree(ui.body) if isinstance(w, tk.Label))
+    clipped, shots = [], os.environ.get("V4_SHOTS")
+
+    def fits(name):
+        spin()
+        if shots:
+            subprocess.run(["import", "-window", "root", f"{shots}/{name}.png"])
+        body = ui.body
+        right, bottom = body.winfo_rootx() + body.winfo_width(), body.winfo_rooty() + body.winfo_height()
+        for w in (*gui.tree(ui.under), ui.status, ui.saved):
+            if w.winfo_reqwidth() > w.winfo_width() or w.winfo_rootx() + w.winfo_width() > right:
+                clipped.append(f"{name}: {w.winfo_class()} beside the page")
+        for w in gui.tree(body):
+            if w.winfo_rootx() + w.winfo_width() > right or w.winfo_rooty() + w.winfo_height() > bottom or not w.winfo_ismapped() \
+                    or isinstance(w, (tk.Label, tk.Button)) and w.winfo_reqwidth() > w.winfo_width() \
+                    or w.winfo_reqheight() > w.winfo_height():
+                clipped.append(f"{name}: {w.winfo_class()} {w['text'] if isinstance(w, (tk.Label, tk.Button)) else ''}")
+
+    windows["Alpha"] = windows["Beta"]
+    edit(lambda d: d["apps"].update(Beta="Gone"))
+    lights = stays(BLUE)
+    ui.show("apps")
+    spin()
+    check("deleted", lights and "its profile was deleted: Gone" in texts(), "shown as deleted, lights unchanged")
+    fits("apps-deleted")
+    edit(lambda d: d.update(apps={}))
+
+    ui.show("profiles")
+    select("Snow")
+    taken = spin(lambda: ui.data["profile"] == "Snow" and ui.shown == "ice", 2)
+    ui.set(ui.data["app"], "brightness", 90)
+    spin(lambda: not ui.pending, 2)
+    check("outside", taken and saved()["profile"] == "Snow" and saved()["ice"]["colors"] == [WHITE] and saved()["app"]["brightness"] == 90,
+          "the window took it over")
+    edit(lambda d: d["app"].update(brightness=40))
+    spin(lambda: ui.brightness.get() == 40, 2)
+    dimmed = ui.percent["text"] == "40%"
+    ui.set(ui.data["app"], "brightness", 100)
+    check("slider", dimmed, "the brightness beside the picture follows a change from outside")
+
+    steps, answers = {}, []
+    messagebox.askyesno = lambda *a, **k: answers.append(a[1]) or answer
+    ui.choose("ember")
+    ui.change(ui.data["ember"], colors=[0x112233])
+    ui.show("profiles")
+    field(ui.profiles.new).insert(0, "  Work ")
+    press("Save")
+    steps["save"] = saved()["profiles"][-1] == {"style": "ember", "settings": saved()["ember"], "name": "Work", "favorite": False}
+    field(ui.profiles.new).insert(0, "work")
+    press("Save")
+    steps["same name refused"] = len(saved()["profiles"]) == 4 and "already" in ui.saved["text"]
+    ui.data["apps"]["Beta"] = "Work"
+    press("Duplicate")
+    steps["duplicate"] = order() == ["Day", "Snow", "Night", "Work", "Work copy"]
+    press("Move up")
+    steps["move"] = order() == ["Day", "Snow", "Night", "Work copy", "Work"]
+    press("Work"), press("Rename")
+    fits("profiles-rename")
+    field(ui.profiles.renamed).delete(0, "end"), field(ui.profiles.renamed).insert(0, "Office")
+    press("Rename")
+    steps["rename"] = order()[-1] == "Office" and saved()["apps"] == {"Beta": "Office"} and saved()["profile"] == "Office"
+    press("☆", 2)
+    steps["favorite"] = order() == ["Day", "Snow", "Office", "Night", "Work copy"]
+    fits("profiles")
+    ui.choose("ice"), ui.show("profiles")
+    press("Office")
+    answer = True
+    press("Update from current look")
+    steps["update"] = settings.profile(saved(), "office")["style"] == "ice"
+    field(ui.profiles.search).insert(0, "office ice")
+    spin()
+    steps["search"] = [p["name"] for p in ui.profiles.found()] == ["Office"] and "Night" not in [w["text"] for w in gui.tree(ui.body) if isinstance(w, tk.Button)]
+    field(ui.profiles.search).delete(0, "end")
+    answer = False
+    press("Delete")
+    steps["keep"] = "Office" in order() and "Beta" in answers[-1]
+    answer = True
+    press("Delete")
+    steps["delete"] = "Office" not in order() and saved()["apps"] == {"Beta": "Office"}
+    check("manage", all(steps.values()), ", ".join(f"{k} {'ok' if v else 'WRONG'}" for k, v in steps.items()))
+    ui.data["apps"].clear()
+
+    ui.choose("ember")
+    ui.change(ui.data["ember"], colors=[0x445566], seconds=9.0)
+    ui.show("profiles")
+    press("Apply", 0)
+    applied = saved()["ember"]["colors"] == [GREEN] and STYLE.read_text() == "ember"
+    run("--select", "next-profile")
+    spin(lambda: ui.data["profile"] == "Snow", 2)
+    ui.show("profiles")
+    press("Undo")
+    check("undo", applied and saved()["ember"] == {"colors": [0x445566], "seconds": 9.0} and STYLE.read_text() == "ember"
+          and shows(0x445566), f"applied {applied}, back to {saved()['ember']}")
+
+    one, everything = TMP / "one.json", TMP / "all.json"
+    filedialog.asksaveasfilename = lambda **k: str(one if k["initialfile"] == "Night.json" else everything)
+    filedialog.askopenfilename = lambda **_: str(one)
+    press("Night"), press("Export...")
+    count = len(saved()["profiles"])
+    press("Import profile...")
+    single = len(saved()["profiles"]) == count + 1 and settings.profile(saved(), "Night 2")["settings"] == look("", RED)["settings"]
+    ui.settings.export()
+    before = json.loads(json.dumps(ui.data))
+    ui.settings.import_from(everything)
+    spin()
+    same = ui.data == before == saved()
+    without = {k: v for k, v in before.items() if k in settings.STYLES}
+    everything.write_text(json.dumps(without))
+    ui.settings.import_from(everything)
+    check("files", single and same and ui.data["profiles"] == before["profiles"], f"one {single}, all {same}, older file keeps {len(ui.data['profiles'])}")
+
+    ui.show("apps")
+    fits("apps")
+    own = window_of("V4-lighting")
+    windows["Own"] = None, own
+    root_property("_NET_CLIENT_LIST", [windows["Beta"][1], own])
+    front("Own")
+    choices = ui.apps.watch[1]()
+    press("Use the app in front in 3 seconds")
+    counting = "Switch to the app now: 3" in [w["text"] for w in gui.tree(ui.body) if isinstance(w, tk.Button)]
+    front("Beta")
+    found = spin(lambda: ui.apps.app.get() == "Beta", 5)
+    ui.apps.target.set("Profile: Night")
+    press("Add rule")
+    rule = saved()["apps"] == {"Beta": "Night"} and shows(RED)
+    status = spin(lambda: "Night for Beta" in ui.status["text"], 2)
+    fits("apps-active")
+    front("Own")
+    check("capture", choices == {"Beta"} and counting and found and rule and status and shows(0x445566),
+          f"list {choices}, found {found}, rule {rule}, status {status}")
+
+    wide = [f"{i:02} " + "W" * 37 for i in range(60)]
+    def fill(d):
+        d["profiles"] = [{**look(name, i * 4000, "aurora", i < 3), "settings": {"colors": [i * 4000 + j * 99 for j in range(24)]}}
+                         for i, name in enumerate(wide)]
+        d["apps"] = {f"{i:02}{'M' * 200}": wide[i] if i % 3 else "W" * 40 for i in range(40)}
+    edit(fill)
+    spin(lambda: len(ui.data["profiles"]) == 60, 2)
+    ui.show("apps"), fits("apps-many")
+    ui.show("profiles"), fits("profiles-many")
+    press("Apply"), press(ui.fit(wide[0], 206, bold=True)), fits("profiles-applied")
+    press("Rename"), fits("profiles-many-rename"), press("Cancel")
+    for _ in range(7):
+        press("›")
+    fits("profiles-last")
+    ui.choose("off"), ui.show("profiles"), fits("profiles-off")
+    check("layout", not clipped and not errors, "; ".join((clipped + errors)[:6]) or "10 states, nothing cut off")
+
+    ui.show("settings")
+    root.focus_force()
+    button("5 min").focus_set(), spin(lambda: root.focus_get() == button("5 min"), 2)
+    subprocess.run(["xdotool", "key", "space"], check=True)
+    spin(lambda: ui.data["app"]["idle_minutes"] == 5, 2), spin()
+    held = root.focus_get()
+    check("keyboard", ui.data["app"]["idle_minutes"] == 5 and held is button("5 min"),
+          f"idle {ui.data['app']['idle_minutes']} min, focus on {held and held.winfo_class()}")
+
+    os.environ["XDG_SESSION_TYPE"] = "wayland"
+    ui.apps.watch = None
+    ui.show("apps"), fits("apps-wayland")
+    check("wayland", "Wayland does not let apps see" in texts() and len([w for w in gui.tree(ui.body) if isinstance(w, tk.Button) and w["text"] == "Remove"]) == 5
+          and not clipped and not errors, "explained, rules still listed")
+    ui.close()
 
 
 def sound():

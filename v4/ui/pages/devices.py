@@ -6,7 +6,7 @@ import time
 import tkinter as tk
 
 from ...devices import detect
-from ..window import ACCENT, LINE, MUTED, RAISED, WARN
+from ..theme import ACCENT, LINE, MUTED, RAISED, WARN
 
 PER_PAGE = 5
 AGAIN = 2  # seconds between looks while the page is open
@@ -15,7 +15,7 @@ AGAIN = 2  # seconds between looks while the page is open
 class Devices:
     def __init__(self, app):
         self.app, self.found, self.facts, self.states = app, None, {}, ()
-        self.thread, self.asked, self.looked, self.error, self.turned = None, False, 0., "", 0
+        self.thread, self.asked, self.looked, self.error = None, False, 0., ""
 
     def search(self):
         """The button. Always answers, also when nothing changed."""
@@ -84,24 +84,15 @@ class Devices:
         if self.found is not None and not any(d.id in detect.MODELS for d in found):
             app.label(card, "No device that V4 Lighting can light was found. Check the cable, or try another USB port "
                             "directly on the computer.", 10, WARN, wraplength=px(840)).pack(anchor="w", pady=(px(8), 0))
-        pages = max(1, (len(found) - 1) // PER_PAGE + 1)
-        self.turned = min(self.turned, pages - 1)
-        first = self.turned * PER_PAGE
+        page, pages = app.part("devices", len(found), PER_PAGE)
+        first = page * PER_PAGE
         for device, (state, good, job) in list(zip(found, self.states))[first:first + PER_PAGE]:
             self.row(card, device, state, good, job)
         if pages > 1:
-            foot = app.line(card, 8)
-            for text, step in (("‹", -1), ("›", 1)):
-                app.button(foot, text, lambda s=step: self.turn(s), size=9,
-                           state="normal" if 0 <= self.turned + step < pages else "disabled").pack(side="left", padx=(0, px(6)))
-            app.label(foot, f"{self.turned + 1} / {pages}", 9, MUTED).pack(side="left")
+            app.turner(app.line(card, 8), "devices", page, pages)
         if any(d.id in detect.MODELS for d in found):
             app.label(card, "The full part number, with color and layout, is printed under the device. "
                             "The device does not report it.", 9, MUTED).pack(anchor="w", pady=(px(8), 0))
-
-    def turn(self, step):
-        self.turned += step
-        self.app.show("devices")
 
     def details(self, device):
         """What is known, as text. Shown in the window and copied only on request."""

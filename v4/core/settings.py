@@ -36,6 +36,10 @@ DEFAULTS = {
     "app": {"brightness": 100, "idle_minutes": 0},
 }
 
+NAME_LENGTH = 40
+STEPS = {"next-profile": 1, "previous-profile": -1}
+RESERVED = {*STYLES, "next", "off", *STEPS}
+
 
 def _number(low, high):
     return lambda v: type(v) in (int, float) and low <= v <= high
@@ -71,7 +75,82 @@ def _merge(defaults, raw, where, problems):
             result[key] = copy.deepcopy(raw[key])
         else:
             problems.append(where + key)
+    for key in raw.keys() - defaults.keys():  # from a newer version, so saving here doesn't lose it
+        result[key] = copy.deepcopy(raw[key])
     return result
+
+
+def _look(style, raw, where, problems):
+    """Validate the settings of one style, live or in a profile. A new kind of look plugs in here."""
+    values = _merge(DEFAULTS[style], raw, where, problems)
+    if style == "ice":
+        values["colors"] = values["colors"][:1]
+    return values
+
+
+def valid_name(name, taken=()):
+    """Return the name to store. `taken` holds casefolded names. Raises ValueError with the reason."""
+    name = name.strip() if isinstance(name, str) else ""
+    if not 1 <= len(name) <= NAME_LENGTH or not name.isprintable():
+        raise ValueError(f"A name needs 1 to {NAME_LENGTH} characters.")
+    if name.casefold() in RESERVED:
+        raise ValueError(f"{name} is a built-in name. Choose another one.")
+    if name.casefold() in taken:
+        raise ValueError(f"There is already a profile called {name}.")
+    return name
+
+
+def names(data, besides=None):
+    return {p["name"].casefold() for p in data["profiles"] if p is not besides}
+
+
+def free_name(data, name):
+    """The name itself, or with a number if a profile already uses it."""
+    taken, base, number = names(data), name, 2
+    while name.casefold() in taken:
+        end = f" {number}"
+        name, number = base[:NAME_LENGTH - len(end)].rstrip() + end, number + 1
+    return name
+
+
+def _profiles(raw, problems):
+    """Keep the good profiles and report the others by name."""
+    good, taken = [], set()
+    if not isinstance(raw, list):
+        problems.append("profiles")
+        return good
+    for number, entry in enumerate(raw, 1):
+        found = []
+        try:
+            name = valid_name(entry["name"], taken)
+            if type(entry.get("favorite", False)) is not bool or entry["style"] not in STYLES:
+                raise ValueError
+            values = _look(entry["style"], entry["settings"], "", found)
+            if found:
+                raise ValueError
+        except (AttributeError, KeyError, TypeError, ValueError):
+            name = entry.get("name") if isinstance(entry, dict) else None
+            problems.append(f"profile {name[:NAME_LENGTH]!r}" if isinstance(name, str) else f"profile number {number}")
+            continue
+        taken.add(name.casefold())
+        good.append({**copy.deepcopy(entry), "name": name, "favorite": entry.get("favorite", False), "settings": values})
+    return good
+
+
+def _rules(raw, problems):
+    """App rules: {app: style key or profile name}. The name may belong to a deleted profile."""
+    good, taken = {}, set()
+    if not isinstance(raw, dict):
+        problems.append("apps")
+        return good
+    for app, target in raw.items():
+        if app.isprintable() and 1 <= len(app) <= 255 and app.casefold() not in taken and isinstance(target, str) \
+                and 1 <= len(target) <= NAME_LENGTH:
+            taken.add(app.casefold())
+            good[app] = target
+        else:
+            problems.append(f"rule for {app[:NAME_LENGTH]!r}")
+    return good
 
 
 def clean(raw):
@@ -86,8 +165,20 @@ def clean(raw):
             if key in ("per_key", "fade"):
                 aurora.setdefault(key, value)
         aurora.setdefault("pad", {"colors": aurora.get("colors")})
-    data = _merge(DEFAULTS, raw, "", problems)
-    data["ice"]["colors"] = data["ice"]["colors"][:1]
+        raw.pop("random", None)
+    data = {**raw, "app": _merge(DEFAULTS["app"], raw.get("app", {}), "app.", problems)}
+    for style in STYLES:
+        data[style] = _look(style, raw.get(style, {}), f"{style}.", problems)
+    data["profiles"] = _profiles(raw.get("profiles", []), problems)
+    data["apps"] = _rules(raw.get("apps", {}), problems)
+    data["profile"] = data["profile"] if data.get("profile") in [p["name"] for p in data["profiles"]] else ""
+    data["undo"], last = None, raw.get("undo")
+    if last:
+        try:
+            if last["selected"] in (*STYLES, "off") and last["style"] in STYLES:
+                data["undo"] = {**last, "settings": _look(last["style"], last["settings"], "undo.", problems)}
+        except (KeyError, TypeError):
+            problems.append("undo")
     return data, problems
 
 
@@ -114,14 +205,15 @@ def read(path=CONFIG):
         raise ValueError(str(error)) from error
 
 
-def load():
-    """Load settings at startup. A damaged file is kept as profiles.broken.json, never lost."""
+def load(previous=DEFAULTS):
+    """Load the saved settings, or `previous` if the file is unreadable. A damaged file is kept as
+    profiles.broken.json, never lost."""
     if not CONFIG.exists():
-        save(DEFAULTS)
+        save(previous)
     try:
         data, problems = read()
     except ValueError as error:
-        data, problems = copy.deepcopy(DEFAULTS), [str(error)]
+        data, problems = clean(previous)[0], [str(error)]
     if problems:
         shutil.copyfile(CONFIG, CONFIG.with_name("profiles.broken.json"))
         logging.warning("Replaced invalid settings with defaults: %s", ", ".join(problems))
@@ -130,6 +222,14 @@ def load():
 
 def save(data):
     write(CONFIG, json.dumps(data, indent=2))
+
+
+def stamp(path=CONFIG):
+    """Changes whenever the file is written, even with the same content. None if there is no file."""
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return None
 
 
 def selected():
@@ -146,3 +246,96 @@ def select(style):
         style = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
     write(SELECTION, style)
     return style
+
+
+# Profiles
+
+def profile(data, name):
+    return next((p for p in data["profiles"] if p["name"].casefold() == name.strip().casefold()), None)
+
+
+def target_name(target):
+    """What to call a style or profile an app rule points to."""
+    return STYLES[target][1] if target in STYLES else target
+
+
+def in_order(data):
+    """Profiles as shown and cycled: favorites first, each group in the user's order."""
+    return sorted(data["profiles"], key=lambda p: not p["favorite"])
+
+
+def neighbor(data, step):
+    """The profile after or before the last applied one, among the favorites if there are any."""
+    ring = [p for p in data["profiles"] if p["favorite"]] or data["profiles"]
+    place = next((i for i, p in enumerate(ring) if p["name"] == data["profile"]), -1 if step > 0 else 0)
+    return ring[(place + step) % len(ring)] if ring else None
+
+
+def unsaved(data, style, values):
+    """True if these settings exist nowhere else: no profile has them and they are not the defaults."""
+    return values != DEFAULTS[style] and all(p["settings"] != values for p in data["profiles"] if p["style"] == style)
+
+
+def put(data, style, values):
+    """Replace the live settings of a style and remember the earlier ones for undo.
+
+    Unsaved work already waiting there is only given up for newer unsaved work, so stepping through
+    profiles after an edit can still be undone."""
+    old, live = data["undo"], data[style]
+    if not (old and unsaved(data, old["style"], old["settings"])) or unsaved(data, style, live):
+        data["undo"] = {"selected": selected(), "profile": data["profile"], "style": style, "settings": live}
+    data[style] = copy.deepcopy(values)
+
+
+def undo(data):
+    """Bring back what the last profile replaced. Returns the style to select. Undoing twice redoes."""
+    back, data["undo"] = data["undo"], None
+    put(data, back["style"], back["settings"])
+    data["profile"] = back.get("profile") if back.get("profile") in [p["name"] for p in data["profiles"]] else ""
+    return back["selected"]
+
+
+def apply(data, found):
+    put(data, found["style"], found["settings"])
+    data["profile"] = found["name"]
+
+
+def choose(what):
+    """Carry out --select. Returns the name of what is now selected, or raises ValueError."""
+    if what in STYLES or what in ("next", "off"):
+        return select(what)
+    data, _ = load()
+    found = neighbor(data, STEPS[what]) if what in STEPS else profile(data, what)
+    if not found:
+        raise ValueError("no profiles are saved yet" if what in STEPS else
+                         f"there is no style or profile called {what!r}. Styles: {', '.join(STYLES)}. Profiles: "
+                         + (", ".join(p["name"] for p in in_order(data)) or "none"))
+    apply(data, found)
+    save(data)
+    select(found["style"])
+    return found["name"]
+
+
+# Files
+
+def read_profiles(path):
+    """The profiles in an exported file, either a single profile or all settings, and the bad ones."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except UnicodeDecodeError as error:
+        raise ValueError(str(error)) from error
+    problems = []
+    if not isinstance(raw, dict) or not raw.get("profiles"):
+        raise ValueError("There are no profiles in this file.")
+    return _profiles(raw["profiles"], problems), problems
+
+
+def combine(old, new):
+    """Imported settings, plus the profiles and app rules only the current ones have."""
+    data = copy.deepcopy(new)
+    for entry in old["profiles"]:
+        if not any(all(entry[key] == p[key] for key in ("name", "style", "settings")) for p in new["profiles"]):
+            data["profiles"].append({**copy.deepcopy(entry), "name": free_name(data, entry["name"])})
+    apps = {app.casefold() for app in new["apps"]}
+    data["apps"].update({app: target for app, target in old["apps"].items() if app.casefold() not in apps})
+    return data

@@ -1,4 +1,5 @@
 """The lighting service: one background process that renders and owns the devices."""
+import contextlib
 import logging
 import signal
 import sys
@@ -9,9 +10,10 @@ from ..core import ipc, settings
 from ..devices.outputs import NotReady, connect
 from ..engine import inputs
 from ..engine.effects import Engine
-from ..system import setup
+from ..system import focus, setup
 
 RETRY = 3  # seconds between attempts to reach the lights
+OVERRIDE = ipc.RUNTIME / "override"
 
 
 class Hotkeys:
@@ -44,6 +46,14 @@ class Service:
         self.style, self.stamp = settings.selected(), None
         self.output, self.status, self.retry, self.check = None, "Connecting...", 0, 0
         self.asleep, self.fix, self.notified = False, None, False
+        self.focus = self.seen = self.front = self.target = None
+        self.look = self.style, self.data
+        self.chosen = settings.stamp(settings.SELECTION)
+        self.manual = time.time() - (self.chosen or 0) / 1e9 < 5  # a choice that just started this service
+        try:
+            self.override = OVERRIDE.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            self.override = ""
         self.devices = {}  # what the devices say about themselves; private, never logged
 
     def refresh(self, now):
@@ -52,12 +62,14 @@ class Service:
         if now < self.check:
             return
         self.check = now + .1
-        style = settings.selected()
+        style, chosen = settings.selected(), settings.stamp(settings.SELECTION)
+        if chosen != self.chosen or style != self.style:  # choosing the same style again counts too
+            self.chosen, self.manual = chosen, True
         if style != self.style:
             logging.info("Selected %s", style)
-            self.style, self.retry = style, 0
+            self.style = style
         try:
-            stamp = settings.CONFIG.stat().st_mtime_ns
+            stamp = settings.stamp()
             if stamp != self.stamp:
                 self.stamp = stamp
                 self.data, problems = settings.read()
@@ -65,8 +77,56 @@ class Service:
                     logging.warning("Ignored invalid settings: %s", ", ".join(problems))
         except (OSError, ValueError) as error:
             logging.warning("Kept the previous settings: %s", error)
+        self.follow()
+        before, self.look = self.look[0], self.decide()
+        if self.look[0] != before:
+            self.retry = 0
         limit = self.data["app"]["idle_minutes"] * 60
-        self.asleep = bool(limit and self.idle and self.style != "music" and self.idle() > limit)
+        self.asleep = bool(limit and self.idle and self.look[0] != "music" and self.idle() > limit)
+
+    def follow(self):
+        """Keep track of the app in front, and of the one in which the user chose a style by hand."""
+        if not self.data["apps"]:
+            self.front = self.seen = None
+            self.manual = False
+            return
+        if not self.focus:
+            try:
+                self.focus = focus.watch()[0]
+            except RuntimeError as error:
+                logging.warning("App rules are off. %s", error)
+                self.focus = lambda: None
+        seen, before = self.focus() or "", self.seen
+        self.seen = seen
+        if self.front is None or seen == before != self.front:  # twice, as nothing is in front between two windows
+            self.front = seen
+            if seen != self.override:
+                self.keep_manual("")
+        if self.manual:
+            self.manual = False
+            self.keep_manual(self.front)
+
+    def keep_manual(self, app):
+        """On disk too, so a restarted service does not undo a choice made by hand."""
+        if app != self.override:
+            self.override = app
+            with contextlib.suppress(OSError):
+                settings.write(OVERRIDE, app)
+
+    def decide(self):
+        """The style and settings to draw: those of the rule for the app in front, or the user's own."""
+        target = None
+        if self.front and self.front != self.override:
+            target = next((t for app, t in self.data["apps"].items() if app.casefold() == self.front.casefold()), None)
+        found = settings.profile(self.data, target) if target else None
+        if not found and target not in settings.STYLES:
+            target = None
+        if target != self.target:
+            self.target = target
+            logging.info("Showing %s", f"{target} for {self.front}" if target else f"{self.style} again")
+        if found:
+            return found["style"], {**self.data, found["style"]: found["settings"]}
+        return target or self.style, self.data
 
     def connect(self, now):
         if self.output or now < self.retry:
@@ -116,16 +176,19 @@ class Service:
     def step(self):
         now = time.monotonic()
         self.refresh(now)
-        self.engine.select(self.style, now)
+        style, data = self.look
+        self.engine.select(style, now)
         for place in self.presses.take()[0]:
             self.engine.press(place)
-        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
-        if self.style == "off":
+        frame = {"style": style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
+        if self.target:
+            frame["rule"] = [self.front, self.target]
+        if style == "off":
             self.release()
             self.live.publish({**frame, "ready": False, "status": "Released"})
             return .05
         self.connect(now)
-        grid, pad = self.engine.frame(self.data, now, self.output.lead if self.output else 0)
+        grid, pad = self.engine.frame(data, now, self.output.lead if self.output else 0)
         level = 0 if self.asleep else self.data["app"]["brightness"] / 100
         if level != 1:
             grid = [[tuple(round(v * level) for v in color) for color in row] for row in grid]
@@ -134,7 +197,7 @@ class Service:
         source = self.engine.source
         frame.update(ready=bool(self.output), status=self.status, pad=pad, info=source.info if source else "",
                      keys=[[r << 16 | g << 8 | b for r, g, b in row[:22]] for row in grid[:6]])
-        if self.style == "music":
+        if style == "music":
             frame.update(bands=[round(float(v), 3) for v in source.bands], peak=source.peak)
         frame["fix"] = self.fix or getattr(source, "fix", None)
         self.live.publish(frame)
