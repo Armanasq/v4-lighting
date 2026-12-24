@@ -146,7 +146,7 @@ class Light(NetworkLight):
         start = time.monotonic()
         before = self.controller.state()
         self.measured(time.monotonic() - start)
-        self.solid = False
+        self.solid, self.speed = False, before["speed"]
         return before
 
     def check(self):
@@ -160,8 +160,8 @@ class Light(NetworkLight):
         self.controller.send(COLOR, *frame, 255)
 
     def play(self, own):
-        """An effect of the controller itself. It runs without us, and this sends a few messages once."""
-        self.solid = False
+        """An effect of the controller itself, so far tried only on a pretended one. It runs without us, and this sends a few messages once."""
+        self.solid, self.speed = False, own["speed"]
         self.controller.send(POWER, 1)
         self.controller.send(MODE, DYNAMIC, own["effect"])
         self.controller.send(SPEED, own["speed"])
@@ -175,6 +175,7 @@ class Light(NetworkLight):
         send(COLOR, *before["color"], before["brightness"])
         if before["mode"] != SOLID:
             send(MODE, before["mode"], before["effect"])
+        if self.speed != before["speed"]:
             send(SPEED, before["speed"])
         send(POWER, before["power"])
 

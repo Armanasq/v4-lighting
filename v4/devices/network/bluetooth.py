@@ -26,7 +26,11 @@ def _load():
     if _glib is None:
         if not sys.platform.startswith("linux"):
             raise OSError("Bluetooth lights work only on Linux so far")
-        lib, p, s, i = ctypes.CDLL("libgio-2.0.so.0"), ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int
+        try:
+            lib = ctypes.CDLL("libgio-2.0.so.0")
+        except OSError:
+            raise OSError("Bluetooth lights need GLib, which is part of every Linux desktop") from None
+        p, s, i = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int
         for name, result, arguments in (
                 ("g_bus_get_sync", p, [i, p, p]), ("g_variant_parse", p, [p, s, p, p, p]), ("g_variant_unref", None, [p]),
                 ("g_variant_get_type_string", s, [p]), ("g_variant_n_children", ctypes.c_size_t, [p]),

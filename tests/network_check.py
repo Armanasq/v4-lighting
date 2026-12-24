@@ -23,10 +23,17 @@ vanish    one light is unplugged while two are lit: the other keeps 55 frames/s 
           first is "Off or unreachable", then costs under 1% of a core; back within 10 s of being plugged in again
 quiet     recorded on the wire: nothing is sent with no light added, only the mDNS group in a search, only the added
           light after that, nothing after it is removed
+banlanx   the SP548E code, lit by the real devices/hub.py against a pretended controller in the same process (no Bluetooth):
+          of all commands 0 to 255 with up to 5 values only the six allowed ones can be sent, none that sets it up; 20000
+          damaged answers raise only ValueError; colors that change 30 times a second are sent at most twice per
+          second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
+          the run before was killed; a lost connection is reported and comes back; its address is neither in the
+          id nor in what the hub publishes or logs; without GLib a search still works and says why
 hostile   a slow drip, an endless, a too long, a deeply nested, a random answer, a redirect, 1e99 LEDs and wrong types are
           each refused with a text within 4 s; the redirect is not followed; a hostile name is cut to plain text; garbage
           during a search neither stops it nor adds anything
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -37,7 +44,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NET, SUBNET, TOOLS, APP = "v4net-check", "10.213.77.", "v4net-tools", "python:3.10-slim"
+NET, SUBNET, APP = "v4net-check", "10.213.77.", "python:3.10-slim"
 LABEL = "v4-network-check"
 LIGHTS = {  # name: (last part of its address, what fake_lights.py is started with)
     "strip": (11, ("wled", "300")), "long": (12, ("wled", "1000", "Shelf")), "matrix": (13, ("wled", "256", "Wall", "16x16")),
@@ -47,7 +54,7 @@ LIGHTS = {  # name: (last part of its address, what fake_lights.py is started wi
 }
 AT = {name: SUBNET + str(number) for name, (number, _) in LIGHTS.items()}
 PARTS = {"local": (), "wled": ("strip", "long", "matrix", "deaf", "killed"), "strobe": ("strobe",), "vanish": ("stays", "goes"),
-         "quiet": ("quiet",), "hostile": ("hostile",)}
+         "quiet": ("quiet",), "hostile": ("hostile",), "banlanx": ()}
 WLED = "https://raw.githubusercontent.com/wled/WLED/v0.15.1/wled00/"
 DOCS = "https://raw.githubusercontent.com/wled/WLED-Docs/346ad5a9b709d04a8f3c3856efd1c5e747f1c722/docs/interfaces/json-api.md"
 # By address, so that Docker itself fetches them: package indexes are slow or unreachable from some build containers.
@@ -64,6 +71,9 @@ ADD {DOCS} /wled/
 COPY wled_receiver.cpp extract_wled.py /wled/
 RUN cd /wled && python extract_wled.py . . && g++ -std=c++17 -O1 -w -I. wled_receiver.cpp -o wled
 """
+
+TOOLS = "v4net-tools:" + hashlib.sha256(b"".join([DOCKERFILE.encode(), *(  # built, and downloaded, only once for the same content
+    (ROOT / "tests/support" / name).read_bytes() for name in ("wled_receiver.cpp", "extract_wled.py"))])).hexdigest()[:12]
 
 
 # On the host: containers
@@ -104,10 +114,11 @@ def run(part):
 
 def main(parts):
     clean()
-    build = subprocess.run(["docker", "build", "-q", "--label", LABEL, "-t", TOOLS, "-f", "-", str(ROOT / "tests/support")],
-                           input=DOCKERFILE, text=True, capture_output=True)
-    if build.returncode:
-        sys.exit("Could not build the pretended lights:\n" + build.stderr[-2000:])
+    if not docker("images", "-q", TOOLS):
+        build = subprocess.run(["docker", "build", "-q", "--label", LABEL, "-t", TOOLS, "-f", "-", str(ROOT / "tests/support")],
+                               input=DOCKERFILE, text=True, capture_output=True)
+        if build.returncode:
+            sys.exit("Could not build the pretended lights:\n" + build.stderr[-2000:])
     start = time.monotonic()
     try:
         # Not a bridge: where the host filters bridged packets, the containers would not reach each other.
@@ -487,6 +498,146 @@ def in_quiet():
     check("nothing after it is removed", not seen - {"ARP " + AT["quiet"]}, seen)
     runner.close()
     recorder.stop = True
+
+
+def in_banlanx():
+    import itertools
+    import logging
+    import random
+    from v4.devices import hub, network
+    from v4.devices.network import banlanx, bluetooth, manage, store
+    address, log = "AA:BB:CC:12:34:56", []
+    logging.basicConfig(level=logging.DEBUG, format="%(message)s", handlers=[type("Keep", (logging.Handler,), {
+        "emit": lambda self, record: log.append(record.getMessage())})()])
+    found = helper(do="search")
+    check("a search without GLib says why", "GLib" in found.get("problem", ""), found.get("problem", found.get("error")))
+
+    passed = set()
+    for command, count in itertools.product(range(256), range(6)):
+        for values in itertools.product((0, 1, 3, 200), repeat=count):
+            try:
+                banlanx.message(command, *values)
+                passed.add((command, count))
+            except ValueError:
+                pass
+    check("only the six allowed messages", passed == {(2, 1), (0x50, 1), (0x51, 2), (0x52, 4), (0x53, 2), (0x54, 1)}, len(passed))
+    check("a message as in the source", banlanx.message(0x52, 255, 0, 1, 254).hex(" ") == "53 52 00 01 00 04 ff 00 01 fe")
+
+    class Controller:
+        """Keeps what it is told. Its answer has the layout of UniLED's decoder, in parts of 14 bytes like the real one."""
+        def __init__(self):
+            self.now, self.log, self.there, self.answers = dict(channel=0, power=1, mode=1, effect=1, level=200, color=(9, 8, 7), speed=4), [], True, []
+
+        def __call__(self, address, characteristic):
+            if not self.there:
+                raise OSError("Bluetooth: not in range")
+            self.path, self.answers = "", []
+            return self
+
+        def parts(self):
+            n = self.now
+            now = bytes((1, 6, 0, n["power"], 0, 0, n["mode"], n["effect"], 1, n["level"], 255, *n["color"], 0, 0, n["speed"], 10, 1, 16, 0,
+                         255, 0, 0, 0, 255, 0, 0, 0, 0))
+            about = b"\0\x28V3.0.19 \6\3\3\0\1\0\1"
+            data = b"\1" + b"".join(bytes((kind, 0, len(chunk))) + chunk for kind, chunk in ((1, about), (3, now)))
+            pieces = [data[i:i + 14] for i in range(0, len(data), 14)]
+            return [bytes((0x53, 2, 0, len(pieces), i, len(piece))) + piece for i, piece in enumerate(pieces)]
+
+        def send(self, data):
+            if not self.there:
+                raise OSError("Bluetooth: connection ended")
+            command, values = data[1], tuple(data[6:])
+            self.log.append((time.monotonic(), command, values))
+            if command == 2:
+                self.answers = self.parts()
+            elif command == 0x52:
+                self.now.update(color=values[:3], level=values[3])
+            else:
+                self.now.update(zip({0x50: ("power",), 0x51: ("channel", "level"), 0x53: ("mode", "effect"), 0x54: ("speed",)}[command], values))
+
+        def receive(self, timeout):
+            return self.answers.pop(0) if self.answers else None
+
+        def close(self):
+            pass
+
+        def colors(self, since):
+            return [values[:3] for at, command, values in self.log if command == 0x52 and at >= since]
+
+    device = Controller()
+    bluetooth.Link = device
+    bluetooth.seen = lambda *_: [{"address": address, "name": "SP548E", "maker": 20563, "data": bytes((0x63, 0x10))},
+                                 {"address": "AA:BB:CC:12:34:57", "name": "Lamp", "maker": 20563, "data": bytes((0x57, 0x10))}]
+    chance, good = random.Random(1), device.parts()
+    for _ in range(20000):
+        parts = [bytearray(part) for part in good]
+        for _ in range(chance.randint(1, 4)):
+            part = chance.choice(parts)
+            part[chance.randrange(len(part))] = chance.randrange(256)
+        try:
+            banlanx.state([bytes(part) for part in parts][:chance.choice((99, 99, chance.randint(0, 5)))])
+        except ValueError:
+            pass  # anything else ends this check
+    check("20000 damaged answers", banlanx.state(good)["color"] == [9, 8, 7])
+
+    number, = (light["address"] for light in banlanx.nearby(0))
+    added = manage.add("banlanx", number)["lights"][0]
+    facts = {name: (value, source) for name, value, source in added["facts"]}
+    check("it can be added", added["kind"] == "strip" and facts["Model code"][0] == "63" and facts["Length"][1].startswith("assumed")
+          and address not in json.dumps(added), added["facts"])
+    lit = hub.Hub(backends={"network": network.find})
+
+    def draw(picture, seconds):
+        start = time.monotonic()
+        while time.monotonic() < start + seconds:
+            lit.draw({number: bytes(picture(time.monotonic() - start))})
+            time.sleep(1 / 30)
+        return device.colors(start)
+    wait(lambda: lit.devices, 3)
+    before = dict(device.now)
+    sent = draw(lambda t: (int(50 * t), 0, 200), 4)
+    check("at most two colors per second", 6 <= len(sent) <= 8, f"{len(sent)} of 120 in 4 s")
+    sent = draw(lambda t: (0, 100, 0), 2)
+    check("an unchanged color is sent once", sent == [(0, 100, 0)], sent)
+    draw(lambda t: (3, 3, 3), 1)
+    check("black is black", draw(lambda t: (0, 0, 0), 1) == [(0, 0, 0)])
+    device.there = False
+    draw(lambda t: (0, 0, 90), 1)
+    told = lit.lights()[number]["state"]
+    device.there = True
+    draw(lambda t: (0, 0, 90), 5)
+    check("a lost connection is reported and comes back", told == "Off or unreachable" and lit.lights()[number]["state"] == "Lit"
+          and device.now["color"] == (0, 0, 90), told)
+    published = json.dumps([lit.lights(), number, log])
+    manage.play(number, 9, speed=7, brightness=100)
+    wait(lambda: device.now["mode"] == 3, 5)
+    time.sleep(1)
+    sent = draw(lambda t: (int(50 * t), 0, 0), 2)
+    check("its own effect runs undisturbed", not sent and (device.now["effect"], device.now["speed"], device.now["level"]) == (9, 7, 100), device.now)
+    manage.play(number)
+    check("and ends for our colors", wait(lambda: draw(lambda t: (0, 0, 90), .1) and device.now["mode"] == 1, 5))
+    manage.play(number, 9, speed=7)
+    wait(lambda: draw(lambda t: (0, 0, 90), .1) or device.now["mode"] == 3, 5)
+    check("the address stays private", address not in published and "aabbcc123456" not in published.lower())
+    lit.close()
+    check("it shows its own color again", device.now == before, device.now)
+
+    manage.play(number)
+    device.now.update(mode=3, effect=5)
+    before = dict(device.now)
+    killed, = network.find(set(), {})
+    killed.draw(bytes((0, 0, 255)))
+    middle = dict(device.now)  # now it is gone without release()
+    lit = hub.Hub(backends={"network": network.find})
+    wait(lambda: lit.devices, 3)
+    draw(lambda t: (0, 255, 0), 1)
+    lit.close()
+    check("after a kill the next run gives back the effect", middle["color"] == (0, 0, 255) and device.now == before,
+          f"blue: {middle['color']}, then {device.now}")
+    allowed = {2, 0x50, 0x51, 0x52, 0x53, 0x54}
+    check("nothing else was ever sent", {command for _, command, _ in device.log} <= allowed)
+    check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
+    store.remove(number)
 
 
 def in_hostile():
