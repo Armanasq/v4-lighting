@@ -1,11 +1,16 @@
 /*
- * The rendering engine: a desk of lights, a look and a time in, one color per LED out.
+ * The rendering engine: a desk of lights, looks and a time in, one color per LED out.
  *
- *     struct v4e *e = v4e_create();
+ *     struct v4e *e = v4e_create(1);
  *     v4e_layout(e, &desk);                       where every LED is; call again when something moves
  *     v4e_press(e, led, time);                    for looks that react to keys
  *     v4e_bands(e, levels, count);                for looks that react to sound
- *     v4e_render(e, &look, time, out, leds * 3);
+ *     v4e_render(e, &look, 1, tempo, brightness, time, out, leds * 3);
+ *
+ * Several looks at once are layers, first at the bottom. A layer covers what is below only where
+ * its pattern draws something: what lies below is its background, so the dips of water darken it
+ * and a ring fades into it. `solid` gives a layer its own background. Blend modes, opacity and a
+ * mask of lights (v4e_overlay) do the rest. Keys, touches and sound reach every layer.
  *
  * It makes no system calls, reads no clock and allocates only in v4e_create. The same calls give
  * the same bytes. Any value is safe: numbers out of range are clamped, numbers that are not finite
@@ -20,7 +25,7 @@
  * recent average instead of whatever the moment happens to show.
  *
  * Pictures depend on time, not on how often they are asked for. The water runs in fixed steps of
- * its own. Exceptions, all within about a frame: the 0.4 s fade after a change starts from the last
+ * its own. Exceptions, all within about a frame: the 0.4 s fade after new looks starts from the last
  * frame shown, and sound tracking and calming (below) work on the frames they see. If more than
  * 0.25 s passes between two frames, the water only fades for the rest of the gap.
  *
@@ -48,20 +53,22 @@
 #define V4E_API __attribute__((visibility("default")))
 #endif
 
-enum { V4E_COLORS = 64, V4E_SAMPLE_COLORS = 8, V4E_DEVICES = 32, V4E_POINTS = 4096 };
+enum { V4E_COLORS = 64, V4E_SAMPLE_COLORS = 8, V4E_DEVICES = 32, V4E_POINTS = 4096, V4E_LAYERS = 16 };
 
 enum v4e_parameter_id {
     V4E_SECONDS, V4E_DIRECTION, V4E_SCALE, V4E_DENSITY, V4E_SOFTNESS, V4E_RANDOMNESS, V4E_ECHO,
     V4E_PER_KEY, V4E_REVERSE, V4E_MIRROR, V4E_SPREAD, V4E_ORIGIN_X, V4E_ORIGIN_Y,
     V4E_SPEED, V4E_THICKNESS, V4E_CRESTS, V4E_SHARPNESS, V4E_STRENGTH, V4E_DAMPING, V4E_DECAY,
     V4E_INTENSITY, V4E_EDGES, V4E_REFLECTION, V4E_COLOR_BY,
-    V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
+    V4E_GAIN, V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
     V4E_BACKGROUND, V4E_SEED, V4E_PARAMETERS
 };
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
 enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND };
 enum v4e_palette { V4E_UNUSED, V4E_LOOP, V4E_RAMP, V4E_ANY };
 enum v4e_edges { V4E_OPEN, V4E_DESK_EDGE, V4E_DEVICE_EDGES };
+enum v4e_blend { V4E_NORMAL, V4E_ADD, V4E_LIGHTEN, V4E_MULTIPLY, V4E_SCREEN, V4E_BLENDS };
+enum v4e_overlay_as { V4E_PATTERN = -1, V4E_BELOW = -2 };
 enum v4e_color_by { V4E_BY_HEIGHT, V4E_BY_AGE, V4E_BY_POSITION, V4E_BY_PRESS };
 
 struct v4e_point { double x, y; };
@@ -70,6 +77,7 @@ struct v4e_device {
     double early;                       /* seconds to draw ahead, for a device that responds late;
                                          * reactions to keys and sound cannot come early */
     double smooth;                      /* seconds of averaging, for a device that updates slowly */
+    double brightness;                  /* 0 to 1, on top of the brightness of everything */
 };
 struct v4e_led {
     int32_t device, row, column;        /* its identity: random colors stay with it when it moves */
@@ -90,7 +98,13 @@ struct v4e_look {
     uint32_t pattern, count;            /* count colors; 0 means the pattern's own */
     uint32_t colors[V4E_COLORS];        /* 0xRRGGBB */
     double value[V4E_PARAMETERS];       /* by v4e_parameter_id; those a pattern does not use are ignored */
-    double brightness;                  /* 0 to 1 */
+    double opacity;                     /* 0 to 1; for the bottom layer, over black */
+    int32_t blend;                      /* with the layers below, by v4e_blend. Normal and opacity mix as described
+                                         * under Blending, the others work on the values as they are sent */
+    int32_t solid;                      /* 1: with its own background. The bottom layer always is */
+    int32_t slot;                       /* 0 to V4E_LAYERS - 1, no two the same: its water, touches and place in the
+                                         * cycle live here, so they stay with a layer that moves up or down */
+    int32_t from;                       /* the LED that the Follow pattern copies, or -1 */
 };
 
 struct v4e_parameter {
@@ -109,7 +123,8 @@ struct v4e_pattern {
 V4E_API const struct v4e_pattern *v4e_pattern(uint32_t id);
 V4E_API const struct v4e_parameter *v4e_parameter(uint32_t id);
 
-V4E_API struct v4e *v4e_create(void);
+/* Slots for 1 to V4E_LAYERS layers. Each reserves 3 MB and uses about 1 of them. */
+V4E_API struct v4e *v4e_create(uint32_t slots);
 V4E_API void v4e_destroy(struct v4e *e);
 
 /* Copies the layout. The effect goes on when the LEDs are the same ones in new places.
@@ -123,11 +138,14 @@ V4E_API void v4e_touch(struct v4e *e, double x, double y, double strength, doubl
 /* Levels from 0 to 1, low to high notes, evenly spaced by pitch. Any count. */
 V4E_API void v4e_bands(struct v4e *e, const float *levels, size_t count);
 
-/* Fixed colors on top of any pattern, one per LED; a negative one shows the pattern. NULL clears. */
-V4E_API int v4e_overlay(struct v4e *e, const int32_t *colors, size_t count);
+/* For one slot, one value per LED: a fixed color, V4E_PATTERN, or V4E_BELOW where the layer is not. NULL clears. */
+V4E_API int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t count);
 
-/* Writes 3 bytes per LED in the layout's order. Returns 0, or -1 if anything is missing or `size` is wrong. */
-V4E_API int v4e_render(struct v4e *e, const struct v4e_look *look, double time, uint8_t *out, size_t size);
+/* Writes 3 bytes per LED in the layout's order. Returns 0, or -1 if anything is missing, a slot is wrong or
+ * used twice, or `size` is wrong. `tempo` is how fast time runs for the patterns, 1 as it is; sound and
+ * calming keep to real seconds. New tempo and brightness apply at once and without a jump, new looks fade in. */
+V4E_API int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double tempo, double brightness,
+                       double time, uint8_t *out, size_t size);
 
 /* 1 while the last frame was smoothed because the picture flashed too fast. */
 V4E_API int v4e_calming(const struct v4e *e);

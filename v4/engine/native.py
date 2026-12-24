@@ -7,7 +7,21 @@
 A look is a dict: "pattern", and optionally "colors", "brightness" (0 to 1), "keys" (key names to
 colors shown on top) and any parameter of the pattern. What is left out is the pattern's default.
 `patterns()` lists every pattern with the parameters it uses, for building controls.
+
+A look can instead have "layers", a list of such looks from bottom to top, and "tempo", which is how
+fast time runs for them. A layer may also have
+    "id"       its water, presses and phase stay with it when layers are moved
+    "on"       False leaves it out
+    "opacity"  0 to 1. A layer has no "brightness"
+    "blend"    one of BLENDS
+    "lights"   where it shows, everywhere if left out. A list of {"device": id, "keys": [names]}, or "group"
+               (one of GROUPS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
+               no device for all of them
+    "from"     for the Follow pattern, one light in the same form
+A layer above the bottom one is see-through where its pattern shows nothing, unless it has a "background".
+A look may come from a file that somebody edited: what is unknown in it or not connected is left out.
 """
+import copy
 import ctypes
 import functools
 import hashlib
@@ -30,7 +44,10 @@ NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
-COLORS, PARAMETERS = 64, 31
+COLORS, PARAMETERS, LAYERS = 64, 32, 16
+BLENDS = "normal", "add", "lighten", "multiply", "screen"
+GROUPS = {"main": 1, "function": 2, "navigation": 3, "numpad": 4, "side": 5}  # of a keyboard with our keys
+SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
 
 
 class EngineError(Exception):
@@ -72,7 +89,7 @@ def build(target=None):
 
 
 class _Device(Structure):
-    _fields_ = [(n, c_double) for n in ("x", "y", "width", "height", "angle", "early", "smooth")]
+    _fields_ = [(n, c_double) for n in ("x", "y", "width", "height", "angle", "early", "smooth", "brightness")]
 
 
 class _Led(Structure):
@@ -87,7 +104,7 @@ class _Layout(Structure):
 
 class _Look(Structure):
     _fields_ = [("pattern", c_uint32), ("count", c_uint32), ("colors", c_uint32 * COLORS),
-                ("value", c_double * PARAMETERS), ("brightness", c_double)]
+                ("value", c_double * PARAMETERS), ("opacity", c_double), *((n, c_int32) for n in ("blend", "solid", "slot", "from_"))]
 
 
 class _Parameter(Structure):
@@ -135,13 +152,13 @@ def library():
     except OSError as error:
         raise EngineError(f"The lighting engine could not be loaded: {error}") from None
     for name, result, arguments in (
-            ("create", c_void_p, []), ("destroy", None, [c_void_p]), ("calming", c_int, [c_void_p]),
+            ("create", c_void_p, [c_uint32]), ("destroy", None, [c_void_p]), ("calming", c_int, [c_void_p]),
             ("pattern", POINTER(_Pattern), [c_uint32]), ("parameter", POINTER(_Parameter), [c_uint32]),
             ("layout", c_int, [c_void_p, POINTER(_Layout)]), ("press", None, [c_void_p, c_int32, c_double]),
             ("touch", None, [c_void_p, c_double, c_double, c_double, c_double]),
             ("bands", None, [c_void_p, POINTER(c_float), c_size_t]),
-            ("overlay", c_int, [c_void_p, POINTER(c_int32), c_size_t]),
-            ("render", c_int, [c_void_p, POINTER(_Look), c_double, c_char_p, c_size_t])):
+            ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t]),
+            ("render", c_int, [c_void_p, POINTER(_Look), c_size_t, *[c_double] * 3, c_char_p, c_size_t])):
         function = getattr(lib, "v4e_" + name)
         function.restype, function.argtypes = result, arguments
     return lib
@@ -177,6 +194,11 @@ def patterns():
     return found
 
 
+def _number(value, default):
+    """A saved value, or the default if it is no usable number."""
+    return float(value) if isinstance(value, (int, float)) and math.isfinite(value) else default
+
+
 def key_name(label, column):
     """A key's name in a look's "keys": its label, or Space, LShift and RShift (also Ctrl and Alt), and KP
     before what is on the number pad."""
@@ -203,33 +225,37 @@ for _label, _row, _column, *_ in KEYS:
 
 
 class Engine:
-    """Draws looks on a desk of devices. Use one engine from one thread."""
-    def __init__(self, devices, places=None, desk=None, early=None, smooth=None):
-        self._lib, self.devices = library(), []
-        self._engine = self._lib.v4e_create()
+    """Draws looks on a desk of devices. Use one engine from one thread.
+
+    `layers` is the most a look may have. Each takes 2.5 MB of address space; memory is used by those drawn.
+    """
+    def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, layers=LAYERS):
+        self._lib, self.devices, self._slots = library(), [], [None] * layers
+        self._engine = self._lib.v4e_create(layers)
         if not self._engine:
-            raise MemoryError("The lighting engine needs about 4 MB")
-        self.arrange(devices, places, desk, early, smooth)
+            raise MemoryError("There is not enough memory for the lighting engine")
+        self.arrange(devices, places, desk, early, smooth, brightness)
 
     def __del__(self):
         if getattr(self, "_engine", None):
             self._lib.v4e_destroy(self._engine)
             self._engine = None
 
-    def arrange(self, devices, places=None, desk=None, early=None, smooth=None):
+    def arrange(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None):
         """Set what is where. Cheap enough to call while something is dragged; the effect goes on.
 
         places: {device id: scene.Place}, the desk's center where missing. List the main device first.
         desk: (left, top, right, bottom) in mm; None is 20 mm around everything within 1 m of the first device.
         early: {device id: seconds} for lights that respond late.
         smooth: {device id: seconds} of averaging for lights that update slowly, about 3 / updates per second.
+        brightness: {device id: 0 to 1}, on top of the one given to render().
         """
-        places, early, smooth = places or {}, early or {}, smooth or {}
+        places, early, smooth, brightness = places or {}, early or {}, smooth or {}, brightness or {}
         boxes, leds, points = [], [], []
         for number, device in enumerate(devices):
             place, zones = places.get(device.id) or scene.Place(), _ZONES if _has_our_keys(device) else {}
             boxes.append(_Device(place.x, place.y, device.width, device.height, place.angle,
-                                 early.get(device.id, 0.), smooth.get(device.id, 0.)))
+                                 early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
             for led, where in scene.on_desk(device, place):
                 zone = zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + number)
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where)))
@@ -244,6 +270,8 @@ class Engine:
             self._out = ctypes.create_string_buffer(len(leds) * 3)
             self._cells = {device.id: [self._index.get((device.id, r, c), len(leds))  # one past the end is black
                                        for r in range(device.rows) for c in range(device.columns)] for device in devices}
+            self._groups = {(devices[k.device].id, k.row, k.column): abs(k.zone) for k in leds}
+            self._ours = [device.id for device in devices if _has_our_keys(device)]
             self.devices, self._given = list(devices), None
 
     def press(self, device, row, column, now):
@@ -260,39 +288,67 @@ class Engine:
         """The latest sound levels, 0 to 1, low to high notes. The last ones given stay until the next."""
         self._lib.v4e_bands(self._engine, (c_float * len(levels))(*levels), len(levels))
 
-    def render(self, look, now):
+    def render(self, look, now, brightness=1.):
         """One frame: {device id: bytes, rows x columns x 3}."""
         if look != self._given:
             self._take(look)
-        if self._lib.v4e_render(self._engine, byref(self._look), now, self._out, len(self._out)):
+        level = brightness * _number(look.get("brightness"), 1.)
+        if self._lib.v4e_render(self._engine, self._looks, len(self._looks), _number(look.get("tempo"), 1.), level, now,
+                                self._out, len(self._out)):
             raise EngineError("The lighting engine refused a frame")
         data = self._out.raw
         colors = [data[i:i + 3] for i in range(0, len(data), 3)] + [b"\0\0\0"]
         return {name: b"".join([colors[i] for i in cells]) for name, cells in self._cells.items()}
 
     def _take(self, look):
-        pattern = patterns().get(look.get("pattern"))
-        if not pattern:
-            raise ValueError(f"There is no pattern named {look.get('pattern')!r}")
-        colors, raw = list(look.get("colors") or ())[:COLORS], _Look()
-        raw.pattern, raw.count, raw.brightness = pattern.id, len(colors), look.get("brightness", 1.)
-        raw.colors[:len(colors)] = colors
-        raw.value[:] = [look.get(p.name.decode(), math.nan) for p in _parameters()]
-        overlay = (c_int32 * len(self._index))(*[-1] * len(self._index))
-        for names, color in look.get("keys", {}).items():
-            for name in names.split():
-                if name not in _NAMES:
-                    raise ValueError(f"There is no key named {name!r}")
-                for device in filter(_has_our_keys, self.devices):
-                    for place in _NAMES[name]:
-                        overlay[self._index[(device.id, *place)]] = color
-        self._look, self._given = raw, dict(look)
-        self._lib.v4e_overlay(self._engine, overlay, len(overlay))
+        known, most = patterns(), len(self._slots)
+        layers = [layer for layer in look.get("layers", [look]) if layer.get("on", True) and layer.get("pattern") in known][:most]
+        layers = layers or [{"pattern": "map", "background": 0}]
+        names = [("id", layer["id"]) if "id" in layer else ("place", i) for i, layer in enumerate(layers)]
+        kept = [name if name in names else None for name in self._slots]
+        self._looks = (_Look * len(layers))()
+        for raw, name, layer in zip(self._looks, names, layers):
+            if name not in kept:
+                kept[kept.index(None)] = name
+            pattern, colors = known[layer["pattern"]], list(layer.get("colors") or ())[:COLORS]
+            raw.pattern, raw.count, raw.colors[:len(colors)] = pattern.id, len(colors), colors
+            raw.value[:] = [_number(layer.get(p.name.decode()), math.nan) for p in _parameters()]
+            raw.opacity, raw.solid, raw.slot = _number(layer.get("opacity"), 1.), "background" in layer, kept.index(name)
+            raw.blend = BLENDS.index(layer["blend"]) if layer.get("blend") in BLENDS else 0
+            raw.from_ = next(iter(self._lights(layer["from"])), -1) if "from" in layer else -1
+            overlay = (c_int32 * len(self._index))(*[BELOW if "lights" in layer else SHOWN] * len(self._index))
+            for part in layer.get("lights", ()):
+                for light in self._lights(part):
+                    overlay[light] = SHOWN
+            for keys, color in layer.get("keys", {}).items():
+                for light in self._lights({"keys": keys.split()}):
+                    overlay[light] = color
+            self._lib.v4e_overlay(self._engine, raw.slot, overlay, len(overlay))
+        self._slots, self._given = kept, copy.deepcopy(look)
+
+    def _lights(self, part):
+        """The numbers of the lights that {"device": ..., "keys" or "group" or "cells": ...} means."""
+        device = part.get("device")
+        ours = [name for name in self._ours if device in (None, name)]
+        if "keys" in part:
+            cells = [cell for key in part["keys"] for cell in _NAMES.get(key, ())]
+            return [self._index[(name, *cell)] for name in ours for cell in cells]
+        if "group" in part:
+            return [self._index[light] for light, group in self._groups.items() if light[0] in ours and group == GROUPS.get(part["group"])]
+        cells = None if "cells" not in part else {tuple(cell) for cell in part["cells"]}
+        return [i for (name, *cell), i in self._index.items() if device in (None, name) and (cells is None or tuple(cell) in cells)]
 
     @property
     def calming(self):
         """Whether the last frame was smoothed because it flashed too fast to be safe."""
         return bool(self._lib.v4e_calming(self._engine))
+
+
+def tile(columns=32, rows=12, width=1400, height=525):
+    """A device for small live pictures of looks: Engine([tile()], layers=...).render(look, now)["tile"] is an
+    image, rows x columns x 3 bytes, of a part of a desk this large in mm. Named keys do not exist on it."""
+    return scene.Device("tile", "Tile", "other", width, height, rows, columns, tuple(
+        scene.Led(r, c, (((c + .5) * width / columns, (r + .5) * height / rows),)) for r in range(rows) for c in range(columns)))
 
 
 def grid(frame, columns):
