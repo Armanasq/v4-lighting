@@ -31,6 +31,9 @@
 
 enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400, HL_OUTPUTS = 32 };
 #define HL_MS 1000000LL /* in ns, for the gaps */
+#ifndef HL_OPEN_MS
+#define HL_OPEN_MS 10000 /* for all questions of start() together: a slow device must not hold up the search for the others */
+#endif
 
 enum hl_way { HL_OUTPUT, HL_FEATURE, HL_ASK }; /* a report to the device, a feature report to it, and a question for one */
 
@@ -51,11 +54,15 @@ struct hl_family {
     int (*place)(struct hl *h, int light, int32_t place[3]);          /* or NULL. x and y in um or -1, key as a HID usage or 0 */
     int64_t report_gap, frame_gap, again;                             /* ns. again 0: an unchanged frame is never repeated */
     const char *serial;                                               /* what the USB serial text must contain, or NULL */
+    int asks;                                                         /* start() changes nothing on the device */
 };
 static const struct hl_family FAMILY;
 
 struct hl {
     int fd, lights, version, drawn;
+    int begun; /* a frame was sent, perhaps only in part, since it was opened or given back */
+    int opening;
+    struct timespec opened;
     int outputs[HL_OUTPUTS]; /* of a hub: the lights on each output, as the user said, or all 0. start() may fill it */
     struct hl_facts facts;
     struct timespec last_report, last_frame, last_sent;
@@ -169,11 +176,15 @@ static inline size_t hl_declared(const struct hl_facts *f, uint8_t kind, uint8_t
     return bits / 8;
 }
 
+static inline int hl_late(const struct hl *h) { return h->opening && hl_since(&h->opened) > HL_OPEN_MS * HL_MS; }
+
 /* Send a report. report[0] is its number, 0 if the device has only one. */
 static inline int hl_send(struct hl *h, enum hl_way way, const uint8_t *report, size_t size)
 {
     if (way == HL_ASK || !size || size > HL_REPORT || !FAMILY.allowed(h, way, report, size))
         return -EPERM;
+    if (hl_late(h))
+        return -ETIMEDOUT;
     hl_keep(&h->last_report, FAMILY.report_gap);
     ssize_t sent = way == HL_OUTPUT ? write(h->fd, report, size) : ioctl(h->fd, HIDIOCSFEATURE(size), report);
     int error = sent < 0 ? -errno : (size_t)sent == size ? 0 : -EIO;
@@ -186,6 +197,8 @@ static inline int hl_ask(struct hl *h, uint8_t *report, size_t size)
 {
     if (!size || size > HL_REPORT || !FAMILY.allowed(h, HL_ASK, report, size))
         return -EPERM;
+    if (hl_late(h))
+        return -ETIMEDOUT;
     hl_keep(&h->last_report, FAMILY.report_gap);
     int got = ioctl(h->fd, HIDIOCGFEATURE(size), report);
     got = got < 0 ? -errno : got;
@@ -270,7 +283,8 @@ void hl_close(struct hl *h);
 
 /* Open a hidraw node. `release` is bcdDevice, which hidraw does not tell. On failure NULL and a negative error in *error:
  * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer, -ENODATA nobody says how many
- * lights a hub has, -E2BIG too many lights, -EPROTONOSUPPORT it answers, but does not speak this protocol. `outputs`: the lights on each of its first `count`
+ * lights a hub has, -E2BIG too many lights, -EPROTONOSUPPORT it answers, but does not speak this protocol, -ESHUTDOWN its light is off and could
+ * not be given back like that. `outputs`: the lights on each of its first `count`
  * outputs, if the user said so. */
 struct hl *hl_open(const char *path, int release, int *error, const int *outputs, int count)
 {
@@ -289,7 +303,9 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
     }
     pthread_mutex_lock(&h->lock);
     h->fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
-    h->lights = h->version = h->drawn = 0;
+    h->lights = h->version = h->drawn = h->begun = 0;
+    h->opening = 1;
+    clock_gettime(CLOCK_MONOTONIC, &h->opened);
     h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
     for (int i = 0; i < HL_OUTPUTS; i++)
         h->outputs[i] = i < count ? outputs[i] : 0;
@@ -301,6 +317,7 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
         *error = FAMILY.start(h);
     if (!*error && (h->lights < 1 || h->lights > HL_LIGHTS))
         *error = h->lights < 1 ? -EPROTO : -E2BIG;
+    h->opening = 0;
     pthread_mutex_unlock(&h->lock);
     if (!*error)
         return h;
@@ -331,6 +348,7 @@ static int hl_draw(struct hl *h, const uint8_t *rgb, size_t length)
     clock_gettime(CLOCK_MONOTONIC, &h->last_frame);
     int whole = !h->drawn || again;
     h->drawn = 0; /* until every report has gone out */
+    h->begun = 1;
     int error = FAMILY.frame(h, rgb, whole ? NULL : h->shown);
     if (error)
         return error;
@@ -344,7 +362,14 @@ static int hl_draw(struct hl *h, const uint8_t *rgb, size_t length)
 /* Show one color for each light, 3 bytes of RGB. */
 int hl_frame(struct hl *h, const uint8_t *rgb, size_t length) { HL_LOCKED(h, hl_draw(h, rgb, length)); }
 
-int hl_release(struct hl *h) { HL_LOCKED(h, (h->drawn = 0, FAMILY.release(h))); }
+/* Of a family whose start() only asks, a device that got no frame gets nothing here either. */
+static int hl_back(struct hl *h)
+{
+    int error = h->begun || !FAMILY.asks ? FAMILY.release(h) : 0;
+    h->drawn = h->begun = 0;
+    return error;
+}
+int hl_release(struct hl *h) { HL_LOCKED(h, hl_back(h)); }
 
 void hl_close(struct hl *h)
 {

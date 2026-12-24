@@ -12,7 +12,7 @@
  "match": {
   "usage": "ff60:0061"
  },
- "danger": "QMK's own firmware forgets these colors, but some makers changed it so that each one is stored, and the keyboard does not tell. So it gets only a color that stands still. The same channel changes keys and macros.",
+ "danger": "Its light must be switched on before, and if you press a light key while V4 Lighting runs, the keyboard keeps our color as its own, also after you unplug it. Some makers changed the firmware so that every color is stored, which slowly wears out its memory, and no program can tell: so it gets only a color that stands still, at most 40 changes a day.",
  "license": "facts only: qmk_firmware is GPL-2.0-or-later",
  "sources": [
   "https://github.com/qmk/qmk_firmware/blob/8994cbebf5784968a835ca128e154bf2ea82a5c5/quantum/via.c",

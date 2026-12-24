@@ -43,6 +43,8 @@ for light, (x, y, at, code) in enumerate(KEYS):
 ANSWERS += [says((7, 0x42, first, 0), 7, 0x42, first, 0, min(9, LIGHTS - first)) for first in range(0, LIGHTS, 9)]
 ANSWERS += [says((7, 0x41, 1, 0), 7, 0x41, 1, 0, *THERE[2:]), says((7, 0x41, *THERE), 7, 0x41, *THERE)]
 CLOSING = [o(7, 0x41, *THERE)]
+# 0: its light is off, or it shows an effect for which vialrgb_effects.inc has no number, such as Starlight. Either could not be given back.
+STRANGERS = [([*ANSWERS[:2], says((8, 0x41), 8, 0x41, 0, 0, *THERE[2:])], OPENING[:3])]
 
 
 def hsv(r, g, b):

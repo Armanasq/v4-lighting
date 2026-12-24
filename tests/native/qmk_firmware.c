@@ -36,8 +36,16 @@ int stored; /* how often something was stored */
 #ifndef SHOWN /* the effect that is there before */
 #    define SHOWN 7
 #endif
-rgb_config_t rgb_matrix_config = {1, SHOWN, {33, 210, 150}, 90, 0};
-static const rgb_config_t kept = {1, SHOWN, {33, 210, 150}, 90, 0}; /* what it would show after it was unplugged */
+#ifndef BRIGHT /* and its brightness */
+#    define BRIGHT 150
+#endif
+#ifdef OFF
+#    define ON 0
+#else
+#    define ON 1
+#endif
+rgb_config_t rgb_matrix_config = {ON, SHOWN, {33, 210, BRIGHT}, 90, 0};
+static const rgb_config_t kept = {ON, SHOWN, {33, 210, BRIGHT}, 90, 0}; /* what it would show after it was unplugged */
 struct { uint8_t matrix_co[MATRIX_ROWS][MATRIX_COLS]; struct { uint8_t x, y; } point[RGB_MATRIX_LED_COUNT]; uint8_t flags[RGB_MATRIX_LED_COUNT]; } g_led_config;
 
 /* As in quantum/rgb_matrix/rgb_matrix.c: the values change only while it is on, and _noeeprom stores nothing. */
@@ -49,9 +57,6 @@ static uint8_t rgb_matrix_get_val(void) { return rgb_matrix_config.hsv.v; }
 static uint8_t rgb_matrix_get_speed(void) { return rgb_matrix_config.speed; }
 static uint8_t rgb_matrix_get_mode(void) { return rgb_matrix_config.mode; }
 static bool rgb_matrix_is_enabled(void) { return rgb_matrix_config.enable; }
-static void rgb_matrix_enable_noeeprom(void) { rgb_matrix_config.enable = 1; }
-static void rgb_matrix_disable_noeeprom(void) { rgb_matrix_config.enable = 0; }
-static void rgb_matrix_toggle_noeeprom(void) { rgb_matrix_config.enable ^= 1; }
 static void rgb_matrix_mode_noeeprom(uint8_t mode) { if (rgb_matrix_config.enable) rgb_matrix_config.mode = mode < 1 ? 1 : mode >= EFFECTS ? EFFECTS - 1 : mode; }
 static void rgb_matrix_set_speed_noeeprom(uint8_t speed) { rgb_matrix_config.speed = speed; }
 static void rgb_matrix_sethsv_noeeprom(uint8_t h, uint8_t s, uint8_t v)
@@ -59,6 +64,18 @@ static void rgb_matrix_sethsv_noeeprom(uint8_t h, uint8_t s, uint8_t v)
     if (rgb_matrix_config.enable)
         rgb_matrix_config.hsv = (hsv_t){h, s, v > RGB_MATRIX_MAXIMUM_BRIGHTNESS ? RGB_MATRIX_MAXIMUM_BRIGHTNESS : v};
 }
+/* Keychron's own file (57e682ca, rgb_matrix.c lines 576 to 616 and 761 to 769) lets nothing that is switched on be darker than 48, the number in its
+ * keychron_common.mk line 29. So "effect", which switches on first, makes a dark keyboard bright. */
+static void at_least(void)
+{
+#ifdef KEYCHRON
+    while (rgb_matrix_config.enable && rgb_matrix_config.hsv.v < 48)
+        rgb_matrix_sethsv_noeeprom(rgb_matrix_config.hsv.h, rgb_matrix_config.hsv.s, (uint8_t)(rgb_matrix_config.hsv.v + 16)); /* RGB_MATRIX_VAL_STEP */
+#endif
+}
+static void rgb_matrix_enable_noeeprom(void) { rgb_matrix_config.enable = 1, at_least(); }
+static void rgb_matrix_disable_noeeprom(void) { rgb_matrix_config.enable = 0; }
+static void rgb_matrix_toggle_noeeprom(void) { rgb_matrix_config.enable ^= 1, at_least(); }
 static void eeconfig_force_flush_rgb_matrix(void) { stored++; }
 static uint8_t rgb_matrix_map_row_column_to_led(uint8_t row, uint8_t column, uint8_t *led)
 {

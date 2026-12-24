@@ -13,7 +13,7 @@
   "usage": "ff60:0061",
   "serial": "vial:f64c2b3c"
  },
- "danger": "The same channel changes keys and macros. While it runs, pressing a light key of the keyboard makes its firmware store what is shown.",
+ "danger": "Its light must be switched on before, with an effect that Vial has a name for. If you press a light key of this keyboard while V4 Lighting runs, the keyboard keeps our light as its own: after you unplug it, it stays dark until you choose an effect again.",
  "license": "facts only: vial-qmk is GPL-2.0-or-later",
  "sources": [
   "https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/quantum/vialrgb.c",

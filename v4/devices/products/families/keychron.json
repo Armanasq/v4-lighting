@@ -13,7 +13,7 @@
   "usage": "ff60:0061",
   "vendor": "3434"
  },
- "danger": "The firmware does not check the number of a light: one too large writes into other memory. The same channel changes keys, macros and settings.",
+ "danger": "Its light must be switched on before. If you press a light key of this keyboard while V4 Lighting runs, the keyboard keeps our effect, brightness or speed as its own, also after you unplug it, until you choose others.",
  "license": "facts only: Keychron's qmk_firmware is GPL-2.0-or-later",
  "sources": [
   "https://github.com/Keychron/qmk_firmware/blob/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/common/keychron_raw_hid.c",

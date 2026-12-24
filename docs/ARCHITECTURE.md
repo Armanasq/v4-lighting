@@ -11,6 +11,7 @@ v4/
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
+                     wear.py: counts the changes of lights that wear out with each one, 40 a day
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. openrgb.py: other brands, through OpenRGB. serial.py: strips that the
@@ -95,5 +96,5 @@ have a new version, then `catalog_check.py`.
    server that the app starts listens on this computer only, has the devices that the app drives itself switched off,
    and can't open the memory bus (`native/no_smbus.c`) unless the user allows that too.
 5. The interface that lights a QMK keyboard also sets it up, and can tell which keys are pressed. So it has its own job, `qmk-access`, that
-   says so, and is never part of `access`.
+   says so, opens only the keyboards that the user switched on, by USB number, and is never part of `access`.
 6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `profiles.json`.

@@ -15,6 +15,11 @@ enum { MESSAGE = 32, REPORT = MESSAGE + 1, PACKET = 9 }; /* PACKET: the most lig
 
 static inline int qmk_fits(const struct hl_facts *f) { return hl_declares(f, 0xFF60, 0x61); }
 
+/* What else to know of a keyboard whose effect is 0, which is "off": the firmware only switches the light off when that is set, and keeps the effect
+ * that was there last (quantum/via.c, vialrgb.c, rgb_matrix.c). It never tells which one that is while the light is off. So after our own effect
+ * nobody could put the old one back: the next press of the light key would show ours, and store it. Such a keyboard is not lit. */
+static inline int qmk_lit(int effect) { return effect ? 0 : -ESHUTDOWN; }
+
 /* An output report with number 0 and nothing behind the first `used` bytes of its message. */
 static inline int qmk_whole(enum hl_way way, const uint8_t *report, size_t size, size_t used)
 {
@@ -45,7 +50,7 @@ static inline int qmk_brightness(struct hl *h, uint8_t channel, uint8_t brightne
     uint8_t in[MESSAGE];
     int error = ASK(h, 3, in, 7, channel, 1, brightness);
     error = error ? error : ASK(h, 3, in, 8, channel, 1);
-    return error || in[3] >= brightness ? error : ASK(h, 3, in, 7, channel, 1, (uint8_t)(brightness + 1));
+    return error || in[3] >= brightness || brightness == 255 ? error : ASK(h, 3, in, 7, channel, 1, (uint8_t)(brightness + 1));
 }
 
 /* The hue, saturation and value that quantum/color.c, hsv_to_rgb_impl(), turns back into nearly this color: a channel is off by 4 of 255 at

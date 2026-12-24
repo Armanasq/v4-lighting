@@ -2,7 +2,8 @@
 product list (devices/products): its family names the file in native/, and here nothing depends on a product. A family with "match"
 needs no list: it knows its devices of any maker by what they declare. If several do, the most particular is asked first.
 
-    "lights": {"hid": {"on": ["048d:6006"],                     products that the user wants to try
+    "lights": {"hid": {"on": ["048d:6006"],                     products that the user wants to try. With the name behind it, "feed:0001 Corne", only
+                                                                the one that is called so: makers of small series take any number, and share some
                        "outputs": {"16d5:2a08": [30, 0, 24]}}}   how many lights are on each output of a hub or mainboard
 
 An output that can't say its number itself gets no colors before the user has said it.
@@ -18,7 +19,7 @@ import time
 
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
-from .. import shapes
+from .. import shapes, wear
 from ..base import TESTED, WRITTEN, Light, NotReady
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
@@ -81,6 +82,7 @@ class HidLight(Light):
             self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
         self.one_color = family["keeps"]  # then it gets only what the user has set, and only when that stands still
+        self.shown, self.sent, self.log = None, False, f"changes-{id.replace(':', '-')}.json"
 
     def facts(self):
         version = self.driver.hl_version(self.handle)
@@ -95,15 +97,26 @@ class HidLight(Light):
                 self.wanted, self.since = frame, now
             wait = self.since + STILL - now
             self.state = f"Follows in {math.ceil(wait)} s" if wait > 0 else None
-            if wait > 0:
-                return
+            if wait > 0 or frame == self.shown:
+                return False
+            if len(wear.changes(self.log)) > wear.MOST - 2:  # one is kept for the hand-back
+                self.state = "Keeps its light today: its changes are used up"
+                return False
+            wear.changes(self.log, 1)  # before it is sent: one that fails may have changed it
+        self.shown, self.sent = None, True
         error = self.driver.hl_frame(self.handle, frame, len(frame))
         if error:
             raise OSError(-error, os.strerror(-error))
+        self.shown = frame
 
     def release(self):
-        self.driver.hl_release(self.handle)
-        self.close()
+        try:
+            if self.one_color and self.sent:
+                wear.changes(self.log, 1)
+        finally:
+            if self.sent or not self.one_color:  # where nothing was drawn there is nothing to hand back
+                self.driver.hl_release(self.handle)
+            self.close()
 
     def close(self):
         self.driver.hl_close(self.handle)
@@ -137,10 +150,10 @@ def find(known, options):
         product = fitting[0]
         if id in known or time.monotonic() < _later.get(node, 0):
             continue
-        if product["proof"] != "tested" and product["id"] not in wanted:
+        if product["proof"] != "tested" and not any(agreed in wanted for agreed in (product["id"], f"{product['id']} {product['name']}")):
             problem = problem or NotReady(f"There is a driver for the {product['name']}, but nobody has tried it on a real one. Switch it on to try it")
         elif not os.access(node, os.R_OK | os.W_OK):
-            problem = NotReady("V4 Lighting needs permission to control the lights", "qmk-access" if "match" in families()[product["family"]] else "access")
+            problem = NotReady("V4 Lighting needs permission to control the lights", f"qmk-access:{product['id']}" if "match" in families()[product["family"]] else "access")
         else:
             for product in fitting:
                 try:
@@ -154,6 +167,8 @@ def find(known, options):
                     problem = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
                                         errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
                                         errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
+                                        errno.ESHUTDOWN: f"Switch on the light of the {product['name']} with its own keys, or choose another effect there: V4 Lighting "
+                                                         "could not give back a light that is off, or an effect that the keyboard has no name for",
                                         errno.EPROTONOSUPPORT: f"The {product['name']} answers, but has no lights that V4 Lighting can control",
                                         }.get(error.errno, f"The {product['name']} did not answer ({error.strerror})"))
                     if error.errno != errno.EPROTONOSUPPORT:  # it said so itself, so the next family may ask
