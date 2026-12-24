@@ -4,7 +4,7 @@ The page gets it under the name `A`.
 Nothing is sent to a device by looking at it here. Only a switch that the user moves writes to "lights" of looks.json, and the service
 does the rest:
 
-    "lights": {"untried": {"on": ["0b05:18f3"]},                   the user wants to try it, see devices/untried.py
+    "lights": {"untried": {"on": ["0b05:18f3", "feed:0001 Corne"]},  the user wants to try it, see devices/untried.py and catalog.agreed()
                "hid": {"outputs": {"0b05:18f3": [30, 0, 24]}}}
     "seen": ["0b05:18f3"]        the user has seen the colors. It stays on this computer, and outside of "lights", as each change there
                                  lets the service start all lights anew
@@ -62,7 +62,7 @@ class Adding(QObject):
         now = time.monotonic()
         lit = {id for id, light in self.bridge._lit().items() if light["state"] == "Lit" and self.bridge.trying(id)} if not self.bridge.off else set()
         self.since = {id: self.since.get(id, now) for id in lit}
-        asked = {id for id, begin in self.since.items() if now - begin >= WAIT and id not in self._seen()}
+        asked = {id for id, begin in self.since.items() if now - begin >= WAIT and not {*self.bridge._names(id)} & {*map(str, self._seen())}}
         if asked != self.asked:
             self.asked = asked
             self.changed.emit()
@@ -114,8 +114,13 @@ class Adding(QObject):
         if not on:
             self.bridge.switchOn(id, False)
         elif found and untried(found) and not self.bridge.trying(id):
+            name = self.bridge._names(id)[-1]
+            if not self.bridge.agreed.get(id, id):
+                self.bridge.say("It isn't there any more. Plug it in and search again")
+                return
+
             def change(data):
-                data.setdefault("lights", {}).setdefault("untried", {})["on"] = [*self.bridge.tried(data), id]
+                data.setdefault("lights", {}).setdefault("untried", {})["on"] = [*self.bridge.tried(data), name]
             self.bridge._edit(f"Try {self.bridge.name(id)}", change)
 
     @Slot(str, bool)
@@ -124,8 +129,8 @@ class Adding(QObject):
         if not yes:
             self.bridge.switchOn(id, False)
             self.bridge.say("Switched off again. Nothing more is sent to it.", False)
-        elif id not in self._seen():
-            self.bridge._edit("Remember that the colors were seen", lambda data: data.update(seen=[*self._seen(data), id]))
+        elif self.bridge._names(id)[-1] not in self._seen():
+            self.bridge._edit("Remember that the colors were seen", lambda data: data.update(seen=[*self._seen(data), self.bridge._names(id)[-1]]))
 
     @Slot(str, int, str)
     def setOutput(self, id, at, text):

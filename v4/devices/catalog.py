@@ -123,6 +123,15 @@ def untried(found):
     return OWN_DRIVER in found.ways and not tried(found)
 
 
+def agreed(found):
+    """How "untried" in looks.json names a device: its number. One that a family recognizes by itself also has its name there, as makers of small
+    series share numbers. The name is the one that the driver compares; "" if the driver doesn't see the device now."""
+    if "match" not in families().get(found.family, {}):
+        return found.id
+    from .backends import hid
+    return next((f"{one['id']} {one['name']}" for _, fitting, *_ in hid.connected() for one in fitting if one["id"] == found.id), "")
+
+
 def risk(family):
     """(what the user has to know before a device of this family is switched on, or "", whether each color may stay in it). "danger" is for developers."""
     family = families().get(family, {})

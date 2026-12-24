@@ -267,6 +267,11 @@ adding
             may store each color gets "one still picture", the others don't say that. The laptop's keyboard, which was tried on a real one,
             says that, and that soft white stays (steelseries.py: "All soft white"), not its own lighting
   still     the card of a light that the service calls steady says "One still picture, as it may store each color", and only then
+  name      a keyboard that only its firmware makes known: the entry is its number and the name that the driver compares, "feed:0001 Maker Test board"
+            here, and not the shorter name on the page. Switching off takes exactly that out, and an entry for another name doesn't switch it on
+  left      two lights that the service gave up, a USB one and one of the network, are cards that are not lit, with the service's sentence, and
+            are not counted as lit. A card of the network says "Network", over Bluetooth "Bluetooth", at a serial port "Serial port"
+  one job   the setup job "qmk-access:feed:0001": its button is on the card of this keyboard and on no other
   try       the switch puts exactly this id into "on" of "untried", and only then. While it is dark there is no question; lit for 2 s
             neither; lit for 4 s "Do you see the colors?" is there
   yes       keeps it on, writes the id to "seen" and does not ask again. It still counts as never tried. "lights" stays as it was, as the service
@@ -701,7 +706,7 @@ def connected():
     return [made("0b05:18f3", "Test mainboard", "mainboard", (*own, catalog.OPENRGB), "asus-aura", never, tried=False, after="own", outputs=(4, 120),
                  about="It forgets its colors when the computer is switched off."),
             made("1b1c:0001", "Test pad", "mousepad", own, "corsair_mm700", never, tried=False),
-            made("3434:0001", "Test board", "keyboard", own, "via", never, tried=False),
+            made("feed:0001", "Test board", "keyboard", own, "via", never, tried=False),
             made("1038:1146", "SteelSeries ALC", "strip", own, "steelseries-laptop", never, tried=False),
             made("1038:113a", "SteelSeries KLC", "keyboard", own, "steelseries-laptop", "", tried=True),
             made("258a:1007", "Test mouse", "mouse", (), "", "", blocked=True, about="Many mice have this number, and a wrong message has broken some.")]
@@ -713,7 +718,7 @@ def adding():
     w = Window()
     from v4.devices import catalog
     w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
-    steady, board, read, lit, path = "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
+    more, gone, steady, board, read, lit, path = {}, {}, "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
     made_up = "Its own light keys save what is shown. Don't press them while this app lights it."
     for family in ("asus-aura", "steelseries-laptop"):
         catalog.families()[family]["warn"] = made_up
@@ -724,6 +729,8 @@ def adding():
         frame = copy.deepcopy(read())
         if frame:
             frame["why"] = {"258a:1007": "Nothing is ever sent to it."}
+            frame.update(more)
+            frame["lights"].update(gone)
             for id, light in frame["lights"].items():
                 light["steady"] = id == steady
             for id in lit:
@@ -810,6 +817,44 @@ def adding():
     calm = "One still picture, as it may store each color"
     lights = [d["id"] for d in w.bridge.devicesFound if d["lit"]]
     check("still", steady in lights and len(lights) > 1 and words().count(calm) == 1, f"{lights}, said {words().count(calm)} times")
+
+    from families import via
+    folder, keyboard, name = smoke.TMP / "hid/hidraw40/device", "feed:0001", "feed:0001 Maker Test board"
+    folder.mkdir(parents=True)
+    (folder / "uevent").write_text("HID_ID=0003:0000FEED:00000001\nHID_NAME=Maker Test board\nHID_PHYS=usb-test/input1\nHID_UNIQ=\n")
+    (folder / "report_descriptor").write_bytes(via.DESCRIPTOR)
+    w.bridge.agreed = {one.id: catalog.agreed(one) for one in w.bridge.known if catalog.untried(one)}
+    w.bridge._edit("Another one", lambda data: data["lights"]["untried"].update(on=[f"{keyboard} Other board"]))
+    w.click("Add lights")
+    w.click("Test board")
+    other = w.bridge.trying(keyboard)
+    w.click("Try Test board")
+    named, trying = options()["untried"]["on"], w.bridge.trying(keyboard)
+    more["fix"] = f"qmk-access:{keyboard}"
+    w.spin(.6)
+    w.click("All gear")
+    asking = [d["name"] for d in w.bridge.devicesFound if d["fix"]], len([t for t in words() if t == w.bridge.status["action"]])
+    w.shot("adding-one-job")
+    check("one job", asking == (["Test board"], 2), f"{asking}")  # the second is the line at the top of the page
+    more.clear()
+    w.bridge.switchOn(keyboard, False)
+    check("name", w.bridge.agreed[board] == board and not other and named == [f"{keyboard} Other board", name] and trying and options()["untried"]["on"] == named[:1], f"{named}, for another name {other}")
+    said_ = "Left alone: it failed 3 times. Switch the lights off and on to try again"
+    w.bridge._edit("Try it again", lambda data: data["lights"]["untried"].update(on=[board]))
+    w.spin(.6)
+    count = w.bridge.status["text"]
+    for id, title, kind in ((board, "Test mainboard", "other"), ("govee:0a1b", "Shelf light", "strip")):
+        gone[id] = {"name": title, "kind": kind, "by": "hid", "state": said_, "fps": 20, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": {}}
+    w.spin(.6)
+    cards = {d["name"]: (d["lit"], d["note"]) for d in w.bridge.devicesFound if d["id"] in gone}
+    links = [w.bridge._link(id) for id in ("govee:0a1b", "elk:0a1b", "serial:0a1b", "1532:0287")]
+    w.shot("adding-left")
+    check("left", cards == {"Test mainboard": (False, said_), "Shelf light": (False, said_)} and w.bridge.status["text"] == count and words().count("Switch on") == 1
+          and sum(said_ == (i.property("text") or "") for i in texts(w.view.contentItem())) == 2 and {d["name"] for d in w.bridge.apart if d["waits"]} == {*cards}
+          and links == ["Network", "Bluetooth", "Serial port", "Connection not known"], f"{links}, {cards}, {count}, then {w.bridge.status['text']}")
+    gone.clear()
+    w.bridge.switchOn(board, False)
+    w.spin(.6)
 
     w.click("Add lights")
     w.click("Test mainboard")
