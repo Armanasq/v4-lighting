@@ -29,6 +29,11 @@ class Engine:
         self.drops.clear()
         self.source = Keys() if style == "drop" else Sound() if style == "music" else None
 
+    def press(self, place):
+        """A key clicked on screen counts as pressed, for the styles that react to keys."""
+        if isinstance(self.source, Keys):
+            self.source.pressed.append(place)
+
     def frame(self, settings, now, lead=0.):
         """Render the selected style. `lead` runs the pad ahead, for pads that respond late."""
         p = settings[self.style]

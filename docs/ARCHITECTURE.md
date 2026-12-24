@@ -13,14 +13,15 @@ v4/
     backends/        USB lights and other programs: one module per family
     network/         lights on the local network: one module per family
   service/           the background process
-  ui/                window.py: the frame of the window and its building blocks
+  ui/                window.py: the frame of the window. widgets.py: its building blocks. preview.py, theme.py
     pages/           one module per page
-  system/            installing what is missing, menu entry, shortcuts, login startup
+  system/            installing what is missing, menu entry, shortcuts, login startup, the app in front
   native/            C: device drivers and the rendering engine
   assets/
 tests/
   smoke_test.py      the whole app against simulated devices
   structure_check.py the rules below
+  capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
   hardware/          checks on the real devices, run by hand
   support/           simulated devices

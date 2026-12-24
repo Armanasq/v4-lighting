@@ -8,6 +8,7 @@ import time
 
 from ..system import setup
 from .base import NotReady
+from .controls import Controls
 
 
 def device_rows(grid):
@@ -47,7 +48,7 @@ class Direct:
         driver.v4_open.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
         driver.v4_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
         driver.v4_serial.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status):
+        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status, driver.v4_layout):
             function.argtypes = [ctypes.c_void_p]
         return driver
 
@@ -69,8 +70,12 @@ class Direct:
             if device:
                 version, serial = self.driver.v4_version(device), ctypes.create_string_buffer(23)
                 known = self.driver.v4_serial(device, serial) == 0
+                product = int(number[5:], 16)
                 found[number] = {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "",
-                                 "serial": serial.value.decode() if known else ""}
+                                 "serial": serial.value.decode() if known else "",
+                                 "layout": self.driver.v4_layout(device),  # negative: it doesn't tell
+                                 "settings": Controls(self.driver, device, product).read(),
+                                 "read": time.strftime("%H:%M")}
         return found
 
     def draw(self, grid, pad):

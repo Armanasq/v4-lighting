@@ -46,11 +46,23 @@ python3 v4lighting.py --install
 | Ctrl+Menu | Next style | Gaming Mode (Fn+F10) blocks the Menu key |
 | Ctrl+Alt+Shift+0 | Release the lights | Synapse, OpenRazer or the keyboard takes over |
 
-From a terminal: `python3 v4lighting.py --select aurora` (or `next`, `off`).
+From a terminal: `python3 v4lighting.py --select aurora` (or `next`, `off`, or the name of a profile).
+
+## Profiles and apps
+
+A **profile** is a style with all its settings under a name of your own. Applying one replaces the live settings of
+its style; Undo on the Profiles page brings back what was there, also after you stepped through several.
+`--select next-profile` and `--select previous-profile` step through your favorites, or through all if there are none.
+Use them as the command of a shortcut in your system's keyboard settings.
+
+On the **Apps** page an app gets its own lights while its window is in front. When you leave it, the lights go back
+to what you chose. A style you choose yourself stays until you switch to another app. This needs an Xorg session on
+Linux; Wayland does not tell apps which window is in front.
 
 ## Your settings
 
-Everything is in `profiles.json` in this folder, so copying the folder moves your settings. A damaged file is
+Everything is in `profiles.json` in this folder, so copying the folder moves your settings. Do not open it with a
+version from before profiles: that one drops them the next time it saves. A damaged file is
 kept as `profiles.broken.json`. Problems are logged in `status.log`.
 
 ## How it is built

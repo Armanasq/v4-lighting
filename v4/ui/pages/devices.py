@@ -6,7 +6,7 @@ import time
 import tkinter as tk
 
 from ...devices import detect
-from ..window import ACCENT, LINE, MUTED, RAISED, WARN
+from ..theme import ACCENT, LINE, MUTED, RAISED, WARN
 
 PER_PAGE = 5
 AGAIN = 2  # seconds between looks while the page is open
@@ -15,7 +15,8 @@ AGAIN = 2  # seconds between looks while the page is open
 class Devices:
     def __init__(self, app):
         self.app, self.found, self.facts, self.states = app, None, {}, ()
-        self.thread, self.asked, self.looked, self.error, self.turned = None, False, 0., "", 0
+        self.thread, self.asked, self.looked, self.error = None, False, 0., ""
+        self.opened = None  # (id, port) of the device whose details are shown
 
     def search(self):
         """The button. Always answers, also when nothing changed."""
@@ -73,6 +74,10 @@ class Devices:
     def page(self):
         app, px = self.app, self.app.px
         found = self.found or []
+        device = next((d for d in found if (d.id, d.port) == self.opened), None)
+        if device:
+            return self.details_page(device)
+        self.opened = None
         card = app.card("Connected devices", span=2)
         head = app.line(card)
         self.button = app.button(head, "Searching..." if self.asked else "Search again", self.search, True,
@@ -84,52 +89,85 @@ class Devices:
         if self.found is not None and not any(d.id in detect.MODELS for d in found):
             app.label(card, "No device that V4 Lighting can light was found. Check the cable, or try another USB port "
                             "directly on the computer.", 10, WARN, wraplength=px(840)).pack(anchor="w", pady=(px(8), 0))
-        pages = max(1, (len(found) - 1) // PER_PAGE + 1)
-        self.turned = min(self.turned, pages - 1)
-        first = self.turned * PER_PAGE
+        page, pages = app.part("devices", len(found), PER_PAGE)
+        first = page * PER_PAGE
         for device, (state, good, job) in list(zip(found, self.states))[first:first + PER_PAGE]:
             self.row(card, device, state, good, job)
         if pages > 1:
-            foot = app.line(card, 8)
-            for text, step in (("‹", -1), ("›", 1)):
-                app.button(foot, text, lambda s=step: self.turn(s), size=9,
-                           state="normal" if 0 <= self.turned + step < pages else "disabled").pack(side="left", padx=(0, px(6)))
-            app.label(foot, f"{self.turned + 1} / {pages}", 9, MUTED).pack(side="left")
-        if any(d.id in detect.MODELS for d in found):
-            app.label(card, "The full part number, with color and layout, is printed under the device. "
-                            "The device does not report it.", 9, MUTED).pack(anchor="w", pady=(px(8), 0))
+            app.turner(app.line(card, 8), "devices", page, pages)
 
-    def turn(self, step):
-        self.turned += step
+    def open(self, device):
+        self.opened = device and (device.id, device.port)
         self.app.show("devices")
 
-    def details(self, device):
-        """What is known, as text. Shown in the window and copied only on request."""
+    def answers(self, device):
+        """((name, value), ...): what the device itself answered when it was connected."""
         facts = self.facts.get(device.id, {})
-        _, model, lights = detect.MODELS.get(device.id, ("", "", ""))
+        settings = facts.get("settings", {})
+
+        def value(name, show):
+            return show(settings[name]) if settings.get(name) is not None else "not reported"
+        yield "Serial number", facts.get("serial") or device.serial or "not reported"
+        yield "Firmware", facts.get("firmware") or "not reported"
+        if facts.get("layout", -1) >= 0:
+            name = detect.LAYOUTS.get(facts["layout"])
+            yield "Key layout", f"code {facts['layout']:02X}" + (f", {name} in OpenRazer's list" if name else "")
+        if "brightness" in settings:
+            yield "Brightness inside it", value("brightness", lambda v: f"{round(v / 2.55)}%")
+        if "polling_rate" in settings:
+            yield "Polling rate", value("polling_rate", lambda v: f"{v} per second")
+        if "game_mode" in settings:
+            yield "Game Mode", value("game_mode", lambda v: "on" if v else "off")
+        if "macro_light" in settings:
+            yield "Macro light", value("macro_light", lambda v: "on" if v else "off")
+
+    def details_page(self, device):
+        """Everything known about one device, in groups that say where it comes from."""
+        app, px = self.app, self.app.px
+        read = self.facts.get(device.id, {}).get("read")
+        groups = [(f"Answered by the device{f' at {read}' if read else ''}", list(self.answers(device))),
+                  ("From its USB description", list(device.facts)),
+                  ("Not from the device", [(name, f"{value} ({source})") for name, value, source in detect.published(device.id)])]
+        card = app.card(device.name, span=2)
+        tools = app.line(card)
+
+        def copy():
+            app.root.clipboard_clear()
+            app.root.clipboard_append("\n".join([f"{device.name}  {device.id}", *(
+                line for title, facts in groups if facts for line in ("", title, *(f"  {n}: {v}" for n, v in facts)))]))
+            app.note(f"Copied the details of {device.name}, with its serial number")
+        app.button(tools, "‹  All devices", lambda: self.open(None), size=9).pack(side="left")
+        app.button(tools, "Copy", copy, size=9).pack(side="left", padx=px(6))
+        app.label(tools, f"{device.link} {device.id}", 9, MUTED).pack(side="right")
+        sides = app.line(card, 4)
+        sides.columnconfigure((0, 1), weight=1, uniform="side")
+        for (title, facts), (row, column, span) in zip(groups, ((0, 0, 1), (0, 1, 1), (1, 0, 2))):
+            if not facts:
+                continue
+            box = tk.Frame(sides, bg=card["bg"])
+            box.grid(row=row, column=column, columnspan=span, sticky="nw", pady=(px(8), 0))
+            app.label(box, title, 10, ACCENT, True).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, px(2)))
+            for line, (name, value) in enumerate(facts, 1):
+                app.label(box, name, 10, MUTED).grid(row=line, column=0, sticky="nw", padx=(0, px(14)))
+                app.label(box, value, 10, wraplength=px(270 if span == 1 else 640)).grid(row=line, column=1, sticky="w")
+
+    def summary(self, device):
+        """One line, only with what the device and the system report."""
+        facts = self.facts.get(device.id, {})
         serial = facts.get("serial") or device.serial
-        first = [device.kind, model and f"Model {model}", f"Serial {serial or 'not reported'}",
-                 facts.get("firmware") and f"Firmware {facts['firmware']}", f"{device.link} {device.id}"]
-        return "   ".join(filter(None, first)), lights
+        return "   ".join(filter(None, [device.kind, f"Serial {serial or 'not reported'}", facts.get("firmware")
+                                        and f"Firmware {facts['firmware']}", f"{device.link} {device.id}"]))
 
     def row(self, card, device, state, good, job):
         app, px = self.app, self.app.px
         row = tk.Frame(card, bg=RAISED, padx=px(12), pady=px(6))
         row.pack(fill="x", pady=(px(6), 0))
-        text, lights = self.details(device)
-
-        def copy():
-            app.root.clipboard_clear()
-            app.root.clipboard_append(f"{device.name}   {text}")
-            app.note(f"Copied the details of {device.name}")
-        for title, command in [("Copy", copy)] + ([("Allow access", app.start_fix)] if job else []):
-            app.button(row, title, command, title != "Copy", 9, bg=ACCENT if title != "Copy" else LINE).pack(
+        for title, command in [("Details", lambda: self.open(device))] + ([("Allow access", app.start_fix)] if job else []):
+            app.button(row, title, command, title != "Details", 9, bg=ACCENT if title != "Details" else LINE).pack(
                 side="right", padx=(px(8), 0))
         app.label(row, state, 10, ACCENT if good else WARN if job else MUTED, True).pack(side="right")
         side = tk.Frame(row, bg=row["bg"])
         side.pack(side="left")
-        name = app.line(side)
-        app.label(name, device.name, 11, bold=True).pack(side="left")
-        app.label(name, f"   {lights}" if lights else "", 9, MUTED).pack(side="left")
-        app.label(side, text, 9, MUTED).pack(anchor="w")
+        app.label(side, device.name, 11, bold=True).pack(anchor="w")
+        app.label(side, self.summary(device), 9, MUTED).pack(anchor="w")
 
