@@ -152,6 +152,10 @@ class Link:
         if not self.path:
             raise OSError("Bluetooth: not in range")
         try:
+            # close() doesn't wait for the end of a connection. BlueZ ends it some 2 s later, and with it one made meanwhile.
+            end = time.monotonic() + 4
+            while _objects().get(self.path, {}).get(DEVICE, {}).get("Connected") and time.monotonic() < end:
+                time.sleep(.1)
             _call(self.path, DEVICE, "Connect", timeout=15)
             end = time.monotonic() + 10
             while not (objects := _objects()).get(self.path, {}).get(DEVICE, {}).get("ServicesResolved"):

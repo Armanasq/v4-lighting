@@ -22,6 +22,7 @@ MAKER, MODELS, SPI_RGB = 20563, {0x63: "SP548E", 0x69: "SP548E"}, 0x06
 CHARACTERISTIC = "ffe1"
 QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED = 0x02, 0x50, 0x51, 0x52, 0x53, 0x54
 SOLID, DYNAMIC = 1, 3          # modes
+ASKS = 4
 COLORS = "red", "green", "blue", "yellow", "cyan", "purple", "white"
 _PAIRS = [f"{a} and {b}" for i, a in enumerate(COLORS) for b in COLORS[i + 1:]]
 EFFECTS = (  # of DYNAMIC, counted from 1
@@ -85,18 +86,22 @@ class Controller:
         self.link.send(message(command, *values, known=self.known))
 
     def state(self):
-        while self.link.receive(0) is not None:
-            pass  # left over
-        self.send(QUERY, 1)
-        parts, end = [], time.monotonic() + 2
-        while not parts or len(parts) < parts[0][3]:
-            part = self.link.receive(end - time.monotonic())
-            if part is None:
-                raise TimeoutError("Bluetooth: no answer")
-            parts.append(part)
-        found = state(parts)
-        self.known = found["mode"], found["effect"]
-        return found
+        """Ask, and ask again when a part of the answer was lost: on a real one that happened to 10 of 53 answers of 15 parts."""
+        for _ in range(ASKS):
+            while self.link.receive(0) is not None:
+                pass  # left over
+            self.send(QUERY, 1)
+            parts, end = [], time.monotonic() + 1  # the slowest whole answer took 0.26 s
+            while not parts or len(parts[-1]) > 5 and parts[-1][4] + 1 < parts[-1][3]:  # until the last part
+                part = self.link.receive(end - time.monotonic())
+                if part is None:
+                    break
+                parts.append(part)
+            if parts and (len(parts[0]) < 6 or len(parts) >= parts[0][3]):
+                found = state(parts)
+                self.known = found["mode"], found["effect"]
+                return found
+        raise TimeoutError("Bluetooth: no answer")
 
     def close(self):
         self.link.close()

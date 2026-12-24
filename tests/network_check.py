@@ -25,7 +25,7 @@ quiet     recorded on the wire: nothing is sent with no light added, only the mD
           light after that, nothing after it is removed
 banlanx   the SP548E code, lit by the real devices/hub.py against a pretended controller in the same process (no Bluetooth):
           of all commands 0 to 255 with up to 5 values only the six allowed ones can be sent, none that sets it up; 20000
-          damaged answers raise only ValueError; colors that change 30 times a second are sent at most twice per
+          damaged answers raise only ValueError; an answer that loses a part is asked for again, 4 times at most; colors that change 30 times a second are sent at most twice per
           second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
           the run before was killed; a lost connection is reported and comes back; its address is neither in the
           id nor in what the hub publishes or logs; without GLib a search still works and says why
@@ -526,6 +526,7 @@ def in_banlanx():
     class Controller:
         """Keeps what it is told. Its answer has the layout of UniLED's decoder, in parts of 14 bytes like the real one."""
         def __init__(self):
+            self.lost = []  # the numbers of the parts that the next answers lose on their way
             self.now, self.log, self.there, self.answers = dict(channel=0, power=1, mode=1, effect=1, level=200, color=(9, 8, 7), speed=4), [], True, []
 
         def __call__(self, address, characteristic):
@@ -549,7 +550,8 @@ def in_banlanx():
             command, values = data[1], tuple(data[6:])
             self.log.append((time.monotonic(), command, values))
             if command == 2:
-                self.answers = self.parts()
+                gone = self.lost.pop(0) if self.lost else ()
+                self.answers = [part for i, part in enumerate(self.parts()) if i not in gone]
             elif command == 0x52:
                 self.now.update(color=values[:3], level=values[3])
             else:
@@ -579,6 +581,17 @@ def in_banlanx():
         except ValueError:
             pass  # anything else ends this check
     check("20000 damaged answers", banlanx.state(good)["color"] == [9, 8, 7])
+
+    last = len(good) - 1
+    device.lost = [(1,), (0, last), (last,)]
+    told = banlanx.Controller(address).state()["color"]
+    device.lost, silent = [(1,)] * 9, None
+    try:
+        silent = banlanx.Controller(address).state()
+    except TimeoutError:
+        pass
+    check("asks again when a part of the answer is lost, but not forever", told == [9, 8, 7] and not silent and len(device.lost) == 9 - banlanx.ASKS)
+    device.lost = []
 
     number, = (light["address"] for light in banlanx.nearby(0))
     added = manage.add("banlanx", number)["lights"][0]
