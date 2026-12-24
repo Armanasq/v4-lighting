@@ -313,7 +313,9 @@ def solids(room):
 # full brightness, in lumens; for a strip per metre. The user corrects them with "lumens" in the room.
 LUMENS = {"keyboard": 40, "keypad": 10, "mousepad": 25, "mouse": 4, "headset": 6, "laptop": 30, "strip": 300, "other": 60}
 LAMPS = {"bulb": 800, "floor lamp": 800, "light panel": 100, "light bar": 300}  # a thing of the room that is a light
-NEAR = 90    # mm between the points that stand for a long light
+PIECE = 200  # mm of a long light that are one piece
+LONG = "strip", "mousepad"  # whose lights are parts of one line, one after the other
+INSIDE = 5   # mm from the walls to the nearest light
 
 
 @dataclass(frozen=True)
@@ -471,7 +473,7 @@ class Emitter:
     """Lights that shine as one: the mean of their colors, from all these points together."""
     device: str
     lights: tuple  # numbers in Device.leds
-    points: tuple  # (x, y, z) in the room
+    points: tuple  # (x, y, z, share, a, b, c) in the room, straight pieces as _pieces() gives them. a, b, c are 0 for a point
     aim: tuple
     spread: float
     lumens: float  # of all of them, white
@@ -479,26 +481,64 @@ class Emitter:
     owner: str
 
 
-def _thinned(points, most=100):
-    """Fewer points that still stand for all, in the same order."""
-    gap, kept = max(NEAR, sum(map(math.dist, points, points[1:])) / most), [points[0]]
-    for point in points[1:]:
-        if math.dist(point, kept[-1]) >= gap - .1:
-            kept.append(point)
-    return kept
+def _legs(points):
+    """[((from, place), (place, to))] of each place on a long light: the line that it stands for reaches half way to its neighbors."""
+    ways = [math.dist(a, b) for a, b in zip(points, [*points[1:], points[0]])]
+    usual = sorted(ways[:-1])[(len(ways) - 1) // 2] if len(points) > 1 else 0
+    far = 2.5 * usual  # farther than that, nothing is between them
+    if len(points) < 4 or ways[-1] > 1.5 * usual:  # no ring
+        ways[-1] = math.inf
+
+    def half(a, b):
+        return tuple((p + q) / 2 for p, q in zip(a, b))
+    found = []
+    for i, place in enumerate(points):
+        before, after = (half(place, points[n % len(points)]) if way <= far else None for n, way in ((i - 1, ways[i - 1]), (i + 1, ways[i])))
+        before, after = before or after and _over(place, after) or place, after or before and _over(place, before) or place
+        found.append(((before, place), (place, after)))
+    return found
+
+
+def _over(place, end):
+    """The end on the other side."""
+    return tuple(2 * p - q for p, q in zip(place, end))
+
+
+def _pieces(legs, most):
+    """Those lines as few straight pieces, (x, y, z, share, a, b, c): the middle, the share of the light, and the way from there to an end.
+    Each line has the same share, half of a place's, also where a strip is cut short at a corner. What goes on straight is one piece, up to `most` mm."""
+    kept = []
+    for a, b in legs:
+        far = math.dist(a, b)
+        if far < 1e-6:
+            continue
+        if kept and kept[-1][1] == a and kept[-1][2] + far <= most + .1 and math.dist(kept[-1][0], b) > .9999 * (kept[-1][2] + far):
+            kept[-1] = kept[-1][0], b, kept[-1][2] + far, kept[-1][3] + 1
+        else:
+            kept.append((a, b, far, 1))
+    total = sum(count for *_, count in kept)
+    return [(*((p + q) / 2 for p, q in zip(a, b)), count / total, *((q - p) / 2 for p, q in zip(a, b))) for a, b, _, count in kept] or [(*legs[0][0][1], 1., 0., 0., 0.)]
 
 
 def emitters(data, devices, cell=110.):
     """[Emitter, ...] of the room now in use. Lights of one device within the same `cell` mm shine as one."""
-    found = []
+    found, room = [], now(data)
+    if not room:
+        return found
+    ends = [(-room["width"] / 2, room["width"] / 2), (-room["depth"] / 2, room["depth"] / 2), (0, room["height"])]
     for id, spot in spots(data, devices).items():
-        groups = {}
+        # A strip between a desk and the wall it touches lies on the wall, not in it.
+        where = [[tuple(min(max(p, low + INSIDE), high - INSIDE) for p, (low, high) in zip(place, ends)) for place in light] for light in spot.points]
+        legs, groups = [_legs(light) if len(light) > 1 else [] for light in where], {}
+        if spot.device.kind in LONG and len(where) > 1 and all(len(light) == 1 for light in where):
+            legs = [[leg] for leg in _legs([place for place, in where])]
         for i, points in enumerate(spot.points):
             on_device = spot.device.leds[i].points[0]  # so that the groups stay the same while it is dragged
             groups.setdefault(tuple(math.floor(c / cell) for c in on_device) if len(points) == 1 else i, []).append(i)
         for lights in groups.values():
-            points = spot.points[lights[0]]
-            points = _thinned(points) if len(points) > 1 else [tuple(sum(c) / len(lights) for c in zip(*(spot.points[i][0] for i in lights)))]
+            lines = [part for i in lights for leg in legs[i] for part in leg]
+            points = _pieces(lines, max(PIECE, sum(math.dist(*line) for line in lines) / 100)) if lines else [
+                (*(sum(c) / len(lights) for c in zip(*(where[i][0] for i in lights))), 1., 0., 0., 0.)]
             found.append(Emitter(id, tuple(lights), tuple(points), spot.aim, spot.spread,
                                  spot.lumens * len(lights) / len(spot.points), spot.assumed, spot.owner))
     return found
