@@ -19,8 +19,8 @@ from collections import defaultdict, deque
 from .base import NotReady
 
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
-            ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer")
-            ) + ("backends.openrgb", "network")
+            ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
+             "backends.lamparray")) + ("backends.openrgb", "network")
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
@@ -151,7 +151,7 @@ class Hub:
         with self.changed:
             workers = list(self.workers.values())
         return {w.id: {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
-                       "fps": w.light.fps, "map": w.light.map} for w in workers}
+                       "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof} for w in workers}
 
     def facts(self):
         """What the devices say about themselves. Private: serial numbers are shown but never logged."""

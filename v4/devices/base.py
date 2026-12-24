@@ -17,6 +17,11 @@ from abc import ABC, abstractmethod
 
 from ..core.scene import Device
 
+# How sure a backend is that its lights do what it says. The window shows these words.
+TESTED = "tested on a real device"
+PROGRAM = "tested on another project's own program"
+WRITTEN = "written from the standard, not tried"
+
 
 class NotReady(Exception):
     """The lights can't be reached. The message is shown; `fix` names a setup job that solves it."""
@@ -30,6 +35,7 @@ class Light(ABC):
     device: Device
     fps = 30     # the most frames per second it should get
     map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
+    proof = WRITTEN  # TESTED, PROGRAM or WRITTEN: for this model, not for the family
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
 

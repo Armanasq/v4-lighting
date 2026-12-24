@@ -26,7 +26,8 @@ LIGHTS = {(vendor, product, interface): name for vendor, product, interface, nam
 
 # job: (button, what will happen)
 JOBS = {
-    "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows. "
+    "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows, and of "
+                               "those that follow the open LampArray standard. "
                                "It does not give access to what you type."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
@@ -91,6 +92,24 @@ def light_nodes():
     return found
 
 
+def lamp_arrays():
+    """Lights of any maker that follow the HID LampArray standard: [(vendor:product, name, /dev node), ...].
+
+    Only interfaces that do nothing else, by the same test as the rule in setup-root.sh."""
+    found = []
+    for entry in HIDRAW.glob("hidraw*"):
+        try:
+            description = (entry / "device/report_descriptor").read_bytes().hex()
+            facts = dict(line.split("=", 1) for line in (entry / "device/uevent").read_text(errors="replace").splitlines() if "=" in line)
+            _, vendor, product = (int(part, 16) for part in facts["HID_ID"].split(":"))
+        except (OSError, KeyError, ValueError):
+            continue  # unplugged just now
+        if description.startswith("05590901a101") and description.count("a101") == 1 and "0507" not in description:
+            node = HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name
+            found.append((facts.get("HID_PHYS", ""), f"{vendor:04x}:{product:04x}", facts.get("HID_NAME", ""), node))
+    return [light for _, *light in sorted(found)]
+
+
 @functools.lru_cache(maxsize=None)
 def _driver_path(name):
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
@@ -126,8 +145,8 @@ def done(job):
     """Check the result itself, not whether an installer said it worked."""
     if job == "access":
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
-        nodes = light_nodes()
-        return all(os.access(n, os.R_OK | os.W_OK) for n in nodes.values()) if nodes else RULES.exists()
+        nodes = [*light_nodes().values(), *(node for *_, node in lamp_arrays())]
+        return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else RULES.exists()
     if job == "compiler":
         try:
             return bool(build_driver())

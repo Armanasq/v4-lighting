@@ -110,6 +110,14 @@ check() {
     [ -n "$manager" ] || fail 3 "Install the equivalent of these Debian packages: $names"
 }
 
+# Lights of any maker that follow the HID LampArray standard. The device itself says so at the start of its description,
+# and a second application in it, or a key (usage page 7), keeps it closed. setup.py's lamp_arrays() looks for the same.
+lamp_rule() {
+    cat <<'RULE'
+PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in 05590901a101*a101*|*0507*) exit 1;; 05590901a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+RULE
+}
+
 reload_rules() {
     udevadm control --reload || fail 5 "The rule is $1. Restart the computer to finish"
     udevadm trigger --subsystem-match=hidraw --action=change || true  # setup.py checks the result
@@ -132,6 +140,7 @@ allow_access() {
 SUBSYSTEM!="hidraw", GOTO="v4_end"
 $models
 $tags
+$(lamp_rule)
 LABEL="v4_end"
 RULES
     mv -f "$RULES.new" "$RULES"

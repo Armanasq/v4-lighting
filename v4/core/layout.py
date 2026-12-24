@@ -70,6 +70,13 @@ def _group(row, x):
 
 NAMES = {key_name(label, column): (row, column) for label, row, column, *_ in KEYS}
 KEY_AT = {place: name for name, place in NAMES.items()}
+# USB HID usage codes of the keys (HID Usage Tables, page 0x07), which every maker's keyboard shares.
+_USAGES = {4: "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 1 2 3 4 5 6 7 8 9 0 Enter Esc Bksp Tab Space - = [ ] \\",
+           0x33: "; ' ` , . / Caps F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Prt Scr Pau Ins Hm PgU Del End PgD → ← ↓ ↑ KPNum",
+           0x54: "KP/ KP* KP- KP+ KPEnt KP1 KP2 KP3 KP4 KP5 KP6 KP7 KP8 KP9 KP0 KP.", 0x65: "Menu",
+           0xE0: "LCtrl LShift LAlt Win RCtrl RShift RAlt Fn"}  # right Win is where this keyboard has Fn
+USAGES = {first + i: NAMES[name] for first, names in _USAGES.items() for i, name in enumerate(names.split())}
+USAGES[0x64] = WINDOWS_KEYS[226]
 # The blocks of keys a look can aim at. "side" is the column of M keys.
 GROUPS = {"main": [], "function": [], "navigation": [], "numpad": [], "side": []}
 for _label, _r, _column, _x, *_ in KEYS:
