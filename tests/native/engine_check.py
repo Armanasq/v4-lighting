@@ -34,7 +34,9 @@ Python
   slow      a light that is averaged over s seconds covers 1 - 1/e of a change in s, within 3 %, and
             at 10 updates per second changes less from one to the next than when sampled
   far       a lamp 3 m away gets the color of the desk's edge nearest to it, and does not move other colors
-  move      moving a device around and back leaves the others as if it had never moved; under 2 ms
+  move      moving a device around and back leaves the others as if it had never moved; under 2 ms.
+            (Was: the same bytes after 6 s. While flashing is calmed the smoothing remembers, less every 2 s,
+            so then within 2 of 255 after 15 s)
   flicker   no sample, with typing and music, flashes more than 3 times in any second on more than a
             quarter of the keyboard at once (WCAG 2.3.1, general and red flash, own detector)
   strobe    the detector counts known flashes right; a strobe of 7.5 flashes a second is calmed
@@ -42,9 +44,12 @@ Python
             movement, by twice as much as either varies over four films in two palettes with four seeds.
             Two such groups of the same pattern must not (on fewer than any two patterns)
   samples   at least 40 samples in all categories and 24 palettes, valid, used parameters only, no doubles
-  limits    33 devices, 4097 points or a missing layout are refused and the old layout stays
+  layers    colors mixed by hand come out, within 1 where they are blended; masks, see-through layers,
+            Follow, tempo and brightness do what engine.h says; a layer that moves keeps its state
+  limits    33 devices, 4097 points or a missing layout are refused and the old layout stays; damaged
+            values in a look are left out
   windows   with ziglang installed: builds a Windows DLL that exports the 11 functions
-  time      a frame takes under 1 ms for 2 devices and for 10, with the water running
+  time      a frame takes under 1 ms of processor time for 2 devices and for 10, with the water running
   broken    copies of the engine with one deliberate mistake each must fail the part that covers it
 """
 import collections
@@ -259,14 +264,14 @@ def reference_gradient(palette, t):
     return reference_blend(color.rgb(palette[i]), color.rgb(palette[min(i + 1, len(palette) - 1)]), at - i)
 
 
-def old_and_new(style, times, device=GRID, change=(), source=None, feed=None, blend=True):
+def old_and_new(style, times, device=GRID, change=(), source=None, feed=None, blend=True, more=()):
     """The same moments from effects.py and from the engine: two arrays, moments x cells x 3."""
     from types import SimpleNamespace
     from unittest import mock
     from v4.engine import effects
     values = json.loads(json.dumps(settings.DEFAULTS))
     values[style].update(change)
-    old, new, look = effects.Engine(), native.Engine([device]), native.from_style(style, values)
+    old, new, look = effects.Engine(), native.Engine([device]), {**native.from_style(style, values), **dict(more)}
     old.style, old.last, old.phase, old.pad_phase = style, 0., 0., 0.  # not select(): that would open the keyboard
     old.source = SimpleNamespace(**source) if source else None
     result = [], []
@@ -299,11 +304,16 @@ def ported():
         a, b = old_and_new("drop", np.arange(0, 3.2, .05), TALL, {"colors": [0x40A0FF], "echo": echo}, {"pressed": collections.deque()}, press)
         yield (e := worst(a, b)) <= 1 and a.max() > 200, f"drop, echo {echo}: within {e}"
 
-    def hear(old, new, now):
-        old.source.bands = music(now)
-        new.bands(music(now))
-    a, b = old_and_new("music", np.arange(0, 4, .05), source={"bands": np.zeros(110)}, feed=hear)
-    yield (e := worst(a, b)) <= 1 and a.max() > 200, f"music: within {e}"
+    # inputs.Sound applies gain and release to the levels; or the look has them and the engine does it
+    for gain, release, own in ((0, .14, 0), (0, .14, 1), (-12, .5, 1), (20, .05, 1)):
+        level = np.zeros(110)
+
+        def hear(old, new, now):
+            level[:] = np.maximum(np.clip(music(now) + gain / 68, 0, 1), level * math.exp(-.05 / release))
+            old.source.bands = level
+            new.bands(music(now) if own else level)
+        a, b = old_and_new("music", np.arange(0, 4, .05), source={"bands": np.zeros(110)}, feed=hear, more={"gain": gain, "release": release} if own else {})
+        yield (e := worst(a, b)) <= 1 and a.max() > 200, f"music, gain {gain} dB, release {release} s, by {'the engine' if own else 'inputs.Sound'}: within {e}"
 
     # every key in palette order from a place of its own: find that place, then all moments must agree
     # (soft colors: full ones can change by more than 1 between two of the 6000 places tried)
@@ -486,8 +496,9 @@ def move():
     wrong, times = [], []
     for name in native.patterns():
         still, moving = native.Engine(DEVICES, PLACES, HOME), native.Engine(DEVICES, PLACES, HOME)
-        for i, ((_, a), (_, b)) in enumerate(zip(*(play({"pattern": name}, 6, engine=e, **inputs(name)) for e in (still, moving)))):
-            if i in (0, 359) and any(a[k] != b[k] for k in a if k != "mouse" or not i):  # a second round trip is over
+        for i, ((_, a), (_, b)) in enumerate(zip(*(play({"pattern": name}, 15, engine=e, **inputs(name)) for e in (still, moving)))):
+            faint = 2 * (i == 899 and still.calming)
+            if i in (0, 899) and max(int(np.abs(array(a[k]) - array(b[k])).max()) for k in a if k != "mouse" or not i) > faint:
                 wrong.append(name)
             begin = time.perf_counter()
             moving.arrange(DEVICES, PLACES if not 5 < i < 160 else {**PLACES, "mouse": Place(250 + i % 40, -20, i)}, HOME)
@@ -630,12 +641,85 @@ def limits():
         except ValueError:
             yield engine.render(look, 1.) == before, f"{name}: refused, and the old layout stays"
     yield len(native.Engine([dataclasses.replace(MOUSE, id=str(i)) for i in range(32)]).render(look, 0)) == 32, "32 devices are accepted"
-    for bad in ({"pattern": "nothing"}, {"pattern": "map", "keys": {"Nokey": 1}}):
-        try:
-            engine.render(bad, 2.)
-            yield False, f"{bad} was accepted"
-        except ValueError as error:
-            yield True, f"refused: {error}"
+    damaged = {"tempo": "fast", "layers": [
+        {"pattern": "nothing"}, {"pattern": "wave", "seconds": "5", "scale": [1], "opacity": None, "blend": 7, "colors": None},
+        {"pattern": "map", "keys": {"Nokey W": 0xFF0000}, "lights": [{"device": "gone"}, {"group": "none"}, {"keys": ["W", "Nokey"]}]}]}
+    whole = {"layers": [{"pattern": "wave"}, {"pattern": "map", "keys": {"W": 0xFF0000}, "lights": [{"keys": ["W"]}]}]}
+    a, b = (native.Engine([KEYBOARD]).render(look, 1.) for look in (damaged, whole))
+    yield a == b, "what is unknown, missing or no number in a look is left out"
+    many = {"layers": [{"pattern": "wave", "opacity": .1}] * 40}
+    yield len(native.Engine([KEYBOARD]).render(many, 1.)) == 1 and not any(native.Engine([KEYBOARD]).render({"layers": []}, 1.)[KB]), \
+        "40 layers draw the first 16, none is black"
+
+
+def layers():
+    """Known answers for mixing are worked out by hand: 0x643214 is 100, 50, 20 and 0xC86432 is 200, 100, 50."""
+    def shown(*parts, now=1., devices=(KEYBOARD, PAD), **more):
+        return {k: array(v) for k, v in native.Engine(list(devices), scene.DESK).render({"layers": list(parts), **more}, now).items()}
+    low, high = {"pattern": "map", "background": 0x643214}, {"pattern": "map", "background": 0xC86432}
+    h, w = 3 * 23 + 7, next(r * 23 + c for label, r, c, *_ in KEYS if label == "W")
+    for mode, opacity, answer in (("add", 1, (255, 150, 70)), ("add", .5, (200, 100, 45)), ("lighten", 1, (200, 100, 50)), ("lighten", .4, (100, 50, 20)),
+                                  ("multiply", 1, (78, 20, 4)), ("multiply", .5, (89, 35, 12)), ("screen", 1, (222, 130, 66)),
+                                  ("normal", 1, (200, 100, 50)), ("normal", .5, reference_blend((100, 50, 20), (200, 100, 50), .5))):
+        got = shown(low, {**high, "blend": mode, "opacity": opacity})[KB][h]
+        yield np.abs(got - answer).max() <= (opacity < 1), f"{mode} at {opacity}: {tuple(map(int, got))}, by hand {answer}"
+
+    lights = [{"device": KB, "keys": ["W"]}, {"device": PAD.id}, {"group": "numpad"}, {"cells": [[3, 7]]}, {"device": "gone"}]
+    frames = shown(low, {**high, "lights": lights})
+    on = {r * 23 + c for _, r, c, *_ in KEYS if c >= 18} | {w, h}
+    have = set(map(int, np.flatnonzero((frames[KB] == (200, 100, 50)).all(axis=1))))
+    others = (frames[KB] == (100, 50, 20)).all(axis=1).sum()
+    yield have == on and others == len(KEYBOARD.leds) - len(on) and tuple(frames[PAD.id][0]) == (200, 100, 50), f"a mask of keys, a group, a cell and a device: {len(have)} keys"
+    yield (shown(low, {**high, "lights": []})[KB] == shown(low)[KB]).all(), "an empty mask shows nothing"
+
+    names = [n for n, p in native.patterns().items() if p.reacts == "keys" and "background" in p.parameters]
+    clear = all((shown({"pattern": "wave"}, {"pattern": n})[KB] == shown({"pattern": "wave"})[KB]).all() for n in names)
+    solid = all((shown({"pattern": "wave"}, {"pattern": n, "background": 0x102030})[KB][h] == (16, 32, 48)).all() for n in names)
+    yield clear and solid, f"{len(names)} patterns for keys are see-through until something is pressed, unless they have a background"
+
+    frames = shown({"pattern": "drift"}, {"pattern": "follow", "from": {"keys": ["H"]}, "lights": [{"device": PAD.id}]})
+    lost = shown({"pattern": "drift"}, {"pattern": "follow", "from": {"device": "gone"}, "lights": [{"device": PAD.id}]})
+    yield (frames[PAD.id][0] == frames[KB][h]).all() and (lost[PAD.id] == shown({"pattern": "drift"})[PAD.id]).all(), \
+        "follow shows the color of its light, or what is below if there is none"
+
+    # moved to the front and back again, a layer goes on as if nothing had happened, if it has an id
+    left, right = {"id": 7, "pattern": "water"}, {"id": 9, "pattern": "drift", "seconds": 5, "opacity": .5}
+    ends = []
+    for moved in (False, True):
+        engine = native.Engine([KEYBOARD, PAD], scene.DESK)
+        engine.press(KB, 3, 7, 0)
+        for i in range(120):
+            order = [right, left] if moved and 30 < i < 60 else [left, right]
+            frame = engine.render({"layers": order}, i / 60)
+        ends.append(frame)
+    yield ends[0] == ends[1], "layers that change places and back keep their water and phase"
+
+    for look in ({"pattern": "drift"}, {"pattern": "water"}, {"layers": [{"pattern": "rain"}, {"pattern": "ripple"}]}):
+        double, plain = native.Engine([KEYBOARD, PAD], scene.DESK), native.Engine([KEYBOARD, PAD], scene.DESK)
+        for i in range(90):
+            if i == 10:
+                double.press(KB, 3, 7, 10 / 60)
+                plain.press(KB, 3, 7, 20 / 60)
+            a, b = double.render({**look, "tempo": 2}, i / 60), plain.render(look, i / 30)
+        gap = max(int(np.abs(array(a[k]) - array(b[k])).max()) for k in a)
+        yield gap <= 1, f"{look.get('pattern', 'rain and ripple')} at tempo 2: within {gap} of the same at twice the time"
+    # a new tempo must go on from where the pattern is, so the switch equals tempo 1 at the time the pattern has reached
+    fast, plain = native.Engine([KEYBOARD], scene.DESK), native.Engine([KEYBOARD], scene.DESK)
+    gap = 0
+    for i in range(560):
+        a = fast.render({"pattern": "wave", "tempo": 1 if i < 500 else 4}, i / 60)[KB]
+        b = plain.render({"pattern": "wave"}, (i if i < 500 else 499 + 4 * (i - 499)) / 60)[KB]
+        gap = max(gap, int(np.abs(array(a) - array(b)).max()))
+    yield gap <= 1, f"a new tempo goes on from the same point: within {gap}"
+
+    look = {"pattern": "gradient"}
+    full, half = (native.Engine([KEYBOARD, PAD], scene.DESK, brightness=b).render(look, 0) for b in (None, {PAD.id: .5}))
+    engine.render(look, 100.)
+    whole, dimmed = array(engine.render(look, 101.)[KB]), array(engine.render(look, 101., .5)[KB])
+    yield np.abs(dimmed - whole / 2).max() <= 1 and whole.max() > 200, "half brightness is half the values, at once"
+    yield full[KB] == half[KB] and np.abs(array(half[PAD.id]) - array(full[PAD.id]) / 2).max() <= 1, "one device can be dimmed alone"
+    small = native.tile(16, 6)
+    yield len(native.Engine([small]).render(look, 0)["tile"]) == 16 * 6 * 3, "a tile is an image"
 
 
 def windows():
@@ -655,7 +739,7 @@ def time_():
     from v4.engine import effects
     ten = [*DEVICES, *(dataclasses.replace(d, id=f"{d.id}-{i}") for i, d in enumerate((BAR, BAR, MOUSE, LAPTOP, PAD)))]
     spots = {**PLACES, **{d.id: Place(-400 + 200 * i, 260) for i, d in enumerate(ten[5:])}}
-    clock, worst = time.perf_counter, 0.
+    clock = time.thread_time  # not wall time, or other programs would count
     for devices, places in (([KEYBOARD, PAD], scene.DESK), (ten, spots)):
         cost = {}
         for name in native.patterns():
@@ -670,7 +754,6 @@ def time_():
                 took.append(clock() - begin)
             cost[name] = 1000 * float(np.median(took[60:]))
         order = sorted(cost, key=cost.get)
-        worst = max(worst, cost[order[-1]])
         yield cost[order[-1]] < 1, f"{len(devices)} devices, {sum(len(d.leds) for d in devices)} lights: median {cost[order[len(order) // 2]]:.2f} ms, " \
             f"water {cost['water']:.2f}, pond {cost['pond']:.2f}, slowest {order[-1]} {cost[order[-1]]:.2f} ms a frame"
     old, took = effects.Engine(), []
@@ -691,6 +774,8 @@ BROKEN = (  # name, part that must notice, text in engine.c, its replacement
     ("flashing is not smoothed", "strobe", "#define FLASH 0.09 ", "#define FLASH 9.0 "),
     ("early touches are lost", "first", "if (e->touch[i].landed)", "if (e->touch[i].id)"),
     ("water never calms down", "water", "* out * out + 1 / w->decay) * dt", "* out * out) * dt"),
+    ("a mask hides nothing", "layers", "if (e->overlay[i] == V4E_BELOW)", "if (0)"),
+    ("layers go by position", "layers", "struct v4e *one = e + looks[i].slot;", "struct v4e *one = e + i;"),
     ("one light too many", "fuzz", "led < 0 || led >= e->led_count", "led < 0"),
 )
 
@@ -718,7 +803,7 @@ def broken():
 PARTS = {
     "colors": [(c_part, "colors")], "water": [(c_part, "water"), (c_part, "energy")], "fuzz": [(fuzz, seed) for seed in range(1, 13)],
     "ported": [(ported,)], "same": [(same,)], "rate": [(rate,)], "travel": [(travel,)], "first": [(first,)], "typing": [(typing_,)], "silence": [(silence,)],
-    "slow": [(slow,)], "far": [(far,)], "move": [(move,)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
+    "slow": [(slow,)], "far": [(far,)], "layers": [(layers,)], "move": [(move,)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
     "samples": [(samples_,)], "limits": [(limits,)], "windows": [(windows,)], "broken": [(broken,)], "time": [(time_,)],
 }
 

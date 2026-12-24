@@ -45,8 +45,8 @@ static uint32_t below(uint32_t n) { return roll() % n; }
 /* An engine with one light in the middle of a desk of the given size around zero. */
 static struct v4e *table(double left, double top, double right, double bottom)
 {
-    struct v4e *e = v4e_create();
-    struct v4e_device d = {0, 0, 40, 40, 0, 0, 0};
+    struct v4e *e = v4e_create(1);
+    struct v4e_device d = {0, 0, 40, 40, 0, 0, 0, 1};
     struct v4e_led led = {0, 0, 0, 1, 0, 1};
     struct v4e_point p = {0, 0};
     struct v4e_layout l = {&d, &led, &p, 1, 1, 1, 0, left, top, right, bottom};
@@ -63,7 +63,7 @@ static uint32_t id_of(const char *name)
 }
 static struct v4e_look look_of(const char *name)
 {
-    struct v4e_look l = {.pattern = id_of(name), .brightness = 1};
+    struct v4e_look l = {.pattern = id_of(name), .opacity = 1, .from = -1};
     for (int i = 0; i < V4E_PARAMETERS; i++)
         l.value[i] = NAN;
     return l;
@@ -79,7 +79,7 @@ static struct water *fill(struct v4e *e, double speed, double thick, double cres
     l.value[V4E_DAMPING] = 0;
     l.value[V4E_EDGES] = edges;
     l.value[V4E_REFLECTION] = back;
-    v4e_render(e, &l, 0, out, 3);
+    v4e_render(e, &l, 1, 1, 1, 0, out, 3);
     return &e->water;
 }
 static void still(struct water *w)  /* no fading, except on the beach */
@@ -292,7 +292,7 @@ static void energy_checks(void)
         l.value[V4E_EDGES] = n % 3;
         for (int i = 0; i < 6; i++)
             l.value[corner[i]] = n >> i & 1 ? 1e9 : -1e9;
-        v4e_render(e, &l, 0, out, 3);
+        v4e_render(e, &l, 1, 1, 1, 0, out, 3);
         w = &e->water;
         for (int i = 0; i < 6; i++)
             water_drop(w, 40 * i, 10, 3, .02 * i);
@@ -325,13 +325,8 @@ static void color_checks(void)
             l.colors[i] = roll() & 0xFFFFFF;
         l.value[V4E_SEED] = below(1000);
         struct v4e *fresh = e;
-        fresh->started = 0;
-        fresh->look.pattern = UINT32_MAX;
-        fresh->fade = 0;
-        memset(fresh->calm, 0, sizeof fresh->calm);
-        fresh->last = 0;
-        fresh->clock = 0;
-        v4e_render(fresh, &l, 0, out, 3);
+        fresh->drawn = 0;  /* no fade from the last color */
+        v4e_render(fresh, &l, 1, 1, 1, 0, out, 3);
         uint32_t got = (uint32_t)out[0] << 16 | (uint32_t)out[1] << 8 | out[2];
         int known = 0;
         for (uint32_t i = 0; i < l.count; i++)
@@ -345,8 +340,8 @@ static void color_checks(void)
     CHECK(fabs(mid.l - .747) < .02, "C3 mixing", "red to green: lightness %.3f, saturation %.3f", mid.l, mid.c);
     v4e_destroy(e);
 
-    e = v4e_create();
-    struct v4e_device d = {0, 0, 200, 10, 0, 0, 0};
+    e = v4e_create(1);
+    struct v4e_device d = {0, 0, 200, 10, 0, 0, 0, 1};
     struct v4e_led led[3] = {{0, 0, 0, 1, 0, 1}, {0, 0, 1, 1, 1, 1}, {0, 0, 2, 1, 2, 1}};
     struct v4e_point p[3] = {{-100, 0}, {0, 0}, {100, 0}};
     struct v4e_layout layout = {&d, led, p, 1, 3, 3, 0, 0, 0, 0, 0};
@@ -356,9 +351,9 @@ static void color_checks(void)
     l.value[V4E_SECONDS] = 4;
     l.value[V4E_SCALE] = 400;
     l.value[V4E_DIRECTION] = 0;
-    v4e_render(e, &l, 0, row, 9);
-    v4e_render(e, &l, .5, row, 9);
-    v4e_render(e, &l, 1.5, later, 9);
+    v4e_render(e, &l, 1, 1, 1, 0, row, 9);
+    v4e_render(e, &l, 1, 1, 1, .5, row, 9);
+    v4e_render(e, &l, 1, 1, 1, 1.5, later, 9);
     CHECK(!memcmp(row + 3, later + 6, 3) && !memcmp(row, later + 3, 3) && memcmp(row, later, 3), "C4 travel",
           "%d,%d,%d at the center, then %d,%d,%d to its right", row[3], row[4], row[5], later[6], later[7], later[8]);
     v4e_destroy(e);
@@ -388,10 +383,10 @@ static int scatter(struct v4e *e, uint8_t **out, size_t *size)
     const int many = !below(40), wild = !below(8);
     int devices = 1 + (int)below(many ? V4E_DEVICES : 4), leds = 1 + (int)below(many ? 600 : 40), points = 0;
     for (int i = 0; i < devices; i++) {
-        double at[7];
-        for (int j = 0; j < 7; j++)
+        double at[8];
+        for (int j = 0; j < 8; j++)
             at[j] = wild ? nasty(-2000, 2000) : (roll() / 4294967296. - .5) * (j < 2 ? 1500 : 400) + (j == 2 || j == 3 ? 220 : 0);
-        d[i] = (struct v4e_device){at[0], at[1], at[2], at[3], at[4], at[5] / 400, at[6] / 400};
+        d[i] = (struct v4e_device){at[0], at[1], at[2], at[3], at[4], at[5] / 400, at[6] / 400, at[7] / 200};
     }
     for (int i = 0; i < leds; i++) {
         int n = below(20) ? 1 : 1 + (int)below(20);
@@ -414,8 +409,11 @@ static int scatter(struct v4e *e, uint8_t **out, size_t *size)
 
 static int fuzz(long calls)
 {
-    struct v4e *e = v4e_create();
-    struct v4e_look l = look_of("water");
+    enum { SLOTS = 3 };
+    struct v4e *e = v4e_create(SLOTS);
+    struct v4e_look looks[SLOTS] = {look_of("water"), look_of("wave"), look_of("ripple")};
+    double tempo = 1, brightness = 1;
+    uint32_t layers = 1;
     uint8_t *out = NULL;
     size_t size = 0;
     double now = 0;
@@ -423,6 +421,8 @@ static int fuzz(long calls)
     uint32_t count = 0;
     while (v4e_pattern(count))
         count++;
+    for (int i = 0; i < SLOTS; i++)
+        looks[i].slot = i;
     for (int tries = 0; !scatter(e, &out, &size); tries++)
         if (tries > 1000)
             return 1;
@@ -431,15 +431,26 @@ static int fuzz(long calls)
         if (what < 2) {
             scatter(e, &out, &size);
         } else if (what < 60) {
-            l.pattern = below(20) ? below(count) : roll();
-            l.count = below(4) ? below(8) : roll() % 70;
+            struct v4e_look *l = looks + below(SLOTS);
+            l->pattern = below(20) ? below(count) : roll();
+            l->count = below(4) ? below(8) : roll() % 70;
             if (!below(50))
-                l.count = roll();
+                l->count = roll();
             for (int i = 0; i < V4E_COLORS; i++)
-                l.colors[i] = roll();
+                l->colors[i] = roll();
             for (int i = 0; i < V4E_PARAMETERS; i++)
-                l.value[i] = below(3) ? NAN : nasty(0, 400);
-            l.brightness = nasty(0, 1);
+                l->value[i] = below(3) ? NAN : nasty(0, 400);
+            l->opacity = nasty(0, 1);
+            l->blend = below(9) ? (int)below(V4E_BLENDS) : (int)roll();
+            l->solid = (int)below(3);
+            l->from = below(9) ? (int)below((uint32_t)(size / 3)) : (int)roll();
+            const uint32_t other = below(SLOTS);  /* layers change places and keep their slots */
+            const struct v4e_look swap = looks[other];
+            looks[other] = *l;
+            *l = swap;
+            layers = below(3) ? 1 : 1 + below(SLOTS);
+            tempo = below(3) ? 1 : nasty(.25, 4);
+            brightness = nasty(0, 1);
         } else if (what < 300) {
             v4e_press(e, below(9) ? (int)below((uint32_t)(size / 3)) : (int)roll(), below(9) ? now : nasty(0, 100));
         } else if (what < 340) {
@@ -453,18 +464,22 @@ static int fuzz(long calls)
         } else if (what < 402) {
             static int32_t over_[V4E_POINTS];
             for (size_t i = 0; i < size / 3; i++)
-                over_[i] = below(3) ? -1 : (int32_t)roll();
-            v4e_overlay(e, below(3) ? over_ : NULL, below(9) ? size / 3 : roll());
+                over_[i] = below(3) ? -1 - (int32_t)below(3) : (int32_t)roll();
+            v4e_overlay(e, below(SLOTS + 1), below(3) ? over_ : NULL, below(9) ? size / 3 : roll());
         } else {
             now += below(200) ? below(40) * .001 : 0;
-            if (v4e_render(e, &l, below(300) ? now : nasty(-1e6, 1e6), out, size) || (v4e_calming(e) & ~1)) {
+            if (v4e_render(e, looks, layers, tempo, brightness, below(300) ? now : nasty(-1e6, 1e6), out, size) || (v4e_calming(e) & ~1)) {
                 printf("FAIL  F1 fuzz: a valid call was refused at %ld\n", n);
                 return 1;
             }
             frames++;
         }
     }
-    if (!v4e_render(e, &l, now, out, size + 1) || !v4e_render(NULL, &l, 0, out, size) || !v4e_render(e, NULL, 0, out, size) || v4e_layout(e, NULL) != -1) {
+    looks[1].slot = looks[0].slot;
+    if (!v4e_render(e, looks, 1, 1, 1, now, out, size + 1) || !v4e_render(NULL, looks, 1, 1, 1, 0, out, size) ||
+        !v4e_render(e, NULL, 1, 1, 1, 0, out, size) || !v4e_render(e, looks, 0, 1, 1, 0, out, size) ||
+        !v4e_render(e, looks, 2, 1, 1, 0, out, size) || !v4e_render(e, looks, SLOTS + 1, 1, 1, 0, out, size) ||
+        v4e_layout(e, NULL) != -1 || v4e_create(0) || v4e_create(V4E_LAYERS + 1)) {
         printf("FAIL  F1 fuzz: a wrong call was accepted\n");
         return 1;
     }
