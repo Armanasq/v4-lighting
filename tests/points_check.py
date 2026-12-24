@@ -20,13 +20,18 @@ Pass criteria, written before the first run.
   modes     a device that mirrors the keyboard is told the time of the key H, one with a profile of its own its own speed, one whose
             profile doesn't answer presses no time
   presses   a press with a height comes through the shared memory as it was sent; one more than 20 m away does not
-  window    real window, service and driver with simulated devices, Water of 500 mm/s: after a click on the button there is a node for each light, at the
+  window    real window, service and driver with simulated devices, Water of 500 mm/s: after a click on the button there are nodes for every light, at the
             place of core/room.py's own spots() within 1 mm on the desk's plane. A click on the bare desk: the page tells for each device the distance
             that is worked out here from the place of the click, within 5 mm, and distance / 500 within .01 s, and in the frames of the
             service the nearest light of each reaches half of its first crest at the told time within .1 s (30 frames a second, and
             the thickness; not half of its strongest, as the first version had it: on the mousepad the wave that comes back from
             the desk's edge is stronger, 109 to 74, and .27 s later). The front that is drawn is within 25 mm of speed x age at the moment of the frame
-  strip     Start and End are at the first and the last light of the strip, the line between them goes through all of its places, and a strip with one light says "one light, 87 places"
+            (24 Dec 2026: since the first touch, the way to a device with one light ends where it touches it first: from a place on the mousepad
+            that is to the nearest of its four sides, 42 mm and .08 s instead of 820 mm and 1.64 s to its middle. And a strip whose controller
+            shows one color is 87 lights in the picture and not 1, so 234 lights are 234 - 1 + 87 = 320. The twin with that one color, scene.one(),
+            has no node: there are exactly as many as those lights have places, 132 + 48 + 99 + 87 + 1 = 367.)
+  strip     Start and End are at the first and the last light of the strip, the line between them goes through all of its places, a strip whose controller shows one color says "87 pieces, lit as one", and the mousepad
+            "one light" and how many places
   time      with the view on, a wave running and 234, then 2000 lights: the main thread works at most 8 ms for a picture, as the median and in 95 of 100
 In all of them: Qt and QML report no problem.
 """
@@ -91,15 +96,18 @@ def film(play, touch, seconds):
                  for n in (led.row * device.columns + led.column for led in device.leds)] for id, (device, _) in play.places.items()}
 
 
-def places(told):
-    """[(x, y, z) where each light of a device shows waves], from what the window is told."""
-    return [where[middle] for where, middle in zip(told["points"], told["middles"])]
+def far_from(touch, told):
+    """[mm from there to each light of a device, where it shows waves], from what the window is told. Worked out by trying a place every mm."""
+    def dense(way):
+        return [[p + (q - p) * n / steps for p, q in zip(a, b)] for a, b in zip(way, [*way[1:], way[-1]]) for steps in [max(1, math.ceil(math.dist(a, b)))] for n in range(steps)]
+    return [min(math.dist(touch, p) for p in dense(told["way"]))] if told["way"] else [
+        math.dist(touch, where[middle]) for where, middle in zip(told["points"], told["middles"])]
 
 
 def hand():
     play = player(saved([{"pattern": "ripple", "speed": 1000., "room": 1, "crests": 1, "colors": [0xFFFFFF]}]), [scene.BLACKWIDOW_V4, BULB])
     told = play.geometry()[BULB.id]
-    far = math.dist((0, 0, 0), places(told)[0])
+    far = far_from((0, 0, 0), told)[0]
     arrives = Front(*told["front"]).arrives(far)
     light = film(play, (0, 0), 2)[BULB.id][0]
     first = next(i for i, v in enumerate(light) if v != light[0]) / RATE
@@ -117,7 +125,7 @@ def every():
                 play = player(saved([{"pattern": pattern, **more}], tempo=tempo), OWNED)
                 geometry = play.geometry()
                 fronts = {id: Front(*told["front"]) for id, told in geometry.items()}
-                far = {id: [math.dist((*touch, 0), p) for p in places(told)] for id, told in geometry.items()}
+                far = {id: far_from((*touch, 0), told) for id, told in geometry.items()}
                 longest = max(front.arrives(r) or 0 for id, front in fronts.items() for r in far[id])
                 shown = film(play, touch, longest + .6)
                 for id, front in fronts.items():
@@ -287,16 +295,16 @@ def window():
     w, page, seen = opened("owned", [{"pattern": "water", "speed": 500.}])
     nodes = w.view.rootContext().contextProperty("N")
     corners = np.frombuffer(nodes.mesh.vertexData().data(), "f4").reshape(-1, 14)[::4]  # one corner of each node
-    large = corners[(corners[:, 4] == 4.5) | (corners[:, 4] == 1.5)]
-    spots, first, off = room.spots(w.bridge.store.data, OWNED), w.bridge.first, []
-    for device in OWNED:
+    devices = [scene.pieces(device) for device in OWNED]  # as the service does: a light for each of the 87 places of the strip
+    spots, first, off = room.spots(w.bridge.store.data, devices), w.bridge.first, []
+    for device in devices:
         for i, points in enumerate(spots[device.id].points):
-            at = large[large[:, 8] == first[device.id] + i]
-            if len(at) == 1 and device is not scene.GOLIATHUS:  # its one light is seen by the effects beside the keyboard, not at its rim
-                off.append(min(math.hypot(at[0][0] - x, at[0][2] - y) for x, y, _ in points))
-    count = sum(len(device.leds) for device in OWNED)
-    check("nodes", nodes.on and nodes.nodes == len(large) == count and len(off) == count - 1 and max(off) < 1,
-          f"{len(large)} of {count} lights, at most {max(off):.2f} mm beside their places in the room")
+            at = corners[corners[:, 8] == first[device.id] + i]
+            assert len(at) == len(points), device.name
+            off += [min(math.hypot(node[0] - x, node[2] - y) for node in at) for x, y, _ in points]
+    count = sum(len(device.leds) for device in devices)
+    check("nodes", nodes.on and nodes.nodes == count == 320 and max(off) < 1 and len(corners) == len(off)
+          and set(nodes.told["devices"]) == {device.id for device in devices}, f"{nodes.nodes} of {count} lights at {len(off)} places and no others, at most {max(off):.2f} mm beside those in the room")
     w.shot("points")
 
     touch = (-420., 330., 0.)  # on the bare desk
@@ -318,14 +326,13 @@ def window():
     wrong, said = [], []
     frames = [json.loads(line) for line in open(ROOT / "frames.jsonl") if line.endswith("\n")]
     frames = [(stamp, colors) for stamp, colors in frames if stamp >= at]
-    geometry = nodes.told["devices"]
-    for device in OWNED:
-        tag, places_ = tags[device.id], places(geometry[device.id])
-        if device is scene.GOLIATHUS:
-            by_hand = [math.dist(point, p) for p in places_]
-        else:
-            by_hand = [min(math.dist((point[0], point[1] - 2000, 740), (a, b, 740 if spots[device.id].flat else c)) for a, b, c in where)
-                       if len(device.leds) > 1 else math.dist((point[0], point[1] - 2000, 740), nodes._out(places_[0])) for where in spots[device.id].points]
+    for device in devices:
+        tag = tags[device.id]
+        by_hand = [min(math.dist((point[0], point[1] - 2000, 740), (a, b, 740 if spots[device.id].flat else c)) for a, b, c in where) for where in spots[device.id].points]
+        if device is scene.GOLIATHUS:  # one light along the whole rim, a box of this size: to its nearest side or corner
+            _, place = desk.places(w.bridge.store.data["desk"], devices)[device.id]
+            x, y = abs(point[0] - place.x) - device.width / 2, abs(point[1] - place.y) - device.height / 2
+            by_hand = [-max(x, y) if max(x, y) < 0 else math.hypot(max(0, x), max(0, y))]
         far = min(by_hand)
         near = by_hand.index(far)
         led = device.leds[near]
@@ -349,14 +356,14 @@ def window():
     w.shot("points-wall")
 
     line = nodes.strips[0]
-    whole = [nodes._out(p) for p in geometry[STRIP.id]["points"][0]]
+    whole = [p for (p,) in spots[STRIP.id].points]
     says = tags[STRIP.id]["more"]
     names = [name for name, *_ in w.controls()]
     parts = [(np.array(p["a"]), np.array(p["b"])) for p in line["pieces"]]
     beside = max(min(np.linalg.norm(p - a - (b - a) * np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)) for a, b in parts) for p in whole)
     chain = all(np.array_equal(a[1], b[0]) for a, b in zip(parts, parts[1:])) and np.array_equal(parts[0][0], line["start"]) and np.array_equal(parts[-1][1], line["end"])
-    ok = beside < 2 and chain and math.dist(line["start"], spots[STRIP.id].points[0][0]) < 1 and math.dist(line["end"], spots[STRIP.id].points[0][-1]) < 1 and len(whole) == 87
-    check("strip", ok and says == "one light, 87 places" and "Start of Strip" in names and "End of Strip" in names,
+    ok = beside < 2 and chain and math.dist(line["start"], whole[0]) < 1 and math.dist(line["end"], whole[-1]) < 1 and len(whole) == 87
+    check("strip", ok and says == "87 pieces, lit as one" and tags[scene.GOLIATHUS.id]["more"].startswith("one light, ") and "Start of Strip" in names and "End of Strip" in names,
           f"starts at {[round(v) for v in line['start']]}, ends at {[round(v) for v in line['end']]}, {len(parts)} straight pieces at most {beside:.1f} mm beside its places, says {says!r}")
     w.click("Points and waves", seconds=.5)
     w.shot("points-off")

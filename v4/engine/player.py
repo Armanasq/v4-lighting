@@ -187,7 +187,7 @@ class Player:
         return self.described(self.patterns[layer["pattern"]], layer, look["tempo"], level)
 
     def geometry(self):
-        """{device id: {"points" and "middles": as the Engine has them, "front": [speed, reach, slows] of what a press starts there, or None,
+        """{device id: {"points", "middles" and "way": as the Engine has them, "front": [speed, reach, slows] of what a press starts there, or None,
         "from": the point at which it counts if that is on another device}} for the window."""
         found = {}
         for name, (look, mode, _) in self.shown.items():
@@ -198,7 +198,7 @@ class Player:
             layer = next((layer for layer in reversed(look["layers"]) if layer.get("on", True) and layer.get("when") != "idle" and layer["pattern"] in self.patterns
                           and self.patterns[layer["pattern"]].reacts == "keys" and engine.reaches(layer, source)), None)
             front = layer and native.front(layer, look["tempo"], any(other in self.lifted for other in engine.points))
-            found[name] = {"points": engine.points[name], "middles": engine.middles[name], "front": front and [front.speed, front.reach, front.slows], "from": None}
+            found[name] = {"points": engine.points[name], "middles": engine.middles[name], "way": engine.ways.get(name), "front": front and [front.speed, front.reach, front.slows], "from": None}
             if mode == "mirror" and name != source:
                 cells = [(led.row, led.column) for led in self.main.leds]
                 found[name]["from"] = engine.points[source][cells.index(FOLLOWED) if FOLLOWED in cells else 0][0]

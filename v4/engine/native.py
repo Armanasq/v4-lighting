@@ -243,14 +243,18 @@ class Engine:
         self._early = [early.get(device.id, 0.) for device in devices]
         boxes, leds, points, real = [], [], [], []
         numbers = {device.id: number for number, device in enumerate(devices)}
-        self.points = {}  # {device id: [[(x, y, z), ...] of each light]}: where they are for the effects, and `middles`: at which of them waves count
+        # Where the lights are for the effects, {device id: [[(x, y, z), ...] of each light]}, and at which of them waves count: `middles`, or
+        # for the only light of a device anywhere on a way, {device id: [(x, y, z), ...]}
+        self.points, self.ways = {}, {}
         for number, device in enumerate(devices):
             place, zones = places.get(device.id) or scene.Place(), _ZONES if _has_our_keys(device) else {}
             lights, size = scene.on_desk(device, place), (device.width, device.height)
             if device.id in room:  # in the air it has no edge that water could meet
                 lights, size = list(zip(device.leds, room[device.id])), (0, 0)
                 place = scene.Place(*lights[0][1][0][:2])
-            self.points[device.id] = [[tuple(point[:3]) if len(point) > 2 else (*point, 0.) for point in where] for _, where in lights]
+            self.points[device.id] = [[(*point[:2], point[2] if len(point) > 2 else 0.) for point in where] for _, where in lights]
+            if len(lights) == 1:
+                self.ways[device.id] = [(*point, 0.) for point in around.get(device.id, ())] or self.points[device.id][0]
             boxes.append(_Device(place.x, place.y, *size, place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
             for led, where in lights:
@@ -266,8 +270,8 @@ class Engine:
                          (c_double * len(real))(*real) if room else None)
         if self._lib.v4e_layout(self._engine, byref(layout)):
             raise ValueError("The engine takes 1 to 32 devices with up to 4096 light points, all within 30 m")
-        numbers = iter(range(len(leds)))
-        self.middles = {device.id: [self._lib.v4e_middle(self._engine, next(numbers)) for _ in device.leds] for device in devices}
+        count = iter(range(len(leds)))
+        self.middles = {device.id: [self._lib.v4e_middle(self._engine, next(count)) for _ in device.leds] for device in devices}
         if list(devices) != self.devices:
             self._index = {(devices[k.device].id, k.row, k.column): i for i, k in enumerate(leds)}
             self._out = ctypes.create_string_buffer(len(leds) * 3)
