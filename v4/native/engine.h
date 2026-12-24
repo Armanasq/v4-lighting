@@ -12,7 +12,12 @@
  * become the default, and an unknown pattern becomes pattern 0. One engine belongs to one thread.
  *
  * Positions are millimetres on the desk, x to the right and y toward the user. Patterns see only
- * positions, so an effect crosses from one device to the next by itself.
+ * positions, so an effect crosses from one device to the next by itself. The desk is where effects
+ * are laid out: a gradient spans it, and the water covers it. A light beyond it, such as a lamp
+ * across the room, behaves as if it stood at the nearest point of the desk's edge.
+ *
+ * A device can be smoothed over time, for lights that take few updates per second: they get the
+ * recent average instead of whatever the moment happens to show.
  *
  * Pictures depend on time, not on how often they are asked for. The water runs in fixed steps of
  * its own. Exceptions, all within about a frame: the 0.4 s fade after a change starts from the last
@@ -60,7 +65,9 @@ enum v4e_color_by { V4E_BY_HEIGHT, V4E_BY_AGE, V4E_BY_POSITION, V4E_BY_PRESS };
 struct v4e_point { double x, y; };
 struct v4e_device {
     double x, y, width, height, angle;  /* center, size, degrees clockwise */
-    double early;                       /* seconds to draw ahead, for a device that responds late */
+    double early;                       /* seconds to draw ahead, for a device that responds late;
+                                         * reactions to keys and sound cannot come early */
+    double smooth;                      /* seconds of averaging, for a device that updates slowly */
 };
 struct v4e_led {
     int32_t device, row, column;        /* its identity: random colors stay with it when it moves */
@@ -72,7 +79,8 @@ struct v4e_layout {
     const struct v4e_led *leds;
     const struct v4e_point *points;
     int32_t device_count, led_count, point_count, reserved;
-    double left, top, right, bottom;    /* the desk; if empty, 20 mm around the devices */
+    double left, top, right, bottom;    /* the desk; if empty, 20 mm around the first device
+                                         * and those centered within 1 m of it */
 };
 
 struct v4e_look {

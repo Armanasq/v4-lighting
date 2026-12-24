@@ -26,6 +26,7 @@ enum { TOUCHES = 64, BARS = 22, BLOCK = 32, REVERSALS = 6, HISTORY = 256, CELLS 
 #define TICK (1 / 240.)   /* the water's own time step */
 #define MARGIN 240.0      /* mm of beach around the desk, where waves run out */
 #define CATCH_UP 0.25     /* seconds of water computed at most for one frame */
+#define ROUGH 0.16        /* mean height at which the water takes half of a drop */
 #define HISTORY_RATE 64.0 /* sound levels kept per second */
 
 struct rgb { double r, g, b; };  /* 0 to 1, as sent to the device */
@@ -43,7 +44,7 @@ struct visible { double x, y, age, strength; uint64_t id; };  /* a touch as this
 /* Follows one LED's brightness from peak to dip and back, to count flashes. */
 struct watch { double low, high, when[REVERSALS]; int direction, next; };
 
-struct source { double start, x, y, force; int left, top, wide, high; float across[FOOT], down[FOOT]; };
+struct source { double start, force; int fresh, left, top, wide, high; float across[FOOT], down[FOOT]; };
 struct water {
     int nx, ny, ox, oy, awake;       /* ox, oy: cells from the desk's zero to the grid's corner */
     double cell;                     /* mm */
@@ -309,7 +310,7 @@ static struct rgb cycle(const struct frame *f, const struct spot *k)
 
 static struct rgb steps(const struct frame *f, const struct spot *k)
 {
-    double t = f->t * f->e->look.count;
+    double t = f->t;
     return step(f, f->per_key ? k->led->id : f->seed, (int64_t)floor(t) - 1, f->softness > 0 ? smooth(wrap(t) / f->softness) : 1);
 }
 
@@ -827,7 +828,7 @@ static void water_drop(struct water *w, double x, double y, double strength, dou
     if (!w->awake)
         w->clock = floor(clock / TICK) * TICK;
     w->awake = 1;
-    *s = (struct source){.start = fmax(clock, w->clock), .x = x, .y = y, .left = (int)floor(i) - reach + 1,
+    *s = (struct source){.start = fmax(clock, w->clock), .fresh = 1, .left = (int)floor(i) - reach + 1,
                          .top = (int)floor(j) - reach + 1, .wide = 2 * reach, .high = 2 * reach};
     /* From the far field of a point source, sqrt(2 / (pi k r)) / 4 per unit of push. */
     s->force = strength * 4 * w->speed * w->speed * sqrt(PI * k * 60 / 2) / (2 * PI * size * size * exp(-k * k * size * size / 2));
@@ -837,9 +838,24 @@ static void water_drop(struct water *w, double x, double y, double strength, dou
     }
 }
 
+static double roughness(const struct water *w)  /* the root mean square height, on the desk and around it */
+{
+    double sum = 0;
+    for (int n = 0; n < w->nx * w->ny; n++)
+        sum += (double)(w->height[n] * w->height[n]);
+    return sqrt(sum / (w->nx * w->ny));
+}
+
 static void water_tick(struct water *w)
 {
     const double dt = TICK / w->parts;
+    for (struct source *s = w->source; s < w->source + SOURCES; s++)
+        if (s->fresh && s->start <= w->clock + TICK) {
+            /* Rough water takes less from each drop, so typing without a pause settles instead of growing. */
+            double rough = roughness(w) / ROUGH;
+            s->force /= 1 + rough * rough;
+            s->fresh = 0;
+        }
     for (int part = 0; part < w->parts; part++) {
         for (struct source *s = w->source; s < w->source + SOURCES; s++) {
             const double push = s->force > 0 ? drop_push(w, w->clock + (part + .5) * dt - s->start) * s->force * dt : 0;
@@ -853,14 +869,6 @@ static void water_tick(struct water *w)
         water_step(w, (float)dt);
     }
     w->clock += TICK;
-}
-
-static double roughness(const struct water *w)  /* the root mean square height, on the desk and around it */
-{
-    double sum = 0;
-    for (int n = 0; n < w->nx * w->ny; n++)
-        sum += (double)(w->height[n] * w->height[n]);
-    return sqrt(sum / (w->nx * w->ny));
 }
 
 static void water_run(struct water *w, double clock)
@@ -905,12 +913,9 @@ static double height_at(const struct water *w, double x, double y, double clock)
     return sum;
 }
 
-/* A drop put in by the engine or the user. Rough water takes less from each, so typing without a
- * pause settles at a level instead of growing. */
 static void splash(struct v4e *e, double x, double y, double strength, double clock)
 {
-    double rough = e->water.awake ? roughness(&e->water) / .16 : 0;
-    water_drop(&e->water, x, y, strength * e->look.value[V4E_STRENGTH] / (1 + rough * rough), clock);
+    water_drop(&e->water, x, y, strength * e->look.value[V4E_STRENGTH], clock);
 }
 
 static struct rgb water(const struct frame *f, const struct spot *k)
@@ -1099,7 +1104,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; } PATTERNS[] = 
     {{"cycle", "Cycle", "Every light goes through the colors from its own starting point.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 7.5), PART(RANDOMNESS, 0), SEED}}, cycle},
     {{"steps", "Steps", "Lights hold a color, then change all at once.", 0, V4E_ANY, RAINBOW,
-      {SECONDS(.5, 60, 7.5), PART(SOFTNESS, .33), PART(RANDOMNESS, 1), PART(PER_KEY, 1), SEED}}, steps},
+      {SECONDS(.5, 60, 2), PART(SOFTNESS, .33), PART(RANDOMNESS, 1), PART(PER_KEY, 1), SEED}}, steps},
     {{"fixed", "Mosaic", "Every light keeps one random color.", 0, V4E_ANY, RAINBOW, {PART(PER_KEY, 1), SEED}}, fixed},
 
     {{"wave", "Wave", "The colors roll across the desk in any direction.", 0, V4E_LOOP, RAINBOW,
@@ -1252,7 +1257,7 @@ static int valid_layout(const struct v4e_layout *l)
     for (int i = 0; i < l->device_count; i++) {
         const struct v4e_device *d = &l->devices[i];
         if (!usable(d->x) || !usable(d->y) || !usable(d->width) || !usable(d->height) || d->width < 0 || d->height < 0 ||
-            !isfinite(d->angle) || !isfinite(d->early))
+            !isfinite(d->angle) || !isfinite(d->early) || !isfinite(d->smooth))
             return 0;
     }
     for (int i = 0; i < l->point_count; i++)
@@ -1284,11 +1289,21 @@ int v4e_layout(struct v4e *e, const struct v4e_layout *l)
         *d = l->devices[i];
         d->angle = fmod(d->angle, 360);
         const double c = fabs(cos(d->angle * PI / 180)), s = fabs(sin(d->angle * PI / 180));
+        if (hypot(d->x - l->devices[0].x, d->y - l->devices[0].y) > 1000)
+            continue;
         const double w = (d->width * c + d->height * s) / 2 + 20, h = (d->width * s + d->height * c) / 2 + 20;
         box[0] = fmin(box[0], d->x - w);
         box[1] = fmin(box[1], d->y - h);
         box[2] = fmax(box[2], d->x + w);
         box[3] = fmax(box[3], d->y + h);
+    }
+    if (usable(l->left) && usable(l->right) && usable(l->top) && usable(l->bottom) && l->left < l->right && l->top < l->bottom)
+        memcpy(e->desk, (double[4]){l->left, l->top, l->right, l->bottom}, sizeof e->desk);
+    else
+        memcpy(e->desk, box, sizeof box);
+    for (int i = 0; i < l->point_count; i++) {
+        e->point[i].x = clamp(e->point[i].x, e->desk[0], e->desk[2]);
+        e->point[i].y = clamp(e->point[i].y, e->desk[1], e->desk[3]);
     }
     for (int i = 0; i < l->led_count; i++) {
         const struct v4e_led *from = &l->leds[i];
@@ -1316,10 +1331,6 @@ int v4e_layout(struct v4e *e, const struct v4e_layout *l)
     e->bottom = fmax(e->bottom, e->top + 1e-3);
     e->cx = (e->left + e->right) / 2;
     e->cy = (e->top + e->bottom) / 2;
-    if (usable(l->left) && usable(l->right) && usable(l->top) && usable(l->bottom) && l->left < l->right && l->top < l->bottom)
-        memcpy(e->desk, (double[4]){l->left, l->top, l->right, l->bottom}, sizeof e->desk);
-    else
-        memcpy(e->desk, box, sizeof box);
     e->layout_total++;
     if (!same) {  /* other LEDs: nothing remembered per LED means anything now */
         e->fade = 0;
@@ -1582,10 +1593,10 @@ int v4e_render(struct v4e *e, const struct v4e_look *look, double time, uint8_t 
             c = blend(c, e->from[i], faded);
         flashes[d] += flashing(&e->watch[i], c, e->clock);
         count[d]++;
-        if (e->calm[d] > 0) {
-            c = blend(e->shown[i], c, 1 - exp(-step / (CALM * e->calm[d])));
-            e->calming = 1;
-        }
+        const double slow = fmax(CALM * e->calm[d], clamp(e->device[d].smooth, 0, 10));
+        e->calming |= e->calm[d] > 0;
+        if (slow > 0 && before > 0)
+            c = blend(e->shown[i], c, 1 - exp(-step / slow));
         e->shown[i] = c;
         out[3 * i] = byte(c.r);
         out[3 * i + 1] = byte(c.g);
