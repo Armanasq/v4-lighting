@@ -13,7 +13,7 @@ one before. Other devices and the mouse's own movement are left out, because a r
 
 --key is the 6 letters and digits that Holtek's 04d9:a09f mice mix into each 8-byte command. The method is
 described in github.com/salahmak/holtek-a09f-config (docs/PROTOCOL.md) and .../Abnegation/Gaming-Fury-Mouse-for-Linux.
-Whether 04d9:a31c does the same is not known. If the checksums come out right, it does.
+04d9:a31c does the same: a real one answered with the key FB1464 on 24 December 2026.
 
 Formats: pcapng, draft-ietf-opsawg-pcapng; USBPcap, USBPcapDriver/include/USBPcap.h in github.com/desowin/usbpcap.
 """
@@ -140,7 +140,9 @@ def unscramble(wire, key):
 
 def key_of(fresh):
     """The key, from the feature report of a mouse that was just plugged in: eight zeros, scrambled. None if it is not.
-    Two bytes carry no key and must come out as 0; the other six must be letters or digits."""
+    Two bytes carry no key and must come out as 0; the other six must be letters or digits. That is a guess, not a proof:
+    an M99 Pro's 2728f5ffe8058676 is zeros with its key FB1464, but with FB1255 it reads like a release number, 03 06.
+    Only a question that the mouse answers settles it, see mouse_read.c."""
     plain = unscramble(fresh, bytes(6))
     key = bytes(plain[i] for i in (4, 7, 6, 1, 0, 3))
     return key.decode() if not plain[2] | plain[5] and re.fullmatch(rb"[0-9A-Za-z]{6}", key) else None
