@@ -15,6 +15,11 @@ Pass criteria, written before the first run. Expected values are worked out by h
   walls     a TV let go near the right wall of a 4000 wide room hangs on it, x = 2000 - 60 / 2, looking left (angle 90)
   grown     a desk of 1200 x 800 stands 50 from the back wall of a 3500 deep room, y = -1300. On the Desk page it becomes 1600 deep: it
             stands at that wall, y = -1750 + 800. 1000 wide instead: a PC that stood 550 to the right on it stands on its edge, 500
+  along     a strip of 4350 mm, 10 wide, "along the walls" of the desk page lies 5 mm inside the walls of this room, of 4000 x 3500: every light
+            at x = +-1995 or y = +-1745. So too with the desk at (300, -200), turned by 90 or by 30, in a room of 20 x 20 m, and when the room or
+            the desk has changed since. For a desk of 1600 x 800 at (0, -1300) the walls are at -2000, -450, 2000 and 3050 from its middle, and at
+            (1000, -500), turned by 90, at -1250, -1000, 2250 and 3000: its right is toward the user, its back to the right.
+            Without a room, and for a desk that is not in it, the walls stay as typed
   below     over the desk: the desk, 740. Over a pc on it: the pc, 740 + 460. Beside it: the floor
   strip     the owner's: 4350 mm around the lower edge of a 1200 x 900 desk hangs 45 mm below its top, shines down, its
             points stay within 20 mm of the edge, and its light comes from straight pieces of at most 200 mm that
@@ -145,6 +150,39 @@ def grown():
         assert room.clean(copy.deepcopy(rooms), now["desk"]) == (rooms, [])
 
 
+def along():
+    strip = Device("t:row", "Row", "strip", 4350, 10, 1, 87, tuple(Led(0, i, ((25. + 50 * i, 5.),)) for i in range(87)))
+    table = {"width": 1600, "depth": 800, "devices": []}
+
+    def raw(**board):
+        lies = {**table, "devices": [{"id": strip.id, "on": True, **desk.along(table, strip, 4350, "room")}]}
+        return {"looks": [{"name": "A", "layers": []}], "desk": {"current": "D", "arrangements": {"D": lies, "Other": {**table, "room": [-900, -600, 1000, 700]}}},
+                "rooms": {"current": "R", "rooms": {"R": {"things": [{"id": "d", "kind": "desk", "desk": "D", "x": 0, "y": -1300, **board}]}}}}
+
+    def beside(found, wide=4000, deep=3500):
+        """The farthest that a light is from the middle line, 5 mm inside the walls."""
+        found = looks.clean(found)[0]
+        points = [p for light in room.spots(found, [strip])[strip.id].points for p in light]
+        assert len(points) == 87
+        return max(abs(max(abs(x) - wide / 2, abs(y) - deep / 2) + 5) for x, y, _ in points)
+    for name, board in {"usual": {}, "moved": {"x": 300, "y": -200}, "turned": {"x": 1000, "y": -500, "angle": 90}, "aslant": {"x": 300, "y": -200, "angle": 30}}.items():
+        found, problems = looks.clean(raw(**board))
+        assert not problems and beside(found) < .1, (name, problems, beside(found))
+        assert looks.clean(json.loads(json.dumps(found))) == (found, []), name
+        now = found["desk"]["arrangements"]
+        assert now["Other"]["room"] == [-900, -600, 1000, 700]
+        if name in ("usual", "turned"):
+            assert now["D"]["room"] == ([-2000, -450, 2000, 3050] if name == "usual" else [-1250, -1000, 2250, 3000]), now["D"]["room"]
+        for wide, deep in ((20000, 20000), (2500, 2000), (6000, 3500)):  # one after the other, as the user drags a wall
+            found["rooms"]["rooms"]["R"].update(width=wide, depth=deep)
+            found, problems = looks.clean(found)
+            assert not problems and beside(found, wide, deep) < .1, (name, wide, deep, problems, beside(found, wide, deep))
+    alone = raw()
+    del alone["rooms"]
+    alone["desk"]["arrangements"]["D"]["room"] = [-1500, -700, 1600, 900]
+    assert looks.clean(alone)[0]["desk"]["arrangements"]["D"]["room"] == [-1500, -700, 1600, 900]
+
+
 def below():
     d = data([{"id": "d", "kind": "desk"}, {"id": "p", "kind": "pc", "on": "d", "x": 300}, {"id": "b", "kind": "bulb"}])
     r = room.now(d)
@@ -243,7 +281,7 @@ def emitters():
 
 if __name__ == "__main__":
     bad = 0
-    for part in (hostile, nothing, turned, put, walls, grown, below, strip, under, path, parts, lifted, emitters):
+    for part in (hostile, nothing, turned, put, walls, grown, along, below, strip, under, path, parts, lifted, emitters):
         try:
             part()
             print(f"PASS  {part.__name__}")

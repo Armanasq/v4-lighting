@@ -90,6 +90,8 @@ def _entry(raw, limits, found):
         good = _good_run(raw["run"])
         if good:
             entry["run"] = copy.deepcopy(raw["run"])
+            if raw["run"]["at"][:2] == [raw["x"], raw["y"]]:  # still on its edge, from which fill() works out its place, also when the walls have moved
+                entry.update(x=raw["x"], y=raw["y"])
         fine = fine and good
     return entry, fine
 
@@ -308,6 +310,7 @@ class Edge:
     def __init__(self, now, device, what):
         x, y = now["width"] / 2, now["depth"] / 2
         self.walls = walls_of(now) if what == "room" else (-x, -y, x, y)
+        self.turn = now.get("turn", 0) if what == "room" else 0
         left, back, right, front = self.walls
         self.inside = {"desk": 0, "under": UNDER + device.height, "room": device.height}[what] - device.height / 2
         self.middle = (left + right) / 2, (back + front) / 2
@@ -340,16 +343,19 @@ class Edge:
         return [CORNERS[(side + far) % 4], round(at - far * self.edges[side], 2)]
 
     def point(self, at):
+        return _turned(*self._point(at), self.turn)
+
+    def _point(self, at):
         side, at = self.side(at)
         (left, back, right, front), i = self.walls, self.inside
         return ((left + i + at, back + i), (right - i, back + i + at), (right - i - at, front - i), (left + i, front - i - at))[side]
 
     def nearest(self, x, y):
         """The place on the line that is nearest to a point."""
-        found = []
+        found, (x, y) = [], _turned(x, y, -self.turn)
         for side in range(4):
             start, (a, b) = sum(self.sides[:side]), ((1, 0), (0, 1), (-1, 0), (0, -1))[side]
-            from_x, from_y = self.point(start)
+            from_x, from_y = self._point(start)
             at = min(max((x - from_x) * a + (y - from_y) * b, 0), self.sides[side])
             found.append((math.dist((x, y), (from_x + a * at, from_y + b * at)), start + at))
         return min(found)[1] % self.around
@@ -398,7 +404,7 @@ def _lay(now, device, entry):
         side, at = (side + 3) % 4, line.sides[side - 1]
     elif way > 0 and line.sides[side] - at < .01:
         side, at = (side + 1) % 4, 0
-    entry["angle"], bends, to = (90 * side + (0 if way > 0 else 180)) % 360, [], line.sides[side] - at if way > 0 else at
+    entry["angle"], bends, to = round(90 * side + (0 if way > 0 else 180) + line.turn, 2) % 360, [], line.sides[side] - at if way > 0 else at
     while round(to, 2) < laid and len(bends) < MOST["bends"]:
         bends.append(round(way * to, 2))
         side = (side + way) % 4
