@@ -664,6 +664,7 @@ while not ipc.receive("quit"):
         time.sleep(.02)
 """)
     time.sleep(.5)
+    ipc.receive("close")  # left over from --quit, as no window was open
     crashed = []
     root_window = tk.Tk(className="V4-lighting")
     root_window.report_callback_exception = lambda *e: crashed.append(repr(e[1]))
@@ -680,7 +681,8 @@ def section(name):
     global TMP, APP
     TMP = Path(tempfile.mkdtemp(prefix=f"v4smoke-{name}-"))
     APP = TMP / "app"
-    shutil.copytree(HERE, APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "status.log*", "style.txt"))
+    shutil.copytree(HERE, APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "status.log*", "style.txt",
+                                                                "profiles.json"))  # the app's defaults, not the user's
     for folder in ("rt", "cfg"):
         (TMP / folder).mkdir(mode=0o700)
     os.environ.update(XDG_RUNTIME_DIR=str(TMP / "rt"), XDG_CONFIG_HOME=str(TMP / "cfg"), PYTHONDONTWRITEBYTECODE="1",
