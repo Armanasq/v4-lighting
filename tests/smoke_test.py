@@ -60,6 +60,8 @@ window (no OpenRazer daemon on purpose)
   edits     clicking a key, a motion and a pad mode ends up in profiles.json
   import    export then import gives back the same settings; a wrong file changes nothing
   drop      dark at rest; pressing H lights a ring centered on H
+  login     a startup entry left by another program shows as off; switching it on replaces it with
+            this app's, and switching it off removes it
   second    opening the app twice leaves one window; --quit ends the window and the service
 sound
   tone      a 1000 Hz tone on a private sound server reads as 1000 Hz +-1%, silence as none
@@ -342,6 +344,16 @@ def window():
     (TMP / "wrong.json").write_text('{"a": 1}')
     ui.import_from(TMP / "wrong.json")
     check("import", same and ui.data == before and "Could not" in ui.saved["text"], ui.saved["text"])
+
+    entry = Path(os.environ["XDG_CONFIG_HOME"]) / "autostart/v4-lighting.desktop"
+    entry.parent.mkdir(exist_ok=True)
+    entry.write_text('[Desktop Entry]\nType=Application\nExec="/usr/bin/python3" "/home/x/aurora.py" --resume\n')
+    ui.show("settings")
+    press("Start at login: off")
+    ours = entry.read_text()
+    press("Start at login: on")
+    check("login", f'{APP}/v4lighting.py' in ours and "--service" in ours and "aurora.py" not in ours and not entry.exists(),
+          "replaced, then removed")
 
     ui.choose("drop")
     spin(seconds=.6)

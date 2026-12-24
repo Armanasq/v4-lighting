@@ -30,7 +30,11 @@ def _entry(path, *arguments):
 
 
 def starts_at_login():
-    return AUTOSTART.exists()
+    """Whether this app does. An older program may have left an entry with the same file name."""
+    try:
+        return str(FOLDER / "v4lighting.py") in AUTOSTART.read_text(encoding="utf-8")
+    except OSError:
+        return False
 
 
 def start_at_login(enabled):
