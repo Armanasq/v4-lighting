@@ -19,6 +19,10 @@ escape    (a thing in the room is held with the mouse, and Escape pressed)
 later     (the history is kept when the window is closed)
   desk      a device moved, and another one in the next window: one Undo takes back only the second
   room      the same with things in the room
+test      (the button that lets a device blink white)
+  off       while the lights are off it says so and nothing blinks, also not once they are on again
+  wears     a light that every change wears out never blinks, and the window does not say that it does
+  on        with the lights on the keyboard blinks white, and only then the window says that it does
 """
 import faulthandler
 import json
@@ -32,7 +36,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later"
+SECTIONS = "arranged", "escape", "later", "test"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -201,6 +205,29 @@ def later():
     both = things()
     other.undo()
     check("room", start_ != one != both and things() == one, f"{one}, then {both}, one Undo {things()}")
+    w.quiet()
+
+
+def test():
+    w, lights = start()
+    white = lambda seconds: w.spin(seconds, lambda: lights.all("keyboard", (255, 255, 255)))
+    w.click("Desk", seconds=.6)
+    w.click("In the list: BlackWidow V4", seconds=.4)
+    w.click("Turn the lights off", seconds=.4)
+    w.spin(10, lambda: w.bridge.frame and w.bridge.frame["status"] == "Released")
+    w.click("Test")
+    said = w.bridge.message
+    w.spin(1)
+    w.click("Turn the lights on")
+    blinks = white(4)
+    check("off", said and "blinks" not in said and not blinks, f"{said!r}, and white once they are on again: {blinks}")
+    held = w.bridge._lit
+    w.bridge._lit = lambda: {**held(), KEYBOARD: {**held()[KEYBOARD], "steady": True}}
+    w.click("Test")
+    check("wears", w.bridge.message and "blinks" not in w.bridge.message, f"{w.bridge.message!r}")
+    w.bridge._lit = held
+    w.click("Test")
+    check("on", white(4) and "blinks white" in w.bridge.message, f"{w.bridge.message!r}")
     w.quiet()
 
 

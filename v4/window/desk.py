@@ -793,6 +793,12 @@ class Desk(QObject):
 
     @Slot(str)
     def identify(self, id):
+        if self.bridge.off:  # the service would keep it until the lights are on again
+            self.bridge.say("Turn the lights on first.")
+            return
+        if (self.bridge._lit().get(id) or {}).get("steady"):
+            self.bridge.say(f"{self.bridge.name(id)} can't blink: every change wears its light out a little.")
+            return
         ipc.leave("identify", id)
         self.bridge.say(f"{self.bridge.name(id)} blinks white for 5 seconds.", trouble=False)
 
