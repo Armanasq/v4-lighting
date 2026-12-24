@@ -67,8 +67,7 @@ from v4.engine import native, samples  # noqa: E402
 
 # ---- the desk used here: the owner's devices as docs/HARDWARE.md lists them, positions assumed ----
 
-KEYBOARD = dataclasses.replace(scene.BLACKWIDOW_V4, leds=scene.BLACKWIDOW_V4.leds + tuple(
-    Led(row, i, ((x, 12 + 16 * i),)) for row, x in ((6, 2), (7, 464)) for i in range(9)))
+KEYBOARD = scene.BLACKWIDOW_V4
 PAD = scene.GOLIATHUS
 MOUSE = Device("mouse", "M99 Pro", "mouse", 72, 125, 1, 3, (Led(0, 0, ((36, 105),)), Led(0, 1, ((8, 60),)), Led(0, 2, ((36, 25),))))
 LAPTOP = Device("laptop", "KLC", "keyboard", 370, 130, 6, 19, tuple(
@@ -105,7 +104,7 @@ def play(look, seconds, fps=60, rate=0., sound=False, devices=DEVICES, places=PL
     """Render a look with typing and music. Yields (time, frames)."""
     engine = engine or native.Engine(devices, places)
     presses = typing(rate, seconds, seed) if rate else []
-    for i in range(int(seconds * fps) + 1):
+    for i in range(round(seconds * fps) + 1):
         now = i / fps
         while presses and presses[0][0] <= now:
             at, row, column = presses.pop(0)

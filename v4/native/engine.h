@@ -24,12 +24,12 @@
  * frame shown, and sound tracking and calming (below) work on the frames they see. If more than
  * 0.25 s passes between two frames, the water only fades for the rest of the gap.
  *
- * Blending. Colors mix in the cube-root cone space that Oklab is built on, so a mix keeps its
- * brightness instead of dipping through dark mud, and equal steps look equal. Values are decoded
- * with a cube instead of the sRGB curve: how these devices turn values into light is not
- * documented, and with a cube, fading to black is exactly a scaling of the value, which is what the
- * app's brightness control does and keeps the hue on any display. The ends of a mix are returned
- * untouched, so chosen colors come out exactly.
+ * Blending. Colors mix in Oklab, so a mix keeps its brightness instead of dipping through dark mud,
+ * and equal steps look equal. Mixes also keep most of the saturation of what is mixed, so opposite
+ * colors do not meet in gray. Values are decoded with a cube instead of the sRGB curve: how these
+ * devices turn values into light is not documented, and with a cube, fading to black is exactly a
+ * scaling of the value, which is what the app's brightness control does and keeps the hue on any
+ * display. The ends of a mix are returned untouched, so chosen colors come out exactly.
  *
  * Calming. Repeated flashes over a large area can cause seizures (WCAG 2.3.1: no more than three in
  * one second). When more than a quarter of a device's LEDs complete a third flash within one second,
@@ -50,7 +50,7 @@ enum { V4E_COLORS = 64, V4E_SAMPLE_COLORS = 8, V4E_DEVICES = 32, V4E_POINTS = 40
 
 enum v4e_parameter_id {
     V4E_SECONDS, V4E_DIRECTION, V4E_SCALE, V4E_DENSITY, V4E_SOFTNESS, V4E_RANDOMNESS, V4E_ECHO,
-    V4E_PER_KEY, V4E_REVERSE, V4E_MIRROR, V4E_ORIGIN_X, V4E_ORIGIN_Y,
+    V4E_PER_KEY, V4E_REVERSE, V4E_MIRROR, V4E_SPREAD, V4E_ORIGIN_X, V4E_ORIGIN_Y,
     V4E_SPEED, V4E_THICKNESS, V4E_CRESTS, V4E_SHARPNESS, V4E_STRENGTH, V4E_DAMPING, V4E_DECAY,
     V4E_INTENSITY, V4E_EDGES, V4E_REFLECTION, V4E_COLOR_BY,
     V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
@@ -71,7 +71,8 @@ struct v4e_device {
 };
 struct v4e_led {
     int32_t device, row, column;        /* its identity: random colors stay with it when it moves */
-    int32_t zone;                       /* which block it belongs to, for the Zones pattern */
+    int32_t zone;                       /* which block it belongs to, for the Zones pattern. Negative: the same,
+                                         * but beside the main lights, so not part of the device's outline */
     int32_t first, points;              /* its sample points; the LED shows their average */
 };
 struct v4e_layout {

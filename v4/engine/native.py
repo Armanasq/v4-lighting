@@ -29,7 +29,7 @@ NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
-COLORS, PARAMETERS = 64, 30
+COLORS, PARAMETERS = 64, 31
 
 
 class EngineError(Exception):
@@ -180,7 +180,10 @@ def patterns():
 
 
 def key_name(label, column):
-    """A key's name in a look's "keys": its label, "Space", or KP and the label on the number pad."""
+    """A key's name in a look's "keys": its label, or Space, LShift and RShift (also Ctrl and Alt), and KP
+    before what is on the number pad."""
+    if label in ("Shift", "Ctrl", "Alt"):
+        return "LR"[column > 7] + label
     return ("KP" + label if column >= 18 else label) or "Space"
 
 
@@ -189,6 +192,13 @@ def _zone(row, x):
 
 
 _ZONES = {(row, column): _zone(row, x) for _, row, column, x, *_ in KEYS}
+
+
+def _has_our_keys(device):
+    """Key names and blocks mean something only on a keyboard laid out as core/layout.py says."""
+    return device.kind == "keyboard" and _ZONES.keys() <= {(led.row, led.column) for led in device.leds}
+
+
 _NAMES = {}
 for _label, _row, _column, *_ in KEYS:
     _NAMES.setdefault(key_name(_label, _column), []).append((_row, _column))
@@ -219,11 +229,11 @@ class Engine:
         places, early, smooth = places or {}, early or {}, smooth or {}
         boxes, leds, points = [], [], []
         for number, device in enumerate(devices):
-            place = places.get(device.id) or scene.Place()
+            place, zones = places.get(device.id) or scene.Place(), _ZONES if _has_our_keys(device) else {}
             boxes.append(_Device(place.x, place.y, device.width, device.height, place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.)))
             for led, where in scene.on_desk(device, place):
-                zone = _ZONES.get((led.row, led.column), 1) if device.kind == "keyboard" else 6 + number
+                zone = zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + number)
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where)))
                 for point in where:
                     points.extend(point)
@@ -234,17 +244,9 @@ class Engine:
         if list(devices) != self.devices:
             self._index = {(devices[k.device].id, k.row, k.column): i for i, k in enumerate(leds)}
             self._out = ctypes.create_string_buffer(len(leds) * 3)
-            self._cells = {device.id: self._fill(device) for device in devices}
+            self._cells = {device.id: [self._index.get((device.id, r, c), len(leds))  # one past the end is black
+                                       for r in range(device.rows) for c in range(device.columns)] for device in devices}
             self.devices, self._given = list(devices), None
-
-    def _fill(self, device):
-        """The LED that each cell of a device's frame shows. A cell whose light is missing from the
-        geometry (media keys, for example) takes the nearest one's color instead of staying dark."""
-        def nearest(r, c):
-            led = min(device.leds, key=lambda k: math.hypot(k.row - r, k.column - c))
-            return self._index[device.id, led.row, led.column]
-        return [self._index[key] if (key := (device.id, r, c)) in self._index else nearest(r, c)
-                for r in range(device.rows) for c in range(device.columns)]
 
     def press(self, device, row, column, now):
         """A key went down."""
@@ -267,7 +269,7 @@ class Engine:
         if self._lib.v4e_render(self._engine, byref(self._look), now, self._out, len(self._out)):
             raise EngineError("The lighting engine refused a frame")
         data = self._out.raw
-        colors = [data[i:i + 3] for i in range(0, len(data), 3)]
+        colors = [data[i:i + 3] for i in range(0, len(data), 3)] + [b"\0\0\0"]
         return {name: b"".join([colors[i] for i in cells]) for name, cells in self._cells.items()}
 
     def _take(self, look):
@@ -283,10 +285,9 @@ class Engine:
             for name in names.split():
                 if name not in _NAMES:
                     raise ValueError(f"There is no key named {name!r}")
-                for device in self.devices:
-                    for place in _NAMES[name] if device.kind == "keyboard" else ():
-                        if (device.id, *place) in self._index:
-                            overlay[self._index[(device.id, *place)]] = color
+                for device in filter(_has_our_keys, self.devices):
+                    for place in _NAMES[name]:
+                        overlay[self._index[(device.id, *place)]] = color
         self._look, self._given = raw, dict(look)
         self._lib.v4e_overlay(self._engine, overlay, len(overlay))
 
