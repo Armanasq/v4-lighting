@@ -34,6 +34,8 @@ LIGHTS='
 048d 6006 01 ite-6006         ITE 8291
 048d 600b 01 ite-600b         ITE 8291
 048d ce00 01 ite-ce00         ITE 8291
+1b1c 0a34 00 corsair-0a34     Corsair ST100 RGB
+1b1c 1b3b 00 corsair-1b3b     Corsair MM800 RGB Polaris
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }

@@ -1,0 +1,21 @@
+{
+ "maker": "Corsair",
+ "products": [
+  {
+   "id": "1b1c:0a34",
+   "name": "Corsair ST100 RGB",
+   "kind": "headset stand",
+   "family": "corsair_st100",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:1b3b",
+   "name": "Corsair MM800 RGB Polaris",
+   "kind": "mousepad",
+   "family": "corsair_mm800",
+   "proof": "written",
+   "interface": 0
+  }
+ ]
+}
