@@ -703,7 +703,26 @@ class Desk(QObject):
 
     @Slot(str)
     def choose(self, name):
-        self.bridge._edit(f"Arrangement {name}", lambda data: data["desk"].update(current=name))
+        self.bridge._edit(f"Arrangement {name}", lambda data: self._use(data, name))
+
+    @staticmethod
+    def _desks(data):
+        """The desks of each room. Each one says which arrangement it is."""
+        return [[thing for thing in room["things"] if thing["kind"] == "desk"] for room in data["rooms"]["rooms"].values()]
+
+    def _use(self, data, name):
+        """The desk in the room becomes this arrangement too, unless the room has another desk for it."""
+        old, data["desk"]["current"] = data["desk"]["current"], name
+        for desks in self._desks(data):
+            if name not in [one["desk"] for one in desks]:
+                next((one for one in desks if one["desk"] == old), {})["desk"] = name
+
+    def _instead(self, data, old, name):
+        """No desk may name an arrangement that is gone."""
+        data["desk"]["current"] = name
+        for one in sum(self._desks(data), []):
+            if one["desk"] == old:
+                one["desk"] = name
 
     @Slot()
     def copyArrangement(self):
@@ -711,7 +730,7 @@ class Desk(QObject):
             all_ = data["desk"]["arrangements"]
             name = looks.free_name(list(all_), data["desk"]["current"])
             all_[name] = copy.deepcopy(all_[data["desk"]["current"]])
-            data["desk"]["current"] = name
+            self._use(data, name)
         self.bridge._edit("New arrangement", change)
 
     @Slot(str)
@@ -725,15 +744,16 @@ class Desk(QObject):
 
         def change(data):
             data["desk"]["arrangements"] = {name if k == old else k: v for k, v in data["desk"]["arrangements"].items()}
-            data["desk"]["current"] = name
+            self._instead(data, old, name)
         self.bridge._edit(f"Rename {old}", change)
 
     @Slot()
     def deleteArrangement(self):
         def change(data):
             if len(data["desk"]["arrangements"]) > 1:
-                del data["desk"]["arrangements"][data["desk"]["current"]]
-                data["desk"]["current"] = next(iter(data["desk"]["arrangements"]))
+                old = data["desk"]["current"]
+                del data["desk"]["arrangements"][old]
+                self._instead(data, old, next(iter(data["desk"]["arrangements"])))
         self.bridge._edit(f"Delete the arrangement {self.arrangement}", change)
 
     # Light

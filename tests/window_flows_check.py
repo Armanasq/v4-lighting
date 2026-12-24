@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Check of the ways through the window that are easy to forget: leaving in the middle, another window or a shortcut that changes
+something meanwhile, lights that are off, and what one Undo takes back. The real window and service, with simulated devices, as in
+window_check.py, one section at a time.
+
+    /usr/bin/python3 tests/window_flows_check.py [section ...]    V4_SHOTS=/some/folder also saves screenshots
+
+Pass criteria, by section:
+arranged  (a room is saved, so its desk names an arrangement)
+  rename    "My desk" typed over with "Work" is saved, and the desk in the room is Work
+  copy      a copy 180 cm wide is the desk of the room as well: 1800 mm there; choosing Work brings back its 160 cm
+  second    with a desk for each arrangement in the room, choosing one leaves both as they are
+  delete    of the copy: every desk in the room has the arrangement that is left
+  undo      each of these is one step
+"""
+import faulthandler
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+import smoke_test as smoke
+import window_check as wc
+from smoke_test import check
+
+SECTIONS = "arranged",
+KEYBOARD, PAD = "1532:0287", "1532:0c02"
+
+
+def start(look="Ice Blue"):
+    lights = wc.Bytes()
+    wc.display()
+    choose(look)
+    w = wc.Window()
+    w.spin(20, lambda: w.bridge.frame and w.bridge.frame["ready"] and w.bridge.scene_now and not w.bridge.searching)
+    w.spin(.5)
+    return w, lights
+
+
+def choose(look):
+    """As a shortcut, the tray or a terminal does it."""
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", look], check=True, stdout=subprocess.DEVNULL)
+
+
+def saved():
+    return json.loads((smoke.APP / "looks.json").read_text())
+
+
+def layers():
+    """Those of the profile that is chosen, as they are saved."""
+    data = saved()
+    return next(look for look in data["looks"] if look["name"] == data["showing"]["look"])["layers"]
+
+
+def part(w, letter):
+    return w.view.rootContext().contextProperty(letter)
+
+
+def named(w, start_, rest=""):
+    return next(text for text, *_ in w.controls() if text.startswith(start_) and rest in text)
+
+
+def begin(w, field, text):
+    """Type into a field and leave it there, without Return."""
+    w.click(field, .3)
+    w.test.keyClick(w.view, w.core.Qt.Key_A, w.core.Qt.ControlModifier)
+    for letter in text:
+        w.test.keyClick(w.view, letter)
+    w.spin(.1)
+
+
+def arranged():
+    w, _ = start()
+    table, room = part(w, "K"), part(w, "R")
+    w.click("Room", seconds=1.5)
+    room.setNumber("width", "500")
+
+    def desks():
+        return [(one["desk"], one["size"][0]) for one in next(iter(saved()["rooms"]["rooms"].values()))["things"] if one["kind"] == "desk"]
+    w.click("Desk", seconds=.8)
+    w.click("Rename")
+    w.write("Name of the arrangement", "Work")
+    check("rename", list(saved()["desk"]["arrangements"]) == ["Work"] and desks() == [("Work", 1600)], f"{list(saved()['desk']['arrangements'])}, in the room {desks()}, {w.bridge.message!r}")
+    old = saved()["desk"]["current"]
+    w.click("Copy")
+    copied, new = desks(), saved()["desk"]["current"]
+    w.write("Width of the desk in cm", "180")
+    wide = desks()
+    w.click("Room", seconds=1.5)
+    w.shot("arranged")
+    seen = [t["size"][0] for t in room.property("things")]
+    table.choose(old)
+    check("copy", new != old and copied == [(new, 1600)] and wide == [(new, 1800)] and seen == [1800] and desks() == [(old, 1600)], f"{new}: {copied}, {wide}, in the picture {seen}; {old}: {desks()}")
+    room.add("desk")
+    table.choose(new)
+    before = desks()
+    room.add("desk")
+    both = desks()
+    table.choose(old)
+    check("second", sorted(both) == sorted([*before, (new, 1800)]) and desks() == both, f"{both}, then {desks()}")
+    table.choose(new)
+    table.deleteArrangement()
+    left = desks()
+    w.bridge.undo()
+    check("delete", len(left) == 3 and {name for name, _ in left} == {old} and desks() == both, f"{left}, and one Undo {desks()}")
+    for _ in range(20):
+        if w.bridge.undoText.startswith("Rename"):
+            break
+        w.bridge.undo()
+    w.bridge.undo()
+    check("undo", desks() == [("My desk", 1600)] and list(saved()["desk"]["arrangements"]) == ["My desk"], f"{desks()}")
+    w.quiet()
+
+
+def main(names):
+    begun, failed = time.monotonic(), []
+    with smoke.sections(__file__, names or SECTIONS, 1) as running:
+        for name, process in running:
+            said = process.communicate(timeout=300)[0]
+            print(f"{name}\n{said}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
+            if process.returncode:
+                failed.append(name)
+    print(f"{time.monotonic() - begun:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    if not os.environ.get("V4_PRIVATE_BUS"):  # never on the user's own bus
+        sys.exit(main(sys.argv[1:]))
+    signal.signal(signal.SIGALRM, lambda *_: sys.exit("FAIL  no result within 240 s"))
+    signal.alarm(240)
+    faulthandler.dump_traceback_later(250, exit=True)
+    setattr(smoke, sys.argv[1], globals()[sys.argv[1]])
+    try:
+        smoke.section(sys.argv[1])
+    except SystemExit as end:
+        print(end.code if isinstance(end.code, str) else "", end="", flush=True)
+        os._exit(1 if end.code else 0)

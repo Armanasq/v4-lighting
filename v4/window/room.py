@@ -88,9 +88,10 @@ class Room(QObject):
         return self.bridge.store.data
 
     def _refresh(self):
+        if self.glow:  # also while another page is open: the next one reads it before enter()
+            self.now = room.now(self.data) or room.starter(self.data["desk"])
         if not self.open:
             return
-        self.now = room.now(self.data) or room.starter(self.data["desk"])
         self.devices = [d for d in self.bridge.live_devices if d.id in self.bridge.devices]
         if self.chosen not in {t["id"] for t in self.now["things"]}:
             self.chosen = ""
