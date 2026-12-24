@@ -1,13 +1,21 @@
 #!/bin/bash
 # Setup check: the real setup.py and setup-root.sh with real package managers, sudo and polkit, in containers.
 #
-#     tests/setup_check.sh            everything
-#     tests/setup_check.sh -v lock    only these cases, with everything they print
+#     tests/setup_check.sh               what can be checked without downloading anything (about a minute)
+#     tests/setup_check.sh --download    everything. Downloads about 2 GB; do not use it on mobile data
+#     tests/setup_check.sh -v lock       only these cases, with everything they print
 #
-# Needs Docker without sudo, and the internet. It never runs setup on this computer: the app is mounted
-# read-only, no container is privileged or sees /dev or /etc of the host, at most three run at once, and
-# images that were not here before are removed at the end.
-# DURATION_AND_SIZE
+# Without --download it never uses the network: containers have none and images are neither pulled nor built.
+# A case that would need it is listed as NOT RUN, which is neither a pass nor a failure.
+# The size is an estimate: 1 GB of images, 0.6 GB of packages, 85 MB for each own copy of Qt. The installations
+# took 6 to 18 minutes for each distribution on a slow line, three at a time.
+#
+# Needs Docker without sudo. It never runs setup on this computer: the app is mounted read-only, no container
+# is privileged or sees /dev or /etc of the host, and at most three run at once. Images that were not here before
+# are removed at the end.
+#
+# For the case qt-trouble without --download: V4_WHEELS is a folder with the two files named in v4/system/qt.py, and
+# V4_DESKTOP is an image of Ubuntu 22.04 with Python and the usual X11 libraries.
 #
 # Pass criteria, written before the first run. An exit code of 0 is never enough on its own.
 # install-*   Each distribution, from its own image: no compiler, no parec and empty package lists before.
@@ -16,6 +24,15 @@
 #   python    numpy adds 0..9 to 45 and Tcl, through tkinter, says that 6*7 is 42
 #   repeat    the same jobs again succeed and change no package
 # offline-*   Each distribution without a network: setup fails, and the message is about the connection.
+# qt-*        Each distribution, and Debian 13: Qt from the system's own package (fedora, arch, suse, debian13) or as
+#             the app's own copy from PyPI (ubuntu22, ubuntu24, debian12). Then a window filled with 006CB3 reads
+#             back as 0, 108, 179, the X11 part loads, and the system's Python has no new package in the second way.
+# qt-trouble  Own copy, each with its own message and nothing half installed: no network, too little space,
+#             another window downloading, damaged download, unknown processor. A killed download goes on where it
+#             stopped, and a server that closes the connection twice does not matter. The real files come from a server
+#             inside the container. Installing needs no password, and removing leaves nothing.
+# qt-window   Without a terminal, in a real dialog: "Install" leads to a Qt window on the screen with the right
+#             color; a failure is shown in a dialog too.
 # busy-*      Another real installer is at work: setup waits, and both finish.
 # killed-*    The package manager is killed with NumPy half unpacked: running setup again repairs it, or
 #             (Arch) says exactly which leftover is in the way, and works once that is removed.
@@ -23,13 +40,14 @@
 # password    Each with its own message and no rule written: cancelled in the dialog, wrong password in the
 #             dialog, wrong password three times, account without rights, no dialog program, polkit not
 #             running, no pkexec. The right password, in the dialog and in the terminal, installs the rule.
-# rule        The rule opens exactly the devices in setup.LIGHTS. A missing rules.d is made; repeating is safe;
+# rule        The rule opens exactly the interfaces in setup.LIGHTS. A missing rules.d is made; repeating is safe;
 #             removing works; without a running udev it says that a restart is needed. udev's own checker
 #             accepts it. Of the devices connected to this computer, real udev opens the light interfaces and
-#             no other interface of the same devices (their keys and movement).
+#             no other interface of the same devices, and no opened one has keys: neither usage page 7 nor usage
+#             1:6 in its report descriptor. As a control, the same reading finds keys in a closed one.
 # outdated    A rule of an older version: offered again if a connected device is not covered, else not.
 #             (The device files are simulated in this case.)
-# full        Full disk: said so, and an older rule stays whole. The same for the app's own cache.
+# full        Full disk: said so, and an older rule stays whole. full-packages: the same for packages and the driver.
 # readonly    Read-only system: said so.
 # lock        Package or list lock held for 20 s: setup waits and works. Held forever: said so after 2 minutes.
 # repository  A broken extra repository does not stop the installation.
@@ -45,15 +63,20 @@ set -u
 APP=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 VERBOSE=
-[ "${1-}" != -v ] || { VERBOSE=1; shift; }
+DOWNLOAD=
+while :; do
+    case ${1-} in -v) VERBOSE=1 ;; --download) DOWNLOAD=1 ;; *) break ;; esac
+    shift
+done
+OUTCOMES=v4setup-outcomes:latest DESKTOP=${V4_DESKTOP:-v4setup-desktop:latest}
 declare -A IMAGE=([ubuntu22]=ubuntu:22.04 [ubuntu24]=ubuntu:24.04 [debian12]=debian:12 [fedora]=fedora:latest
-                  [arch]=archlinux:latest [suse]=opensuse/tumbleweed:latest)
+                  [debian13]=debian:13 [arch]=archlinux:latest [suse]=opensuse/tumbleweed:latest)
 SYSTEMS="ubuntu22 ubuntu24 debian12 fedora arch suse"
 
 clean() {
     docker ps -aq --filter "name=v4setup-$$-" | xargs -r docker rm -f >/dev/null 2>&1
-    docker rmi "v4setup-outcomes-$$" >/dev/null 2>&1
-    for image in "${IMAGE[@]}" alpine:latest; do
+    [ ! -e "$WORK/proxy.pid" ] || kill "$(cat "$WORK/proxy.pid")"
+    for image in "${IMAGE[@]}" alpine:latest "$OUTCOMES" "$DESKTOP"; do
         grep -qxF "$image" "$WORK/before" || docker rmi "$image" >/dev/null 2>&1
     done
     rm -rf "$WORK"
@@ -83,7 +106,7 @@ user() { runuser -u "${WHO:-u}" -- env HOME="/home/${WHO:-u}" "$@"; }
 ask() { out=$(user "$@"); echo "$out"; }
 half_unpack_numpy() {
     $ROOT numpy > /tmp/killed.log &
-    until find /usr/lib*/python3* -maxdepth 2 -name numpy 2>/dev/null | grep -q .; do
+    until ls -d /usr/lib*/python3*/*-packages/numpy >/dev/null 2>&1; do
         kill -0 $! 2>/dev/null || return 1
         sleep .02
     done
@@ -184,12 +207,216 @@ else:
     ask()
 ASK
 
+cat > "$WORK/t/keys.py" <<'KEYS'
+"""Does this HID report descriptor have keys: usage page 7, or usage 1:6 (a keyboard)? By the HID 1.11 item format."""
+import sys
+data, at, page, keys = open(sys.argv[1], "rb").read(), 0, 0, False
+while at < len(data):
+    head = data[at]
+    size = (0, 1, 2, 4)[head & 3]
+    value = int.from_bytes(data[at + 1:at + 1 + size], "little")
+    if head & 0xFC == 0x04:
+        page = value
+        keys |= page == 7
+    elif head & 0xFC in (0x08, 0x18, 0x28):  # a usage, or the ends of a range; four bytes include the page
+        keys |= (value if size == 4 else page << 16 | value) == 0x10006 or (size == 4 and value >> 16 == 7)
+    at += 1 + size if head != 0xFE else 3 + data[at + 1]
+print("keys" if keys else "no-keys")
+KEYS
+cat > "$WORK/t/paint.py" <<'PAINT'
+"""Shows a window in the color of Ice Blue and prints the color read back, and where Qt comes from."""
+import sys
+sys.path.insert(0, "/app")
+from v4.system import qt
+qt.load()
+import PySide6
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QApplication, QWidget
+app = QApplication([])
+window = QWidget()
+window.setStyleSheet("background: #006cb3")
+window.setGeometry(0, 0, 300, 200)
+window.show()
+
+
+def read():
+    picture = window.grab() if app.platformName() == "offscreen" else QGuiApplication.primaryScreen().grabWindow(0)
+    color = picture.toImage().pixelColor(150, 100)
+    own = PySide6.__file__.startswith(str(qt.DATA))
+    print(app.platformName(), PySide6.__version__, "own copy" if own else "system package", color.red(), color.green(), color.blue())
+    app.quit()
+
+
+QTimer.singleShot(1000, read)
+app.exec()
+PAINT
+cat > "$WORK/t/local.py" <<'LOCAL'
+"""setup.run(["qt"]) with the real files from /wheels, served inside the container the way PyPI serves them.
+SLOW=1 sends slowly, CLOSE=n closes the first n connections early, SERVER=none has no server."""
+import http.server, os, re, sys, threading, time
+sys.path.insert(0, "/app")
+from v4.system import qt, setup
+asked = []
+
+
+class Server(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = "/wheels/" + os.path.basename(self.path)
+        start = int(re.sub(r"\D", "", self.headers.get("Range", "0")))
+        asked.append(start)
+        size = os.path.getsize(path)
+        self.send_response(206 if start else 200)
+        self.send_header("Content-Length", str(size - start))
+        self.end_headers()
+        with open(path, "rb") as file:
+            file.seek(start)
+            left = 5_000_000 if len(asked) <= int(os.environ.get("CLOSE", 0)) else size
+            while left > 0 and (data := file.read(1 << 18)):
+                self.wfile.write(data)
+                left -= len(data)
+                time.sleep(.05 if "SLOW" in os.environ else 0)
+
+    def log_message(self, *_):
+        pass
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+port = 9 if os.environ.get("SERVER") == "none" else server.server_port
+qt.SOURCE = f"http://127.0.0.1:{port}/"
+worked, message = setup.run(["qt"])
+print(f"\nRESULT {worked}|{message}\nfirst byte asked for: {asked[0] if asked else 'nothing'}, connections: {len(asked)}")
+LOCAL
+cat > "$WORK/t/proxy.py" <<'PROXY'
+"""On the host, if containers can't reach PyPI but this computer can: passes on connections to that one server only."""
+import asyncio, sys
+ALLOWED = "files.pythonhosted.org:443"
+
+
+async def serve(reader, writer):
+    async def copy(source, target):
+        try:
+            while data := await source.read(1 << 16):
+                target.write(data)
+                await target.drain()
+        except OSError:
+            pass
+        finally:
+            target.close()
+    request = (await reader.readuntil(b"\r\n\r\n")).decode("latin-1").split()
+    if request[:2] != ["CONNECT", ALLOWED]:
+        writer.write(b"HTTP/1.1 403 Forbidden\r\n\r\n")
+        return writer.close()
+    try:
+        far, near = await asyncio.open_connection(*ALLOWED.split(":"))
+    except OSError:
+        return writer.close()
+    writer.write(b"HTTP/1.1 200 OK\r\n\r\n")
+    await asyncio.gather(copy(reader, near), copy(far, writer))
+
+
+async def main():
+    server = await asyncio.start_server(serve, sys.argv[1], 0)
+    print(server.sockets[0].getsockname()[1], flush=True)
+    await server.serve_forever()
+asyncio.run(main())
+PROXY
+
 # run <case> <image> [docker options]: run the script on stdin in a new container
 run() {
     local name=$1 image=$2; shift 2
     cat > "$WORK/t/$name.sh"
-    timeout 1800 docker run --rm --name "v4setup-$$-$name" -v "$APP:/app:ro" -v "$WORK/t:/t:ro" "$@" "$image" \
-        sh -c ". /t/lib.sh; . /t/$name.sh"
+    if [ -z "$DOWNLOAD" ]; then
+        set -- "$@" --pull never
+        [[ " $* " == *" --network none "* ]] || set -- "$@" --network none
+    fi
+    timeout 1800 docker run --rm --name "v4setup-$$-$name" -v "$APP:/app:ro" -v "$WORK/t:/t:ro" ${V4_SHOTS:+-v "$V4_SHOTS:/shots"} "$@" "$image" \
+        sh -c "[ ! -e /t/proxy ] || export https_proxy=\$(cat /t/proxy); . /t/lib.sh; . /t/$name.sh"
+}
+
+qt_case() {
+    if [ "$1" = trouble ] && [ -z "${V4_WHEELS-}" ]; then
+        mkdir "$WORK/wheels"  # once, and then used for every part of this case
+        docker run --rm --name "v4setup-$$-wheels" -e "https_proxy=$(cat "$WORK/t/proxy" 2>/dev/null)" -v "$APP:/app:ro" "$DESKTOP" python3 -B -c '
+import sys, tarfile, tempfile, pathlib; sys.path.insert(0, "/app")
+from v4.system import qt
+folder = pathlib.Path(tempfile.mkdtemp())
+for address, digest, size in qt.PACKAGES["x86_64"][1]:
+    qt._fetch(address, digest, size, folder / pathlib.Path(address).name, lambda have: None)
+with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as out:
+    for file in folder.iterdir(): out.add(file, file.name)' | tar -x -C "$WORK/wheels"
+    fi
+    if [ "$1" = trouble ] || [ "$1" = window ]; then "qt_$1"; return; fi
+    run "qt-$1" "${IMAGE[$1]}" <<'SH'
+command -v apt-get >/dev/null || command -v zypper >/dev/null || . /t/http.sh
+[ ! -e /t/proxy ] || echo "NOTE network PyPI is reached through this computer"
+$ROOT numpy >/tmp/log || tail -n5 /tmp/log  # it brings Python, which the images don't have
+out=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import qt; print(qt.problem())'); says before "PySide6"
+out=$(python3 /t/ask.py qt); says install "^True\|Done$"
+out=$(QT_QPA_PLATFORM=offscreen python3 /t/paint.py)
+case $(. /etc/os-release; echo $ID$VERSION_ID) in
+    ubuntu22.04|ubuntu24.04|debian12) says paint "^offscreen 6[.0-9]+ own copy 0 108 179$"
+        out=$(python3 -c 'import importlib.util as u; print(u.find_spec("PySide6"))'); says python-untouched "^None$" ;;
+    *) says paint "^offscreen 6[.0-9]+ system package 0 108 179$" ;;
+esac
+out=$(python3 /t/ask.py qt); says repeat "already set up"
+SH
+}
+
+qt_trouble() {
+    local cursor=/usr/lib/x86_64-linux-gnu/libxcb-cursor.so.0
+    run qt-trouble "$DESKTOP" --network none --tmpfs /small:size=60m,mode=777 -v "${V4_WHEELS:-$WORK/wheels}:/wheels:ro" \
+        $([ ! -e $cursor ] || echo "-v $(readlink -f $cursor):$cursor:ro") <<'SH'
+DATA=/home/u/.local/share/v4-lighting
+id u >/dev/null 2>&1 || useradd -m u
+none() { that "$1" "nothing half installed" sh -c "! ls -d $DATA/qt-*"; }
+rm -f /usr/bin/pkexec /usr/bin/sudo  # so a question for a password would fail
+get() { ask env "$@" python3 /t/local.py; }
+out=$(user python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; print("RESULT %s|%s" % ("qt" in setup.missing(), setup.JOBS["qt"][0] + ": " + setup.JOBS["qt"][1]))')
+says asks-first "^False\|Install \(85 MB\): .*about 85 MB"  # not part of --setup, and the button says the size
+get SERVER=none;                   says no-network "^False\|Qt could not be downloaded. Check the internet"
+get XDG_DATA_HOME=/small;          says no-space "^False\|The disk is too full: Qt needs [0-9]+ MB in /small/v4-lighting, and [0-9]+ MB are free"
+out=$(user setarch i686 python3 /t/ask.py qt); says processor "^False\|There is no ready-made Qt for this kind of processor .i686"
+none none-yet
+part() { stat -c %s $DATA/pyside6*.part 2>/dev/null || echo 0; }
+user env SLOW=1 python3 /t/local.py > /tmp/first.log 2>&1 &
+for _ in $(seq 600); do [ $(part) -gt 10000000 ] && break; sleep .1; done
+get X=1;  says second-window "^False\|Another window of V4 Lighting is downloading Qt"
+kill $(pgrep -f local.py); sleep 1; stopped=$(part); none none-after-kill
+get CLOSE=2;  says goes-on "^True\|Done.*first byte asked for: [1-9][0-9]*,"; echo "stopped at $stopped bytes"
+that exactly "asked for byte $stopped first" sh -c 'echo "$1" | grep -q "first byte asked for: $2,"' - "$out" "$stopped"
+out=$(user env QT_QPA_PLATFORM=offscreen python3 /t/paint.py); says paint "own copy 0 108 179$"
+out=$(user python3 -c 'import importlib.util as u; print(u.find_spec("PySide6"))'); says python-untouched "^None$"
+get X=1; says again "^True\|Everything is already set up.*first byte asked for: nothing"
+that tidy "$(echo $(ls $DATA))" [ "$(echo $(ls $DATA))" = "qt-6.12.1 qt.lock" ]
+# A PySide6 that Python already has comes first, and then nothing is offered.
+user sh -c "mkdir -p /tmp/site && cp -r $DATA/qt-6.12.1/* /tmp/site"
+user python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; print(setup.uninstall())'
+that removed "no folder of the app is left" [ ! -e $DATA -a ! -e /home/u/.cache/v4-lighting ]
+get PYTHONPATH=/tmp/site; says present-one "^True\|Everything is already set up.*first byte asked for: nothing"
+user mkdir -p $DATA; head -c 84588205 /dev/zero > $DATA/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl.part; chown u $DATA/*
+get X=1;  says damaged "^False\|The download of Qt was damaged and is deleted"
+that damaged-gone "the damaged file" [ $(part) = 0 ]; none none-damaged
+SH
+}
+
+qt_window() {
+    run qt-window "$DESKTOP" <<'SH'
+Xvfb :5 -screen 0 1200x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:5
+offer() { user "$@" DISPLAY=:5 setsid python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; w, m = setup.offer("qt"); print(f"RESULT {w}|{m}")' < /dev/null > /tmp/offer.log 2>&1 & }
+press() {  # wait for a dialog of this kind, and press Return in it
+    for _ in $(seq 600); do pgrep -f "zenity --$1" >/dev/null && xdotool search --onlyvisible --name "V4 Lighting" >/dev/null 2>&1 && break; sleep .1; done
+    sleep 1; [ ! -d /shots ] || import -window root /shots/$1$2.png; pgrep -f "zenity --$1" >/dev/null && xdotool key Return
+}
+offer https_proxy=http://127.0.0.1:9
+press question 1; that asked "in a dialog" [ $? = 0 ]
+press error; that failure "shown in a dialog" [ $? = 0 ]; wait $!
+out=$(cat /tmp/offer.log); says failure-text "^False\|Qt could not be downloaded"
+offer X=1; press question 2; sleep 8; [ ! -d /shots ] || import -window root /shots/progress.png; wait $!
+out=$(cat /tmp/offer.log); says installed "^True\|Done$"
+out=$(user DISPLAY=:5 python3 /t/paint.py 2>&1 | tail -n1); says on-screen "^xcb 6[.0-9]+ own copy 0 108 179$"
+SH
 }
 
 install_case() {
@@ -197,7 +424,7 @@ install_case() {
 that before "no compiler, no parec, no package list" sh -c '
     ! command -v gcc && ! command -v parec && ! ls /var/lib/apt/lists/*Packages* /var/lib/pacman/sync/*.db /var/cache/libdnf5/*/repodata /var/cache/zypp/solv/*oss*' 2>/dev/null
 command -v apt-get >/dev/null || command -v zypper >/dev/null || . /t/http.sh
-$ROOT compiler sound numpy tk > /tmp/log; echo "exit code $?"; tail -5 /tmp/log
+$ROOT compiler sound numpy tk > /tmp/log; echo "exit code $?"; tail -n5 /tmp/log
 out=$(python3 -c '
 import ctypes, sys; sys.path.insert(0, "/app")
 from v4.system import setup
@@ -243,7 +470,7 @@ for _ in $(seq 600); do [ -e $sign ] && break; sleep .1; done
 running=$(kill -0 $! 2>/dev/null && echo "was still working")
 $ROOT sound > /tmp/log; code=$?
 wait $!; other_code=$?
-tail -3 /tmp/log /tmp/other.log
+tail -n3 /tmp/log; tail -n3 /tmp/other.log
 that both "exit codes $code and $other_code; the other $running" [ "$code$other_code$running" = "00was still working" ]
 out=$(parec --version | head -1); says sound "pacat [0-9]+"
 if command -v apt-get && command -v dnf; then
@@ -262,7 +489,7 @@ if [ -e /var/lib/pacman/db.lck ]; then
     says lock "unable to lock database.*exit code 1"
     rm /var/lib/pacman/db.lck  # what the message says
 fi
-$ROOT numpy > /tmp/log; code=$?; tail -5 /tmp/log
+$ROOT numpy > /tmp/log; code=$?; tail -n5 /tmp/log
 that again "exit code $code, NumPy adds up" numpy_works
 that again-code "$code" [ $code = 0 ]
 SH
@@ -290,7 +517,7 @@ SH
 }
 
 password_case() {
-    run password "v4setup-outcomes-$$" --network none <<'SH'
+    run password "$OUTCOMES" --network none <<'SH'
 no_rule() { that "$1" "no rule was written" [ ! -e $RULE ]; }
 dbus-daemon --system --fork; /usr/lib/polkit-1/polkitd >/dev/null & sleep 2
 ask DIALOG= setsid python3 /t/ask.py access;           says cancelled "^False\|Cancelled. Nothing was changed.$"
@@ -316,7 +543,7 @@ SH
 }
 
 rule_case() {
-    run rule "v4setup-outcomes-$$" --network none <<'SH'
+    run rule "$OUTCOMES" --network none <<'SH'
 rm -r /etc/udev/rules.d
 out=$(python3 /t/ask.py access); says no-udevd "^False\|The rule is installed. Restart the computer to finish"
 that folder "made again, mode $(stat -c %a /etc/udev/rules.d) and $(stat -c %a:%U $RULE)" [ "$(stat -c %a /etc/udev/rules.d)$(stat -c %a:%U $RULE)" = 755644:root ]
@@ -324,10 +551,10 @@ out=$(python3 -c '
 import re, sys; sys.path.insert(0, "/app")
 from v4.system import setup
 text = open(sys.argv[1]).read()
-rule = set(re.findall(r"idVendor}==\"(\w+)\", ATTRS{idProduct}==\"(\w+)\", ENV{V4_LIGHTS}=\"0(\w)\"", text))
-steps = set(re.findall(r"ENV{V4_LIGHTS}==\"0(\w)\", ATTRS{bInterfaceNumber}==\"0\1\", TAG", text))
-print(len(rule), "models", "same" if rule == set(setup.LIGHTS) and steps == {i for *_, i in rule} else "DIFFERENT")' $RULE)
-says same-as-app "^[1-9][0-9]* models same$"
+rule = set(re.findall(r"idVendor}==\"(\w+)\", ATTRS{idProduct}==\"(\w+)\", ENV{V4_LIGHTS_0(\w)}=\"1\"", text))
+steps = set(re.findall(r"ENV{V4_LIGHTS_0(\w)}==\"1\", ATTRS{bInterfaceNumber}==\"0\1\", TAG", text))
+print(len(rule), "interfaces", "same" if rule == set(setup.LIGHTS) and steps == {i for *_, i in rule} else "DIFFERENT")' $RULE)
+says same-as-app "^[1-9][0-9]* interfaces same$"
 /usr/lib/systemd/systemd-udevd --daemon
 cp $RULE /tmp/first
 $ROOT access; code=$?
@@ -338,13 +565,15 @@ out=$(for entry in /sys/class/hidraw/hidraw*; do
     id=$(sed -n 's/^HID_ID=.*:0000\(....\):0000\(....\)$/\1:\2/p' $entry/device/uevent | tr A-F a-f)
     grep -qi "idVendor}==\"${id%:*}\", ATTRS{idProduct}==\"${id#*:}\"" $RULE || continue
     part=$(sed -n 's/^HID_PHYS=.*input//p' $entry/device/uevent)
-    udevadm test $entry 2>&1 | grep -q ':uaccess:' && echo "$id/$part open" || echo "$id/$part closed"
+    udevadm test $entry 2>&1 | grep -q ':uaccess:' && state=open || state=closed
+    echo "$id/$part $state $(python3 /t/keys.py $entry/device/report_descriptor)"
 done | sort); echo "$out"
 if [ -n "$out" ]; then
-    wanted=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; print(*sorted(f"{v}:{p}/{i} open" for v, p, i in setup.LIGHTS), sep="\n")')
+    wanted=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; print(*sorted(f"{v}:{p}/{i} open no-keys" for v, p, i in setup.LIGHTS), sep="\n")')
     opened=$(echo "$out" | grep open)
     models=$(echo "$out" | cut -d/ -f1 | sort -u)
-    that connected "$(echo $out)" [ "$opened" = "$(echo "$wanted" | grep -F "$models")" ]
+    that connected "$(echo $opened)" [ "$opened" = "$(echo "$wanted" | grep -F "$models")" ]
+    that control "$(echo $(echo "$out" | grep closed))" sh -c 'echo "$1" | grep -q "closed keys"' - "$out"
 else
     echo "NOTE connected no supported device is connected, so the rule was not tried on one"
 fi
@@ -364,7 +593,7 @@ SH
 }
 
 outdated_case() {
-    run outdated "v4setup-outcomes-$$" --network none <<'SH'
+    run outdated "$OUTCOMES" --network none <<'SH'
 device() {  # device <name> <vendor> <product> <mode>
     mkdir -p /lights/$1/device; printf 'HID_ID=0003:0000%s:0000%s\nHID_PHYS=usb-1/input0\n' $2 $3 > /lights/$1/device/uevent
     touch /lights/$1/node; chown u /lights/$1/node; chmod $4 /lights/$1/node
@@ -380,11 +609,16 @@ SH
 }
 
 full_case() {
-    run full "v4setup-outcomes-$$" --tmpfs /var/cache/apt/archives:size=1m --tmpfs /etc/udev/rules.d:size=8k --tmpfs /small:size=8k <<'SH'
+    run full "$OUTCOMES" --tmpfs /etc/udev/rules.d:size=8k <<'SH'
 echo "# older rule" > $RULE; cat /dev/zero > /etc/udev/rules.d/filler
 out=$($ROOT access 2>&1; echo "exit code $?"); says rule "No space left.*exit code [12]$"
 that old-rule "still whole, nothing left over" [ "$(cat $RULE; ls /etc/udev/rules.d | wc -l)" = "# older rule
 2" ]
+SH
+}
+
+full_packages_case() {
+    run full-packages "$OUTCOMES" --tmpfs /var/cache/apt/archives:size=1m --tmpfs /small:size=8k <<'SH'
 out=$(python3 /t/ask.py sound); says packages "^False\|The disk is full"
 apt-get install -yq gcc libc6-dev -o Dir::Cache::archives=/tmp/ >/dev/null
 cat /dev/zero > /small/filler
@@ -393,14 +627,14 @@ SH
 }
 
 readonly_case() {
-    run readonly "v4setup-outcomes-$$" --read-only --tmpfs /tmp <<'SH'
+    run readonly "$OUTCOMES" --read-only --tmpfs /tmp <<'SH'
 out=$(python3 /t/ask.py access); says rule "^False\|The system files are read-only"
 out=$(python3 /t/ask.py sound); says packages "^False\|The system files are read-only"
 SH
 }
 
 lock_case() {
-    run lock "v4setup-outcomes-$$" <<'SH'
+    run lock "$OUTCOMES" <<'SH'
 hold() {  # the way apt holds it
     python3 -c "import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.lockf(f, fcntl.LOCK_EX); print('held', flush=True); time.sleep(int(sys.argv[2]))" "$@" > /tmp/held &
     until grep -q held /tmp/held; do sleep .1; done
@@ -418,7 +652,7 @@ SH
 }
 
 repository_case() {
-    run repository "v4setup-outcomes-$$" <<'SH'
+    run repository "$OUTCOMES" <<'SH'
 echo "deb http://deb.debian.org/debian no-such-release main" > /etc/apt/sources.list.d/broken.list
 apt-get update >/dev/null; code=$?; that broken "apt-get update ends with exit code $code" [ $code != 0 ]
 rm -rf /var/lib/apt/lists/*
@@ -431,13 +665,13 @@ unknown_case() {
 out=$($ROOT --check numpy tk 2>&1; echo "exit code $?"); says packages "Debian packages: python3-numpy python3-tk exit code 3$"
 out=$($ROOT --check access 2>&1; echo "exit code $?"); says access "no udev.* exit code 4$"
 SH
-    run unknown-message "v4setup-outcomes-$$" --network none <<'SH'
+    run unknown-message "$OUTCOMES" --network none <<'SH'
 rm /usr/bin/apt-get; ask setsid python3 /t/ask.py numpy tk; says message "^False\|This Linux distribution is not known to V4 Lighting. .*python3-numpy python3-tk$"
 SH
 }
 
 images_case() {
-    run images "v4setup-outcomes-$$" --network none <<'SH'
+    run images "$OUTCOMES" --network none <<'SH'
 program() { printf '#!/bin/sh\necho "must not run" >&2; exit 1\n' > /usr/bin/$1; chmod +x /usr/bin/$1; }
 touch /etc/NIXOS
 ask setsid python3 /t/ask.py compiler; says nixos "^False\|NixOS only changes through configuration.nix.*equivalent of these Debian packages: gcc"
@@ -468,14 +702,14 @@ TEXT
 }
 
 python_case() {
-    run python "v4setup-outcomes-$$" --network none <<'SH'
+    run python "$OUTCOMES" --network none <<'SH'
 cp "$(readlink -f /usr/bin/python3)" /opt/python3
 ask setsid /opt/python3 /t/ask.py numpy; says other-python "^False\|The app was started with /opt/python3.*/usr/bin/python3 /app/v4lighting.py$"
 SH
 }
 
 hostile_case() {
-    run hostile "v4setup-outcomes-$$" <<'SH'
+    run hostile "$OUTCOMES" <<'SH'
 /usr/lib/systemd/systemd-udevd --daemon
 wrong=
 for bad in "access; touch /pwned" "-access" "" "access compiler" '$(touch /pwned)' "../access" "--check" "ACCESS" "access
@@ -501,26 +735,46 @@ line=$(echo "$out" | tail -1); echo "by hand: $line"
 echo 'Defaults !authenticate' > /etc/sudoers.d/test
 user sh -c "cd /tmp && $line"; that folder-by-hand "the line shown to the user works" [ -s $RULE -a ! -e /tmp/pwned -a ! -e pwned ]
 
+# It waits for the lock while its own file is replaced. Without a network the installation then fails, which is fine here.
 for shell in dash bash; do
-    cp /app/v4/system/setup-root.sh /tmp/mine.sh; apt-get remove -yq pulseaudio-utils >/dev/null 2>&1
-    $shell /tmp/mine.sh sound > /tmp/log & sleep 1
+    cp /app/v4/system/setup-root.sh /tmp/mine.sh
+    python3 -c "import fcntl, time; f = open('/var/lib/dpkg/lock-frontend', 'w'); fcntl.lockf(f, fcntl.LOCK_EX); time.sleep(6)" & sleep 1
+    $shell /tmp/mine.sh sound > /tmp/log 2>&1 & sleep 2
     yes 'touch /pwned' | head -c 60000 > /tmp/mine.sh; wait $!; code=$?
-    that "replaced-$shell" "exit code $code, $(parec --version | head -1)" [ $code = 0 -a ! -e /pwned ]
+    that "replaced-$shell" "exit code $code, $(tail -n1 /tmp/log)" [ ! -e /pwned -a $code -le 1 -a "$(head -c 5 /tmp/mine.sh)" = touch ]
 done
 SH
 }
 
 CASES=()
 for name in $SYSTEMS; do CASES+=("install-$name"); done
+for name in $SYSTEMS debian13 trouble window; do CASES+=("qt-$name"); done
 CASES+=(lock busy-fedora busy-arch busy-suse busy-debian12 killed-fedora killed-arch killed-suse killed-debian12 arch-old
-        password rule outdated full readonly repository unknown images messages python hostile)
+        password rule outdated full full-packages readonly repository unknown images messages python hostile)
 for name in $SYSTEMS; do CASES+=("offline-$name"); done
 [ $# = 0 ] || CASES=("$@")
 
-one() {
-    local start=$SECONDS
+network() {  # does this case need one?
     case $1 in
-        install-*|offline-*|busy-*|killed-*) "${1%%-*}_case" "${1#*-}" ;;
+        install-*|busy-*|killed-*|arch-old|lock|repository|full-packages) ;;
+        qt-trouble) [ ! -d "${V4_WHEELS:-/nowhere}" ] ;;
+        qt-*) ;;
+        *) false ;;
+    esac
+}
+
+one() {
+    local start=$SECONDS image
+    if [ -z "$DOWNLOAD" ]; then
+        case $1 in offline-*) image=${IMAGE[${1#*-}]} ;; qt-*) image=$DESKTOP ;; messages) image= ;; *) image=$OUTCOMES ;; esac
+        if network "$1" || { [ -n "$image" ] && ! grep -qxF "$image" "$WORK/before"; }; then
+            echo "NOT RUN  $1, it needs --download"
+            echo "$1" >> "$WORK/not-run"
+            return
+        fi
+    fi
+    case $1 in
+        install-*|offline-*|busy-*|killed-*|qt-*) "${1%%-*}_case" "${1#*-}" ;;
         *) "${1//-/_}_case" ;;
     esac > "$WORK/$1.log" 2>&1
     grep -qa '^PASS\|^FAIL' "$WORK/$1.log" || echo "FAIL case nothing was checked" >> "$WORK/$1.log"
@@ -530,20 +784,43 @@ one() {
         grep -a '^PASS\|^FAIL\|^NOTE' "$WORK/$1.log" | while read -r verdict what detail; do
             printf '%s  %-15s %-16s %s\n' "$verdict" "$1" "$what" "$detail"
         done
-        ! grep -qa '^FAIL' "$WORK/$1.log" || [ -n "$VERBOSE" ] || tail -25 "$WORK/$1.log" | sed 's/^/    | /'
+        ! grep -qa '^FAIL' "$WORK/$1.log" || [ -n "$VERBOSE" ] || tail -n25 "$WORK/$1.log" | sed 's/^/    | /'
         echo "      $1 took $((SECONDS - start)) s"
     } 9> "$WORK/print"
     ! grep -qa '^FAIL' "$WORK/$1.log"
 }
 
 # A Debian with everything a desktop has for asking a password. The other images are used as they come.
-if [[ " ${CASES[*]} " =~ \ (lock|password|rule|outdated|full|readonly|repository|unknown|images|python|hostile)\  ]]; then
-    docker build -q -t "v4setup-outcomes-$$" - > "$WORK/build" 2>&1 <<'DOCKER' || { cat "$WORK/build"; echo "FAIL  the test image could not be built"; exit 1; }
+if [ -n "$DOWNLOAD" ] && ! grep -qxF "$OUTCOMES" "$WORK/before"; then
+    docker build -q -t "$OUTCOMES" - > "$WORK/build" 2>&1 <<'DOCKER' || { cat "$WORK/build"; echo "FAIL  the test image could not be built"; exit 1; }
 FROM debian:12
 RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends \
         udev python3 python3-gi sudo pkexec polkitd dbus procps && rm -rf /var/lib/apt/lists/* \
  && useradd -m u && usermod -aG sudo u && useradd -m v && echo 'u:right' | chpasswd && echo 'v:right' | chpasswd && install -d /run/dbus
 DOCKER
+fi
+
+if [ -n "$DOWNLOAD" ] && [[ " ${CASES[*]} " == *" qt-"* ]] && ! grep -qxF "$DESKTOP" "$WORK/before"; then
+    # Like the desktop of the owner, but with nothing of Qt except the libraries it takes from the system.
+    docker build -q -t "$DESKTOP" - > "$WORK/build" 2>&1 <<'DOCKER' || { cat "$WORK/build"; echo "FAIL  the desktop image could not be built"; exit 1; }
+FROM ubuntu:22.04
+RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends python3 procps zenity xvfb xdotool \
+        imagemagick fonts-dejavu-core ca-certificates libegl1 libgl1 libx11-xcb1 libdbus-1-3 libfontconfig1 libfreetype6 libglib2.0-0 \
+        libwayland-client0 libwayland-cursor0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+        libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0 \
+ && rm -rf /var/lib/apt/lists/* && useradd -m u
+DOCKER
+fi
+if [ -n "$DOWNLOAD" ] && [[ " ${CASES[*]} " == *" qt-"* ]]; then
+    if ! docker run --rm --name "v4setup-$$-probe" "$DESKTOP" python3 -c \
+            'import urllib.request as r; r.urlopen("https://files.pythonhosted.org/", timeout=15)' > "$WORK/probe" 2>&1 &&
+            ! grep -q "HTTP Error" "$WORK/probe"; then
+        address=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+        python3 -I "$WORK/t/proxy.py" "$address" > "$WORK/port" 2>/dev/null &
+        echo $! > "$WORK/proxy.pid"; disown
+        until [ -s "$WORK/port" ]; do sleep .1; done
+        echo "http://$address:$(cat "$WORK/port")" > "$WORK/t/proxy"
+    fi
 fi
 
 failed=0 active=0
@@ -553,5 +830,6 @@ for name in "${CASES[@]}"; do
     active=$((active + 1))
 done
 while [ $active -gt 0 ]; do wait -n || failed=$((failed + 1)); active=$((active - 1)); done
-echo "${#CASES[@]} cases, $failed failed, $((SECONDS / 60)) min"
+skipped=$(cat "$WORK/not-run" 2>/dev/null | wc -l)
+echo "$((${#CASES[@]} - skipped)) cases run, $failed failed, $skipped not run, $((SECONDS / 60)) min"
 [ $failed = 0 ]

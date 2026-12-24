@@ -20,6 +20,7 @@ RULES=/etc/udev/rules.d/70-v4-lighting.rules
 # Only interfaces that carry lighting and nothing else. The others report keys and movement and stay closed.
 LIGHTS='
 1532 0287 03 keyboard         Razer BlackWidow V4
+1532 0287 04 keyboard-map     Razer BlackWidow V4, where its lights are (HID LampArray)
 1532 0c02 00 pad              Razer Goliathus Extended Chroma
 1038 113a 00 laptop-keyboard  SteelSeries KLC in MSI laptops
 1038 1146 00 laptop-bar       SteelSeries ALC in MSI laptops
@@ -62,16 +63,29 @@ packages() {  # job -> package names here
         "pacman tk") echo python tk ;;
         "dnf tk") echo python3-tkinter ;;
         *" tk") echo python3-tk ;;
+        "pacman qt") echo pyside6 ;;
+        "apt-get qt")
+            # Debian 13, Ubuntu 24.10 and later have PySide6. For the others the app gets its own copy, without
+            # root (qt.py), and this only installs the libraries that the copy takes from the system.
+            if apt-cache show python3-pyside6.qtwidgets >/dev/null 2>&1; then
+                for part in core gui widgets svg svgwidgets opengl openglwidgets network; do echo "python3-pyside6.qt$part"; done
+            else
+                echo ca-certificates libegl1 libgl1 libx11-xcb1 libdbus-1-3 libfontconfig1 libfreetype6 libglib2.0-0 \
+                    libwayland-client0 libwayland-cursor0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+                    libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 \
+                    libxkbcommon0 libxkbcommon-x11-0
+            fi ;;
+        *" qt") echo python3-pyside6 ;;
     esac
 }
 
-# Refuse before anything is changed. Runs without root too, so it uses no other programs.
+# Refuse before anything is changed. Runs without root too, and on NixOS without any other program.
 check() {
     names=
     for job; do
         case $job in
             access|remove-access) ;;
-            compiler|sound|numpy|tk) names="$names $(packages "$job")" ;;
+            compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
         esac
     done
@@ -108,14 +122,16 @@ allow_access() {
     mkdir -p "${RULES%/*}"
     trap 'rm -f "$RULES.new"' EXIT
     models=$(echo "$LIGHTS" | while read -r vendor product interface _; do
-        [ -z "$vendor" ] || echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS}=\"$interface\""
+        [ -z "$vendor" ] || echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS_$interface}=\"1\""
     done)
+    tags=$(echo "$LIGHTS" | while read -r _ _ interface _; do
+        [ -z "$interface" ] || echo "ENV{V4_LIGHTS_$interface}==\"1\", ATTRS{bInterfaceNumber}==\"$interface\", TAG+=\"uaccess\""
+    done | sort -u)
     cat > "$RULES.new" <<RULES
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_end"
 $models
-ENV{V4_LIGHTS}=="00", ATTRS{bInterfaceNumber}=="00", TAG+="uaccess"
-ENV{V4_LIGHTS}=="03", ATTRS{bInterfaceNumber}=="03", TAG+="uaccess"
+$tags
 LABEL="v4_end"
 RULES
     mv -f "$RULES.new" "$RULES"
@@ -123,12 +139,13 @@ RULES
 }
 
 # No package is ever removed, and changed settings files are kept.
-apt() { apt-get -y --no-remove --no-install-recommends -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@"; }
+apt() { apt-get -y --no-remove --no-install-recommends -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@"; }
 
 apt_refresh() {
     # The timeout above does not cover the lock on the package lists.
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
-        problem=$(apt update 2>&1) && break
+        # Shown even if it worked: without a network it only warns, and that explains the failure after it.
+        if problem=$(apt update 2>&1); then echo "$problem" >&2; break; fi
         echo "$problem" >&2
         case $problem in *"get lock"*) sleep 10 ;; *) break ;; esac
     done  # one broken extra repository fails the refresh, but not necessarily the installation
@@ -150,11 +167,13 @@ install() {
             # Never "pacman -Sy <name>": new packages on an old system can break it. With no package
             # list at all, one full update that includes the new packages is the only correct way.
             # With an old list the user decides about that update, not this program.
-            set -- --noconfirm --needed "$@"
+            # Tried twice, because it gives up on a slow server but keeps what it has downloaded.
+            # Without --needed, because an interrupted installation counts as installed for pacman.
+            set -- --noconfirm "$@"
             if ls /var/lib/pacman/sync/*.db >/dev/null 2>&1; then
-                pacman -S "$@" || fail 1 "pacman could not install $names"
+                pacman -S "$@" || pacman -S "$@" || fail 1 "pacman could not install $names"
             else
-                pacman -Syu "$@" || fail 1 "pacman could not update the system and install $names"
+                pacman -Syu "$@" || pacman -Syu "$@" || fail 1 "pacman could not update the system and install $names"
             fi ;;
         zypper)
             # These four exit codes are remarks about a finished installation, such as "restart needed".
@@ -171,7 +190,7 @@ main() {
     [ $# -gt 0 ] || fail 2 "no job given"
     find_manager
     check "$@"
-    [ -z "$only_check" ] || exit 0
+    [ -z "$only_check" ] || { echo "$names"; exit 0; }
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
     cd /
     exec </dev/null  # nothing may stop and wait for an answer
@@ -179,6 +198,9 @@ main() {
         case $job in
             access) allow_access ;;
             remove-access) rm -f "$RULES"; reload_rules removed ;;
+            qt)
+                [ "$manager" != apt-get ] || apt_refresh  # only a fresh list says whether it has PySide6
+                names=$(echo $(packages qt)); install $names ;;
             *) names=$(packages "$job"); install $names ;;
         esac
     done

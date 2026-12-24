@@ -5,7 +5,6 @@ Everything that runs as root is in setup-root.sh, which accepts job names and no
 """
 import functools
 import hashlib
-import importlib.util
 import os
 import platform
 import re
@@ -14,6 +13,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from . import qt
 
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
@@ -31,6 +32,8 @@ JOBS = {
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
     "tk": ("Install", "This installs Tk, which draws the window, from your system's own packages."),
+    "qt": ("Install (85 MB)", "This installs Qt, which draws the window. It is a download of about 85 MB: your system's own "
+                              "package if there is one, or else a copy from PyPI for this app only."),
 }
 if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glob("*.db")):
     # Only possible together with a full update, see setup-root.sh. Say so before the password.
@@ -88,16 +91,16 @@ def light_nodes():
     return found
 
 
-@functools.lru_cache(maxsize=1)
-def _driver_path():
+@functools.lru_cache(maxsize=None)
+def _driver_path(name):
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
-    digest = hashlib.sha256((PACKAGE / "native/v4hid.c").read_bytes()).hexdigest()[:12]
-    return cache / f"v4hid-{platform.machine()}-{digest}.so"
+    digest = hashlib.sha256((PACKAGE / f"native/{name}.c").read_bytes()).hexdigest()[:12]
+    return cache / f"{name}-{platform.machine()}-{digest}.so"
 
 
-def build_driver():
-    """Compile the driver on first use. The name holds a hash, so new source is always rebuilt."""
-    path = _driver_path()
+def build_driver(name="v4hid"):
+    """Compile native/<name>.c on first use. The name of the result holds a hash, so new source is always rebuilt."""
+    path = _driver_path(name)
     if path.exists():
         return path
     compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
@@ -111,7 +114,7 @@ def build_driver():
         raise SetupError(f"The light driver can't be saved in {path.parent}: {error.strerror}") from error
     result = subprocess.run([compiler, "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-D_FORTIFY_SOURCE=2",
                              "-fstack-protector-strong", "-fvisibility=default", "-shared", "-fPIC",
-                             "-o", str(temp), str(PACKAGE / "native/v4hid.c")], capture_output=True, text=True)
+                             "-o", str(temp), str(PACKAGE / f"native/{name}.c")], capture_output=True, text=True)
     if result.returncode:
         temp.unlink(missing_ok=True)
         raise SetupError("The light driver could not be built: " + _last_line(result.stderr))
@@ -132,12 +135,16 @@ def done(job):
             return False
     if job == "sound":
         return bool(shutil.which("parec"))
-    importlib.invalidate_caches()
-    return bool(importlib.util.find_spec({"numpy": "numpy", "tk": "tkinter"}[job]))
+    if job == "qt":
+        return not qt.problem()
+    # Really import it: an interrupted installation can leave a folder that only looks like NumPy.
+    module = {"numpy": "numpy", "tk": "tkinter"}[job]
+    return subprocess.run([sys.executable, "-c", f"import {module}"], capture_output=True).returncode == 0
 
 
 def missing():
-    return [job for job in JOBS if not done(job)]
+    """Everything except Qt: that is a large download, so only a button or question that says so may start it."""
+    return [job for job in JOBS if job != "qt" and not done(job)]
 
 
 def _last_line(text):
@@ -151,6 +158,16 @@ def _last_line(text):
 def by_hand(jobs):
     command = ["sh", str(ROOT_SCRIPT), *jobs]
     return shlex.join(["sudo", *command] if shutil.which("sudo") else ["su", "-c", shlex.join(command)])
+
+
+def later():
+    """The command that opens the app, which then asks again."""
+    return shlex.join([sys.executable, str(PACKAGE.parent / "v4lighting.py")])
+
+
+def _check(jobs):
+    """Ask the root script, without root, if it can do these jobs. Its output is the names of the packages."""
+    return subprocess.run(["/bin/sh", str(ROOT_SCRIPT), "--check", *jobs], capture_output=True, text=True, errors="replace")
 
 
 def _explain(table, output, **words):
@@ -170,13 +187,13 @@ def _at_the_computer():
 
 def _refusal(jobs):
     """Reasons that are known before anyone types a password."""
-    possible = subprocess.run(["/bin/sh", str(ROOT_SCRIPT), "--check", *jobs], capture_output=True, text=True, errors="replace")
+    possible = _check(jobs)
     if possible.returncode == 3:
         return f"This Linux distribution is not known to V4 Lighting. {_last_line(possible.stderr)}"
     if possible.returncode:
         return _last_line(possible.stderr)
     system = Path("/usr/bin/python3")
-    if {"numpy", "tk"} & set(jobs) and system.exists() and Path(sys.executable).resolve() != system.resolve():
+    if ({"numpy", "tk"} & set(jobs) or "pyside6" in possible.stdout) and system.exists() and Path(sys.executable).resolve() != system.resolve():
         start = shlex.join([str(system), str(PACKAGE.parent / "v4lighting.py")])
         return f"The app was started with {sys.executable}, which can't use the packages of this system. Start it with:\n{start}"
     if "compiler" in jobs:
@@ -229,15 +246,28 @@ def as_root(jobs):
     return False, _explain(PROBLEMS, output) or f"Setup failed: {_last_line(output)}"
 
 
-def run(jobs):
-    """Install what is missing of these jobs. Returns (worked, message for the user)."""
+def run(jobs, report=lambda percent: None):
+    """Install what is missing of these jobs. Returns (worked, message for the user).
+
+    report(percent) is called during a long download. It may raise qt.QtError to stop it.
+    Only call this when the user has agreed to JOBS[job][1], which also names the size of large downloads."""
     jobs = [job for job in jobs if not done(job)]
     if not jobs:
         return True, "Everything is already set up"
-    refusal = _refusal(jobs)
-    if refusal:
-        return False, refusal
-    worked, message = as_root(jobs)
+    # The app's own copy of Qt needs no root, unless the system lacks a library for it or has Qt itself.
+    copy = "qt" in jobs and "pyside6" not in _check(["qt"]).stdout
+    root_jobs = [job for job in jobs if job != "qt" or not copy or qt.missing_libraries()]
+    refusal = _refusal(root_jobs) if root_jobs else None
+    if refusal or (copy and qt.refusal()):
+        return False, refusal or qt.refusal()
+    worked, message = as_root(root_jobs) if root_jobs else (True, "Done")
+    if worked and "qt" in jobs and not done("qt"):
+        try:
+            qt.download(report)
+        except qt.QtError as error:
+            return False, str(error)
+        except KeyboardInterrupt:
+            return False, "Stopped. Start it again to go on."
     left = [job for job in jobs if not done(job)]
     if not worked or not left:
         return worked, message
@@ -251,7 +281,16 @@ def run(jobs):
             build_driver()
         except SetupError as error:
             return False, str(error)
+    if left == ["qt"]:
+        return False, f"Qt is installed, but does not start: {qt.problem()}"
     return False, "Setup finished, but this is still missing: " + ", ".join(left)
+
+
+def uninstall():
+    """Remove the system rule and what the app has built or downloaded for itself. Packages of the system stay."""
+    qt.remove()
+    shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
+    return as_root(["remove-access"]) if RULES.exists() else (True, "Done")
 
 
 def notify(message):
@@ -260,21 +299,52 @@ def notify(message):
                        check=False, capture_output=True)
 
 
+def _zenity(kind, text, *options):
+    return ["zenity", kind, "--title=V4 Lighting", "--width=420", f"--text={text}", *options]
+
+
 def offer(job):
-    """Ask before the window can open: in the terminal, or else in a small dialog."""
+    """Ask before the window can open: in the terminal, or else in a small dialog. Returns (worked, message)."""
     question = f"V4 Lighting is missing a part it needs to start. {JOBS[job][1]}"
+    refused = False, f"Not installed. To do it later: {later()}"
     if sys.stdin and sys.stdin.isatty():
         try:
-            agreed = input(f"{question}\nInstall it now? [Y/n] ").strip().lower() in ("", "y", "yes")
+            if input(f"{question}\nInstall it now? [Y/n] ").strip().lower() not in ("", "y", "yes"):
+                return refused
         except (EOFError, KeyboardInterrupt):
             print()
-            agreed = False
-    elif shutil.which("zenity"):
-        agreed = subprocess.run(["zenity", "--question", "--title=V4 Lighting", "--width=420", f"--text={question}",
-                                 "--ok-label=Install", "--cancel-label=Not now"], capture_output=True).returncode == 0
-    else:
-        notify(f"{question} In a terminal: {by_hand([job])}")
-        agreed = False
-    if not agreed:
-        return False, f"Not installed. To do it later: {by_hand([job])}"
-    return run([job])
+            return refused
+        worked, message = run([job], lambda percent: print(f"\r{percent} %", end="", flush=True))
+        print()
+        return worked, message
+    if shutil.which("zenity"):
+        if subprocess.run(_zenity("--question", question, "--no-markup", f"--ok-label={JOBS[job][0]}", "--cancel-label=Not now"),
+                          capture_output=True).returncode:
+            return refused
+        window = subprocess.Popen(_zenity("--progress", "Installing. This can take a few minutes.", "--auto-close"),
+                                  stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+
+        def report(percent):
+            try:
+                window.stdin.write(f"{min(percent, 99)}\n")
+                window.stdin.flush()
+            except OSError:  # the user pressed Cancel
+                raise qt.QtError("Stopped. The next try goes on from here.") from None
+        try:
+            worked, message = run([job], report)
+        finally:
+            window.terminate()
+            window.wait()
+        if not worked:
+            subprocess.run(_zenity("--error", message, "--no-markup"), capture_output=True)
+        return worked, message
+    if shutil.which("kdialog"):
+        if subprocess.run(["kdialog", "--title", "V4 Lighting", "--yesno", question], capture_output=True).returncode:
+            return refused
+        notify("Installing. This can take a few minutes.")
+        worked, message = run([job])
+        if not worked:
+            subprocess.run(["kdialog", "--title", "V4 Lighting", "--error", message], capture_output=True)
+        return worked, message
+    notify(f"{question} In a terminal: {later()}")
+    return refused
