@@ -68,7 +68,11 @@ _next_try = 0.
 
 
 def find(known, options):
+    """Only after the user switched it on ("lights": {"steelseries": {"on": true}}). This driver has run on a simulated
+    keyboard only: tests/hardware/laptop_keyboard.py tries the real one step by step, with the user watching."""
     global _next_try
+    if options.get("on") is not True:
+        return []
     node = setup.light_nodes().get("laptop-keyboard")
     if not node or TITAN_KEYBOARD.id in known:
         return []

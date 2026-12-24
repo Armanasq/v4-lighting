@@ -120,7 +120,8 @@ QUERY = bytes([0x10]) + bytes(63)
 GRAY = dict.fromkeys(KEYS, (128, 128, 128))
 
 folder = plug()
-light, = steelseries.find(set(), {})
+check("asked", steelseries.find(set(), {}) == [], "not opened before the user switches it on")
+light, = steelseries.find(set(), {"on": True})
 check("find", light.device.id == "1038:113a" and light.facts() == {"firmware": "0.13"} and [r for _, r in sent(folder)] == [QUERY],
       f"{light.facts()}, {len(sent(folder))} report")
 check("hub", isinstance(light, Light) and light.device.rows * light.device.columns * 3 == 768 and light.fps == 20)
@@ -143,26 +144,26 @@ check("release", len(rest) == 2 and shown(rest) == GRAY, f"{len(rest)} reports")
 for name, known, options in (("known", {"1038:113a"}, {}), ("board", set(), {"board": "MS-17Q1"}),
                              ("rear", set(), {"product": "1146"}), ("media", set(), {"interface": 1})):
     folder = plug(**options)
-    check("cases", steelseries.find(known, {}) == [] and not sent(folder), name)
+    check("cases", steelseries.find(known, {"on": True}) == [] and not sent(folder), name)
 folder = plug()
 (folder / "node").chmod(0)
-error = problem(lambda: steelseries.find(set(), {}))
+error = problem(lambda: steelseries.find(set(), {"on": True}))
 check("cases", os.geteuid() == 0 or isinstance(error, NotReady) and error.fix == "access" and not sent(folder), f"no access: {error}")
 
 folder = plug()
 (folder / "mute").touch()
 start = time.monotonic()
-error = problem(lambda: steelseries.find(set(), {}))
+error = problem(lambda: steelseries.find(set(), {"on": True}))
 took = time.monotonic() - start
-again = steelseries.find(set(), {})
+again = steelseries.find(set(), {"on": True})
 check("silent", isinstance(error, NotReady) and took < .6 and again == [] and len(sent(folder)) == 1, f"{took:.2f} s, {error}")
 steelseries._next_try -= steelseries.RETRY
-problem(lambda: steelseries.find(set(), {}))
+problem(lambda: steelseries.find(set(), {"on": True}))
 check("silent", len(sent(folder)) == 2, "asked again after 30 s")
 
 for state in ("gone", "refuse"):
     folder = plug()
-    light, = steelseries.find(set(), {})
+    light, = steelseries.find(set(), {"on": True})
     (folder / state).touch()
     error = problem(lambda: light.draw(frame))
     check("gone", isinstance(error, OSError) and problem(light.release) is None, f"{state}: {error}")
