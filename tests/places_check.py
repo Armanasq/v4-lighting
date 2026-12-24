@@ -24,6 +24,15 @@ its edge, 1130 + 830 + 1130 + 830 = 3920 mm. Everything within .02 mm.
   resize      the desk 100 mm wider: the start is still 300 mm from the corner, so 50 mm further left. Moved by hand it is free
   old         along() gives the places it gave before there were ends, for 200 sizes and lengths (the old formula is copied
               here), and a desk saved then stays as it is, is recognized as lying on its edge, and can be set from there
+  exact       clicks right on chips 0, 86, 33, 62 of the strip below the desk, from 300 mm right of the back left corner: the start to
+              .02 mm, the direction, 4350 mm, 50 mm a chip and no misfit, clockwise and not, and for 1000 mm (chips 11.49 mm apart)
+              and 8000 mm, twice around. Taken, every chip lies where it was, whatever length the light had assumed. A free
+              straight strip from (-300, 100) to (100, 400) too: 500 mm
+  scattered   1000 strips with four clicks that scatter by 20 mm: the start is off by 17.2 mm and the end by 16.2 (root mean square, as
+              worked out in locate.py before it was written), within 10 %, the direction never wrong, fewer than 1 in 100 refused, and
+              the start within what is promised in 93 to 98 of 100
+  refused     one answer 400 mm off, places away from the edge, fewer than four, a strip of one color, a free one with corners. Clicks
+              at random along the edge: at least 95 of 100 with four answers and 99 of 100 with five
   damaged     all of it passes through JSON and cleaning unchanged; 100 kinds of damage never raise and leave the strip where it is
 """
 import copy
@@ -31,11 +40,12 @@ import json
 import math
 import random
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.dont_write_bytecode = True
-from v4.core import desk, scene  # noqa: E402
+from v4.core import desk, locate, scene  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 
 COUNT = 87
@@ -194,7 +204,7 @@ def old():
     for i in range(200):
         now = table(dice.randint(800, 2500), dice.randint(400, 1200), **({"room": [-1500, -900, 1400, 2600]} if i % 2 else {}))
         what = desk.EDGES[i % 3]
-        line = desk._Edge(now, STRIP, what).sides
+        line = desk.Edge(now, STRIP, what).sides
         length = dice.uniform(200, 2 * sum(line[:2]) + line[0])  # longer ones ran off straight at the front
         was = {"id": STRIP.id, "on": True, **before_ends(now, STRIP, length, what)}
         new = {"id": STRIP.id, "on": True, **desk.along(now, STRIP, length, what)}
@@ -210,6 +220,88 @@ def old():
     assert near(chips(now, was)[0], (-275, -415)) and was["run"]["edge"] == "under"
 
 
+def clicks(now, entry, order, scatter=0., dice=random):
+    at = chips(now, entry)
+    return [(chip, tuple(v + dice.gauss(0, scatter) for v in at[chip])) for chip in order]
+
+
+def asked(count):
+    answers = []
+    for _ in range(count):
+        answers.append((locate.ask(STRIP, answers), None))
+    return [chip for chip, _ in answers]
+
+
+def exact():
+    now = table()
+    assert asked(4) == [0, 86, 33, 62], asked(4)
+    for length in (4350, 1000, 8000):
+        for way in (True, False):
+            true = laid(now, "under", ["back left", 300], way, length)
+            blank = {"id": STRIP.id, "on": True, **desk.along(now, STRIP, 4350, "under")}
+            result = locate.found(now, STRIP, blank, clicks(now, true, asked(4)))
+            assert result["clockwise"] == way and result["start"][0] == "back left" and near((result["start"][1], result["length"], result["pitch"], result["misfit"]),
+                                                                                              (300, length, length / 87, 0), .06), result
+            locate.take(now, STRIP, blank, result)
+            assert max(math.dist(a, b) for a, b in zip(chips(now, blank), chips(now, true))) < .06, (length, way)
+            assert "length" not in blank and desk.clean(saved(now, blank)) == (saved(now, blank), [])
+    free = {"id": STRIP.id, "x": 0, "y": 0, "angle": 0, "on": True}
+    u = [(25 + 50 * chip) / 4350 for chip in asked(4)]
+    result = locate.found(now, STRIP, free, [(chip, (-300 + 400 * s, 100 + 300 * s)) for chip, s in zip(asked(4), u)])
+    assert near((*result["start"], *result["end"], result["length"]), (-300, 100, 100, 400, 500)), result
+    locate.take(now, STRIP, free, result)
+    assert near(chips(now, free)[43], (-100, 250), .06), chips(now, free)[43]
+
+
+def scattered():
+    now, dice, off, refused, inside = table(), random.Random(5), [], 0, 0
+    blank = {"id": STRIP.id, "on": True, **desk.along(now, STRIP, 4350, "under")}
+    line = desk.Edge(now, STRIP, "under")
+    for i in range(1000):
+        way, begin = i % 2 == 0, dice.uniform(0, line.around)
+        true = laid(now, "under", line.name(begin), way)
+        try:
+            result = locate.found(now, STRIP, blank, clicks(now, true, asked(4), 20, dice))
+        except ValueError:
+            refused += 1
+            continue
+        assert result["clockwise"] == way, (true, result)
+        end = begin + 4350 * (1 if way else -1)
+        errors = [(line.at(result[key]) - at + line.around / 2) % line.around - line.around / 2 for key, at in (("start", begin), ("end", end))]
+        off.append(errors)
+        inside += abs(errors[0]) <= result["within"]["start"]
+    start, end = (math.sqrt(sum(e[k] ** 2 for e in off) / len(off)) for k in (0, 1))
+    print(f"      start {start:.1f} mm off, end {end:.1f}, {inside / len(off):.1%} within what is promised, {refused} of 1000 refused")
+    assert abs(start / 17.2 - 1) < .1 and abs(end / 16.2 - 1) < .1 and refused < 10 and .93 <= inside / len(off) <= .98
+
+
+def refused():
+    now, dice = table(), random.Random(6)
+    entry = laid(now, "under", ["back left", 300])
+    good, line = clicks(now, entry, asked(4)), desk.Edge(now, STRIP, "under")
+    single = replace(STRIP, columns=1, leds=(Led(0, 0, tuple(led.points[0] for led in STRIP.leds)),))
+    bent = {"id": STRIP.id, "x": 0, "y": 0, "angle": 0, "on": True, "bends": [500]}
+    x = line.point(line.nearest(*good[2][1]) + 400)
+    for device, one, answers in ((STRIP, entry, [*good[:2], (good[2][0], x), good[3]]), (STRIP, entry, [*good[:3], (62, (0, 0))]), (STRIP, entry, good[:3]),
+                                 (STRIP, entry, [good[0]] * 5), (single, entry, good), (STRIP, bent, good)):
+        try:
+            assert not locate.found(now, device, one, answers), answers
+        except ValueError as error:
+            assert str(error)
+    assert locate.ask(single, []) is None
+    shares = {}
+    for count in (4, 5):
+        no = 0
+        for _ in range(1000):
+            try:
+                locate.found(now, STRIP, entry, [(chip, line.point(dice.uniform(0, line.around))) for chip in asked(count)])
+            except ValueError:
+                no += 1
+        shares[count] = no / 1000
+    print(f"      clicks at random: refused {shares[4]:.1%} with four answers, {shares[5]:.1%} with five")
+    assert shares[4] >= .95 and shares[5] >= .99, shares
+
+
 def damaged():
     now = table()
     for end in (None, ["back left", 380]):
@@ -219,7 +311,7 @@ def damaged():
         assert desk.clean(json.loads(json.dumps(data))) == (data, [])
     junk = [None, True, 7, math.nan, math.inf, "x", "", [], {}, [[]], ["back left"], ["back left", math.nan], ["x", 5], [[], 5], 10 ** 400, "desk"]
     cases = [{**entry, key: j} for key in ("run", "laid") for j in junk]
-    cases += [{**entry, "run": {**entry["run"], key: j}} for key in ("edge", "clockwise", "start", "end", "at", "more") for j in junk]
+    cases += [{**entry, "run": {**entry["run"], key: j}} for key in ("edge", "clockwise", "start", "end", "at", "about", "more") for j in junk]
     for case in cases:
         found, trouble = desk.clean(saved(now, case))
         again = desk.clean(json.loads(json.dumps(found, allow_nan=False)))
@@ -232,7 +324,7 @@ def damaged():
 
 if __name__ == "__main__":
     bad = 0
-    for part in (clockwise, around, below, walls, ends, swap, point, free, resize, old, damaged):
+    for part in (clockwise, around, below, walls, ends, swap, point, free, resize, old, exact, scattered, refused, damaged):
         try:
             part()
             print(f"PASS  {part.__name__}")

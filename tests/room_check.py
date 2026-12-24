@@ -17,6 +17,7 @@ Pass criteria, written before the first run. Expected values are worked out by h
   strip     the owner's: 4350 mm around the lower edge of a 1200 x 900 desk hangs 45 mm below its top, shines down, its
             points stay within 20 mm of the edge, and it is one emitter with 43 or 44 points: its lights are 50 mm apart, so
             points at least 90 mm apart are 100 apart (first written as 4350 / 90 = 48, which forgot the 50 mm)
+  under     laid 35 mm inside the edge, below the desk, the same strip hangs 45 mm below its top too and shines down
   path      a strip 1000 mm to the right and then 500 up: its light at 3/4 of its length, 1125 mm, is 125 mm up the wall
   parts     every kind stays within its size and starts at its bottom, also when its details are far too large for it; the
             desk's board is 25 mm thick, or 40 if the user says so, and then the strip under it hangs 15 mm lower;
@@ -146,6 +147,13 @@ def strip():
     assert math.isclose(spot.lumens, 4.35 * room.LUMENS["strip"]) and not spot.flat
 
 
+def under():
+    d = data([{"id": "d", "kind": "desk"}], [{"id": "t:strip", "on": True, **desk.along({"width": 1200, "depth": 900}, STRIP, 4350, "under")}])
+    spot = room.spots(d, [STRIP])["t:strip"]
+    assert all(near(p[2:], (695,)) and abs(max(abs(p[0]) - 565, abs(p[1]) - 415)) < .02 for p in spot.points[0]), spot.points[0][0]
+    assert spot.aim == (0, 0, -1) and not spot.flat
+
+
 def path():
     d = data([{"id": "s", "kind": "wall strip", "device": "t:bent", "x": 0, "y": -1744, "z": 1000, "path": [[0, 0, 0], [1000, 0, 0], [1000, 0, 500]]}])
     spot = room.spots(d, [BENT])["t:bent"]
@@ -207,7 +215,7 @@ def emitters():
 
 if __name__ == "__main__":
     bad = 0
-    for part in (hostile, nothing, turned, put, walls, below, strip, path, parts, lifted, emitters):
+    for part in (hostile, nothing, turned, put, walls, below, strip, under, path, parts, lifted, emitters):
         try:
             part()
             print(f"PASS  {part.__name__}")
