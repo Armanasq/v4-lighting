@@ -44,7 +44,8 @@ from . import native
 
 SOURCES = [native.NATIVE / "room_light.c"]
 FINE, COARSE = 12000, 4       # patches to aim for in all; patches of the picture in one that bounces, each way
-CLOSE = 30.                   # mm: patches on top of what lights stand on
+CLOSE = 30.                   # mm: patches of what lights stand on
+PARTS = 128                   # as in room_light.c: a piece of a line is taken as so many points at most
 PATCH = np.dtype([("middle", "f4", 3), ("across", "f4", 3), ("down", "f4", 3), ("front", "f4", 3)])
 SOLID = np.dtype([("middle", "f4", 3), ("half", "f4", 3), ("c", "f4"), ("s", "f4"), ("ball", "f4"), ("round", "i4"), ("thing", "i4")])
 LIGHTS = np.dtype([("aim", "f4", 3), ("power", "f4"), ("lumens", "f4"), ("own", "i4"), ("first", "i4"), ("points", "i4"), ("fresh", "i4")])
@@ -180,7 +181,7 @@ def _joins(shapes):
 def surfaces(now, close=()):
     """([Surface, ...], patches, coarse patches, rows and columns of each surface in both, as _joins() takes them).
 
-    `close` are the things that lights stand on: their tops get finer patches, for the glow around a keyboard."""
+    `close` are the things that lights stand on or hang from. They get finer patches, for the glow around a keyboard and below a strip."""
     sides = []  # thing, part, face, corner, right, down, lengths, solid if round, color
     half = np.array([now["width"], now["depth"], now["height"]]) / 2
     for face, *lines in ROOM:
@@ -190,10 +191,11 @@ def surfaces(now, close=()):
         color = tuple(min(.95, c) for c in linear(solid.color))
         sides += [(solid.thing, solid.part, *face, color) for face in _faces(solid, solid.middle[2] - solid.size[2] / 2 < 1)]
     cell = math.sqrt(sum(math.prod(side[6]) for side in sides) / FINE)
-    near = max(CLOSE, math.sqrt(sum(math.prod(side[6]) for side in sides if side[2] == "top" and side[0] in close) / FINE))
+    close = set(close) - {t["id"] for t in now["things"] if t.get("device")}  # but not the lamps themselves
+    near = max(CLOSE, math.sqrt(sum(math.prod(side[6]) for side in sides if side[0] in close) / FINE))
     found, fine, coarse, shapes, start = [], [], [], [], 0
     for thing, part, face, corner, right, down, (wide, high), pipe, color in sides:
-        size = min(cell, near) if face == "top" and thing in close else cell
+        size = min(cell, near) if thing in close else cell
         small = [max(1, round(v / size)) for v in (wide, high)]                   # patches along its sides
         if pipe:
             small[0] = max(8, small[0])
@@ -217,12 +219,12 @@ def area(patches):
 
 
 def lights(given):
-    """(LIGHTS, points) for the kernel, from [(points, aim, power, lumens, own), ...]."""
+    """(LIGHTS, points) for the kernel, from [(points, aim, power, lumens, own), ...]. Points are (x, y, z), or pieces as in room.Emitter."""
     found, first = np.zeros(len(given), LIGHTS), 0
     for one, (points, aim, power, lumens, own) in zip(found, given):
         one["aim"], one["power"], one["lumens"], one["own"], one["first"], one["points"], one["fresh"] = aim, power, lumens, own, first, len(points), 1
         first += len(points)
-    return found, np.array([p for points, *_ in given for p in points], "f4").reshape(-1, 3)
+    return found, np.array([(*p, 1 / len(points), 0, 0, 0)[:7] for points, *_ in given for p in points], "f4").reshape(-1, 7)
 
 
 def _plain(records):
@@ -353,25 +355,62 @@ class Slow:
     def _direct(patches, solids, points, aim, power, lumens, own):
         middle, across, down, front = (patches[name].astype(float) for name in ("middle", "across", "down", "front"))
         wide, high = np.linalg.norm(across, axis=1), np.linalg.norm(down, axis=1)
-        size, total = np.maximum(wide, high), np.zeros(len(patches))
+        size, total, aim = np.maximum(wide, high), np.zeros(len(patches)), np.asarray(aim, float)
 
         def corner(x, y, h):
             return np.arctan(x * y / (h * np.sqrt(x * x + y * y + h * h)))
-        for p in np.asarray(points, float):
-            way = middle - p
-            height = -_dot(way, front)
-            lit = height >= .01
-            near, h = _dot(way, way) <= 25 * size * size, np.maximum(height, .01)
+
+        def matt(corners):
+            """pi times _polygon() for many at once: a light that shines as a matt surface."""
+            sides, cut = [], [np.zeros_like(middle[:len(corners[0])]), np.zeros_like(middle[:len(corners[0])])]
+            for a, b in zip(corners, [*corners[1:], corners[0]]):
+                start, end = a @ aim, b @ aim
+                cross = a + (b - a) * (start / np.where((start > 0) != (end > 0), start - end, 1))[:, None]
+                for n, which in enumerate(((start > 0) & (end <= 0), (start <= 0) & (end > 0))):
+                    cut[n][which] = cross[which]
+                sides.append((np.where(start[:, None] > 0, a, cut[1]), np.where(end[:, None] > 0, b, cut[0]), (start > 0) | (end > 0)))
+            total = 0
+            for a, b, there in (*sides, (*cut, True)):
+                normal = np.cross(a, b)
+                length = np.sqrt(_dot(normal, normal))
+                total = total + np.where(there, np.arctan2(length, _dot(a, b)) * (normal @ aim) / np.maximum(length, 1e-30), 0)
+            return np.abs(total) / 2
+
+        def point(p, here):
+            """What one point gives to the patches in `here`."""
+            way, x_, y_, w, v = middle[here] - p, across[here], down[here], wide[here] / 2, high[here] / 2
+            height = -_dot(way, front[here])
+            near, h, found = _dot(way, way) <= 25 * size[here] ** 2, np.maximum(height, .01), np.zeros(len(way))
             for a, b in QUARTERS:
-                to = way + a * across + b * down
+                to = way + a * x_ + b * y_
                 d = np.sqrt(_dot(to, to))
-                x, y, w, v = _dot(to, across) / wide, _dot(to, down) / high, wide / 2, high / 2
-                part = np.where(near, (corner(x + w, y + v, h) - corner(x - w, y + v, h) - corner(x + w, y - v, h) + corner(x - w, y - v, h)) / (wide * high),
-                                h / d ** 3)
+                x, y = _dot(to, x_) / (2 * w), _dot(to, y_) / (2 * v)
+                part, far, k = (corner(x + w, y + v, h) - corner(x - w, y + v, h) - corner(x + w, y - v, h) + corner(x - w, y - v, h)) / (4 * w * v), h / d ** 3, near & (height >= .01)
                 if power > 0:
-                    part = part * np.maximum(to @ np.asarray(aim, float) / d, 0) ** power
-                total += np.where(lit, part, 0) * _open(solids, np.broadcast_to(p, to.shape), p + to + OFF * front, own)
-        return (total * 1e6 * lumens / len(points) / (4 * math.pi if power <= 0 else 2 * math.pi / (power + 1)) / 4).astype("f4")
+                    straight = matt([to[k] + m * x_[k] + n * y_[k] for m, n in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]) / (4 * w * v)[k]
+                    part[k], far = part[k] * (straight / np.maximum(part[k], 1e-30)) ** power, far * np.maximum(to @ aim / d, 0) ** power
+                part = np.where(near, part, far)
+                found += np.where(height >= .01, part, 0) * _open(solids, np.broadcast_to(p, to.shape), p + to + OFF * front[here], own)
+            return found
+        for *p, share, a, b, c in lights([(points, aim, power, lumens, own)])[1].astype(float):
+            p, line = np.array(p), np.array([a, b, c])
+            parts = Slow._parts(middle - p, front, size, line)
+            for many in np.unique(parts):
+                here = np.flatnonzero(parts == many)
+                for j in range(many):
+                    total[here] += share / many * point(p + ((2 * j + 1) / many - 1) * line, here)
+        return (total * 1e6 * lumens / (4 * math.pi if power <= 0 else 2 * math.pi / (power + 1)) / 4).astype("f4")
+
+    @staticmethod
+    def _parts(way, front, size, line):
+        """As parts() in room_light.c."""
+        long, parts = math.hypot(*line), np.ones(len(way), int)
+        if long > 0:
+            off = way - np.clip(way @ line / long ** 2, -1, 1)[:, None] * line
+            gap = np.maximum(np.maximum(np.sqrt(_dot(off, off)) - 1.5 * size, np.abs(_dot(way, front)) - np.abs(front @ line)) * .4, size / 8)
+            while (more := (parts < PARTS) & (2 * long > gap * parts)).any():
+                parts[more] *= 2
+        return parts
 
     @staticmethod
     def exchange(to, source, solids):

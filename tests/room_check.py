@@ -15,8 +15,10 @@ Pass criteria, written before the first run. Expected values are worked out by h
   walls     a TV let go near the right wall of a 4000 wide room hangs on it, x = 2000 - 60 / 2, looking left (angle 90)
   below     over the desk: the desk, 740. Over a pc on it: the pc, 740 + 460. Beside it: the floor
   strip     the owner's: 4350 mm around the lower edge of a 1200 x 900 desk hangs 45 mm below its top, shines down, its
-            points stay within 20 mm of the edge, and it is one emitter with 43 or 44 points: its lights are 50 mm apart, so
-            points at least 90 mm apart are 100 apart (first written as 4350 / 90 = 48, which forgot the 50 mm)
+            points stay within 20 mm of the edge, and its light comes from straight pieces of at most 200 mm that
+            together are as long as the line through its points and as bright as it. (Until lights became lines: from 43 or 44 of its
+            points.) 2, 3 or 5 lights along 1000 mm of a wall reach over all of it and overlap nowhere (first written as 100 mm
+            each, but a strip fills its path), a single one is a point
   under     laid 35 mm inside the edge, below the desk, the same strip hangs 45 mm below its top too and shines down
   path      a strip 1000 mm to the right and then 500 up: its light at 3/4 of its length, 1125 mm, is 125 mm up the wall
   parts     every kind stays within its size and starts at its bottom, also when its details are far too large for it; the
@@ -39,7 +41,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.dont_write_bytecode = True
-from v4.core import desk, looks, room  # noqa: E402
+from v4.core import desk, looks, room, scene  # noqa: E402
 from v4.core.scene import BLACKWIDOW_V4, DEVICES, Device, Led  # noqa: E402
 
 LAMP = Device("t:lamp", "Lamp", "other", 100, 100, 1, 1, (Led(0, 0, ((50, 50),)),))
@@ -143,7 +145,18 @@ def strip():
     points = spot.points[0]
     assert len(points) == 87 and all(near(p[2:], (740 - 45,)) for p in points) and spot.aim == (0, 0, -1) and spot.spread == 120
     assert all(abs(max(abs(x) - 600, abs(y) - 450)) <= 20 for x, y, _ in points), max(points)
-    assert len(emitters) == 1 and len(emitters[0].points) in (43, 44), len(emitters[0].points)
+    ways = [math.dist(a, b) for a, b in zip(points, [*points[1:], points[0]])]
+    for shown in STRIP, scene.pieces(STRIP):  # as one light, or as 87 on the same line
+        emitters = room.emitters(d, [shown])
+        pieces = [(math.hypot(*p[4:]) * 2, p[3] * e.lumens) for e in emitters for p in e.points]
+        assert max(long for long, _ in pieces) < 201 and len(pieces) <= 90, len(pieces)
+        assert math.isclose(sum(long for long, _ in pieces), sum(ways)) and math.isclose(sum(light for _, light in pieces), spot.lumens)
+    for count in 1, 2, 3, 5:  # lights in a row on a wall are a line and no ring
+        row = Device("t:row", "Row", "strip", 100 * count, 10, 1, count, tuple(Led(0, i, ((100. * i, 5.),)) for i in range(count)))
+        found = room.emitters(data([{"id": "s", "kind": "wall strip", "device": "t:row", "x": 0, "y": -1744, "z": 1000, "path": [[0, 0, 0], [1000, 0, 0]]}]), [row])
+        ends = [p[0] + side * p[4] for e in found for p in e.points for side in (-1, 1)]
+        long = 0 if count == 1 else 1000  # the path is as long as the strip
+        assert math.isclose(max(ends) - min(ends), long) and math.isclose(sum(2 * math.hypot(*p[4:]) for e in found for p in e.points), long), (count, found)
     assert math.isclose(spot.lumens, 4.35 * room.LUMENS["strip"]) and not spot.flat
 
 

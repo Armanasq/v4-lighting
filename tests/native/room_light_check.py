@@ -21,6 +21,16 @@ Pass criteria, written before the first run. The known answers come from outside
   fallback  the NumPy version gives the same as C, within .1 % of the brightest place
   drag      what comes out after ten moves is the same as when the room is computed anew. The first picture after a move has the
             direct light right, the bounces follow
+  line      written before lights became lines, after the rim of a mousepad had lit the desk in separate blobs. A straight light of 8 m
+            with a point every 100 mm, so i = lumens / 4 pi / length candela per mm: at the distance r it gives 2 i / r, within 1 %
+            from 4 to 1000 mm (corrected after the first run: 2 i / r is for a line without ends. 4000 / sqrt(r2 + 4000^2) of it, 97 % at 1000 mm); on patches of 30 mm that it runs along 4 mm above, all within 1 % of the mean of that over the patch,
+            2 i atan(15 / 4) / 15. In a room like the owner's the patches along the front of his mousepad's rim are within 5 % of their mean
+  near      likewise, after a hard line on the legs of his desk. From below the strip that hangs around the desk, 5 mm beside a leg: no patch
+            of the leg is more than 5 % of the brightest off the mean over its area of a light with a point every mm and patches of 2 mm,
+            from the slow kernel, and the next patch down is never below a third of the one above where that light says otherwise. A strip that is
+            pressed between the desk and a wall lights that wall right below it. (Added with the formula for a patch right beside an aimed
+            light:) a light 5 mm in front of a patch of 30 mm, aimed along it, at it and between: within .5 % of a plain sum over
+            squares of .05 mm, where it is level with the patch's middle and where with its edge
   odd       (added after a room without lamps had stopped the computation) the smallest and the largest room, no lamps, 200
             things with 100 lamps: finite, nothing below 0, light where there is a lamp, and the matrix under 100 MB
   follow    written before the drag was made faster. The owner's room, and a page that calls arrange() and frame() 60 times a second for
@@ -286,6 +296,80 @@ def drag():
     yield light.surfaces == [] and light.frame(white) == [], "without a room there are no surfaces"
 
 
+def owned(gap=0.):
+    """The owner's room and desk: a mousepad and a strip of 4350 mm around the desk, which stands `gap` mm from the wall behind it."""
+    strip = Device("strip", "Strip", "strip", 4350, 10, 1, 1, (Led(0, 0, tuple(((i + .5) * 50, 5.) for i in range(87))),))
+    d = data([{"id": "desk", "kind": "desk"}], [{"id": "strip", **desk.around({"width": 1200, "depth": 900}, strip, 4350)}, {"id": scene.GOLIATHUS.id, "x": 0, "y": 280, "angle": 0, "on": True}])
+    now = room.now(d)
+    now["things"][0].update(x=-750., y=-now["depth"] / 2 + 450 + gap)
+    return d, [scene.GOLIATHUS, strip]
+
+
+def line():
+    points, i = [(100. * n - 3950, 0, 0) for n in range(80)], 800 / 4 / math.pi / 8000
+    if hasattr(room, "_pieces"):
+        points = room._pieces([part for leg in room._legs(points) for part in leg], room.PIECE)
+    away = np.array([4, 10, 30, 100, 300, 1000])
+    small = np.concatenate([_grid((17.5, -.5, -a), (1, 0, 0), (0, 1, 0), 1, 1) for a in away])
+    small["front"], got = (0, 0, 1), []
+    for patches in (small, _grid((-600, -15, -4), (1200, 0, 0), (0, 30, 0), 1, 40)):
+        patches["front"] = 0, 0, 1
+        got.append(direct(kernel(), patches, NONE, points, (0, 0, 0), 0, 800) / 1e6)
+    wanted = 2 * i / away * 4000 / np.sqrt(away ** 2. + 4000 ** 2)
+    yield np.allclose(got[0], wanted, rtol=.01), f"at {away} mm {np.round(got[0] / wanted, 3)} of what it should be"
+    wanted = 2 * i * math.atan(15 / 4) / 15
+    yield np.allclose(got[1], wanted, rtol=.01), f"along it from {got[1].min() / wanted:.3f} to {got[1].max() / wanted:.3f} of what it should be"
+    d, devices = owned()
+    light = RoomLight(wait=True)
+    light.arrange(d, devices[:1])
+    top = next(s for s in light.surfaces if s.thing == "desk" and s.face == "top" and s.part == 0)
+    lux = light.direct[top.start:][:top.rows * top.columns].sum(1).reshape(top.rows, top.columns)
+    y = 280 + 450 + scene.GOLIATHUS.height / 2 + 15  # just in front of the rim, from the back of the desk
+    row = lux[int(y / 900 * top.rows)][int(.25 * top.columns):int(.75 * top.columns)]
+    yield abs(row / row.mean() - 1).max() <= .05, f"along the mousepad from {row.min() / row.mean():.2f} to {row.max() / row.mean():.2f} of the mean"
+
+
+def near():
+    patch, at = _grid((-15, 0, 15), (30, 0, 0), (0, 0, -30), 1, 1), (np.arange(600) + .5) / 20 - 15
+    x, z, worst = *np.meshgrid(at, at), []
+    front = float(patch["front"][0][1])  # 1 or -1
+    for foot in (0, 0), (7, 15), (-15, -4):
+        for aim in (0, 0, -1), (0, -front, 0), (.6, 0, -.8), (.48, -.6 * front, -.64):
+            to = x - foot[0], np.full_like(x, -5 * front), z - foot[1]
+            far = np.sqrt(sum(v * v for v in to))
+            wanted = (5 / far ** 4 * np.maximum(sum(a * v for a, v in zip(aim, to)), 0)).mean() / math.pi * 1e6
+            worst.append(abs(direct(kernel(), patch, NONE, [(foot[0], 5 * front, foot[1])], aim, 1, 1)[0] / wanted - 1))
+    yield max(worst) <= .005, f"5 mm in front of a patch: {np.round(worst, 4)} off"
+    d, devices = owned()
+    now = room.now(d)
+    strip, solids = room.spots(d, devices)["strip"].points[0], _solids(now)
+    every = np.concatenate([np.linspace(a, b, 51)[:-1] for a, b in zip(strip, [*strip[1:], strip[0]])])
+    every[:, 1] = np.maximum(every[:, 1], -now["depth"] / 2 + 5)  # inside the room
+    for strip in devices[1], scene.pieces(devices[1]):  # one light, or 87 on the same line
+        yield from _near(d, now, strip, every, solids)
+
+
+def _near(d, now, strip, every, solids):
+    light = RoomLight(wait=True)
+    light.arrange(d, [strip])
+    leg = max((s for s in light.surfaces if s.thing == "desk" and s.part and s.face == "front"), key=lambda s: s.corner[1] - s.corner[0])
+    n = math.ceil(leg.right[0] / leg.columns / 4), math.ceil(-leg.down[2] / leg.rows / 4)
+    fine = _grid(leg.corner, leg.right, leg.down, leg.rows * n[1], leg.columns * n[0])
+    close = every[np.abs(every - np.array(leg.corner)).max(1) < 800]  # the rest is far below 1 %
+    true = direct(Slow, fine, solids, close, (0, 0, -1), 1, strip.width * .3 * len(close) / len(every))
+    true = true.reshape(leg.rows, n[1], leg.columns, n[0]).mean((1, 3))
+    got = light.direct[leg.start:][:leg.rows * leg.columns].sum(1).reshape(leg.rows, leg.columns)
+    yield np.abs(got - true).max() <= .05 * true.max(), f"leg, {len(strip.leds)} lights: patches of {leg.right[0] / leg.columns:.0f} x {-leg.down[2] / leg.rows:.0f} mm are " \
+        f"{np.abs(got - true).max() / true.max():.1%} off at most, {got.mean(1)[:5].round()} lx from the top, by hand {true.mean(1)[:5].round()}"
+    drops, wanted = (v.mean(1)[1:] / v.mean(1)[:-1] for v in (got, true))
+    yield not ((drops < 1 / 3) & (wanted >= .4)).any(), f"leg, {len(strip.leds)} lights: from one patch down to the next {drops[:4].round(2)} is left, by hand {wanted[:4].round(2)}"
+    back = next(s for s in light.surfaces if s.face == "back" and not s.thing)
+    lux = light.direct[back.start:][:back.rows * back.columns].sum(1).reshape(back.rows, back.columns)
+    x, z = -750 + 2000, 2500 - 640  # from the top left of the wall, seen from inside
+    here = lux[int(z / 2500 * back.rows), int(x / 4000 * back.columns)]
+    yield here > 50, f"wall, {len(strip.leds)} lights: {here:.0f} lx, 55 mm below a strip that touches it"
+
+
 def follow():
     white = None
     for id, path in (("chair", lambda i: (200 - 8 * i, -300 + 6 * i, 0)), ("l2", lambda i: (-300 + 8 * i, 300 - 4 * i, 2300)), ("desk", lambda i: (300 - 5 * i, -1200 + 4 * i, 0))):
@@ -472,7 +556,7 @@ def match():
     yield worst <= .001, f"SciPy finds {worst:.4%} less, of the light wanted"
 
 
-PARTS = {"square": square, "factors": factors, "energy": energy, "shadow": shadow, "tracer": tracer, "fallback": fallback, "drag": drag, "follow": follow, "parts": parts, "once": once, "odd": odd, "match": match, "colors": colors, "time": times}
+PARTS = {"square": square, "factors": factors, "energy": energy, "shadow": shadow, "tracer": tracer, "fallback": fallback, "drag": drag, "line": line, "near": near, "follow": follow, "parts": parts, "once": once, "odd": odd, "match": match, "colors": colors, "time": times}
 
 if __name__ == "__main__":
     bad = 0
