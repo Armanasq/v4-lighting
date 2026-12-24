@@ -16,6 +16,8 @@ Pass criteria, for every kind of lamp:
 WiZ: firmware 1.39.1 gets nothing but questions and is refused with words, also when it comes later; a light that wants a key gets no color
 without one, and the words name the key; the signature is the one that the source's own test expects.
 Magic Home: every color begins with 41 and none with 31, which stores it; each model gets its own form, and models without one are refused.
+BanlanX SP63xE and SP64xE: one color, after it stood still for a minute, and five after the last change; 40 changes a day at most, also after
+a new start. All Bluetooth lights are behind a simulated BlueZ that refuses what the real one refuses: a second search of the same program.
 """
 import colorsys
 import io
@@ -23,6 +25,7 @@ import json
 import logging
 import os
 import random
+import re
 import socket
 import stat
 import subprocess
@@ -43,7 +46,7 @@ os.makedirs(folder.name + "/config")
 
 import fake_lamps_net as fake  # noqa: E402
 from v4.devices import network  # noqa: E402
-from v4.devices.network import light as light_module, magichome, manage, net, store, wiz  # noqa: E402
+from v4.devices.network import light as light_module, bluetooth, magichome, manage, net, sp6xx, store, wiz  # noqa: E402
 
 HERE, EVERYBODY = "10.213.78.{}".format, "10.213.78.255"
 KEY = "00112233445566778899aabbccddeeff"
@@ -343,7 +346,178 @@ def part_models():
     garbage("the state", magichome.PORT, socket.SOCK_STREAM, lambda address: magichome.Lamp(address, magichome.PORT).close(), good)
 
 
-PARTS = {"wiz": part_wiz, "magichome": part_magichome, "models": part_models}
+class Bluez:
+    """BlueZ for bluetooth.py: devices are [address, name, data of the maker or None, simulated light]."""
+    def __init__(self, *devices):
+        self.devices, self.searching, self.calls, self.heard, self.open, self.fail = devices, False, [], False, {}, False
+        bluetooth._call = self.call
+
+    def call(self, path, interface, method, values="()", timeout=5., want_fd=False):
+        self.calls.append(method)
+        if method == "GetManagedObjects":
+            found = {"/org/bluez/hci0": {bluetooth.ADAPTER: {"Powered": True}}}
+            for i, (address, name, data, lamp) in enumerate(self.devices):
+                about = {"Address": address, "Name": name, "Connected": i in self.open, "ServicesResolved": i in self.open}
+                if self.heard and not self.fail:  # it keeps the maker's data of what it once heard, but the strength only while it listens
+                    about.update({} if data is None else {"ManufacturerData": {20563: data}}, **({"RSSI": -60} if self.searching else {}))
+                found[f"/org/bluez/hci0/dev_{i:03}"] = {bluetooth.DEVICE: about}
+                for n, uuid in enumerate(sorted(getattr(lamp, "characteristics", {"ffe1"}))):
+                    handle = getattr(lamp, "handle", None) or 40 + n
+                    found[f"/org/bluez/hci0/dev_{i:03}/service0009/char{handle:04x}/{i:03}"] = {
+                        bluetooth.CHARACTERISTIC: {"UUID": bluetooth.UUID.format(uuid), "Flags": []}}
+            return [found]
+        if self.fail:
+            raise OSError("Bluetooth: Failed")
+        if method == "StartDiscovery":
+            if self.searching:
+                raise OSError("Bluetooth: InProgress")
+            self.searching = self.heard = True
+        elif method == "StopDiscovery":
+            self.searching = False
+        elif method == "Connect":
+            self.open[int(path[-3:])] = None
+        elif method == "Disconnect":
+            self.open.pop(int(path[-3:]), None)
+        elif method == "AcquireNotify":
+            self.open[int(path[-3:])], ours = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+            return [ours.detach(), 512]
+        elif method == "WriteValue":
+            i = int(path[-3:])
+            if i not in self.open:
+                raise OSError("Bluetooth: NotConnected")
+            lamp = self.devices[i][3]
+            lamp.send(bytes(map(int, re.findall(r"byte (\d+)", values))), "request" in values)
+            while (answer := lamp.receive(0)) is not None:
+                if self.open[i]:
+                    self.open[i].send(answer)
+        return []
+
+
+class Clock:
+    """Hours in a moment, for lights that wait for minutes."""
+    def __enter__(self):
+        self.now, self.real = 5e8, (time.monotonic, time.time, time.sleep)
+        time.monotonic = time.time = lambda: self.now
+        time.sleep = lambda seconds: setattr(self, "now", self.now + max(0, seconds))
+
+    def __exit__(self, *_):
+        time.monotonic, time.time, time.sleep = self.real
+
+
+def part_sp6xx():
+    own = {"mode": 3, "effect": 5, "color_level": 77, "rgb": (9, 200, 30), "power": True, "speed": 3}
+    strip, white = fake.Sp6xx(0x23, state=own), fake.Sp6xx(0x21)
+    addresses = [f"AA:BB:CC:12:34:0{i}" for i in range(5)]
+    bluez = Bluez([addresses[0], "SP634E", b"\x23\x10", strip], [addresses[1], "SP632E", b"\x21\x10", white], [addresses[2], "SP634E", b"\x23\x11", white],
+                  [addresses[3], "SP548E", b"\x63\x10", white], [addresses[4], "Watch", None, white])
+    found = manage.search()
+    check("search: no trouble when all Bluetooth families listen at once", not found["problem"] and not bluez.searching
+          and bluez.calls.count("StartDiscovery") == 1, (found["problem"], bluez.calls.count("StartDiscovery")))
+    check("search finds one strip here and the other family's one", sorted(item["family"] for item in found["found"]) == ["banlanx", "sp6xx"], found["found"])
+    check("no address in what is found", not any(address in json.dumps(found) for address in addresses))
+    number = next(item["address"] for item in found["found"] if item["family"] == "sp6xx")
+    colors = lambda: sum(data[1] in (0x50, 0x51, 0x52, 0x53) for _, data in strip.heard)  # noqa: E731
+    before = {**strip.state}
+
+    def run(light, seconds, color):
+        """The moments, from now, when the strip got something that isn't a question."""
+        begin, count = time.monotonic(), len(strip.heard)
+        while time.monotonic() - begin < seconds:
+            light.draw(bytes(color))
+            time.sleep(1 / light.fps)
+        return [round(at - begin) for at, data in strip.heard[count:] if data[1] != 2]
+    with Clock():
+        manage.add("sp6xx", number)
+        check("not lit by being added", not colors() and strip.state == before)
+        light = make(number)
+        check("one color of the look", light.one_color and light.device.kind == "strip")
+        check("the first color comes after a minute", run(light, 59, (255, 128, 0)) == [] and run(light, 4, (255, 128, 0)) != [])
+        check("shows it", near(strip.shown(), linear((255, 128, 0)), .01), strip.shown())
+        check("then nothing", run(light, 3600, (255, 128, 0)) == [])
+        check("a look that changes each 50 s: nothing", not any(run(light, 50, (n, 0, 90)) for n in range(1, 40)))
+        first = run(light, 200, (0, 0, 90))
+        check("after an hour of rest a minute is enough", len(first) == 1 and 58 <= first[0] <= 62, first)
+        second = run(light, 400, (90, 0, 0))
+        check("the next one five minutes after it", len(second) == 1 and 298 <= 200 - first[0] + second[0] <= 302, (first, second))
+        run(light, 5, (1, 90, 0))
+        check("the wait is told", light.state == "Follows in 56 s", light.state)
+        check("ready in time", run(light, 60, (1, 90, 0)) != [])
+        run(light, 5, (90, 0, 0))
+        check("a longer one too", light.state == "Follows in 5 minutes", light.state)
+        check("a second look back within five minutes", run(light, 400, (90, 0, 0)) != [])
+        run(light, 5, (1, 90, 0))
+        run(light, 5, (90, 0, 0))
+        check("and not told when the old look is back", light.state == "Lit", light.state)
+        check("the pause between two messages", min(b - a for (a, _), (b, _) in zip(strip.heard[1:], strip.heard[2:])) > .39)
+        count = len(strip.heard)
+        light.tested = time.monotonic()
+        run(light, 10, (90, 0, 0))
+        got = [data for _, data in strip.heard[count:] if data[1] == 0x52]
+        check("a test is one color and then the old one, at once", len(got) == 2 and near(strip.shown(), linear((90, 0, 0)), .02), got)
+        light.shut()  # killed
+        light = make(number)
+        check("a new start: what it shows already is not sent again", run(light, 900, (90, 0, 0)) == [] and light.state == "Lit", light.state)
+        most = sum(len(run(light, 301, (n + 1, n % 2, 0))) for n in range(60))
+        check("at most 40 changes a day", 30 < most < 40 and len(light._changes()) == 40 and "used up" in light.state, (most, len(light._changes())))
+        light.shut()
+        light = make(number)
+        check("also after a new start", run(light, 3600, (0, 90, 0)) == [], light.state)
+        check("the next day it goes on", len(run(light, 90000, (0, 90, 0))) > 0, light.state)
+        bluez.fail = True
+        run(light, 60, (0, 90, 0))
+        check("lost", light.state == "Off or unreachable" and not light.online, light.state)
+        bluez.fail, bluez.open = False, {}
+        check("back, and nothing is sent again", run(light, 400, (0, 90, 0)) == [] and light.online and light.state == "Lit", light.state)
+        light.release()
+        after = {key: strip.state[key] for key in own}
+        check("shows its own effect again", after == own, after)
+        count = colors()
+        light = make(number)
+        run(light, 30, (0, 0, 9))
+        light.release()
+        check("nothing is sent for half a minute of use", colors() == count)
+        told = manage.test(number)
+        count = [data[6:9] for _, data in strip.heard if data[1] == 0x52][-2:]
+        check("a test without the service: green, then its own", near([v / 255 for v in count[0]], linear((0, 200, 0)), .01) and strip.state["mode"] == 3
+              and {key: strip.state[key] for key in own} == own, (count, strip.state, told["tested"]))
+        check("no message was wrong", not strip.wrong, strip.wrong[:3])
+        private(store.lights(), *addresses)
+        manage.remove(number)
+        for model, (name, kinds) in sp6xx.MODELS.items():
+            for kind in kinds:
+                strip = fake.Sp6xx(model, type=kind, state={"mode": 1, "rgb": (1, 2, 3), "power": False})
+                Bluez([f"AA:BB:CC:12:{model:02X}:{kind:02X}", name, bytes((model, 0x10)), strip])
+                light = make(manage.add("sp6xx", sp6xx.nearby(3)[0]["address"])["added"])
+                run(light, 400, (255, 128, 0))
+                good = near(strip.shown(), linear((255, 128, 0)), .01)
+                light.release()
+                check(f"{name} with light {kind:02X}", good and not strip.wrong and strip.state["rgb"] == (1, 2, 3) and not strip.state["power"],
+                      (light.state, strip.wrong[:2], strip.state))
+                manage.remove(light.entry["id"])
+        for kind in 0x81, 0x83, 0x82, 0x84, 0x8D, 0x33:
+            strip = fake.Sp6xx(0x1F, type=kind)
+            Bluez([addresses[0], "SP630E", b"\x1f\x10", strip])
+            try:
+                manage.add("sp6xx", sp6xx.nearby(3)[0]["address"])
+                check(f"SP630E for light {kind:02X} without colors is refused", False)
+            except ValueError as error:
+                check(f"SP630E for light {kind:02X} without colors is refused", "without colors" in str(error) and len(strip.heard) == 1, error)
+        random.seed(4)
+        good, wrong = strip._answer(), []
+        for _ in range(20000):
+            data = bytearray(good)
+            for _ in range(random.randrange(4)):
+                data[random.randrange(len(data))] = random.randrange(256)
+            try:
+                sp6xx.state([bytes(data[:random.randrange(60)])] * random.choice((1, 1, 1, 2, 0)))
+            except ValueError:
+                pass
+            except Exception as error:
+                wrong.append(repr(error))
+        check("20000 damaged answers", not wrong, wrong[:2])
+
+
+PARTS = {"wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)

@@ -175,6 +175,8 @@ def most(chips):
 
 
 class Controller:
+    read = staticmethod(state)  # what an answer says. sp6xx.py has another one
+
     def __init__(self, address):
         self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC), (), 0.  # seconds the last whole answer took
         self.loose = None  # the last color or table, while it is not confirmed
@@ -209,7 +211,7 @@ class Controller:
                     break
                 parts.append(part)
             if parts and (len(parts[0]) < 6 or len(parts) >= parts[0][3]):
-                found = state(parts)
+                found = self.read(parts)
                 self.known, self.took = (found["mode"], found["effect"]), time.monotonic() - start
                 return found
         raise TimeoutError("Bluetooth: no answer")

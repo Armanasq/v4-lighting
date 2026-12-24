@@ -9,12 +9,14 @@ import os
 import re
 import select
 import sys
+import threading
 import time
 
 ADDRESS = re.compile(r"[0-9A-F]{2}(:[0-9A-F]{2}){5}")
 BLUEZ, DEVICE, ADAPTER, CHARACTERISTIC = "org.bluez", "org.bluez.Device1", "org.bluez.Adapter1", "org.bluez.GattCharacteristic1"
 UUID = "0000{}-0000-1000-8000-00805f9b34fb"
 _glib = None
+_radio, _listeners = threading.Lock(), []  # who listens now: BlueZ takes only one search from a program, and one stop ends it
 
 
 class _Error(ctypes.Structure):
@@ -126,18 +128,25 @@ def seen(seconds=0., until=None):
     radio = next((path for path, interfaces in _objects().items() if interfaces.get(ADAPTER, {}).get("Powered")), None)
     if not radio:
         raise OSError("Bluetooth is off")
+    me = object()
     try:
-        _call(radio, ADAPTER, "SetDiscoveryFilter", "({'Transport': <'le'>},)")
-        _call(radio, ADAPTER, "StartDiscovery")
+        with _radio:
+            _listeners.append(me)
+            if len(_listeners) == 1:
+                _call(radio, ADAPTER, "SetDiscoveryFilter", "({'Transport': <'le'>},)")
+                _call(radio, ADAPTER, "StartDiscovery")
         end = time.monotonic() + seconds
         while time.monotonic() < end and not (until and until(now)):
             time.sleep(.25)
             now = devices()
     finally:
-        try:
-            _call(radio, ADAPTER, "StopDiscovery")
-        except OSError:
-            pass  # it had not started
+        with _radio:
+            _listeners.remove(me)
+            try:
+                if not _listeners:
+                    _call(radio, ADAPTER, "StopDiscovery")
+            except OSError:
+                pass  # it had not started
     return now
 
 

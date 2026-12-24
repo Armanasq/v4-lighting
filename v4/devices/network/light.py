@@ -121,6 +121,10 @@ class NetworkLight(base.Light):
     def check(self):
         """Raise OSError if the light is not there any more."""
 
+    def ready(self, frame, now):
+        """Whether a frame that differs from the last one may go out now. For a light that wears out with every change."""
+        return True
+
     def restore(self, before):
         """Show again what open() found."""
 
@@ -154,7 +158,7 @@ class NetworkLight(base.Light):
                     self.again -= 1
                 elif not self.keep or now - self.sent_at < self.keep:
                     return
-            elif now - self.sent_at < 1 / self.rate:
+            elif now - self.sent_at < 1 / self.rate or not self.ready(frame, now):
                 return
             elif self.flashes.allow(frame, now):
                 self.again = self.repeat
