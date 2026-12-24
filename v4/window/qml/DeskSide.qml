@@ -76,7 +76,7 @@ Item {
                 Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: root.one.pieces || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Row { visible: typeof root.one.near === "boolean"; spacing: 10
                     Toggle { checked: root.one.near === true; say: "Use its own effects when they come near"; onToggled: K.setNear(checked); y: 8 }
-                    Txt { width: 200; height: 40; wrapMode: Text.WordWrap; maximumLineCount: 2; size: 14; text: "Its own effects when they come near, which are smoother" }
+                    Txt { width: 200; height: 40; wrapMode: Text.WordWrap; maximumLineCount: 2; size: 14; text: "Its own effects: smoother, but they run along the strip" }
                 }
             }
             Column {
