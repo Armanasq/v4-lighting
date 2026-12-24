@@ -74,6 +74,8 @@ class Analyzer:
         self.windows = [np.hanning(self.size // div) for div in (1, 2, 8)]
         self.edges = np.geomspace(30, min(20000, rate * .48), 111)
         self.centers = np.sqrt(self.edges[:-1] * self.edges[1:])
+        # Music gets weaker by about 4.5 dB with each octave, so without this what lies on the right of the desk stays nearly dark.
+        self.tilt = 4.5 * np.log2(np.maximum(self.centers, 200) / 200)
         self.env = np.zeros(110)
         self.last = time.monotonic()
 
@@ -100,7 +102,7 @@ class Analyzer:
                     shift = np.clip(.5 * (l - r) / (l - 2 * m + r + 1e-14), -.5, .5)
                     top = (a[k], (k + shift) * self.rate / size)
         now = time.monotonic()
-        target = np.clip((20 * np.log10(peaks + 1e-10) + 68 + gain) / 68, 0, 1)
+        target = np.clip((20 * np.log10(peaks + 1e-10) + 68 + self.tilt + gain) / 68, 0, 1)
         self.env = np.maximum(target, self.env * math.exp(-(now - self.last) / release))
         self.last = now
         return self.env.copy(), float(top[1]) if top[0] > .0004 else 0.

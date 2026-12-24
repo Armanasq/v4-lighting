@@ -43,7 +43,8 @@ banlanx   the SP548E code, lit by the real devices/hub.py against a pretended co
           of 87 chips, no color off by more than 60 of 255 as on a screen (13 even steps of 1530 / 13 are 59 at most from their middle);
           a picture that stays is sent again after 0.8 to 1.3 s, always (2 s would store it); 1000 chips fit; nothing but a table
           follows an unconfirmed table; when a confirmation takes 90 ms, as on the real link at first, so that it has 22.2 turns a second,
-          18 to 22.2 pictures a second are sent, and 45 to 60 when it takes 30 ms; a rainbow that flows through 87 chips in 11 s changes
+          18 to 22.2 pictures a second are sent, and 45 to 60 when it takes 30 ms; its speed is 10 before the first table and
+          stays so, as it leaves out 10 - speed passes of 41 ms before it draws a table (its own speed 4 comes back at the end); a rainbow that flows through 87 chips in 11 s changes
           no chip by more than a tenth of its light, as on a screen, from table to table, in 99 of 100 (it wants .02); it shows its own table, color and mode again at the end, also after a kill
 pixels    WLED's receiver decodes DDP, E1.31 and Art-Net of 600 LEDs (4 universes) exactly as drawn, at 35 frames/s or more and,
           as E1.31 demands, at most 44; a zigzag matrix arrives with its odd rows turned; a still picture stays; the lights
@@ -832,6 +833,9 @@ def in_banlanx():
         return tables(start)
     lights_now = wait(lambda: paint(lambda t: [dark] * 87, .1) and lit.devices and lit.devices[0].columns == 87, 10)
     check("an older entry learns that it has pieces", lights_now and store.lights()[0].get("pieces") is True and not lit.devices[0].together, [lights_now, store.lights()[0], log[-6:]])
+    told = [(command, values[0]) for _, command, values in device.log if command in (0x54, 0x63)]
+    first = told.index((0x63, 1))
+    check("it draws tables as often as it can", told[max(0, first - 1):first] == [(0x54, 10)] and device.now["speed"] == 10, told[:first + 2][-4:])
     two = [(0, 0, 255) if n == 6 else (255, 0, 0) if n == 50 else dark for n in range(1, 88)]
     sent = [table for _, table in paint(lambda t: two, 1)]
     check("two regions in two colors", sent and sent[-1][:16] == (5, 0, 0, 0, 1, 0, 0, 255, 43, 0, 0, 0, 1, 255, 0, 0)
