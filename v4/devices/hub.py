@@ -226,7 +226,8 @@ class Hub:
     def lost(self, worker, error):
         with self.changed:
             self.workers.pop(worker.id, None)
-            times = 1 if worker.drawn >= 100 or worker.id not in self.failed else self.failed[worker.id][1] + 1
+            changed = getattr(worker.light, "gone", False)  # by the user, see network/light.py. That is no failure to rest after
+            times = 1 if changed or worker.drawn >= 100 or worker.id not in self.failed else self.failed[worker.id][1] + 1
             rest = 0 if times == 1 else min(REST[0] * 2 ** (times - 2), REST[1])
             self.failed[worker.id] = worker.by, times, time.monotonic() + rest
         logging.warning("Lost %s: %r", worker.light.device.name, error)
