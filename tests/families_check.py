@@ -137,7 +137,7 @@ def inside(family, folder):
     if hasattr(f, "STRANGERS"):
         wrong = []
         for i, (answers, asked) in enumerate(f.STRANGERS):
-            entry = device(folder, f, name=f"hidraw{200 + i}")
+            entry = device(folder, f, name=f"hidraw{400 + i}")
             (entry / "answers").write_text("\n".join(answers) + "\n")
             handle, error = opened(entry)
             got = plain(sent(entry))

@@ -163,7 +163,6 @@ LIGHTS='
 046d 0a5b 03 logitech-0a5b    Logitech G933
 046d 0a5c 03 logitech-0a5c    Logitech G633
 046d 0a78 02 logitech-0a78    Logitech G560
-046d 0a87 03 logitech-0a87    Logitech G935
 046d 0a89 03 logitech-0a89    Logitech G635
 046d 0ab5 03 logitech-0ab5    Logitech G733
 046d 0afe 03 logitech-0afe    Logitech G733

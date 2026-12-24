@@ -37,18 +37,6 @@
    ]
   },
   {
-   "id": "046d:0a87",
-   "name": "Logitech G935",
-   "kind": "headset",
-   "family": "logitech-zones",
-   "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "Logitech G935 Gaming Headset",
-    "Logitech HID++ 2.0"
-   ]
-  },
-  {
    "id": "046d:0a89",
    "name": "Logitech G635",
    "kind": "headset",
