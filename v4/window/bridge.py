@@ -83,7 +83,7 @@ class Bridge(QObject):
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
         self.away = 0  # since when a device is missing
         self.found, self.searching, self.search_text, self.held = [], None, "", {}
-        self.standing, self.where, self.inside = None, {}, {}  # see regions_lights()
+        self.standing, self.where, self.inside, self.lifted = None, {}, {}, {}  # see regions_lights()
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
         self.opened, self.note, self.working, self.closing = None, "", None, False
         self.colors = np.zeros((ROWS, 1, 3), np.float32)
@@ -628,11 +628,13 @@ class Bridge(QObject):
         return result
 
     def regions_lights(self):
-        """Which lights lie in each region, as the service works it out: regions.lights(). self.where is where each light stands."""
+        """Which lights lie in each region, as the service works it out: regions.lights(). self.where is where each light stands, and
+        self.lifted what room.lifted() says of those that don't lie flat on the desk."""
         now = self.store.data["revision"], self.live_devices
         if now != self.standing:
             data, devices = self.store.data, self.live_devices
-            self.where = regions.standing(desk.places(data["desk"], devices, everything=True), room.lifted(data, devices))
+            self.lifted = room.lifted(data, devices)
+            self.where = regions.standing(desk.places(data["desk"], devices, everything=True), self.lifted)
             self.standing, self.inside = now, regions.lights(data, self.where)
         return self.inside
 

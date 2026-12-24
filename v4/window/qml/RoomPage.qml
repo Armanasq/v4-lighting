@@ -11,6 +11,7 @@ Item {
     readonly property real before: preview ? 0 : 276
     readonly property real after: preview ? 0 : 316
     readonly property real foot: tab === "regions" ? height - layers.height - 16 : height   // the lower end of the picture
+    readonly property real low: L.on && editing && view.width <= 700 ? 42 : 0   // no space for the spacing in the first line
     function sign(kind) { return {monitor: "monitor", bulb: "lightbulb", "light panel": "layout-grid", speakers: "volume-2"}[kind] || "thing-" + kind.replace(" ", "-") }
     onTabChanged: { pointed = ""; if (!layout && N.on) N.show(false); (editing ? zones : stage).forceActiveFocus(); if (seenFrom) look(seenFrom) }
     function tell() { V.see(eye, axes.right, axes.up, axes.back, k) }   // from where V is looked at
@@ -309,9 +310,9 @@ Item {
                 Fader { width: 100; from: .1; to: 1; value: V.strength; say: "How clearly things are drawn"; onChanged: v => V.setStrength(v) } }
         }
         RoomRegions { id: zones; page: root; anchors.fill: parent; visible: root.editing }
-        NetSays { anchors.fill: parent; line: V.alone.kind && root.editing ? 104 : 60; at: n => root.seen(Qt.vector3d(n.x, n.y, n.z)) }
+        NetSays { anchors.fill: parent; line: (V.alone.kind && root.editing ? 104 : 60) + root.low; at: n => root.seen(Qt.vector3d(n.x, n.y, n.z)) }
         Rectangle {   // what is shown alone
-            visible: root.editing && V.alone.kind !== ""; x: 8; y: 60; width: only.implicitWidth + 20; height: 36; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.lamp
+            visible: root.editing && V.alone.kind !== ""; x: 8; y: 60 + root.low; width: only.implicitWidth + 20; height: 36; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.lamp
             Row { id: only; x: 14; height: parent.height; spacing: 6
                 Txt { height: parent.height; size: 14; text: "Only " + V.alone.name + " is shown"; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Btn { width: 30; height: 30; anchors.verticalCenter: parent.verticalCenter; flat: true; sign: "x"; iconSize: 16; hint: "Show everything again"; onClicked: V.isolate(V.alone.kind, V.alone.which) } }
@@ -324,9 +325,11 @@ Item {
                 options: [{name: "free", label: "Perspective"}, {name: "above", label: "Top"}, {name: "front", label: "Front"}, {name: "side", label: "Side"}] }
         }
         Row {
+            id: bar
             x: 8; y: 16; spacing: 8
             Segment { height: 36; pad: 12; value: root.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "preview", label: "Preview"}]; onPicked: n => V.setTab(n) }
-            Btn { sign: "net"; text: view.width > 700 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: { if (N.on) { N.show(false); root.look(root.seenFrom || "free") } L.toggle() } }
+            Btn { id: simulate; sign: "net"; text: view.width > 700 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: { if (N.on) { N.show(false); root.look(root.seenFrom || "free") } L.toggle() } }
+            Item { visible: apart.visible && !root.low; width: 88; height: 36 }
             Row {
                 visible: root.tab === "regions"; spacing: 4; leftPadding: 8
                 Repeater {
@@ -341,6 +344,8 @@ Item {
             }
             Btn { visible: root.layout; sign: "activity"; text: view.width > 640 ? "Points and waves" : ""; hint: text ? "Every light at its place, and how waves get there" : "Points and waves"; checkable: true; checked: N.on; onClicked: { if (checked && L.on) L.toggle(); N.show(checked); root.look(root.seenFrom || "free") } }
         }
+        Rectangle { visible: apart.visible; anchors.fill: apart; radius: 8; color: "#101217" }
+        Field { id: apart; visible: L.on; x: bar.x + simulate.x + (root.low ? 0 : simulate.width + bar.spacing); y: bar.y + root.low; width: 88; height: 36; say: "Distance between nodes"; value: V.mesh.number; unit: K.unit; onEntered: t => V.setSpacing(t) }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
             Row {

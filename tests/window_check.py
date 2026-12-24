@@ -100,6 +100,24 @@ mesh      (a desk of 1600 x 800 mm; the keyboard as above, and the mousepad of 9
             the keyboard on the desk it is then .55 (one part) to 1 - .45 x .45 = .80 (two over each other) of the way from the bare
             desk to its full picture; in Layout everything is as it was
   preview   neither lists nor regions are there, only the devices and the tabs; a click starts a wave; Escape leads back
+resolution, resolution_room (the distance and number of nodes, and whether effects follow them. Known answers by hand: a desk of 1200 x 600 mm has 1200 / 50 + 1 = 25 by
+          600 / 50 + 1 = 13 nodes 50 mm apart, 325 of them; 49 across are 1200 / 48 = 25 mm apart, 49 x 25 = 1225)
+  number    the page says "25 × 13 = 325 nodes"; 49 typed as the nodes across: 25 mm in looks.json and "49 × 25 = 1225 nodes", one step, and one Undo
+            is 50 mm again. The button "1.9 cm" makes 19 mm, "10 cm" 100. On a desk of 2000 mm 192 across stay 192 (at 10.5 mm, a tenth of a
+            millimeter, there would be 191). 1 across ends at 500 mm, 9999 at 10 mm, and the page says from where to where it goes; a word is refused
+  places    on the desk of `mesh` 133 lights, the keys and the mousepad, at 133 places; at 100 mm as many nodes as there are different ones nearest to a
+            key, worked out here, and one more for the mousepad, whose one light is all around it. At 10 mm, less than a key, each has its
+            own, and the page says so and that a key is 1.9 cm wide
+  follow    "This mesh", reached with Tab and pressed with Space: "effects": ["desk"] in looks.json, one step. With a rainbow at 100 mm and Simulate on, in one
+            and the same frame of the service, each key has the color of its nearest node within 1 of 255, and there are no more colors than nodes; with
+            "Each light" there are more colors than nodes. Undo leaves no "effects" in the file
+  beside    the distance stands as a field beside the button "Simulate" while that is on, and only then, in all four tabs of both pages; 10 typed there is 100 mm
+  finest    at 10 mm there are 161 x 81 = 13041 nodes, more than the engine takes: a sentence and a button say the finest distance that can be
+            shown. A click on it, and the nodes have their light; one mm less, and they have none
+  list      the row "Mesh of ..." in the list at the left opens the tab with one click, also from Layout, on both pages
+  room      4000 x 3500 x 2500 mm: 500 is "9 × 8 × 6 = 432 nodes"; 17 across are 250 mm, 17 x 15 x 11 = 2805; "10 cm" is 41 x 36 x 26 = 38376, and
+            the button beside the sentence makes it one that shows. "This mesh" adds "room" to "effects" and leaves "desk" in it. With the mousepad's light
+            on a floor lamp the page says 1 light at 1 node and 1 place, and the desk 132
 simulate  (the button "Simulate" on the Desk page. The desk of `mesh`, so 33 x 17 nodes 50 mm apart: the one at (x, y) is number
           (y + 400) / 50 x 33 + (x + 800) / 50)
   hand      with a picture of the service whose nodes are given colors made up here, each of the 297 nodes behind the devices, y <= 0,
@@ -247,7 +265,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -1304,6 +1322,170 @@ def mesh():
     w.spin(.3)
     check("preview", bare and dark and wave and any(text.startswith("In the list") for text, *_ in w.controls()), f"bare {bare}, dark {dark}, wave {wave}")
     w.quiet()
+
+
+def resolution(on="desk"):
+    from base64 import b64decode
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    from v4.core import looks, scene
+    L = w.view.rootContext().contextProperty("L")
+
+    def says(what):
+        return any(text == what for text, *_ in w.controls())
+
+    def starts(what):
+        return next((text for text, *_ in w.controls() if text.startswith(what)), "")
+
+    def saved():
+        return json.loads((smoke.APP / "looks.json").read_text())["mesh"]
+
+    def steps():
+        return len(w.bridge.store.steps["done"])
+
+    def wide(width, depth):
+        with w.bridge.store.edit("test") as data:
+            data["desk"]["arrangements"][data["desk"]["current"]].update(width=width, depth=depth)
+        w.spin(.3)
+
+    def beside(page):
+        fields = []
+        for tab in ("Mesh", "Regions", "Preview", "Layout"):
+            w.click(tab, seconds=.3)
+            on = [r for text, _, r, _ in w.controls() if text == "Distance between nodes in cm"]
+            button = w.rect("Simulate")
+            fields.append(bool(len(on) == 1 and 0 < on[0].x() - button.right() < 20 and abs(on[0].center().y() - button.center().y()) < 4))
+            w.shot(f"resolution-beside-{page}-{tab.lower()}")
+        w.write("Distance between nodes in cm", "10")
+        fields.append(saved()[page] == 100)
+        w.click("Simulate")
+        fields.append(not starts("Distance between nodes in cm"))
+        check("beside", all(fields), f"{fields}")
+
+    if on == "room":
+        in_room(w, says, starts, saved, beside, L)
+        return
+    w.click("Desk", seconds=.6)
+    w.click("In the scene: Mesh of 5 cm", seconds=.4)
+    check("list", says("Resolution of the effects"))
+    nodes = lambda mm: {(int((led.points[0][0] - 373 + 800) / mm + .5), int((led.points[0][1] + 114 + 400) / mm + .5)) for led in scene.BLACKWIDOW_V4.leds}
+    each = f"Every light shows the effect where it is: 133 lights at 133 places. With this mesh they would be at {len(nodes(50)) + 1} nodes."
+    exact = says(each)
+    w.shot("resolution-each")
+    w.click("10 cm")
+    before = steps()
+    there = w.reach("This mesh")
+    w.key("Space")
+    w.spin(.3)
+    shared = says(f"Lights near one node share its color: 133 lights at {len(nodes(100)) + 1} nodes. On their own they are at 133 places.")
+    one = saved() == {"desk": 100, "room": 500, "effects": ["desk"]} and steps() == before + 1
+    w.shot("resolution-mesh")
+
+    with w.bridge.store.edit("test") as data:
+        looks.add(data, "Test wave", [{"pattern": "wave", "scale": 700}])
+        looks.show(data, "Test wave")
+    w.click("Simulate", seconds=3)
+
+    def apart():
+        """In the newest frame: the most that a key differs from its nearest node, and how many colors the keys have."""
+        frame = w.bridge.live.read()
+        net, keys, far, found = b64decode(frame["mesh"]["colors"]), b64decode(frame["colors"]["1532:0287"]), 0, set()
+        for led in scene.BLACKWIDOW_V4.leds:
+            at = 3 * (led.row * 23 + led.column)
+            x, y = int((led.points[0][0] - 373 + 800) / 100 + .5), int((led.points[0][1] + 114 + 400) / 100 + .5)
+            far = max(far, *(abs(a - b) for a, b in zip(keys[at:at + 3], net[3 * (y * 17 + x):][:3])))
+            found.add(keys[at:at + 3])
+        return far, len(found)
+    same = [apart() for _ in range(20) if not w.spin(.05)]
+    w.shot("resolution-simulate")
+    w.click("Each light", seconds=1)
+    free = [apart() for _ in range(5) if not w.spin(.05)]
+    w.bridge.undo(), w.spin(.2)
+    kept = saved().get("effects")
+    w.bridge.undo(), w.bridge.undo(), w.bridge.undo(), w.spin(.3)
+    gone = "effects" not in saved()
+    check("follow", there and one and max(far for far, _ in same) <= 1 and max(many for _, many in same) <= len(nodes(100)) < min(many for _, many in free) and kept == ["desk"] and gone,
+          f"by keyboard {there}, saved {one}; key and node at most {max(far for far, _ in same)} apart, {max(many for _, many in same)} colors at {len(nodes(100))} nodes, {min(many for _, many in free)} on their own; undone {kept}, {gone}")
+    w.click("Simulate")
+
+    w.write("Spacing of the mesh in cm", "1")
+    fine = starts("Every light has a node of its own now, so a finer mesh shows no more: a key is about 1.9 cm wide")
+    check("places", exact and shared and fine, f"133 places {exact}, {len(nodes(100)) + 1} nodes {shared}, {fine!r}")
+
+    w.click("Simulate", seconds=1.5)
+    none, told = not L.shown, starts("Too many nodes to show their light. ")
+    w.shot("resolution-many")
+    use = starts("Use ")
+    w.click(use, seconds=.3)
+    came = w.spin(4, lambda: L.shown)
+    finest = saved()["desk"]
+    with w.bridge.store.edit("test") as data:
+        data["mesh"]["desk"] = finest - 1
+    w.spin(2)
+    check("finest", none and use[4:] in told and use == f"Use {finest / 10:g} cm" and came and not L.shown, f"{told!r}, {use!r}, shown at {finest} mm {came}, at {finest - 1} {L.shown}")
+
+    beside("desk")
+
+    wide(1200, 600)
+    w.click("Mesh", seconds=.4)
+    w.click("5 cm")
+    found, before = [says("25 × 13 = 325 nodes")], steps()
+    w.write("Nodes across", "49")
+    found += [says("49 × 25 = 1225 nodes"), saved()["desk"] == 25, steps() == before + 1]
+    w.bridge.undo(), w.spin(.2)
+    found.append(saved()["desk"] == 50 and says("25 × 13 = 325 nodes"))
+    for button, mm in (("1.9 cm", 19), ("10 cm", 100)):
+        w.click(button)
+        found.append(saved()["desk"] == mm)
+    before = steps()
+    w.write("Nodes across", "many")
+    found.append(saved()["desk"] == 100 and steps() == before and w.bridge.message == "Please enter a number.")
+    for text, mm in (("1", 500), ("9999", 10)):
+        w.write("Nodes across", text)
+        found.append(saved()["desk"] == mm and w.bridge.message == "Nodes can be 1 to 50 cm apart.")
+    wide(2000, 800)
+    w.write("Nodes across", "192")
+    found.append(bool(starts("192 × ")) and 10 < saved()["desk"] < 11)
+    check("number", all(found), f"{found}, {saved()}")
+    w.quiet()
+
+
+def in_room(w, says, starts, saved, beside, L):
+    from v4.core import room
+    with w.bridge.store.edit("test") as data:
+        data["rooms"], wrong = room.clean({"current": "R", "rooms": {"R": {"things": [
+            {"id": "d", "kind": "desk", "y": -1300}, {"id": "l", "kind": "floor lamp", "device": "1532:0c02", "x": -1500, "y": 130}]}}}, data["desk"])
+    w.click("Desk", seconds=.6)
+    w.click("In the scene: Mesh of 5 cm", seconds=.4)
+    w.click("This mesh")
+    less = bool(starts("Lights near one node share its color: 132 lights at "))
+    w.click("Room", seconds=1.5)
+    w.click("In the scene: Mesh of 50 cm", seconds=.5)
+    check("list", says("Resolution of the effects"))
+    w.shot("resolution-room")
+    found = [not wrong, less, says("9 × 8 × 6 = 432 nodes"), says("Every light shows the effect where it is: 1 light at 1 place. With this mesh it would be at 1 node.")]
+    w.click("This mesh")
+    found.append(saved()["effects"] == ["desk", "room"])
+    w.write("Nodes across", "17")
+    found += [saved()["room"] == 250, says("17 × 15 × 11 = 2805 nodes")]
+    w.click("10 cm", seconds=.5)
+    found += [says("41 × 36 × 26 = 38376 nodes"), starts("Simulate can show ").endswith("The lights still follow the mesh of 10 cm.")]
+    w.click("Simulate", seconds=1.5)
+    w.shot("resolution-room-many")
+    found.append(not L.shown and starts("Too many nodes to show their light. ") != "")
+    w.click(starts("Use "), seconds=.5)
+    found.append(w.spin(6, lambda: L.shown))
+    w.shot("resolution-room-finest")
+    check("room", all(found), f"{found}, {saved()}")
+    beside("room")
+    w.quiet()
+
+
+def resolution_room():
+    resolution("room")
 
 
 def simulate():
@@ -3030,7 +3212,10 @@ def sizes(page=""):
             if item.property("truncated"):
                 wrong.append(f"{where}: {item.property('text')!r} is cut off")
         all_ = w.controls()
+        panel = min((rect.x() for name, _, rect, _ in all_ if name in ("Name of the region", "Spacing of the mesh in " + w.bridge.store.data["desk"]["unit"])), default=width)
         for name, role, rect, face in all_:
+            if rect.right() > panel and name.startswith(("Draw a", "Choose nodes", "Distance between nodes", "This is only an example", "Too many nodes")):
+                wrong.append(f"{where}: {name!r} lies below the panel at the right")
             if role in clickable and face.state().focusable:
                 if not name:
                     wrong.append(f"{where}: a control without a name at {rect.x()}, {rect.y()}")
@@ -3092,10 +3277,17 @@ def sizes(page=""):
             w.click("Mesh", seconds=.5)
             w.click("All with a light")
             look(f"desk mesh {size[0]}")
+            w.click("Simulate", seconds=.6)
+            look(f"desk mesh simulate {size[0]}")
+            w.write("Distance between nodes in cm", "1")
+            w.spin(.5)
+            look(f"desk mesh many {size[0]}")
+            w.bridge.undo()
+            w.click("Simulate")
             w.click("Preview")
             look(f"desk preview {size[0]}")
             w.click("Layout")
-        fits("3 sizes, 7 states")
+        fits("3 sizes, 9 states")
         return
     if page == "room":
         w.click("Room", seconds=1)
@@ -3125,6 +3317,10 @@ def sizes(page=""):
             for tab in ("Mesh", "Regions"):
                 w.click(tab, seconds=.5)
                 look(f"scene {tab} {size[0]}")
+                if tab == "Mesh":
+                    w.click("Simulate", seconds=.8)
+                    look(f"scene {tab} simulate {size[0]}")
+                    w.click("Simulate")
             w.click("Add a region", seconds=.4)
             look(f"scene region {size[0]}")
             w.click("Shape: Rectangle")
@@ -3141,7 +3337,7 @@ def sizes(page=""):
             w.key("Return")
             w.click("Delete this region")
             w.click("Layout")
-        fits("3 sizes, 6 states")
+        fits("3 sizes, 7 states")
         return
     if page == "calibration":
         w.click("Calibration", seconds=.6)
