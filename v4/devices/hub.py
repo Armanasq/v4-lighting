@@ -242,10 +242,12 @@ class Hub:
     def lost(self, worker, error):
         with self.changed:
             self.workers.pop(worker.id, None)
+            changed = getattr(worker.light, "gone", False)  # by the user, see network/light.py. That is no failure, and nothing to rest after
+            before = self.failed[worker.id][1] if worker.id in self.failed else 0
             steady = worker.light.one_color  # it draws seldom, so once is enough to show that it works. Being unplugged is no failure
             well = worker.drawn >= 1 or getattr(error, "errno", None) == errno.ENODEV if steady else worker.drawn >= 100
-            times = 1 if well or worker.id not in self.failed else self.failed[worker.id][1] + 1
-            rest = 0 if times == 1 else min(REST[0] * 2 ** (times - 2), REST[1])
+            times = before if changed else 1 if well else before + 1
+            rest = 0 if changed or times == 1 else min(REST[0] * 2 ** (times - 2), REST[1])
             if steady and times >= TRIES:  # each try may wear it out
                 rest = math.inf
                 self.stopped[worker.id] = {**self._about(worker), "clock": None, "state": f"Left alone: it failed {times} times. Switch the lights off and on to try again"}

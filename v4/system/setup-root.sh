@@ -6,6 +6,8 @@
 #
 # Everything is inside functions and main is called on the last line, so the shell has read the
 # whole file before it does anything. Updating the app meanwhile can't change what root runs.
+# The app hands this file over by content, together with the other files that it needs: see as_root() in setup.py. Whoever starts it
+# by hand from the app's folder has to trust that folder.
 # Only the job "mouse" takes more: it compiles native/mouse_light.c and installs the result for root.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -22,19 +24,23 @@ MOUSE_RULE=/usr/share/polkit-1/actions/v4lighting.mouse.policy
 MOUSE_COUNT=/var/lib/v4-lighting
 QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
-OPENRGB_DEVICES=$(dirname "$0")/openrgb-devices.txt
+OPENRGB_DEVICES=$(CDPATH='' cd "$(dirname "$0")" && pwd)/openrgb-devices.txt  # the whole path, as main leaves the folder
+# What no rule here ever opens: an interface whose description has something about keys. That is usage page 7, in each way to write it, a
+# keyboard (usage 1:6) or a keypad (1:7). setup.py's KEYS are the same. In doubt it stays closed.
+KEYS='*0507*|*060700*|*000700*|*0707000000*|*05010906*|*05010907*'
 # The one list of what may be opened: vendor, product, interface, name in the app. setup.py reads it too.
 # Only interfaces that carry lighting and nothing else. The others report keys and movement and stay closed.
+# release=: the maker gave the number to different controllers, and only this one is known.
 LIGHTS='
 1532 0287 03 keyboard         Razer BlackWidow V4
 1532 0287 04 keyboard-map     Razer BlackWidow V4, where its lights are (HID LampArray)
 1532 0c02 00 pad              Razer Goliathus Extended Chroma
 1038 113a 00 laptop-keyboard  SteelSeries KLC in MSI laptops
 1038 1146 00 laptop-bar       SteelSeries ALC in MSI laptops
-048d 6004 01 ite-6004         ITE 8291, the keys of Clevo, Tongfang and other laptops
-048d 6006 01 ite-6006         ITE 8291
-048d 600b 01 ite-600b         ITE 8291
-048d ce00 01 ite-ce00         ITE 8291
+048d 6004 01 ite-6004         release=0003 ITE 8291, the keys of Clevo, Tongfang and other laptops
+048d 6006 01 ite-6006         release=0003 ITE 8291
+048d 600b 01 ite-600b         release=0003 ITE 8291
+048d ce00 01 ite-ce00         release=0003 ITE 8291
 0b05 1872 00 aura-1872        ASUS Aura, addressable headers
 0b05 18a3 00 aura-18a3        ASUS Aura, addressable headers
 0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
@@ -465,7 +471,7 @@ packages() {  # job -> package names here
         "pacman compiler") echo gcc ;;
         "dnf compiler"|"zypper compiler") echo gcc glibc-devel ;;
         *" compiler") echo gcc libc6-dev ;;
-        *" mouse") command -v cc >/dev/null || packages compiler ;;
+        *" mouse") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
         "pacman sound") echo libpulse ;;
         *" sound") echo pulseaudio-utils ;;
         "pacman numpy") echo python-numpy ;;
@@ -473,12 +479,14 @@ packages() {  # job -> package names here
         "pacman tk") echo python tk ;;
         "dnf tk") echo python3-tkinter ;;
         *" tk") echo python3-tk ;;
-        "pacman qt") echo pyside6 ;;
+        "pacman qt") echo pyside6 qt6-svg qt6-quick3d ;;
         "apt-get qt")
-            # Debian 13, Ubuntu 24.10 and later have PySide6. For the others the app gets its own copy, without
-            # root (qt.py), and this only installs the libraries that the copy takes from the system.
-            if apt-cache show python3-pyside6.qtwidgets >/dev/null 2>&1; then
-                for part in core gui widgets svg svgwidgets opengl openglwidgets network; do echo "python3-pyside6.qt$part"; done
+            # Ubuntu 25.10 and later have a PySide6 that is new enough, see OLDEST in qt.py. Debian 13 has 6.8. For the others the app
+            # gets its own copy, without root (qt.py), and this only installs the libraries that the copy takes from the system.
+            version=$(apt-cache show --no-all-versions python3-pyside6.qtquick 2>/dev/null | sed -n 's/^Version: //p')
+            if [ -n "$version" ] && dpkg --compare-versions "$version" ge 6.9; then
+                for part in core gui widgets svg svgwidgets opengl openglwidgets network quick quick3d; do echo "python3-pyside6.qt$part"; done
+                for part in quick quick-controls quick-dialogs quick-effects quick-shapes quick-templates quick3d; do echo "qml6-module-qt$part"; done
             else
                 echo ca-certificates libegl1 libgl1 libx11-xcb1 libdbus-1-3 libfontconfig1 libfreetype6 libglib2.0-0 \
                     libwayland-client0 libwayland-cursor0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
@@ -546,10 +554,10 @@ RULE
 
 # Keyboards of any maker with QMK firmware, by the start of the description of their "raw HID" (usage FF60:61). It never reports keys by
 # itself. But it is also how a keyboard is set up, and most firmware tells there which keys are pressed when it is asked. So this is not
-# part of the job "access": the user is told that and decides. A second application in it or keys (page 7, in any form) keep it closed.
+# part of the job "access": the user is told that and decides. A second application in it or keys (as in KEYS) keep it closed.
 qmk_rule() {
     cat <<'RULE'
-PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*0507*|*060700*|*0707000000*|*[012]b????0700*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*[012]b????0700*|*0507*|*060700*|*000700*|*0707000000*|*05010906*|*05010907*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
 RULE
 }
 
@@ -560,7 +568,6 @@ allow_qmk_access() {
             sed -n 's/^ATTRS{idVendor}=="\([0-9a-f]\{4\}\)", ATTRS{idProduct}=="\([0-9a-f]\{4\}\)", GOTO="v4_qmk_ask"$/\1:\2/p' "$QMK_RULES" 2>/dev/null || true
           } | sort -u)
     mkdir -p "${QMK_RULES%/*}"
-    trap 'rm -f "$QMK_RULES.new"' EXIT
     cat > "$QMK_RULES.new" <<RULES
 # Installed by V4 Lighting for keyboards with QMK firmware that you agreed to. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_qmk_end"
@@ -574,17 +581,17 @@ RULES
     reload_rules installed
 }
 
-# Its description has nothing about keys: usage page 7, however that is written, or a keyboard (usage 1:6). setup.py's
-# light_nodes() asks the same. In doubt it stays closed.
+# Its description has nothing about keys. setup.py's interfaces() asks the same.
 no_keys_rule() {
-    cat <<'RULE'
-ENV{V4_KEYS}=="ask", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *0507*|*060700*|*000700*|*0707000000*|*05010906*) exit 1;; ?*) exit 0;; esac; exit 1'", ENV{V4_KEYS}="none"
+    sed "s/@KEYS@/$KEYS/" <<'RULE'
+ENV{V4_KEYS}=="ask", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in @KEYS@) exit 1;; ?*) exit 0;; esac; exit 1'", ENV{V4_KEYS}="none"
 RULE
 }
 
 models() {  # what else the line of each model sets
-    while read -r vendor product interface _; do
-        case $vendor in ''|'#') ;; *) echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS_$interface}=\"1\"${1-}" ;; esac
+    while read -r vendor product interface _ more _; do
+        case $more in release=*) more="ATTRS{bcdDevice}==\"${more#release=}\", " ;; *) more= ;; esac
+        case $vendor in ''|'#') ;; *) echo "${more}ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS_$interface}=\"1\"${1-}" ;; esac
     done
 }
 
@@ -604,7 +611,6 @@ allow_access() {
     # uaccess gives access to the person logged in at this computer, not to everyone.
     # Two steps, because the product and the interface are different parents of the device for udev.
     mkdir -p "${RULES%/*}"
-    trap 'rm -f "$RULES.new"' EXIT
     # Files in /sys can't be given to one person, so these are for every program here: a color, and nothing else of the device.
     leds=$(echo "$LEDS" | while read -r driver name file; do
         [ -z "$driver" ] || echo "SUBSYSTEM==\"leds\", DRIVERS==\"$driver\", KERNEL==\"$name\", TEST==\"$file\", RUN+=\"/bin/chmod a+w /sys%p/$file\""
@@ -613,12 +619,14 @@ allow_access() {
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
 $leds
 SUBSYSTEM!="hidraw", GOTO="v4_end"
-$(echo "$LIGHTS" | models)
-$(echo "$LIGHTS" | tags)
 $(lamp_rule)
+ENV{V4_KEYS}="ask"
+$(echo "$LIGHTS" | models)
 $(echo "$UNTRIED" | models ', ENV{V4_KEYS}="ask"')
 $(no_keys_rule)
 $(echo "$UNTRIED" | tags 'ENV{V4_KEYS}=="none", ')
+ENV{V4_KEYS}!="none", GOTO="v4_end"
+$(echo "$LIGHTS" | tags)
 LABEL="v4_end"
 RULES
     mv -f "$RULES.new" "$RULES"
@@ -631,7 +639,6 @@ RULES
 allow_mouse() {
     source=$1/../native
     mkdir -p "${MOUSE%/*}" "${MOUSE_RULE%/*}" "$MOUSE_COUNT"
-    trap 'rm -f "$MOUSE.new" "$MOUSE_RULE.new"' EXIT
     cc -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now \
         -o "$MOUSE.new" "$source/mouse_light.c" || fail 1 "the program for the mouse could not be built"
     chmod 755 "$MOUSE.new"
@@ -660,26 +667,26 @@ POLICY
 
 # The folder with the count stays: it says how often the mouse was written, and which lighting it had at first.
 remove_mouse() {
-    rm -f "$MOUSE_RULE" "$MOUSE" "$MOUSE.source"
+    rm -f "$MOUSE_RULE" "$MOUSE" "$MOUSE.source" "$MOUSE_RULE.new" "$MOUSE.new"
     rmdir "${MOUSE%/*}" 2>/dev/null || true
 }
 
 # The devices that OpenRGB lights. Its own rules open all of a device, also what is typed on it, and the memory bus. These
-# open only interfaces with nothing about keys (usage page 7), keyboards or mice (usages 1:6 and 1:2) in their description.
+# open only interfaces with nothing about keys or a mouse (usage 1:2) in their description.
 # Page 1 in its long form (060100) is odd enough to stay closed too.
 openrgb_rule() {
-    cat <<'RULE'
-ENV{V4_OPENRGB}=="1", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *0507*|*060700*|*05010906*|*05010902*|*060100*) exit 1;; ?*) exit 0;; esac; exit 1'", TAG+="uaccess"
+    sed "s/@KEYS@/$KEYS/" <<'RULE'
+ENV{V4_OPENRGB}=="1", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in @KEYS@|*05010902*|*060100*) exit 1;; ?*) exit 0;; esac; exit 1'", TAG+="uaccess"
 RULE
 }
 
 allow_openrgb_access() {
     mkdir -p "${OPENRGB_RULES%/*}"
-    trap 'rm -f "$OPENRGB_RULES.new"' EXIT
     # Only lines of hexadecimal numbers get into the rule, whatever is in the file.
     models=$(grep -E '^[0-9a-f]{4}( [0-9a-f]{4})+$' "$OPENRGB_DEVICES" | while read -r vendor products; do
         echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$(echo "$products" | tr ' ' '|')\", ENV{V4_OPENRGB}=\"1\""
     done)
+    [ -n "$models" ] || fail 1 "the list of devices for OpenRGB is damaged. Get V4 Lighting again"
     cat > "$OPENRGB_RULES.new" <<RULES
 # Installed by V4 Lighting for OpenRGB. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_openrgb_end"
@@ -691,8 +698,17 @@ RULES
     reload_rules installed
 }
 
+# Whether the rules of this system give a device file to the person at the computer. Newer versions of udev also list what once was.
+given() {
+    udevadm info --query=property --name="$1" 2>/dev/null | sed -n 's/^CURRENT_TAGS=/1&/p; s/^TAGS=/2&/p' | sort | head -n 1 | grep -q ':uaccess:'
+}
+
 remove_access() {
-    rm -f "$RULES" "$QMK_RULES" "$OPENRGB_RULES"
+    # Without its rule a device stays open until it is unplugged. So all that were given are closed here, whoever is named in their list
+    # of access: the group's part limits that too. Then udev goes over them again and opens those for which another program has a rule.
+    given=$(for node in /dev/hidraw*; do ! given "$node" || echo "$node"; done)
+    rm -f "$RULES" "$QMK_RULES" "$OPENRGB_RULES" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new"
+    for node in $given; do chmod 600 "$node" || true; done  # it may be unplugged just now
     echo "$LEDS" | while read -r _ name file; do
         for light in /sys/class/leds/$name/$file; do [ -z "$file" ] || [ ! -e "$light" ] || chmod go-w "$light"; done
     done
@@ -754,7 +770,14 @@ main() {
     [ -z "$only_check" ] || { echo "$names"; exit 0; }
     case " $* " in *" qmk-access "*) fail 2 "qmk-access needs the number of the keyboard" ;; esac
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
-    here=$(cd "$(dirname "$0")" && pwd)
+    own=
+    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new"' EXIT
+    trap 'exit 1' HUP INT TERM  # without this the line above would not count for them
+    case " $* " in *" mouse "*)  # now, and not after packages were installed: until then others could have changed it
+        own=$(mktemp -d /tmp/v4-lighting.XXXXXX)
+        mkdir "$own/system" "$own/native"
+        cp "${OPENRGB_DEVICES%/*}/../native/holtek_mouse.h" "${OPENRGB_DEVICES%/*}/../native/mouse_light.c" "$own/native" ;;
+    esac
     cd /
     exec </dev/null  # nothing may stop and wait for an answer
     for job; do
@@ -762,7 +785,7 @@ main() {
             access) allow_access ;;
             mouse)
                 names=$(packages mouse); [ -z "$names" ] || install $names
-                allow_mouse "$here" ;;
+                allow_mouse "$own/system" ;;
             remove-mouse) remove_mouse ;;
             qmk-access:*) allow_qmk_access "${job#*:}" ;;
             openrgb-access) allow_openrgb_access ;;

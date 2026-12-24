@@ -80,6 +80,24 @@ class Lamp:
         return self.lines("state")[-1][2]
 
 
+def crash(ids, color, lit, reboot):
+    """Another run of the app shows one color on these lights and is killed when `lit` is true, which is returned. A reboot takes along what
+    the runtime folder held."""
+    code = ("import sys, time; sys.path[:0] = ['.', 'tests']; import network_check as n; r = n.Runner(); "
+            f"r.pictures.update(dict.fromkeys({list(ids)!r}, lambda c, s: bytes({color!r}) * (s // 3))); time.sleep(60)")
+    process = subprocess.Popen([sys.executable, "-c", code])
+    end, seen = time.monotonic() + 9, False
+    while not seen and time.monotonic() < end:
+        time.sleep(.05)
+        seen = lit()
+    process.kill()
+    process.wait()
+    for file in Path(os.environ["XDG_RUNTIME_DIR"]).rglob("*") if reboot else ():
+        if not file.is_dir():
+            file.unlink()
+    return seen
+
+
 def end(name, failed):
     """Stops the lights and tells the result."""
     for lamp in lamps:

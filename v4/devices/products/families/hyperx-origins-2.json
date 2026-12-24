@@ -21,5 +21,6 @@
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXKeyboardController/HyperXOrigins2_65Controller/HyperXOrigins2_65Controller.cpp"
  ],
- "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged."
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
 }

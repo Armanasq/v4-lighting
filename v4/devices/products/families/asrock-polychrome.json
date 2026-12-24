@@ -22,5 +22,6 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4837"
  ],
  "note": "A strip or fan on an addressable header gets colors only if you enter how many lights it has, in the order of the headers. The other headers go dark meanwhile. If a header is set for exactly 30 lights, enter that too, because the board also says 30 where nothing is. The lights may flash when the picture changes. With OpenRGB some boards showed only the first color of a zone (issues 4440, 2894), swapped red and green (5852) or did not react (4837).",
-  "outputs": [3, 100]
+  "outputs": [3, 100],
+ "warn": "Enter how many lights hang on each header, or they stay dark. The board may store each picture in a memory that wears out, so it gets one still picture and no moving effects."
 }

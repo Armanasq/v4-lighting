@@ -18,5 +18,6 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardDevices.cpp",
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/467"
  ],
- "note": "If the app crashes, the keyboard keeps the last picture until the app starts again and gives it back, or until it is plugged in again. One owner of a Pro S had to update the firmware before single keys could be lit (merge request 467)."
+ "note": "If the app crashes, the keyboard keeps the last picture until the app starts again and gives it back, or until it is plugged in again. One owner of a Pro S had to update the firmware before single keys could be lit (merge request 467).",
+ "warn": "This keyboard may store each picture in a memory that wears out, so it gets one still picture and no moving effects."
 }

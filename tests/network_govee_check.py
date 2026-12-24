@@ -18,6 +18,8 @@ told both (added on 25 December 2026) the guide's own answer, red with 7200 K, i
           convert the color temperature value", and is given back as its temperature: 2000 to 9000 K, by a black body's color
 user      (added on 25 December 2026) switched off elsewhere while the picture stands still, the light stays off, says so, and is off at the end;
           a light that still tells an old temperature and lost a color is not taken for one that shows someone's choice
+crash     (added on 25 December 2026) killed, and the computer started again: the light still gets back what it showed before us; what its user
+          chose while the app was dead is what it keeps
 flash     black and white 30 times a second change the light at most once per second
 strict    the light never saw a message that the guide does not allow, and stored nothing. Only the light, and in a search the two groups, got packets
 """
@@ -63,6 +65,7 @@ check("an address without a light", "LAN Control" in said.get("error", "") and n
 said = helper(do="add", family="govee", address=lamp.address)
 number = said.get("added")
 check("added", number and said["lights"][0]["count"] == 1 and "store every color" in said["families"]["govee"]["warning"], said.get("error", number))
+check("the warning says that a color chosen in Govee's app is replaced", "Govee's app" in said["families"]["govee"]["warning"])
 serial = network.store.lights()[0]["serial"]
 check("its number is not in the id", serial.replace(":", "").lower() not in number.lower() and serial.count(":") == 7, number)
 
@@ -177,6 +180,12 @@ process.wait()
 left = lamp.state()["b"] == 99
 lit2, now = again()
 check("back: after a kill", lit and left and lit2 and (now["on"], now["kelvin"]) == (1, 2700), now)
+
+lamp.set("kelvin=2700")
+lit, (lit2, now) = small_net.crash([number], (0, 0, 99), lambda: lamp.state()["b"] == 99, True), again()
+check("crash: and a reboot, it has back what it showed", lit and lit2 and (now["on"], now["kelvin"]) == (1, 2700), now)
+lit, (lit2, now) = small_net.crash([number], (0, 0, 99), lambda: lamp.state()["b"] == 99, True), again("r=5", "g=60", "b=7")
+check("crash: what its user chose since then stays", lit and lit2 and [now[c] for c in "rgb"] == [5, 60, 7], now)
 
 # A light that tells a color it was not given: some may round it
 lamp.set("kelvin=2700")

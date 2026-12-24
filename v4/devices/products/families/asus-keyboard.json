@@ -18,5 +18,5 @@
   "https://github.com/seerge/g-helper/blob/ddece35f5cb3b19b46ad88db1e06d3db036f511f/app/Peripherals/Keyboard/AuraKeyboardLayouts.cs"
  ],
  "note": "When it is switched off here, soft white stays. What ends that is not known.",
- "after": "white"
+ "warn": "Switched off again, it stays soft white, and nobody has found out what ends that."
 }

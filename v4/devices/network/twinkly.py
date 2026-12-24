@@ -16,6 +16,7 @@ from .light import CHOSEN, OFF, NetworkLight
 
 NAME, PORT, NEEDS = "Twinkly", 80, ("address",)
 HINT = "Twinkly lights need no pairing. Only one app can use them at a time, so Twinkly's own app is logged out while they are lit from here."
+WARNING = "If this computer crashes or loses its power while they are lit, these lights play their movie from then on, whatever they showed before."
 SOURCE = "the light"
 SIZE = "assumed, for 8 cm between two LEDs, until you set it on the desk"
 PROBE = "broadcast", 5555, b"\x01discover", 0

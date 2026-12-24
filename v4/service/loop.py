@@ -346,7 +346,6 @@ class Service:
         return 1 / self.hub.fps
 
     def run(self):
-        ipc.receive("quit")
         try:
             while not ipc.receive("quit"):
                 start = time.monotonic()
@@ -361,8 +360,12 @@ def run():
     lock = ipc.single_instance("Controller")
     if not lock:
         return
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[
-        RotatingFileHandler(settings.FOLDER / "status.log", maxBytes=100000, backupCount=1, encoding="utf-8")])
+    ipc.receive("quit")  # one from before. From now on it counts, also while the first start still builds the engine
+    try:
+        log = RotatingFileHandler(settings.FOLDER / "status.log", maxBytes=100000, backupCount=1, encoding="utf-8")
+    except OSError:  # a folder that can't be written is no reason to stay dark
+        log = logging.NullHandler()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[log])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so logging out still releases the lights
     logging.info("Service started")
     try:

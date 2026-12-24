@@ -20,7 +20,8 @@ from .light import OFF, NetworkLight
 
 NAME, PORT, NEEDS = "Govee", 4003, ("address",)
 HINT = "In the Govee Home app open the light, its settings, and switch on LAN Control. Then press Search."
-WARNING = ("Slow: one color per second. Nobody has published whether these lights store every color in their memory, so prefer calm pictures.")
+WARNING = ("Slow: one color per second. Nobody has published whether these lights store every color in their memory, so prefer calm pictures. "
+           "A color that you choose in Govee's app meanwhile is replaced by the next one from here, as the light does not say who chose it.")
 SOURCE = "the light"
 GROUP, ANSWERS = ("239.255.255.250", 4001), 4002
 GAP = .25       # seconds between two messages

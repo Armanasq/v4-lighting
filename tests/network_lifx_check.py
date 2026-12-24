@@ -19,6 +19,9 @@ lost      a lost message arrives within 3 s although the picture stands still; a
 effect    a light that runs an effect of its own is left alone and says so; when the effect ends it is lit within 35 s
 back      release() gives back every zone, the white and off, also after kill -9 and one more run
 user      (added on 25 December 2026) switched off elsewhere it stays off, also when the connection is lost and comes back, and at the end
+crash     (added on 25 December 2026) killed, and the computer started again: bulb, white, zones and tiles still get back what they showed
+          before us; what the user chose while the app was dead is what a light keeps
+chosen    (added on 25 December 2026) an effect that the user starts while we light the light goes on, and the light says why
 flash     black and white 30 times a second change the light at most once per second
 damaged   (added on 25 December 2026) 200 random answers and every shorter length of an answer of each type raise only what net.TROUBLE names, in
           Add and in the service; one byte more than documented is ignored
@@ -272,6 +275,45 @@ wait(lambda: lamps["old"].state()["colors"][0] == lamps["beam"].state()["colors"
 time.sleep(.5)
 runner.close()
 check("back: after a kill", lit and left and all(map(back, lamps)), [name for name in lamps if not back(name)])
+
+some = "bulb", "white", "beam", "old", "tiles"
+
+
+def dead(names):
+    """Lit by an app that is killed, before the computer starts again."""
+    return small_net.crash([ids[n] for n in names], (0, 0, 99), lambda: all(lamps[n].state()["colors"][-1] == hsbk((0, 0, 99)) or n == "white" and not back(n) for n in names), True)
+
+
+def once(names):
+    """Lit by the next run, which ends as it should."""
+    runner = Runner()
+    runner.pictures.update(dict.fromkeys((ids[n] for n in names), still(1, 200, 3)))
+    lit = wait(lambda: all(lamps[n].state()["colors"][-1] == hsbk((1, 200, 3)) for n in names if n != "white"), 8)
+    time.sleep(.5)
+    runner.close()
+    return lit
+
+
+lit = dead(some) and once(some)
+check("crash: and a reboot, all have back what they showed", lit and all(map(back, some)), [name for name in some if not back(name)])
+lit = dead(["bulb", "beam"])
+for name in ("bulb", "beam"):
+    lamps[name].set("hue=12345")
+lit = lit and once(["bulb", "beam"])
+check("crash: what its user chose since then stays", lit and all(color[0] == 12345 for n in ("bulb", "beam") for color in lamps[n].state()["colors"]), [lamps[n].state()["colors"][0] for n in ("bulb", "beam")])
+
+runner = Runner()
+runner.pictures[ids["busy"]] = still(1, 200, 3)
+lit = wait(lambda: ids["busy"] in runner.lights and runner.lights[ids["busy"]].known.on, 6)
+lamps["busy"].set("effect=1")
+time.sleep(.2)
+mark, runner.lights[ids["busy"]].looked = time.monotonic(), 0.
+runner.pictures[ids["busy"]] = still(200, 1, 3)
+said = wait(lambda: "another app" in runner.lights[ids["busy"]].state, 4) and runner.lights[ids["busy"]].state
+time.sleep(2)
+runner.close()
+check("chosen: an effect goes on, and the light says so", lit and said and not changes(lamps["busy"], mark), (said, changes(lamps["busy"], mark)[:2]))
+lamps["busy"].set("effect=0")
 
 runner = Runner()
 runner.pictures[ids["gone"]] = still(1, 200, 3)

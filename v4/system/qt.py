@@ -20,6 +20,8 @@ from .fetch import FetchError as QtError, fetch
 # https://pypi.org/pypi/shiboken6/json, and the limits from requires_python and the manylinux number in the names.
 VERSION = "6.12.1"
 PYTHON = (3, 10), (3, 16)  # from, and before
+OLDEST = 6, 9  # Qt that can draw the window: RectangularShadow in window/qml is that new. setup-root.sh asks for it too
+QML = "Controls/Basic", "Dialogs", "Effects", "Shapes", "Templates"  # what the window takes from QtQuick. Some systems package each on its own
 SOURCE = "https://files.pythonhosted.org/packages/"
 PACKAGES = {  # machine: (oldest glibc, ((address, SHA-256, bytes), ...))
     "x86_64": ((2, 34), (
@@ -49,10 +51,16 @@ def load():
 
     The window must call this before it uses Qt: without the X11 libraries Qt would end the program with no message."""
     if FOLDER.is_dir() and str(FOLDER) not in sys.path:
-        sys.path.append(str(FOLDER))  # last, so a PySide6 that this Python already has is used first
+        sys.path.insert(0, str(FOLDER))  # first: it is only there if the PySide6 that this Python has could not be used
     try:
         from PySide6 import QtCore
-        import PySide6.QtWidgets
+        if QtCore.__version_info__[:2] < OLDEST:
+            raise ImportError(f"version {QtCore.__version__} is too old")
+        import PySide6.QtQuick, PySide6.QtSvg, PySide6.QtWidgets
+        parts = Path(QtCore.QLibraryInfo.path(QtCore.QLibraryInfo.LibraryPath.QmlImportsPath)) / "QtQuick"
+        lacking = [part for part in QML if not (parts / part / "qmldir").exists()]
+        if lacking:
+            raise ImportError(f"QtQuick lacks {', '.join(lacking)}")
         plugins = Path(QtCore.QLibraryInfo.path(QtCore.QLibraryInfo.LibraryPath.PluginsPath))
         ctypes.CDLL(str(plugins / "platforms/libqxcb.so"))
     except (ImportError, OSError) as error:
@@ -122,6 +130,7 @@ def download(report=lambda percent: None):
             for part in parts:
                 with zipfile.ZipFile(part) as archive:
                     archive.extractall(new)
+            os.sync()  # else a power failure soon after this leaves files without content under the name of a complete folder
             new.rename(FOLDER)
             for old in [*parts, *DATA.glob("*.whl.part"), *DATA.glob("qt-*")]:
                 if old != FOLDER:

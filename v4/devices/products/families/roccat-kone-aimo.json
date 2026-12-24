@@ -18,5 +18,6 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatKoneAimoController/RoccatKoneAimoController.cpp",
   "https://github.com/eruption-project/eruption/blob/00edb6b99283a9c4731381de36dfb31d54f36578/eruption/src/hwdevices/roccat_kone_aimo.rs"
  ],
- "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged."
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
 }

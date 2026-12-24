@@ -9,6 +9,7 @@
  */
 #ifndef QMK_H
 #define QMK_H
+#include <stddef.h>
 #include "hid_light.h"
 
 enum { MESSAGE = 32, REPORT = MESSAGE + 1, PACKET = 9 }; /* PACKET: the most lights in a message */
@@ -17,7 +18,8 @@ static inline int qmk_fits(const struct hl_facts *f) { return hl_declares(f, 0xF
 
 /* What else to know of a keyboard whose effect is 0, which is "off": the firmware only switches the light off when that is set, and keeps the effect
  * that was there last (quantum/via.c, vialrgb.c, rgb_matrix.c). It never tells which one that is while the light is off. So after our own effect
- * nobody could put the old one back: the next press of the light key would show ours, and store it. Such a keyboard is not lit. */
+ * nobody could put the old one back: the next press of the light key would show ours, and store it. Such a keyboard is not lit,
+ * whatever hl_recall() has. */
 static inline int qmk_lit(int effect) { return effect ? 0 : -ESHUTDOWN; }
 
 /* An output report with number 0 and nothing behind the first `used` bytes of its message. */

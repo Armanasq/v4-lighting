@@ -13,6 +13,10 @@ if they are, byte for byte, those that were read. Without it these parts say SKI
               all black is black, also after each single message with which it is sent again. Handing back leaves every value as it was,
               and sends nothing if no frame was sent
               if the keyboard takes its stored brightness again at the first picture, it is right a second later
+              the driver runs in a process that is killed at each message from its first frame to the end of its closing, just before the keyboard gets
+              it and just after. Then it is opened anew, with and without a frame of its own: all values are as they were at the beginning. One gap is
+              known: a Keychron darker than 96, killed at the last messages, has its own effect, but its brightness is a little off
+              after a crash too it is not opened while its light is off, nor if the memory says that it was off, and nothing is changed
               if its light is off it is not opened, and stays as it was; the same for an effect that Vial's messages have no number for
               one that answers each question, but slowly, is given up after HL_OPEN_MS, here .5 s
               nothing was stored, nothing was read or written outside of an array, and no function for keys, macros or the bootloader was called
@@ -38,7 +42,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-from v4.system import setup  # noqa: E402
+from v4.system import openrgb, setup  # noqa: E402
 
 RAW = "https://raw.githubusercontent.com/"
 VIAL, KEYCHRON, QMK = (RAW + place for place in ("vial-kb/vial-qmk/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/", "Keychron/qmk_firmware/57e682caa0a821e6de1b589e6f983f266151ab02/",
@@ -84,14 +88,15 @@ def firmware(name, folder, build, lights, keys, far):
         for command in (["cc", *flags, "-w", *build.split(), f"-I{place}", f"-I{SOURCES / folder}", f"-I{SOURCES}", "-c", HERE / "native/qmk_firmware.c", "-o", place / "firmware.o"],
                         ["cc", *flags, "-Wall", "-Wextra", "-Werror", *(["-DONE_BRIGHTNESS"] if folder == "keychron" else []), *build.split(), f'-DDRIVER="{ROOT}/v4/native/{name.split(",")[0]}.c"', HERE / "native/qmk_check.c",
                          place / "firmware.o", "-o", place / "check", "-no-pie", "-pthread", "-Wl,--unresolved-symbols=ignore-all"], [place / "check"]):
-            run = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            run = subprocess.run(command, capture_output=True, text=True, timeout=60, env={**os.environ, "XDG_RUNTIME_DIR": str(place)})
             if run.returncode:
                 return check(name, False, (run.stdout + run.stderr)[:1500])
             said = run.stdout
     got = json.loads(said)
     if "OFF" in build or "SLOW" in build:
         return check(name, (got["error"], got["untouched"], got["stored"]) == (-errno.ETIMEDOUT if "SLOW" in build else -errno.ESHUTDOWN, 1, 0) and got["ms"] < 700, said.strip())
-    check(name, (got["error"], got["lights"], got["keys"], got["untouched"], got["shows"], got["dark"], got["back"], got["stored"], got["flash"], got["idle"]) == (0, lights, keys, 1, 1, 0, 1, 0, 0, 0)
+    check(name, (got["error"], got["lights"], got["keys"], got["untouched"], got["shows"], got["dark"], got["back"], got["stored"], got["flash"], got["idle"], got["lost"], got["lost_closing"], got["refused"])
+          == (0, lights, keys, 1, 1, 0, 1, 0, 0, 0, 0, 8 if name == "keychron, dim before" else 0, 1)
           and got["worst"] <= far and got["late"] <= far, f"off by at most {got['worst']}; {got['each']} messages for a frame, {got['opening']} to open; {said.strip()}")
 
 
@@ -153,7 +158,7 @@ def asks():
     from v4.devices.products import families
     vial, steps = families_check.told("vialrgb"), {}
     with tempfile.TemporaryDirectory() as folder:
-        os.environ["V4_HIDRAW"], setup.HIDRAW = folder, Path(folder)
+        os.environ["V4_HIDRAW"], setup.HIDRAW, openrgb.PROC = folder, Path(folder), Path(folder)  # an OpenRGB that runs here now doesn't count
         one, other = (families_check.device(Path(folder), vial, number, name=f"hidraw{i}") / "node" for i, number in enumerate(("feed:0001", "feed:0003")))
         one.chmod(0), other.chmod(0)
 

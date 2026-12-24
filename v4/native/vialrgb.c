@@ -10,6 +10,7 @@
  *
  * vial-qmk dd43959a, quantum/vialrgb.c lines 91 to 184 and quantum/via.c lines 285 to 353. All of them use the _noeeprom functions; 09 would save.
  * OpenRGB a4d6ce27, QMKVialRGBController.cpp, sends the same. Never tried by this project on a real one.
+ * After a crash it still shows Direct. The effect from before is then taken from hl_recall(), also if another program has set Direct since.
  * Pressing a light key of the keyboard while this runs makes the firmware itself store what is set then.
  */
 #include <stdint.h>
@@ -66,7 +67,12 @@ static int start(struct hl *h)
         return -EPROTO;
     error = ASK(h, 2, in, GET, MODE);
     memcpy(h->own.before, in + 2, sizeof h->own.before);
+    uint8_t found[sizeof h->own.before];
     error = error ? error : qmk_lit(in[2] | in[3]); /* also 0: an effect without a number of Vial's, as Starlight (qmk_id_to_vialrgb_id) */
+    if (!error && hl_recall(h, h->own.before, found, sizeof found) && in[2] == DIRECT && !in[3]) {
+        hl_take(h, found);
+        error = qmk_lit(found[0] | found[1]);
+    }
     const uint8_t *q = NULL, *p = NULL, *z = NULL;
     for (int i = 0; i < h->lights && i < TOLD && !error; i++) {
         uint8_t *at = h->own.at[i];

@@ -54,6 +54,18 @@ class EngineError(Exception):
     """The engine could not be built or loaded. The message says why."""
 
 
+_built = set()  # by this process: these are not built again, whatever is wrong with them
+
+
+def _loads(path):
+    """Whether the system can use this library. Not if a power failure cut it off or it was built on another system."""
+    try:
+        ctypes.CDLL(str(path))
+        return True
+    except OSError:
+        return False
+
+
 def build(target=None, sources=None):
     """Compile the engine on first use, next to the light driver. The name holds a hash of the source.
     room_light.py builds its kernel here too.
@@ -66,7 +78,7 @@ def build(target=None, sources=None):
     digest = hashlib.sha256(b"".join(p.read_bytes() for p in sources) + " ".join(flags).encode()).hexdigest()[:12]
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
     path = cache / f"{sources[0].stem}-{target or platform.machine()}-{digest}{'.dll' if windows else '.so'}"
-    if path.exists():
+    if path.exists() and (target or path in _built or _loads(path)):
         return path
     compiler = next(([found] for found in map(shutil.which, ("cc", "gcc", "clang")) if found), None)
     if target or not compiler:
@@ -84,6 +96,7 @@ def build(target=None, sources=None):
                 errors = [line.strip() for line in result.stderr.splitlines() if "error" in line]
                 raise EngineError("The lighting engine could not be built: " + (errors or ["no details given"])[0])
             temp.replace(path)
+            _built.add(path)
     except OSError as error:
         if not path.exists():  # on Windows another process may have just put it there, and hold it open
             raise EngineError(f"The lighting engine could not be built: {error}") from None
