@@ -1,0 +1,21 @@
+{
+ "maker": "Gigabyte",
+ "products": [
+  {
+   "id": "048d:5702",
+   "name": "Gigabyte mainboard, addressable headers",
+   "kind": "motherboard",
+   "family": "gigabyte-fusion2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "048d:8297",
+   "name": "Gigabyte mainboard, addressable headers",
+   "kind": "motherboard",
+   "family": "gigabyte-fusion2",
+   "proof": "written",
+   "interface": 0
+  }
+ ]
+}

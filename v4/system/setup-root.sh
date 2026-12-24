@@ -95,6 +95,8 @@ LIGHTS='
 046d c547 02 logitech-c547    Logitech G915 or G915 TKL
 0738 2221 02 logitech-2221    Logitech X56 stick
 0738 a221 02 logitech-a221    Logitech X56 throttle
+048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
+048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
