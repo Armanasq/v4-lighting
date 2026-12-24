@@ -1,5 +1,6 @@
 """The lighting service: one background process that renders and owns the devices."""
 import contextlib
+import json
 import logging
 import math
 import signal
@@ -9,7 +10,7 @@ from base64 import b64encode
 from dataclasses import asdict
 from logging.handlers import RotatingFileHandler
 
-from ..core import desk, ipc, looks, scene, settings
+from ..core import calibration, desk, ipc, looks, scene, settings
 from ..core.color import rgb
 from ..core.store import Store
 from ..devices.hub import Hub
@@ -20,6 +21,7 @@ from ..engine.player import Player
 from ..system import focus, setup
 
 OVERRIDE = ipc.RUNTIME / "override"
+MATCHING = 3  # seconds after the window's last word, see calibration.Session.keep()
 USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
 
 
@@ -53,6 +55,8 @@ class Service:
         self.presses = ipc.Presses()
         self.test = ipc.Live("test")  # what the key tester page wants to see
         self.identified = "", -math.inf  # a device id and when it was asked to blink
+        self.matching = "", 0, -math.inf  # a device id, its delay in ms that the user tries now, and when he did, see calibration.Slider
+        self.measured, self.stamp = calibration.load(), calibration.stamp()
         self.idle = inputs.idle_reader()
         self.store = Store()
         self.data, self.app = self.store.data, ""  # the app whose rule applies
@@ -85,8 +89,29 @@ class Service:
         self.app = self.front if self.front and self.front != self.override and looks.rule_for(self.data, self.front) else ""
         if self.app != before[1]:
             logging.info("%s", f"Showing the rule for {self.app}" if self.app else "Showing the user's choice again")
+        stamp = calibration.stamp()
+        if stamp != self.stamp:
+            self.measured, self.stamp = calibration.load(), stamp
         if self.data is not before[0] or self.app != before[1]:
             self.arrange(self.devices)
+
+    def lead(self, id):
+        """Seconds that a light is late: as its driver says, and as the user has seen."""
+        device, trying, at = self.matching
+        delay = trying if device == id and time.monotonic() - at < MATCHING else calibration.value(self.measured, id, "delay") or 0
+        return (self.hub.lead(id) if self.hub else 0.) + delay / 1000
+
+    def match(self, now):
+        """All lights go on and off together while the user compares one with the others. {} if he doesn't, or no longer."""
+        asked = ipc.collect(calibration.REQUEST)
+        if asked:
+            with contextlib.suppress(ValueError, KeyError, TypeError):
+                asked = json.loads(asked)
+                self.matching = asked["device"], min(max(float(asked["delay"]), calibration.DELAY[0]), calibration.DELAY[1]), now
+        if now - self.matching[2] >= MATCHING:
+            return {}
+        return {device.id: bytes((255 if (now + self.lead(device.id)) % 2 < 1 else 0,)) * 3 * device.rows * device.columns
+                for device in self.devices if device.id not in self.single}
 
     def follow(self):
         """Keep track of the app in front, and of the one in which the user chose a style by hand."""
@@ -124,7 +149,7 @@ class Service:
             self.scene.publish({"devices": [asdict(device) for device in devices]})
         self.places = desk.places(self.data["desk"], devices)
         self.single = {device.id for device in devices if self.hub and self.hub.one_color(device.id)}
-        self.leads = {device.id: self.hub.lead(device.id) if self.hub else 0. for device in devices}
+        self.leads = {device.id: self.lead(device.id) for device in devices}
         if not self.engine and time.monotonic() >= self.retry:
             self.retry = time.monotonic() + 3
             try:
@@ -144,7 +169,7 @@ class Service:
             logging.info("%s", status)
             self.notify()
         devices = self.hub.devices or USUAL
-        if devices != self.devices or any(self.hub.lead(name) != lead for name, lead in self.leads.items()):
+        if devices != self.devices or any(self.lead(name) != lead for name, lead in self.leads.items()):
             self.arrange(devices)
 
     def notify(self):
@@ -219,6 +244,9 @@ class Service:
         else:
             frames = self.engine.frames(now, idle)
         frames = self.finish(frames, now, testing)
+        for id, frame_ in self.match(now).items():
+            frames[id] = frame_
+            self.meant.pop(id, None)
         self.hub.draw(frames, self.meant)
         # "colors" has every device of the "scene" message, light by light.
         frame.update(ready=self.ready, status=self.status, info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),

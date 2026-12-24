@@ -218,7 +218,7 @@ class Fit:
         self.dropped += len(times) - (len(self.rows) - start)
         self._solve()
         far = [row for row in self.rows[start:] if abs(row[2] - self.places[key] - row[1] * self.round) > self.round / 6]
-        if len(far) > len(times) / 5:
+        if len(self.rows) - start - len(far) < .6 * len(times):
             raise Unclear("the taps do not fit an even round")
         if far:
             self.rows, self.dropped = [row for row in self.rows if row not in far], self.dropped + len(far)
@@ -372,6 +372,7 @@ class Taps(Session):
         if not light.get("clock"):
             raise ValueError(RAINBOW)
         self.time, self.began, self.last, self.groups = clock, globals()["clock"](light["clock"]), -1e9, []
+        self.kept = []  # the finished ones that fit
         effect = speed(self.began["effect"])
         self.before = [run for run in load().get(device, {}).get("runs", []) if speed(str(run["clock"].get("effect"))) == effect]
         tapped = {color for run in self.before for color, _ in run["groups"]}
@@ -385,7 +386,7 @@ class Taps(Session):
                 "text": f"Look at the light. Press each time it is at its most {color}. Missed one? Just go on"}
 
     def tap(self, at=None):
-        at = self.time() if at is None else at
+        at = float(self.time() if at is None else at)
         if self.done or at - self.last < BOUNCE:
             return False
         self.last = at
@@ -402,15 +403,16 @@ class Taps(Session):
         """After every color, so that closing the page early loses no more than the last one."""
         runs = copy.deepcopy(self.before)
         if runs and not broken(runs[-1]["clock"], self.began):
-            runs[-1]["groups"] += self.groups
+            runs[-1]["groups"] += self.kept + self.groups[-1:]
         else:
-            runs.append({"clock": self.began, "groups": self.groups})
+            runs.append({"clock": self.began, "groups": self.kept + self.groups[-1:]})
         runs = runs[-RUNS:]
         try:
             self.fit = fit = Fit([run["groups"] for run in runs])
         except Unclear as error:
-            self.good, self.result = False, [f"Not clear: {error}. The taps of this color were not kept"]
+            self.result = [f"Not clear: {error}. The taps at {self.groups[-1][0]} were not kept", *self.result]
             return
+        self.kept.append(self.groups[-1])
         good, now, error = fit.lasts(SEEN), time.time(), float(fit.spread[0, 0] ** .5)
         same = {"when": now, "how": f"{len(fit.rows)} taps"}
         found = {"round": {"value": fit.round, "error": error, "holds": {"effect": speed(self.began["effect"])}, **same},
