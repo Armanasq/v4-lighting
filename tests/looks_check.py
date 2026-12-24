@@ -35,6 +35,8 @@ kept      a damaged file is still there after another one was damaged; one that 
 hostile   numbers no float can hold, 500 lists in each other, half characters and NaN in fields this version does not know:
           the file loads, and the next edit can be saved. 3000 old and 3000 new files with 1 to 3 random faults: the same, and
           a second look at the result finds no fault. Every place in the desk and the room can be worked out from it
+grip      a drag that moves a device now this way, now that way is as large as its beginning and its end say, and an
+          equal token after a new start or for something else begins a new step
 speed     loading 200 looks with 8 layers each takes under 50 ms, and one edit during a drag under 5 ms
 """
 import copy
@@ -819,6 +821,31 @@ def hostile():
     return f"{len(files)} files by hand, 6000 with random faults, {faulty} of them named"
 
 
+def grip():
+    raw = simple("A", desk={"arrangements": {"My desk": {"width": 1600, "depth": 800, "devices": [{"id": "a", "x": 0, "y": 0}]}}})
+    store, rng = Store(folder("grip", {"looks.json": raw})), random.Random(1)
+    first = core(store.data)
+    for number in range(300):
+        with store.edit("Move", drag="desk1") as data:
+            entry = data["desk"]["arrangements"]["My desk"]["devices"][0]
+            if rng.random() < .7:
+                entry["x"] = number + 1
+            if rng.random() < .7:
+                entry["y"] = -number - 1
+            entry["bends"] = [number + 1, *range(400, 400 + number % 5)]
+    step, last = store.steps["done"][-1], core(store.data)
+    assert len(store.steps["done"]) == 1 and len(step) < 400, f"{len(step)} characters for one drag"
+    store = Store(store.path.parent)
+    with store.edit("Move", drag="desk1") as data:
+        data["desk"]["arrangements"]["My desk"]["devices"][0].update(x=900)
+    with store.edit("Brightness of the mouse", drag="desk1") as data:  # each control of the window counts its own drags
+        looks.set_device(data, "mouse", brightness=5)
+    assert store.undo() == "Brightness of the mouse"
+    assert store.undo() and core(store.data) == last, "two drags became one step"
+    assert store.undo() and core(store.data) == first and store.undo() is None
+    return f"{len(step)} characters"
+
+
 def differences():
     """changes.py on random data, with copies as the truth."""
     rng = random.Random(7)
@@ -851,7 +878,7 @@ def differences():
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
     convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
-    disk, kept, hostile, speed)}
+    disk, kept, hostile, grip, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)

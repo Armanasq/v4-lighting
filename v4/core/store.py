@@ -54,6 +54,7 @@ class Store:
         self.old, self.selection = folder / "profiles.json", folder / "style.txt"
         self.data, self.problems, self.stamp = None, [], None
         self.lines, self.rest = {}, ""  # what the file is made of: see _spell()
+        self.began = time.time_ns()
         self.steps, self.known = {}, None  # history.json and its stamp. A step is kept as text until it is needed
         if not self.path.exists():
             with ipc.held("Looks"):
@@ -237,19 +238,23 @@ class Store:
             draft["showing"]["at"], draft["revision"] = self.data["showing"]["at"], self.data["revision"]
             step = changes.between(self.data, draft)
             if step:
-                self._remember(step, text(draft) if callable(text) else text, drag)
+                self._remember(step, text(draft) if callable(text) else text, drag, draft)
             if step or chosen:
                 self._commit(draft, step, chosen or _shows(step), drag is None)
 
-    def _remember(self, step, text, drag):
+    def _remember(self, step, text, drag, draft):
         done, last = self.steps["done"], {}
         if drag is not None and done and not self.steps["undone"]:
             last = json.loads(done[-1])
         entry = {"text": text, "changes": step}
         if drag is not None:
-            entry["drag"] = drag
-            if last.get("drag") == drag:
+            entry["drag"] = drag = f"{drag} {self.began}"  # the window counts its drags from the start again when it is opened again
+            if (last.get("drag"), last.get("text")) == (drag, text):
                 entry["changes"] = changes.merge(last["changes"], step)
+                if len(entry["changes"]) > len(step):  # not the same values as before, so it would grow with every move
+                    first = self._draft()
+                    changes.apply(first, changes.reverse(last["changes"]))
+                    entry["changes"] = changes.between(first, draft)
                 done.pop()
         self.steps["undone"] = []
         if entry["changes"]:  # none if the slider is back where it was
