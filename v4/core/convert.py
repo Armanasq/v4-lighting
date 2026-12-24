@@ -3,17 +3,24 @@ import copy
 
 from . import looks
 from .layout import KEY_AT
+from .scene import BLACKWIDOW_V4, GOLIATHUS, KEY
 from .settings import DEFAULTS, STYLES
 
-KEYBOARD, MOUSEPAD = "1532:0287", "1532:0c02"  # the two devices there were
+KEYBOARD, MOUSEPAD = BLACKWIDOW_V4.id, GOLIATHUS.id  # the two devices there were
 _USED = {"profiles", "profile", "apps", "undo", "devices", "looks", "groups", "showing", "rules", "version", "revision"}
 
 
 def _base(style, p):
-    """The one layer that shows what the style showed."""
+    """The one layer that shows what the style showed, as engine/player.py drew it."""
     layer = {"pattern": style, "colors": p["colors"], "seconds": p["seconds"]}
     if style in ("ember", "ice"):
         layer["pattern"] = "sync"
+    elif style == "wave":
+        layer.update(direction=p["direction"], scale=p["size"])
+    elif style == "drop" and p["water"]:
+        layer = {"pattern": "water", "colors": p["colors"], "speed": 23 * KEY / p["seconds"], "crests": 2 if p["echo"] else 1,
+                 "thickness": p["thickness"], "decay": p["fade_time"], "edges": p["edges"], "intensity": 1.5,
+                 "sharpness": .15, "background": 0}
     elif style == "drop":
         layer["echo"] = .36 if p["echo"] else 0.
     elif style == "music":  # the levels follow the sound as they did, without the engine's own help
@@ -41,7 +48,7 @@ def _mousepad(p, used):
     pad, usual = p["pad"], DEFAULTS["aurora"]["pad"]
     cycle = {"pattern": "sync", "colors": pad["colors"], "seconds": pad["seconds"], "label": "Mousepad colors"}
     if pad["shuffle"]:
-        cycle.update(pattern="cycle", randomness=1.)
+        cycle.update(pattern="drift", seconds=pad["seconds"] / len(pad["colors"]), randomness=1.)
     if p["constant"] or p["hold"] or p["random_next"]:  # the keys share no one color, so it showed the H key's
         shared = _follow((3, 7))
     else:

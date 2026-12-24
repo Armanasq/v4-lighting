@@ -8,7 +8,7 @@
 
 `store.data` is for reading only. An edit is checked, saved and one undo step when the block ends. If the
 block or the check raises, nothing changes. Edits with the same `drag` value, one per drag, are one step.
-Don't put one edit inside another.
+Don't put one edit inside another, and use a Store from one thread.
 
 Every edit is written to history.json first and then to looks.json. Whoever gets the lock next completes
 an edit that was cut off in between, so both files always fit together.

@@ -49,7 +49,7 @@ sys.path.insert(0, str(ROOT))
 TEMP = tempfile.TemporaryDirectory(prefix="v4-looks-")
 os.environ["XDG_RUNTIME_DIR"] = TEMP.name  # locks of its own, not those of the running app
 
-from v4.core import changes, looks, settings  # noqa: E402
+from v4.core import changes, convert as convert_module, looks, settings  # noqa: E402
 from v4.core.store import Store, read_looks  # noqa: E402
 
 PAD, KEYS = "1532:0c02", "1532:0287"
@@ -95,7 +95,8 @@ OLD = {
                        "shuffle": True}},
     "ember": {"seconds": 4.75, "colors": [0x777777]},
     "ice": {"seconds": 6.0, "colors": [0xD0D0D0]},  # as applying Zed left it
-    "drop": {"seconds": 2.25, "colors": [0x999999, 0xAAAAAA], "echo": False},
+    "drop": {"seconds": 2.25, "colors": [0x999999, 0xAAAAAA], "echo": False, "water": False},
+    "wave": {"seconds": 6.25, "colors": [0x565656], "direction": 90, "size": 450},
     "music": {"seconds": 1.0, "colors": [0xBBBBBB, 0xCCCCCC], "gain": -7, "release": .33},
     "app": {"brightness": 64, "idle_minutes": 12, "later": "kept"},
     "profiles": [
@@ -115,8 +116,9 @@ def convert():
     data = store.data
     assert store.problems == [], store.problems
     assert [look["name"] for look in data["looks"]] == [
-        "Synced Rainbow", "Per-Key Aurora", "Ember", "Ice Blue 2", "Water Drop", "Music Spectrum", "Zed", "Ice Blue", "abc"]
-    assert [look["favorite"] for look in data["looks"]] == [False] * 7 + [True, True]
+        "Synced Rainbow", "Per-Key Aurora", "Ember", "Ice Blue 2", "Traveling Wave", "Water Drop", "Music Spectrum", "Zed",
+        "Ice Blue", "abc"]
+    assert [look["favorite"] for look in data["looks"]] == [False] * 8 + [True, True]
     layers = {look["name"]: look["layers"] for look in data["looks"]}
     assert layers["Synced Rainbow"] == [{"id": 1, "pattern": "sync", "colors": [0x010203, 0x040506], "seconds": 12.5}]
     assert layers["Ember"] == [{"id": 1, "pattern": "sync", "colors": [0x777777], "seconds": 4.75}]
@@ -126,16 +128,18 @@ def convert():
                                          "gain": -7, "release": .33, "attack": 0, "floor": 0, "auto_gain": 0}]
     assert (layers["Ice Blue"][0]["gain"], layers["Ice Blue"][0]["release"], layers["Ice Blue"][0]["colors"]) == (5, .5, [0xE0E0E0])
     assert layers["abc"] == [{"id": 1, "pattern": "sync", "colors": [0xF0F0F0, 0x0F0F0F], "seconds": 7.5}]
+    assert layers["Traveling Wave"] == [
+        {"id": 1, "pattern": "wave", "colors": [0x565656], "seconds": 6.25, "direction": 90, "scale": 450}]
     keys, solid, key, cycle = layers["Per-Key Aurora"]
     assert keys == {"id": 1, "pattern": "steps", "colors": [0x111111, 0x222222, 0x333333], "seconds": 3.25,
                     "randomness": .35, "per_key": 0, "softness": 1 / 3}
     assert solid["colors"] == [0x666666] and solid.get("on", True) and solid["lights"] == [{"device": PAD}]
     assert key["pattern"] == "follow" and key["from"] == {"device": KEYS, "keys": ["LCtrl"]} and key["on"] is False
-    assert (cycle["colors"], cycle["seconds"], cycle["pattern"], cycle["on"]) == ([0x444444, 0x555555], 8.5, "cycle", False)
+    assert (cycle["colors"], cycle["seconds"], cycle["pattern"], cycle["on"]) == ([0x444444, 0x555555], 4.25, "drift", False)
     assert data["showing"]["look"] == "Zed" and data["showing"]["off"] is False
     assert data["rules"] == {"firefox": {"look": "Zed"}, "doom.exe": {"look": "Water Drop"}, "gone": {"look": "Deleted One"}}
     assert data["app"] == {"brightness": 64, "idle_minutes": 12, "later": "kept"}
-    assert data["something_new"] == {"a": [1, 2]} and data["looks"][6]["note"] == "mine"
+    assert data["something_new"] == {"a": [1, 2]} and data["looks"][7]["note"] == "mine"
     assert not {"profiles", "profile", "apps", "undo", "sync"} & data.keys()
     assert store.undo() and looks.find(store.data, "Ice Blue 2")["layers"][0]["colors"] == [0x123456]
     assert store.data["showing"]["look"] == "Music Spectrum"
@@ -167,7 +171,36 @@ def convert():
     assert len(Store(folder("empty")).data["looks"]) == len(settings.STYLES)
     broken = Store(folder("unreadable", {"profiles.json": "{"}))
     assert broken.problems and broken.data["looks"]
-    return "9 looks, 8 mousepad cases, 3 device modes"
+    return "10 looks, 8 mousepad cases, 3 device modes"
+
+
+def same():
+    """Each converted look against what the present app gives the engine for the same settings. The sound settings
+    are the engine's now; before, the listener had them."""
+    from v4.engine import player
+    rng, count = random.Random(3), 0
+    for _ in range(300):
+        old = copy.deepcopy(settings.DEFAULTS)
+        for style in settings.STYLES:
+            values = old[style]
+            values.update(seconds=round(rng.uniform(.1, 60), 2), colors=[rng.randrange(1 << 24) for _ in range(rng.randrange(1, 9))])
+            for key, value in values.items():
+                if type(value) is bool:
+                    values[key] = rng.random() < .5
+        old["aurora"].update(randomness=rng.randrange(101), constant_seed=rng.randrange(1 << 40))
+        old["wave"].update(direction=rng.randrange(361), size=rng.randrange(100, 2000))
+        old["drop"].update(thickness=rng.randrange(60, 400), fade_time=rng.uniform(.2, 20), edges=rng.randrange(3))
+        old["music"].update(gain=rng.randrange(-18, 31), release=rng.uniform(.01, 2))
+        old, problems = settings.clean(old)
+        assert not problems
+        for style, look in zip(settings.STYLES, convert_module.convert(old)[0]["looks"]):
+            layer = {key: value for key, value in look["layers"][0].items() if key != "id"}
+            expected = player.look(style, old)
+            if style == "music":
+                expected.update(gain=old["music"]["gain"], release=old["music"]["release"])
+            assert look["original"] == style and layer == expected, (style, layer, expected)
+            count += 1
+    return f"{count} looks ask the engine for the same. Drawn pictures are NOT compared: the engine has no layers yet"
 
 
 def old_file():
@@ -653,7 +686,7 @@ def differences():
 
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
-    convert, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files, speed)}
+    convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
@@ -667,5 +700,5 @@ if __name__ == "__main__":
             failed += 1
             print(f"{name:12} FAIL", flush=True)
             traceback.print_exc()
-    print("Looks check:", "FAIL" if failed else "PASS", "but \"same\" is NOT checked: the engine has no layers yet")
+    print("Looks check:", "FAIL" if failed else "PASS")
     sys.exit(bool(failed))
