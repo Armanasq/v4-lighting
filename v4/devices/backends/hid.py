@@ -26,7 +26,7 @@ from . import lamparray
 RETRY = 30  # seconds before a device that did not answer is asked again
 STILL = 5   # seconds that a color must stand still before a light gets it that may store each one
 KEY = 19050  # from one key to the next, in um
-_later = {}  # {node: when it may be asked again}
+_later = {}  # {(node, what the user said about its outputs): (when it may be asked again, what the user is told until then)}
 _ids = {}  # see base.number()
 
 
@@ -146,7 +146,11 @@ def find(known, options):
     for id, fitting, node, release in connected():
         product = fitting[0]
         said = outputs(options, id)
-        if id in known or time.monotonic() < _later.get(node, 0):
+        until, before = _later.get((node, said), (0, None))
+        if id in known:
+            continue
+        if time.monotonic() < until:
+            problem = problem or before
             continue
         refused = untried.refusal(product, options)
         if refused:
@@ -157,18 +161,18 @@ def find(known, options):
             for product in fitting:
                 try:
                     lights.append(HidLight(id, product, node, release, said))
-                    _later.pop(node, None)  # another family may have failed before
+                    _later.pop((node, said), None)  # another family may have failed before
                     break
                 except NotReady as error:  # its driver can't be built. The lights opened before still count
                     problem = error
                     break
                 except OSError as error:
-                    _later[node] = time.monotonic() + RETRY
                     problem = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
                                         errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
                                         errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
                                         errno.EPROTONOSUPPORT: f"The {product['name']} answers, but has no lights that V4 Lighting can control",
                                         }.get(error.errno, f"The {product['name']} did not answer ({error.strerror})"))
+                    _later[node, said] = time.monotonic() + RETRY, problem
                     if error.errno != errno.EPROTONOSUPPORT:  # it said so itself, so the next family may ask
                         break
     if problem and not lights:

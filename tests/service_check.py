@@ -6,13 +6,19 @@ bad moment. Real service, hub and engine with made-up lights, each part in a pro
 
 What each part must show stands in its docstring, written before its first run."""
 import base64
+import errno
+import fcntl
 import os
+import select
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import termios
+import threading
 import time
+import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -556,6 +562,136 @@ def killed():
             server["colors"] = [5, 6]
     red = "255 0 0", {"active": 0, "colors": [255, 255]}
     return told == [(red, ("9 8 7", {"active": 1, "colors": [1, 2]})), (red, ("3 2 1", {"active": 1, "colors": [5, 6]}))], f"{told}"
+
+
+class Chips:
+    """Stands for the C drivers of backends/hid.py: what was done to each device, {node: ["open", frame, ..., "back", "close"]}."""
+    def __init__(self, *plugged):
+        from v4.devices.backends import hid
+        self.done, self.open, self.outputs = {id: [] for id in plugged}, {}, {}
+        hid.connected = lambda: [(id, products.products()[id], id, "0100") for id in self.done]
+        hid.load = lambda name: self
+        hid.os = types.SimpleNamespace(access=lambda *_: True, strerror=os.strerror, R_OK=4, W_OK=2)
+
+    def hl_open(self, node, release, error, outputs, count):
+        id, shape = node.decode(), products.products()[node.decode()][0].get("shape")
+        lights = shape[0] * shape[1] if shape else sum(outputs[:count])
+        if not lights:
+            error._obj.value = -errno.ENODATA
+            return None
+        self.done[id].append("open")
+        self.open[len(self.open) + 1] = id, lights
+        return len(self.open)
+
+    def hl_lights(self, handle):
+        return self.open[handle][1]
+
+    def hl_version(self, handle):
+        return 0
+
+    def hl_place(self, handle, light, place):
+        return -errno.EOPNOTSUPP
+
+    def hl_frame(self, handle, frame, size):
+        done = self.done[self.open[handle][0]]
+        if done[-1] != frame:  # as native/hid_light.h does
+            done.append(frame)
+        return 0
+
+    def hl_release(self, handle):
+        self.done[self.open[handle][0]].append("back")
+
+    def hl_close(self, handle):
+        self.done[self.open[handle][0]].append("close")
+
+    def opened(self):
+        return [self.done[id].count("open") for id in self.done]
+
+    def lit(self, id):
+        """How many lights it shows a frame on now, or 0."""
+        last = self.done[id][-1:] or [b""]
+        return len(last[0]) // 3 if isinstance(last[0], bytes) else 0
+
+
+class Cable:
+    """A serial strip on a pseudo terminal, whose bytes are thrown away."""
+    def __init__(self, name):
+        from v4.devices.backends import serial
+        serial.PORTS = TMP / "ports"
+        serial.PORTS.mkdir(exist_ok=True)
+        self.master, self.slave = os.openpty()
+        os.set_blocking(self.master, False)
+        (serial.PORTS / name).symlink_to(os.ttyname(self.slave))
+        self.entry = {"on": True, "port": serial.ident(serial.PORTS / name), "protocol": "adalight", "speed": 2000000, "count": 3, "name": name, "length": 100}
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        while True:
+            if select.select([self.master], [], [], .05)[0]:
+                os.read(self.master, 65536)
+            fcntl.ioctl(self.slave, termios.TIOCNXCL)  # a real port allows that again when it is closed
+
+
+def counted(module):
+    """The find() of a backend, and [the id of each light that it opened]."""
+    opened, find = [], module.find
+
+    def finding(known, options):
+        lights = find(known, options)
+        opened.extend(light.device.id for light in lights)
+        return lights
+    return finding, opened
+
+
+@part
+def options():
+    """A mainboard that waits for its number of lights, a keyboard, a second one that is not chosen yet, two serial strips, and a Bluetooth strip.
+    Each change of what the user sets for one of them opens that one anew, within 5 s, and no other: the number of lights entered (1), another
+    number (2), a strip gets another name (3), the second keyboard is chosen (4), and not any more (5), the other strip is switched off (6).
+    Until the first number is entered the message that asks for it stays, seen for 7 s."""
+    from v4.devices.backends import hid, serial
+    board, keys, other = "048d:5702", "31e3:1200", "2516:003b"
+    chips, cables, bluetooth = Chips(board, keys, other), [Cable("one"), Cable("two")], one("ble:strip")
+    (ports, on_ports), radio = counted(serial), []
+
+    def radio_find(known, options):
+        new = [light for light in (bluetooth,) if light.device.id not in known]
+        radio.extend(new)
+        return new
+    service, edit, run = serving()
+    hub._load = lambda: {"hid": hid.find, "serial": ports, "network": radio_find}
+    first, second = (cable.entry for cable in cables)
+    edit(lambda saved: saved.update(lights={"untried": {"on": [board, keys]}, "serial": {"strips": [first, second]}}))
+
+    def until(done, seconds=5):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not done():
+            run(.05)
+        met = done()
+        run(1)  # for one that is opened without need
+        return met and done()
+
+    def count():
+        return chips.opened(), [on_ports.count(cable.entry["port"]) for cable in cables], len(radio)
+    told, start = [until(lambda: count() == ([0, 1, 0], [1, 1], 1), 12)], count()
+    run(3)  # as long as others were found at the same look it waits for the next one
+    asked = []
+    for _ in range(14):
+        run(.5)
+        asked.append("Enter how many" in str(service.hub.problems.get("hid")))
+
+    def change(what, wanted, seconds=5):
+        edit(lambda saved: what(saved["lights"]))
+        told.append(until(lambda: count() == wanted[0] and wanted[1](), seconds) or count())
+    change(lambda l: l.update(hid={"outputs": {board: [4]}}), (([1, 1, 0], [1, 1], 1), lambda: chips.lit(board) == 4))
+    change(lambda l: l["hid"]["outputs"].update({board: [8, 2]}), (([2, 1, 0], [1, 1], 1), lambda: chips.lit(board) == 10))
+    change(lambda l: l["serial"]["strips"][0].update(name="Shelf"), (([2, 1, 0], [2, 1], 1), lambda: "Shelf" in {d.name for d in service.hub.devices}))
+    change(lambda l: l["untried"]["on"].append(other), (([2, 1, 1], [2, 1], 1), lambda: other in service.hub.workers))
+    change(lambda l: l["untried"]["on"].remove(other), (([2, 1, 1], [2, 1], 1), lambda: chips.done[other][-2:] == ["back", "close"] and other not in service.hub.workers))
+    change(lambda l: l["serial"]["strips"][1].update(on=False), (([2, 1, 1], [2, 1], 1), lambda: second["port"] not in service.hub.workers))
+    service.release()
+    return start == ([0, 1, 0], [1, 1], 1) and all(asked) and all(ok is True for ok in told), \
+        f"after each change (boards and keyboards, strips, Bluetooth) opened as wanted, or: {told}, asked for the number {sum(asked)} of {len(asked)} times"
 
 
 def main():

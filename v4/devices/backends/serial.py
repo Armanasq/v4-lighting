@@ -45,7 +45,7 @@ LIGHT = 3e-5  # seconds that a strip needs for each light after a frame has come
 FAST = 60    # frames per second are enough
 RETRY = 30   # seconds before a port that could not be used is tried again
 SPACE = 17   # millimetres between two lights if the user gives no length: 60 lights on a metre
-_later = {}  # {id: when it may be tried again}
+_later = {}  # {what the user has set for a strip: (when it may be tried again, what the user is told until then)}
 
 
 def ident(port):
@@ -205,7 +205,11 @@ def find(known, options):
         if not port:
             continue
         id = ident(port)
-        if id in seen or time.monotonic() < _later.get(id, 0):
+        until, before = _later.get(settings, (0, None))
+        if id in seen:
+            continue
+        if time.monotonic() < until:
+            problem = problem or before
             continue
         seen.add(id)
         try:
@@ -223,9 +227,9 @@ def find(known, options):
         try:
             lights.append(Strip(id, *settings))
         except OSError as error:
-            _later[id] = time.monotonic() + RETRY
             problem = NotReady(f"{name}: another program uses its serial port" if error.errno in (errno.EBUSY, errno.EAGAIN)
                                else f"{name} can't be used ({error.strerror})")
+            _later[settings] = time.monotonic() + RETRY, problem
     if problem and not lights:
         raise problem
     return lights

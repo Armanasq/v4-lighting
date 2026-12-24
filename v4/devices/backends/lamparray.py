@@ -21,7 +21,7 @@ COLUMNS = 23  # keys keep their places of core/layout.py in the frame, so keys a
 KINDS = {1: "keyboard", 2: "mouse", 8: "headset", 11: "headset"}  # LampArrayKind, HID Usage Tables 26.2.1
 RETRY = 30  # seconds before a device that did not answer is asked again
 FAST = 60   # frames per second are enough, even if it takes more
-_later = {}  # {node: when it may be asked again}
+_later = {}  # {node: (when it may be asked again, what the user is told until then)}
 _open = set()  # nodes in use
 _ids = {}  # see base.number()
 
@@ -113,14 +113,16 @@ def find(known, options):
         raise NotReady("V4 Lighting needs permission to control the lights", "access")
     driver, lights, problem = load(), [], None
     for _, id, name, node in new:
-        if time.monotonic() < _later.get(node, 0):
+        until, before = _later.get(node, (0, None))
+        if time.monotonic() < until:
+            problem = problem or before
             continue
         try:
             lights.append(LampArray(driver, id, name, node))
             _open.add(node)
         except OSError as error:
-            _later[node] = time.monotonic() + RETRY
             problem = NotReady(f"{name} did not say where its lights are ({error.strerror})")
+            _later[node] = time.monotonic() + RETRY, problem
     if problem and not lights:
         raise problem
     return lights
