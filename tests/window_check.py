@@ -26,6 +26,8 @@ looks
   links     the simulated keyboard and mousepad are on USB for the system and say so; the mouse and the laptop's
             lights without a driver say why they are not lit; a light the system does not list never says USB
   off       the power button gives both devices back (spectrum effect), and a second click lights them again
+  name      a click on a name and "Side pad" typed: it is called that everywhere, also on its button, and in looks.json;
+            the button in the field brings back the name that the device reports, and Escape leaves everything as it is
   kept      looks.json holds what was clicked; closing the window leaves the lights on
 keys
   effect    "Movement" keys and the effect One color with FF0000: exactly the four lights above are red in the bytes
@@ -49,12 +51,18 @@ room      (the desk is 1400 mm wide, the mousepad 920 x 294 mm, the keyboard 466
   group     saved from the choice, and one click chooses the same again
   off       the mousepad switched off is dark and the keyboard is not; the Test button makes it blink white, and only it
   four      with the laptop's keyboard and rear lights and the owner's strip added to the window: all at their real size
-  numbers of the strip     4350 mm, 720 LEDs a metre and 50 mm between chips are 3132 LEDs in 87 pieces, and the page says that
-            this controller gives them one color
   strip     around the desk its middle line is 1410 mm at the back and 710 at each side, under the edge 1330 and 630, and the
             rest meets in front. Along walls 1 m around the desk, 3390 mm at the back and the other 960 half on each side
   corner    reached with Tab, which scrolls the page, a new one keeps the start of the strip in place. One of 1000 + 1000 mm dragged by 100, 50 mm: the first part is
             1100 mm long, 50 mm lower, and the length stays
+strip
+  pinned    with the real service and a simulated SP548E that is pinned to its own effect 1, Rainbow flow: it runs that (the
+            controller's mode 3), gets no color after that, and the card says so
+  back      one click on the card, and within 5 s it gets the profile's Ice Blue
+  own       on the Desk page Rainbow stars, the 7th of its effects, at speed 10 and half its
+            brightness: the strip is told exactly that, and the page says that the profile is ignored
+  numbers   4350 mm, 720 LEDs a metre and 50 mm between chips, typed on the Desk page, are 3132 LEDs with 87 chips; the last
+            two and the switch for its own effects near ours are what the light's own entry says, asked of its helper
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
   threads   fewer than 8 threads of Python and its libraries: OpenBLAS once started one for each of the 32 processors, and
@@ -65,6 +73,7 @@ sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
             be clicked has a name and is 24 pixels or larger, except single lights, which have the size of the drawing
+  whole     between two clicks no control is there without its name (tiles were, for some milliseconds, in 1 of 100 looks)
 In all sections: Qt and QML report no problem.
 """
 import json, os, re, shutil, signal, subprocess, sys, tempfile, time
@@ -73,7 +82,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "keys", "room", "program", "sizes")
+SECTIONS = ("looks", "keys", "room", "strip", "program", "sizes")
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
@@ -182,6 +191,22 @@ class Window:
         self.test.keyClick(self.view, getattr(self.core.Qt, "Key_" + name))
         self.spin(.05)
 
+    def write(self, field, text):
+        self.click(field, .3)
+        self.test.keyClick(self.view, self.core.Qt.Key_A, self.core.Qt.ControlModifier)
+        for letter in text:
+            self.test.keyClick(self.view, letter)
+        self.key("Return")
+        self.spin(.2)
+
+    def reach(self, name):
+        """Tab to a control, which scrolls its page as far as needed."""
+        for _ in range(80):
+            if any(face.state().focused and (text == name or text.startswith(name + ", ")) for text, _, _, face in self.controls()):
+                return True
+            self.key("Tab")
+        return False
+
     def shot(self, name):
         if os.environ.get("V4_SHOTS"):
             self.view.grabWindow().save(f"{os.environ['V4_SHOTS']}/{name}.png")
@@ -278,6 +303,24 @@ def looks():
     w.shot("off")
     w.click("Turn the lights on")
     check("off", gone and w.spin(5, lambda: lights.all("keyboard", (255, 0, 0)) and not lights.released()), f"given back {gone}")
+    own = "Razer Goliathus Extended Chroma"
+
+    def called():
+        return json.loads((smoke.APP / "looks.json").read_text())["devices"]["1532:0c02"].get("name")
+    w.click("Rename " + own, .2)
+    w.shot("rename")
+    for letter in "Side pad":
+        w.test.keyClick(w.view, letter)
+    w.key("Return")
+    w.spin(.2)
+    named = called(), w.rect("Open Side pad").width() > 0, w.rect("Brightness of Side pad").width() > 0
+    w.click("Rename Side pad", .2)
+    w.click("Back to " + own)
+    back = called(), w.rect("Open " + own).width() > 0
+    w.click("Rename " + own, .2)
+    w.test.keyClick(w.view, "X")
+    w.key("Escape")
+    check("name", named == ("Side pad", True, True) and back == (None, True) and called() is None and w.rect("Open " + own) and not w.bridge.page, f"{named}, then {back}")
     saved = json.loads((smoke.APP / "looks.json").read_text())
     from v4.core import ipc
     w.view.close()
@@ -392,13 +435,7 @@ def room():
         """The device in the picture. Its name also stands in the list, but there without numbers."""
         return next(rect for text, _, rect, _ in w.controls() if text.startswith(name + ", "))
 
-    def write(field, text):
-        w.click(field, .3)
-        w.test.keyClick(w.view, w.core.Qt.Key_A, w.core.Qt.ControlModifier)
-        for letter in text:
-            w.test.keyClick(w.view, letter)
-        w.key("Return")
-        w.spin(.2)
+    write = w.write
 
     def pull(name, dx):
         x, y = body(name).x() + 30, body(name).center().y() + 55 * (name == pad)
@@ -452,7 +489,8 @@ def room():
     while time.monotonic() - begin < 2.6:
         w.spin(.01)
         frame = lights.frame("keyboard")
-        sent[time.monotonic()] = [max(frame.get(place, (0,))) for place in cells]
+        # The keyboard counts its keys from column 1, as W above shows, and the lights of its sides, in row 6, from 0.
+        sent[time.monotonic()] = [max(frame.get((row, column + (row < 6)), (0,))) for row, column in cells]
         drawn[w.bridge.frame["stamp"]] = w.bridge.colors[0, first:first + len(cells)].max(1) * 255
 
     def speed(seen):
@@ -508,10 +546,6 @@ def room():
     check("four", all(abs(v - 397) < 2 / scale for v in wide) and len(w.bridge.shapes) == 5, f"{[round(v) for v in wide]} mm in the picture, 397 expected")
     w.click("In the list: SP548E")
     write("Length in mm", "4350")
-    write("LEDs per metre", "720")
-    write("Distance between chips in mm", "50")
-    said = " ".join(text for text, *_ in w.controls() if "pieces" in text)
-    check("numbers of the strip", (saved(strip.id)["length"], saved(strip.id)["density"], saved(strip.id)["pitch"]) == (4350, 720, 50) and "3132 LEDs in 87 pieces" in said and "one color" in said and w.view.rootContext().contextProperty("R").one["texts"]["density"] == "720", said)
     paths = {}
     for name in ("Around the desk", "Under its edge"):
         w.click(name)
@@ -549,6 +583,56 @@ def room():
     check("corner", below and moved < .05 and corners == 3 and abs(bent["bends"][0] - 1100) < near and bent["length"] == 2000 and abs(new[0] - old[0]) < .1 and abs(new[1] - old[1] - 50) < near,
           f"a new one moved the start by {moved:.2f} mm; dragged by 100, 50: bend at {bent['bends']}, start by {new[0] - old[0]:.1f}, {new[1] - old[1]:.1f}")
     w.shot("room-corner")
+    w.quiet()
+
+
+def strip():
+    lights = Bytes()
+    display()
+    log = smoke.TMP / "strip.log"
+    log.touch()
+    smoke.spawn(sys.executable, smoke.HERE / "tests/support/fake_strip.py", smoke.APP, log, "1")
+    wait(lambda: "83 3 1" in log.read_text(), 15)  # it is the service, before anything else starts one
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+
+    def told(command):
+        """What the strip was told last with this command, and how often."""
+        lines = [line.split()[1:] for line in log.read_text().splitlines() if line.split()[0] == str(command)]
+        return tuple(map(int, lines[-1])) if lines else (), len(lines)
+    def after():
+        """The colors it got since the last effect of its own began."""
+        return sum(line.startswith("82 ") for line in log.read_text().split("\n83 3 ")[-1].splitlines())
+    ran = w.spin(15, lambda: told(0x53)[0] == (3, 1) and any("Runs its own effect" in text for text, *_ in w.controls()))
+    w.shot("strip-pinned")
+    said = next((text for text, *_ in w.controls() if "Runs its own effect" in text), "")
+    check("pinned", ran and "Rainbow flow" in said and not after(), f"{said!r}, then {after()} colors")
+    w.click("Follow the profile")
+    followed = w.spin(5, lambda: told(0x52)[0][:3] == ICE)
+    check("back", followed and told(0x53)[0] == (1, 1) and not any("Runs its own effect" in text for text, *_ in w.controls()), f"told {told(0x52)[0]}")
+    w.click("Room", seconds=.6)
+    w.click("In the list: SP548E")
+    w.click("Own effect")
+    w.click("Own effect: Rainbow flow")
+    w.click("Rainbow stars")
+    w.click("Speed of the own effect", .98)
+    w.click("Brightness of the own effect")
+    done = w.spin(6, lambda: (told(0x53)[0], told(0x54)[0], told(0x51)[0][1:] and abs(told(0x51)[0][1] - 128) < 4) == ((3, 7), (10,), True))
+    w.shot("strip-own")
+    page = any("ignores the profile" in text for text, *_ in w.controls())
+    check("own", done and page, f"mode {told(0x53)[0]}, speed {told(0x54)[0]}, brightness {told(0x51)[0]}")
+    w.click("Follows the profile")
+    for field, text in (("Length in mm", "4350"), ("LEDs per metre", "720"), ("Distance between chips in mm", "50")):
+        w.reach(field)
+        w.write(field, text)
+    w.spin(3, lambda: any("87 chips" in text for text, *_ in w.controls()))
+    said = next((text for text, *_ in w.controls() if "LEDs with" in text), "")
+    w.reach("Use its own effects when they come near")
+    w.key("Space")
+    w.spin(2)
+    w.shot("strip-numbers")
+    light = json.loads(subprocess.run([sys.executable, "-m", "v4.devices.network"], input='{"do": "lights"}', cwd=smoke.APP, capture_output=True, text=True).stdout)["lights"][0]
+    check("numbers", "3132 LEDs with 87 chips" in said and "one color" in said and (light["density"], light["spacing"], light["near"]) == (720, 50, False), f"{said!r} {light['density'], light['spacing'], light['near']}")
     w.quiet()
 
 
@@ -621,6 +705,16 @@ def sizes():
                     wrong.append(f"{where}: {name!r} lies over another control")
                 if rect.x() < 0 or rect.right() > width:
                     wrong.append(f"{where}: {name!r} is outside")
+    w.click("Open Goliathus Extended Chroma")
+    half = 0
+    for role in ("type", "idle", "base") * 8:  # what a screen reader meets right after a click
+        w.bridge.chooseRole(role)
+        for _ in range(3):
+            w.app.processEvents()
+            half += sum(not name for name, role_, _, face in w.controls() if role_ in clickable and face.state().focusable)
+            w.spin(.02)
+    check("whole", not half, f"{half} controls without a name in 72 looks")
+    w.click("All gear")
     for size in ((1100, 700), (1440, 900), (1920, 1080)):
         w.view.resize(*size)
         look(f"gear {size[0]}")

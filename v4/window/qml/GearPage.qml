@@ -5,9 +5,9 @@ C.ScrollView {
     id: root
     readonly property var lit: D.devicesFound.filter(d => d.lit)
     readonly property var waiting: D.devicesFound.filter(d => !d.lit)
-    // Few devices get larger pictures instead of an empty lower half.
+    // Few devices get larger pictures instead of an empty lower half, and four fit without scrolling.
     readonly property real rest: height - 60 - 58 - 24 - (D.status.action ? 80 : 0) - (waiting.length ? Math.ceil(waiting.length / 3) * 212 : 0)
-    readonly property real tall: Math.max(416, Math.min(620, rest / Math.ceil(lit.length / 2) - 16))
+    readonly property real tall: Math.max(330, Math.min(620, rest / Math.ceil(lit.length / 2) - 16))
     contentWidth: availableWidth
     topPadding: 60
     Column {
@@ -16,7 +16,7 @@ C.ScrollView {
             width: parent.width; height: 58
             Txt { id: title; y: 12; text: "Your gear"; size: 25; strong: true; height: 40 }
             Txt { x: title.width + 16; y: 15; height: 40; size: 15; color: T.muted
-                text: D.searchBusy && !D.devicesFound.length ? "Searching" : D.devicesFound.length + (D.devicesFound.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : root.lit.filter(d => d.state === "Lit").length + " lit") }
+                text: D.searchBusy && !D.devicesFound.length ? "Searching" : D.devicesFound.length + (D.devicesFound.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : root.lit.filter(d => d.state === "Lit" || d.own).length + " lit") }
             Btn { id: again; anchors.right: parent.right; y: 14; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
             Txt { anchors.right: again.left; anchors.rightMargin: 14; y: 14; height: 36; size: 14; color: T.muted; text: D.searchText }
         }
