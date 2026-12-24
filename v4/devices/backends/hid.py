@@ -1,5 +1,6 @@
 """Every USB light that has a small driver of its own on native/hid_light.h. Which product has which driver is said in the
-product list (devices/products): its family names the file in native/, and here nothing depends on a product.
+product list (devices/products): its family names the file in native/, and here nothing depends on a product. A family with "match"
+needs no list: it knows its devices of any maker by what they declare. If several do, the most particular is asked first.
 
     "lights": {"hid": {"on": ["048d:6006"]}}    products that the user wants to try
 
@@ -7,15 +8,22 @@ A product that nobody has tried on a real device yet ("proof": "written") stays 
 C driver checks the device again by itself, and every byte that it sends.
 """
 import ctypes
+import errno
+import math
 import os
 import time
 
+from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
 from .. import shapes
 from ..base import TESTED, WRITTEN, Light, NotReady
-from ..products import families, fits, products
+from ..detect import shown
+from ..products import families, fits, matching, products
+from . import lamparray
 
 RETRY = 30  # seconds before a device that did not answer is asked again
+STILL = 5   # seconds that a color must stand still before a light gets it that may store each one
+KEY = 19050  # from one key to the next, in um
 _later = {}  # {node: when it may be asked again}
 
 
@@ -33,7 +41,24 @@ def load(name):
     return driver
 
 
+def placed(id, name, lamps):
+    """(device, the place in the frame of each light, who says where they are) of a keyboard whose driver knows (x, y, key) of each light. With only
+    the key it is where that is on a full keyboard; a light without a key is then below them, one after another."""
+    at = {(row, column): (int((x + size / 2 - MAIN) * KEY), int((row + .5) * KEY)) for _, row, column, x, size, *_ in KEYS}
+    told, extra = [], 0
+    for x, y, key in lamps:
+        if x < 0:
+            x, y = at.get(USAGES.get(key), (extra * KEY + KEY // 2, 13 * KEY // 2))
+            extra += USAGES.get(key) not in at
+        told.append((x, y, 0, 0, 0, key, 0))
+    width, height = (max(lamp[axis] for lamp in told) + KEY // 2 for axis in (0, 1))
+    device, cells = lamparray.shape(id, name, (len(told), width, height, 0, 1, 0), told)
+    return device, [3 * (row * device.columns + column) for row, column in cells], "device" if all(x >= 0 for x, *_ in lamps) else "assumed"
+
+
 class HidLight(Light):
+    state = None
+
     def __init__(self, id, product, node, release):
         family = families()[product["family"]]
         self.driver, error = load(family["native"]), ctypes.c_int()
@@ -45,14 +70,30 @@ class HidLight(Light):
         if rows * columns != count:
             self.close()
             raise OSError(None, f"it has {count} lights and not {rows} x {columns}")
-        self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
+        place, self.places, self.wanted, self.since = (ctypes.c_int32 * 3)(), None, None, 0.
+        lamps = [tuple(place) for i in range(count) if not self.driver.hl_place(self.handle, i, place)]
+        if lamps:
+            self.device, self.places, self.map = placed(id, product["name"], lamps)
+        else:
+            self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
+        self.one_color = family["keeps"]  # then it gets only what the user has set, and only when that stands still
 
     def facts(self):
         version = self.driver.hl_version(self.handle)
         return {"firmware": f"{version >> 8}.{version & 255}"} if version > 0 else {}
 
     def draw(self, frame):
+        if self.places:
+            frame = b"".join([frame[i:i + 3] for i in self.places])
+        if self.one_color:
+            now = time.monotonic()
+            if frame != self.wanted:
+                self.wanted, self.since = frame, now
+            wait = self.since + STILL - now
+            self.state = f"Follows in {math.ceil(wait)} s" if wait > 0 else None
+            if wait > 0:
+                return
         error = self.driver.hl_frame(self.handle, frame, len(frame))
         if error:
             raise OSError(-error, os.strerror(-error))
@@ -67,31 +108,49 @@ class HidLight(Light):
 
 
 def connected():
-    """[(id, product, node, release)] of what is plugged in and has a driver here. Two of one model get ids of their own."""
-    found, seen = [], {}
+    """[(id, [product, ...], node, release)] of what is plugged in and has a driver here; of several products the first that opens is it. Two of
+    one model get ids of their own."""
+    found, seen, itself = [], {}, {}
+
+    def add(number, *more):
+        seen[number] = seen.get(number, 0) + 1
+        found.append((number + (f"#{seen[number]}" if seen[number] > 1 else ""), *more))
     for number, interface, release, node in setup.interfaces():
         fitting = [product for product in products().get(number, ()) if fits(product, {"release": release})]
         if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface:
-            seen[number] = seen.get(number, 0) + 1
-            found.append((number + (f"#{seen[number]}" if seen[number] > 1 else ""), fitting[0], node, release))
+            add(number, fitting, node, release)
+    for family, match in matching():
+        for number, name, node in setup.declared(**match):
+            if number not in products():
+                itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written"})
+    for (number, node), fitting in sorted(itself.items()):
+        add(number, fitting, node, "")
     return found
 
 
 def find(known, options):
     lights, problem, wanted = [], None, options.get("on") or []
-    for id, product, node, release in connected():
+    for id, fitting, node, release in connected():
+        name = fitting[0]["name"]
         if id in known or time.monotonic() < _later.get(node, 0):
             continue
-        if product["proof"] != "tested" and product["id"] not in wanted:
-            problem = problem or NotReady(f"There is a driver for the {product['name']}, but nobody has tried it on a real one. Switch it on to try it")
+        if fitting[0]["proof"] != "tested" and fitting[0]["id"] not in wanted:
+            problem = problem or NotReady(f"There is a driver for the {name}, but nobody has tried it on a real one. Switch it on to try it")
         elif not os.access(node, os.R_OK | os.W_OK):
-            problem = NotReady("V4 Lighting needs permission to control the lights", "access")
+            problem = NotReady("V4 Lighting needs permission to control the lights", "qmk-access" if "match" in families()[fitting[0]["family"]] else "access")
         else:
-            try:
-                lights.append(HidLight(id, product, node, release))
-            except OSError as error:
-                _later[node] = time.monotonic() + RETRY
-                problem = NotReady(f"The {product['name']} did not answer ({error.strerror})")
+            for product in fitting:
+                try:
+                    lights.append(HidLight(id, product, node, release))
+                except OSError as error:
+                    _later[node] = time.monotonic() + RETRY
+                    problem = NotReady(f"The {name} did not answer ({error.strerror})")
+                    if error.errno == errno.EOPNOTSUPP:
+                        problem = NotReady(f"The {name} answers, but has no lights that V4 Lighting can control")
+                        continue  # it said so itself, so the next family may ask
+                else:
+                    _later.pop(node, None)
+                break
     if problem and not lights:
         raise problem
     return lights

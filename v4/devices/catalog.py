@@ -6,7 +6,8 @@
 What is known comes from the lists in products/, see the README there. A device is matched in this order, and the first
 that fits is its way: a product of ours, with everything that its entry asks for; an open standard that the device
 itself declares; another program that lists it. Like detect.py this only reads what the system already knows: it opens
-no device, sends nothing, and never reads a serial number. Nothing is guessed: what no source tells is "unknown".
+no device and sends nothing. The serial number is read only of a device that declares the usage of a family which is known by
+a part of it (products/, "match"), only to look for that part, and it is never shown or kept. Nothing is guessed: what no source tells is "unknown".
 """
 import json
 import re
@@ -15,8 +16,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from ..system import setup
 from . import detect
-from .products import PROOFS, families, fits, others, products
+from .products import PROOFS, families, fits, matching, others, products
 
 OWN_DRIVER, OPENRAZER, OPENRGB, LAMPARRAY = "own driver", "OpenRazer", "OpenRGB", "HID LampArray"
 CHROMA = "Razer Chroma"  # Windows only, through Razer Synapse
@@ -66,12 +68,14 @@ def _text(path):
 
 def describe(number, port="", name="", maker="", kind="", **facts):
     """What is known about a USB id. The other arguments are what the device says about itself: `release`, `functions`
-    from its HID descriptors, and `board` and `model`, which are those of this computer."""
+    from its HID descriptors, `recognized`, the families that know it by itself, and `board` and `model`, which are those of this computer."""
     board, model = (facts.get(key) or _text(DMI / f"{key}_name".replace("model", "product")) for key in ("board", "model"))
     facts.update(board=board, model=model)
     ours, entries, notes = products().get(number, []), others().get(number, []), []
     fitting = [product for product in ours if fits(product, facts)]
     own = fitting[0] if len(fitting) == 1 else None  # two that fit: the list can't tell them apart, so neither is taken
+    if not ours and facts.get("recognized"):
+        own = {"name": "", "maker": "", "kind": "keyboard", "family": facts["recognized"][0], "proof": "written"}
     family = own and families()[own["family"]]
     by = {project for *_, projects in entries for project in projects}
     shared = next((projects["shared"] for *_, projects in entries if "shared" in projects), None)
@@ -112,6 +116,14 @@ def _functions(descriptors):
     return tuple(dict.fromkeys(name for path in descriptors for name in detect.functions(path.read_bytes())[0]))
 
 
+def _recognized(number, folder):
+    """The families that know this device by what it declares, the most particular first."""
+    for name, match in matching():
+        if number.startswith(match.get("vendor", "")) and any(setup.only(path.read_bytes(), match["usage"]) for path in folder.glob("*:*/*:*:*/report_descriptor")):
+            if "serial" not in match or any(match["serial"] in path.read_text(errors="replace") for path in folder.glob("serial")):
+                yield name
+
+
 def report(number):
     """What a developer needs to support a device, as text that can be published: no serial number and no name of a user."""
     found = []
@@ -142,7 +154,8 @@ def _linux():
         number = _text(folder / "idVendor") + ":" + _text(folder / "idProduct")
         if number != ":":  # unplugged just now
             yield describe(number, folder.name, _text(folder / "product"), _text(folder / "manufacturer"), _kind(folder),
-                           release=_text(folder / "bcdDevice"), functions=_functions(folder.glob("*:*/*:*:*/report_descriptor")))
+                           release=_text(folder / "bcdDevice"), functions=_functions(folder.glob("*:*/*:*:*/report_descriptor")),
+                           recognized=tuple(_recognized(number, folder)))
     for folder in sorted(HID.glob("0005:*")):  # Bluetooth
         name = next(iter(sorted(folder.glob("input/input*/name"))), folder / "none")
         yield describe(folder.name[5:14].lower(), "Bluetooth", _text(name), functions=_functions(folder.glob("report_descriptor")))

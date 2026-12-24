@@ -48,8 +48,9 @@ struct hl_family {
     int (*start)(struct hl *h);                                       /* asks what it needs; sets h->lights. 0 or an error */
     int (*frame)(struct hl *h, const uint8_t *rgb, const uint8_t *old); /* old: what is shown, or NULL if all must be sent */
     int (*release)(struct hl *h);                                     /* gives the lights back, stores nothing */
-    int (*place)(struct hl *h, int light, int32_t place[3]);          /* or NULL. x and y in um, key as a HID usage or 0 */
+    int (*place)(struct hl *h, int light, int32_t place[3]);          /* or NULL. x and y in um or -1, key as a HID usage or 0 */
     int64_t report_gap, frame_gap, again;                             /* ns. again 0: an unchanged frame is never repeated */
+    const char *serial;                                               /* what the USB serial text must contain, or NULL */
 };
 static const struct hl_family FAMILY;
 
@@ -201,7 +202,13 @@ static inline int hl_know(int fd, int release, struct hl_facts *f)
     *f = (struct hl_facts){.vendor = (uint16_t)info.vendor, .product = (uint16_t)info.product, .release = (uint16_t)release,
                            .interface = atoi(end + 6), .size = (size_t)size};
     memcpy(f->descriptor, declared.value, (size_t)size);
-    return hl_has_keys(f->descriptor, f->size) ? -EACCES : FAMILY.fits(f) ? 0 : -ENODEV;
+    int fits = FAMILY.fits(f);
+    if (fits && FAMILY.serial) { /* the text is private: compared here, kept nowhere */
+        char text[256] = "";
+        fits = ioctl(fd, HIDIOCGRAWUNIQ(sizeof text - 1), text) >= 0 && strstr(text, FAMILY.serial);
+        explicit_bzero(text, sizeof text);
+    }
+    return hl_has_keys(f->descriptor, f->size) ? -EACCES : fits ? 0 : -ENODEV;
 }
 
 /* Kept, never freed, so that a handle used after hl_close() is an error and not a crash. */
@@ -220,7 +227,8 @@ static pthread_mutex_t hl_list = PTHREAD_MUTEX_INITIALIZER;
 void hl_close(struct hl *h);
 
 /* Open a hidraw node. `release` is bcdDevice, which hidraw does not tell. On failure NULL and a negative error in *error:
- * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer. */
+ * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer, -EOPNOTSUPP it answers, but has
+ * no such lights. */
 struct hl *hl_open(const char *path, int release, int *error)
 {
     pthread_mutex_lock(&hl_list);
@@ -260,7 +268,8 @@ struct hl *hl_open(const char *path, int release, int *error)
 int hl_lights(struct hl *h) { HL_LOCKED(h, h->lights); }
 int hl_version(struct hl *h) { HL_LOCKED(h, h->version); }
 
-/* x and y in um from the top left corner, and the HID usage of the key there or 0. -EOPNOTSUPP: the device doesn't tell. */
+/* x and y in um from the top left corner, or -1 if only the key is known, and the HID usage of the key there or 0. -EOPNOTSUPP: the
+ * device doesn't tell. */
 int hl_place(struct hl *h, int light, int32_t place[3])
 {
     HL_LOCKED(h, !FAMILY.place ? -EOPNOTSUPP : light < 0 || light >= h->lights ? -EINVAL : FAMILY.place(h, light, place));
