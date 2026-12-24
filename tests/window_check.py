@@ -111,6 +111,8 @@ resolution, resolution_room (the distance and number of nodes, and whether effec
   follow    "This mesh", reached with Tab and pressed with Space: "effects": ["desk"] in looks.json, one step. With a rainbow at 100 mm and Simulate on, in one
             and the same frame of the service, each key has the color of its nearest node within 1 of 255, and there are no more colors than nodes; with
             "Each light" there are more colors than nodes. Undo leaves no "effects" in the file
+  previews  the small pictures show an effect as it is on the desk: with "This mesh" at 100 mm the keys in the one of a rainbow have no more colors than they
+            have nodes, without it more; and in the next one after the keyboard was moved by 350 mm, half a rainbow of 700, no key has the color it had
   beside    the distance stands as a field beside the button "Simulate" while that is on, and only then, in all four tabs of both pages; 10 typed there is 100 mm
   finest    at 10 mm there are 161 x 81 = 13041 nodes, more than the engine takes: a sentence and a button say the finest distance that can be
             shown. A click on it, and the nodes have their light; one mm less, and they have none
@@ -1403,6 +1405,23 @@ def resolution(on="desk"):
     w.shot("resolution-simulate")
     w.click("Each light", seconds=1)
     free = [apart() for _ in range(5) if not w.spin(.05)]
+    def small():
+        """The keys in the small picture of the rainbow, always at the same moment of it."""
+        preview = w.bridge._preview("look/Test wave")
+        return [tuple(round(float(v), 3) for v in color) for color in preview.draw(5.)]
+    exact_ = small()
+    with w.bridge.store.edit("test") as data:
+        data["mesh"].update(desk=100, effects=["desk"])
+    meshed = small()
+    w.bridge.undo()
+    keyboard = next(thing for thing in w.view.rootContext().contextProperty("K").all if thing["id"] == "1532:0287")
+    with w.bridge.store.edit("test") as data:
+        places = data["desk"]["arrangements"][data["desk"]["current"]]["devices"]
+        places[:] = [one for one in places if one["id"] != "1532:0287"] + [{"id": "1532:0287", "on": True, "x": keyboard["x"] - 350, "y": keyboard["y"], "angle": 0}]
+    moved = small()
+    w.bridge.undo()
+    apart_ = min(max(abs(a - b) for a, b in zip(one, two)) for one, two in zip(exact_, moved))
+    check("previews", len(set(meshed)) <= len(nodes(100)) < len(set(exact_)) and apart_ > .02, f"{len(set(exact_))} colors, {len(set(meshed))} at {len(nodes(100))} nodes; moved, a key is at least {apart_:.3f} of 1 different")
     w.bridge.undo(), w.spin(.2)
     kept = saved().get("effects")
     w.bridge.undo(), w.bridge.undo(), w.bridge.undo(), w.spin(.3)
