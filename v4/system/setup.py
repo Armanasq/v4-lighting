@@ -30,9 +30,10 @@ HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only 
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
 # (vendor, product, interface): name. From the list in the root script, so the rule and the app can't differ.
 LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", _SCRIPT, re.M)}
+RELEASES = dict(re.findall(r"^\w{4} \w{4} \w\w ([\w-]+) +release=(\w{4}) ", _SCRIPT, re.M))  # name: the only release that is ours
 UNTRIED = "razer-"  # how the names begin of those that nobody here has tried
 OPENRAZER = "razerkbd", "razermouse", "razeraccessory", "razerkraken"  # its drivers. Linux has one named razer, which is not one of them
-KEYS = "0507", "060700", "000700", "0707000000", "05010906"  # what the description of a device with keys has in it, see setup-root.sh
+KEYS = re.search(r"^KEYS='\*(.+)\*'$", _SCRIPT, re.M)[1].split("*|*")  # what the description of a device with keys has in it: also from there
 LEDS = HIDRAW / "leds" if "V4_HIDRAW" in os.environ else Path("/sys/class/leds")
 KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", _SCRIPT, re.M)  # driver, name, file: also from there
 MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mouse" installs
@@ -107,18 +108,18 @@ class SetupError(Exception):
 
 
 def _free(entry):
-    """Whether an untried device is ours to light: OpenRazer's drivers, which are proven, don't hold it, and it reports no
-    keys. The rule in setup-root.sh asks for the keys too."""
+    """Whether an untried device is ours to light: OpenRazer's drivers, which are proven, don't hold it, and it has a description."""
     try:
-        description = (entry / "device/report_descriptor").read_bytes().hex()
+        description = (entry / "device/report_descriptor").read_bytes()
         driver = os.path.basename(os.readlink(entry / "device/driver")) if (entry / "device/driver").is_symlink() else ""
     except OSError:
         return False
-    return bool(description) and driver not in OPENRAZER and not any(keys in description for keys in KEYS)
+    return bool(description) and driver not in OPENRAZER
 
 
 def interfaces():
-    """[(vendor:product, number of the interface, release like "0003" or "", /dev node)] of all HID interfaces that are connected."""
+    """[(vendor:product, number of the interface, release like "0003" or "", /dev node)] of the HID interfaces that are connected. Those with
+    keys are left out, as no rule in setup-root.sh opens them."""
     found = []
     for entry in sorted(HIDRAW.glob("hidraw*")):
         try:
@@ -133,6 +134,12 @@ def interfaces():
             release = ((entry / "device").resolve().parents[1] / "bcdDevice").read_text().strip().lower()
         except OSError:
             release = ""
+        try:
+            description = (entry / "device/report_descriptor").read_bytes().hex()
+        except OSError:
+            description = ""
+        if any(keys in description for keys in KEYS):
+            continue
         found.append((f"{identity[1]}:{identity[2]}".lower(), int(place[1]), release,
                       HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name))
     return found
@@ -142,8 +149,10 @@ def light_nodes(untried=True):
     """The /dev nodes that carry lighting: {name in LIGHTS: path}, only for connected devices. `untried`: also those that stay dark until the
     user asks for them (devices/untried.py). Their names end in the number of the product."""
     found = {}
-    for number, interface, _, node in interfaces():
+    for number, interface, release, node in interfaces():
         name = LIGHTS.get((*number.split(":"), f"{interface:x}"))
+        if RELEASES.get(name, release) != release:
+            continue
         if name and (untried or not name.endswith("-" + number[5:])) and (not name.startswith(UNTRIED) or _free(HIDRAW / (node.parent if node.name == "node" else node).name)):
             found.setdefault(name, node)
     return found
@@ -177,7 +186,7 @@ def only(description, usage):
     """Whether a HID report descriptor is for this usage ("ff60:0061") and nothing else, and has no keys. The rules in setup-root.sh ask the same."""
     text, (page, number) = description.hex(), (bytes.fromhex(part)[::-1].hex() for part in usage.split(":"))
     begins = (f"06{page}" if page[2:] != "00" else f"05{page[:2]}") + f"09{number[:2]}a101"
-    return text.startswith(begins) and text.count("a101") == 1 and not re.search("0507|060700|[012]b....0700", text)
+    return text.startswith(begins) and text.count("a101") == 1 and not re.search("[012]b....0700|" + "|".join(KEYS), text)
 
 
 def lamps(description):

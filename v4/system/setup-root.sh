@@ -24,19 +24,23 @@ MOUSE_RULE=/usr/share/polkit-1/actions/v4lighting.mouse.policy
 MOUSE_COUNT=/var/lib/v4-lighting
 QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
-OPENRGB_DEVICES=$(dirname "$0")/openrgb-devices.txt
+OPENRGB_DEVICES=$(CDPATH='' cd "$(dirname "$0")" && pwd)/openrgb-devices.txt  # the whole path, as main leaves the folder
+# What no rule here ever opens: an interface whose description has something about keys. That is usage page 7, in each way to write it, a
+# keyboard (usage 1:6) or a keypad (1:7). setup.py's KEYS are the same. In doubt it stays closed.
+KEYS='*0507*|*060700*|*000700*|*0707000000*|*05010906*|*05010907*'
 # The one list of what may be opened: vendor, product, interface, name in the app. setup.py reads it too.
 # Only interfaces that carry lighting and nothing else. The others report keys and movement and stay closed.
+# release=: the maker gave the number to different controllers, and only this one is known.
 LIGHTS='
 1532 0287 03 keyboard         Razer BlackWidow V4
 1532 0287 04 keyboard-map     Razer BlackWidow V4, where its lights are (HID LampArray)
 1532 0c02 00 pad              Razer Goliathus Extended Chroma
 1038 113a 00 laptop-keyboard  SteelSeries KLC in MSI laptops
 1038 1146 00 laptop-bar       SteelSeries ALC in MSI laptops
-048d 6004 01 ite-6004         ITE 8291, the keys of Clevo, Tongfang and other laptops
-048d 6006 01 ite-6006         ITE 8291
-048d 600b 01 ite-600b         ITE 8291
-048d ce00 01 ite-ce00         ITE 8291
+048d 6004 01 ite-6004         release=0003 ITE 8291, the keys of Clevo, Tongfang and other laptops
+048d 6006 01 ite-6006         release=0003 ITE 8291
+048d 600b 01 ite-600b         release=0003 ITE 8291
+048d ce00 01 ite-ce00         release=0003 ITE 8291
 0b05 1872 00 aura-1872        ASUS Aura, addressable headers
 0b05 18a3 00 aura-18a3        ASUS Aura, addressable headers
 0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
@@ -538,10 +542,10 @@ RULE
 
 # Keyboards of any maker with QMK firmware, by the start of the description of their "raw HID" (usage FF60:61). It never reports keys by
 # itself. But it is also how a keyboard is set up, and most firmware tells there which keys are pressed when it is asked. So this is not
-# part of the job "access": the user is told that and decides. A second application in it or keys (page 7, in any form) keep it closed.
+# part of the job "access": the user is told that and decides. A second application in it or keys (as in KEYS) keep it closed.
 qmk_rule() {
     cat <<'RULE'
-PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*0507*|*060700*|*[012]b????0700*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*[012]b????0700*|*0507*|*060700*|*000700*|*0707000000*|*05010906*|*05010907*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
 RULE
 }
 
@@ -557,17 +561,17 @@ RULES
     reload_rules installed
 }
 
-# Its description has nothing about keys: usage page 7, however that is written, or a keyboard (usage 1:6). setup.py's
-# light_nodes() asks the same. In doubt it stays closed.
+# Its description has nothing about keys. setup.py's interfaces() asks the same.
 no_keys_rule() {
-    cat <<'RULE'
-ENV{V4_KEYS}=="ask", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *0507*|*060700*|*000700*|*0707000000*|*05010906*) exit 1;; ?*) exit 0;; esac; exit 1'", ENV{V4_KEYS}="none"
+    sed "s/@KEYS@/$KEYS/" <<'RULE'
+ENV{V4_KEYS}=="ask", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in @KEYS@) exit 1;; ?*) exit 0;; esac; exit 1'", ENV{V4_KEYS}="none"
 RULE
 }
 
 models() {  # what else the line of each model sets
-    while read -r vendor product interface _; do
-        case $vendor in ''|'#') ;; *) echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS_$interface}=\"1\"${1-}" ;; esac
+    while read -r vendor product interface _ more _; do
+        case $more in release=*) more="ATTRS{bcdDevice}==\"${more#release=}\", " ;; *) more= ;; esac
+        case $vendor in ''|'#') ;; *) echo "${more}ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS_$interface}=\"1\"${1-}" ;; esac
     done
 }
 
@@ -595,12 +599,14 @@ allow_access() {
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
 $leds
 SUBSYSTEM!="hidraw", GOTO="v4_end"
-$(echo "$LIGHTS" | models)
-$(echo "$LIGHTS" | tags)
 $(lamp_rule)
+ENV{V4_KEYS}="ask"
+$(echo "$LIGHTS" | models)
 $(echo "$UNTRIED" | models ', ENV{V4_KEYS}="ask"')
 $(no_keys_rule)
 $(echo "$UNTRIED" | tags 'ENV{V4_KEYS}=="none", ')
+ENV{V4_KEYS}!="none", GOTO="v4_end"
+$(echo "$LIGHTS" | tags)
 LABEL="v4_end"
 RULES
     mv -f "$RULES.new" "$RULES"
@@ -641,16 +647,16 @@ POLICY
 
 # The folder with the count stays: it says how often the mouse was written, and which lighting it had at first.
 remove_mouse() {
-    rm -f "$MOUSE_RULE" "$MOUSE" "$MOUSE.source"
+    rm -f "$MOUSE_RULE" "$MOUSE" "$MOUSE.source" "$MOUSE_RULE.new" "$MOUSE.new"
     rmdir "${MOUSE%/*}" 2>/dev/null || true
 }
 
 # The devices that OpenRGB lights. Its own rules open all of a device, also what is typed on it, and the memory bus. These
-# open only interfaces with nothing about keys (usage page 7), keyboards or mice (usages 1:6 and 1:2) in their description.
+# open only interfaces with nothing about keys or a mouse (usage 1:2) in their description.
 # Page 1 in its long form (060100) is odd enough to stay closed too.
 openrgb_rule() {
-    cat <<'RULE'
-ENV{V4_OPENRGB}=="1", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *0507*|*060700*|*05010906*|*05010902*|*060100*) exit 1;; ?*) exit 0;; esac; exit 1'", TAG+="uaccess"
+    sed "s/@KEYS@/$KEYS/" <<'RULE'
+ENV{V4_OPENRGB}=="1", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in @KEYS@|*05010902*|*060100*) exit 1;; ?*) exit 0;; esac; exit 1'", TAG+="uaccess"
 RULE
 }
 
@@ -660,16 +666,21 @@ allow_openrgb_access() {
     models=$(grep -E '^[0-9a-f]{4}( [0-9a-f]{4})+$' "$OPENRGB_DEVICES" | while read -r vendor products; do
         echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$(echo "$products" | tr ' ' '|')\", ENV{V4_OPENRGB}=\"1\""
     done)
+    [ -n "$models" ] || fail 1 "the list of devices for OpenRGB is damaged. Get V4 Lighting again"
     cat > "$OPENRGB_RULES.new" <<RULES
 # Installed by V4 Lighting for OpenRGB. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_openrgb_end"
 $models
 $(openrgb_rule)
 LABEL="v4_openrgb_end"
-    [ -n "$models" ] || fail 1 "the list of devices for OpenRGB is damaged. Get V4 Lighting again"
 RULES
     mv -f "$OPENRGB_RULES.new" "$OPENRGB_RULES"
     reload_rules installed
+}
+
+# Whether the rules of this system give a device file to the person at the computer. Newer versions of udev also list what once was.
+given() {
+    udevadm info --query=property --name="$1" 2>/dev/null | sed -n 's/^CURRENT_TAGS=/1&/p; s/^TAGS=/2&/p' | sort | head -n 1 | grep -q ':uaccess:'
 }
 
 remove_access() {
@@ -683,11 +694,6 @@ remove_access() {
     done
     reload_rules removed
 }
-# Whether the rules of this system give a device file to the person at the computer. Newer versions of udev also list what once was.
-given() {
-    udevadm info --query=property --name="$1" 2>/dev/null | sed -n 's/^CURRENT_TAGS=/1&/p; s/^TAGS=/2&/p' | sort | head -n 1 | grep -q ':uaccess:'
-}
-
 
 # No package is ever removed, and changed settings files are kept.
 apt() { apt-get -y --no-remove --no-install-recommends -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@"; }
