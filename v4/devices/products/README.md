@@ -30,6 +30,9 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
   maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
 - `model`, `lights`, `sources`: if you know them.
+- `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
+  that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
+  don't change these lines by hand. It also says which models it leaves out, and why.
 
 Then run this. It says in words what is wrong:
 

@@ -24,7 +24,7 @@ WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
 FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
-PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list}
+PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "protocol": dict}
 
 
 def _read(folder):

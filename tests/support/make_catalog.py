@@ -15,7 +15,7 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 
 OUTPUT = Path(__file__).resolve().parents[2] / "v4/devices/products/others.json"
@@ -184,18 +184,8 @@ class OpenRGB:
 
 # OpenRazer
 
-def openrazer(folder):
-    """(id, name, kind, "" or how little it can do)"""
-    names = {number.lower(): name for name, number in
-             re.findall(r"^\| *(.*?) *\| *(1532:[0-9A-Fa-f]{4}) *\|", (folder / "README.md").read_text(), re.M)}
-    lighting, drawn = set(), set()  # functions that do something with lights, and those that backends/openrazer.py can use
-    colors = {"setStatic", "setLogoStatic", "setScrollStatic", "setBacklightStatic"}
-    for path in (folder / "daemon/openrazer_daemon/dbus_services/dbus_methods").glob("*.py"):
-        for part, method, function in re.findall(r"^@endpoint\('([\w.]+)', '(\w+)'.*?\)\n(?:@.*\n)*def (\w+)", path.read_text(), re.M):
-            if part.startswith("razer.device.lighting"):
-                lighting.add(function)
-                if method in colors and not part.endswith("bw2013"):
-                    drawn.add(function)
+def hardware(folder):
+    """(file, class, function that reads an attribute of it) for each device in OpenRazer's service"""
     for path in sorted((folder / "daemon/openrazer_daemon/hardware").glob("*.py")):
         classes = {node.name: node for node in ast.parse(path.read_text()).body if isinstance(node, ast.ClassDef)}
 
@@ -214,14 +204,28 @@ def openrazer(folder):
             return attribute(node.value.id, node.attr) if isinstance(node, ast.Attribute) else ast.literal_eval(node)
 
         for name in classes:
-            product = attribute(name, "USB_PID")
-            if product is None:
-                continue  # a base of others
-            number, methods = f"{attribute(name, 'USB_VID'):04x}:{product:04x}", set(attribute(name, "METHODS"))
-            kind = next(method[16:] for method in methods if method.startswith("get_device_type_"))
-            able = "" if attribute(name, "HAS_MATRIX") or methods & drawn else "effects" if {
-                method for method in methods & lighting if method.startswith(("set", "bw_set"))} else "dark"
-            yield number, names.get(number, ""), {"mousemat": "mousepad", "core": "accessory"}.get(kind, kind), able
+            if attribute(name, "USB_PID") is not None:  # otherwise a base of others
+                yield path, name, partial(attribute, name)
+
+
+def openrazer(folder):
+    """(id, name, kind, "" or how little it can do)"""
+    names = {number.lower(): name for name, number in
+             re.findall(r"^\| *(.*?) *\| *(1532:[0-9A-Fa-f]{4}) *\|", (folder / "README.md").read_text(), re.M)}
+    lighting, drawn = set(), set()  # functions that do something with lights, and those that backends/openrazer.py can use
+    colors = {"setStatic", "setLogoStatic", "setScrollStatic", "setBacklightStatic"}
+    for path in (folder / "daemon/openrazer_daemon/dbus_services/dbus_methods").glob("*.py"):
+        for part, method, function in re.findall(r"^@endpoint\('([\w.]+)', '(\w+)'.*?\)\n(?:@.*\n)*def (\w+)", path.read_text(), re.M):
+            if part.startswith("razer.device.lighting"):
+                lighting.add(function)
+                if method in colors and not part.endswith("bw2013"):
+                    drawn.add(function)
+    for *_, attribute in hardware(folder):
+        number, methods = f"{attribute('USB_VID'):04x}:{attribute('USB_PID'):04x}", set(attribute("METHODS"))
+        kind = next(method[16:] for method in methods if method.startswith("get_device_type_"))
+        able = "" if attribute("HAS_MATRIX") or methods & drawn else "effects" if {
+            method for method in methods & lighting if method.startswith(("set", "bw_set"))} else "dark"
+        yield number, names.get(number, ""), {"mousemat": "mousepad", "core": "accessory"}.get(kind, kind), able
 
 
 def version(folder):

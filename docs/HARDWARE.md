@@ -23,6 +23,17 @@ name (`OURS` in `system/openrgb.py`). An OpenRGB that the user starts is outside
 Interface 1 of the KLC and ALC carries media keys, and interfaces 0 and 1 of the mouse carry its movement and keys.
 Lighting must never open them for writing.
 
+## Other Razer devices, none of them here
+
+111 more Razer models in `devices/products/makers/razer.json` get their colors from the same driver, with OpenRazer's own
+reports. `tests/razer_check.py` compares each of them with OpenRazer's C code. Nobody has tried one on a real device. They get
+colors, one read-only question and the effect that hands the lights back, and no other command. If OpenRazer's kernel driver
+holds the device, it is left to OpenRazer. An interface whose description has keys is never opened, and the system rule gives no access to
+it. That leaves many older keyboards and the Blades to OpenRazer; `tests/support/make_razer.py` prints which, and why.
+
+Not checked anywhere: whether the lights show what they are sent, whether a sleeping mouse wakes or loses battery from it, and
+whether the interface has keys on each real model.
+
 ## The rear lights, 1038:1146
 
 Nobody has published that they lit this controller with single colors. What the driver rests on:
