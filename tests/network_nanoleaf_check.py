@@ -17,6 +17,9 @@ pace      with a picture that moves 40 times a second, never more than ten frame
 lost      a lost frame arrives within 3 s although the picture stands still; a silent light is "Off or unreachable" within 25 s, then lit again
 user      what the user chooses in Nanoleaf's app meanwhile is what the light shows after release(); switched off there, it stays off
 user too  (added on 25 December 2026) a scene chosen in the app stays, and a light switched off stays off, also when the connection is lost and comes back
+says      (added on 25 December 2026) within 6 s the app says of both what was done there: a choice in another app, and switched off
+crash     (added on 25 December 2026) killed, and the computer started again: the lights still get back what they showed before us; what the user
+          chose while the app was dead is what they keep
 back      release() gives back the effect, a color, a white and off, and also after kill -9 and one more run
 strict    the light never saw a request or frame that the documents do not allow, and stored nothing. Only the lights, and in a search
           the group and the broadcast address, got packets
@@ -173,7 +176,9 @@ mark = time.monotonic()
 lamps["shapes"].set("hue=77")   # the user chooses a color in Nanoleaf's app
 lamps["canvas"].set("on=0")     # and switches this one off
 lights["shapes"].looked = lights["canvas"].looked = 0.
-wait(lambda: lamps["shapes"].state()["stream"] == 2 and lights["shapes"].state == "Lit" and lights["canvas"].state == "Switched off", 6)
+states = "Shows what was chosen in another app", "Switched off"
+seen = wait(lambda: (lights["shapes"].state, lights["canvas"].state) == states, 6)
+check("user: the app says what was done elsewhere", seen, (lights["shapes"].state, lights["canvas"].state))
 check("user: switched off", lights["canvas"].state == "Switched off" and not lamps["canvas"].state()["on"], lights["canvas"].state)
 time.sleep(1)
 runner.close()
@@ -203,6 +208,20 @@ wait(lambda: shown("strip", [1, 200, 3] * 300) and shown("panels", [1, 200, 3] *
 time.sleep(.5)
 runner.close()
 check("back: after a kill", lit and left and not wrong(), wrong())
+some = "strip", "panels", "shapes"
+for chosen in (False, True):
+    lit = small_net.crash([ids[n] for n in some], (0, 0, 99), lambda: all(shown(n, [0, 0, 99] * entries[n]["count"]) for n in some), True)
+    if chosen:
+        lamps["shapes"].set("select=Forest")
+    runner = Runner()
+    runner.pictures.update(dict.fromkeys((ids[n] for n in some), still(1, 200, 3)))
+    lit = lit and wait(lambda: all(shown(n, [1, 200, 3] * entries[n]["count"]) for n in some), 6)
+    time.sleep(.5)
+    runner.close()
+    if chosen:
+        check("crash: what its user chose since then stays", lit and lamps["shapes"].state()["select"] == "Forest" and not wrong(["strip", "panels"]), lamps["shapes"].state()["select"])
+    else:
+        check("crash: and a reboot, all have back what they showed", lit and not wrong(), wrong())
 said = late + [line for lamp in lamps.values() for kind in ("wrong", "stored") for line in lamp.lines(kind, mark) if "extControl is not active" not in str(line)]
 check("strict: also afterwards", not said, said[:3])
 keyring = [network.store.key(entry["door"])["key"] for entry in entries.values()]
