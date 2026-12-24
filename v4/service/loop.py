@@ -18,6 +18,7 @@ from ..engine.keytest import spread
 from ..engine.native import EngineError
 from ..engine.player import Player
 from ..system import focus, setup
+from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
 TRYING = 3  # seconds after the window's last word, see calibration.Session.keep()
@@ -50,7 +51,7 @@ class Service:
         self.live, self.engine, self.hotkeys = ipc.Live(), None, Hotkeys()
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
-        self.hub, self.devices = None, None
+        self.hub, self.devices, self.change = None, None, Change()
         self.presses = ipc.Presses()
         self.test = ipc.Live("test")  # what the key tester page wants to see
         self.identified, self.alone = ("", -math.inf), ""  # a device id and when it was asked to blink, and which light of it if not all
@@ -168,6 +169,7 @@ class Service:
                 self.trouble = str(error)
                 logging.warning("%s", error)
         if self.engine:
+            self.engine.afresh = self.data["change"]["spread"]
             self.engine.arrange(self.data, devices, self.leads, self.app)
 
     def connect(self):
@@ -195,7 +197,7 @@ class Service:
     def release(self):
         if self.hub:
             self.hub.close()
-            self.hub = None
+            self.hub, self.change = None, Change()  # when they are lit again, that starts from the dark
             logging.info("Released the lights")
 
     def finish(self, frames, now, testing):
@@ -242,7 +244,8 @@ class Service:
         frame["rule"] = self.app
         request = self.test.read()
         testing = keytest.testing(request, now)
-        if self.engine.off and not testing:
+        off, spreads = self.engine.off and not testing, self.data["change"]["spread"]
+        if off and not (self.hub and spreads):
             self.release()
             self.live.publish({**frame, "status": "Released"})
             return .05
@@ -263,6 +266,12 @@ class Service:
             # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds"} or None
             frame["follows"] = follows if self.engine.led else None
         frames = self.finish(frames, now, testing)
+        if spreads and not testing:
+            shows = {device.id: self.engine.shown[device.id][0]["name"] if device.id in self.places and not off and self.engine.shown[device.id][0] else ""
+                     for device in self.devices if device.id in lights and device.id not in self.single}
+            frames = self.change.spread(frames, shows, now, self.engine, self.data["change"]["speed"], self.leads)
+            for id in self.change.going:
+                self.meant.pop(id, None)
         for id, frame_ in self.match(now).items():
             frames[id] = frame_
             self.meant.pop(id, None)
@@ -273,6 +282,9 @@ class Service:
         if sound:
             frame.update(bands=[round(float(v), 3) for v in sound.bands], peak=sound.peak)
         self.live.publish(frame)
+        if off and self.change.over(now):
+            self.release()
+            return .05
         return 1 / self.hub.fps
 
     def run(self):
