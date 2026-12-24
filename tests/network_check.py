@@ -29,7 +29,10 @@ banlanx   the SP548E code, lit by the real devices/hub.py against a pretended co
           planned delay is 0.1625 s within 0.03 s, also when the middle or last part of the first answer is lost; colors that change 30 times a second are sent at most twice per
           second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
           the run before was killed; a lost connection is reported and comes back; its address is neither in the
-          id nor in what the hub publishes or logs; without GLib a search still works and says why
+          id nor in what the hub publishes or logs; without GLib a search still works and says why.
+          tests/hardware/strip_storage.py says STEADY, EACH, NEVER or UNCLEAR for a controller that stores a color that stays, each
+          one, none, or something else, and UNCLEAR without a cut or with an early one; the first thing sent after the cut is the
+          question for the state; the strip gets back what it showed
 pixels    WLED's receiver decodes DDP, E1.31 and Art-Net of 600 LEDs (4 universes) exactly as drawn, at 35 frames/s or more and,
           as E1.31 demands, at most 44; a zigzag matrix arrives with its odd rows turned; a still picture stays; the lights
           are normal within 3 s of release(); wrong sizes, protocols and universes are refused with a text; a controller that
@@ -700,6 +703,37 @@ def in_banlanx():
     lit.close()
     check("after a kill the next run gives back the effect", middle["color"] == (0, 0, 255) and device.now == before,
           f"blue: {middle['color']}, then {device.now}")
+    sys.path.insert(0, str(ROOT / "tests/hardware"))
+    import strip_storage as trial
+    trial.STEADY, trial.EVERY, results = .5, .02, {}
+    for way, cut in (("STEADY", 30), ("EACH", 30), ("NEVER", 30), ("UNCLEAR", 30), ("no cut", 999), ("early", 5)):
+        device.now.update(mode=3, effect=5, color=(9, 8, 7))
+        before, kept, plain, began, gone = dict(device.now), [(9, 8, 7)], device.send, time.monotonic(), []
+
+        def send(data):
+            if data[1] == 0x52 and not gone and len(device.colors(began)) == 1 + cut:
+                device.there = False
+                gone.append(time.monotonic())
+            plain(data)
+            if data[1] == 0x52 and (way == "EACH" or way == "STEADY" and tuple(data[6:9]) == (0, 255, 0)):  # the others never stay
+                kept.append(tuple(data[6:9]))
+        device.send = send
+        lamp, = network.find(set(), {})
+        verdict = "UNCLEAR" if not trial.start(lamp) else ""
+        device.there = True
+        if not verdict:
+            device.now.update(color=(1, 2, 3) if way == "UNCLEAR" else kept[-1])  # it starts with what it has stored
+            verdict, asked = trial.after(lamp), next(command for at, command, _ in device.log if at > gone[0])
+        else:
+            asked = 2
+            lamp.open()  # after a cut that came too early the next run gives it back
+            lamp.online = True
+            lamp.release()
+        device.send = plain
+        results[way] = verdict == (way if way in ("STEADY", "EACH", "NEVER") else "UNCLEAR") and device.now == before and asked == 2, verdict
+    check("the storage test tells how a controller stores", all(good for good, _ in results.values()), results)
+    colors = trial.changing()
+    check("its changing colors all differ and none is green", len(set(colors)) == 120 and not any(g == 255 and r < 200 and b < 200 for r, g, b in colors))
     allowed = {2, 0x50, 0x51, 0x52, 0x53, 0x54}
     check("nothing else was ever sent", {command for _, command, _ in device.log} <= allowed)
     check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
