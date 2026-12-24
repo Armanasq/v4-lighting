@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 
 import numpy as np
 
@@ -26,6 +27,7 @@ def _x11():
     x.XQueryKeymap.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
     x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
     x.XDefaultRootWindow.restype = ctypes.c_ulong
+    x.XCloseDisplay.argtypes = [ctypes.c_void_p]
     display = x.XOpenDisplay(None)
     if not display:
         raise RuntimeError("Key presses need an X11 session.")
@@ -45,6 +47,8 @@ def key_reader():
     def read():
         x.XQueryKeymap(display, held)
         return {place for code, place in X11_KEYS.items() if held.raw[code >> 3] >> (code & 7) & 1}
+    # X allows 256 connections, so close this one with its reader. Not at exit, when a thread may still be reading.
+    weakref.finalize(read, x.XCloseDisplay, display).atexit = False
     return read
 
 
@@ -98,6 +102,88 @@ class Keys:
             now = read()
             self.pressed.extend(now - before)
             before = now
+
+
+class _RawEvent(ctypes.Structure):  # XIRawEvent, of which XGenericEventCookie shares the start
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("sent", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("extension", ctypes.c_int), ("evtype", ctypes.c_int),
+                ("time", ctypes.c_ulong), ("device", ctypes.c_int), ("source", ctypes.c_int), ("detail", ctypes.c_int)]
+
+
+class _Cookie(ctypes.Structure):
+    _fields_ = [*_RawEvent._fields_[:6], ("cookie", ctypes.c_uint), ("data", ctypes.POINTER(_RawEvent)),
+                ("rest", ctypes.c_long * 24)]
+
+
+class _Selection(ctypes.Structure):  # XIEventMask
+    _fields_ = [("device", ctypes.c_int), ("length", ctypes.c_int), ("mask", ctypes.c_void_p)]
+
+
+def _raw_events():
+    """X11: a function giving every press and release since its last call, or None without XInput 2.
+
+    The server queues them with its own 1 ms clock and without auto-repeat, so reading late loses nothing."""
+    name = ctypes.util.find_library("Xi")
+    if WINDOWS or not name:
+        return None
+    x, display = _x11()
+    xi = ctypes.CDLL(name)
+    xi.XIQueryVersion.argtypes = [ctypes.c_void_p] + [ctypes.POINTER(ctypes.c_int)] * 2
+    xi.XISelectEvents.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_int]
+    x.XQueryExtension.argtypes = [ctypes.c_void_p, ctypes.c_char_p] + [ctypes.POINTER(ctypes.c_int)] * 3
+    x.XPending.argtypes = [ctypes.c_void_p]
+    for function in (x.XNextEvent, x.XGetEventData, x.XFreeEventData):
+        function.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    extension, major, minor, bits = ctypes.c_int(), ctypes.c_int(2), ctypes.c_int(1), (ctypes.c_ubyte * 2)(0, 0x60)
+    selection = _Selection(1, 2, ctypes.cast(bits, ctypes.c_void_p))  # key press and release of every keyboard
+    if (not x.XQueryExtension(display, b"XInputExtension", ctypes.byref(extension), ctypes.byref(ctypes.c_int()),
+                              ctypes.byref(ctypes.c_int()))
+            or xi.XIQueryVersion(display, ctypes.byref(major), ctypes.byref(minor))
+            or xi.XISelectEvents(display, x.XDefaultRootWindow(display), ctypes.byref(selection), 1)):
+        x.XCloseDisplay(display)
+        return None
+    event = _Cookie()
+
+    def take():
+        events = []
+        while x.XPending(display):
+            x.XNextEvent(display, ctypes.byref(event))
+            if event.type == 35 and event.extension == extension.value and x.XGetEventData(display, ctypes.byref(event)):
+                raw = event.data.contents
+                if raw.detail in X11_KEYS:
+                    events.append((raw.time, X11_KEYS[raw.detail], raw.evtype == 13))
+                x.XFreeEventData(display, ctypes.byref(event))
+        return events
+    weakref.finalize(take, x.XCloseDisplay, display).atexit = False
+    return take
+
+
+class KeyEvents:
+    """Presses and releases as (milliseconds, LED position, is down), for the key tester. Close it after use.
+
+    Exact on X11. On Windows, or without XInput, a thread compares the held keys every 5 ms instead, so a release
+    and press within one interval look like nothing happened. Raises RuntimeError where keys can't be read."""
+    def __init__(self):
+        self.held = key_reader()
+        self.take = _raw_events()
+        self.exact = bool(self.take)
+        self.stop = threading.Event()
+        if not self.exact:
+            self.queue = collections.deque(maxlen=4096)
+            self.take = lambda: [self.queue.popleft() for _ in range(len(self.queue))]
+            threading.Thread(target=self._poll, args=(key_reader(),), daemon=True).start()
+
+    def _poll(self, read):
+        before = read()
+        while not self.stop.is_set():
+            time.sleep(.005)  # finer than Event.wait on Windows
+            now, ms = read(), round(time.monotonic() * 1000)
+            self.queue.extend([(ms, place, False) for place in before - now] + [(ms, place, True) for place in now - before])
+            before = now
+
+    def close(self):
+        self.stop.set()
+        self.held = self.take = None
 
 
 class Analyzer:
