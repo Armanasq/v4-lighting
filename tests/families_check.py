@@ -169,12 +169,13 @@ def inside(family, folder):
     for i in range(8):
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
-    gaps = [(b[2] - a[2]) / 1e6 for a, b in zip(fast, fast[1:])]
+    pairs = [*zip(first + whole, (first + whole)[1:]), *zip(fast, fast[1:])]
+    gaps = [(b[2] - a[2]) / 1e6 for a, b in pairs]
     mark = getattr(f, "MARK", 4)
     begins = [when for way, report, when in fast if (way, report[:mark]) == (fast[0][0], fast[0][1][:mark])]
     begins = begins[::getattr(f, "SAME", 1)]  # so many reports of one frame begin like its first
     per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
-    early = [a[1][:3].hex(" ") for a, b in zip(fast, fast[1:]) if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
+    early = [a[1][:3].hex(" ") for a, b in pairs if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
     check("pace", min(gaps) >= f.GAP and not early and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms{f'; too early after {early[:3]}' if early else ''}")
     driver.hl_release(handle)
     last = plain(sent(entry))
@@ -214,11 +215,12 @@ def inside(family, folder):
     (entry / "mute").touch()
     begin = time.monotonic()
     handle, error = opened(entry)
+    answers = bool(f.ANSWERS) or hasattr(f, "ASKS")
+    if handle and answers:  # it is asked nothing at the opening, so its silence shows with the first frame
+        error = driver.hl_frame(handle, rgb, len(rgb))
     silent = time.monotonic() - begin
-    asks = getattr(f, "ASKS", any(way == "a" for way, _ in f.OPENING) or any(line.startswith("o") for line in f.ANSWERS))
-    if handle and hasattr(f, "ASKS"):
-        crashes += ["silence"] * (driver.hl_frame(handle, rgb, len(rgb)) >= 0)
-    check("gone", not crashes and slow < 1 and silent < 2 and bool(handle) != asks, f"at {min(steps, 24)} moments, at most {slow:.2f} s; silent {silent:.2f} s, error {error}; without an error at {crashes}")
+    asks = getattr(f, "ASKS", bool(f.OPENING) and (any(way == "a" for way, _ in f.OPENING) or any(line.startswith("o") for line in f.ANSWERS)))
+    check("gone", not crashes and slow < 1 and silent < 2 and bool(handle) != asks and (error < 0 or not answers), f"at {min(steps, 24)} moments, at most {slow:.2f} s; silent {silent:.2f} s, error {error}; without an error at {crashes}")
 
 
 def through_app(family, folder):
@@ -305,7 +307,7 @@ def cases(family, folder):
         entry = device(Path(folder), f, name=f"hidraw{40 + i}")
         (entry / "answers").write_text("\n".join(case["answers"]) + "\n")
         light, rgb = hid.HidLight(f.ID, product, entry / "node", f.RELEASE, case["outputs"]), colors(case["lights"])
-        opening = plain(sent(entry))
+        opening, light.one_color = plain(sent(entry)), False  # the bytes only: "kept, in the app" is about the wait
         light.draw(rgb)
         drawn = plain(sent(entry))
         light.release()

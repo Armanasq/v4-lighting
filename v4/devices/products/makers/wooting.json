@@ -1,0 +1,500 @@
+{
+ "maker": "Wooting",
+ "products": [
+  {
+   "id": "31e3:1100",
+   "name": "Wooting One",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ],
+   "openrgb": [
+    "Wooting One"
+   ]
+  },
+  {
+   "id": "31e3:1101",
+   "name": "Wooting One",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ],
+   "openrgb": [
+    "Wooting One"
+   ]
+  },
+  {
+   "id": "31e3:1102",
+   "name": "Wooting One",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ],
+   "openrgb": [
+    "Wooting One"
+   ]
+  },
+  {
+   "id": "31e3:1200",
+   "name": "Wooting Two",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two"
+   ]
+  },
+  {
+   "id": "31e3:1201",
+   "name": "Wooting Two",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two"
+   ]
+  },
+  {
+   "id": "31e3:1202",
+   "name": "Wooting Two",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two"
+   ]
+  },
+  {
+   "id": "31e3:1210",
+   "name": "Wooting Two Lekker Edition",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two Lekker Edition"
+   ]
+  },
+  {
+   "id": "31e3:1211",
+   "name": "Wooting Two Lekker Edition",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two Lekker Edition"
+   ]
+  },
+  {
+   "id": "31e3:1212",
+   "name": "Wooting Two Lekker Edition",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two Lekker Edition"
+   ]
+  },
+  {
+   "id": "31e3:1220",
+   "name": "Wooting Two HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two HE"
+   ]
+  },
+  {
+   "id": "31e3:1221",
+   "name": "Wooting Two HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two HE"
+   ]
+  },
+  {
+   "id": "31e3:1222",
+   "name": "Wooting Two HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two HE"
+   ]
+  },
+  {
+   "id": "31e3:1230",
+   "name": "Wooting Two HE (ARM)",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two HE (ARM)"
+   ]
+  },
+  {
+   "id": "31e3:1231",
+   "name": "Wooting Two HE (ARM)",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two HE (ARM)"
+   ]
+  },
+  {
+   "id": "31e3:1232",
+   "name": "Wooting Two HE (ARM)",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    21
+   ],
+   "openrgb": [
+    "Wooting Two HE (ARM)"
+   ]
+  },
+  {
+   "id": "31e3:1300",
+   "name": "Wooting 60HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE"
+   ]
+  },
+  {
+   "id": "31e3:1301",
+   "name": "Wooting 60HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE"
+   ]
+  },
+  {
+   "id": "31e3:1302",
+   "name": "Wooting 60HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE"
+   ]
+  },
+  {
+   "id": "31e3:1310",
+   "name": "Wooting 60HE (ARM)",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE (ARM)"
+   ]
+  },
+  {
+   "id": "31e3:1311",
+   "name": "Wooting 60HE (ARM)",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE (ARM)"
+   ]
+  },
+  {
+   "id": "31e3:1312",
+   "name": "Wooting 60HE (ARM)",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE (ARM)"
+   ]
+  },
+  {
+   "id": "31e3:1320",
+   "name": "Wooting 60HE+",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE+"
+   ]
+  },
+  {
+   "id": "31e3:1321",
+   "name": "Wooting 60HE+",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE+"
+   ]
+  },
+  {
+   "id": "31e3:1322",
+   "name": "Wooting 60HE+",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HE+"
+   ]
+  },
+  {
+   "id": "31e3:1340",
+   "name": "Wooting 60HE v2",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HEv2"
+   ]
+  },
+  {
+   "id": "31e3:1341",
+   "name": "Wooting 60HE v2",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HEv2"
+   ]
+  },
+  {
+   "id": "31e3:1342",
+   "name": "Wooting 60HE v2",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    14
+   ],
+   "openrgb": [
+    "Wooting 60HEv2"
+   ]
+  },
+  {
+   "id": "31e3:1400",
+   "name": "Wooting 80HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ],
+   "openrgb": [
+    "Wooting 80HE"
+   ]
+  },
+  {
+   "id": "31e3:1401",
+   "name": "Wooting 80HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ],
+   "openrgb": [
+    "Wooting 80HE"
+   ]
+  },
+  {
+   "id": "31e3:1402",
+   "name": "Wooting 80HE",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ],
+   "openrgb": [
+    "Wooting 80HE"
+   ]
+  },
+  {
+   "id": "31e3:1510",
+   "name": "Wooting UwU RGB",
+   "kind": "keypad",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    5,
+    7
+   ],
+   "openrgb": [
+    "Wooting UwU RGB"
+   ]
+  },
+  {
+   "id": "31e3:1511",
+   "name": "Wooting UwU RGB",
+   "kind": "keypad",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    5,
+    7
+   ],
+   "openrgb": [
+    "Wooting UwU RGB"
+   ]
+  },
+  {
+   "id": "31e3:1512",
+   "name": "Wooting UwU RGB",
+   "kind": "keypad",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    5,
+    7
+   ],
+   "openrgb": [
+    "Wooting UwU RGB"
+   ]
+  }
+ ]
+}
