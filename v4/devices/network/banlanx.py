@@ -4,7 +4,9 @@ Sources: the UniLED integration for Home Assistant (MIT, github.com/monty68/unil
 fork github.com/Bojumbo/banlanx (lib/sptech_model.py, lib/net/sp53x_54xe.py) for the messages and model codes. That
 long answers come in numbered parts was read from an SP548E with firmware V3.0.19. The code is our own.
 
-The known messages give the whole strip one color, or start an effect of the controller itself; none sets single LEDs.
+These messages give the whole strip one color, or start an effect of the controller itself. PIECES is in neither source: it was
+read in the public dump of an SP548E's firmware (github.com/openshwprojects/FlashDumps, IoT/BK7238), where the command 0x63 takes an
+effect and 14 pieces of (chips, red, green, blue), the table that ends the answer to QUERY. It must come in one Bluetooth message.
 It stores a color in its memory only when that stays: when its plug was pulled among 31 colors, half a second each, it came
 back with the one before them, which had stayed for 30 s (tests/hardware/strip_storage.py, 24 December 2026). message() is the only way out and lets nothing pass that changes how the controller is set up: number and kind
 of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
@@ -24,8 +26,9 @@ SIZE = "assumed, the controller does not report it, until you set it on the desk
 MAKER, MODELS, SPI_RGB = 20563, {0x63: "SP548E", 0x69: "SP548E"}, 0x06
 CHARACTERISTIC = "ffe1"
 WARNING = "It stores a color that stays, but none of a moving one. Moving patterns run as its own effects."
-QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED = 0x02, 0x50, 0x51, 0x52, 0x53, 0x54
-SOLID, DYNAMIC = 1, 3          # modes
+QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED, PIECES = 0x02, 0x50, 0x51, 0x52, 0x53, 0x54, 0x63
+SOLID, DYNAMIC, CUSTOM = 1, 3, 7   # modes
+SLOTS = 14     # pieces in its table, each of 0 to 150 chips and one color
 ASKS = 4
 COLORS = "red", "green", "blue", "yellow", "cyan", "purple", "white"
 _PAIRS = [f"{a} and {b}" for i, a in enumerate(COLORS) for b in COLORS[i + 1:]]
@@ -59,14 +62,15 @@ SLOWEST = 1, 40.
 FLOWS = "Rainbow flow", "Wave", "Rainbow comet", "Comet", "Rainbow meteor", "Meteor"  # these travel along the strip. One chip lights
 FLOWING = 9, 10    # 50 mm there, so slow ones are seen to jump: its user found 4 stepping and 10 smooth
 BYTE = range(256)
-ALLOWED = {QUERY: (range(1, 2),), POWER: (range(2),), BRIGHTNESS: (range(1), BYTE), COLOR: (BYTE,) * 4, SPEED: (range(1, 11),)}
+ALLOWED = {QUERY: (range(1, 2),), POWER: (range(2),), BRIGHTNESS: (range(1), BYTE), COLOR: (BYTE,) * 4, SPEED: (range(1, 11),),
+           PIECES: (range(1, 2), *(range(151), BYTE, BYTE, BYTE) * SLOTS)}
 
 
 def message(command, *values, known=()):
     """The bytes of one allowed message. `known` is the (mode, effect) that the controller itself has reported."""
     if command == MODE:
         good = len(values) == 2 and all(type(v) is int for v in values) and (
-            values in ((SOLID, 1), known) or values[0] == DYNAMIC and 0 < values[1] <= len(EFFECTS))
+            values in ((SOLID, 1), (CUSTOM, 1), known) or values[0] == DYNAMIC and 0 < values[1] <= len(EFFECTS))
     else:
         limits = ALLOWED.get(command, ())
         good = limits and len(values) == len(limits) and all(type(v) is int and v in limit for v, limit in zip(values, limits))
@@ -92,9 +96,24 @@ def state(parts):
     about, now = chunks.get(1, b""), chunks.get(3, b"")
     if at != len(data) or len(about) < 17 or len(now) < 26 or about[10] != SPI_RGB:
         raise ValueError("The controller gave an unknown answer")
+    table = now[28:28 + 4 * SLOTS] if len(now) >= 28 + 4 * SLOTS and now[27] == SLOTS else b""
     now = now[2:]
     return {"firmware": net.text(about[2:10].decode("ascii", "replace"), 10), "power": int(now[1] > 0), "mode": now[4], "effect": now[5],
-            "brightness": now[7], "color": list(now[9:12]), "speed": now[14]}
+            "brightness": now[7], "color": list(now[9:12]), "speed": now[14], "pieces": list(table)}
+
+
+def runs(colors):
+    """The table for PIECES that shows these colors, chip by chip from the start of the strip, or None if they change too often for it.
+    The controller starts again after the last piece, so a long dark one comes at the end."""
+    found = []
+    for color in colors:
+        if found and found[-1][1:] == list(color) and found[-1][0] < 150:
+            found[-1][0] += 1
+        else:
+            found.append([1, *color])
+    if len(found) < SLOTS:
+        found.append([150, 0, 0, 0])
+    return [v for piece in found + [[0, 0, 0, 0]] * (SLOTS - len(found)) for v in piece] if len(found) <= SLOTS else None
 
 
 class Controller:
