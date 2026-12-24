@@ -1,0 +1,292 @@
+"""looks.json and its undo history on disk, shared by the window, the service and the command line.
+
+    store = Store()                                     converts profiles.json the first time
+    store.refresh()                                     True if another process changed something
+    with store.edit("Speed of Ember", drag) as data:    a draft of the newest data: change it in place
+        looks.find(data, "Ember")["tempo"] = 2
+    store.undo()                                        the text of the step, or None if there is none
+
+`store.data` is for reading only. An edit is checked, saved and one undo step when the block ends. If the
+block or the check raises, nothing changes. Edits with the same `drag` value, one per drag, are one step.
+Don't put one edit inside another, and use a Store from one thread.
+
+Every edit is written to history.json first and then to looks.json. Whoever gets the lock next completes
+an edit that was cut off in between, so both files always fit together.
+"""
+import json
+import logging
+import pickle
+import shutil
+import time
+from contextlib import contextmanager
+
+from . import changes, convert, ipc, looks, settings
+
+STEPS, SPACE = 200, 1_000_000  # undo steps kept, and the most characters they may take
+
+
+def _short(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+
+def _read(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except (UnicodeDecodeError, RecursionError) as error:
+        raise ValueError(str(error)) from error
+
+
+def stamp(path):
+    """Changes with every edit, even with two in one tick of the file system's clock. None without a file."""
+    try:
+        with open(path, "rb") as file:
+            return path.stat().st_mtime_ns, file.read(64)
+    except OSError:
+        return None
+
+
+class Store:
+    def __init__(self, folder=settings.FOLDER):
+        self.path, self.history = folder / "looks.json", folder / "history.json"
+        self.old, self.selection = folder / "profiles.json", folder / "style.txt"
+        self.data, self.problems, self.stamp = None, [], None
+        self.lines, self.rest = {}, ""  # what the file is made of: see _spell()
+        self.steps, self.known = {}, None  # history.json and its stamp. A step is kept as text until it is needed
+        if not self.path.exists():
+            with ipc.held("Looks"):
+                if not self.path.exists():
+                    self._convert()
+        self.refresh()
+
+    # Reading
+
+    def refresh(self):
+        """Read the file again if it changed. A damaged one is kept as looks.broken.json, and the last good
+        data stays in use. `problems` says what is wrong with the file."""
+        now = stamp(self.path)
+        if self.data and now == self.stamp:
+            return False
+        try:
+            self.data, self.problems = looks.clean(_read(self.path))
+        except (OSError, ValueError) as error:
+            self.problems = [str(error)]
+            if not self.data:
+                self.data = self._converted()[0]
+        self.stamp = now
+        self._spell(self.data)
+        if self.problems:
+            if now:
+                shutil.copyfile(self.path, self.path.with_name("looks.broken.json"))
+            logging.warning("Left out or replaced invalid looks: %s", ", ".join(self.problems))
+        return True
+
+    def _converted(self):
+        """What profiles.json holds, or the built-in looks without it. It is only read, never changed."""
+        problems = []
+        try:
+            old, problems = settings.read(self.old)
+        except FileNotFoundError:
+            old, _ = settings.clean(settings.DEFAULTS)
+        except (OSError, ValueError) as error:
+            old, _ = settings.clean(settings.DEFAULTS)
+            problems = [f"profiles.json: {error}"]
+        try:
+            selected = self.selection.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            selected = "sync"
+        data, before, found = convert.convert(old, selected)
+        if problems + found:
+            logging.warning("Not taken over from profiles.json: %s", ", ".join(problems + found))
+        return data, before, problems + found
+
+    def _convert(self):
+        data, before, self.problems = self._converted()
+        step = changes.between(before, data) if before else []
+        self.steps = {"done": [_short({"text": "Apply a profile", "changes": step})] if step else [], "undone": [],
+                      "last": [], "revision": data["revision"]}
+        problems = self.problems
+        self._write(data)
+        self.problems = problems  # of the old file, for the window to show once
+
+    def _spell(self, data):
+        """The text of the file: one look per line, to read and compare. The revision comes first, see stamp().
+
+        Keeps the text and a packed copy of every look, because most stay the same from edit to edit."""
+        lines = {}
+        for look in data["looks"]:
+            found = self.lines.get(look["name"])
+            if not found or found[0] is not look:
+                line = _short(look)
+                found = look, line, pickle.dumps(json.loads(line))
+            lines[look["name"]] = found
+        self.lines, first = lines, ("version", "revision", "looks")
+        self.rest = ",\n".join(f"{_short(key)}:{_short(value)}" for key, value in data.items() if key not in first)
+        return '{"version":%d,"revision":%d,\n"looks":[\n%s\n],\n%s}\n' % (
+            data["version"], data["revision"], ",\n".join(line for _, line, _ in lines.values()), self.rest)
+
+    def _draft(self):
+        """A copy of the data to change. Nothing in it is shared, not even two equal lists."""
+        return {"version": self.data["version"], "revision": self.data["revision"],
+                "looks": [pickle.loads(packed) for _, _, packed in self.lines.values()], **json.loads("{%s}" % self.rest)}
+
+    # Writing, only while holding the lock
+
+    def _write(self, data):
+        """Save the data and self.steps, in the order that survives being cut off anywhere."""
+        text, steps = self._spell(data), self.steps
+        while len(steps["done"]) > STEPS or len(steps["done"]) > 1 and sum(map(len, steps["done"])) > SPACE:
+            del steps["done"][0]
+        settings.write(self.history, '{"version":1,"revision":%d,"last":%s,\n"undone":[\n%s\n],\n"done":[\n%s\n]}\n' % (
+            steps["revision"], _short(steps["last"]), ",\n".join(steps["undone"]), ",\n".join(steps["done"])))
+        settings.write(self.path, text)
+        self.data, self.problems = data, []
+        self.stamp, self.known = stamp(self.path), stamp(self.history)
+
+    def _newest(self):
+        """Get the newest data and history, and complete the last edit if its process was stopped half way."""
+        self.refresh()
+        if not self.known or stamp(self.history) != self.known:
+            try:
+                raw = _read(self.history)
+                self.steps = {"revision": int(raw["revision"]), "last": list(raw["last"]),
+                              "done": list(map(_short, raw["done"])), "undone": list(map(_short, raw["undone"]))}
+            except FileNotFoundError:
+                self._forget()
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                logging.warning("The undo history can't be used: %r", error)
+                self._forget()
+            self.known = stamp(self.history)
+        if self.steps["revision"] == self.data["revision"] + 1:
+            draft = self._draft()
+            try:
+                changes.apply(draft, self.steps["last"])
+                draft["revision"] += 1
+                self._write(looks.clean(draft, self.data)[0])
+                logging.info("Completed an interrupted edit")
+            except changes.Conflict:
+                self._forget()
+        elif self.steps["revision"] != self.data["revision"]:
+            self._forget()  # someone put another file in place
+
+    def _forget(self):
+        self.steps = {"done": [], "undone": [], "last": [], "revision": self.data["revision"]}
+
+    def _commit(self, draft, last, chosen):
+        """Save a checked draft whose undo step is already in self.steps."""
+        if chosen:
+            draft["showing"]["at"] = time.time()
+        draft["revision"] = self.steps["revision"] = self.data["revision"] + 1
+        self.steps["last"] = last
+        self._write(draft)
+
+    # Editing
+
+    @contextmanager
+    def edit(self, text, drag=None, chosen=False):
+        """Change the draft this gives. `text` names the step, or makes the name from the finished draft.
+        `chosen` says that the user picked what to show, which counts even if it was showing already."""
+        with ipc.held("Looks"):
+            self._newest()
+            draft = self._draft()
+            yield draft
+            draft, problems = looks.clean(draft, self.data)
+            if problems:
+                raise ValueError("This can't be saved: " + ", ".join(problems))
+            draft["showing"]["at"], draft["revision"] = self.data["showing"]["at"], self.data["revision"]
+            step = changes.between(self.data, draft)
+            if step:
+                self._remember(step, text(draft) if callable(text) else text, drag)
+            if step or chosen:
+                self._commit(draft, step, chosen or _shows(step))
+
+    def _remember(self, step, text, drag):
+        done, last = self.steps["done"], {}
+        if drag is not None and done and not self.steps["undone"]:
+            last = json.loads(done[-1])
+        entry = {"text": text, "changes": step}
+        if drag is not None:
+            entry["drag"] = drag
+            if last.get("drag") == drag:
+                entry["changes"] = changes.merge(last["changes"], step)
+                done.pop()
+        self.steps["undone"] = []
+        if entry["changes"]:  # none if the slider is back where it was
+            done.append(_short(entry))
+
+    def _travel(self, source, target, turn):
+        with ipc.held("Looks"):
+            self._newest()
+            if not self.steps[source]:
+                return None
+            step = json.loads(self.steps[source][-1])
+            draft, way = self._draft(), turn(step["changes"])
+            try:
+                changes.apply(draft, way)
+            except changes.Conflict:
+                self._forget()
+                self._commit(self._draft(), [], False)
+                raise ValueError("There is nothing to go back to, as looks.json was changed outside the app.") from None
+            self.steps[target].append(self.steps[source].pop())
+            self._commit(looks.clean(draft, self.data)[0], way, _shows(way))
+            return step["text"]
+
+    def undo(self):
+        """Take back the last step. Returns its text, or None if there is none left."""
+        return self._travel("done", "undone", changes.reverse)
+
+    def redo(self):
+        return self._travel("undone", "done", list)
+
+    def waiting(self):
+        """The texts of the steps that undo() and redo() would take next, or None."""
+        with ipc.held("Looks"):
+            self._newest()
+            return tuple(json.loads(self.steps[key][-1])["text"] if self.steps[key] else None for key in ("done", "undone"))
+
+    # Choosing
+
+    def show(self, name):
+        """Show a look on the desk. Returns its name."""
+        with self.edit(_showing, chosen=True) as data:
+            looks.show(data, name)
+        return self.data["showing"]["look"]
+
+    def choose(self, what):
+        """Carry out --select: a name, one of the old style keys, next, previous or off. Returns what is chosen."""
+        if what == "off":
+            with self.edit("Turn the lights off", chosen=True) as data:
+                data["showing"]["off"] = True
+            return "off"
+        steps = {"next": 1, **settings.STEPS}
+        if what in steps:
+            with self.edit(_showing, chosen=True) as data:
+                looks.show(data, looks.neighbor(data, steps[what]))
+            return self.data["showing"]["look"]
+        self.refresh()
+        found = looks.find(self.data, what) or next((e for e in self.data["looks"] if e["original"] == what), None)
+        if not found:
+            raise ValueError(f"there is no look called {what!r}. Looks: "
+                             + ", ".join(look["name"] for look in looks.in_order(self.data)))
+        return self.show(found["name"])
+
+
+def _showing(data):
+    return "Show " + data["showing"]["look"]
+
+
+def _shows(step):
+    return any(change["at"][0] in ("showing", "devices") for change in step)
+
+
+def read_looks(path):
+    """The looks in a file, also in one from before looks had layers, and the names of the bad ones."""
+    raw, problems = _read(path), []
+    if isinstance(raw, dict) and isinstance(raw.get("looks"), list):
+        data, problems = looks.clean(raw)
+        return looks.exported(data, [look["name"] for look in data["looks"]])["looks"], problems
+    if isinstance(raw, dict) and raw.get("profiles"):
+        old, problems = settings.clean({**settings.DEFAULTS, **raw})
+        own = {profile["name"] for profile in old["profiles"]}
+        return [look for look in convert.convert(old)[0]["looks"] if look["name"] in own], problems
+    raise ValueError("There are no looks in this file.")
