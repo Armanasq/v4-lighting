@@ -18,5 +18,5 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesAeroxWirelessController/SteelSeriesAeroxWirelessController.cpp",
   "https://github.com/flozz/rivalcfg/blob/189ff05f4022d58b9bac5cf388ad4a4b4892fc7f/rivalcfg/devices/aerox3_wireless_wireless.py"
  ],
- "note": "Afterwards it shows the rainbow that it has when it leaves the shop."
+ "note": "Afterwards it shows the rainbow that it has when it leaves the shop, and not your own setting. That comes back when it starts again. While it sleeps it gets no colors, and when it wakes, only the next change."
 }

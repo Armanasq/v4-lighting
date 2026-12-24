@@ -6,10 +6,10 @@
  "systems": [
   "linux"
  ],
- "control": "zones",
- "keeps": false,
+ "control": "one color",
+ "keeps": true,
  "fps": 25,
- "danger": "",
+ "danger": "Whether it stores its colors is not known: OpenRGB marks it as without saving, but also the Apex 3, for which it has a report that saves. So it gets only a color that stands still.",
  "brands": [
   "SteelSeries"
  ],
@@ -17,5 +17,5 @@
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesQCKMatController/SteelSeriesQCKMatController.cpp"
  ],
- "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged."
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged, or longer if it stores colors."
 }

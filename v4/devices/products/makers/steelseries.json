@@ -322,6 +322,17 @@
    ]
   },
   {
+   "id": "1038:1714",
+   "name": "Acer Predator Gaming Mouse (Rival 300)",
+   "kind": "mouse",
+   "family": "steelseries-rival-300",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "Acer Predator Gaming Mouse (Rival 300)"
+   ]
+  },
+  {
    "id": "1038:1716",
    "name": "SteelSeries Rival 300 CS:GO Fade Edition (stm32)",
    "kind": "mouse",

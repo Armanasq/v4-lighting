@@ -11,7 +11,7 @@ ID, RELEASE, INTERFACE, LIGHTS = "1038:1838", "0100", 3, 3
 OTHERS = [("1038:1146", "0100", 0), ("1038:1838", "0100", 0), ("1038:1838", "0100", 1), ("1038:1839", "0100", 3), ("1532:1838", "0100", 3)]
 DESCRIPTOR = descriptor(0xFFC0, 1, ("i", 64, 0), ("o", 64, 0), ("f", 64, 0))  # made up
 # Made up: the sources read an answer after every report and do not say what is in it.
-ASKS = False  # each color is answered, but opening asks nothing
+ASKS = False  # each color is answered, but opening asks nothing. The source passes over a missing answer: the mouse sleeps
 ANSWERS = [f"o 00{c:02x} {c:02x}" + "00" * 63 for c in (0x61, 0x62)]
 OPENING, VERSION = [], 0
 GAP, FPS = 2, 25  # chosen by this project
