@@ -53,16 +53,17 @@ class EngineError(Exception):
     """The engine could not be built or loaded. The message says why."""
 
 
-def build(target=None):
+def build(target=None, sources=SOURCES):
     """Compile the engine on first use, next to the light driver. The name holds a hash of the source.
+    room_light.py builds its kernel here too.
 
     `target` cross-compiles with zig, for example "x86_64-windows-gnu".
     """
     windows = "windows" in target if target else sys.platform == "win32"
     flags = [*FLAGS, *([] if windows else ["-fPIC", "-D_FORTIFY_SOURCE=2"]), *(["-target", target] if target else [])]
-    digest = hashlib.sha256(b"".join(p.read_bytes() for p in SOURCES) + " ".join(flags).encode()).hexdigest()[:12]
+    digest = hashlib.sha256(b"".join(p.read_bytes() for p in sources) + " ".join(flags).encode()).hexdigest()[:12]
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
-    path = cache / f"engine-{target or platform.machine()}-{digest}{'.dll' if windows else '.so'}"
+    path = cache / f"{sources[0].stem}-{target or platform.machine()}-{digest}{'.dll' if windows else '.so'}"
     if path.exists():
         return path
     compiler = next(([found] for found in map(shutil.which, ("cc", "gcc", "clang")) if found), None)
@@ -75,7 +76,7 @@ def build(target=None):
         cache.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=cache) as folder:  # compilers may leave more than the library
             temp = Path(folder) / path.name
-            result = subprocess.run([*compiler, *flags, "-o", str(temp), str(SOURCES[0]), *([] if windows else ["-lm"])],
+            result = subprocess.run([*compiler, *flags, "-o", str(temp), str(sources[0]), *([] if windows else ["-lm"])],
                                     capture_output=True, text=True)
             if result.returncode:
                 errors = [line.strip() for line in result.stderr.splitlines() if "error" in line]
