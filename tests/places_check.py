@@ -312,6 +312,13 @@ def exact():
             locate.take(now, STRIP, blank, result)
             assert max(math.dist(a, b) for a, b in zip(chips(now, blank), chips(now, true))) < .06, (length, way)
             assert "length" not in blank and desk.clean(saved(now, blank)) == (saved(now, blank), [])
+    true = laid(now, "under", ["back left", 300], True, 3845)  # the same with the rest of a typed length hanging before
+    blank = {"id": STRIP.id, "on": True, **desk.along(now, STRIP, 4350, "under"), "length": 4350}
+    desk.set_end(now, STRIP, blank, ["front left", 40])
+    blank["hangs"] = True
+    locate.take(now, STRIP, blank, locate.found(now, STRIP, blank, clicks(now, true, asked(4))))
+    off = max(math.dist(a, b) for a, b in zip(chips(now, blank), chips(now, true)))
+    assert off < .06, f"{off:.0f} mm beside the clicks, as if a part still hung down"
     free = {"id": STRIP.id, "x": 0, "y": 0, "angle": 0, "on": True}
     u = [(25 + 50 * chip) / 4350 for chip in asked(4)]
     result = locate.found(now, STRIP, free, [(chip, (-300 + 400 * s, 100 + 300 * s)) for chip, s in zip(asked(4), u)])
