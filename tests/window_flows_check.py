@@ -49,6 +49,9 @@ keyboard  (without a mouse: Space opens a list, then up to 3 times Down or Tab)
   color     in the picker of a color
 halfway   (a device is dragged on the desk, and Escape pressed)
   back      it is where it was, as with a thing in the room
+setup     (setup beside the window, replaced by one that installs nothing)
+  failed    its message looks like a failure, whatever the message before was
+  worked    its message does not
 """
 import faulthandler
 import json
@@ -62,7 +65,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -451,6 +454,22 @@ def halfway():
     w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, points[-1])
     w.spin(.3)
     check("back", there != before and place() == before, f"at {before}, dragged to {there}, after Escape {place()}, {w.bridge.undoText!r}")
+    w.quiet()
+
+
+def setup():
+    w, _ = start()
+    from v4.system import setup as jobs
+    w.bridge._fix = lambda: "access"
+    looks = {}
+    for worked, before in ((False, False), (True, True)):
+        jobs.run = lambda jobs_, *more, worked=worked: (worked, "Setup worked" if worked else "Setup did not work")
+        w.bridge.say("The message before", trouble=before)
+        w.bridge.fix()
+        w.spin(5, lambda: w.bridge.message.startswith("Setup"))
+        looks[worked] = w.bridge.message, w.bridge.messageIsTrouble
+    check("failed", looks[False] == ("Setup did not work", True), f"{looks[False]}")
+    check("worked", looks[True] == ("Setup worked", False), f"{looks[True]}")
     w.quiet()
 
 
