@@ -54,6 +54,16 @@ Python
               half of what a press alone gives there
     scanner   with `room` it passes the four places in order, at times proportional to their distance, within 5 %
     one color a 3 m strip of one color shows a passing wave with at least half the light of a lamp in its middle
+  height    written before the first run. Lamps beside, over and under the desk, x, y, z in mm from the middle of its top
+    flat      given as places at height 0, everything has the same bytes as given without, in every pattern
+    arrival   water, drop, ripple, shockwave and bass rings from the middle of the desk reach lamps 1500 straight above, at (0, -1500, 2000),
+              that is 2500 away, and at (900, 0, -740), 1165 away, within 5 % of distance / speed. Pressed on a key of a keyboard that itself
+              stands 600 higher, a ring reaches a lamp 1500 straight above that key after 1500 / speed
+    distance  Rings of color, Spiral at the same bearing: a lamp at (0, -1200, 1600) shows what one at (0, -2000, 0) shows, within 1
+    under     a strip 28 under the desk's edge shows a wave of water as one that lies there does, within 3 of 255 on average
+    picture   a room whose lamps are 200 apart from 0 to 1600 above the desk on the back, the left and the right wall. Fire with `room`: every wall
+              is brighter in its lower half than in its upper one. Rain with `room`: the light of 400 further down follows, as in the picture's
+              own speed, later and not earlier. Scanner upward (direction 270) with `room`: all walls at one height together, within 1
   move      moving a device around and back leaves the others as if it had never moved.
             (Was: the same bytes after 6 s. While flashing is calmed the smoothing remembers, less every 2 s,
             so then within 2 of 255 after 15 s)
@@ -630,6 +640,91 @@ def room():
         yield seen["strip"].max() >= .5 * seen["edge"].max() > 0, f"one color: {name}: a 3 m strip shows {seen['strip'].max() / max(1, seen['edge'].max()):.0%} of a lamp's light"
 
 
+def height():
+    desk, fps, middle = (-700, -350, 700, 350), 60, {KB: Place(0, 0)}
+
+    def film(look, seconds, lamps, press=None, lift=0., bass=None, touch=((0, 0, .1),), strip=False):
+        """moments x lamps x 3. `lamps`: (x, y, z) or (x, y, z, across, along), as core/room.py's lifted() gives them"""
+        lamps = [(*p, *p[:2]) if len(p) == 3 else p for p in lamps]
+        known = [dataclasses.replace(LAMP, id=f"l{i}") for i in range(len(lamps))]
+        room = {d.id: ((p,),) for d, p in zip(known, lamps)}
+        if lift:
+            room[KB] = tuple(tuple((x, y, lift, x, y - lift) for x, y in where) for _, where in scene.on_desk(KEYBOARD, Place(0, 0)))
+        engine, seen, waiting = native.Engine([KEYBOARD, *known], middle, desk, room=room), [], list(touch)
+        for i in range(round(seconds * fps)):
+            now = i / fps
+            while waiting and waiting[0][2] <= now:
+                x, y, at = waiting.pop(0)
+                engine.touch(x, y, at) if press is None else engine.press(KB, *press, at)
+            if bass:
+                engine.bands([1.] * 27 + [0.] * 83 if bass <= now < bass + .25 else [0.] * 110)
+            frame = engine.render(look, now)
+            seen.append([list(frame[d.id]) for d in known])
+        return np.array(seen, float)
+
+    def arrival(shown):
+        level = np.abs(shown - shown[0]).sum(axis=-1)
+        return np.argmax(level > .1 * level.max(axis=0), axis=0) / fps
+    apart = []
+    for name in native.patterns():
+        frames, more = [], inputs(name)
+        for room in (None, {d.id: tuple(tuple((x, y, 0., x, y) for x, y in where) for _, where in scene.on_desk(d, PLACES[d.id])) for d in DEVICES}):
+            engine = native.Engine(DEVICES, PLACES, HOME, room=room)
+            frames.append([frame for _, frame in play({"pattern": name}, 3, engine=engine, **more)])
+        if frames[0] != frames[1]:
+            apart.append(name)
+    yield not apart, f"flat: at height 0 the same bytes in {len(native.patterns())} patterns" + (f", but not in {apart}" if apart else "")
+    lights = [p[0] for _, p in scene.on_desk(KEYBOARD, Place(0, 0))]
+    origin = [(min(v) + max(v)) / 2 for v in zip(*lights)]
+    spots = (0, 0, 1500), (0, -1500, 2000), (900, 0, -740)
+    for name, more in {"water": {}, "drop": {"scale": 1000, "seconds": 1}, "ripple": {}, "shockwave": {}, "rings": {}}.items():
+        start, sound = ((*origin, 0), .5) if name == "rings" else ((0, 0, 0), None)
+        seen = film({"pattern": name, "room": 1, "speed": 1000, **more}, 6, spots, bass=sound, touch=() if sound else ((0, 0, .1),))
+        off = [(t - (sound or .1)) / (math.dist(start, p) / 1000) - 1 for t, p in zip(arrival(seen), spots)]
+        yield max(map(abs, off)) <= .05, f"arrival: {name}: " + ", ".join(f"{math.dist(start, p):.0f} mm {v:+.1%}" for p, v in zip(spots, off))
+    x, y = next(p[0] for led, p in scene.on_desk(KEYBOARD, Place(0, 0)) if (led.row, led.column) == (3, 7))
+    seen = film({"pattern": "ripple", "room": 1, "speed": 1000}, 4, ((x, y, 2100),), press=(3, 7), lift=600.)
+    yield abs((arrival(seen)[0] - .1) / 1.5 - 1) <= .05, f"arrival: 1500 above a key of a keyboard at 600: after {arrival(seen)[0] - .1:.2f} s"
+    for name in ("radial", "spiral"):
+        x, y = origin
+        seen = film({"pattern": name}, 3, ((x, y - 1200, 1600), (x, y - 2000, 0)), touch=())
+        gap = np.abs(seen[:, 0] - seen[:, 1]).max()
+        yield gap <= 1 and np.ptp(seen[:, 0]) > 100, f"distance: {name}: 2000 mm away up on the wall and flat, {gap:.0f} apart"
+    seen = film({"pattern": "water"}, 4, [(x, 340, z) for x in range(-600, 601, 200) for z in (-28, 0)])
+    gap = np.abs(seen[:, ::2] - seen[:, 1::2]).mean()
+    yield gap <= 3 and np.ptp(seen[:, ::2]) > 60, f"under: {gap:.2f} of 255 from what the edge of the desk shows"
+
+    # Walls behind and on both sides, as lifted() unfolds them: back at -1000, the sides at 2000
+    high = range(0, 1601, 200)
+    walls = [[(x, -1000, z, x, -1000 - z) for x in range(-1600, 1601, 400) for z in high]] + [
+        [(side * 2000, y, z, side * (2000 + y + 1000), -1000 - z) for y in range(-800, 801, 400) for z in high] for side in (-1, 1)]
+    every, ends = [p for wall in walls for p in wall], np.cumsum([0] + [len(wall) for wall in walls])
+    picked = [slice(a, b) for a, b in zip(ends, ends[1:])]
+    wide = Device("walls", "Walls", "other", 10, 10, 1, len(every), tuple(Led(0, i, ((0., 0.),)) for i in range(len(every))))
+
+    def show(look, seconds):
+        engine = native.Engine([KEYBOARD, wide], middle, desk, room={"walls": tuple((p,) for p in every)})
+        return np.array([list(engine.render(look, i / fps)["walls"]) for i in range(round(seconds * fps))], float).reshape(-1, len(every), 3)
+    seen, tall = show({"pattern": "fire", "room": 1}, 20).sum(axis=2).mean(axis=0), np.array([p[2] for p in every])
+    parts = [(seen[w][tall[w] < 800].mean(), seen[w][tall[w] > 800].mean()) for w in picked]
+    yield all(low > 1.2 * up for low, up in parts), "picture: fire, lower and upper half of each wall: " + ", ".join(f"{a:.0f} and {b:.0f}" for a, b in parts)
+    seen, falls = show({"pattern": "rain", "room": 1, "density": 1}, 60).sum(axis=2), []
+    # The picture goes from the front of the keyboard, y = 70 or so, to -2600. A drop takes 2.4 s / (.7 to 1.3) for that and its tail.
+    zoom = min(10, (max(y for _, y in lights) + 2600) / (max(y for _, y in lights) - min(y for _, y in lights)))
+    whole = max(y for _, y in lights) + 2600 + (scene.KEY + 2 * 23) * zoom
+    for start in range(0, len(every), len(high)):
+        a, b = seen[:, start + 6], seen[:, start + 4]  # 1200 and 800 high
+        lags = range(-30, 90)
+        best = max(lags, key=lambda n: np.corrcoef(a[30:-90], b[30 + n:len(b) - 90 + n])[0, 1])  # noqa: B023
+        falls.append(best / fps)
+    least, most = 400 / whole * 2.4 / 1.3, 400 / whole * 2.4 / .7
+    yield min(falls) >= least - .034 and max(falls) <= most + .034, f"picture: rain takes {min(falls):.2f} to {max(falls):.2f} s for 400 mm, by hand {least:.2f} to {most:.2f}"
+    seen = show({"pattern": "scanner", "room": 1, "direction": 270}, 5)
+    gap = max(np.ptp(seen[:, tall == z], axis=1).max() for z in high)
+    peaks = [int(seen[:78, tall == z][:, 0].sum(axis=1).argmax()) for z in high]
+    yield gap <= 1 and peaks == sorted(peaks) and peaks[-1] > peaks[0], f"picture: scanner upward: {gap:.0f} between the walls, passes the heights at frames {peaks}"
+
+
 def move(part, parts):
     wrong = []
     for name in list(native.patterns())[part::parts]:
@@ -920,9 +1015,11 @@ BROKEN = (  # name, part that must notice, text in engine.c, its replacement
     ("a mask hides nothing", "layers", "if (e->overlay[i] == V4E_BELOW)", "if (0)"),
     ("layers go by position", "layers", "struct v4e *one = e + looks[i].slot;", "struct v4e *one = e + i;"),
     ("waves reach the whole room at once", "room", "* w->speed - r) / w->length", "* w->speed - 0 * r) / w->length"),
-    ("far lights stay at the desk's edge", "room", "p = held ? hold(e->desk, real) : real", "p = 1 ? hold(e->desk, real) : real"),
-    ("a strip shows the mean of all its places", "room", "place.y) > beside)", "place.y) > 1e9 + beside)"),
+    ("far lights stay at the desk's edge", "room", "held = !own && !(how & ENDLESS) && !vast;", "held = !own;"),
+    ("a strip shows the mean of all its places", "room", "apart(real, place) > beside)", "apart(real, place) > 1e9 + beside)"),
     ("typing takes far rings away", "room", "enum { TOUCHES = 512,", "enum { TOUCHES = 64,"),
+    ("height does not count", "height", "fabs(a.z - b.z) > 0 ?", "0 ?"),
+    ("water above the desk shows what is below it", "height", " && fabs(p.z) <= .25 * e->water.length;", ";"),
     ("one light too many", "fuzz", "led < 0 || led >= e->led_count", "led < 0"),
 )
 
@@ -950,7 +1047,7 @@ def broken():
 PARTS = {
     "colors": [(c_part, "colors")], "water": [(c_part, "water"), (c_part, "energy")], "fuzz": [(fuzz, seed) for seed in range(1, 13)],
     "ported": [(ported,)], "same": [(same,)], "rate": [(rate,)], "travel": [(travel,)], "crossing": [(crossing,)], "first": [(first,)], "typing": [(typing_,)], "silence": [(silence,)],
-    "slow": [(slow,)], "far": [(far,)], "room": [(room,)], "layers": [(layers,)], "move": [(move, i, 12) for i in range(12)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
+    "slow": [(slow,)], "far": [(far,)], "room": [(room,)], "height": [(height,)], "layers": [(layers,)], "move": [(move, i, 12) for i in range(12)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
     "samples": [(samples_,)], "limits": [(limits,)], "windows": [(windows,)], "broken": [(broken,)], "time": [(time_,)],
 }
 

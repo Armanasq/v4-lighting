@@ -49,7 +49,7 @@ static struct v4e *table(double left, double top, double right, double bottom)
     struct v4e_device d = {0, 0, 40, 40, 0, 0, 0, 1};
     struct v4e_led led = {0, 0, 0, 1, 0, 1};
     struct v4e_point p = {0, 0};
-    struct v4e_layout l = {&d, &led, &p, 1, 1, 1, 0, left, top, right, bottom};
+    struct v4e_layout l = {&d, &led, &p, 1, 1, 1, 0, left, top, right, bottom, NULL};
     if (!e || v4e_layout(e, &l))
         exit(2);
     return e;
@@ -344,7 +344,7 @@ static void color_checks(void)
     struct v4e_device d = {0, 0, 200, 10, 0, 0, 0, 1};
     struct v4e_led led[3] = {{0, 0, 0, 1, 0, 1}, {0, 0, 1, 1, 1, 1}, {0, 0, 2, 1, 2, 1}};
     struct v4e_point p[3] = {{-100, 0}, {0, 0}, {100, 0}};
-    struct v4e_layout layout = {&d, led, p, 1, 3, 3, 0, 0, 0, 0, 0};
+    struct v4e_layout layout = {&d, led, p, 1, 3, 3, 0, 0, 0, 0, 0, NULL};
     struct v4e_look l = look_of("wave");
     uint8_t row[9], later[9];
     v4e_layout(e, &layout);
@@ -380,6 +380,7 @@ static int scatter(struct v4e *e, uint8_t **out, size_t *size)
     static struct v4e_device d[V4E_DEVICES + 2];
     static struct v4e_led k[V4E_POINTS + 2];
     static struct v4e_point p[V4E_POINTS + 2];
+    static struct v4e_place real[V4E_POINTS + 2];
     const int many = !below(40), wild = !below(8), room = !below(3);  /* lights as far away as they may be, and farther */
     int devices = 1 + (int)below(many ? V4E_DEVICES : 4), leds = 1 + (int)below(many ? 600 : 40), points = 0;
     for (int i = 0; i < devices; i++) {
@@ -399,7 +400,11 @@ static int scatter(struct v4e *e, uint8_t **out, size_t *size)
             p[points] = (struct v4e_point){wild ? nasty(-4e4, 4e4) : (roll() / 4e6 - 500) * (room && n % 2 ? 40 : 1),
                                              wild ? nasty(-4e4, 4e4) : (roll() / 1e7 - 200) * (room ? 40 : 1)};
     }
-    struct v4e_layout l = {d, k, p, devices, leds, points, 0, nasty(-600, 0), nasty(-300, 0), nasty(0, 600), nasty(0, 300)};
+    const int lifted = !below(3);  /* and at other heights, drawn elsewhere than they are */
+    for (int i = 0; i < points; i++)
+        real[i] = below(3) ? (struct v4e_place){p[i].x, p[i].y, 0} :
+                  (struct v4e_place){wild ? nasty(-4e4, 4e4) : nasty(-5e3, 5e3), wild ? nasty(-4e4, 4e4) : roll() / 1e6, wild ? nasty(-4e4, 4e4) : roll() / 2e6 - 740};
+    struct v4e_layout l = {d, k, p, devices, leds, points, 0, nasty(-600, 0), nasty(-300, 0), nasty(0, 600), nasty(0, 300), lifted ? real : NULL};
     if (v4e_layout(e, &l))
         return 0;
     free(*out);
@@ -456,7 +461,7 @@ static int fuzz(long calls)
             v4e_press(e, below(9) ? (int)below((uint32_t)(size / 3)) : (int)roll(), below(9) ? now : nasty(0, 100));
         } else if (what < 340) {
             const double far = below(3) ? 1 : 60;
-            v4e_touch(e, nasty(-600, 600) * far, nasty(-300, 300) * far, nasty(0, 3), nasty(0, 100));
+            v4e_touch(e, nasty(-600, 600) * far, nasty(-300, 300) * far, nasty(-3000, 3000) * (far > 1), nasty(0, 3), nasty(0, 100));
         } else if (what < 400) {
             float bands[300];
             size_t bars = below(300);

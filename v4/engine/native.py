@@ -53,12 +53,13 @@ class EngineError(Exception):
     """The engine could not be built or loaded. The message says why."""
 
 
-def build(target=None, sources=SOURCES):
+def build(target=None, sources=None):
     """Compile the engine on first use, next to the light driver. The name holds a hash of the source.
     room_light.py builds its kernel here too.
 
     `target` cross-compiles with zig, for example "x86_64-windows-gnu".
     """
+    sources = sources or SOURCES
     windows = "windows" in target if target else sys.platform == "win32"
     flags = [*FLAGS, *([] if windows else ["-fPIC", "-D_FORTIFY_SOURCE=2"]), *(["-target", target] if target else [])]
     digest = hashlib.sha256(b"".join(p.read_bytes() for p in sources) + " ".join(flags).encode()).hexdigest()[:12]
@@ -99,7 +100,7 @@ class _Led(Structure):
 class _Layout(Structure):
     _fields_ = [("devices", POINTER(_Device)), ("leds", POINTER(_Led)), ("points", POINTER(c_double)),
                 *((n, c_int32) for n in ("device_count", "led_count", "point_count", "reserved")),
-                *((n, c_double) for n in ("left", "top", "right", "bottom"))]
+                *((n, c_double) for n in ("left", "top", "right", "bottom")), ("places", POINTER(c_double))]
 
 
 class _Look(Structure):
@@ -155,7 +156,7 @@ def library():
             ("create", c_void_p, [c_uint32]), ("destroy", None, [c_void_p]), ("calming", c_int, [c_void_p]),
             ("pattern", POINTER(_Pattern), [c_uint32]), ("parameter", POINTER(_Parameter), [c_uint32]),
             ("layout", c_int, [c_void_p, POINTER(_Layout)]), ("press", None, [c_void_p, c_int32, c_double]),
-            ("touch", None, [c_void_p, c_double, c_double, c_double, c_double]),
+            ("touch", None, [c_void_p, *[c_double] * 5]),
             ("bands", None, [c_void_p, POINTER(c_float), c_size_t]),
             ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t]),
             ("render", c_int, [c_void_p, POINTER(_Look), c_size_t, *[c_double] * 3, c_char_p, c_size_t])):
@@ -212,19 +213,19 @@ class Engine:
 
     `layers` is the most a look may have. Each reserves 3 MB and uses about 1 of them.
     """
-    def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, layers=LAYERS):
+    def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, layers=LAYERS):
         self._lib, self.devices, self._slots = library(), [], [None] * layers
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
-        self.arrange(devices, places, desk, early, smooth, brightness)
+        self.arrange(devices, places, desk, early, smooth, brightness, room)
 
     def __del__(self):
         if getattr(self, "_engine", None):
             self._lib.v4e_destroy(self._engine)
             self._engine = None
 
-    def arrange(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None):
+    def arrange(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None):
         """Set what is where. Cheap enough to call while something is dragged; the effect goes on.
 
         places: {device id: scene.Place}, the desk's center where missing. List the main device first.
@@ -232,20 +233,28 @@ class Engine:
         early: {device id: seconds} for lights that respond late.
         smooth: {device id: seconds} of averaging for lights that update slowly, about 3 / updates per second.
         brightness: {device id: 0 to 1}, on top of the one given to render().
+        room: what core/room.py's lifted() gives, for the devices that don't lie flat on the desk. It goes before `places`.
         """
-        places, early, smooth, brightness = places or {}, early or {}, smooth or {}, brightness or {}
-        boxes, leds, points = [], [], []
+        places, early, smooth, brightness, room = places or {}, early or {}, smooth or {}, brightness or {}, room or {}
+        boxes, leds, points, real = [], [], [], []
         for number, device in enumerate(devices):
             place, zones = places.get(device.id) or scene.Place(), _ZONES if _has_our_keys(device) else {}
-            boxes.append(_Device(place.x, place.y, device.width, device.height, place.angle,
+            lights, size = scene.on_desk(device, place), (device.width, device.height)
+            if device.id in room:  # in the air it has no edge that water could meet
+                lights, size = list(zip(device.leds, room[device.id])), (0, 0)
+                place = scene.Place(*lights[0][1][0][:2])
+            boxes.append(_Device(place.x, place.y, *size, place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
-            for led, where in scene.on_desk(device, place):
+            for led, where in lights:
                 zone = zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + number)
                 leds.append(_Led(number, led.row, led.column, zone, len(points) // 2, len(where)))
                 for point in where:
-                    points.extend(point)
+                    points.extend(point[-2:])
+                    if room:
+                        real.extend(point[:3] if len(point) > 2 else (*point, 0.))
         layout = _Layout((_Device * len(boxes))(*boxes), (_Led * len(leds))(*leds), (c_double * len(points))(*points),
-                         len(boxes), len(leds), len(points) // 2, 0, *(desk or (0, 0, 0, 0)))
+                         len(boxes), len(leds), len(points) // 2, 0, *(desk or (0, 0, 0, 0)),
+                         (c_double * len(real))(*real) if room else None)
         if self._lib.v4e_layout(self._engine, byref(layout)):
             raise ValueError("The engine takes 1 to 32 devices with up to 4096 light points, all within 30 m")
         if list(devices) != self.devices:
@@ -262,9 +271,9 @@ class Engine:
         if led is not None:
             self._lib.v4e_press(self._engine, led, now)
 
-    def touch(self, x, y, now, strength=1.):
-        """The same anywhere on the desk, in mm: a mouse click, or a test from the window."""
-        self._lib.v4e_touch(self._engine, x, y, strength, now)
+    def touch(self, x, y, now, strength=1., z=0.):
+        """The same anywhere, in mm from the middle of the desk's top: a mouse click, or a test from the window."""
+        self._lib.v4e_touch(self._engine, x, y, z, strength, now)
 
     def bands(self, levels):
         """The latest sound levels, 0 to 1, low to high notes. The last ones given stay until the next."""
