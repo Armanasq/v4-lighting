@@ -22,9 +22,9 @@ places on the desk, never from the engine:
   mirror    the mousepad set to "Together" has H's color in every frame
   own       set to "Own" with Ice Blue it is 006CB3. The keyboard goes on exactly as without it in Color Sync, Ember and
             Aurora; Traveling Wave starts from the middle of its devices, so there all keys shift by one same time (.02 s)
-  meant     a strip with effects of its own is told the one layer that moves on it by itself, with half the seconds at double
-            tempo: below key effects, beside a layer for the mousepad, not one that is off. Nothing for two such layers, for
-            sound, or if it mirrors
+  meant     a strip with effects of its own is told the layer that moves on it by itself, with half the seconds at double
+            tempo: below key effects, beside a layer for the mousepad, not one that is off. Of two it is the lower one if the
+            upper one only adds light, and the upper one if that covers it. Nothing for sound, or if it mirrors
   room      a ring from H, 1000 mm/s, reaches a light on the wall behind the desk, a floor lamp to the left of it and the strip below
             the edge after the straight distance / speed, worked out here from the furniture, within 5 % or two frames (first when
             10 % of the largest change shows). The strip has one color, and shows the ring at its place nearest to its middle, as
@@ -181,7 +181,7 @@ def meant():
     strip = scene.Device("banlanx:x", "Strip", "strip", 4350, 10, 1, 1, (scene.Led(0, 0, ((2000., 5.),)),))
     wave, pad, result = {"pattern": "wave"}, [{"device": PAD}], {}
     cases = {"wave": [wave], "keys": [wave, {"pattern": "glow"}], "pad": [wave, {"pattern": "fire", "lights": pad}],
-             "off": [wave, {"pattern": "fire", "on": False}], "two": [wave, {"pattern": "stars", "blend": "add"}],
+             "off": [wave, {"pattern": "fire", "on": False}], "two": [wave, {"pattern": "stars", "blend": "add"}], "covered": [wave, {"pattern": "stars"}],
              "elsewhere": [{**wave, "lights": pad}], "sound": [{"pattern": "music"}], "mirror": [wave]}
     show = player.Player()
     show.listen = lambda wanted: None
@@ -193,7 +193,8 @@ def meant():
         show.frames(1.)
         found = show.meant[strip.id]
         result[name] = found["pattern"], found["seconds"], len(found["colors"]), found["level"]
-    check("meant", all(found == (("wave", 3., 6, .5) if name in ("wave", "keys", "pad", "off") else ("", 0., 0, .5)) for name, found in result.items()),
+    check("meant", result.pop("covered")[0] == "stars" and all(
+              found == (("wave", 3., 6, .5) if name in ("wave", "keys", "pad", "off", "two") else ("", 0., 0, .5)) for name, found in result.items()),
           ", ".join(f"{name}: {found[0] or 'nothing'}" for name, found in result.items()))
 
 

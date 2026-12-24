@@ -132,6 +132,10 @@ class Hub:
         worker = self.workers.get(id)
         return worker.light.lead if worker else 0.
 
+    def one_color(self, id):
+        worker = self.workers.get(id)
+        return bool(worker and worker.light.one_color)
+
     def draw(self, frames, looks=None):
         with self.changed:
             self.frames, self.looks, self.count = frames, looks or {}, self.count + 1

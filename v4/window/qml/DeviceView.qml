@@ -11,6 +11,9 @@ Item {
     property real legend: 1
     property real calm: 0
     property real glow: 0           // strength of its light on the desk, 0 for none
+    property real wide: 1           // for a device whose user has typed another size
+    property real high: 1
+    transform: Scale { origin.x: root.width / 2; origin.y: root.height / 2; xScale: root.wide; yScale: root.high }
     property bool body: true        // without it only that light
     property bool raised: glow > 0  // whether it throws a shadow
     readonly property var shape: D.shapes[number] || null

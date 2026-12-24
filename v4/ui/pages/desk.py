@@ -32,15 +32,15 @@ def rounded(width, height, radius):
 def to_mm(text, unit):
     """The number in a text such as "12.5" or "4 in", in mm. NaN if there is none."""
     text = text.strip().lower()
-    unit = next((u for u in ("mm", "in") if text.endswith(u)), unit)
+    unit = next((u for u in desk.UNITS if text.endswith(u)), unit)
     try:
-        return float(text.removesuffix(unit)) * (INCH if unit == "in" else 1)
+        return float(text.removesuffix(unit)) * desk.UNITS[unit]
     except ValueError:
         return math.nan
 
 
 def to_text(value, unit):
-    text = f"{value / INCH:.2f}" if unit == "in" else f"{value:.1f}"
+    text = f"{value / desk.UNITS[unit]:.{1 if unit == 'mm' else 2}f}"
     return "0" if float(text) == 0 else text.rstrip("0").rstrip(".")
 
 
@@ -247,7 +247,7 @@ class Desk:
         self.field(line, "width").pack(side="left")
         app.label(line, " × ", 9, MUTED).pack(side="left")
         self.field(line, "depth").pack(side="left", padx=(0, px(8)))
-        self.units = {unit: self.tool(line, unit, lambda u=unit: self.set_unit(u), pady=px(3)) for unit in ("mm", "in")}
+        self.units = {unit: self.tool(line, unit, lambda u=unit: self.set_unit(u), pady=px(3)) for unit in desk.UNITS}
         self.hint = app.label(line, "", 8, MUTED)
         self.hint.pack(side="right")
 
@@ -842,7 +842,7 @@ class Desk:
             return
         self.grid_state = state
         view.coords(self.top, self.flat(((-wide / 2, -deep / 2), (wide / 2, deep / 2))))
-        step = 100 if self.data["unit"] == "mm" else 4 * INCH
+        step = 4 * INCH if self.data["unit"] == "in" else 100
         across, down = (math.ceil(length / 2 / step) - 1 for length in (wide, deep))  # none on the edge itself
         lines = [((x * step, -deep / 2), (x * step, deep / 2)) for x in range(-across, across + 1)]
         lines += [((-wide / 2, y * step), (wide / 2, y * step)) for y in range(-down, down + 1)]

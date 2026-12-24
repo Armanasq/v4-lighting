@@ -15,14 +15,15 @@ FAR = 10000  # mm from the middle of the desk to the farthest wall
 WIDTHS, DEPTHS = (300, 5000), (200, 3000)  # smallest and largest desk, mm
 LENGTHS = 50, 20000  # of a light strip, mm
 SIZES = 20, 3000  # width and depth of any other device, mm
-FACTS = {"density": (1, 5000), "pitch": (1, 5000)}  # of a strip as its user knows it: LEDs in a metre, mm from one chip to the next
+UNDER = 30  # mm from the edge of the desk to a strip below it
 # For room.py: mm from the desk's top to the bottom of the device, mm from there to its lights, degrees that the light spreads.
 UPRIGHT = {"z": (-2000, 3000), "tall": (0, 1000), "spread": (1, 360)}
 AIMS = "up", "down", "front", "back", "all"         # and where it shines, "aim"
 # A new desk: the usual size for office work under EN 527-1, mm. Read in other publications, not in the standard itself.
 USUAL = 1600, 800
+UNITS = {"cm": 10, "mm": 1, "in": 25.4}  # that sizes are shown and typed in, in mm; everything saved is in mm
 MOST = {"arrangements": 50, "devices": 100, "bends": 20}
-DEFAULT = {"unit": "mm", "snap": True, "current": "My desk",
+DEFAULT = {"unit": "cm", "snap": True, "current": "My desk",
            "arrangements": {"My desk": {"width": USUAL[0], "depth": USUAL[1], "devices": []}}}  # devices from bottom to top
 
 
@@ -57,7 +58,7 @@ def _entry(raw, limits, found):
              "angle": round(angle, 2) % 360 if number(angle) else 0, "on": on is not False}
     fine = number(angle) and type(on) is bool
     bends = raw.get("bends")
-    for key, ends in {"length": LENGTHS, **FACTS, **UPRIGHT}.items():
+    for key, ends in {"length": LENGTHS, **UPRIGHT}.items():
         if raw.get(key) is not None:
             if number(raw[key]):
                 entry[key] = bounded(raw[key], ends)
@@ -130,9 +131,9 @@ def clean(raw):
         else:
             found[name] = _arrangement(value, "desk." + name, problems)
     found = found or copy.deepcopy(DEFAULT["arrangements"])
-    data = {"unit": raw.get("unit", "mm"), "snap": raw.get("snap", True),
+    data = {"unit": raw.get("unit", "cm"), "snap": raw.get("snap", True),
             "current": raw.get("current", next(iter(found))), "arrangements": found}
-    for key, good, usual in (("unit", data["unit"] in ("mm", "in"), "mm"), ("snap", type(data["snap"]) is bool, True),
+    for key, good, usual in (("unit", isinstance(data["unit"], str) and data["unit"] in UNITS, "cm"), ("snap", type(data["snap"]) is bool, True),
                              ("current", tidy_name(data["current"]) in found, next(iter(found)))):
         if not good:
             problems.append("desk." + key)
@@ -255,6 +256,15 @@ def around(now, device, length):
     low = deep / 2 + device.height / 2 if rest > deep else rest - deep / 2 if rest else (device.height - deep) / 2
     return {"x": 0, "y": round((low - (deep + device.height) / 2) / 2, 2), "angle": 180 if rest > deep else 270 if rest else 0,
             "length": round(length, 2), "bends": [round(b, 2) for b in bends]}
+
+
+def along(now, device, length, what):
+    """The same for a strip outside the edge of the desk ("desk"), below the desk ("under") or inside the walls ("room")."""
+    x, y = now["width"] / 2, now["depth"] / 2
+    left, back, right, front = walls_of(now) if what == "room" else (-x, -y, x, y)
+    inset = {"desk": 0, "under": UNDER + device.height, "room": device.height}[what]  # around() lays it outside
+    spot = around({"width": right - left - 2 * inset, "depth": front - back - 2 * inset}, device, length)
+    return {**spot, "x": round(spot["x"] + (left + right) / 2, 2), "y": round(spot["y"] + (back + front) / 2, 2)}
 
 
 # Places

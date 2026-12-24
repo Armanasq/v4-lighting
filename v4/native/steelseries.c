@@ -25,10 +25,11 @@
  * No source has lit a 1146 with this report yet. What it rests on:
  *  - 29 zones, 0 to 28: M-Control-Releases v1.4.6, from SteelSeries' own description of this controller.
  *  - The layout, with the count of zones in byte 2: the same report lit its relatives 1132 (ge66-lighting), 114b and 1169
- *    (M-Helper) and 1161 (Linux kernel patch, version 8). On 1169 its owner saw that nothing is saved.
- *  - Zeros after the zones: SteelSeries' own software does so on 1169 (recorded by M-Helper), the Linux patch on 1161 and
- *    ge66-lighting on 1132. msi-raider-rgb wants ff there, but its count includes the unused entries. The 114b reads
- *    just as many entries as the count says. Should the 1146 read on, then zeros mean zone 0, which exists; ff does not.
+ *    (M-Helper) and 1161 (Linux kernel patch, applied in June 2026). On 1169 its owner saw that nothing is saved.
+ *  - Zeros after the zones: SteelSeries' own software does so on 1169 (recorded by M-Helper), the Linux patch on 1161 up
+ *    to version 7, and ge66-lighting on 1132. msi-raider-rgb and the Linux patch since version 8 have ff there, but their
+ *    count includes unused entries (the patch: 4 zones, count 6), and zeros within the count would set zone 0. The 114b
+ *    reads just as many entries as the count says. Should the 1146 read on, then zeros mean zone 0, which exists; ff does not.
  */
 #include <errno.h>
 #include <fcntl.h>

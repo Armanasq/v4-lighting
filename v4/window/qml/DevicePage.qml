@@ -38,9 +38,9 @@ Item {
     }
     Row {
         x: 16; y: 74; spacing: 12
-        Btn { sign: "chevron-left"; hint: window.place === "room" ? "Back to the room" : "All gear"; onClicked: D.open(""); anchors.verticalCenter: parent.verticalCenter }
+        Btn { sign: "chevron-left"; hint: window.place === "gear" ? "All gear" : "Back to the " + window.place; onClicked: D.open(""); anchors.verticalCenter: parent.verticalCenter }
         Column {
-            Txt { text: root.page.name || ""; size: 21; strong: true; height: 25; width: 218; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 15 }
+            Name { device: root.page; size: 21; height: 27; width: 218 }
             Txt { text: root.many ? root.page.kind + ", " + root.page.lights + " lights" : root.page.kind + ", one light"; size: 14; color: T.muted; height: 17 }
         }
     }
@@ -72,6 +72,11 @@ Item {
             Fader { x: 38; y: 84; width: 160; from: 0; to: 100; stepSize: 1; value: root.page.brightness || 0; say: "Brightness of " + root.page.name; onChanged: (v, drag) => D.setDeviceBrightness(root.page.id, v, drag) }
             Txt { anchors.right: parent.right; anchors.rightMargin: 14; y: 84; height: 28; text: (root.page.brightness || 0) + " %"; strong: true }
         }
+        Item {
+            visible: (root.page.ownEffects || []).length > 0; width: 260; height: its.height + 18
+            Panel { anchors.fill: parent }
+            Own { id: its; x: 14; y: 4; width: 232; device: root.page }
+        }
     }
     Panel { id: shelf; x: root.before; y: root.height - root.below - 12; width: root.room; height: root.below - 34 }
     Item {
@@ -81,12 +86,18 @@ Item {
             options: root.page.role === "type" ? [{name: "keys", label: "From your typing", icon: "zap"}] : [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: "music"}]
         }
         Txt { anchors.right: parent.right; height: 34; size: 14; color: T.muted; text: root.shelf === "keys" ? "Previews show typing" : root.shelf === "sound" ? "Previews show a test sound" : root.many ? "One click puts it on the selected lights" : "One click puts it on" }
-        GridView {
+        Scroll {   // not a GridView: that builds what is out of sight bit by bit, and a screen reader met tiles without a name
             id: grid
-            readonly property int across: Math.max(1, Math.floor(width / 136))
-            y: 46; width: parent.width + 10; height: parent.height - 46 + 10; clip: true; cellWidth: width / across; cellHeight: 98; boundsBehavior: Flickable.StopAtBounds
-            model: D.effects.filter(p => root.shelf === (p.reacts || "moving"))
-            delegate: Tile { required property var modelData; width: grid.cellWidth - 10; height: 90; what: modelData.what; number: Math.max(0, root.page.number); name: modelData.label; note: modelData.about; on: D.chosen.pattern === modelData.name; onPicked: D.putEffect(modelData.name) }
+            y: 46; width: parent.width + 10; height: parent.height - 46 + 10; contentHeight: tiles.height
+            Grid {
+                id: tiles
+                columns: Math.max(1, Math.floor(grid.width / 136)); rowSpacing: 8; columnSpacing: 10
+                Repeater {
+                    model: D.effects.filter(p => root.shelf === (p.reacts || "moving"))
+                    Tile { required property var modelData; width: grid.width / tiles.columns - 10; height: 90; near: y + height > grid.contentY && y < grid.contentY + grid.height
+                        what: modelData.what; number: Math.max(0, root.page.number); name: modelData.label; note: modelData.about; on: D.chosen.pattern === modelData.name; onPicked: D.putEffect(modelData.name) }
+                }
+            }
         }
     }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 74 - 46 }
