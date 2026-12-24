@@ -18,7 +18,7 @@ import time
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
 from .. import shapes, untried
-from ..base import TESTED, WRITTEN, Light, NotReady
+from ..base import TESTED, WRITTEN, Light, NotReady, keep_ids
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
 from . import lamparray
@@ -27,6 +27,7 @@ RETRY = 30  # seconds before a device that did not answer is asked again
 STILL = 5   # seconds that a color must stand still before a light gets it that may store each one
 KEY = 19050  # from one key to the next, in um
 _later = {}  # {node: when it may be asked again}
+_ids = {}  # {(USB number, node): its id}, see keep_ids()
 
 
 def load(name):
@@ -113,23 +114,20 @@ class HidLight(Light):
 def connected():
     """[(id, [product, ...], node, release)] of what is plugged in and has a driver here; of several products the first that opens is it. Two of
     one model get ids of their own."""
-    found, seen, itself = [], {}, {}
-
-    def add(number, *more):
-        seen[number] = seen.get(number, 0) + 1
-        found.append((number + (f"#{seen[number]}" if seen[number] > 1 else ""), *more))
+    found, itself = [], {}
     for number, interface, release, node in setup.interfaces():
         fitting = [product for product in products().get(number, ()) if fits(product, {"release": release})]
         if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface:
-            add(number, fitting, node, release)
+            found.append((number, fitting, node, release))
     for family, match in matching():
         for number, name, node in setup.declared(**match):
             if number not in products() and number not in dangers():  # a number of shared.json is nobody's: a wrong command can break it
                 itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written",
                                                                   "openrgb": untried.known_as(number, every=True)})
     for (number, node), fitting in sorted(itself.items()):
-        add(number, fitting, node, "")
-    return found
+        found.append((number, fitting, node, ""))
+    keep_ids(_ids, {(number, node): number for number, _, node, _ in found})
+    return [(_ids[number, node], fitting, node, release) for number, fitting, node, release in found]
 
 
 def find(known, options):

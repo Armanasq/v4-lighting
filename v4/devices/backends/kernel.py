@@ -12,17 +12,16 @@ only drivers are in it whose source shows that they don't store a color in the d
 one), g15::power_on_backlight_val (is the stored one), and asus::kbd_backlight, whose kbd_rgb_mode can store into the BIOS.
 Sources: github.com/torvalds/linux a79543c1, drivers/hid/hid-playstation.c and hid-lg-g15.c, drivers/leds/led-class-multicolor.c.
 """
-import itertools
 import os
 
 from ...system import setup
 from .. import shapes, untried
-from ..base import Light, NotReady
+from ..base import Light, NotReady, keep_ids
 
 PRODUCTS = {"054c:05c4": ("Sony DualShock 4", "other"), "054c:09cc": ("Sony DualShock 4", "other"), "054c:0ba0": ("Sony DualShock 4", "other"),
             "054c:0ce6": ("Sony DualSense", "other"), "054c:0df2": ("Sony DualSense Edge", "other"), "046d:c21c": ("Logitech G13", "keypad"),
             "046d:c22d": ("Logitech G510", "keyboard"), "046d:c22e": ("Logitech G510", "keyboard")}  # the last one with headphones plugged in
-_ids = {}  # {device: its id}. So two of one model keep their ids when one of them goes
+_ids = {}  # {(USB number, device): its id}, see keep_ids()
 
 
 def write(file, text):
@@ -73,13 +72,10 @@ class KernelLight(Light):
 
 def find(known, options):
     lights, problem, there = [], None, setup.kernel_lights()
-    for gone in _ids.keys() - there.keys():
-        del _ids[gone]
+    keep_ids(_ids, {place: place[0] for place in there if place[0] in PRODUCTS})
     for (number, device), files in there.items():
         if number not in PRODUCTS:
             continue
-        if (number, device) not in _ids:
-            _ids[number, device] = next(id for id in itertools.chain([number], (f"{number}#{n}" for n in itertools.count(2))) if id not in _ids.values())
         id = _ids[number, device]
         if id in known:
             continue
