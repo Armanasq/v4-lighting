@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if len(sys.argv) == 3 and sys.argv[1] == "--part":
+if "V4_CHECK" in os.environ:  # a part, see main()
     TMP = Path(os.environ["V4_CHECK"])
     os.environ.update(HOME=str(TMP), XDG_RUNTIME_DIR=str(TMP / "rt"), XDG_CONFIG_HOME=str(TMP / "config"), V4_HIDRAW=str(TMP / "hid"),
                       XDG_SESSION_TYPE="x11", DBUS_SESSION_BUS_ADDRESS="unix:/nonexistent", PULSE_SERVER="unix:/nonexistent")
@@ -364,6 +364,55 @@ def slow():
     service.release()
     return pause <= 1 / 25 and alone <= 2.05 and beside <= 20.5 and usual <= 38, \
         f"a picture every {1000 * pause:.0f} ms; the slow light got {alone:.1f}, the one of 20 {beside:.1f}, the one of 30 {usual:.1f} frames a second"
+
+
+@part
+def display():
+    """The X server ends under the running service, as when the user logs out: the lights are handed back and the service ends, within 5 s.
+    Otherwise they would keep the last picture for ever. Both while it only asks how long nobody typed, and while it also listens to the keys."""
+    if not shutil.which("Xvfb"):
+        return None, "needs Xvfb"
+    told = []
+    for keys in (False, True):
+        said = TMP / f"said{keys}"
+        r, w = os.pipe()
+        server = subprocess.Popen(["Xvfb", "-displayfd", str(w), "-screen", "0", "640x480x24", "-nolisten", "tcp"], pass_fds=[w], stderr=subprocess.DEVNULL)
+        display_ = ":" + os.read(r, 16).decode().strip()
+        code = f"""
+import os, sys
+sys.path[:0] = {[str(ROOT / "tests"), str(ROOT)]!r}
+from pathlib import Path
+import service_check as c
+listen, idle = c.loop.Player.listen, c.loop.inputs.idle_reader
+light = c.one("x:1")
+service, edit, run = c.serving(light)
+service.release()
+c.loop.Player.listen, c.loop.inputs.idle_reader = listen, idle
+if {keys}:
+    edit(lambda saved: (c.looks.add(saved, "Keys", [{{"pattern": "ripple"}}]), c.looks.show(saved, "Keys")))
+os.environ["DISPLAY"] = {display_!r}
+said = Path({str(said)!r})
+light.frames.clear()
+light.draw = lambda frame: said.exists() or said.write_text("lit")
+light.release = lambda: said.write_text("let go")
+c.loop.run()
+"""
+        child = subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "V4_CHECK": str(TMP)}, stderr=subprocess.PIPE, text=True)
+        end = time.monotonic() + 30
+        while time.monotonic() < end and not said.exists():
+            time.sleep(.1)
+        time.sleep(1)
+        before = said.exists() and said.read_text()
+        server.terminate()
+        server.wait()
+        try:
+            child.wait(10)
+            ended = True
+        except subprocess.TimeoutExpired:
+            ended = False
+            child.kill()
+        told.append((before, said.exists() and said.read_text(), ended))
+    return told == [("lit", "let go", True)] * 2, f"before, after, ended: {told}"
 
 
 def main():

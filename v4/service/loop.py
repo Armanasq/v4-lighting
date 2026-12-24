@@ -345,8 +345,15 @@ class Service:
             return .05
         return 1 / self.hub.fps
 
+    def display_ended(self):
+        """From whichever thread noticed, and the process ends after this. The hub stays, closed, so that no new one opens the lights meanwhile."""
+        logging.info("The display ended")
+        if self.hub:
+            self.hub.close()
+
     def run(self):
         ipc.receive("quit")
+        self.kept = inputs.before_display_ends(self.display_ended)
         try:
             while not ipc.receive("quit"):
                 start = time.monotonic()
