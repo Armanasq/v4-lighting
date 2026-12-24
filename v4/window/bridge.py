@@ -34,9 +34,7 @@ PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
 UNKNOWN = {"04d9:a31c": "No driver yet: its commands are not published, so a recording is needed first.",
            "1038:1146": "No driver yet: nothing is published about these lights.",
-           "1038:113a": "The driver is ready but has only been tried on a simulated keyboard, so it stays off."}
-KNOWN_AS = {"04d9:a31c": ("MSI M99 Pro", "Mouse"), "1038:1146": (scene.TITAN_REAR.name, "Laptop lights"),
-            "1038:113a": (scene.TITAN_KEYBOARD.name, "Laptop keyboard")}
+           "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
 
 
 def hexed(value):
@@ -170,16 +168,12 @@ class Bridge(QObject):
         result, self.searching = self.searching[1], None
         if result:
             before, self.found = {(d.id, d.port) for d in self.found}, result[0]
-            new = [self._called(d)[0] for d in self.found if (d.id, d.port) not in before]
+            new = [d.name for d in self.found if (d.id, d.port) not in before]
             self.search_text = time.strftime("Searched at %H:%M") + (". New: " + ", ".join(new) if before and new else "")
         else:
             self.search_text = "The system did not answer. Try again."
         self._scene()
         self.gear.emit()
-
-    @staticmethod
-    def _called(found):
-        return KNOWN_AS.get(found.id, (found.name, found.kind))
 
     def _lit(self):
         """The lights the service holds. While they are off it holds none, so the last known ones count."""
@@ -195,11 +189,11 @@ class Bridge(QObject):
     def _described(self, id, found=None):
         """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
         device, lit = self.devices.get(id), self._lit().get(id)
-        name, kind = self._called(found) if found else (device.name, "Light" if device.kind == "other" else device.kind.capitalize())
-        name = name if id in KNOWN_AS or not device else device.name
+        kind = found.kind if found else "Light" if device.kind == "other" else device.kind.capitalize()
+        name = found.name if found and (found.name != detect.NAMELESS or not device) else device.name  # what the device calls itself
         showing = self._shown().get(id)
         return {"id": id, "name": name, "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
-                "full": found.name if found else name, "state": lit["state"] if lit else "", "number": self._number(id), "assumed": bool(device and device.assumed),
+                "state": lit["state"] if lit else "", "number": self._number(id), "assumed": bool(device and device.assumed),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),

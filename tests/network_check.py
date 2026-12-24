@@ -25,10 +25,15 @@ quiet     recorded on the wire: nothing is sent with no light added, only the mD
           light after that, nothing after it is removed
 banlanx   the SP548E code, lit by the real devices/hub.py against a pretended controller in the same process (no Bluetooth):
           of all commands 0 to 255 with up to 5 values only the six allowed ones can be sent, none that sets it up; 20000
-          damaged answers raise only ValueError; an answer that loses a part is asked for again, 4 times at most; colors that change 30 times a second are sent at most twice per
+          damaged answers raise only ValueError; an answer that loses a part is asked for again, 4 times at most; when an answer takes 0.225 s, as measured on the real one, the
+          planned delay is 0.1625 s within 0.03 s, also when the middle or last part of the first answer is lost; colors that change 30 times a second are sent at most twice per
           second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
           the run before was killed; a lost connection is reported and comes back; its address is neither in the
           id nor in what the hub publishes or logs; without GLib a search still works and says why
+pixels    WLED's receiver decodes DDP, E1.31 and Art-Net of 600 LEDs (4 universes) exactly as drawn, at 35 frames/s or more and,
+          as E1.31 demands, at most 44; a zigzag matrix arrives with its odd rows turned; a still picture stays; the lights
+          are normal within 3 s of release(); wrong sizes, protocols and universes are refused with a text; a controller that
+          is not there is reported as unreachable
 hostile   a slow drip, an endless, a too long, a deeply nested, a random answer, a redirect, 1e99 LEDs and wrong types are
           each refused with a text within 4 s; the redirect is not followed; a hostile name is cut to plain text; garbage
           during a search neither stops it nor adds anything
@@ -50,11 +55,13 @@ LIGHTS = {  # name: (last part of its address, what fake_lights.py is started wi
     "strip": (11, ("wled", "300")), "long": (12, ("wled", "1000", "Shelf")), "matrix": (13, ("wled", "256", "Wall", "16x16")),
     "deaf": (14, ("wled", "30", "Deaf", "", "0")), "killed": (15, ("wled", "30", "Killed")), "strobe": (16, ("wled", "30")),
     "stays": (17, ("wled", "300")), "goes": (18, ("wled", "300", "Goes")), "quiet": (19, ("wled", "30")),
+    "ddp": (27, ("wled", "600")), "sacn": (28, ("wled", "600")), "artnet": (29, ("wled", "600")), "zigzag": (30, ("wled", "50")),
     "hostile": (26, ("hostile",)),
 }
 AT = {name: SUBNET + str(number) for name, (number, _) in LIGHTS.items()}
 PARTS = {"local": (), "wled": ("strip", "long", "matrix", "deaf", "killed"), "strobe": ("strobe",), "vanish": ("stays", "goes"),
-         "quiet": ("quiet",), "hostile": ("hostile",), "banlanx": ()}
+         "quiet": ("quiet",), "hostile": ("hostile",), "banlanx": (),
+         "pixels": ("ddp", "sacn", "artnet", "zigzag")}
 WLED = "https://raw.githubusercontent.com/wled/WLED/v0.15.1/wled00/"
 DOCS = "https://raw.githubusercontent.com/wled/WLED-Docs/346ad5a9b709d04a8f3c3856efd1c5e747f1c722/docs/interfaces/json-api.md"
 # By address, so that Docker itself fetches them: package indexes are slow or unreachable from some build containers.
@@ -527,6 +534,7 @@ def in_banlanx():
         """Keeps what it is told. Its answer has the layout of UniLED's decoder, in parts of 14 bytes like the real one."""
         def __init__(self):
             self.lost = []  # the numbers of the parts that the next answers lose on their way
+            self.slow, self.due = 0, 0.  # seconds an answer takes, and when it has arrived
             self.now, self.log, self.there, self.answers = dict(channel=0, power=1, mode=1, effect=1, level=200, color=(9, 8, 7), speed=4), [], True, []
 
         def __call__(self, address, characteristic):
@@ -551,14 +559,16 @@ def in_banlanx():
             self.log.append((time.monotonic(), command, values))
             if command == 2:
                 gone = self.lost.pop(0) if self.lost else ()
-                self.answers = [part for i, part in enumerate(self.parts()) if i not in gone]
+                self.answers, self.due = [part for i, part in enumerate(self.parts()) if i not in gone], time.monotonic() + self.slow
             elif command == 0x52:
                 self.now.update(color=values[:3], level=values[3])
             else:
                 self.now.update(zip({0x50: ("power",), 0x51: ("channel", "level"), 0x53: ("mode", "effect"), 0x54: ("speed",)}[command], values))
 
         def receive(self, timeout):
-            return self.answers.pop(0) if self.answers else None
+            left = self.due - time.monotonic() if self.answers else timeout if self.slow else 0
+            time.sleep(max(0, min(left, timeout)))
+            return self.answers.pop(0) if self.answers and left <= max(0, timeout) else None
 
         def close(self):
             pass
@@ -598,6 +608,15 @@ def in_banlanx():
     facts = {name: (value, source) for name, value, source in added["facts"]}
     check("it can be added", added["kind"] == "strip" and facts["Model code"][0] == "63" and facts["Length"][1].startswith("assumed")
           and address not in json.dumps(added), added["facts"])
+    device.slow, leads = .225, {}
+    for name, lost in (("nothing", []), ("middle", [(1,)]), ("last", [(last,)])):
+        device.lost, (light,) = list(lost), network.find(set(), {})
+        light.draw(bytes(3))
+        leads[name] = round(light.lead, 3)
+        light.release()
+    device.slow, device.lost = 0, []
+    check("a lost part does not make the planned delay longer", all(abs(lead - .1625) <= .03 for lead in leads.values()), leads)
+
     lit = hub.Hub(backends={"network": network.find})
 
     def draw(picture, seconds):
@@ -651,6 +670,59 @@ def in_banlanx():
     check("nothing else was ever sent", {command for _, command, _ in device.log} <= allowed)
     check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
     store.remove(number)
+
+
+def in_pixels():
+    for name in PARTS["pixels"]:
+        events(name)
+    wrong = [dict(count=0), dict(count=5000), dict(count=10, rows=3), dict(count=10, mode="x"), dict(count=10, mode="sacn", universe=0),
+             dict(count=1000, mode="artnet", universe=32765), dict(count="7"), dict(count=1.5), {}]
+    answers = [helper(do="add", family="pixels", address=AT["ddp"], **ask) for ask in wrong]
+    check("wrong values are refused", all(answer.get("error") and "added" not in answer and "crash" not in answer["error"] for answer in answers),
+          {answer.get("error") for answer in answers})
+    ids = {mode: helper(do="add", family="pixels", address=AT[mode], mode=mode, count=600)["added"] for mode in ("ddp", "sacn", "artnet")}
+    ids["zigzag"] = helper(do="add", family="pixels", address=AT["zigzag"], mode="ddp", count=50, rows=5, zigzag=True)["added"]
+    runner, drawn = Runner(), {name: set() for name in ids}
+
+    def recorded(name):
+        def picture(count, size):
+            frame = noise(count, size)
+            drawn[name].add(frame.hex())
+            return frame
+        return picture
+    runner.pictures = {number: recorded(name) for name, number in ids.items() if name != "zigzag"}
+    # The LEDs count 0 to 49 from top left, row by row. On the wire the second and fourth of the 5 rows of 10 run backwards.
+    runner.pictures[ids["zigzag"]] = lambda count, size: bytes(v for i in range(50) for v in (i, 0, 100))
+    wait(lambda: len(runner.lights) == 4 and all(light.online for light in runner.lights.values()), 5)
+    time.sleep(1)
+    start = time.monotonic()
+    time.sleep(3)
+    end = time.monotonic()
+    for name, mode in (("ddp", "ddp"), ("sacn", "e131"), ("artnet", "artnet")):
+        seen, pictures = [(t, p) for t, m, p in shown(name) if start <= t < end and m == mode], []
+        # WLED shows after each universe, so a picture is whole only in the last of its 4 steps.
+        for _, picture in seen:
+            pictures += [picture] if not pictures or pictures[-1] != picture else []
+        whole = [p for p in pictures if p in drawn[name]]
+        steps = 1 if name == "ddp" else 4
+        check(f"{name}: exactly what was drawn, 35 to 44 frames/s", 35 <= len(whole) / (end - start) <= 44 and len(pictures) <= steps * len(whole) + steps,
+              f"{len(whole) / (end - start):.1f}")
+    order = [int(shown("zigzag")[-1][2][i:i + 2], 16) for i in range(0, 300, 6)]
+    check("a zigzag matrix", order == [i if row % 2 == 0 else 10 * row + 9 - i % 10 for row in range(5) for i in range(10 * row, 10 * row + 10)], order[8:22])
+    states = {light.state for light in runner.lights.values()}
+    check("it says that nothing answers", states == {"Sending. This kind of light does not answer"}, states)
+    late = [line for line in events("zigzag") if line[0] >= start]
+    check("a still picture stays with few packets", 3 <= len(late) <= 6 and all(line[1] == "show" for line in late), f"{len(late)} in {end - start:.0f} s")
+    runner.close()
+    end = time.monotonic()
+    normal = wait(lambda: all(events(name)[-1][1] == "normal" for name in ids), 4)
+    check("normal again", normal and time.monotonic() - end < 3, f"{time.monotonic() - end:.1f} s")
+    from v4.devices import network
+    gone = helper(do="add", family="pixels", address=SUBNET + "99", mode="ddp", count=5)["added"]
+    lamp, = network.find(set(ids.values()), {})
+    good = wait(lambda: lamp.draw(bytes((9, 9, int(time.monotonic() * 20) % 250)) * 5) or lamp.state == "Off or unreachable", 8)
+    check("a controller that is not there", good and lamp.device.id == gone, lamp.state)
+    lamp.release()
 
 
 def in_hostile():

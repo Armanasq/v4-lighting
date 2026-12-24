@@ -8,9 +8,10 @@ to what it did before. Nothing is ever written to its settings, presets or state
 import struct
 
 from . import net, store
+from ..base import PROGRAM
 from .light import NetworkLight
 
-NAME, SERVICE, PORT = "WLED", "_wled._tcp.local", 80
+NAME, SERVICE, PORT, NEEDS = "WLED", "_wled._tcp.local", 80, ("address",)
 HINT = "WLED lights need no pairing. The address is shown in the WLED app."
 SOURCE = "WLED on the light"
 SIZE = "assumed, for 60 LEDs per metre, until you set it on the desk"
@@ -65,6 +66,7 @@ def lights(address, port):
 
 class Light(NetworkLight):
     fps, rate, keep, repeat = 60, 70., .8, 1
+    proof = PROGRAM
     settle = 1  # seconds until it is asked whether it shows our colors
     udp = pixels = None
 
