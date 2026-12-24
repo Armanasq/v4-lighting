@@ -1418,7 +1418,7 @@ def start(again=None):
     w.bridge.device = device.id
     for along in (0, 865, 1695):
         w.bridge.press(0, along / 4350 * device.width, device.height / 2)
-    light.Preview = lambda data, layers, devices, places: asked.append((devices, places)) or real(data, layers, devices, places)
+    light.Preview = lambda data, layers, devices, places, *more: asked.append((devices, places)) or real(data, layers, devices, places, *more)
     w.bridge._preview("effect/wave")
     light.Preview, w.bridge.presses.send, w.bridge.device = real, kept, ""
     from v4.core import scene
@@ -1475,7 +1475,7 @@ def way(depth=600):
     names = ["Front left", "Back left", "Back right", "Front right"]
 
     def rows():
-        found = [text for text, role, _, _ in w.controls() if role == w.gui.QAccessible.ListItem and not text.startswith("In the list")]
+        found = [text for text, role, _, _ in w.controls() if role == w.gui.QAccessible.ListItem and not text.startswith(("In the list", "In the scene", "Region "))]
         return [(text.split(" corner")[0].split(",")[0], text.rsplit("after ", 1)[-1]) for text in found]
 
     def middle(name):
