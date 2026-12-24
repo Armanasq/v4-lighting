@@ -66,9 +66,25 @@ Item {
             Btn { height: 32; size: 14; sign: "undo-2"; iconSize: 16; text: "Standard size"; hint: "A usual room"; onClicked: R.standardRoom() }
             Row { spacing: 10; topPadding: 6
                 Swatch { color: R.space.walls; say: "Color of the walls"; onPicked: (c, drag) => R.paint("walls", c, drag) }
-                Txt { height: 30; width: 80; size: 14; color: T.muted; text: "Walls" }
+                Txt { height: 30; width: 80; size: 14; color: T.muted; text: "Wall paint" }
                 Swatch { color: R.space.floor; say: "Color of the floor"; onPicked: (c, drag) => R.paint("floor", c, drag) }
-                Txt { height: 30; size: 14; color: T.muted; text: "Floor" } }
+                Txt { height: 30; size: 14; color: T.muted; text: "Floor color" } }
+            Head { text: "Color a wall with your lights" }
+            Repeater {
+                model: R.wishes.faces.length
+                Row {
+                    id: wish
+                    required property int index
+                    readonly property var one: R.wishes.faces[index]
+                    spacing: 10
+                    Swatch { color: wish.one.wanted || "#26282e"; removable: wish.one.wanted !== ""; say: "Light on: " + wish.one.label + (wish.one.wanted ? "" : ", none"); onSettled: c => R.wishFor(wish.one.face, c); onRemoved: R.wishFor(wish.one.face, "") }
+                    Txt { width: 112; height: 30; size: 14; color: wish.one.wanted ? T.text : T.muted; text: wish.one.label }
+                    Icon { visible: wish.one.reached !== ""; name: "chevron-right"; ink: T.muted; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                    Rectangle { visible: wish.one.reached !== ""; width: 30; height: 30; radius: 7; color: wish.one.reached || "black"; border.width: 1; border.color: "#66ffffff"
+                        Accessible.role: Accessible.StaticText; Accessible.name: wish.one.label + " gets " + wish.one.reached }
+                }
+            }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: R.wishes.text || "Choose a color, and all your lights are set to bring the wall as near to it as they can. That becomes a profile of its own." }
             Head { text: "Measuring" }
             Row { spacing: 12
                 Segment { size: 14; value: K.unit; options: [{name: "cm", label: "cm"}, {name: "mm", label: "mm"}, {name: "in", label: "inch"}]; onPicked: n => K.setUnit(n) }

@@ -150,7 +150,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "program", "sizes", "room_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "wish", "program", "sizes", "room_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -1514,6 +1514,67 @@ def room_strip():
     w.shot("room-strip-turned")
     far = off("Start of SP548E", x - 415, y + 300, 695), off("End of SP548E", x - 415, y - 130, 695)
     check("turned", max(far) < 2, f"{far} px off, the desk at {x}, {y}")
+    w.quiet()
+
+
+def wish():
+    """A color for a wall. What must come true whatever the room is: for a red wall no light may give any green or blue, for a blue
+    one no red, the picture shows the wall in that color, and the profile shown before is the same as ever after an undo."""
+    from base64 import b64decode
+    import numpy as np
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    w.click("Room", seconds=2)
+    items = [w.view.contentItem()]
+    page = next(i for i in items if items.extend(i.childItems()) or i.metaObject().className().startswith("RoomPage"))
+    page.setProperty("work", 0.)
+    seen, file = eye(w, page), smoke.APP / "looks.json"
+
+    def most():
+        """The most red, green and blue that any light gets."""
+        return np.concatenate([np.frombuffer(b64decode(c), np.uint8).reshape(-1, 3) for c in w.bridge.frame["colors"].values()]).max(0).tolist()
+
+    def ask(wall, color):
+        w.reach("Light on: " + wall)
+        w.key("Space")
+        w.write("Color as a number", color)
+        w.key("Escape")
+        w.spin(1.5)
+        return most()
+
+    def wall():
+        image, (a, b) = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888), seen(0, -1749, 1100)
+        data = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
+        return data[round(b) - 12:round(b) + 12, 3 * round(a) - 36:3 * round(a) + 36].reshape(-1, 3).mean(0).round().tolist()
+    before = json.loads(file.read_text())
+    red = ask("Back wall", "#FF0000")
+    now, picture = json.loads(file.read_text()), wall()
+    w.shot("wish-red")
+    kept = next(l for l in before["looks"] if l["name"] == "Ice Blue") == next(l for l in now["looks"] if l["name"] == "Ice Blue")
+    check("red", red[0] > 100 and red[1:] == [0, 0] and picture[0] > 20 and max(picture[1:]) < picture[0] / 5 and kept and now["showing"]["look"] == "Room light",
+          f"brightest {red}, the wall in the picture {picture}, Ice Blue kept {kept}, shown {now['showing']['look']}")
+    both = ask("Left wall", "#0000FF")
+    w.shot("wish-both")
+    now = json.loads(file.read_text())
+    look = next(l for l in now["looks"] if l["name"] == "Room light")
+    check("both", both[1] == 0 and both[0] > 0 and both[2] > 0 and look["wanted"]["faces"] == {"back": 0xFF0000, "left": 0x0000FF} and len(now["looks"]) == len(before["looks"]) + 1,
+          f"brightest {both}, {look['wanted']}")
+    w.reach("Light on: Back wall")
+    w.key("Space")
+    w.click("Remove", seconds=1.5)
+    blue = most()
+    for _ in range(3):
+        w.click(f"Undo: {w.bridge.undoText}")
+    now = json.loads(file.read_text())
+    back = w.spin(5, lambda: lights.all("keyboard", ICE))
+    check("undo", blue[:2] == [0, 0] and blue[2] > 100 and now["showing"]["look"] == "Ice Blue" and now["looks"] == before["looks"] and back, f"only the left wall: {blue}, then {now['showing']['look']}")
+    w.bridge.setMode("1532:0287", "own")
+    ask("Ceiling", "#00FF00")
+    used = {part["device"] for look in json.loads(file.read_text())["looks"] if "wanted" in look for layer in look["layers"] for part in layer["lights"]}
+    check("apart", used and "1532:0287" not in used, f"with the keyboard on its own, the profile lights {len(used)} other devices")
     w.quiet()
 
 
