@@ -4,24 +4,29 @@ Linux gives the mouse's light controls no device file, and access to the whole m
 So only native/mouse_light.c opens it. The setup job "mouse" installs that. See docs/MSI_M99_CAPTURE.md.
 
 It keeps what it is sent without power (tests/hardware/mouse_storage.py), in a memory that wears out. So this light is never
-streamed: it gets the main color of the look, or one of its own effects that comes near it, and only after the choice has stood still. Keys, sound and
-the app in front change nothing (Light.one_color). The hard limit for changes is in the program that runs as root.
+streamed: it gets the main color of the look, or one of its own effects that comes near it, and only after the choice has stood still
+for a minute, or for five if the last change is not longer ago: so trying ten effects costs one or two changes. Keys, sound and
+the app in front change nothing (Light.one_color). The hard limit for changes, 50 a day, is in the program that runs as root; the
+last 10 of them are kept for start(), when the user asks for the rainbow that the other lights keep to.
 The mouse keeps its color when the app ends, so that starting it again costs nothing. Its old lighting comes back when the
 user switches the mouse off, see find().
 """
 import errno
 import json
+import math
 import os
 import subprocess
 import time
 
-from ...core import calibration
+from ...core import calibration, secrets
 from ...system import setup
 from .. import shapes
 from ..base import Light, NotReady
 
 COMMAND = ["pkexec", "--disable-internal-agent", str(setup.MOUSE)]
-STILL, RETRY, AFTER_FAILURE = 3, 30, 600  # seconds: a choice must stand still, until find() asks again, and after a failed change
+RETRY, AFTER_FAILURE = 30, 600  # seconds until find() asks again, and after a failed change
+STILL, AGAIN = 60, 300  # seconds that a choice must stand still, and as long as the last change is not longer ago than AGAIN
+LOG, DAY, FOR_LOOKS = "mouse.json", 86400, 40  # when the light was changed, so many of the changes of a day may be for looks
 FULL, GONE = 3, 4  # exit codes of the program
 
 # 8 is steady: the owner saw a steady green on 24 December 2026. That is the numbering of the Ardor Fury, which has the same
@@ -63,6 +68,15 @@ def ask(*arguments):
     return done.returncode, said
 
 
+def changes(more=0):
+    """When it was changed in the last day, on time.time(). `more` changes are made now."""
+    now, known = time.time(), secrets.read(LOG).get("changes")
+    found = [at for at in known if type(at) in (int, float) and now - DAY < at <= now] if isinstance(known, list) else []
+    if more:
+        secrets.write(LOG, {"changes": found + [now] * more})
+    return found + [now] * more
+
+
 def named(folder):
     """The mouse as it calls itself."""
     words = []
@@ -96,7 +110,10 @@ class Mouse(Light):
             self.power = time.monotonic() - int((usb[0] / "power/connected_duration").read_text()) / 1000
         except (OSError, ValueError):
             self.power = None
-        self.take(ask("read")[1])
+        said = ask("read")[1]
+        self.take(said)
+        if said["left"] < 1 and said["wait"] > 60 and len(changes()) < FOR_LOOKS:  # the day is used up and we did not count it
+            changes(FOR_LOOKS)
 
     def take(self, said):
         self.now = said["color"], said["effect"]
@@ -135,13 +152,33 @@ class Mouse(Light):
             raise OSError(errno.ENODEV, os.strerror(errno.ENODEV))
         if wanted == self.now:
             self.state = None
-        elif now - self.since >= STILL and now >= self.rest:
-            self.write(wanted)
+        elif now >= self.rest:
+            made = changes()
+            still = AGAIN if made and time.time() - made[-1] < AGAIN else STILL
+            wait = math.ceil(self.since + still - now)
+            if len(made) + self.cost(wanted) > FOR_LOOKS:
+                self.state = "Keeps its light today: its changes for looks are used up"
+            elif wait > 0:
+                self.state = f"Follows in {wait} s" if wait <= 90 else f"Follows in {wait / 60:.0f} minutes"
+            else:
+                self.write(wanted)
+
+    def cost(self, wanted):
+        return sum(new != old for new, old in zip(wanted, self.now))
+
+    def start(self):
+        """On purpose, now: the rainbow that it should show and does not yet, for the other lights to keep to."""
+        if self.wanted and self.wanted != self.now and int(self.wanted[1][:2], 16) == EFFECTS["neon"]:
+            self.write(self.wanted)
 
     def write(self, wanted):
+        cost = self.cost(wanted)
         try:
             code, said = ask("set", *wanted)
+            if code != FULL:
+                changes(cost)
         except OSError as error:
+            changes(cost)
             if error.errno == errno.ENODEV:
                 raise
             self.now = self.now[0], ""  # it may have taken a part
@@ -164,8 +201,11 @@ def give_back():
     old = said.get("first")  # missing if what it shows is not ours
     if not old or old == f"{said['color']} {said['effect']}":
         return 0
-    code, said = ask("set", *old.split())
-    return said["wait"] if code == FULL else 0
+    code, now = ask("set", *old.split())
+    if code == FULL:
+        return now["wait"]
+    changes(sum(new != before for new, before in zip(old.split(), (said["color"], said["effect"]))))
+    return 0
 
 
 _rest = 0., ""  # until when find() asks nothing, and why
