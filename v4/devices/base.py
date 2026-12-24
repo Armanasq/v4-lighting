@@ -40,6 +40,8 @@ class Light(ABC):
     one_color = False  # True if every change wears it out: its frames and `look` then depend on nothing but the settings
     look = None  # what the next frame stands for, see Player.meant, or None if it isn't from a look (dark, test, blinking).
                  # For lights that can't follow the frames and have effects of their own
+    clock = None  # while it runs a rainbow of its own: {"effect": its code, "since": when it got power, on time.monotonic(), "number": another one
+                  # each time}, for core/calibration.py
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
 
     @abstractmethod
