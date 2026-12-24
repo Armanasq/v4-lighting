@@ -191,7 +191,7 @@ def only(description, usage):
 
 
 def lamps(description):
-    """Whether the description of an interface has a HID LampArray, and nothing that can report keys or movement of a mouse.
+    """Whether the description of an interface has a HID LampArray, and nothing that can report keys, a pointer or touches.
     The same test as the rule in setup-root.sh, step by step: see there."""
     found = risky = False
     page = of = usage = at = 0
@@ -204,13 +204,13 @@ def lamps(description):
             page = of = value & 0xFFFF
         elif kind == 0x08:
             usage, of = value & 0xFFFF, value >> 16 if size == 4 else page
-            risky |= usage in (2, 6, 7)
+            risky |= usage in (1, 2, 6, 7, 0x30, 0x31)
         elif kind in (0x18, 0x28):
             risky, of = True, page
         elif kind in (0x80, 0x90, 0xA0, 0xB0, 0xC0):
             found |= kind == 0xA0 and (value, of, usage) == (1, 0x59, 1)
             risky, usage = False, 0
-        if of == 7 or (of == 1 and risky):
+        if of in (7, 0x0D) or (of == 1 and risky):
             return False
     return found
 

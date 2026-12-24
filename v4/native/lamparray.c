@@ -246,12 +246,12 @@ static int only_lamps(uint8_t *data, size_t length, uint8_t *others)
         } else if (kind == 0x08) {
             usage = value & 0xFFFF;
             of = bytes == 4 ? value >> 16 : page;
-            risky |= usage == 2 || usage == 6 || usage == 7;
+            risky |= usage == 1 || usage == 2 || usage == 6 || usage == 7 || usage == 0x30 || usage == 0x31; /* 0x30 and 0x31: X and Y */
         } else if (kind == 0x18 || kind == 0x28) {
             risky = 1;
             of = page;
         }
-        if (of == 7 || (of == 1 && risky)) /* before a main item clears it, and after every other one */
+        if (of == 7 || of == 0x0D || (of == 1 && risky)) /* before a main item clears it, and after every other one */
             return -EPROTO;
         if ((head & 0x0C) != 0)
             continue;
