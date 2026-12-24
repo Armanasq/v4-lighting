@@ -7,7 +7,11 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
-   "interface": 3
+   "interface": 3,
+   "openrgb": [
+    "Logitech G933 Lightsync Headset",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:0a5c",
@@ -15,7 +19,11 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
-   "interface": 3
+   "interface": 3,
+   "openrgb": [
+    "Logitech G633 Gaming Headset",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:0a78",
@@ -23,15 +31,10 @@
    "kind": "speaker",
    "family": "logitech-zones",
    "proof": "written",
-   "interface": 2
-  },
-  {
-   "id": "046d:0a87",
-   "name": "Logitech G935",
-   "kind": "headset",
-   "family": "logitech-zones",
-   "proof": "written",
-   "interface": 3
+   "interface": 2,
+   "openrgb": [
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:0a89",
@@ -39,7 +42,11 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
-   "interface": 3
+   "interface": 3,
+   "openrgb": [
+    "Logitech G635 Gaming Headset",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:0ab5",
@@ -47,7 +54,11 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
-   "interface": 3
+   "interface": 3,
+   "openrgb": [
+    "Logitech G733 Gaming Headset",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:0afe",
@@ -55,7 +66,11 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
-   "interface": 3
+   "interface": 3,
+   "openrgb": [
+    "Logitech G733 Gaming Headset",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:0b1f",
@@ -63,7 +78,11 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
-   "interface": 3
+   "interface": 3,
+   "openrgb": [
+    "Logitech G733 Gaming Headset",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:c088",
@@ -71,7 +90,11 @@
    "kind": "mouse",
    "family": "logitech-zones",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech G Pro Wireless Gaming Mouse (wired)",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:c539",
@@ -79,7 +102,11 @@
    "kind": "mouse",
    "family": "logitech-receiver",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech Lightspeed Receiver",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:c53a",
@@ -87,7 +114,11 @@
    "kind": "mousepad",
    "family": "logitech-receiver",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech G Powerplay Mousepad",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:c33e",
@@ -95,7 +126,11 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech G915 Wireless RGB Mechanical Gaming Keyboard (Wired)",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:c343",
@@ -103,7 +138,11 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech G915TKL Wireless RGB Mechanical Gaming Keyboard (Wired)",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:c541",
@@ -111,7 +150,11 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech G915 Wireless RGB Mechanical Gaming Keyboard",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:c545",
@@ -119,7 +162,11 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech G915TKL Wireless RGB Mechanical Gaming Keyboard",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "046d:c547",
@@ -127,7 +174,11 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech G915 Wireless RGB Mechanical Gaming Keyboard (Receiver 2)",
+    "Logitech HID++ 2.0"
+   ]
   },
   {
    "id": "0738:2221",
@@ -135,7 +186,10 @@
    "kind": "gamepad",
    "family": "logitech-x56",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech X56 Rhino Hotas Joystick"
+   ]
   },
   {
    "id": "0738:a221",
@@ -143,7 +197,10 @@
    "kind": "gamepad",
    "family": "logitech-x56",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "Logitech X56 Rhino Hotas Throttle"
+   ]
   }
  ]
 }

@@ -23,7 +23,8 @@ DESCRIPTOR = bytes.fromhex("0601ff0901a101150026ff00750895400902810209039102c0")
 
 def mouse(line):
     """Number, interface, full brightness, parts, LEDs of the direct mode (0: it has none), the question (one for all parts, or one each), how it
-    ends (one message for all, one each, or all lights 32) and what each part shows. "=" is the same as the part before."""
+    ends (one message for all, one each, or all lights 32) and what each part shows. "=" is the same as the part before. A "!" after the number:
+    it refuses every question, "?": it sleeps and its answers are empty."""
     number, interface, full, parts, leds, question, end, *shown = line.split()
     full, parts, leds = int(full), int(parts), int(leds)
     settings = []
@@ -34,8 +35,10 @@ def mouse(line):
         answers = [ask(0)[1][:4], bytes.fromhex("12030000") + b"".join(blocks) + b"\x5a" + settings[0][5:]]
     else:  # the number of the part back is this test's guess, g-helper doesn't look at it
         answers = [a for i, s in enumerate(settings) for a in (ask(i)[1][:4], bytes([0x12, 3, i, 0]) + s[:5] + bytes([0x5A + i]) + s[5:])]
-    if number.endswith("!"):  # the mouse says no
-        answers[1::2] = [bytes.fromhex("ffaa")] * (len(answers) // 2)
+    asked = [ask(i) for i in range(1 if question == "one" else parts)] if question != "none" else []
+    if number[4:]:  # the first question and 4 repeats, then no other part is asked
+        answers[1::2] = [bytes.fromhex("ffaa") if number[4:] == "!" else a[:4] for a in answers[1::2]]
+        asked = [ask(0)] * 5
 
     def frame(rgb):
         if leds:
@@ -43,9 +46,9 @@ def mouse(line):
         return [effect(i, (0, full, *rgb[i * 3:i * 3 + 3])) for i in range(parts)]
     lights = leds or parts
     return SimpleNamespace(
-        ID="0b05:" + number.rstrip("!"), RELEASE="0100", INTERFACE=int(interface), LIGHTS=lights, DESCRIPTOR=DESCRIPTOR, VERSION=0,
+        ID="0b05:" + number[:4], RELEASE="0100", INTERFACE=int(interface), LIGHTS=lights, DESCRIPTOR=DESCRIPTOR, VERSION=0,
         ANSWERS=[f"o {q.hex()} {a.ljust(64, bytes(1)).hex()}" for q, a in zip(answers[::2], answers[1::2])],
-        OPENING=[ask(i) for i in range(1 if question == "one" else parts)] if question != "none" else [],
+        OPENING=asked,
         CLOSING={"all": lambda: [effect(3, settings[0])], "each": lambda: [effect(i, s) for i, s in enumerate(settings)],
                  "grey": lambda: frame(bytes([32]) * lights * 3)}[end](), frame=frame)
 
@@ -66,7 +69,9 @@ def part(light, rgb):
 
 
 # Effects: 00 static, 01 breathing, 02 all colors, 03 rainbow (reaction in some), 04 reaction, 05 comet, 06 battery, f0 off (ff in Keris and Impact II
-# Wireless). Not here: 18cd and 189e, whose messages differ or are not clear, those on Bluetooth (1981, 1962) and the dock of the Spatha X.
+# Wireless). g-helper gives only 00, 01, 02 and the reaction to one part (AsusMouse.cs 2031): the others go to all parts at once, if all told the same,
+# else all lights get 32. So do those of 1847, which does not know "all" (OpenRGB).
+# Not here: 18cd and 189e, whose messages differ or are not clear, those on Bluetooth (1981, 1962) and the dock of the Spatha X.
 MORE = [mouse(line) for line in """
 18dd 0 4 2 0 one all 0303c81e3c000000 =
 1845 2 4 3 0 one all 0502ff00aa010000 = =
@@ -77,7 +82,7 @@ MORE = [mouse(line) for line in """
 197d 0 100 3 0 each all f000000000000000 = =
 197f 0 100 3 0 each all 0546112233010100 = =
 1a70 0 100 1 1 each each 0146a0b0c0000000
-1a72 0 100 1 1 each each 0632010203000000
+1a72 0 100 1 1 each all 0632010203000000
 18e5 0 4 3 0 one all 03010000ff010001 = =
 18e3 0 4 3 0 one all 0502ff00ff010100 = =
 1958 0 4 2 0 one each 030111aa22000000 0004334455000000
@@ -105,6 +110,27 @@ MORE = [mouse(line) for line in """
 1898 2 4 1 0 each grey 00096e7882000000
 197b 0 100 3 0 each all 035f000000010005 = =
 1910! 1 4 1 0 each grey 030228323c000000
+197f! 0 100 3 0 each grey 0064ff8000000000 = =
+1845! 2 4 3 0 one grey 0004ff0080000000 = =
+197d? 0 100 3 0 each grey 0064ff8000000000 = =
+18e5? 0 4 3 0 one grey 0004ff0080000000 = =
+1a68? 0 100 1 1 each grey 0064ff8000000000
+197b 0 100 3 0 each grey 0546112233010000 0064ff8000000000 =
+197b 0 100 3 0 each grey 0064ff8000000000 = 035f000000010005
+197f 0 100 3 0 each grey 0546112233010100 = 0546112234010100
+197d 0 100 3 0 each grey 0064ff8000000000 f000000000000000 0132102030000000
+1a18 0 100 3 9 each grey 0632010203000000 = 0432010203000000
+1977 0 100 3 5 each grey 0350ff0000010009 = 0350ff0000010008
+1a88 0 100 2 2 each grey f000000000000000 0064ff8000000000
+195e 0 4 2 0 each grey 0004506070000000 ff00000000000000
+1845 2 4 3 0 one grey 0304000000010007 0004ff0080000000 =
+1906 0 4 3 0 one grey 0004ff0080000000 = 0602102030000000
+18a0 2 4 2 0 one grey 0602102030000000 0402102030000000
+1a70 0 100 1 1 each all 0546a0b0c0010000
+1a70 0 100 1 1 each all f000000000000000
+1a66 0 100 1 1 each all 0632010203000000
+1847 2 4 1 0 one grey 0602350450000000
+1847 2 4 1 0 one grey 0502350450010000
 """.strip().split("\n")]
 
 one = 0x51, 0x28, 0, 0
@@ -118,6 +144,8 @@ NEVER = [
     ask(3), ask(4), out(0x12, 3, 0, 1), out(0x12, 0x12),  # other questions
     out(0x51, 0x29, 3, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9), out(0x51, 0x29, 1, 0, 0, 1, 2, 3), out(0xC0, 0x81, 1, 0, 0, 1, 2, 3),  # direct: only others
     effect(4, (0, 100, 1, 2, 3)), effect(255, (0, 100, 1, 2, 3)), out(0x51, 0x28, 0, 1, 0, 100, 1, 2, 3), effect(0, (0, 101, 1, 2, 3)), effect(0, (0, 255, 1, 2, 3)),
+    effect(0, (3, 100, 0, 0, 0, 1, 0, 5)), effect(2, (3, 100, 0, 0, 0, 0, 0, 5)), effect(0, (5, 100, 1, 2, 3, 1)), effect(1, (5, 100, 1, 2, 3, 1, 1)),
+    effect(0, (6, 100, 1, 2, 3)), effect(2, (6, 100)), effect(0, (0xF0, 0)), effect(1, (0xFF, 0)),  # only for all parts at once
     effect(0, (7, 100, 1, 2, 3)), effect(3, (0xF0, 0)), effect(3, (0xFF, 0)), effect(3, (254, 100)),
     effect(0, (0, 100, 1, 2, 3, 1)), effect(0, (0, 100, 1, 2, 3, 0, 1)), effect(0, (0, 100, 1, 2, 3, 0, 0, 1)), effect(3, (3, 100, 0, 0, 0, 2, 0, 5)),
     effect(3, (3, 100, 0, 0, 0, 0, 1, 5)), effect(3, (3, 100)), effect(3, (5, 100, 1, 2, 3, 1, 1, 5)), effect(3, (5, 100, 1, 2, 3, 1, 2)),
@@ -126,12 +154,13 @@ NEVER = [
 
 
 def valid(way, r):
-    """Whether the sources know such a report for the Gladius III. Effect 6, the battery, is known to OpenRGB only."""
+    """Whether the sources know such a report for the Gladius III. Effect 6, the battery, is known to OpenRGB only. 3, 5 and 6 are for all parts."""
     if way != "o" or len(r) != 65 or r[0]:
         return False
     if r[1:3] == b"\x12\x03":
         return r[3] < 3 and not any(r[4:])
     number, zero, shown, bright = r[3:7]
     turn, random, speed = r[10:13]
-    return (r[1:3] == b"\x51\x28" and number < 4 and not zero and shown < 7 and bright <= 100 and turn <= (shown in (3, 5)) and random <= (shown == 5)
+    return (r[1:3] == b"\x51\x28" and number < 4 and not zero and shown < 7 and (number == 3 or shown in (0, 1, 2, 4))
+            and bright <= 100 and turn <= (shown in (3, 5)) and random <= (shown == 5)
             and (speed > 0) == (shown == 3) and not any(r[13:]))

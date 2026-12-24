@@ -10,10 +10,12 @@ import glob
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import socket
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -44,12 +46,14 @@ FOLDER = DATA / "openrgb"  # it gets this name only when it is complete
 FLATPAK = "org.openrgb.OpenRGB"
 RULES = [Path(folder, name) for folder in ("/etc/udev/rules.d", "/usr/lib/udev/rules.d", "/lib/udev/rules.d")
          for name in ("70-v4-openrgb.rules", "60-openrgb.rules")]
-PORT = 6742
-# OpenRGB's names for the devices that this app drives itself (docs/HARDWARE.md). The last is 1038:113a, in versions after 1.0.
-OURS = "Razer Blackwidow V4", "Razer Goliathus Extended", "MSI GE68HX Keyboard"
+PORT, PROC = 6742, Path("/proc")
+# OpenRGB's names for the devices that this app drives itself (docs/HARDWARE.md). The third is 1038:113a, in versions after 1.0. The last
+# is, since 1.0, for whatever has the HID LampArray standard and no other detector that is on: so also for the BlackWidow V4 without its own.
+OURS = "Razer Blackwidow V4", "Razer Goliathus Extended", "MSI GE68HX Keyboard", "HID LampArray Device"
 NOTE = ipc.RUNTIME / "openrgb.json"  # which process this app started
 AGAIN = 60  # seconds until a server that ended by itself is started again
 _failed = 0.
+_starting = threading.Lock()  # so that nobody asks in_the_way() while it starts
 
 
 # Finding and getting it
@@ -147,8 +151,9 @@ def reaches_memory():
 # Its server
 
 def _settings(how, others):
-    """A folder with the user's own OpenRGB settings, but with our devices switched off. The user's file stays as it is."""
-    off = dict.fromkeys((*OURS, *others), False)
+    """A folder with the user's own OpenRGB settings, but with our devices switched off. The user's file stays as it is.
+    `others` are names, and USB numbers that must not be in the user's own lists of QMK keyboards there."""
+    off = dict.fromkeys((*OURS, *(name for name in others if not re.fullmatch(r"\w{4}:\w{4}", name))), False)
     if how == "Flatpak":  # the only folder that is the same inside
         base = Path.home() / ".var/app" / FLATPAK / "config"
         theirs, folder = base / "OpenRGB/OpenRGB.json", base / "v4-lighting"
@@ -159,7 +164,10 @@ def _settings(how, others):
         settings = json.loads(theirs.read_text(encoding="utf-8"))
         detectors = settings.setdefault("Detectors", {}).setdefault("detectors", {})
         detectors.update(off)
-    except (OSError, ValueError, AttributeError, TypeError):
+        for kind in "QMKVialRGBDevices", "QMKOpenRGBDevices":
+            mine = settings.get(kind, {}).get("devices", [])
+            mine[:] = [one for one in mine if ":".join(f"{int(one[key], 16):04x}" for key in ("usb_vid", "usb_pid")) not in others]
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
         settings = {"Detectors": {"detectors": off}}
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "OpenRGB.json").write_text(json.dumps(settings), encoding="utf-8")
@@ -176,20 +184,61 @@ def _born(pid):
         return None
 
 
-def ours():
-    """The process number of the server that this app started, also by an earlier run of it, or None."""
+def _note():
+    """What start() wrote about the server that this app started, also in an earlier run, or {} if that is gone."""
     try:
         note = json.loads(NOTE.read_text())
-        return note["pid"] if _born(note["pid"]) == note["born"] else None
+        return note if _born(note["pid"]) == note["born"] else {}
     except (OSError, ValueError, KeyError, TypeError):
-        return None
+        return {}
+
+
+def ours():
+    """The process number of the server that this app started, also by an earlier run of it, or None."""
+    return _note().get("pid")
+
+
+def left_out():
+    """The names besides OURS that this server was told to leave alone, or None if there is none of ours."""
+    return _note().get("others", []) if ours() else None
+
+
+def _of_others():
+    """Whether an OpenRGB runs that this app did not start. Ours has a session of its own, see stop()."""
+    pid = ours()
+    for folder in PROC.glob("[0-9]*"):
+        try:
+            state, *_, session = (folder / "stat").read_text(errors="replace").rpartition(")")[2].split()[:4]
+            if (folder / "comm").read_text(errors="replace").lower().startswith("openrgb") and state != "Z" and int(session) != pid:
+                return True
+        except (OSError, ValueError):
+            pass  # it ended just now
+    return False
+
+
+def in_the_way(names):
+    """Why the app's own driver can't have a device that OpenRGB knows by these names, or "" if no OpenRGB lights it.
+
+    ponytail: any OpenRGB of the user counts, also one in which the user switched the device off. If someone needs that, ask it for its list."""
+    with _starting:
+        out = left_out()
+        if out is not None and not set(names) <= set(out):
+            return "the OpenRGB that V4 Lighting started has it, and starts again without it in a moment"
+        if names and _of_others():
+            return "an OpenRGB is running that V4 Lighting did not start, and two programs must not light one device. Close that OpenRGB first"
+    return ""
 
 
 def start(memory, guard, others=()):
     """Start the server, for this computer only. Returns what is wrong, or "" while it is starting.
 
     Unless `memory` is true, it can't open the memory bus: guard() gives the library that sees to that.
-    `others` are more names like OURS, of the devices in the product list."""
+    `others` are more names like OURS, see devices/untried.py."""
+    with _starting:
+        return _start(memory, guard, others)
+
+
+def _start(memory, guard, others):
     global _failed
     if ours():
         return ""
@@ -228,7 +277,7 @@ def start(memory, guard, others=()):
             process = subprocess.Popen(
                 [*command, "--server", "--server-host", "127.0.0.1", "--server-port", str(PORT), "--noautoconnect", "--config", str(_settings(how, others))],
                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True, env=env)
-        NOTE.write_text(json.dumps({"pid": process.pid, "born": _born(process.pid)}))
+        NOTE.write_text(json.dumps({"pid": process.pid, "born": _born(process.pid), "others": list(others)}))
     except OSError as error:
         return f"OpenRGB could not be started: {error.strerror or error}"
     atexit.register(stop)

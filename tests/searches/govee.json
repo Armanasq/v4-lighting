@@ -1,0 +1,6 @@
+{
+ "to": "239.255.255.250",
+ "port": 4001,
+ "hex": "7b226d7367223a7b22636d64223a227363616e222c2264617461223a7b226163636f756e745f746f706963223a2272657365727665227d7d7d",
+ "source": "https://app-h5.govee.com/user-manual/wlan-guide, the scan request without its white space"
+}

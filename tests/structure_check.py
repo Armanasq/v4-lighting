@@ -2,8 +2,10 @@
 """Keeps the parts of V4 Lighting apart: fails if a module uses one it must not know about.
 
 ALLOWED says which parts each part may import. Everything may use itself and the standard library.
+All text in the window goes through Txt.qml, which shows it plain: names come from devices and files, and Qt fetches <img src=...>.
 """
 import ast
+import re
 import sys
 from pathlib import Path
 
@@ -52,5 +54,9 @@ for path in modules:
             wrong.append(f"{path.relative_to(ROOT)}: {parts[0]} must not use {part}")
         if parts[0] in ("ui", "window") and module not in WINDOWS.get(part, {module}):
             wrong.append(f"{path.relative_to(ROOT)}: {parts[0]} must not use {part}.{module}")
+for path in sorted((ROOT / "v4/window/qml").rglob("*.qml")):
+    text = path.read_text(encoding="utf-8")
+    if path.name == "Txt.qml" and "textFormat: Text.PlainText" not in text or path.name != "Txt.qml" and re.search(r"textFormat|\b(Text|Label|TextEdit|TextArea)\s*\{", text):
+        wrong.append(f"{path.relative_to(ROOT)}: only Txt.qml shows text, and as Text.PlainText")
 print("\n".join(wrong) or f"Structure check: PASS, {len(modules)} modules")
 sys.exit(bool(wrong))

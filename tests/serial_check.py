@@ -7,8 +7,8 @@ Pass criteria, written before the first run:
  bytes     the 11 frames that were worked out by hand (without those for OpenRGB's way to count for Skydimo) come out byte for byte, for all three protocols
  nothing   without options, for a strip that is off, and for 13 wrong settings: no port is opened, not even one that is there, and
            nothing is sent. Settings that name nothing on this computer give no lights and no complaint
- start     a board that is reset by the opening gets no byte before it says that it listens, and then whole frames only. One that says
-           nothing gets the first after 3 to 3.5 s
+ start     a board that is reset by the opening gets no byte before it says that it listens, which it does after 1.1 s, then the first within
+           a second, and whole frames only. One that says nothing gets the first after 3 to 3.5 s
  frames    through the hub: the strip shows what was drawn, in all three protocols; the receiver finds nothing wrong; "proof" says that
            nobody has tried it
  line      frames come no faster than the speed allows: 60 lights at 115200 baud are 186 bytes or 16.1 ms, and 1.8 ms on the strip, so
@@ -160,7 +160,7 @@ board.unplug()
 board = Board(strips.Adalight(2), boots=True)  # says "Ada" after 1.1 s
 light, = find()
 draw_until(light, flat(rgb), lambda: len(board.strip.frames) > 5, 4)
-clean = not board.strip.wrong and board.strip.frames[-1][1] == rgb and board.first - board.born > 1.1
+clean = not board.strip.wrong and board.strip.frames[-1][1] == rgb and 1.1 < board.first - board.born < 2.1
 light.release()
 board.unplug()
 waited = []
@@ -178,7 +178,7 @@ check("start", clean and mute_first and not mute.strip.wrong and all(3 <= w < 3.
 
 # frames, line and release, through the hub
 serial.START = .2
-shown, speeds, dark, proofs = [], {}, [], set()
+shown, speeds, dark, proofs, ids = [], {}, [], set(), []
 for protocol, count, speed in (("adalight", 60, 115200), ("skydimo", 300, 115200), ("awa", 300, 2000000), ("adalight", 300, 115200)):
     board = Board(strips.MAKE[protocol](count))
     serial._later.clear()
@@ -192,6 +192,7 @@ for protocol, count, speed in (("adalight", 60, 115200), ("skydimo", 300, 115200
         h.draw({id: bytes((i * 7 + number * 3) & 255 for i in range(3 * count))})
         time.sleep(1 / 120)
     last = bytes((i * 7 + number * 3) & 255 for i in range(3 * count))
+    ids += [id, *h.lights()]
     time.sleep(.3)
     times = [at for at, _ in board.strip.frames]
     speeds[protocol, count] = round((len(times) - 1) / (times[-1] - times[0]), 1)
@@ -286,14 +287,15 @@ board.unplug()
 strange = problem(find)
 (serial.PORTS / SECRET).chmod(0)
 closed = problem(find)
+direct = problem(lambda: serial.Strip("serial:0", *serial.checked(options()["strips"][0])))
 h = hub.Hub({"serial": options()}, {"serial": serial.find})
 time.sleep(.3)
 told = str(h.status()) + str(h.lights())
 h.close()
 (serial.PORTS / SECRET).unlink()
-said = log.getvalue() + told + "".join(map(str, (*answers, *silent, twice, locked, strange, closed, error, *gone))) + next(iter(listed))
+said = log.getvalue() + told + "".join(map(str, (*answers, *silent, twice, locked, strange, closed, direct, error, *gone, *ids))) + next(iter(listed))
 check("private", "SERIALNUMBER" not in said and str(serial.PORTS / "x")[:-1] + "usb" not in said and "Found Desk strip" in said and isinstance(strange, base.NotReady)
-      and isinstance(closed, base.NotReady) and "group" in str(closed), f"{len(log.getvalue().splitlines())} log lines; {strange} | {closed}")
+      and isinstance(closed, base.NotReady) and isinstance(direct, OSError) and len(ids) == 8 and "group" in str(closed), f"{len(log.getvalue().splitlines())} log lines; {strange} | {closed}")
 serial.PORTS.rmdir()
 
 print("Serial check:", "PASS" if all(results) else "FAIL")

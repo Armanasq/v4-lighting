@@ -14,18 +14,21 @@
  * (Dr_No), (c) the OpenRGB project, GPL-2.0-or-later, in Controllers/AsusAuraUSBController/AsusAuraMouseController:
  * AsusAuraMouseController.cpp lines 134 to 262 (messages), AsusAuraMouseDevices.h (parts, brightness, number of lights) and
  * AsusAuraMouseControllerDetect.cpp lines 42 to 83 (products and interfaces). Facts only from g-helper ddece35f, by seerge and
- * others, GPL-3.0, in app/Peripherals/Mouse: AsusMouse.cs lines 2055 to 2160 and 2254 to 2262 (reading, setting and what stores)
- * and Models (how each model answers). OpenRGB does not read what was there before; g-helper does.
+ * others, GPL-3.0, in app/Peripherals/Mouse: AsusMouse.cs lines 597 and 733 to 737 (refusals and sleep), 2031 to 2043 (effects
+ * for all parts only), 2055 to 2160 (reading and setting) and 2249 to 2259 (what stores), and Models (how each model answers).
+ * OpenRGB does not read what was there before; g-helper does.
  * Never tried by this project on a real one. ASUS has no public document about these messages.
  */
 #define _GNU_SOURCE /* memmem */
 #include <stdint.h>
-struct hl_state { uint8_t before[3][8]; }; /* for each part: effect, brightness, red, green, blue, way, random, speed */
+struct kept;
+struct hl_state { uint8_t before[3][8]; struct kept *kept; }; /* before: for each part effect, brightness, R, G, B, way, random, speed */
 #define HL_STATE
 #include "hid_light.h"
 
-enum { REPORT = 65, AT_ONCE = 5, ANSWER_MS = 10, ALL = 3, RAINBOW = 3, COMET = 5, EFFECTS = 7, UNKNOWN = 0xFE };
-/* REPORT: with the number, always 0, in front. */
+enum { REPORT = 65, AT_ONCE = 5, ANSWER_MS = 10, OPENING_MS = 1000, REPEATS = 4, REPEAT_MS = 100, UNKNOWN = 0xFE };
+enum { ALL = 3, RAINBOW = 3, COMET = 5, EFFECTS = 7, NO_ALL = 0x1847 };
+/* REPORT: with the number, always 0, in front. NO_ALL: this model does not accept part 3 (OpenRGB). */
 enum { LOGO = 1, WHEEL = 2, BELOW = 4 };
 /* How a model says what it shows: one question for each part, one for all of them, that and the way of an effect, or not at all. */
 enum { EACH, BLOCK, BLOCK_WAY, SILENT };
@@ -75,6 +78,12 @@ static int possible(const struct model *m, const uint8_t s[8])
            (s[7] ? rainbow : !timed);
 }
 
+/* Effects that run over the whole mouse: the sources send them only to all parts at once. */
+static int whole(const struct model *m, const uint8_t s[8])
+{
+    return s[0] >= COMET || (s[0] == RAINBOW && m->parts & BELOW && m->tells != BLOCK);
+}
+
 static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t size)
 {
     static const uint8_t NONE[REPORT];
@@ -86,7 +95,7 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
     if (r[1] != 0x51)
         return 0;
     if (r[2] == 0x28)
-        return (r[3] == ALL ? m->parts != LOGO : r[3] < ALL && m->parts >> r[3] & 1) && possible(m, r + 5) &&
+        return (r[3] == ALL ? m->product != NO_ALL : r[3] < ALL && m->parts >> r[3] & 1 && !whole(m, r + 5)) && possible(m, r + 5) &&
                !memcmp(r + 13, NONE, REPORT - 13);
     return r[2] == 0x29 && r[5] % AT_ONCE == 0 && r[5] < m->lights && r[3] == (m->lights - r[5] < AT_ONCE ? m->lights - r[5] : AT_ONCE) &&
            !memcmp(r + 6 + 3 * r[3], NONE, REPORT - 6 - 3 * r[3]);
@@ -99,25 +108,73 @@ static int show(struct hl *h, int part, const uint8_t settings[8])
     return hl_say(h, out, sizeof out, ANSWER_MS);
 }
 
+/* After an error of USB the same mouse is opened again and would tell our own colors as those from before. So the first answer
+ * counts until the mouse got it back, for each USB port, as long as the program runs. Colors of a program that crashed can't be told
+ * from a setting of the user: then they stay. */
+static struct kept { char place[256]; uint16_t product; uint8_t before[3][8]; } KEPT[8]; /* a ninth mouse goes without */
+static pthread_mutex_t KEPT_LOCK = PTHREAD_MUTEX_INITIALIZER;
+
+static void keep(struct hl *h)
+{
+    char place[256] = "";
+    struct kept *found = NULL;
+    if (ioctl(h->fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0 || !*place)
+        return;
+    pthread_mutex_lock(&KEPT_LOCK);
+    for (int i = 7; i >= 0; i--)
+        if (!strcmp(KEPT[i].place, place) || (!*KEPT[i].place && !(found && *found->place)))
+            found = &KEPT[i];
+    if (found && *found->place && found->product == h->facts.product)
+        memcpy(h->own.before, found->before, sizeof found->before);
+    else if (found) {
+        memcpy(found->place, place, sizeof place);
+        memcpy(found->before, h->own.before, sizeof found->before);
+        found->product = h->facts.product;
+    }
+    h->own.kept = found;
+    pthread_mutex_unlock(&KEPT_LOCK);
+}
+
+/* 1 if the mouse says what a part shows, 0 if not: ff aa is an error, and a mouse that sleeps gives empty answers. One that sends
+ * only zeros, without 12 03, counts as silent: it isn't opened, and the app asks again later. */
+static int ask(struct hl *h, int part, uint8_t answer[REPORT], const struct timespec *begin)
+{
+    static const uint8_t NONE[REPORT];
+    uint8_t out[REPORT] = {0, 0x12, 0x03, (uint8_t)part};
+    int got = hl_send(h, HL_OUTPUT, out, sizeof out);
+    while (got >= 0 && hl_since(begin) < OPENING_MS * HL_MS) { /* other reports can come first */
+        got = hl_answer(h, out, 0, answer, REPORT);
+        if (got >= 2 && !memcmp(answer, "\xFF\xAA", 2))
+            return 0;
+        if (got >= 2 && !memcmp(answer, out + 1, 2))
+            return got < 23 ? -EPROTO : !!memcmp(answer + 4, NONE, (size_t)got - 4);
+    }
+    return got < 0 ? got : -ETIMEDOUT;
+}
+
 static int start(struct hl *h)
 {
     const struct model *m = model(&h->facts);
     uint8_t answer[REPORT] = {0};
+    struct timespec begin;
+    clock_gettime(CLOCK_MONOTONIC, &begin);
     h->lights = m->lights ? m->lights : __builtin_popcount(m->parts);
-    for (int part = 0; part < ALL && m->tells != SILENT; part++) {
-        uint8_t out[REPORT] = {0, 0x12, 0x03, (uint8_t)part}, *was = h->own.before[part];
+    for (int part = 0, repeats = REPEATS; part < ALL && m->tells != SILENT; part++) {
+        uint8_t *was = h->own.before[part];
         if (!(m->parts >> part & 1))
             continue;
         if (!part || m->tells == EACH) {
-            int no = 0, got = hl_send(h, HL_OUTPUT, out, sizeof out);
-            for (int i = 0; i < 64 && got >= 0; i++) /* other reports can come first */
-                if ((got = hl_answer(h, out, 0, answer, sizeof answer)) >= 23 &&
-                    (!memcmp(answer, out + 1, 2) || (no = !memcmp(answer, "\xFF\xAA", 2))))
-                    break;
-            if (got < 23)
-                return got < 0 ? got : -EPROTO;
-            if (no) /* it is there, but doesn't tell */
-                memset(answer, UNKNOWN, sizeof answer);
+            int told = ask(h, part, answer, &begin);
+            while (!told && repeats-- > 0) {
+                poll(NULL, 0, REPEAT_MS);
+                told = ask(h, part, answer, &begin);
+            }
+            if (told < 0)
+                return told;
+            if (!told) { /* it is there, but doesn't tell */
+                memset(h->own.before, UNKNOWN, sizeof h->own.before);
+                break;
+            }
         }
         memcpy(was, answer + 4 + (m->tells == EACH ? 0 : 5 * part), 5);
         if (m->tells != BLOCK)
@@ -126,6 +183,7 @@ static int start(struct hl *h)
             if (was[0] != COMET ? i == 6 || was[0] != RAINBOW : i == 7)
                 was[i] = 0;
     }
+    keep(h);
     return 0;
 }
 
@@ -149,26 +207,34 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     return error;
 }
 
-/* What each part showed when it was opened. Effects that run over the whole mouse are one report for all. If the mouse didn't
- * tell, or said something that no source knows, soft white stays. */
+/* What each part showed when it was opened. If the mouse didn't tell, or said something that no source knows or sends so, soft
+ * white stays. */
 static int release(struct hl *h)
 {
     const struct model *m = model(&h->facts);
     const uint8_t (*was)[8] = h->own.before;
     uint8_t rest[AT_ONCE * 2 * 3];
-    int error = 0, known = m->tells != SILENT, same = m->parts != LOGO;
+    int error = 0, known = m->tells != SILENT, same = 1, over = whole(m, was[0]);
     for (int part = 0; part < ALL; part++)
         if (m->parts >> part & 1) {
             known = known && possible(m, was[part]);
             same = same && !memcmp(was[0], was[part], 8);
+            over = over || whole(m, was[part]);
         }
-    if (!known)
-        return frame(h, memset(rest, 32, sizeof rest), NULL);
-    if (same)
-        return show(h, ALL, was[0]);
-    for (int part = 0; part < ALL && !error; part++)
-        if (m->parts >> part & 1)
-            error = show(h, part, was[part]);
+    if (!known || (over && (!same || m->product == NO_ALL)))
+        error = frame(h, memset(rest, 32, sizeof rest), NULL);
+    else if (same && (over || m->parts != LOGO))
+        error = show(h, ALL, was[0]);
+    else
+        for (int part = 0; part < ALL && !error; part++)
+            if (m->parts >> part & 1)
+                error = show(h, part, was[part]);
+    if (!error && h->own.kept) {
+        pthread_mutex_lock(&KEPT_LOCK);
+        *h->own.kept->place = 0;
+        h->own.kept = NULL;
+        pthread_mutex_unlock(&KEPT_LOCK);
+    }
     return error;
 }
 

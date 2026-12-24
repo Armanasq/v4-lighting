@@ -1,0 +1,22 @@
+{
+ "name": "Wooting keyboards",
+ "driver": "backends.hid",
+ "native": "wooting",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 30,
+ "danger": "None known. The keyboard gets its own colors back at the end.",
+ "license": "adapted from the wooting-rgb-sdk, Copyright 2018 Wooting Technologies B.V. (MPL-2.0); facts from OpenRGB (GPL-2.0-or-later)",
+ "sources": [
+  "https://github.com/WootingKb/wooting-rgb-sdk/blob/b969abe7f1da578e144fbfd9c69cbbed3f6c1cec/src/wooting-usb.c",
+  "https://github.com/WootingKb/wooting-rgb-sdk/blob/b969abe7f1da578e144fbfd9c69cbbed3f6c1cec/src/wooting-rgb-sdk.c",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/WootingKeyboardController",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4324",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5332"
+ ],
+ "note": "The messages are those of the maker's own SDK. A grid of 6 rows, also where a model has no key."
+}

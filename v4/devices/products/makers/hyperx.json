@@ -7,7 +7,10 @@
    "kind": "mouse",
    "family": "hyperx-surge",
    "proof": "written",
-   "interface": 1
+   "interface": 1,
+   "openrgb": [
+    "HyperX Pulsefire Surge (HP)"
+   ]
   },
   {
    "id": "03f0:068e",
@@ -15,7 +18,10 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "HyperX Pulsefire Dart (Wireless)"
+   ]
   },
   {
    "id": "03f0:088e",
@@ -23,7 +29,10 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
-   "interface": 1
+   "interface": 1,
+   "openrgb": [
+    "HyperX Pulsefire Dart (Wired)"
+   ]
   },
   {
    "id": "03f0:08c2",
@@ -31,7 +40,10 @@
    "kind": "keyboard",
    "family": "hyperx-eve",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "HyperX Eve 1800 (HP)"
+   ]
   },
   {
    "id": "03f0:098f",
@@ -39,7 +51,10 @@
    "kind": "keyboard",
    "family": "hyperx-alloy-origins-core",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "HyperX Alloy Origins Core (HP)"
+   ]
   },
   {
    "id": "03f0:0cc2",
@@ -47,7 +62,10 @@
    "kind": "keyboard",
    "family": "hyperx-origins-2",
    "proof": "written",
-   "interface": 3
+   "interface": 3,
+   "openrgb": [
+    "HyperX Origins 2 65 (HP)"
+   ]
   },
   {
    "id": "03f0:0d8f",
@@ -55,7 +73,21 @@
    "kind": "mouse",
    "family": "hyperx-pulsefire",
    "proof": "written",
-   "interface": 1
+   "interface": 1,
+   "openrgb": [
+    "HyperX Pulsefire Core (HP)"
+   ]
+  },
+  {
+   "id": "03f0:0f8f",
+   "name": "HyperX Pulsefire Haste (HP)",
+   "kind": "mouse",
+   "family": "hyperx-haste",
+   "proof": "written",
+   "interface": 3,
+   "openrgb": [
+    "HyperX Pulsefire Haste"
+   ]
   },
   {
    "id": "0951:16be",
@@ -63,7 +95,10 @@
    "kind": "keyboard",
    "family": "hyperx-alloy-elite",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "HyperX Alloy Elite RGB"
+   ]
   },
   {
    "id": "0951:16d3",
@@ -71,7 +106,10 @@
    "kind": "mouse",
    "family": "hyperx-surge",
    "proof": "written",
-   "interface": 1
+   "interface": 1,
+   "openrgb": [
+    "HyperX Pulsefire Surge"
+   ]
   },
   {
    "id": "0951:16d7",
@@ -79,7 +117,10 @@
    "kind": "mouse",
    "family": "hyperx-pulsefire",
    "proof": "written",
-   "interface": 1
+   "interface": 1,
+   "openrgb": [
+    "HyperX Pulsefire FPS Pro"
+   ]
   },
   {
    "id": "0951:16dc",
@@ -87,7 +128,10 @@
    "kind": "keyboard",
    "family": "hyperx-alloy-fps",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "HyperX Alloy FPS RGB"
+   ]
   },
   {
    "id": "0951:16de",
@@ -95,7 +139,10 @@
    "kind": "mouse",
    "family": "hyperx-pulsefire",
    "proof": "written",
-   "interface": 1
+   "interface": 1,
+   "openrgb": [
+    "HyperX Pulsefire Core"
+   ]
   },
   {
    "id": "0951:16e1",
@@ -103,7 +150,10 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "HyperX Pulsefire Dart (Wireless)"
+   ]
   },
   {
    "id": "0951:16e2",
@@ -111,7 +161,10 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
-   "interface": 1
+   "interface": 1,
+   "openrgb": [
+    "HyperX Pulsefire Dart (Wired)"
+   ]
   },
   {
    "id": "0951:16e4",
@@ -119,7 +172,10 @@
    "kind": "mouse",
    "family": "hyperx-raid",
    "proof": "written",
-   "interface": 1
+   "interface": 1,
+   "openrgb": [
+    "HyperX Pulsefire Raid"
+   ]
   },
   {
    "id": "0951:16e6",
@@ -127,7 +183,10 @@
    "kind": "keyboard",
    "family": "hyperx-alloy-origins-core",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "HyperX Alloy Origins Core"
+   ]
   }
  ]
 }

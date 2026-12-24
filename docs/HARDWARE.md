@@ -18,7 +18,8 @@ without changing a light; nobody has run it on the real keyboard yet.
 
 OpenRGB 1.0 knows the two Razer devices. It has no detector for 1038:113a, 1038:1146 or 04d9:a31c; its source after 1.0 has
 one for 113a, for other laptops by their model name. The server that the app starts has these detectors switched off, by
-name (`OURS` in `system/openrgb.py`). An OpenRGB that the user starts is outside the app's control.
+name (`OURS` in `system/openrgb.py`), and always those for the USB numbers in `devices/products/shared.json`. An OpenRGB that the
+user starts is outside the app's control.
 
 Interface 1 of the KLC and ALC carries media keys, and interfaces 0 and 1 of the mouse carry its movement and keys.
 Lighting must never open them for writing.
@@ -26,10 +27,12 @@ Lighting must never open them for writing.
 ## Other Razer devices, none of them here
 
 111 more Razer models in `devices/products/makers/razer.json` get their colors from the same driver, with OpenRazer's own
-reports. `tests/razer_check.py` compares each of them with OpenRazer's C code. Nobody has tried one on a real device. They get
-colors, one read-only question and the effect that hands the lights back, and no other command. If OpenRazer's kernel driver
-holds the device, it is left to OpenRazer. An interface whose description has keys is never opened, and the system rule gives no access to
-it. That leaves many older keyboards and the Blades to OpenRazer; `tests/support/make_razer.py` prints which, and why.
+reports. `tests/razer_check.py` compares each of them with OpenRazer's C code. Nobody has tried one on a real device, so
+each stays dark until the user switches it on (`devices/untried.py`), and until then OpenRGB may light it. They get colors,
+one read-only question and the effect that hands the lights back, and no other command. If OpenRazer's kernel driver holds
+the device, it is left to OpenRazer. An interface whose description has keys is never opened, and the system rule gives no
+access to it. That leaves many older keyboards and the Blades to OpenRazer; `tests/support/make_razer.py` prints which, and
+why.
 
 Not checked anywhere: whether the lights show what they are sent, whether a sleeping mouse wakes or loses battery from it, and
 whether the interface has keys on each real model.

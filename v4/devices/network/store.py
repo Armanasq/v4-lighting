@@ -4,12 +4,14 @@ Both are private files, see core/secrets.py. Only the helper process writes them
 """
 import hashlib
 import os
+import threading
 
 from ...core import secrets
 from . import bluetooth, net
 
 LIGHTS, KEYS = "network.json", "network-keys.json"
 MOST = 4096  # LEDs of one light
+_salting = threading.Lock()
 
 
 def _text(limit):
@@ -108,10 +110,11 @@ def lights():
 def ident(family, *parts):
     """A stable id for profiles.json that gives away neither serial number nor address: a hash with a secret, since
     all hardware addresses of a maker could be tried in minutes. Removing and adding a light keeps its place."""
-    salt = secrets.read(LIGHTS).get("salt")
-    if not isinstance(salt, str) or len(salt) != 32:
-        salt = os.urandom(16).hex()
-        secrets.write(LIGHTS, {**secrets.read(LIGHTS), "salt": salt})
+    with _salting:  # in the first search several families ask at once
+        salt = secrets.read(LIGHTS).get("salt")
+        if not isinstance(salt, str) or len(salt) != 32:
+            salt = os.urandom(16).hex()
+            secrets.write(LIGHTS, {**secrets.read(LIGHTS), "salt": salt})
     return f"{family}:{hashlib.blake2b(repr(parts).encode(), key=salt.encode(), digest_size=6).hexdigest()}"
 
 

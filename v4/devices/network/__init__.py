@@ -15,8 +15,10 @@ The service calls find(). It opens no connection: every light connects on its ow
 import logging
 
 from . import banlanx, homeassistant, hue, pixels, store, wled
+from . import elk, govee, lifx, magichome, nanoleaf, sp6xx, twinkly, wiz
 
-FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels}
+FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels,
+            "wiz": wiz, "magichome": magichome, "sp6xx": sp6xx, "elk": elk, "govee": govee, "lifx": lifx, "nanoleaf": nanoleaf, "twinkly": twinkly}
 _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 

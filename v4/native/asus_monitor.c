@@ -59,7 +59,7 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     return hl_send(h, HL_OUTPUT, out, sizeof out);
 }
 
-/* No source knows how to bring back the monitor's own effect, so soft white stays until it is switched off or its own menu sets one. */
+/* No source knows how to bring back the monitor's own effect, so it ends in soft white. What ends that is not known. */
 static int release(struct hl *h)
 {
     uint8_t rest[MOST * 3];

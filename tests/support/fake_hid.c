@@ -5,9 +5,12 @@
  *     serial       the text of its serial number, if it has one
  *     answers      what it says, a line each: "o STARTS REPLY": after an output report that starts so, REPLY can be read.
  *                  "f STARTS REPLY": after such a feature report the next question gets REPLY. "a STARTS REPLY": to such a
- *                  question. All in hex with the report number in front; "-" is nothing. The first line that fits counts.
+ *                  question. "r STARTS REPLY": after such a feature report REPLY can be read, and here all lines that fit count.
+ *                  All in hex with the report number in front; "-" is nothing. The first line that fits counts.
  *     sent         every report the driver sent: way (o, f or a), 8 bytes monotonic ns, 8 bytes size, the report
  *     gone, mute   if there: every call fails; nothing is answered. "after N gone" in the file `then` does it after N reports.
+ *     awake        if there: the file `later` has the answers, no longer `answers`. "after N awake" in `then` does it from report N on.
+ *     noise        "COUNT HEX": after each output report so many foreign ones can be read before the answer; -1: without end
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -23,7 +26,7 @@
 #include <unistd.h>
 
 enum { FILES = 1024, MOST = 8192, WAITING = 32 };
-static struct { unsigned char data[WAITING][MOST]; size_t size[WAITING]; int count; unsigned char next[MOST]; size_t next_size; } *said[FILES];
+static struct { unsigned char data[WAITING][MOST]; size_t size[WAITING]; int count; unsigned char next[MOST], noise[MOST]; size_t next_size, noise_size; int noises; } *said[FILES];
 #include <stdlib.h>
 
 static const char *file(int fd, const char *name)
@@ -48,18 +51,18 @@ static size_t bytes(const char *hex, unsigned char *out)
     return size;
 }
 
-/* The reply to a report, or 0. */
-static size_t reply(int fd, char way, const unsigned char *report, size_t size, unsigned char *out)
+/* The reply to a report, or 0. nth: 0 for the first line that fits */
+static size_t reply(int fd, char way, const unsigned char *report, size_t size, unsigned char *out, int nth)
 {
     static _Thread_local char line[4 * MOST + 16], starts[2 * MOST + 2], text[2 * MOST + 2];
     static _Thread_local unsigned char begin[MOST];
     char kind;
     size_t found = 0;
-    FILE *f = is(fd, "mute") ? NULL : fopen(file(fd, "answers"), "r");
+    FILE *f = is(fd, "mute") ? NULL : fopen(file(fd, is(fd, "awake") ? "later" : "answers"), "r");
     while (f && !found && fgets(line, sizeof line, f))
         if (sscanf(line, "%c %16384s %16384s", &kind, starts, text) == 3 && kind == way) {
             size_t length = *starts == '-' ? 0 : bytes(starts, begin);
-            if (length <= size && !memcmp(begin, report, length))
+            if (length <= size && !memcmp(begin, report, length) && !nth--)
                 found = *text == '-' ? 0 : bytes(text, out);
         }
     if (f)
@@ -132,6 +135,7 @@ int ioctl(int fd, unsigned long request, ...)
     case 3: /* the first question after open(): what another device on this number had left to say is gone */
         said[fd]->count = 0;
         said[fd]->next_size = 0;
+        said[fd]->noises = 0;
         *(struct hidraw_devinfo *)argument = (struct hidraw_devinfo){3, (short)vendor, (short)product};
         return 0;
     case 5: strncpy(argument, place, size); return (int)strlen(place) + 1;
@@ -145,7 +149,9 @@ int ioctl(int fd, unsigned long request, ...)
         return 1;
     case 6:
         keep(fd, 'f', argument, size);
-        said[fd]->next_size = reply(fd, 'f', argument, size, said[fd]->next);
+        said[fd]->next_size = reply(fd, 'f', argument, size, said[fd]->next, 0);
+        for (size_t got, i = 0; said[fd]->count < WAITING && (got = reply(fd, 'r', argument, size, said[fd]->data[said[fd]->count], (int)i)); i++)
+            said[fd]->size[said[fd]->count++] = got;
         return (int)size;
     case 7: {
         static _Thread_local unsigned char out[MOST];
@@ -154,7 +160,7 @@ int ioctl(int fd, unsigned long request, ...)
         if (got)
             memcpy(out, said[fd]->next, got);
         else
-            got = reply(fd, 'a', argument, size, out);
+            got = reply(fd, 'a', argument, size, out, 0);
         said[fd]->next_size = 0;
         if (!got) {
             errno = ETIMEDOUT;
@@ -181,8 +187,14 @@ ssize_t write(int fd, const void *data, size_t size)
     if (!said[fd])
         said[fd] = calloc(1, sizeof **said);
     keep(fd, 'o', data, size);
+    static _Thread_local char foreign[2 * MOST + 2];
+    FILE *f = fopen(file(fd, "noise"), "r");
+    if (f && fscanf(f, "%d %16384s", &said[fd]->noises, foreign) == 2)
+        said[fd]->noise_size = bytes(foreign, said[fd]->noise);
+    if (f)
+        fclose(f);
     if (said[fd]->count < WAITING) {
-        size_t got = reply(fd, 'o', data, size, said[fd]->data[said[fd]->count]);
+        size_t got = reply(fd, 'o', data, size, said[fd]->data[said[fd]->count], 0);
         if (got)
             said[fd]->size[said[fd]->count++] = got;
     }
@@ -194,6 +206,12 @@ ssize_t read(int fd, void *data, size_t size)
     if (!file(fd, "")) {
         ssize_t (*real)(int, void *, size_t) = (ssize_t (*)(int, void *, size_t))dlsym(RTLD_NEXT, "read");
         return real(fd, data, size);
+    }
+    if (!is(fd, "gone") && said[fd] && said[fd]->noises) {
+        said[fd]->noises -= said[fd]->noises > 0;
+        size = said[fd]->noise_size < size ? said[fd]->noise_size : size;
+        memcpy(data, said[fd]->noise, size);
+        return (ssize_t)size;
     }
     if (is(fd, "gone") || !said[fd] || !said[fd]->count) {
         errno = is(fd, "gone") ? ENODEV : EAGAIN;
@@ -218,7 +236,7 @@ int poll(struct pollfd *fds, nfds_t count, int timeout)
         fds->revents = POLLERR | POLLHUP;
         return 1;
     }
-    if (said[fds->fd] && said[fds->fd]->count) {
+    if (said[fds->fd] && (said[fds->fd]->count || said[fds->fd]->noises)) {
         fds->revents = POLLIN;
         return 1;
     }

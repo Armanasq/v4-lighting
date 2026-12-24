@@ -9,7 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 30,
- "danger": "Many lights in white can overload the hub's plug, so bright pictures are dimmed. 16d2:1f11 has to be told the number of its lights, and no source says whether it stores that, so it is not here.",
+ "danger": "Many lights in white can overload the hub's plug or fuse, so bright pictures are dimmed, and more lights than it can feed are refused. 16d2:1f11 has to be told the number of its lights, and no source says whether it stores that, so it is not here.",
  "brands": [
   "Nollie",
   "PrismRGB"
@@ -20,7 +20,11 @@
   "https://github.com/NollieL/NollieController/tree/addd00a2c96fb1940cd1cca3468820ae2683cba4",
   "https://github.com/PrismRGB/PrismRGB-Plugins/blob/264830786b70db29bb8a0ef1135d5f9649ef8f45/Prism_8/Prism%208.js",
   "https://github.com/AbdulWasayWk/OpenNollie/blob/d5cd5bbd6ba0643bf79dbb9bd9db07e69dbf42e4/docs/PROTOCOL.md",
-  "https://github.com/hyperb1iss/hypercolor/blob/61632203f4dd9cf325a275f9eec2371e4ca44ecb/docs/specs/45-nollie-protocol-driver.md"
+  "https://github.com/hyperb1iss/hypercolor/blob/61632203f4dd9cf325a275f9eec2371e4ca44ecb/docs/specs/45-nollie-protocol-driver.md",
+  "https://nolliergb.com/products",
+  "https://nolliergb.com/guide/why-nollie-controllers-use-molex-power",
+  "https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/",
+  "https://www.pjrc.com/how-much-current-do-ws2812-neopixel-leds-really-use/"
  ],
  "note": "you enter how many lights are on each output, unless the hub says so"
 }
