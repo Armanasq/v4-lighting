@@ -1,0 +1,34 @@
+import QtQuick
+import QtQuick.Effects
+// A device that is there but not lit, and why.
+Item {
+    id: root
+    property var device
+    // A shape that is only guessed is not drawn as if it were known.
+    readonly property bool drawn: device.number >= 0 && (!device.assumed || device.kind.includes("keyboard"))
+    Panel { anchors.fill: parent }
+    Item {
+        id: picture
+        x: 18; y: 18; width: root.width * .36; height: parent.height - 36
+        DeviceView { visible: root.drawn; layer.enabled: true; layer.effect: MultiEffect { brightness: .16; contrast: .25 } anchors.centerIn: parent; number: Math.max(0, root.device.number); row: -1; mm: shape ? Math.min(picture.width / shape.width, picture.height / shape.height) : 1 }
+        Rectangle {   // our own drawing, of nothing in particular: the app does not know the shape of this one
+            visible: !root.drawn; anchors.centerIn: parent
+            readonly property bool mouse: root.device.kind === "Mouse"
+            width: mouse ? 86 : 132; height: mouse ? 146 : 90; radius: mouse ? 42 : 10; border.width: 1; border.color: "#5c626e"
+            gradient: Gradient { GradientStop { position: 0; color: "#343944" } GradientStop { position: .55; color: "#1b1e25" } GradientStop { position: 1; color: "#101217" } }
+            Rectangle { visible: parent.mouse; x: 42.5; y: 4; width: 1; height: 58; color: "#090a0c" }
+            Rectangle { visible: parent.mouse; x: 4; y: 62; width: 78; height: 1; color: "#090a0c" }
+            Rectangle { visible: parent.mouse; x: 37; y: 18; width: 12; height: 32; radius: 6; color: "#0a0b0e"; border.width: 1; border.color: T.line }
+            Icon { visible: !parent.mouse; anchors.centerIn: parent; name: root.device.kind.includes("lights") ? "lightbulb" : "usb"; size: 34; ink: T.muted }
+        }
+    }
+    Column {
+        x: root.width * .36 + 38; y: 20; width: parent.width - x - 16; spacing: 4
+        Txt { text: root.device.name; size: 19; strong: true; width: parent.width }
+        Txt { text: root.device.kind + "  ·  " + root.device.link; size: 14; color: T.muted; width: parent.width }
+        Item { width: 1; height: 4 }
+        Row { spacing: 8; Icon { name: "triangle-alert"; ink: T.warn; size: 16; anchors.verticalCenter: parent.verticalCenter } Txt { text: "Not lit"; strong: true; color: T.warn } }
+        Txt { text: root.device.note; size: 14; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; verticalAlignment: Text.AlignTop }
+        Btn { visible: root.device.fix !== ""; height: 32; size: 14; text: D.status.action; onClicked: D.fix() }
+    }
+}

@@ -14,17 +14,22 @@ v4/
     backends/        USB lights and other programs: one module per family
     network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process
-  ui/                window.py: the frame of the window. widgets.py: its building blocks. preview.py, theme.py
+  window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
+                     keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
+    qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
+    shaders/         after a change:  qsb --glsl "300 es,150" --hlsl 50 --msl 12 -o x.frag.qsb x.frag
+  ui/                the former window, no longer opened. window.py: the frame of the window. widgets.py: its building blocks. preview.py, theme.py
     pages/           one module per page
   system/            installing what is missing, menu entry, shortcuts, login startup, the app in front
   native/            C: device drivers and the rendering engine
   assets/
 tests/
   smoke_test.py      the whole app against simulated devices
+  window_check.py    the window, clicked, down to the bytes that simulated devices get
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   structure_check.py the rules below
-  steelseries_check.py  the laptop keyboard, against a simulated one
+  steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
   hardware/          checks on the real devices, run by hand

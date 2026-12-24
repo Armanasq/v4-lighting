@@ -87,7 +87,7 @@ for the same chip and firmware family, and no command writes permanent memory un
 | Why no driver | `usbhid_probe` refuses a HID interface without an interrupt IN endpoint. The kernel log says "couldn't find an input interrupt endpoint". No quirk is involved, and none helps | certain |
 | Relation to `04d9:a09f` (E-Signal G10, MSI M99, Ardor Fury) | The 84-byte configuration descriptor is identical, as are the names. The Ardor Fury also has release 3.06, and a 3327 sensor like the M99 Pro | same design, likely. Same commands, unproven |
 | Commands of `a09f` | 8 bytes: command, 6 values, checksum, scrambled with a 6-character key. 0C color, 0D effect, 10 color table, 08 save | certain for `a09f`: several projects, and all 12 commands of a recording of an M99 decode with MSI's key |
-| Key of `a31c` | `a09f` products each have their own (`64A3E2` in MSI's M99 tool) | unknown |
+| Key of `a31c` | `FB1464`. `a09f` products each have their own (`64A3E2` in MSI's M99 tool) | read from the device, and it answers to it |
 | Meaning of the values | Differs even within `a09f`: fixed color is effect 8 on the Ardor and effect 1 on the M99 and C-13. The color table is 36 bytes on the M99, 24 on the others | unknown for `a31c` |
 | Rear, shield, wheel | No source describes three areas | unknown |
 | Stored on every change? | Yes on `a09f` release 2.39, says one project. Another uses 08 to save. | open; test in part 3 |
@@ -103,7 +103,23 @@ longer detach drivers, but requests to the device as a whole and vendor requests
 narrowest way is a small root helper that opens the device, drops these rights, checks every byte itself and
 takes only "effect" and "color" from the app, instead of a udev rule.
 
-**Next step.** Take the 6 characters after `sCode=` in the file found in part 1 and run
+**Without Windows: the key is FB1464.** Read from a real `a31c` on 24 December 2026 with `tests/hardware/mouse_read.c`, which
+only reads. After plugging in, the feature report was `27 28 f5 ff e8 05 86 76`. That fits two keys, so the mouse was asked:
+
+| Question | Key FB1255 | Key FB1464 |
+|---|---|---|
+| `80`, version | ignored, the report did not change | `80 03 06`, the release that USB reports |
+| `8C`, color | not asked | `8c ff 00 ff` |
+| `8D`, effect | not asked | `8d 04 01 ff` |
+
+So `a31c` uses the scrambling, the checksum and at least these three questions of `a09f`. Its interface 2 has the report
+descriptor `0600ff0a00ffa101150026ff00750895200921910209229508b102c0`: 32 bytes output, 8 bytes feature, no input report.
+Open: what each effect number shows, which of the three lights the color changes, and whether each change is stored.
+To give the owner's lighting back: color `ff 00 ff`, effect `04 01 ff`.
+
+MSI's M99 tool, as installed on the owner's Windows, lists `a09f` and `8008` only, not this mouse.
+
+**Next step, with a recording.** Take the 6 characters after `sCode=` in the file found in part 1 and run
 `read_capture.py 1-colors.pcapng --key` with them. If all checksums are right, `a31c` uses the scrambling of `a09f`. The recordings then give the meaning of the values.
 
 **Sources**

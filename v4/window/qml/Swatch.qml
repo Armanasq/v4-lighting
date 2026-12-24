@@ -1,0 +1,67 @@
+import QtQuick
+import QtQuick.Controls.Basic as C
+// One color. A click opens the picker beside it; every change shows on the lights at once.
+C.AbstractButton {
+    id: root
+    property color color
+    property string say: "Color"
+    property bool removable: false
+    signal picked(string color, string drag)
+    signal removed()
+    width: 30; height: 30
+    Accessible.name: say + ", " + color
+    onClicked: { picker.start(color); picker.open() }
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
+    background: Rectangle {
+        radius: 7; color: root.color; border.width: root.visualFocus || picker.visible ? 2 : 1; border.color: root.visualFocus || picker.visible ? T.text : "#66ffffff"
+        Rectangle { x: 2; y: 1; width: parent.width - 4; height: parent.height / 2; radius: 6; opacity: .22; gradient: Gradient { GradientStop { position: 0; color: "white" } GradientStop { position: 1; color: "transparent" } } }
+    }
+    C.Popup {
+        id: picker
+        property real hue: 0
+        property real sat: 1
+        property real val: 1
+        property int grip: 0
+        function start(c) { hue = Math.max(0, c.hsvHue); sat = c.hsvSaturation; val = c.hsvValue; grip++ }
+        function use() { root.picked("" + Qt.hsva(hue, sat, val, 1), "color" + grip) }
+        x: root.width - width; y: root.height + 8; width: 236; padding: 12
+        closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: T.quick } }
+        background: Panel {}
+        contentItem: Column {
+            spacing: 10
+            Rectangle {   // paler to the left, darker to the bottom
+                width: 212; height: 140; radius: 8; color: Qt.hsva(picker.hue, 1, 1, 1)
+                Rectangle { anchors.fill: parent; radius: 8; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "white" } GradientStop { position: 1; color: "#00ffffff" } } }
+                Rectangle { anchors.fill: parent; radius: 8; border.width: 1; border.color: "#55ffffff"; gradient: Gradient { GradientStop { position: 0; color: "#00000000" } GradientStop { position: 1; color: "black" } } }
+                Rectangle { width: 16; height: 16; radius: 8; x: picker.sat * parent.width - 8; y: (1 - picker.val) * parent.height - 8; color: Qt.hsva(picker.hue, picker.sat, picker.val, 1); border.width: 2; border.color: "white"
+                    Rectangle { anchors.fill: parent; anchors.margins: -1; radius: 9; color: "transparent"; border.width: 1; border.color: "black" } }
+                MouseArea { anchors.fill: parent; preventStealing: true; cursorShape: Qt.CrossCursor
+                    function take(e) { picker.sat = Math.min(1, Math.max(0, e.x / width)); picker.val = Math.min(1, Math.max(0, 1 - e.y / height)); picker.use() }
+                    onPressed: e => { picker.grip++; take(e) } onPositionChanged: e => take(e) }
+            }
+            Rectangle {
+                width: 212; height: 18; radius: 9; border.width: 1; border.color: "#55ffffff"
+                gradient: Gradient { orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "#ff0000" } GradientStop { position: .167; color: "#ffff00" } GradientStop { position: .333; color: "#00ff00" } GradientStop { position: .5; color: "#00ffff" }
+                    GradientStop { position: .667; color: "#0000ff" } GradientStop { position: .833; color: "#ff00ff" } GradientStop { position: 1; color: "#ff0000" } }
+                Rectangle { width: 10; height: 24; radius: 5; y: -3; x: picker.hue * (parent.width - 10); color: Qt.hsva(picker.hue, 1, 1, 1); border.width: 2; border.color: "white" }
+                MouseArea { anchors.fill: parent; preventStealing: true; cursorShape: Qt.PointingHandCursor
+                    function take(e) { picker.hue = Math.min(.999, Math.max(0, e.x / width)); if (picker.sat < .05) picker.sat = 1; if (picker.val < .05) picker.val = 1; picker.use() }
+                    onPressed: e => { picker.grip++; take(e) } onPositionChanged: e => take(e) }
+            }
+            Row {
+                spacing: 8
+                C.TextField {
+                    id: hex
+                    width: root.removable ? 104 : 212; height: 34; text: ("" + root.color).toUpperCase(); font.family: family; font.pixelSize: 15; font.weight: Font.Medium; color: T.text; selectByMouse: true
+                    Accessible.name: "Color as a number"
+                    validator: RegularExpressionValidator { regularExpression: /#?[0-9A-Fa-f]{6}/ }
+                    background: Rectangle { radius: 8; color: T.well; border.width: hex.activeFocus ? 2 : 1; border.color: hex.activeFocus ? T.lamp : T.line }
+                    onAccepted: { root.picked("#" + text.replace("#", ""), ""); picker.start(Qt.color("#" + text.replace("#", ""))) }
+                }
+                Btn { visible: root.removable; width: 100; height: 34; size: 14; text: "Remove"; sign: "trash-2"; iconSize: 15; onClicked: { picker.close(); root.removed() } }
+            }
+        }
+    }
+}

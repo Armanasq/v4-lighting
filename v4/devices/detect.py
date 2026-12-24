@@ -28,6 +28,7 @@ FUNCTIONS = {(1, 2): "mouse", (1, 6): "keyboard", (1, 0x80): "power keys", (12, 
 LAYOUTS = {1: "US", 2: "Greek", 3: "German", 4: "French", 5: "Russian", 6: "UK", 7: "Nordic", 0x0A: "Turkish", 0x0C: "Japanese",
            0x0F: "Swiss", 0x10: "Spanish", 0x11: "Italian", 0x12: "Portuguese", 0x81: "US for Mac"}  # OpenRazer's layout_ids
 BOOT = {"1": "Keyboard", "2": "Mouse"}  # USB's own code for what a device types or points with
+NAMELESS = "Unnamed device"
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,7 @@ def published(number):
 def _describe(number, port, name, link, boot, serial="", facts=()):
     """Names come from the device, so they are cut to something that can be shown."""
     name = re.sub(r"\s+", " ", "".join(c if c.isprintable() else " " for c in name)).strip()[:60]
-    name = re.sub(r"^(\S+) (?=\1 )", "", name) or "Unnamed device"  # "Razer Razer BlackWidow V4"
+    name = re.sub(r"^(\S+) (?=\1 )", "", name) or NAMELESS  # "Razer Razer BlackWidow V4"
     kind = MODELS[number][0] if number in MODELS else next(
         (kind for kind, words in KINDS if re.search(words, name, re.I)), BOOT.get(boot, "Other"))
     return Found(number, port, name, kind, link, serial if re.fullmatch(r"(?=.*[1-9A-Za-z])[\w.-]{4,64}", serial) else "", tuple(facts))
