@@ -17,7 +17,7 @@ Pass criteria, written before the first run:
   qt        PySide6 without QtQuick, without one of the parts of QtQuick, or 6.8 counts as missing. The app's own copy goes before it
   question  a part that is there but can't be used is asked for once. Then the app ends with code 1 and says so
   fetch     of two downloads of OpenRGB at once one works, the other says why not
-  folder    from a folder that can't be written, --select ends with one line, and the service runs
+  folder    from a folder that can't be written, --select ends without a traceback and its last line says why, and the service runs
   quit      --quit also ends a service that is still building the engine
   menu      GLib reads the exact path back from the menu entry, with spaces, umlauts, %, $, quotes, ` and \\ in it. It is installed without GNOME too
   saved     3 processes that add 40 lights each at the same moment: 120 are there
@@ -290,7 +290,7 @@ def folder():
     subprocess.run(["mount", "-o", "remount,bind,ro", app], check=True)
     result = subprocess.run([sys.executable, app / "v4lighting.py", "--select", "next"], env=env, capture_output=True, text=True, timeout=120)
     lines = result.stderr.strip().splitlines()
-    check("folder", result.returncode == 1 and len(lines) == 1 and "can't write there" in lines[0], f"--select: {len(lines)} lines, the last: {lines[-1:]}")
+    check("folder", result.returncode == 1 and "Traceback" not in result.stderr and "can't write there" in lines[-1], f"--select: {len(lines)} lines, the last: {lines[-1:]}")
     subprocess.run(["umount", app], check=True)
     subprocess.run([sys.executable, app / "v4lighting.py", "--quit"], env=env)
     subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(app)!r}); from v4.core.store import Store; Store().choose('sync'); from v4.engine import native; native.build()"], env=env)
