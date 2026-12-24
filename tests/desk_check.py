@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the desk page: real mouse and keys on private displays, at 96 and 192 dpi, in parts that run at once.
+"""Check the desk page: real mouse and keys on private displays, at 96 and 192 dpi.
 
     /usr/bin/python3 tests/desk_check.py            all parts (V4_SHOTS=folder keeps screenshots)
     /usr/bin/python3 tests/desk_check.py window96   one part: data, window96, window192, speed
@@ -8,14 +8,19 @@ Needs numpy, tk, xvfb, xdotool and ImageMagick's import. No service runs and no 
 Host below is a small window that makes the same calls as the app's.
 
 Pass criteria, written before the first run. Expected values are worked out by hand here and never
-come from v4/desk.py. "Measured" means read from the pixels of a screenshot.
+come from the app. "Measured" means read from the pixels of a screenshot.
 data
   hostile   NaN, infinite, huge, wrong types, duplicates and junk names never raise; the result has only
             finite numbers on the desk, passes through JSON and cleaning again unchanged, and the good
             entry beside the bad ones is kept as it was
   unknown   a device nobody knows is kept for later and not shown to the lights; unplugging keeps the place
-  new       with no saved data the keyboard and mousepad stand where scene.DESK says; eight more devices
-            each get a spot that touches nothing (mousepads aside), wholly on the desk
+  owner     the owner's devices, on a 1400 x 700 desk: mousepad 23 mm from the front edge, so its middle is
+            y = 350 - 23 - 147 = 180; keyboard at (-140, 140) and mouse at (260, 180) wholly on it; the laptop
+            behind it, not touching; a 600 mm strip straight behind the desk
+  new       eight more devices each get a spot that touches nothing (mousepads aside), wholly on the desk
+  strip     a 2412 mm strip, 12 mm wide, laid around a 1400 x 700 desk: the back takes 1412, so 500 are left for
+            each side. Its lights at 250, 1206 and 2162 mm are at (-706, -106), (0, -356) and (706, -106).
+            A 100 mm strip that turns left at 60 ends 40 mm further from the user. No bend, no length: unchanged
   blink     an identified device lights up at most 2 times in any second, and stops by itself
 window (at both scalings)
   layout    every widget gets the size it asks for, inside 900 x 448 units
@@ -29,7 +34,12 @@ window (at both scalings)
   point     a click at a known pixel reports (pixel - middle) / scale, +-0.5 mm; zoomed in, a click on the
             measured middle of the LED at (340, -100) reports that point, +-0.5 mm
   touch     dragging over a device in Touch mode sends a line of points and moves nothing
-  edge      a device dragged far outside the window stops at x = 700 - 50, y = 350 - 20
+  edge      a device may stand up to 1 m beside the desk: 99999 typed for x and y ends at 700 + 1000 - 50 = 1650
+            and 350 + 1000 - 20 = 1330; dragged off the window it is in full view as soon as it is let go
+  together  Shift+click selects two devices; a drag moves both by the same distance, and one undo returns both;
+            R turns the second around the first: from 100 mm right of it to 100 mm in front of it
+  bend      a strip's fields: length 1000 and corners "300, -700" typed in end up in the saved data, its light at
+            850 mm is drawn 700 - 300 = 400 mm in front of and 300 + 150 mm right of its start, and a click there hits it
   keys      without the mouse: Tab reaches every control; arrows move 1 mm, with Shift 10 mm; a typed
             x is exact; "10" in inches is 254 mm; nonsense changes nothing; Page Down sends to back
   names     a second arrangement, made and named by keyboard, does not change the first
@@ -39,7 +49,7 @@ window (at both scalings)
   errors    no exception in any callback
 speed (ten devices with 400 or more LEDs, all changing color in every frame, 192 dpi)
   redraw    median under 10 ms and 95% under 33 ms, counted until the X server has drawn it
-  drag      moving the largest device: median under 33 ms
+  drag      turning a keyboard: median under 33 ms
   items     the number of canvas items is the same after 300 redraws and 60 moves
 """
 import copy, json, math, os, shutil, subprocess, sys, tempfile, time
@@ -49,8 +59,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
-from v4 import desk, scene  # noqa: E402
-from v4.scene import BLACKWIDOW_V4 as KEYBOARD, GOLIATHUS as PAD, Device, Led, edge  # noqa: E402
+from v4.core import desk, scene  # noqa: E402
+from v4.core.scene import BLACKWIDOW_V4 as KEYBOARD, GOLIATHUS as PAD, Device, Led, edge  # noqa: E402
 
 PARTS = ("data", "window96", "window192", "speed")
 SMALL = Device("test:small", "Test bar", "other", 100, 40, 1, 1, (Led(0, 0, ((90, 20),)),))
@@ -61,6 +71,12 @@ HEADSET = Device("test:headset", "Headset Stand", "headset", 120, 120, 1, 8, tup
     Led(0, i, ((60 + 48 * math.cos(i * math.pi / 4), 60 + 48 * math.sin(i * math.pi / 4)),)) for i in range(8)))
 DOCK = Device("test:dock", "Mouse Dock", "other", 80, 80, 1, 4, tuple(
     Led(0, i, edge(80, 80, 16)[4 * i:4 * i + 5]) for i in range(4)))
+LAPTOP = Device("1038:113a", "Laptop keyboard", "keyboard", 397, 330, 6, 17, tuple(
+    Led(r, c, ((40 + 19 * c, 60 + 19 * r),)) for r in range(6) for c in range(17)))
+BAR = Device("1038:1146", "Laptop light bar", "strip", 300, 8, 1, 6, tuple(Led(0, i, ((25 + 50 * i, 4),)) for i in range(6)))
+M99 = Device("04d9:a31c", "MSI M99 Pro", "mouse", 70, 128, 1, 3, tuple(Led(0, i, (p,)) for i, p in enumerate([(35, 118), (35, 80), (35, 25)])))
+LONG = Device("test:long", "Strip behind the desk", "strip", 2412, 12, 1, 3, tuple(Led(0, i, ((x, 6),)) for i, x in enumerate((250, 1206, 2162))))
+OWNER = [KEYBOARD, PAD, LAPTOP, M99, BAR, LONG]
 SIX = [KEYBOARD, PAD, MOUSE, STRIP, HEADSET, DOCK]
 TEN = SIX + [replace(KEYBOARD, id="test:keyboard2", name="Second keyboard"),
              replace(KEYBOARD, id="test:keyboard3", name="Third keyboard"),
@@ -87,9 +103,9 @@ def on_the_desk(data):
         if not (name.strip() and len(name) <= 40 and 300 <= a["width"] <= 5000 and 200 <= a["depth"] <= 3000 and len(ids) == len(set(ids))):
             return False
         for e in a["devices"]:
-            numbers = [e[k] for k in ("x", "y", "angle")]
-            if not (set(e) == {"id", "x", "y", "angle", "on"} and all(type(v) in (int, float) and math.isfinite(v) for v in numbers)
-                    and abs(e["x"]) <= a["width"] / 2 and abs(e["y"]) <= a["depth"] / 2 and 0 <= e["angle"] < 360
+            numbers = [e[k] for k in ("x", "y", "angle")] + [e.get("length", 50)] + e.get("bends", [])
+            if not ({"id", "x", "y", "angle", "on"} <= set(e) <= {"id", "x", "y", "angle", "on", "length", "bends"} and all(type(v) in (int, float) and math.isfinite(v) for v in numbers)
+                    and abs(e["x"]) <= a["width"] / 2 + 1000 and abs(e["y"]) <= a["depth"] / 2 + 1000 and 0 <= e["angle"] < 360
                     and type(e["on"]) is bool and type(e["id"]) is str):
                 return False
     return True
@@ -100,7 +116,8 @@ def data():
     nan, inf = math.nan, math.inf
     junk = [None, True, 7, nan, inf, -inf, 1e308, 10 ** 400, "x", "", [], {}, [[]], {"a": 1}, "\ud800", b"x"]
     raws = [{"arrangements": {"A": {"devices": [good, {**good, "id": f"d{i}", key: j}]}}, "current": "A"}
-            for i, j in enumerate(junk) for key in ("x", "y", "angle", "on", "id")]
+            for i, j in enumerate(junk) for key in ("x", "y", "angle", "on", "id", "length", "bends")]
+    raws += [{"arrangements": {"A": {"devices": [good, {**good, "id": LONG.id, "length": 900, "bends": [j, 5, -5, 1e5, *range(99)]}]}}} for j in junk]
     raws += [{"arrangements": {"A": {key: j, "devices": [good]}}, "current": "A"} for j in junk for key in ("width", "depth")]
     raws += [{"arrangements": {"A": {"devices": [good]}}, key: j} for j in junk for key in ("unit", "snap", "current")]
     raws += [{"arrangements": {"A": {"devices": [j, good, good, j]}}} for j in junk]
@@ -116,7 +133,7 @@ def data():
             again = json.loads(json.dumps(result, allow_nan=False))
             fine = on_the_desk(result) and again == result and desk.clean(again) == (result, [])
             fine = fine and (i >= crowd or good in result["arrangements"]["A"]["devices"])
-            desk.places(result, SIX), desk.size(result)
+            desk.places(result, SIX + OWNER[2:]), desk.size(result)
         except Exception as error:
             fine = repr(error)
         if fine is not True:
@@ -131,17 +148,37 @@ def data():
     check("unknown", kept["arrangements"]["A"]["devices"] == [stranger, good] and set(alone) == {PAD.id}
           and set(desk.places(kept, [PAD, KEYBOARD])) == {PAD.id}, "kept in place, only connected devices that are on get light")
 
+    def box(device, place):
+        """Left, top, right, bottom of a device that is not turned."""
+        return (place.x - device.width / 2, place.y - device.height / 2, place.x + device.width / 2, place.y + device.height / 2)
+
+    def touch(a, b):
+        return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+    def inside(a, b):
+        return a[0] >= b[0] and a[1] >= b[1] and a[2] <= b[2] and a[3] <= b[3]
     new, _ = desk.clean(None)
-    first = desk.places(new, [KEYBOARD, PAD])
-    usual = {k: (p.x, p.y, p.angle) for k, p in first.items()} == {KEYBOARD.id: (-140, -40, 0), PAD.id: (0, 0, 0)}
-    spots = desk.places(new, SIX + [replace(MOUSE, id=f"m{i}") for i in range(4)])
-    sizes = {d.id: (d.width, d.height) for d in SIX} | {f"m{i}": (75, 130) for i in range(4)}
-    box = {k: (p.x - sizes[k][0] / 2, p.y - sizes[k][1] / 2, p.x + sizes[k][0] / 2, p.y + sizes[k][1] / 2) for k, p in spots.items()}
-    inside = all(a >= -700 and b >= -350 and c <= 700 and d <= 350 for a, b, c, d in box.values())
-    names = [k for k in box if k != PAD.id]
-    touching = [(a, b) for i, a in enumerate(names) for b in names[:i] if box[a][0] < box[b][2] and box[b][0] < box[a][2]
-                and box[a][1] < box[b][3] and box[b][1] < box[a][3]]
-    check("new", usual and inside and not touching and len(spots) == 10, f"usual {usual}, inside {inside}, touching {touching}")
+    table = (-700, -350, 700, 350)
+    short = replace(LONG, width=600, leds=())
+    own = desk.places(new, [KEYBOARD, PAD, LAPTOP, M99, short])
+    at = {n: (p.x, p.y, p.angle) for n, (_, p) in own.items()}
+    b = {n: box(d, p) for n, (d, p) in own.items()}
+    check("owner", at[PAD.id] == (0, 180, 0) and at[KEYBOARD.id] == (-140, 140, 0) and at[M99.id] == (260, 180, 0)
+          and inside(b[KEYBOARD.id], b[PAD.id]) and inside(b[M99.id], b[PAD.id]) and inside(b[LAPTOP.id], table)
+          and b[LAPTOP.id][3] < b[PAD.id][1] and at[short.id] == (0, -356, 0), f"{at}")
+    ten = SIX + [replace(MOUSE, id=f"m{i}") for i in range(4)]
+    spots = {n: box(d, p) for n, (d, p) in desk.places(new, ten).items() if n not in (PAD.id, STRIP.id)}
+    touching = [(m, n) for m in spots for n in spots if m < n and touch(spots[m], spots[n])]
+    check("new", len(spots) == 8 and all(inside(a, table) for a in spots.values()) and not touching, f"touching {touching}")
+
+    device, place = desk.places(new, [LONG])[LONG.id]
+    lights = [points[0] for _, points in scene.on_desk(device, place)]
+    off = max(math.dist(a, b) for a, b in zip(lights, [(-706, -106), (0, -356), (706, -106)]))
+    ends = replace(LONG, width=100, leds=(Led(0, 0, ((0, 6), (100, 6))),))
+    (start, end), = (points for _, points in scene.on_desk(desk.shaped(ends, {"bends": [-60]}), scene.Place()))
+    turned = (end[0] - start[0], end[1] - start[1])
+    check("strip", off < .01 and math.dist(turned, (60, -40)) < .01 and desk.shaped(LONG, {}) == LONG
+          and desk.strip(LONG, {})[0] == LONG, f"lights {off:.3f} mm off, left turn ends at {turned}")
 
     lit = [bool(desk.blink(i / 100)) for i in range(2000)]
     starts = [i for i in range(1, 2000) if lit[i] and not lit[i - 1]]
@@ -162,14 +199,16 @@ def display(dpi):
 def make_host(devices):
     """The parts of the app's window the page needs, with the same names, body size and calls."""
     import tkinter as tk
-    from v4 import gui, settings
+    from v4.core import settings
+    from v4.ui import window as gui
+    from v4.ui.pages.desk import Desk
 
     class Host(gui.App):
         def __init__(self, root):
             self.root, self.scale, self.pending = root, root.winfo_fpixels("1i") / 96, None
             self.file = TMP / "desk.json"
             self.data = {"desk": desk.clean(None)[0]}
-            self.pressed, self.identified, self.errors, self.history = [], [], [], ([], [])
+            self.pressed, self.identified, self.errors = [], [], []
             root.report_callback_exception = lambda *e: self.errors.append(repr(e[1]))
             root.configure(bg=gui.BG)
             root.geometry("+0+0")
@@ -181,13 +220,15 @@ def make_host(devices):
             self.body.columnconfigure((0, 1), weight=1, uniform="half")
             self.saved = self.label(main, "", 9, gui.MUTED)
             self.saved.pack(anchor="w", pady=(self.px(10), 0))
-            self.open(devices)
+            self.desk = Desk(self, lambda x, y: self.pressed.append((x, y)), self.identified.append)
+            self.desk.follow(devices, {})
+            self.show()
 
-        def open(self, devices):
+        def show(self):
+            self.desk.leave()
             for child in self.body.winfo_children():
                 child.destroy()
-            self.desk = desk.Page(self, self.data["desk"], devices, self.history,
-                                  lambda x, y: self.pressed.append((x, y)), self.identified.append)
+            self.desk.page()
 
         def flush(self):
             self.pending = None
@@ -258,18 +299,27 @@ def window(dpi):
     k = dpi / 96
     ui = make_host([KEYBOARD, PAD])
     page, view = ui.desk, ui.desk.view
-    page.paint(rainbow([KEYBOARD, PAD]))
+    page.follow([KEYBOARD, PAD], rainbow([KEYBOARD, PAD]))
     ui.shot(f"desk-2-{dpi}")
 
-    cut = [f"{w} {w.winfo_width()}x{w.winfo_height()} of {w.winfo_reqwidth()}x{w.winfo_reqheight()}" for w in every(ui.body)
-           if w.winfo_ismapped() and (w.winfo_width() < w.winfo_reqwidth() or w.winfo_height() < w.winfo_reqheight())
-           or w.winfo_rootx() + w.winfo_width() > ui.body.winfo_rootx() + ui.body.winfo_width()
-           or w.winfo_rooty() + w.winfo_height() > ui.body.winfo_rooty() + ui.body.winfo_height()]
+    def cut():
+        """Widgets that got less room than they ask for, or lie outside the body."""
+        ui.spin()
+        body = ui.body
+        return [f"{w} {w.winfo_width()}x{w.winfo_height()} of {w.winfo_reqwidth()}x{w.winfo_reqheight()}" for w in every(body)
+                if w.winfo_ismapped() and (
+                    w.winfo_width() < w.winfo_reqwidth() or w.winfo_height() < w.winfo_reqheight()
+                    or w.winfo_rootx() + w.winfo_width() > body.winfo_rootx() + body.winfo_width()
+                    or w.winfo_rooty() + w.winfo_height() > body.winfo_rooty() + body.winfo_height())]
+    clipped, room = cut(), page.list.winfo_height()
+    page.follow([STRIP], {})  # shows more fields
+    clipped, small = clipped + cut(), page.list.winfo_height()
     asked = abs(ui.body.winfo_width() - 900 * k) <= 1 and abs(ui.body.winfo_height() - 448 * k) <= 1
-    check("layout", not cut and asked and page.list.winfo_height() > 100 * k, "; ".join(cut) or f"list {page.list.winfo_height() / k:.0f} units high")
+    check("layout", not clipped and asked and room > 190 * k and small > 100 * k,
+          "; ".join(clipped) or f"list {room / k:.0f} units high, {small / k:.0f} with a strip's fields")
 
     # The desk outline, measured. Its color is LINE, #384152.
-    page.set_devices([])
+    page.follow([], {})
     outline = (ui.shot() == (0x38, 0x41, 0x52)).all(axis=2)
     columns, rows = np.nonzero(outline.sum(axis=0) > 150 * k)[0], np.nonzero(outline.sum(axis=1) > 300 * k)[0]
     left, right, top, bottom = (v + .5 for v in (columns[0], columns[-1], rows[0], rows[-1]))
@@ -292,8 +342,9 @@ def window(dpi):
         entry(device).update(x=x, y=y, angle=angle)
         page.refresh()
         ui.spin()
-    page.set_devices([KEYBOARD, PAD, SMALL])
+    page.follow([KEYBOARD, PAD, SMALL], {})
     entry(KEYBOARD).update(x=-140, y=-40)
+    entry(PAD).update(x=0, y=0)
     page.data["snap"] = False
     put(300, -100)
 
@@ -312,7 +363,7 @@ def window(dpi):
 
     red = {SMALL.id: [0xFF0000]}
     put(300, -100)
-    page.select(SMALL.id)
+    page.select([SMALL.id])
     page.paint(red)
     start = middle(ui.shot(), (255, 0, 0))
     ui.do("key", "r")
@@ -349,7 +400,7 @@ def window(dpi):
         got = ui.pressed[-1]
         worst = max(worst, abs(got[0] - (px - mid_x) / exact), abs(got[1] - (py - mid_y) / exact))
     count, kept = len(ui.pressed), where()
-    page.select(KEYBOARD.id)
+    page.select([KEYBOARD.id])
     ui.do("mousemove", *(round(v) for v in at(340, -100)), *["click", 4] * 9)
     page.paint(red)
     spot = middle(ui.shot(f"zoomed-{dpi}"), (255, 0, 0))
@@ -366,19 +417,72 @@ def window(dpi):
     line = [p[0] for p in ui.pressed]
     check("touch", len(line) >= 4 and line == sorted(line) and where() == (300, -100, 0), f"{len(line)} points, bar at {where()}")
 
-    ui.drag(*at(300, -100), ui.root.winfo_screenwidth() - 2, ui.root.winfo_screenheight() - 2)
+    page.select([SMALL.id])
+    for key in "xy":
+        page.fields[key][0].focus_set()
+        ui.spin()
+        ui.do("type", "99999"), ui.do("key", "Return")
     corner = where()
+    put(300, -100)
+    ui.drag(*at(300, -100), 1, 1)
+    ui.spin()
+    out, spot = where(), page.to_view(*where()[:2])
+    seen = 50 * scale / 2 < spot[0] < view.winfo_width() - 50 * scale / 2 and 0 < spot[1] < view.winfo_height()
+    ui.shot(f"beside-{dpi}")
+    check("edge", corner == (1650, 1330, 0) and out[0] < -700 and out[1] < -350 and seen, f"typed {corner}, dragged {out[:2]}, seen {seen}")
+
+    put(300, -100)
+    put(-140, -40, 0, KEYBOARD)
+    ui.do("mousemove", *(round(v) for v in at(-140, -40)), "click", 1)
+    ui.do("keydown", "Shift_L", "mousemove", *(round(v) for v in at(300, -100)), "click", 1, "keyup", "Shift_L")
+    ui.drag(*at(300, -100), at(300, -100)[0] + 40 * k, at(300, -100)[1] + 60 * k)
+    a, b = (where(SMALL)[0] - 300, where(SMALL)[1] + 100), (where(KEYBOARD)[0] + 140, where(KEYBOARD)[1] + 40)
+    ui.shot(f"together-{dpi}")
     page.undo()
-    check("edge", corner == (650, 330, 0) and where() == (300, -100, 0), f"stopped at {corner}")
+    both = where(SMALL) == (300, -100, 0) and where(KEYBOARD) == (-140, -40, 0)
+    put(400, -100, 0, KEYBOARD)
+    view.focus_set()
+    ui.do("key", "r")
+    turned = where(SMALL), where(KEYBOARD)
+    check("together", math.dist(a, b) < .02 and abs(a[0] - 40 * k / scale) < 1 and both and turned == ((300, -100, 90), (300, 0, 90)),
+          f"moved {a} and {b}, undone {both}, turned to {turned}")
+
+    page.follow([SMALL, LONG], {})
+    page.select([LONG.id])
+    ui.spin()
+    first_shot = ui.shot(f"around-{dpi}")
+    entry(LONG).update(x=0, y=0, angle=0, bends=[])
+    page.refresh()
+    for key, text in (("length", "1000"), ("bends", "300, -700")):
+        page.fields[key][0].focus_set()
+        ui.spin()
+        ui.do("type", text), ui.do("key", "Return")
+    saved = entry(LONG)
+    lamp = replace(LONG, width=1000, leds=(Led(0, 0, ((0, 6),)), Led(0, 1, ((850, 6),))))
+    entry(LONG).pop("length")
+    page.follow([SMALL, lamp], {})
+    page.fit()
+    page.paint({LONG.id: [0xFF0000, 0x00FF00]})
+    image = ui.shot(f"bent-{dpi}")
+    start, end = middle(image, (255, 0, 0)), middle(image, (0, 255, 0))
+    now = page.view_state[0]
+    apart = ((end[0] - start[0]) / now, (end[1] - start[1]) / now) if start and end else None
+    page.select([SMALL.id])
+    ui.do("mousemove", *(round(v) for v in end or (0, 0)), "click", 1)
+    check("bend", saved["bends"] == [300, -700] and first_shot is not None and apart and math.dist(apart, (450, 400)) < 2 / now
+          and page.chosen == [LONG.id], f"saved {saved}, light at {apart}, hit {page.chosen}")
+    page.follow([KEYBOARD, PAD, SMALL], {})
+    put(-140, -40, 0, KEYBOARD)
+    put(300, -100)
 
     # Keyboard only from here on.
-    page.select(SMALL.id)
+    page.select([SMALL.id])
     ui.root.focus_force()
     reached = set()
     for _ in range(40):
         ui.do("key", "Tab")
         reached.add(ui.root.focus_get())
-    controls = {w for w in every(ui.body) if w.winfo_class() in ("Button", "Menubutton", "Canvas", "Listbox", "Entry")
+    controls = {w for w in every(ui.body) if w.winfo_ismapped() and w.winfo_class() in ("Button", "Menubutton", "Canvas", "Listbox", "Entry")
                 and str(w["state"] if w.winfo_class() != "Canvas" else "normal") != "disabled"}
 
     def tab_to(widget):
@@ -427,21 +531,21 @@ def window(dpi):
     check("names", named == "Gaming" and list(ui.data["desk"]["arrangements"]) == ["My desk", "Gaming"] and second == (310, -100, 0)
           and ui.data["desk"]["arrangements"]["My desk"] == first, f"now {named!r}, moved there to {second}, here {where()}")
 
-    page.set_devices([PAD])
+    page.follow([PAD], {})
     away = where()
-    page.set_devices([])
+    page.follow([], {})
     for key in ("Right", "r", "Next", "space", "plus", "ctrl+z"):
         ui.do("key", key)
     ui.do("mousemove", *(round(v) for v in at(0, 0)), "click", 1)
-    page.set_devices([KEYBOARD, PAD, SMALL])
+    page.follow([KEYBOARD, PAD, SMALL], {})
     page.redo()
     check("devices", away == where(), f"unplugged at {away}, back at {where()}")
 
-    page.select(SMALL.id)
+    page.select([SMALL.id])
     page.paint(red)
     lit = middle(ui.shot(), (255, 0, 0))
-    page.device_buttons[4].invoke()
-    page.device_buttons[5].invoke()
+    page.device_buttons["identify"].invoke()
+    page.device_buttons["on"].invoke()
     page.paint(red)
     dark = middle(ui.shot(), (255, 0, 0))
     without = desk.places(ui.data["desk"], [KEYBOARD, PAD, SMALL])
@@ -451,12 +555,14 @@ def window(dpi):
     loaded = json.loads(ui.file.read_text())
     check("saved", desk.clean(loaded) == (ui.data["desk"], []) and on_the_desk(loaded), f"{len(ui.file.read_text())} bytes")
 
-    ui.data["desk"].update(desk.clean(None)[0])
-    ui.open(SIX)
-    ui.spin(.2)
-    ui.desk.select(MOUSE.id)
-    ui.desk.paint(rainbow(SIX))
-    ui.shot(f"desk-6-{dpi}")
+    for name, devices in (("6", SIX), ("owner", OWNER)):
+        ui.data["desk"] = desk.clean(None)[0]
+        page.follow(devices, {})
+        ui.show()
+        ui.spin(.2)
+        page.select([devices[3].id])
+        page.paint(rainbow(devices))
+        ui.shot(f"desk-{name}-{dpi}")
     ui.root.destroy()
     check("errors", not ui.errors, "; ".join(ui.errors) or "none")
 
@@ -479,9 +585,8 @@ def speed():
     paints = sorted(until_drawn(lambda: page.paint(frames[i % 40])) for i in range(1, 301))
     check("redraw", leds >= 400 and paints[150] < 10 and paints[285] < 33,
           f"{len(TEN)} devices, {leds} LEDs: median {paints[150]:.1f} ms, 95% {paints[285]:.1f} ms")
-    page.select(KEYBOARD.id)
-    e = page.entry
-    moves = sorted(until_drawn(lambda: page.put("drag", x=e["x"] + (-1) ** i * 7, y=e["y"], angle=i)) for i in range(60))
+    page.select([KEYBOARD.id])
+    moves = sorted(until_drawn(lambda: page.turn_to(page.spots(), i, "turn")) for i in range(60))
     check("drag", moves[30] < 33, f"median {moves[30]:.1f} ms")
     check("items", len(page.view.find_all()) == items, f"{items} before, {len(page.view.find_all())} after")
     ui.shot("desk-10-192")
@@ -508,9 +613,10 @@ def part(name):
 
 
 def main():
-    running = [(name, subprocess.Popen([sys.executable, __file__, name], text=True, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT)) for name in PARTS]
+    def start(name):
+        return name, subprocess.Popen([sys.executable, __file__, name], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     failed, limit = [], time.monotonic() + 60
+    running = [start(name) for name in PARTS if name != "speed"]
     for name, process in running:
         try:
             text = process.communicate(timeout=max(1, limit - time.monotonic()))[0]
@@ -520,6 +626,8 @@ def main():
         print(f"{name}\n{text}")
         if process.returncode:
             failed.append(name)
+        if name == PARTS[-2]:  # timing needs a quiet computer
+            running.append(start("speed"))
     print("Desk check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 
