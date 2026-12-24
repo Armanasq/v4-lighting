@@ -25,11 +25,16 @@
  *     water is not simulated but worked out: each drop is one ring, which neither edges nor other water disturb.
  *     Rings add up and cancel out there too, and a touch out there sends its ring to the desk;
  *   - patterns that end where the desk ends, such as a gradient, show the color of the nearest edge.
- * V4E_ROOM changes that for patterns that have it. Gradient, Wipe, Scanner and Traffic are laid out over all
- * lights in the room instead of the desk, so they look different on the desk too. Rings from keys and from bass
+ * V4E_ROOM changes that for patterns that have it. Pictures are laid out over all lights in the room instead of
+ * the desk or each device, and all in them is larger by as much, so they look different on the desk too. Rings from keys and from bass
  * reach the farthest light with half their strength, and burn out behind their front. For water, where it is on
  * unless switched off, only the way over the desk weakens a wave as it would in water. Without lights off the
  * desk it does nothing.
+ *
+ * Lights at other heights have two positions. `places` says where they are, for what spreads by distance: rings,
+ * waves from a point, water, heat. They cross the air on the straight way, as sound would. `points` says where they
+ * are in the picture, for everything else; the caller unfolds the walls for that (core/room.py), so that back in the picture is
+ * up on a wall: fire climbs, rain falls.
  *
  * A light of one color that covers several places, such as a strip or a mousepad, shows their mean. Where a
  * pattern has moving things narrower than the light, the mean of them all would hide them, so there it shows
@@ -86,6 +91,7 @@ enum v4e_overlay_as { V4E_PATTERN = -1, V4E_BELOW = -2 };
 enum v4e_color_by { V4E_BY_HEIGHT, V4E_BY_AGE, V4E_BY_POSITION, V4E_BY_PRESS };
 
 struct v4e_point { double x, y; };
+struct v4e_place { double x, y, z; };  /* z: above the top of the desk */
 struct v4e_device {
     double x, y, width, height, angle;  /* center, size, degrees clockwise */
     double early;                       /* seconds to draw ahead, for a device that responds late;
@@ -106,6 +112,7 @@ struct v4e_layout {
     int32_t device_count, led_count, point_count, reserved;
     double left, top, right, bottom;    /* the desk; if empty, 20 mm around the first device
                                          * and those centered within 1 m of it */
+    const struct v4e_place *places;     /* where each of the points really is, or NULL if all lie flat, where they are drawn */
 };
 
 struct v4e_look {
@@ -147,7 +154,7 @@ V4E_API int v4e_layout(struct v4e *e, const struct v4e_layout *layout);
 
 /* `time` may lie between two frames. v4e_touch does the same anywhere on the desk, in any strength. */
 V4E_API void v4e_press(struct v4e *e, int32_t led, double time);
-V4E_API void v4e_touch(struct v4e *e, double x, double y, double strength, double time);
+V4E_API void v4e_touch(struct v4e *e, double x, double y, double z, double strength, double time);
 
 /* Levels from 0 to 1, low to high notes, evenly spaced by pitch. Any count. */
 V4E_API void v4e_bands(struct v4e *e, const float *levels, size_t count);

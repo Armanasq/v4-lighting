@@ -1,12 +1,12 @@
 """Plays the looks on the whole desk with the native engine.
 
 Effects are laid out in millimetres on the desk, so what leaves the keyboard reaches the next device when it
-gets there. Each device goes one of three ways: "flow" takes part in that, "mirror" shows what the keyboard
+gets there. In a room (core/room.py) that holds for the lamps on the walls too, by the straight way through the air. Each device goes one of three ways: "flow" takes part in that, "mirror" shows what the keyboard
 shows at the same moment, and "own" has a look of its own.
 """
 from dataclasses import replace
 
-from ..core import desk, looks, scene
+from ..core import desk, looks, room, scene
 from . import native
 from .inputs import Keys, Sound
 from .keytest import RAZER_GRIDS
@@ -22,7 +22,7 @@ class Player:
 
     def arrange(self, data, devices, leads, app=""):
         """Take over what to show, which devices there are, where they stand and how late each responds."""
-        self.data, self.places = data, desk.places(data["desk"], devices, everything=True)
+        self.data, self.places, self.lifted = data, desk.places(data["desk"], devices, everything=True), room.lifted(data, devices)
         self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
         self.shown = looks.shown(data, list(self.places), app, self.main.id)
         self.off = all(look is None for look, _, _ in self.shown.values())
@@ -36,13 +36,14 @@ class Player:
         self.stage, stage = {key: self.stage[key] for key in groups if key in self.engines}, getattr(self, "stage", {})
         self.engines = {key: engine for key, engine in self.engines.items() if key in groups}
         for key, names in groups.items():
-            where = [self.seen(name) for name in names], {name: self.places[name][1] for name in names}, area, leads
+            where = [self.seen(name) for name in names], {name: self.places[name][1] for name in names}, area, leads, None, None, self.lifted
             if key not in self.engines:
                 self.engines[key] = native.Engine(*where)
             elif where != stage[key]:
                 self.engines[key].arrange(*where)
             self.stage[key] = where
-        self.keys = {(led.row, led.column): points[0] for led, points in scene.on_desk(*self.places[self.main.id])}
+        where = self.lifted.get(self.main.id) or [points for _, points in scene.on_desk(*self.places[self.main.id])]
+        self.keys = {(led.row, led.column): points[0][:3] for led, points in zip(self.main.leds, where)}
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
         self.drawn, self.meant = {}, {}
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
@@ -51,7 +52,7 @@ class Player:
     def seen(self, name):
         """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it."""
         device, place = self.places[name]
-        if len(device.leds) > 1 or device.width <= desk.STRETCH:
+        if len(device.leds) > 1 or device.width <= desk.STRETCH or name in self.lifted:
             return device
         return replace(device, leds=desk.open_side(device, place, [other for key, other in self.places.items() if key != name]))
 
@@ -71,7 +72,7 @@ class Player:
             self.touch(self.keys[place])
 
     def touch(self, point):
-        """The same anywhere on the desk, in mm."""
+        """The same anywhere, (x, y) or (x, y, z) in mm from the middle of the desk's top."""
         self.waiting.append(point)
 
     def frames(self, now, idle=0.):
@@ -81,8 +82,8 @@ class Player:
             self.press(keys.pressed.popleft())
         found = {name: bytes(3 * device.rows * device.columns) for name, (device, _) in self.places.items()}
         for key, engine in self.engines.items():
-            for x, y in self.waiting:
-                engine.touch(x, y, now)
+            for x, y, *z in self.waiting:
+                engine.touch(x, y, now, 1., *z)
             if sound:
                 engine.bands([float(v) for v in sound.bands])
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))

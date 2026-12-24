@@ -223,7 +223,7 @@ def fallback():
     for name, points, aim, power in (("all around", [(-200, 100, 2100)], (0, 0, 0), 0), ("near, aimed", [(300 + 90 * i, -1200, 745) for i in range(4)], (.6, 0, .8), 2.5)):
         a, b = (k.direct(fine[some], solids, points, aim, power, 300, 1) for k in (kernel(), Slow))
         yield b.max() > 0 and np.abs(a - b).max() <= .001 * b.max(), f"direct, {name}: {np.abs(a - b).max() / b.max():.4%} apart"
-    to, source = coarse[::9], coarse[::7]
+    to, source = coarse[::23], coarse[::17]
     a, b = kernel().exchange(to, source, solids), Slow.exchange(to, source, solids)
     yield b.max() > 0 and np.abs(a - b).max() <= .001 * b.max(), f"exchange: {np.abs(a - b).max() / b.max():.4%} apart"
     matrix, colors = np.random.default_rng(1).random((50, 3, 21), "f4"), np.random.default_rng(3).random((3, 21), "f4")

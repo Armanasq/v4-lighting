@@ -25,6 +25,10 @@ places on the desk, never from the engine:
   meant     a strip with effects of its own is told the one layer that moves on it by itself, with half the seconds at double
             tempo: below key effects, beside a layer for the mousepad, not one that is off. Nothing for two such layers, for
             sound, or if it mirrors
+  room      a ring from H, 1000 mm/s, reaches a light on the wall behind the desk, a floor lamp to the left of it and the strip below
+            the edge after the straight distance / speed, worked out here from the furniture, within 5 % or two frames (first when
+            10 % of the largest change shows). The strip has one color, and shows the ring at its place nearest to its middle, as
+            engine.h says. With a room but nothing in the air, the frames are the bytes of no room
   settings  40 kinds of damaged device settings never raise and give valid ones
 """
 import math
@@ -32,7 +36,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from v4.core import convert, looks, scene, settings  # noqa: E402
+from v4.core import convert, desk, looks, room, scene, settings  # noqa: E402
+from v4.core.scene import Device, Led  # noqa: E402
 from v4.engine import player  # noqa: E402
 
 KB, PAD, FPS = scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, 60
@@ -214,7 +219,47 @@ def separate():
     check("settings", fine, f"{len(raws)} kinds")
 
 
+def in_room():
+    panel, lamp = (Device(id, id, "other", 100, 100, 1, 1, (Led(0, 0, ((50, 50),)),)) for id in ("t:panel", "t:lamp"))
+    strip = Device("t:strip", "Strip", "strip", 4000, 10, 1, 1, (Led(0, 0, tuple(((i + .5) * 50, 5.) for i in range(80))),))
+    things = [{"id": "d", "kind": "desk", "y": -1300}, {"id": "p", "kind": "light panel", "device": panel.id, "x": 500, "y": -1750, "z": 1600, "size": [300, 20, 300]},
+              {"id": "l", "kind": "floor lamp", "device": lamp.id, "x": -1500, "y": 0}]
+
+    def frames(devices, things):
+        d = looks.clean(convert.convert(data(), "sync")[0])[0]
+        looks.add(d, "Ring", [{"pattern": "ripple", "speed": 1000., "room": 1, "crests": 1, "colors": [0xFFFFFF]}])
+        looks.show(d, "Ring")
+        if strip in devices:
+            d["desk"]["arrangements"]["My desk"]["devices"] = [{"id": strip.id, **desk.around({"width": 1600, "depth": 800}, strip, 4000)}]
+        if things:
+            d["rooms"], problems = room.clean({"current": "R", "rooms": {"R": {"things": things}}}, d["desk"])
+            assert not problems, problems
+        p = player.Player()
+        p.listen = lambda wanted: None
+        p.arrange(d, devices, {})
+        p.frames(100 - 1 / FPS)
+        p.press(H)
+        return [p.frames(100 + i / FPS) for i in range(4 * FPS)], d
+    ours = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]
+    found, d = frames([*ours, panel, lamp, strip], things)
+    x, y = place(H)
+    y += 50  # the default desk is 100 mm deeper than the one that KEYBOARD_Y is for
+    lamp_high = next(t for t in room.now(d)["things"] if t["id"] == "l")
+    high = lamp_high["size"][2] - lamp_high["details"]["shade"] / 2
+    points = [p[:3] for p in room.lifted(d, [strip])[strip.id][0]]
+    middle = [sum(v) / len(points) for v in zip(*points)]
+    wanted = {panel.id: math.dist((x, y, 740), (500, -1750 + 1300 + 10, 1750)), lamp.id: math.dist((x, y, 740), (-1500, 1300, high)),
+              strip.id: math.dist((x, y, 0), min(points, key=lambda p: math.dist(p, middle)))}
+    came = {}
+    for id in wanted:
+        values = [sum(f[id][:3]) for f in found]
+        came[id] = next(i for i, v in enumerate(values) if v - values[0] > .1 * (max(values) - values[0])) / FPS
+    check("room", all(abs(came[id] - far / 1000) <= max(.05 * far / 1000, 2 / FPS) for id, far in wanted.items()),
+          ", ".join(f"{id[2:]} {came[id]:.2f} s (by hand {far / 1000:.2f})" for id, far in wanted.items()))
+    check("flat room", frames(ours, things[:1])[0] == frames(ours, ())[0], "the same bytes with and without a room")
+
+
 if __name__ == "__main__":
-    travel(), water(), meant(), separate()
+    travel(), water(), meant(), separate(), in_room()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))
