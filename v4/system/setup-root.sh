@@ -672,12 +672,21 @@ RULES
 }
 
 remove_access() {
-    rm -f "$RULES" "$QMK_RULES" "$OPENRGB_RULES"
+    # Without its rule a device stays open until it is unplugged. So all that were given are closed here, whoever is named in their list
+    # of access: the group's part limits that too. Then udev goes over them again and opens those for which another program has a rule.
+    given=$(for node in /dev/hidraw*; do ! given "$node" || echo "$node"; done)
+    rm -f "$RULES" "$QMK_RULES" "$OPENRGB_RULES" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new"
+    for node in $given; do chmod 600 "$node" || true; done  # it may be unplugged just now
     echo "$LEDS" | while read -r _ name file; do
         for light in /sys/class/leds/$name/$file; do [ -z "$file" ] || [ ! -e "$light" ] || chmod go-w "$light"; done
     done
     reload_rules removed
 }
+# Whether the rules of this system give a device file to the person at the computer. Newer versions of udev also list what once was.
+given() {
+    udevadm info --query=property --name="$1" 2>/dev/null | sed -n 's/^CURRENT_TAGS=/1&/p; s/^TAGS=/2&/p' | sort | head -n 1 | grep -q ':uaccess:'
+}
+
 
 # No package is ever removed, and changed settings files are kept.
 apt() { apt-get -y --no-remove --no-install-recommends -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@"; }
