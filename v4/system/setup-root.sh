@@ -34,6 +34,137 @@ LIGHTS='
 048d 6006 01 ite-6006         ITE 8291
 048d 600b 01 ite-600b         ITE 8291
 048d ce00 01 ite-ce00         ITE 8291
+0b05 1872 00 aura-1872        ASUS Aura, addressable headers
+0b05 18a3 00 aura-18a3        ASUS Aura, addressable headers
+0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
+0b05 1939 02 aura-1939        ASUS Aura, mainboards
+0b05 19af 02 aura-19af        ASUS Aura, mainboards
+1e71 2001 00 nzxt-2001        NZXT HUE 2
+1e71 2002 00 nzxt-2002        NZXT HUE 2 Ambient
+1e71 2006 00 nzxt-2006        NZXT Smart Device V2
+1e71 2009 00 nzxt-2009        NZXT RGB and Fan Controller
+1e71 200d 00 nzxt-200d        NZXT Smart Device V2
+1e71 200e 00 nzxt-200e        NZXT RGB and Fan Controller
+1e71 200f 00 nzxt-200f        NZXT Smart Device V2
+1e71 2010 00 nzxt-2010        NZXT RGB and Fan Controller
+1e71 2020 00 nzxt-2020        NZXT RGB and Fan Controller with 6 light channels
+'
+# Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
+# keys. A mouse has its lights on the interface that reports how it moves.
+UNTRIED='
+# make_razer.py writes from here: tests/support/make_razer.py, from the source of OpenRazer
+1532 0044 00 razer-0044        Razer Mamba (Wired)
+1532 0045 00 razer-0045        Razer Mamba (Wireless)
+1532 0046 00 razer-0046        Razer Mamba Tournament Edition
+1532 004c 00 razer-004c        Razer Diamondback Chroma
+1532 0050 00 razer-0050        Razer Naga Hex V2
+1532 0053 00 razer-0053        Razer Naga Chroma
+1532 0059 00 razer-0059        Razer Lancehead (Wired)
+1532 005a 00 razer-005a        Razer Lancehead (Wireless)
+1532 005c 00 razer-005c        Razer DeathAdder Elite
+1532 0060 00 razer-0060        Razer Lancehead Tournament Edition
+1532 0064 00 razer-0064        Razer Basilisk
+1532 0065 00 razer-0065        Razer Basilisk Essential
+1532 006c 00 razer-006c        Razer Mamba Elite (Wired)
+1532 006f 00 razer-006f        Razer Lancehead Wireless (Receiver)
+1532 0070 00 razer-0070        Razer Lancehead Wireless (Wired)
+1532 0072 00 razer-0072        Razer Mamba Wireless (Receiver)
+1532 0073 00 razer-0073        Razer Mamba Wireless (Wired)
+1532 0078 00 razer-0078        Razer Viper
+1532 007a 00 razer-007a        Razer Viper Ultimate (Wired)
+1532 007b 00 razer-007b        Razer Viper Ultimate (Wireless)
+1532 007c 00 razer-007c        Razer DeathAdder V2 Pro (Wired)
+1532 007d 00 razer-007d        Razer DeathAdder V2 Pro (Wireless)
+1532 007e 00 razer-007e        Razer Mouse Dock
+1532 0084 00 razer-0084        Razer DeathAdder V2
+1532 0085 00 razer-0085        Razer Basilisk V2
+1532 0086 00 razer-0086        Razer Basilisk Ultimate (Wired)
+1532 0088 00 razer-0088        Razer Basilisk Ultimate (Receiver)
+1532 008a 00 razer-008a        Razer Viper Mini
+1532 008c 00 razer-008c        Razer DeathAdder V2 Mini
+1532 008d 00 razer-008d        Razer Naga Left-Handed Edition
+1532 008f 00 razer-008f        Razer Naga Pro (Wired)
+1532 0090 00 razer-0090        Razer Naga Pro (Wireless)
+1532 0096 03 razer-0096        Razer Naga X
+1532 0099 03 razer-0099        Razer Basilisk V3
+1532 00a1 00 razer-00a1        Razer DeathAdder V2 Lite
+1532 00a7 00 razer-00a7        Razer Naga V2 Pro (Wired)
+1532 00a8 00 razer-00a8        Razer Naga V2 Pro (Wireless)
+1532 00aa 00 razer-00aa        Razer Basilisk V3 Pro (Wired)
+1532 00ab 00 razer-00ab        Razer Basilisk V3 Pro (Wireless)
+1532 00cb 03 razer-00cb        Razer Basilisk V3 35K
+1532 00cc 00 razer-00cc        Razer Basilisk V3 Pro 35K (Wired)
+1532 00cd 00 razer-00cd        Razer Basilisk V3 Pro 35K (Wireless)
+1532 00d6 00 razer-00d6        Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired)
+1532 00d7 00 razer-00d7        Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)
+1532 00f1 03 razer-00f1        Razer Mouse Dock V2 Pro
+1532 0215 00 razer-0215        Razer Core
+1532 021e 02 razer-021e        Razer Ornata Chroma
+1532 0221 02 razer-0221        Razer BlackWidow Chroma V2
+1532 0226 02 razer-0226        Razer Huntsman Elite
+1532 0227 02 razer-0227        Razer Huntsman
+1532 0228 02 razer-0228        Razer BlackWidow Elite
+1532 022a 02 razer-022a        Razer Cynosa Chroma
+1532 0243 02 razer-0243        Razer Huntsman Tournament Edition
+1532 0244 02 razer-0244        Razer Tartarus Pro
+1532 024e 03 razer-024e        Razer BlackWidow V3
+1532 0257 02 razer-0257        Razer Huntsman Mini
+1532 0258 03 razer-0258        Razer BlackWidow V3 Mini HyperSpeed (Wired)
+1532 025a 02 razer-025a        Razer BlackWidow V3 Pro (Wired)
+1532 025c 02 razer-025c        Razer BlackWidow V3 Pro (Wireless)
+1532 025d 02 razer-025d        Razer Ornata V2
+1532 025e 02 razer-025e        Razer Cynosa V2
+1532 0266 03 razer-0266        Razer Huntsman V2 Analog
+1532 0269 02 razer-0269        Razer Huntsman Mini (JP)
+1532 026b 03 razer-026b        Razer Huntsman V2 TKL
+1532 026c 03 razer-026c        Razer Huntsman V2
+1532 0271 03 razer-0271        Razer BlackWidow V3 Mini HyperSpeed (Wireless)
+1532 0282 03 razer-0282        Razer Huntsman Mini Analog
+1532 028d 03 razer-028d        Razer BlackWidow V4 Pro
+1532 028f 02 razer-028f        Razer Ornata V3
+1532 0290 02 razer-0290        Razer DeathStalker V2 Pro (Wireless)
+1532 0292 03 razer-0292        Razer DeathStalker V2 Pro (Wired)
+1532 0293 02 razer-0293        Razer BlackWidow V4 X
+1532 0295 03 razer-0295        Razer DeathStalker V2
+1532 0296 02 razer-0296        Razer DeathStalker V2 Pro TKL (Wireless)
+1532 0298 03 razer-0298        Razer DeathStalker V2 Pro TKL (Wired)
+1532 02a1 02 razer-02a1        Razer Ornata V3
+1532 02a3 02 razer-02a3        Razer Ornata V3 Tenkeyless
+1532 02a5 03 razer-02a5        Razer BlackWidow V4 75%
+1532 02a6 03 razer-02a6        Razer Huntsman V3 Pro
+1532 02a7 03 razer-02a7        Razer Huntsman V3 Pro TKL
+1532 02b0 03 razer-02b0        Razer Huntsman V3 Pro Mini
+1532 02b9 03 razer-02b9        Razer BlackWidow V4 Mini HyperSpeed (Wired)
+1532 02ba 03 razer-02ba        Razer BlackWidow V4 Mini HyperSpeed (Wireless)
+1532 02cd 03 razer-02cd        Razer Joro
+1532 02cf 03 razer-02cf        Razer Huntsman V3 Pro 8KHz
+1532 02d2 02 razer-02d2        Razer BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)
+1532 02d4 03 razer-02d4        Razer BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wired)
+1532 02d5 02 razer-02d5        Razer BlackWidow V4 Tenkeyless HyperSpeed (Wireless)
+1532 02d7 03 razer-02d7        Razer BlackWidow V4 Tenkeyless HyperSpeed (Wired)
+1532 02e3 02 razer-02e3        Razer Reclusa X Mini 65%
+1532 02ea 03 razer-02ea        Razer Huntsman V3 HE Magnetic Tenkeyless 8KHz
+1532 0517 00 razer-0517        Razer Nommo Chroma
+1532 0518 00 razer-0518        Razer Nommo Pro
+1532 0a24 02 razer-0a24        Razer BlackWidow V3 Tenkeyless
+1532 0c00 00 razer-0c00        Razer Firefly
+1532 0c01 00 razer-0c01        Razer Goliathus
+1532 0c04 00 razer-0c04        Razer Firefly V2
+1532 0c05 00 razer-0c05        Razer Strider Chroma
+1532 0c06 00 razer-0c06        Razer Goliathus Chroma 3XL
+1532 0c08 00 razer-0c08        Razer Firefly V2 Pro
+1532 0f08 00 razer-0f08        Razer Base Station Chroma
+1532 0f09 00 razer-0f09        Razer Chroma Hardware Development Kit (HDK)
+1532 0f0d 00 razer-0f0d        Razer Laptop Stand Chroma
+1532 0f13 00 razer-0f13        Lian Li O11 Dynamic - Razer Edition
+1532 0f19 00 razer-0f19        Razer Kraken Kitty Edition
+1532 0f1a 00 razer-0f1a        Razer Core X Chroma
+1532 0f1d 00 razer-0f1d        Razer Mouse Bungee V3 Chroma
+1532 0f20 00 razer-0f20        Razer Base Station V2 Chroma
+1532 0f21 00 razer-0f21        Razer Thunderbolt 4 Dock Chroma
+1532 0f28 00 razer-0f28        Razer Raptor 27 (165Hz)
+1532 0f2b 00 razer-0f2b        Razer Laptop Stand Chroma V2
+# to here
 '
 
 fail() { echo "V4: $2" >&2; exit "$1"; }
@@ -132,6 +263,26 @@ PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd
 RULE
 }
 
+# Its description has nothing about keys: usage page 7, however that is written, or a keyboard (usage 1:6). setup.py's
+# light_nodes() asks the same. In doubt it stays closed.
+no_keys_rule() {
+    cat <<'RULE'
+ENV{V4_KEYS}=="ask", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *0507*|*060700*|*000700*|*0707000000*|*05010906*) exit 1;; ?*) exit 0;; esac; exit 1'", ENV{V4_KEYS}="none"
+RULE
+}
+
+models() {  # what else the line of each model sets
+    while read -r vendor product interface _; do
+        case $vendor in ''|'#') ;; *) echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS_$interface}=\"1\"${1-}" ;; esac
+    done
+}
+
+tags() {  # what each line asks for first
+    while read -r vendor _ interface _; do
+        case $vendor in ''|'#') ;; *) echo "${1-}ENV{V4_LIGHTS_$interface}==\"1\", ATTRS{bInterfaceNumber}==\"$interface\", TAG+=\"uaccess\"" ;; esac
+    done | sort -u
+}
+
 reload_rules() {
     udevadm control --reload || fail 5 "The rule is $1. Restart the computer to finish"
     udevadm trigger --subsystem-match=hidraw --action=change || true  # setup.py checks the result
@@ -143,18 +294,15 @@ allow_access() {
     # Two steps, because the product and the interface are different parents of the device for udev.
     mkdir -p "${RULES%/*}"
     trap 'rm -f "$RULES.new"' EXIT
-    models=$(echo "$LIGHTS" | while read -r vendor product interface _; do
-        [ -z "$vendor" ] || echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$product\", ENV{V4_LIGHTS_$interface}=\"1\""
-    done)
-    tags=$(echo "$LIGHTS" | while read -r _ _ interface _; do
-        [ -z "$interface" ] || echo "ENV{V4_LIGHTS_$interface}==\"1\", ATTRS{bInterfaceNumber}==\"$interface\", TAG+=\"uaccess\""
-    done | sort -u)
     cat > "$RULES.new" <<RULES
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_end"
-$models
-$tags
+$(echo "$LIGHTS" | models)
+$(echo "$LIGHTS" | tags)
 $(lamp_rule)
+$(echo "$UNTRIED" | models ', ENV{V4_KEYS}="ask"')
+$(no_keys_rule)
+$(echo "$UNTRIED" | tags 'ENV{V4_KEYS}=="none", ')
 LABEL="v4_end"
 RULES
     mv -f "$RULES.new" "$RULES"

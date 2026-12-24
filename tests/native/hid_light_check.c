@@ -8,6 +8,8 @@ int main(void)
     static char line[2 * HL_REPORT + 16];
     static struct hl h;
     h.lights = LIGHTS;
+    h.facts.vendor = VENDOR;
+    h.facts.product = PRODUCT;
     while (fgets(line, sizeof line, stdin)) {
         size_t size = (strcspn(line, "\n") - 2) / 2;
         uint8_t *report = malloc(size ? size : 1); /* its exact size, so that a read behind it is found */

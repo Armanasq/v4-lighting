@@ -85,7 +85,7 @@ static const struct identity IDENTITIES[] = {
     {3, 0x1532, 0x0287, "", 0},
     {3, 0x1532, 0x0287, LONG LONG LONG "/input3", 0}, /* cut off by the kernel, with no final NUL */
     {3, 0x1532, 0x0C02, "usb-0000:00:14.0-7/input3", 0},
-    {3, 0x1532, 0x0221, "usb-0000:00:14.0-6/input3", 0},
+    {3, 0x1532, 0x0220, "usb-0000:00:14.0-6/input3", 0},
     {3, 0x046D, 0x0287, "usb-0000:00:14.0-6/input3", 0},
     {5, 0x1532, 0x0287, "usb-0000:00:14.0-6/input3", 0}, /* same numbers, but over Bluetooth */
 };
@@ -1035,7 +1035,7 @@ static void targeted(void)
     CHECK(v4_abilities(0x0C02, &can) == 0 && can.rows == 1 && can.settings == 1 && can.readable == 0, "mousepad abilities");
     for (int name = 0; name < 12; name++)
         CHECK(can.effects[name] == EFFECT_FACTS[name][2], "mousepad ability %d", name);
-    CHECK(v4_abilities(0x0221, &can) == -ENODEV, "abilities of a strange device");
+    CHECK(v4_abilities(0x0220, &can) == -ENODEV, "abilities of a strange device");
     do_release(board), do_release(pad);
 
     part = "closed handles"; /* what RazerLight.release() does if SIGTERM lands inside release() */

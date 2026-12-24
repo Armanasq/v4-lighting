@@ -1,0 +1,20 @@
+{
+ "name": "ASUS Aura mainboards",
+ "driver": "backends.hid",
+ "native": "asus_aura",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "chain": 120,
+ "danger": "EC 3F 55 saves the present effect on the board, and EC 52 53 may last too: neither is ever sent.",
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/c82a6052a2e7a32287b4501a83477144eef1bc6b/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraMainboardController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.cpp"
+ ],
+ "note": "Only for the firmware AULA3-6K75-0109, 0202, 0206 and 0207 and AULA3-AR32-0207. Newer ones need the message EC 52 53. Each addressable header is one light until \"chains\" says how many hang on it."
+}

@@ -35,7 +35,7 @@ Sources were read, not remembered. The limits of that:
 
 | Feature | OpenRazer | Razer Synapse 4 and Chroma | OpenRGB with plugins | SignalRGB | V4 Lighting |
 |---|---|---|---|---|---|
-| Razer keyboards, mice, mousepads, headsets, keypads | yes | yes | many | yes | Yes. The BlackWidow V4 and Goliathus directly; others through OpenRazer, OpenRGB or, on Windows, Chroma |
+| Razer keyboards, mice, mousepads, headsets, keypads | yes | yes | many | yes | Yes. The BlackWidow V4 and Goliathus directly, and on Linux 111 more that nobody here has tried; others through OpenRazer, OpenRGB or, on Windows, Chroma |
 | Other brands | no | partners, such as Hue and Nanoleaf [2] | yes | yes, "6000+" [6] | Yes: every device that follows HID LampArray, and what OpenRGB can drive in its Direct mode. The app finds, gets, starts and stops OpenRGB. Not tried on a real device of another brand |
 | Lamps on the network | no | partners [2] | some | ? | In progress |
 | Devices come and go while it runs | yes | yes | on request | ? | Yes |

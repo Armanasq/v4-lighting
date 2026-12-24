@@ -9,7 +9,8 @@
  "keeps": false,
  "danger": "",
  "sources": [
-  "https://github.com/openrazer/openrazer"
+  "https://github.com/openrazer/openrazer",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB"
  ],
  "note": ""
 }
