@@ -14,6 +14,7 @@ layout(std140, binding = 0) uniform buf {
     float cloth;    // 1 on a mousepad
     vec2 size;
     vec4 area;      // what `glow` covers
+    float clear;    // 0 to 1 lets what is below be seen through all that gives no light
 };
 layout(binding = 1) uniform sampler2D colors;
 layout(binding = 2) uniform sampler2D glow;
@@ -49,5 +50,6 @@ void main() {
     k = mix(k, max(own * 1.35 + .05, vec3(.11) + own * .4), m.r * legend);
     k = k / (1. + max(max(k.r, max(k.g, k.b)) - .75, 0.));  // strong light stays colored instead of turning white
     k = pow(max(k, 0.), vec3(1. / 2.2)) + (hash(gl_FragCoord.xy) - .5) / 220.;
-    fragColor = vec4(max(k, 0.), 1.) * on * qt_Opacity;
+    float shines = clamp(2.5 * max(own.r, max(own.g, own.b)) * max(halo * (1. - m.g), max(m.r * legend, .3 * m.g)), 0., 1.);
+    fragColor = vec4(max(k, 0.), 1.) * on * qt_Opacity * mix(1., shines, clear);
 }

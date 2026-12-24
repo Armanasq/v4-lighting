@@ -5,7 +5,7 @@ Item {
     required property var page
     property bool painting: false
     focus: true; activeFocusOnTab: visible
-    Accessible.role: Accessible.Grouping; Accessible.focusable: true; Accessible.name: G.nodeSays; Accessible.description: "Arrow keys go from node to node, Space chooses, Shift with an arrow adds"
+    Accessible.role: Accessible.Grouping; Accessible.focusable: true; Accessible.name: G.nodeSays; Accessible.description: (L.light ? "Its color now is " + L.light + ". " : "") + "Arrow keys go from node to node, Space chooses, Shift with an arrow adds"
     Keys.onPressed: e => {
         const way = {[Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1]}[e.key]
         if (way) G.goNode(way[0], way[1], (e.modifiers & Qt.ShiftModifier) !== 0)

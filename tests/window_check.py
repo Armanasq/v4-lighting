@@ -100,6 +100,22 @@ mesh      (a desk of 1600 x 800 mm; the keyboard as above, and the mousepad of 9
             the keyboard on the desk it is then .55 (one part) to 1 - .45 x .45 = .80 (two over each other) of the way from the bare
             desk to its full picture; in Layout everything is as it was
   preview   neither lists nor regions are there, only the devices and the tabs; a click starts a wave; Escape leads back
+simulate  (the button "Simulate" on the Desk page. The desk of `mesh`, so 33 x 17 nodes 50 mm apart: the one at (x, y) is number
+          (y + 400) / 50 x 33 + (x + 800) / 50)
+  hand      with a picture of the service whose nodes are given colors made up here, each of the 297 nodes behind the devices, y <= 0,
+            has its own color, within 3 of 255, at exactly its pixel. Half way from a red one to a dark one the line is .5 x .8 of red, 102 within 12,
+            and from there to the next dark one it has no red. A dark node has a faint edge that is brighter than its middle. Colors
+            for another number of nodes, or for other distances between them, are not shown at all
+  real      with Ice Blue from the service the node at (-150, 200) is 006CB3 within 1, and with the pointer at it the page says its place, that color and
+            the key that is there: the ones whose nearest node it is, worked out here, O and L among them (by the keys' places above at -152.7, 182.9 and -166.2, 202). At (0, -300) it says "No light here"
+  asks      the service is asked at least once a second for "desk" while it is on, and not at all with it off, on another page, or with
+            the window hidden; and again after that
+  tabs      the same button with its name and whether it is on in all four tabs, reached with Tab and pressed with Space
+  moves     a ring of 500 mm/s from a click at (0, -300) in Preview is brightest at the node 450 mm away .5 s after that 200 mm away, within .1 s
+  why       with the lights off, and with both devices showing something of their own, one sentence says so and no node has a color
+  still     with a color that does not change no new picture is made in 1 s
+  arrows    in Mesh the first arrow goes to the middle, the next to (50, 0) and (50, -50), and the page says the place and color of each
+  choose    in Mesh the 9 nodes from (-300, 150) to (-200, 250) can still be chosen
 strip
   pinned    with the real service and a simulated SP548E that is pinned to its own effect 1, Rainbow flow: it runs that (the
             controller's mode 3), gets no color after that, and the card says so
@@ -193,7 +209,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -1242,6 +1258,175 @@ def mesh():
     w.key("Escape")
     w.spin(.3)
     check("preview", bare and dark and wave and any(text.startswith("In the list") for text, *_ in w.controls()), f"bare {bare}, dark {dark}, wave {wave}")
+    w.quiet()
+
+
+def simulate():
+    import numpy as np
+    from base64 import b64encode
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    w.click("Desk", seconds=.6)
+    from v4.core import looks, scene
+    at, shift = on_desk(w), w.core.Qt.ShiftModifier
+    L = w.view.rootContext().contextProperty("L")
+    asked, publish, read = [], L.live.publish, w.bridge.live.read
+    L.live.publish = lambda told: asked.append((time.monotonic(), told["on"])) or publish(told)
+
+    def node(x, y):
+        return round((y + 400) / 50) * 33 + round((x + 800) / 50)
+
+    def color(x, y):
+        """Of a node, as the service told it."""
+        return tuple(L.raw[3 * node(x, y):][:3])
+
+    def picture():
+        image = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888)
+        return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width() * 3].reshape(image.height(), -1, 3).astype(int)
+
+    def button():
+        return next(face for text, role, _, face in w.controls() if text == "Simulate" and role in (w.gui.QAccessible.CheckBox, w.gui.QAccessible.Button))
+
+    def point(x, y):
+        w.test.mouseMove(w.view, w.core.QPoint(*map(round, at(x, y))))
+        w.spin(.3)
+        return told()
+
+    def told():
+        """What the page says of one node, and of its color."""
+        return next(([text, face.text(w.gui.QAccessible.Description)] for text, _, _, face in w.controls() if text.startswith("Node ")), [])
+
+    made = np.array([[60 + 5 * column, 50 + 11 * row, 200 - 5 * column] for row in range(17) for column in range(33)], np.uint8)
+    made[node(400, -200)], made[node(450, -200)], made[node(500, -200)] = (255, 0, 0), 0, 0
+    given = {"on": "desk", "apart": 50, "count": 561, "colors": b64encode(made.tobytes()).decode()}
+    w.bridge.live.read = lambda: {**(read() or {}), "mesh": given}
+    w.test.mouseMove(w.view, w.core.QPoint(700, 20))
+    w.click("Simulate", seconds=.6)
+    w.shot("simulate-hand")
+    seen, wrong = picture(), []
+    for x in range(-800, 801, 50):
+        for y in range(-400, 1, 50):
+            u, v = at(x, y)
+            if abs(seen[round(v), round(u)] - made[node(x, y)].astype(int)).max() > 3 and tuple(made[node(x, y)]) != (0, 0, 0):
+                wrong.append((x, y, seen[round(v), round(u)].tolist(), made[node(x, y)].tolist()))
+    middle, next_ = (seen[round(at(x, -200)[1]), round(at(x, -200)[0])] for x in (425, 475))
+    dark, (u, v) = seen[round(at(450, -200)[1]), round(at(450, -200)[0])], at(450, -200)
+    edge = seen[round(v) - 9:round(v) + 1, round(u)].max(1)
+    shown = L.shown
+    given["count"] = 325
+    w.spin(.3)
+    other = L.shown
+    given.update(count=561, apart=40)
+    w.spin(.3)
+    check("hand", shown and not other and not L.shown and not wrong and abs(middle[0] - 102) <= 12 and next_[0] < 40 and dark.max() < 40 and edge.max() > dark.max() + 30,
+          f"{297 - len(wrong)} of 297 as given, wrong {wrong[:4]}; half way {middle.tolist()}, next {next_.tolist()}, dark {dark.tolist()}, edge {edge.tolist()}; others shown {other}, {L.shown}")
+
+    w.bridge.live.read = read
+    real = w.spin(4, lambda: L.shown)
+    keys = {i: (led.points[0][0] - 373, led.points[0][1] + 114) for i, led in enumerate(scene.BLACKWIDOW_V4.leds)}
+    here = {i for i, (x, y) in keys.items() if node(x, y) == node(-150, 200)}
+    said, empty = point(-150, 200), None
+    w.shot("simulate-real")
+    found, light = color(-150, 200), L.light
+    names = {spot.light: spot.name for spot in w.bridge.spots["1532:0287"]}
+    names = ", ".join(names[i] for i in sorted(here))
+    empty = point(0, -300)
+    check("real", real and max(abs(a - b) for a, b in zip(found, ICE)) <= 1 and light == "#" + bytes(found).hex() and light in said[1] and light in empty[1] and said and names in said[0] and {"O", "L"} <= set(names.split(", ")) and "-15, 20 cm" in said[0] and empty and "No light here" in empty[0],
+          f"{found}, says {said}, by hand {names}; then {empty}")
+
+    count = L.number
+    w.spin(1)
+    check("still", L.number == count, f"{L.number - count} new pictures")
+
+    def times(seconds=2.2):
+        asked.clear()
+        w.spin(seconds)
+        return list(asked)
+    start = time.monotonic()
+    on = times()
+    gaps = np.diff([start, *(t for t, _ in on), time.monotonic()])
+    w.view.hide()
+    w.spin(.2)
+    hidden = times(1.5)
+    w.view.show()
+    w.spin(.5)
+    back = times(1.2)
+    w.click("Gear", seconds=.6)
+    away = times(1.5)
+    w.click("Desk", seconds=.6)
+    w.click("Simulate", seconds=.2)
+    off = times(1.5)
+    check("asks", {on_ for _, on_ in on} == {"desk"} and gaps.max() <= 1 and back and not hidden and not away and not off and not L.shown, f"{len(on)} in 2.2 s, at most {gaps.max():.2f} s apart; hidden {len(hidden)}, back {len(back)}, away {len(away)}, off {len(off)}")
+
+    states = []
+    for tab in ("Layout", "Mesh", "Regions", "Preview"):
+        w.click(tab, seconds=.4)
+        there = w.reach("Simulate")
+        before = L.on
+        w.key("Space")
+        w.spin(.6, lambda: L.shown)
+        states.append((there, not before, L.on, bool(button().state().checked), L.shown))
+        w.shot("simulate-" + tab.lower())
+        w.key("Space")
+        states[-1] += (not L.on and not button().state().checked,)
+        if tab == "Preview":
+            w.key("Escape")
+    check("tabs", all(all(state) for state in states), f"{states}")
+
+    w.click("Simulate")
+    w.click("Mesh", seconds=.5)
+    a, b = at(-310, 140), at(-190, 260)
+    w.drag([(a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8) for i in range(9)])
+    check("choose", any(text.startswith("9 nodes chosen, ") for text, *_ in w.controls()))
+    w.shot("simulate-chosen")
+    w.test.mouseMove(w.view, w.core.QPoint(700, 20))
+    w.key("Escape")
+    ways = []
+    for key in ("Right", "Right", "Up"):
+        w.key(key)
+        ways.append(told())
+    check("arrows", [way[0].split(" cm")[0] for way in ways if way] == ["Node 0, 0", "Node 5, 0", "Node 5, -5"] and all("#" + bytes(color(0, 0)).hex() in way[1] for way in ways), f"{ways}")
+    w.key("Escape")
+
+    with w.bridge.store.edit("test") as data:
+        looks.add(data, "Test ripple", [{"pattern": "ripple", "speed": 500., "scale": 1200., "decay": 10., "background": 0, "crests": 1., "thickness": 200.}])
+        looks.show(data, "Test ripple")
+    w.spin(3)
+    w.click("Preview", seconds=.6)
+    levels = []
+    def passing():
+        if L.shown:
+            levels.append((time.monotonic(), max(color(200, -300)), max(color(450, -300))))
+    nothing, middle = L.shown and not any(L.raw), w.core.QPoint(*map(round, at(0, -300)))
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, middle)
+    w.spin(2, passing)
+    times = np.array(levels)
+    came = [times[times[:, i].argmax(), 0] for i in (1, 2)] if levels else [0, 0]
+    check("moves", nothing and times[:, 1:].max(0).min() > 25 and abs(came[1] - came[0] - .5) <= .1, f"dark before {nothing}, brightest {times[:, 1:].max(0).tolist()}, {came[1] - came[0]:.2f} s apart")
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, middle)
+    w.spin(.75)
+    w.shot("simulate-wave")
+    with w.bridge.store.edit("test") as data:
+        looks.add(data, "Test wave", [{"pattern": "wave"}])
+        looks.show(data, "Test wave")
+    w.spin(2)
+    w.shot("simulate-rainbow")
+    w.key("Escape")
+
+    w.click("Turn the lights off", seconds=1.5)
+    dark = not L.shown and any("lights are off" in text for text, *_ in w.controls())
+    w.shot("simulate-off")
+    w.click("Turn the lights on", seconds=1)
+    with w.bridge.store.edit("test") as data:
+        for id in ("1532:0287", "1532:0c02"):
+            data["devices"].setdefault(id, {}).update(mode="own", look="Ember")
+    w.spin(4, lambda: L.why.startswith("Every device"))
+    own = not L.shown and any(text.startswith("Every device shows something of its own") for text, *_ in w.controls())
+    w.shot("simulate-own")
+    check("why", dark and own, f"off {dark}, own {own}: {L.why!r}")
     w.quiet()
 
 
@@ -2419,6 +2604,9 @@ def sizes(room_=False):
             w.key("Escape")
             w.click("Add a region", seconds=.4)
             look(f"desk region {size[0]}")
+            w.click("Simulate", seconds=.6)
+            look(f"desk simulate {size[0]}")
+            w.click("Simulate")
             w.click("Shape: Rectangle")
             w.click("Polygon")
             w.click("Corner 1 of Region")
@@ -2430,7 +2618,7 @@ def sizes(room_=False):
             w.click("Preview")
             look(f"desk preview {size[0]}")
             w.click("Layout")
-        fits("3 sizes, 6 states")
+        fits("3 sizes, 7 states")
         return
     if room_:
         w.click("Room", seconds=1)

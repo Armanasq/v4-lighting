@@ -15,6 +15,7 @@ Item {
     property real high: 1
     transform: Scale { origin.x: root.width / 2; origin.y: root.height / 2; xScale: root.wide; yScale: root.high }
     property bool body: true        // without it only that light
+    property real clear: 0          // 1 leaves only what gives light, over what is below
     property bool raised: glow > 0  // whether it throws a shadow
     readonly property var shape: D.shapes[number] || null
     readonly property var set_: textures.sets[number] || null
@@ -42,6 +43,7 @@ Item {
         property real fill: root.fill
         property real legend: root.legend
         property real calm: root.calm
+        property real clear: root.clear
         property real unit: 1 / Math.max(.01, root.mm * Screen.devicePixelRatio)
         property real radius: root.shape ? root.shape.radius : 0
         property real cloth: root.shape && root.shape.kind === "mousepad" ? 1 : 0

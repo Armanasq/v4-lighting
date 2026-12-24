@@ -18,6 +18,7 @@ from .profiles import Profiles
 from .regions import Regions
 from .room import Room
 from .settings import Settings
+from .simulate import Simulation
 from .studio import Studio
 
 HERE = Path(__file__).parent
@@ -53,7 +54,9 @@ def window(store=None):
     context.setContextProperty("D", bridge)
     context.setContextProperty("K", desk)
     context.setContextProperty("R", room)
-    context.setContextProperty("G", Regions(bridge, desk))
+    on_desk = Regions(bridge, desk)
+    context.setContextProperty("G", on_desk)
+    context.setContextProperty("L", Simulation(bridge, on_desk))
     context.setContextProperty("M", Calibrating(bridge))
     context.setContextProperty("P", Profiles(bridge))
     context.setContextProperty("S", Studio(bridge))
