@@ -17,11 +17,12 @@
  "brands": [
   "Logitech"
  ],
- "license": "facts only: OpenRGB and Solaar are GPL-2.0-or-later",
+ "license": "facts only: OpenRGB and Solaar are GPL-2.0-or-later, logirgb MIT",
  "sources": [
   "https://drive.google.com/drive/folders/0BxbRzx7vEV7eWmgwazJ3NUFfQ28",
   "https://github.com/CalcProgrammer1/OpenRGB/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LogitechController",
-  "https://github.com/pwr-Solaar/Solaar/tree/e7304c4c451cc9bb4f206a914844525e67856a28/lib/logitech_receiver"
+  "https://github.com/pwr-Solaar/Solaar/tree/e7304c4c451cc9bb4f206a914844525e67856a28/lib/logitech_receiver",
+  "https://github.com/mevdschee/logirgb/tree/210216ec4097dd56aa88ed3858d6c562789af846"
  ],
- "note": "Whether the colors show without that effect is not known. The keyboard doesn't dim by itself while the app has its lights, so its battery lasts shorter."
+ "note": "While the app has the lights, the keyboard doesn't dim by itself, so its battery lasts shorter. This can't be left out: a similar keyboard (G515) showed no color without it, in a mode that we don't switch on. If the app crashes, nothing gives this back; probably switching the keyboard off and on does. Over radio few reports are sent, so that no key is missed: all keys change at most 1.5 times a second. Whether the colors show without the effect \"off\" is not known."
 }

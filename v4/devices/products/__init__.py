@@ -23,7 +23,7 @@ CONTROLS = "each light", "zones", "one color", "effects"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}

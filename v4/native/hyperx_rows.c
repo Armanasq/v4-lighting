@@ -1,5 +1,5 @@
 /*
- * hyperx_rows: HyperX keyboards and mice (USB 0951 and 03f0) that take their colors in output reports of 64 bytes.
+ * hyperx_rows: HyperX keyboards and mice (USB 0951 and 03f0) that take their colors in reports of 64 bytes.
  * See hid_light.h for the rules that every driver keeps, and hid_table.h for how the tables are used.
  *
  * Bytes with the report number in front. What is sent, and nothing else:
@@ -9,21 +9,23 @@
  *     Origins 2 65          44 01 04 before each frame; 44 02 number 00, 20 colors
  *     Eve 1800              the same with one report of 10 colors
  *     Pulsefire Dart        00 d2 light 00 08, the color twice, 64 for full brightness, 00 for the speed
+ *     Pulsefire Haste (HP)  feature 00 04 f2, 02 at 08, before each frame; feature 00 81, the color, 02 at 08
  *
- * They are live: OpenRGB repeats them on the keyboards after 50 ms without a change, and marks those as without saving. The Dart has a
- * report of its own to store (de ff), which is never sent, and OpenRGB repeats nothing there. Here a frame is always sent whole, and
- * again after half a second without a change.
- * OpenRGB knows the page of the Dart only. The three keyboards are told by the number of their interface, as in the source,
+ * They are live: OpenRGB repeats them on the keyboards and the Haste after 50 ms without a change, and marks those as
+ * without saving. The Dart has a report of its own to store (de ff), which is never sent, and OpenRGB repeats nothing there: it has a
+ * battery, so neither does this. A frame is always sent whole, and to all but the Dart again after half a second without a change.
+ * OpenRGB knows the page of the two mice only. The three keyboards are told by the number of their interface, as in the source,
  * and hid_light.h refuses it if it has keys.
  *
  * Facts from one project, the code is our own:
  * OpenRGB a4d6ce27 (GPL-2.0-or-later), Controllers/HyperXKeyboardController: HyperXAlloyOriginsCoreController.cpp lines 115 to 191 and the
  * places of the keys in its RGBController (Volodymyr Nazarchuk 28 Apr 2021, Mike White, carlos jordao), HyperXOrigins2_65Controller.cpp
  * lines 51 to 150 (Ricardo Amorim, 28 Mar 2026), HyperXEve1800Controller.cpp lines 64 to 121 (names no author); and
- * Controllers/HyperXMouseController/HyperXPulsefireDartController.cpp lines 55 to 97 (Santeri Pikarinen, 26 Dec 2020).
+ * Controllers/HyperXMouseController/HyperXPulsefireDartController.cpp lines 55 to 97 (Santeri Pikarinen, 26 Dec 2020),
+ * HyperXPulsefireHasteController.cpp lines 51 to 117 (Adam Honse, 19 Aug 2020) and HyperXMouseControllerDetect.cpp line 142.
  *
- * Not here: the keyboards, mouse mats and mice with the reports 04 f2. On Linux OpenRGB reaches them through the interface with the keys
- * or the movement only. Never tried by this project on a real one.
+ * Not here: the other mice, the mats and the keyboards with the reports 04 f2. On Linux OpenRGB reaches them, but for the mat 03f0:0f8d,
+ * through the interface with the keys or the movement only. Never tried by this project on a real one.
  */
 #include "hid_table.h"
 
@@ -65,12 +67,18 @@ static const struct message EVE[] = {READY, COLORS(0, 10)};
                             .spot = in_a_row, .at = 5, .step = 3, .first = light, .count = 1, .twice = 3}
 static const struct message DART[] = {ONE(0x10, 0), ONE(0x00, 1)}; /* wheel, logo */
 
+static const struct message HASTE[] = {
+    PLAIN(HL_FEATURE, 65, PADDED(65, 0, 4, 0xF2, [8] = 2)),
+    {.way = HL_FEATURE, .size = 65, .bytes = PADDED(65, 0, 0x81, [8] = 2), .spot = in_a_row, .at = 2, .step = 3, .count = 1},
+};
+
 static const struct table ROWS[] = {
     {IDS{0x095116E6, 0x03F0098F, 0}, 2, .lights = 94, .cells = CORE, .shown = 132, MESSAGES(ORIGINS_CORE), .whole = 1, .fades = 1},
     {IDS{0x03F00CC2, 0}, 3, .lights = 74, .cells = ORIGINS2, .shown = 132, MESSAGES(ORIGINS_2), .before = 1, .whole = 1},
     {IDS{0x03F008C2, 0}, 2, .lights = 10, MESSAGES(EVE), .before = 1, .whole = 1},
-    {IDS{0x095116E1, 0x03F0068E, 0}, 2, 0xFF00, HL_ANY, .lights = 2, MESSAGES(DART), .whole = 1}, /* its receiver */
-    {IDS{0x095116E2, 0x03F0088E, 0}, 1, 0xFF13, HL_ANY, .lights = 2, MESSAGES(DART), .whole = 1}, /* its cable */
+    {IDS{0x095116E1, 0x03F0068E, 0}, 2, 0xFF00, HL_ANY, .lights = 2, MESSAGES(DART), .whole = 1, .once = 1}, /* its receiver */
+    {IDS{0x095116E2, 0x03F0088E, 0}, 1, 0xFF13, HL_ANY, .lights = 2, MESSAGES(DART), .whole = 1, .once = 1}, /* its cable */
+    {IDS{0x03F00F8F, 0}, 3, 0xFF90, HL_ANY, .lights = 1, MESSAGES(HASTE), .before = 1, .whole = 1},
 };
 static const struct tables TABLES = {ROWS, sizeof ROWS / sizeof *ROWS};
 

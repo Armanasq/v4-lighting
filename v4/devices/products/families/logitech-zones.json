@@ -21,5 +21,5 @@
   "https://github.com/libratbag/libratbag/blob/f77322f9c8fa3d6ef27685628a5bed8080954ac9/src/hidpp20.c",
   "https://github.com/claudiosanches/g560-led/blob/e09c01336ed57563272475b182d9ab4f702d066a/g560-led.py"
  ],
- "note": "The device says which zones it has. Where they sit is not known here. A G933 doesn't give its lights back: the last color stays until it is off."
+ "note": "The device says which zones it has. Where they sit is not known here. A G933 doesn't give its lights back: the last color stays until it is off. A device with version 0 or 1 of the feature (G935) is refused: it has no way to say that a color must not be stored. No source tells the version of a G633 or G635."
 }

@@ -1,0 +1,35 @@
+{
+ "maker": "Cooler Master",
+ "products": [
+  {
+   "id": "2516:003b",
+   "name": "Cooler Master MasterKeys Pro L",
+   "kind": "keyboard",
+   "family": "coolermaster-masterkeys",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    22
+   ],
+   "openrgb": [
+    "Cooler Master MasterKeys Pro L"
+   ]
+  },
+  {
+   "id": "2516:003c",
+   "name": "Cooler Master MasterKeys Pro S",
+   "kind": "keyboard",
+   "family": "coolermaster-masterkeys",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    18
+   ],
+   "openrgb": [
+    "Cooler Master MasterKeys Pro S"
+   ]
+  }
+ ]
+}

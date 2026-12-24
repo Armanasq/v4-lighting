@@ -8,7 +8,9 @@ two can disagree. If the products of a family differ, VARIANTS names some and ch
 OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. OWN lights
 it has even so, and with outputs like those in TOO_MANY it must not be opened. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
 CHANGED is the one light to change, if not every light of the frame is on the device. ASKS = False: opening asks nothing, but each
-report of a frame must be answered, so a silent device gives an error there. BRIEF are variants of a slow family that only get the checks build and never.
+report of a frame is answered while the device is awake. ONCE: it has a battery, and no source repeats a frame.
+KEEPS: no source shows that it forgets the colors, so the product list must say "keeps".
+BRIEF are variants of a slow family that only get the checks build and never.
 Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
@@ -25,8 +27,9 @@ Pass criteria, written before the first run:
  more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
- kept       (only if the product list says that a change may be stored, "keeps") the same frame is never sent again, also not after a second, and through
-            the app a color that goes on changing is not sent at all
+ kept       (only if the product list says that a change may be stored, "keeps", or the family has ONCE) the same frame is never sent again,
+            also not after a second. With "keeps", a color that goes on changing is not sent at all through the app
+ asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
@@ -137,7 +140,7 @@ def inside(family, folder):
     if hasattr(f, "STRANGERS"):
         wrong = []
         for i, (answers, asked) in enumerate(f.STRANGERS):
-            entry = device(folder, f, name=f"hidraw{200 + i}")
+            entry = device(folder, f, name=f"hidraw{400 + i}")
             (entry / "answers").write_text("\n".join(answers) + "\n")
             handle, error = opened(entry)
             got = plain(sent(entry))
@@ -163,18 +166,19 @@ def inside(family, folder):
     begin = time.monotonic()
     errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
     check("still", not any(errors) and not sent(entry) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
-    if families()[family.partition("@")[0]]["keeps"]:
+    if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
     for i in range(8):
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
-    gaps = [(b[2] - a[2]) / 1e6 for a, b in zip(fast, fast[1:])]
+    pairs = [*zip(first + whole, (first + whole)[1:]), *zip(fast, fast[1:])]
+    gaps = [(b[2] - a[2]) / 1e6 for a, b in pairs]
     mark = getattr(f, "MARK", 4)
     begins = [when for way, report, when in fast if (way, report[:mark]) == (fast[0][0], fast[0][1][:mark])]
     begins = begins[::getattr(f, "SAME", 1)]  # so many reports of one frame begin like its first
     per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
-    early = [a[1][:3].hex(" ") for a, b in zip(fast, fast[1:]) if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
+    early = [a[1][:3].hex(" ") for a, b in pairs if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
     check("pace", min(gaps) >= f.GAP and not early and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms{f'; too early after {early[:3]}' if early else ''}")
     driver.hl_release(handle)
     last = plain(sent(entry))
@@ -214,11 +218,15 @@ def inside(family, folder):
     (entry / "mute").touch()
     begin = time.monotonic()
     handle, error = opened(entry)
+    answers = bool(f.ANSWERS) and not hasattr(f, "ASKS")
+    if handle and answers:  # it is asked nothing at the opening, so its silence shows with the first frame
+        error = driver.hl_frame(handle, rgb, len(rgb))
     silent = time.monotonic() - begin
-    asks = getattr(f, "ASKS", any(way == "a" for way, _ in f.OPENING) or any(line.startswith("o") for line in f.ANSWERS))
+    asks = getattr(f, "ASKS", bool(f.OPENING) and (any(way == "a" for way, _ in f.OPENING) or any(line.startswith("o") for line in f.ANSWERS)))
     if handle and hasattr(f, "ASKS"):
-        crashes += ["silence"] * (driver.hl_frame(handle, rgb, len(rgb)) >= 0)
-    check("gone", not crashes and slow < 1 and silent < 2 and bool(handle) != asks, f"at {min(steps, 24)} moments, at most {slow:.2f} s; silent {silent:.2f} s, error {error}; without an error at {crashes}")
+        tried = [(driver.hl_frame(handle, some, len(some)), len(sent(entry))) for some in (rgb, new, rgb)]
+        check("asleep", tried == [(0, 1), (0, 0), (0, 0)], f"error and reports of three frames without an answer: {tried}")
+    check("gone", not crashes and slow < 1 and silent < 2 and bool(handle) != asks and (error < 0 or not answers), f"at {min(steps, 24)} moments, at most {slow:.2f} s; silent {silent:.2f} s, error {error}; without an error at {crashes}")
 
 
 def through_app(family, folder):
@@ -269,7 +277,7 @@ def through_app(family, folder):
     lights = h.devices
     rgb = colors(f.LIGHTS)
     places = lights and next(iter(h.workers.values())).light.places
-    if lights and families()[family.partition("@")[0]]["keeps"]:
+    if lights and (families()[family.partition("@")[0]]["keeps"] or hasattr(f, "KEEPS")):
         hid.STILL, _ = 2, sent(entry)
         for i in range(12):
             h.draw({lights[0].id: bytes([20 * i]) * (lights[0].rows * lights[0].columns * 3)})
@@ -305,7 +313,7 @@ def cases(family, folder):
         entry = device(Path(folder), f, name=f"hidraw{40 + i}")
         (entry / "answers").write_text("\n".join(case["answers"]) + "\n")
         light, rgb = hid.HidLight(f.ID, product, entry / "node", f.RELEASE, case["outputs"]), colors(case["lights"])
-        opening = plain(sent(entry))
+        opening, light.one_color = plain(sent(entry)), False  # the bytes only: "kept, in the app" is about the wait
         light.draw(rgb)
         drawn = plain(sent(entry))
         light.release()

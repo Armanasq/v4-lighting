@@ -16,9 +16,15 @@
  *     Aerox Wireless    output 63   21 01 light color, on the cable                       back: 22 ff, rainbow
  *                       the same with 40 added to the first byte through the receiver, which answers each
  *
- * They are live. The sources store colors with another report, which is never sent: 09 (Rival, with 06 before it on the Apex 3), 59
- * (Sensei), 11 (Aerox, 51 through the receiver). For the Apex 3 TKL OpenRGB says "does not appear to have persistent memory", and the
- * QcK it marks as without saving.
+ * Most are live. The sources store colors with another report, which is never sent: 09 (Rival, with 06 before it on the Apex 3), 59
+ * (Sensei). An Aerox does not keep colors at all: "the color settings are not saved in the onboard memory anymore" (rivalcfg,
+ * doc/devices/aerox3.rst line 54, the same for the others). So the 11 (51 through the receiver) that both projects send afterwards stores
+ * something else, and is never sent either. For the Apex 3 TKL OpenRGB says "does not appear to have persistent memory".
+ * Whether the QcK stores its colors is not known: OpenRGB marks it as without saving, but also the Apex 3, for which it has a report
+ * that saves. So it gets only a color that stands still ("keeps" in its family file).
+ *
+ * The receiver answers each report. Without an answer the mouse sleeps: OpenRGB passes over that, and here nothing more is sent for 30 s.
+ * The rainbow of the Aerox is that of the factory (22), no source can bring the user's own setting back.
  *
  * Facts from two projects, the code is our own:
  * OpenRGB a4d6ce27 (GPL-2.0-or-later), Controllers/SteelSeriesController: SteelSeriesApex8ZoneController.cpp lines 78 to 99 and its header
@@ -33,7 +39,9 @@
  * Where they differ: OpenRGB sends the Sensei's bytes as an output report and the Rival 600 another report (1c 27). Used here is what
  * rivalcfg sends. OpenRGB starts an Aerox with 2d, which sets its sensitivity: rivalcfg does without, and so does this. The fourth
  * light of an Aerox 5 or 9 in OpenRGB (26) is the color of a click for rivalcfg. That and the report for the brightness (23) are left out.
- * Not here: Rival 5 (OpenRGB: every color is stored), Rival 650, 700 and 710 (the sources disagree), Rival 3 Wireless (only OpenRGB
+ * OpenRGB sends the Rival 106 and 110 (1816, 1729) 9 bytes, as here. rivalcfg sends 32 and says why (rival110.py line 4): the mouse needs
+ * at least 9, and the maker's own program sends 32.
+ * Not here: Rival 5 (OpenRGB: every color is stored; rivalcfg: none is, doc/devices/rival5.rst line 61), Rival 650, 700 and 710 (the sources disagree), Rival 3 Wireless (only OpenRGB
  * knows a color for it and does not say if it is stored). Never tried by this project on a real one.
  */
 #include "hid_table.h"
@@ -90,7 +98,7 @@ static const struct table ROWS[] = {
     {IDS{0x1038161A, 0}, 3, .lights = 10, MESSAGES(APEX_3), .before = 1},
     {IDS{0x1038150A, 0x1038150D, 0x10381514, 0x10381516, 0x10381518, 0x1038151A, 0x1038151C, 0x1038151E, 0x10381520, 0}, 0, .lights = 2, MESSAGES(QCK)},
     {IDS{0x10381702, 0x1038170C, 0x10381729, 0x10381814, 0x10381816, 0}, 0, .lights = 1, MESSAGES(RIVAL_100), .before = 1},
-    {IDS{0x10381392, 0x10381394, 0x10381710, 0x10381716, 0x10381718, 0x1038171A, 0}, 0, .lights = 2, MESSAGES(RIVAL_300), .before = 2},
+    {IDS{0x10381392, 0x10381394, 0x10381710, 0x10381714, 0x10381716, 0x10381718, 0x1038171A, 0}, 0, .lights = 2, MESSAGES(RIVAL_300), .before = 2},
     {IDS{0x10381824, 0x1038184C, 0}, 3, .lights = 4, MESSAGES(RIVAL_3), .before = 1},
     {IDS{0x1038171E, 0x10381720, 0x10381722, 0x10381736, 0x10381832, 0x10381834, 0}, 0, .lights = 2, MESSAGES(SENSEI)},
     {IDS{0x10381724, 0x1038172E, 0}, 0, .lights = 8, MESSAGES(RIVAL_600)},

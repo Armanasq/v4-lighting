@@ -1,0 +1,23 @@
+{
+ "name": "Gigabyte RGB Fusion 2, addressable headers",
+ "driver": "backends.hid",
+ "native": "gigabyte_fusion2",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "danger": "Reports sent without a gap have hung such a chip until the power was cut (GigabyteRGBController). One owner's B450 header stayed dark after OpenRGB (issue 2050). White needs up to 60 mA for each light: a long strip needs its own power supply.",
+ "license": "adapted from OpenRGB (jackun, megadjc; GPL-2.0-or-later); facts from liquidctl, cougar-rgb and GigabyteRGBController (GPL-3.0) and RGBControl (MIT)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GigabyteRGBFusion2USBController/GigabyteRGBFusion2USBController.cpp",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/rgb_fusion2.py",
+  "https://github.com/simba77/cougar-rgb/tree/2a980a92d250d71b10e0f7b570090c3f2bb5d6d7",
+  "https://github.com/a-aerospace/RGBControl/tree/2ded8aecd181f9abb85c98d9510419e6099b276b",
+  "https://github.com/aynX-skii/GigabyteRGBController/tree/cb7d9982d5946f3e3e04e60fa39324de0be31f5d",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2050"
+ ],
+ "note": "Only strips and fans on the headers D_LED1 and D_LED2, and only if you enter how many lights hang on them. The lights of the board itself stay as they are. Boards that can switch to HID LampArray are not lit."
+}
