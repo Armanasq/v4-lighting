@@ -75,6 +75,7 @@ window (no OpenRazer daemon on purpose)
   second    opening the app twice leaves one window; --quit ends the window and the service
 desk (the real window, service and driver; judged by the bytes the simulated devices get)
   switch    "Lights" turns off only the selected device, and on again
+  separate  the mousepad alone at 50 %, then with a style of its own, then back: the keyboard stays Ice Blue all along
   identify  only the selected device blinks white, and the style is back after 5 s
   touch     Water Drop: a press on the desk where H is drawn first lights H, which the V4 has at row 3,
             column 8 (OpenRGB); a press beside the keyboard lights nothing
@@ -864,6 +865,22 @@ def desk():
     both = spin(lambda: ice in last("keyboard") and last("pad") == ice)
     check("switch", began and no_pad and no_keys and both, f"start {began}, pad off {no_pad}, keyboard off {no_keys}, both {both}")
 
+    # Handled separately. Expected bytes by hand: Ice Blue is 00 6C B3, half of it 00 36 5A (89.5 rounds to 90), and a
+    # style of its own: Color Sync set to one color, 12 34 56.
+    page.select([pad])
+    page.own_brightness.set(50)
+    half = spin(lambda: last("pad") == bytes([0, 0x36, 0x5A]) and ice in last("keyboard"))
+    page.own_brightness.set(100)
+    spin(lambda: last("pad") == ice)
+    ui.data["sync"]["colors"] = [0x123456]
+    page.ways["own"].invoke()
+    page.own_style.set(settings.STYLES["sync"][1])
+    page.style_box.event_generate("<<ComboboxSelected>>")
+    own = spin(lambda: last("pad") == b"\x12\x34\x56" and ice in last("keyboard"))
+    page.ways["flow"].invoke()
+    again = spin(lambda: last("pad") == ice)
+    check("separate", half and own and again, f"pad at 50 % {half}, own style {own}, back in order {again}, keyboard always Ice Blue")
+
     page.select([pad])
     page.device_buttons["identify"].invoke()
     blinks = spin(lambda: last("pad") == b"\xff" * 3) and ice in last("keyboard")
@@ -1155,15 +1172,17 @@ int main(void) {{
 # Runs the driver directly in its own process, as LD_PRELOAD only counts from the start.
 DIRECT = """
 import sys, json; sys.path.insert(0, sys.argv[1])
-from v4.devices.outputs import Direct, NotReady
-rows = json.loads(sys.argv[2])
+from v4.devices.backends import razer
+frame = bytes(sum(json.loads(sys.argv[2]), []))
 try:
-    d = Direct()
-except NotReady as error:
+    lights = razer.find(set(), {})
+except razer.NotReady as error:
     sys.exit(str(error))
-print(json.dumps(d.identity()))
-d.draw([[tuple(r[i:i+3]) for i in range(0, 69, 3)] for r in rows], tuple(rows[0][:3]))
-d.close()
+for light in lights:
+    light.draw(frame[:light.device.rows * light.device.columns * 3])
+    light.release()
+if len(lights) < 2:
+    sys.exit("A device was left out")
 """
 
 
@@ -1184,11 +1203,11 @@ def driver():
     # Hand-copied from OpenRGB's razer_blackwidow_v4_layout: where the V4 has these keys.
     from_table = """import sys; sys.path.insert(0, sys.argv[1])
 from v4.core.layout import KEYS
-from v4.devices.outputs import device_rows
+from v4.devices.backends.razer import device_rows
 for label, row, column, *_ in KEYS:
-    grid = [[0] * 23 for _ in range(8)]
-    grid[row][column] = 1
-    print(label, *[(r, c) for r, line in enumerate(device_rows(grid)) for c, v in enumerate(line) if v == 1], sep="|")"""
+    frame = bytearray(8 * 23 * 3)
+    frame[(row * 23 + column) * 3] = 1
+    print(label, divmod(device_rows(bytes(frame)).index(1) // 3, 23), sep="|")"""
     table = subprocess.run([sys.executable, "-c", from_table, str(APP)], capture_output=True, text=True).stdout.splitlines()
     known = {"H": (3, 8), "Esc": (0, 2), "A": (3, 3), "`": (1, 2), "Q": (2, 3), "M6": (0, 1), "M5": (1, 1), "M1": (5, 1)}
     off = [f"{key}|{place}" for key, place in known.items() if f"{key}|{place}" not in table]
@@ -1217,10 +1236,11 @@ for label, row, column, *_ in KEYS:
         found = {r[10]: r[13:82] for r in reports(keyboard) if r[6:8] == b"\x0f\3"}
         return len(found) == 8 and all(
             found[r] == (bytes(3) if r < 6 else bytes(ICE)) + bytes(ICE) * 22 for r in found)
-    shown = wait(picture, 5)
+    shown = wait(picture, 12)
     first = [r[6:8] for r in reports(keyboard)][:18]
     order = first == [b"\0\x81", b"\0\x81", b"\0\x82", b"\0\x86", b"\x0f\x84", b"\3\x80", b"\3\x80", b"\3\x82", b"\0\xc0"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
-    on_pad = any(r[6:8] == b"\x0f\3" and r[13:16] == bytes(ICE) for r in reports(lights["pad"]))
+    # Each light has a thread of its own, so the pad may be ready a moment after the keyboard.
+    on_pad = wait(lambda: any(r[6:8] == b"\x0f\3" and r[13:16] == bytes(ICE) for r in reports(lights["pad"])), 5)
     check("lights", shown and order and on_pad, f"keyboard {shown}, order {order}, pad {on_pad}")
     before = len(reports(keyboard))
     time.sleep(3)
@@ -1363,7 +1383,7 @@ def setup():
     explained = spin(lambda: "Cancelled" in ui.fix_text["text"], 4)
     dialog(f"sleep .3; chmod 600 '{node}'")
     ui.fix_button.invoke()
-    connected = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus") and not ui.banner.winfo_ismapped(), 8)
+    connected = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus Extended Chroma") and not ui.banner.winfo_ismapped(), 8)
     check("banner", offered and explained and connected, f"offered {offered}, cancel explained {explained}, connected {connected}: {ui.status['text']}")
     ui.close()
 
@@ -1387,7 +1407,7 @@ while not ipc.receive("quit"):
     root_window.report_callback_exception = lambda *e: crashed.append(repr(e[1]))
     try:
         ui = gui.App(root_window)
-        replaced = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus"), 12)
+        replaced = spin(lambda: ui.status["text"].endswith("BlackWidow V4 + Goliathus Extended Chroma"), 12)
         ui.close()
     except Exception as error:
         replaced = crashed.append(repr(error))
@@ -1424,7 +1444,7 @@ def section(name):
     sys.exit(not results or not all(results))
 
 
-def main():
+def main(script=__file__, title="Smoke test"):
     if not (SRC / "pylib/openrazer/_fake_driver").is_dir():
         sys.exit("Set OPENRAZER_SRC to an OpenRazer source checkout that supports the BlackWidow V4.")
     # A bus that can't start services: otherwise it could launch the installed daemon on the real keyboard.
@@ -1432,7 +1452,7 @@ def main():
     bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
                    '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>'
                    '</policy></busconfig>')
-    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, __file__, name], text=True,
+    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, script, name], text=True,
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for name in SECTIONS]
     failed, limit = [], time.monotonic() + 60
     for name, process in running:
@@ -1444,7 +1464,7 @@ def main():
         if process.returncode:
             failed.append(name)
     shutil.rmtree(bus.parent)
-    print("Smoke test:", "FAIL in " + ", ".join(failed) if failed else "PASS")
+    print(f"{title}:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 
 

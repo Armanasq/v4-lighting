@@ -1,0 +1,134 @@
+/*
+ * The rendering engine: a desk of lights, a look and a time in, one color per LED out.
+ *
+ *     struct v4e *e = v4e_create();
+ *     v4e_layout(e, &desk);                       where every LED is; call again when something moves
+ *     v4e_press(e, led, time);                    for looks that react to keys
+ *     v4e_bands(e, levels, count);                for looks that react to sound
+ *     v4e_render(e, &look, time, out, leds * 3);
+ *
+ * It makes no system calls, reads no clock and allocates only in v4e_create. The same calls give
+ * the same bytes. Any value is safe: numbers out of range are clamped, numbers that are not finite
+ * become the default, and an unknown pattern becomes pattern 0. One engine belongs to one thread.
+ *
+ * Positions are millimetres on the desk, x to the right and y toward the user. Patterns see only
+ * positions, so an effect crosses from one device to the next by itself. The desk is where effects
+ * are laid out: a gradient spans it, and the water covers it. A light beyond it, such as a lamp
+ * across the room, behaves as if it stood at the nearest point of the desk's edge.
+ *
+ * A device can be smoothed over time, for lights that take few updates per second: they get the
+ * recent average instead of whatever the moment happens to show.
+ *
+ * Pictures depend on time, not on how often they are asked for. The water runs in fixed steps of
+ * its own. Exceptions, all within about a frame: the 0.4 s fade after a change starts from the last
+ * frame shown, and sound tracking and calming (below) work on the frames they see. If more than
+ * 0.25 s passes between two frames, the water only fades for the rest of the gap.
+ *
+ * Blending. Colors mix in Oklab, so a mix keeps its brightness instead of dipping through dark mud,
+ * and equal steps look equal. Mixes also keep most of the saturation of what is mixed, so opposite
+ * colors do not meet in gray. Values are decoded with a cube instead of the sRGB curve: how these
+ * devices turn values into light is not documented, and with a cube, fading to black is exactly a
+ * scaling of the value, which is what the app's brightness control does and keeps the hue on any
+ * display. The ends of a mix are returned untouched, so chosen colors come out exactly.
+ *
+ * Calming. Repeated flashes over a large area can cause seizures (WCAG 2.3.1: no more than three in
+ * one second, for brightness and for saturated red). When more than a quarter of a device's LEDs each
+ * finish a third flash within one second, at the same time (within a tenth of a second), that device is
+ * smoothed over time until the flashing stops. For red a sixth is enough. v4e_calming() says when that
+ * happens.
+ */
+#ifndef V4_ENGINE_H
+#define V4_ENGINE_H
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef _WIN32
+#define V4E_API __declspec(dllexport)
+#else
+#define V4E_API __attribute__((visibility("default")))
+#endif
+
+enum { V4E_COLORS = 64, V4E_SAMPLE_COLORS = 8, V4E_DEVICES = 32, V4E_POINTS = 4096 };
+
+enum v4e_parameter_id {
+    V4E_SECONDS, V4E_DIRECTION, V4E_SCALE, V4E_DENSITY, V4E_SOFTNESS, V4E_RANDOMNESS, V4E_ECHO,
+    V4E_PER_KEY, V4E_REVERSE, V4E_MIRROR, V4E_SPREAD, V4E_ORIGIN_X, V4E_ORIGIN_Y,
+    V4E_SPEED, V4E_THICKNESS, V4E_CRESTS, V4E_SHARPNESS, V4E_STRENGTH, V4E_DAMPING, V4E_DECAY,
+    V4E_INTENSITY, V4E_EDGES, V4E_REFLECTION, V4E_COLOR_BY,
+    V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
+    V4E_BACKGROUND, V4E_SEED, V4E_PARAMETERS
+};
+enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
+enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND };
+enum v4e_palette { V4E_UNUSED, V4E_LOOP, V4E_RAMP, V4E_ANY };
+enum v4e_edges { V4E_OPEN, V4E_DESK_EDGE, V4E_DEVICE_EDGES };
+enum v4e_color_by { V4E_BY_HEIGHT, V4E_BY_AGE, V4E_BY_POSITION, V4E_BY_PRESS };
+
+struct v4e_point { double x, y; };
+struct v4e_device {
+    double x, y, width, height, angle;  /* center, size, degrees clockwise */
+    double early;                       /* seconds to draw ahead, for a device that responds late;
+                                         * reactions to keys and sound cannot come early */
+    double smooth;                      /* seconds of averaging, for a device that updates slowly */
+};
+struct v4e_led {
+    int32_t device, row, column;        /* its identity: random colors stay with it when it moves */
+    int32_t zone;                       /* which block it belongs to, for the Zones pattern. Negative: the same,
+                                         * but beside the main lights, so not part of the device's outline */
+    int32_t first, points;              /* its sample points; the LED shows their average */
+};
+struct v4e_layout {
+    const struct v4e_device *devices;
+    const struct v4e_led *leds;
+    const struct v4e_point *points;
+    int32_t device_count, led_count, point_count, reserved;
+    double left, top, right, bottom;    /* the desk; if empty, 20 mm around the first device
+                                         * and those centered within 1 m of it */
+};
+
+struct v4e_look {
+    uint32_t pattern, count;            /* count colors; 0 means the pattern's own */
+    uint32_t colors[V4E_COLORS];        /* 0xRRGGBB */
+    double value[V4E_PARAMETERS];       /* by v4e_parameter_id; those a pattern does not use are ignored */
+    double brightness;                  /* 0 to 1 */
+};
+
+struct v4e_parameter {
+    const char *name, *label, *unit;    /* a choice lists its options in `unit`, as "First|Second" */
+    int64_t kind;
+};
+struct v4e_range { double low, high, standard; };  /* low == high: the pattern does not use it */
+struct v4e_pattern {
+    const char *name, *label, *about;
+    int32_t reacts, palette;            /* palette: colors are used in a loop, first to last, or any */
+    uint32_t count, colors[V4E_SAMPLE_COLORS], reserved;
+    struct v4e_range range[V4E_PARAMETERS];
+};
+
+/* The tables a window can build its controls from. NULL past the end. */
+V4E_API const struct v4e_pattern *v4e_pattern(uint32_t id);
+V4E_API const struct v4e_parameter *v4e_parameter(uint32_t id);
+
+V4E_API struct v4e *v4e_create(void);
+V4E_API void v4e_destroy(struct v4e *e);
+
+/* Copies the layout. The effect goes on when the LEDs are the same ones in new places.
+ * Returns 0, or -1 and keeps the old layout if anything is missing, inconsistent or over a limit. */
+V4E_API int v4e_layout(struct v4e *e, const struct v4e_layout *layout);
+
+/* `time` may lie between two frames. v4e_touch does the same anywhere on the desk, in any strength. */
+V4E_API void v4e_press(struct v4e *e, int32_t led, double time);
+V4E_API void v4e_touch(struct v4e *e, double x, double y, double strength, double time);
+
+/* Levels from 0 to 1, low to high notes, evenly spaced by pitch. Any count. */
+V4E_API void v4e_bands(struct v4e *e, const float *levels, size_t count);
+
+/* Fixed colors on top of any pattern, one per LED; a negative one shows the pattern. NULL clears. */
+V4E_API int v4e_overlay(struct v4e *e, const int32_t *colors, size_t count);
+
+/* Writes 3 bytes per LED in the layout's order. Returns 0, or -1 if anything is missing or `size` is wrong. */
+V4E_API int v4e_render(struct v4e *e, const struct v4e_look *look, double time, uint8_t *out, size_t size);
+
+/* 1 while the last frame was smoothed because the picture flashed too fast. */
+V4E_API int v4e_calming(const struct v4e *e);
+#endif

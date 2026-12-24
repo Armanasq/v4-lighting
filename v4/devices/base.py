@@ -29,6 +29,7 @@ class Light(ABC):
     """One device that is lit. Raise OSError from any method when it is gone; the hub then drops it."""
     device: Device
     fps = 30     # the most frames per second it should get
+    map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
 
     @abstractmethod

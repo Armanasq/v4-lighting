@@ -122,8 +122,8 @@ def size(data):
     return now["width"], now["depth"]
 
 
-def places(data, devices):
-    """{device id: (Device, Place)} for the devices that are switched on, new ones included.
+def places(data, devices, everything=False):
+    """{device id: (Device, Place)} for the devices that are switched on, new ones included. Or for all of them.
 
     Use the Device given here: a strip has the length and corners the user gave it. Its LEDs keep their order.
     """
@@ -131,7 +131,33 @@ def places(data, devices):
     fill(now, devices)
     known = {device.id: device for device in devices}
     return {e["id"]: (shaped(known[e["id"]], e), scene.Place(e["x"], e["y"], e["angle"]))
-            for e in now["devices"] if e["on"] and e["id"] in known}
+            for e in now["devices"] if (everything or e["on"]) and e["id"] in known}
+
+
+STRETCH = 120  # mm: longer, and a wave's light and dark parts average out; the mouse stands beyond it
+
+
+def open_side(device, place, others):
+    """The one light of a device, as if it were only where the device can be seen beside what lies on it.
+
+    A mousepad's light runs all around it, so it is under the keyboard and beside it at once, and an effect
+    would never arrive from one to the other. This takes a stretch next to what covers it, on its wider open side."""
+    low, high = device.width, 0.
+    c, s = math.cos(math.radians(place.angle)), math.sin(math.radians(place.angle))
+    for other, spot in others:
+        corners = replace(other, leds=(scene.Led(0, 0, ((0, 0), (other.width, 0), (0, other.height), (other.width, other.height))),))
+        points = [((x - place.x) * c + (y - place.y) * s + device.width / 2, (y - place.y) * c - (x - place.x) * s + device.height / 2)
+                  for x, y in scene.on_desk(corners, spot)[0][1]]
+        xs, ys = zip(*points)
+        if min(xs) < device.width and max(xs) > 0 and min(ys) < device.height and max(ys) > 0:
+            low, high = min(low, max(0., min(xs))), max(high, min(device.width, max(xs)))
+    if low > high:  # nothing lies on it
+        start = max(0, (device.width - STRETCH) / 2)
+    elif device.width - high >= low:
+        start = min(high, device.width - STRETCH)
+    else:
+        start = low - STRETCH
+    return tuple(replace(led, points=tuple((max(0, start) + i * STRETCH / 6, device.height / 2) for i in range(7))) for led in device.leds)
 
 
 def blink(seconds):
