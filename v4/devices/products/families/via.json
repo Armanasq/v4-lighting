@@ -1,0 +1,23 @@
+{
+ "name": "Keyboards with QMK firmware and VIA",
+ "driver": "backends.hid",
+ "native": "via",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": true,
+ "fps": 30,
+ "match": {
+  "usage": "ff60:0061"
+ },
+ "danger": "QMK's own firmware forgets these colors, but some makers changed it so that each one is stored, and the keyboard does not tell. So it gets only a color that stands still. The same channel changes keys and macros.",
+ "license": "facts only: qmk_firmware is GPL-2.0-or-later",
+ "sources": [
+  "https://github.com/qmk/qmk_firmware/blob/8994cbebf5784968a835ca128e154bf2ea82a5c5/quantum/via.c",
+  "https://github.com/Epomaker/hack70",
+  "https://github.com/Epomaker/th26"
+ ],
+ "note": "One color for the whole keyboard. 36b0:3081 and 36b0:31ac are refused: their firmware stores every color"
+}

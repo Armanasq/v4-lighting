@@ -1,0 +1,24 @@
+{
+ "name": "Light strips on a serial port (Adalight, AWA, Skydimo)",
+ "driver": "backends.serial",
+ "bus": "serial",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "danger": "Behind a serial port can be a 3D printer or a machine, and its USB number does not tell. So there are no products here: only a port that the user has named is ever opened.",
+ "sources": [
+  "https://github.com/adafruit/Adalight/blob/b9d88f8a05e5a3099e9b855cea88b3b29351652c/Arduino/LEDstream/LEDstream.pde",
+  "https://github.com/awawa-dev/HyperSerialESP32/blob/master/include/main.h",
+  "https://github.com/awawa-dev/HyperHDR/tree/91d42fcd454356cbce7be574d7f1120e11d66841/sources/led-drivers/serial"
+ ],
+ "brands": [
+  "Arduino",
+  "ESP32",
+  "Raspberry Pi Pico",
+  "Skydimo"
+ ],
+ "license": "facts only: Adalight LGPL-3.0-or-later; HyperSerialESP32 and HyperHDR MIT",
+ "note": "off until you name its port"
+}

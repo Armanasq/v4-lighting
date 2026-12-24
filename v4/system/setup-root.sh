@@ -20,6 +20,7 @@ RULES=/etc/udev/rules.d/70-v4-lighting.rules
 MOUSE=/usr/local/libexec/v4-lighting/mouse-light             # setup.py reads it too
 MOUSE_RULE=/usr/share/polkit-1/actions/v4lighting.mouse.policy
 MOUSE_COUNT=/var/lib/v4-lighting
+QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
 OPENRGB_DEVICES=$(dirname "$0")/openrgb-devices.txt
 # The one list of what may be opened: vendor, product, interface, name in the app. setup.py reads it too.
@@ -39,6 +40,88 @@ LIGHTS='
 0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
 0b05 1939 02 aura-1939        ASUS Aura, mainboards
 0b05 19af 02 aura-19af        ASUS Aura, mainboards
+0b05 18aa 01 asus-18aa        ASUS TUF Gaming K7
+0b05 194b 01 asus-194b        ASUS TUF Gaming K3
+0b05 1a83 01 asus-1a83        ASUS ROG Azoth USB
+0b05 1a85 01 asus-1a85        ASUS ROG Azoth 2.4GHz
+0b05 18f8 01 asus-18f8        ASUS ROG Strix Scope
+0b05 1951 01 asus-1951        ASUS ROG Strix Scope RX
+0b05 1b12 01 asus-1b12        ASUS ROG Strix Scope RX EVA-02 Edition
+0b05 19f6 01 asus-19f6        ASUS ROG Strix Scope NX Wireless Deluxe USB
+0b05 19f8 01 asus-19f8        ASUS ROG Strix Scope NX Wireless Deluxe 2.4GHz
+0b05 190c 01 asus-190c        ASUS ROG Strix Scope TKL
+0b05 1954 01 asus-1954        ASUS ROG Strix Scope TKL PNK LTD
+0b05 1a05 01 asus-1a05        ASUS ROG Strix Scope RX TKL Wireless Deluxe
+0b05 19d0 01 asus-19d0        ASUS ROG Strix Scope NX TKL Moonlight White
+0b05 1ab3 01 asus-1ab3        ASUS ROG Strix Scope II
+0b05 1ab5 01 asus-1ab5        ASUS ROG Strix Scope II RX
+0b05 1aae 01 asus-1aae        ASUS ROG Strix Scope II 96 Wireless USB
+0b05 1b78 01 asus-1b78        ASUS ROG Strix Scope II 96 RX Wireless USB
+0b05 1875 01 asus-1875        ASUS ROG Strix Flare
+0b05 18cf 01 asus-18cf        ASUS ROG Strix Flare PNK LTD
+0b05 18af 01 asus-18af        ASUS ROG Strix Flare CoD Black Ops 4 Edition
+0b05 19fe 01 asus-19fe        ASUS ROG Strix Flare II
+0b05 19fc 01 asus-19fc        ASUS ROG Strix Flare II Animate
+0b05 193c 01 asus-193c        ASUS ROG Falchion (Wired)
+0b05 193e 01 asus-193e        ASUS ROG Falchion (Wireless)
+0b05 1b30 01 asus-1b30        ASUS TUF Gaming K3 GEN II
+0b05 1c5e 01 asus-1c5e        ASUS TUF Gaming K3 GEN II MIKU EDITION
+0b05 1945 02 asus-1945        ASUS TUF Gaming K1
+0b05 1899 02 asus-1899        ASUS TUF Gaming K5
+0b05 18dd 00 asus-18dd        ASUS ROG Gladius II Core
+0b05 1845 02 asus-1845        ASUS ROG Gladius II
+0b05 1877 02 asus-1877        ASUS ROG Gladius II Origin
+0b05 18b1 02 asus-18b1        ASUS ROG Gladius II Origin COD
+0b05 18a0 02 asus-18a0        ASUS ROG Gladius II Wireless
+0b05 197b 00 asus-197b        ASUS ROG Gladius III
+0b05 1c8d 00 asus-1c8d        ASUS ROG Gladius III Core
+0b05 197d 00 asus-197d        ASUS ROG Gladius III Wireless USB
+0b05 197f 00 asus-197f        ASUS ROG Gladius III Wireless 2.4Ghz
+0b05 1a70 00 asus-1a70        ASUS ROG Gladius III Wireless AimPoint USB
+0b05 1a72 00 asus-1a72        ASUS ROG Gladius III Wireless AimPoint 2.4Ghz
+0b05 18e5 00 asus-18e5        ASUS ROG Chakram (Wireless)
+0b05 18e3 00 asus-18e3        ASUS ROG Chakram (Wired)
+0b05 1958 00 asus-1958        ASUS ROG Chakram Core
+0b05 1a18 00 asus-1a18        ASUS ROG Chakram X USB
+0b05 1a1a 00 asus-1a1a        ASUS ROG Chakram X 2.4GHz
+0b05 1977 00 asus-1977        ASUS ROG Spatha X USB
+0b05 1979 00 asus-1979        ASUS ROG Spatha X 2.4GHz
+0b05 1846 02 asus-1846        ASUS ROG Pugio
+0b05 1906 00 asus-1906        ASUS ROG Pugio II (Wired)
+0b05 1908 00 asus-1908        ASUS ROG Pugio II (Wireless)
+0b05 1847 02 asus-1847        ASUS ROG Strix Impact
+0b05 18e1 00 asus-18e1        ASUS ROG Strix Impact II
+0b05 1956 00 asus-1956        ASUS ROG Strix Impact II Electro Punk
+0b05 19d2 00 asus-19d2        ASUS ROG Strix Impact II Moonlight White
+0b05 1947 00 asus-1947        ASUS ROG Strix Impact II Wireless USB
+0b05 1949 00 asus-1949        ASUS ROG Strix Impact II Wireless 2.4 Ghz
+0b05 1a88 00 asus-1a88        ASUS ROG Strix Impact III
+0b05 195c 00 asus-195c        ASUS ROG Keris
+0b05 195e 00 asus-195e        ASUS ROG Keris Wireless USB
+0b05 1960 00 asus-1960        ASUS ROG Keris Wireless 2.4Ghz
+0b05 1a66 00 asus-1a66        ASUS ROG Keris Wireless AimPoint USB
+0b05 1a68 00 asus-1a68        ASUS ROG Keris Wireless AimPoint 2.4Ghz
+0b05 1910 01 asus-1910        ASUS TUF Gaming M3
+0b05 1a9b 02 asus-1a9b        ASUS TUF Gaming M3 Gen II
+0b05 1898 02 asus-1898        ASUS TUF Gaming M5
+0b05 1891 00 asus-1891        ASUS ROG Balteus
+0b05 1890 00 asus-1890        ASUS ROG Balteus Qi
+0b05 18d9 00 asus-18d9        ASUS ROG Throne
+0b05 18c5 00 asus-18c5        ASUS ROG Throne QI
+0b05 1994 00 asus-1994        ASUS ROG Throne QI GUNDAM
+0b05 1bb4 01 asus-1bb4        ASUS ROG STRIX XG27UCG
+0b05 1bc9 01 asus-1bc9        ASUS ROG STRIX XG27ACDNG
+0b05 1c9b 01 asus-1c9b        ASUS ROG SWIFT PG32UCDMR
+0b05 1b2b 01 asus-1b2b        ASUS ROG SWIFT PG32UCDM
+0b05 1bca 01 asus-1bca        ASUS ROG SWIFT PG32UCDP
+0b05 1ba3 01 asus-1ba3        ASUS ROG STRIX XG27AQDMG
+0b05 1ac8 02 asus-1ac8        ASUS ROG Aura Monitor Light Bar
+0b05 198c 00 asus-198c        ASUS ROG Strix XG27AQ
+0b05 1919 00 asus-1919        ASUS ROG Strix XG279Q
+0b05 1933 00 asus-1933        ASUS ROG Strix XG27W
+0b05 1968 00 asus-1968        ASUS ROG Strix XG32VC
+0b05 19b9 00 asus-19b9        ASUS ROG PG32UQ
+0b05 186e 00 asus-186e        ASUS ROG Strix XG32VQ
 1e71 2001 00 nzxt-2001        NZXT HUE 2
 1e71 2002 00 nzxt-2002        NZXT HUE 2 Ambient
 1e71 2006 00 nzxt-2006        NZXT Smart Device V2
@@ -48,6 +131,135 @@ LIGHTS='
 1e71 200f 00 nzxt-200f        NZXT Smart Device V2
 1e71 2010 00 nzxt-2010        NZXT RGB and Fan Controller
 1e71 2020 00 nzxt-2020        NZXT RGB and Fan Controller with 6 light channels
+16d2 1f01 00 nollie-16d2-1f01  Nollie 8
+16d5 2a08 02 nollie-16d5-2a08  Nollie 8 (firmware 2.1)
+16d5 1f11 00 nollie-16d5-1f11  Nollie 1 (firmware 2)
+16d5 2a01 02 nollie-16d5-2a01  Nollie 1 (firmware 2.1)
+16d2 1616 02 nollie-16d2-1616  Nollie 28 12
+16d2 1617 02 nollie-16d2-1617  Nollie L1
+16d2 1618 02 nollie-16d2-1618  Nollie L2
+3061 4716 00 nollie-3061-4716  Nollie 16
+16d5 4716 00 nollie-16d5-4716  Nollie 16 (firmware 2)
+16d5 2a16 00 nollie-16d5-2a16  Nollie 16 (firmware 2.1)
+3061 4714 00 nollie-3061-4714  Nollie 32
+16d5 4714 00 nollie-16d5-4714  Nollie 32 (firmware 2)
+16d5 2a32 00 nollie-16d5-2a32  Nollie 32 (firmware 2.1)
+16d5 1f01 00 nollie-16d5-1f01  PrismRGB Prism 8 or Nollie 8 (firmware 2)
+16d5 2c08 02 nollie-16d5-2c08  PrismRGB Prism 8 (firmware 2.1)
+1b1c 1b20 01 corsair-1b20     Corsair Strafe RGB
+1b1c 1b33 01 corsair-1b33     Corsair K70 LUX RGB
+1b1c 1b36 01 corsair-1b36     Corsair K70 LUX
+1b1c 1b37 01 corsair-1b37     Corsair K65 LUX RGB
+1b1c 1b39 01 corsair-1b39     Corsair K65 RGB RAPIDFIRE
+1b1c 1b3f 01 corsair-1b3f     Corsair K68 RED
+1b1c 1b44 01 corsair-1b44     Corsair Strafe RED
+1b1c 1ba5 01 corsair-1ba5     Corsair K68 RED SHADOW
+1b1c 0a34 00 corsair-0a34     Corsair ST100 RGB
+1b1c 1b3b 00 corsair-1b3b     Corsair MM800 RGB Polaris
+1b1c 1b9b 01 corsair-1b9b     Corsair MM700 RGB
+1b1c 1bc9 01 corsair-1bc9     Corsair MM700 RGB 3XL
+046d 0a5b 03 logitech-0a5b    Logitech G933
+046d 0a5c 03 logitech-0a5c    Logitech G633
+046d 0a78 02 logitech-0a78    Logitech G560
+046d 0a87 03 logitech-0a87    Logitech G935
+046d 0a89 03 logitech-0a89    Logitech G635
+046d 0ab5 03 logitech-0ab5    Logitech G733
+046d 0afe 03 logitech-0afe    Logitech G733
+046d 0b1f 03 logitech-0b1f    Logitech G733
+046d c088 02 logitech-c088    Logitech G Pro Wireless (on its cable)
+046d c539 02 logitech-c539    Mouse on a Logitech Lightspeed receiver
+046d c53a 02 logitech-c53a    Logitech Powerplay
+046d c33e 02 logitech-c33e    Logitech G915 (on its cable)
+046d c343 02 logitech-c343    Logitech G915 TKL (on its cable)
+046d c541 02 logitech-c541    Logitech G915
+046d c545 02 logitech-c545    Logitech G915 TKL
+046d c547 02 logitech-c547    Logitech G915 or G915 TKL
+0738 2221 02 logitech-2221    Logitech X56 stick
+0738 a221 02 logitech-a221    Logitech X56 throttle
+1038 1392 00 steelseries-1392 SteelSeries Rival 300 Dota 2 Edition
+1038 1394 00 steelseries-1394 SteelSeries Rival 300 CS:GO Fade Edition
+1038 150a 00 steelseries-150a SteelSeries QCK Prism Cloth Medium
+1038 150d 00 steelseries-150d SteelSeries QCK Prism Cloth XL
+1038 1514 00 steelseries-1514 SteelSeries QCK Prism Cloth XL CS:GO Neon Rider Ed.
+1038 1516 00 steelseries-1516 SteelSeries QCK Prism Cloth 3XL
+1038 1518 00 steelseries-1518 SteelSeries QCK Prism Cloth 4XL
+1038 151a 00 steelseries-151a SteelSeries QCK Prism Cloth 5XL
+1038 151c 00 steelseries-151c SteelSeries QCK Prism Cloth XL CS:GO Neo Noir Ed.
+1038 151e 00 steelseries-151e SteelSeries QCK Prism Cloth XL Destiny Ed.
+1038 1520 00 steelseries-1520 SteelSeries QCK Prism Cloth XL Destiny 2 Lightfall Ed.
+1038 1610 01 steelseries-1610 SteelSeries Apex Pro
+1038 1612 01 steelseries-1612 SteelSeries Apex 7
+1038 1618 01 steelseries-1618 SteelSeries Apex 7 TKL
+1038 161a 03 steelseries-161a SteelSeries Apex 3
+1038 161c 01 steelseries-161c SteelSeries Apex 5
+1038 1620 01 steelseries-1620 SteelSeries Apex 9 Mini
+1038 1622 01 steelseries-1622 SteelSeries Apex 3 TKL
+1038 1628 01 steelseries-1628 SteelSeries Apex Pro TKL 2023 Wired
+1038 1630 03 steelseries-1630 SteelSeries Apex Pro TKL 2023 Wireless
+1038 1632 03 steelseries-1632 SteelSeries Apex Pro TKL 2023 Wireless
+1038 1634 01 steelseries-1634 SteelSeries Apex 9 TKL
+1038 1640 01 steelseries-1640 SteelSeries Apex Pro 3
+1038 1642 01 steelseries-1642 SteelSeries Apex Pro TKL Gen 3 Wired
+1038 1644 03 steelseries-1644 SteelSeries Apex Pro TKL Gen 3 Wireless
+1038 1646 03 steelseries-1646 SteelSeries Apex Pro TKL Gen 3 Wireless
+1038 1702 00 steelseries-1702 SteelSeries Rival 100
+1038 170c 00 steelseries-170c SteelSeries Rival 100 DotA 2 Edition
+1038 1710 00 steelseries-1710 SteelSeries Rival 300
+1038 1716 00 steelseries-1716 SteelSeries Rival 300 CS:GO Fade Edition (stm32)
+1038 1718 00 steelseries-1718 SteelSeries Rival 300 HP Omen Edition
+1038 171a 00 steelseries-171a SteelSeries Rival 300 CS:GO Hyperbeast Edition
+1038 171e 00 steelseries-171e SteelSeries Rival 310 CS:GO Howl Edition
+1038 1720 00 steelseries-1720 SteelSeries Rival 310
+1038 1722 00 steelseries-1722 SteelSeries Sensei 310
+1038 1724 00 steelseries-1724 SteelSeries Rival 600
+1038 1729 00 steelseries-1729 SteelSeries Rival 110
+1038 172e 00 steelseries-172e SteelSeries Rival 600 Dota 2 Edition
+1038 1736 00 steelseries-1736 SteelSeries Rival 310 PUBG Edition
+1038 1814 00 steelseries-1814 SteelSeries Rival 105
+1038 1816 00 steelseries-1816 SteelSeries Rival 106
+1038 1824 03 steelseries-1824 SteelSeries Rival 3 (Old Firmware)
+1038 1832 00 steelseries-1832 SteelSeries Sensei TEN
+1038 1834 00 steelseries-1834 SteelSeries Sensei TEN CS:GO Neon Rider Edition
+1038 1836 03 steelseries-1836 SteelSeries Aerox 3 Wired
+1038 1838 03 steelseries-1838 SteelSeries Aerox 3 Wireless
+1038 183a 03 steelseries-183a SteelSeries Aerox 3 Wireless Wired
+1038 184c 03 steelseries-184c SteelSeries Rival 3
+1038 1850 03 steelseries-1850 SteelSeries Aerox 5 Wired
+1038 1852 03 steelseries-1852 SteelSeries Aerox 5 Wireless
+1038 1854 03 steelseries-1854 SteelSeries Aerox 5 Wireless Wired
+1038 1858 03 steelseries-1858 SteelSeries Aerox 9 Wireless
+1038 185a 03 steelseries-185a SteelSeries Aerox 9 Wireless Wired
+1038 185c 03 steelseries-185c SteelSeries Aerox 5 Destiny 2 Edition Wireless
+1038 185e 03 steelseries-185e SteelSeries Aerox 5 Destiny 2 Edition Wireless Wired
+1038 1860 03 steelseries-1860 SteelSeries Aerox 5 Diablo IV Edition Wireless
+1038 1862 03 steelseries-1862 SteelSeries Aerox 5 Diablo IV Edition Wireless Wired
+1038 1878 03 steelseries-1878 SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless
+1038 187a 03 steelseries-187a SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless Wired
+1038 1890 03 steelseries-1890 SteelSeries Aerox 3 Wireless Gen 2
+03f0 0490 01 hyperx-0490      HyperX Pulsefire Surge (HP)
+03f0 068e 02 hyperx-068e      HyperX Pulsefire Dart (Wireless)
+03f0 088e 01 hyperx-088e      HyperX Pulsefire Dart (Wired)
+03f0 08c2 02 hyperx-08c2      HyperX Eve 1800 (HP)
+03f0 098f 02 hyperx-098f      HyperX Alloy Origins Core (HP)
+03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
+03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
+0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
+0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
+0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro
+0951 16dc 02 hyperx-16dc      HyperX Alloy FPS RGB
+0951 16de 01 hyperx-16de      HyperX Pulsefire Core
+0951 16e1 02 hyperx-16e1      HyperX Pulsefire Dart (Wireless)
+0951 16e2 01 hyperx-16e2      HyperX Pulsefire Dart (Wired)
+0951 16e4 01 hyperx-16e4      HyperX Pulsefire Raid
+0951 16e6 02 hyperx-16e6      HyperX Alloy Origins Core
+1e7d 2c88 03 roccat-2c88      Roccat Kone Pro
+1e7d 2c8e 02 roccat-2c8e      Roccat Kone Pro Air
+1e7d 2c92 01 roccat-2c92      Roccat Kone Pro Air (Wired)
+1e7d 2de1 03 roccat-2de1      Roccat Burst Pro
+1e7d 2de6 03 roccat-2de6      Roccat Burst Core
+1e7d 2e22 00 roccat-2e22      Roccat Kone XTD
+1e7d 2e27 00 roccat-2e27      Roccat Kone Aimo
+1e7d 2e2c 00 roccat-2e2c      Roccat Kone Aimo 16K
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
@@ -167,6 +379,17 @@ UNTRIED='
 # to here
 '
 
+# Lights that Linux drives itself (/sys/class/leds): its driver, name of the light, the one file that sets the color. Only drivers whose
+# source shows that no color is stored in the device: see devices/backends/kernel.py. setup.py reads this list too.
+LEDS='
+playstation input*:rgb:indicator    multi_intensity
+playstation input*:red              brightness
+playstation input*:green            brightness
+playstation input*:blue             brightness
+lg-g15      g13:rgb:kbd_backlight   multi_intensity
+lg-g15      g15::kbd_backlight      multi_intensity
+'
+
 fail() { echo "V4: $2" >&2; exit "$1"; }
 
 # Which package manager is the system's own? Another one can be installed as an ordinary program.
@@ -229,6 +452,7 @@ check() {
             access|remove-access|remove-mouse) ;;
             mouse) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which the light of the mouse needs. Install it (polkit) and try again"
                 names="$names $(echo $(packages mouse))" ;;
+            qmk-access) ;;
             openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
             compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
@@ -238,7 +462,7 @@ check() {
     if [ -e /etc/NIXOS ]; then
         fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:+the equivalent of these Debian packages: }${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
     fi
-    case " $* " in *" access "*|*" openrgb-access "*)
+    case " $* " in *" access "*|*" qmk-access "*|*" openrgb-access "*)
         command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
     esac
     [ -n "$names" ] || return 0
@@ -255,12 +479,37 @@ check() {
     [ -n "$manager" ] || fail 3 "Install the equivalent of these Debian packages: $names"
 }
 
-# Lights of any maker that follow the HID LampArray standard. The device itself says so at the start of its description,
-# and a second application in it, or a key (usage page 7), keeps it closed. setup.py's lamp_arrays() looks for the same.
+# Lights of any maker that follow the HID LampArray standard. The device says so in the description of an interface, which
+# is read item by item, as the kernel does. Whatever else is there, nothing in it may be a key (usage page 7), a keyboard,
+# a keypad or a mouse (usages 1:6, 1:7 and 1:2). A page also counts for the short usages before it. What makes that hard to
+# follow keeps it closed: long items, saved states, and ranges with long usages or on page 1. setup.py's lamps() decides
+# the same. No quotes inside, and below 1024 characters: older versions of udev take no more.
 lamp_rule() {
     cat <<'RULE'
-PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in 05590901a101*a101*|*0507*) exit 1;; 05590901a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+PROGRAM=="/bin/sh -c 'set -- $$(od -An -v -tu1 %S%p/device/report_descriptor); f=1 k=0 p=0 q=0 u=0; while [ $$# != 0 ]; do h=$$(($$1&252)) n=$$(($$1&3)) v=0; shift; [ $$n != 3 ] || n=4; [ $$# -ge $$n ] || exit 1; case $$n in 1) v=$$1;; 2) v=$$(($$1+$$2*256));; 4) v=$$(($$1+$$2*256+$$3*65536+$$4*16777216));; esac; shift $$n; case $$h in 4) p=$$((v&65535)) q=$$p;; 8) u=$$((v&65535)) q=$$p; [ $$n != 4 ] || q=$$((v>>16)); case $$u in 2|6|7) k=1;; esac;; 24|40) [ $$n != 4 ] || exit 1; k=1 q=$$p;; 160) [ $$v:$$q:$$u != 1:89:1 ] || f=0; k=0 u=0;; 128|144|176|192) k=0 u=0;; 164|180|252) exit 1;; esac; case $$q$$k in 7?|11) exit 1;; esac; done; exit $$f'", TAG+="uaccess"
 RULE
+}
+
+# Keyboards of any maker with QMK firmware, by the start of the description of their "raw HID" (usage FF60:61). It never reports keys by
+# itself. But it is also how a keyboard is set up, and most firmware tells there which keys are pressed when it is asked. So this is not
+# part of the job "access": the user is told that and decides. A second application in it or keys (page 7, in any form) keep it closed.
+qmk_rule() {
+    cat <<'RULE'
+PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*0507*|*060700*|*[012]b????0700*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+RULE
+}
+
+allow_qmk_access() {
+    mkdir -p "${QMK_RULES%/*}"
+    trap 'rm -f "$QMK_RULES.new"' EXIT
+    cat > "$QMK_RULES.new" <<RULES
+# Installed by V4 Lighting for keyboards with QMK firmware. Remove it with: v4lighting.py --uninstall
+SUBSYSTEM!="hidraw", GOTO="v4_qmk_end"
+$(qmk_rule)
+LABEL="v4_qmk_end"
+RULES
+    mv -f "$QMK_RULES.new" "$QMK_RULES"
+    reload_rules installed
 }
 
 # Its description has nothing about keys: usage page 7, however that is written, or a keyboard (usage 1:6). setup.py's
@@ -285,7 +534,7 @@ tags() {  # what each line asks for first
 
 reload_rules() {
     udevadm control --reload || fail 5 "The rule is $1. Restart the computer to finish"
-    udevadm trigger --subsystem-match=hidraw --action=change || true  # setup.py checks the result
+    udevadm trigger --subsystem-match=hidraw --subsystem-match=leds --action=change || true  # setup.py checks the result
     udevadm settle --timeout=5 || true
 }
 
@@ -294,8 +543,13 @@ allow_access() {
     # Two steps, because the product and the interface are different parents of the device for udev.
     mkdir -p "${RULES%/*}"
     trap 'rm -f "$RULES.new"' EXIT
+    # Files in /sys can't be given to one person, so these are for every program here: a color, and nothing else of the device.
+    leds=$(echo "$LEDS" | while read -r driver name file; do
+        [ -z "$driver" ] || echo "SUBSYSTEM==\"leds\", DRIVERS==\"$driver\", KERNEL==\"$name\", TEST==\"$file\", RUN+=\"/bin/chmod a+w /sys%p/$file\""
+    done)
     cat > "$RULES.new" <<RULES
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
+$leds
 SUBSYSTEM!="hidraw", GOTO="v4_end"
 $(echo "$LIGHTS" | models)
 $(echo "$LIGHTS" | tags)
@@ -375,6 +629,14 @@ RULES
     reload_rules installed
 }
 
+remove_access() {
+    rm -f "$RULES" "$QMK_RULES" "$OPENRGB_RULES"
+    echo "$LEDS" | while read -r _ name file; do
+        for light in /sys/class/leds/$name/$file; do [ -z "$file" ] || [ ! -e "$light" ] || chmod go-w "$light"; done
+    done
+    reload_rules removed
+}
+
 # No package is ever removed, and changed settings files are kept.
 apt() { apt-get -y --no-remove --no-install-recommends -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@"; }
 
@@ -439,8 +701,9 @@ main() {
                 names=$(packages mouse); [ -z "$names" ] || install $names
                 allow_mouse "$here" ;;
             remove-mouse) remove_mouse ;;
+            qmk-access) allow_qmk_access ;;
             openrgb-access) allow_openrgb_access ;;
-            remove-access) rm -f "$RULES" "$OPENRGB_RULES"; reload_rules removed ;;
+            remove-access) remove_access ;;
             qt)
                 [ "$manager" != apt-get ] || apt_refresh  # only a fresh list says whether it has PySide6
                 names=$(echo $(packages qt)); install $names ;;

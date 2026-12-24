@@ -1,0 +1,101 @@
+{
+ "maker": "Corsair",
+ "products": [
+  {
+   "id": "1b1c:1b20",
+   "name": "Corsair Strafe RGB",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b33",
+   "name": "Corsair K70 LUX RGB",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b36",
+   "name": "Corsair K70 LUX",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b37",
+   "name": "Corsair K65 LUX RGB",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b39",
+   "name": "Corsair K65 RGB RAPIDFIRE",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b3f",
+   "name": "Corsair K68 RED",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b44",
+   "name": "Corsair Strafe RED",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1ba5",
+   "name": "Corsair K68 RED SHADOW",
+   "kind": "keyboard",
+   "family": "corsair_keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:0a34",
+   "name": "Corsair ST100 RGB",
+   "kind": "headset stand",
+   "family": "corsair_st100",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:1b3b",
+   "name": "Corsair MM800 RGB Polaris",
+   "kind": "mousepad",
+   "family": "corsair_mm800",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:1b9b",
+   "name": "Corsair MM700 RGB",
+   "kind": "mousepad",
+   "family": "corsair_mm700",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bc9",
+   "name": "Corsair MM700 RGB 3XL",
+   "kind": "mousepad",
+   "family": "corsair_mm700",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}

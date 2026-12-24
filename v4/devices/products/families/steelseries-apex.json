@@ -1,0 +1,26 @@
+{
+ "name": "SteelSeries Apex keyboards of the first kind",
+ "driver": "backends.hid",
+ "native": "steelseries_apex",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 25,
+ "danger": "The colors of the newer wireless models have the number that these take for a picture on their display.",
+ "brands": [
+  "SteelSeries"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later, PeriHub MIT",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesApexController/SteelSeriesApexController.cpp",
+  "https://github.com/hex-dump/perihub/blob/809041bf0780a997fee3afd35d97f734661effb7/docs/protocols/steelseries-apex.md"
+ ],
+ "note": ""
+}

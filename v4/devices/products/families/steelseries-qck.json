@@ -1,0 +1,21 @@
+{
+ "name": "SteelSeries QcK Prism Cloth mousepads",
+ "driver": "backends.hid",
+ "native": "steelseries_zones",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "zones",
+ "keeps": false,
+ "fps": 25,
+ "danger": "",
+ "brands": [
+  "SteelSeries"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesQCKMatController/SteelSeriesQCKMatController.cpp"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged."
+}

@@ -2,6 +2,7 @@
 
     families/<how it talks>.json   one per protocol, with its driver, its dangers and where the knowledge comes from
     makers/<maker>.json            the products of a maker, each with its family and what tells it from others
+    shared.json                    USB numbers of many products, where the commands of one can break another
     others.json                    what OpenRGB and OpenRazer list; written by tests/support/make_catalog.py
 
     python3 -m v4.devices.products     # says what is wrong in families/ and makers/, or that nothing is
@@ -22,7 +23,9 @@ CONTROLS = "each light", "zones", "one color", "effects"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "chain": int}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict}
+# How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
+MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
 PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict}
 
@@ -31,10 +34,20 @@ def _read(folder):
     return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted((HERE / folder).glob("*.json"))}
 
 
+def _shared():
+    return json.loads((HERE / "shared.json").read_text(encoding="utf-8"))["numbers"]
+
+
 @lru_cache(maxsize=None)
 def families():
     """{family: what its file says}."""
     return _read("families")
+
+
+def matching():
+    """[(family, what it recognizes a device by), ...], the most particular first."""
+    found = [(name, family["match"]) for name, family in families().items() if "match" in family]
+    return sorted(found, key=lambda item: ("serial" in item[1], "vendor" in item[1]), reverse=True)
 
 
 @lru_cache(maxsize=None)
@@ -56,6 +69,12 @@ def others():
     return found
 
 
+@lru_cache(maxsize=None)
+def dangers():
+    """{id: why nothing may be sent to it}."""
+    return {number: entry["danger"] for entry in _shared() for number in entry["ids"]}
+
+
 def fits(product, facts):
     """Whether a device has everything that the entry asks for. What is not known about the device does not fit. A fact
     can be several values, as a device has several usages."""
@@ -63,7 +82,7 @@ def fits(product, facts):
                for name, value in product.get("when", {}).items() for fact in (facts.get(name),))
 
 
-def problems(families, makers):
+def problems(families, makers, shared=()):
     """What is wrong in the lists, in words for whoever wrote the line."""
     def keys(where, entry, must, may):
         for name in must.keys() - entry.keys():
@@ -92,6 +111,9 @@ def problems(families, makers):
             yield f"{where}: \"systems\" must name some of {', '.join(SYSTEMS)}"
         if not family["sources"]:
             yield f"{where}: \"sources\" must say where the protocol is documented"
+        match = family.get("match", {"usage": "0000:0000"})
+        if "usage" not in match or any(key not in MATCH or not re.fullmatch(MATCH[key], str(value)) for key, value in match.items()):
+            yield f"{where}: \"match\" needs a \"usage\" like ff60:0061, and can have {' and '.join(key for key in MATCH if key != 'usage')}"
         if set(family.get("needs", ())) - WHEN.keys():
             yield f"{where}: \"needs\" can only name {', '.join(WHEN)}"
     seen = {}
@@ -127,9 +149,26 @@ def problems(families, makers):
                 if not any(when[key] != theirs[key] for key in when.keys() & theirs.keys() if key != "usage"):
                     yield f"{here}: can't be told from {other}. Both need the same thing in \"when\", with different values"
             seen.setdefault(product["id"], []).append((here, when))
+    named = set()
+    for entry in shared:
+        where = f"shared.json, {entry.get('ids')}"
+        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {})]
+        yield from wrong
+        if wrong:
+            continue
+        if not entry["danger"] or not entry["sources"]:
+            yield f"{where}: \"danger\" and \"sources\" must say what can happen and who says so"
+        for number in entry["ids"]:
+            if not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{4}", number):
+                yield f"{where}: {number} must look like 1532:0287, in small letters"
+            if number in named:
+                yield f"{where}: {number} is here twice"
+            if number in seen:
+                yield f"{where}: {number} is also in makers/, but nothing may be sent to it"
+            named.add(number)
 
 
 def main():
-    found = [*problems(_read("families"), _read("makers"))]
+    found = [*problems(_read("families"), _read("makers"), _shared())]
     print("\n".join(found) or f"{sum(map(len, products().values()))} products in {len(families())} families: nothing is wrong")
     return bool(found)

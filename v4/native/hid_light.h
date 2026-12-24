@@ -29,7 +29,7 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400 };
+enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400, HL_OUTPUTS = 32 };
 #define HL_MS 1000000LL /* in ns, for the gaps */
 
 enum hl_way { HL_OUTPUT, HL_FEATURE, HL_ASK }; /* a report to the device, a feature report to it, and a question for one */
@@ -48,13 +48,15 @@ struct hl_family {
     int (*start)(struct hl *h);                                       /* asks what it needs; sets h->lights. 0 or an error */
     int (*frame)(struct hl *h, const uint8_t *rgb, const uint8_t *old); /* old: what is shown, or NULL if all must be sent */
     int (*release)(struct hl *h);                                     /* gives the lights back, stores nothing */
-    int (*place)(struct hl *h, int light, int32_t place[3]);          /* or NULL. x and y in um, key as a HID usage or 0 */
+    int (*place)(struct hl *h, int light, int32_t place[3]);          /* or NULL. x and y in um or -1, key as a HID usage or 0 */
     int64_t report_gap, frame_gap, again;                             /* ns. again 0: an unchanged frame is never repeated */
+    const char *serial;                                               /* what the USB serial text must contain, or NULL */
 };
 static const struct hl_family FAMILY;
 
 struct hl {
     int fd, lights, version, drawn;
+    int outputs[HL_OUTPUTS]; /* of a hub: the lights on each output, as the user said, or all 0. start() may fill it */
     struct hl_facts facts;
     struct timespec last_report, last_frame, last_sent;
     pthread_mutex_t lock;
@@ -109,7 +111,8 @@ static inline int hl_has_keys(const uint8_t *d, size_t size)
 }
 
 /* Does the descriptor declare this usage for a whole collection? */
-static inline int hl_declares(const struct hl_facts *f, uint16_t wanted_page, uint16_t wanted)
+enum { HL_ANY = 0x10000 }; /* any usage of that page */
+static inline int hl_declares(const struct hl_facts *f, uint16_t wanted_page, uint32_t wanted)
 {
     uint32_t page = 0, last_page = 0, last = 0;
     int depth = 0;
@@ -130,13 +133,40 @@ static inline int hl_declares(const struct hl_facts *f, uint16_t wanted_page, ui
             last_page = length == 4 ? value >> 16 : page;
             last = value & 0xFFFF;
         } else if ((head & 0xFC) == 0xA0) {
-            if (!depth++ && last_page == wanted_page && last == wanted)
+            if (!depth++ && last_page == wanted_page && (last == wanted || wanted == HL_ANY))
                 return 1;
         } else if ((head & 0xFC) == 0xC0) {
             depth--;
         }
     }
     return 0;
+}
+
+/* The bytes of a report without its number, as the descriptor declares it. kind: 0x80 input, 0x90 output, 0xB0 feature. */
+static inline size_t hl_declared(const struct hl_facts *f, uint8_t kind, uint8_t number)
+{
+    uint32_t size = 0, count = 0, now = 0, bits = 0;
+    for (size_t at = 0; at < f->size;) {
+        uint8_t head = f->descriptor[at++];
+        size_t length = head == 0xFE ? (at < f->size ? (size_t)f->descriptor[at] + 2 : 0) : (size_t[]){0, 1, 2, 4}[head & 3];
+        uint32_t value = 0;
+        if (at + length > f->size)
+            return 0;
+        for (size_t i = 0; i < length && i < 4; i++)
+            value |= (uint32_t)f->descriptor[at + i] << 8 * i;
+        at += length;
+        if (head == 0xFE)
+            continue;
+        if ((head & 0xFC) == 0x74)
+            size = value;
+        else if ((head & 0xFC) == 0x94)
+            count = value;
+        else if ((head & 0xFC) == 0x84)
+            now = value;
+        else if ((head & 0xFC) == kind && now == number)
+            bits += size * count;
+    }
+    return bits / 8;
 }
 
 /* Send a report. report[0] is its number, 0 if the device has only one. */
@@ -182,6 +212,19 @@ static inline int hl_answer(struct hl *h, const uint8_t *begins, size_t length, 
     return -ETIMEDOUT;
 }
 
+/* Send an output report to a device that answers every one: what was still to be read is dropped, then its answer is waited
+ * for, at most `ms`, and dropped too. So the device sets the pace, and one that doesn't answer is only slower. */
+static inline int hl_say(struct hl *h, const uint8_t *report, size_t size, int ms)
+{
+    uint8_t heard[HL_REPORT];
+    struct pollfd ready = {.fd = h->fd, .events = POLLIN};
+    for (int i = 0; i < 64 && poll(&ready, 1, 0) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) > 0; i++) {}
+    int error = hl_send(h, HL_OUTPUT, report, size);
+    if (!error && poll(&ready, 1, ms) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) < 0)
+        error = -errno;
+    return error;
+}
+
 static inline int hl_know(int fd, int release, struct hl_facts *f)
 {
     struct hidraw_devinfo info;
@@ -201,7 +244,13 @@ static inline int hl_know(int fd, int release, struct hl_facts *f)
     *f = (struct hl_facts){.vendor = (uint16_t)info.vendor, .product = (uint16_t)info.product, .release = (uint16_t)release,
                            .interface = atoi(end + 6), .size = (size_t)size};
     memcpy(f->descriptor, declared.value, (size_t)size);
-    return hl_has_keys(f->descriptor, f->size) ? -EACCES : FAMILY.fits(f) ? 0 : -ENODEV;
+    int fits = FAMILY.fits(f);
+    if (fits && FAMILY.serial) { /* the text is private: compared here, kept nowhere */
+        char text[256] = "";
+        fits = ioctl(fd, HIDIOCGRAWUNIQ(sizeof text - 1), text) >= 0 && strstr(text, FAMILY.serial);
+        explicit_bzero(text, sizeof text);
+    }
+    return hl_has_keys(f->descriptor, f->size) ? -EACCES : fits ? 0 : -ENODEV;
 }
 
 /* Kept, never freed, so that a handle used after hl_close() is an error and not a crash. */
@@ -220,8 +269,10 @@ static pthread_mutex_t hl_list = PTHREAD_MUTEX_INITIALIZER;
 void hl_close(struct hl *h);
 
 /* Open a hidraw node. `release` is bcdDevice, which hidraw does not tell. On failure NULL and a negative error in *error:
- * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer. */
-struct hl *hl_open(const char *path, int release, int *error)
+ * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer, -ENODATA nobody says how many
+ * lights a hub has, -EPROTONOSUPPORT it answers, but does not speak this protocol. `outputs`: the lights on each of its first `count`
+ * outputs, if the user said so. */
+struct hl *hl_open(const char *path, int release, int *error, const int *outputs, int count)
 {
     pthread_mutex_lock(&hl_list);
     struct hl *h = hl_closed;
@@ -240,10 +291,12 @@ struct hl *hl_open(const char *path, int release, int *error)
     h->fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
     h->lights = h->version = h->drawn = 0;
     h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
+    for (int i = 0; i < HL_OUTPUTS; i++)
+        h->outputs[i] = i < count ? outputs[i] : 0;
 #ifdef HL_STATE
     memset(&h->own, 0, sizeof h->own);
 #endif
-    *error = h->fd < 0 ? -errno : hl_know(h->fd, release, &h->facts);
+    *error = h->fd < 0 ? -errno : count > HL_OUTPUTS ? -EINVAL : hl_know(h->fd, release, &h->facts);
     if (!*error)
         *error = FAMILY.start(h);
     if (!*error && (h->lights < 1 || h->lights > HL_LIGHTS))
@@ -260,7 +313,8 @@ struct hl *hl_open(const char *path, int release, int *error)
 int hl_lights(struct hl *h) { HL_LOCKED(h, h->lights); }
 int hl_version(struct hl *h) { HL_LOCKED(h, h->version); }
 
-/* x and y in um from the top left corner, and the HID usage of the key there or 0. -EOPNOTSUPP: the device doesn't tell. */
+/* x and y in um from the top left corner, or -1 if only the key is known, and the HID usage of the key there or 0. -EOPNOTSUPP: the
+ * device doesn't tell. */
 int hl_place(struct hl *h, int light, int32_t place[3])
 {
     HL_LOCKED(h, !FAMILY.place ? -EOPNOTSUPP : light < 0 || light >= h->lights ? -EINVAL : FAMILY.place(h, light, place));

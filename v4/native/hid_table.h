@@ -1,0 +1,160 @@
+/* hid_table: for families whose device takes the same few reports for every frame. Such a driver is a table of reports: all their
+ * fixed bytes, and where the colors go. This file fills them in, sends those that changed, and lets nothing else out.
+ * The driver defines TABLES and FAMILY. The rules of hid_light.h hold here too.
+ */
+#ifndef HID_TABLE_H
+#define HID_TABLE_H
+struct table;
+struct hl_state { const struct table *table; };
+#define HL_STATE
+#include "hid_light.h"
+
+enum { DARK = 0xFF }; /* a place of the device that shows no light of the frame */
+
+struct message {
+    enum hl_way way;
+    uint16_t size;        /* with the report number in front */
+    const uint8_t *bytes; /* all of them, colors 0 */
+    /* Where color 0, 1 or 2 (red, green, blue) of a light goes in this report. 0: it is not in there. NULL: no colors at all */
+    uint16_t (*spot)(const struct message *m, int light, int color);
+    uint16_t at, step, first, count; /* for spot(): of the first light in this report to the next one, and which lights */
+    uint8_t twice;        /* the colors stand there again, so many bytes further on */
+};
+#define PLAIN(way_, size_, bytes_) {.way = way_, .size = size_, .bytes = bytes_}
+
+struct table {
+    const uint32_t *products; /* vendor << 16 | product, up to a 0 */
+    uint8_t interface;
+    uint16_t page;            /* of the collection that must be there. 0: the source asks for none */
+    uint32_t usage;           /* or HL_ANY */
+    uint16_t lights;          /* of the device */
+    const uint8_t *cells;     /* which light of the frame each of them shows, or NULL: the same one */
+    uint16_t shown;           /* lights of the frame, if there are cells */
+    uint8_t count, before;    /* messages; the first `before` go out before a whole frame only */
+    const struct message *messages, *back; /* back: to the device's own effect. NULL: the source has none, a soft white stays */
+    uint8_t whole, fades;     /* any change sends everything; the device goes back by itself when nothing comes any more */
+    uint8_t answers;          /* each report gets an answer, which must be read */
+    uint8_t unsure;           /* a device may refuse the `before` ones and still show the colors */
+    const struct message *question; /* for the family's own start() */
+};
+
+static uint16_t in_a_row(const struct message *m, int light, int color)
+{
+    return light >= m->first && light < m->first + m->count ? (uint16_t)(m->at + (light - m->first) * m->step + color) : 0;
+}
+
+static void fill(const struct table *t, const struct message *m, const uint8_t *rgb, uint8_t *report)
+{
+    memcpy(report, m->bytes, m->size);
+    for (int light = 0; m->spot && light < t->lights; light++)
+        for (int color = 0; color < 3; color++) {
+            uint16_t at = m->spot(m, light, color);
+            int from = t->cells ? t->cells[light] : light;
+            if (at && !(t->cells && from == DARK))
+                report[at] = report[at + m->twice] = rgb[from * 3 + color];
+        }
+}
+
+/* Is it this message for some frame? The colors are taken out, filled in again, and all bytes compared. */
+static int same(const struct table *t, const struct message *m, enum hl_way way, const uint8_t *r, size_t size)
+{
+    uint8_t rgb[256 * 3] = {0}, again[HL_REPORT];
+    if (!m || way != m->way || size != m->size)
+        return 0;
+    for (int light = 0; m->spot && light < t->lights; light++)
+        for (int color = 0; color < 3; color++) {
+            uint16_t at = m->spot(m, light, color);
+            if (at)
+                rgb[(t->cells ? t->cells[light] : light) * 3 + color] = r[at];
+        }
+    fill(t, m, rgb, again);
+    return !memcmp(again, r, size);
+}
+
+static const struct tables { const struct table *rows; int count; } TABLES;
+
+static int lists(const struct table *t, const struct hl_facts *f)
+{
+    for (const uint32_t *p = t->products; *p; p++)
+        if (*p == ((uint32_t)f->vendor << 16 | f->product))
+            return 1;
+    return 0;
+}
+
+static const struct table *table_for(const struct hl_facts *f)
+{
+    for (int i = 0; i < TABLES.count; i++)
+        if (lists(&TABLES.rows[i], f) && TABLES.rows[i].interface == f->interface &&
+            (!TABLES.rows[i].page || hl_declares(f, TABLES.rows[i].page, TABLES.rows[i].usage)))
+            return &TABLES.rows[i];
+    return NULL;
+}
+
+static int table_fits(const struct hl_facts *f) { return table_for(f) != NULL; }
+
+/* Only what stands in a table of this very product. */
+static int table_allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t size)
+{
+    for (int i = 0; i < TABLES.count; i++) {
+        const struct table *t = &TABLES.rows[i];
+        if (!lists(t, &h->facts))
+            continue;
+        if (same(t, t->back, way, r, size) || same(t, t->question, way, r, size))
+            return 1;
+        for (int m = 0; m < t->count; m++)
+            if (same(t, &t->messages[m], way, r, size))
+                return 1;
+    }
+    return 0;
+}
+
+static int table_start(struct hl *h)
+{
+    h->own.table = table_for(&h->facts);
+    h->lights = h->own.table->cells ? h->own.table->shown : h->own.table->lights;
+    return 0;
+}
+
+static int table_send(struct hl *h, const struct message *m, const uint8_t *report)
+{
+    uint8_t answer[64];
+    int error = hl_send(h, m->way, report, m->size);
+    if (!error && h->own.table->answers) {
+        int got = hl_answer(h, answer, 0, answer, sizeof answer);
+        error = got < 0 ? got : 0;
+    }
+    return error;
+}
+
+static int table_frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
+{
+    const struct table *t = h->own.table;
+    uint8_t report[HL_REPORT], before[HL_REPORT];
+    int error = 0, changed = 0;
+    if (t->whole)
+        old = NULL;
+    for (int i = 0; i < t->count && !error; i++) {
+        const struct message *m = &t->messages[i];
+        fill(t, m, rgb, report);
+        if (m->spot && old) {
+            fill(t, m, old, before);
+            if (!memcmp(report, before, m->size))
+                continue;
+        }
+        if (!m->spot && (i < t->before ? old != NULL : !changed))
+            continue;
+        error = table_send(h, m, report);
+        if (error == -EPIPE && t->unsure && i < t->before)
+            error = 0;
+        changed |= m->spot != NULL;
+    }
+    return error;
+}
+
+static int table_release(struct hl *h)
+{
+    const struct table *t = h->own.table;
+    static const uint8_t SOFT[HL_LIGHTS * 3] = {[0 ... HL_LIGHTS * 3 - 1] = 32};
+    return t->fades ? 0 : t->back ? table_send(h, t->back, t->back->bytes) : table_frame(h, SOFT, NULL);
+}
+#endif

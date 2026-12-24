@@ -1,17 +1,19 @@
 # The product list
 
-This folder says which lights V4 Lighting knows and which driver is right for each. It has three levels, because
+This folder says which lights V4 Lighting knows and which driver is right for each. It has these levels, because
 hundreds of brands sell devices that talk in only a few ways:
 
 | Level | Folder | One file is | Example |
 |---|---|---|---|
 | How it talks | `families/` | one protocol, with its driver, its dangers and its sources | `razer.json` |
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
+| What must get nothing | `shared.json` | USB numbers of many products, where the commands of one can break another | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
-A device that is plugged in gets the first of these that fits:
+A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
+the app says what the danger is:
 
-1. a product in `makers/`, if everything in its `when` is true;
+1. a product in `makers/`, if everything in its `when` is true; if no product has its number, a family that knows it by itself (`match`);
 2. an open standard that the device itself declares, such as HID LampArray;
 3. another program that lists it: OpenRazer or OpenRGB;
 4. nothing. Then it is named, and nothing is ever sent to it.
@@ -56,6 +58,17 @@ For a protocol that no driver here speaks. It takes three files, and no other co
 3. `tests/families/<name>.py`: what the device should get. Write it from your source and not from the driver, best by
    someone else. Then `python3 tests/families_check.py <name>` tries the driver on a simulated device, unplugs it at every
    moment, and throws 40000 wrong reports at its list.
+
+If the devices of a protocol say themselves that they speak it, no list is needed. Then the family has a `match`, and no products:
+
+```json
+"match": {"usage": "ff60:0061", "serial": "vial:f64c2b3c"}
+```
+
+`usage` is what the interface must declare, and nothing else beside it. `vendor` and `serial` (a part of the serial text) can be added. If
+several families fit, the one that asks for more is tried first, and if its driver says `EPROTONOSUPPORT` after it asked the device, the next.
+A number in `shared.json` is never matched.
+`vialrgb.json` is an example. The product `ID` in its test is a made-up one.
 
 A product stays `written` until someone saw the right colors on a real one. Until then the app asks before it lights it.
 
