@@ -12,7 +12,7 @@ import time
 
 import numpy as np
 
-from ..core.keys import key_reader, x11
+from ..core.keys import presses, x11
 
 WINDOWS = sys.platform == "win32"
 
@@ -49,7 +49,7 @@ def idle_reader():
 
 
 class Keys:
-    """Collects new key presses as LED positions."""
+    """Collects new key presses as (LED position, which keyboard)."""
     def __init__(self):
         self.info = ""
         self.pressed = collections.deque(maxlen=32)
@@ -58,15 +58,12 @@ class Keys:
 
     def _run(self):
         try:
-            read = key_reader()
+            read = presses()
         except RuntimeError as error:
             self.info = str(error)
             return
-        before = read()
         while not self.stop.wait(.005):
-            now = read()
-            self.pressed.extend(now - before)
-            before = now
+            self.pressed.extend(read())
 
 
 class Analyzer:

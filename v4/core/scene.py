@@ -32,6 +32,7 @@ class Device:
     columns: int
     leds: tuple
     assumed: str = ""  # what here was neither measured nor published, in words for the user
+    inside: bool = False  # part of the computer: its keys are the computer's own keyboard, whatever its lights are connected to
 
 
 @dataclass(frozen=True)
@@ -86,7 +87,7 @@ GOLIATHUS = Device("1532:0c02", "Goliathus Extended Chroma", "mousepad", 920, 29
 # The whole laptop, 397 x 330 mm (Tom's Hardware's review). The column of a light is the USB HID usage code of its key.
 TITAN_KEYBOARD = Device("1038:113a", "Titan GT77HX keyboard", "keyboard", 397, 330, 1, 256,
                         tuple(Led(0, usage, ((x, y),)) for usage, (_, x, y) in sorted(layout_titan.KEYS.items())),
-                        "That the laptop has the US keyboard")
+                        "That the laptop has the US keyboard", inside=True)
 # 29 zones, from SteelSeries' description of 1038:1146 (M-Control-Releases v1.4.6). Reviews by Tom's Hardware and
 # notebookcheck: besides its keys, this laptop has lights in the exhausts along the back and in the logo on the lid. No
 # source says which zone is where; the walk in tests/hardware/laptop_keyboard.py asks the user.

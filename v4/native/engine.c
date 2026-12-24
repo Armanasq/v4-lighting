@@ -1267,7 +1267,7 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
 #define SEED R(SEED, 0, 999999, 0)
 #define ROOM(standard) PART(ROOM, standard)
 #define DESK PART(SPREAD, 0)      /* laid out on the whole desk unless asked otherwise */
-#define DEVICE PART(SPREAD, 1)    /* pictures with a top and a bottom suit one device at a time */
+#define DEVICE PART(SPREAD, 1)    /* pictures with a top and a bottom suit one device at a time, and so does a whole spectrum */
 #define ORIGIN R(ORIGIN_X, 0, 1, .5), R(ORIGIN_Y, 0, 1, .5)
 #define WATER(speed, thick, crests) R(SPEED, 100, 2000, speed), R(THICKNESS, 60, 400, thick), R(CRESTS, 1, 6, crests), R(SHARPNESS, 0, 1, .15), \
               R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .03), R(DECAY, .2, 20, 2.5), R(INTENSITY, 0, 2, 1), \
@@ -1386,7 +1386,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"follow", "Follow", "Shows the color that one light has in the layers below.", 0, V4E_UNUSED, COLORS(0xFFFFFF), {{0, 0, 0}}}, follow, 0},
 
     {{"water", "Water", "Real waves: they add up, cancel out and come back from the edges.", V4E_TO_KEYS, V4E_RAMP,
-      COLORS(0x0078FF, 0x00D2FF, 0xE6FFFF), {WATER(300, 95, 2), BACKGROUND(0x001432)}}, water, ENDLESS | MOVING},
+      COLORS(0x0078FF, 0x00D2FF, 0xE6FFFF), {WATER(300, 95, 2), BACKGROUND(0)}}, water, ENDLESS | MOVING},
     {{"pond", "Rain on Water", "Drops fall on real water by themselves.", 0, V4E_RAMP, COLORS(0x00A08C, 0x3CDCFF, 0xF0FFF5),
       {WATER(180, 60, 3), PART(DENSITY, .3), BACKGROUND(0x001E28), SEED}}, water, ENDLESS | MOVING},
     {{"drop", "Water Drop", "Every key press sends one drawn ring across the desk.", V4E_TO_KEYS, V4E_ANY,
@@ -1394,31 +1394,31 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {SECONDS(.8, 10, 1.6), SCALE(80, 1500, 438.15), R(THICKNESS, 6, 60, 13.716), PART(ECHO, .36), ROOM(0), BACKGROUND(0)}}, drop, ENDLESS | MOVING},
     {{"ripple", "Ripple", "Fine colored rings spread close around each key.", V4E_TO_KEYS, V4E_LOOP, COLORS(0x00F0FF, 0x0050FF, 0xB400FF),
       {SCALE(50, 600, 150), R(SPEED, 50, 2000, 170), R(THICKNESS, 25, 200, 52), R(CRESTS, 1, 6, 3), PART(SHARPNESS, .1),
-       R(STRENGTH, .1, 3, 1.6), R(DECAY, .2, 10, .9), R(INTENSITY, 0, 2, 1), ROOM(0), BACKGROUND(0x000410)}}, ripple, ENDLESS | MOVING},
+       R(STRENGTH, .1, 3, 1.6), R(DECAY, .2, 10, .9), R(INTENSITY, 0, 2, 1), ROOM(0), BACKGROUND(0)}}, ripple, ENDLESS | MOVING},
     {{"shockwave", "Shockwave", "A blast fills outward from each key, then burns out.", V4E_TO_KEYS, V4E_RAMP,
       COLORS(0xFFFFC8, 0xFF9600, 0xFF1E00, 0x500014),
       {SCALE(50, 800, 105), R(SPEED, 100, 3000, 500), R(THICKNESS, 10, 200, 25), PART(SHARPNESS, .6), R(STRENGTH, .1, 3, 1),
        R(DECAY, .1, 5, .5), R(INTENSITY, 0, 2, 1), ROOM(0), BACKGROUND(0)}}, shockwave, ENDLESS | MOVING},
     {{"glow", "Key Glow", "Keys light up when pressed and fade out.", V4E_TO_KEYS, V4E_ANY, COLORS(0x00FFC8, 0xFF3CAC, 0x7850FF),
-      {SECONDS(.3, 10, 1.4), SCALE(6, 60, 10.5), BACKGROUND(0x000A10)}}, glow, ENDLESS},
+      {SECONDS(.3, 10, 1.4), SCALE(6, 60, 10.5), BACKGROUND(0)}}, glow, ENDLESS},
     {{"heat", "Heat Map", "The keyboard warms up where you type.", V4E_TO_KEYS, V4E_RAMP, COLORS(0x000A28, 0x0050B4, 0x00C878, 0xFFD200, 0xFF1E00),
       {SECONDS(1, 60, 12), SCALE(8, 60, 17)}}, heat, ENDLESS},
     {{"cross", "Crosshair", "Each press lights its row and column.", V4E_TO_KEYS, V4E_ANY, COLORS(0xFF3C00, 0x00B4FF, 0xFFE600),
       {SECONDS(.5, 10, 1.2), SCALE(50, 800, 230), BACKGROUND(0)}}, cross, ENDLESS},
     {{"sparks", "Sparks", "Every press throws sparks in all directions.", V4E_TO_KEYS, V4E_ANY, COLORS(0xFFF0B4, 0xFFB400, 0xFF5000),
-      {SECONDS(.5, 10, 1.1), SCALE(40, 300, 95), BACKGROUND(0x080200)}}, sparks, ENDLESS},
+      {SECONDS(.5, 10, 1.1), SCALE(40, 300, 95), BACKGROUND(0)}}, sparks, ENDLESS},
 
-    {{"music", "Spectrum", "Bars across the whole desk. Bass on the left, treble on the right.", V4E_TO_SOUND, V4E_RAMP,
-      COLORS(0x00C5FF, 0x36FF99, 0xFFDC42, 0xFF4267), {ROOM(0), DESK, SOUND(0, .1), BACKGROUND(0)}}, bars, 0},
+    {{"music", "Spectrum", "Bars from bass on the left to treble on the right, on every device or once across the desk.", V4E_TO_SOUND, V4E_RAMP,
+      COLORS(0x00C5FF, 0x36FF99, 0xFFDC42, 0xFF4267), {ROOM(0), DEVICE, SOUND(0, .1), BACKGROUND(0)}}, bars, 0},
     {{"center", "Center Out", "Bass in the middle, treble at both ends.", V4E_TO_SOUND, V4E_RAMP, COLORS(0xFF2A6D, 0xB43CFF, 0x05D9E8),
-      {ROOM(0), DESK, SOUND(.01, .18), BACKGROUND(0)}}, center, 0},
+      {ROOM(0), DEVICE, SOUND(.01, .18), BACKGROUND(0)}}, center, 0},
     {{"pulse", "Bass Pulse", "A circle swells with the bass.", V4E_TO_SOUND, V4E_RAMP, COLORS(0xFF1464, 0xD200FF, 0x3214FF),
       {ROOM(0), DESK, SOUND(.02, .25), ORIGIN, BACKGROUND(0x04000C)}}, pulse, 0},
     {{"rings", "Bass Rings", "The bass travels outward from one point, over every device.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x5A00A0, 0xE6003C, 0xFF7800, 0xFFDC50), {DESK, ROOM(0), SOUND(.01, .12), ORIGIN, R(SPEED, 100, 3000, 550), PART(SHARPNESS, .4),
       SCALE(100, 3000, 700), R(INTENSITY, 0, 2, 1.2), BACKGROUND(0x050008)}}, rings, ENDLESS | MOVING},
     {{"waterfall", "Sound Waterfall", "The spectrum flows away from you, so you see the last moments.", V4E_TO_SOUND, V4E_RAMP,
-      COLORS(0x1E00A0, 0xB400DC, 0xFF1E5A, 0xFF9600, 0xFFF082), {ROOM(0), DESK, SOUND(.005, .12), R(SPEED, 40, 1000, 130), BACKGROUND(0x020008)}}, waterfall, 0},
+      COLORS(0x1E00A0, 0xB400DC, 0xFF1E5A, 0xFF9600, 0xFFF082), {ROOM(0), DEVICE, SOUND(.005, .12), R(SPEED, 40, 1000, 130), BACKGROUND(0x020008)}}, waterfall, 0},
     {{"notes", "Sound Keys", "Each light listens to its own note.", V4E_TO_SOUND, V4E_LOOP, RAINBOW,
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, 0},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,

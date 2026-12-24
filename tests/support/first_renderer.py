@@ -51,7 +51,7 @@ class Engine:
     def press(self, place):
         """A key clicked on screen counts as pressed, for the styles that react to keys."""
         if isinstance(self.source, Keys):
-            self.source.pressed.append(place)
+            self.source.pressed.append((place, ""))
 
     def frame(self, settings, now, lead=0.):
         """Render the selected style. `lead` runs the pad ahead, for pads that respond late."""
@@ -86,7 +86,7 @@ class Engine:
 
     def _drops(self, p, now):
         while self.source.pressed:
-            self.drops.append((now, *self.source.pressed.popleft(), rgb(random.choice(p["colors"]))))
+            self.drops.append((now, *self.source.pressed.popleft()[0], rgb(random.choice(p["colors"]))))
         while self.drops and now - self.drops[0][0] > p["seconds"]:
             self.drops.popleft()
         grid, pad = np.zeros((self.rows, self.columns, 3)), np.zeros(3)

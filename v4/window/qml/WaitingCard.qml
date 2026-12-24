@@ -29,6 +29,7 @@ Item {
         Item { width: 1; height: 4 }
         Row { spacing: 8; Icon { name: "triangle-alert"; ink: T.warn; size: 16; anchors.verticalCenter: parent.verticalCenter } Txt { text: "Not lit"; strong: true; color: T.warn } }
         Txt { text: root.device.note; size: 14; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; verticalAlignment: Text.AlignTop }
+        Btn { visible: root.device.switch && !root.device.on; height: 32; size: 14; sign: "power"; iconSize: 16; text: "Switch on"; hint: "Light " + root.device.name + " with the others"; onClicked: D.switchOn(root.device.id, true) }
         Btn { visible: root.device.fix !== ""; height: 32; size: 14; text: D.status.action; onClicked: D.fix() }
     }
 }

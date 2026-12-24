@@ -1,0 +1,32 @@
+import QtQuick
+// A strip as it lies around the desk, from above, on its own page: with its start and end to drag, and beside it their numbers.
+Item {
+    id: root
+    property string which                  // its id
+    readonly property var thing: K.one.id === which ? K.things.find(t => t.id === which) || null : null
+    readonly property var box: thing ? [Math.max(K.space.width / 2, Math.abs(thing.x) + thing.across), Math.max(K.space.depth / 2, Math.abs(thing.y) + thing.down)] : [1, 1]
+    readonly property real s: Math.max(.001, Math.min((stage.width - 80) / 2 / box[0], (stage.height - 84) / 2 / box[1]))
+    onWhichChanged: K.select([which], "only")
+    Item {
+        id: stage
+        width: parent.width - 268; height: parent.height
+        Rectangle {
+            objectName: "desk from above"; anchors.centerIn: parent; width: K.space.width * root.s; height: K.space.depth * root.s; radius: 4; border.width: 1; border.color: "#3a3e47"
+            gradient: Gradient { GradientStop { position: 0; color: "#1c1e23" } GradientStop { position: 1; color: "#141519" } }
+            Txt { visible: parent.width > 200 && parent.height > 120; anchors.centerIn: parent; size: 13; color: T.muted; text: "Your desk from above" }
+        }
+        Loader {
+            active: root.thing !== null; anchors.fill: parent
+            sourceComponent: Item {
+                Item { x: stage.width / 2 + root.thing.x * root.s; y: stage.height / 2 + root.thing.y * root.s; rotation: root.thing.angle
+                    StripView { thing: root.thing; mm: root.s; body: false }
+                    StripView { thing: root.thing; mm: root.s } }
+                EndMarks { anchors.fill: parent; thing: root.thing; s: root.s; origin: Qt.point(stage.width / 2, stage.height / 2); bounds: Qt.rect(0, 0, stage.width, stage.height) }
+            }
+        }
+    }
+    Scroll {
+        x: parent.width - 256; width: 256; height: parent.height; contentHeight: numbers.height
+        StripStart { id: numbers; width: parent.width - 10 }
+    }
+}
