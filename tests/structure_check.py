@@ -19,7 +19,7 @@ ALLOWED = {
 }
 # What a window may use of a part: it may look for devices, but only the service may drive them, and it may draw
 # small previews, but only the service plays looks and listens to keys and sound.
-WINDOWS = {"devices": {"detect"}, "engine": {"native", "room_light", "samples"}}
+WINDOWS = {"devices": {"catalog", "detect"}, "engine": {"native", "room_light", "samples"}}
 
 
 def imports(path):
