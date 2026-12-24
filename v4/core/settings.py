@@ -202,6 +202,10 @@ def clean(raw):
     data["devices"] = _devices(raw.get("devices", {}), problems)
     data["desk"], damaged = desk.clean(raw.get("desk"))
     problems += damaged
+    lights = raw.get("lights", {})  # {backend in devices/: its options}, which each backend checks itself
+    data["lights"] = {name: options for name, options in lights.items() if isinstance(options, dict)} if isinstance(lights, dict) else {}
+    if data["lights"] != lights:
+        problems.append("lights")
     data["profile"] = data["profile"] if data.get("profile") in [p["name"] for p in data["profiles"]] else ""
     data["undo"], last = None, raw.get("undo")
     if last:

@@ -5,19 +5,21 @@ import math
 import signal
 import sys
 import time
+from base64 import b64encode
+from dataclasses import asdict
 from logging.handlers import RotatingFileHandler
 
 from ..core import desk, ipc, scene, settings
 from ..core.color import rgb
-from ..devices.outputs import NotReady, connect
+from ..devices.hub import Hub
 from ..engine import inputs, keytest
-from ..engine.effects import Engine
+from ..engine.effects import RAZER_GRIDS, Engine, spread
 from ..engine.native import EngineError
 from ..engine.player import Player
 from ..system import focus, setup
 
-RETRY = 3  # seconds between attempts to reach the lights
 OVERRIDE = ipc.RUNTIME / "override"
+USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
 
 
 class Hotkeys:
@@ -52,14 +54,16 @@ def effects():
 class Service:
     def __init__(self):
         self.live, self.engine, self.hotkeys = ipc.Live(), effects(), Hotkeys()
+        self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
+        self.hub, self.devices = None, None
         self.presses = ipc.Presses()
         self.test = ipc.Live("test")  # what the key tester page wants to see
         self.identified = "", -math.inf  # a device id and when it was asked to blink
         self.idle = inputs.idle_reader()
         self.data, _ = settings.load()
-        self.arrange()
+        self.arrange(USUAL)
         self.style, self.stamp = settings.selected(), None
-        self.output, self.status, self.retry, self.check = None, "Connecting...", 0, 0
+        self.ready, self.status, self.check = False, "Connecting...", 0
         self.asleep, self.fix, self.notified = False, None, False
         self.focus = self.seen = self.front = self.target = None
         self.look = self.style, self.data
@@ -69,7 +73,6 @@ class Service:
             self.override = OVERRIDE.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             self.override = ""
-        self.devices = {}  # what the devices say about themselves; private, never logged
 
     def refresh(self, now):
         """Pick up a new selection or edited settings."""
@@ -87,16 +90,17 @@ class Service:
             stamp = settings.stamp()
             if stamp != self.stamp:
                 self.stamp = stamp
+                before = self.data["lights"]
                 self.data, problems = settings.read()
-                self.arrange()
+                if self.data["lights"] != before:
+                    self.release()  # the hub starts again with the new options
+                self.arrange(self.devices)
                 if problems:
                     logging.warning("Ignored invalid settings: %s", ", ".join(problems))
         except (OSError, ValueError) as error:
             logging.warning("Kept the previous settings: %s", error)
         self.follow()
-        before, self.look = self.look[0], self.decide()
-        if self.look[0] != before:
-            self.retry = 0
+        self.look = self.decide()
         limit = self.data["app"]["idle_minutes"] * 60
         self.asleep = bool(limit and self.idle and self.look[0] != "music" and self.idle() > limit)
 
@@ -144,28 +148,26 @@ class Service:
             return found["style"], {**self.data, found["style"]: found["settings"]}
         return target or self.style, self.data
 
-    def arrange(self):
+    def arrange(self, devices):
         """Where the devices that are switched on stand on the desk: {id: (device, place)}."""
-        self.places = desk.places(self.data["desk"], [scene.BLACKWIDOW_V4, scene.GOLIATHUS])
-        self.engine.arrange(self.data)
+        if devices != self.devices:
+            self.devices = devices
+            self.scene.publish({"devices": [asdict(device) for device in devices]})
+        self.places = desk.places(self.data["desk"], devices)
+        self.leads = {device.id: self.hub.lead(device.id) if self.hub else 0. for device in devices}
+        self.engine.arrange(self.data, devices, self.leads)
 
-    def connect(self, now):
-        if self.output or now < self.retry:
-            return
-        self.retry = now + RETRY
-        try:
-            self.output = connect()
-            self.devices = self.output.identity()
-        except Exception as error:
-            status = str(error) if isinstance(error, NotReady) else "The lights did not respond"
-            if status != self.status:
-                logging.warning("%s (%r)", status, error)
-            self.status, self.fix = status, getattr(error, "fix", None)
+    def connect(self):
+        if not self.hub:
+            self.hub = Hub(self.data["lights"])
+        self.ready, status, self.fix = self.hub.status()
+        if status != self.status:
+            self.status = status
+            logging.info("%s", status)
             self.notify()
-            return
-        self.status, self.fix = self.output.name, None
-        self.engine.resize(self.output.rows, self.output.columns)
-        logging.info("Connected to %s, %dx%d", self.status, self.output.rows, self.output.columns)
+        devices = self.hub.devices or USUAL
+        if devices != self.devices or any(self.hub.lead(name) != lead for name, lead in self.leads.items()):
+            self.arrange(devices)
 
     def notify(self):
         """Without a window open, say once that the lights need setting up."""
@@ -178,33 +180,24 @@ class Service:
             setup.notify(f"{self.status}. Open V4 Lighting to fix it.")
 
     def release(self):
-        if self.output:
-            self.output.close()
-            self.output = None
+        if self.hub:
+            self.hub.close()
+            self.hub = None
             logging.info("Released the lights")
 
-    def draw(self, grid, pad):
-        if not self.output:
-            return
-        try:
-            self.output.draw(grid, pad)
-        except Exception as error:
-            logging.warning("Lost the lights, reconnecting: %r", error)
-            self.release()
-            self.status = "Reconnecting..."
-            self.retry = time.monotonic() + RETRY
-
-    def only(self, grid, pad, now):
-        """Leave the devices dark that are switched off on the Desk page, and blink the one to identify."""
+    def finish(self, frames, now, testing):
+        """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks."""
         name = ipc.collect("identify")
         if name:
             self.identified = name, now
-        color = desk.blink(now - self.identified[1])
-        shown = {device: None if device in self.places else 0 for device in (scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id)}
-        if color is not None:
-            shown[self.identified[0]] = color
-        keys, mousepad = shown[scene.BLACKWIDOW_V4.id], shown[scene.GOLIATHUS.id]
-        return (grid if keys is None else [[rgb(keys)] * len(row) for row in grid]), pad if mousepad is None else rgb(mousepad)
+        color, found = desk.blink(now - self.identified[1]), {}
+        level = 1 if testing else 0 if self.asleep else self.data["app"]["brightness"] / 100
+        for device in self.devices:
+            own = 1 if testing else self.data["devices"].get(device.id, settings.DEVICE)["brightness"] / 100
+            found[device.id] = frames[device.id].translate(bytes(round(v * level * own) for v in range(256)))
+            if not testing and (device.id not in self.places or color is not None and device.id == self.identified[0]):
+                found[device.id] = bytes(rgb(color if device.id == self.identified[0] and color else 0)) * (device.rows * device.columns)
+        return found
 
     def step(self):
         now = time.monotonic()
@@ -216,7 +209,7 @@ class Service:
             self.engine.press(place)
         for point in points:
             self.engine.touch(point)
-        frame = {"style": style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
+        frame = {"style": style, "stamp": now, "asleep": self.asleep, "devices": {}, "lights": {}}
         if self.target:
             frame["rule"] = [self.front, self.target]
         request = self.test.read()
@@ -225,30 +218,34 @@ class Service:
             self.release()
             self.live.publish({**frame, "ready": False, "status": "Released"})
             return .05
-        self.connect(now)
+        self.connect()
+        # For the Devices page. Serial numbers in "devices" are private: never log them.
+        frame.update(devices=self.hub.facts(), lights=self.hub.lights())
         if testing:  # full brightness, whatever the settings say
-            grid, pad = keytest.led_frame(request, now, self.engine.rows, self.engine.columns)
+            grid, pad = keytest.led_frame(request, now, 8, 23)
+            frames = {device.id: spread(device, grid, pad) for device in self.devices}
             frame.update(style="test", asleep=False)
         else:
-            grid, pad = self.engine.frame(data, now, self.output.lead if self.output else 0)
-        level = 1 if testing else 0 if self.asleep else self.data["app"]["brightness"] / 100
-        levels = [level * (1 if testing else self.data["devices"].get(device, settings.DEVICE)["brightness"] / 100)
-                  for device in (scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id)]
-        if levels[0] != 1:
-            grid = [[tuple(round(v * levels[0]) for v in color) for color in row] for row in grid]
-        if levels[1] != 1:
-            pad = tuple(round(v * levels[1]) for v in pad)
-        if not testing:
-            grid, pad = self.only(grid, pad, now)
-        self.draw(grid, pad)
+            frames = self.engine.frames(data, now)
+        frames = self.finish(frames, now, testing)
+        self.hub.draw(frames)
         source = self.engine.source
-        frame.update(ready=bool(self.output), status=self.status, pad=pad, info=source.info if source else "",
-                     keys=[[r << 16 | g << 8 | b for r, g, b in row[:22]] for row in grid[:7]])
+        # "colors" has every device of the "scene" message, light by light. "keys" and "pad" are the first of each kind.
+        frame.update(ready=self.ready, status=self.status, info=source.info if source else "",
+                     colors={id: b64encode(colors).decode() for id, colors in frames.items()})
+        grid, pad = [[(0, 0, 0)] * 22] * 7, (0, 0, 0)
+        for device in reversed(self.devices):
+            colors = frames[device.id]
+            if (device.rows, device.columns) in RAZER_GRIDS:  # with the light bars in the seventh row
+                grid = [[tuple(colors[3 * (r * device.columns + c):][:3]) or (0, 0, 0) for c in range(22)] for r in range(7)]
+            elif device.kind == "mousepad":
+                pad = tuple(colors[:3])
+        frame.update(pad=pad, keys=[[r << 16 | g << 8 | b for r, g, b in row[:22]] for row in grid])
         if style == "music" and not testing:
             frame.update(bands=[round(float(v), 3) for v in source.bands], peak=source.peak)
         frame["fix"] = self.fix or getattr(source, "fix", None)
         self.live.publish(frame)
-        return 1 / (self.output.fps if self.output else 30)
+        return 1 / self.hub.fps
 
     def run(self):
         ipc.receive("quit")

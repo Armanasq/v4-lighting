@@ -10,6 +10,7 @@ v4/
   core/              settings, colors, key and desk geometry, messages between processes
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
+                     hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family
     network/         lights on the local network: one module per family
   service/           the background process
@@ -20,6 +21,7 @@ v4/
   assets/
 tests/
   smoke_test.py      the whole app against simulated devices
+  outputs_check.py   the hub and its backends against simulated devices and servers
   structure_check.py the rules below
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input

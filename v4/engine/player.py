@@ -9,9 +9,9 @@ from dataclasses import replace
 from ..core import desk, scene, settings
 from ..core.color import rgb
 from . import native
+from .effects import RAZER_GRIDS
 from .inputs import Keys, Sound
 
-MAIN, PAD = scene.BLACKWIDOW_V4, scene.GOLIATHUS
 FOLLOWED = 3, 7  # H, in the middle of the keyboard
 CROSS = 23 * scene.KEY  # mm: the width that "seconds to cross" means
 
@@ -30,45 +30,39 @@ def look(style, saved):
 
 
 class Player:
-    """The same calls as effects.Engine, plus arrange() and touch()."""
+    """The same calls as effects.Engine. Every light of every device has its own color here."""
     def __init__(self):
         self.style, self.source, self.waiting = None, None, []
         self.engines = {}  # {"desk" or a device id: Engine}
-        self.single, self.lead = native.Engine([PAD]), 0.
-        self.resize(6, 22)
+        self.single = native.Engine([scene.GOLIATHUS])  # for the colors Aurora can give a mousepad of its own
 
-    def resize(self, rows, columns):
-        self.rows, self.columns = rows, columns
-
-    def arrange(self, data):
-        """Take over where the devices stand and which way each of them goes."""
-        self.data = data
-        self.places = desk.places(data["desk"], [MAIN, PAD], everything=True)
+    def arrange(self, data, devices, leads):
+        """Take over which devices there are, where they stand, which way each goes and how late each responds."""
+        self.places, self.leads = desk.places(data["desk"], devices, everything=True), leads
+        self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
         self.ways = {name: data["devices"].get(name, settings.DEVICE) for name in self.places}
         width, depth = desk.size(data["desk"])
-        area, early = (-width / 2, -depth / 2, width / 2, depth / 2), {PAD.id: self.lead}
+        area = -width / 2, -depth / 2, width / 2, depth / 2
         groups = {"desk": [name for name, way in self.ways.items() if way["mode"] != "own"]}
         groups.update({name: [name] for name, way in self.ways.items() if way["mode"] == "own"})
         shown = {name: replace(device, leds=desk.open_side(device, place, [
-            other for key, other in self.places.items() if key != name])) if len(device.leds) == 1 else device
-            for name, (device, place) in self.places.items()}
+            other for key, other in self.places.items() if key != name]))
+            if len(device.leds) == 1 and device.width > desk.STRETCH else device for name, (device, place) in self.places.items()}
         spots = {name: place for name, (_, place) in self.places.items()}
         for key in self.engines.keys() - {key for key, names in groups.items() if names}:
             del self.engines[key]
         for key, names in groups.items():
-            names.sort(key=lambda name: name != MAIN.id)  # the engine wants the main device first
-            if names and key in self.engines:
-                self.engines[key].arrange([shown[name] for name in names], spots, area, early)
-            elif names:
-                self.engines[key] = native.Engine([shown[name] for name in names], spots, area, early)
-        self.keys = {(led.row, led.column): points[0] for led, points in scene.on_desk(*self.places[MAIN.id])}
-
-    def styles(self):
-        return {self.style, *(way["style"] for way in self.ways.values() if way["mode"] == "own")}
+            names.sort(key=lambda name: name != self.main.id)  # the engine wants the main device first
+            if names:
+                where = [shown[name] for name in names], spots, area, leads
+                self.engines[key].arrange(*where) if key in self.engines else self.engines.update({key: native.Engine(*where)})
+        self.keys = {(led.row, led.column): points[0] for led, points in scene.on_desk(*self.places[self.main.id])}
+        self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
 
     def select(self, style, now=0.):
         self.style = style
-        wanted = self.styles() if style else set()  # None: the service ends
+        wanted = {style, *(way["style"] for way in self.ways.values() if way["mode"] == "own")} if style else set()  # None: the end
+        # ponytail: one source at a time, so with Music on one device, Water Drop on another reacts to clicks only
         kind = Sound if "music" in wanted else Keys if "drop" in wanted else None
         if type(self.source) is not (kind or type(None)):
             if self.source:
@@ -84,57 +78,63 @@ class Player:
         """The same anywhere on the desk, in mm."""
         self.waiting.append(point)
 
-    def frame(self, data, now, lead=0.):
-        """(keyboard rows of (r, g, b), mousepad color). `lead` runs the pad ahead, as it responds late there."""
-        if lead != self.lead:
-            self.lead = lead
-            self.arrange(self.data)
+    def frames(self, data, now):
+        """{device id: its colors, row by row}"""
         while isinstance(self.source, Keys) and self.source.pressed:
             self.press(self.source.pressed.popleft())
         for x, y in self.waiting:
             for engine in self.engines.values():
                 engine.touch(x, y, now)
-        self.waiting = []
-        frames = {}
+        self.waiting, found = [], {}
         for key, engine in self.engines.items():
             style = self.style if key == "desk" else self.ways[key]["style"]
-            if style == "music":
-                p = data["music"]
-                self.source.gain, self.source.release = p["gain"], p["release"]
+            if style == "music" and isinstance(self.source, Sound):
+                self.source.gain, self.source.release = data["music"]["gain"], data["music"]["release"]
                 engine.bands([float(v) for v in self.source.bands])
-            frames.update(engine.render(look(style, data), now))
-        grid = native.grid(frames[MAIN.id], MAIN.columns)
-        for row in grid:
-            row.extend([row[-1]] * (self.columns - len(row)))
-        pad = tuple(frames[PAD.id][:3])
-        if self.ways[PAD.id]["mode"] == "mirror":
-            pad = grid[FOLLOWED[0]][FOLLOWED[1]]
-        elif self.ways[PAD.id]["mode"] == "flow" and self.style == "aurora":
-            pad = self._aurora_pad(data["aurora"], grid, pad, now + lead)
-        return [row[:self.columns] for row in self._neighbors(grid)[:self.rows]], pad
+            found.update(engine.render(look(style, data), now))
+        for name, copies in self.copies.items():
+            frame = bytearray(found[name])
+            for cell, source in copies:
+                frame[3 * cell:3 * cell + 3] = frame[3 * source:3 * source + 3]
+            found[name] = bytes(frame)
+        for name, (device, _) in self.places.items():
+            color, way = None, self.ways[name]["mode"]
+            if way == "mirror" and name != self.main.id:
+                color = self.cell(found, FOLLOWED)
+            elif way == "flow" and self.style == "aurora" and device.kind == "mousepad":
+                color = self.aurora(data["aurora"], found, now + self.leads[name])
+            if color:
+                found[name] = color * (device.rows * device.columns)
+        return found
 
-    def _aurora_pad(self, p, grid, pad, now):
-        """Per-Key Aurora has settings of its own for the mousepad."""
-        mode = p["pad"]["mode"]
+    def cell(self, found, place):
+        """The color of one key of the main device, or of its first light if it has no such key."""
+        row, column = place
+        at = 3 * (row * self.main.columns + column) if row < self.main.rows and column < self.main.columns else 0
+        return found[self.main.id][at:at + 3]
+
+    def aurora(self, p, found, now):
+        """Per-Key Aurora has settings of its own for the mousepad. None: it takes part like any other device."""
+        mode, pad = p["pad"]["mode"], p["pad"]
         if mode == "solid":
-            return rgb(p["pad"]["solid"])
+            return bytes(rgb(pad["solid"]))
         if mode == "key":
-            return grid[p["pad"]["key"][0]][p["pad"]["key"][1]]
+            return self.cell(found, pad["key"])
         if mode == "cycle":
-            colors, seconds = p["pad"]["colors"], p["pad"]["seconds"]
-            return tuple(self.single.render(
-                {"pattern": "drift", "colors": colors, "seconds": max(.5, seconds / len(colors)), "randomness": 1.} if p["pad"]["shuffle"]
-                else {"pattern": "sync", "colors": colors, "seconds": seconds}, now)[PAD.id][:3])
-        if mode == "shared" and (p["constant"] or p["hold"] or p["random_next"]):
-            return grid[FOLLOWED[0]][FOLLOWED[1]]
-        return pad
+            colors, seconds = pad["colors"], pad["seconds"]
+            return self.single.render(
+                {"pattern": "drift", "colors": colors, "seconds": max(.5, seconds / len(colors)), "randomness": 1.} if pad["shuffle"]
+                else {"pattern": "sync", "colors": colors, "seconds": seconds}, now)[scene.GOLIATHUS.id][:3]
+        if p["constant"] or p["hold"] or p["random_next"]:
+            return self.cell(found, FOLLOWED)
+        return None
 
-    @staticmethod
-    def _neighbors(grid):
-        """Cells without a known light repeat the light beside them, so an unknown one is not dark."""
-        known = {(led.row, led.column) for led in MAIN.leds}
-        for r, row in enumerate(grid):
-            for c in range(len(row)):
-                if (r, c) not in known:
-                    row[c] = row[c - 1] if c else grid[r - 1][c] if r else row[c + 1]
-        return grid
+
+def neighbors(device):
+    """[(cell, the cell to copy)] for cells without a known light, so an unknown one is not dark."""
+    known, found = {led.row * device.columns + led.column for led in device.leds}, []
+    for cell in range(device.rows * device.columns):
+        if cell not in known:
+            column = cell % device.columns
+            found.append((cell, cell - 1 if column else cell - device.columns if cell else min(known)))
+    return found

@@ -62,16 +62,17 @@ def data(**changes):
 def film(d, style, seconds, presses=(), rate=FPS):
     """[(time, keyboard rows, mousepad)]; `presses` are (time, key). The keys of this computer are not read."""
     p = player.Player()
-    p.resize(8, 23)
-    p.arrange(d)
+    p.arrange(d, [scene.BLACKWIDOW_V4, scene.GOLIATHUS], {KB: 0., PAD: 0.})
     p.style, waiting, frames = style, sorted(presses), []
     p.source = type("Silent", (), {"pressed": []})()
-    p.frame(d, 100 - 1 / rate)  # the service draws all the time; what comes before its very first frame is lost
+    p.frames(d, 100 - 1 / rate)  # the service draws all the time; what comes before its very first frame is lost
     for i in range(round(seconds * rate)):
         now = 100 + i / rate
         while waiting and waiting[0][0] <= i / rate + 1e-9:
             p.press(waiting.pop(0)[1])
-        frames.append((i / rate, *p.frame(d, now)))
+        colors = p.frames(d, now)
+        lights = [tuple(colors[KB][at:at + 3]) for at in range(0, 8 * 23 * 3, 3)]
+        frames.append((i / rate, [lights[row * 23:][:23] for row in range(8)], tuple(colors[PAD])))
     return frames
 
 
