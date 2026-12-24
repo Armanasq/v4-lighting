@@ -146,8 +146,9 @@ def reaches_memory():
 
 # Its server
 
-def _settings(how):
+def _settings(how, others):
     """A folder with the user's own OpenRGB settings, but with our devices switched off. The user's file stays as it is."""
+    off = dict.fromkeys((*OURS, *others), False)
     if how == "Flatpak":  # the only folder that is the same inside
         base = Path.home() / ".var/app" / FLATPAK / "config"
         theirs, folder = base / "OpenRGB/OpenRGB.json", base / "v4-lighting"
@@ -157,9 +158,9 @@ def _settings(how):
     try:
         settings = json.loads(theirs.read_text(encoding="utf-8"))
         detectors = settings.setdefault("Detectors", {}).setdefault("detectors", {})
-        detectors.update(dict.fromkeys(OURS, False))
+        detectors.update(off)
     except (OSError, ValueError, AttributeError, TypeError):
-        settings = {"Detectors": {"detectors": dict.fromkeys(OURS, False)}}
+        settings = {"Detectors": {"detectors": off}}
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "OpenRGB.json").write_text(json.dumps(settings), encoding="utf-8")
     return folder
@@ -184,10 +185,11 @@ def ours():
         return None
 
 
-def start(memory, guard):
+def start(memory, guard, others=()):
     """Start the server, for this computer only. Returns what is wrong, or "" while it is starting.
 
-    Unless `memory` is true, it can't open the memory bus: guard() gives the library that sees to that."""
+    Unless `memory` is true, it can't open the memory bus: guard() gives the library that sees to that.
+    `others` are more names like OURS, of the devices in the product list."""
     global _failed
     if ours():
         return ""
@@ -224,7 +226,7 @@ def start(memory, guard):
         ipc.RUNTIME.mkdir(mode=0o700, exist_ok=True)
         with open(log, "wb") as output:
             process = subprocess.Popen(
-                [*command, "--server", "--server-host", "127.0.0.1", "--server-port", str(PORT), "--noautoconnect", "--config", str(_settings(how))],
+                [*command, "--server", "--server-host", "127.0.0.1", "--server-port", str(PORT), "--noautoconnect", "--config", str(_settings(how, others))],
                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True, env=env)
         NOTE.write_text(json.dumps({"pid": process.pid, "born": _born(process.pid)}))
     except OSError as error:

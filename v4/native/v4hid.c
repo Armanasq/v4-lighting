@@ -1,15 +1,20 @@
 /*
- * v4hid: the lights of a Razer BlackWidow V4 and Goliathus Extended Chroma, over Linux hidraw.
+ * v4hid: the lights of Razer devices, over Linux hidraw. The BlackWidow V4 and the Goliathus Extended
+ * Chroma were tried on real ones. The others get only frames of colors, as OpenRazer sends them.
+ *
+ * First comes what any light on USB HID needs: hid_open, hid_send, hid_read. Then what is Razer's.
  *
  * It runs in user space, so a mistake here can end this program but not the system. Safety rules:
  *
- *  1. Only these two USB products, and only the interface that carries lighting. Checked on the
+ *  1. Only the USB products in MODELS, and only the interface that carries lighting. Checked on the
  *     open file itself, not on its name.
  *  2. Nothing is written until the device has answered a read-only version query.
  *  3. allowed() is the only way out. It passes the version and serial number queries, light frames,
  *     and what the tables EFFECTS and SETTINGS list. Firmware, device mode and key maps are never sent.
- *  4. The first argument is the storage byte, and it is 0 (STORE_NONE) in every report, so the
- *     device's flash memory is not written and unplugging brings back its own settings.
+ *     Models without effects in MODELS get even less, see only_colors().
+ *  4. Every report that has a storage byte has 0 (STORE_NONE) in it, so the device's flash memory is
+ *     not written and unplugging brings back its own settings. It is the first argument, but the
+ *     second of the older command that shows a frame. An effect without that byte is not stored.
  *     Polling rate is the one command where nobody has documented what that argument means.
  *  5. Reports are spaced out, and rows that did not change are not sent again.
  *  6. A setting is read before it is changed; one that can't be read is left alone. v4_release
@@ -24,6 +29,7 @@
 #include <linux/hidraw.h>
 #include <linux/input.h>
 #include <pthread.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,8 +37,78 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { REPORT = 90, ARGUMENTS = 8, CHECKSUM = 88, MAX_ROWS = 8, MAX_COLUMNS = 23 };
+/* ---- What any light on USB HID needs ---- */
+
+enum { ATTEMPTS = 20 };          /* to get an answer from a device that says it is busy */
+#define ANSWER_NS 250000000L     /* and no more than this, for those with long pauses */
+
+static void pause_ns(long ns)
+{
+    struct timespec left = {0, ns};
+    while (nanosleep(&left, &left) && errno == EINTR) {}
+}
+
+static int64_t since(const struct timespec *then)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)(now.tv_sec - then->tv_sec) * 1000000000 + now.tv_nsec - then->tv_nsec;
+}
+
+/* Open a hidraw node and say what it is. The interface is -1 for anything but one of a USB device.
+ * Returns the file or a negative error. */
+static int hid_open(const char *path, struct hidraw_devinfo *info, int *interface)
+{
+    char place[256] = "";
+    int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0)
+        return -errno;
+    if (ioctl(fd, HIDIOCGRAWINFO, info) < 0 || ioctl(fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0) {
+        int error = -errno;
+        close(fd);
+        return error;
+    }
+    const char *end = strrchr(place, '/');
+    int known = end && !strncmp(end, "/input", 6) && end[6] >= '0' && end[6] <= '9' && !end[7];
+    *interface = info->bustype == BUS_USB && known ? end[6] - '0' : -1;
+    return fd;
+}
+
+/* The one way out. `allowed` is the verdict of the family's own list on this very report. `out` begins
+ * with the report number. Every device needs its pause before the next one. */
+static int hid_send(int fd, uint8_t *out, size_t size, long gap_ns, int allowed)
+{
+    if (!allowed)
+        return -EPERM;
+    int result = ioctl(fd, HIDIOCSFEATURE(size), out);
+    int error = result < 0 ? -errno : (size_t)result == size ? 0 : -EIO;
+    pause_ns(gap_ns);
+    return error;
+}
+
+/* Read a report into in[size], again for as long as in[at] says `busy`, but not forever. */
+static int hid_read(int fd, uint8_t *in, size_t size, long gap_ns, size_t at, uint8_t busy)
+{
+    for (int attempt = 0; attempt < ATTEMPTS && attempt * gap_ns < ANSWER_NS; attempt++) {
+        memset(in, 0, size);
+        int result = ioctl(fd, HIDIOCGFEATURE(size), in);
+        if (result < 0)
+            return -errno;
+        if ((size_t)result != size)
+            return -EPROTO;
+        if (in[at] != busy)
+            return 0;
+        pause_ns(gap_ns);
+    }
+    return -ETIMEDOUT;
+}
+
+/* ---- What is Razer's ---- */
+
+enum { REPORT = 90, ARGUMENTS = 8, CHECKSUM = 88, MAX_ROWS = 9, MAX_COLUMNS = 25 };
 enum { CLASS_INFO = 0x00, GET_VERSION = 0x81, GET_SERIAL = 0x82, GET_LAYOUT = 0x86, CLASS_LIGHT = 0x0F, SET_EFFECT = 0x02, SET_FRAME = 0x03 };
+enum { CLASS_OLD_LIGHT = 0x03, OLD_EFFECT = 0x0A, OLD_FRAME = 0x0B, OLD_ONE_ROW = 0x0C, OLD_MOUSE_EFFECT = 0x0D };
+enum { OLD_EFFECT_SPECTRUM = 0x04, OLD_EFFECT_FRAME = 0x05 };
 enum { STORE_NONE = 0x00, EFFECT_SPECTRUM = 0x03, EFFECT_FRAME = 0x08 };
 enum { SERIAL_TRANSACTION = 0xFF, SERIAL_SIZE = 0x16 }; /* 22 characters, for both devices */
 enum { LAYOUT_TRANSACTION = 0xFF, LAYOUT_SIZE = 0x02, KEYBOARD = 0x0287 }; /* OpenRazer asks only keyboards */
@@ -47,16 +123,25 @@ enum {
     NO_EFFECT = -EBADMSG,      /* the device said yes, but reading back gives another value */
     TOO_SOON = -EAGAIN,        /* nothing was sent; try again with the newest value */
 };
-#define REPORT_GAP_NS 600000L   /* the pause OpenRazer leaves after each report */
 #define FRAME_GAP_NS 15000000L  /* at most 66 frames per second */
 #define REFRESH_NS 1000000000L  /* resend everything, in case Fn keys changed the effect */
 #define CHANGE_GAP_NS 50000000L /* between two changes of one setting, as from a dragged slider */
 #define POLLING_GAP_NS 1000000000L /* the keyboard may reconnect after each change */
 
+/* How a model gets the colors of a row and is told to show them. The size is a number in the report,
+ * not its length. STANDARD has the number of a frame where EXTENDED has the storage byte. */
+enum frames { EXTENDED, EXTENDED_EXACT, STANDARD, ONE_ROW };
+/* How its lights are handed back to its own spectrum effect. */
+enum back { BACK_EXTENDED, BACK_MOUSE, BACK_STANDARD };
+
 struct model {
     uint16_t product;
-    uint8_t interface, transaction, version_transaction, light, rows, columns;
-    uint32_t effects; /* one bit for each effect_name */
+    uint8_t interface, frames, transaction, show_transaction, back_transaction, version_transaction, back;
+    uint8_t lights[4], lights_count; /* each gets the effect that hands it back */
+    uint8_t no_checksum;             /* OpenRazer sends the frames of these with 0 in its place */
+    uint16_t pause_us;               /* what OpenRazer leaves after each report */
+    uint8_t rows, columns;
+    uint32_t effects;                /* one bit for each effect_name; with none, it gets only colors */
 };
 /* Effects that run in the device itself. The order is part of the interface. */
 enum effect_name {
@@ -83,8 +168,121 @@ static const struct effect { uint8_t id, mode, speed, colors, option, options; }
                      1u << BREATHING_ONE | 1u << BREATHING_TWO | 1u << REACTIVE)
 
 static const struct model MODELS[] = {
-    {0x0287, 3, 0x1F, 0xFF, 0x05, 8, 23, (1u << EFFECTS_COUNT) - 1}, /* BlackWidow V4 */
-    {0x0C02, 0, 0x3F, 0x3F, 0x00, 1, 1, PAD_EFFECTS}, /* Goliathus Extended Chroma */
+    {0x0287, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 8, 23, (1u << EFFECTS_COUNT) - 1}, /* BlackWidow V4 */
+    {0x0C02, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 1, PAD_EFFECTS}, /* Goliathus Extended Chroma */
+    // make_razer.py writes from here: tests/support/make_razer.py, from OpenRazer's source. None of these was tried.
+    {0x0044, 0, ONE_ROW, 0x80, 0xFF, 0xFF, 0xFF, BACK_STANDARD, {0x00}, 1, 0, 600, 1, 15, 0}, /* Mamba (Wired) */
+    {0x0045, 0, ONE_ROW, 0x80, 0x80, 0xFF, 0xFF, BACK_STANDARD, {0x00}, 1, 0, 600, 1, 15, 0}, /* Mamba (Wireless) */
+    {0x0046, 0, ONE_ROW, 0xFF, 0xFF, 0xFF, 0xFF, BACK_STANDARD, {0x00}, 1, 0, 600, 1, 16, 0}, /* Mamba Tournament Edition */
+    {0x004C, 0, ONE_ROW, 0xFF, 0xFF, 0xFF, 0xFF, BACK_STANDARD, {0x00}, 1, 0, 600, 1, 21, 0}, /* Diamondback Chroma */
+    {0x0050, 0, STANDARD, 0x3F, 0x3F, 0x3F, 0x3F, BACK_MOUSE, {0x04, 0x01, 0x05}, 3, 0, 600, 1, 3, 0}, /* Naga Hex V2 */
+    {0x0053, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_MOUSE, {0x04, 0x01, 0x05}, 3, 0, 600, 1, 3, 0}, /* Naga Chroma */
+    {0x0059, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 600, 1, 16, 0}, /* Lancehead (Wired) */
+    {0x005A, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 600, 1, 16, 0}, /* Lancehead (Wireless) */
+    {0x005C, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 600, 1, 2, 0}, /* DeathAdder Elite */
+    {0x0060, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 600, 1, 16, 0}, /* Lancehead Tournament Edition */
+    {0x0064, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 600, 1, 2, 0}, /* Basilisk */
+    {0x0065, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04}, 1, 0, 600, 1, 1, 0}, /* Basilisk Essential */
+    {0x006C, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 600, 1, 20, 0}, /* Mamba Elite (Wired) */
+    {0x006F, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 31000, 1, 16, 0}, /* Lancehead Wireless (Receiver) */
+    {0x0070, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 31000, 1, 16, 0}, /* Lancehead Wireless (Wired) */
+    {0x0072, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 31000, 1, 16, 0}, /* Mamba Wireless (Receiver) */
+    {0x0073, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 31000, 1, 16, 0}, /* Mamba Wireless (Wired) */
+    {0x0078, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x04}, 1, 0, 600, 1, 1, 0}, /* Viper */
+    {0x007A, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x04}, 1, 0, 59900, 1, 1, 0}, /* Viper Ultimate (Wired) */
+    {0x007B, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x04}, 1, 0, 59900, 1, 1, 0}, /* Viper Ultimate (Wireless) */
+    {0x007C, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04}, 1, 0, 59900, 1, 1, 0}, /* DeathAdder V2 Pro (Wired) */
+    {0x007D, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04}, 1, 0, 59900, 1, 1, 0}, /* DeathAdder V2 Pro (Wireless) */
+    {0x007E, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 1, 0}, /* Mouse Dock */
+    {0x0084, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 600, 1, 1, 0}, /* DeathAdder V2 */
+    {0x0085, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 600, 1, 2, 0}, /* Basilisk V2 */
+    {0x0086, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 31000, 1, 14, 0}, /* Basilisk Ultimate (Wired) */
+    {0x0088, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 31000, 1, 14, 0}, /* Basilisk Ultimate (Receiver) */
+    {0x008A, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x04}, 1, 0, 600, 1, 1, 0}, /* Viper Mini */
+    {0x008C, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04}, 1, 0, 600, 1, 1, 0}, /* DeathAdder V2 Mini */
+    {0x008D, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01, 0x10}, 3, 0, 600, 1, 3, 0}, /* Naga Left-Handed Edition */
+    {0x008F, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_MOUSE, {0x05}, 1, 0, 600, 1, 3, 0}, /* Naga Pro (Wired) */
+    {0x0090, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_MOUSE, {0x05}, 1, 0, 31000, 1, 3, 0}, /* Naga Pro (Wireless) */
+    {0x0096, 3, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x01, 0x11}, 2, 0, 600, 1, 2, 0}, /* Naga X */
+    {0x0099, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 11, 0}, /* Basilisk V3 */
+    {0x00A1, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04}, 1, 0, 600, 1, 1, 0}, /* DeathAdder V2 Lite */
+    {0x00A7, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 3, 0}, /* Naga V2 Pro (Wired) */
+    {0x00A8, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 3, 0}, /* Naga V2 Pro (Wireless) */
+    {0x00AA, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V3 Pro (Wired) */
+    {0x00AB, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V3 Pro (Wireless) */
+    {0x00CB, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 13, 0}, /* Basilisk V3 35K */
+    {0x00CC, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V3 Pro 35K (Wired) */
+    {0x00CD, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V3 Pro 35K (Wireless) */
+    {0x00D6, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 12, 0}, /* Basilisk V3 Pro 35K Phantom Green Edition (Wired) */
+    {0x00D7, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 12, 0}, /* Basilisk V3 Pro 35K Phantom Green Edition (Wireless) */
+    {0x00F1, 3, EXTENDED_EXACT, 0xFF, 0xFF, 0xFF, 0xFF, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 8, 0}, /* Mouse Dock V2 Pro */
+    {0x0215, 0, STANDARD, 0xFF, 0xFF, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 600, 1, 9, 0}, /* Core */
+    {0x021E, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Ornata Chroma */
+    {0x0221, 2, STANDARD, 0x3F, 0x3F, 0x3F, 0xFF, BACK_STANDARD, {0x00}, 1, 0, 600, 6, 22, 0}, /* BlackWidow Chroma V2 */
+    {0x0226, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 9, 22, 0}, /* Huntsman Elite */
+    {0x0227, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman */
+    {0x0228, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* BlackWidow Elite */
+    {0x022A, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Cynosa Chroma */
+    {0x0243, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 18, 0}, /* Huntsman Tournament Edition */
+    {0x0244, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 1, 21, 0}, /* Tartarus Pro */
+    {0x024E, 3, EXTENDED, 0x1F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* BlackWidow V3 */
+    {0x0257, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 15, 0}, /* Huntsman Mini */
+    {0x0258, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 16, 0}, /* BlackWidow V3 Mini HyperSpeed (Wired) */
+    {0x025A, 2, EXTENDED, 0x1F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* BlackWidow V3 Pro (Wired) */
+    {0x025C, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 22, 0}, /* BlackWidow V3 Pro (Wireless) */
+    {0x025D, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Ornata V2 */
+    {0x025E, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Cynosa V2 */
+    {0x0266, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 8, 22, 0}, /* Huntsman V2 Analog */
+    {0x0269, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 15, 0}, /* Huntsman Mini (JP) */
+    {0x026B, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 18, 0}, /* Huntsman V2 TKL */
+    {0x026C, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V2 */
+    {0x0271, 3, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 5, 16, 0}, /* BlackWidow V3 Mini HyperSpeed (Wireless) */
+    {0x0282, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 15, 0}, /* Huntsman Mini Analog */
+    {0x028D, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 1, 600, 8, 23, 0}, /* BlackWidow V4 Pro */
+    {0x028F, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 1, 10, 0}, /* Ornata V3 */
+    {0x0290, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 22, 0}, /* DeathStalker V2 Pro (Wireless) */
+    {0x0292, 3, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* DeathStalker V2 Pro (Wired) */
+    {0x0293, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* BlackWidow V4 X */
+    {0x0295, 3, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* DeathStalker V2 */
+    {0x0296, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 17, 0}, /* DeathStalker V2 Pro TKL (Wireless) */
+    {0x0298, 3, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 17, 0}, /* DeathStalker V2 Pro TKL (Wired) */
+    {0x02A1, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 1, 10, 0}, /* Ornata V3 */
+    {0x02A3, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 1, 8, 0}, /* Ornata V3 Tenkeyless */
+    {0x02A5, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 1, 600, 6, 16, 0}, /* BlackWidow V4 75% */
+    {0x02A6, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V3 Pro */
+    {0x02A7, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V3 Pro TKL */
+    {0x02B0, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 15, 0}, /* Huntsman V3 Pro Mini */
+    {0x02B9, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 14, 0}, /* BlackWidow V4 Mini HyperSpeed (Wired) */
+    {0x02BA, 3, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 5, 14, 0}, /* BlackWidow V4 Mini HyperSpeed (Wireless) */
+    {0x02CD, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 1, 600, 6, 16, 0}, /* Joro */
+    {0x02CF, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V3 Pro 8KHz */
+    {0x02D2, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 18, 0}, /* BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless) */
+    {0x02D4, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 18, 0}, /* BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wired) */
+    {0x02D5, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 18, 0}, /* BlackWidow V4 Tenkeyless HyperSpeed (Wireless) */
+    {0x02D7, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 18, 0}, /* BlackWidow V4 Tenkeyless HyperSpeed (Wired) */
+    {0x02E3, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 16, 0}, /* Reclusa X Mini 65% */
+    {0x02EA, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V3 HE Magnetic Tenkeyless 8KHz */
+    {0x0517, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 2, 24, 0}, /* Nommo Chroma */
+    {0x0518, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 2, 8, 0}, /* Nommo Pro */
+    {0x0A24, 2, EXTENDED, 0x1F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 18, 0}, /* BlackWidow V3 Tenkeyless */
+    {0x0C00, 0, ONE_ROW, 0xFF, 0xFF, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 600, 1, 15, 0}, /* Firefly */
+    {0x0C01, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 1, 0}, /* Goliathus */
+    {0x0C04, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 19, 0}, /* Firefly V2 */
+    {0x0C05, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 19, 0}, /* Strider Chroma */
+    {0x0C06, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 1, 0}, /* Goliathus Chroma 3XL */
+    {0x0C08, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 17, 0}, /* Firefly V2 Pro */
+    {0x0F08, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 15, 0}, /* Base Station Chroma */
+    {0x0F09, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 4, 16, 0}, /* Chroma Hardware Development Kit (HDK) */
+    {0x0F0D, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 16, 0}, /* Laptop Stand Chroma */
+    {0x0F13, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 4, 16, 0}, /* Lian Li O11 Dynamic - Razer Edition */
+    {0x0F19, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 4, 0}, /* Kraken Kitty Edition */
+    {0x0F1A, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 16, 0}, /* Core X Chroma */
+    {0x0F1D, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 8, 0}, /* Mouse Bungee V3 Chroma */
+    {0x0F20, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 8, 0}, /* Base Station V2 Chroma */
+    {0x0F21, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 12, 0}, /* Thunderbolt 4 Dock Chroma */
+    {0x0F28, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 12, 0}, /* Raptor 27 (165Hz) */
+    {0x0F2B, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 15, 0}, /* Laptop Stand Chroma V2 */
+    // to here
 };
 
 /* One value each. The order is part of the interface. */
@@ -117,32 +315,22 @@ struct v4_device {
     struct timespec changed[SETTINGS_COUNT + 1];                /* the last one is for effects */
     uint8_t brightness;                                         /* the last one set, for the mousepad */
     struct v4_device *next;
+    pthread_mutex_t lock; /* the last member: v4_open fills in all before it */
 };
 
 /* Closed devices are kept for the next v4_open, never freed, so using or closing a handle again
  * after v4_close is an error and not a write to a stranger's memory or file.
- * One lock for all devices: enough for the app's single drawing thread. */
+ * Each device has its own lock: a wireless mouse with its long pauses must not hold up a keyboard. */
 static struct v4_device *closed;
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER; /* for `closed` */
 #define RETURN_LOCKED(d, call) do { \
-        pthread_mutex_lock(&lock); \
-        int result_ = (d) && (d)->fd >= 0 ? (call) : -EBADF; \
-        pthread_mutex_unlock(&lock); \
+        if (!(d)) \
+            return -EBADF; \
+        pthread_mutex_lock(&(d)->lock); \
+        int result_ = (d)->fd >= 0 ? (call) : -EBADF; \
+        pthread_mutex_unlock(&(d)->lock); \
         return result_; \
     } while (0)
-
-static void pause_ns(long ns)
-{
-    struct timespec left = {0, ns};
-    while (nanosleep(&left, &left) && errno == EINTR) {}
-}
-
-static int64_t since(const struct timespec *then)
-{
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    return (int64_t)(now.tv_sec - then->tv_sec) * 1000000000 + now.tv_nsec - then->tv_nsec;
-}
 
 static int valid(uint8_t setting, uint8_t value)
 {
@@ -172,7 +360,7 @@ static int listed(const struct model *model, const uint8_t *report)
             return size == SHOW_FRAME_SIZE && !a[1] ? 3 : -1;
         for (int i = 0; i < EFFECTS_COUNT; i++) {
             const struct effect *e = &EFFECTS[i];
-            if (!(model->effects >> i & 1) || a[1] != model->light || a[2] != e->id || a[5] != e->colors ||
+            if (!(model->effects >> i & 1) || a[1] != model->lights[0] || a[2] != e->id || a[5] != e->colors ||
                 size != EFFECT_SIZE + 3 * e->colors)
                 continue;
             if ((e->option == 3 ? a[3] >= 1 && a[3] <= e->options : a[3] == e->mode) &&
@@ -193,9 +381,67 @@ static int listed(const struct model *model, const uint8_t *report)
     return -1;
 }
 
+/* The whole list for a model without effects: its version, its frames, to show them, and the spectrum
+ * effect that hands it back. Class, command, size and all arguments, in the numbers of the protocol. */
+static int only_colors(const struct model *model, const uint8_t *report)
+{
+    const uint8_t transaction = report[1], size = report[5], last = model->columns - 1;
+    const uint8_t *a = report + ARGUMENTS;
+    const int bytes = model->columns * 3, extended = model->frames == EXTENDED || model->frames == EXTENDED_EXACT;
+    int used = -1;
+    if (report[0] || report[2] || report[3] || report[4] || report[CHECKSUM + 1])
+        return 0;
+    switch (report[6] << 8 | report[7]) {
+    case 0x0081:
+        if (transaction == model->version_transaction && size == 2)
+            used = 0;
+        break;
+    case 0x0F03:
+        if (extended && transaction == model->transaction && size == (model->frames == EXTENDED ? 0x47 : 5 + bytes) &&
+            !a[0] && !a[1] && a[2] < model->rows && !a[3] && a[4] == last)
+            used = 5 + bytes;
+        break;
+    case 0x030B:
+        if (model->frames == STANDARD && transaction == model->transaction && size == 0x46 &&
+            a[0] == 0xFF && a[1] < model->rows && !a[2] && a[3] == last)
+            used = 4 + bytes;
+        break;
+    case 0x030C:
+        if (model->frames == ONE_ROW && transaction == model->transaction && size == 0x32 && !a[0] && a[1] == last)
+            used = 2 + bytes;
+        break;
+    case 0x0F02:
+        if (extended && transaction == model->show_transaction && size == 0x0C && !a[0] && !a[1] && a[2] == 8)
+            used = 3;
+        if (model->back == BACK_EXTENDED && transaction == model->back_transaction && size == 6 && !a[0] && a[2] == 3 &&
+            memchr(model->lights, a[1], model->lights_count))
+            used = 3;
+        break;
+    case 0x030A:
+        if (!extended && transaction == model->show_transaction && size == 2 && a[0] == 5 && !a[1])
+            used = 2;
+        if (model->back == BACK_STANDARD && transaction == model->back_transaction && size == 1 && a[0] == 4)
+            used = 1;
+        break;
+    case 0x030D:
+        if (model->back == BACK_MOUSE && transaction == model->back_transaction && size == 3 && !a[0] && a[2] == 4 &&
+            memchr(model->lights, a[1], model->lights_count))
+            used = 3;
+        break;
+    }
+    if (used < 0)
+        return 0;
+    for (int i = used; i < CHECKSUM - ARGUMENTS; i++)
+        if (a[i])
+            return 0;
+    return 1;
+}
+
 /* Every byte is checked, apart from the colors and the checksum. */
 static int allowed(const struct model *model, const uint8_t *report)
 {
+    if (!model->effects)
+        return only_colors(model, report);
     const int used = listed(model, report);
     if (used < 0 || report[ARGUMENTS] != STORE_NONE)
         return 0;
@@ -220,31 +466,17 @@ static int send_report(struct v4_device *d, uint8_t transaction, uint8_t command
     report[7] = command;
     if (count)
         memcpy(report + ARGUMENTS, arguments, count);
-    for (int i = 2; i < CHECKSUM; i++)
-        report[CHECKSUM] ^= report[i];
-    if (!allowed(d->model, report))
-        return -EPERM;
-    int result = ioctl(d->fd, HIDIOCSFEATURE(sizeof out), out);
-    int error = result < 0 ? -errno : result == sizeof out ? 0 : -EIO;
-    pause_ns(REPORT_GAP_NS);
-    return error;
+    if (!d->model->no_checksum || command_class != CLASS_LIGHT || (command != SET_FRAME && size != SHOW_FRAME_SIZE))
+        for (int i = 2; i < CHECKSUM; i++)
+            report[CHECKSUM] ^= report[i];
+    return hid_send(d->fd, out, sizeof out, d->model->pause_us * 1000L, allowed(d->model, report));
 }
 
 /* Read the reply to the last report. Returns its status byte, or a negative error. */
 static int read_reply(struct v4_device *d, uint8_t *in)
 {
-    for (int attempt = 0; attempt < 20; attempt++) {
-        memset(in, 0, REPORT + 1);
-        int result = ioctl(d->fd, HIDIOCGFEATURE(REPORT + 1), in);
-        if (result < 0)
-            return -errno;
-        if (result != REPORT + 1)
-            return -EPROTO;
-        if (in[1] != REPLY_BUSY)
-            return in[1];
-        pause_ns(REPORT_GAP_NS);
-    }
-    return -ETIMEDOUT;
+    int error = hid_read(d->fd, in, REPORT + 1, d->model->pause_us * 1000L, 1, REPLY_BUSY);
+    return error ? error : in[1];
 }
 
 /* Send a report and read the whole answer to it into in[REPORT + 1]: the values are in
@@ -323,34 +555,33 @@ int v4_status(struct v4_device *d)
 
 void v4_close(struct v4_device *d)
 {
-    pthread_mutex_lock(&lock);
-    if (d && d->fd >= 0) {
+    if (!d)
+        return;
+    pthread_mutex_lock(&d->lock);
+    if (d->fd >= 0) {
         close(d->fd);
         d->fd = -1;
+        pthread_mutex_lock(&lock);
         d->next = closed;
         closed = d;
+        pthread_mutex_unlock(&lock);
     }
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&d->lock);
 }
 
 /* Open a hidraw node. On failure returns NULL and stores a negative error in *error. */
 struct v4_device *v4_open(const char *path, int *error)
 {
     struct hidraw_devinfo info;
-    char place[256] = "", expected[16] = "/inputN";
-    struct v4_device *d = NULL, found = {.fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW)};
-    if (found.fd < 0 || ioctl(found.fd, HIDIOCGRAWINFO, &info) < 0 ||
-        ioctl(found.fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0) {
-        *error = -errno;
-        goto fail;
+    int interface = -1;
+    struct v4_device *d = NULL, found = {.fd = hid_open(path, &info, &interface)};
+    if (found.fd < 0) {
+        *error = found.fd;
+        return NULL;
     }
-    for (size_t i = 0; i < sizeof MODELS / sizeof *MODELS; i++) {
-        const char *end = strrchr(place, '/');
-        expected[6] = (char)('0' + MODELS[i].interface);
-        if (info.bustype == BUS_USB && (uint16_t)info.vendor == 0x1532 && (uint16_t)info.product == MODELS[i].product &&
-            end && !strcmp(end, expected))
+    for (size_t i = 0; i < sizeof MODELS / sizeof *MODELS; i++)
+        if ((uint16_t)info.vendor == 0x1532 && (uint16_t)info.product == MODELS[i].product && interface == MODELS[i].interface)
             found.model = &MODELS[i];
-    }
     if (!found.model) {
         *error = -ENODEV;
         goto fail;
@@ -363,27 +594,37 @@ struct v4_device *v4_open(const char *path, int *error)
     if (d)
         closed = d->next;
     pthread_mutex_unlock(&lock);
-    if (!d)
-        d = malloc(sizeof *d);
+    if (!d && (d = malloc(sizeof *d)))
+        pthread_mutex_init(&d->lock, NULL);
     if (!d) {
         *error = -ENOMEM;
         goto fail;
     }
     found.brightness = 255; /* OpenRazer: a mousepad always starts at full brightness */
-    *d = found;
+    pthread_mutex_lock(&d->lock);
+    memcpy(d, &found, offsetof(struct v4_device, lock));
+    pthread_mutex_unlock(&d->lock);
     *error = 0;
     return d;
 fail:
-    if (found.fd >= 0)
-        close(found.fd);
+    close(found.fd);
     return NULL;
 }
+
+/* One row of colors, in the order of `enum frames`: where its number, last column and colors go. */
+static const struct { uint8_t class, command, size, row, last, colors; } ROWS[] = {
+    [EXTENDED] = {CLASS_LIGHT, SET_FRAME, FRAME_SIZE, 2, 4, 5},
+    [EXTENDED_EXACT] = {CLASS_LIGHT, SET_FRAME, 0, 2, 4, 5}, /* the size is that of the arguments */
+    [STANDARD] = {CLASS_OLD_LIGHT, OLD_FRAME, 0x46, 1, 3, 4},
+    [ONE_ROW] = {CLASS_OLD_LIGHT, OLD_ONE_ROW, 0x32, 0, 1, 2},
+};
 
 static int frame(struct v4_device *d, const uint8_t *rgb, size_t length)
 {
     const struct model *m = d->model;
     const size_t width = m->columns * 3u;
-    static const uint8_t show[3] = {STORE_NONE, 0, EFFECT_FRAME}; /* show the rows just sent */
+    const int f = m->frames, old = f == STANDARD || f == ONE_ROW;
+    static const uint8_t show[3] = {STORE_NONE, 0, EFFECT_FRAME}, old_show[2] = {OLD_EFFECT_FRAME, STORE_NONE}; /* the rows just sent */
     uint8_t arguments[5 + MAX_COLUMNS * 3] = {STORE_NONE};
     if (!rgb || length != m->rows * width)
         return -EINVAL;
@@ -399,15 +640,19 @@ static int frame(struct v4_device *d, const uint8_t *rgb, size_t length)
     for (uint8_t row = 0; row < m->rows && !error; row++, rgb += width) {
         if (!refresh && !memcmp(d->shown[row], rgb, width))
             continue;
-        arguments[2] = row;
-        arguments[4] = m->columns - 1;
-        memcpy(arguments + 5, rgb, width);
+        if (f == STANDARD)
+            arguments[0] = 0xFF; /* the number of the frame */
+        arguments[ROWS[f].row] = row;
+        arguments[ROWS[f].last] = m->columns - 1;
+        memcpy(arguments + ROWS[f].colors, rgb, width);
         memcpy(d->shown[row], rgb, width);
-        error = send_report(d, m->transaction, CLASS_LIGHT, SET_FRAME, FRAME_SIZE, arguments, 5 + width);
+        error = send_report(d, m->transaction, ROWS[f].class, ROWS[f].command, f == EXTENDED_EXACT ? (uint8_t)(5 + width) : ROWS[f].size,
+                            arguments, ROWS[f].colors + width);
         changed = 1;
     }
     if (changed && !error)
-        error = send_report(d, m->transaction, CLASS_LIGHT, SET_EFFECT, SHOW_FRAME_SIZE, show, sizeof show);
+        error = old ? send_report(d, m->show_transaction, CLASS_OLD_LIGHT, OLD_EFFECT, sizeof old_show, old_show, sizeof old_show)
+                    : send_report(d, m->show_transaction, CLASS_LIGHT, SET_EFFECT, SHOW_FRAME_SIZE, show, sizeof show);
     d->drawn = !error;
     return error;
 }
@@ -422,7 +667,7 @@ int v4_frame(struct v4_device *d, const uint8_t *rgb, size_t length)
 static size_t describe(const struct model *m, const struct effect *e, uint8_t option, uint32_t color1, uint32_t color2, uint8_t *a)
 {
     const uint32_t colors[2] = {color1, color2};
-    a[0] = STORE_NONE, a[1] = m->light, a[2] = e->id, a[3] = e->mode, a[4] = e->speed, a[5] = e->colors;
+    a[0] = STORE_NONE, a[1] = m->lights[0], a[2] = e->id, a[3] = e->mode, a[4] = e->speed, a[5] = e->colors;
     if (e->option)
         a[e->option] = option;
     for (int i = 0; i < e->colors; i++) {
@@ -599,6 +844,23 @@ int v4_abilities(int product, struct v4_abilities *out)
     return -ENODEV;
 }
 
+/* The spectrum effect for each light of a model that gets only colors. */
+static int hand_back(struct v4_device *d)
+{
+    const struct model *m = d->model;
+    int error = 0;
+    d->drawn = 0;
+    for (int i = 0; i < m->lights_count; i++) {
+        const uint8_t spectrum[3] = {STORE_NONE, m->lights[i], EFFECT_SPECTRUM}, mouse[3] = {STORE_NONE, m->lights[i], OLD_EFFECT_SPECTRUM};
+        const uint8_t standard = OLD_EFFECT_SPECTRUM, id = m->back_transaction;
+        int failed = m->back == BACK_EXTENDED ? send_report(d, id, CLASS_LIGHT, SET_EFFECT, EFFECT_SIZE, spectrum, 3)
+                   : m->back == BACK_MOUSE ? send_report(d, id, CLASS_OLD_LIGHT, OLD_MOUSE_EFFECT, 3, mouse, 3)
+                   : send_report(d, id, CLASS_OLD_LIGHT, OLD_EFFECT, 1, &standard, 1);
+        error = error ? error : failed;
+    }
+    return error;
+}
+
 static int release(struct v4_device *d)
 {
     uint8_t arguments[12];
@@ -625,5 +887,5 @@ static int release(struct v4_device *d)
  * effect, without storing it. Returns 0 or the first error; it always tries everything. */
 int v4_release(struct v4_device *d)
 {
-    RETURN_LOCKED(d, release(d));
+    RETURN_LOCKED(d, d->model->effects ? release(d) : hand_back(d));
 }

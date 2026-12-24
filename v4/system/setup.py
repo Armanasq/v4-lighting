@@ -25,6 +25,9 @@ USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/device
 # (vendor, product, interface): name. From the list in the root script, so the rule and the app can't differ.
 LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in
           re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)}
+UNTRIED = "razer-"  # how the names begin of those that nobody here has tried
+OPENRAZER = "razerkbd", "razermouse", "razeraccessory", "razerkraken"  # its drivers. Linux has one named razer, which is not one of them
+KEYS = "0507", "060700", "000700", "0707000000", "05010906"  # what the description of a device with keys has in it, see setup-root.sh
 MOUSE = Path(re.search(r"^MOUSE=(\S+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
 
@@ -32,7 +35,8 @@ MOUSE_ID = "04d9:a31c"
 JOBS = {
     "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows, and of "
                                "those that follow the open LampArray standard. "
-                               "It does not give access to what you type."),
+                               "It does not give access to what you type. The lights of a Razer mouse share a part with "
+                               "its movement, so with such a mouse programs can read that too."),
     "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
                               "effect. No other command and no other program gets access to the mouse."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
@@ -88,6 +92,17 @@ class SetupError(Exception):
     pass
 
 
+def _free(entry):
+    """Whether an untried device is ours to light: OpenRazer's drivers, which are proven, don't hold it, and it reports no
+    keys. The rule in setup-root.sh asks for the keys too."""
+    try:
+        description = (entry / "device/report_descriptor").read_bytes().hex()
+        driver = os.path.basename(os.readlink(entry / "device/driver")) if (entry / "device/driver").is_symlink() else ""
+    except OSError:
+        return False
+    return bool(description) and driver not in OPENRAZER and not any(keys in description for keys in KEYS)
+
+
 def interfaces():
     """[(vendor:product, number of the interface, release like "0003" or "", /dev node)] of all HID interfaces that are connected."""
     found = []
@@ -114,7 +129,7 @@ def light_nodes():
     found = {}
     for number, interface, _, node in interfaces():
         name = LIGHTS.get((*number.split(":"), f"{interface:x}"))
-        if name:
+        if name and (not name.startswith(UNTRIED) or _free(HIDRAW / (node.parent if node.name == "node" else node).name)):
             found.setdefault(name, node)
     return found
 
