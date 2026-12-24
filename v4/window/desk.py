@@ -787,8 +787,8 @@ class Desk(QObject):
 
     @Slot()
     def addWaves(self):
-        """Put water over the profile of the room. It answers presses on every device that shows it."""
-        name = self.bridge.current
+        """Put water over the profile that the button is about. It answers presses on every device that shows it."""
+        name = self.calm or self.bridge.current
         self.bridge._edit(f"Waves in {name}", lambda data: self.bridge.put_layer(looks.find(data, name), {"pattern": "water", "blend": "add"}, "type"))
 
     @Slot(str)

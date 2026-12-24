@@ -23,6 +23,8 @@ test      (the button that lets a device blink white)
   off       while the lights are off it says so and nothing blinks, also not once they are on again
   wears     a light that every change wears out never blinks, and the window does not say that it does
   on        with the lights on the keyboard blinks white, and only then the window says that it does
+waves     (the button beside "This profile does not answer clicks")
+  own       with both devices on a profile of their own: afterwards a profile that shows does answer, and the button is gone
 """
 import faulthandler
 import json
@@ -36,7 +38,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test"
+SECTIONS = "arranged", "escape", "later", "test", "waves"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -228,6 +230,21 @@ def test():
     w.bridge._lit = held
     w.click("Test")
     check("on", white(4) and "blinks white" in w.bridge.message, f"{w.bridge.message!r}")
+    w.quiet()
+
+
+def waves():
+    w, _ = start()
+    w.click("Desk", seconds=.6)
+    for id in (KEYBOARD, PAD):
+        w.bridge.setMode(id, "own")
+    w.spin(.3)
+    w.click("Add waves", seconds=.5)
+    w.shot("waves")
+    shown = {look["name"] for look, *_ in w.bridge._shown().values()}
+    wet = {look["name"] for look in saved()["looks"] if look["name"] in shown and any(layer["pattern"] == "water" for layer in look["layers"])}
+    there = [text for text, *_ in w.controls() if text.startswith("Add waves")]
+    check("own", wet and not there, f"the devices show {sorted(shown)}, water in {sorted(wet)}, {w.bridge.undoText!r}, the button is there: {bool(there)}")
     w.quiet()
 
 
