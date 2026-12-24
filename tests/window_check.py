@@ -24,7 +24,7 @@ looks
             median is within 2 degrees, and less than 1 in 1000 of the pixels is more than 10 away (dark ones have only
             8 bits). With the glow as it was before (it wrapped around above 255) this fails with 1 in 10
   links     the simulated keyboard and mousepad are on USB for the system and say so; the mouse and the laptop's
-            lights without a driver say why they are not lit; a light the system does not list never says USB
+            lights without a driver say why they are not lit, and none gives the names of those that are as its reason; a light the system does not list never says USB
   off       the power button gives both devices back (spectrum effect), and a second click lights them again
   name      a click on a name and "Side pad" typed: it is called that everywhere, also on its button, and in looks.json;
             the button in the field brings back the name that the device reports, and Escape leaves everything as it is
@@ -465,7 +465,8 @@ def looks():
     found = {d["id"]: d for d in w.bridge.devicesFound}
     on_usb = all(d["link"] == "USB" for d in found.values()) and len(found) == 5
     dark = {id: d["note"] for id, d in found.items() if not d["lit"]}
-    check("links", on_usb and len(dark) == 3 and all(dark.values()) and w.bridge._link("sp:1") == "Connection not known", f"{sorted((d['name'], d['link']) for d in found.values())}")
+    check("links", on_usb and len(dark) == 3 and all(dark.values()) and not any("BlackWidow" in note for note in dark.values()) and w.bridge._link("sp:1") == "Connection not known",
+          f"{sorted((d['name'], d['link']) for d in found.values())}, {dark}")
     moving = [hues(w, w.rect("Open Razer BlackWidow V4")) for _ in range(4) if not w.spin(1.1)]
     def far(h, middle):
         """Of 1000 pixels, how many are not this hue."""
