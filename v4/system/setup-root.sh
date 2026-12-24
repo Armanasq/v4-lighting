@@ -39,6 +39,34 @@ LIGHTS='
 0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
 0b05 1939 02 aura-1939        ASUS Aura, mainboards
 0b05 19af 02 aura-19af        ASUS Aura, mainboards
+0b05 18aa 01 asus-18aa        ASUS TUF Gaming K7
+0b05 194b 01 asus-194b        ASUS TUF Gaming K3
+0b05 1a83 01 asus-1a83        ASUS ROG Azoth USB
+0b05 1a85 01 asus-1a85        ASUS ROG Azoth 2.4GHz
+0b05 18f8 01 asus-18f8        ASUS ROG Strix Scope
+0b05 1951 01 asus-1951        ASUS ROG Strix Scope RX
+0b05 1b12 01 asus-1b12        ASUS ROG Strix Scope RX EVA-02 Edition
+0b05 19f6 01 asus-19f6        ASUS ROG Strix Scope NX Wireless Deluxe USB
+0b05 19f8 01 asus-19f8        ASUS ROG Strix Scope NX Wireless Deluxe 2.4GHz
+0b05 190c 01 asus-190c        ASUS ROG Strix Scope TKL
+0b05 1954 01 asus-1954        ASUS ROG Strix Scope TKL PNK LTD
+0b05 1a05 01 asus-1a05        ASUS ROG Strix Scope RX TKL Wireless Deluxe
+0b05 19d0 01 asus-19d0        ASUS ROG Strix Scope NX TKL Moonlight White
+0b05 1ab3 01 asus-1ab3        ASUS ROG Strix Scope II
+0b05 1ab5 01 asus-1ab5        ASUS ROG Strix Scope II RX
+0b05 1aae 01 asus-1aae        ASUS ROG Strix Scope II 96 Wireless USB
+0b05 1b78 01 asus-1b78        ASUS ROG Strix Scope II 96 RX Wireless USB
+0b05 1875 01 asus-1875        ASUS ROG Strix Flare
+0b05 18cf 01 asus-18cf        ASUS ROG Strix Flare PNK LTD
+0b05 18af 01 asus-18af        ASUS ROG Strix Flare CoD Black Ops 4 Edition
+0b05 19fe 01 asus-19fe        ASUS ROG Strix Flare II
+0b05 19fc 01 asus-19fc        ASUS ROG Strix Flare II Animate
+0b05 193c 01 asus-193c        ASUS ROG Falchion (Wired)
+0b05 193e 01 asus-193e        ASUS ROG Falchion (Wireless)
+0b05 1b30 01 asus-1b30        ASUS TUF Gaming K3 GEN II
+0b05 1c5e 01 asus-1c5e        ASUS TUF Gaming K3 GEN II MIKU EDITION
+0b05 1945 02 asus-1945        ASUS TUF Gaming K1
+0b05 1899 02 asus-1899        ASUS TUF Gaming K5
 1e71 2001 00 nzxt-2001        NZXT HUE 2
 1e71 2002 00 nzxt-2002        NZXT HUE 2 Ambient
 1e71 2006 00 nzxt-2006        NZXT Smart Device V2

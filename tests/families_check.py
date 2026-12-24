@@ -19,6 +19,7 @@ many bytes of a frame's first report have no color, and after() how many ms must
  never      every report of NEVER is refused. Of 40000 changed reports each one that may go out is valid() for the sources
  gone       unplugged after each of the first reports: an error within a second, and no crash. A silent device: an error
             within 2 seconds
+ more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them; then the colors arrive
  chains     of families with headers that can't be asked for their length: one light for a header, or as many as the user said and
@@ -164,6 +165,22 @@ def inside(family, folder):
     driver.hl_close(handle)
     after = driver.hl_frame(handle, rgb, len(rgb)), driver.hl_release(handle), driver.hl_lights(handle)
     check("closing", last == f.CLOSING and all(a < 0 for a in after) and not sent(entry), f"{len(last)} reports, afterwards {after}")
+
+    wrong = []
+    for i, other in enumerate(getattr(f, "MORE", ())):
+        entry = device(folder, other, name=f"hidraw{200 + i}")
+        handle, error = opened(entry, other.RELEASE)
+        count, first = driver.hl_lights(handle), plain(sent(entry))
+        shown = colors(max(count, 0))
+        driver.hl_frame(handle, shown, len(shown))
+        whole = plain(sent(entry))
+        driver.hl_release(handle)
+        last = plain(sent(entry))
+        driver.hl_close(handle)
+        wrong += [(other.ID, error, count, what) for what, ok in (("opening", first == other.OPENING), ("lights", count == other.LIGHTS),
+                                                                  ("frame", whole == other.frame(shown)), ("closing", last == other.CLOSING)) if not ok]
+    if hasattr(f, "MORE"):
+        check("more", not wrong, f"{len(f.MORE)} other products or answers; {wrong or 'all as described'}")
 
     slow, crashes = 0, []
     steps = len(f.OPENING) + len(f.frame(rgb))
