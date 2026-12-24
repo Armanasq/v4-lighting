@@ -1010,10 +1010,16 @@ def port_here(serial="SECRET0042"):
     """The far end of a port that stands beside the real ones under a name as udev gives them."""
     from v4.devices.backends import serial as driver
     far, near = os.openpty()
-    driver.PORTS = smoke.TMP / "by-id"
-    driver.PORTS.mkdir()
+    driver.PORTS, driver.PLACES, driver.TTYS = (smoke.TMP / name for name in ("by-id", "by-path", "tty"))
+    name = Path(os.ttyname(near)).name
+    plug = smoke.TMP / "usb/1-2"  # what Linux tells about a device in a USB socket
+    for folder in (driver.PORTS, driver.PLACES, driver.TTYS / name, plug / "1-2:1.0" / name):
+        folder.mkdir(parents=True)
+    for file, text in {"busnum": "1", "devnum": "7", "serial": serial}.items():
+        (plug / file).write_text(text + "\n")
+    (driver.TTYS / name / "device").symlink_to(plug / "1-2:1.0" / name)
     (driver.PORTS / f"usb-Maker_Strip_{serial}-if00-port0").symlink_to(os.ttyname(near))
-    return far, next(iter(driver.ports())), Path(os.ttyname(near)).name
+    return far, next(iter(driver.ports())), name
 
 
 def ports():
