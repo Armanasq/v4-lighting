@@ -26,6 +26,10 @@ Pass criteria, written before the first run.
             service the nearest light of each reaches half of its first crest at the told time within .1 s (30 frames a second, and
             the thickness; not half of its strongest, as the first version had it: on the mousepad the wave that comes back from
             the desk's edge is stronger, 109 to 74, and .27 s later). The front that is drawn is within 25 mm of speed x age at the moment of the frame
+            (24 Dec 2026: since the first touch, the way to a device with one light ends where it touches it first: from a place on the mousepad
+            that is to the nearest of its four sides, 42 mm and .08 s instead of 820 mm and 1.64 s to its middle. And a strip whose controller
+            shows one color is 87 lights in the picture and not 1, so 234 lights are 234 - 1 + 87 = 320. The twin with that one color, scene.one(),
+            has no node: there are exactly as many as those lights have places, 132 + 48 + 99 + 87 + 1 = 367.)
   strip     Start and End are at the first and the last light of the strip, the line between them goes through all of its places, a strip whose controller shows one color says "87 pieces, lit as one", and the mousepad
             "one light" and how many places
   time      with the view on, a wave running and 234, then 2000 lights: the main thread works at most 8 ms for a picture, as the median and in 95 of 100
@@ -299,7 +303,8 @@ def window():
             assert len(at) == len(points), device.name
             off += [min(math.hypot(node[0] - x, node[2] - y) for node in at) for x, y, _ in points]
     count = sum(len(device.leds) for device in devices)
-    check("nodes", nodes.on and nodes.nodes == count == 320 and max(off) < 1, f"{nodes.nodes} of {count} lights at {len(off)} places, at most {max(off):.2f} mm beside those in the room")
+    check("nodes", nodes.on and nodes.nodes == count == 320 and max(off) < 1 and len(corners) == len(off)
+          and set(nodes.told["devices"]) == {device.id for device in devices}, f"{nodes.nodes} of {count} lights at {len(off)} places and no others, at most {max(off):.2f} mm beside those in the room")
     w.shot("points")
 
     touch = (-420., 330., 0.)  # on the bare desk
