@@ -1,0 +1,25 @@
+{
+ "name": "Logitech zones (HID++ feature 8070) through a Lightspeed receiver",
+ "driver": "backends.hid",
+ "native": "logitech",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "zones",
+ "keeps": false,
+ "fps": 20,
+ "danger": "The same receiver takes commands that pair and unpair a mouse. They are never sent.",
+ "brands": [
+  "Logitech"
+ ],
+ "license": "facts only: OpenRGB and Solaar are GPL-2.0-or-later, libratbag MIT, the Linux file GPL-2.0-only",
+ "sources": [
+  "https://drive.google.com/drive/folders/0BxbRzx7vEV7eWmgwazJ3NUFfQ28",
+  "https://github.com/CalcProgrammer1/OpenRGB/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LogitechController",
+  "https://github.com/pwr-Solaar/Solaar/tree/e7304c4c451cc9bb4f206a914844525e67856a28/lib/logitech_receiver",
+  "https://github.com/libratbag/libratbag/blob/f77322f9c8fa3d6ef27685628a5bed8080954ac9/src/hidpp20.c",
+  "https://github.com/torvalds/linux/blob/v6.12/drivers/hid/hid-logitech-dj.c"
+ ],
+ "note": "A mouse with the newer feature 8071 (G703 HERO, G903 HERO) is not lit. Of a Powerplay pad only its own light is."
+}

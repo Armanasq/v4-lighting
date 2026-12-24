@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -280,30 +281,37 @@ def allow_list(family, f, folder):
           f"{len(f.NEVER)} by name refused: {refused}; {len(out)} of {len(changed)} changed ones may go out, of these wrong: {[(w, r[:12].hex(' ')) for w, r in wrong[:3]]}")
 
 
-def main(names):
-    if names[:1] in (["--inside"], ["--app"], ["--cases"]):
-        {"--inside": inside, "--app": through_app, "--cases": cases}[names[0]](*names[1:])
-        return not all(results)
+def one(family):
+    print(family)
+    f = told(family)
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
-        every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
-                 for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
-        for family in every:
-            print(family)
-            f = told(family)
-            (folder / family).mkdir()
-            allow_list(family, f, folder / family)
-            for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES")):
-                place = folder / family / part[2:]
-                (place / "run").mkdir(parents=True)
-                (place / "hid").mkdir()
-                run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
-                    **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache")})
-                print(run.stdout, end="")
-                results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
-                if run.returncode and "FAIL" not in run.stdout:
-                    check(part[2:], False, run.stderr[-900:])
+        allow_list(family, f, folder)
+        for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES")):
+            place = folder / part[2:]
+            (place / "run").mkdir(parents=True)
+            (place / "hid").mkdir()
+            run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
+                **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache")})
+            print(run.stdout, end="")
+            if run.returncode and "FAIL" not in run.stdout:
+                check(part[2:], False, run.stderr[-900:])
+
+
+def main(names):
+    parts = {"--one": one, "--inside": inside, "--app": through_app, "--cases": cases}
+    if names[:1] and names[0] in parts:
+        parts[names[0]](*names[1:])
+        return not all(results)
+    every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
+             for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
+    with ThreadPoolExecutor(4) as pool:
+        for family, run in zip(every, pool.map(lambda family: subprocess.run([sys.executable, "-B", __file__, "--one", family], capture_output=True, text=True), every)):
+            print(run.stdout, end="", flush=True)
+            results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
+            if run.returncode and "FAIL" not in run.stdout or "PASS" not in run.stdout:
+                check(family, False, run.stderr[-900:])
     print(f"Families check: {'PASS' if results and all(results) else 'FAIL'}, {sum(results)} of {len(results)}")
     return not (results and all(results))
 

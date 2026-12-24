@@ -77,6 +77,24 @@ LIGHTS='
 1b1c 1b3b 00 corsair-1b3b     Corsair MM800 RGB Polaris
 1b1c 1b9b 01 corsair-1b9b     Corsair MM700 RGB
 1b1c 1bc9 01 corsair-1bc9     Corsair MM700 RGB 3XL
+046d 0a5b 03 logitech-0a5b    Logitech G933
+046d 0a5c 03 logitech-0a5c    Logitech G633
+046d 0a78 02 logitech-0a78    Logitech G560
+046d 0a87 03 logitech-0a87    Logitech G935
+046d 0a89 03 logitech-0a89    Logitech G635
+046d 0ab5 03 logitech-0ab5    Logitech G733
+046d 0afe 03 logitech-0afe    Logitech G733
+046d 0b1f 03 logitech-0b1f    Logitech G733
+046d c088 02 logitech-c088    Logitech G Pro Wireless (on its cable)
+046d c539 02 logitech-c539    Mouse on a Logitech Lightspeed receiver
+046d c53a 02 logitech-c53a    Logitech Powerplay
+046d c33e 02 logitech-c33e    Logitech G915 (on its cable)
+046d c343 02 logitech-c343    Logitech G915 TKL (on its cable)
+046d c541 02 logitech-c541    Logitech G915
+046d c545 02 logitech-c545    Logitech G915 TKL
+046d c547 02 logitech-c547    Logitech G915 or G915 TKL
+0738 2221 02 logitech-2221    Logitech X56 stick
+0738 a221 02 logitech-a221    Logitech X56 throttle
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
