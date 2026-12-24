@@ -227,7 +227,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "calibration_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -2220,7 +2220,13 @@ def room_again():
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
     w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
-    w.click("Room", seconds=3)
+    R = w.view.rootContext().contextProperty("R")
+
+    def open_():
+        w.click("Room", seconds=1)
+        assert w.spin(20, lambda: not R.settling)  # the light that walls throw back comes bit by bit
+        w.spin(.5)
+    open_()
 
     def picture():
         image = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888)
@@ -2228,7 +2234,7 @@ def room_again():
     before = picture()
     w.shot("room-again-before")
     w.click("Gear", seconds=.6)
-    w.click("Room", seconds=3)
+    open_()
     after = picture()
     w.shot("room-again-after")
     check("again", before.mean() > 10 and abs(before - after).mean() < 1, f"on the average {before.mean():.1f}, then {after.mean():.1f}")
@@ -2521,7 +2527,11 @@ def desk_sizes():
 
 
 def room_sizes():
-    sizes(True)
+    sizes("room")
+
+
+def calibration_sizes():
+    sizes("calibration")
 
 
 def profiles():
@@ -2733,7 +2743,7 @@ def settings():
     w.quiet()
 
 
-def sizes(room_=False):
+def sizes(page=""):
     Bytes()
     display()
     w = Window((1100, 700))
@@ -2772,7 +2782,7 @@ def sizes(room_=False):
     def fits(seen):
         check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else seen)
         w.quiet()
-    if room_ == "profiles":
+    if page == "profiles":
         w.click("All profiles, and ready-made ones", seconds=.6)
         for size in WIDE:
             w.view.resize(*size)
@@ -2800,7 +2810,7 @@ def sizes(room_=False):
                 look(f"profiles {shelf} {size[0]}")
         fits("3 sizes, 2 shelves, 3 states of the Studio, settings and facts")
         return
-    if room_ == "desk":
+    if page == "desk":
         w.click("Desk", seconds=.6)
         for size in WIDE:
             w.view.resize(*size)
@@ -2826,14 +2836,17 @@ def sizes(room_=False):
             w.click("Layout")
         fits("3 sizes, 7 states")
         return
-    if room_:
+    if page == "room":
         w.click("Room", seconds=1)
         for size in WIDE:
             w.view.resize(*size)
             look(f"room {size[0]}")
             for kind in ("Sofa", "Floor lamp", "Light strip"):
-                assert w.reach("Add: " + kind)  # the list may have to scroll to it
-                w.key("Space")
+                if size == WIDE[0]:  # the only one at which the list has to scroll to it
+                    assert w.reach("Add: " + kind)
+                    w.key("Space")
+                else:
+                    w.view.rootContext().contextProperty("R").add({"Light strip": "wall strip"}.get(kind, kind.lower()))
                 look(f"room {kind} {size[0]}")
                 w.click("Remove")
             w.click("Simulate", seconds=.8)
@@ -2842,7 +2855,9 @@ def sizes(room_=False):
             w.click("In the room", across=.7)
             look(f"room list {size[0]}")
             w.click("Add")
-        w.click("Gear")
+        fits("3 sizes, 6 states")
+        return
+    if page == "calibration":
         w.click("Calibration", seconds=.6)
         for size in WIDE:
             w.view.resize(*size)
@@ -2852,7 +2867,7 @@ def sizes(room_=False):
                 w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, starts[number].center())
                 look(f"calibration {kind} {size[0]}")
                 w.key("Escape")
-        fits("3 sizes, 9 states")
+        fits("3 sizes, 3 states")
         return
     w.click("Open Goliathus Extended Chroma")
     half = 0
