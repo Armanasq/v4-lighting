@@ -13,12 +13,15 @@ Item {
     onWallsChanged: show(walls ? "room" : "desk")
     property string held: ""               // the device that has the keyboard
     property string pointed: ""
-    readonly property string next: (K.things.find(t => !t.placed) || {id: ""}).id   // one new device after the other asks for its place
+    readonly property bool editing: G.tab === "regions"    // the regions, instead of the devices
+    onEditingChanged: { held = ""; pointed = ""; fit(); (editing ? over : view).forceActiveFocus() }
+    readonly property string next: editing ? "" : (K.things.find(t => !t.placed) || {id: ""}).id   // one new device after the other asks for its place
     function px(x) { return stage.x + stage.width / 2 + (x - mid.x) * s }
     function py(y) { return stage.y + stage.height / 2 + (y - mid.y) * s }
     function mx(x) { return (x - stage.x - stage.width / 2) / s + mid.x }
     function my(y) { return (y - stage.y - stage.height / 2) / s + mid.y }
     function thing(id) { return K.things.find(t => t.id === id) || null }
+    function seen(id) { return !editing || G.hidden.indexOf(id) < 0 }
     function beside(t) { return Math.abs(t.x) - t.across > K.space.width / 2 || Math.abs(t.y) - t.down > K.space.depth / 2 }
     function fit() {
         if (!fitted || !(stage.width > 100 && stage.height > 200)) return
@@ -26,7 +29,7 @@ Item {
         let box = fitted === "room" ? w.slice() : [-d.width / 2, -d.depth / 2, d.width / 2, d.depth / 2]
         if (fitted === "desk") for (const t of K.things) if (!beside(t))
             box = [Math.min(box[0], t.x - t.across), Math.min(box[1], t.y - t.down), Math.max(box[2], t.x + t.across), Math.max(box[3], t.y + t.down)]
-        s = Math.min((stage.width - 40) / (box[2] - box[0]), (stage.height - 190) / (box[3] - box[1]))
+        s = Math.min((stage.width - (editing ? 110 : 40)) / (box[2] - box[0]), (stage.height - 190) / (box[3] - box[1]))
         mid = Qt.point((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
     }
     function zoom(by, x, y) {
@@ -34,8 +37,24 @@ Item {
         fitted = ""; s = Math.min(6, Math.max(.03, s * by))
         mid = Qt.point(a - (x - stage.x - stage.width / 2) / s, b - (y - stage.y - stage.height / 2) / s)
     }
+    function help() {
+        const one = G.one
+        return G.tool === "polygon" ? G.points.length > 2 ? "Click the first corner or press Enter to close it" : "Click where the corners go. Backspace takes the last one back" :
+               G.tool !== "arrow" ? "Hold the button down and pull the shape open. Escape stops" :
+               !one.name ? G.list.length ? "Click a region to change it, or draw another one" : "Choose a shape above and draw a region over a part of the desk" :
+               one.corner >= 0 ? "Arrow keys move this corner by 1 mm, with Shift by one step of the mesh. Delete removes it" : "Arrow keys move it by 1 mm, with Shift by one step of the mesh. Delete removes it"
+    }
     function show(what) { fitted = what; fit() }
     function wave(x, y) { if (K.press(x, y)) { mark.at = Qt.point(x, y); ring.restart() } }
+    function moveView(e) {   // whether it was one of these keys
+        const way = {[Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1]}[e.key]
+        if (way) { fitted = ""; mid = Qt.point(mid.x + way[0] * 40 / s, mid.y + way[1] * 40 / s) }
+        else if (e.key === Qt.Key_Plus || e.key === Qt.Key_Equal) zoom(1.25, px(mid.x), py(mid.y))
+        else if (e.key === Qt.Key_Minus) zoom(.8, px(mid.x), py(mid.y))
+        else if (e.key === Qt.Key_0) show(K.space.room ? "room" : "desk")
+        else return false
+        return true
+    }
     onWidthChanged: fit()
     onHeightChanged: fit()
     Component.onCompleted: fit()
@@ -50,16 +69,12 @@ Item {
             if (root.held && K.ids.indexOf(root.held) < 0 && (way || "[]Rr".indexOf(e.text) >= 0 && e.text)) K.select([root.held], "only")
             const some = K.ids.length > 0
             if (way && some) K.nudge(way[0] * far, way[1] * far)
-            else if (way) { root.fitted = ""; root.mid = Qt.point(root.mid.x + way[0] * 40 / root.s, root.mid.y + way[1] * 40 / root.s) }
             else if (e.text === "[" && some) K.turn(-1)
             else if (e.text === "]" && some) K.turn(1)
             else if (e.key === Qt.Key_R && some) K.turn(far > 1 ? -90 : 90)
             else if (e.key === Qt.Key_Space && root.held) K.select([root.held], "toggle")
             else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && root.held) { const t = root.thing(root.held); root.wave(t.x, t.y) }
-            else if (e.key === Qt.Key_Plus || e.key === Qt.Key_Equal) root.zoom(1.25, root.px(root.mid.x), root.py(root.mid.y))
-            else if (e.key === Qt.Key_Minus) root.zoom(.8, root.px(root.mid.x), root.py(root.mid.y))
-            else if (e.key === Qt.Key_0) root.show(K.space.room ? "room" : "desk")
-            else return
+            else if (!root.moveView(e)) return
             e.accepted = true
         }
         Rectangle {   // the room; without one, nothing is said about walls
@@ -80,7 +95,7 @@ Item {
                 id: spill
                 required property int index
                 property var thing: K.things[index] || thing
-                active: thing.on && !thing.onPad; x: root.px(thing.x); y: root.py(thing.y); rotation: thing.angle
+                active: thing.on && !thing.onPad && root.seen(thing.id); x: root.px(thing.x); y: root.py(thing.y); rotation: thing.angle
                 sourceComponent: thing.line.length ? tape : flat
                 Component { id: tape; Item { StripView { thing: spill.thing; mm: root.s; body: false } } }
                 Component { id: flat; Item { DeviceView { anchors.centerIn: parent; number: spill.thing.number; wide: shape ? spill.thing.width / shape.width : 1; high: shape ? spill.thing.height / shape.height : 1; glow: .8; body: false; mm: root.s; thin: 0 } } }
@@ -98,7 +113,7 @@ Item {
                 readonly property bool shown: thing.chosen || root.pointed === thing.id
                 x: root.px(thing.x) - width / 2; y: root.py(thing.y) - height / 2; z: thing.level
                 width: Math.max(thing.width * root.s, small ? 16 : 0); height: Math.max(thing.height * root.s, small ? 16 : 0); rotation: thing.angle
-                activeFocusOnTab: true
+                visible: root.seen(thing.id); activeFocusOnTab: !root.editing
                 onActiveFocusChanged: if (activeFocus) root.held = thing.id; else if (root.held === thing.id) root.held = ""
                 Accessible.role: Accessible.Button; Accessible.name: thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen
                 Accessible.onPressAction: K.select([thing.id], "only")
@@ -140,7 +155,7 @@ Item {
         property point from
         property point first
         readonly property bool aiming: turner.visible && Math.hypot(mouseX - turner.x - 13, mouseY - turner.y - 13) < 16
-        x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; hoverEnabled: true
+        visible: !root.editing; x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: what === "view" ? Qt.ClosedHandCursor : aiming || corner >= 0 || what === "turn" ? Qt.PointingHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.CrossCursor
         function cornerAt(e) {              // -1 for none
@@ -205,7 +220,7 @@ Item {
         function room(at, by, low, high) { return by > .001 ? (high - at) / by : by < -.001 ? (low - at) / by : 1e6 }   // from here to the edge of the picture
         readonly property real up: !thing ? 0 : Math.max(20, Math.min(thing.height * root.s / 2 + 26, room(root.px(thing.x), across, root.stage.x + 20, root.stage.x + root.stage.width - 20),
                                                                      room(root.py(thing.y), down, root.stage.y + 66, root.height - 66)))
-        visible: thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge); width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp
+        visible: !root.editing && thing !== null && hand.what !== "move" && !(K.one.ends && K.one.ends.edge); width: 26; height: 26; radius: 13; color: "#e6101217"; border.width: 2; border.color: T.lamp
         x: thing ? root.px(thing.x) + across * up - 13 : 0; y: thing ? root.py(thing.y) + down * up - 13 : 0
         Icon { anchors.centerIn: parent; name: "rotate-cw"; size: 14; ink: T.lamp }
     }
@@ -216,7 +231,7 @@ Item {
             required property int index
             property var thing: K.things[index] || thing
             readonly property bool named: thing.chosen && K.ids.length === 1 && !marks.active || root.pointed === thing.id || root.held === thing.id
-            visible: (named || root.next === thing.id || !thing.on) && hand.what !== "view"
+            visible: (named || root.next === thing.id || !thing.on) && !root.editing && hand.what !== "view"
             width: inner.implicitWidth + 20; height: 28
             x: Math.max(root.stage.x + 6, Math.min(root.px(thing.x) - width / 2, root.stage.x + root.stage.width - width - 6))
             y: Math.max(root.stage.y + 60, Math.min(root.py(thing.y + thing.down) + (turner.thing && turner.thing.id === thing.id && turner.down > .5 ? 46 : 9), root.height - 90)); z: named ? 1 : 0
@@ -235,8 +250,20 @@ Item {
         active: K.ids.length === 1 && turner.thing !== null && turner.thing.line.length > 0 && hand.what !== "move"; anchors.fill: parent
         sourceComponent: EndMarks { thing: turner.thing; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: Qt.rect(root.stage.x + 6, root.stage.y + 6, root.stage.width - 12, root.stage.height - 60) }
     }
+    DeskRegions { id: over; anchors.fill: parent; page: root; visible: root.editing }
     Row {
-        x: root.stage.x + (root.stage.width - width) / 2; y: 76; spacing: 8
+        x: root.stage.x + 8; y: 76; spacing: 8
+        Segment { height: 36; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "regions", label: "Regions"}]; onPicked: n => G.setTab(n) }
+        Row {
+            visible: root.editing; spacing: 4; leftPadding: 8
+            Repeater {
+                model: [["arrow", "mouse-pointer-2", "Choose, move and pull regions"], ["box", "draw-box", "Draw a rectangle"], ["ellipse", "draw-ellipse", "Draw an ellipse"], ["polygon", "draw-polygon", "Draw a polygon, corner by corner"]]
+                Btn { required property var modelData; sign: modelData[1]; hint: modelData[2]; checked: G.tool === modelData[0]; onClicked: G.setTool(modelData[0]) }
+            }
+        }
+    }
+    Row {
+        x: root.stage.x + root.stage.width - width - 8; y: root.height - 92; spacing: 6
         Btn { sign: "zoom-out"; hint: "Smaller"; onClicked: root.zoom(.8, root.px(root.mid.x), root.py(root.mid.y)) }
         Btn { sign: "zoom-in"; hint: "Larger"; onClicked: root.zoom(1.25, root.px(root.mid.x), root.py(root.mid.y)) }
         Btn { text: "Whole desk"; size: 14; hint: "Show all of the desk"; checked: root.fitted === "desk"; onClicked: root.show("desk") }
@@ -252,18 +279,19 @@ Item {
         Txt { x: 6; height: 16; size: 13; color: T.muted; text: scale.span + " " + K.unit }
     }
     Rectangle {   // one line of help, or what went wrong
-        readonly property bool calm: K.calm !== "" && !D.message
+        readonly property bool calm: !root.editing && K.calm !== "" && !D.message
         x: root.stage.x + (root.stage.width - width) / 2; y: root.height - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
         Row {
             id: said
             anchors.centerIn: parent; spacing: 10
             Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                text: D.message || (parent.parent.calm ? "This profile does not answer clicks" : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
+                text: D.message || (parent.parent.calm ? "This profile does not answer clicks" : root.editing ? root.help() : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
             Btn { visible: parent.parent.calm; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; primary: true; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
         }
     }
     Rectangle { y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }
-    DeskList { x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
+    DeskList { keys: e => over.key(e); x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
-    DeskSide { anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8 }
+    DeskSide { visible: !region.active; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8 }
+    Loader { id: region; active: root.editing && G.one.name !== ""; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8; sourceComponent: DeskRegion {} }
 }

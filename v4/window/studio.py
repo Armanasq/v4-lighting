@@ -4,10 +4,17 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ..core import looks
 from ..engine import native
-from . import light
 from .bridge import STILL, WHITE, swapped, without
 
 WHEN = {"base": {}, "type": {"when": "typing"}, "idle": {"when": "idle", "after": 300}}
+
+
+def fresh(effect):
+    """(layer, role, name) for an effect that is new in a profile."""
+    pattern = native.patterns()["sync" if effect == STILL else effect]
+    role = "type" if pattern.reacts == "keys" else "base"
+    layer = {"pattern": pattern.name, **WHEN[role], **({"colors": WHITE} if effect == STILL else {}), **({"blend": "add"} if role == "type" else {})}
+    return layer, role, "One color" if effect == STILL else pattern.label
 
 
 class Studio(QObject):
@@ -23,7 +30,7 @@ class Studio(QObject):
 
     def _covers(self, layer, device):
         """all, some or none of the lights of a device."""
-        on = light.covered(self.data, layer, device)
+        on = self.bridge.covered(layer, device)
         return "all" if on.all() else "some" if on.any() else "none"
 
     @Property("QVariantList", notify=changed)
@@ -70,10 +77,8 @@ class Studio(QObject):
     @Slot(str)
     def add(self, effect):
         """A new layer on all devices. It goes on top, but below what shows only while typing or idle."""
-        pattern, made = native.patterns()["sync" if effect == STILL else effect], []
-        role = "type" if pattern.reacts == "keys" else "base"
-        layer = {"pattern": pattern.name, **WHEN[role], **({"colors": WHITE} if effect == STILL else {}), **({"blend": "add"} if role == "type" else {})}
-        if self._edit(f"Add {'One color' if effect == STILL else pattern.label}", lambda _, look: made.append(self.bridge.put_layer(look, layer, role))):
+        (layer, role, label), made = fresh(effect), []
+        if self._edit(f"Add {label}", lambda _, look: made.append(self.bridge.put_layer(look, layer, role))):
             self.choose(made[0])
 
     @Slot(str)

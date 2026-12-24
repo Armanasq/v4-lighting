@@ -21,5 +21,5 @@ Rectangle {
     Shortcut { sequences: [StandardKey.Redo]; onActivated: D.redo() }
     Shortcut { sequence: "Ctrl+Up"; onActivated: D.setBrightness(Math.min(100, D.brightness + 10), "keys") }
     Shortcut { sequence: "Ctrl+Down"; onActivated: D.setBrightness(Math.max(0, D.brightness - 10), "keys") }
-    Shortcut { sequence: "Escape"; onActivated: if (!D.page.id && window.place === "room") { if (!R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && K.ids.length) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && (window.place === "profiles" || window.place === "settings")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
+    Shortcut { sequence: "Escape"; onActivated: if (!D.page.id && window.place === "room") { if (!R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && (window.place === "profiles" || window.place === "settings")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
 }

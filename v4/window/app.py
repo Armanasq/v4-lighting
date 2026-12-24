@@ -15,6 +15,7 @@ from .desk import Desk
 from .nodes import Nodes
 from .pictures import Pictures
 from .profiles import Profiles
+from .regions import Regions
 from .room import Room
 from .settings import Settings
 from .studio import Studio
@@ -52,6 +53,7 @@ def window(store=None):
     context.setContextProperty("D", bridge)
     context.setContextProperty("K", desk)
     context.setContextProperty("R", room)
+    context.setContextProperty("G", Regions(bridge, desk))
     context.setContextProperty("M", Calibrating(bridge))
     context.setContextProperty("P", Profiles(bridge))
     context.setContextProperty("S", Studio(bridge))

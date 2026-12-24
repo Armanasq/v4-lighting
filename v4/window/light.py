@@ -53,14 +53,14 @@ def colors_of(frame, cells):
     return np.frombuffer(frame, np.uint8).reshape(-1, 3)[cells].astype(np.float32) / 255
 
 
-def covered(data, layer, device):
-    """Which lights of a device a layer covers, as an array of True and False."""
+def covered(data, layer, device, found=None):
+    """Which lights of a device a layer covers, as an array of True and False. `found` is regions.lights(), for layers limited to one."""
     on = np.zeros(len(device.leds), bool)
     if "lights" not in layer:
         return ~on
     at = {(led.row, led.column): i for i, led in enumerate(device.leds)}
-    # drawable() replaces the user's groups by their lights.
-    for part in looks.drawable(data, {"tempo": 1, "layers": [{**layer, "on": True, "when": ""}]})["layers"][0]["lights"]:
+    # drawable() replaces the user's groups and regions by their lights.
+    for part in looks.drawable(data, {"tempo": 1, "layers": [{**layer, "on": True, "when": ""}]}, found=found)["layers"][0]["lights"]:
         if part.get("device", device.id) != device.id:
             continue
         cells = [NAMES[key] for key in part.get("keys", ()) if key in NAMES] + [tuple(c) for c in part.get("cells", ())]
@@ -84,9 +84,9 @@ def test_sound(now):
 
 class Preview:
     """Layers playing in small on the user's devices, typed on and fed with sound where they react to that."""
-    def __init__(self, data, layers, devices, places):
+    def __init__(self, data, layers, devices, places, found=None):
         self.devices, self.cells, self.typed = devices, [frame_cells(d) for d in devices], None
-        self.look = looks.drawable(data, {"tempo": 1., "layers": [{**layer, "when": ""} for layer in layers]})
+        self.look = looks.drawable(data, {"tempo": 1., "layers": [{**layer, "when": ""} for layer in layers]}, found=found)
         self.engine = native.Engine(devices, places, layers=max(1, len(layers)))
         known = native.patterns()
         self.reacts = {known[layer["pattern"]].reacts for layer in layers if layer["pattern"] in known}

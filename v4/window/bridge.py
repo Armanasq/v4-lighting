@@ -14,7 +14,7 @@ from dataclasses import replace
 import numpy as np
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, ipc, looks, scene, settings
+from ..core import desk, ipc, looks, regions, room, scene, settings
 from ..core.layout import KEY_AT
 from ..core.store import Store
 from ..devices import detect
@@ -83,6 +83,7 @@ class Bridge(QObject):
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
         self.away = 0  # since when a device is missing
         self.found, self.searching, self.search_text, self.held = [], None, "", {}
+        self.standing, self.where, self.inside = None, {}, {}  # see regions_lights()
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
         self.opened, self.note, self.working, self.closing = None, "", None, False
         self.colors = np.zeros((ROWS, 1, 3), np.float32)
@@ -614,17 +615,29 @@ class Bridge(QObject):
             return []
         result, names = [], self.labels(shown)
         for layer in reversed(shown["layers"]):
-            covered = np.flatnonzero(light.covered(self.store.data, layer, device))
+            covered = np.flatnonzero(self.covered(layer, device))
             if not len(covered):
                 continue
             pattern = native.patterns().get(layer["pattern"])
             role = "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
-            others = [other for other, d in self.devices.items() if other != id and other in self._lit() and light.covered(self.store.data, layer, d).any()]
+            others = [other for other, d in self.devices.items() if other != id and other in self._lit() and self.covered(layer, d).any()]
             result.append({"id": layer["id"], "role": role, "on": layer.get("on", True), "covered": [int(n) for n in covered],
                            "label": names[layer["id"]],
                            "where": self._where(device, covered) + (f" + {len(others)} more" if others else ""),
                            "what": f"layer/{shown['name']}/{layer['id']}"})
         return result
+
+    def regions_lights(self):
+        """Which lights lie in each region, as the service works it out: regions.lights(). self.where is where each light stands."""
+        now = self.store.data["revision"], self.live_devices
+        if now != self.standing:
+            data, devices = self.store.data, self.live_devices
+            self.where = regions.standing(desk.places(data["desk"], devices, everything=True), room.lifted(data, devices))
+            self.standing, self.inside = now, regions.lights(data, self.where)
+        return self.inside
+
+    def covered(self, layer, device):
+        return light.covered(self.store.data, layer, device, self.regions_lights())
 
     def _where(self, device, lights):
         lights = set(int(n) for n in lights)
@@ -868,7 +881,7 @@ class Bridge(QObject):
         """Take an effect away from this device. A layer that also covers other devices stays there."""
         look, device = self._look(), self.devices[self.device]
         label = next((l["label"] for l in self._layers(self.device) if l["id"] == number), "")
-        others = [d.id for id, d in self.devices.items() if id != device.id and light.covered(self.store.data, looks.layer(look, number), d).any()]
+        others = [d.id for id, d in self.devices.items() if id != device.id and self.covered(looks.layer(look, number), d).any()]
 
         def change(data):
             stack = looks.find(data, look["name"])
@@ -934,7 +947,7 @@ class Bridge(QObject):
             layers = [l for l in look["layers"] if kind == "look" and l.get("when") != "idle" or str(l["id"]) == number] if look else []
             if kind == "layer":  # alone, at full strength
                 layers = [{**l, "blend": "normal", "opacity": 1.} for l in layers]
-        source = layers, self.store.data["groups"]
+        source = layers, self.store.data["groups"], self.regions_lights()
         known = self.previews.get(what)
         if not known or known[0] != source:
             lying = desk.places(self.store.data["desk"], list(self.devices.values()), everything=True)  # a strip with its length and corners
@@ -943,7 +956,7 @@ class Bridge(QObject):
             if kind in ("look", "sample"):  # the page with all of them shows them on one device
                 devices = [d for d in devices if d.id == self.face()]
             try:
-                known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places), devices)
+                known = self.previews[what] = source, Arranged(self, light.Preview(self.store.data, layers, devices, places, source[2]), devices)
             except (ValueError, native.EngineError) as error:
                 logging.warning("No preview of %s: %s", what, error)
                 known = self.previews[what] = source, None

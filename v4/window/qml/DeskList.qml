@@ -3,14 +3,65 @@ import QtQuick
 Item {
     id: root
     function icon(t) { return {keyboard: "keyboard", laptop: "keyboard", mouse: "mouse", mousepad: "rectangle-horizontal", strip: "minus"}[t.kind] || "lightbulb" }
-    Txt { id: title; text: "Desk"; size: 25; strong: true; height: 34 }
-    Txt { x: title.width + 12; y: 3; height: 34; size: 14; color: T.muted; text: K.things.length + (K.things.length === 1 ? " device" : " devices") }
+    property var keys                // what the picture does with a key, for the row of a region
+    component Part: Item {            // a line of the scene that is no device
+        id: part
+        property string text
+        property string more
+        property string sign
+        property bool eye: false
+        property bool seen: true
+        property string what: text    // for its eye
+        property string hint
+        signal picked()
+        signal looked()
+        width: all.width; height: more ? 46 : 34; activeFocusOnTab: true
+        Accessible.role: Accessible.ListItem; Accessible.name: "In the scene: " + text; Accessible.description: [more, hint].filter(t => t).join(". "); Accessible.focusable: true; Accessible.onPressAction: picked()
+        Keys.onReturnPressed: picked()
+        Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 8; color: lies.hovered ? "#14ffffff" : "transparent"; border.width: part.activeFocus ? 2 : 0; border.color: T.lamp }
+        HoverHandler { id: lies; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: part.picked() }
+        Icon { x: 11; y: part.more ? 13 : 8; name: part.sign; size: 18; ink: T.muted }
+        Txt { x: 41; y: part.more ? 4 : 0; height: part.more ? 20 : part.height; width: parent.width - 41 - (part.eye ? 40 : 4); text: part.text; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; opacity: part.seen ? 1 : .55 }
+        Txt { visible: part.more !== ""; x: 41; y: 23; height: 17; width: parent.width - 41 - 40; size: 13; color: T.muted; text: part.more; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11 }
+        Eye { visible: part.eye; what: part.what; seen: part.seen; onClicked: part.looked() }
+    }
+    component Eye: Btn {
+        property string what
+        property bool seen: true
+        anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: seen ? "eye" : "eye-off"; opacity: seen ? 1 : .55; hint: (seen ? "Hide " : "Show ") + what
+    }
+    Txt { id: title; text: "Scene"; size: 25; strong: true; height: 34 }
+    Btn { anchors.right: parent.right; anchors.rightMargin: 6; y: 0; width: 34; height: 34; sign: "plus"; hint: "Add a region"; onClicked: G.add() }
     Scroll {
         id: area
         y: 46; width: parent.width; height: parent.height - 46; contentHeight: all.height
         Column {
             id: all
             width: area.width; spacing: 4
+            Part { sign: "monitor"; text: "The desk, " + K.space.texts.width + " × " + K.space.texts.depth + " " + K.unit; hint: "Its size and the room"; onPicked: { G.setTab("layout"); K.select([], "only") } }
+            Part { sign: "layout-grid"; text: "Mesh of " + G.mesh.text; more: G.mesh.says; eye: true; seen: G.mesh.shown; what: "the mesh"; hint: "To see and to snap to. Effects are worked out at the exact place of each light"; onPicked: G.setTab("regions"); onLooked: { G.toggle("mesh"); G.setTab("regions") } }
+            Txt { x: 8; text: "Regions (" + G.list.length + ")"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
+            Repeater {
+                model: G.list.length
+                Item {
+                    id: zone
+                    required property int index
+                    property var one: G.list[index] || one
+                    width: all.width; height: 34; activeFocusOnTab: true
+                    function choose() { G.setTab("regions"); G.choose(one.name) }
+                    Keys.onPressed: e => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Space) { choose(); e.accepted = true } else if (one.chosen) e.accepted = root.keys(e) }
+                    Accessible.role: Accessible.ListItem; Accessible.name: "Region " + one.says; Accessible.focusable: true; Accessible.selected: one.chosen; Accessible.onPressAction: choose()
+                    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 8; color: zone.one.chosen ? "#26ffdf9e" : on.hovered ? "#14ffffff" : "transparent"; border.width: zone.activeFocus ? 2 : zone.one.chosen ? 1 : 0; border.color: zone.activeFocus ? T.lamp : "#8cffdf9e" }
+                    HoverHandler { id: on; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: { zone.forceActiveFocus(); zone.choose() } }
+                    Rectangle { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 14; height: 14; radius: 3; color: Qt.alpha(zone.one.color, .45); border.width: 2; border.color: zone.one.color }
+                    Txt { x: 41; height: parent.height; width: parent.width - 41 - 40; text: zone.one.name; strong: true; opacity: zone.one.eye ? 1 : .55 }
+                    Eye { what: zone.one.name; seen: zone.one.eye; onClicked: G.setShown(zone.one.name, !zone.one.eye) }
+                }
+            }
+            Txt { visible: !G.list.length; x: 8; width: parent.width - 12; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A region is a part of the desk with an effect of its own." }
+            Txt { x: 8; text: "Devices (" + K.things.length + ")"; size: 14; color: T.muted; height: 24; verticalAlignment: Text.AlignBottom }
             Repeater {
                 model: K.things.length
                 Item {
@@ -19,7 +70,7 @@ Item {
                     property var thing: K.things[index] || thing
                     width: all.width; height: 50
                     activeFocusOnTab: true
-                    function choose(more) { K.select([thing.id], more ? "toggle" : "only") }
+                    function choose(more) { G.setTab("layout"); K.select([thing.id], more ? "toggle" : "only") }
                     Keys.onReturnPressed: choose(false); Keys.onSpacePressed: choose(true)
                     Accessible.role: Accessible.ListItem; Accessible.name: "In the list: " + thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen; Accessible.onPressAction: choose(false)
                     Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 9; color: row.thing.chosen ? "#26ffdf9e" : over.hovered ? "#14ffffff" : "transparent"; border.width: row.activeFocus ? 2 : row.thing.chosen ? 1 : 0; border.color: row.activeFocus ? T.lamp : "#8cffdf9e" }
@@ -28,7 +79,8 @@ Item {
                     Icon { x: 11; anchors.verticalCenter: parent.verticalCenter; name: root.icon(row.thing); size: 20; ink: row.thing.chosen ? T.lamp : T.muted }
                     Txt { x: 41; y: 6; height: 20; width: parent.width - 41 - 40; text: row.thing.name; strong: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; opacity: row.thing.on ? 1 : .55 }
                     Txt { x: 41; y: 26; height: 17; width: parent.width - 41 - 40; size: 13; color: row.thing.placed ? T.muted : T.lamp; text: row.thing.placed ? row.thing.where : "New: place me" }
-                    Btn { anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: "power"; opacity: row.thing.on ? 1 : .5
+                    Eye { visible: G.tab === "regions"; readonly property string id: row.thing.id; what: row.thing.name; seen: G.hidden.indexOf(id) < 0; onClicked: G.toggle(id) }
+                    Btn { visible: G.tab !== "regions"; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 30; height: 30; flat: true; iconSize: 17; sign: "power"; opacity: row.thing.on ? 1 : .5
                         hint: "Turn " + row.thing.name + (row.thing.on ? " off" : " on"); onClicked: { K.select([row.thing.id], "only"); K.setOn(!row.thing.on) } }
                 }
             }

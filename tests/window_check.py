@@ -60,6 +60,25 @@ desk      (the desk is 1600 mm wide, the mousepad 920 x 294 mm, the keyboard 466
             other 1475 go up the left wall from y = 1395, so the middle is at (1400 + 1395 - 1475) / 2 = 660
   corner    reached with Tab, which scrolls the page, a new one keeps the start of the strip in place. One of 1000 + 1000 mm dragged by 100, 50 mm: the first part is
             1100 mm long, 50 mm lower, and the length stays
+regions   (a desk of 1600 x 800 with a net of 50 mm. The keyboard, 466 x 152, has its middle at (-140, 190), so its back left corner is at
+          (-373, 114). By the drawing of its keys W is 87.7, 68.9 from there, at (-285.3, 182.9), and A, S and D in the row below at -299.5, -280.5
+          and -261.4. Places in the picture are worked out here from those of the keyboard and the mousepad in it)
+  drawn     a rectangle pulled from 3 pixels beside (-350, 150) to 3 beside (-200, 250) is one of 150 x 100 around (-275, 200) in
+            looks.json, as one step, and not before the mouse lets go. The page says as many lights as the keyboard has between 23
+            and 173 mm across and 36 and 136 down, and that the mousepad, one light, stays out
+  effect    "One color", picked there: in the bytes exactly these keys are white, W A S D with them, and all else is Ice Blue
+  move      pulled by 100 mm it is at -175: W and A are Ice Blue again, one step; one Undo, and it is at -275
+  keys      Right is 1 mm and Shift and Down one step of the net, 50 mm; both together at most two steps, undone again
+  pull      its front right corner pulled by 50, 50: 200 x 150 around (-250, 225), so the back left corner stays
+  turn      the round handle pulled to the right of it: 90 degrees, and only that is different
+  numbers   300 typed as its width; 99999 to the right ends 200 mm beside the desk, at 1000; a word is refused and changes nothing
+  polygon   four clicks at (300, -300), (600, -300), (600, -100), (300, -200) and Enter: these corners. The third one pulled to (650, -50) leaves the
+            others. A corner added after the first is at (450, -300), Delete takes it away again. Escape leaves a drawing without a trace
+  shape     a rectangle turned into a polygon keeps its four corners within .1 mm
+  eyes      a region hidden by its eye is not in the picture and its effect goes on; a hidden keyboard is not in the picture, and lit as before
+  keyboard  without a mouse: the button for a new region, three times Right, a corner reached with Tab and moved by Left
+  name      a new name is also in the layer that is limited to it, so the light stays
+  delete    Delete takes it away, its keys are Ice Blue, the page names the profile; Undo brings light and region back
 strip
   pinned    with the real service and a simulated SP548E that is pinned to its own effect 1, Rainbow flow: it runs that (the
             controller's mode 3), gets no color after that, and the card says so
@@ -766,6 +785,201 @@ def desk():
     check("corner", below and moved < .05 and corners == 1 + 1 and abs(bent["bends"][0] - 1100) < near and bent["length"] == 2000 and abs(new[0] - old[0]) < .1 and abs(new[1] - old[1] - 50) < near,
           f"a new one moved the start by {moved:.2f} mm; dragged by 100, 50: bend at {bent['bends']}, start by {new[0] - old[0]:.1f}, {new[1] - old[1]:.1f}")
     w.shot("room-corner")
+    w.quiet()
+
+
+def regions():
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    w.click("Desk", seconds=.6)
+    w.click("Regions", seconds=.5)
+    from v4.core import scene
+    leds, white = scene.BLACKWIDOW_V4.leds, (255, 255, 255)
+    cells = {(led.row, led.column + (led.row < 6)) for led in leds}
+
+    def body(name):
+        return next(rect for text, _, rect, _ in w.controls() if text.startswith(name + ", "))
+
+    def at(x, y, dx=0, dy=0):
+        """The pixel of a place on the desk, beside it if wanted."""
+        pad, keyboard = body("Goliathus Extended Chroma"), body("BlackWidow V4")
+        scale = pad.width() / 920
+        return keyboard.x() + keyboard.width() / 2 + (x + 140) * scale + dx, keyboard.y() + keyboard.height() / 2 + (y - 190) * scale + dy
+
+    def pull(a, b, seen=None):
+        (x, y), (u, v) = a, b
+        w.drag([(x + (u - x) * i / 8, y + (v - y) * i / 8) for i in range(9)] + [b])
+
+    def click(place):
+        w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*map(round, place)))
+        w.spin(.15)
+
+    def saved():
+        return json.loads((smoke.APP / "looks.json").read_text()).get("regions", {})
+
+    def numbers(name="Region"):
+        return tuple(saved().get(name, {}).get(key) for key in ("x", "y", "width", "depth", "angle"))
+
+    def steps():
+        return len(w.bridge.store.steps["done"])
+
+    def white_keys():
+        """Without the places that have no key, such as beside the space bar: the service gives them the color of a neighbor."""
+        return {cell for cell, color in lights.frame("keyboard").items() if color == white and cell in cells}
+
+    def inside(x, y, u, v):
+        """The keys whose light is in here, as the keyboard counts them, see `wave` of the desk."""
+        return {(led.row, led.column + (led.row < 6)) for led in leds if x <= led.points[0][0] - 373 <= u and y <= led.points[0][1] + 114 <= v}
+    w.shot("regions-empty")
+
+    before = steps()
+    w.click("Draw a rectangle")
+    (x, y), (u, v) = at(-350, 150, 3, -3), at(-200, 250, 3, 3)
+    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(round(x), round(y)))
+    for i in range(9):
+        w.test.mouseMove(w.view, w.core.QPoint(round(x + (u - x) * i / 8), round(y + (v - y) * i / 8)))
+        w.spin(.04)
+    early = saved()
+    w.shot("regions-drawing")
+    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(round(u), round(v)))
+    w.spin(.4)
+    expected = inside(-350, 150, -200, 250)
+    said = [text for text, *_ in w.controls() if text.startswith(("BlackWidow V4: ", "Goliathus Extended Chroma stays out"))]
+    check("drawn", not early and numbers() == (-275, 200, 150, 100, 0) and saved()["Region"]["shape"] == "box" and steps() == before + 1 and len(expected) > 20
+          and len(said) == 2 and said[0] == f"BlackWidow V4: {len(expected)} of 132", f"{numbers()}, {steps() - before} step, {len(expected)} keys by hand; {said}")
+
+    w.click("Effect only here: No effect of its own")
+    w.click("One color")
+    lit = w.spin(4, lambda: white_keys() == expected)
+    rest = {color for cell, color in lights.frame("keyboard").items() if cell in cells - expected}
+    check("effect", lit and {(2, 4), (3, 3), (3, 4), (3, 5)} <= expected and rest == {ICE} and lights.all("pad", ICE), f"{len(white_keys())} white keys, not by hand {sorted(white_keys() - expected)}, missing {sorted(expected - white_keys())}, the others {rest}, pad {lights.frame('pad')}")
+    w.spin(.5)
+    w.shot("regions-effect")
+
+    before = steps()
+    pull(at(-230, 230), at(-130, 230))
+    moved, one = numbers(), steps() - before
+    gone = w.spin(3, lambda: white_keys() == inside(-250, 150, -100, 250))
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("move", moved == (-175, 200, 150, 100, 0) and one == 1 and gone and not {(2, 4), (3, 3)} & inside(-250, 150, -100, 250) and numbers()[0] == -275, f"{moved}, {one} step, light followed {gone}, after Undo {numbers()}")
+
+    before = steps()
+    click(at(-230, 230))
+    w.key("Right")
+    first = numbers()
+    w.test.keyClick(w.view, w.core.Qt.Key_Down, w.core.Qt.ShiftModifier)
+    w.spin(.2)
+    second, many = numbers(), steps() - before
+    for _ in range(many):
+        w.bridge.undo()
+    w.spin(.2)
+    check("keys", first[:2] == (-274, 200) and second[:2] == (-274, 250) and 1 <= many <= 2 and numbers()[:2] == (-275, 200), f"{first[:2]}, {second[:2]}, {many} steps")
+
+    click(at(-230, 230))
+    pull(at(-200, 250), at(-150, 300, 2, 2))
+    check("pull", numbers() == (-250, 225, 200, 150, 0), f"{numbers()}")
+    x, y = at(-250, 150)
+    pull((x, y - 28), (x + 160, at(-250, 225)[1]))
+    check("turn", numbers() == (-250, 225, 200, 150, 90), f"{numbers()}")
+    w.shot("regions-turned")
+    w.bridge.undo()
+    w.spin(.2)
+
+    w.write("Width of the region in cm", "30")
+    wide = numbers()
+    w.write("To the right in cm", "99999")
+    far = numbers()[0]
+    w.write("To the right in cm", "words")
+    note, same = w.bridge.message, numbers()[0]
+    w.write("To the right in cm", "-25")
+    w.write("Width of the region in cm", "20")
+    check("numbers", wide == (-250, 225, 300, 150, 0) and far == same == 1000 and note and numbers() == (-250, 225, 200, 150, 0), f"{wide}, {far}, {same}: {note}; {numbers()}")
+
+    places, before = [(300, -300), (600, -300), (600, -100), (300, -200)], steps()
+    w.click("Draw a polygon, corner by corner")
+    click(at(0, -300)), click(at(100, -200))
+    w.shot("regions-polygon")
+    w.key("Escape")
+    left = steps() == before and not w.view.rootContext().contextProperty("G").points
+    for place in places:
+        click(at(*place, 2, -2))
+    w.key("Return")
+    w.spin(.2)
+
+    def corners(name="Region 2"):
+        r = saved()[name]
+        c, s = {0: (1, 0), 90: (0, 1)}[r["angle"]]
+        return [(r["x"] + a * c - b * s, r["y"] + a * s + b * c) for a, b in r["points"]]
+
+    def near(found, wanted):
+        return len(found) == len(wanted) and all(abs(a - b) < .1 for p, q in zip(found, wanted) for a, b in zip(p, q))
+    drawn = corners()
+    pull(at(600, -100), at(650, -50, 2, 2))
+    pulled = corners()
+    w.shot("regions-corner")
+    w.click("Choose no region")
+    click(at(400, -270))
+    w.reach("Add a corner after corner 1 of Region 2")
+    w.key("Return")
+    w.spin(.2)
+    added = corners()
+    w.key("Delete")
+    w.spin(.2)
+    now = [places[0], places[1], (650, -50), places[3]]
+    check("polygon", left and near(drawn, places) and near(pulled, now) and near(added, [now[0], (450, -300), *now[1:]]) and near(corners(), now), f"left {left}, {drawn}, {pulled}, {len(added)}, then {len(corners())}")
+
+    click(at(-230, 230))
+    w.click("Shape: Rectangle")
+    w.click("Polygon")
+    check("shape", near(corners("Region"), [(-350, 150), (-150, 150), (-150, 300), (-350, 300)]), f"{corners('Region')}")
+
+    # 36 to 186 down the keyboard now, so more keys than before
+    expected = inside(-350, 150, -150, 300)
+    lit = w.spin(3, lambda: white_keys() == expected)
+    w.click("Choose no region")
+    w.click("Hide Region")
+    w.click("Hide BlackWidow V4")
+    w.spin(1)
+    names = [text for text, *_ in w.controls()]
+    w.shot("regions-hidden")
+    hidden = not any(text.startswith("BlackWidow V4, ") for text in names) and saved()["Region"]["shown"] is False
+    still = white_keys() == expected and w.bridge.store.data["desk"]["arrangements"]["My desk"]["devices"] == []
+    w.click("Show Region"), w.click("Show BlackWidow V4")
+    check("eyes", lit and hidden and still and saved()["Region"]["shown"], f"lit {lit}, hidden {hidden}, light as before {still}")
+
+    w.reach("Add a region")
+    w.key("Return")
+    w.spin(.2)
+    fresh = numbers("Region 3")
+    w.reach("Region Region 3")
+    for _ in range(3):
+        w.key("Right")
+    right = numbers("Region 3")
+    w.reach("Back left corner of Region 3")
+    w.key("Left")
+    w.spin(.1)
+    end = numbers("Region 3")
+    check("keyboard", fresh == (0, 0, 400, 200, 0) and right == (3, 0, 400, 200, 0) and end == (2.5, 0, 401, 200, 0), f"{fresh}, {right}, {end}")
+    w.shot("regions-keyboard")
+
+    w.click("Region Region, polygon")
+    w.write("Name of the region", "Keyboard zone")
+    layer = json.loads((smoke.APP / "looks.json").read_text())
+    layer = next(l for look in layer["looks"] if look["name"] == "Ice Blue" for l in look["layers"] if "lights" in l)
+    kept = not w.spin(1) and white_keys() == expected
+    check("name", layer["lights"] == [{"region": "Keyboard zone"}] and "Region" not in saved() and kept, f"{layer['lights']}, {[*saved()]}, light stayed {kept}")
+    w.shot("regions-three")
+
+    click(at(-300, 265))  # beside its handles, as a held corner would be deleted alone
+    w.key("Delete")
+    dark, note = w.spin(3, lambda: lights.all("keyboard", ICE)), w.bridge.message
+    deleted = "Keyboard zone" not in saved()
+    w.click(f"Undo: {w.bridge.undoText}")
+    back = w.spin(3, lambda: white_keys() == expected)
+    check("delete", deleted and dark and "Ice Blue" in note and back and "Keyboard zone" in saved(), f"deleted {deleted}, dark {dark}: {note}; back {back}")
     w.quiet()
 
 
@@ -1998,6 +2212,14 @@ def sizes(room_=False):
         w.click("In the list: BlackWidow V4")
         look(f"desk one {size[0]}")
         w.key("Escape")
+        w.click("Add a region", seconds=.4)
+        look(f"desk region {size[0]}")
+        w.click("Shape: Rectangle")
+        w.click("Polygon")
+        w.click("Corner 1 of Region")
+        look(f"desk corner {size[0]}")
+        w.click("Delete this region")
+        w.click("Layout")
         w.click("Gear")
     fits("3 sizes, 4 pages, 4 tabs")
 
