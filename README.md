@@ -86,8 +86,10 @@ a real one yet. If you try one, please tell us what you saw.
 - The models with a driver, by maker, are in [products/makers](v4/devices/products/makers), and those that were lit on a real one say
   `tested`. `python3 -m v4.devices.products` checks these lists.
 
-Not finished: lights on the network or over Bluetooth can't be added in the window yet, only with `python3 -m v4.devices.network`. The
-lights of the MSI laptop stay off until they are switched on in `looks.json`.
+**Add lights** on the Gear page shows what is connected but not lit, and why. It also searches for lights on the network and over Bluetooth, and
+sets up strips on a serial port. This page is new: it was only tried with simulated devices.
+
+The lights at the back of the MSI Titan stay off, whatever you choose: nobody has lit them with single colors yet.
 
 ## Safety
 
