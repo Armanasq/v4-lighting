@@ -1,0 +1,33 @@
+import QtQuick
+// The settings of the chosen effect: its colors, what it can be told, how strong it is and how it mixes with what is below.
+Item {
+    id: how
+    readonly property var shown: D.chosen
+    clip: true
+    Column {
+        visible: how.shown.id < 0; width: parent.width; spacing: 8
+        Txt { text: "Nothing here yet"; size: 21; strong: true }
+        Txt { width: parent.width; wrapMode: Text.WordWrap; color: T.muted; size: 15; text: "Pick an effect below. Its settings appear here." }
+    }
+    Txt { text: how.shown.label; size: 23; strong: true; height: 28; width: parent.width }
+    Txt { y: 30; width: parent.width; height: 38; wrapMode: Text.WordWrap; maximumLineCount: 2; verticalAlignment: Text.AlignTop; text: how.shown.about; size: 14; color: T.muted }
+    Flickable {
+        visible: how.shown.id >= 0; y: 76; width: parent.width; height: parent.height - y; contentHeight: settings.height; clip: true; boundsBehavior: Flickable.StopAtBounds
+        Column {
+            id: settings
+            width: how.width; spacing: 9
+            Txt { visible: how.shown.usesColors; text: "Colors"; size: 14; color: T.muted; height: 20 }
+            Colors { visible: how.shown.usesColors; width: parent.width; colors: how.shown.colors }
+            Item { width: 1; height: 2 }
+            Repeater { model: how.shown.parameters.length; Param { required property int index; info: how.shown.parameters[index] || info; width: settings.width } }
+            Item { width: parent.width; height: 50
+                Txt { text: "Strength"; size: 14; color: T.muted; height: 22 }
+                Txt { anchors.right: parent.right; height: 22; size: 14; strong: true; text: Math.round(how.shown.opacity * 100) + " %" }
+                Fader { y: 22; width: parent.width; from: 0; to: 1; value: how.shown.opacity; say: "Strength"; onChanged: (v, drag) => D.setOpacity(v, drag) } }
+            Txt { text: "Over what is below"; size: 14; color: T.muted; height: 20 }
+            Flow { width: parent.width; spacing: 6; bottomPadding: 8
+                Repeater { model: ["normal", "lighten", "add", "screen", "multiply"]
+                    Btn { required property string modelData; height: 32; size: 14; text: D.blends[modelData]; checked: how.shown.blend === modelData; onClicked: D.setBlend(modelData) } } }
+        }
+    }
+}

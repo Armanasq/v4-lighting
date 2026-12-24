@@ -45,6 +45,24 @@ def hexed(value):
     return f"#{int(value):06X}"
 
 
+def swapped(layer, effect):
+    """Give a layer another effect. Its place, its lights and how it mixes stay."""
+    colors = layer.get("colors", WHITE)[:1]
+    for key in set(layer) - KEEP:
+        del layer[key]
+    layer["pattern"] = "sync" if effect == STILL else effect
+    if effect == STILL:
+        layer["colors"] = colors
+
+
+def without(layer, device, others):
+    """Take a layer away from a device. `others` are the ids of those that it stays on."""
+    if "lights" not in layer:
+        layer["lights"] = [{"device": id} for id in others]
+    else:
+        layer["lights"] = [{**p, "device": id} for p in layer["lights"] for id in others if p.get("device", id) == id]
+
+
 class Bridge(QObject):
     changed, ticked, framed, gear, said = Signal(), Signal(), Signal(), Signal(), Signal()  # framed: other colors than before
 
@@ -706,13 +724,7 @@ class Bridge(QObject):
         def change(data):
             stack = looks.find(data, look["name"])
             if target:
-                layer = looks.layer(stack, target["id"])
-                colors = layer.get("colors", WHITE)[:1]
-                for key in set(layer) - KEEP:
-                    del layer[key]
-                layer["pattern"] = name
-                if still:
-                    layer["colors"] = colors
+                swapped(looks.layer(stack, target["id"]), STILL if still else name)
                 number.append(target["id"])
                 return
             layer = {"pattern": name, "lights": entry, **({"colors": WHITE} if still else {})}
@@ -823,10 +835,8 @@ class Bridge(QObject):
             layer = looks.layer(stack, number)
             if not others:
                 stack["layers"].remove(layer)
-            elif "lights" not in layer:
-                layer["lights"] = [{"device": id} for id in others]
             else:
-                layer["lights"] = [{**p, "device": id} for p in layer["lights"] for id in others if p.get("device", id) == id]
+                without(layer, device.id, others)
         if self._edit(f"Remove {label}", change):
             self._settle()
 

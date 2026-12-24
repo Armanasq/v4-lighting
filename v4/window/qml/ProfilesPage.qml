@@ -72,6 +72,7 @@ Item {
             Field { width: parent.width; say: "Name of the profile"; value: root.one.name || ""; onEntered: t => P.rename(t) }
             Strip { width: parent.width; height: 6; colors: D.currentColors }
             Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: root.one.layers === 1 ? "One effect. " + root.one.used : root.one.layers + " effects on top of each other. " + root.one.used }
+            Btn { width: parent.width; primary: true; sign: "layers"; size: 14; text: "Change its effects"; hint: "In the Studio, for all devices"; onClicked: window.go("studio") }
             Row { spacing: 8
                 Btn { sign: "star"; size: 14; text: "Favorite"; checked: root.one.favorite === true; hint: "Favorites come first in every list"; onClicked: P.star(!root.one.favorite) }
                 Btn { sign: "chevron-left"; hint: "Earlier in the list"; enabled: root.one.first === false; onClicked: P.move(-1) }
@@ -89,7 +90,7 @@ Item {
             Rectangle { width: parent.width; height: 1; color: "#2effffff" }
             Btn { width: parent.width; sign: "plus"; size: 14; text: "New, with one color"; onClicked: { root.shelf = "mine"; P.new() } }
             Btn { width: parent.width; sign: "arrow-down"; size: 14; text: "Load from a file"; onClicked: loading.open() }
-            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: D.message && D.messageIsTrouble ? T.warn : T.muted; text: D.message || "Its effects are changed on the page of each device, under Gear." }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: D.message && D.messageIsTrouble ? T.warn : T.muted; text: D.message }
         }
     }
 }
