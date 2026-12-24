@@ -1,4 +1,5 @@
 """Opens the window and keeps it running."""
+import gc
 import os
 import sys
 from pathlib import Path
@@ -64,6 +65,7 @@ def run():
     ipc.receive("raise"), ipc.receive("close")  # drop requests left from an earlier run
     app = application()
     view, bridge = window()
+    gc.collect(), gc.freeze()  # else the collector goes through all of this again and stops a drag for 8 to 20 ms every second
 
     def tick():
         bridge.tick()
