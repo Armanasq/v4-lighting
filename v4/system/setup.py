@@ -52,16 +52,16 @@ def light_nodes():
     return found
 
 
-@functools.lru_cache(maxsize=1)
-def _driver_path():
+@functools.lru_cache(maxsize=None)
+def _driver_path(name):
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
-    digest = hashlib.sha256((PACKAGE / "native/v4hid.c").read_bytes()).hexdigest()[:12]
-    return cache / f"v4hid-{platform.machine()}-{digest}.so"
+    digest = hashlib.sha256((PACKAGE / f"native/{name}.c").read_bytes()).hexdigest()[:12]
+    return cache / f"{name}-{platform.machine()}-{digest}.so"
 
 
-def build_driver():
-    """Compile the driver on first use. The name holds a hash, so new source is always rebuilt."""
-    path = _driver_path()
+def build_driver(name="v4hid"):
+    """Compile native/<name>.c on first use. The name holds a hash, so new source is always rebuilt."""
+    path = _driver_path(name)
     if path.exists():
         return path
     compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
@@ -71,7 +71,7 @@ def build_driver():
     temp = path.with_suffix(f".{os.getpid()}.tmp")
     result = subprocess.run([compiler, "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-D_FORTIFY_SOURCE=2",
                              "-fstack-protector-strong", "-fvisibility=default", "-shared", "-fPIC",
-                             "-o", str(temp), str(PACKAGE / "native/v4hid.c")], capture_output=True, text=True)
+                             "-o", str(temp), str(PACKAGE / f"native/{name}.c")], capture_output=True, text=True)
     if result.returncode:
         temp.unlink(missing_ok=True)
         raise SetupError("The light driver could not be built: " + _last_line(result.stderr))
