@@ -132,12 +132,13 @@ def interfaces():
     return found
 
 
-def light_nodes():
-    """The /dev nodes that carry lighting: {name in LIGHTS: path}, only for connected devices."""
+def light_nodes(untried=True):
+    """The /dev nodes that carry lighting: {name in LIGHTS: path}, only for connected devices. `untried`: also those that stay dark until the
+    user asks for them (devices/untried.py). Their names end in the number of the product."""
     found = {}
     for number, interface, _, node in interfaces():
         name = LIGHTS.get((*number.split(":"), f"{interface:x}"))
-        if name and (not name.startswith(UNTRIED) or _free(HIDRAW / (node.parent if node.name == "node" else node).name)):
+        if name and (untried or not name.endswith("-" + number[5:])) and (not name.startswith(UNTRIED) or _free(HIDRAW / (node.parent if node.name == "node" else node).name)):
             found.setdefault(name, node)
     return found
 
@@ -260,11 +261,11 @@ def build_driver(name="v4hid"):
     return path
 
 
-def done(job):
+def done(job, untried=True):
     """Check the result itself, not whether an installer said it worked."""
     if job == "access":
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
-        nodes = [*light_nodes().values(), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files)]
+        nodes = [*light_nodes(untried).values(), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files if untried)]
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else RULES.exists()
     if job == "qmk-access":
         nodes = [node for *_, node in declared(QMK)]
@@ -295,8 +296,8 @@ def done(job):
 
 def missing():
     """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
-    may start it. OpenRGB and access to QMK keyboards are choices, never something that is missing."""
-    return [job for job in JOBS if job not in ("qt", "openrgb", "openrgb-access", "qmk-access") and not done(job)]
+    may start it. OpenRGB and access to QMK keyboards are choices, never something that is missing, and so is a device that nobody tried."""
+    return [job for job in JOBS if job not in ("qt", "openrgb", "openrgb-access", "qmk-access") and not done(job, untried=False)]
 
 
 def _last_line(text):

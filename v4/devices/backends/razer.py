@@ -1,7 +1,7 @@
 """The app's own driver (native/v4hid.c), straight to Razer devices. Needs no other software.
 
 The BlackWidow V4 and Goliathus were tried on real ones. The others come from OpenRazer's source (see
-tests/support/make_razer.py) and get only colors. Where OpenRazer has such a device, it keeps it: see setup.light_nodes().
+tests/support/make_razer.py), get only colors, and stay dark until the user asks for them (untried.py). Where OpenRazer has such a device, it keeps it: see setup.light_nodes().
 The driver checks each device and every byte it sends, with a list of its own.
 """
 import ctypes
@@ -10,7 +10,7 @@ import time
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS
 from ...system import setup
-from .. import products, shapes
+from .. import products, shapes, untried
 from ..base import TESTED, WRITTEN, Light, NotReady
 from ..controls import Controls
 
@@ -110,7 +110,11 @@ class RazerLight(RazerColors):
 def find(known, options):
     plugged = setup.light_nodes()
     nodes = {name: plugged[name] for name, device in DEVICES.items() if name in plugged and device.id not in known}
+    refused = {name: no for name in nodes if name in UNTRIED and (no := untried.refusal(UNTRIED[name], options))}
+    nodes = {name: node for name, node in nodes.items() if name not in refused}
     if not nodes:
+        for no in refused.values():
+            raise no
         return []
     open_ones = {name: node for name, node in nodes.items() if os.access(node, os.R_OK | os.W_OK)}
     problem = NotReady("V4 Lighting needs permission to control the lights", "access") if len(open_ones) < len(nodes) else None

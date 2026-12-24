@@ -227,7 +227,9 @@ def through_app(family, folder):
     from v4.devices import hub
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
+    from v4.system import openrgb
     f = told(family)
+    openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
     hid.STILL = .1
@@ -243,7 +245,7 @@ def through_app(family, folder):
     h.close()
     for wrong in ({}, {f.ID: 30}, {f.ID: ["30"]}, {f.ID: [70000]}, {f.ID: [-3]}, {f.ID: [5, True]}, {f.ID: [1] * 33}) if outputs(f) else ():
         try:
-            lights = hid.find((), {"on": [f.ID], "outputs": wrong})
+            lights = hid.find((), {"untried": [f.ID], "outputs": wrong})
             if len(lights[0].device.leds) == getattr(f, "OWN", 0) and plain(sent(entry)) == f.OPENING:
                 lights = lights[0].close() or []
         except hid.NotReady as problem:
@@ -253,14 +255,14 @@ def through_app(family, folder):
     said = []
     for many in getattr(f, "TOO_MANY", ()):
         try:
-            said += [f"{len(hid.find((), {'on': [f.ID], 'outputs': {f.ID: many}})[0].device.leds)} lights accepted"]
+            said += [f"{len(hid.find((), {'untried': [f.ID], 'outputs': {f.ID: many}})[0].device.leds)} lights accepted"]
         except hid.NotReady as problem:
             said += [str(problem)] * ("too many lights" not in str(problem))
         said += sent(entry)
         hid._later.clear()
     if hasattr(f, "TOO_MANY"):
         check("too many", not said, f"{len(f.TOO_MANY)} numbers of lights; wrong: {said[:3]}")
-    h = hub.Hub({"hid": {"on": [f.ID], "outputs": {f.ID: outputs(f)}, **getattr(f, "OPTIONS", {})}}, {"hid": hid.find})
+    h = hub.Hub({"hid": {"outputs": {f.ID: outputs(f)}, **getattr(f, "OPTIONS", {})}, "untried": {"on": [f.ID]}}, {"hid": hid.find})
     until = time.monotonic() + 8
     while not h.devices and time.monotonic() < until:
         time.sleep(.05)

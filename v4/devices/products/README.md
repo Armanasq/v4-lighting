@@ -11,7 +11,8 @@ hundreds of brands sell devices that talk in only a few ways:
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
 A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
-the app says what the danger is:
+the app says what the danger is. `shared.json` also has the names of OpenRGB's detectors for them: the OpenRGB that the app
+starts never uses those, and one that the user started gets no colors for such a device:
 
 1. a product in `makers/`, if everything in its `when` is true; if no product has its number, a family that knows it by itself (`match`);
 2. an open standard that the device itself declares, such as HID LampArray;
@@ -32,6 +33,9 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
   maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
 - `model`, `lights`, `sources`: if you know them.
+- `openrgb`: a list, needed if the product is `written` and OpenRGB knows its number (the command below says so): the first
+  argument of each `REGISTER_..._DETECTOR` line for that number, or for its whole maker, in OpenRGB's source, word for word.
+  The app starts its OpenRGB without these names once the user switches the product on, so that never two programs light it.
 - `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
   that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
   don't change these lines by hand. It also says which models it leaves out, and why.
@@ -70,7 +74,8 @@ several families fit, the one that asks for more is tried first, and if its driv
 A number in `shared.json` is never matched.
 `vialrgb.json` is an example. The product `ID` in its test is a made-up one.
 
-A product stays `written` until someone saw the right colors on a real one. Until then the app asks before it lights it.
+A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
+asks for it (`devices/untried.py`), and OpenRGB may light it.
 
 ## Your device is not known
 
