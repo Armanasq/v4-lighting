@@ -48,7 +48,10 @@ Python
               within 0.03 s, peak within 15 %
     crossing  two drops that meet at a lamp off the desk: crest on crest at least 1.3 times one, crest in trough at most .7
     coming in a drop 2.5 m away reaches the keyboard within 5 % of distance / speed, with at least 20 % of the light
-              that a drop 700 mm away on the desk gives there
+              that a drop 700 mm away on the desk gives there. A ring that comes from 3 m away is wide, so over the
+              desk it fades little: 1300 mm further its height is sqrt(2.35 / 3.65) = .80 of before, so in light at least half
+    typing    ten more presses a second do not take a ring away before it gets to a lamp 5 m away: still at least
+              half of what a press alone gives there
     scanner   with `room` it passes the four places in order, at times proportional to their distance, within 5 %
     one color a 3 m strip of one color shows a passing wave with at least half the light of a lamp in its middle
   move      moving a device around and back leaves the others as if it had never moved.
@@ -605,6 +608,15 @@ def room():
     off = [(arrival(seen[:, c]) - .1) / (math.dist((2500, 0), cells[c]) / 1000) - 1 for c in (3 * 23 + 7, 24, 5 * 23 + 19)]
     yield max(map(abs, off)) <= .05 and seen.max() >= .2 * near.max(), \
         f"coming in from 2.5 m: {', '.join(f'{v:+.1%}' for v in off)}, {seen.max() / near.max():.0%} of the light of a drop on the desk"
+    seen = film({"pattern": "water", "speed": 1000, "damping": 0, "decay": 20}, 5, ((3000, 0, .1),), [LAMP, dataclasses.replace(LAMP, id="edge")],
+                {"lamp": Place(-650, 0), "edge": Place(650, 0)})
+    yield seen["lamp"].max() >= .5 * seen["edge"].max(), f"coming in from 3 m: beyond the desk's other end {seen['lamp'].max() / seen['edge'].max():.0%} of the light at this one"
+    lost = {}
+    for name, more in {"water": {"speed": 300}, "drop": {"scale": 300, "seconds": 1}, "ripple": {"speed": 300}, "shockwave": {"speed": 300}}.items():
+        one, many = (film({"pattern": name, "room": 1, **more}, 17.5, [(0, 0, .1 * n) for n in range(1, presses)], lamp, {"edge": Place(5000, 0)})["edge"].max()
+                     for presses in (2, 175))
+        lost[name] = many / max(1, one)
+    yield min(lost.values()) >= .5, f"typing: 5 m away, of the light of a press alone: {', '.join(f'{n} {v:.0%}' for n, v in lost.items())}"
     line = [dataclasses.replace(LAMP, id=str(x)) for x in (0, 1000, 2500, 5000)]
     seen = film({"pattern": "scanner", "seconds": 10, "room": 1, "softness": 0}, 5, (), [KEYBOARD, *line],
                 {KB: Place(0, 0), **{d.id: Place(int(d.id), 0) for d in line}})
@@ -907,6 +919,10 @@ BROKEN = (  # name, part that must notice, text in engine.c, its replacement
     ("water never calms down", "water", "* out * out + 1 / w->decay) * dt", "* out * out) * dt"),
     ("a mask hides nothing", "layers", "if (e->overlay[i] == V4E_BELOW)", "if (0)"),
     ("layers go by position", "layers", "struct v4e *one = e + looks[i].slot;", "struct v4e *one = e + i;"),
+    ("waves reach the whole room at once", "room", "* w->speed - r) / w->length", "* w->speed - 0 * r) / w->length"),
+    ("far lights stay at the desk's edge", "room", "p = held ? hold(e->desk, real) : real", "p = 1 ? hold(e->desk, real) : real"),
+    ("a strip shows the mean of all its places", "room", "place.y) > beside)", "place.y) > 1e9 + beside)"),
+    ("typing takes far rings away", "room", "enum { TOUCHES = 512,", "enum { TOUCHES = 64,"),
     ("one light too many", "fuzz", "led < 0 || led >= e->led_count", "led < 0"),
 )
 

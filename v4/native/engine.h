@@ -18,8 +18,22 @@
  *
  * Positions are millimetres on the desk, x to the right and y toward the user. Patterns see only
  * positions, so an effect crosses from one device to the next by itself. The desk is where effects
- * are laid out: a gradient spans it, and the water covers it. A light beyond it, such as a lamp
- * across the room, behaves as if it stood at the nearest point of the desk's edge.
+ * are laid out: a gradient spans it, and the water covers it.
+ *
+ * Lights may stand anywhere up to 30 m from the middle, and change nothing on the desk by that. Out there
+ *   - what travels goes on at its own speed: waves, colors that roll or turn, bass rings, water. Beyond the desk
+ *     water is not simulated but worked out: each drop is one ring, which neither edges nor other water disturb.
+ *     Rings add up and cancel out there too, and a touch out there sends its ring to the desk;
+ *   - patterns that end where the desk ends, such as a gradient, show the color of the nearest edge.
+ * V4E_ROOM changes that for patterns that have it. Gradient, Wipe, Scanner and Traffic are laid out over all
+ * lights in the room instead of the desk, so they look different on the desk too. Rings from keys and from bass
+ * reach the farthest light with half their strength, and burn out behind their front. For water, where it is on
+ * unless switched off, only the way over the desk weakens a wave as it would in water. Without lights off the
+ * desk it does nothing.
+ *
+ * A light of one color that covers several places, such as a strip or a mousepad, shows their mean. Where a
+ * pattern has moving things narrower than the light, the mean of them all would hide them, so there it shows
+ * only the places close to its middle, within an eighth of a wave.
  *
  * A device can be smoothed over time, for lights that take few updates per second: they get the
  * recent average instead of whatever the moment happens to show.
@@ -83,7 +97,7 @@ struct v4e_led {
     int32_t device, row, column;        /* its identity: random colors stay with it when it moves */
     int32_t zone;                       /* which block it belongs to, for the Zones pattern. Negative: the same,
                                          * but beside the main lights, so not part of the device's outline */
-    int32_t first, points;              /* its sample points; the LED shows their average */
+    int32_t first, points;              /* its sample points; the LED shows their average, see above */
 };
 struct v4e_layout {
     const struct v4e_device *devices;
