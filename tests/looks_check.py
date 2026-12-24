@@ -37,6 +37,7 @@ hostile   numbers no float can hold, 500 lists in each other, half characters an
           a second look at the result finds no fault. Every place in the desk and the room can be worked out from it
 grip      a drag that moves a device now this way, now that way is as large as its beginning and its end say, and an
           equal token after a new start or for something else begins a new step
+too many  the 101st region is refused in words, not dropped in silence
 speed     loading 200 looks with 8 layers each takes under 50 ms, and one edit during a drag under 5 ms
 """
 import copy
@@ -846,6 +847,16 @@ def grip():
     return f"{len(step)} characters"
 
 
+def too_many():
+    store = Store(folder("many", {"looks.json": simple("A", regions={f"R{i}": {"on": "desk", "shape": "box"} for i in range(100)})}))
+
+    def more():
+        with store.edit("Region") as data:
+            data["regions"]["One more"] = {"on": "desk", "shape": "box"}
+    assert len(store.data["regions"]) == 100 and not store.problems and "One more" in refused(more)
+    return "ok"
+
+
 def differences():
     """changes.py on random data, with copies as the truth."""
     rng = random.Random(7)
@@ -878,7 +889,7 @@ def differences():
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
     convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
-    disk, kept, hostile, grip, speed)}
+    disk, kept, hostile, grip, too_many, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)

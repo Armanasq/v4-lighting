@@ -175,7 +175,7 @@ def _looks(raw, problems, known):
     return good
 
 
-def _named(raw, kind, valid, problems):
+def _named(raw, kind, valid, problems, most=sys.maxsize):
     """The good entries of {name: value}. `valid` returns the value to keep, or raises ValueError."""
     good, taken = {}, set()
     if not isinstance(raw, dict):
@@ -183,7 +183,7 @@ def _named(raw, kind, valid, problems):
         return good
     for name, value in raw.items():
         try:
-            if not (1 <= len(name) <= 255 and name.isprintable()) or name.casefold() in taken or not _finite(value):
+            if not (1 <= len(name) <= 255 and name.isprintable()) or name.casefold() in taken or len(good) >= most or not _finite(value):
                 raise ValueError
             good[name] = valid(value, name)
             taken.add(name.casefold())
@@ -233,8 +233,7 @@ def clean(raw, known=None):
     if not data["looks"]:
         raise ValueError("There is no usable look in this file.")
     data["groups"] = _named(raw.get("groups", {}), "groups", _group, problems)
-    data["regions"] = _named(dict(list(raw["regions"].items())[:regions.MOST[0]]) if isinstance(raw.get("regions"), dict) else raw.get("regions", {}),
-                             "regions", regions.valid, problems)
+    data["regions"] = _named(raw.get("regions", {}), "regions", regions.valid, problems, regions.MOST[0])
     data["mesh"] = regions.clean_mesh(raw.get("mesh", {}), problems)
     data["devices"] = _named(raw.get("devices", {}), "devices", _device, problems)
     data["rules"] = _named(raw.get("rules", {}), "rules", _rule, problems)
