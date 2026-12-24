@@ -89,7 +89,7 @@ class Bridge(QObject):
             self.lamps.ask(do="lights")
             self._scene()
         frame = self.live.read() or self.frame  # nothing: read while it was written, so the last one still counts
-        if frame and not now - FRESH < frame["stamp"] <= now + .1:
+        if frame and not -.1 <= time.monotonic() - frame["stamp"] < FRESH:  # not `now`: what came before in here may have taken longer
             frame = None
         before, self.frame = self._status(), frame
         ran = {id: d.get("effect") for id, d in ((self.frame or {}).get("lights") or {}).items()}
