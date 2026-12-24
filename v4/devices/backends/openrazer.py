@@ -8,7 +8,7 @@ import threading
 import time
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS, Device, Led
-from .. import shapes
+from .. import base, shapes
 from ..base import PROGRAM, Light
 from .razer import device_rows
 
@@ -19,6 +19,7 @@ STILL, STORE_GAP = 2, 10  # seconds a color must stand still, and between two th
 AGAIN = 1  # seconds until an unchanged frame is sent again, in case Fn keys changed the effect
 _lock = threading.RLock()  # the service answers one call at a time anyway
 _manager, _synced, _open = None, False, 0
+_ids = {}  # see base.number(). Serial numbers are private: never log them
 _nothing = None  # the service, its devices and those that other drivers have, when there was nothing for this one
 
 
@@ -148,12 +149,10 @@ def find(known, options):
                 return []
             if _manager is None or [d.serial for d in _manager.devices] != [str(s) for s in serials] or not _open:
                 _manager = DeviceManager()
-            lights, numbers = [], {}
-            for razer in _manager.devices:
-                id = f"{int(razer._vid):04x}:{int(razer._pid):04x}"
-                numbers[id] = numbers.get(id, 0) + 1
-                if numbers[id] > 1:
-                    id += f"#{numbers[id]}"
+            lights, there = [], {(f"{int(razer._vid):04x}:{int(razer._pid):04x}", str(razer.serial)): razer for razer in _manager.devices}
+            base.number(_ids, there)
+            for one, razer in there.items():
+                id = _ids[one]
                 if id in known:
                     continue
                 if razer.fx.advanced:

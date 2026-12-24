@@ -219,6 +219,90 @@ def slow_end():
     return events == ["open", "back", "open", "back"] and lit == 1, f"{events}, lit again {lit}"
 
 
+@part
+def twins():
+    """Two alike, on ports 0 and 1, through each backend that numbers them itself: hid, lamparray and openrazer. Port 0 is unplugged: the other
+    stays lit, once, under its own name. The first comes back on port 2, and then the second goes and comes back on port 0: each time
+    both are lit, no port by two drivers at once and none left out. All within 5 s each."""
+    import types
+    from v4.devices.backends import hid, lamparray, openrazer
+    from v4.system import setup
+    ports, wrong, told = {}, [], []
+
+    class Twin(Seen):
+        def __init__(self, id, port):
+            super().__init__(shapes.matrix(id, "Twin", "mouse", 1, 1))
+            self.port = port
+
+        def draw(self, frame):
+            if self.port not in ports:
+                raise OSError(19, "No such device")
+    number = next(id for id, found in products.products().items() if len(found) == 1 and "release" not in str(found[0].get("match", ""))
+                  and products.families()[found[0]["family"]]["driver"] == "backends.hid" and found[0].get("release") is None)
+    product = products.products()[number][0]
+    setup.interfaces = lambda: [(number, product["interface"], "", node) for node in map(ports.get, sorted(ports))]
+    setup.declared = lambda **_: []
+    setup.lamp_arrays = lambda: [("1234:5678", "Twin", node) for node in map(ports.get, sorted(ports, reverse=True))]
+    hid.untried.refusal = lambda *_: None
+    hid.HidLight = lambda id, product, node, *_: Twin(id, int(node.name))
+    lamparray.load = lambda: None
+
+    class Array(Twin):
+        def __init__(self, driver, id, name, node):
+            super().__init__(id, int(node.name))
+            self.node = node
+
+        def release(self):
+            lamparray._open.discard(self.node)
+    lamparray.LampArray = Array
+    quiet = types.SimpleNamespace(has=lambda what: False, advanced=True)
+
+    class Manager:
+        sync_effects = False
+
+        def __init__(self):
+            self.devices = [types.SimpleNamespace(serial=str(port), _vid=0x1532, _pid=0x99, fx=quiet) for port in sorted(ports)]
+    bus = types.SimpleNamespace(name_has_owner=lambda _: True, get_object=lambda *_: None, get_name_owner=lambda _: ":1")
+    sys.modules["dbus"] = types.SimpleNamespace(SessionBus=lambda: bus, DBusException=type("DBusException", (Exception,), {}), Interface=lambda *_: types.SimpleNamespace(
+        getDevices=lambda: sorted(map(str, ports))))
+    sys.modules["openrazer"] = types.ModuleType("openrazer")
+    sys.modules["openrazer.client"] = types.SimpleNamespace(DaemonNotFound=type("DaemonNotFound", (Exception,), {}), DeviceManager=Manager)
+    openrazer.MatrixLight = lambda razer, id: Twin(id, int(razer.serial))
+
+    def plug(port):
+        ports[port] = TMP / str(port)
+        ports[port].touch()
+    for name, backend in (("hid", hid), ("lamparray", lamparray), ("openrazer", openrazer)):
+        ports.clear()
+        plug(0), plug(1)
+        lights = hub.Hub({}, backends={name: backend.find})
+
+        def lit():
+            return {worker.id: worker.light.port for worker in list(lights.workers.values())}
+
+        def until():
+            end, now = time.monotonic() + 5, None
+            while time.monotonic() < end:
+                lights.draw({device.id: bytes(3) for device in lights.devices})
+                time.sleep(.03)
+            now = lit()
+            told.append(f"{name} {sorted(now.values())}")
+            if sorted(now.values()) != sorted(ports):
+                wrong.append((name, sorted(ports), now))
+            return now
+        first = until()
+        del ports[0]
+        second = until()
+        if not second.items() <= first.items():
+            wrong.append((name, "another name", first, second))
+        plug(2), until()
+        del ports[1]
+        until()
+        plug(0), until()
+        lights.close()
+    return not wrong, f"{wrong or '; '.join(told)}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):

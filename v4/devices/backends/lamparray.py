@@ -13,6 +13,7 @@ import time
 from ...core.layout import USAGES
 from ...core.scene import DEVICES, Device, Led
 from ...system import setup
+from .. import base
 from ..base import PROGRAM, Light, NotReady
 from ..detect import shown
 
@@ -21,7 +22,8 @@ KINDS = {1: "keyboard", 2: "mouse", 8: "headset", 11: "headset"}  # LampArrayKin
 RETRY = 30  # seconds before a device that did not answer is asked again
 FAST = 60   # frames per second are enough, even if it takes more
 _later = {}  # {node: when it may be asked again}
-_open = set()  # nodes in use: the ids of two equal devices can swap when one is unplugged
+_open = set()  # nodes in use
+_ids = {}  # see base.number()
 
 
 def load():
@@ -97,10 +99,10 @@ class LampArray(Light):
 
 def _numbered():
     """The connected ones with an id for each, also if there are two of one model."""
-    seen = {}
-    for number, name, node in setup.lamp_arrays():
-        seen[number] = seen.get(number, 0) + 1
-        yield number, number + (f"#{seen[number]}" if seen[number] > 1 else ""), shown(name), node
+    there = setup.lamp_arrays()
+    base.number(_ids, [(number, node) for number, _, node in there])
+    for number, name, node in there:
+        yield number, _ids[number, node], shown(name), node
 
 
 def find(known, options):
