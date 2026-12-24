@@ -19,6 +19,7 @@ STILL, STORE_GAP = 2, 10  # seconds a color must stand still, and between two th
 AGAIN = 1  # seconds until an unchanged frame is sent again, in case Fn keys changed the effect
 _lock = threading.RLock()  # the service answers one call at a time anyway
 _manager, _synced, _open = None, False, 0
+_nothing = None  # the service, its devices and those that other drivers have, when there was nothing for this one
 
 
 class Failed(OSError):
@@ -129,7 +130,7 @@ def _release_sync():
 
 
 def find(known, options):
-    global _manager, _synced, _open
+    global _manager, _synced, _open, _nothing
     try:
         import dbus
         from openrazer.client import DaemonNotFound, DeviceManager
@@ -142,6 +143,9 @@ def find(known, options):
             if known and not bus.name_has_owner("org.razer"):
                 return []
             serials = dbus.Interface(bus.get_object("org.razer", "/org/razer"), "razer.devices").getDevices()
+            now = bus.get_name_owner("org.razer"), [str(s) for s in serials], set(known)
+            if now == _nothing:  # each DeviceManager asks every device for its firmware and more, between the colors that others send it
+                return []
             if _manager is None or [d.serial for d in _manager.devices] != [str(s) for s in serials] or not _open:
                 _manager = DeviceManager()
             lights, numbers = [], {}
@@ -159,6 +163,7 @@ def find(known, options):
             if lights and _manager.sync_effects:  # with this on, OpenRazer copies each effect to the other devices
                 _synced, _manager.sync_effects = True, False
             _open += len(lights)
+            _nothing = None if lights else now
             return lights
     except (DaemonNotFound, dbus.DBusException):
         _manager = None

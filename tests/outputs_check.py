@@ -10,6 +10,8 @@ colors back. Without that the check says SKIP. USB itself is not tested, so real
 
 Pass criteria, written before the first run:
 openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAdder Essential without a frame)
+  quiet     while other drivers have all four, five searches ask the devices for their facts once, not each time: on the real keyboard those
+            questions came every 3 s between its colors and mixed up the answers. One that becomes free is found by the next search
   found     four devices: a keyboard of 8x23, a mouse of 1x11, a mousepad of 1x19, a mouse with 2 lights
   frames    random colors arrive in each device file as row, first, last column and colors; H of the V4 at 3,8
   stored    3 s of animation write nothing to the DeathAdder, whose colors are stored; a still color is written once
@@ -123,7 +125,7 @@ def service():
     lit = wait(lambda: len(shown()) == 4 and content("1532:0c04")[3:] == ice * 19, 10)
     devices = {d.id: d for d in map(scene.device_from, (plan.read() or {"devices": []})["devices"])}
     check("scene", lit and {id: (d.kind, d.rows, d.columns) for id, d in devices.items()} == SIZES and devices["1532:0287"] == BLACKWIDOW_V4
-          and shown() == {id: ice * (rows * columns) for id, (_, rows, columns) in SIZES.items()}, f"{len(devices)} devices, {sorted(shown())}")
+          and wait(lambda: shown() == {id: ice * (rows * columns) for id, (_, rows, columns) in SIZES.items()}, 2), f"{len(devices)} devices, {sorted(shown())}")  # it spreads over the desk
     ipc.leave("identify", "1532:0099")
     blink = wait(lambda: content("1532:0099")[3:] == b"\xff" * 33, 1)
     others = content("1532:0c04")[3:] == ice * 19 and all(c == base.ICE for c in zip(*[iter(content("1532:0287")[-54:])] * 3))
@@ -148,6 +150,15 @@ def openrazer():
     files, want = FILES, SIZES
     mouse = base.TMP / "dev/0003:1532:006E.0001"
     manager().sync_effects = True
+    import openrazer.client as client
+    built, really = [], client.DeviceManager
+    client.DeviceManager = lambda: (built.append(1), really())[1]
+    none = [backend.find(set(want), {}) for _ in range(5)]
+    asked, free = len(built), backend.find(set(want) - {"1532:0c04"}, {})
+    client.DeviceManager = really
+    check("quiet", none == [[]] * 5 and asked <= 1 and [light.device.id for light in free] == ["1532:0c04"], f"asked {asked} times in 5 searches, then found {[light.device.id for light in free]}")
+    for light in free:
+        light.release()
     hub = Hub(backends={"openrazer": backend.find})
     wait(lambda: len(hub.devices) == 4, 6)
     got = {d.id: (d.kind, d.rows, d.columns) for d in hub.devices}
@@ -707,10 +718,10 @@ def section(name):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
+    if os.environ.get("V4_PRIVATE_BUS"):  # never without it: the bus of the user has the service that drives the real devices
         section(sys.argv[1])
     if not (base.SRC / "pylib/openrazer/_fake_driver").is_dir():
         sys.exit("Set OPENRAZER_SRC to an OpenRazer source checkout.")
     os.environ["PYTHONPATH"] = os.pathsep.join([str(base.SRC / "pylib"), str(base.SRC / "daemon"), os.environ.get("PYTHONPATH", "")])
-    base.SECTIONS = SECTIONS
+    base.SECTIONS = tuple(sys.argv[1:]) or SECTIONS
     sys.exit(base.main(__file__, "Outputs check"))
