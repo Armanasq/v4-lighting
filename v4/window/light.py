@@ -4,14 +4,12 @@ The devices in the pages show the real colors that the service sends. Only the s
 the same engine as the lights, each with its own copy because an engine fades from one look to the next.
 """
 import math
-import os
 
-os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # these products are small; more threads only wait for each other
-import numpy as np  # noqa: E402
+import numpy as np
 
-from ..core import looks, scene  # noqa: E402
-from ..core.layout import GROUPS, NAMES  # noqa: E402
-from ..engine import native  # noqa: E402
+from ..core import looks, scene
+from ..core.layout import GROUPS, NAMES
+from ..engine import native
 
 AROUND = 420.  # mm beside a device that its light reaches
 TYPED = "THEQUICKBROWNFOXJUMPSOVERTHELAZYDOG"  # for previews of effects that react to keys, 5 a second

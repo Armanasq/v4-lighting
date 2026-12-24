@@ -36,6 +36,8 @@ keys
   keyboard  without a mouse: Tab reaches the effects, Return puts one on, Escape goes back to all gear
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
+  threads   fewer than 8 threads of Python and its libraries: OpenBLAS once started one for each of the 32 processors, and
+            they kept 27 of them busy on the owner's computer
   quit      --quit ends the window and the service within 5 s
   private   the serial numbers of the devices are neither in the window nor in status.log
 sizes
@@ -352,6 +354,7 @@ def keys():
 def program():
     lights = Bytes()
     display()
+    os.environ["LP_NUM_THREADS"] = "0"  # Mesa draws without threads of its own, so those of the window can be counted
 
     def titles():
         return subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "^V4 Lighting$"], capture_output=True, text=True).stdout.split()
@@ -362,6 +365,9 @@ def program():
     ended = wait(lambda: second.poll() is not None, 5)
     check("opens", shown and ended and first.poll() is None and len(titles()) == 1, f"{len(titles())} windows, the second ended with {second.poll()}")
     time.sleep(1)
+    names = [task.read_text().strip() for task in Path(f"/proc/{first.pid}/task").glob("*/comm")]
+    plain = sum(name.startswith("python") and ":" not in name for name in names)  # those of the graphics driver have a ":"
+    check("threads", plain < 8, f"{plain} threads without a name of their own, {os.cpu_count()} processors")
     log = (smoke.APP / "status.log").read_text()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--quit"], check=True, timeout=10)
     gone = wait(lambda: first.poll() is not None, 5)
