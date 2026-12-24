@@ -79,6 +79,8 @@ A number in `shared.json` is never matched.
 
 In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
 window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
+`outputs` is how many outputs a hub or mainboard has and how many lights the driver takes on one, if the user has to say what hangs
+on them. A product can have its own. `after` is `white` if the driver can only leave soft white behind when it lets go.
 
 A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
 asks for it (`devices/untried.py`), and OpenRGB may light it.

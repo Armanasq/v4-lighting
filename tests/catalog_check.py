@@ -20,6 +20,8 @@ Pass criteria, written before the first run:
  made up    unlisted device: named by itself, not a lighting device. Nameless one: "unknown", not a guess. 04d9:a09f is
             not the M99 Pro. The keyboard in another MSI laptop has no own driver. A chip that many products share is not
             called a lamp. Two of one model are both there
+ outputs   a product has "outputs" exactly if its driver can answer that nobody says how many lights hang there (ENODATA in native/), and
+           the two numbers are those that the driver checks
  lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once
  shared     a keyboard with a number of shared.json has no way, though OpenRGB lists that number, keeps its own name and is not
             called what OpenRGB calls it; the note is the danger. One that declares HID LampArray keeps that way. The number next to
@@ -227,6 +229,17 @@ mistakes = [
     wrong(family={"needs": ["release"]}), wrong(product={"id": "FFF0:0001"}), wrong(product={"kind": "lamp"}), wrong(product={"proof": "sure"}),
     wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}])]
 check("lists: 15 mistakes, each found once", mistakes == [1] * 15, mistakes)
+native, told, unlike = ROOT / "v4/native", {own["id"]: own.get("outputs") or products.families()[own["family"]].get("outputs") for found in products.products().values() for own in found}, []
+for id, own in ((own["id"], products.families()[own["family"]]) for found in products.products().values() for own in found):
+    code = (native / f"{own['native']}.c").read_text() if own.get("native") else ""
+    want = None
+    if "-ENODATA" in code and own["driver"] == "backends.hid":
+        row = re.search(rf"\{{0x{id[:4]}, 0x{id[5:]}, \d+, (\d+), \d+, \d+, (\d+),", code, re.I)
+        headers = re.search(r"HEADERS = (\d+)|HEADERS\[\] = \{([\d, ]+)\}", code)
+        want = [int(n) for n in row.groups()] if row else [int(headers[1] or len(headers[2].split(","))), int(re.search(r"\bMOST = (\d+)", code)[1])]
+    if told[id] != want:
+        unlike.append((id, told[id], want))
+check("outputs", not unlike and sum(map(bool, told.values())) >= 23, unlike)
 check("lists: the name for all of a maker is missing", wrong(product={"id": "046d:0a5c", "openrgb": ["x"]}) == 1 and wrong(product={"id": "046d:0a5c", "openrgb": ["Logitech HID++ 2.0"]}) == 0)
 check("lists: OpenRGB's names are missing", wrong(product={"id": "1e71:2001"}) == 1 and wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 0
       and wrong(product={"id": "1e71:2001", "proof": "tested"}) == 0)
