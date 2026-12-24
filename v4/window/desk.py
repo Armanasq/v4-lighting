@@ -50,7 +50,7 @@ class Desk(QObject):
         self.grip, self.gripped = 0, (None, 0.)  # changes with the same grip are one step to undo
         self.known, self.now, self.all = {}, {}, []
         bridge.changed.connect(self._refresh)
-        bridge.framed.connect(self._carry)
+        bridge.ticked.connect(self._carry)
         bridge.lamps.changed.connect(self.changed)
         self._refresh()
 

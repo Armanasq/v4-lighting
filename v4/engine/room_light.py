@@ -415,6 +415,7 @@ class RoomLight:
 
         def column(e):
             return kernel().direct(fine, solids, e.points, e.aim, _power(e.spread), e.lumens, names[e.owner] if e.owner in lamps else -1)
+        kernel()  # once, before the threads: each would build it
         direct = np.stack(list(self._pool.map(column, emitters)), 1) if emitters else np.zeros((len(fine), 0), "f4")
         places, weights = _between(found, shapes)
         shape = [(s.thing, s.part, s.face, s.rows, s.columns) for s in found], [(e.device, e.lights) for e in emitters]

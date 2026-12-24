@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 Item {
     id: root
     property var device
@@ -8,16 +7,14 @@ Item {
     Item {
         id: picture
         x: 1; y: 1; width: parent.width - 2; height: parent.height - 154
-        layer.enabled: true
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: cut; maskThresholdMin: .5; maskSpreadAtMin: 1 }
-        Rectangle { anchors.fill: parent; color: "#0b0c10" }
+        clip: true  // no mask: a layer here made the window draw every picture twice
+        Rectangle { anchors.fill: parent; color: "#0b0c10"; topLeftRadius: 11; topRightRadius: 11 }
         DeviceView {
             anchors.centerIn: parent; number: root.device.number; glow: .95; fill: .12
             mm: shape ? Math.min((picture.width - 96) / shape.width, (picture.height - 76) / shape.height, 2.4) : 1
             scale: over.containsMouse ? 1.025 : 1; Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         }
     }
-    Rectangle { id: cut; anchors.fill: picture; radius: 11; bottomLeftRadius: 0; bottomRightRadius: 0; visible: false; layer.enabled: true }
     MouseArea {
         id: over
         anchors.fill: picture; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; activeFocusOnTab: true

@@ -1,0 +1,274 @@
+import QtQuick
+import QtQuick3D
+// The room in three dimensions, with the light that the devices give at this moment. Places are mm as in core/room.py:
+// x right, y toward the user, z up; only the 3D scene itself counts x right, y up, z toward the user.
+Item {
+    id: root
+    readonly property real before: 276
+    readonly property real after: 316
+    property real yaw: 35            // the eye goes around `middle`, 0 is the user's side
+    property real tilt: 28           // above the floor
+    property real away: 8000
+    property vector3d middle: Qt.vector3d(0, 0, 0)
+    property string seenFrom: "free" // above, front, side, free, or "" once the view was moved
+    property string pointed: ""
+    property real work: .16          // the work light, only in this picture
+    readonly property var one: R.one
+    readonly property real opening: Math.tan(20 * Math.PI / 180)
+    readonly property real k: view.height / 2 / opening
+    readonly property var axes: {
+        const a = yaw * Math.PI / 180, t = tilt * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), u = Math.sin(t), v = Math.cos(t)
+        return {right: Qt.vector3d(c, -s, 0), up: Qt.vector3d(-s * u, -c * u, v), back: Qt.vector3d(s * v, c * v, u)}
+    }
+    readonly property vector3d eye: middle.plus(axes.back.times(away))
+    function scene(x, y, z) { return Qt.vector3d(x, z, y) }
+    function seen(p) {               // where a place of the room is in the picture
+        const v = p.minus(eye), far = Math.max(1, -v.dotProduct(axes.back))
+        return Qt.point(view.width / 2 + v.dotProduct(axes.right) * k / far, view.height / 2 - v.dotProduct(axes.up) * k / far)
+    }
+    function sight(x, y) { return axes.back.times(-k).plus(axes.right.times(x - view.width / 2)).plus(axes.up.times(view.height / 2 - y)) }
+    function drag(x, y) { const way = sight(x, y); R.drag(eye.x, eye.y, eye.z, way.x, way.y, way.z, 9 * away / k) }
+    function on(p) {                 // a place in the chosen thing, from the middle of its bottom, in the room
+        const a = one.angle * Math.PI / 180
+        return Qt.vector3d(one.x + p.x * Math.cos(a) - p.y * Math.sin(a), one.y + p.x * Math.sin(a) + p.y * Math.cos(a), one.z + p.z)
+    }
+    function look(from) {
+        const to = {free: [35, 28], above: [0, 89.9], front: [0, 9], side: [90, 9]}[from], s = R.space
+        const a = to[0] * Math.PI / 180, t = to[1] * Math.PI / 180
+        const right = [Math.cos(a), -Math.sin(a), 0], up = [-Math.sin(a) * Math.sin(t), -Math.cos(a) * Math.sin(t), Math.cos(t)], back = [Math.sin(a) * Math.cos(t), Math.cos(a) * Math.cos(t), Math.sin(t)]
+        const half = [view.width / 2 - 24, view.height / 2 - 62], m = [0, 0, s.height / 2], dot = (p, v) => p[0] * v[0] + p[1] * v[1] + p[2] * v[2]
+        let far = 2 * Math.max(s.width, s.depth, s.height)
+        for (let n = 0; n < 6 && view.width > 200; n++) {   // as near as all corners allow, and in the middle of the picture
+            const x = [], y = []
+            for (const c of [[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]]) {
+                const p = [c[0] * s.width / 2 - m[0], c[1] * s.depth / 2 - m[1], c[2] * s.height - m[2]], z = Math.max(1, far - dot(p, back))
+                if (c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01) continue   // the upper end of two walls that are not drawn
+                x.push(dot(p, right) * k / z); y.push(dot(p, up) * k / z)
+            }
+            const ends = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]
+            for (let i = 0; i < 3; i++) m[i] += ((ends[0] + ends[1]) * right[i] + (ends[2] + ends[3]) * up[i]) / 2 * far / k
+            far *= Math.max((ends[1] - ends[0]) / 2 / half[0], (ends[3] - ends[2]) / 2 / half[1])
+        }
+        const turn = ((to[0] - yaw + 540) % 360 + 360) % 360 - 180
+        fly.stop()
+        fly.yaw = yaw + turn; fly.tilt = to[1]; fly.away = far; fly.middle = Qt.vector3d(m[0], m[1], m[2])
+        seenFrom = from
+        if (view.width > 0 && shown) fly.start(); else { yaw = fly.yaw; tilt = fly.tilt; away = far; middle = fly.middle }
+    }
+    property bool shown: false
+    function orbit(dx, dy) { fly.stop(); seenFrom = ""; yaw -= dx * .3; tilt = Math.max(1, Math.min(89.9, tilt + dy * .3)) }
+    function pan(dx, dy) { fly.stop(); seenFrom = ""; middle = middle.minus(axes.right.times(dx * away / k)).plus(axes.up.times(dy * away / k)) }
+    function zoom(by) { fly.stop(); seenFrom = ""; away = Math.max(400, Math.min(60000, away / by)) }
+    readonly property var placed: { const all = {}; for (const t of R.things) all[t.id] = t; return all }
+    function hold() { stage.forceActiveFocus(Qt.MouseFocusReason) }   // the keys are for what the mouse has taken
+    function inside(x, y) { return x >= 0 && y >= 0 && x <= view.width && y <= view.height }
+    ParallelAnimation {              // by time, however many pictures there are
+        id: fly
+        property real yaw; property real tilt; property real away; property vector3d middle
+        NumberAnimation { target: root; property: "yaw"; to: fly.yaw; duration: 320; easing.type: Easing.InOutCubic }
+        NumberAnimation { target: root; property: "tilt"; to: fly.tilt; duration: 320; easing.type: Easing.InOutCubic }
+        NumberAnimation { target: root; property: "away"; to: fly.away; duration: 320; easing.type: Easing.InOutCubic }
+        Vector3dAnimation { target: root; property: "middle"; to: fly.middle; duration: 320; easing.type: Easing.InOutCubic }
+    }
+    Component.onCompleted: { R.enter(); look("free"); shown = true; stage.forceActiveFocus() }
+    Component.onDestruction: R.leave()
+
+    component Surface: CustomMaterial {
+        property TextureInput falling: TextureInput { texture: Texture { textureData: R.falling; minFilter: Texture.Linear; magFilter: Texture.Linear; mipFilter: Texture.None } }
+        property TextureInput glowing: TextureInput { texture: Texture { textureData: R.glowing; minFilter: Texture.Nearest; magFilter: Texture.Nearest; mipFilter: Texture.None } }
+        property real gain: 1.25
+        property real work: root.work
+        shadingMode: CustomMaterial.Unshaded
+        vertexShader: "../shaders/room.vert"; fragmentShader: "../shaders/room.frag"
+    }
+    Surface { id: surface }
+
+    Rectangle { anchors.fill: parent; color: "#08090b" }
+    FocusScope {
+        id: stage
+        x: root.before; y: 60; width: root.width - root.before - root.after; height: root.height - 60; clip: true
+        onWidthChanged: if (root.seenFrom) root.look(root.seenFrom)
+        onHeightChanged: if (root.seenFrom) root.look(root.seenFrom)
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Graphic; Accessible.name: "The room" + (root.one.id ? ". Chosen: " + root.one.says : ""); Accessible.focusable: true
+        Keys.onPressed: e => {
+            const far = e.modifiers & Qt.ShiftModifier ? 100 : 10, some = R.choice !== "", turn = Math.round(root.yaw / 90) * 90 * Math.PI / 180
+            const way = {[Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1]}[e.key]
+            if (e.modifiers & Qt.ControlModifier) { if (e.key !== Qt.Key_D || !some) return; R.copy() }
+            else if (way && some) R.nudge(Math.round(way[0] * Math.cos(turn) + way[1] * Math.sin(turn)) * far, Math.round(-way[0] * Math.sin(turn) + way[1] * Math.cos(turn)) * far, 0)
+            else if (way) root.orbit(way[0] * far * 2, way[1] * far * 2)
+            else if ((e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown) && some) R.nudge(0, 0, e.key === Qt.Key_PageUp ? far : -far)
+            else if (e.text === "[" && some) R.turn(-5)
+            else if (e.text === "]" && some) R.turn(5)
+            else if (e.key === Qt.Key_R && some) R.turn(far > 10 ? -90 : 90)
+            else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && some) R.remove()
+            else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_4) root.look(["free", "above", "front", "side"][e.key - Qt.Key_1])
+            else if (e.key === Qt.Key_Plus || e.key === Qt.Key_Equal) root.zoom(1.25)
+            else if (e.key === Qt.Key_Minus) root.zoom(.8)
+            else if (e.key === Qt.Key_0) root.look("free")
+            else return
+            e.accepted = true
+        }
+        View3D {
+            id: view
+            anchors.fill: parent
+            camera: camera
+            environment: SceneEnvironment {   // Qt's own tone mapping and glow cost more than all the rest of the picture
+                backgroundMode: SceneEnvironment.Color; clearColor: "#0a0b0e"
+                antialiasingMode: SceneEnvironment.MSAA; antialiasingQuality: SceneEnvironment.High; tonemapMode: SceneEnvironment.TonemapModeNone
+            }
+            Node {
+                position: root.scene(root.middle.x, root.middle.y, root.middle.z); eulerRotation: Qt.vector3d(-root.tilt, root.yaw, 0)
+                PerspectiveCamera { id: camera; z: root.away; fieldOfView: 40; clipNear: Math.max(20, root.away / 60); clipFar: root.away + 40000 }
+            }
+            Model { geometry: R.sides; materials: surface }   // seen only from inside
+            Repeater3D {
+                // One model for each thing for as long as it is there. A count would make all of them anew with every new thing,
+                // and Qt does not draw a shape again that is let go of and taken up at once.
+                model: ListModel {
+                    id: standing
+                    readonly property var things: root.placed
+                    function follow() {
+                        const there = {}
+                        for (let i = count - 1; i >= 0; --i) { if (things[get(i).which]) there[get(i).which] = true; else remove(i) }
+                        for (const id in things) if (!there[id]) append({which: id})
+                    }
+                    onThingsChanged: follow()
+                    Component.onCompleted: follow()
+                }
+                Model {
+                    required property string which
+                    property var thing: root.placed[which] || thing
+                    readonly property vector3d there: Qt.vector3d(thing.x, thing.y, thing.z)
+                    geometry: R.shape(thing.id); materials: surface;
+                    position: root.scene(thing.x, thing.y, thing.z); eulerRotation.y: -thing.angle
+                    // What hangs on a wall that is not drawn is not drawn either, unless it is the one being changed.
+                    visible: thing.chosen || !thing.faces.length || (root.eye.x - thing.x) * thing.faces[0] + (root.eye.y - thing.y) * thing.faces[1] > 0
+                }
+            }
+            Model { visible: !!root.one.id && !root.one.fixed; geometry: R.around; materials: surface; position: root.one.id ? root.scene(root.one.x, root.one.y, root.one.z) : Qt.vector3d(0, 0, 0); eulerRotation.y: root.one.id ? -root.one.angle : 0 }
+            Repeater3D {   // what a thing is lined up with, on the floor
+                model: R.guides.length
+                Model {
+                    required property int index
+                    readonly property var line: R.guides[index] || [0, 0]
+                    source: "#Cube"; castsShadows: false
+                    position: line[0] === 0 ? root.scene(line[1], 0, 4) : root.scene(0, line[1], 4)
+                    scale: line[0] === 0 ? Qt.vector3d(.06, .02, R.space.depth / 100) : Qt.vector3d(R.space.width / 100, .02, .06)
+                    materials: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; baseColor: T.lamp }
+                }
+            }
+        }
+        MouseArea {
+            id: hand
+            property string hit: ""
+            property string what: ""     // move, orbit or pan, once the mouse has moved
+            property point from
+            property point last
+            property vector3d grip
+            anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            cursorShape: what === "pan" || what === "orbit" ? Qt.ClosedHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.OpenHandCursor
+            function under(e) { const way = root.sight(e.x, e.y), h = R.at(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z, 12 * root.away / root.k); if (h.id) grip = Qt.vector3d(h.point[0], h.point[1], h.point[2]); return h.id }
+            onPressed: e => {
+                stage.forceActiveFocus(Qt.MouseFocusReason)
+                from = last = Qt.point(e.x, e.y); what = ""
+                hit = e.button === Qt.LeftButton ? under(e) : ""
+                if (hit) R.select(hit)
+            }
+            onPositionChanged: e => {
+                if (!pressed) { root.pointed = under(e); return }
+                if (!what && Math.hypot(e.x - from.x, e.y - from.y) > 4) {
+                    what = hit ? "move" : pressedButtons & Qt.LeftButton ? "orbit" : "pan"
+                    if (hit) R.grab(hit, grip.x, grip.y, grip.z)
+                }
+                if (what === "move") root.drag(e.x, e.y)
+                else if (what === "orbit") root.orbit(e.x - last.x, e.y - last.y)
+                else if (what === "pan") root.pan(e.x - last.x, e.y - last.y)
+                last = Qt.point(e.x, e.y)
+            }
+            onReleased: e => {
+                if (what === "move") R.drop()
+                else if (!what && e.button === Qt.LeftButton) { if (hit) { if (R.press(hit, grip.x, grip.y)) { mark.at = Qt.point(e.x, e.y); ring.restart() } } else R.select("") }
+                what = ""
+            }
+            onCanceled: { R.drop(); what = "" }
+            onDoubleClicked: e => { const t = R.things.find(t => t.id === hit); if (t && t.kind === "desk") window.go("desk") }
+            onExited: root.pointed = ""
+            onWheel: e => root.zoom(Math.pow(1.0015, e.angleDelta.y))
+        }
+        Repeater {   // handles of what is chosen
+            model: !root.one.id || root.one.fixed || hand.what ? [] : (root.one.wall ? [] : ["turn"]).concat(["wide", "deep", "tall"])
+            Item {
+                id: knob
+                required property string modelData
+                readonly property var size: root.one.size || [0, 0, 0]
+                readonly property vector3d there: root.one.id ? root.on(modelData === "turn" ? Qt.vector3d(0, -size[1] / 2 - 26 * root.away / root.k, 0) : modelData === "wide" ? Qt.vector3d(size[0] / 2, 0, size[2] / 2)
+                                                                       : modelData === "deep" ? Qt.vector3d(0, size[1] / 2, size[2] / 2) : Qt.vector3d(0, 0, size[2])) : Qt.vector3d(0, 0, 0)
+                readonly property point place: root.seen(there)
+                x: place.x - 14; y: place.y - 14; width: 28; height: 28
+                Accessible.role: Accessible.Button; Accessible.name: "Drag to change the " + ({turn: "angle", wide: "width", deep: "depth", tall: "height"})[modelData]
+                Rectangle {
+                    anchors.centerIn: parent; width: knob.modelData === "turn" ? 26 : 16; height: width; radius: knob.modelData === "turn" ? 13 : 4
+                    color: pull.containsMouse || pull.pressed ? T.lamp : "#e6101217"; border.width: 2; border.color: T.lamp
+                    Icon { visible: knob.modelData === "turn"; anchors.centerIn: parent; name: "rotate-cw"; size: 14; ink: pull.containsMouse || pull.pressed ? T.lampInk : T.lamp }
+                }
+                MouseArea {
+                    id: pull
+                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; preventStealing: true
+                    onPressed: { root.hold(); R.grabHandle(knob.modelData) }
+                    onPositionChanged: e => { if (pressed) { const p = mapToItem(view, e.x, e.y); root.drag(p.x, p.y) } }
+                    onReleased: R.drop()
+                    onCanceled: R.drop()
+                }
+            }
+        }
+        Repeater {   // names, of what is chosen and what the mouse points at
+            model: R.things.length
+            Item {
+                id: tag
+                required property int index
+                property var thing: R.things[index] || thing
+                visible: (thing.chosen || root.pointed === thing.id) && hand.what !== "orbit" && hand.what !== "pan"
+                readonly property point place: visible ? root.seen(Qt.vector3d(thing.x, thing.y, thing.z)) : Qt.point(0, 0)
+                width: words.implicitWidth + 20; height: 28
+                x: Math.max(6, Math.min(place.x - width / 2, stage.width - width - 6)); y: Math.max(64, Math.min(place.y + 16, stage.height - 96))
+                Rectangle { anchors.fill: parent; radius: 8; color: "#f0101217"; border.width: 1; border.color: tag.thing.chosen ? T.lamp : "#40ffffff" }
+                Row {
+                    id: words
+                    anchors.centerIn: parent; spacing: 8
+                    Txt { text: tag.thing.name; size: 14; strong: true }
+                    Txt { visible: tag.thing.chosen; text: tag.thing.where; size: 14; color: T.muted }
+                }
+            }
+        }
+        Rectangle {
+            id: mark
+            property point at
+            property real size: 10
+            opacity: 0; width: size; height: size; radius: size / 2; x: at.x - size / 2; y: at.y - size / 2; color: "transparent"; border.width: 2; border.color: "white"
+            ParallelAnimation { id: ring
+                NumberAnimation { target: mark; property: "size"; from: 8; to: 30; duration: 280 }
+                NumberAnimation { target: mark; property: "opacity"; from: .9; to: 0; duration: 280 } }
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter; y: 16; spacing: 8
+            Btn { sign: "zoom-out"; hint: "Smaller"; onClicked: root.zoom(.8) }
+            Btn { sign: "zoom-in"; hint: "Larger"; onClicked: root.zoom(1.25) }
+            Segment { height: 36; value: root.seenFrom; onPicked: n => root.look(n)
+                options: [{name: "free", label: "Corner"}, {name: "above", label: "Above"}, {name: "front", label: "Front"}, {name: "side", label: "Side"}] }
+        }
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
+            Row {
+                id: said
+                anchors.centerIn: parent; spacing: 10
+                Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
+                    text: D.message || (R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
+            }
+        }
+    }
+    Rectangle { y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }
+    RoomList { id: list; page: root; view: view; x: 24; y: 76; width: root.before - 36; height: root.height - 88 }
+    Rectangle { y: 60; x: root.width - root.after + 12; width: root.after - 12; height: root.height - 60; color: "#e60b0c0f" }
+    RoomSide { page: root; x: root.width - root.after + 28; y: 76; width: root.after - 44; height: root.height - 88 }
+}

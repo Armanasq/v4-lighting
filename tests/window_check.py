@@ -65,6 +65,23 @@ strip
             brightness: the strip is told exactly that, and the page says that the profile is ignored
   numbers   4350 mm, 720 LEDs a metre and 50 mm between chips, typed on the Desk page, are 3132 LEDs with 87 chips; the last
             two and the switch for its own effects near ours are what the light's own entry says, asked of its helper
+room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A place in the picture is worked out here from
+            the angles of the view, by a camera of 40 degrees, and so is the place in the room under the mouse)
+  opens     a room of 4000 x 3500 x 2500 mm with the desk in the middle of its back wall, and nothing is saved by looking
+  light     with Ice Blue and no work light the wall behind the desk has no red and is within 10 degrees of the hue of 006CB3, 220 as amounts of light;
+            with the lights off nothing in the picture is brighter than 4 of 255
+  move      the desk dragged by 700, 500 mm in the picture is there in looks.json, on the grid of 50 mm; near the left wall it
+            ends at it, x = -2000 + 800; one Undo each, and without Snap the place is the worked out one within 5 mm
+  bring     a chair dragged out of the list stands where it was let go, within 50 mm, as one step; Escape while dragging takes it back
+  on        a monitor let go over the desk stands on it, 740 mm up, and moves with it
+  wall      a TV dragged onto the left wall hangs there, turned to 270 degrees, 30 mm from it to its middle
+  numbers   180 cm typed as the width of a sofa and 50 as the height of its seat are 1800 and 500; "Standard size" brings back
+            2000 and 440. 500 typed as the width of the room is 5000
+  handles   the handle for the angle dragged to the right of the desk turns it by 90 degrees; the one for the width, by 300 mm in the
+            picture, makes a table 300 +- 15 mm wider and leaves its left side where it was
+  keys      Right moves by 10 mm, Shift and Right by 100, R turns by 90, Ctrl+D copies, Delete removes, Ctrl+Z brings it back
+  wave      a click on the desk starts a wave at the place of the desk that is under it, within 5 mm
+  kept      looks.json read again by core/looks.py is the same room without a problem
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
   threads   fewer than 8 threads of Python and its libraries: OpenBLAS once started one for each of the 32 processors, and
@@ -78,13 +95,14 @@ sizes
   whole     between two clicks no control is there without its name (tiles were, for some milliseconds, in 1 of 100 looks)
 In all sections: Qt and QML report no problem.
 """
-import json, os, re, signal, subprocess, sys, time
+import faulthandler, json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "keys", "desk", "strip", "program", "sizes")
+SECTIONS = ("looks", "keys", "desk", "strip", "room", "program", "sizes", "room_sizes")
+WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
@@ -93,7 +111,8 @@ W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
 def display(width=1920, height=1080):
     r, w = os.pipe()
     smoke.spawn("Xvfb", "-displayfd", w, "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp", pass_fds=[w], stderr=subprocess.DEVNULL)
-    os.environ.update(DISPLAY=":" + os.read(r, 16).decode().strip(), QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1", NO_AT_BRIDGE="1")
+    os.environ.update(DISPLAY=":" + os.read(r, 16).decode().strip(), QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1", NO_AT_BRIDGE="1",
+                      QSG_RENDER_LOOP="basic")  # QTest holds Python's lock, for which a drawing thread with Python's 3D objects would wait for ever
     os.environ.pop("WAYLAND_DISPLAY", None)
 
 
@@ -688,7 +707,212 @@ def program():
     w.quiet()
 
 
-def sizes():
+def room():
+    import math
+    import numpy as np
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    w.click("Room", seconds=1.5)
+
+    def items(item):
+        for child in item.childItems():
+            yield child
+            yield from items(child)
+    page = next(i for i in items(w.view.contentItem()) if i.metaObject().className().startswith("RoomPage"))
+    file, left, top = smoke.APP / "looks.json", 276, 60
+    wide, high = w.view.width() - 276 - 316, w.view.height() - 60
+
+    def saved(id=None):
+        data = json.loads(file.read_text())["rooms"]
+        now = data["rooms"][data["current"]] if data["current"] else None
+        return next((t for t in (now or {"things": []})["things"] if t["id"] == id), None) if id else now
+
+    def camera():
+        yaw, tilt = (math.radians(page.property(name)) for name in ("yaw", "tilt"))
+        right = np.array([math.cos(yaw), -math.sin(yaw), 0])
+        back = np.array([math.sin(yaw) * math.cos(tilt), math.cos(yaw) * math.cos(tilt), math.sin(tilt)])
+        up = np.array([-math.sin(yaw) * math.sin(tilt), -math.cos(yaw) * math.sin(tilt), math.cos(tilt)])
+        middle = page.property("middle")
+        return np.array([middle.x(), middle.y(), middle.z()]) + back * page.property("away"), right, up, back
+
+    def seen(*place):
+        eye, right, up, back = camera()
+        way, k = np.array(place, float) - eye, high / 2 / math.tan(math.radians(20))
+        far = -way @ back
+        return left + wide / 2 + way @ right * k / far, top + high / 2 - way @ up * k / far
+
+    def pull(start, end, steps=8, modifier=None):
+        a, b = np.array(seen(*start)), np.array(seen(*end))
+        w.drag([a + (b - a) * i / steps for i in range(steps + 1)], modifier)
+
+    def undo():
+        w.click(f"Undo: {w.bridge.undoText}")
+    now = page.property("one")
+    check("opens", saved() is None and w.bridge.message == "" and [t for t, *_ in w.controls() if t.startswith("Drag to")] == [], f"in looks.json {saved()}, chosen {now}")
+
+    page.setProperty("work", 0.)
+    w.spin(2)
+
+    def part(x, y, z, size=12):
+        image, (a, b) = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888), seen(x, y, z)
+        data = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width() * 3].reshape(image.height(), -1, 3)
+        return data[round(b) - size:round(b) + size, round(a) - size:round(a) + size].reshape(-1, 3).astype(float) if size else data[top:, left:left + wide]
+    w.shot("room-light")
+    r, g, b = (part(0, -1749, 1100) ** 2.2).mean(0)
+    hue = (4 + (r - g) / (b - min(r, g))) * 60
+    want = (4 + (0 - (0x6C / 0xB3) ** 2.2)) * 60
+    w.click("Turn the lights off")
+    dark = w.spin(6, lambda: w.bridge.frame and not any(w.bridge.colors[0].ravel()))
+    w.spin(.6)
+    w.shot("room-dark")
+    # Below the buttons at the top and above the line at the bottom there is only the picture.
+    black = part(0, 0, 0, 0)[70:-60].max()
+    w.click("Turn the lights on")
+    check("light", r < .03 * b and abs(hue - want) < 10 and dark and black <= 4, f"hue {hue:.0f} of light, {want:.0f} expected, red {r / b:.3f} of blue; brightest in the dark {black}")
+    page.setProperty("work", .3)
+
+    w.click("Above", seconds=1)
+    start, top_ = (0, -1750 + 50 + 400), 740
+    pull((*np.add(start, (500, 250)), top_), (*np.add(start, (1200, 750)), top_))
+    first = saved("desk")
+    pull((*np.add(start, (700 + 500, 500 + 250)), top_), (*np.add(start, (-1200 + 500 + 30, 500 + 250)), top_))
+    at_wall = saved("desk")["x"]
+    undo(), undo()
+    back = saved()
+    w.key("Escape")  # with nothing chosen there are the numbers of the room
+    w.click("Snap")
+    pull((*np.add(start, (500, 250)), top_), (*np.add(start, (500 + 333, 250 + 222)), top_))
+    free = saved("desk")
+    undo()
+    w.key("Escape")
+    w.click("Snap")
+    ok = back is None and (first["x"], first["y"]) == (700, -800) and at_wall == -1200 and math.dist((free["x"], free["y"]), (333, start[1] + 222)) < 5
+    check("move", ok, f"to {first['x']}, {first['y']}; at the wall {at_wall}; without snap {free['x']}, {free['y']}; after undo {back and back['things']}")
+    w.key("Escape")
+
+    def bring(label, *place):
+        tile, goal = w.rect("Add: " + label).center(), np.array(seen(*place))
+        a = np.array([tile.x(), tile.y()], float)
+        w.drag([a + (goal - a) * min(1, i / 10) for i in range(13)])
+    revision = w.bridge.undoText
+    bring("Chair", 600, 900, 0)
+    chair, step = saved("chair"), w.bridge.undoText
+    undo()
+    gone, before = saved("chair"), w.bridge.undoText == revision
+    tile, goal = w.rect("Add: Chair").center(), np.array(seen(600, 900, 0))
+    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, tile)
+    for i in range(1, 9):
+        w.test.mouseMove(w.view, w.core.QPoint(*(round(v) for v in (np.array([tile.x(), tile.y()]) + (goal - (tile.x(), tile.y())) * i / 8))))
+        w.spin(.03)
+    held = saved("chair")
+    w.key("Escape")
+    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in goal)))
+    w.spin(.2)
+    check("bring", chair and math.dist((chair["x"], chair["y"]), (600, 900)) <= 50 and step == "New chair" and gone is None and before and held and saved("chair") is None,
+          f"at {chair and (chair['x'], chair['y'])}, step {step!r}, undone {gone is None}, while dragging {held is not None}, after Escape {saved('chair')}")
+
+    bring("Monitor", 0, start[1] - 250, 740)
+    monitor = saved("monitor")
+    w.key("Escape")
+    from v4.core import looks as store, room as core
+    pull((*np.add(start, (500, 250)), top_), (*np.add(start, (500, 750)), top_))
+    moved = core.world(saved())["monitor"]
+    check("on", monitor["on"] == "desk" and abs(moved[2] - 740) < .01 and abs(moved[1] - (start[1] + 500 + monitor["y"])) < .01, f"on {monitor.get('on')}, in the room at {moved}")
+    w.key("Escape")
+    w.shot("room-above")
+    w.click("Corner", seconds=1)
+    bring("TV", -2000, 300, 1300)
+    tv = saved("tv")
+    check("wall", tv["angle"] == 270 and tv["x"] == -1970 and abs(tv["y"] - 300) < 60 and abs(tv["z"] + 350 - 1300) < 60, f"at {tv['x']}, {tv['y']}, {tv['z']}, turned {tv['angle']}")
+    w.key("Escape")
+    x, y, z, _ = core.world(saved())["desk"]
+    before, bare = part(x + 500, y + 200, z + 740), w.view.grabWindow()
+    assert w.reach("Add: Light strip")
+    w.key("Space")
+    w.key("Escape")
+    w.spin(1)
+    strip = core.world(saved())["wall-strip"]
+    a, b = (round(v) for v in seen(*strip[:3]))
+    change = max(abs(getattr(w.view.grabWindow().pixelColor(a, b + i), c)() - getattr(bare.pixelColor(a, b + i), c)()) for i in range(-3, 4) for c in ("red", "green", "blue"))
+    after = part(x + 500, y + 200, z + 740)
+    check("band", change > 25 and abs(after - before).mean() < 6, f"a new strip changes its place by {change}, and the desk by {abs(after - before).mean():.1f} of 255")
+    w.shot("room-corner")
+
+    bring("Sofa", 700, 1000, 0)
+    w.write("Width of it in cm", "180")
+    w.write("Height of the seat in cm", "50")
+    typed = saved("sofa")
+    w.reach("Standard size")
+    w.key("Space")
+    w.spin(.3)
+    usual = saved("sofa")
+    w.key("Escape")
+    w.write("Width of the room in cm", "500")
+    check("numbers", typed["size"][0] == 1800 and typed["details"]["seat"] == 500 and usual["size"][0] == 2000 and usual["details"]["seat"] == 440 and saved()["width"] == 5000,
+          f"{typed['size']}, seat {typed['details']['seat']}, then {usual['size'][0]}, {usual['details']['seat']}; room {saved()['width']}")
+    w.click("Above", seconds=1)
+    w.click("Remove") if page.property("one") else None
+
+    desk_ = saved("desk")
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 600, desk_["y"] + 250, 740))))
+    w.spin(.3)
+
+    def handle(name, end):
+        a, b = w.rect("Drag to change the " + name).center(), np.array(seen(*end))
+        a = np.array([a.x(), a.y()], float)
+        w.drag([a + (b - a) * i / 8 for i in range(9)])
+    handle("angle", (desk_["x"] + 1200, desk_["y"], 0))
+    turned = saved("desk")["angle"]
+    undo()
+    w.key("Escape")
+    bring("Table", -800, 1100, 0)
+    table = saved("table")
+    a = w.rect("Drag to change the width").center()
+    # The handle is in the middle of the right side, half as high as the table.
+    side = table["x"] + 450, table["y"], 225
+    where = seen(*side)
+    handle("width", (side[0] + 300, side[1], side[2]))
+    wider = saved("table")
+    check("handles", turned == 90 and abs(wider["size"][0] - 1200) <= 15 and abs(wider["x"] - wider["size"][0] / 2 - (table["x"] - 450)) < .1 and math.dist((a.x(), a.y()), where) < 2,
+          f"turned to {turned}; {wider['size'][0]} mm wide, left side from {table['x'] - 450} to {wider['x'] - wider['size'][0] / 2}")
+
+    Q, start_ = w.core.Qt, saved("table")
+    w.key("Right")
+    one = saved("table")["x"] - start_["x"]
+    w.test.keyClick(w.view, Q.Key_Right, Q.ShiftModifier)
+    w.spin(.1)
+    ten = saved("table")["x"] - start_["x"]
+    w.key("R")
+    angle = saved("table")["angle"]
+    w.test.keyClick(w.view, Q.Key_D, Q.ControlModifier)
+    w.spin(.2)
+    copied = saved("table-2")
+    w.key("Delete")
+    w.spin(.2)
+    removed = saved("table-2") is None
+    w.test.keyClick(w.view, Q.Key_Z, Q.ControlModifier)
+    w.spin(.2)
+    check("keys", (one, ten, angle) == (10, 110, 90) and copied and copied["size"] == saved("table")["size"] and removed and saved("table-2"), f"{one}, {ten} mm, {angle} degrees, copy {bool(copied)}, removed {removed}")
+    w.shot("room-many")
+
+    sent = []
+    w.bridge.presses.send = lambda place, on_desk: sent.append(place)
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 650, desk_["y"] - 300, 740))))
+    w.spin(.2)
+    check("wave", len(sent) == 1 and math.dist(sent[0], (650, -300)) < 5, f"at {sent}")
+    data, problems = store.clean(json.loads(file.read_text()))[:2]
+    check("kept", not problems and data["rooms"]["rooms"][data["rooms"]["current"]] == saved(), f"{len(saved()['things'])} things, problems {problems}")
+    w.quiet()
+
+
+def room_sizes():
+    sizes(True)
+
+
+def sizes(room_=False):
     Bytes()
     display()
     w = Window((1100, 700))
@@ -702,6 +926,15 @@ def sizes():
             if child.isVisible():
                 yield child
                 yield from texts(child)
+
+    def seen(face, rect):
+        """What is left of a control in the lists it scrolls in, which also get no click outside themselves."""
+        item = face.object()
+        while item := item.parentItem():
+            if item.clip():
+                corner = item.mapToScene(w.core.QPointF()).toPoint()
+                rect = rect.intersected(w.core.QRect(corner.x(), corner.y(), round(item.width()), round(item.height())))
+        return rect
 
     def look(where):
         w.spin(.4)
@@ -717,10 +950,28 @@ def sizes():
                     wrong.append(f"{where}: a control without a name at {rect.x()}, {rect.y()}")
                 if min(rect.width(), rect.height()) < 24 and not re.search(" key$|^Side light", name):  # keys have the size of the drawing
                     wrong.append(f"{where}: {name!r} is {rect.width()}x{rect.height()}")
-                if rect.y() < 60 and any(r is not rect and n != name and r.y() < 60 and r.intersects(rect) for n, o, r, f in all_ if o in clickable):
+                if rect.y() < 60 and any(r is not rect and n != name and r.y() < 60 and seen(f, r).intersects(seen(face, rect)) for n, o, r, f in all_ if o in clickable):
                     wrong.append(f"{where}: {name!r} lies over another control")
                 if rect.x() < 0 or rect.right() > width:
                     wrong.append(f"{where}: {name!r} is outside")
+    def fits(seen):
+        check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else seen)
+        w.quiet()
+    if room_:
+        w.click("Room", seconds=1)
+        for size in WIDE:
+            w.view.resize(*size)
+            look(f"room {size[0]}")
+            for kind in ("Sofa", "Floor lamp", "Light strip"):
+                assert w.reach("Add: " + kind)  # the list may have to scroll to it
+                w.key("Space")
+                look(f"room {kind} {size[0]}")
+                w.click("Remove")
+            w.click("In the room", across=.7)
+            look(f"room list {size[0]}")
+            w.click("Add")
+        fits("3 sizes, 5 states")
+        return
     w.click("Open Goliathus Extended Chroma")
     half = 0
     for role in ("type", "idle", "base") * 8:  # what a screen reader meets right after a click
@@ -739,7 +990,7 @@ def sizes():
     look("gear own pace 1100")
     w.bridge._lit = look_of
     w.click("Goliathus Extended Chroma in sync with the desk")
-    for size in ((1100, 700), (1440, 900), (1920, 1080)):
+    for size in WIDE:
         w.view.resize(*size)
         look(f"gear {size[0]}")
         for name in ("BlackWidow V4", "Goliathus Extended Chroma"):
@@ -750,20 +1001,24 @@ def sizes():
                 look(f"{name.split()[0]} {tab} {size[0]}")
             w.click("All gear")
         w.click("Desk")
-        look(f"room {size[0]}")
+        look(f"desk {size[0]}")
         w.click("In the list: BlackWidow V4")
-        look(f"room one {size[0]}")
+        look(f"desk one {size[0]}")
         w.key("Escape")
         w.click("Gear")
-    check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else "3 sizes, 4 pages, 4 tabs")
-    w.quiet()
+    fits("3 sizes, 4 pages, 4 tabs")
 
 
 def main(names):
     begin, failed = time.monotonic(), []
     with smoke.sections(__file__, names or SECTIONS) as running:
         for name, process in running:
-            print(f"{name}\n{process.communicate()[0]}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
+            try:
+                said = process.communicate(timeout=100)[0]
+            except subprocess.TimeoutExpired:  # what it started is still there and holds the line
+                os.killpg(process.pid, signal.SIGKILL)
+                said = process.communicate()[0]
+            print(f"{name}\n{said}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
             if process.returncode:
                 failed.append(name)
     print(f"Window check, {time.monotonic() - begin:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
@@ -775,6 +1030,7 @@ if __name__ == "__main__":
         sys.exit(main(sys.argv[1:]))
     signal.signal(signal.SIGALRM, lambda *_: sys.exit("FAIL  no result within 80 s"))  # and clean up
     signal.alarm(80)
+    faulthandler.dump_traceback_later(90, exit=True)  # works too while Python waits for Qt
     setattr(smoke, sys.argv[1], globals()[sys.argv[1]])
     try:
         smoke.section(sys.argv[1])
