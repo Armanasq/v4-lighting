@@ -296,6 +296,9 @@ LIGHTS='
 31e3 1400 02 wooting-1400     Wooting 80HE
 31e3 1401 02 wooting-1401     Wooting 80HE
 31e3 1402 02 wooting-1402     Wooting 80HE
+31e3 1410 02 wooting-1410     Wooting 80HE+
+31e3 1411 02 wooting-1411     Wooting 80HE+
+31e3 1412 02 wooting-1412     Wooting 80HE+
 31e3 1510 02 wooting-1510     Wooting UwU RGB
 31e3 1511 02 wooting-1511     Wooting UwU RGB
 31e3 1512 02 wooting-1512     Wooting UwU RGB

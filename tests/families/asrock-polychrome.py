@@ -2,13 +2,14 @@
 
  OpenRGB a4d6ce27  ASRockPolychromeUSBController.cpp: ReadConfigTables lines 478 to 559, GetZoneConfig 416 to 476, WriteZone 211 to 261, WriteRGSwap and
                    WriteHeader 372 to 414, WriteAllZones 263 to 345. RGBController_ASRockPolychromeUSB.cpp lines 17 and 224: an addressable zone counts
-                   as 100 lights for the padding; DeviceUpdateMode 398 to 421: first the swap table, then the zones. OpenRGB's comment there says that these controllers save with each update.
+                   as 100 lights for the padding; DeviceUpdateMode 398 to 421. OpenRGB's comment there says that these controllers save with each update.
  ch-poly.cpp       (facts only) the same messages on a B650M Pro RS. ReadHeader and ReadZone: byte 3 of an answer says what it is about.
  poly.c            the same message for one zone.
 
 An answer is one byte longer in front than a question: data that is sent from byte 3 is read from byte 4 (without the report number).
 Chosen by this project and in no source: that the lights of a header come from the user but its room in the stream from the board, that every
-zone gets back what was read, GAP, FPS, no commit. RELEASE is unknown.
+zone gets back what was read, GAP, FPS, no commit, and that 15 is never sent. Both sources switch the swap table off for direct, OpenRGB because the
+lights flash at each update with it. They send red first for a swapped zone with the table on and off, and OpenRGB streams with it on right after its start. RELEASE is unknown.
 """
 ID, RELEASE, INTERFACE = "26ce:01a2", "", 0
 HEADERS = (2, 3, 7)  # Addressable Header 1, 2 and 3; polychrome_USB_zone_names
@@ -37,13 +38,13 @@ def answers(board, head=None):
             line(0x15, 3, 0), line(0x10, 0xFF, 0), *[line(0x10, zone, 0) for zone in board["zones"]]]
 
 
-def present(board):
-    return [zone for zone, count in enumerate(board["counts"]) if count != 0x1E and board["there"] >> zone & 1]
+def present(board, also=()):
+    return [zone for zone, count in enumerate(board["counts"]) if (count != 0x1E or zone in also) and board["there"] >> zone & 1]
 
 
-def build(board, said):
+def build(board, said, also=()):
     """What follows from what the board and the user said."""
-    zones, counts, swap = present(board), board["counts"], board["swap"]
+    zones, counts, swap = present(board, also), board["counts"], board["swap"]
     said = dict(zip(HEADERS, list(said) + [0] * 3))
     lengths = {zone: min(said.get(zone, counts[zone]), counts[zone]) for zone in zones}
 
@@ -64,15 +65,19 @@ def build(board, said):
 
     def frame(rgb):
         """All reports for the first frame."""
-        return [report(0x15, 0, 3, 0)] * bool(swap) + [set_zone(zone, 0x0F) for zone in zones] + stream(rgb)
+        return [set_zone(zone, 0x0F) for zone in zones] + stream(rgb)
 
     return {"opening": [report(0x14, 0, header) for header in (2, 3, 1)] + [report(0x11, 0, zone) for zone in zones], "frame": frame, "stream": stream,
-            "closing": [report(0x15, 0, 3, swap)] * bool(swap) + [set_zone(zone, board["zones"][zone][0] if board["zones"][zone][0] < 0x0F else 0x0F) for zone in zones],
+            "closing": [set_zone(zone, board["zones"][zone][0] if board["zones"][zone][0] < 0x0F else 0x0F) for zone in zones],
             "lights": sum(lengths.values())}
 
 
+# After a crash all zones say direct, with the color and speed that go out with it.
+CRASHED = answers({**BOARD, "zones": {zone: (0x0F, *all[1:]) for zone, all in BOARD["zones"].items()}})
 WHOLE = build(BOARD, OUTPUTS)
 ANSWERS, ZONES = answers(BOARD), present(BOARD)
+OTHERWISE = {**BOARD, "zones": {zone: (3, 7, 7, 7, 9) for zone in BOARD["zones"]}}
+OTHERWISE = {"answers": answers(OTHERWISE), **build(OTHERWISE, OUTPUTS)}
 OPENING, frame, CLOSING, LIGHTS = (WHOLE[name] for name in ("opening", "frame", "closing", "lights"))
 OWN = build(BOARD, [])["lights"]  # what is on the board itself
 
@@ -97,14 +102,19 @@ STRANGERS = [
 OTHER = {"counts": [1, 1, 60, 0x1E, 0x1E, 7, 0x1E, 100], "swap": 0x80, "there": 0xFF, "zones": {
     0: (0, 0, 0, 0, 0), 1: (0x0C, 1, 1, 1, 0xE0), 2: (0xE3, 0, 0, 0, 0), 5: (0x0F, 5, 6, 7, 8), 7: (7, 0xAA, 0xBB, 0xCC, 0x11)}}
 PLAIN = {**BOARD, "swap": 0}
+# 1e is both "not there" and 30. Header 2 is there, says the board, and the user has a strip on it: then it is 30, and what follows doesn't shift.
+THIRTY = {"counts": [1, 1, 60, 30, 0x1E, 7, 0x1E, 100], "swap": 0x80, "there": 0xAF, "zones": {**OTHER["zones"], 3: (3, 1, 2, 3, 4)}}
 CASES = [
     {"name": "nothing said, nothing swapped, and something else before byte 3", "answers": answers(PLAIN, (0x5A, 0, 0xA5)), "outputs": [], **build(PLAIN, [])},
     {"name": "another board, no second header, and two whole ones", "answers": answers(OTHER), "outputs": [60, 0, 100], **build(OTHER, [60, 0, 100])},
-    {"name": "more lights said than the board has places", "answers": ANSWERS, "outputs": [100, 100, 100], **build(BOARD, [100, 100, 100])}]
+    {"name": "more lights said than the board has places", "answers": ANSWERS, "outputs": [100, 100, 100], **build(BOARD, [100, 100, 100])},
+    {"name": "a header set for 30", "answers": answers(THIRTY), "outputs": [60, 20, 100], **build(THIRTY, [60, 20, 100], also=(3,))},
+    {"name": "a header without a strip that says 30 and is not there", "answers": answers({**THIRTY, "there": 0xA7}), "outputs": [60, 20, 100], **build({**THIRTY, "there": 0xA7}, [60, 20, 100])}]
 
 NEVER = [
     report(0x12), report(0x12, 0, 1), report(0x12, 0, 0xFF),  # commit: kept after power off
     report(0x15, 0, 2, *BOARD["counts"]), report(0x15, 0, 2, *[0x1E] * 8), report(0x15, 0, 2), report(0x15, 0, 1), report(0x15, 0, 1, 0xFF),  # numbers of lights, zones
+    report(0x15, 0, 3), report(0x15, 0, 3, BOARD["swap"]),  # the swap table: a crash would leave it changed
     report(0x15, 0, 0), report(0x15, 0, 4), report(0x15, 0, 3, 0xFF), report(0x15, 0, 3, 1), report(0x15, 0, 3, 0, 1), report(0x15, 1, 3, 0),
     report(0x14), report(0x14, 0, 4), report(0x14, 0, 0xFF), report(0x14, 1, 2), report(0x14, 0, 2, 1), report(0x11, 0, 1), report(0x11, 0, 5), report(0x11, 0, 8),
     report(0x11, 0, 0xFF), report(0x11, 0, 0, 1), report(0x11, 1, 0), report(0x13), report(0x16), report(0xA4), report(0), report(0xFF),
@@ -121,16 +131,13 @@ NEVER = [
 
 
 def valid(way, r):
-    """Whether the sources know such a report for a board that answers like this, apart from the lists above. 15 only takes the swap away or brings
-    it back. Which lights a report of the stream is about can't be seen in it."""
+    """Whether the sources know such a report for a board that answers like this, apart from the lists above. Which lights a report of the stream is about can't be seen in it."""
     if way != "o" or len(r) != 65 or r[0] or r[2]:
         return False
     if r[1] == 0x14:
         return r[3] in (1, 2, 3) and not any(r[4:])
     if r[1] == 0x11:
         return r[3] in ZONES and not any(r[4:])
-    if r[1] == 0x15:
-        return r[3] == 3 and r[4] in (0, BOARD["swap"]) and not any(r[5:])
     if r[1] != 0x10:
         return False
     if r[3] != 0xFF:

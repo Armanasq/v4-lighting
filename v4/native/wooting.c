@@ -21,7 +21,7 @@
  * command 20 that it "will restore all the colours to the colours that were originally on the keyboard".
  * The SDK sends 2047 bytes as report 5, though its comment calls that a report of 510 bytes; its code is followed here.
  * OpenRGB a4d6ce27, Controllers/WootingKeyboardController (GPL-2.0-or-later, facts only), agrees on the first two forms and sends the colors of
- * the last one in report 4. The SDK says that 4 is a byte too short. The number of the interface is from OpenRGB's issues 4324 and 5332.
+ * the last one in report 4. It doesn't know the 80HE+ (1410 to 1412), which the SDK lights like the 80HE. The SDK says that 4 is a byte too short. The number of the interface is from OpenRGB's issues 4324 and 5332.
  *
  * Nothing in these functions changes how keys are reported, and no source says that the colors are stored.
  * Never tried by this project on a real one.
@@ -47,7 +47,7 @@ static size_t form(const struct hl_facts *f)
 static int columns_of(uint16_t product)
 {
     static const uint16_t MODELS[][2] = {{0x110, 17}, {0x120, 21}, {0x121, 21}, {0x122, 21}, {0x123, 21}, {0x130, 14},
-                                         {0x131, 14}, {0x132, 14}, {0x134, 14}, {0x140, 17}, {0x151, 7}};
+                                         {0x131, 14}, {0x132, 14}, {0x134, 14}, {0x140, 17}, {0x141, 17}, {0x151, 7}};
     for (size_t i = 0; i < sizeof MODELS / sizeof *MODELS; i++)
         if (MODELS[i][0] == product >> 4 && (product & 15) <= 2)
             return MODELS[i][1];
@@ -79,6 +79,10 @@ static int only_places(const struct hl *h, const uint8_t *bytes, size_t size, in
     return 1;
 }
 
+/* Do these bytes look like the beginning of a command? Which of the four small reports it is can't be seen in it, so none of the three that
+ * follow may begin like this. */
+static int begins_command(const uint8_t *bytes) { return bytes[0] == 0xD0 && bytes[1] == MAGIC; }
+
 static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t size)
 {
     size_t used = HEAD, all = form(&h->facts);
@@ -89,7 +93,7 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
     int starts = !memcmp(r, begins, HEAD);
     if (way == HL_OUTPUT && starts && only_places(h, r + 1, size - 1, 0))
         return 1;
-    for (int at = SHORT - 1; way == HL_OUTPUT && all == SHORT && !r[0] && at < LONG - 1; at += SHORT - 1) /* one of the three that follow */
+    for (int at = SHORT - 1; way == HL_OUTPUT && all == SHORT && !r[0] && !begins_command(r + 1) && at < LONG - 1; at += SHORT - 1) /* one of the three that follow */
         if (only_places(h, r + 1, SHORT - 1, at))
             return 1;
     while (way == HL_FEATURE && used < size && !r[used]) /* what is behind a command must be 0 */
@@ -133,6 +137,8 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     for (size_t at = 0; at < (size == SHORT ? 4 : 1) && !error; at++) {
         uint8_t part[SHORT] = {0};
         memcpy(part + 1, out + 1 + at * (SHORT - 1), SHORT - 1);
+        if (at && begins_command(part + 1)) /* a color that is just this gets a 32nd more blue */
+            part[2] |= 1;
         error = hl_send(h, HL_OUTPUT, size == SHORT ? part : out, size);
     }
     return error;

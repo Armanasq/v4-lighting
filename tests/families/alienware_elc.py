@@ -36,6 +36,8 @@ def choose(variant=""):
     """Switch this file to one of the forms."""
     globals().update({"ID": "187c:0550"}, **FORMS[variant])
     globals().update(LIGHTS=len(IDS), ANSWERS=[config(PLATFORM, SAID), FIRMWARE, *DONE], CLOSING=frame(bytes([32]) * (len(IDS) * 3)), NEVER=never(),
+                     # played: byte 5 is not 0 if it failed, and all is 0 if it has crashed
+                     REFUSED=[([wrong("0003210003", reply), config(PLATFORM, SAID), FIRMWARE, *DONE], 5 + 4 * len(IDS) - 1) for reply in ("00 03 21 00 03 01", "00")],
                      OTHERS=[(ID, RELEASE, 1), (ID, RELEASE, 2)] + [(number, RELEASE, INTERFACE) for number in (
                          "187c:100e", "187c:1013", "187c:1020", "187c:0530", "187c:0552", "1532" + ID[4:], "0d62" + ID[4:])])
 
@@ -92,14 +94,15 @@ STRANGERS = [([first, FIRMWARE, *DONE], OPENING[:2]) for first in (
 
 
 def frame(rgb):
-    """All reports for a whole frame: begin an animation in the slot that is not stored, for each color its lights and the color, play."""
+    """All reports for a whole frame: begin an animation in the slot that is not stored, for each color its lights and the color, play. Its answer
+    is read too: UserAnimation() lines 381 to 407."""
     groups = {}
     for i, zone in enumerate(IDS):
         groups.setdefault(rgb[i * 3:][:3], []).append(zone)
     sent = [control(1), ASK]
     for color, ids in groups.items():
         sent += [select(ids), ASK, action(color), ASK]
-    return sent + [control(3)]
+    return sent + [control(3), ASK]
 
 
 def part(light, rgb):

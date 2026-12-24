@@ -9,7 +9,8 @@
  *     c0 02 place 00 colors       16 colors, red first, for the key numbers from place x 8. Eight reports, places 0 to 14, are all keys
  *     41 00                       the keyboard controls its lights again
  *
- * 41 00 is the default of the keyboard. Never sent: 50 55, which saves, and 51, which changes profiles and effects.
+ * 41 00 is the default of the keyboard. It is all that gives the lights back, so after a crash the keyboard stays under the control of the computer
+ * and keeps the last picture until the next hand-back, also one without a picture before, or until it is plugged in again. Never sent: 50 55, which saves, and 51, which changes profiles and effects.
  *
  * Two sources agree on the messages and the numbers of the keys. Only libcmmk has P1 to P4 of the Pro L (101, 109, 117, 119), and only OpenRGB
  * the two keys that a European Pro S has more (89, 100):

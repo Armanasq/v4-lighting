@@ -6,7 +6,7 @@
  OpenRGB #5776     the same, tried on a real mouse: a set report starts from zeros, since bytes left from an answer make the mouse drop it silently.
 
 Slots: 0 both sides, 1 the right side (can be written, has no light of its own), 2 wheel, 3 logo.
-Chosen by this project and in no source: giving back what was read, not reading colors back, GAP, FPS. RELEASE is unknown.
+Chosen by this project and in no source: giving back what was read, and reading only that back, not the colors of frames, GAP, FPS. RELEASE is unknown.
 """
 ID, RELEASE, INTERFACE, LIGHTS = "3842:2422", "", 1, 3
 SLOTS = (0, 2, 3)  # side, wheel, logo
@@ -34,7 +34,12 @@ def static(slots):
     return report(2, 2, *slots, 1, 1, 1, 1)
 
 
-CLOSING = [static(COLORS), report(2, 1, *MODES)]
+def closing(colors, modes, flags):
+    """The mouse drops reports without a word, so each is read back, as SetStaticReport does it. Here it took both at once."""
+    return [report(2, 2, *colors, *flags), report(1, 2), ASK, report(2, 1, *modes), report(1, 1), ASK]
+
+
+CLOSING = closing(COLORS, MODES, [1] * 4)
 
 
 def part(light, rgb):
@@ -50,6 +55,18 @@ def frame(rgb):
     return part(0, rgb) + [report(2, 1, 1, 0, 1, 1)]
 
 
+def answers(modes, colors, flags=(1, 1, 1, 1)):
+    return [f"f 07ea0101 {(bytes([7, 0xEA, 1, 1]) + bytes(modes)).ljust(40, bytes(1)).hex()}",
+            f"f 07ea0102 {(bytes([7, 0xEA, 1, 2]) + bytes(colors) + bytes(flags)).ljust(40, bytes(1)).hex()}"]
+
+
+# After a crash it shows the last frame. As soon as the first report of the closing has arrived it says what was there before.
+DROPS = [(4, CLOSING[:3] + CLOSING), (7, CLOSING[:3] * 2 + CLOSING), (99, CLOSING[:3] * 3 + CLOSING[3:] * 3)]  # it takes the second, the third, none
+OTHERWISE = {"answers": answers((0, 0, 0, 1), [5] * 16), "frame": frame, "closing": closing([5] * 16, (0, 0, 0, 1), [1] * 4)}
+CRASHED, BACK = answers((1, 0, 1, 1), part(0, bytes(range(1, 10)))[0][1][4:20]), 1
+FLAGS = (0, 1, 0, 1)
+CASES = [{"name": "a mouse that doesn't start with the profile everywhere", "answers": answers((0, 1, 1, 0), COLORS, FLAGS), "outputs": [], "lights": 3,
+          "opening": OPENING, "frame": frame, "closing": closing(COLORS, (0, 1, 1, 0), FLAGS)}]
 GOOD = part(0, bytes(range(1, 10)))[0][1]
 NEVER = [
     *[report(2, command, 1, 1, 1, 1) for command in (0, *range(3, 256))], *[report(1, command) for command in (0, *range(3, 256))],  # not known
