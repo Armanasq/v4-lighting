@@ -1038,7 +1038,7 @@ static void targeted(void)
     CHECK(v4_abilities(0x0221, &can) == -ENODEV, "abilities of a strange device");
     do_release(board), do_release(pad);
 
-    part = "closed handles"; /* what outputs.Direct.close() does if SIGTERM lands inside release() */
+    part = "closed handles"; /* what RazerLight.release() does if SIGTERM lands inside release() */
     struct v4_device *first = devices[0], *second = devices[1];
     do_close(0), do_close(1);
     do_closed(first), do_closed(second), do_closed(first), do_closed(NULL);

@@ -45,6 +45,8 @@ window (at both scalings)
   names     a second arrangement, made and named by keyboard, does not change the first
   devices   unplugged and plugged in again: same place. No devices at all: no error
   identify  the button reports the selected device; Lights off darkens it and removes it from places()
+  ways      the mousepad set to "Own", Ice Blue and 40 % saves exactly that; selecting the keyboard then shows its own 100 %,
+            saves nothing for it, and offers no "Together" (it would follow itself)
   saved     the file written by the page, read and cleaned again, equals the data in memory, no complaints
   errors    no exception in any callback
 speed (ten devices with 400 or more LEDs, all changing color in every frame, 192 dpi)
@@ -207,7 +209,7 @@ def make_host(devices):
         def __init__(self, root):
             self.root, self.scale, self.pending = root, root.winfo_fpixels("1i") / 96, None
             self.file = TMP / "desk.json"
-            self.data = {"desk": desk.clean(None)[0]}
+            self.data = {"desk": desk.clean(None)[0], "devices": {}}
             self.pressed, self.identified, self.errors = [], [], []
             root.report_callback_exception = lambda *e: self.errors.append(repr(e[1]))
             root.configure(bg=gui.BG)
@@ -551,6 +553,20 @@ def window(dpi):
     without = desk.places(ui.data["desk"], [KEYBOARD, PAD, SMALL])
     check("identify", ui.identified == [SMALL.id] and lit and not dark and set(without) == {KEYBOARD.id, PAD.id},
           f"reported {ui.identified}, lit {bool(lit)}, dark after {not dark}")
+    page.select([PAD.id])
+    for button in ("mirror", "own"):
+        page.ways[button].invoke()
+    page.own_style.set("Ice Blue")
+    page.style_box.event_generate("<<ComboboxSelected>>")
+    page.own_brightness.set(40)
+    ui.spin()
+    pad_way = ui.data["devices"].get(PAD.id)
+    ui.shot(f"ways-{dpi}")
+    page.select([KEYBOARD.id])
+    ui.spin()
+    shown = page.own_brightness.get(), str(page.ways["mirror"]["state"])
+    check("ways", pad_way == {"mode": "own", "style": "ice", "brightness": 40} and shown == (100, "disabled")
+          and KEYBOARD.id not in ui.data["devices"], f"mousepad {pad_way}, keyboard shows {shown}, saved for {list(ui.data['devices'])}")
     ui.spin(.2)
     loaded = json.loads(ui.file.read_text())
     check("saved", desk.clean(loaded) == (ui.data["desk"], []) and on_the_desk(loaded), f"{len(ui.file.read_text())} bytes")

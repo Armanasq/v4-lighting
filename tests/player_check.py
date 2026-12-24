@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Check of effects that cross the whole desk (v4/engine/player.py), without devices or a window. About 5 seconds.
+
+    python3 tests/player_check.py
+
+Pass criteria, written before the first run. Expected times come from distance / speed, worked out by hand from the
+places on the desk, never from the engine:
+  order     Traveling Wave to the right, one light and one dark color, 700 mm in 5 s: the bright part passes Esc, then
+            Num +, then the mousepad's open side. Each delay is distance / (140 mm/s), within 0.12 s
+  back      to the left the same three are passed in the opposite order
+  moved     with the mousepad's place further right, the time from Num + to it grows by that distance / speed. (Not the
+            time on the clock: a wave starts from the middle of all devices, which moves too. The first version of this
+            check overlooked that and failed; the times of all three lights showed it.)
+  drop      Water Drop at H: the ring reaches L and Num 5 and then the mousepad, each after distance / speed, within
+            15 % (the crest is broad), and not a moment before half of that time
+  crossing  two drops at A and Num 5, in the app's own colors: midway both crests arrive together and the light is at least
+            1.5 times as bright as either makes it alone; at another light and moment, where one alone gives at least a third
+            of its peak there, both together give less than .6 of that: a crest meets a trough. After crossing each goes on:
+            behind the meeting place the first arrives when it would have alone, within one frame.
+            (The first version had fixed limits of 90 and 150 of 765, more than one wave gives there, so it saw nothing.)
+  visible   one drop at A gives the mousepad at least 40 of 255 in its brightest channel
+  mirror    the mousepad set to "Together" has H's color in every frame
+  own       set to "Own" with Ice Blue it is 006CB3. The keyboard goes on exactly as without it in Color Sync, Ember and
+            Aurora; Traveling Wave starts from the middle of its devices, so there all keys shift by one same time (.02 s)
+  settings  40 kinds of damaged device settings never raise and give valid ones
+"""
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from v4.core import scene, settings  # noqa: E402
+from v4.engine import player  # noqa: E402
+
+KB, PAD, FPS = scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, 60
+KEYBOARD_X, KEYBOARD_Y = -140, 140  # the middle of the keyboard on the default desk
+OPEN = -140 + 466 / 2 + 60  # the middle of the 120 mm beside the keyboard: 153
+ESC, H, L, NUM5, PLUS, A = (0, 1), (3, 7), (3, 10), (3, 19), (2, 21), (3, 2)
+failed = []
+
+
+def check(name, ok, detail):
+    failed.extend([] if ok else [name])
+    print(f"{'PASS' if ok else 'FAIL'}  {name:<9} {detail}", flush=True)
+
+
+def place(key):
+    """Where a key is on the desk, from the key table: 19.05 mm per unit, a gap of a quarter below the first row."""
+    from v4.core.layout import KEYS
+    x, size = next((k[3], k[4]) for k in KEYS if k[1:3] == key)
+    row = key[0]
+    return (KEYBOARD_X - 23.75 * 19.05 / 2 + (x + size / 2) * 19.05, KEYBOARD_Y - 6.25 * 19.05 / 2 + (row + .5 + (.25 if row else 0)) * 19.05)
+
+
+def data(**changes):
+    found = settings.clean({"sync": {}})[0]
+    for key, value in changes.items():
+        found[key].update(value)
+    return found
+
+
+def film(d, style, seconds, presses=(), rate=FPS):
+    """[(time, keyboard rows, mousepad)]; `presses` are (time, key). The keys of this computer are not read."""
+    p = player.Player()
+    p.arrange(d, [scene.BLACKWIDOW_V4, scene.GOLIATHUS], {KB: 0., PAD: 0.})
+    p.style, waiting, frames = style, sorted(presses), []
+    p.source = type("Silent", (), {"pressed": []})()
+    p.frames(d, 100 - 1 / rate)  # the service draws all the time; what comes before its very first frame is lost
+    for i in range(round(seconds * rate)):
+        now = 100 + i / rate
+        while waiting and waiting[0][0] <= i / rate + 1e-9:
+            p.press(waiting.pop(0)[1])
+        colors = p.frames(d, now)
+        lights = [tuple(colors[KB][at:at + 3]) for at in range(0, 8 * 23 * 3, 3)]
+        frames.append((i / rate, [lights[row * 23:][:23] for row in range(8)], tuple(colors[PAD])))
+    return frames
+
+
+def level(color):
+    return sum(color)
+
+
+def series(frames, key):
+    return [level(pad if key == PAD else grid[key[0]][key[1]]) for _, grid, pad in frames]
+
+
+def middle(values, start, length):
+    """When the bright part of a repeating wave passes: the phase of its first harmonic, in seconds."""
+    a = 2 * math.pi / length
+    part = values[start:start + length]
+    c, s = (sum(v * f(a * i) for i, v in enumerate(part)) for f in (math.cos, math.sin))
+    return math.atan2(s, c) / a % length / FPS
+
+
+def travel():
+    wave = {"colors": [0xFFFFFF, 0x000000], "seconds": 5, "size": 700, "direction": 0}
+
+    def passes(d):
+        frames = film(d, "wave", 7)
+        return [middle(series(frames, k), 60, 5 * FPS) for k in (ESC, PLUS, PAD)]
+
+    def after(a, b):
+        return (b - a + 2.5) % 5 - 2.5
+    where = place(ESC)[0], place(PLUS)[0], OPEN
+    for name, turn, sign in (("order", 0, 1), ("back", 180, -1)):
+        found = passes(data(wave={**wave, "direction": turn}))
+        delays = after(found[0], found[1]), after(found[1], found[2])
+        wanted = [sign * (b - a) / 140 for a, b in zip(where, where[1:])]
+        wanted = [(w + 2.5) % 5 - 2.5 for w in wanted]
+        check(name, all(abs(d - w) < .12 for d, w in zip(delays, wanted)),
+              f"Esc to Num + {delays[0]:+.2f} s (by hand {wanted[0]:+.2f}), Num + to mousepad {delays[1]:+.2f} s ({wanted[1]:+.2f})")
+    d = data(wave=wave)
+    _, before, pad = passes(d)
+    before = after(before, pad)
+    d["desk"]["arrangements"]["My desk"]["devices"] = [
+        {"id": PAD, "x": 560, "y": 180, "angle": 0, "on": True}, {"id": KB, "x": -140, "y": 140, "angle": 0, "on": True}]
+    # now nothing of the pad's left end (100) is covered; its open stretch starts at its own middle, 560: 407 mm further
+    _, plus, pad = passes(d)
+    later = after(before, after(plus, pad))
+    wanted = ((560 - OPEN) / 140 + 2.5) % 5 - 2.5
+    check("moved", abs(later - wanted) < .12, f"mousepad 407 mm further right: {later:+.2f} s (by hand {wanted:+.2f}, one wave is 5 s)")
+
+
+def first_crest(values, share=.5):
+    """When the first crest is highest: the largest value before it falls below half again."""
+    top = max(values)
+    start = next((i for i, v in enumerate(values) if v > share * top), None)
+    if start is None or not top:
+        return None
+    end = next((i for i in range(start, len(values)) if values[i] < share * max(values[start:i + 1])), len(values))
+    return max(range(start, end), key=values.__getitem__) / FPS
+
+
+def water():
+    d = data(drop={"seconds": 1.6, "echo": False, "colors": [0x202020, 0xFFFFFF], "fade_time": 8})
+    speed = 23 * 19.05 / 1.6
+    alone = film(d, "drop", 3, [(0, H)])
+    x, y = place(H)
+    result, fine = [], True
+    # The time the crest needs to leave the finger is the same for all, so arrivals are compared with those at L.
+    start = None
+    for key, at in ((L, place(L)), (NUM5, place(NUM5)), (PAD, (OPEN, 180))):
+        distance, values = math.dist((x, y), at), series(alone, key)
+        when = first_crest(values)
+        start = start if start is not None else when - distance / speed
+        quiet = max(values[:int(distance / speed / 2 * FPS)] or [0]) < 12 or key == L
+        off = (when - start) / (distance / speed) - 1
+        fine = fine and quiet and abs(off) < .15
+        result.append(f"{distance:.0f} mm {when - start:.2f} s (by hand {distance / speed:.2f})")
+    check("drop", fine, ", ".join(result))
+
+    d = data(drop={"echo": False})
+    one, two = film(d, "drop", 3, [(0, A)]), film(d, "drop", 3, [(0, NUM5)])
+    both = film(d, "drop", 3, [(0, A), (0, NUM5)])
+    keys = [(led.row, led.column) for led in scene.BLACKWIDOW_V4.leds if led.row < 6]
+    lines = {k: tuple(series(f, k) for f in (one, two, both)) for k in keys}
+    rise = max(((c / max(a, b), k, i) for k, (x1, x2, x3) in lines.items() for i, (a, b, c) in enumerate(zip(x1, x2, x3))
+                if k == (3, 11) and min(a, b) > .8 * min(max(x1), max(x2))), default=(0, None, 0))
+    fall = min(((c / max(a, b), k, i) for k, (x1, x2, x3) in lines.items() for i, (a, b, c) in enumerate(zip(x1, x2, x3))
+                if a > max(x1) / 3 and a >= b or b > max(x2) / 3 and b > a), default=(9, None, 0))
+    behind = PLUS  # beyond Num 5, seen from A
+    lone, met = first_crest(series(one, behind)[60:]), first_crest([c - b for b, c in zip(series(two, behind)[60:], series(both, behind)[60:])])
+    check("crossing", rise[0] >= 1.5 and fall[0] < .6, f"in step {rise[0]:.2f} times as bright as one alone (at {rise[1]}, {rise[2] / FPS:.2f} s), "
+          f"canceling {fall[0]:.2f} (at {fall[1]}, {fall[2] / FPS:.2f} s)")
+    check("goes on", lone is not None and met is not None and abs(lone - met) <= 1.01 / FPS, f"behind the meeting place at {1 + (lone or 0):.2f} s alone, {1 + (met or 0):.2f} s after crossing")
+
+
+    reach = max(max(pad) for _, _, pad in one)
+    check("visible", reach >= 40, f"{reach} of 255 on the mousepad")
+
+
+def separate():
+    d = data(devices={PAD: {"mode": "mirror", "style": "sync", "brightness": 100}})
+    frames = film(d, "aurora", 2) + film(d, "wave", 2)
+    check("mirror", all(tuple(pad) == tuple(grid[3][7]) for _, grid, pad in frames), f"{len(frames)} frames")
+    way = {PAD: {"mode": "own", "style": "ice", "brightness": 100}}
+    same, colors = True, set()
+    for style in ("sync", "ember", "aurora"):
+        flow, own = film(data(), style, 2), film(data(devices=way), style, 2)
+        same = same and [g for _, g, _ in own] == [g for _, g, _ in flow]
+        colors |= {tuple(p) for _, _, p in own}
+    wave = {"colors": [0xFFFFFF, 0]}
+    flow, own = film(data(wave=wave), "wave", 7), film(data(wave=wave, devices=way), "wave", 7)
+    shifts = [(middle(series(own, k), 60, 300) - middle(series(flow, k), 60, 300)) % 5 for k in (ESC, H, PLUS)]
+    check("own", colors == {(0, 0x6C, 0xB3)} and same and max(shifts) - min(shifts) < .02,
+          f"mousepad {colors}, keyboard unchanged: {same}, wave shifted by {', '.join(f'{s:.3f}' for s in shifts)} s")
+    junk = [None, 5, "x", [], {}, float("nan"), True, {"a": 1}]
+    raws = [{PAD: j} for j in junk] + [{PAD: {key: j}} for j in junk for key in ("mode", "style", "brightness")] + junk
+    fine = all(e["mode"] in settings.WAYS and e["style"] in settings.STYLES and 0 <= e["brightness"] <= 100
+               for raw in raws for e in settings.clean({"sync": {}, "devices": raw})[0]["devices"].values())
+    check("settings", fine, f"{len(raws)} kinds")
+
+
+if __name__ == "__main__":
+    travel(), water(), separate()
+    print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
+    sys.exit(bool(failed))

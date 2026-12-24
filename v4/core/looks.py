@@ -1,0 +1,447 @@
+"""Looks: what the lights show, as plain data. This is the format of looks.json.
+
+{"version": 1, "revision": 12,
+ "looks": [{"name": "Ember", "category": "Classic", "favorite": false, "tempo": 1.0, "original": "ember",
+            "layers": [layer, ...]}],                              from the bottom to the top
+ "groups": {"Movement": [{"device": "1532:0287", "keys": ["W", "A", "S", "D"]}]},
+ "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
+ "devices": {"1532:0c02": {"mode": "own", "look": "Night", "brightness": 80}},
+ "rules": {"firefox": {"look": "Night"}, "doom": {"devices": {"1532:0287": "Arena"}}},
+ "app": {"brightness": 100, "idle_minutes": 0}, "desk": {...}}     "desk" belongs to desk.py
+
+A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777215}, "seconds": 5,
+          "label": "Sky", "on": true, "blend": "add", "opacity": 0.8, "lights": [{"group": "numpad"}]}
+  id        stays with the layer when it moves or changes, so the engine can keep its waves going
+  lights    where it shows. Missing: everywhere. []: nowhere. Otherwise any of {"device"}, {"group"},
+            {"device", "keys"} and {"device", "cells": [[row, column]]} together. It masks, it doesn't squeeze
+  blend     normal, add, lighten, multiply or screen
+  when      "typing" marks a layer that reacts to keys, for the window to list it so: its pattern does the reacting.
+            "idle" shows the layer only after "after" seconds (60) without a key or the mouse. Missing: always
+  "follow"  is the pattern that shows one light of the layers below: "from": {"device", "keys"} or
+            {"device", "cells"}
+  Everything else is a parameter of the pattern. What is missing is the pattern's default: never fill it in.
+
+A device's mode: "flow" is reached by effects as it stands on the desk, "mirror" shows what the keyboard
+shows at the same moment, "own" shows its own "look", which is kept in the other modes.
+
+core does not know the patterns, so names and types are checked here and ranges by the engine. Whatever this
+version does not know is kept as it is. Tempo is .25 to 4 and names are unique, ignoring case.
+"""
+import copy
+import math
+
+from . import desk
+from .layout import GROUPS
+from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
+
+VERSION, LAYERS, MODES = 1, 16, ("flow", "mirror", "own")
+IDLE = 60  # seconds until an idle layer shows, if it doesn't say
+RESERVED = {"next", "off", *STEPS}  # what --select takes besides names
+BLENDS = ("normal", "add", "lighten", "multiply", "screen")
+SHOWN = {"mode": "flow", "look": "", "brightness": 100}  # a device without an entry
+
+
+# Checks
+
+def _finite(value):
+    """False for data that holds NaN or infinity, which other programs can't read back."""
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, dict):
+        return all(map(_finite, value.values()))
+    return all(map(_finite, value)) if isinstance(value, list) else True
+
+
+def _color(value):
+    return type(value) is int and 0 <= value <= 0xFFFFFF
+
+
+def _number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _colors(value):
+    return isinstance(value, list) and bool(value) and all(map(_color, value))
+
+
+def _overlay(value):
+    return isinstance(value, dict) and all(map(_color, value.values()))
+
+
+def _part(value):
+    """One entry of "lights", or the light to follow."""
+    if not isinstance(value, dict) or any(type(value.get(key, "")) is not str for key in ("device", "group")):
+        return False
+    keys, cells = value.get("keys", []), value.get("cells", [])
+    return (isinstance(keys, list) and all(isinstance(key, str) for key in keys) and isinstance(cells, list)
+            and all(isinstance(c, list) and len(c) == 2 and all(type(n) is int for n in c) for c in cells))
+
+
+def _lights(value):
+    return isinstance(value, list) and all(map(_part, value))
+
+
+_WINDOW = {"on", "label", "when", "after"}  # what the engine doesn't get
+_LAYER = {"pattern": lambda v: isinstance(v, str) and bool(v), "colors": _colors, "keys": _overlay, "lights": _lights,
+          "from": _part, "opacity": _number, "seconds": _number, "on": lambda v: type(v) is bool,
+          "when": lambda v: isinstance(v, str), "after": lambda v: _number(v) and v >= 0,
+          "label": lambda v: isinstance(v, str), "blend": lambda v: isinstance(v, str)}
+
+
+def layer_problem(layer):
+    """The field that makes a layer unusable, or None."""
+    if not isinstance(layer, dict):
+        return "layer"
+    if "pattern" not in layer:
+        return "pattern"
+    return next((key for key, value in layer.items() if not _LAYER.get(key, _finite)(value)), None)
+
+
+def numbered(layers):
+    """Give every layer an id of its own. Those that have one keep it."""
+    taken, result = set(), []
+    free = max((n for n in (layer.get("id") for layer in layers) if type(n) is int and 1 <= n < 2 ** 31), default=0)
+    for layer in layers:
+        number = layer.get("id")
+        if type(number) is not int or not 1 <= number < 2 ** 31 or number in taken:
+            number = free = free + 1
+        taken.add(number)
+        result.append(layer if layer.get("id") == number else {**layer, "id": number})
+    return result
+
+
+def valid_name(name, taken=()):
+    """The name to store. `taken` holds casefolded names. Raises ValueError with the reason."""
+    name = name.strip() if isinstance(name, str) else ""
+    if not 1 <= len(name) <= NAME_LENGTH or not name.isprintable():
+        raise ValueError(f"A name needs 1 to {NAME_LENGTH} characters.")
+    if name.casefold() in RESERVED:
+        raise ValueError(f"{name} is a built-in name. Choose another one.")
+    if name.casefold() in taken:
+        raise ValueError(f"There is already one called {name}.")
+    return name
+
+
+def _text(value):
+    return isinstance(value, str) and len(value) <= NAME_LENGTH and (value.isprintable() or not value)
+
+
+def _look(entry, name, problems):
+    layers = []
+    for number, layer in enumerate(entry["layers"], 1):
+        problem = layer_problem(layer)
+        if problem:
+            problems.append(f"look {name!r}, layer {number}" + (f": {problem}" if problem != "layer" else ""))
+        else:
+            layers.append(layer)
+    look = {"name": name, **entry, "layers": numbered(layers)}
+    look["name"] = name
+    for key, good, usual in (("category", _text, "Mine"), ("favorite", lambda v: type(v) is bool, False),
+                             ("tempo", lambda v: _number(v) and .25 <= v <= 4, 1.), ("original", _text, "")):
+        if not good(look.setdefault(key, usual)):
+            problems.append(f"look {name!r}: {key}")
+            look[key] = usual
+    for key in look.keys() - {"name", "layers", "category", "favorite", "tempo", "original"}:
+        if not _finite(look[key]):
+            problems.append(f"look {name!r}: {key}")
+            del look[key]
+    return look
+
+
+def _looks(raw, problems, known):
+    """Keep the good looks and report the others by name."""
+    good, taken = [], set()
+    known = {look["name"]: look for look in known["looks"]} if known else {}
+    if not isinstance(raw, list):
+        problems.append("looks")
+        return good
+    for number, entry in enumerate(raw, 1):
+        name = entry.get("name") if isinstance(entry, dict) else None
+        try:
+            name = valid_name(name, taken)
+            if not isinstance(entry.get("layers"), list):
+                raise ValueError
+        except ValueError:
+            problems.append(f"look {name[:NAME_LENGTH]!r}" if isinstance(name, str) and name else f"look number {number}")
+            continue
+        taken.add(name.casefold())
+        good.append(known[name] if known.get(name) == entry else _look(entry, name, problems))
+    return good
+
+
+def _named(raw, kind, valid, problems):
+    """The good entries of {name: value}. `valid` returns the value to keep, or raises ValueError."""
+    good, taken = {}, set()
+    if not isinstance(raw, dict):
+        problems.append(kind)
+        return good
+    for name, value in raw.items():
+        try:
+            if not (1 <= len(name) <= 255 and name.isprintable()) or name.casefold() in taken:
+                raise ValueError
+            good[name] = valid(value, name)
+            taken.add(name.casefold())
+        except ValueError:
+            problems.append(f"{kind} {name[:NAME_LENGTH]!r}")
+    return good
+
+
+def _group(value, name):
+    if name in GROUPS or len(name) > NAME_LENGTH or not _lights(value) or any("group" in part for part in value):
+        raise ValueError
+    return value
+
+
+def _is_target(value):
+    return isinstance(value, str) and 1 <= len(value) <= NAME_LENGTH
+
+
+def _rule(value, _):
+    devices = value.get("devices", {}) if isinstance(value, dict) else None
+    if not isinstance(devices, dict) or not all(map(_is_target, devices.values())) or not (devices or "look" in value) \
+            or not _is_target(value.get("look", "-")) or not _finite(value):
+        raise ValueError
+    return value
+
+
+def _device(value, _):
+    value = {**SHOWN, **value} if isinstance(value, dict) else {}
+    if value.get("mode") not in MODES or not isinstance(value["look"], str) or len(value["look"]) > NAME_LENGTH \
+            or not (_number(value["brightness"]) and 0 <= value["brightness"] <= 100) or not _finite(value):
+        raise ValueError
+    return value
+
+
+def clean(raw, known=None):
+    """Complete, valid data and the names of what was replaced or dropped. Looks that are the same in `known`,
+    which is clean, are taken from there: with 200 looks this saves most of the time of an edit."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("looks"), list):
+        raise ValueError("This is not a file of V4 Lighting looks.")
+    problems = []
+    data = {"version": VERSION, "revision": 1, **raw}
+    for key in ("version", "revision"):
+        if type(data[key]) is not int or data[key] < 1:
+            data[key] = 1
+    data["looks"] = _looks(raw["looks"], problems, known)
+    if not data["looks"]:
+        raise ValueError("There is no usable look in this file.")
+    data["groups"] = _named(raw.get("groups", {}), "groups", _group, problems)
+    data["devices"] = _named(raw.get("devices", {}), "devices", _device, problems)
+    data["rules"] = _named(raw.get("rules", {}), "rules", _rule, problems)
+    data["app"] = _merge(DEFAULTS["app"], raw.get("app", {}), "app.", problems)
+    data["desk"], damaged = desk.clean(raw.get("desk"))
+    problems += damaged
+    showing = raw.get("showing", {})
+    if not isinstance(showing, dict) or not _finite(showing):
+        problems.append("showing")
+        showing = {}
+    data["showing"] = {"off": False, "at": 0., **showing}
+    if type(data["showing"]["off"]) is not bool or not _number(data["showing"]["at"]):
+        problems.append("showing")
+        data["showing"].update(off=False, at=0.)
+    look = find(data, data["showing"].get("look"))
+    if not look and "look" in showing:
+        problems.append("showing.look")
+    data["showing"]["look"] = (look or data["looks"][0])["name"]
+    known = {"version", "revision", "looks", "groups", "devices", "rules", "app", "desk", "showing"}
+    for key in raw.keys() - known:
+        if not _finite(raw[key]):
+            problems.append(key)
+            del data[key]
+    return data, problems
+
+
+# Finding
+
+def find(data, name):
+    """The look of this name, ignoring case, or None."""
+    name = name.strip().casefold() if isinstance(name, str) else None
+    return next((look for look in data["looks"] if look["name"].casefold() == name), None)
+
+
+def layer(look, number):
+    return next((entry for entry in look["layers"] if entry["id"] == number), None)
+
+
+def free_name(names, name):
+    """The name itself, or with a number if one of `names` is the same."""
+    taken, base, number = {n.casefold() for n in names} | RESERVED, name, 2
+    while name.casefold() in taken:
+        end = f" {number}"
+        name, number = base[:NAME_LENGTH - len(end)].rstrip() + end, number + 1
+    return name
+
+
+def in_order(data):
+    """Looks as shown and stepped through: favorites first, each part in the user's order."""
+    return sorted(data["looks"], key=lambda look: not look["favorite"])
+
+
+def neighbor(data, step):
+    """The look after (1) or before (-1) the one showing, among the favorites if there are any."""
+    ring = [look for look in data["looks"] if look["favorite"]] or data["looks"]
+    place = next((i for i, look in enumerate(ring) if look["name"] == data["showing"]["look"]), -1 if step > 0 else 0)
+    return ring[(place + step) % len(ring)]["name"]
+
+
+def dangling(data):
+    """What points to a look that is gone, for the window to show: [("rule" or "device", app or id, look name)]."""
+    found = [("rule", app, name) for app, rule in data["rules"].items()
+             for name in (rule.get("look"), *rule.get("devices", {}).values()) if name and not find(data, name)]
+    return found + [("device", device, entry["look"]) for device, entry in data["devices"].items()
+                    if entry["mode"] == "own" and not find(data, entry["look"])]
+
+
+def rule_for(data, app):
+    return next((rule for name, rule in data["rules"].items() if name.casefold() == app.casefold()), {}) if app else {}
+
+
+def shown(data, devices, app="", main=None):
+    """What each of `devices` (ids) shows while `app` is in front: {id: (look or None, mode, brightness 0 to 1)}.
+
+    A rule for a device comes first, then the device's own look, then the rule for the desk, then the look the
+    user chose. One that is gone counts as not set. None is a released device. `main` is the keyboard that
+    mirroring devices show; without it they flow. App "" is for no rule, and for a choice made by hand.
+    """
+    rule = rule_for(data, app)
+    now = find(data, rule.get("look")) or (None if data["showing"]["off"] else find(data, data["showing"]["look"]))
+    result = {}
+    for device in sorted(devices, key=lambda d: d != main):  # the main one first, as others may show the same
+        entry = data["devices"].get(device, SHOWN)
+        look, mode = find(data, rule.get("devices", {}).get(device)), entry["mode"]
+        if look:
+            mode = "own"
+        elif mode == "own":
+            look = find(data, entry["look"]) if now else None
+            mode = "own" if look or not now else "flow"
+            look = look or now
+        elif mode == "mirror" and main in result:
+            look = result[main][0]
+        else:
+            look, mode = now, "flow"
+        result[device] = look, mode, data["app"]["brightness"] / 100 * entry["brightness"] / 100
+    return result
+
+
+def drawable(data, look, idle=0.):
+    """What the engine gets: the tempo and the layers to show after `idle` seconds without a key or the mouse,
+    with the user's groups replaced by their lights. It changes only with the data and as time passes wakes()."""
+    layers = []
+    for entry in look["layers"]:
+        if not entry.get("on", True) or entry.get("when") == "idle" and idle < entry.get("after", IDLE):
+            continue
+        if "lights" in entry:
+            entry = {**entry, "lights": [part for one in entry["lights"] for part in _spelled(data, one)]}
+        layers.append({key: value for key, value in entry.items() if key not in _WINDOW})
+    return {"tempo": look["tempo"], "layers": layers}
+
+
+def wakes(look):
+    """The idle times in seconds at which drawable() changes."""
+    return sorted({entry.get("after", IDLE) for entry in look["layers"] if entry.get("when") == "idle" and entry.get("on", True)})
+
+
+def _spelled(data, part):
+    """An entry of "lights" without the user's groups. Such a group on one device is its part there."""
+    if part.get("group", "main") in GROUPS:
+        return [part]
+    lights = data["groups"].get(part["group"], [])
+    if "device" not in part:
+        return lights
+    return [{**one, "device": part["device"]} for one in lights if one.get("device", part["device"]) == part["device"]]
+
+
+# Changing. These work on the data given by Store.edit(), which checks and saves it.
+
+def _place(data, look):
+    return next(i for i, entry in enumerate(data["looks"]) if entry is look)
+
+
+def _required(data, name):
+    look = find(data, name)
+    if not look:
+        raise ValueError(f"There is no look called {name}.")
+    return look
+
+
+def add(data, name, layers, category="Mine", original="", place=None):
+    """Add a look under this name or the next free one. Returns the name."""
+    name = free_name([look["name"] for look in data["looks"]], valid_name(name))
+    look = {"name": name, "category": category, "favorite": False, "tempo": 1., "original": original,
+            "layers": numbered(copy.deepcopy(layers))}
+    data["looks"].insert(len(data["looks"]) if place is None else place, look)
+    return name
+
+
+def duplicate(data, name):
+    """Add an independent copy right after the look. Returns its name."""
+    look = _required(data, name)
+    copied = {**copy.deepcopy(look), "favorite": False, "category": "Mine",
+              "name": free_name([entry["name"] for entry in data["looks"]], look["name"])}
+    data["looks"].insert(_place(data, look) + 1, copied)
+    return copied["name"]
+
+
+def rename(data, name, new):
+    """Rename a look, wherever it is used. Returns the name as stored."""
+    look = _required(data, name)
+    old = look["name"]
+    new = valid_name(new, {entry["name"].casefold() for entry in data["looks"] if entry is not look})
+    users = [(data["showing"], "look"), *((entry, "look") for entry in data["devices"].values())]
+    for rule in data["rules"].values():
+        users += [(rule, "look"), *((rule.get("devices", {}), device) for device in rule.get("devices", {}))]
+    for user, key in users:
+        if user.get(key, "").casefold() == old.casefold():
+            user[key] = new
+    look["name"] = new
+    return new
+
+
+def delete(data, name):
+    """Remove a look. Rules and devices that name it keep doing so, and dangling() lists them."""
+    look = _required(data, name)
+    if len(data["looks"]) == 1:
+        raise ValueError("The last look can't be deleted.")
+    place = _place(data, look)
+    del data["looks"][place]
+    if data["showing"]["look"] == look["name"]:
+        data["showing"]["look"] = data["looks"][min(place, len(data["looks"]) - 1)]["name"]
+
+
+def add_layer(look, entry, place=None):
+    """Put a layer on top, or at this place from the bottom. Returns its id."""
+    if len(look["layers"]) >= LAYERS:
+        raise ValueError(f"A look has at most {LAYERS} layers.")
+    number = max((existing["id"] for existing in look["layers"]), default=0) + 1
+    look["layers"].insert(len(look["layers"]) if place is None else place, {**copy.deepcopy(entry), "id": number})
+    return number
+
+
+def show(data, name):
+    data["showing"].update(look=_required(data, name)["name"], off=False)
+
+
+def set_device(data, device, **changes):
+    """Change the mode, look or brightness of one device."""
+    data["devices"][device] = {**SHOWN, **data["devices"].get(device, {}), **changes}
+
+
+# Files
+
+def exported(data, names):
+    """The content of a file with these looks. Groups are spelled out, so it works on any computer."""
+    looks = copy.deepcopy([_required(data, name) for name in names])
+    for look in looks:
+        for entry in look["layers"]:
+            if "lights" in entry:
+                entry["lights"] = [part for one in entry["lights"] for part in _spelled(data, one)]
+    return {"version": VERSION, "looks": looks}
+
+
+def bring_in(data, looks):
+    """Add looks from a file, under free names. Returns the names."""
+    names = []
+    for look in looks:
+        names.append(free_name([entry["name"] for entry in data["looks"]], look["name"]))
+        data["looks"].append({**copy.deepcopy(look), "name": names[-1]})
+    return names

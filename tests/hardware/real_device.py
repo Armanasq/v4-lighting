@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from v4.core import ipc  # noqa: E402
 from v4.system import setup  # noqa: E402
 from v4.devices import controls  # noqa: E402
-from v4.devices.outputs import Direct, NotReady  # noqa: E402
+from v4.devices.backends.razer import NotReady, load  # noqa: E402
 
 SIZES = {"keyboard": 8 * 23, "pad": 1}
 COLORS = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white": (255, 255, 255)}
@@ -183,7 +183,7 @@ class Bench:
 
 
 def try_controls(only):
-    driver, nodes, failed = Direct.load(), setup.light_nodes(), False
+    driver, nodes, failed = load(), setup.light_nodes(), False
     known = set(controls.VALUES) | set(controls.EFFECTS)
     if set(only) - known:
         sys.exit(f"Unknown: {', '.join(set(only) - known)}. Known: {', '.join(sorted(known))}")
@@ -220,7 +220,7 @@ def try_controls(only):
 
 
 def read_only():
-    driver, nodes = Direct.load(), setup.light_nodes()
+    driver, nodes = load(), setup.light_nodes()
     if "keyboard" not in nodes:
         sys.exit("No keyboard is connected")
     error = ctypes.c_int()
@@ -243,7 +243,7 @@ def main():
     nodes = setup.light_nodes()
     wanted = sys.argv[1:] or list(SIZES)
     failed = False
-    driver = Direct.load()
+    driver = load()
     for name in wanted:
         def check(what, ok, detail):
             nonlocal failed

@@ -19,6 +19,7 @@ STYLES = {
     "aurora": (2, "Per-Key Aurora", "Every key drifts through the palette on its own clock."),
     "ember": (3, "Ember", "A slow glow, like a fire settling."),
     "ice": (4, "Ice Blue", "One steady color."),
+    "wave": (5, "Traveling Wave", "Colors roll across the desk and pass from the keyboard to the next device."),
     "drop": (6, "Water Drop", "Dark until you type, or click a key in the picture. Each press sends out a ring."),
     "music": (7, "Music Spectrum", "Follows whatever is playing. Bass on the left, treble on the right."),
 }
@@ -33,10 +34,17 @@ DEFAULTS = {
     },
     "ember": {"seconds": 4.1, "colors": [0x350300, 0xA61B00, 0xFF7505, 0xA61B00]},
     "ice": {"seconds": 6.0, "colors": [0x006CB3]},
-    "drop": {"seconds": 1.6, "colors": [0x00DFFF, 0x367AFF, 0x865BFF, 0xA0FFED], "echo": True},
+    "wave": {"seconds": 5.0, "colors": _RAINBOW, "direction": 0, "size": 700},
+    "drop": {"seconds": 1.6, "colors": [0x00DFFF, 0x367AFF, 0x865BFF, 0xA0FFED], "echo": True,
+             "water": True, "thickness": 115, "fade_time": 4.0, "edges": 0},
     "music": {"seconds": 1.0, "colors": [0x00C5FF, 0x36FF99, 0xFFDC42, 0xFF4267], "gain": 0, "release": .14},
     "app": {"brightness": 100, "idle_minutes": 0},
 }
+
+# Each device by its id: whether effects reach it in order of its place on the desk ("flow"), at the same moment as
+# the keyboard ("mirror"), or not at all because it has a style of its own ("own"); and how bright it is.
+DEVICE = {"mode": "flow", "style": "sync", "brightness": 100}
+WAYS = ("flow", "mirror", "own")
 
 NAME_LENGTH = 40
 STEPS = {"next-profile": 1, "previous-profile": -1}
@@ -52,6 +60,8 @@ def _color(v):
 
 
 _VALID = {
+    "direction": _number(0, 360), "size": _number(100, 2000), "thickness": _number(60, 400), "fade_time": _number(.2, 20),
+    "edges": lambda v: type(v) is int and 0 <= v <= 2,
     "seconds": _number(.1, 60), "randomness": _number(0, 100), "gain": _number(-18, 30),
     "release": _number(.01, 2), "brightness": _number(0, 100), "idle_minutes": _number(0, 240),
     "constant_seed": lambda v: type(v) is int,
@@ -155,6 +165,22 @@ def _rules(raw, problems):
     return good
 
 
+def _devices(raw, problems):
+    """{device id: how it behaves}. Values that make no sense are replaced one by one."""
+    good = {}
+    if not isinstance(raw, dict):
+        problems.append("devices")
+        return good
+    for name, entry in list(raw.items())[:100]:
+        entry = entry if isinstance(entry, dict) else {}
+        checks = {"mode": lambda v: v in WAYS, "style": lambda v: v in STYLES, "brightness": _VALID["brightness"]}
+        good[name] = {key: entry[key] if key in entry and isinstance(entry[key], type(DEVICE[key])) and valid(entry[key])
+                      else DEVICE[key] for key, valid in checks.items()}
+        if good[name] != entry:
+            problems.append(f"device {name[:NAME_LENGTH]!r}")
+    return good
+
+
 def clean(raw):
     """Return complete, valid settings and the names of any values that had to be replaced."""
     problems = []
@@ -173,8 +199,13 @@ def clean(raw):
         data[style] = _look(style, raw.get(style, {}), f"{style}.", problems)
     data["profiles"] = _profiles(raw.get("profiles", []), problems)
     data["apps"] = _rules(raw.get("apps", {}), problems)
+    data["devices"] = _devices(raw.get("devices", {}), problems)
     data["desk"], damaged = desk.clean(raw.get("desk"))
     problems += damaged
+    lights = raw.get("lights", {})  # {backend in devices/: its options}, which each backend checks itself
+    data["lights"] = {name: options for name, options in lights.items() if isinstance(options, dict)} if isinstance(lights, dict) else {}
+    if data["lights"] != lights:
+        problems.append("lights")
     data["profile"] = data["profile"] if data.get("profile") in [p["name"] for p in data["profiles"]] else ""
     data["undo"], last = None, raw.get("undo")
     if last:

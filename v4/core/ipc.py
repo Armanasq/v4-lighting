@@ -6,6 +6,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from .layout import KEYS
@@ -13,8 +15,8 @@ from .settings import FOLDER, write
 
 WINDOWS = sys.platform == "win32"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "v4-lighting"
-SIZE = 16384
-VERSION = 5  # of the shared frame; raise it when its fields change
+SIZE = 1 << 20  # of which only the used part takes memory: lights in the thousands still fit
+VERSION = 6  # of the shared frame; raise it when its fields change
 
 
 def single_instance(name):
@@ -25,7 +27,10 @@ def single_instance(name):
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.CreateMutexW.restype = ctypes.wintypes.HANDLE
         handle = kernel.CreateMutexW(None, False, "Local\\V4Lighting" + name)
-        return handle if handle and ctypes.get_last_error() != 183 else None
+        if handle and ctypes.get_last_error() == 183:  # it exists. An open handle here would keep it so forever
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+            return None
+        return handle or None
     import fcntl
     RUNTIME.mkdir(mode=0o700, exist_ok=True)
     lock = open(RUNTIME / (name + ".lock"), "a")
@@ -35,6 +40,24 @@ def single_instance(name):
     except BlockingIOError:
         lock.close()
         return None
+
+
+@contextmanager
+def held(name, seconds=5):
+    """Hold a lock that other processes and threads use briefly too. Raises TimeoutError if it stays taken."""
+    end = time.monotonic() + seconds
+    while not (lock := single_instance(name)):
+        if time.monotonic() > end:
+            raise TimeoutError(f"Another V4 Lighting process has kept {name} locked for {seconds} s")
+        time.sleep(.001)
+    try:
+        yield
+    finally:
+        if WINDOWS:
+            import ctypes
+            ctypes.WinDLL("kernel32").CloseHandle(ctypes.c_void_p(lock))
+        else:
+            lock.close()
 
 
 def send(name):
@@ -89,7 +112,7 @@ class Live:
     def read(self):
         """The latest frame, or None if there is none, it is being written, or another version wrote it."""
         try:
-            frame = json.loads(self.memory[:].split(b"\0", 1)[0])
+            frame = json.loads(self.memory[:max(0, self.memory.find(b"\0", 0))])
         except (ValueError, RecursionError):
             return None
         return frame if isinstance(frame, dict) and frame.get("version") == VERSION else None

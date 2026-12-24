@@ -1,4 +1,5 @@
-"""Effects: settings and time in, one frame of (r, g, b) values out. No devices or files here."""
+"""The effects without the native engine, for computers where that can't be built. No waves between devices here:
+player.py does that. Settings and time in, one frame of (r, g, b) values out."""
 import collections
 import math
 import random
@@ -7,6 +8,23 @@ import numpy as np
 
 from ..core.color import ColorOrder, IndependentKeys, gradient, key_offsets, rgb, sample
 from .inputs import Keys, Sound
+
+
+RAZER_GRIDS = (8, 23), (6, 22)  # frames in which every key has the row and column of core/layout.py
+
+
+def spread(device, grid, pad):
+    """The frame of one device from the keyboard grid and one color for everything else."""
+    if device.kind != "keyboard":
+        return bytes(pad) * (device.rows * device.columns)
+    if (device.rows, device.columns) in RAZER_GRIDS:
+        return b"".join(bytes(color) for row in grid[:device.rows] for color in row[:device.columns])
+    frame = bytearray(device.rows * device.columns * 3)
+    for led in device.leds:  # the color at the same place of a Razer keyboard
+        x, y = led.points[0]
+        at = 3 * (led.row * device.columns + led.column)
+        frame[at:at + 3] = bytes(grid[min(5, int(6 * y / device.height))][min(21, int(22 * x / device.width))])
+    return bytes(frame)
 
 
 class Engine:
@@ -28,6 +46,19 @@ class Engine:
         self.style, self.last, self.phase, self.pad_phase = style, now, 0., 0.
         self.drops.clear()
         self.source = Keys() if style == "drop" else Sound() if style == "music" else None
+
+    def arrange(self, data, devices, leads):
+        """Take over the connected devices. Nothing here knows where they stand."""
+        self.devices, self.lead = devices, max((leads[d.id] for d in devices if d.kind != "keyboard"), default=0.)
+        self.resize(*next(((d.rows, d.columns) for d in devices if (d.rows, d.columns) in RAZER_GRIDS), RAZER_GRIDS[0]))
+
+    def frames(self, settings, now):
+        """{device id: its colors, row by row}"""
+        grid, pad = self.frame(settings, now, self.lead)
+        return {device.id: spread(device, grid, pad) for device in self.devices}
+
+    def touch(self, point):
+        """Nor where on the desk a press was."""
 
     def press(self, place):
         """A key clicked on screen counts as pressed, for the styles that react to keys."""
