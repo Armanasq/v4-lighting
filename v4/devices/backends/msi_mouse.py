@@ -6,10 +6,11 @@ So only native/mouse_light.c opens it. The setup job "mouse" installs that. See 
 On its siblings every change goes to permanent memory, which wears out. So this light is never streamed: it gets the main
 color of the look, or one of its own effects that comes near it, and only after the choice has stood still. Keys, sound and
 the app in front change nothing (Light.one_color). The hard limit for changes is in the program that runs as root.
+The mouse keeps its color when the app ends, so that starting it again costs nothing. Its old lighting comes back when the
+user switches the mouse off, see find().
 """
 import errno
 import json
-import logging
 import os
 import subprocess
 import time
@@ -79,7 +80,7 @@ def _within(value, low, high, standard):
 class Mouse(Light):
     """One color for the whole mouse. `options`: "effect", a name in EFFECTS, if it should not follow the look, with "speed" 0 to
     4 and "brightness" 0 to 100; and "color", if that should not follow it."""
-    fps, one_color, closing = 2, True, 5
+    fps, one_color = 2, True
     state = None
 
     def __init__(self, usb, options):
@@ -93,8 +94,7 @@ class Mouse(Light):
         self.take(ask("read")[1])
 
     def take(self, said):
-        """`now` is what the mouse shows, `old` what it showed before the app, or None if that is the same."""
-        self.now, self.old = (said["color"], said["effect"]), said.get("first")
+        self.now = said["color"], said["effect"]
         self.told.update({"firmware": said["release"], "changes left": said["left"]})
 
     def facts(self):
@@ -145,28 +145,44 @@ class Mouse(Light):
             self.state = f"At its limit for changes, next at {time.strftime('%H:%M', time.localtime(time.time() + said['wait']))}"
 
     def release(self):
-        """Give back the lighting it had before the app, if the limit allows it. After a crash the program still knows it."""
-        if self.old and self.usb in setup.mice() and ask("set", *self.old.split())[0] == FULL:
-            logging.info("%s keeps its color: it is at its limit for changes", self.device.name)
+        """Nothing: see the top of this file."""
+
+
+def give_back():
+    """Show the lighting again that the mouse had before the app. Returns the seconds until the limit allows it, or 0."""
+    said = ask("read")[1]
+    old = said.get("first")  # missing if what it shows is not ours
+    if not old or old == f"{said['color']} {said['effect']}":
+        return 0
+    code, said = ask("set", *old.split())
+    return said["wait"] if code == FULL else 0
 
 
 _rest = 0., ""  # until when find() asks nothing, and why
+_given = None   # the mouse that has its old lighting back since it was switched off
 
 
 def find(known, options):
-    """The user can switch it off or choose an effect: "lights": {"msi_mouse": {"on": false}}, and see Mouse."""
-    global _rest
-    if options.get("on") is False or setup.MOUSE_ID in known:
-        return []
-    mice = setup.mice()
-    if not mice:
+    """"lights": {"msi_mouse": {"on": false}} switches it off, which gives its old lighting back. Other options: see Mouse."""
+    global _rest, _given
+    mice, off = setup.mice(), options.get("on") is False
+    if not off:
+        _given = None
+    if not mice or setup.MOUSE_ID in known or off and (_given == mice[0] or not setup.done("mouse")):
         return []
     if not setup.done("mouse"):
         raise NotReady("V4 Lighting needs permission to control the light of the mouse", "mouse")
     if time.monotonic() < _rest[0]:
         raise NotReady(_rest[1])
     try:
-        return [Mouse(mice[0], options)]
+        if not off:
+            return [Mouse(mice[0], options)]
+        wait = give_back()
+        if wait:
+            _rest = time.monotonic() + wait, "The mouse gets its old lighting back later: it is at its limit for changes"
+            raise NotReady(_rest[1])
+        _given = mice[0]
+        return []
     except OSError as error:
         _rest = time.monotonic() + RETRY, f"The mouse did not answer ({error.strerror})"
         raise NotReady(_rest[1]) from None

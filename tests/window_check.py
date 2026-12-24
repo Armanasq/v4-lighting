@@ -78,7 +78,7 @@ sizes
   whole     between two clicks no control is there without its name (tiles were, for some milliseconds, in 1 of 100 looks)
 In all sections: Qt and QML report no problem.
 """
-import json, os, re, shutil, signal, subprocess, sys, tempfile, time
+import json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
@@ -752,17 +752,12 @@ def sizes():
 
 
 def main(names):
-    bus = Path(tempfile.mkdtemp(prefix="v4window-")) / "bus.conf"  # a bus that can't start services
-    bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
-                   '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
     begin, failed = time.monotonic(), []
-    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, __file__, name], text=True, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, env={**os.environ, "V4_PRIVATE_BUS": "1"})) for name in names or SECTIONS]
-    for name, process in running:
-        print(f"{name}\n{process.communicate()[0]}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
-        if process.returncode:
-            failed.append(name)
-    shutil.rmtree(bus.parent)
+    with smoke.sections(__file__, names or SECTIONS) as running:
+        for name, process in running:
+            print(f"{name}\n{process.communicate()[0]}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
+            if process.returncode:
+                failed.append(name)
     print(f"Window check, {time.monotonic() - begin:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 

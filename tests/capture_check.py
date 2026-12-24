@@ -14,6 +14,11 @@ the reader. Pass criteria, written before the reader:
  refused   a command the mouse refused is marked
  cipher    the published example 0c 00 00 ff .. f4 with key 64A3E2 decodes from 26 ac e6 7f e1 a2 4e 76,
            which was recorded from an MSI M99 (OpenRGB issue 1393), and a wrong key is reported as wrong
+ rear      --rear on recordings of the rear lights, 1038:1146, put together here from docs/HARDWARE.md: 524 bytes,
+           0c 00 1d 00, 29 times (zone, ff, 00, 00), then zeros is PROVEN, exit code 0. One thing changed at a time is
+           DIFFERENT, exit code 3, and names it: count, order of zones, a zone missing, ff at the end, length, refused, one
+           wrong report among good ones. NOT DECIDED, exit code 4: no color report, effects only, another color than red.
+           Other commands beside good colors are named. Data of another device is warned about and never printed
  damage    a cut file, a cut packet, a foreign file and a recording without the mouse end with a message
 """
 import struct
@@ -130,6 +135,45 @@ for key, fresh in {'64A3E2': '26a7867fe17d7676', 'FB1255': '2728f5ffd8fd8e76'}.i
     check(f"key {key}", done.stdout == f"key {key}\n", done.stdout + done.stderr)
 done = subprocess.run([sys.executable, READER, "--fresh", "00" * 8], capture_output=True, text=True)
 check("no key", "no key" in done.stdout, done.stdout + done.stderr)
+
+def lights(*reports, product=0x1146, status=0):
+    """A recording of the rear lights: the version question, then these reports a second apart."""
+    out = [*descriptor(0, 1, MOUSE, 0x1038, product), (1, packet(2, MOUSE, 0x00, 2, bytes.fromhex("2109000200004000") + b"\x10" + bytes(63), stage=0)),
+           (1, packet(2, MOUSE, 0x00, 2, b"", True, stage=3))]
+    for i, data in enumerate(reports):
+        setup = struct.pack("<BBHHH", 0x21, 9, 0x300, 0, len(data))
+        out += [(2 + i, packet(9 + i, MOUSE, 0, 2, setup + data, stage=0)), (2 + i, packet(9 + i, MOUSE, 0, 2, b"", True, status, stage=3))]
+    return out
+
+
+def colors(zones=range(29), color="ff0000", head="0c001d00", fill=0, size=524):
+    data = bytes.fromhex(head) + b"".join(bytes([zone]) + bytes.fromhex(color) for zone in zones)
+    return data + bytes([fill]) * (size - len(data))
+
+
+good, swapped = colors(), [1, 0, *range(2, 29)]
+for name, reports, word, number, hint in (
+        ("proven", [good], "PROVEN", 0, "29 zones"),
+        ("proven, dark before", [colors(color="102030"), good], "PROVEN", 0, "2 color reports"),
+        ("proven, others", [b"\x0b" + bytes(523), good], "PROVEN", 0, "0b"),
+        ("count", [colors(head="0c003500")], "DIFFERENT", 3, "0c 00 35 00"),
+        ("order", [colors(swapped)], "DIFFERENT", 3, "1, 0, 2"),
+        ("missing", [colors(range(28))], "DIFFERENT", 3, "zones"),
+        ("end", [colors(fill=255)], "DIFFERENT", 3, "ff ff ff ff"),
+        ("length", [colors(size=520)], "DIFFERENT", 3, "520"),
+        ("one of three", [good, colors(swapped), good], "DIFFERENT", 3, "1, 0, 2"),
+        ("nothing", [], "NOT DECIDED", 4, "no color"),
+        ("effects only", [b"\x0b" + bytes(523)], "NOT DECIDED", 4, "0b"),
+        ("blue", [colors(color="0000ff")], "NOT DECIDED", 4, "00 00 ff")):
+    code, text = run(pcapng(lights(*reports)), "--rear")
+    words = [w for w in ("PROVEN", "DIFFERENT", "NOT DECIDED") if text.count(w + ":")]
+    check(f"rear: {name}", code == number and words == [word] and hint in text and "Traceback" not in text and "WARNING" not in text, text)
+code, text = run(pcapng(lights(good, status=0xC0000004)), "--rear")
+check("rear: refused", code == 3 and "refused" in text, text)
+code, text = run(pcapng([*descriptor(0, 1, OTHER, 0x1532, 0x0287), *interrupt(1, 3, 0x81, b"\xde\xad\xbe\xef", OTHER), *lights(good)]), "--rear")
+check("rear: another device", code == 0 and "WARNING" in text and "de ad" not in text, text)
+code, text = run(pcapng(lights(good, product=0x113A)), "--rear")
+check("rear: the keyboard instead", code == 1 and "not in this recording" in text, text)
 
 whole = pcapng(recording())
 short = packet(3, MOUSE, 0x03, 1, bytes(32))[:-4]
