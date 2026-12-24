@@ -32,8 +32,8 @@ Nobody has published that they lit this controller with single colors. What the 
 | It is the rear light controller of the GT77 (`msi-gt77-alc`) | steelseriesgg-linux, `docs/development/gg-parity.md`; M-Control-Releases v1.3.43, for board MS-17Q2 | yes, names from SteelSeries' own software |
 | Exactly 29 zones, 0 to 28 | M-Control-Releases v1.4.6, from SteelSeries' description | yes, one source |
 | It reacts to commands on this board | M-Control-Releases v1.3.45: a user saw the rear lights follow an effect | yes, but with another report |
-| The color report `0c 00 count 00`, with the number of zones as count | lit 1132 (ge66-lighting), 114b and 1169 (M-Helper), 1161 (Linux kernel patch, version 8) | no, relatives only |
-| Zeros after the last zone | SteelSeries' own software on 1169 (recorded by M-Helper), the Linux patch on 1161, ge66-lighting on 1132 | no, relatives only |
+| The color report `0c 00 count 00`, with the number of zones as count | lit 1132 (ge66-lighting), 114b and 1169 (M-Helper), 1161 ([Linux kernel patch](https://patchew.org/linux/20260605175035.12257-1-david.glushkov@sntiq.com/), version 10, applied by the HID maintainer) | no, relatives only |
+| Zeros after the last zone | SteelSeries' own software on 1169 (recorded by M-Helper), the Linux patch on 1161 up to version 7, ge66-lighting on 1132. Since version 8 the patch fills with `ff`, because it sends 4 zones with the count 6, and zeros within the count would set zone 0. Here all 29 are sent, so the count is full | no, relatives only |
 | The version query `10` | ge66-lighting on 1132 | no, relatives only |
 | Which zone is where, and whether the logo on the lid is one | nobody. M-Control found no reliable way to the lid's logo | unknown |
 
@@ -41,6 +41,27 @@ One owner's 1146 vanished from USB and had not come back by 31 October 2026. The
 made for another laptop. That this was the cause is not proven (M-Control-Releases, `docs/gt77-alc-usb-followup.md`).
 So the driver refuses every count but 29, every other order of zones, and the keyboard's report. The hardware test looks
 in `/sys` after every picture whether both controllers are still there, and sends nothing more if one is not.
+
+**Verdict of 24 December 2026: likely, but not proven.** The kernel patch is for 1161, not for 1146.
+
+| | 1161 in the kernel patch | 1146 here |
+|---|---|---|
+| Interface and way | 0, feature report, number 0 (`wValue 0x0300`) | 0, the same, read from its descriptor |
+| Size | 524 bytes | 524 bytes, read from its descriptor |
+| Report descriptor | not in the patch | the same 37 bytes as the keyboard 1038:113a, which takes this report |
+| Third byte | `06`, though 4 zones are lit | `1d`, from the count of 29 |
+| Zones | 0 to 3. Versions 1 to 7 sent 0 to 5 and version 8 sent 0, 1, 2, 5. That zones it does not have were harmless there says nothing about 1146 | 0 to 28 |
+
+- **What would decide it**: a recording of the USB traffic while SteelSeries GG shows a fixed color on this laptop's rear lights,
+  in Windows. That sends nothing new to the controller. If GG sends `0c 00 1d 00` and 29 zones, it is proven.
+- **No read-only question decides it.** The smallest question is the version query `10`: 64 bytes, output report. It is only known
+  from 1132, and a right answer would prove that the two speak alike, but not that the color report is right.
+- **The worst that one wrong report could do**: the rear lights are gone for good. The controller is soldered in, and one owner's
+  1146 did vanish from USB, see above.
+
+The patch sends the keyboard 1038:1122 what the driver here sends 113a: `0c 00 66 00`, then key, R, G, B, with `ff` for unused
+places, 524 bytes. It sends all 102 keys in one report, the driver here two halves, because on 113a entries after about the
+100th are ignored. Its keyboard has the keys `47`, `4b` and `4e` (Scroll Lock, Page Up and Page Down) that this one lacks.
 
 ## The keys: 99 here, 103 in SteelSeries' software
 
