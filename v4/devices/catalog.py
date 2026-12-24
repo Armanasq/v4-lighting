@@ -24,7 +24,7 @@ OWN_DRIVER, OPENRAZER, OPENRGB, LAMPARRAY = "own driver", "OpenRazer", "OpenRGB"
 CHROMA = "Razer Chroma"  # Windows only, through Razer Synapse
 NO_WAY, NOT_LIGHTING = "known, no way to control it yet", "not a known lighting device"
 UNKNOWN = "unknown"
-USB, HID, DMI = Path("/sys/bus/usb/devices"), Path("/sys/bus/hid/devices"), Path("/sys/class/dmi/id")
+USB, HID, DMI, TTY = Path("/sys/bus/usb/devices"), Path("/sys/bus/hid/devices"), Path("/sys/class/dmi/id"), Path("/sys/class/tty")
 CLASSES = {"01": "audio", "07": "printer", "08": "storage", "09": "hub", "0e": "camera"}  # USB's own codes
 
 
@@ -122,6 +122,33 @@ def option(found):
     """The driver whose options in "lights" of looks.json have the list "on" that lets a connected device be tried although nobody has, or ""."""
     name = families()[found.family]["driver"].rpartition(".")[2] if found.family and OWN_DRIVER in found.ways else ""
     return name if name in ("hid", "kernel") and not tried(found) else ""
+
+
+def serial():
+    """What a strip on a serial port can be, and the ports of this computer with a name that has no serial number in it. Opens none.
+    None where the driver doesn't work."""
+    try:
+        from .backends import serial as driver
+    except ImportError:
+        return None
+
+    def name(port):
+        tty = Path(port).resolve().name
+        folder = (TTY / tty / "device").resolve()
+        product = next((_text(up / "product") for up in (folder, *folder.parents[:3]) if (up / "product").exists()), "")
+        return f"{product} ({tty})" if product else tty
+    return {"ports": [{"id": id, "name": name(port)} for id, port in driver.ports().items()], "speeds": sorted(driver.SPEEDS),
+            "protocols": {protocol: most for protocol, (most, _) in driver.PROTOCOLS.items()}}
+
+
+def serial_problem(strip):
+    """What is wrong with the settings of a strip on a serial port, in words for the user, or ""."""
+    from .backends import serial as driver
+    try:
+        driver.checked(strip)
+    except ValueError as error:
+        return str(error)
+    return ""
 
 
 def _functions(descriptors):

@@ -277,8 +277,14 @@ network   (no question leaves this computer: the answers are given here, and eac
   pixels    E1.31 with 120 LEDs in 1 row from universe 7 go out as numbers; "12a" LEDs ask nobody and say why
   trouble   what went wrong is said in the words of the helper, and the button can be used again
   remove    needs two clicks. "Keep it" removes nothing
+ports     (a port made for this check, whose name has a serial number in it. The service does not know its folder and never opens it)
+  silent    opening the page and choosing the port, what it speaks and its speed changes nothing in looks.json, and no byte comes out of the port
+  private   the serial number is not in the window
+  wrong     5000 LEDs: at most 4096. 4000 LEDs at 115200 baud take more than .8 s by hand (10 x 12006 / 115200 + .12 = 1.16): refused, nothing saved
+  light     "Light it" writes exactly the strip that was entered, and the port is no longer offered
+  switch    off, on, removed, and undo brings it back
 adding_sizes
-  fits      as in "sizes", with each device open, and the network page with and without a form, a list to choose from and added lights
+  fits      as in "sizes", with each device open, the page of the serial ports, and the network page with and without a form, a list to choose from and added lights
 sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
@@ -293,7 +299,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "adding_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "adding_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -906,6 +912,69 @@ def network():
     sent = last("Remove it")
     check("remove", kept and sent == {"do": "remove", "id": "hue:2"} and not heard("Lamp"), f"kept {kept}, {sent}")
     check("fitting", not wrong, "; ".join(wrong) or f"{len(asked)} questions, each fits its function")
+    w.quiet()
+
+
+def port_here(serial="SECRET0042"):
+    """The far end of a port that stands beside the real ones under a name as udev gives them."""
+    from v4.devices.backends import serial as driver
+    far, near = os.openpty()
+    driver.PORTS = smoke.TMP / "by-id"
+    driver.PORTS.mkdir()
+    (driver.PORTS / f"usb-Maker_Strip_{serial}-if00-port0").symlink_to(os.ttyname(near))
+    return far, next(iter(driver.ports())), Path(os.ttyname(near)).name
+
+
+def ports():
+    import select
+    Bytes()
+    display()
+    w = Window()
+    w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
+    far, id, name = port_here()
+    path = smoke.APP / "looks.json"
+    w.bridge.setBrightness(90, "")
+    before = path.read_bytes()
+
+    def strips():
+        return json.loads(path.read_text()).get("lights", {}).get("serial", {}).get("strips")
+    w.click("Add lights")
+    w.click("Strip on a serial port")
+    w.click("Port: Choose the port")
+    w.click(name)
+    w.click("AWA")
+    w.click("Adalight")
+    w.click("Speed in baud: 115200")
+    w.click("230400")
+    w.shot("ports")
+    w.spin(1)
+    check("silent", path.read_bytes() == before and not select.select([far], [], [], 0)[0], "nothing saved, nothing sent")
+    shown = [text for text, *_ in w.controls()] + [i.property("text") or "" for i in texts(w.view.contentItem())]
+    check("private", not any("SECRET0042" in text for text in shown) and any("printer" in text for text in shown), f"{len(shown)} texts, the port is called {name!r}")
+    said = []
+    w.click("Speed in baud: 230400")
+    w.click("115200")
+    for count in ("5000", "4000"):
+        w.write("LEDs", count)
+        w.click("Light it")
+        said.append(w.bridge.message)
+    check("wrong", said == ["Enter 1 to 4096 lights", "4000 lights are too many for 115200 baud"] and path.read_bytes() == before, f"{said}")
+    w.write("LEDs", "24")
+    w.write("Name", "Behind the screen")
+    w.click("Light it")
+    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen"}
+    offered = "Port: Choose the port" in [text for text, *_ in w.controls()]
+    w.shot("ports-lit")
+    check("light", strips() == [strip] and not offered, f"{strips()}")
+    w.click("Light Behind the screen")
+    off = strips()[0]["on"]
+    w.click("Light Behind the screen")
+    on = strips()[0]["on"]
+    w.click("Remove Behind the screen")
+    gone = strips()
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("switch", (off, on, gone, strips()) == (False, True, [], [strip]), f"{off}, {on}, {gone}, {strips()}")
+    check("untouched", not select.select([far], [], [], 0)[0], "still no byte came out of the port")
     w.quiet()
 
 
@@ -3593,6 +3662,7 @@ def sizes(page=""):
     if page == "adding":
         w.bridge.known = connected()
         house(w)
+        _, _, port = port_here()
         for size in WIDE:
             w.view.resize(*size)
             look(f"adding cards {size[0]}")
@@ -3600,6 +3670,13 @@ def sizes(page=""):
             for name in [one.name for one in w.bridge.known]:
                 w.click(name)
                 look(f"adding {name} {size[0]}")
+            w.click("Strip on a serial port")
+            look(f"ports {size[0]}")
+            if size == WIDE[0]:
+                w.click("Port: Choose the port")
+                w.click(port)
+                w.click("Light it")
+                look(f"ports lit {size[0]}")
             w.click("Network and Bluetooth")
             look(f"network {size[0]}")
             w.click("Search now", seconds=.8)
@@ -3621,7 +3698,7 @@ def sizes(page=""):
                 look(f"network {name} {size[0]}")
                 w.click("Cancel")
             w.click("All gear")
-        fits("3 sizes, 11 states")
+        fits("3 sizes, 12 states")
         return
     if page == "desk":
         w.click("Desk", seconds=.6)

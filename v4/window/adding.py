@@ -8,6 +8,7 @@ does the rest:
                        "seen": ["0b05:18f3"],                  the user has seen the colors. It stays on this computer
                        "outputs": {"0b05:18f3": [30, 0, 24]}}}
 """
+import sys
 import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -43,6 +44,7 @@ class Adding(QObject):
     def __init__(self, bridge):
         super().__init__(bridge)
         self.bridge, self.chosen, self.since, self.asked = bridge, "", {}, set()
+        self.ports = None  # of catalog.serial(), read when the page of the strips is opened
         self.busy, self.found, self.problem, self.form, self.offers = "", None, "", {}, []  # of the network, see net()
         bridge.lamps.answered.connect(self._answered)
         bridge.gear.connect(self.changed)
@@ -91,13 +93,15 @@ class Adding(QObject):
 
     @Property(str, notify=changed)
     def at(self):
-        """The one that is open, or the first: the id of a device, or "network"."""
+        """The one that is open, or the first: the id of a device, "network" or "serial"."""
         ids = [one["id"] for one in self.waiting]
-        return self.chosen if self.chosen in (*ids, "network") else ids[0] if ids else "network"
+        return self.chosen if self.chosen in (*ids, "network", "serial") else ids[0] if ids else "network"
 
     @Slot(str)
     def open(self, id):
         self.chosen = id
+        if id == "serial":
+            self.ports = catalog.serial()
         self.changed.emit()
 
     @Slot(str, bool)
@@ -208,3 +212,39 @@ class Adding(QObject):
     @Slot(str)
     def remove(self, id):
         self._ask("remove", do="remove", id=id)
+
+    # Strips on a serial port. Which ports there are is read from the system; none is opened here, and none by the service before a strip is on
+
+    def _strips(self, data=None):
+        found = (data or self.bridge.store.data).get("lights", {}).get("serial", {}).get("strips")
+        return [one for one in found if isinstance(one, dict)] if isinstance(found, list) else []
+
+    canSerial = Property(bool, lambda self: sys.platform != "win32", constant=True)
+
+    @Property("QVariantMap", notify=changed)
+    def serial(self):
+        there, strips = self.ports or {"ports": [], "speeds": [], "protocols": {}}, self._strips()
+        names, used, lit = {one["id"]: one["name"] for one in there["ports"]}, {one.get("port") for one in strips}, self.bridge._lit()
+        return {"ports": [one for one in there["ports"] if one["id"] not in used], "speeds": [str(speed) for speed in there["speeds"]],
+                "strips": [{"name": str(one.get("name") or "LED strip"), "on": one.get("on") is True, "about": f"{one.get('count')} lights, {names.get(one.get('port'), 'not plugged in')}",
+                            "state": lit[one["port"]]["state"] if one.get("port") in lit else "" if one.get("on") is not True
+                            else self.bridge._told(one.get("port")) or ("Not lit" if one.get("port") in names else "")} for one in strips]}
+
+    @Slot(str, str, str, str, str)
+    def lightStrip(self, port, protocol, speed, count, name):
+        """Only this lets the service open the port."""
+        strip = {"on": True, "port": port, "protocol": protocol, "speed": int(speed) if speed.isdecimal() else 0, "count": int(count) if count.strip().isdecimal() else 0,
+                 "name": name.strip()[:60] or "LED strip"}
+        problem = catalog.serial_problem(strip) if port else "choose its port"
+        if problem:
+            self.bridge.say(problem[0].upper() + problem[1:])
+            return
+        self.bridge._edit(f"Light {strip['name']}", lambda data: data.setdefault("lights", {}).setdefault("serial", {}).update(strips=[*self._strips(data), strip]))
+
+    @Slot(int, bool)
+    def switchStrip(self, at, on):
+        self.bridge._edit(f"Switch {self.serial['strips'][at]['name']} {'on' if on else 'off'}", lambda data: self._strips(data)[at].update(on=on))
+
+    @Slot(int)
+    def removeStrip(self, at):
+        self.bridge._edit(f"Remove {self.serial['strips'][at]['name']}", lambda data: data["lights"]["serial"].update(strips=[one for n, one in enumerate(self._strips(data)) if n != at]))
