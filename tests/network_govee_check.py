@@ -14,6 +14,10 @@ pace      a picture that moves 30 times a second makes 9 to 11 changes in 10 s; 
 lost      a lost color arrives within 3 s although the picture stands still; a light that tells another color than it got is sent it at most
           3 times; one that is silent is "Off or unreachable" within 20 s and is lit again by itself
 back      release() gives back a color, a white of 2700 K and off, also if one command is lost, and also after kill -9 and one more run
+told both (added on 25 December 2026) the guide's own answer, red with 7200 K, is given back as red; a white is told as r, g, b too, "the device will
+          convert the color temperature value", and is given back as its temperature: 2000 to 9000 K, by a black body's color
+user      (added on 25 December 2026) switched off elsewhere while the picture stands still, the light stays off, says so, and is off at the end;
+          a light that still tells an old temperature and lost a color is not taken for one that shows someone's choice
 flash     black and white 30 times a second change the light at most once per second
 strict    the light never saw a message that the guide does not allow, and stored nothing. Only the light, and in a search the two groups, got packets
 """
@@ -23,6 +27,7 @@ import sys
 import time
 
 from support import searches, small_net
+from support.fake_govee import kelvin_rgb
 from network_check import Recorder, Runner, check, failed, helper, wait  # noqa: E402
 
 from v4.devices import network  # noqa: E402
@@ -129,6 +134,37 @@ lit, now = again("on=1", "kelvin=2700")
 check("back: a white", lit and (now["on"], now["kelvin"]) == (1, 2700), now)
 lit, now = again("r=5", "g=6", "b=7", "on=0")
 check("back: off", lit and (now["on"], now["r"], now["g"], now["b"]) == (0, 5, 6, 7), now)
+
+lamp.set("on=1")
+runner = Runner()
+runner.pictures[number] = still(0, 200, 0)
+wait(lambda: lamp.state()["g"] == 200 and number in runner.lights and runner.lights[number].state == "Lit", 6)
+time.sleep(1.5)  # until it has been seen that the color arrived
+lamp.set("on=0")
+time.sleep(.2)
+runner.lights[number].looked = 0.
+time.sleep(4)
+off, said = not lamp.state()["on"], runner.lights[number].state
+runner.close()
+check("user: switched off, it stays off", off and not lamp.state()["on"] and "off" in said.lower(), said)
+lamp.set("stale=7200")
+runner = Runner()
+runner.pictures[number] = still(200, 200, 200)
+lit = wait(lambda: lamp.state()["b"] == 200 and number in runner.lights and runner.lights[number].known.on, 8)
+time.sleep(1)
+runner.lights[number].looked = time.monotonic()  # so that the next message is the color, which gets lost
+lamp.set("lose=1")
+runner.pictures[number] = still(9, 9, 200)
+came = wait(lambda: (lamp.state()["r"], lamp.state()["b"]) == (9, 200), 6)
+said = runner.lights[number].state
+runner.close()
+check("user: a lost color after a white is nobody's choice", lit and came and said == "Lit", (lit, came, said))
+lit, now = again("on=1", "r=255", "g=0", "b=0")
+check("told both: red stays red", lit and (now["r"], now["g"], now["b"], now["kelvin"]) == (255, 0, 0, 0), now)
+lamp.set("stale=0")
+whites = {kelvin: [int(255 * c + .5) for c in kelvin_rgb(kelvin)] for kelvin in range(2000, 9001, 100)}
+check("told both: whites", all(govee.white(color, kelvin) for kelvin, color in whites.items()) and not any(
+    govee.white(color, 7200) for color in ([255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 255, 255], [255, 0, 255], [255, 137, 14])))
 
 lamp.set("on=1")
 lamp.set("kelvin=2700")

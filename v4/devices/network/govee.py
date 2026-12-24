@@ -16,7 +16,7 @@ import time
 
 from . import discovery, net, store
 from ..base import WRITTEN
-from .light import NetworkLight
+from .light import OFF, NetworkLight
 
 NAME, PORT, NEEDS = "Govee", 4003, ("address",)
 HINT = "In the Govee Home app open the light, its settings, and switch on LAN Control. Then press Search."
@@ -24,6 +24,7 @@ WARNING = ("Slow: one color per second. Nobody has published whether these light
 SOURCE = "the light"
 GROUP, ANSWERS = ("239.255.255.250", 4001), 4002
 GAP = .25       # seconds between two messages
+BLACK_BODY = [(2000, (255, 137, 14)), (3000, (255, 180, 107)), (4500, (255, 219, 186)), (6500, (255, 249, 253)), (9000, (214, 225, 255))]  # as sRGB
 _answers = threading.Lock()  # only one program, and one light of ours, can listen on that port
 
 
@@ -77,9 +78,19 @@ def status(address, port):
     raise TimeoutError("The light does not answer")
 
 
+def white(color, kelvin):
+    """Whether a light that tells both shows the white of this temperature. The guide: for any temperature but 0 "the device will convert the
+    color temperature value into the color value of red, green and blue", so what it tells as r, g, b must then be near that white."""
+    if not kelvin or min(color) == max(color):  # no hue that speaks against the temperature
+        return kelvin > 0
+    low, high = next((pair for pair in zip(BLACK_BODY, BLACK_BODY[1:]) if kelvin <= pair[1][0]), BLACK_BODY[-2:])
+    part = (kelvin - low[0]) / (high[0] - low[0])
+    return all(abs(a + part * (b - a) - c) < 60 for a, b, c in zip(low[1], high[1], color))
+
+
 class Light(NetworkLight):
     proof = WRITTEN
-    rate, calm, delay = 1., 6, .05
+    rate, calm, delay, asks = 1., 6, .05, True
     udp, spoke = None, 0.
 
     def _pause(self):
@@ -103,34 +114,40 @@ class Light(NetworkLight):
     def open(self):
         self.udp = net.udp(self.entry["address"], self.entry["port"])
         self.spoke = time.monotonic()  # it may just have been given back, by another run even
-        before = self._status()
-        self.on, self.wanted_color, self.tries = before["on"], None, 0
-        return before
+        self.found = self._status()
+        self.on = self.found["on"]
+        return self.found
 
     def _color(self, color, kelvin=0):
         self._send("colorwc", color=dict(zip("rgb", color)), colorTemInKelvin=kelvin)
 
     def show(self, frame):
-        self.tries = self.tries + 1 if frame == self.sent else 0
         if any(frame):
-            if not self.on or self.tries:
+            if not self.on or self.known.tries:
                 self._send("turn", value=1)
             self._color(frame)
         else:
             self._send("turn", value=0)
-        self.on, self.wanted_color = any(frame), list(frame)
+        self.on = any(frame)
         self.looked = time.monotonic() - 14  # no command is confirmed, so ask in a second whether it arrived
 
     def check(self):
         now = self._status()
-        right = now["on"] == self.on and (not self.on or now["color"] == self.wanted_color)
-        self.again = int(self.sent is not None and not right and self.tries < 2)  # some lights may tell another color than they got
+        self.on = now["on"]
+        self.again = int(self.sent is not None and not self.shows(now, self.sent) and self.known.tries < 2)  # some may tell another color
+        return now
+
+    def away(self, state):
+        return "" if state["on"] else OFF  # a white chosen in Govee's app can't be told from an old temperature beside our color, see white()
+
+    def shows(self, state, frame):
+        return state["on"] == any(frame) and (not state["on"] or state["color"] == list(frame))
 
     def restore(self, before):
         color = [min(255, max(0, int(v))) for v in before["color"]]
-        kelvin = min(9000, max(2000, before["kelvin"])) if before["kelvin"] else 0
+        kelvin = min(9000, max(2000, before["kelvin"])) if white(color, before["kelvin"]) else 0
         for _ in range(2):  # a command can be lost
-            if self.wanted_color:  # otherwise nothing was changed
+            if self.known.frame is not None or before != self.found:  # otherwise nothing was changed
                 self._send("turn", value=1) if before["on"] and not self.on else None
                 self._color(color, kelvin)
             if not before["on"]:
