@@ -61,6 +61,8 @@ int ioctl(int fd, unsigned long request, ...)
         ((unsigned char *)data)[1] = access(path, F_OK) ? 2 : 5;
         ((unsigned char *)data)[9] = 1;
         ((unsigned char *)data)[10] = 4;
+        if (last[fd][7] == 0x82)
+            memcpy((char *)data + 9, product == 0x0287 ? "TESTKEYBOARD01" : "TESTPAD02", product == 0x0287 ? 14 : 9);
         return size;
     }
     return errno = ENOTTY, -1;

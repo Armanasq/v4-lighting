@@ -6,14 +6,8 @@ import os
 import sys
 import time
 
-from . import setup
-
-
-class NotReady(Exception):
-    """The lights can't be reached. The message is shown; `fix` names a setup job that solves it."""
-    def __init__(self, message, fix=None):
-        super().__init__(message)
-        self.fix = fix
+from ..system import setup
+from .base import NotReady
 
 
 class Direct:
@@ -26,15 +20,7 @@ class Direct:
             raise NotReady("No BlackWidow V4 is plugged in")
         if not all(os.access(node, os.R_OK | os.W_OK) for node in nodes.values()):
             raise NotReady("V4 Lighting needs permission to control the lights", "access")
-        try:
-            self.driver = driver = ctypes.CDLL(str(setup.build_driver()))
-        except setup.SetupError as error:
-            raise NotReady(str(error), "compiler") from None
-        driver.v4_open.restype = ctypes.c_void_p
-        driver.v4_open.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
-        driver.v4_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
-        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status):
-            function.argtypes = [ctypes.c_void_p]
+        self.driver = self.load()
         self.keyboard = self.pad = None
         self.keyboard = self._open(nodes["keyboard"])
         if "pad" in nodes:
@@ -43,6 +29,20 @@ class Direct:
             except NotReady:
                 pass  # the keyboard still works without it
         self.name = "BlackWidow V4" + (" + Goliathus" if self.pad else "")
+
+    @staticmethod
+    def load():
+        try:
+            driver = ctypes.CDLL(str(setup.build_driver()))
+        except setup.SetupError as error:
+            raise NotReady(str(error), "compiler") from None
+        driver.v4_open.restype = ctypes.c_void_p
+        driver.v4_open.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+        driver.v4_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+        driver.v4_serial.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status):
+            function.argtypes = [ctypes.c_void_p]
+        return driver
 
     def _open(self, node):
         error = ctypes.c_int()
@@ -54,6 +54,17 @@ class Direct:
     def _check(self, error):
         if error:
             raise OSError(-error, os.strerror(-error))
+
+    def identity(self):
+        """{USB id: facts} from the devices themselves. Serial numbers are private: show them, never log them."""
+        found = {}
+        for number, device in (("1532:0287", self.keyboard), ("1532:0c02", self.pad)):
+            if device:
+                version, serial = self.driver.v4_version(device), ctypes.create_string_buffer(23)
+                known = self.driver.v4_serial(device, serial) == 0
+                found[number] = {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "",
+                                 "serial": serial.value.decode() if known else ""}
+        return found
 
     def draw(self, grid, pad):
         data = bytes(value for row in grid for color in row for value in color)
@@ -92,6 +103,10 @@ class OpenRazer:
         self.synced = self.manager.sync_effects
         if self.synced:
             self.manager.sync_effects = False
+
+    def identity(self):
+        return {f"{d._vid:04x}:{d._pid:04x}": {"firmware": str(d.firmware_version), "serial": str(d.serial)}
+                for d in (self.keyboard, self.pad) if d}
 
     def draw(self, grid, pad):
         for r, row in enumerate(grid):
@@ -132,6 +147,9 @@ class Chroma:
             root.close()
         self.connection = http.client.HTTPConnection("localhost", port, timeout=2)
         self.heartbeat = time.monotonic()
+
+    def identity(self):
+        return {}  # Synapse does not tell
 
     def _send(self, verb, path, data):
         self.connection.request(verb, "/chromasdk" + path, json.dumps(data), {"Content-Type": "application/json"})

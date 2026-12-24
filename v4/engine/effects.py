@@ -5,7 +5,7 @@ import random
 
 import numpy as np
 
-from .color import ColorOrder, IndependentKeys, gradient, key_offsets, rgb, sample
+from ..core.color import ColorOrder, IndependentKeys, gradient, key_offsets, rgb, sample
 from .inputs import Keys, Sound
 
 

@@ -12,7 +12,7 @@ import time
 
 import numpy as np
 
-from .layout import WINDOWS_KEYS, X11_KEYS
+from ..core.layout import WINDOWS_KEYS, X11_KEYS
 
 WINDOWS = sys.platform == "win32"
 

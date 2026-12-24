@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-FOLDER = Path(__file__).resolve().parent.parent
+FOLDER = Path(__file__).resolve().parents[2]
 CONFIG = FOLDER / "profiles.json"
 SELECTION = FOLDER / "style.txt"
 
