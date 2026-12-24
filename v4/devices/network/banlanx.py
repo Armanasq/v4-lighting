@@ -321,6 +321,9 @@ class Light(NetworkLight):
         if not self.solid:
             self.controller.send(POWER, 1)
             self.controller.send(*((BRIGHTNESS, 0, 255) if self.keep else (MODE, SOLID, 1)))
+            if self.keep:  # Between two drawings of a table it leaves out 10 - speed passes, and one takes about 41 ms, as it sends 1200
+                self.controller.send(SPEED, 10)  # LEDs (0x288ca and 0x28b58 in the dump). At 5, as it was, that is 4 pictures a second
+                self.speed = 10
             self.solid, self.played = True, {}
         # Its LEDs give light in proportion to the number, screens don't. Without this a color that comes in jumps: 0 to 42 of 255
         # is hardly seen on a screen, and was the "abrupt" that its user saw in slow changes on 24 December 2026.
