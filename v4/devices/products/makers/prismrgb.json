@@ -10,7 +10,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 8_OS2"
-   ]
+   ],
+   "outputs": [8, 126]
   },
   {
    "id": "16d5:2c08",
@@ -21,7 +22,8 @@
    "interface": 2,
    "openrgb": [
     "Prism8 8_OS2_1"
-   ]
+   ],
+   "outputs": [8, 126]
   }
  ]
 }
