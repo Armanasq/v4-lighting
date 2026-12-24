@@ -11,6 +11,7 @@ from ..core import ipc, settings
 from .bridge import Bridge
 from .desk import Desk
 from .pictures import Pictures
+from .room import Room
 
 HERE = Path(__file__).parent
 FAMILY = "Barlow Semi Condensed"
@@ -37,11 +38,13 @@ def window(store=None):
     pictures = Pictures(HERE / "icons")
     bridge = Bridge(pictures, FAMILY, store)
     view, desk = QQuickView(), Desk(bridge)
-    desk.setParent(bridge)
+    room = Room(bridge, desk)
+    desk.setParent(bridge), room.setParent(bridge)
     view.engine().addImageProvider("v4", pictures)
     context = view.rootContext()
     context.setContextProperty("D", bridge)
     context.setContextProperty("K", desk)
+    context.setContextProperty("R", room)
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

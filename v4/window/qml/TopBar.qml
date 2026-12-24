@@ -9,7 +9,7 @@ Item {
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#2effffff" }
     Row {
         x: 24; height: parent.height; spacing: 10
-        Segment { anchors.verticalCenter: parent.verticalCenter; height: 38; size: 15; value: D.page.id ? "" : window.place; options: [{name: "gear", label: "Gear"}, {name: "desk", label: "Desk"}]; onPicked: n => window.go(n) }
+        Segment { anchors.verticalCenter: parent.verticalCenter; height: 38; size: 15; value: D.page.id ? "" : window.place; options: [{name: "gear", label: "Gear"}, {name: "desk", label: "Desk"}].concat(R.able ? [{name: "room", label: "Room"}] : []); onPicked: n => window.go(n) }
         Rectangle { id: lamp; Accessible.role: Accessible.StaticText; Accessible.name: D.status.text; width: 9; height: 9; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: D.status.good ? D.status.busy ? T.muted : T.lamp : T.warn }
         Txt { visible: lamp.x + 19 + implicitWidth + 24 + 14 < middle.x; height: parent.height; text: D.status.text; color: D.status.good ? T.muted : T.warn; size: 15 }
     }
