@@ -20,7 +20,7 @@ TEST = 4            # seconds a test takes
 SETTLED = .5        # seconds that an effect of the light's own must be wanted before it starts, so that a moved slider sends one
 FLASHES = 3         # per second at most, see Flashes
 SECOND = 1.1        # of the flash limit: the network can bring frames closer together than they were sent
-_LINEAR = bytes(round(255 * (v / 255 / 12.92 if v <= 10 else ((v / 255 + .055) / 1.055) ** 2.4)) for v in range(256))
+LINEAR = bytes(round(255 * (v / 255 / 12.92 if v <= 10 else ((v / 255 + .055) / 1.055) ** 2.4)) for v in range(256))  # a color as on a screen, to light
 
 
 class Flashes:
@@ -35,7 +35,7 @@ class Flashes:
         self.signals = [[None, 0, deque(maxlen=2 * FLASHES), step] for step in (.1, .0625)]
 
     def allow(self, frame, now):
-        light = frame.translate(_LINEAR)
+        light = frame.translate(LINEAR)
         r, g, b = (sum(light[i::3]) * 3 / len(frame) / 255 for i in range(3))
         turns = []
         for signal, value in zip(self.signals, (.2126 * r + .7152 * g + .0722 * b, max(0., r - g - b))):

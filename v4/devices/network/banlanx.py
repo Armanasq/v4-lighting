@@ -15,7 +15,7 @@ import time
 
 from . import bluetooth, net, store
 from ..base import TESTED
-from .light import NetworkLight, hsv
+from .light import LINEAR, NetworkLight, hsv
 
 NAME, PORT, NEEDS = "BanlanX SP548E", None, ()
 HINT = "Connects over Bluetooth without pairing. The BanlanX app on a phone can't be connected at the same time."
@@ -202,7 +202,6 @@ def near(pattern, colors, seconds):
 class Light(NetworkLight):
     proof = TESTED
     rate = 40.     # colors a second at most. It took 40 without delay; the frames that come are 30
-    calm = 2       # a change of less than this in every channel is not sent
     repeat = 1     # the last color comes again, confirmed
     delay = .05
     controller = played = None
@@ -233,7 +232,9 @@ class Light(NetworkLight):
             self.controller.send(POWER, 1)
             self.controller.send(MODE, SOLID, 1)
             self.solid, self.played = True, {}
-        self.controller.send(COLOR, *frame, 255, sure=not self.again)
+        # Its LEDs give light in proportion to the number, screens don't. Without this a color that comes in jumps: 0 to 42 of 255
+        # is hardly seen on a screen, and was the "abrupt" that its user saw in slow changes on 24 December 2026.
+        self.controller.send(COLOR, *frame.translate(LINEAR), 255, sure=not self.again)
 
     def play(self, own):
         """An effect of the controller itself. It runs without us, so this sends at most four messages, and only for what changes."""

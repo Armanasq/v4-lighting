@@ -678,8 +678,10 @@ def in_banlanx():
     steps = [max(abs(a - b) for a, b in zip(*pair)) for pair in zip(sent, sent[1:])]
     check("a slow change has no step that can be seen", len(sent) >= 60 and max(steps) <= 6, f"{len(sent)} of 120 in 4 s, steps up to {max(steps)} of 255")
     sent = draw(lambda t: (0, 100, 0), 2)
-    check("an unchanged color is sent twice, the second time confirmed", sent == [(0, 100, 0)] * 2 and not device.loose, sent)
+    check("an unchanged color is sent twice, the second time confirmed", sent == [(0, 32, 0)] * 2 and not device.loose, sent)
     draw(lambda t: (3, 3, 3), 1)
+    sent = draw(lambda t: (128, 255, 188), 1)[-1]
+    check("a screen's color becomes light: 128 is 21.6 %, 188 is half, as published for sRGB", sent == (55, 255, 128), sent)
     check("black is black", draw(lambda t: (0, 0, 0), 1) == [(0, 0, 0)] * 2)
     device.there = False
     draw(lambda t: (0, 0, 90), 1)
@@ -687,7 +689,7 @@ def in_banlanx():
     device.there = True
     draw(lambda t: (0, 0, 90), 5)
     check("a lost connection is reported and comes back", told == "Off or unreachable" and lit.lights()[number]["state"] == "Lit"
-          and device.now["color"] == (0, 0, 90), told)
+          and device.now["color"] == (0, 0, 26), told)
     published = json.dumps([lit.lights(), number, log])
     def until(mode):
         return wait(lambda: draw(lambda t: (0, 0, 90), .1) and False or device.now["mode"] == mode, 6)
@@ -715,10 +717,10 @@ def in_banlanx():
     draw(lambda t: (9, 9, 9), 1.5, *rainbow)
     again = device.now["mode"]
     draw(lambda t: (0, 66, 0), 1, "steps", rainbow[1])
-    check("a look without a match gets our colors", again == 3 and (device.now["mode"], device.now["color"]) == (1, (0, 66, 0)), device.now)
+    check("a look without a match gets our colors", again == 3 and (device.now["mode"], device.now["color"]) == (1, (0, 14, 0)), device.now)
     shown_near = manage.adjust(number, near=False)["lights"][0]["near"]
     draw(lambda t: (0, 77, 0), 5, *rainbow)
-    check("the user can switch that off", shown_near is False and (device.now["mode"], device.now["color"]) == (1, (0, 77, 0)), device.now)
+    check("the user can switch that off", shown_near is False and (device.now["mode"], device.now["color"]) == (1, (0, 19, 0)), device.now)
     manage.adjust(number, near=True)
 
     refused = []
