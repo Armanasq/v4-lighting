@@ -7,12 +7,14 @@ No real device is opened: the helper is built with tests/support/fake_mouse.h, a
 is left out. The helper and the bytes on the wire are checked by tests/native/mouse_check.sh.
 
 Pass criteria, written before the first run. "Writes" are counted by the simulated mouse, not by the app:
- off       switched off by the user: no light, and the helper is not started
+ off       switched off by the user: no light. What is not ours is only read, once. Without the helper nothing is started
  missing   the helper is not installed, or is not the newest: NotReady with the fix "mouse"
  found     one light, named as /sys names it, release 3.06, and its own effect "wave" is named; no write
  look      Ice Blue gives 00 6c b3 (as in smoke_test.py) and effect 8, steady, as the owner saw on the real one: 2 writes
- released  all lights off gives back ff 00 ff and 04 01 ff, the lighting that the real one had: 2 writes. Then Ice Blue again
- crash     the app ends without giving back: the next start writes nothing, and its release gives back the same old lighting
+ restart   all lights off and on, and the app ended and started 3 times: no write
+ given     the mouse switched off in the app gives back ff 00 ff and 04 01 ff, the lighting that the real one had, with 2
+           writes; ending and starting the app then writes nothing. Switched on again it is Ice Blue. When the limit is reached
+           at that moment, the old lighting comes back later
  near      a rainbow wave is effect 4 and all keys in a rainbow is 3, both without a write for the color; one color breathing is
            1 with its color; a wave of two colors, and drops from keys, are the steady main color
  moving    a look in motion, then 2 s each of: the motion going on, keys, another app in front with a rule, the key tester,
@@ -172,10 +174,12 @@ def finding():
             return len(msi_mouse.find(set(), options)), mouse()["transfers"] - before
         except NotReady as error:
             return error.fix
-    check("off", asked({"on": False}) == (0, 0))
+    first, writes_, again = asked({"on": False}), mouse()["writes"], asked({"on": False})
     here = setup.MOUSE
     setup.MOUSE = TMP / "nothing"
     none = asked({})
+    msi_mouse._given = None
+    check("off", first[0] == 0 < first[1] and writes_ == 0 and again == asked({"on": False}) == (0, 0), f"{first}, {again}")
     setup.MOUSE = here
     good = Path(f"{here}.source").read_text()
     Path(f"{here}.source").write_text("0" * 64 + "  -\n")
@@ -196,18 +200,33 @@ def following():
     ice = mouse()
     check("look", first == 2 and shows("006cb3", "08ff00") and state() == "Lit", f"{first} writes, {ice}")
 
-    out = writes(lambda: edit(lambda data: data["showing"].update(off=True))), shows("ff00ff", "0401ff")
-    back = writes(lambda: edit(lambda data: data["showing"].update(off=False))), shows("006cb3", "08ff00")
-    check("released", out == back == (2, True), f"{out}, {back}")
+    def pause():
+        edit(lambda data: data["showing"].update(off=True))
+        run(1)
+        edit(lambda data: data["showing"].update(off=False))
+        run(5, lambda: state())
 
-    left = service.hub  # a crash: nobody calls its release
-    release, hub.release = hub.release, lambda light: None
-    left.close()
-    hub.release = release
-    service.hub = None
-    again = writes(lambda: run(5, lambda: state()))
-    service.release()
-    check("crash", again == 0 and shows("ff00ff", "0401ff"), f"{again} writes, then {mouse()}")
+    def restart():
+        service.release()
+        msi_mouse._given = None  # a new process
+        run(5, lambda: state() or not service.data["lights"]["msi_mouse"].get("on", True) and msi_mouse._given)
+    counts = [writes(pause), *(writes(restart) for _ in range(3))]
+    check("restart", counts == [0] * 4 and shows("006cb3", "08ff00") and state() == "Lit", f"{counts} writes")
+
+    out = writes(option(on=False)), shows("ff00ff", "0401ff"), writes(restart)
+    back = writes(option()), shows("006cb3", "08ff00")
+    later(90000)
+    for number in range(5):
+        msi_mouse.ask("set", f"{number + 1:06x}", "08ff00")
+    count = mouse()["writes"]
+    option(on=False)()
+    run(3)
+    full = mouse()["writes"] - count, shows("ff00ff", "0401ff"), msi_mouse._rest[1]
+    later(61)
+    msi_mouse._rest = 0., ""
+    run(4, lambda: shows("ff00ff", "0401ff"))
+    check("given", out == (2, True, 0) and back == (2, True) and full[:2] == (0, False) and "limit" in full[2] and shows("ff00ff", "0401ff"), f"{out}, {back}, {full}")
+    writes(option())
 
     writes(lambda: run(5, lambda: state()))
     found = {}
