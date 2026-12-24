@@ -40,16 +40,17 @@ def main():
         ipc.send("close")
     elif getattr(args, "install", False) or getattr(args, "uninstall", False):
         from v4.system import desktop, setup
+        worked, message = True, ""
         if args.uninstall:
             if setup.RULES.exists():
                 print("Removing the system rule needs your password.")
             worked, message = setup.uninstall()
-            if not worked:
-                print(message, file=sys.stderr)
         try:
             desktop.install() if args.install else desktop.uninstall()
         except desktop.InstallError as error:
-            sys.exit(str(error))
+            sys.exit("\n".join(filter(None, (str(error), "" if worked else message))))
+        if not worked:
+            sys.exit(f"{message}\nWhat was installed with your password is not removed yet. The rest is.")
         print("Installed. Open V4 Lighting from the app menu." if args.install else "Removed.")
     elif getattr(args, "setup", False):
         from v4.system import setup

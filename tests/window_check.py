@@ -24,7 +24,7 @@ looks
             median is within 2 degrees, and less than 1 in 1000 of the pixels is more than 10 away (dark ones have only
             8 bits). With the glow as it was before (it wrapped around above 255) this fails with 1 in 10
   links     the simulated keyboard and mousepad are on USB for the system and say so; the mouse and the laptop's
-            lights without a driver say why they are not lit; a light the system does not list never says USB
+            lights without a driver say why they are not lit, and none gives the names of those that are as its reason; a light the system does not list never says USB
   off       the power button gives both devices back (spectrum effect), and a second click lights them again
   name      a click on a name and "Side pad" typed: it is called that everywhere, also on its button, and in looks.json;
             the button in the field brings back the name that the device reports, and Escape leaves everything as it is
@@ -255,6 +255,8 @@ program
             they kept 27 of them busy on the owner's computer
   quit      --quit ends the window and the service within 5 s
   private   the serial numbers of the devices are neither in the window nor in status.log
+  removal   --uninstall takes the menu entry and login start away in each case. The password refused: it ends with 1, and says
+            what is left, and no line is "Removed." The password accepted, or a desktop without GNOME's settings: "Removed." and 0
 sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
@@ -263,7 +265,7 @@ sizes
 In all sections: Qt and QML report no problem.
 """
 import copy
-import faulthandler, itertools, json, os, re, signal, subprocess, sys, time
+import faulthandler, itertools, json, os, re, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
@@ -465,7 +467,8 @@ def looks():
     found = {d["id"]: d for d in w.bridge.devicesFound}
     on_usb = all(d["link"] == "USB" for d in found.values()) and len(found) == 5
     dark = {id: d["note"] for id, d in found.items() if not d["lit"]}
-    check("links", on_usb and len(dark) == 3 and all(dark.values()) and w.bridge._link("sp:1") == "Connection not known", f"{sorted((d['name'], d['link']) for d in found.values())}")
+    check("links", on_usb and len(dark) == 3 and all(dark.values()) and not any("BlackWidow" in note for note in dark.values()) and w.bridge._link("sp:1") == "Connection not known",
+          f"{sorted((d['name'], d['link']) for d in found.values())}, {dark}")
     moving = [hues(w, w.rect("Open Razer BlackWidow V4")) for _ in range(4) if not w.spin(1.1)]
     def far(h, middle):
         """Of 1000 pixels, how many are not this hue."""
@@ -2202,12 +2205,12 @@ def program():
 
     def titles():
         return subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "^V4 Lighting$"], capture_output=True, text=True).stdout.split()
-    first = smoke.app(stderr=open(smoke.TMP / "errors.txt", "w"))
-    shown = wait(titles, 15)
+    first, begin = smoke.app(stderr=open(smoke.TMP / "errors.txt", "w")), time.monotonic()
+    shown, first_took = wait(titles, 15), time.monotonic() - begin
     wait(lambda: lights.frame("keyboard"), 10)
-    second = smoke.app()
-    ended = wait(lambda: second.poll() is not None, 5)
-    check("opens", shown and ended and first.poll() is None and len(titles()) == 1, f"{len(titles())} windows, the second ended with {second.poll()}")
+    second, begin = smoke.app(), time.monotonic()
+    ended, second_took = wait(lambda: second.poll() is not None, 5), time.monotonic() - begin
+    check("opens", shown and ended and first.poll() is None and len(titles()) == 1, f"{len(titles())} windows, the second ended with {second.poll()}; {first_took:.1f} and {second_took:.1f} s")
     time.sleep(1)
     names = [task.read_text().strip() for task in Path(f"/proc/{first.pid}/task").glob("*/comm")]
     plain = sum(name.startswith("python") and ":" not in name for name in names)  # those of the graphics driver have a ":"
@@ -2239,6 +2242,33 @@ def program():
     ipc.send, ipc.start_service = real
     check("alive", once == [] and asked == ["start"], f"after one missed frame {once}, after 3 s without any {asked}")
     w.quiet()
+    removal()
+
+
+def removal():
+    """--uninstall with a stand-in for the password dialog. PATH has nothing else, so nothing can ask for a real password."""
+    code = ("import runpy, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from v4.system import setup; "
+            "setup.RULES, setup.MOUSE = Path(sys.argv[2]), Path(sys.argv[2] + '-none'); app = sys.argv[1] + '/v4lighting.py'; "
+            "sys.argv = [app, '--uninstall']; runpy.run_path(app, run_name='__main__')")
+    found, right = [], True
+    for case, answer, gnome in (("refused", 126, True), ("accepted", 0, True), ("no GNOME", 0, False)):
+        home = smoke.TMP / case.replace(" ", "-")
+        entries = [home / "data/applications/v4-lighting.desktop", home / "config/autostart/v4-lighting.desktop"]
+        for entry in entries:
+            entry.parent.mkdir(parents=True)
+            entry.touch()
+        (home / "rule").touch()
+        smoke.script(home / "tools/pkexec", f"exit {answer}")
+        if gnome:
+            (home / "tools/gsettings").symlink_to(shutil.which("gsettings"))
+        done = subprocess.run([sys.executable, "-c", code, str(smoke.APP), str(home / "rule")], capture_output=True, text=True, timeout=20,
+                              stdin=subprocess.DEVNULL, env={**os.environ, "PATH": str(home / "tools"), "XDG_DATA_HOME": str(home / "data"),
+                                                             "XDG_CONFIG_HOME": str(home / "config"), "GSETTINGS_BACKEND": "keyfile"})
+        lines = (done.stdout + done.stderr).strip().splitlines()
+        good = (done.returncode, "Removed." in lines) == ((1, False) if answer else (0, True)) and not any(entry.exists() for entry in entries)
+        right = right and good and ("not" in lines[-1] if answer else lines[-1] == "Removed.")
+        found.append(f"{case}: {done.returncode} {lines[-1]!r}")
+    check("removal", right, "; ".join(found))
 
 
 def eye(w, page):

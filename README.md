@@ -1,86 +1,116 @@
 # V4 Lighting
 
-Lighting for the Razer BlackWidow V4 keyboard and Goliathus Chroma mousepad, on Linux and Windows.
+One place for the lights of a whole desk and room. V4 Lighting treats the keys, the mousepad, the mouse and the light strips as points of
+one picture: it knows where each light is, in millimeters, and an effect moves across all of them at its real speed.
 
-## Open the app
+![The desk seen from above, with a mesh of points over it. Each point shows the color of the effect at its place, and the points that have a light have a ring.](docs/images/mesh.jpg)
 
-Linux:
+*The mesh page: what the effect does at every point of the desk, also where there is no light.*
 
-```sh
+- **Gear**: every device that was found, and whether it is lit. If it is not, the page says why.
+- **Desk**: put the devices where they really are, and give parts of the desk an effect of their own.
+- **Room**: the same in 3D, with walls, furniture and strips that go around corners.
+- **Looks**: rainbow, waves, embers, one steady color, rings around the keys you press, or the music that is playing. Change them in
+  layers and save your own.
+
+The project is young. It is built and used on one computer, with Linux.
+
+## Start it on Linux
+
+You need Python 3.10 or newer. In the folder of the app:
+
+```
 python3 v4lighting.py
 ```
 
-Windows (64-bit Python 3.13 with Tcl/Tk, Razer Synapse and Chroma running):
+The app says what is missing and asks before it installs or downloads anything. The largest part is Qt, which draws the window: about 85 MB. It
+knows the packages of Debian, Ubuntu, Fedora, Arch and openSUSE, but it is used only on Ubuntu 22.04.
 
-```powershell
-py -3.13 -m pip install -r requirements-windows.txt
-pyw -3.13 v4lighting.py
-```
-
-Closing the window leaves the lights on. `--quit` stops everything.
-
-## Set up the lights on Linux
-
-The app needs [OpenRazer](https://openrazer.github.io/#download) with BlackWidow V4 support. The version
-packaged with Ubuntu 22.04 (3.2.0) is too old, so use OpenRazer's own packages, then restart.
-Until then the app opens and shows a preview only.
-
-To add V4 Lighting to the app menu, start it at login and register the shortcuts in GNOME:
-
-```sh
-python3 v4lighting.py --install
-```
-
-`--uninstall` undoes this. Both use the app where it is, so run `--install` again if you move the folder.
-
-## Styles and shortcuts
-
-| Shortcut | Style | |
-|---|---|---|
-| Ctrl+Alt+Shift+1 | Synced Rainbow | |
-| Ctrl+Alt+Shift+2 | Per-Key Aurora | Drift, Cycle, Steps or Fixed; the mousepad can follow a key |
-| Ctrl+Alt+Shift+3 | Ember | |
-| Ctrl+Alt+Shift+4 | Ice Blue | |
-| Ctrl+Alt+Shift+6 | Water Drop | On Linux it needs an Xorg session, not Wayland |
-| Ctrl+Alt+Shift+7 | Music Spectrum | Follows system playback, never a microphone. Reselect it after changing outputs |
-| Ctrl+Menu | Next style | Gaming Mode (Fn+F10) blocks the Menu key |
-| Ctrl+Alt+Shift+0 | Release the lights | Synapse, OpenRazer or the keyboard takes over |
-
-From a terminal: `python3 v4lighting.py --select aurora` (or `next`, `off`, or the name of a profile).
-
-## Profiles and apps
-
-A **profile** is a style with all its settings under a name of your own. Applying one replaces the live settings of
-its style; Undo on the Profiles page brings back what was there, also after you stepped through several.
-`--select next-profile` and `--select previous-profile` step through your favorites, or through all if there are none.
-Use them as the command of a shortcut in your system's keyboard settings.
-
-On the **Apps** page an app gets its own lights while its window is in front. When you leave it, the lights go back
-to what you chose. A style you choose yourself stays until you switch to another app. This needs an Xorg session on
-Linux; Wayland does not tell apps which window is in front.
-
-## Your settings
-
-Everything is in `profiles.json` in this folder, so copying the folder moves your settings. Do not open it with a
-version from before profiles: that one drops them the next time it saves. A damaged file is
-kept as `profiles.broken.json`. Problems are logged in `status.log`.
-
-## How it is built
-
-The window and the lights are separate processes. The window edits `profiles.json` and `style.txt`; the
-service watches both, renders, sends frames to the devices and shares each frame back for the preview.
-
-| File in `v4/` | Job |
+| Command | What it does |
 |---|---|
-| `color.py`, `effects.py` | Settings and time in, one frame of colors out. No devices or files |
-| `inputs.py` | Key presses, idle time and playback |
-| `devices/` | One module per family of lights, and `hub.py` that runs them all |
-| `service.py` | The loop: watch settings, render, draw, reconnect |
-| `gui.py`, `layout.py` | The window, and the one table of keys, LEDs and key codes |
-| `settings.py`, `ipc.py`, `desktop.py` | Validated settings, process communication, Linux menu and shortcuts |
+| `python3 v4lighting.py --select NAME` | Show a look by its name. Also `next`, `previous-profile`, and `off` to release the lights |
+| `python3 v4lighting.py --quit` | Close the window and the lights. If you only close the window, the lights go on |
+| `python3 v4lighting.py --install` | On GNOME: app menu, start at login and shortcuts. Stops without a change if a shortcut is taken |
+| `python3 v4lighting.py --setup` | Install what is still missing |
 
-To add a style: describe it in `STYLES` and `DEFAULTS` (`settings.py`) and render it in `effects.py`.
-Run `smoke_test.py` after any change; its first lines say how.
+The shortcuts are Ctrl+Alt+Shift and 1 to 7 for the first looks, Ctrl+Alt+Shift+0 to release the lights and Ctrl+Menu for the next look.
+
+Music follows what the computer plays, never a microphone. Rings around keys and a look for the app in front need an X11 session: Wayland
+does not tell apps about keys and windows.
+
+### When it asks for your password
+
+Only for these, and it says which one before:
+
+- **Access to the lights**: one system rule for the light controls of the devices it knows. It gives no access to what you type. The lights
+  of a Razer mouse share a part with its movement, so with such a mouse other programs of yours can read that too.
+- **The light of the MSI M99 Pro mouse**: a small program that can only read this light and set its color and effect.
+- **Packages of your system** that are missing: a C compiler, NumPy, Tk, Qt or the PulseAudio tools.
+
+All that runs with these rights is in one file that you can read first: [setup-root.sh](v4/system/setup-root.sh).
+
+### Remove it
+
+```
+python3 v4lighting.py --quit
+python3 v4lighting.py --uninstall
+```
+
+This removes the menu entry, the shortcuts, the system rule, the program for the mouse and the app's own copy of Qt. Then delete the folder
+of the app: your looks are in it, in `looks.json`. Keys of network lights are in `~/.config/v4-lighting`. Packages of your system stay.
+
+## Windows
+
+The window was never tried on Windows, so expect problems. Only Razer devices can light up there, and only while Razer Synapse with Chroma
+is running. The other USB drivers, `--install` and `--setup` are for Linux only. To try it, with 64-bit Python 3.13:
+
+```
+py -3.13 -m pip install -r requirements-windows.txt
+py -3.13 v4lighting.py
+```
+
+## Devices
+
+These were lit on real ones:
+
+- Razer BlackWidow V4, keyboard
+- Razer Goliathus Extended Chroma, mousepad
+- The keyboard of the MSI Titan GT77HX laptop
+- MSI M99 Pro, mouse
+- BanlanX SP548E, controller for light strips, over Bluetooth
+
+**All other drivers were only tested on simulated devices.** They follow what other open projects found out, but nobody has seen them light
+a real one yet. If you try one, please tell us what you saw.
+
+- `python3 -m v4.devices.catalog` lists what is plugged into your computer and how it could be lit. It sends nothing to any device.
+- The models with a driver, by maker, are in [products/makers](v4/devices/products/makers), and those that were lit on a real one say
+  `tested`. `python3 -m v4.devices.products` checks these lists.
+
+Not finished: lights on the network or over Bluetooth can't be added in the window yet, only with `python3 -m v4.devices.network`. The
+lights of the MSI laptop stay off until they are switched on in `looks.json`.
+
+## Safety
+
+- The app's own drivers for USB devices check every byte before it goes out and send only what is on their list. Each list comes from a
+  published source that is named in the driver.
+- Never on a list: new firmware, new meanings for keys and buttons, and settings of a mouse's sensor.
+- Nothing is meant to stay in a device, with two exceptions. The MSI M99 Pro mouse may keep every change, so the app counts and limits them.
+  The SP548E keeps the last steady color.
+- A device that the app does not know gets nothing.
+- Serial numbers and network keys are never logged or exported.
+
+This lowers the risk but can't rule it out: no maker has checked this work.
+
+## Build on it
+
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): the parts and the rules between them.
+- [DESIGN.md](docs/DESIGN.md): how the window is meant to work, and why.
+- [HARDWARE.md](docs/HARDWARE.md): what is known about the devices, with sources.
+- [The product list](v4/devices/products/README.md): how to add a device.
+
+`python3 tests/structure_check.py` checks the rules in a second. `python3 tests/window_check.py` uses the window like a person would, on a
+screen of its own and with simulated devices. It needs Xvfb, xdotool,
+`dbus-run-session` and a C compiler, and takes several minutes.
 
 ## License
 
