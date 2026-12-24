@@ -21,6 +21,10 @@ places on the desk, never from the engine:
             behind the meeting place the first arrives when it would have alone, within one frame.
             (The first version had fixed limits of 90 and 150 of 765, more than one wave gives there, so it saw nothing.)
   visible   one drop at A gives the mousepad at least 40 of 255 in its brightest channel
+  notes     music gets weaker by about 4.5 dB with each octave, so a sound that does exactly that from 200 Hz to 10 kHz, starting at
+            -20 dB of full scale, reads as (68 - 20) / 68 = 0.706 at each of its notes, within 0.03 (2 dB); a tone of 100 Hz at -20 dB reads
+            0.706 too; hiss at 8 kHz and -90 dB stays below the noise floor of 0.12; with that sound the spectrum across the whole
+            desk is as high on a laptop on the right as on a keyboard on the left, less than a row of keys (a fifth) apart
   mirror    the mousepad set to "Together" has H's color in every frame
   own       set to "Own" with Ice Blue it is 006CB3. The keyboard goes on exactly as without it in Color Sync, Ember and
             Aurora; Traveling Wave starts from the middle of its devices, so there all keys shift by one same time (.02 s)
@@ -516,7 +520,35 @@ def two_keyboards():
     check("spectrum", shown[0] == [32, 32] and max(shown[1]) < 32, f"bands shown by keyboard and laptop: {shown[0]}, on the whole desk {shown[1]}")
 
 
+def notes():
+    import numpy as np
+    from v4.engine.inputs import Analyzer
+
+    def heard(tones):
+        analyzer, t = Analyzer(48000), np.arange(16384) / 48000
+        wave = sum(10 ** (level / 20) * np.sin(2 * np.pi * f * t + k) for k, (f, level) in enumerate(tones))
+        bands = analyzer.analyze(np.stack([wave, wave], axis=1))[0]
+        return bands, [max(bands[max(0, i - 1):i + 1]) for i in (np.searchsorted(analyzer.edges, f) for f, _ in tones)]
+    music = [(200 * 2 ** (n / 3), -20 - 1.5 * n) for n in range(17)]
+    bands, levels = heard(music)
+    low, hiss = heard([(100, -20)])[1][0], max(heard([(8000, -90)])[0])
+    check("notes", all(abs(v - .706) <= .03 for v in levels) and abs(low - .706) <= .03 and hiss < .12,
+          f"{min(levels):.2f} to {max(levels):.2f} from 200 Hz to 8 kHz, 100 Hz {low:.2f}, hiss {hiss:.2f}")
+    left, right = scene.BLACKWIDOW_V4, scene.TITAN_KEYBOARD
+    engine = native.Engine([left, right], {left.id: scene.Place(-150), right.id: scene.Place(290)})
+    look = looks.drawable({"groups": {}}, {"tempo": 1., "layers": [{"pattern": "music", "spread": 0, "colors": [0xFFFFFF], "release": 0}]})
+    high = {}
+    for i in range(12):
+        engine.bands([max(bands[max(0, k - 2):k + 3]) for k in range(110)])
+        frames = engine.render(look, 1 + i / 30)
+    for device in (left, right):
+        y = [led.points[0][1] for led in device.leds if led.row < 90]
+        lit = [led.points[0][1] for led in device.leds if max(frames[device.id][3 * (led.row * device.columns + led.column):][:3]) > 60]
+        high[device.id] = (max(y) - min(lit, default=max(y))) / (max(y) - min(y))
+    check("level", abs(high[left.id] - high[right.id]) < .2, f"highest lit key, keyboard {high[left.id]:.2f}, laptop {high[right.id]:.2f}")
+
+
 if __name__ == "__main__":
-    travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
+    notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))
