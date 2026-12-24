@@ -1,0 +1,18 @@
+{
+ "name": "Lights that Linux drives itself",
+ "driver": "backends.kernel",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "danger": "Some other drivers in Linux store each color in the device (MSI Claw), so only those that were read are here.",
+ "sources": [
+  "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/Documentation/leds/leds-class-multicolor.rst",
+  "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/drivers/hid/hid-playstation.c",
+  "https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/drivers/hid/hid-lg-g15.c"
+ ],
+ "license": "facts only: GPL-2.0",
+ "note": "off until you switch it on"
+}

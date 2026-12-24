@@ -214,6 +214,17 @@ UNTRIED='
 # to here
 '
 
+# Lights that Linux drives itself (/sys/class/leds): its driver, name of the light, the one file that sets the color. Only drivers whose
+# source shows that no color is stored in the device: see devices/backends/kernel.py. setup.py reads this list too.
+LEDS='
+playstation input*:rgb:indicator    multi_intensity
+playstation input*:red              brightness
+playstation input*:green            brightness
+playstation input*:blue             brightness
+lg-g15      g13:rgb:kbd_backlight   multi_intensity
+lg-g15      g15::kbd_backlight      multi_intensity
+'
+
 fail() { echo "V4: $2" >&2; exit "$1"; }
 
 # Which package manager is the system's own? Another one can be installed as an ordinary program.
@@ -302,11 +313,14 @@ check() {
     [ -n "$manager" ] || fail 3 "Install the equivalent of these Debian packages: $names"
 }
 
-# Lights of any maker that follow the HID LampArray standard. The device itself says so at the start of its description,
-# and a second application in it, or a key (usage page 7), keeps it closed. setup.py's lamp_arrays() looks for the same.
+# Lights of any maker that follow the HID LampArray standard. The device says so in the description of an interface, which
+# is read item by item, as the kernel does. Whatever else is there, nothing in it may be a key (usage page 7), a keyboard,
+# a keypad or a mouse (usages 1:6, 1:7 and 1:2). A page also counts for the short usages before it. What makes that hard to
+# follow keeps it closed: long items, saved states, and ranges with long usages or on page 1. setup.py's lamps() decides
+# the same. No quotes inside, and below 1024 characters: older versions of udev take no more.
 lamp_rule() {
     cat <<'RULE'
-PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in 05590901a101*a101*|*0507*) exit 1;; 05590901a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+PROGRAM=="/bin/sh -c 'set -- $$(od -An -v -tu1 %S%p/device/report_descriptor); f=1 k=0 p=0 q=0 u=0; while [ $$# != 0 ]; do h=$$(($$1&252)) n=$$(($$1&3)) v=0; shift; [ $$n != 3 ] || n=4; [ $$# -ge $$n ] || exit 1; case $$n in 1) v=$$1;; 2) v=$$(($$1+$$2*256));; 4) v=$$(($$1+$$2*256+$$3*65536+$$4*16777216));; esac; shift $$n; case $$h in 4) p=$$((v&65535)) q=$$p;; 8) u=$$((v&65535)) q=$$p; [ $$n != 4 ] || q=$$((v>>16)); case $$u in 2|6|7) k=1;; esac;; 24|40) [ $$n != 4 ] || exit 1; k=1 q=$$p;; 160) [ $$v:$$q:$$u != 1:89:1 ] || f=0; k=0 u=0;; 128|144|176|192) k=0 u=0;; 164|180|252) exit 1;; esac; case $$q$$k in 7?|11) exit 1;; esac; done; exit $$f'", TAG+="uaccess"
 RULE
 }
 
@@ -332,7 +346,7 @@ tags() {  # what each line asks for first
 
 reload_rules() {
     udevadm control --reload || fail 5 "The rule is $1. Restart the computer to finish"
-    udevadm trigger --subsystem-match=hidraw --action=change || true  # setup.py checks the result
+    udevadm trigger --subsystem-match=hidraw --subsystem-match=leds --action=change || true  # setup.py checks the result
     udevadm settle --timeout=5 || true
 }
 
@@ -341,8 +355,13 @@ allow_access() {
     # Two steps, because the product and the interface are different parents of the device for udev.
     mkdir -p "${RULES%/*}"
     trap 'rm -f "$RULES.new"' EXIT
+    # Files in /sys can't be given to one person, so these are for every program here: a color, and nothing else of the device.
+    leds=$(echo "$LEDS" | while read -r driver name file; do
+        [ -z "$driver" ] || echo "SUBSYSTEM==\"leds\", DRIVERS==\"$driver\", KERNEL==\"$name\", TEST==\"$file\", RUN+=\"/bin/chmod a+w /sys%p/$file\""
+    done)
     cat > "$RULES.new" <<RULES
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
+$leds
 SUBSYSTEM!="hidraw", GOTO="v4_end"
 $(echo "$LIGHTS" | models)
 $(echo "$LIGHTS" | tags)
@@ -422,6 +441,14 @@ RULES
     reload_rules installed
 }
 
+remove_access() {
+    rm -f "$RULES" "$OPENRGB_RULES"
+    echo "$LEDS" | while read -r _ name file; do
+        for light in /sys/class/leds/$name/$file; do [ -z "$file" ] || [ ! -e "$light" ] || chmod go-w "$light"; done
+    done
+    reload_rules removed
+}
+
 # No package is ever removed, and changed settings files are kept.
 apt() { apt-get -y --no-remove --no-install-recommends -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confold "$@"; }
 
@@ -487,7 +514,7 @@ main() {
                 allow_mouse "$here" ;;
             remove-mouse) remove_mouse ;;
             openrgb-access) allow_openrgb_access ;;
-            remove-access) rm -f "$RULES" "$OPENRGB_RULES"; reload_rules removed ;;
+            remove-access) remove_access ;;
             qt)
                 [ "$manager" != apt-get ] || apt_refresh  # only a fresh list says whether it has PySide6
                 names=$(echo $(packages qt)); install $names ;;
