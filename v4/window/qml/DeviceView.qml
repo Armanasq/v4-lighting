@@ -19,12 +19,13 @@ Item {
     readonly property var shape: D.shapes[number] || null
     readonly property var set_: textures.sets[number] || null
     width: shape ? shape.width * mm : 0; height: shape ? Math.max(shape.height * mm, Math.min(thin, shape.width * mm)) : 0
+    readonly property var area: shape ? shape.area : [0, 0, 1, 1]   // read by what may outlive its device for a moment
     readonly property real taller: shape ? height / (shape.height * mm) : 1
     Loader {
         active: root.glow > 0 && root.shape && root.set_
         sourceComponent: ShaderEffect {
-            x: root.shape.area[0] * root.mm; width: root.shape.area[2] * root.mm
-            height: root.shape.area[3] * root.mm * Math.min(root.taller, 5); y: (root.height - height) / 2
+            x: root.area[0] * root.mm; width: root.area[2] * root.mm
+            height: root.area[3] * root.mm * Math.min(root.taller, 5); y: (root.height - height) / 2
             property real strength: root.glow
             property variant glow: root.set_.glow
             fragmentShader: Qt.resolvedUrl("../shaders/glow.frag.qsb")
@@ -45,7 +46,7 @@ Item {
         property real radius: root.shape ? root.shape.radius : 0
         property real cloth: root.shape && root.shape.kind === "mousepad" ? 1 : 0
         property vector2d size: root.shape ? Qt.vector2d(root.shape.width, root.shape.height) : Qt.vector2d(1, 1)
-        property vector4d area: root.shape ? Qt.vector4d(root.shape.area[0], root.shape.area[1], root.shape.area[2], root.shape.area[3]) : Qt.vector4d(0, 0, 1, 1)
+        property vector4d area: Qt.vector4d(root.area[0], root.area[1], root.area[2], root.area[3])
         property variant colors: textures.colors
         property variant glow: root.set_ ? root.set_.glow : textures.colors
         property variant mask: root.set_ ? root.set_.mask : textures.colors

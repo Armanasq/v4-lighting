@@ -342,6 +342,20 @@ def looks():
     w.test.keyClick(w.view, "X")
     w.key("Escape")
     check("name", named == ("Side pad", True, True) and back == (None, True) and called() is None and w.rect("Open " + own) and not w.bridge.page, f"{named}, then {back}")
+    from v4.core import scene
+    known, left = w.bridge.live_devices, []
+    for where in ("Gear", "Desk", "its page"):  # a mouse is unplugged while it is in view
+        w.bridge.live_devices = [*known, scene.Device("feed:1", "Test mouse", "mouse", 68, 120, 1, 1, (scene.Led(0, 0, ((34., 85.),)),))]
+        w.bridge._scene()
+        w.click(where) if where != "its page" else w.bridge.open("feed:1")
+        w.spin(.6)
+        there = w.bridge.device == "feed:1" or where != "its page"
+        w.bridge.live_devices = known
+        w.bridge._scene()
+        w.spin(.6)
+        left.append(there and "feed:1" not in w.bridge.devices and not w.bridge.page)
+        w.click("Gear")
+    check("unplugged", all(left) and not [p for p in w.problems if "TypeError" in p], f"{left}, {[p for p in w.problems if 'TypeError' in p][:3]}")
     saved = json.loads((smoke.APP / "looks.json").read_text())
     from v4.core import ipc
     w.view.close()
