@@ -275,16 +275,21 @@ def opened(which, layers, size=(1440, 900)):
             yield child
             yield from items(child)
     page = next(i for i in items(w.view.contentItem()) if i.metaObject().className().startswith("RoomPage"))
-    wide, high = w.view.width() - 276 - 316, w.view.height() - 60
+    wide = w.view.width() - 276 - 316
+
+    def top():
+        """Where the picture begins: 60 below the top of the page, which itself is lower while a notice is shown above it."""
+        return 60 + page.mapToScene(w.core.QPointF(0, 0)).y()
 
     def seen(place):
         yaw, tilt = (math.radians(page.property(name)) for name in ("yaw", "tilt"))
+        high = w.view.height() - top()
         right = np.array([math.cos(yaw), -math.sin(yaw), 0])
         back = np.array([math.sin(yaw) * math.cos(tilt), math.cos(yaw) * math.cos(tilt), math.sin(tilt)])
         middle = page.property("middle")
         way = np.array(place, float) - (np.array([middle.x(), middle.y(), middle.z()]) + back * page.property("away"))
         k, far = high / 2 / math.tan(math.radians(20)), -way @ back
-        return 276 + wide / 2 + way @ right * k / far, 60 + high / 2 - way @ np.cross(right, back) * k / far
+        return 276 + wide / 2 + way @ right * k / far, top() + high / 2 - way @ np.cross(right, back) * k / far
     w.click("Points and waves", seconds=1)
     return w, page, seen
 
