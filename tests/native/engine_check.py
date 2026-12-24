@@ -338,7 +338,7 @@ def ported():
     def press(old, new, now):
         for at, row, column in ((.2, 3, 7), (.55, 1, 15), (.55, 5, 7), (1.3, 2, 2)):
             if now - .05 < at <= now:
-                old.source.pressed.append((row, column))
+                old.source.pressed.append(((row, column), ""))
                 new.press("grid", row, column, now)
     for echo in (True, False):
         a, b = old_and_new("drop", np.arange(0, 3.2, .05), TALL, {"colors": [0x40A0FF], "echo": echo}, {"pressed": collections.deque()}, press)
@@ -603,7 +603,8 @@ def room():
     yield gap <= 2, f"arrival: wave: within {gap} of what H showed distance / speed ago"
 
     lamp = [dataclasses.replace(LAMP, id="edge")]
-    inside, outside = (film({"pattern": "water", "room": 0}, 4, devices=lamp, places={"edge": Place(650, 0)}, area=(-half, -350, half, 350))["edge"][:, 0]
+    # On the blue this was written for: 29.2 ms on it and on black, seen at 240 frames/s, but black rounds up to two frames of 60.
+    inside, outside = (film({"pattern": "water", "room": 0, "background": 0x001432}, 4, devices=lamp, places={"edge": Place(650, 0)}, area=(-half, -350, half, 350))["edge"][:, 0]
                        for half in (700, 400))
     yield abs(arrival(inside) - arrival(outside)) <= .03 and abs(outside.max() / inside.max() - 1) <= .15, \
         f"seam: {arrival(outside) - arrival(inside):+.3f} s and {outside.max() / inside.max():.2f} times the light if the desk ends before it"
