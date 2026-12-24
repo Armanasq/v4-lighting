@@ -1,12 +1,14 @@
 """Every USB light that has a small driver of its own on native/hid_light.h. Which product has which driver is said in the
 product list (devices/products): its family names the file in native/, and here nothing depends on a product.
 
-    "lights": {"hid": {"on": ["048d:6006"]}}    products that the user wants to try
+    "lights": {"hid": {"on": ["048d:6006"],                         products that the user wants to try
+                       "outputs": {"16d5:2a08": [30, 0, 24]}}}      how many lights are on each output of a hub
 
 A product that nobody has tried on a real device yet ("proof": "written") stays dark until the user asks for it. The
 C driver checks the device again by itself, and every byte that it sends.
 """
 import ctypes
+import errno
 import os
 import time
 
@@ -25,7 +27,7 @@ def load(name):
     except setup.SetupError as error:
         raise NotReady(str(error), "compiler") from None
     driver.hl_open.restype = ctypes.c_void_p
-    driver.hl_open.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+    driver.hl_open.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.c_int]
     driver.hl_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
     driver.hl_place.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int32)]
     for function in (driver.hl_lights, driver.hl_version, driver.hl_release, driver.hl_close):
@@ -34,10 +36,10 @@ def load(name):
 
 
 class HidLight(Light):
-    def __init__(self, id, product, node, release):
+    def __init__(self, id, product, node, release, outputs=()):
         family = families()[product["family"]]
         self.driver, error = load(family["native"]), ctypes.c_int()
-        self.handle = self.driver.hl_open(str(node).encode(), int(release or "0", 16), ctypes.byref(error))
+        self.handle = self.driver.hl_open(str(node).encode(), int(release or "0", 16), ctypes.byref(error), (ctypes.c_int * len(outputs))(*outputs), len(outputs))
         if not self.handle:
             raise OSError(-error.value, os.strerror(-error.value))
         count = self.driver.hl_lights(self.handle)
@@ -78,7 +80,7 @@ def connected():
 
 
 def find(known, options):
-    lights, problem, wanted = [], None, options.get("on") or []
+    lights, problem, wanted, outputs = [], None, options.get("on") or [], options.get("outputs") or {}
     for id, product, node, release in connected():
         if id in known or time.monotonic() < _later.get(node, 0):
             continue
@@ -88,10 +90,12 @@ def find(known, options):
             problem = NotReady("V4 Lighting needs permission to control the lights", "access")
         else:
             try:
-                lights.append(HidLight(id, product, node, release))
+                said = outputs.get(id) or outputs.get(product["id"]) or ()
+                lights.append(HidLight(id, product, node, release, said if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()))
             except OSError as error:
                 _later[node] = time.monotonic() + RETRY
-                problem = NotReady(f"The {product['name']} did not answer ({error.strerror})")
+                problem = NotReady(f"Enter how many lights are on each output of the {product['name']}. It does not say so itself" if error.errno == errno.ENODATA
+                                   else f"The {product['name']} did not answer ({error.strerror})")
     if problem and not lights:
         raise problem
     return lights

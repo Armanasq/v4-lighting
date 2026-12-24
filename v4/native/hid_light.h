@@ -29,7 +29,7 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400 };
+enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400, HL_OUTPUTS = 32 };
 #define HL_MS 1000000LL /* in ns, for the gaps */
 
 enum hl_way { HL_OUTPUT, HL_FEATURE, HL_ASK }; /* a report to the device, a feature report to it, and a question for one */
@@ -55,6 +55,7 @@ static const struct hl_family FAMILY;
 
 struct hl {
     int fd, lights, version, drawn;
+    int outputs[HL_OUTPUTS]; /* of a hub: the lights on each output, as the user said, or all 0. start() may fill it */
     struct hl_facts facts;
     struct timespec last_report, last_frame, last_sent;
     pthread_mutex_t lock;
@@ -139,6 +140,33 @@ static inline int hl_declares(const struct hl_facts *f, uint16_t wanted_page, ui
     return 0;
 }
 
+/* The bytes of a report without its number, as the descriptor declares it. kind: 0x80 input, 0x90 output, 0xB0 feature. */
+static inline size_t hl_declared(const struct hl_facts *f, uint8_t kind, uint8_t number)
+{
+    uint32_t size = 0, count = 0, now = 0, bits = 0;
+    for (size_t at = 0; at < f->size;) {
+        uint8_t head = f->descriptor[at++];
+        size_t length = head == 0xFE ? (at < f->size ? (size_t)f->descriptor[at] + 2 : 0) : (size_t[]){0, 1, 2, 4}[head & 3];
+        uint32_t value = 0;
+        if (at + length > f->size)
+            return 0;
+        for (size_t i = 0; i < length && i < 4; i++)
+            value |= (uint32_t)f->descriptor[at + i] << 8 * i;
+        at += length;
+        if (head == 0xFE)
+            continue;
+        if ((head & 0xFC) == 0x74)
+            size = value;
+        else if ((head & 0xFC) == 0x94)
+            count = value;
+        else if ((head & 0xFC) == 0x84)
+            now = value;
+        else if ((head & 0xFC) == kind && now == number)
+            bits += size * count;
+    }
+    return bits / 8;
+}
+
 /* Send a report. report[0] is its number, 0 if the device has only one. */
 static inline int hl_send(struct hl *h, enum hl_way way, const uint8_t *report, size_t size)
 {
@@ -220,8 +248,9 @@ static pthread_mutex_t hl_list = PTHREAD_MUTEX_INITIALIZER;
 void hl_close(struct hl *h);
 
 /* Open a hidraw node. `release` is bcdDevice, which hidraw does not tell. On failure NULL and a negative error in *error:
- * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer. */
-struct hl *hl_open(const char *path, int release, int *error)
+ * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer, -ENODATA nobody says how many
+ * lights a hub has. `outputs`: the lights on each of its first `count` outputs, if the user said so. */
+struct hl *hl_open(const char *path, int release, int *error, const int *outputs, int count)
 {
     pthread_mutex_lock(&hl_list);
     struct hl *h = hl_closed;
@@ -240,10 +269,12 @@ struct hl *hl_open(const char *path, int release, int *error)
     h->fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
     h->lights = h->version = h->drawn = 0;
     h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
+    for (int i = 0; i < HL_OUTPUTS; i++)
+        h->outputs[i] = i < count ? outputs[i] : 0;
 #ifdef HL_STATE
     memset(&h->own, 0, sizeof h->own);
 #endif
-    *error = h->fd < 0 ? -errno : hl_know(h->fd, release, &h->facts);
+    *error = h->fd < 0 ? -errno : count > HL_OUTPUTS ? -EINVAL : hl_know(h->fd, release, &h->facts);
     if (!*error)
         *error = FAMILY.start(h);
     if (!*error && (h->lights < 1 || h->lights > HL_LIGHTS))
