@@ -5,6 +5,7 @@ of sight for the mouse, and what they meet is worked out here. Changes are edits
 Until the first one, the room is one of usual size with the desk in it, and nothing of it is saved.
 """
 import copy
+import json
 import math
 import time
 from base64 import b64decode
@@ -56,7 +57,7 @@ class Room(QObject):
         self.light = self.seen = self.now = self.glow = self.lux = self.walls = self.frame = None
         self.atlas, self.meshes, self.made, self.all = mesh.Atlas(), {}, {}, []
         self.held, self.wish, self.lines = None, None, []
-        self.grip, self.gripped = 0, ("", 0.)
+        self.grip, self.gripped = time.time_ns(), ("", 0.)
         self.bare = False  # while "Points and waves" shows the room without its light, see nodes.py
 
     able = Property(bool, lambda self: Mesh is not None, constant=True)
@@ -88,9 +89,10 @@ class Room(QObject):
         return self.bridge.store.data
 
     def _refresh(self):
+        if self.glow:  # also while another page is open: the next one reads it before enter()
+            self.now = room.now(self.data) or room.starter(self.data["desk"])
         if not self.open:
             return
-        self.now = room.now(self.data) or room.starter(self.data["desk"])
         self.devices = [d for d in self.bridge.live_devices if d.id in self.bridge.devices]
         if self.chosen not in {t["id"] for t in self.now["things"]}:
             self.chosen = ""
@@ -190,7 +192,7 @@ class Room(QObject):
         return {**shown, "texts": text | {"length": measure(self._long(one), self.unit)} if fixed else text, "label": kind.label, "source": kind.source, "color": hexed(one["color"]),
                 "wall": kind.wall, "fixed": fixed, "usual": (one["path"] == room.LINE if fixed else one["size"] == usual) and one["details"] == kind.usual(),
                 "details": [{"key": key, "label": d.label, "text": measure(one["details"][key], self.unit)} for key, d in kind.details.items()],
-                "lamp": one["kind"] in LAMPS, "device": self.bridge.name(one["device"]) if one.get("device") else "No light of yours",
+                "lamp": one["kind"] in LAMPS, "device": next((name for name, id in self._lamps().items() if id == one["device"]), self.bridge.name(one["device"])) if one.get("device") else "No light of yours",
                 "desk": one.get("desk", "")}
 
     @staticmethod
@@ -373,7 +375,7 @@ class Room(QObject):
     def _grab(self, how, id, **more):
         self.grip += 1
         self.wish, one = None, self._find(self.now, id)
-        self.held = {"how": how, "id": id, "start": room.world(self.now)[id], "size": list(one["size"]), "drag": f"room{self.grip}", "moved": False, **more}
+        self.held = {"how": how, "id": id, "start": room.world(self.now)[id], "size": list(one["size"]), "drag": f"room{self.grip}", **more}
 
     @Slot(str, float, float, float)
     def grab(self, id, x, y, z):
@@ -394,7 +396,6 @@ class Room(QObject):
             x, y, z, _ = room.world(self.now)[self.chosen]
             high = self._find(self.now)["size"][2]
             self._grab("move", self.chosen, point=np.array([x, y, z + high / 2 * furniture.KINDS[kind].wall]), text=f"New {label}")
-            self.held["moved"] = True
 
     @Slot(str)
     def grabHandle(self, what):
@@ -412,7 +413,6 @@ class Room(QObject):
             (origin, way, near), self.wish = self.wish, None
             how = self.held["how"]
             {"move": self._move, "turn": self._turn}.get(how, self._stretch)(origin, way, near)
-            self.held["moved"] = True
             self.guided.emit()
 
     @Slot()
@@ -425,8 +425,9 @@ class Room(QObject):
     def cancel(self):
         """Leave everything as it was before the drag. Returns whether there was one."""
         held, self.held, self.wish, self.lines = self.held, None, None, []
+        done = self.bridge.store.steps.get("done")
         self.guided.emit()
-        if held and held["moved"]:
+        if held and done and json.loads(done[-1]).get("drag") == held["drag"]:  # or the drag changed nothing, and the last step is another one
             self.bridge.undo()
         return bool(held)
 
@@ -665,14 +666,19 @@ class Room(QObject):
         faces = ["floor"] if what == "floor" else ["back", "front", "left", "right"]
         self._change(f"Color of the {what}", lambda now, _: [now["surfaces"][face].update(color=int(color[-6:], 16)) for face in faces], drag)
 
+    def _lamps(self):
+        """{name: device id}. Of several with the same name each gets a number."""
+        names = [self.bridge.name(d.id) for d in self.devices]
+        return {f"{name} ({names[:i].count(name) + 1})" if names.count(name) > 1 else name: d.id for i, (name, d) in enumerate(zip(names, self.devices))}
+
     @Property("QVariantList", notify=changed)
     def lights(self):
         """The lights that a lamp of the room can be."""
-        return ["No light of yours", *(self.bridge.name(d.id) for d in (self.devices if self.now else []))]
+        return ["No light of yours", *(self._lamps() if self.now else [])]
 
     @Slot(str)
     def setLight(self, name):
-        id = next((d.id for d in self.devices if self.bridge.name(d.id) == name), None)
+        id = self._lamps().get(name)
 
         def change(now, _):
             for one in now["things"]:

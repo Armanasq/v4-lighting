@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+"""Check of the ways through the window that are easy to forget: leaving in the middle, another window or a shortcut that changes
+something meanwhile, lights that are off, and what one Undo takes back. The real window and service, with simulated devices, as in
+window_check.py, one section at a time.
+
+    /usr/bin/python3 tests/window_flows_check.py [section ...]    V4_SHOTS=/some/folder also saves screenshots
+
+Pass criteria, by section:
+arranged  (a room is saved, so its desk names an arrangement)
+  rename    "My desk" typed over with "Work" is saved, and the desk in the room is Work
+  copy      a copy 180 cm wide is the desk of the room as well: 1800 mm there; choosing Work brings back its 160 cm
+  second    with a desk for each arrangement in the room, choosing one leaves both as they are
+  delete    of the copy: every desk in the room has the arrangement that is left
+  undo      each of these is one step
+escape    (a thing in the room is held with the mouse, and Escape pressed)
+  still     held, but not moved: the step before, the brightness, stays
+  back      moved: it is where it was, and the step before stays
+  new       brought from the list: it is gone, and the step before stays
+later     (the history is kept when the window is closed)
+  desk      a device moved, and another one in the next window: one Undo takes back only the second
+  room      the same with things in the room
+test      (the button that lets a device blink white)
+  off       while the lights are off it says so and nothing blinks, also not once they are on again
+  wears     a light that every change wears out never blinks, and the window does not say that it does
+  on        with the lights on the keyboard blinks white, and only then the window says that it does
+waves     (the button beside "This profile does not answer clicks")
+  own       with both devices on a profile of their own: afterwards a profile that shows does answer, and the button is gone
+lamps     (two devices with the same name, as two lamps of one kind have)
+  same      in the list of lights for a bulb in the room each has an entry of its own, and choosing the second gives the second
+typed     (a value is typed, and then the mouse clicks elsewhere without Return)
+  profile   a new name for the profile, then a click on another one: the first has the new name, the second keeps its own
+  number    a place for the keyboard, then a click on the mousepad in the picture: the keyboard is there, the mousepad stays
+  unit      150 cm as the width of the desk, then a click on "mm": 1500 mm
+grips     (one Undo takes back one thing the user did)
+  picked    the first color of an effect picked, then its second one: Undo brings back only the second
+  visits    a slider of the settings moved, the page left and opened again, the slider moved again: Undo brings back the first value
+undone    (looks.json was changed by hand, so there is nothing to go back to)
+  says      a click on Undo says why nothing happens
+elsewhere (the page of a device is open, and a shortcut chooses another profile)
+  settings  the settings shown are those of an effect that the page lists
+  undo      the same after an effect was put on and taken back with Undo
+dark      (the page of a device while the lights are off)
+  lists     it lists the effects of the profile, as it does while they are on
+  put       an effect clicked three times is one more in the profile, not three
+  own       the keyboard has a profile of its own: a clicked effect goes there, and not into the one of the desk
+keyboard  (without a mouse: Space opens a list, then up to 3 times Down or Tab)
+  profiles  the keyboard is in the list of profiles
+  choice    in the list of profiles for a device on the Desk page
+  color     in the picker of a color
+halfway   (a device is dragged on the desk, and Escape pressed)
+  back      it is where it was, as with a thing in the room
+setup     (setup beside the window, replaced by one that installs nothing)
+  failed    its message looks like a failure, whatever the message before was
+  worked    its message does not
+"""
+import faulthandler
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+import smoke_test as smoke
+import window_check as wc
+from smoke_test import check
+
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup"
+KEYBOARD, PAD = "1532:0287", "1532:0c02"
+
+
+def start(look="Ice Blue"):
+    lights = wc.Bytes()
+    wc.display()
+    choose(look)
+    w = wc.Window()
+    w.spin(20, lambda: w.bridge.frame and w.bridge.frame["ready"] and w.bridge.scene_now and not w.bridge.searching)
+    w.spin(.5)
+    return w, lights
+
+
+def choose(look):
+    """As a shortcut, the tray or a terminal does it."""
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", look], check=True, stdout=subprocess.DEVNULL)
+
+
+def saved():
+    return json.loads((smoke.APP / "looks.json").read_text())
+
+
+def layers():
+    """Those of the profile that is chosen, as they are saved."""
+    data = saved()
+    return next(look for look in data["looks"] if look["name"] == data["showing"]["look"])["layers"]
+
+
+def part(w, letter):
+    return w.view.rootContext().contextProperty(letter)
+
+
+def named(w, start_, rest=""):
+    return next(text for text, *_ in w.controls() if text.startswith(start_) and rest in text)
+
+
+def begin(w, field, text):
+    """Type into a field and leave it there, without Return."""
+    w.click(field, .3)
+    w.test.keyClick(w.view, w.core.Qt.Key_A, w.core.Qt.ControlModifier)
+    for letter in text:
+        w.test.keyClick(w.view, letter)
+    w.spin(.1)
+
+
+def arranged():
+    w, _ = start()
+    table, room = part(w, "K"), part(w, "R")
+    w.click("Room", seconds=1.5)
+    room.setNumber("width", "500")
+
+    def desks():
+        return [(one["desk"], one["size"][0]) for one in next(iter(saved()["rooms"]["rooms"].values()))["things"] if one["kind"] == "desk"]
+    w.click("Desk", seconds=.8)
+    w.click("Rename")
+    w.write("Name of the arrangement", "Work")
+    check("rename", list(saved()["desk"]["arrangements"]) == ["Work"] and desks() == [("Work", 1600)], f"{list(saved()['desk']['arrangements'])}, in the room {desks()}, {w.bridge.message!r}")
+    old = saved()["desk"]["current"]
+    w.click("Copy")
+    copied, new = desks(), saved()["desk"]["current"]
+    w.write("Width of the desk in cm", "180")
+    wide = desks()
+    w.click("Room", seconds=1.5)
+    w.shot("arranged")
+    seen = [t["size"][0] for t in room.property("things")]
+    table.choose(old)
+    check("copy", new != old and copied == [(new, 1600)] and wide == [(new, 1800)] and seen == [1800] and desks() == [(old, 1600)], f"{new}: {copied}, {wide}, in the picture {seen}; {old}: {desks()}")
+    room.add("desk")
+    table.choose(new)
+    before = desks()
+    room.add("desk")
+    both = desks()
+    table.choose(old)
+    check("second", sorted(both) == sorted([*before, (new, 1800)]) and desks() == both, f"{both}, then {desks()}")
+    table.choose(new)
+    table.deleteArrangement()
+    left = desks()
+    w.bridge.undo()
+    check("delete", len(left) == 3 and {name for name, _ in left} == {old} and desks() == both, f"{left}, and one Undo {desks()}")
+    for _ in range(20):
+        if w.bridge.undoText.startswith("Rename"):
+            break
+        w.bridge.undo()
+    w.bridge.undo()
+    check("undo", desks() == [("My desk", 1600)] and list(saved()["desk"]["arrangements"]) == ["My desk"], f"{desks()}")
+    w.quiet()
+
+
+def escape():
+    w, _ = start()
+    w.click("Room", seconds=1.5)
+    room = part(w, "R")
+    room.add("chair")
+    chair = room.property("choice")
+    w.bridge.setBrightness(60, "")
+
+    def place():
+        return next((one["x"], one["y"]) for one in room.property("things") if one["id"] == chair)
+
+    def held(dx):
+        room.grab(chair, *before, 0.)
+        room.drag(before[0] + dx, before[1], 3000., 0., 0., -1., 0.)
+        w.spin(.2)
+        there = place()
+        w.key("Escape")
+        w.spin(.2)
+        return there
+    before = place()
+    held(0)
+    check("still", saved()["app"]["brightness"] == 60 and place() == before, f"brightness {saved()['app']['brightness']}, {w.bridge.message!r}")
+    w.bridge.setBrightness(50, "")
+    there = held(500)
+    check("back", there != before and place() == before and saved()["app"]["brightness"] == 50, f"{before} to {there} and {place()}, brightness {saved()['app']['brightness']}")
+    count = len(room.property("things"))
+    room.bring("plant")
+    more = len(room.property("things"))
+    w.key("Escape")
+    w.spin(.2)
+    check("new", more == count + 1 and len(room.property("things")) == count and saved()["app"]["brightness"] == 50, f"{count}, {more}, {len(room.property('things'))} things")
+    w.quiet()
+
+
+def later():
+    w, _ = start()
+    w.click("Room", seconds=1.5)
+    w.click("Desk", seconds=.6)
+    from v4.window import app
+    view, other = app.window()
+    other.live_devices, other.scene_now = w.bridge.live_devices, w.bridge.scene_now
+    other._scene()
+    other.changed.emit()
+    first, second = (part(w, "K"), part(w, "R")), (view.rootContext().contextProperty("K"), view.rootContext().contextProperty("R"))
+    first[1].enter()
+    second[1].enter()
+
+    def spots():
+        return {e["id"]: e["x"] for e in saved()["desk"]["arrangements"]["My desk"]["devices"]}
+
+    def move(table, id, by):
+        table.select([id], "only")
+        table.grab()
+        table.drag(by, 0, 0)
+        table.drop()
+    move(first[0], KEYBOARD, 30)
+    one = spots()
+    move(second[0], PAD, 40)
+    both = spots()
+    other.undo()
+    check("desk", len(both) == 2 and spots() == one, f"{one}, then {both}, one Undo {spots()}")
+    first[1].add("chair")
+    first[1].add("sofa")
+
+    def things():
+        return {t["name"]: t["x"] for t in next(iter(saved()["rooms"]["rooms"].values()))["things"]}
+
+    def shift(room, name):
+        room.select(next(t["id"] for t in room.property("things") if t["name"] == name))
+        room.nudge(50, 0, 0)
+    start_ = things()
+    shift(first[1], "Chair")
+    one = things()
+    other.changed.emit()
+    other.store.refresh()
+    other.changed.emit()
+    shift(second[1], "Sofa")
+    both = things()
+    other.undo()
+    check("room", start_ != one != both and things() == one, f"{one}, then {both}, one Undo {things()}")
+    w.quiet()
+
+
+def test():
+    w, lights = start()
+    white = lambda seconds: w.spin(seconds, lambda: lights.all("keyboard", (255, 255, 255)))
+    w.click("Desk", seconds=.6)
+    w.click("In the list: BlackWidow V4", seconds=.4)
+    w.click("Turn the lights off", seconds=.4)
+    w.spin(10, lambda: w.bridge.frame and w.bridge.frame["status"] == "Released")
+    w.click("Test")
+    said = w.bridge.message
+    w.spin(1)
+    w.click("Turn the lights on")
+    blinks = white(4)
+    check("off", said and "blinks" not in said and not blinks, f"{said!r}, and white once they are on again: {blinks}")
+    held = w.bridge._lit
+    w.bridge._lit = lambda: {**held(), KEYBOARD: {**held()[KEYBOARD], "steady": True}}
+    w.click("Test")
+    check("wears", w.bridge.message and "blinks" not in w.bridge.message, f"{w.bridge.message!r}")
+    w.bridge._lit = held
+    w.click("Test")
+    check("on", white(4) and "blinks white" in w.bridge.message, f"{w.bridge.message!r}")
+    w.quiet()
+
+
+def waves():
+    w, _ = start()
+    w.click("Desk", seconds=.6)
+    for id in (KEYBOARD, PAD):
+        w.bridge.setMode(id, "own")
+    w.spin(.3)
+    w.click("Add waves", seconds=.5)
+    w.shot("waves")
+    shown = {look["name"] for look, *_ in w.bridge._shown().values()}
+    wet = {look["name"] for look in saved()["looks"] if look["name"] in shown and any(layer["pattern"] == "water" for layer in look["layers"])}
+    there = [text for text, *_ in w.controls() if text.startswith("Add waves")]
+    check("own", wet and not there, f"the devices show {sorted(shown)}, water in {sorted(wet)}, {w.bridge.undoText!r}, the button is there: {bool(there)}")
+    w.quiet()
+
+
+def lamps():
+    w, _ = start()
+    for id in (KEYBOARD, PAD):
+        w.bridge.rename(id, "Lamp")
+    w.click("Room", seconds=1.5)
+    room = part(w, "R")
+    room.add("bulb")
+    options, chosen = room.property("lights"), []
+    for name in options[1:]:
+        room.setLight(name)
+        chosen.append((next(t.get("device") for t in next(iter(saved()["rooms"]["rooms"].values()))["things"] if t["kind"] == "bulb"), room.property("one")["device"]))
+    check("same", len(set(options)) == 3 and [id for id, _ in chosen] == [d.id for d in room.devices] and [name for _, name in chosen] == options[1:], f"{options}: {chosen}")
+    w.quiet()
+
+
+def typed():
+    w, _ = start()
+    w.click("All profiles, and ready-made ones", seconds=.8)
+    begin(w, "Name of the profile", "Mine")
+    w.click("Ember", seconds=.5)
+    w.click("Favorite")  # takes the keyboard from the field
+    names = [look["name"] for look in saved()["looks"]]
+    check("profile", {"Mine", "Ember"} <= set(names) and "Ice Blue" not in names, f"{names}, {w.bridge.message!r}")
+    w.click("Desk", seconds=.8)
+    w.click("In the list: BlackWidow V4")
+    begin(w, "To the right in cm", "5")
+    r = w.rect("Goliathus Extended Chroma")
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(r.right() - 20, r.center().y()))
+    w.spin(.4)
+    places = {e["id"]: e["x"] for e in saved()["desk"]["arrangements"]["My desk"]["devices"]}
+    check("number", part(w, "K").property("ids") == [PAD] and places == {KEYBOARD: 50}, f"chosen {part(w, 'K').property('ids')}, saved places {places}")
+    w.key("Escape")
+    begin(w, "Width of the desk in cm", "150")
+    w.click("mm")
+    w.click("Snap")
+    wide = saved()["desk"]["arrangements"]["My desk"]["width"]
+    check("unit", wide == 1500, f"{wide} mm, {w.bridge.message!r}")
+    w.quiet()
+
+
+def grips():
+    w, _ = start("Ember")
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    colors = lambda: layers()[0].get("colors")
+
+    def pick(number, across):
+        w.click(f"Color {number}", seconds=.4)
+        r = w.rect("Color as a number")
+        w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(round(r.x() + across * 212), r.y() - 60))
+        w.spin(.2)
+        w.key("Escape")
+        w.spin(.2)
+        return colors()
+    before, first, second = colors(), pick(1, .3), pick(2, .7)
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("picked", before != first != second and colors() == first, f"{before}, {first}, {second}, one Undo {colors()}")
+    w.click("All gear", seconds=.5)
+    speed = lambda: saved()["change"]["speed"]
+    values = [speed()]
+    for across in (.3, .8):
+        w.click("Settings", seconds=.6)
+        w.click("Speed over the desk", across)
+        values.append(speed())
+        w.click("All gear", seconds=.5)
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("visits", len(set(values)) == 3 and speed() == values[1], f"{values}, one Undo {speed()}")
+    w.quiet()
+
+
+def undone():
+    w, _ = start()
+    w.bridge.setBrightness(80, "")
+    data = saved()
+    (smoke.APP / "looks.json").write_text(json.dumps({**data, "app": {**data["app"], "brightness": 33}}))
+    w.spin(.4)
+    w.click(f"Undo: {w.bridge.undoText}", seconds=.4)
+    check("says", "nothing to go back to" in w.bridge.message, f"brightness {saved()['app']['brightness']}, the window says {w.bridge.message!r}")
+    w.quiet()
+
+
+def elsewhere():
+    w, _ = start()
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+
+    def listed():
+        return [layer["id"] for role in w.bridge.page["roles"].values() for layer in role]
+    w.click("W A S D", seconds=.3)
+    w.click("Drift", seconds=.4)
+    put = w.bridge.chosen["id"]
+    choose("Ember")
+    w.spin(1)
+    w.shot("elsewhere")
+    check("settings", put > 0 and w.bridge.chosen["id"] in listed(), f"settings of {w.bridge.chosen['id']}, listed {listed()}")
+    choose("Ice Blue")
+    w.spin(1)
+    w.bridge.chooseLayer(put)
+    w.bridge.undo()  # the choice of Ice Blue, of Ember, and then the effect is the last step
+    w.bridge.undo()
+    w.spin(.3)
+    w.bridge.chooseLayer(put)
+    w.click(f"Undo: {w.bridge.undoText}", seconds=.4)
+    w.shot("elsewhere-undone")
+    check("undo", put > 0 and w.bridge.chosen["id"] in listed(), f"settings of {w.bridge.chosen['id']}, listed {listed()}")
+    w.quiet()
+
+
+def dark():
+    w, _ = start()
+    w.click("Turn the lights off", seconds=.5)
+    w.spin(10, lambda: w.bridge.frame and w.bridge.frame["status"] == "Released")
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    w.shot("dark")
+    listed = lambda: [layer["label"] for role in w.bridge.page["roles"].values() for layer in role]
+    before = len(layers())
+    check("lists", len(listed()) == before, f"{listed()} of {before} in the profile")
+    for _ in range(3):
+        w.click("Drift", seconds=.4)
+    w.shot("dark-put")
+    check("put", len(layers()) <= before + 1, f"{before} before, {[layer['pattern'] for layer in layers()]} now, the page lists {listed()}, {w.bridge.message!r}")
+    w.bridge.togglePower()
+    w.bridge.setMode(KEYBOARD, "own")
+    w.bridge.togglePower()
+    w.click("All gear", seconds=.5)
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    before = {look["name"]: look for look in saved()["looks"]}
+    w.click("Cycle", seconds=.4)
+    changed = [look["name"] for look in saved()["looks"] if look != before[look["name"]]]
+    check("own", changed == [saved()["devices"][KEYBOARD]["look"]], f"the profile of the keyboard is {saved()['devices'][KEYBOARD]['look']!r}, changed {changed}")
+    w.quiet()
+
+
+def keyboard():
+    w, _ = start()
+    names = {profile["name"] for profile in w.bridge.profiles}
+
+    def goes(opener, wanted):
+        """What has the keyboard after the list was opened."""
+        found = w.reach(opener)
+        w.key("Space")
+        w.spin(.3)
+        seen = []
+        for key in ("", "Down", "Tab", "Tab", "Tab"):
+            if key:
+                w.key(key)
+            seen += [text for text, _, _, face in w.controls() if face.state().focused and text]
+        w.key("Escape")
+        w.spin(.2)
+        return found and bool(set(seen) & wanted), seen
+    good, seen = goes("Profile Ice Blue", names)
+    check("profiles", good, f"{seen}")
+    w.click("Desk", seconds=.6)
+    w.click("In the list: BlackWidow V4", seconds=.4)
+    good, seen = goes("Profile of the choice: Ice Blue", names)
+    check("choice", good, f"{seen}")
+    w.click("Gear", seconds=.5)
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    good, seen = goes("Color 1", {"Color as a number"})
+    check("color", good, f"{seen}")
+    w.quiet()
+
+
+def halfway():
+    w, _ = start()
+    w.click("Desk", seconds=.8)
+    r = w.rect("BlackWidow V4")
+    table = part(w, "K")
+    place = lambda: next(round(one["x"]) for one in table.property("things") if one["id"] == KEYBOARD)
+    points = [w.core.QPoint(r.x() + 30 + 12 * i, r.center().y()) for i in range(8)]
+    before = place()
+    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, points[0])
+    for point in points:
+        w.test.mouseMove(w.view, point)
+        w.spin(.05)
+    there = place()
+    w.key("Escape")
+    w.spin(.2)
+    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, points[-1])
+    w.spin(.3)
+    check("back", there != before and place() == before, f"at {before}, dragged to {there}, after Escape {place()}, {w.bridge.undoText!r}")
+    w.quiet()
+
+
+def setup():
+    w, _ = start()
+    from v4.system import setup as jobs
+    w.bridge._fix = lambda: "access"
+    looks = {}
+    for worked, before in ((False, False), (True, True)):
+        jobs.run = lambda jobs_, *more, worked=worked: (worked, "Setup worked" if worked else "Setup did not work")
+        w.bridge.say("The message before", trouble=before)
+        w.bridge.fix()
+        w.spin(5, lambda: w.bridge.message.startswith("Setup"))
+        looks[worked] = w.bridge.message, w.bridge.messageIsTrouble
+    check("failed", looks[False] == ("Setup did not work", True), f"{looks[False]}")
+    check("worked", looks[True] == ("Setup worked", False), f"{looks[True]}")
+    w.quiet()
+
+
+def main(names):
+    begun, failed = time.monotonic(), []
+    with smoke.sections(__file__, names or SECTIONS, 1) as running:
+        for name, process in running:
+            said = process.communicate(timeout=300)[0]
+            print(f"{name}\n{said}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
+            if process.returncode:
+                failed.append(name)
+    print(f"{time.monotonic() - begun:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    if not os.environ.get("V4_PRIVATE_BUS"):  # never on the user's own bus
+        sys.exit(main(sys.argv[1:]))
+    signal.signal(signal.SIGALRM, lambda *_: sys.exit("FAIL  no result within 240 s"))
+    signal.alarm(240)
+    faulthandler.dump_traceback_later(250, exit=True)
+    setattr(smoke, sys.argv[1], globals()[sys.argv[1]])
+    try:
+        smoke.section(sys.argv[1])
+    except SystemExit as end:
+        print(end.code if isinstance(end.code, str) else "", end="", flush=True)
+        os._exit(1 if end.code else 0)

@@ -49,7 +49,7 @@ class Desk(QObject):
         super().__init__()
         self.bridge, self.chosen = bridge, []  # ids; the last one is the one whose numbers are shown
         self.start, self.wish, self.lines = {}, None, []  # of a drag: where all began, where it is now, what it snaps to
-        self.grip, self.gripped = 0, (None, 0.)  # changes with the same grip are one step to undo
+        self.grip, self.gripped = time.time_ns(), (None, 0.)  # changes with the same grip are one step to undo, so no earlier window may have had it
         self.known, self.now, self.all, self.told = {}, {}, [], {}
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)
@@ -703,7 +703,26 @@ class Desk(QObject):
 
     @Slot(str)
     def choose(self, name):
-        self.bridge._edit(f"Arrangement {name}", lambda data: data["desk"].update(current=name))
+        self.bridge._edit(f"Arrangement {name}", lambda data: self._use(data, name))
+
+    @staticmethod
+    def _desks(data):
+        """The desks of each room. Each one says which arrangement it is."""
+        return [[thing for thing in room["things"] if thing["kind"] == "desk"] for room in data["rooms"]["rooms"].values()]
+
+    def _use(self, data, name):
+        """The desk in the room becomes this arrangement too, unless the room has another desk for it."""
+        old, data["desk"]["current"] = data["desk"]["current"], name
+        for desks in self._desks(data):
+            if name not in [one["desk"] for one in desks]:
+                next((one for one in desks if one["desk"] == old), {})["desk"] = name
+
+    def _instead(self, data, old, name):
+        """No desk may name an arrangement that is gone."""
+        data["desk"]["current"] = name
+        for one in sum(self._desks(data), []):
+            if one["desk"] == old:
+                one["desk"] = name
 
     @Slot()
     def copyArrangement(self):
@@ -711,7 +730,7 @@ class Desk(QObject):
             all_ = data["desk"]["arrangements"]
             name = looks.free_name(list(all_), data["desk"]["current"])
             all_[name] = copy.deepcopy(all_[data["desk"]["current"]])
-            data["desk"]["current"] = name
+            self._use(data, name)
         self.bridge._edit("New arrangement", change)
 
     @Slot(str)
@@ -725,15 +744,16 @@ class Desk(QObject):
 
         def change(data):
             data["desk"]["arrangements"] = {name if k == old else k: v for k, v in data["desk"]["arrangements"].items()}
-            data["desk"]["current"] = name
+            self._instead(data, old, name)
         self.bridge._edit(f"Rename {old}", change)
 
     @Slot()
     def deleteArrangement(self):
         def change(data):
             if len(data["desk"]["arrangements"]) > 1:
-                del data["desk"]["arrangements"][data["desk"]["current"]]
-                data["desk"]["current"] = next(iter(data["desk"]["arrangements"]))
+                old = data["desk"]["current"]
+                del data["desk"]["arrangements"][old]
+                self._instead(data, old, next(iter(data["desk"]["arrangements"])))
         self.bridge._edit(f"Delete the arrangement {self.arrangement}", change)
 
     # Light
@@ -767,12 +787,18 @@ class Desk(QObject):
 
     @Slot()
     def addWaves(self):
-        """Put water over the profile of the room. It answers presses on every device that shows it."""
-        name = self.bridge.current
+        """Put water over the profile that the button is about. It answers presses on every device that shows it."""
+        name = self.calm or self.bridge.current
         self.bridge._edit(f"Waves in {name}", lambda data: self.bridge.put_layer(looks.find(data, name), {"pattern": "water", "blend": "add"}, "type"))
 
     @Slot(str)
     def identify(self, id):
+        if self.bridge.off:  # the service would keep it until the lights are on again
+            self.bridge.say("Turn the lights on first.")
+            return
+        if (self.bridge._lit().get(id) or {}).get("steady"):
+            self.bridge.say(f"{self.bridge.name(id)} can't blink: every change wears its light out a little.")
+            return
         ipc.leave("identify", id)
         self.bridge.say(f"{self.bridge.name(id)} blinks white for 5 seconds.", trouble=False)
 

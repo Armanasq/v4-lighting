@@ -35,7 +35,7 @@ class Regions(QObject):
         self.held, self.wish, self.draft = None, None, None  # what the mouse holds, where it wants it, and what that makes of the region
         self.dots = []                     # the corners so far of a polygon that is being drawn
         self.away = {"mesh": False}        # what this window doesn't show: "mesh" and device ids. Their light goes on
-        self.grip, self.gripped = 0, (None, 0.)
+        self.grip, self.gripped = time.time_ns(), (None, 0.)
         self.over, self.made = "", {}
         self.faint, self.solo = 1., ("", "")  # how strongly devices are drawn while regions are edited; what is shown alone: "region" or "device", and which
         self.net, self.nodes = None, []
