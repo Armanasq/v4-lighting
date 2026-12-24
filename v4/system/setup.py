@@ -22,17 +22,20 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 QMK_RULES = Path("/etc/udev/rules.d/70-v4-qmk.rules")
+# What root runs and reads. Kept from the start of the app, so that nobody can exchange it between the user's "yes" and the end of setup.
+MOUSE_SOURCES = "native/holtek_mouse.h", "native/mouse_light.c"
+FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", "system/openrgb-devices.txt", *MOUSE_SOURCES)}
+_SCRIPT = FILES["system/setup-root.sh"].decode()
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
 # (vendor, product, interface): name. From the list in the root script, so the rule and the app can't differ.
-LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in
-          re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)}
+LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", _SCRIPT, re.M)}
 UNTRIED = "razer-"  # how the names begin of those that nobody here has tried
 OPENRAZER = "razerkbd", "razermouse", "razeraccessory", "razerkraken"  # its drivers. Linux has one named razer, which is not one of them
 KEYS = "0507", "060700", "000700", "0707000000", "05010906"  # what the description of a device with keys has in it, see setup-root.sh
 LEDS = HIDRAW / "leds" if "V4_HIDRAW" in os.environ else Path("/sys/class/leds")
-KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)  # driver, name, file: also from there
-MOUSE = Path(re.search(r"^MOUSE=(\S+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)[1])  # what the job "mouse" installs
+KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", _SCRIPT, re.M)  # driver, name, file: also from there
+MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
 QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
 
@@ -294,7 +297,7 @@ def done(job, untried=True):
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else QMK_RULES.exists()
     if job == "mouse":
         try:
-            source = b"".join((PACKAGE / "native" / name).read_bytes() for name in ("holtek_mouse.h", "mouse_light.c"))
+            source = b"".join(FILES[name] for name in MOUSE_SOURCES)
             return not mice() or Path(f"{MOUSE}.source").read_text().split()[0] == hashlib.sha256(source).hexdigest()
         except (OSError, IndexError):
             return False
@@ -380,9 +383,29 @@ def _refusal(jobs):
     return None
 
 
+# What the password allows: this text, with the check sum of all that follows it. Nobody can change either once the password window is
+# open. The rest comes through standard input into a folder that only root can write, so it isn't in the way in that window or in logs.
+UNPACK = """: V4 Lighting setup
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH; umask 077
+own=$(mktemp -d /tmp/v4-lighting.XXXXXX) || exit 1
+trap 'rm -rf "$own"' EXIT; trap 'exit 1' HUP INT TERM
+mkdir "$own/system" "$own/native" && cat >"$own/system/setup-root.sh" || exit 1
+[ "$(sha256sum <"$own/system/setup-root.sh")" = "$1  -" ] || { echo "V4: The files of the setup were changed on their way. Nothing was done" >&2; exit 1; }
+shift
+/bin/sh "$own/system/setup-root.sh" "$@"
+"""
+
+
+def _parcel():
+    """setup-root.sh, which first writes the other files next to itself."""
+    files = b"".join(b'cat >"$(dirname "$0")/../%s" <<\'V4_END_OF_FILE\'\n%sV4_END_OF_FILE\n' % (name.encode(), text) for name, text in FILES.items() if name != "system/setup-root.sh")
+    return files + FILES["system/setup-root.sh"]
+
+
 def as_root(jobs):
     """Ask for the password and let setup-root.sh do these jobs. Returns (worked, message for the user)."""
-    command = ["/bin/sh", str(ROOT_SCRIPT), *jobs]
+    parcel = _parcel()
+    command = ["/bin/sh", "-c", UNPACK, "v4-lighting", hashlib.sha256(parcel).hexdigest(), *jobs]
     words = {"by_hand": by_hand(jobs), "manual": f"You can run this in a terminal instead:\n{by_hand(jobs)}"}
     in_terminal = bool(sys.stdin and sys.stdin.isatty())
     ways = {}
@@ -400,7 +423,7 @@ def as_root(jobs):
         print("This can take a few minutes...", flush=True)
     for way, prefix in ways.items():
         try:
-            result = subprocess.run(prefix + command, capture_output=True, text=True, errors="replace")
+            result = subprocess.run(prefix + command, input=parcel.decode(), capture_output=True, text=True, encoding="utf-8", errors="replace")
         except KeyboardInterrupt:
             return False, "Stopped. Start it again to finish."
         output = result.stderr + "\n" + result.stdout

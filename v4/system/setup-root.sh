@@ -6,6 +6,8 @@
 #
 # Everything is inside functions and main is called on the last line, so the shell has read the
 # whole file before it does anything. Updating the app meanwhile can't change what root runs.
+# The app hands this file over by content, together with the other files that it needs: see as_root() in setup.py. Whoever starts it
+# by hand from the app's folder has to trust that folder.
 # Only the job "mouse" takes more: it compiles native/mouse_light.c and installs the result for root.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -545,7 +547,6 @@ RULE
 
 allow_qmk_access() {
     mkdir -p "${QMK_RULES%/*}"
-    trap 'rm -f "$QMK_RULES.new"' EXIT
     cat > "$QMK_RULES.new" <<RULES
 # Installed by V4 Lighting for keyboards with QMK firmware. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_qmk_end"
@@ -586,7 +587,6 @@ allow_access() {
     # uaccess gives access to the person logged in at this computer, not to everyone.
     # Two steps, because the product and the interface are different parents of the device for udev.
     mkdir -p "${RULES%/*}"
-    trap 'rm -f "$RULES.new"' EXIT
     # Files in /sys can't be given to one person, so these are for every program here: a color, and nothing else of the device.
     leds=$(echo "$LEDS" | while read -r driver name file; do
         [ -z "$driver" ] || echo "SUBSYSTEM==\"leds\", DRIVERS==\"$driver\", KERNEL==\"$name\", TEST==\"$file\", RUN+=\"/bin/chmod a+w /sys%p/$file\""
@@ -613,7 +613,6 @@ RULES
 allow_mouse() {
     source=$1/../native
     mkdir -p "${MOUSE%/*}" "${MOUSE_RULE%/*}" "$MOUSE_COUNT"
-    trap 'rm -f "$MOUSE.new" "$MOUSE_RULE.new"' EXIT
     cc -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now \
         -o "$MOUSE.new" "$source/mouse_light.c" || fail 1 "the program for the mouse could not be built"
     chmod 755 "$MOUSE.new"
@@ -657,7 +656,6 @@ RULE
 
 allow_openrgb_access() {
     mkdir -p "${OPENRGB_RULES%/*}"
-    trap 'rm -f "$OPENRGB_RULES.new"' EXIT
     # Only lines of hexadecimal numbers get into the rule, whatever is in the file.
     models=$(grep -E '^[0-9a-f]{4}( [0-9a-f]{4})+$' "$OPENRGB_DEVICES" | while read -r vendor products; do
         echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$(echo "$products" | tr ' ' '|')\", ENV{V4_OPENRGB}=\"1\""
@@ -735,7 +733,14 @@ main() {
     check "$@"
     [ -z "$only_check" ] || { echo "$names"; exit 0; }
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
-    here=$(cd "$(dirname "$0")" && pwd)
+    own=
+    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new"' EXIT
+    trap 'exit 1' HUP INT TERM  # without this the line above would not count for them
+    case " $* " in *" mouse "*)  # now, and not after packages were installed: until then others could have changed it
+        own=$(mktemp -d /tmp/v4-lighting.XXXXXX)
+        mkdir "$own/system" "$own/native"
+        cp "${OPENRGB_DEVICES%/*}/../native/holtek_mouse.h" "${OPENRGB_DEVICES%/*}/../native/mouse_light.c" "$own/native" ;;
+    esac
     cd /
     exec </dev/null  # nothing may stop and wait for an answer
     for job; do
@@ -743,7 +748,7 @@ main() {
             access) allow_access ;;
             mouse)
                 names=$(packages mouse); [ -z "$names" ] || install $names
-                allow_mouse "$here" ;;
+                allow_mouse "$own/system" ;;
             remove-mouse) remove_mouse ;;
             qmk-access) allow_qmk_access ;;
             openrgb-access) allow_openrgb_access ;;
