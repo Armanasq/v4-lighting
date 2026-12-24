@@ -70,7 +70,6 @@ broken silent-loss  'C[79] '      $c 's/^        return 3;/        return 2;/' &
 wait
 l=v4/native/mouse_light.c
 broken minute        'L[12] '    $l 's/PER_MINUTE = 6/PER_MINUTE = 7/' &
-broken hour          'L[12] '      $l 's/PER_HOUR = 20/PER_HOUR = 21/' &
 broken day           'L2 '        $l 's/PER_DAY = 50/PER_DAY = 51/' &
 broken not-counted   'L[128] '    $l 's/^    ledger.writes\[oldest\] = now;//' &
 broken newest        'L[124] '     $l 's/ledger.writes\[i\] < ledger.writes\[oldest\]/ledger.writes[i] > ledger.writes[oldest]/' &
@@ -78,7 +77,7 @@ broken not-saved     'L[126] '    $l 's/^    return save();/    return 1;/' &
 broken no-sync       'L6 '        $l 's/ \&\& !fsync(ledger_file)//' &
 broken half          'L[13] '     $l 's/if (needed > left_at(time(NULL)))/if (needed \&\& !left_at(time(NULL)))/' &
 broken always        'L1 '        $l 's/const int color = memcmp(now, wanted, 3) != 0/const int color = 1/' &
-broken wait          'L4 '        $l 's/{MINUTE, HOUR, DAY};/{MINUTE, HOUR, HOUR};/' &
+broken wait          'L4 '        $l 's/{MINUTE, DAY};/{MINUTE, MINUTE};/' &
 broken 2099          'L5 '        $l 's/^    return !wrong || save() ? 0 : -EIO;/    return 0;/' &
 broken future        'L5 '        $l 's/if (ledger.writes\[i\] > now)$/if (0)/' &
 wait

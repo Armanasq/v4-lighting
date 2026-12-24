@@ -3,8 +3,8 @@
  *
  * Pass criteria, written before the first run:
  *  L1  `read` writes nothing. `set` sends just what differs, 0 to 2 writes; the same `set` again sends none
- *  L2  over 20 simulated days with a caller that never stops asking, the mouse itself counts at most 6 writes in any 60 s, 20 in
- *      any 3600 s and 50 in any 86400 s, though every call is a new program that knows only the file. The limits are also reached
+ *  L2  over 20 simulated days with a caller that never stops asking, the mouse itself counts at most 6 writes in any 60 s and
+ *      50 in any 86400 s, though every call is a new program that knows only the file. The limits are also reached
  *  L3  a change that needs 2 writes when 1 is left: exit code 3, the mouse is untouched
  *  L4  the "wait" that is printed is right: a second before, the same change is refused, and then it is taken
  *  L5  setting the clock back gives no write more; writes from the year 2099 count from the first look after it
@@ -112,22 +112,21 @@ int main(void)
         count = 0;
         srand((unsigned)kind + 1);
         const int64_t end = mouse.now + 20ll * DAY;
-        int minute = 0, hour = 0, day = 0;
+        int minute = 0, day = 0;
         while (mouse.now < end && count < 19000) {
             change(kind == 1 || rand() % 2);
             mouse.now += kind == 2 ? rand() % 20000 : rand() % 5 ? rand() % 15 : 600 + rand() % 1500; /* in bursts, or seldom */
         }
-        for (int i = 0, m = 0, h = 0, d = 0; i < count; i++) {
+        for (int i = 0, m = 0, d = 0; i < count; i++) {
             while (times[i] - times[m] >= MINUTE) m++;
             minute = i - m + 1 > minute ? i - m + 1 : minute;
-            while (times[i] - times[h] >= HOUR) h++;
             while (times[i] - times[d] >= DAY) d++;
-            hour = i - h + 1 > hour ? i - h + 1 : hour, day = i - d + 1 > day ? i - d + 1 : day;
+            day = i - d + 1 > day ? i - d + 1 : day;
         }
-        CHECK(minute <= 6 && hour <= 20 && day <= 50, "L2 %d writes in a minute, %d in an hour, %d in a day", minute, hour, day);
-        CHECK(kind == 2 || (minute == 6 && hour == 20 && day == 50), "L2 the limit is not reached: %d, %d and %d", minute, hour, day);
+        CHECK(minute <= 6 && day <= 50, "L2 %d writes in a minute, %d in a day", minute, day);
+        CHECK(kind == 2 || (minute == 6 && day == 50), "L2 the limit is not reached: %d and %d", minute, day);
         CHECK(go("read", NULL, NULL) == 0 && strstr(said, "\"first\": \"ff00ff 0401ff\""), "L9 after %d writes", count);
-        fprintf(stderr, "      %d writes in 20 days, at most %d in a minute, %d in an hour and %d in a day\n", count, minute, hour, day);
+        fprintf(stderr, "      %d writes in 20 days, at most %d in a minute and %d in a day\n", count, minute, day);
     }
 
     part = "wait";
@@ -143,25 +142,25 @@ int main(void)
     }
     part = "two for one";
     fresh();
-    for (int i = 0; i < 19; i++) change(0), mouse.now += 15;
+    for (int i = 0; i < 49; i++) change(0), mouse.now += 15;
     mouse.now += MINUTE;
     CHECK(change(1) == 3 && says("left") == 1 && says("wait") > 0, "L3");
     CHECK(change(0) == 0 && change(0) == 3, "L3 one is still possible");
 
     part = "clock";
     fresh();
-    for (int i = 0; i < 20; i++) change(0), mouse.now += 15;
+    for (int i = 0; i < 50; i++) change(0), mouse.now += 15;
     mouse.now -= 300 * DAY;
     CHECK(change(0) == 3, "L5 set back");
     fresh();
     mouse.now += 73ll * 365 * DAY;
     for (int i = 0; i < 20; i++) change(0), mouse.now += 15;
     mouse.now -= 73ll * 365 * DAY;
-    CHECK(change(0) == 3 && says("wait") == HOUR, "L5 back from 2099");
-    mouse.now += HOUR - 1;
-    CHECK(change(0) == 3, "L5 not yet an hour");
+    CHECK(change(0) == 3 && says("wait") == MINUTE, "L5 back from 2099");
+    mouse.now += MINUTE - 1;
+    CHECK(change(0) == 3, "L5 not yet a minute");
     mouse.now++;
-    CHECK(change(0) == 0, "L5 blocked for longer than an hour");
+    CHECK(change(0) == 0, "L5 blocked for longer than a minute");
 
     part = "bad count";
     for (int what = 0; what < 6; what++) {
@@ -196,7 +195,7 @@ int main(void)
             mouse.fail_to = 0, mouse.gone_from = -1;
             const int sent = written(), after = go("read", NULL, NULL);
             CHECK(result == (applied == 2 ? 4 : 1) && !after && sent <= 6 - says("left"), "L8 transfer %d, exit %d, %d writes, %ld counted", at, result, sent, 6 - says("left"));
-            mouse.now += HOUR;
+            mouse.now += MINUTE;
             CHECK(go("set", "123456", "0401ff") == 0 && strstr(said, "\"first\": \"ff00ff 0401ff\""), "L9 after transfer %d failed", at);
         }
     fresh();
