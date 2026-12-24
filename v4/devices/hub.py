@@ -87,8 +87,8 @@ class Worker(threading.Thread):
                 job(light)
                 self.busy = 0.
             # Wait until this light may have a frame, and so that it finishes together with the slower ones.
-            # One as fast as the frames come begins a little early, or it would miss every other one.
-            wait = max(start + (.8 if light.fps >= hub.fps else 1) / light.fps - time.monotonic(), hub.slowest() - self.took if self.took < QUICK else 0)
+            # One as fast as the frames come begins a little early, or it would miss every other one. One that wears out counts for itself.
+            wait = max(start + (.8 if light.fps >= hub.fps or light.one_color else 1) / light.fps - time.monotonic(), hub.slowest() - self.took if self.took < QUICK else 0)
             if wait > 0:
                 time.sleep(wait)
             with hub.changed:
