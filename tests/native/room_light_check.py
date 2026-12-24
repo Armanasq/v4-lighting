@@ -20,7 +20,307 @@ Pass criteria, written before the first run. The known answers come from outside
   fallback  the NumPy version gives the same as C, within .1 % of the brightest place
   drag      what comes out after ten moves is the same as when the room is computed anew. The first picture after a move has the
             direct light right, the bounces follow
+  odd       (added after a room without lamps had stopped the computation) the smallest and the largest room, no lamps, 200
+            things with 100 lamps: finite, nothing below 0, light where there is a lamp, and the matrix under 100 MB
   colors    a red wall beside a white lamp gives its neighbors red light and never more blue or green than a black one
   time      the owner's room, 4 devices and 10 lamps and 12 pieces of furniture: a frame takes at most 1.67 ms of processor time (5 %
             of a core at 30 a second), direct light under 1 s, and arrange() returns within 5 ms
 """
+import math
+import os
+import sys
+import time
+from pathlib import Path
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # as v4/window/__init__.py does
+import numpy as np  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.dont_write_bytecode = True
+from v4.core import desk, room, scene  # noqa: E402
+from v4.core.scene import Device, Led  # noqa: E402
+from v4.engine import room_light  # noqa: E402
+from v4.engine.room_light import PATCH, RoomLight, Slow, _covered, _grid, _solids, area, kernel, surfaces  # noqa: E402
+
+NONE = np.zeros(0, room_light.SOLID)
+FURNITURE = [{"id": "desk", "kind": "desk", "x": 300, "y": -1200, "angle": 15}, {"id": "pc", "kind": "pc", "on": "desk", "x": 400},
+             {"id": "shelf", "kind": "shelf", "x": -1500, "y": -1500}, {"id": "sofa", "kind": "sofa", "y": 1250, "angle": 180},
+             {"id": "plant", "kind": "plant", "x": 1600, "y": 1300}, {"id": "chair", "kind": "chair", "x": 200, "y": -300, "angle": 200},
+             {"id": "cabinet", "kind": "cabinet", "x": 1700, "y": -300, "angle": 90}]
+BULB = {"id": "lamp", "kind": "bulb", "device": "lamp", "x": -200, "y": 100, "z": 2100}
+
+
+def lamp(id):
+    return Device(id, id, "other", 60, 60, 1, 1, (Led(0, 0, ((30, 30),)),))
+
+
+def data(things=(), devices=(), gray=None, **more):
+    """What matters here of looks.json. `gray`: every surface returns this share."""
+    desks = desk.clean({"arrangements": {"My desk": {"width": 1200, "depth": 900, "devices": list(devices)}}})[0]
+    if gray is not None:
+        more["surfaces"] = {name: {"color": 0xFFFFFF, "reflectance": gray} for name in room.SURFACES}
+    rooms, problems = room.clean({"current": "R", "rooms": {"R": {"things": list(things), **more}}}, desks)
+    assert not problems, problems
+    return {"desk": desks, "rooms": rooms}
+
+
+def lit(d, devices, gray=None):
+    """The light of a room, its patches, their uncovered area in m2 and the lux of each with all lamps white."""
+    light, usual = RoomLight(wait=True), room_light.linear
+    if gray is not None:  # the furniture too
+        room_light.linear = lambda color: (gray,) * 3
+    try:
+        light.arrange(d, devices)
+    finally:
+        room_light.linear = usual
+    lux = np.concatenate([v.reshape(-1, 3) for _, v in light.frame({k.id: b"\xff" * (3 * k.rows * k.columns) for k in devices})])
+    patches = surfaces(room.now(d), {e.owner for e in room.emitters(d, devices)})[1]
+    return light, patches, area(patches) * _covered(patches, _solids(room.now(d))), lux
+
+
+def square():
+    small = np.concatenate([_grid((5, y, 5), (-10, 0, 0), (0, 0, -10), 1, 1) for y in (-1000, -2000)])
+    small["front"] = 0, 1, 0
+    c, s = .5, math.sin(math.radians(60))
+    tilted = np.zeros(1, PATCH)
+    tilted[0] = (0, -1000, 0), (5 * c, -5 * s, 0), (0, 0, -5), (s, c, 0)
+    at, wanted = kernel().direct(np.concatenate([small, tilted]), NONE, [(0, 0, 0)], (0, 0, 0), 0, 100, -1), 100 / 4 / math.pi * np.array([1, .25, .5])
+    yield np.allclose(at, wanted, rtol=.005), f"all around: {at.round(3)} lx, by hand {wanted.round(3)}"
+    beside = small[:1].copy()
+    beside["middle"][0, 0] = 1000
+    at = kernel().direct(np.concatenate([small[:1], beside]), NONE, [(0, 0, 0)], (0, -1, 0), room_light._power(120), 100, -1)
+    # Beside: cos 45 leaving, cos 45 arriving, half for the longer way.
+    yield np.allclose(at, 100 / math.pi * np.array([1, .25]), rtol=.005), f"matt: {at.round(3)} lx, by hand {100 / math.pi:.3f} and {25 / math.pi:.3f}"
+
+
+def opposite(a, b, c):
+    """Howell C-11: two equal rectangles a x b, a distance c apart."""
+    x, y = a / c, b / c
+    p, q = math.sqrt(1 + x * x), math.sqrt(1 + y * y)
+    return 2 / (math.pi * x * y) * (math.log(p * q / math.sqrt(1 + x * x + y * y)) + x * q * math.atan(x / q) + y * p * math.atan(y / p)
+                                    - x * math.atan(x) - y * math.atan(y))
+
+
+def meeting(w, h):
+    """Howell C-14: from a rectangle 1 x w to one 1 x h at a right angle, with the side of 1 in common."""
+    a, b = w * w, h * h
+    r = math.sqrt(a + b)
+    parts = (1 + a) * (1 + b) / (1 + a + b) * (a * (1 + a + b) / ((1 + a) * (a + b))) ** a * (b * (1 + a + b) / ((1 + b) * (a + b))) ** b
+    return (w * math.atan(1 / w) + h * math.atan(1 / h) - r * math.atan(1 / r) + math.log(parts) / 4) / (math.pi * w)
+
+
+def factors():
+    def share(a, b):  # how much of what all of `a` sees is `b`
+        return kernel().exchange(a, b, NONE).sum(1).mean()
+    n, found = 12, []
+    for wide, deep, apart in ((1000, 1000, 1000), (2000, 1000, 1500)):
+        found.append((share(_grid((0, 0, 0), (wide, 0, 0), (0, deep, 0), n, n), _grid((wide, 0, apart), (-wide, 0, 0), (0, deep, 0), n, n)), opposite(wide, deep, apart)))
+    for long, w, h in ((1000, 1000, 1000), (3000, 2000, 1000)):
+        found.append((share(_grid((0, 0, 0), (long, 0, 0), (0, w, 0), n, n), _grid((0, 0, h), (long, 0, 0), (0, 0, -h), n, n)), meeting(w / long, h / long)))
+    yield abs(found[0][1] - .1998) < 1e-4 and abs(found[2][1] - .2000) < 1e-4, "the formulas give the published .1998 and .2000 for squares"
+    yield all(abs(a / b - 1) <= .01 for a, b in found), "from the kernel, and by formula: " + ", ".join(f"{a:.4f} ({b:.4f})" for a, b in found)
+
+
+def energy():
+    for name, things, off in (("empty", [], .005), ("furnished", FURNITURE, .02)):
+        _, _, size, lux = lit(data([*things, BULB], gray=0), [lamp("lamp")], 0)
+        first = (lux[:, 1] * size).sum() / 800
+        yield abs(first - 1) <= off, f"{name}: {first:.2%} of the lamp's light arrives"
+        for share, limit in ((.5, .01), (.8, .02)):
+            _, _, size, lux = lit(data([*things, BULB], gray=share), [lamp("lamp")], share)
+            total = (lux[:, 1] * size).sum() / 800
+            yield abs(total * (1 - share) - 1) <= limit, f"{name}, {share:.0%} come back: {total:.3f} times the lamp's light, the series gives {1 / (1 - share):.3f}"
+    light, _, size, lux = lit(data([*FURNITURE, BULB]), [lamp("lamp")])
+    total, best = (lux * size[:, None]).sum(0) / 800, max(max(s.color) for s in light.surfaces)
+    yield total.max() < 1 / (1 - best), f"usual room: {total.round(2)} times, less than {1 / (1 - best):.1f}"
+
+
+def shadow():
+    for shape, kind, size, edge in (("plate", "cabinet", (1000, 1000, 20), 1000), ("cylinder", "bulb", (600, 600, 20), 600)):
+        d = data([{"id": "p", "kind": kind, "size": size, "z": 980}, {**BULB, "x": 0, "y": 0, "z": 1945}], gray=0)
+        light, _, _, lux = lit(d, [lamp("lamp")], 0)
+        floor = light.surfaces[0]
+        grid, cell = lux[:floor.rows * floor.columns, 1].reshape(floor.rows, floor.columns), 4000 / floor.columns
+        x = (np.arange(floor.columns) + .5) * cell - 2000
+        y = (np.arange(floor.rows) + .5) * 3500 / floor.rows - 1750
+        row = np.abs(y).argmin()
+        lost = grid[row] / (800 / 4 / math.pi * 2 / ((x * x + y[row] ** 2) / 1e6 + 4) ** 1.5)
+        after = np.flatnonzero((lost > .5) & (x > 0))[0]
+        a, b = lost[after - 1:after + 1]
+        at, dark = x[after - 1] + (.5 - a) / (b - a) * cell, grid[row][np.abs(x) < edge - cell].max()
+        yield abs(at - edge) <= cell / 2 and dark == 0, f"{shape}: ends {at:.0f} mm from the middle, by hand {edge}; a patch is {cell:.0f} mm"
+
+
+def photons(d, count=400_000):
+    """Lumens arriving at each of SURFACES and at the desk's top. Each photon leaves the lamp in a random direction, meets the
+    nearest face, and goes on in a random direction by the cosine with the share of its light that comes back."""
+    now, dice = room.now(d), np.random.default_rng(5)
+    solids = [s for s in room.solids(now) if s.thing != "lamp"]
+    half = np.array([now["width"], now["depth"], now["height"]]) / 2
+    share = np.array([room_light.paint(**now["surfaces"][n])[1] for n in room.SURFACES] + [room_light.linear(s.color)[1] for s in solids])
+    got, top = np.zeros(7), next(i for i, s in enumerate(solids) if s.thing == "desk")
+
+    def straight(v):
+        return v / np.linalg.norm(v, axis=1)[:, None]
+    at, way, weight = np.tile([-200, 100, 2155.], (count, 1)), straight(dice.normal(size=(count, 3))), np.full(count, 800 / count)
+    while len(at):
+        best, what, normal = np.full(len(at), np.inf), np.zeros(len(at), int), np.zeros_like(at)
+
+        def meet(t, ok, number, front):  # noqa: B023
+            hit = ok & (t > 1e-3) & (t < best)  # noqa: B023
+            best[hit], what[hit], normal[hit] = t[hit], number, front[hit] if front.ndim == 2 else front  # noqa: B023
+        with np.errstate(divide="ignore", invalid="ignore"):
+            for i, (axis, end) in enumerate(((2, -1), (2, 1), (1, -1), (1, 1), (0, -1), (0, 1))):  # in the order of SURFACES
+                front = np.zeros(3)
+                front[axis] = -end
+                meet((end * half[axis] + (half[2] if axis == 2 else 0) - at[:, axis]) / way[:, axis], way[:, axis] * end > 0, i, front)
+            for i, s in enumerate(solids):
+                turn, h = math.radians(s.angle), np.array(s.size) / 2
+                axes = np.array([[math.cos(turn), math.sin(turn), 0], [-math.sin(turn), math.cos(turn), 0], [0, 0, 1]])
+                a, v, pipe = (at - s.middle) @ axes.T, way @ axes.T, s.shape == "cylinder"
+                for axis in (2,) if pipe else (0, 1, 2):
+                    for end in (-1, 1):
+                        t = (end * h[axis] - a[:, axis]) / v[:, axis]
+                        p = a + t[:, None] * v
+                        within = ((p[:, :2] / h[:2]) ** 2).sum(1) < 1 if pipe else np.all([np.abs(p[:, o]) < h[o] for o in range(3) if o != axis], 0)
+                        meet(t, within & (v[:, axis] * end < 0), 6 + i, axes[axis] * end)
+                if pipe:
+                    p, q = a[:, :2] / h[:2], v[:, :2] / h[:2]
+                    k, m, n = (q * q).sum(1), (p * q).sum(1), (p * p).sum(1) - 1
+                    t = (-m - np.sqrt(m * m - k * n)) / k
+                    z = a + t[:, None] * v
+                    meet(t, np.abs(z[:, 2]) < h[2], 6 + i, straight(np.concatenate([z[:, :2] / h[:2] ** 2, np.zeros((len(z), 1))], 1) @ axes))
+        got[:6] += np.bincount(what, weight, 6)[:6]
+        got[6] += weight[(what == 6 + top) & (normal[:, 2] > .5)].sum()
+        at, weight = at + best[:, None] * way, weight * share[what]
+        way = straight(straight(dice.normal(size=way.shape)) + normal)  # by the cosine: a point on the ball that touches the surface
+        stay = np.minimum(1, weight * count / 100)  # most weak ones end, the others stand in for them
+        go = dice.random(len(at)) < stay
+        at, way, weight = at[go], way[go], (weight / np.maximum(stay, 1e-30))[go]
+    return got
+
+
+def tracer():
+    d = data([*FURNITURE, BULB])
+    (light, _, size, lux), got, lines, good = lit(d, [lamp("lamp")]), photons(d), [], True
+    for n, name in enumerate([*room.SURFACES, "desk top"]):
+        s = next(s for s in light.surfaces if s.part == 0 and (s.thing, s.face) == (("", name) if n < 6 else ("desk", "top")))
+        mine = float((lux[s.start:s.start + s.rows * s.columns, 1] * size[s.start:s.start + s.rows * s.columns]).sum())
+        lines.append(f"{name} {mine:.0f} ({got[n]:.0f})")
+        good = good and abs(mine - got[n]) <= max(.04 * 800, .05 * got[n])
+    yield good, "lumens, and by photons: " + ", ".join(lines)
+
+
+def fallback():
+    now = room.now(data([*FURNITURE[:3], BULB]))
+    _, fine, coarse, _, _ = surfaces(now)
+    solids, some = _solids(now), np.random.default_rng(2).permutation(len(fine))[:1500]
+    for name, points, aim, power in (("all around", [(-200, 100, 2100)], (0, 0, 0), 0), ("near, aimed", [(300 + 90 * i, -1200, 745) for i in range(4)], (.6, 0, .8), 2.5)):
+        a, b = (k.direct(fine[some], solids, points, aim, power, 300, 1) for k in (kernel(), Slow))
+        yield b.max() > 0 and np.abs(a - b).max() <= .001 * b.max(), f"direct, {name}: {np.abs(a - b).max() / b.max():.4%} apart"
+    to, source = coarse[::9], coarse[::7]
+    a, b = kernel().exchange(to, source, solids), Slow.exchange(to, source, solids)
+    yield b.max() > 0 and np.abs(a - b).max() <= .001 * b.max(), f"exchange: {np.abs(a - b).max() / b.max():.4%} apart"
+    matrix, colors = np.random.default_rng(1).random((50, 3, 21), "f4"), np.random.default_rng(3).random((3, 21), "f4")
+    yield np.allclose(kernel().frame(matrix, colors), Slow.frame(matrix, colors), rtol=1e-5), "frame"
+    yield kernel() is not Slow, "the kernel is the one in C"
+
+
+def drag():
+    devices = [lamp("lamp"), lamp("other")]
+    d = data([*FURNITURE, BULB, {"id": "other", "kind": "light panel", "device": "other", "x": 1000, "y": -1750, "z": 1500}])
+    light, white, first = RoomLight(), {k.id: b"\xff" * 3 for k in devices}, None
+
+    def total():
+        return np.concatenate([v.reshape(-1, 3) for _, v in light.frame(white)])
+
+    def arrived():
+        return any(e.points[0][:2] == (last[0], last[1]) for e in light._shown.emitters)
+    light.arrange(d, devices)
+    while not light.bounced or not light.version:
+        time.sleep(.001)
+    for i in range(1, 11):
+        room.put(room.now(d), "lamp", -200 + 60 * i, 100, 2100 - 30 * i, 0)
+        light.arrange(d, devices)
+        time.sleep(.03)
+    begin, last = time.monotonic(), room.world(room.now(d))["lamp"]
+    while time.monotonic() - begin < 20 and not (light.bounced and arrived()):
+        if first is None and not light.bounced and arrived():
+            first = total()
+        time.sleep(.0005)
+    final, (_, _, _, anew) = total(), lit(d, devices)
+    yield np.abs(final - anew).max() <= 1e-3 * anew.max(), f"after ten moves {np.abs(final - anew).max() / anew.max():.4%} from a new computation"
+    yield first is not None and np.abs(first - anew).mean() < .1 * anew.mean(), \
+        "the first picture " + ("never came" if first is None else f"differs by {np.abs(first - anew).mean() / anew.mean():.1%}, as its bounces are from before")
+    version = light.version
+    light.arrange({**d, "rooms": {"current": "", "rooms": {}}}, devices)
+    while light.version == version:
+        time.sleep(.001)
+    yield light.surfaces == [] and light.frame(white) == [], "without a room there are no surfaces"
+
+
+def colors():
+    result = []
+    for wall in (0xFF0000, 0x000000):
+        light, _, _, _ = lit(data([BULB], surfaces={"left": {"color": wall, "reflectance": .2 if wall else 0}}), [lamp("lamp")])
+        result.append(next(v for s, v in light.frame({"lamp": b"\xff" * 3}) if s.face == "back")[:, 0].mean(0))
+    red, black = result
+    yield red[0] > 1.05 * black[0] and np.allclose(red[1:], black[1:], rtol=1e-3), f"beside the red wall {red.round(1)}, beside the black one {black.round(1)} lx"
+
+
+def odd():
+    many = [{"id": f"t{i}", "kind": list(room.KINDS)[i % len(room.KINDS)], "x": 97 * i % 7000 - 3500, "y": 61 * i % 7000 - 3500, "angle": 31 * i % 360,
+             **({"device": f"t{i}"} if i % 2 else {})} for i in range(200)]
+    for name, d, devices in (("no lamps", data(FURNITURE), []), ("smallest", data([*FURNITURE, BULB], width=1000, depth=1000, height=1800), [lamp("lamp")]),
+                             ("largest", data([*FURNITURE, BULB], width=20000, depth=20000, height=8000), [lamp("lamp")]),
+                             ("200 things", data(many, width=8000, depth=8000), [lamp(f"t{i}") for i in range(1, 200, 2)])):
+        light, _, _, lux = lit(d, devices)
+        size = light._shown.matrix.nbytes / 1e6
+        yield np.isfinite(lux).all() and lux.min() >= 0 and (lux.max() > 0) == bool(devices) and len(light.surfaces) >= 6 and size < 100, \
+            f"{name}: {len(lux)} patches, at most {lux.max():.0f} lx, {size:.0f} MB"
+
+
+def owners():
+    """The owner's desk with four devices, ten lamps and twelve pieces of furniture."""
+    strip = Device("strip", "Strip", "strip", 4350, 10, 1, 1, (Led(0, 0, tuple(((i + .5) * 50, 5.) for i in range(87))),))
+    devices = [scene.BLACKWIDOW_V4, scene.GOLIATHUS, scene.TITAN_KEYBOARD, strip, *(lamp(f"l{i}") for i in range(10))]
+    things = [*FURNITURE, {"id": "monitor", "kind": "monitor", "on": "desk", "y": -250}, {"id": "tv", "kind": "tv", "x": -1970, "y": 300, "z": 900, "angle": 270},
+              {"id": "table", "kind": "table", "x": -300, "y": 500}, {"id": "door", "kind": "door", "x": -1000, "y": 1730, "angle": 180},
+              {"id": "window", "kind": "window", "x": 1970, "y": 800, "z": 900, "angle": 90},
+              *({"id": f"l{i}", "kind": "bulb", "device": f"l{i}", "x": -1500 + 600 * i, "y": 300, "z": 2300} for i in range(5)),
+              *({"id": f"l{i}", "kind": "light panel", "device": f"l{i}", "x": -3000 + 350 * i, "y": -1735, "z": 1700} for i in range(5, 8)),
+              {"id": "l8", "kind": "floor lamp", "device": "l8", "x": -1700, "y": -900}, {"id": "l9", "kind": "wall strip", "device": "l9", "y": 1740, "z": 2300, "angle": 180}]
+    return data(things, [{"id": "strip", **desk.around({"width": 1200, "depth": 900}, strip, 4350)}]), devices
+
+
+def times():
+    d, devices = owners()
+    light, begin = RoomLight(), time.perf_counter()
+    light.arrange(d, devices)
+    moments = [time.perf_counter() - begin]
+    for version in (1, 2):
+        while light.version < version:
+            time.sleep(.0005)
+        moments.append(time.perf_counter() - begin)
+    frames, took = {k.id: (bytes(range(256)) * 9)[:3 * k.rows * k.columns] for k in devices}, []
+    for i in range(200):
+        frames["l0"] = bytes([i, 0, 0])
+        cost = time.thread_time()
+        light.frame(frames)
+        took.append(1000 * (time.thread_time() - cost))
+    patches, _, lights = light._shown.matrix.shape
+    yield np.median(took) <= 1.67, f"a frame: {np.median(took):.2f} ms for {patches} patches and {lights} lights, {.03 * np.median(took):.1%} of a core at 30 a second"
+    yield moments[1] < 1 and moments[0] < .005, f"arrange() returns after {1000 * moments[0]:.1f} ms, direct light after {moments[1]:.2f} s, all bounces after {moments[2]:.2f} s"
+
+
+PARTS = {"square": square, "factors": factors, "energy": energy, "shadow": shadow, "tracer": tracer, "fallback": fallback, "drag": drag, "odd": odd, "colors": colors, "time": times}
+
+if __name__ == "__main__":
+    bad = 0
+    for part in sys.argv[1:] or PARTS:
+        for ok, text in PARTS[part]():
+            bad += not ok
+            print(f"{'PASS' if ok else 'FAIL'}  {part}: {text}", flush=True)
+    print("Room light check:", "FAIL" if bad else "PASS")
+    sys.exit(bad > 0)

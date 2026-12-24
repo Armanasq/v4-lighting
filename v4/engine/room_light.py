@@ -51,7 +51,7 @@ class Surface:
     "top" is the back, away from the user, seen from above; for the undersides seen from below, so left and right change.
     A "side" goes around a cylinder, `columns` flat pieces from its right side (+x at angle 0) by its back (-y)."""
     thing: str     # "" for the room
-    part: int      # the number of the part in room.KINDS, 0 for the room
+    part: int      # the number of the part among room.solids() of this thing, 0 for the room
     face: str      # one of room.SURFACES; or front, back, left, right, top or bottom of a box, side, top or bottom of a cylinder
     rows: int
     columns: int
@@ -135,10 +135,11 @@ def surfaces(now, close=()):
             sides.append((solid.thing, solid.part, face, np.add(corner, solid.middle), right, down, color, None))
     lengths = [(math.hypot(*right), math.hypot(*down)) for _, _, _, _, right, down, _, _ in sides]
     cell = math.sqrt(sum(a * b for a, b in lengths) / FINE)
+    near = max(CLOSE, math.sqrt(sum(a * b for (a, b), side in zip(lengths, sides) if side[2] == "top" and side[0] in close) / FINE))
     found, fine, coarse, parents, shapes = [], [], [], [], []
     start = many = 0
     for (thing, part, face, corner, right, down, color, pipe), (wide, high) in zip(sides, lengths):
-        size = min(cell, CLOSE) if face == "top" and thing in close else cell
+        size = min(cell, near) if face == "top" and thing in close else cell
         small = [max(1, round(v / size)) for v in (wide, high)]                   # patches along its sides
         if pipe:
             small[0] = max(8, small[0])
@@ -192,22 +193,30 @@ def kernel():
     return Fast(lib)
 
 
+def _dense(*arrays):
+    """The kernel gets addresses, so what it reads must lie there without gaps."""
+    return [np.ascontiguousarray(a) for a in arrays]
+
+
 class Fast:
     def __init__(self, lib):
         self.lib = lib
 
     def direct(self, patches, solids, points, aim, power, lumens, own):
-        points, aim, out = np.asarray(points, "f4"), np.asarray(aim, "f4"), np.zeros(len(patches), "f4")
+        patches, solids, points, aim = _dense(patches, solids, np.asarray(points, "f4"), np.asarray(aim, "f4"))
+        out = np.zeros(len(patches), "f4")
         self.lib.v4r_direct(patches.ctypes.data, len(patches), solids.ctypes.data, len(solids), points.ctypes.data, len(points),
                             aim.ctypes.data, power, lumens, own, out.ctypes.data)
         return out
 
     def exchange(self, to, source, solids):
+        to, source, solids = _dense(to, source, solids)
         out = np.zeros((len(to), len(source)), "f4")
         self.lib.v4r_exchange(to.ctypes.data, len(to), source.ctypes.data, len(source), solids.ctypes.data, len(solids), out.ctypes.data)
         return out
 
     def frame(self, matrix, colors):
+        matrix, colors = _dense(matrix, colors)
         out = np.empty((len(matrix), 3), "f4")
         self.lib.v4r_frame(matrix.ctypes.data, len(matrix), matrix.shape[2], colors.ctypes.data, out.ctypes.data)
         return out
@@ -356,8 +365,10 @@ class RoomLight:
     With wait=True arrange() returns when all is done."""
     def __init__(self, wait=False):
         self.version, self._shown, self._indirect = 0, _Picture([], [], {}, np.zeros((0, 3, 0), "f4"), 1., True), None
-        self._wait, self._job, self._news, self._thread, self._drawn = wait, None, threading.Condition(), None, None
+        self._wait, self._job, self._news, self._drawn = wait, None, threading.Condition(), None
         self._pool = ThreadPoolExecutor(max(1, min(8, (os.cpu_count() or 2) // 2)))
+        if not wait:
+            threading.Thread(target=self._run, daemon=True).start()
 
     surfaces = property(lambda self: self._shown.surfaces)
     white = property(lambda self: self._shown.white)
@@ -365,17 +376,13 @@ class RoomLight:
 
     def arrange(self, data, devices):
         """Take over where everything is. Without a room there are no surfaces."""
-        now = room.now(data)
-        job = (copy.deepcopy(now), room.emitters(data, devices), {d.id: d for d in devices}) if now else ()
+        job = copy.deepcopy({key: data[key] for key in ("desk", "rooms")}) if room.now(data) else None, list(devices)
         if self._wait:
             self._compute(job)
             return
         with self._news:
             self._job = job
             self._news.notify()
-        if not self._thread:
-            self._thread = threading.Thread(target=self._run, daemon=True)
-            self._thread.start()
 
     def _run(self):
         while True:
@@ -388,10 +395,11 @@ class RoomLight:
         self._shown, self.version = picture, self.version + 1
 
     def _compute(self, job):
-        if not job:
+        data, known = job
+        if not data:
             self._show(_Picture([], [], {}, np.zeros((0, 3, 0), "f4"), 1., True))
             return
-        now, emitters, devices = job
+        now, emitters, devices = room.now(data), room.emitters(data, known), {d.id: d for d in known}
         names, close = {t["id"]: i for i, t in enumerate(now["things"])}, {e.owner for e in emitters}
         found, fine, coarse, parents, shapes = surfaces(now, close)
         solids = _solids(now)
@@ -424,7 +432,7 @@ class RoomLight:
 
     def _bounce(self, direct, found, fine, coarse, parents, solids):
         """What arrives at each coarse patch by way of others, coarse patches x 3 x emitters."""
-        size, free = area(fine) * _covered(fine, solids), _covered(coarse, solids)
+        size = area(fine) * _covered(fine, solids)
         order = np.argsort(parents, kind="stable")
         starts = np.flatnonzero(np.diff(parents[order], prepend=-1))
         total = np.add.reduceat((direct * area(fine)[:, None])[order], starts)
@@ -433,14 +441,13 @@ class RoomLight:
         share = np.concatenate(list(self._pool.map(lambda part: kernel().exchange(coarse[part], coarse, solids), parts)))
         # The room is closed, so whatever a patch looks at is a patch, and its shares add up to 1 but for the few rays that were looked at.
         seen = share.sum(1)
-        self.sight = np.where(free > 0, seen / np.maximum(free, .25), 1)  # for the check
         share /= np.where(seen > 1e-3, seen, 1)[:, None]
         colors = np.empty((len(coarse), 3), "f4")
         colors[parents] = np.repeat([one.color for one in found], [one.rows * one.columns for one in found], 0)
         result = np.empty((len(coarse), 3, direct.shape[1]), "f4")
         for c in range(3):
             one = arriving = share @ (colors[:, c, None] * first)
-            while one.max(initial=0) > 1e-4 * arriving.max():  # one bounce after the other, until they no longer count
+            while one.max(initial=0) > 1e-4 * arriving.max(initial=0):  # one bounce after the other, until they no longer count
                 one = share @ (colors[:, c, None] * one)
                 arriving = arriving + one
             result[:, c] = arriving
