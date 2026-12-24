@@ -32,6 +32,9 @@ disk      no space for the first or the second file: the edit is refused and sta
           are still there, and nothing is left lying around. A new start without space shows the looks unsaved
 kept      a damaged file is still there after another one was damaged; one that may not be read is never replaced; one that
           can't be copied stops nothing
+hostile   numbers no float can hold, 500 lists in each other, half characters and NaN in fields this version does not know:
+          the file loads, and the next edit can be saved. 3000 old and 3000 new files with 1 to 3 random faults: the same, and
+          a second look at the result finds no fault. Every place in the desk and the room can be worked out from it
 speed     loading 200 looks with 8 layers each takes under 50 ms, and one edit during a drag under 5 ms
 """
 import copy
@@ -740,6 +743,82 @@ def kept():
     return "ok"
 
 
+def hostile():
+    from v4.core import desk, regions, room, scene
+    big, deep = "1" + "0" * 400, "[" * 500 + "]" * 500
+    layer = '{"looks": [{"name": "A", "layers": [{"pattern": "p", %s}]}, {"name": "B", "layers": []}]}'
+    rest = '{"looks": [{"name": "A", "layers": []}, {"name": "B", "layers": []}], %s}'
+    files = [layer % f'"{key}": {value}' for key in ("opacity", "scale", "seconds", "after") for value in (big, deep)]
+    files += [layer % '"label": "\\ud800"', layer % f'"lights": [{{"device": "d", "x": {deep}}}]', layer % '"from": {"device": "d", "x": NaN}']
+    files += [rest % f'"{key}": {value}' for key in ("x", "showing", "app", "change", "groups", "devices", "rules", "regions", "mesh", "desk", "rooms", "revision")
+              for value in (big, deep, f'{{"at": {big}}}', f'{{"brightness": {big}, "idle_minutes": NaN}}', '{"new": NaN}', f'{{"new": {deep}}}',
+                            '{"R": {"on": "desk", "shape": "box", "new": NaN}}', '{"G": [{"device": "d", "new": NaN}]}')]
+    for number, content in enumerate(files):
+        store = Store(folder(f"hostile{number}", {"looks.json": content}))
+        store.show("B")
+        assert store.undo() and store.redo() and Store(store.path.parent).data["showing"]["look"] == "B", content[:200]
+    path = folder("hostile old", {"profiles.json": json.dumps(OLD)[:-1] + f', "x": {deep}}}'})
+    assert Store(path).problems and refused(read_looks, path / "profiles.json")
+    odd = [None, True, False, 0, -1, 1.5, 1e300, float("nan"), float("inf"), 10 ** 400, "", "x" * 300, "\ud800", [], {}, [None], [[1, 2]], {"a": 1}, {"": []}]
+
+    def worse(data):
+        """One value anywhere in it becomes another, goes, or comes twice."""
+        holder = data
+        while True:
+            key = rng.choice(list(holder) if isinstance(holder, dict) else range(len(holder)))
+            if isinstance(holder[key], (dict, list)) and holder[key] and rng.random() < .8:
+                holder = holder[key]
+                continue
+            if rng.random() < .15:
+                del holder[key]
+            else:
+                holder[key] = copy.deepcopy(rng.choice(odd))
+            return
+    rng = random.Random(5)
+    whole = simple("A", "B", groups={"G": [{"device": KEYS, "keys": ["W"]}]}, rules={"a": {"look": "A", "devices": {PAD: "B"}}}, devices={PAD: {"mode": "own", "look": "B"}},
+                   showing={"look": "B", "off": False, "at": 5.}, app={"brightness": 50, "idle_minutes": 2}, change={"spread": True, "speed": 900}, mesh={"desk": 50, "room": 500, "effects": ["desk"]},
+                   regions={"R": {"on": "desk", "shape": "box", "x": 5, "y": 5, "angle": 5}, "P": {"on": "room", "shape": "polygon", "points": [[0, 0], [100, 0], [0, 100]]}})
+    whole["looks"][0]["layers"][0].update(lights=[{"region": "R"}, {"group": "G"}, {"device": KEYS, "cells": [[1, 2]]}], keys={"W A": 5}, opacity=.5, when="idle", after=5)
+    strip = scene.Device("strip", "Strip", "strip", 5000, 10, 1, 1, (scene.Led(0, 0, tuple((i * 100., 5.) for i in range(50))),))
+    lamp = scene.Device("lamp", "Lamp", "other", 60, 60, 1, 1, (scene.Led(0, 0, ((30, 30),)),))
+    devices = [scene.BLACKWIDOW_V4, scene.GOLIATHUS, strip, lamp]
+    table = desk.clean(None)[0]["arrangements"]["My desk"]
+    desk.fill(table, devices)
+    entry = next(e for e in table["devices"] if e["id"] == "strip")
+    entry.update(desk.along(table, strip, 4000, "under"))
+    desk.set_end(table, strip, entry, ["back left", -20])
+    whole["desk"] = {"unit": "cm", "snap": True, "current": "My desk", "arrangements": {"My desk": table, "Two": copy.deepcopy(table)}}
+    now = room.starter(whole["desk"])
+    now["things"] += [room.new(now, whole["desk"], kind) for kind in ("bulb", "wall strip", "table")]
+    now["things"][1]["device"], now["lumens"] = "lamp", {KEYS: 50}
+    whole["rooms"] = {"current": "My room", "rooms": {"My room": now}}
+    assert looks.clean(json.loads(json.dumps(whole)))[1] == [], looks.clean(whole)[1]
+    faulty = 0
+    for new in (False, True):
+        for _ in range(3000):
+            raw = copy.deepcopy(whole if new else {"random": {"per_key": True, "fade": False}, **OLD})
+            for _ in range(rng.randrange(1, 4)):
+                worse(raw)
+            told = json.dumps(raw)[:3000]
+            try:
+                data, problems = looks.clean(raw) if new else convert_module.convert(settings.clean(raw)[0])[::2]
+            except ValueError as error:
+                assert str(error) in ("There is no usable look in this file.", "This is not a file of V4 Lighting looks.", "This is not a V4 Lighting settings file."), (error, told)
+                continue
+            except Exception as error:
+                raise AssertionError(told) from error
+            faulty += bool(problems)
+            try:
+                saved = json.loads(json.dumps(data, allow_nan=False))
+                assert looks.clean(copy.deepcopy(saved)) == (saved, []), looks.clean(copy.deepcopy(saved))[1]
+                places, lifted = desk.places(saved["desk"], devices, everything=True), room.lifted(saved, devices)
+                regions.lights(saved, regions.standing(places, lifted)), room.emitters(saved, devices), looks.shown(saved, [KEYS, PAD], "a", KEYS)
+                assert all(math.isfinite(c) for device, place in places.values() for _, points in scene.on_desk(device, place) for point in points for c in point)
+            except Exception as error:
+                raise AssertionError(told) from error
+    return f"{len(files)} files by hand, 6000 with random faults, {faulty} of them named"
+
+
 def differences():
     """changes.py on random data, with copies as the truth."""
     rng = random.Random(7)
@@ -772,7 +851,7 @@ def differences():
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
     convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
-    disk, kept, speed)}
+    disk, kept, hostile, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)

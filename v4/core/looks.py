@@ -31,7 +31,7 @@ core does not know the patterns, so names and types are checked here and ranges 
 version does not know is kept as it is. Tempo is .25 to 4 and names are unique, ignoring case.
 """
 import copy
-import math
+import sys
 
 from . import desk, regions, room
 from .layout import GROUPS
@@ -42,18 +42,20 @@ IDLE = 60  # seconds until an idle layer shows, if it doesn't say
 RESERVED = {"next", "off", *STEPS}  # what --select takes besides names
 BLENDS = ("normal", "add", "lighten", "multiply", "screen")
 CHANGE = {"spread": True, "speed": 1000}  # to the corner of a desk of 1200 x 900 in about a second
+LARGEST = sys.float_info.max
 SHOWN = {"mode": "flow", "look": "", "brightness": 100}  # a device without an entry
 
 
 # Checks
 
-def _finite(value):
-    """False for data that holds NaN or infinity, which other programs can't read back."""
-    if isinstance(value, float):
-        return math.isfinite(value)
-    if isinstance(value, dict):
-        return all(map(_finite, value.values()))
-    return all(map(_finite, value)) if isinstance(value, list) else True
+def _finite(value, deep=50):
+    """False for data that holds NaN, infinity or an integer beyond any float, which other programs can't read back, or lists in
+    each other without end, which nothing here can copy."""
+    if type(value) in (int, float):
+        return -LARGEST <= value <= LARGEST
+    if isinstance(value, (dict, list)):
+        return deep > 0 and all(_finite(part, deep - 1) for part in (value.values() if isinstance(value, dict) else value))
+    return True
 
 
 def _color(value):
@@ -61,7 +63,7 @@ def _color(value):
 
 
 def _number(value):
-    return type(value) in (int, float) and math.isfinite(value)
+    return type(value) in (int, float) and -LARGEST <= value <= LARGEST  # false for NaN too
 
 
 def _colors(value):
@@ -77,7 +79,7 @@ def _part(value):
     if not isinstance(value, dict) or any(type(value.get(key, "")) is not str for key in ("device", "group", "region")):
         return False
     keys, cells = value.get("keys", []), value.get("cells", [])
-    return (isinstance(keys, list) and all(isinstance(key, str) for key in keys) and isinstance(cells, list)
+    return (_finite(value) and isinstance(keys, list) and all(isinstance(key, str) for key in keys) and isinstance(cells, list)
             and all(isinstance(c, list) and len(c) == 2 and all(type(n) is int for n in c) for c in cells))
 
 
@@ -181,7 +183,7 @@ def _named(raw, kind, valid, problems):
         return good
     for name, value in raw.items():
         try:
-            if not (1 <= len(name) <= 255 and name.isprintable()) or name.casefold() in taken:
+            if not (1 <= len(name) <= 255 and name.isprintable()) or name.casefold() in taken or not _finite(value):
                 raise ValueError
             good[name] = valid(value, name)
             taken.add(name.casefold())
@@ -236,8 +238,12 @@ def clean(raw, known=None):
     data["mesh"] = regions.clean_mesh(raw.get("mesh", {}), problems)
     data["devices"] = _named(raw.get("devices", {}), "devices", _device, problems)
     data["rules"] = _named(raw.get("rules", {}), "rules", _rule, problems)
-    data["app"] = _merge(DEFAULTS["app"], raw.get("app", {}), "app.", problems)
-    data["change"] = _merge(CHANGE, raw.get("change", {}), "change.", problems)
+    for key, usual in (("app", DEFAULTS["app"]), ("change", CHANGE)):
+        found = raw.get(key, {})
+        if isinstance(found, dict):
+            problems += [f"{key}.{name}" for name, value in found.items() if name not in usual and not _finite(value)]
+            found = {name: value for name, value in found.items() if name in usual or _finite(value)}
+        data[key] = _merge(usual, found, key + ".", problems)
     data["desk"], damaged = desk.clean(raw.get("desk"))
     problems += damaged
     data["rooms"], damaged = room.clean(raw.get("rooms"), data["desk"])

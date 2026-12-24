@@ -186,10 +186,14 @@ def clean(raw):
     problems = []
     if not isinstance(raw, dict) or not any(style in raw for style in STYLES):
         raise ValueError("This is not a V4 Lighting settings file.")
-    raw = copy.deepcopy(raw)
+    try:
+        raw = copy.deepcopy(raw)
+    except RecursionError:
+        raise ValueError("Its lists lie too deep in each other.") from None
     aurora = raw.get("aurora")
     if isinstance(aurora, dict):
-        for key, value in (raw.get("random") or {}).items():  # files from before "random" joined Aurora
+        earlier = raw.get("random")
+        for key, value in earlier.items() if isinstance(earlier, dict) else ():  # files from before "random" joined Aurora
             if key in ("per_key", "fade"):
                 aurora.setdefault(key, value)
         aurora.setdefault("pad", {"colors": aurora.get("colors")})
@@ -223,7 +227,7 @@ def prepare(path, text, sync=True):
     path = Path(path)
     temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
-        with open(temp, "w", encoding="utf-8") as file:
+        with open(temp, "w", encoding="utf-8", errors="backslashreplace") as file:  # half a character becomes its JSON escape again
             file.write(text)
             if sync:
                 file.flush()
