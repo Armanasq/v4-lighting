@@ -8,7 +8,7 @@ import time
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS
 from ...system import setup
-from ..base import Light, NotReady
+from ..base import TESTED, Light, NotReady
 from ..controls import Controls
 
 DEVICES = {"keyboard": BLACKWIDOW_V4, "pad": GOLIATHUS}
@@ -39,6 +39,7 @@ def load():
 class RazerLight(Light):
     """`controls` has the device's own features: brightness, Game Mode and so on. Reach it with Hub.ask()."""
     map = "published"
+    proof = TESTED  # both of its models, see docs/HARDWARE.md
 
     def __init__(self, driver, node, device):
         error = ctypes.c_int()

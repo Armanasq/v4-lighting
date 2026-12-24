@@ -19,8 +19,8 @@ from collections import defaultdict, deque
 from .base import NotReady
 
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
-            ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer")
-            ) + ("backends.openrgb", "network")
+            ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
+             "backends.lamparray")) + ("backends.openrgb", "network")
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
@@ -246,7 +246,7 @@ class Hub:
             if wanted:
                 order = list(self.finds)
                 self.workers = dict(sorted([*self.workers.items(), (device.id, worker)], key=lambda item: order.index(item[1].by)))
-                logging.info("Connected to %s through %s, %dx%d", device.name, by, device.rows, device.columns)
+                logging.info("Found %s through %s, %dx%d", device.name, by, device.rows, device.columns)
                 worker.start()
         if not wanted:
             release(light)

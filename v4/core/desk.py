@@ -14,6 +14,7 @@ ROOM = 1000  # mm around the desk where things may stand too, unless the arrange
 FAR = 10000  # mm from the middle of the desk to the farthest wall
 WIDTHS, DEPTHS = (300, 5000), (200, 3000)  # smallest and largest desk, mm
 LENGTHS = 50, 20000  # of a light strip, mm
+SIZES = 20, 3000  # width and depth of any other device, mm
 FACTS = {"density": (1, 5000), "pitch": (1, 5000)}  # of a strip as its user knows it: LEDs in a metre, mm from one chip to the next
 MOST = {"arrangements": 50, "devices": 100, "bends": 20}
 DEFAULT = {"unit": "mm", "snap": True, "current": "My desk",
@@ -56,6 +57,12 @@ def _entry(raw, limits, found):
             if number(raw[key]):
                 entry[key] = bounded(raw[key], ends)
             fine = fine and number(raw[key])
+    if raw.get("size") is not None:
+        size = raw["size"]
+        good = isinstance(size, list) and len(size) == 2 and all(map(number, size))
+        if good:
+            entry["size"] = [bounded(value, SIZES) for value in size]
+        fine = fine and good
     if bends is not None:
         good = isinstance(bends, list) and all(map(number, bends))
         if good:
@@ -218,7 +225,14 @@ def strip(device, entry):
 
 
 def shaped(device, entry):
-    return strip(device, entry)[0] if device.kind == "strip" and ("length" in entry or entry.get("bends")) else device
+    """The device with the size that its user measured: "length" and "bends" of a strip, "size" of anything else."""
+    if device.kind == "strip":
+        return strip(device, entry)[0] if "length" in entry or entry.get("bends") else device
+    if "size" not in entry:
+        return device
+    (width, height), x, y = entry["size"], entry["size"][0] / device.width, entry["size"][1] / device.height
+    return replace(device, width=width, height=height,
+                   leds=tuple(replace(led, points=tuple((a * x, b * y) for a, b in led.points)) for led in device.leds))
 
 
 def around(now, device, length):
