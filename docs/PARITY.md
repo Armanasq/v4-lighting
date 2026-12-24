@@ -36,7 +36,7 @@ Sources were read, not remembered. The limits of that:
 | Feature | OpenRazer | Razer Synapse 4 and Chroma | OpenRGB with plugins | SignalRGB | V4 Lighting |
 |---|---|---|---|---|---|
 | Razer keyboards, mice, mousepads, headsets, keypads | yes | yes | many | yes | Yes. The BlackWidow V4 and Goliathus directly; others through OpenRazer, OpenRGB or, on Windows, Chroma |
-| Other brands | no | partners, such as Hue and Nanoleaf [2] | yes | yes, "6000+" [6] | Yes, what a running OpenRGB server can drive in its Direct mode |
+| Other brands | no | partners, such as Hue and Nanoleaf [2] | yes | yes, "6000+" [6] | Yes: every device that follows HID LampArray, and what OpenRGB can drive in its Direct mode. The app finds, gets, starts and stops OpenRGB. Not tried on a real device of another brand |
 | Lamps on the network | no | partners [2] | some | ? | In progress |
 | Devices come and go while it runs | yes | yes | on request | ? | Yes |
 | One broken device does not stop others | ? | "devices are compartmentalized" [5] | ? | ? | Yes, measured with simulated devices |
@@ -45,7 +45,7 @@ Sources were read, not remembered. The limits of that:
 | Battery level | yes | yes | no | ? | No. Neither of the owner's devices has one |
 | Firmware updates | no | yes | no | no | No, on purpose: a failed update can end a device |
 | Profiles stored in the device | no: nothing for it in its driver or service [1] | yes [5] | saves modes | ? | No, see below |
-| Light positions told by the device (HID LampArray) | no | ? | ? | ? | Not yet. Interface 4 of the BlackWidow V4 offers it, but the app has no permission to read it. [Windows uses this](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/dynamic-lighting-devices) |
+| Light positions told by the device (HID LampArray) | no | ? | ? | ? | Yes, for any maker. Tested with Microsoft's own example of a device, not with a real one. [Windows uses this](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/dynamic-lighting-devices) |
 
 ## Everything else
 

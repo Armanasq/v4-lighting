@@ -1,7 +1,9 @@
-"""Lights of every brand through a running OpenRGB, over its network protocol (Documentation/OpenRGBSDK.md there).
+"""Lights of many brands through OpenRGB, over its network protocol (Documentation/OpenRGBSDK.md there).
 
-Protocol versions 1 to 6. The user has to start OpenRGB's server; the app never does. Only devices with a "Direct"
-mode are used: OpenRGB defines it as the one that is not stored in the device (Documentation/Common-Modes.md).
+Protocol versions 1 to 6. A server that is running is used. If none is and the user has switched this on, the app
+starts one: "lights": {"openrgb": {"on": true}}, and "memory": true to let it search the memory and the motherboard too.
+system/openrgb.py has the words to show next to these switches, RISK and MEMORY. Only devices with a "Direct" mode are
+used: OpenRGB defines it as the one that is not stored in the device (Documentation/Common-Modes.md).
 What the server sends is not trusted: sizes are checked before anything is read, and every answer has a deadline.
 """
 import re
@@ -12,10 +14,10 @@ import threading
 import time
 from pathlib import Path
 
-from ...core.scene import BLACKWIDOW_V4, Device, Led
-from ...system import setup
+from ...core.scene import BLACKWIDOW_V4, TITAN_KEYBOARD, TITAN_REAR, Device, Led
+from ...system import openrgb, setup
 from .. import shapes
-from ..base import Light, NotReady
+from ..base import PROGRAM, Light, NotReady
 from .razer import device_rows
 
 HEADER = struct.Struct("<4sIII")  # "ORGB", device, packet, size of what follows
@@ -26,6 +28,7 @@ ANSWER, AGAIN = 2, 1  # seconds for an answer, and until an unchanged frame is s
 KINDS = {4: "strip", 5: "keyboard", 6: "mouse", 7: "mousepad", 8: "headset", 18: "keypad", 19: "keyboard"}
 PLAIN = (0, 1)  # types of zone without a matrix: single, linear
 HERE = ("localhost", "127.0.0.1")
+LEFT = {TITAN_KEYBOARD.id, TITAN_REAR.id}  # built in, and a wrong command can end them for good: see docs/HARDWARE.md
 _client, _before = None, {}  # {id: how the device was before it was first drawn on}
 
 
@@ -173,7 +176,7 @@ class Client:
         self.socket = socket.create_connection((host, port), timeout=1)
         self.socket.settimeout(ANSWER)
         self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        self.buffer, self.changed = bytearray(), False
+        self.buffer, self.changed, self.leaving = bytearray(), False, False
         try:
             self._send(0, VERSION, struct.pack("<I", NEWEST))
             self.version = min(NEWEST, *struct.unpack("<I", self._answer(0, VERSION, 4)))
@@ -254,6 +257,8 @@ def _leds(frame):
 
 
 class OpenRGBLight(Light):
+    proof = PROGRAM  # OpenRGB's own server, with its simulated devices
+
     def __init__(self, client, found):
         self.client, self.found = client, found
         self.device = shape(found, found.id)
@@ -267,6 +272,8 @@ class OpenRGBLight(Light):
         return SET_MODE, struct.pack("<i", number) + self.found.modes[number][3]
 
     def draw(self, frame):
+        if self.client.leaving:
+            raise ConnectionError("OpenRGB was switched off")
         now = time.monotonic()
         if frame == self.shown and now - self.sent < AGAIN:
             return
@@ -297,8 +304,37 @@ class OpenRGBLight(Light):
                 self.client.socket.close()
 
 
+def _start(memory):
+    """Start OpenRGB's server. Always ends in what the window should say meanwhile."""
+    if not openrgb.program():
+        raise NotReady("OpenRGB is not installed. It covers devices of many other brands", "openrgb")
+    try:
+        problem = openrgb.start(memory, lambda: setup.build_driver("no_smbus"))
+    except setup.SetupError as error:
+        raise NotReady(str(error), "compiler") from None
+    raise NotReady(problem or "OpenRGB is starting")
+
+
+def _leave():
+    """Stop the server if this app started it, after its lights got their own colors back. Returns whether it did."""
+    global _client
+    running = openrgb.ours()
+    if _client and running:
+        _client.leaving = True
+        until = time.monotonic() + ANSWER
+        while _client.lights and time.monotonic() < until:
+            time.sleep(.02)
+        _client.socket.close()  # before the server does, or its port stays blocked for a minute
+        _client = None
+    openrgb.stop()
+    return bool(running)
+
+
 def find(known, options):
     global _client
+    on = options.get("on") is True
+    if (not on or options.get("address")) and _leave():
+        return []  # for a moment something may still answer there
     address = str(options.get("address") or "localhost:6742")
     host, _, port = address.rpartition(":")
     if not host or not port.isdigit() or not 0 < int(port) < 65536:
@@ -316,12 +352,18 @@ def find(known, options):
             _client.address = address
     except ConnectionRefusedError:
         if not options.get("address"):
+            if on:
+                _start(options.get("memory") is True)
             return []  # not in use
         raise NotReady(f"No OpenRGB server answers at {address}") from None
     except ValueError as error:
         raise NotReady(f"What answers at {address} does not talk like OpenRGB ({error})") from None
     except OSError:
         raise NotReady(f"OpenRGB at {address} does not answer") from None
-    lights = [OpenRGBLight(_client, found) for found in _client.found if found.usable and found.id not in known]
+    lights = [OpenRGBLight(_client, found) for found in _client.found if found.usable and found.id not in known and found.id not in LEFT]
     _client.lights += len(lights)
+    if on and not _client.lights:
+        if openrgb.allowed():
+            raise NotReady("OpenRGB is running and found no lights that this app can use")
+        raise NotReady("OpenRGB is running, but has no permission to open lights", "openrgb-access")
     return lights

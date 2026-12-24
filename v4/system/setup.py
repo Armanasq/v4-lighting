@@ -14,7 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import qt
+from . import openrgb, qt
+from .fetch import FetchError
 
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
@@ -26,7 +27,8 @@ LIGHTS = {(vendor, product, interface): name for vendor, product, interface, nam
 
 # job: (button, what will happen)
 JOBS = {
-    "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows. "
+    "access": ("Allow access", "This adds one system rule for the light controls of the devices V4 Lighting knows, and of "
+                               "those that follow the open LampArray standard. "
                                "It does not give access to what you type."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
@@ -34,11 +36,17 @@ JOBS = {
     "tk": ("Install", "This installs Tk, which draws the window, from your system's own packages."),
     "qt": ("Install (85 MB)", "This installs Qt, which draws the window. It is a download of about 85 MB: your system's own "
                               "package if there is one, or else a copy from PyPI for this app only."),
+    "openrgb": (f"Install ({openrgb.megabytes()} MB)" if openrgb.copy() else "Install",
+                f"This downloads OpenRGB, about {openrgb.megabytes()} MB, from the site of its makers, for this app only. It "
+                "covers devices of many other brands. " + openrgb.RISK),
+    "openrgb-access": ("Allow access", "This adds one system rule for the light controls of about 1000 devices that OpenRGB "
+                                       "knows. Parts that also carry what you type or how the mouse moves stay closed, "
+                                       "and so do the chips of the memory and the motherboard."),
 }
 if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glob("*.db")):
     # Only possible together with a full update, see setup-root.sh. Say so before the password.
     JOBS.update({job: (button, text + " This system has no package list yet, so all of it is updated too.")
-                 for job, (button, text) in JOBS.items() if job != "access"})
+                 for job, (button, text) in JOBS.items() if job in ("compiler", "sound", "numpy", "tk", "qt")})
 
 # What went wrong, recognized in the output of pkexec, sudo and the package managers. The first match counts.
 NO_DIALOG = r"No authentication agent|Error getting authority"
@@ -91,6 +99,24 @@ def light_nodes():
     return found
 
 
+def lamp_arrays():
+    """Lights of any maker that follow the HID LampArray standard: [(vendor:product, name, /dev node), ...].
+
+    Only interfaces that do nothing else, by the same test as the rule in setup-root.sh."""
+    found = []
+    for entry in HIDRAW.glob("hidraw*"):
+        try:
+            description = (entry / "device/report_descriptor").read_bytes().hex()
+            facts = dict(line.split("=", 1) for line in (entry / "device/uevent").read_text(errors="replace").splitlines() if "=" in line)
+            _, vendor, product = (int(part, 16) for part in facts["HID_ID"].split(":"))
+        except (OSError, KeyError, ValueError):
+            continue  # unplugged just now
+        if description.startswith("05590901a101") and description.count("a101") == 1 and "0507" not in description:
+            node = HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name
+            found.append((facts.get("HID_PHYS", ""), f"{vendor:04x}:{product:04x}", facts.get("HID_NAME", ""), node))
+    return [light for _, *light in sorted(found)]
+
+
 @functools.lru_cache(maxsize=None)
 def _driver_path(name):
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
@@ -126,8 +152,8 @@ def done(job):
     """Check the result itself, not whether an installer said it worked."""
     if job == "access":
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
-        nodes = light_nodes()
-        return all(os.access(n, os.R_OK | os.W_OK) for n in nodes.values()) if nodes else RULES.exists()
+        nodes = [*light_nodes().values(), *(node for *_, node in lamp_arrays())]
+        return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else RULES.exists()
     if job == "compiler":
         try:
             return bool(build_driver())
@@ -137,14 +163,19 @@ def done(job):
         return bool(shutil.which("parec"))
     if job == "qt":
         return not qt.problem()
+    if job == "openrgb":
+        return bool(openrgb.program())
+    if job == "openrgb-access":
+        return openrgb.allowed()
     # Really import it: an interrupted installation can leave a folder that only looks like NumPy.
     module = {"numpy": "numpy", "tk": "tkinter"}[job]
     return subprocess.run([sys.executable, "-c", f"import {module}"], capture_output=True).returncode == 0
 
 
 def missing():
-    """Everything except Qt: that is a large download, so only a button or question that says so may start it."""
-    return [job for job in JOBS if job != "qt" and not done(job)]
+    """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
+    may start it. OpenRGB is a choice, never something that is missing."""
+    return [job for job in JOBS if job not in ("qt", "openrgb", "openrgb-access") and not done(job)]
 
 
 def _last_line(text):
@@ -249,11 +280,21 @@ def as_root(jobs):
 def run(jobs, report=lambda percent: None):
     """Install what is missing of these jobs. Returns (worked, message for the user).
 
-    report(percent) is called during a long download. It may raise qt.QtError to stop it.
+    report(percent) is called during a long download. It may raise FetchError to stop it.
     Only call this when the user has agreed to JOBS[job][1], which also names the size of large downloads."""
     jobs = [job for job in jobs if not done(job)]
     if not jobs:
         return True, "Everything is already set up"
+    if "openrgb" in jobs:  # never needs root
+        try:
+            openrgb.download(report)
+        except FetchError as error:
+            return False, str(error)
+        except KeyboardInterrupt:
+            return False, "Stopped. Start it again to go on."
+        jobs.remove("openrgb")
+        if not jobs:
+            return True, "Done"
     # The app's own copy of Qt needs no root, unless the system lacks a library for it or has Qt itself.
     copy = "qt" in jobs and "pyside6" not in _check(["qt"]).stdout
     root_jobs = [job for job in jobs if job != "qt" or not copy or qt.missing_libraries()]
@@ -264,10 +305,12 @@ def run(jobs, report=lambda percent: None):
     if worked and "qt" in jobs and not done("qt"):
         try:
             qt.download(report)
-        except qt.QtError as error:
+        except FetchError as error:
             return False, str(error)
         except KeyboardInterrupt:
             return False, "Stopped. Start it again to go on."
+    if worked and "openrgb-access" in jobs:
+        openrgb.stop()  # the service starts it again, and then it finds the lights that it may open now
     left = [job for job in jobs if not done(job)]
     if not worked or not left:
         return worked, message
@@ -289,8 +332,9 @@ def run(jobs, report=lambda percent: None):
 def uninstall():
     """Remove the system rule and what the app has built or downloaded for itself. Packages of the system stay."""
     qt.remove()
+    openrgb.remove()
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
-    return as_root(["remove-access"]) if RULES.exists() else (True, "Done")
+    return as_root(["remove-access"]) if RULES.exists() or openrgb.RULES[0].exists() else (True, "Done")
 
 
 def notify(message):
@@ -329,7 +373,7 @@ def offer(job):
                 window.stdin.write(f"{min(percent, 99)}\n")
                 window.stdin.flush()
             except OSError:  # the user pressed Cancel
-                raise qt.QtError("Stopped. The next try goes on from here.") from None
+                raise FetchError("Stopped. The next try goes on from here.") from None
         try:
             worked, message = run([job], report)
         finally:

@@ -9,7 +9,7 @@ import time
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS, Device, Led
 from .. import shapes
-from ..base import Light
+from ..base import PROGRAM, Light
 from .razer import device_rows
 
 KINDS = {"keyboard": "keyboard", "mouse": "mouse", "mousemat": "mousepad", "headset": "headset", "keypad": "keypad"}
@@ -35,6 +35,8 @@ def _call(function, *arguments):
 
 
 class MatrixLight(Light):
+    proof = PROGRAM  # OpenRazer's own service, with simulated devices
+
     def __init__(self, razer, id):
         self.razer, self.matrix = razer, razer.fx.advanced
         size, kind = (self.matrix.rows, self.matrix.cols), KINDS.get(str(razer.type), "other")
@@ -78,6 +80,7 @@ class MatrixLight(Light):
 class StoredLight(Light):
     """Named lights without a frame. See the top of this file."""
     fps = 2
+    proof = PROGRAM
     state = "Shows only colors that stand still: the device stores each one"
 
     def __init__(self, razer, id):
