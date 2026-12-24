@@ -288,7 +288,11 @@ class Hub:
             self.wake[by].wait(LOOK)
 
     def _add(self, light, by):
-        device, worker = light.device, Worker(self, light, by)
+        try:
+            device, worker = light.device, Worker(self, light, by)
+        except Exception as error:  # it left just now, and may be back at the next look
+            logging.info("%s could not say what it is: %r", light.device.name, error)
+            return release(light)
         with self.changed:
             twin = next((w.id for w in self.workers.values() if w.by != by and _same(w.light.device, device)), None)
             if twin:

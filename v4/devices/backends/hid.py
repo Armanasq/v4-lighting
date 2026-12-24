@@ -149,6 +149,9 @@ def find(known, options):
                     lights.append(HidLight(id, product, node, release, said))
                     _later.pop(node, None)  # another family may have failed before
                     break
+                except NotReady as error:  # its driver can't be built. The lights opened before still count
+                    problem = error
+                    break
                 except OSError as error:
                     _later[node] = time.monotonic() + RETRY
                     problem = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",

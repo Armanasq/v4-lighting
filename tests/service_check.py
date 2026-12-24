@@ -303,6 +303,44 @@ def twins():
     return not wrong, f"{wrong or '; '.join(told)}"
 
 
+@part
+def one_fails():
+    """Two USB lights with drivers of their own, and the driver of the second can't be built: the first is opened once and stays lit. And a light
+    that is gone just when it is asked about itself: its backend goes on looking and lights what it finds next, within 5 s."""
+    from v4.devices.backends import hid
+    from v4.system import setup
+    opened, families = [], products.families()
+    first, second = (next((id, found[0]) for id, found in products.products().items() if len(found) == 1 and found[0].get("release") is None
+                     and families[found[0]["family"]]["driver"] == "backends.hid" and found[0]["family"] == family)
+                     for family in list(dict.fromkeys(found[0]["family"] for found in products.products().values() if len(found) == 1 and found[0].get("release") is None
+                                                      and families[found[0]["family"]]["driver"] == "backends.hid"))[:2])
+    nodes = [(id, product["interface"], "", TMP / str(i)) for i, (id, product) in enumerate((first, second))]
+    for *_, node in nodes:
+        node.touch()
+    setup.interfaces, setup.declared, hid.untried.refusal = lambda: nodes, lambda **_: [], lambda *_: None
+
+    def opening(id, product, node, *_):
+        if product["id"] == second[0]:
+            raise NotReady("The light driver needs a C compiler to be built", "compiler")
+        opened.append(one(id))
+        return opened[-1]
+    hid.HidLight = opening
+
+    class Leaves(Seen):
+        def facts(self):
+            raise OSError(19, "No such device")
+    looks_, good = [], one("good")
+
+    def find(known, options):
+        looks_.append(1)
+        return [Leaves(good.device)] if len(looks_) == 1 else giving(good)(known, options)
+    lights = hub.Hub({}, backends={"hid": hid.find, "leaves": find})
+    time.sleep(6)
+    lit = sorted(lights.lights())
+    lights.close()
+    return len(opened) == 1 and lit == sorted([first[0], "good"]), f"opened {len(opened)} times, lit {lit}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):
