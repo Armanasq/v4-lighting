@@ -33,7 +33,7 @@ def find(known, options):
     entries = {entry["id"]: entry for entry in _seen[1] if entry["family"] in FAMILIES}
     for number, light in list(_running.items()):
         entry = entries.get(number)
-        if entry and {**entry, "own": None} == {**light.entry, "own": None}:
+        if entry and {**entry, "own": None, "near": None} == {**light.entry, "own": None, "near": None}:
             light.entry = entry  # the light itself notices a new effect
         else:
             light.gone = True  # its next draw() ends it, and the hub asks again

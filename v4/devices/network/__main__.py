@@ -15,7 +15,7 @@ import sys
 from . import manage, net
 
 ACTIONS = {function.__name__: function for function in (
-    manage.lights, manage.search, manage.add, manage.choose, manage.rename, manage.play, manage.test, manage.remove, manage.forget)}
+    manage.lights, manage.search, manage.add, manage.choose, manage.rename, manage.adjust, manage.play, manage.test, manage.remove, manage.forget)}
 
 
 def answer(text):

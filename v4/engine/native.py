@@ -318,6 +318,11 @@ class Engine:
         cells = None if "cells" not in part else {tuple(cell) for cell in part["cells"]}
         return [i for (name, *cell), i in self._index.items() if device in (None, name) and (cells is None or tuple(cell) in cells)]
 
+    def reaches(self, layer, device):
+        """Whether a layer shows on any light of this device."""
+        ours = {i for (name, *_), i in self._index.items() if name == device}
+        return "lights" not in layer or any(light in ours for part in layer["lights"] for light in self._lights(part))
+
     @property
     def calming(self):
         """Whether the last frame was smoothed because it flashed too fast to be safe."""
