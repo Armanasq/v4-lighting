@@ -57,7 +57,7 @@ class Service:
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
         self.hub, self.devices, self.connected = None, None, None  # connected: as the hub has them, devices: with the pieces of strips
-        self.change = Change()
+        self.change, self.single = Change(), set()  # single: the lights that every change wears out
         self.presses = ipc.Presses()
         self.points, self.shape, self.turn = ipc.Live("points"), None, 0.  # the lights as the effects see them, for the window
         self.test = ipc.Live("test")  # what the key tester page wants to see
@@ -279,7 +279,10 @@ class Service:
         self.asleep = bool(limit and not sound and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
-        self.single = {id for id, light in lights.items() if light["steady"]}  # of now: after "off" the same devices come back to a new hub
+        single = {id for id, light in lights.items() if light["steady"]}  # of now: after "off" the same devices come back to a new hub
+        if single != self.single:
+            self.single = single
+            self.show_points()
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         if testing:  # full brightness, whatever the settings say
             grid, pad = keytest.led_frame(request, now, 8, 23)
