@@ -25,6 +25,8 @@ test      (the button that lets a device blink white)
   on        with the lights on the keyboard blinks white, and only then the window says that it does
 waves     (the button beside "This profile does not answer clicks")
   own       with both devices on a profile of their own: afterwards a profile that shows does answer, and the button is gone
+lamps     (two devices with the same name, as two lamps of one kind have)
+  same      in the list of lights for a bulb in the room each has an entry of its own, and choosing the second gives the second
 """
 import faulthandler
 import json
@@ -38,7 +40,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -245,6 +247,21 @@ def waves():
     wet = {look["name"] for look in saved()["looks"] if look["name"] in shown and any(layer["pattern"] == "water" for layer in look["layers"])}
     there = [text for text, *_ in w.controls() if text.startswith("Add waves")]
     check("own", wet and not there, f"the devices show {sorted(shown)}, water in {sorted(wet)}, {w.bridge.undoText!r}, the button is there: {bool(there)}")
+    w.quiet()
+
+
+def lamps():
+    w, _ = start()
+    for id in (KEYBOARD, PAD):
+        w.bridge.rename(id, "Lamp")
+    w.click("Room", seconds=1.5)
+    room = part(w, "R")
+    room.add("bulb")
+    options, chosen = room.property("lights"), []
+    for name in options[1:]:
+        room.setLight(name)
+        chosen.append((next(t.get("device") for t in next(iter(saved()["rooms"]["rooms"].values()))["things"] if t["kind"] == "bulb"), room.property("one")["device"]))
+    check("same", len(set(options)) == 3 and [id for id, _ in chosen] == [d.id for d in room.devices] and [name for _, name in chosen] == options[1:], f"{options}: {chosen}")
     w.quiet()
 
 

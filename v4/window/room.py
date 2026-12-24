@@ -192,7 +192,7 @@ class Room(QObject):
         return {**shown, "texts": text | {"length": measure(self._long(one), self.unit)} if fixed else text, "label": kind.label, "source": kind.source, "color": hexed(one["color"]),
                 "wall": kind.wall, "fixed": fixed, "usual": (one["path"] == room.LINE if fixed else one["size"] == usual) and one["details"] == kind.usual(),
                 "details": [{"key": key, "label": d.label, "text": measure(one["details"][key], self.unit)} for key, d in kind.details.items()],
-                "lamp": one["kind"] in LAMPS, "device": self.bridge.name(one["device"]) if one.get("device") else "No light of yours",
+                "lamp": one["kind"] in LAMPS, "device": next((name for name, id in self._lamps().items() if id == one["device"]), self.bridge.name(one["device"])) if one.get("device") else "No light of yours",
                 "desk": one.get("desk", "")}
 
     @staticmethod
@@ -666,14 +666,19 @@ class Room(QObject):
         faces = ["floor"] if what == "floor" else ["back", "front", "left", "right"]
         self._change(f"Color of the {what}", lambda now, _: [now["surfaces"][face].update(color=int(color[-6:], 16)) for face in faces], drag)
 
+    def _lamps(self):
+        """{name: device id}. Of several with the same name each gets a number."""
+        names = [self.bridge.name(d.id) for d in self.devices]
+        return {f"{name} ({names[:i].count(name) + 1})" if names.count(name) > 1 else name: d.id for i, (name, d) in enumerate(zip(names, self.devices))}
+
     @Property("QVariantList", notify=changed)
     def lights(self):
         """The lights that a lamp of the room can be."""
-        return ["No light of yours", *(self.bridge.name(d.id) for d in (self.devices if self.now else []))]
+        return ["No light of yours", *(self._lamps() if self.now else [])]
 
     @Slot(str)
     def setLight(self, name):
-        id = next((d.id for d in self.devices if self.bridge.name(d.id) == name), None)
+        id = self._lamps().get(name)
 
         def change(now, _):
             for one in now["things"]:
