@@ -10,6 +10,7 @@ from PySide6.QtQuick import QQuickView
 
 from ..core import ipc, settings
 from .bridge import Bridge
+from .calibrating import Calibrating
 from .desk import Desk
 from .pictures import Pictures
 from .room import Room
@@ -46,6 +47,7 @@ def window(store=None):
     context.setContextProperty("D", bridge)
     context.setContextProperty("K", desk)
     context.setContextProperty("R", room)
+    context.setContextProperty("M", Calibrating(bridge))
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

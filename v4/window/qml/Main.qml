@@ -3,12 +3,13 @@ Rectangle {
     id: window
     color: T.ground
     focus: true
-    property string place: "gear"      // where Escape leads from a device: gear, desk or room
+    property string place: "gear"      // where Escape leads from a device: gear, desk, room or calibration
     function go(where) { D.open(""); place = where }
     Textures { id: textures }
-    Loader { anchors.fill: parent; sourceComponent: D.page.id ? device : place === "room" ? room : place === "desk" ? desk : gear }
+    Loader { anchors.fill: parent; sourceComponent: D.page.id ? device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : gear }
     Component { id: gear; GearPage {} }
     Component { id: desk; DeskPage {} }
+    Component { id: calibration; CalibrationPage {} }
     Component { id: room; Loader { source: "RoomPage.qml" } }   // by name, as Qt Quick 3D may not be there
     Component { id: device; DevicePage {} }
     TopBar { width: parent.width }
@@ -16,5 +17,5 @@ Rectangle {
     Shortcut { sequences: [StandardKey.Redo]; onActivated: D.redo() }
     Shortcut { sequence: "Ctrl+Up"; onActivated: D.setBrightness(Math.min(100, D.brightness + 10), "keys") }
     Shortcut { sequence: "Ctrl+Down"; onActivated: D.setBrightness(Math.max(0, D.brightness - 10), "keys") }
-    Shortcut { sequence: "Escape"; onActivated: if (!D.page.id && window.place === "room") { if (!R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && K.ids.length) K.select([], "only"); else D.open("") }
+    Shortcut { sequence: "Escape"; onActivated: if (!D.page.id && window.place === "room") { if (!R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && K.ids.length) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else D.open("") }
 }

@@ -98,6 +98,20 @@ way, way_deep (the same strip, on the owner's desk of 1200 x 600, and on 1200 x 
   one       the strip's own page says that its controller has one color, as the simulated one has
   page      the same rows on the strip's own page; the first one's "Start here" there does the same
   free      pulled off the edge its rows are Corner 1 to 4; row 2 moved up by keyboard: its first part is as long as the second was
+calibration (a made-up mouse whose rainbow takes 11.07 s and was red 900 s ago, with a made-up clock; the presses are real)
+  opens     two clicks from Gear to its running test: Calibration, Start. Before that the page says how many minutes and to look at the mouse
+  tap       a letter, Space, Tab, F5, Shift and a click are counted: "6 of 10". The field is brighter than before right after a press. A second press
+            within .25 s is not counted and does not flash
+  keys      while another window has the keyboard it says "Click here first" and nothing is counted; one click there, and it goes on
+  early     Escape after 10 at red and 2 at green stays on the page and says that red is kept; the round is 11.07 within .02 s
+  result    started again and pressed to its end, the page says so in words with "11.0", and the item is good
+  leave     another page chosen in the middle of a test ends it, and says so there
+  eye       Earlier, a little says 50 ms earlier; "They are together now" saves it
+  forget    "Forget" makes the item new again, and "Take it back" good
+  due       10 days later the button on Gear says that something is due
+  numbers   an empty field is refused and said; 13 lux typed at 50 cm are 13 x .5 x .5 = 3.25 candela
+  slider    dragged to its right end and kept: 500 ms earlier
+  copy      the text has the name and the round, and no id
 room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A place in the picture is worked out here from
             the angles of the view, by a camera of 40 degrees, and so is the place in the room under the mouse)
   opens     a room of 4000 x 3500 x 2500 mm with the desk in the middle of its back wall, and nothing is saved by looking
@@ -134,7 +148,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "room", "program", "sizes", "room_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "strip", "start", "way", "way_deep", "calibration", "room", "program", "sizes", "room_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -1038,6 +1052,166 @@ def way(depth=600):
     w.quiet()
 
 
+def calibration():
+    Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window((1440, 900))
+    from v4.core import calibration as cal, secrets
+    assert str(smoke.TMP) in os.environ["XDG_CONFIG_HOME"]
+    mouse, read, clock = "04d9:a31c", w.bridge.live.read, {"now": time.monotonic() - 900}
+
+    first = clock["now"]
+
+    def feed():
+        frame = read()
+        if frame:
+            frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": "Lit", "fps": 2, "map": "", "proof": "", "effect": "rainbow",
+                                      "clock": {"effect": "0301ff", "since": 100., "number": "12"}, "steady": True}
+        return frame
+    w.bridge.live.read = feed
+    w.spin(1)
+    M = next(c for c in w.bridge.children() if type(c).__name__ == "Calibrating")
+    name = "Test mouse"
+
+    def texts():
+        items, found = [w.view.contentItem()], []
+        for item in items:
+            if item.isVisible():
+                items.extend(item.childItems())
+                if isinstance(item.property("text"), str):
+                    found.append(item.property("text"))
+        return found
+
+    def says(part):
+        return any(part in text for text in texts())
+
+    def began():
+        M.running[1].time = lambda: clock["now"]
+
+    def bright():
+        image, r = w.view.grabWindow(), w.rect("Press when it is at its most " + M.session["step"]["color"])
+        return image.pixelColor(r.x() + 20, r.y() + 20).lightness()
+
+    def press(key="A", turn=1., wait=.05):
+        clock["now"] += 11.07 * turn
+        w.test.keyClick(w.view, getattr(w.core.Qt, "Key_" + key))
+        w.spin(wait)
+
+    def item(kind="round"):
+        return next(i for i in cal.listed(feed()["lights"]) if i["id"].startswith(kind))
+    w.click("Calibration", seconds=.8)
+    w.shot("cal-page")
+    told = says("About 4 minutes") and says(f"Look at {name} all the time") and says("Not measured yet")
+    w.click("Start now", seconds=.4)
+    began()
+    check("opens", told and says("0 of 10"), f"told {told}")
+
+    dark = bright()
+    press("A", 0)
+    flashed = bright()
+    w.spin(.8)
+    after = bright()
+    w.test.keyClick(w.view, w.core.Qt.Key_A)  # the made-up clock stands still
+    again, count = bright(), M.session["step"]["have"]
+    for key in ("Space", "Tab", "F5", "Shift"):
+        press(key)
+    clock["now"] += 11.07
+    r = w.rect("Press when it is at its most " + M.session["step"]["color"])
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, r.center())
+    w.spin(.1)
+    w.shot("cal-tap")
+    check("tap", says("6 of 10") and count == 1 and flashed > dark + 40 and after == again == dark, f"{M.session['step']['have']}, lightness {dark}, {flashed}, {after}, {again}")
+
+    other = w.gui.QWindow()
+    other.setGeometry(0, 0, 80, 80)
+    other.show()
+    other.requestActivate()
+    w.spin(.6)
+    lost = says("Click here first")
+    w.shot("cal-lost")
+    r = w.rect("Press when it is at its most " + M.session["step"]["color"])
+    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, r.center())
+    other.close()
+    w.view.requestActivate()
+    w.spin(.6)
+    check("keys", lost and says("6 of 10") and not says("Click here first"), f"said so {lost}, then {M.session['step']['have']}")
+
+    for _ in range(4):
+        press()
+    press("A", 1 / 3)
+    press()
+    w.key("Escape")
+    w.spin(.3)
+    found = item()["constants"][0]["value"]
+    check("early", M.session["id"] == "" and says("What you finished is kept: red") and abs(found - 11.07) < .02 and says("The mouse's own rainbow"), f"{w.bridge.message!r}, {found}")
+    w.shot("cal-early")
+
+    turns = (clock["now"] - first) / 11.07
+    clock["now"] += 11.07 * (1 - turns % 1)
+    w.click("Do it again")
+    began()
+    for color, at in (("red", 0), ("green", 1 / 3), ("blue", 2 / 3)):
+        step = M.session["step"]
+        if not step or step["color"] != color:
+            continue
+        for i in range(step["of"]):
+            press("A", (at if color == "red" and i == 0 else 1 / 3 if i == 0 else 1))
+    w.spin(.3)
+    w.shot("cal-result")
+    check("result", M.session["done"] and M.session["good"] and says("Done, and saved") and says("11.0") and item()["state"] == "good", f"{M.session['result']}")
+    w.click("Keep it")
+
+    w.click("Do it again")
+    began()
+    press("A", 0)
+    w.click("Desk", seconds=.6)
+    check("leave", M.session["id"] == "" and says("Stopped. No color was finished"), f"{w.bridge.message!r}")
+    w.click("Gear", seconds=.6)
+    w.click("Calibration", seconds=.6)
+    M.start("eye/" + mouse)
+    w.spin(.3)
+    w.click("Earlier, a little")
+    moved = says("50 ms earlier")
+    w.shot("cal-eye")
+    w.click("They are together now")
+    check("eye", moved and M.session["good"] and item("eye")["state"] == "good", f"{moved}, {M.session['result']}")
+    w.click("Keep it")
+
+    M.start("candela/1532:0c02")
+    w.spin(.3)
+    empty = says("undefined")
+    w.click("Save")
+    refused = says("please enter a number")
+    w.click("The meter shows in lux")
+    for letter in "13":
+        w.test.keyClick(w.view, letter)
+    w.click("Save")
+    w.shot("cal-numbers")
+    check("numbers", not empty and refused and abs(cal.load()["1532:0c02"]["constants"]["candela"]["value"] - 3.25) < 1e-9, f"refused {refused}, {M.session.get('result')}")
+    M.start("delay/1532:0c02")
+    w.spin(.3)
+    w.click("Sent earlier", .99)
+    w.click("Keep it")
+    check("slider", cal.load()["1532:0c02"]["constants"]["delay"]["value"] == 500 and M.session["good"], f"{M.session.get('result')}")
+    M.stop()
+    w.click("Copy all as text")
+    text = w.gui.QGuiApplication.clipboard().text()
+    check("copy", name in text and "11.0" in text and mouse not in text and "a31c" not in text, repr(text))
+    w.click("Forget")
+    new = item()["state"]
+    w.click("Take it back")
+    check("forget", new == "never" and item()["state"] == "good", f"{new}, then {item()['state']}")
+    cal.change(mouse, lambda entry: entry["constants"]["phase"].update(when=time.time() - 864000))
+    w.spin(1.2)
+    w.shot("cal-due")
+    w.click("All gear", seconds=.6)
+    w.shot("cal-gear")
+    face = next(face for text, _, _, face in w.controls() if text == "Calibration")
+    check("due", face.text(w.gui.QAccessible.Description) == "Something is due", "")
+    w.quiet()
+
+
 def near_(a, b):
     return max(abs(p - q) for p, q in zip(a, b)) < .1
 
@@ -1347,7 +1521,17 @@ def sizes(room_=False):
             w.click("In the room", across=.7)
             look(f"room list {size[0]}")
             w.click("Add")
-        fits("3 sizes, 5 states")
+        w.click("Gear")
+        w.click("Calibration", seconds=.6)
+        for size in WIDE:
+            w.view.resize(*size)
+            look(f"calibration {size[0]}")
+            for number, kind in enumerate(("slider", "numbers")):
+                starts = [r for text, _, r, _ in w.controls() if text == "Start"]
+                w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, starts[number].center())
+                look(f"calibration {kind} {size[0]}")
+                w.key("Escape")
+        fits("3 sizes, 8 states")
         return
     w.click("Open Goliathus Extended Chroma")
     half = 0

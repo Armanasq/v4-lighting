@@ -18,7 +18,9 @@ C.ScrollView {
             Txt { x: title.width + 16; y: 15; height: 40; size: 15; color: T.muted
                 text: D.searchBusy && !D.devicesFound.length ? "Searching" : D.devicesFound.length + (D.devicesFound.length === 1 ? " device found, " : " devices found, ") + (D.off ? "all off" : root.lit.filter(d => d.state === "Lit" || d.own).length + " lit") }
             Btn { id: again; anchors.right: parent.right; y: 14; sign: "refresh-cw"; text: D.searchBusy ? "Searching" : "Search again"; enabled: !D.searchBusy; onClicked: D.search() }
-            Txt { anchors.right: again.left; anchors.rightMargin: 14; y: 14; height: 36; size: 14; color: T.muted; text: D.searchText }
+            Btn { id: measure; anchors.right: again.left; anchors.rightMargin: 8; y: 14; sign: "sliders-horizontal"; text: "Calibration"; hint: M.due ? "Something is due" : "What was measured on your devices"; onClicked: window.go("calibration")
+                Rectangle { visible: M.due; x: parent.width - 7; y: -3; width: 12; height: 12; radius: 6; color: T.lamp; border.width: 2; border.color: "#101217" } }
+            Txt { anchors.right: measure.left; anchors.rightMargin: 14; y: 14; height: 36; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || D.searchText }
         }
         Item {   // what the app can fix by itself
             visible: D.status.action !== "" ; width: parent.width; height: 64
