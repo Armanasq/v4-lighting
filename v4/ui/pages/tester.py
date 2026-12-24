@@ -181,8 +181,7 @@ class Page:
         silent = "M1 to M6 and Fn never reach the computer. Neither do Win and Menu in Gaming Mode (Fn+F10)."
         if sys.platform == "win32":
             silent += " Windows does not tell Num Enter from Enter."
-        app.label(card, silent, 9, MUTED,
-                  wraplength=px(860)).pack(anchor="w", pady=(px(6), 0))
+        app.label(card, silent, 9, MUTED, wraplength=px(860)).pack(anchor="w", pady=(px(6), 0))
 
         self.lights = app.card("Lights", span=2, row=2)
         self.choice = None
@@ -355,7 +354,7 @@ class Page:
         self.stuck.config(text=f"Stuck or held for over {STUCK} s: {_names(stuck, 4)}" if stuck
                           else "No stuck keys", fg=WARN if stuck else TEXT)
         missing = TESTABLE - tested
-        self.missing.config(text="Every key works." if not missing else _names(missing) if len(missing) <= 20
+        self.missing.config(text="None. Every key arrived." if not missing else _names(missing) if len(missing) <= 20
                             else "Press every key once. The keys that worked turn green above.")
         self.hint.config(text=self.advice())
         if not self.led:
