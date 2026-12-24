@@ -17,11 +17,20 @@ import logging
 from . import banlanx, homeassistant, hue, pixels, store, wled
 from . import elk, magichome, sp6xx, wiz
 
+from . import govee
+from . import lifx
+from . import nanoleaf
+from . import twinkly
+
 FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels}
 FAMILIES["wiz"] = wiz
 FAMILIES["magichome"] = magichome
 FAMILIES["sp6xx"] = sp6xx
 FAMILIES["elk"] = elk
+FAMILIES |= {"govee": govee}
+FAMILIES |= {"lifx": lifx}
+FAMILIES |= {"nanoleaf": nanoleaf}
+FAMILIES |= {"twinkly": twinkly}
 _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 

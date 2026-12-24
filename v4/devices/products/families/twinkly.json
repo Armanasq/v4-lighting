@@ -1,0 +1,20 @@
+{
+ "name": "Twinkly local interface",
+ "driver": "network.twinkly",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "danger": "Only one app can be logged in, so Twinkly's own app is logged out while the lights are lit from here.",
+ "brands": [
+  "Twinkly"
+ ],
+ "sources": [
+  "https://xled-docs.readthedocs.io/en/latest/protocol_details.html",
+  "https://xled-docs.readthedocs.io/en/latest/rest_api.html"
+ ],
+ "note": "Twinkly publishes no description, this one was worked out by the xled project. Lights with two kinds of white (AWW) are refused."
+}

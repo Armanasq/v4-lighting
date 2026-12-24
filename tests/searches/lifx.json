@@ -1,0 +1,7 @@
+{
+ "service": "_lifx._udp.local",
+ "to": "broadcast",
+ "port": 56700,
+ "hex": "240000340200000000000000000000000000000000000000000000000000000002000000",
+ "source": "https://lan.developer.lifx.com/docs, GetService: 36 bytes, tagged, to all, source 2 as in LIFX's example, type 2"
+}
