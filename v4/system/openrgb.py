@@ -103,6 +103,14 @@ def program():
 
 def download(report=lambda percent: None):
     """Get the app's own copy. report(percent) may raise FetchError to stop; the next call goes on from there."""
+    try:
+        with ipc.held("OpenRGB-download", 0):  # two at once would write into the same file
+            _download(report)
+    except TimeoutError:
+        raise FetchError("Another window of V4 Lighting is downloading OpenRGB already. Try again when it is finished.") from None
+
+
+def _download(report):
     found = copy()
     if not found:
         raise FetchError("There is no ready-made OpenRGB for this system. Install it as openrgb.org describes; "
