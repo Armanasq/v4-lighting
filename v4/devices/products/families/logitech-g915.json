@@ -24,5 +24,6 @@
   "https://github.com/pwr-Solaar/Solaar/tree/e7304c4c451cc9bb4f206a914844525e67856a28/lib/logitech_receiver",
   "https://github.com/mevdschee/logirgb/tree/210216ec4097dd56aa88ed3858d6c562789af846"
  ],
- "note": "While the app has the lights, the keyboard doesn't dim by itself, so its battery lasts shorter. This can't be left out: a similar keyboard (G515) showed no color without it, in a mode that we don't switch on. If the app crashes, nothing gives this back; probably switching the keyboard off and on does. Over radio few reports are sent, so that no key is missed: all keys change at most 1.5 times a second. Whether the colors show without the effect \"off\" is not known."
+ "note": "While the app has the lights, the keyboard doesn't dim by itself, so its battery lasts shorter. This can't be left out: a similar keyboard (G515) showed no color without it, in a mode that we don't switch on. If the app crashes, nothing gives this back; probably switching the keyboard off and on does. Over radio few reports are sent, so that no key is missed: all keys change at most 1.5 times a second. Whether the colors show without the effect \"off\" is not known.",
+ "warn": "While V4 Lighting lights it, the keyboard doesn't dim by itself, so its battery lasts shorter."
 }

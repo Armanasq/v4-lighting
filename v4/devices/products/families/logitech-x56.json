@@ -21,5 +21,6 @@
  "sources": [
   "https://github.com/CalcProgrammer1/OpenRGB/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LogitechController/LogitechX56Controller"
  ],
- "note": "Only one source. No program gives the lights back: the last color stays until it is unplugged."
+ "note": "Only one source. No program gives the lights back: the last color stays until it is unplugged.",
+ "after": "last"
 }
