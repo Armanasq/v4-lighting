@@ -9,6 +9,8 @@ what it shows: the "query" of the source is its brightness message with a value 
 Left out: MELK, which wants a greeting that also switches it off or sets its clock, DMRRBA, which speaks otherwise, and ELK-BTCW, XSL- and
 LED LIGHT STRIP, which have no color there. LEDBLE is also the name of lights with the quite different Triones protocol. Those lack the
 characteristic that this one writes to, so that is looked for after the user has added the light and before anything is sent.
+For "LED-", JACKYLED and XROCKER that proves little: their ffe1 is common, and models.json knows no service or second characteristic of
+theirs. Of the others it names a second one, but elkbledom.py L966-973 goes on without it, so its lack is no reason to refuse a light.
 """
 import re
 import time
@@ -19,7 +21,8 @@ from .light import LINEAR, NetworkLight
 NAME, PORT, NEEDS = "ELK-BLEDOM Bluetooth lights", None, ()
 HINT = "Connects over Bluetooth without pairing. Its app on a phone can't be connected at the same time."
 WARNING = ("Slow: one color per second. Some lamps store every color in their memory, so prefer calm pictures. It can't be asked what it "
-           "shows, so it keeps our last color when the app ends.")
+           "shows, so it keeps our last color when the app ends, and stays white after a test. It is recognized by its name only, so add it "
+           "only if you know it: another thing whose name begins with LED- would get the messages of a light.")
 SOURCE = "its Bluetooth name"
 SIZE = "assumed, it does not report it, until you set it on the desk"
 # (start of the name, handle of the characteristic if that tells two apart): (characteristic, message for on, message for a color).

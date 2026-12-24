@@ -16,6 +16,7 @@ import logging
 
 from . import banlanx, homeassistant, hue, pixels, store, wled
 from . import elk, govee, lifx, magichome, nanoleaf, sp6xx, twinkly, wiz
+from .light import _known
 
 FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels,
             "wiz": wiz, "magichome": magichome, "sp6xx": sp6xx, "elk": elk, "govee": govee, "lifx": lifx, "nanoleaf": nanoleaf, "twinkly": twinkly}
@@ -23,8 +24,8 @@ _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 
 
-def make(entry):
-    return FAMILIES[entry["family"]].Light(entry, store.key(entry["door"]) if "door" in entry else None)
+def make(entry, key=None):
+    return FAMILIES[entry["family"]].Light(entry, key or (store.key(entry["door"]) if "door" in entry else None))
 
 
 def find(known, options):
@@ -39,6 +40,8 @@ def find(known, options):
             light.entry = entry  # the light itself notices a new effect
         else:
             light.gone = True  # its next draw() ends it, and the hub asks again
+            if not entry:
+                _known.pop(number, None)  # added again, it is a new one
             del _running[number]
     found = []
     for number, entry in entries.items():

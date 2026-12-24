@@ -111,20 +111,31 @@ def lights(data, where):
     return found
 
 
-def mesh(data, where, on="desk"):
-    """The nodes of the net over the desk or through the room, [(x, y, z, whether a light is at it), ...], and how many mm they are
-    apart. A light is at the node nearest to it. The net is for seeing, snapping and choosing, and the
-    resolution of the effects only if the user wants that, see followed(): keys are 19 mm apart, so a net of 50 mm makes them coarser."""
+def _net(data, on):
+    """How many mm the nodes are apart, both ends of each side, and how many steps there are along it. No sides without a room."""
     apart = data.get("mesh", {}).get(on, MESH[on][0])
     if on == "desk":
         width, depth = desk.size(data["desk"])
         sides = (-width / 2, width / 2), (-depth / 2, depth / 2), (0., 0.)
     else:
         now = room.now(data)
-        if not now:
-            return [], apart
-        sides = (-now["width"] / 2, now["width"] / 2), (-now["depth"] / 2, now["depth"] / 2), (0., now["height"])
-    counts = [round((high - low) / apart) for low, high in sides]
+        sides = ((-now["width"] / 2, now["width"] / 2), (-now["depth"] / 2, now["depth"] / 2), (0., now["height"])) if now else ()
+    return apart, sides, [round((high - low) / apart) for low, high in sides]
+
+
+def count(data, on="desk"):
+    """How many nodes mesh() gives, without making them: in a large room there can be millions."""
+    counts = _net(data, on)[2]
+    return math.prod(n + 1 for n in counts) if counts else 0
+
+
+def mesh(data, where, on="desk"):
+    """The nodes of the net over the desk or through the room, [(x, y, z, whether a light is at it), ...], and how many mm they are
+    apart. A light is at the node nearest to it. The net is for seeing, snapping and choosing, and the
+    resolution of the effects only if the user wants that, see followed(): keys are 19 mm apart, so a net of 50 mm makes them coarser."""
+    apart, sides, counts = _net(data, on)
+    if not sides:
+        return [], apart
     taken = set()
     for leds in where.values():
         for _, _, points in leds:

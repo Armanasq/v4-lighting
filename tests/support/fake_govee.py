@@ -1,6 +1,8 @@
 """Pretended Govee light with the LAN switch on, and what all four fake_*.py lights have in common (class Fake).
 
-    fake_govee.py ADDRESS MODEL [on=1 brightness=100 r=255 g=255 b=255 kelvin=0 pace=0.1 silent=0 lose=0 slow=0]
+    fake_govee.py ADDRESS MODEL [on=1 brightness=100 r=255 g=255 b=255 kelvin=0 pace=0.1 stale=0 silent=0 lose=0 slow=0]
+
+stale: a temperature that it still tells while it shows a color, as in the guide's example of an answer (red with 7200 K)
 
 Document: Govee's own LAN guide, chapter 3 (govee_guide.md). It says: scan goes to 239.255.255.250 port 4001, its answer to port 4002
 of the asker; control goes to port 4003 of the light; value ranges; only devStatus is answered; a colorTemInKelvin of 0 means r, g, b
@@ -240,7 +242,7 @@ class Fake:
 
 class Govee(Fake):
     def __init__(self, address, model):
-        super().__init__(address, {"on": 1, "brightness": 100, "r": 255, "g": 255, "b": 255, "kelvin": 0, "pace": .1})
+        super().__init__(address, {"on": 1, "brightness": 100, "r": 255, "g": 255, "b": 255, "kelvin": 0, "pace": .1, "stale": 0})
         self.model, self.last = model, -math.inf
         self.id = ":".join("%02X" % b for b in b"\x1f\x80\xc5\x32" + socket.inet_aton(address))
 
@@ -320,7 +322,7 @@ class Govee(Fake):
         elif command == "devStatus":
             only(value)
             self.answer(sender, command, {"onOff": v["on"], "brightness": v["brightness"], "color": {c: v[c] for c in "rgb"},
-                                          "colorTemInKelvin": v["kelvin"]})
+                                          "colorTemInKelvin": v["kelvin"] or v["stale"]})
         else:
             raise Wrong(f"unknown command {command} on port 4003")
 

@@ -28,6 +28,8 @@ show      every combination of desk and device, rule and choice, look, released 
 rules     a rule and a choice by hand follow a renamed look; a deleted one is reported and does no harm
 cycle     next and previous go through the favorites, or all, around the end; devices with their own look keep it
 files     an exported look comes back the same on a computer without the groups; old profile files can be read
+layers    a file with a look of 16 layers and one of 20: the first comes in whole, the second with its lowest 16, which are those that the
+          engine draws, and its name and the 4 are told. In looks.json too, whose copy keeps all 20
 disk      no space for the first or the second file: the edit is refused and stays refused, what was there and its undo steps
           are still there, and nothing is left lying around. A new start without space shows the looks unsaved
 kept      a damaged file is still there after another one was damaged; one that may not be read is never replaced; one that
@@ -654,6 +656,23 @@ def files():
     return "ok"
 
 
+def layers():
+    raw = simple("Full", "Over")
+    for look, count in zip(raw["looks"], (16, 20)):
+        look["layers"] = [{"id": i + 1, "pattern": f"p{i}"} for i in range(count)]
+    path = folder("layers", {"looks.json": raw, "file.json": raw})
+    found, problems = read_looks(path / "file.json")
+    names = [[layer["pattern"] for layer in look["layers"]] for look in found]
+    assert names == [[f"p{i}" for i in range(16)]] * 2, [len(one) for one in names]
+    assert len(problems) == 1 and "Over" in problems[0] and "4 layers" in problems[0] and "16" in problems[0], problems
+    store = Store(path)
+    with store.edit("Bring in") as data:
+        looks.bring_in(data, found)
+    assert [len(look["layers"]) for look in store.data["looks"]] == [16] * 4
+    assert len(json.loads((path / "looks.broken.json").read_text())["looks"][1]["layers"]) == 20
+    return problems[0]
+
+
 def message():
     from v4.core import ipc
     read = Path.read_text
@@ -936,7 +955,7 @@ def differences():
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
     convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
-    disk, kept, hostile, grip, too_many, moved, message, speed)}
+    disk, kept, hostile, grip, too_many, moved, layers, message, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)

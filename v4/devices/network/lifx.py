@@ -13,7 +13,7 @@ import time
 
 from . import net, store
 from ..base import WRITTEN
-from .light import NetworkLight, hsv
+from .light import CHOSEN, OFF, NetworkLight, hsv
 
 NAME, SERVICE, PORT, NEEDS = "LIFX", "_lifx._udp.local", 56700, ("address",)
 HINT = "LIFX lights need no pairing once they are in your Wi-Fi. If one is not found, its address is shown by your router."
@@ -21,7 +21,9 @@ WARNING = ("Slow: one color per second, faded. Nobody has published whether thes
 SOURCE = "the light"
 SIZE = "assumed, for 8 zones per metre, until you set it on the desk"
 FADE = 1000     # milliseconds of each change
+WAIT = .8       # seconds for an answer
 ACK, WHITE = 45, 6500
+SIZES = {3: 5, 15: 20, 33: 12, ACK: 0, 107: 52, 223: 2, 506: 66, 509: 59, 512: 661, 702: 882, 711: 517, 720: 187}  # bytes, from protocol.yml
 
 
 def _products(ranges):
@@ -44,11 +46,14 @@ PROBE = "broadcast", PORT, header(2), 0
 
 
 def read(data):
-    """(type, source, target, number, payload) of a message."""
-    size, frame, source, target, number, kind = struct.unpack_from("<HHI8s7xB8xH", data)
-    if size != len(data) or frame & 0xFFF != 0x400:
+    """(type, source, target, number, payload) of a message. A payload always has the size that LIFX documents for its type."""
+    if len(data) < 36:
         raise ValueError("This is not a message of a LIFX light")
-    return kind, source, target[:6], number, data[36:]
+    size, frame, source, target, number, kind = struct.unpack_from("<HHI8s7xB8xH", data)
+    payload = data[36:36 + SIZES.get(kind, 0)]
+    if size != len(data) or frame & 0xFFF != 0x400 or len(payload) != SIZES.get(kind, 0):
+        raise ValueError("This is not a message of a LIFX light")
+    return kind, source, target[:6], number, payload
 
 
 def heard(data):
@@ -82,12 +87,12 @@ class Lamp:
         message = header(kind, len(payload), self.source, self.target, self.number, answer == ACK) + payload
         for _ in range(2):  # the second time only if it did not answer
             self.udp.send(message)
-            found, end = [], time.monotonic() + .8
+            found, end = [], time.monotonic() + WAIT
             while (left := end - time.monotonic()) > 0:
                 self.udp.settimeout(left)
                 try:
                     said, source, target, number, data = read(self.udp.recv(2048))
-                except (TimeoutError, struct.error, ValueError):
+                except (TimeoutError, ValueError):
                     continue
                 if (source, number) != (self.source, self.number) or any(self.target) and target != self.target:
                     continue
@@ -128,7 +133,7 @@ class Lamp:
         return [colors[i] for i in range(count)]
 
     def tiles(self):
-        """[(width, height, x, y, way it is turned)]"""
+        """[(width, height, x, y, way that is down)]"""
         data, = self.ask(701, answer=702)
         found = []
         for i in range(int(net.number(data[881], 1, 16))):
@@ -149,25 +154,26 @@ def _colors(data):
 
 
 def turned(x, y, z):
-    """How a tile hangs, as nearest_orientation() in LIFX's documents."""
-    if (x, y, z) != (-1, -1, -1):
-        if abs(x) > max(abs(y), abs(z)):
-            return "right" if x > 0 else "left"
-        if y > 0 and not abs(z) > max(abs(x), abs(y)):
-            return "down"
-    return "up"
+    """Which way is down on a tile, as (steps to the right, steps to the next row) on the tile itself.
+
+    Its sensor tells how gravity pulls: an upright tile has a negative y, one that hangs upside down a positive y, one turned to the
+    right a positive x and one turned to the left a negative x. If z is the largest it lies flat, and three times -1 means that it
+    does not know: both count as upright.
+    """
+    flat = abs(z) >= abs(x) and abs(z) >= abs(y)
+    if flat or x == y == 0:
+        return 0, 1
+    return (1 if x > 0 else -1, 0) if abs(x) > abs(y) else (0, 1 if y < 0 else -1)
 
 
 def places(tiles):
-    """The place of every light in millimetres, in the order of the tiles' own numbers. A tile is 8 x 8 lights and one unit wide."""
+    """The place of every light in millimetres, y down, in the order of the tiles' own numbers, which run along its rows. A tile has 8 x 8
+    lights and is 200 mm wide, the unit of the places of the middles, which count upwards."""
     points = []
-    for _, _, across, up, way in tiles:
-        tile = [None] * 64
-        for y in range(8):
-            for x in range(8):
-                column, row = {"up": (x, y), "down": (7 - x, 7 - y), "left": (7 - y, x), "right": (y, 7 - x)}[way]
-                tile[row * 8 + column] = [200 * (across + (x - 3.5) / 8), 200 * ((y - 3.5) / 8 - up)]
-        points += tile
+    for _, _, across, up, (right, below) in tiles:
+        for number in range(64):
+            u, v = number % 8 - 3.5, number // 8 - 3.5  # from the middle, along a row and to the next row
+            points.append([200 * across + 25 * (u * below - v * right), 25 * (u * right + v * below) - 200 * up])
     return points
 
 
@@ -211,15 +217,17 @@ def lights(address, port):
 
 class Light(NetworkLight):
     proof = WRITTEN
-    rate, calm, delay = 1., 6, FADE / 2000  # the middle of a change
+    rate, calm, asks = 1., 6, True
+    delay = FADE / 2000  # the middle of a change
     lamp = None
 
     def open(self):
         self.mode = self.entry.get("mode", "color")
         self.lamp = Lamp(self.entry["address"], self.entry["port"], self.entry["serial"])
         self.color, self.on, _ = self.lamp.color()
-        self._effect()
-        before = {"on": self.on, "color": self.color}
+        if self.lamp.effect(self.mode):
+            raise net.Refused("It runs an effect of its own. Stop that in the LIFX app")
+        before = {"on": self.on, "color": self.color, "effect": False}
         if self.mode in ("zones", "strip", "tiles"):
             before["zones"] = self.lamp.zones(self.mode)
             if len(before["zones"]) != self.entry["count"] and self.mode != "strip":
@@ -229,16 +237,25 @@ class Light(NetworkLight):
         self.found = before
         return before
 
-    def _effect(self):
-        if self.lamp.effect(self.mode):
-            raise net.Refused("It runs an effect of its own. Stop that in the LIFX app")
-
     def check(self):
         start = time.monotonic()
-        _, on, _ = self.lamp.color()
+        color, self.on, _ = self.lamp.color()
         self.measured(time.monotonic() - start)
-        self._effect()
-        self.state = self.lit if on or not self.on else "Switched off"  # by the user, so it stays off
+        state = {"on": self.on, "color": color, "effect": self.lamp.effect(self.mode)}
+        if self.known.left and self.mode in ("zones", "strip", "tiles"):  # it may be ours again now, so it needs all to give back later
+            state["zones"] = self.lamp.zones(self.mode)
+        return state
+
+    def away(self, state):
+        return OFF if not state["on"] else CHOSEN if state["effect"] else ""
+
+    def shows(self, state, frame):
+        """None for zones that were not asked for: nobody says what a light with zones tells as its one color."""
+        if self.mode in ("zones", "strip", "tiles") and "zones" not in state:
+            return None
+        told, colors = state.get("zones") or [state["color"]], self._colors(frame)
+        return state["on"] and all(abs(a - b) < 700 or i == 0 and (abs(a - b) > 64800 or not wanted[1]) for color, wanted in zip(
+            told, colors * len(told) if len(colors) == 1 else colors) for i, (a, b) in enumerate(zip(color[:3], wanted[:3])) if wanted[2] or i == 2)
 
     def _power(self, on):
         self.lamp.ask(117, struct.pack("<HI", 65535 * on, FADE * on))
@@ -266,18 +283,23 @@ class Light(NetworkLight):
         else:
             self.lamp.ask(102, struct.pack("<x4HI", *colors[0], fade))
 
-    def show(self, frame):
+    def _colors(self, frame):
         colors = []
         for i in range(0, len(frame), 3):
             hue, saturation, value = hsv(frame[i:i + 3])
             colors.append([0, 0, round(65535 * value), self.color[3]] if self.mode == "white" else
                           [round(65536 * hue) % 65536, round(65535 * saturation), round(65535 * value), WHITE])
-        self._send(colors)
+        return colors
+
+    def show(self, frame):
+        self.leaves()
+        self._send(self._colors(frame))
         if not self.on and any(frame):
             self._power(True)
+        self.known.on = any(frame)  # it has confirmed all of that, so if it is off from now on, someone else did it
 
     def restore(self, before):
-        if self.sent is None and before == self.found:  # nothing was changed
+        if self.known.frame is None and before == self.found:  # nothing was changed
             return
         if not before["on"]:
             self._power(False)

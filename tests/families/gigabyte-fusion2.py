@@ -20,7 +20,7 @@ FORMS = {
 }
 VARIANTS = tuple(FORMS)[1:]
 RELEASE, INTERFACE, TOLD, VERSION = "", 0, True, 0x0100  # both answers say firmware 1.0.x
-GAP, FPS = 2, 20
+GAP, FPS = 20, 20  # ay-fusion.h lines 85 to 92 (facts only): 20 ms between any two reports, because about 18 in a row 1 ms apart hung the chip
 DESCRIPTOR = bytes.fromhex("0689ff09cca10185cc7508953fb100c0")  # recorded on a B760M AORUS ELITE
 EACH = 19  # colors in a report
 
@@ -105,12 +105,15 @@ def choose(variant=""):
     """Switch this file to one of the controllers."""
     globals().update(FORMS[variant])
     whole = build(OUTPUTS, INFO)
+    other = but(INFO, {8: 0x01})
     header = 0 if OUTPUTS[0] else 1  # one that is used
     strange = [{1: 0}, {1: 2}, {2: 1}, {11: 2}, {11: 3}, order(header, 0, 0, 0), order(header, 3, 0, 1), order(header, 2, 0, 0), order(header, 0, 1, 2, 1),
                order(1, 1, 1, 2), {0: 0x5A}]
     globals().update(
         frame=whole["frame"], CLOSING=whole["closing"], LIGHTS=whole["lights"], ANSWERS=answers(INFO), NEVER=never(),
         # 5711 has more headers, 8950 and 0414:a100 are other controllers of the same maker, 5a is another report number
+        OTHERWISE={"answers": answers(other), **build(OUTPUTS, other)},
+        CRASHED=answers(but(INFO, {8 + i: v for i, v in enumerate(raised(OUTPUTS, INFO))})),  # the numbers of lights are still raised
         OTHERS=[(ID, RELEASE, 1), (ID, RELEASE, 2), ("048d:5711", RELEASE, 0), ("048d:8950", RELEASE, 0), ("0414:a100", RELEASE, 0), ("1532:5702", RELEASE, 0)],
         STRANGERS=[(answers(but(INFO, changes)), OPENING) for changes in strange] + [([f"f cc60 {INFO[:40].hex()}"], OPENING)])
     globals().pop("CASES", None)

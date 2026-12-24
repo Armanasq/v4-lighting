@@ -313,6 +313,16 @@ class Light(NetworkLight):
         self.keep, self.fps = (1., FAST) if self.entry.get("pieces") else (None, 30)
         return before
 
+    def shows(self, state, frame):
+        """Only asked in a new start. Of its pieces the place of each is not compared, only the way in which we light them."""
+        if isinstance(frame, dict):
+            ours = {"mode": DYNAMIC, **frame}
+        elif self.entry.get("pieces"):
+            ours = {"mode": CUSTOM, "speed": 10, "brightness": 255}
+        else:
+            ours = {"mode": SOLID, "brightness": 255, "color": list(frame.translate(LINEAR))}
+        return {"power": 1, **ours}.items() <= state.items()
+
     def check(self):
         if self.controller.loose:  # in the middle of a change: a confirmed color tells as much, in a third of the time
             self.controller.send(self.controller.loose[1], *self.controller.loose[6:])

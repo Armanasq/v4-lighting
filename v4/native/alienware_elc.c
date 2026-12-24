@@ -17,6 +17,10 @@
  * names no author; facts only), src/awelc/protocol.py lines 200 to 253. Its docs/protocol.md measured on a Dell G5 5590 that playing
  * FFFF left the number of stored animations as it was. No source says how to give the lights back.
  *
+ * A program that ends in the middle of a frame leaves an animation that was begun and not finished. No source says what the controller does with
+ * it. OpenRGB begins the next one in the same slot, also after an error in the middle (lines 800 to 905), and so does this driver. awelc-ctl
+ * erases the slot first (21 00 04 FF FF), which is not sent here: with another number the same command erases stored animations.
+ *
  * The same controller takes commands that save, erase its memory, dim, or change what the power button shows (21 with other numbers,
  * 22, 25 to 28, FF). allowed() refuses them all. Issue 6 of alienfx-leds tells of a controller that stopped obeying until the computer
  * was without power. Its author blames messages without a gap but can't prove it, so the waits in rest() must stay.
@@ -99,7 +103,7 @@ static int rest(struct hl *h)
     return 0;
 }
 
-/* Send a command and read what the controller says to it, but not after PLAY, when it is left alone. */
+/* Send a command and read what the controller says to it, after PLAY only when it has been left alone. */
 static int command(struct hl *h, const uint8_t *message, size_t size, uint8_t in[REPORT])
 {
     uint8_t out[REPORT] = {0, 3};
@@ -111,13 +115,15 @@ static int command(struct hl *h, const uint8_t *message, size_t size, uint8_t in
     error = hl_send(h, HL_FEATURE, out, sizeof out);
     clock_gettime(CLOCK_MONOTONIC, &h->own.sent);
     h->own.played = message == PLAY;
-    if (error || h->own.played || (error = rest(h)))
+    if (error || (error = rest(h)))
         return error;
+    h->own.played = 0; /* its second is over */
     error = hl_ask(h, in, REPORT);
     if (error < 0)
         return error;
-    /* zeros: it has crashed. The same bytes again: it refused the zones or the action */
-    return in[1] != 3 || ((message[0] == 0x23 || message[0] == 0x24) && !memcmp(in, out, REPORT)) ? -EIO : 0;
+    /* zeros: it has crashed. The same bytes again: it refused the zones or the action. PLAY fails with another byte
+     * (OpenRGB, line 402) */
+    return in[1] != 3 || (message == PLAY && in[5]) || ((message[0] == 0x23 || message[0] == 0x24) && !memcmp(in, out, REPORT)) ? -EIO : 0;
 }
 
 static int start(struct hl *h)
@@ -160,14 +166,12 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     return error ? error : command(h, PLAY, sizeof PLAY, in);
 }
 
-/* What was there before can't be read back, so soft white stays until the computer changes it. The next to open the device may send
- * at once, so its rest is taken here. */
+/* What was there before can't be read back, so soft white stays until the computer changes it. */
 static int release(struct hl *h)
 {
     uint8_t soft[MOST_ZONES * 3];
     memset(soft, 32, sizeof soft);
-    int error = frame(h, soft, NULL);
-    return error ? error : rest(h);
+    return frame(h, soft, NULL);
 }
 
 static const struct hl_family FAMILY = {

@@ -12,7 +12,7 @@ import time
 
 from . import net, store
 from ..base import WRITTEN
-from .light import NetworkLight
+from .light import CHOSEN, OFF, NetworkLight
 
 NAME, PORT, NEEDS = "Twinkly", 80, ("address",)
 HINT = "Twinkly lights need no pairing. Only one app can use them at a time, so Twinkly's own app is logged out while they are lit from here."
@@ -103,6 +103,7 @@ def lights(address, port):
 class Light(NetworkLight):
     proof = WRITTEN
     fps, keep = 60, .8
+    settle = 1  # seconds until it is asked for its mode, so that a change by someone else is noticed from then on
     web = udp = None
 
     def open(self):
@@ -114,14 +115,16 @@ class Light(NetworkLight):
             raise net.Refused(f"It has {web.count} LEDs now, not {self.entry['count']}. Add it again")
         self.rate = net.number(web.about.get("frame_rate"), 1, 60, 20)
         self.delay = 1 / self.rate
-        self.off = False
         self._login()
-        before = {"mode": net.text(self._ask("GET", "led/mode").get("mode"), 20)}
-        if before["mode"] == "effect":
-            before["effect_id"] = int(net.number(self._ask("GET", "led/effects/current").get("effect_id"), 0, 1000))
-        self._ask("POST", "led/mode", {"mode": "rt"})
         self.udp = net.udp(address, FRAMES)
-        return before
+        return self._state()
+
+    def _state(self):
+        state = {"mode": net.text(self._ask("GET", "led/mode").get("mode"), 20)}
+        if state["mode"] == "effect":
+            state["effect_id"] = int(net.number(self._ask("GET", "led/effects/current").get("effect_id"), 0, 1000))
+        self.live = state["mode"] == "rt" and self.sent is not None  # otherwise show() starts it, also if it ended because no frame came through
+        return state
 
     def _login(self):
         self.until = time.monotonic() + self.web.login() / 2
@@ -140,18 +143,23 @@ class Light(NetworkLight):
 
     def check(self):
         start = time.monotonic()
-        mode = self._ask("GET", "led/mode").get("mode")
+        state = self._state()
         self.measured(time.monotonic() - start)
-        self.off = mode == "off"  # by its button or its timer
-        self.state = "Switched off" if self.off else self.lit
-        if not self.off and mode != "rt":
-            self._ask("POST", "led/mode", {"mode": "rt"})  # no frame came through for some seconds
         if start > self.until:
             self._login()
+        return state
+
+    def away(self, state):
+        """It goes back to its movie by itself when no frame comes, so that is nobody's choice."""
+        return OFF if state["mode"] == "off" else "" if state["mode"] in ("rt", "movie", "") else CHOSEN
+
+    def shows(self, state, frame):
+        return None if state["mode"] == "movie" else state["mode"] == "rt"
 
     def show(self, frame):
-        if self.off:
-            return
+        if not self.live:
+            self._ask("POST", "led/mode", {"mode": "rt"})
+            self.live = True
         if self.web.white:
             parts = [(min(frame[i:i + 3]), frame[i:i + 3]) for i in range(0, len(frame), 3)]
             frame = bytes(v for white, color in parts for v in (white, *(c - white for c in color)))
@@ -159,8 +167,7 @@ class Light(NetworkLight):
             self.udp.send(packet)
 
     def restore(self, before):
-        if not self.off:
-            self._ask("POST", "led/mode", {**before, "mode": "movie" if before["mode"] in ("rt", "") else before["mode"]})
+        self._ask("POST", "led/mode", {**before, "mode": "movie" if before["mode"] in ("rt", "") else before["mode"]})
 
     def shut(self):
         if self.web:
