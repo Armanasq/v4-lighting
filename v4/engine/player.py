@@ -83,11 +83,12 @@ class Player:
     def nodes(data, on, used):
         """(the mesh as a device or None if there are too many nodes, where its lights are as in room.lifted() or None, [(x, y, z), ...] from the
         middle of the desk's top), or None if nobody asks. `used`: the points of all real lights, of which each may be there twice."""
-        found = [node[:3] for node in regions.mesh(data, {}, on)[0]] if on else []
-        if not found:
+        count = regions.count(data, on) if on else 0
+        if not count:
             return None
-        if len(found) + 2 * used > native.POINTS:
-            return None, None, found
+        if count + 2 * used > native.POINTS:
+            return None, None, range(count)  # only their number is asked for then, and there can be millions
+        found = [node[:3] for node in regions.mesh(data, {}, on)[0]]
         if on == "desk":
             return scene.net([node[:2] for node in found]), None, found
         lifted = room.raised(data, found)
