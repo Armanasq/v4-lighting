@@ -29,6 +29,10 @@ banlanx   the SP548E code, lit by the real devices/hub.py against a pretended co
           second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
           the run before was killed; a lost connection is reported and comes back; its address is neither in the
           id nor in what the hub publishes or logs; without GLib a search still works and says why
+pixels    WLED's receiver decodes DDP, E1.31 and Art-Net of 600 LEDs (4 universes) exactly as drawn, at 35 frames/s or more and,
+          as E1.31 demands, at most 44; a zigzag matrix arrives with its odd rows turned; a still picture stays; the lights
+          are normal within 3 s of release(); wrong sizes, protocols and universes are refused with a text; a controller that
+          is not there is reported as unreachable
 hostile   a slow drip, an endless, a too long, a deeply nested, a random answer, a redirect, 1e99 LEDs and wrong types are
           each refused with a text within 4 s; the redirect is not followed; a hostile name is cut to plain text; garbage
           during a search neither stops it nor adds anything
@@ -50,11 +54,13 @@ LIGHTS = {  # name: (last part of its address, what fake_lights.py is started wi
     "strip": (11, ("wled", "300")), "long": (12, ("wled", "1000", "Shelf")), "matrix": (13, ("wled", "256", "Wall", "16x16")),
     "deaf": (14, ("wled", "30", "Deaf", "", "0")), "killed": (15, ("wled", "30", "Killed")), "strobe": (16, ("wled", "30")),
     "stays": (17, ("wled", "300")), "goes": (18, ("wled", "300", "Goes")), "quiet": (19, ("wled", "30")),
+    "ddp": (27, ("wled", "600")), "sacn": (28, ("wled", "600")), "artnet": (29, ("wled", "600")), "zigzag": (30, ("wled", "50")),
     "hostile": (26, ("hostile",)),
 }
 AT = {name: SUBNET + str(number) for name, (number, _) in LIGHTS.items()}
 PARTS = {"local": (), "wled": ("strip", "long", "matrix", "deaf", "killed"), "strobe": ("strobe",), "vanish": ("stays", "goes"),
-         "quiet": ("quiet",), "hostile": ("hostile",), "banlanx": ()}
+         "quiet": ("quiet",), "hostile": ("hostile",), "banlanx": (),
+         "pixels": ("ddp", "sacn", "artnet", "zigzag")}
 WLED = "https://raw.githubusercontent.com/wled/WLED/v0.15.1/wled00/"
 DOCS = "https://raw.githubusercontent.com/wled/WLED-Docs/346ad5a9b709d04a8f3c3856efd1c5e747f1c722/docs/interfaces/json-api.md"
 # By address, so that Docker itself fetches them: package indexes are slow or unreachable from some build containers.
@@ -651,6 +657,59 @@ def in_banlanx():
     check("nothing else was ever sent", {command for _, command, _ in device.log} <= allowed)
     check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
     store.remove(number)
+
+
+def in_pixels():
+    for name in PARTS["pixels"]:
+        events(name)
+    wrong = [dict(count=0), dict(count=5000), dict(count=10, rows=3), dict(count=10, mode="x"), dict(count=10, mode="sacn", universe=0),
+             dict(count=1000, mode="artnet", universe=32765), dict(count="7"), dict(count=1.5), {}]
+    answers = [helper(do="add", family="pixels", address=AT["ddp"], **ask) for ask in wrong]
+    check("wrong values are refused", all(answer.get("error") and "added" not in answer and "crash" not in answer["error"] for answer in answers),
+          {answer.get("error") for answer in answers})
+    ids = {mode: helper(do="add", family="pixels", address=AT[mode], mode=mode, count=600)["added"] for mode in ("ddp", "sacn", "artnet")}
+    ids["zigzag"] = helper(do="add", family="pixels", address=AT["zigzag"], mode="ddp", count=50, rows=5, zigzag=True)["added"]
+    runner, drawn = Runner(), {name: set() for name in ids}
+
+    def recorded(name):
+        def picture(count, size):
+            frame = noise(count, size)
+            drawn[name].add(frame.hex())
+            return frame
+        return picture
+    runner.pictures = {number: recorded(name) for name, number in ids.items() if name != "zigzag"}
+    # The LEDs count 0 to 49 from top left, row by row. On the wire the second and fourth of the 5 rows of 10 run backwards.
+    runner.pictures[ids["zigzag"]] = lambda count, size: bytes(v for i in range(50) for v in (i, 0, 100))
+    wait(lambda: len(runner.lights) == 4 and all(light.online for light in runner.lights.values()), 5)
+    time.sleep(1)
+    start = time.monotonic()
+    time.sleep(3)
+    end = time.monotonic()
+    for name, mode in (("ddp", "ddp"), ("sacn", "e131"), ("artnet", "artnet")):
+        seen, pictures = [(t, p) for t, m, p in shown(name) if start <= t < end and m == mode], []
+        # WLED shows after each universe, so a picture is whole only in the last of its 4 steps.
+        for _, picture in seen:
+            pictures += [picture] if not pictures or pictures[-1] != picture else []
+        whole = [p for p in pictures if p in drawn[name]]
+        steps = 1 if name == "ddp" else 4
+        check(f"{name}: exactly what was drawn, 35 to 44 frames/s", 35 <= len(whole) / (end - start) <= 44 and len(pictures) <= steps * len(whole) + steps,
+              f"{len(whole) / (end - start):.1f}")
+    order = [int(shown("zigzag")[-1][2][i:i + 2], 16) for i in range(0, 300, 6)]
+    check("a zigzag matrix", order == [i if row % 2 == 0 else 10 * row + 9 - i % 10 for row in range(5) for i in range(10 * row, 10 * row + 10)], order[8:22])
+    states = {light.state for light in runner.lights.values()}
+    check("it says that nothing answers", states == {"Sending. This kind of light does not answer"}, states)
+    late = [line for line in events("zigzag") if line[0] >= start]
+    check("a still picture stays with few packets", 3 <= len(late) <= 6 and all(line[1] == "show" for line in late), f"{len(late)} in {end - start:.0f} s")
+    runner.close()
+    end = time.monotonic()
+    normal = wait(lambda: all(events(name)[-1][1] == "normal" for name in ids), 4)
+    check("normal again", normal and time.monotonic() - end < 3, f"{time.monotonic() - end:.1f} s")
+    from v4.devices import network
+    gone = helper(do="add", family="pixels", address=SUBNET + "99", mode="ddp", count=5)["added"]
+    lamp, = network.find(set(ids.values()), {})
+    good = wait(lambda: lamp.draw(bytes((9, 9, int(time.monotonic() * 20) % 250)) * 5) or lamp.state == "Off or unreachable", 8)
+    check("a controller that is not there", good and lamp.device.id == gone, lamp.state)
+    lamp.release()
 
 
 def in_hostile():

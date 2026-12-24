@@ -12,14 +12,16 @@ of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
 import time
 
 from . import bluetooth, net, store
+from ..base import TESTED
 from .light import NetworkLight
 
-NAME, PORT = "BanlanX SP548E", None
+NAME, PORT, NEEDS = "BanlanX SP548E", None, ()
 HINT = "Connects over Bluetooth without pairing. The BanlanX app on a phone can't be connected at the same time."
 SOURCE = "the controller"
 SIZE = "assumed, the controller does not report it, until you set it on the desk"
 MAKER, MODELS, SPI_RGB = 20563, {0x63: "SP548E", 0x69: "SP548E"}, 0x06
 CHARACTERISTIC = "ffe1"
+WARNING = "It may store every color in its memory, which wears it out. Prefer a still color or one of its own effects."
 QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED = 0x02, 0x50, 0x51, 0x52, 0x53, 0x54
 SOLID, DYNAMIC = 1, 3          # modes
 ASKS = 4
@@ -141,6 +143,7 @@ def lights(number, port=None):
 
 
 class Light(NetworkLight):
+    proof = TESTED
     rate = 2.      # colors per second at most, see above
     calm = 6       # a change of less than this in every channel is not sent
     delay = .05

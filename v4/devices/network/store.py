@@ -67,7 +67,7 @@ EXTRA = {
     "parts": _list(_number(0, 1 << 32)),                 # what the light itself calls them
     "zone": _number(2, 1000), "own": _own,               # points of a strip that is lit as one; see light.py
     "facts": _facts,                                     # [[name, value], ...] as the light itself told them, or with another source
-    "door": _text(100), "ref": _text(100), "mode": _text(20), "tls": _flag,
+    "door": _text(100), "ref": _text(100), "mode": _text(20), "tls": _flag, "zigzag": _flag,
     "universe": _number(0, 63999), "serial": _text(60), "firmware": _text(40), "sync": _number(1, 65535),
 }
 
