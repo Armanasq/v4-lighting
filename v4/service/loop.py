@@ -288,6 +288,7 @@ class Service:
         off, spreads = self.engine.off and not testing, self.data["change"]["spread"]
         if off and not (self.hub and spreads):
             self.release()
+            ipc.collect("identify"), ipc.collect(calibration.REQUEST)  # nothing lights up now, and later it would come as a surprise
             self.live.publish({**frame, "status": "Released"})
             return .05
         self.connect()
@@ -317,11 +318,14 @@ class Service:
         if net:
             level = 0 if self.asleep else self.data["app"]["brightness"] / 100
             frames[scene.NET] = net.translate(bytes(round(v * level) for v in range(256)))
-        if spreads and not testing:
+        if not testing:
             shows = {device.id: self.engine.shown[device.id][0]["name"] if device.id in self.places and not off and self.engine.shown[device.id][0] else ""
                      for device in self.devices if device.id in lights and device.id not in self.single}
             if scene.NET in frames:
                 shows[scene.NET] = "" if off else self.engine.looks["desk"]["name"]
+            if not spreads:  # what the next change starts from, if that goes through the room again
+                self.change.shows, self.change.last, self.change.going = shows, dict(frames), {}
+        if spreads and not testing:
             # ponytail: a strip whose controller has one color (scene.ONE) changes at once and only its picture spreads; add it if one is used
             frames = self.change.spread(frames, shows, now, self.engine, self.data["change"]["speed"], self.leads)
             for id in self.change.going:  # no effect of its own that comes near the look, but one that the user chose for the light goes on

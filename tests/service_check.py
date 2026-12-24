@@ -484,6 +484,34 @@ c.loop.run()
     return all(good for _, good in told), f"{told}, {events.read_text().split() if events.exists() else 'nothing'}"
 
 
+@part
+def later():
+    """What the user asked of a light while all are off is not done when they go on again: "Test" and the delay tried on the calibration page. And the
+    switch that lets a change go through the room, switched on again after another look was chosen without it, shows nothing of the old look."""
+    from v4.core import calibration
+    pad, keyboard = Seen(scene.GOLIATHUS), Seen(scene.BLACKWIDOW_V4)
+    service, edit, run = serving(keyboard, pad)
+
+    def since(change, seconds=1.5):
+        begin = len(pad.frames)
+        change()
+        run(seconds)
+        return [frame.hex() for frame in dict.fromkeys(frame for _, frame in pad.frames[begin:])]
+    edit(lambda saved: saved["change"].update(spread=True))
+    run(1.5)
+    edit(lambda saved: (saved["change"].update(spread=False), looks.show(saved, "Red")))
+    run(.5)
+    switch = since(lambda: edit(lambda saved: saved["change"].update(spread=True)))
+    edit(lambda saved: (saved["change"].update(spread=False), saved["showing"].update(off=True)))
+    run(.3)
+    ipc.leave("identify", PAD)
+    ipc.leave(calibration.REQUEST, '{"device": "%s", "delay": 300}' % PAD)
+    run(.3)
+    on = since(lambda: edit(lambda saved: looks.show(saved, "White")))
+    service.release()
+    return set(switch) <= {RED.hex()} and set(on) == {WHITE.hex()}, f"mousepad after the switch {switch}, after on {on}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):
