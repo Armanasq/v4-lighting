@@ -22,6 +22,9 @@ places on the desk, never from the engine:
   mirror    the mousepad set to "Together" has H's color in every frame
   own       set to "Own" with Ice Blue it is 006CB3. The keyboard goes on exactly as without it in Color Sync, Ember and
             Aurora; Traveling Wave starts from the middle of its devices, so there all keys shift by one same time (.02 s)
+  meant     a strip with effects of its own is told the one layer that moves on it by itself, with half the seconds at double
+            tempo: below key effects, beside a layer for the mousepad, not one that is off. Nothing for two such layers, for
+            sound, or if it mirrors
   settings  40 kinds of damaged device settings never raise and give valid ones
 """
 import math
@@ -169,6 +172,26 @@ def water():
     check("visible", reach >= 40, f"{reach} of 255 on the mousepad")
 
 
+def meant():
+    strip = scene.Device("banlanx:x", "Strip", "strip", 4350, 10, 1, 1, (scene.Led(0, 0, ((2000., 5.),)),))
+    wave, pad, result = {"pattern": "wave"}, [{"device": PAD}], {}
+    cases = {"wave": [wave], "keys": [wave, {"pattern": "glow"}], "pad": [wave, {"pattern": "fire", "lights": pad}],
+             "off": [wave, {"pattern": "fire", "on": False}], "two": [wave, {"pattern": "stars", "blend": "add"}],
+             "elsewhere": [{**wave, "lights": pad}], "sound": [{"pattern": "music"}], "mirror": [wave]}
+    show = player.Player()
+    show.listen = lambda wanted: None
+    for name, layers in cases.items():
+        raw = {"looks": [{"name": "x", "layers": layers, "tempo": 2.}], "app": {"brightness": 50}}
+        if name == "mirror":
+            raw["devices"] = {strip.id: {"mode": "mirror", "look": "", "brightness": 100}}
+        show.arrange(looks.clean(raw)[0], [scene.BLACKWIDOW_V4, scene.GOLIATHUS, strip], {})
+        show.frames(1.)
+        found = show.meant[strip.id]
+        result[name] = found["pattern"], found["seconds"], len(found["colors"]), found["level"]
+    check("meant", all(found == (("wave", 3., 6, .5) if name in ("wave", "keys", "pad", "off") else ("", 0., 0, .5)) for name, found in result.items()),
+          ", ".join(f"{name}: {found[0] or 'nothing'}" for name, found in result.items()))
+
+
 def separate():
     d = data(devices={PAD: {"mode": "mirror", "style": "sync", "brightness": 100}})
     frames = film(d, "aurora", 2) + film(d, "wave", 2)
@@ -192,6 +215,6 @@ def separate():
 
 
 if __name__ == "__main__":
-    travel(), water(), separate()
+    travel(), water(), meant(), separate()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

@@ -30,6 +30,10 @@ banlanx   the SP548E code, lit by the real devices/hub.py against a pretended co
           second, unchanged ones never again, black always; an effect of its own runs undisturbed until it is ended; it gets back what it showed, a color or an effect, also when
           the run before was killed; a lost connection is reported and comes back; its address is neither in the
           id nor in what the hub publishes or logs; without GLib a search still works and says why.
+          A look that comes near an effect of its own starts it with 4 messages, with at most 2 colors before and none after;
+          brightness moved 30 times a second sends 1 message once it rests; it goes dark when all lights do, and takes our
+          colors for a look without a match and, within 5 s, when the user switches the effects off. Length, LEDs per metre and chip
+          spacing are kept, have limits, survive adding the strip again, and are never sent.
           tests/hardware/strip_storage.py says STEADY, EACH, NEVER or UNCLEAR for a controller that stores a color that stays, each
           one, none, or something else, and UNCLEAR without a cut or with an early one; the first thing sent after the cut is the
           question for the state; the strip gets back what it showed
@@ -656,10 +660,12 @@ def in_banlanx():
 
     lit = hub.Hub(backends={"network": network.find})
 
-    def draw(picture, seconds):
+    def draw(picture, seconds, pattern="", colors=(), level=lambda t: 1.):
         start = time.monotonic()
         while time.monotonic() < start + seconds:
-            lit.draw({number: bytes(picture(time.monotonic() - start))})
+            now = time.monotonic() - start
+            meant = {number: {"pattern": pattern, "colors": colors, "seconds": 6., "level": level(now)}} if pattern is not None else {}
+            lit.draw({number: bytes(picture(now))}, meant)
             time.sleep(1 / 30)
         return device.colors(start)
     wait(lambda: lit.devices, 3)
@@ -678,15 +684,55 @@ def in_banlanx():
     check("a lost connection is reported and comes back", told == "Off or unreachable" and lit.lights()[number]["state"] == "Lit"
           and device.now["color"] == (0, 0, 90), told)
     published = json.dumps([lit.lights(), number, log])
+    def until(mode):
+        return wait(lambda: draw(lambda t: (0, 0, 90), .1) and False or device.now["mode"] == mode, 6)
     manage.play(number, 9, speed=7, brightness=100)
-    wait(lambda: device.now["mode"] == 3, 5)
+    until(3)
     time.sleep(1)
     sent = draw(lambda t: (int(50 * t), 0, 0), 2)
     check("its own effect runs undisturbed", not sent and (device.now["effect"], device.now["speed"], device.now["level"]) == (9, 7, 100), device.now)
     manage.play(number)
-    check("and ends for our colors", wait(lambda: draw(lambda t: (0, 0, 90), .1) and device.now["mode"] == 1, 5))
+    check("and ends for our colors", until(1))
+
+    def messages(since):
+        return [(command, *values) for at, command, values in device.log if at >= since and command != 2]
+    rainbow = "wave", (0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF)
+    start = time.monotonic()
+    draw(lambda t: (int(80 * t), 0, 0), 3, *rainbow)
+    got = messages(start)
+    check("a rainbow wave becomes its own flow", got[-4:] == [(0x50, 1), (0x53, 3, 1), (0x54, 4), (0x51, 0, 255)] and len(got) <= 6
+          and lit.lights()[number]["effect"] == "Rainbow flow", got)
+    start = time.monotonic()
+    draw(lambda t: (9, 9, 9), 2.5, *rainbow, lambda t: max(.5, 1 - t / 2))
+    check("a moved brightness is sent when it rests", messages(start) == [(0x51, 0, 128)], messages(start))
+    dark = draw(lambda t: (0, 0, 0), 1, None)
+    check("it goes dark with all lights", dark == [(0, 0, 0)] and device.now["mode"] == 1 and lit.lights()[number]["effect"] == "", dark)
+    draw(lambda t: (9, 9, 9), 1.5, *rainbow)
+    again = device.now["mode"]
+    draw(lambda t: (0, 66, 0), 1, "steps", rainbow[1])
+    check("a look without a match gets our colors", again == 3 and (device.now["mode"], device.now["color"]) == (1, (0, 66, 0)), device.now)
+    shown_near = manage.adjust(number, near=False)["lights"][0]["near"]
+    draw(lambda t: (0, 77, 0), 5, *rainbow)
+    check("the user can switch that off", shown_near is False and (device.now["mode"], device.now["color"]) == (1, (0, 77, 0)), device.now)
+    manage.adjust(number, near=True)
+
+    refused = []
+    for wrong in (dict(length=49), dict(length=20001), dict(length="4350"), dict(length=float("nan")), dict(density=0), dict(density=2001),
+                  dict(spacing=.5), dict(spacing=1001), dict(spacing=True), dict(near=1), dict(length=60, spacing=61)):
+        try:
+            manage.adjust(number, **wrong)
+        except ValueError as error:
+            refused.append(str(error))
+    start = time.monotonic()
+    mine = manage.adjust(number, length=4350, density=720, spacing=50)["lights"][0]
+    stored = store.lights()
+    manage.add("banlanx", number)
+    check("length, density and chips are kept, with limits", len(refused) == 11 and (mine["leds"], mine["chips"]) == (3132, 87)
+          and stored[0]["zone"] == 87 and store.lights() == stored, [fact for fact in mine["facts"] if fact[0] == "Length"])
+    check("and never sent", not messages(start), messages(start))
+    wait(lambda: draw(lambda t: (0, 0, 90), .1) and False or lit.lights().get(number, {}).get("state") == "Lit", 8)
     manage.play(number, 9, speed=7)
-    wait(lambda: draw(lambda t: (0, 0, 90), .1) or device.now["mode"] == 3, 5)
+    until(3)
     check("the address stays private", address not in published and "aabbcc123456" not in published.lower())
     lit.close()
     check("it shows its own color again", device.now == before, device.now)

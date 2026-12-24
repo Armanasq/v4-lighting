@@ -167,12 +167,14 @@ class Service:
         name = ipc.collect("identify")
         if name:
             self.identified = name, now
-        color, found = desk.blink(now - self.identified[1]), {}
+        color, found, self.meant = desk.blink(now - self.identified[1]), {}, {}
         for device in self.devices:
             level = 1 if testing else 0 if self.asleep else self.engine.shown[device.id][2]
             found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
             if not testing and (device.id not in self.places or color is not None and device.id == self.identified[0]):
                 found[device.id] = bytes(rgb(color if device.id == self.identified[0] and color else 0)) * (device.rows * device.columns)
+            elif not testing and not self.asleep and device.id in self.engine.meant:
+                self.meant[device.id] = self.engine.meant[device.id]
         return found
 
     def step(self):
@@ -211,7 +213,7 @@ class Service:
         else:
             frames = self.engine.frames(now, idle)
         frames = self.finish(frames, now, testing)
-        self.hub.draw(frames)
+        self.hub.draw(frames, self.meant)
         # "colors" has every device of the "scene" message, light by light.
         frame.update(ready=self.ready, status=self.status, info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
                      colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=self.fix or getattr(sound, "fix", None))
