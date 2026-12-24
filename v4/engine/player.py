@@ -44,7 +44,7 @@ class Player:
             self.stage[key] = where
         self.keys = {(led.row, led.column): points[0] for led, points in scene.on_desk(*self.places[self.main.id])}
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
-        self.drawn = {}
+        self.drawn, self.meant = {}, {}
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
                      if layer.get("on", True) and layer["pattern"] in self.patterns})
 
@@ -88,6 +88,7 @@ class Player:
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
             if self.drawn.get(key, (None,))[0] != passed:
                 self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle)
+                self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1]})
             found.update(engine.render(self.drawn[key][1], now))
         self.waiting = []
         for name, copies in self.copies.items():
@@ -101,6 +102,18 @@ class Player:
             if mode == "mirror":
                 found[name] = found[self.main.id][at:at + 3] * (len(found[name]) // 3)
         return found
+
+    def meaning(self, name, engine, look):
+        """What a device shows, for a light that has effects of its own: {"pattern", "colors", "seconds", "level"} of the only
+        layer that moves there by itself, without what reacts to keys or sound. "pattern" is "" if that isn't one layer."""
+        _, mode, level = self.shown[name]
+        layers = [layer for layer in look["layers"] if layer["pattern"] in self.patterns and not self.patterns[layer["pattern"]].reacts
+                  and engine.reaches(layer, name)]
+        if mode == "mirror" or len(layers) != 1:
+            return {"pattern": "", "colors": [], "seconds": 0., "level": level}
+        layer, pattern = layers[0], self.patterns[layers[0]["pattern"]]
+        seconds = layer.get("seconds", pattern.parameters["seconds"].default) if "seconds" in pattern.parameters else 0.
+        return {"pattern": pattern.name, "colors": list(layer.get("colors") or pattern.colors), "seconds": seconds / look["tempo"], "level": level}
 
     def close(self):
         self.listen(set())

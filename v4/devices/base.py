@@ -38,6 +38,8 @@ class Light(ABC):
     map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
     proof = WRITTEN  # or TESTED or PROGRAM; on the instance if it depends on the model
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
+    look = None  # what the next frame stands for, see Player.meant, or None if it isn't from a look (dark, test, blinking).
+                 # For lights that can't follow the frames and have effects of their own
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
 
     @abstractmethod

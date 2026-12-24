@@ -8,6 +8,8 @@ __main__.py offers them as a process. The service notices each change by itself.
 A light: id, family, kind ("strip" can be laid out in core/desk.py, "other" can't), name, address, count, rows,
 length (millimetres), proof (how well this family is tested), own (the effect of its own that it runs, see play()) and
 facts, [[name, value, source], ...]: only what the light told, or how it was assumed.
+near (None if its family can't): whether it shows an effect of its own that comes near our look, which is smoother than frames.
+density (LEDs per metre), spacing (millimetres per chip): what the user entered in adjust(), or None; leds and chips follow.
 
 "needs" of a family names what add() wants from the user:
 
@@ -26,7 +28,7 @@ forget() removes one with all its lights.
 import threading
 import time
 
-from ...core import ipc
+from ...core import desk, ipc
 from . import FAMILIES, discovery, light, make, net, store
 
 
@@ -37,6 +39,10 @@ def _shown(entry):
         facts.append(["Length", f"{entry['length'] / 1000:.2f} m", module.SIZE])
     return {**{key: entry[key] for key in ("id", "family", "name", "count", "length")},
             "address": "Bluetooth" if hasattr(module, "nearby") else entry["address"], "own": entry.get("own"), "proof": module.Light.proof,
+            "near": entry.get("near", True) if module.Light.like is not light.NetworkLight.like else None,
+            "density": entry.get("density"), "spacing": entry.get("spacing"),
+            "leds": round(entry["length"] * entry["density"] / 1000) if "density" in entry else None,
+            "chips": round(entry["length"] / entry["spacing"]) if "spacing" in entry else None,
             "rows": entry.get("rows", 1), "kind": "strip" if strip else "other", "facts": facts}
 
 
@@ -124,8 +130,10 @@ def add(family, address, port=None, **layout):
         port = port or module.PORT
         entry, = module.lights(net.local(address), port and int(net.number(port, 1, 65535)), **layout)
     old = next((e for e in store.lights() if e["id"] == entry["id"]), None)
-    if old:  # added again, for example after a change of its LEDs: the user's name stays
-        entry["name"] = old["name"]
+    if old:  # added again, for example after a change of its LEDs: what the user entered stays
+        entry.update({key: old[key] for key in ("name", "near", "density", "spacing") if key in old})
+        if "zone" in entry:
+            entry.update({key: old[key] for key in ("length", "zone", "facts")})
     store.put(entry)
     return {**lights(), "added": entry["id"]}
 
@@ -133,6 +141,34 @@ def add(family, address, port=None, **layout):
 def rename(id, name):
     entry = _entry(id)
     entry["name"] = net.text(name, default=entry["name"])
+    store.put(entry)
+    return lights()
+
+
+def adjust(id, length=None, density=None, spacing=None, near=None):
+    """What only the user knows about a strip: its length in millimetres (50 to 20000, as on the desk), its LEDs per metre
+    (1 to 2000), the millimetres that one chip lights (1 to 1000), and "near", see above. None leaves a value as it is.
+    All stays on this computer: none of it is sent to the light. A length set on the desk goes before this one."""
+    entry = _entry(id)
+    if light.place(entry).kind != "strip" and (length, density, spacing) != (None,) * 3:
+        raise ValueError("Only a strip has a length")
+    for key, value, (low, high), name in (("length", length, desk.LENGTHS, "a length from 50 to 20000 mm"),
+                                          ("density", density, (1, 2000), "1 to 2000 LEDs per metre"),
+                                          ("spacing", spacing, (1, 1000), "1 to 1000 mm per chip")):
+        if value is not None:
+            if net.number(value, low, high, 0) == 0:
+                raise ValueError("Enter " + name)
+            entry[key] = value if key == "spacing" else round(value)
+    if entry.get("spacing", 0) > entry["length"]:
+        raise ValueError("One chip can't light more than the whole strip")
+    if length is not None:
+        entry["facts"] = [fact for fact in entry.get("facts", ()) if fact[0] != "Length"] + [["Length", f"{entry['length'] / 1000:.2f} m", "entered by you"]]
+    if "zone" in entry and "spacing" in entry:  # where its one color is taken from: the middle of every chip
+        entry["zone"] = min(1000, max(2, round(entry["length"] / entry["spacing"])))
+    if near is not None:
+        if type(near) is not bool:
+            raise ValueError("Choose on or off")
+        entry["near"] = near
     store.put(entry)
     return lights()
 
