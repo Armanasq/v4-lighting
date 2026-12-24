@@ -19,6 +19,6 @@
   "https://github.com/aynX-skii/GigabyteRGBController/tree/cb7d9982d5946f3e3e04e60fa39324de0be31f5d",
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2050"
  ],
- "note": "Only strips and fans on the headers D_LED1 and D_LED2, and only if you enter how many lights hang on them. The lights of the board itself stay as they are. Boards that can switch to HID LampArray are not lit.",
- "outputs": [2, 256]
+ "note": "Only strips and fans on the headers D_LED1 and D_LED2, and only if you enter how many lights hang on them. The lights of the board itself stay as they are. Boards that can switch to HID LampArray are not lit. The chip gets only 50 reports a second, so long strips change slower: two of 256 lights about twice a second. If Gigabyte's own program has told the chip to keep its setting, it ignores these colors.",
+  "outputs": [2, 256]
 }

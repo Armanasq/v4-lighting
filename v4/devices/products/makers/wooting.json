@@ -452,6 +452,42 @@
    ]
   },
   {
+   "id": "31e3:1410",
+   "name": "Wooting 80HE+",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ]
+  },
+  {
+   "id": "31e3:1411",
+   "name": "Wooting 80HE+",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ]
+  },
+  {
+   "id": "31e3:1412",
+   "name": "Wooting 80HE+",
+   "kind": "keyboard",
+   "family": "wooting",
+   "proof": "written",
+   "interface": 2,
+   "shape": [
+    6,
+    17
+   ]
+  },
+  {
    "id": "31e3:1510",
    "name": "Wooting UwU RGB",
    "kind": "keypad",

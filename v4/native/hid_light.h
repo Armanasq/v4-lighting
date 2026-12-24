@@ -11,6 +11,7 @@
  *  4. Reports and frames keep the gaps of the family. A frame that shows nothing new is sent again only after FAMILY.again.
  *  5. Every wait ends. A device that says nothing costs an error, not a thread that hangs.
  *  6. After an error the next frame is sent whole.
+ *  7. A family that gives back what it read at the start calls hl_recall(), so that a crash doesn't lose it.
  *
  * Simulated devices for tests: tests/support/fake_hid.c.
  */
@@ -23,9 +24,11 @@
 #include <poll.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -69,6 +72,9 @@ struct hl {
     struct timespec last_report, last_frame, last_sent;
     pthread_mutex_t lock;
     struct hl *next;
+    const void *before; /* what hl_draw() writes to the file `memory` before the first report, `kept` bytes */
+    size_t kept;
+    char memory[512];
     uint8_t shown[HL_LIGHTS * 3];
 #ifdef HL_STATE
     struct hl_state own;
@@ -234,6 +240,51 @@ static inline void hl_drop(struct hl *h)
     for (int i = 0; i < 64 && poll(&ready, 1, 0) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) > 0; i++) {}
 }
 
+/* For start(), if a device may still show our own colors when it is opened, because nobody gave the lights back: after a crash, or
+ * a night's sleep. `before` is what has to be given back. If a file has it from then, it is read into `found`, and the result is 1.
+ * The family has to see whether the device still shows what this driver set; if not, what the device says now counts.
+ * Without XDG_RUNTIME_DIR, as for a service, there is no memory. A restart of the computer empties it. */
+static inline int hl_recall(struct hl *h, const void *before, void *found, size_t size)
+{
+    char place[200] = "";
+    const char *folder = getenv("XDG_RUNTIME_DIR");
+    if (!folder || *folder != '/' || ioctl(h->fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0)
+        return 0;
+    for (char *c = place; *c; c++)
+        *c = *c == '/' ? '_' : *c;
+    int length = snprintf(h->memory, sizeof h->memory, "%s/v4-lighting/lights-%04x-%04x-%s", folder, h->facts.vendor, h->facts.product, place);
+    if (length < 0 || (size_t)length >= sizeof h->memory) {
+        *h->memory = 0;
+        return 0;
+    }
+    h->before = before;
+    h->kept = size;
+    int file = open(h->memory, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    struct stat about;
+    int whole = file >= 0 && !fstat(file, &about) && about.st_size == (off_t)size && read(file, found, size) == (ssize_t)size;
+    if (file >= 0)
+        close(file);
+    return whole;
+}
+
+/* A file that can't be written costs the memory, not the light. */
+static inline void hl_remember(struct hl *h)
+{
+    if (!*h->memory)
+        return;
+    char *end = strrchr(h->memory, '/');
+    *end = 0;
+    mkdir(h->memory, 0700);
+    *end = '/';
+    int file = open(h->memory, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (file < 0)
+        return;
+    int whole = write(file, h->before, h->kept) == (ssize_t)h->kept && !ftruncate(file, (off_t)h->kept);
+    close(file);
+    if (!whole)
+        unlink(h->memory);
+}
+
 /* Send an output report to a device that answers every one: what was still to be read is dropped, then its answer is waited
  * for, at most `ms`, and dropped too. So the device sets the pace, and one that doesn't answer is only slower. */
 static inline int hl_say(struct hl *h, const uint8_t *report, size_t size, int ms)
@@ -316,6 +367,7 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
     h->opening = 1;
     clock_gettime(CLOCK_MONOTONIC, &h->opened);
     h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
+    *h->memory = 0;
     for (int i = 0; i < HL_OUTPUTS; i++)
         h->outputs[i] = i < count ? outputs[i] : 0;
 #ifdef HL_STATE
@@ -356,6 +408,8 @@ static int hl_draw(struct hl *h, const uint8_t *rgb, size_t length)
     hl_keep(&h->last_frame, FAMILY.frame_gap);
     clock_gettime(CLOCK_MONOTONIC, &h->last_frame);
     int whole = !h->drawn || again;
+    if (!h->drawn)
+        hl_remember(h);
     h->drawn = 0; /* until every report has gone out */
     h->begun = 1;
     int error = FAMILY.frame(h, rgb, whole ? NULL : h->shown);
@@ -376,6 +430,8 @@ static int hl_back(struct hl *h)
 {
     int error = h->begun || !FAMILY.asks ? FAMILY.release(h) : 0;
     h->drawn = h->begun = 0;
+    if (!error && *h->memory)
+        unlink(h->memory);
     return error;
 }
 int hl_release(struct hl *h) { HL_LOCKED(h, hl_back(h)); }

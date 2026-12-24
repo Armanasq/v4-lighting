@@ -18,7 +18,7 @@
   "048d:8950": "Only OpenRGB describes it: no recorded answer and no second source",
   "1044:7a30": "Effects only. OpenRGB marks it as saving by itself, and no second source was found",
   "1044:7a40": "Not looked at closely: only OpenRGB describes it",
-  "1044:7a42": "Cooler. Effects only, no colors from the computer"
+  "1044:7a42": "Cooler. A color for each light, but OpenRGB marks all its modes as saving by themselves"
  },
  "blocked": {},
  "unknown": []

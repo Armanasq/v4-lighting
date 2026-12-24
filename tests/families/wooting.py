@@ -86,6 +86,21 @@ def choose(variant=""):
     # Every place that the model has, as the bytes of the whole message: 3 in front, rows of 42.
     globals()["PLACES"] = {3 + row * 42 + i for row in range(ROWS) for i in range(COLUMNS * 2)}
     globals()["NEVER"] = never()
+    globals().pop("PICTURES", None)
+    if variant == "small":
+        globals()["PICTURES"] = pictures()
+
+
+def pictures():
+    """Two colors that would let the second and the fourth small packet begin with d0 da, like a command: the second light gets a 32nd more blue there."""
+    rgb, sure = bytearray(LIGHTS * 3), bytearray(LIGHTS * 3)
+    for place in (30, 94):  # the color of which the packet before has the first byte
+        light = place // 21 * COLUMNS + place % 21
+        rgb[light * 3:light * 3 + 6] = 0xD0, 0, 0, 0, 24, 208
+        sure[light * 3:light * 3 + 6] = 0xD0, 0, 0, 0, 24, 216
+    plain, sent = colors(rgb), colors(sure)
+    assert [r[1:3] == b"\xd0\xda" for _, r in plain] == [True, True, False, True] and [r[1:3] == b"\xd0\xda" for _, r in sent] == [True, False, False, False]
+    return [(bytes(rgb), sent)]
 
 
 def never():
@@ -109,6 +124,8 @@ def never():
         wrong += [(way, first[:3] + bytes([one]) + first[4:]) for one in (0, 10, 12, 19, 30, 31, 32, 33, 255)] + [(way, bytes(len(first))), (way, first[:1] + other + first[3:])]
         wrong += [(way, first[:256] + b"\1" + first[257:])]  # behind the last place
     wrong += [(way, first[:-1]), (way, first + b"\0"), (way, first[1:]), (way, b"\1" + first[1:])]
+    if SIZE == SMALL:  # what follows in a small packet must not look like the beginning of a command
+        wrong += [("o", bytes([0, 0xD0, 0xDA, *data]).ljust(65, b"\0")) for data in ((0x17,), (10,), (12,), (19,), (32,), (33,), (30, 1, 1), ())]
     if len(PLACES) < 252:  # lights that the model doesn't have
         full = split(whole)
         wrong += full[:1] if SIZE != SMALL else full
@@ -125,7 +142,9 @@ def valid(way, r):
     if SIZE != SMALL:
         return r[1:4] == bytes([0xD1 if SIZE == V3 else 0xD0, 0xDA, 11]) and all(i in PLACES for i, v in enumerate(r[4:], 3) if v)
     lit = [i for i, v in enumerate(r[1:]) if v]
-    return r[1:4] == bytes([0xD0, 0xDA, 11]) and all(i in PLACES for i in lit if i > 2) or any(all(at + i in PLACES for i in lit) for at in (64, 128, 192))
+    if r[1:3] == b"\xd0\xda":
+        return r[3] == 11 and all(i in PLACES for i in lit if i > 2)
+    return any(all(at + i in PLACES for i in lit) for at in (64, 128, 192))
 
 
 choose()

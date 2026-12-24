@@ -12,15 +12,19 @@
  *
  * Sources. Gigabyte has no public document about these messages.
  *  OpenRGB a4d6ce27, GigabyteRGBFusion2USBController.cpp by jackun and megadjc (GPL-2.0-or-later), adapted: lines 32 to 54 (numbers of
- *  lights), 105 to 158 and 202 to 228 (answer and order), 419 to 467 (34), 472 to 534 (32), 626 to 698 (colors), and the .h, lines 263 to 280.
+ *  lights), 105 to 158 and 202 to 228 (answer and order), 419 to 467 (34), 472 to 534 (32), 626 to 698 (colors), and the .h, lines 281 to 300.
  *  liquidctl 292dc561, rgb_fusion2.py, Copyright CaseySJ, Jonas Malaco and contributors (GPL-3.0-or-later), and answers of real
  *  controllers in tests/test_rgb_fusion2.py. Facts only.
  *  github.com/simba77/cougar-rgb 2a980a92, device.cpp lines 109 to 184 (GPL-3.0): the same on a real Z790 board. Facts only.
  *  github.com/a-aerospace/RGBControl 2ded8aec, RGBControl.cs lines 578 to 600 and 708 to 762 (MIT): the same on a real B760M. Facts only.
- *  github.com/aynX-skii/GigabyteRGBController cb7d9982, docs (GPL-3.0): the descriptor, and that reports without a gap hang the chip. Facts only.
+ *  github.com/aynX-skii/GigabyteRGBController cb7d9982, docs and RgbFusion2.h lines 85 to 92 (GPL-3.0): the
+ *  descriptor, and 20 ms between reports, because about 18 of them 1 ms apart hung the chip until the power was cut. The others wait less or not
+ *  at all; the careful one is followed. Facts only.
  *
- * Stored: OpenRGB saves only with cc 5e, and cc 47 keeps a setting; neither is ever sent here. After sleep the controller has forgotten
- * what it was told (liquidctl's guide, RGBControl).
+ * Stored: OpenRGB saves only with cc 5e, which is never sent here. Neither is cc 47, "keep": while it is on, the controller answers but ignores new
+ * effects (GigabyteRGBController, which switches it off at each start). It can't be asked for, so it could not be put back.
+ * After sleep the controller has forgotten what it was told (liquidctl's guide, RGBControl), so it must be opened anew. After a crash it is still set
+ * for the raised numbers of lights: what it said before is then taken from hl_recall().
  *
  * Not here: the lights of the board itself, because which board has which is only known from a table, and what they showed before can't be
  * asked for. Refused after the first answer: a controller that can switch to HID LampArray (that standard has a driver of its own), one that
@@ -29,7 +33,7 @@
  */
 #include <stdint.h>
 struct hl_state {
-    uint8_t said[3], wanted[3]; /* the numbers of lights as the controller said them, and as this driver needs them */
+    uint8_t said[3], wanted[3]; /* the numbers of lights as the controller said them, and as this driver needs them. In this order for hl_recall() */
     uint8_t used, order[2][3];  /* headers with lights, a bit each; where red, green and blue go */
 };
 #define HL_STATE
@@ -74,20 +78,26 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
     return known && used == size;
 }
 
-/* A report that is not about colors, and the time that the chip needs after it. */
-static int set(struct hl *h, const uint8_t *begins, size_t length, int ms)
+/* A report that is not about colors. */
+static int set(struct hl *h, const uint8_t *begins, size_t length)
 {
     uint8_t out[SIZE] = {NUMBER};
     memcpy(out + 1, begins, length);
-    int error = hl_send(h, HL_FEATURE, out, sizeof out);
-    hl_keep(&h->last_report, ms * HL_MS);
+    return hl_send(h, HL_FEATURE, out, sizeof out);
+}
+#define SET(h, ...) set(h, (const uint8_t[]){__VA_ARGS__}, sizeof (const uint8_t[]){__VA_ARGS__})
+
+/* The board's own effect off on these headers, and on again on the others. The chip needs 50 ms after that. */
+static int own_off(struct hl *h, uint8_t headers)
+{
+    int error = SET(h, OWN_OFF, headers);
+    hl_keep(&h->last_report, 50 * HL_MS);
     return error;
 }
-#define SET(h, ms, ...) set(h, (const uint8_t[]){__VA_ARGS__}, sizeof (const uint8_t[]){__VA_ARGS__}, ms)
 
 static int start(struct hl *h)
 {
-    uint8_t in[SIZE] = {NUMBER};
+    uint8_t in[SIZE] = {NUMBER}, before[6];
     for (int i = 0; i < HL_OUTPUTS; i++) {
         if (h->outputs[i] < 0 || h->outputs[i] > (i < HEADERS ? MOST : 0))
             return -EINVAL;
@@ -95,18 +105,19 @@ static int start(struct hl *h)
     }
     if (!h->lights) /* nobody says what hangs on the headers: don't even ask */
         return -ENODATA;
-    int error = SET(h, 20, ASK), got = error ? error : hl_ask(h, in, sizeof in);
+    int error = SET(h, ASK), got = error ? error : hl_ask(h, in, sizeof in);
     if (got != SIZE)
         return got < 0 ? got : -EPROTO;
-    hl_keep(&h->last_report, 20 * HL_MS);
     if ((in[0] != NUMBER && in[0]) || in[PRODUCT] != 1 || in[WHICH] || in[CAN] & LAMP_ARRAY) /* an 8297 answers with 0 in front */
         return -EOPNOTSUPP;
     h->version = in[FIRMWARE] << 8 | in[FIRMWARE + 1];
     memcpy(h->own.said, in + COUNTS, 3);
     memcpy(h->own.wanted, in + COUNTS, 3);
+    if (hl_recall(h, h->own.said, before, sizeof before) && !memcmp(before + 3, in + COUNTS, 3)) /* nobody put them back */
+        memcpy(h->own.said, before, 3);
     for (int i = 0; i < HEADERS; i++) {
         const uint8_t *order = in + ORDER + 4 * i; /* where blue, green and red go, and 0 */
-        int count = h->outputs[i], now = h->own.said[0] >> 4 * i & 15, needs = count <= 32 ? 0 : count <= 64 ? 1 : 2;
+        int count = h->outputs[i], now = h->own.wanted[0] >> 4 * i & 15, needs = count <= 32 ? 0 : count <= 64 ? 1 : 2;
         if (!count)
             continue;
         if (order[0] > 2 || order[1] > 2 || order[2] > 2 || order[3] || (1 << order[0] | 1 << order[1] | 1 << order[2]) != 7)
@@ -122,14 +133,14 @@ static int start(struct hl *h)
 
 static int numbers(struct hl *h, const uint8_t n[3])
 {
-    return memcmp(h->own.said, h->own.wanted, 3) ? SET(h, 20, NUMBERS, n[0], n[1], n[2]) : 0;
+    return memcmp(h->own.said, h->own.wanted, 3) ? SET(h, NUMBERS, n[0], n[1], n[2]) : 0;
 }
 
 static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
 {
     int error = old ? 0 : numbers(h, h->own.wanted);
     if (!old && !error)
-        error = SET(h, 50, OWN_OFF, h->own.used);
+        error = own_off(h, h->own.used);
     for (int i = 0; i < HEADERS; i++) {
         int count = h->outputs[i];
         for (int at = 0; at < count && !error && (!old || memcmp(rgb, old, (size_t)count * 3)); at += PACKET) {
@@ -147,11 +158,11 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
 
 static int release(struct hl *h)
 {
-    int error = SET(h, 50, OWN_OFF, 0), after = numbers(h, h->own.said);
+    int error = own_off(h, 0), after = numbers(h, h->own.said);
     return error ? error : after;
 }
 
 static const struct hl_family FAMILY = {
     .fits = fits, .allowed = allowed, .start = start, .frame = frame, .release = release,
-    .report_gap = 2 * HL_MS, .frame_gap = 50 * HL_MS, .again = 0, /* two headers of 256 are 28 reports */
+    .report_gap = 20 * HL_MS, .frame_gap = 50 * HL_MS, .again = 0, /* so two headers of 256, 28 reports, take 0.6 s */
 };
