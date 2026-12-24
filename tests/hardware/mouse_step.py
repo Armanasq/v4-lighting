@@ -2,10 +2,12 @@
 """All lights keep to the rainbow that the mouse runs by itself. Are they early or late? Say so here, until they change color together.
 
     python3 tests/hardware/mouse_step.py          a small window with buttons. V4 Lighting must be running, with a look like Synced Rainbow
+    python3 tests/hardware/mouse_step.py start    the same, and first the mouse starts its rainbow, if it does not run: this is one change
+                                                  of the mouse, or two, and works only while the look is a rainbow
     python3 tests/hardware/mouse_step.py off      the lights go their own pace again;  "on" lets them follow
 
 Left arrow: the lights earlier, right arrow: later, with Shift in large steps. Enter: they are together now. Closing the window keeps it too.
-Nothing is written to the mouse, and it is not asked anything: what it does comes from the service. For when the calibration page is not there.
+Without "start" nothing is written to the mouse, and it is not asked anything: what it does comes from the service. For when the calibration page is not there.
 """
 import sys
 import time
@@ -16,14 +18,24 @@ import mouse_rounds  # noqa: E402
 from v4.core import calibration, ipc  # noqa: E402
 
 
-def begin():
+def begin(start=False):
     """The Session, or ValueError."""
-    frame = ipc.Live().read() or {}
-    if "follows" not in frame or time.monotonic() - frame["stamp"] > 3:
-        raise ValueError("V4 Lighting is not running, or in a version that cannot do this yet")
-    found = [(id, light) for id, light in frame["lights"].items() if light.get("clock")]
+    live, end = ipc.Live(), time.monotonic() + 8
+    while True:
+        frame = live.read() or {}
+        if "follows" not in frame or time.monotonic() - frame["stamp"] > 3:
+            raise ValueError("V4 Lighting is not running, or in a version that cannot do this yet")
+        found = [(id, light) for id, light in frame["lights"].items() if light.get("clock")]
+        mouse = frame["lights"].get(mouse_rounds.setup.MOUSE_ID)
+        if found or not start or not mouse or time.monotonic() > end:
+            break
+        if start is True:
+            calibration.rouse(mouse_rounds.setup.MOUSE_ID)
+            start = "asked"
+        time.sleep(.2)
     if not found:
-        raise ValueError("No light runs a rainbow of its own now. Choose Synced Rainbow")
+        raise ValueError(f"The mouse runs no rainbow now ({mouse['state'] if mouse else 'not connected'}). " +
+                         ("Its look must be a rainbow, such as Synced Rainbow" if start else 'Choose Synced Rainbow, then run this with "start"'))
     mouse_rounds.take_over(found[0][0], found[0][1]["clock"])
     return calibration.start(f"eye/{found[0][0]}", frame["lights"])
 
@@ -92,7 +104,7 @@ def window(session):
 
 def main():
     try:
-        session = begin()
+        session = begin(sys.argv[1:] == ["start"])
         if sys.argv[1:] in (["on"], ["off"]):
             calibration.lead(session.device, sys.argv[1] == "on")
             print("The lights keep to the mouse" if sys.argv[1] == "on" else "The lights go their own pace")

@@ -52,6 +52,9 @@ class Light(ABC):
     def release(self):
         """Give the device back to its own lighting and close it. Never stores anything in the device."""
 
+    def start(self):
+        """On purpose: start the rainbow of its own that it should show, if it has one and does not yet. See `clock`."""
+
     def facts(self):
         """{"firmware", "serial"} as far as known. Serial numbers are private: never log them."""
         return {}
