@@ -422,6 +422,28 @@ def spots(data, devices):
     return found
 
 
+def walled(data):
+    """Give the arrangement of each desk in the room now in use the walls of that room, if it shows walls or has a strip along them. They are in
+    mm from the middle of the desk, as desk.walls_of() has them. If the desk doesn't stand square to them, "turn" says by how many degrees they
+    are turned around its middle."""
+    room, arrangements = now(data), data["desk"]["arrangements"]
+    if not room:
+        return
+    at, done = world(room), set()
+    for thing in room["things"]:
+        if thing["kind"] != "desk" or thing["desk"] in done:
+            continue
+        done.add(thing["desk"])
+        arrangement, (x, y, _, angle) = arrangements[thing["desk"]], at[thing["id"]]
+        if "room" not in arrangement and not any(e.get("run", {}).get("edge") == "room" for e in arrangement["devices"]):
+            continue
+        square = round(angle / 90) * 90
+        corners = [turned(a * room["width"] / 2 - x, b * room["depth"] / 2 - y, -square) for a, b in ((-1, -1), (1, 1))]
+        arrangement["room"] = [round(end(axis), 2) for end in (min, max) for axis in zip(*corners)]
+        if angle != square:
+            arrangement["turn"] = round(square - angle, 2)
+
+
 def desk_at(data):
     """(x, y, z, angle) of the middle of the top of the desk in use, in the room now in use, or None."""
     room = now(data)

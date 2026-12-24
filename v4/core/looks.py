@@ -247,6 +247,7 @@ def clean(raw, known=None):
     problems += damaged
     data["rooms"], damaged = room.clean(raw.get("rooms"), data["desk"])
     problems += damaged
+    room.walled(data)
     showing = raw.get("showing", {})
     if not isinstance(showing, dict) or not _finite(showing):
         problems.append("showing")
