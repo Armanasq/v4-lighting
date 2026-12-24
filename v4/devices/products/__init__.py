@@ -76,9 +76,10 @@ def dangers():
 
 
 @lru_cache(maxsize=None)
-def left_alone():
-    """{what OpenRGB calls whatever has one of these numbers: why nothing may be sent to it}. No other device has such a name there."""
-    return {name: entry["danger"] for entry in _shared() for name in entry.get("openrgb", ())}
+def left_alone(key="openrgb"):
+    """{what OpenRGB calls whatever has one of these numbers: why nothing may be sent to it}. No other device has such a name there. With
+    "openrgb_before" what 0.7 called them, which today can be the name of another device."""
+    return {name: entry["danger"] for entry in _shared() for name in entry.get(key, ())}
 
 
 def fits(product, facts):
@@ -164,7 +165,7 @@ def problems(families, makers, shared=()):
     opened, named = {f"{vendor}:{number}" for vendor, *numbers in rows for number in numbers}, set()
     for entry in shared:
         where = f"shared.json, {entry.get('ids')}"
-        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {"openrgb": list})]
+        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {"openrgb": list, "openrgb_before": list})]
         yield from wrong
         if wrong:
             continue

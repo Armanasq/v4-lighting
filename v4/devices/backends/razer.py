@@ -5,8 +5,11 @@ tests/support/make_razer.py), get only colors, and stay dark until the user asks
 The driver checks each device and every byte it sends, with a list of its own.
 """
 import ctypes
+import itertools
 import os
 import time
+from dataclasses import replace
+from functools import partial
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS
 from ...system import setup
@@ -15,6 +18,10 @@ from ..base import TESTED, WRITTEN, Light, NotReady
 from ..controls import Controls
 
 UNTRIED = {setup.UNTRIED + id[5:]: product for id, found in products.products().items() for product in found if "protocol" in product}
+
+ASK = 10  # seconds between two looks at what a model that nobody has tried said to a frame
+ANSWERS = {3: "Refuses the colors", 5: "Does not know these commands"}  # REPLY_REFUSED and REPLY_UNSUPPORTED in native/v4hid.c
+_ids = {}  # {node: id}: of two of one model the second keeps its own when the first is unplugged
 
 
 def _device(product):
@@ -50,9 +57,10 @@ def load():
 
 
 class RazerColors(Light):
-    """A model that gets only colors. Its frames are not answered, so only a missing device ends it."""
+    """A model that gets only colors. Only a missing device ends it. What it said to a frame is read now and then: that sends nothing, and the
+    two models that were tried don't do it."""
 
-    def __init__(self, driver, node, device, product):
+    def __init__(self, driver, node, device, product, options):
         error = ctypes.c_int()
         self.driver, self.device = driver, device
         self.proof = TESTED if product["proof"] == "tested" else WRITTEN
@@ -62,11 +70,19 @@ class RazerColors(Light):
             raise NotReady(f"{device.name} did not answer ({os.strerror(-error.value)})")
         version = driver.v4_version(self.handle)
         self._facts = {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "", "serial": ""}
+        self.state, self.asked = None, 0.
+        self.refused = partial(untried.refusal, product, options)
 
     def facts(self):
         return self._facts
 
     def draw(self, frame):
+        self._frame(frame)
+        if time.monotonic() > self.asked + ASK:
+            self.asked = time.monotonic()
+            self.state = ANSWERS.get(self.driver.v4_status(self.handle))
+
+    def _frame(self, frame):
         error = self.driver.v4_frame(self.handle, frame, len(frame))
         if error:
             raise OSError(-error, os.strerror(-error))
@@ -88,7 +104,7 @@ class RazerLight(RazerColors):
         self.handle = driver.v4_open(str(node).encode(), ctypes.byref(error))
         if not self.handle:
             raise NotReady(f"The device did not answer ({os.strerror(-error.value)})")
-        self.controls = Controls(driver, self.handle, int(device.id[5:], 16))
+        self.controls = Controls(driver, self.handle, int(device.id[5:9], 16))
         try:
             self._facts = self._ask()
         except OSError as error:
@@ -104,24 +120,31 @@ class RazerLight(RazerColors):
                 "settings": self.controls.read(), "read": time.strftime("%H:%M")}
 
     def draw(self, frame):
-        super().draw(device_rows(frame) if self.device is BLACKWIDOW_V4 else frame)
+        self._frame(device_rows(frame) if self.device.id.startswith(BLACKWIDOW_V4.id) else frame)
 
 
 def find(known, options):
-    plugged = setup.light_nodes()
-    nodes = {name: plugged[name] for name, device in DEVICES.items() if name in plugged and device.id not in known}
-    refused = {name: no for name in nodes if name in UNTRIED and (no := untried.refusal(UNTRIED[name], options))}
-    nodes = {name: node for name, node in nodes.items() if name not in refused}
+    plugged = {node: name for name, node in setup.all_light_nodes()}
+    for gone in _ids.keys() - plugged.keys():
+        del _ids[gone]
+    for node, name in plugged.items():
+        if node not in _ids:
+            id = DEVICES[name].id
+            _ids[node] = next(one for one in itertools.chain([id], (f"{id}#{n}" for n in itertools.count(2))) if one not in _ids.values())
+    nodes = {node: name for name in DEVICES for node, its in plugged.items() if its == name and _ids[node] not in known}
+    refused = {name: no for name in nodes.values() if name in UNTRIED and (no := untried.refusal(UNTRIED[name], options))}
+    nodes = {node: name for node, name in nodes.items() if name not in refused}
     if not nodes:
         for no in refused.values():
             raise no
         return []
-    open_ones = {name: node for name, node in nodes.items() if os.access(node, os.R_OK | os.W_OK)}
+    open_ones = {node: name for node, name in nodes.items() if os.access(node, os.R_OK | os.W_OK)}
     problem = NotReady("V4 Lighting needs permission to control the lights", "access") if len(open_ones) < len(nodes) else None
     driver, lights = load() if open_ones else None, []
-    for name, node in open_ones.items():
+    for node, name in open_ones.items():
+        device = DEVICES[name] if _ids[node] == DEVICES[name].id else replace(DEVICES[name], id=_ids[node])
         try:
-            lights.append(RazerColors(driver, node, DEVICES[name], UNTRIED[name]) if name in UNTRIED else RazerLight(driver, node, DEVICES[name]))
+            lights.append(RazerColors(driver, node, device, UNTRIED[name], options) if name in UNTRIED else RazerLight(driver, node, device))
         except NotReady as error:
             problem = problem or error  # the other devices still work without it
     if problem and not lights:

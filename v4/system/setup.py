@@ -143,15 +143,20 @@ def interfaces():
     return found
 
 
-def light_nodes(untried=True):
-    """The /dev nodes that carry lighting: {name in LIGHTS: path}, only for connected devices. `untried`: also those that stay dark until the
-    user asks for them (devices/untried.py). Their names end in the number of the product."""
-    found = {}
+def all_light_nodes(untried=True):
+    """The /dev nodes that carry lighting: [(name in LIGHTS, path)], only for connected devices, two of one model twice. `untried`: also those that
+    stay dark until the user asks for them (devices/untried.py). Their names end in the number of the product."""
+    found = []
     for number, interface, _, node in interfaces():
         name = LIGHTS.get((*number.split(":"), f"{interface:x}"))
         if name and (untried or not name.endswith("-" + number[5:])) and (not name.startswith(UNTRIED) or _free(HIDRAW / (node.parent if node.name == "node" else node).name)):
-            found.setdefault(name, node)
+            found.append((name, node))
     return found
+
+
+def light_nodes(untried=True):
+    """The same as {name: path}, with the first of each model."""
+    return dict(reversed(all_light_nodes(untried)))
 
 
 def kernel_lights():
@@ -276,7 +281,7 @@ def done(job, untried=True):
     """Check the result itself, not whether an installer said it worked."""
     if job == "access":
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
-        nodes = [*light_nodes(untried).values(), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files if untried)]
+        nodes = [*(node for _, node in all_light_nodes(untried)), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files if untried)]
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else RULES.exists()
     if job.startswith("qmk-access"):
         nodes = [node for number, _, node in declared(QMK) if number == job[11:]]

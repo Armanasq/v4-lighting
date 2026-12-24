@@ -14,6 +14,7 @@ import errno
 import math
 import os
 import time
+from functools import partial
 
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
@@ -161,6 +162,7 @@ def find(known, options):
                     said = outputs.get(id) or outputs.get(product["id"]) or ()
                     said = said if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()
                     lights.append(HidLight(id, product, node, release, said))
+                    lights[-1].refused = partial(untried.refusal, product, options)
                     _later.pop(node, None)  # another family may have failed before
                     break
                 except OSError as error:

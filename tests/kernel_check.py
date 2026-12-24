@@ -8,6 +8,8 @@ Pass criteria, written before the first run. All but "rule" once as in Linux 7.2
            message says that nobody has tried it
  openrgb   with a DualSense switched on: an OpenRGB that the app starts is told to leave it alone, and one that the user started keeps
            it: no file changes, and the message says so. The G13, which OpenRGB doesn't know, is lit
+ later     an OpenRGB that the user starts while they are lit: within 8 s all but the G13 and G510, which
+           OpenRGB doesn't know, are given back, and the message says why
  find      with all products and everything else switched on: exactly the DualSense, DualShock 4, G510 and G13, by their USB numbers. The
            other 12 lights (11 before 7.2), one of them the stored color of the G510, never change
  color     through the hub: four colors, each shown within 1/255 of what was drawn; "proof" says that nobody has tried it
@@ -127,6 +129,16 @@ for newest in (True, False):
         time.sleep(.15)
         wrong += [(id, color, showing(folders, id)) for id in ids if not near(showing(folders, id), color)]
     touched = {name.split("/")[0] for name in changed(before)}
+    theirs.mkdir(parents=True)
+    (theirs / "stat").write_text("999999 (openrgb) S 1 999999 999999 0")
+    (theirs / "comm").write_text("openrgb\n")
+    until = time.monotonic() + 8
+    while len(h.devices) > 1 and time.monotonic() < until:
+        time.sleep(.01)
+    time.sleep(.1)
+    left, own, why = {d.id for d in h.devices}, showing(folders, "054c:0ce6"), h.problems.get("kernel")
+    shutil.rmtree(openrgb.PROC)
+    check("later", left == {"046d:c21c", "046d:c22d"} and own == (0, 0, 128) and "did not start" in str(why), f"{old}lit {sorted(left)}, the DualSense shows {own}: {why}")
     h.close()
     time.sleep(.05)
     mine = {name for names in OURS.values() for name in names}
