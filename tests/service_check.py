@@ -694,6 +694,56 @@ def options():
         f"after each change (boards and keyboards, strips, Bluetooth) opened as wanted, or: {told}, asked for the number {sum(asked)} of {len(asked)} times"
 
 
+@part
+def asleep():
+    """The computer sleeps 100 s and wakes (only the clocks say so). A board and a light of the kernel forgot what they were told and show their
+    own color: within 6 s both show ours again, without a failure being counted. Each was handed back first, so that at the end the light of
+    the kernel gets the color from before the start. A keyboard that may store colors gets one frame for that, after 5 still seconds. Not
+    opened anew: a mouse and a strip by Bluetooth, which look after themselves. Without a sleep nothing is opened anew in 7 s."""
+    from v4.devices.backends import hid, kernel
+    board, keeps, pad = "048d:5702", "2516:003b", "054c:0df2"
+    chips, folder = Chips(board, keeps), TMP / "leds"
+    folder.mkdir()
+    for name, text in (("multi_index", "red green blue"), ("multi_intensity", "9 8 7"), ("max_brightness", "255")):
+        (folder / name).write_text(text)
+    hid.setup.kernel_lights = lambda: {(pad, "one"): [folder / "multi_intensity"]}
+    (leds, on_leds), others = counted(kernel), {"msi_mouse": one("04d9:a31c"), "network": one("ble:strip")}
+    opened = {name: [] for name in others}
+
+    def finding(name):
+        def find(known, options):
+            new = [others[name]] if others[name].device.id not in known else []
+            opened[name].extend(new)
+            return new
+        return find
+    service, edit, run = serving()
+    slept = [5.]
+    hub._slept = lambda: slept[0]
+    hub._load = lambda: {"msi_mouse": finding("msi_mouse"), "hid": hid.find, "kernel": leds, "network": finding("network")}
+    edit(lambda saved: saved.update(lights={"untried": {"on": [board, keeps, pad]}, "hid": {"outputs": {board: [4]}}}))
+
+    def count():
+        return chips.opened(), len(on_leds), [len(times) for times in opened.values()]
+
+    def color():
+        return (folder / "multi_intensity").read_text()
+    run(9)
+    calm, frames, white = count(), sum(isinstance(a, bytes) for a in chips.done[keeps]), color()
+    slept[0] += 100
+    (folder / "multi_intensity").write_text("0 0 64")
+    run(6)
+    awake, again = count(), color()
+    run(5)
+    done, late = chips.done[board], count()
+    order = [a for a in done if isinstance(a, str)]
+    kept = sum(isinstance(a, bytes) for a in chips.done[keeps]) - frames
+    failed = {id: times for id, (_, times, *_) in service.hub.failed.items() if times}
+    service.release()
+    told = (calm, white, frames, awake, again, late, order, chips.lit(board), kept, failed, color())
+    return (calm == ([1, 1], 1, [1, 1]) and white == "255 255 255" == again and awake == late == ([2, 2], 2, [1, 1]) and order == ["open", "back", "close", "open"]
+            and frames == kept == 1 and not failed and color() == "9 8 7"), f"{told}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):

@@ -23,6 +23,9 @@ BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
              "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("backends.openrgb", "network")
 ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried"}  # what the user sets for these can start them again without the others, see adopt()
 CHOSEN = {"razer", "hid", "kernel", "openrgb"}  # these ask which untried products the user has switched on
+# Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
+# their connection is gone, or must not be told again: the mouse stores it.
+FORGET = {"hid", "kernel", "openrgb"}
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
@@ -55,7 +58,7 @@ class Worker(threading.Thread):
     def __init__(self, hub, light, by):
         super().__init__(name=light.device.id, daemon=True)
         self.hub, self.light, self.by, self.id, self.facts = hub, light, by, light.device.id, light.facts()
-        self.leaving = False  # its driver starts again with other options
+        self.leaving = False  # it is handed back and opened anew, with other options or after a sleep
         self.jobs, self.busy, self.took, self.drawn, self.end = deque(), 0., 0., 0, 0.
 
     def run(self):
@@ -104,6 +107,11 @@ class Worker(threading.Thread):
         if self.busy and time.monotonic() - self.busy > max(HANG, 5 / self.light.fps):
             return "Not responding"
         return getattr(self.light, "state", None) or "Lit"
+
+
+def _slept():
+    """Seconds that this computer has slept since it was started."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic() if hasattr(time, "CLOCK_BOOTTIME") else 0.
 
 
 def release(light):
@@ -270,13 +278,19 @@ class Hub:
         return {**(options.get(by) or {}), **({"untried": chosen(options)} if by in CHOSEN else {})}
 
     def _look(self, by):
-        first = time.monotonic() + FIRST
+        first, slept = time.monotonic() + FIRST, _slept()
         for name in self.finds:
             if name == by:
                 break
             self.looked[name].wait(max(0, first - time.monotonic()))
         while not self.closing:
             self.wake[by].clear()
+            if by in FORGET and _slept() > slept + 1:  # before the last look, so also what was opened at that moment
+                slept = _slept()
+                with self.changed:
+                    for worker in self.workers.values():
+                        worker.leaving |= worker.by == by
+                    self.changed.notify_all()
             with _finding[by]:  # until each light has a thread or is let go: another hub may look right after
                 if self.closing:  # while this one waited
                     return
