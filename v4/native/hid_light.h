@@ -110,7 +110,8 @@ static inline int hl_has_keys(const uint8_t *d, size_t size)
 }
 
 /* Does the descriptor declare this usage for a whole collection? */
-static inline int hl_declares(const struct hl_facts *f, uint16_t wanted_page, uint16_t wanted)
+enum { HL_ANY = 0x10000 }; /* any usage of that page */
+static inline int hl_declares(const struct hl_facts *f, uint16_t wanted_page, uint32_t wanted)
 {
     uint32_t page = 0, last_page = 0, last = 0;
     int depth = 0;
@@ -131,7 +132,7 @@ static inline int hl_declares(const struct hl_facts *f, uint16_t wanted_page, ui
             last_page = length == 4 ? value >> 16 : page;
             last = value & 0xFFFF;
         } else if ((head & 0xFC) == 0xA0) {
-            if (!depth++ && last_page == wanted_page && last == wanted)
+            if (!depth++ && last_page == wanted_page && (last == wanted || wanted == HL_ANY))
                 return 1;
         } else if ((head & 0xFC) == 0xC0) {
             depth--;

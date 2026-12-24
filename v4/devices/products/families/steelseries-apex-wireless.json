@@ -1,0 +1,25 @@
+{
+ "name": "SteelSeries Apex Pro TKL Wireless",
+ "driver": "backends.hid",
+ "native": "steelseries_apex",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 25,
+ "danger": "Its color report has the number that the first Apex keyboards take for a picture on their display.",
+ "brands": [
+  "SteelSeries"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesApexController/SteelSeriesApexController.cpp"
+ ],
+ "note": ""
+}

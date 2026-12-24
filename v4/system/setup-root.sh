@@ -95,6 +95,19 @@ LIGHTS='
 046d c547 02 logitech-c547    Logitech G915 or G915 TKL
 0738 2221 02 logitech-2221    Logitech X56 stick
 0738 a221 02 logitech-a221    Logitech X56 throttle
+1038 1610 01 steelseries-1610 SteelSeries Apex Pro
+1038 1612 01 steelseries-1612 SteelSeries Apex 7
+1038 1618 01 steelseries-1618 SteelSeries Apex 7 TKL
+1038 161c 01 steelseries-161c SteelSeries Apex 5
+1038 1620 01 steelseries-1620 SteelSeries Apex 9 Mini
+1038 1628 01 steelseries-1628 SteelSeries Apex Pro TKL 2023 Wired
+1038 1630 03 steelseries-1630 SteelSeries Apex Pro TKL 2023 Wireless
+1038 1632 03 steelseries-1632 SteelSeries Apex Pro TKL 2023 Wireless
+1038 1634 01 steelseries-1634 SteelSeries Apex 9 TKL
+1038 1640 01 steelseries-1640 SteelSeries Apex Pro 3
+1038 1642 01 steelseries-1642 SteelSeries Apex Pro TKL Gen 3 Wired
+1038 1644 03 steelseries-1644 SteelSeries Apex Pro TKL Gen 3 Wireless
+1038 1646 03 steelseries-1646 SteelSeries Apex Pro TKL Gen 3 Wireless
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

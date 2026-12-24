@@ -1,0 +1,109 @@
+{
+ "maker": "SteelSeries",
+ "products": [
+  {
+   "id": "1038:1610",
+   "name": "SteelSeries Apex Pro",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1612",
+   "name": "SteelSeries Apex 7",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1618",
+   "name": "SteelSeries Apex 7 TKL",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:161c",
+   "name": "SteelSeries Apex 5",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1620",
+   "name": "SteelSeries Apex 9 Mini",
+   "kind": "keyboard",
+   "family": "steelseries-apex-9",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1628",
+   "name": "SteelSeries Apex Pro TKL 2023 Wired",
+   "kind": "keyboard",
+   "family": "steelseries-apex-2023",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1630",
+   "name": "SteelSeries Apex Pro TKL 2023 Wireless",
+   "kind": "keyboard",
+   "family": "steelseries-apex-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1632",
+   "name": "SteelSeries Apex Pro TKL 2023 Wireless",
+   "kind": "keyboard",
+   "family": "steelseries-apex-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1634",
+   "name": "SteelSeries Apex 9 TKL",
+   "kind": "keyboard",
+   "family": "steelseries-apex-9",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1640",
+   "name": "SteelSeries Apex Pro 3",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1642",
+   "name": "SteelSeries Apex Pro TKL Gen 3 Wired",
+   "kind": "keyboard",
+   "family": "steelseries-apex-gen3",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1644",
+   "name": "SteelSeries Apex Pro TKL Gen 3 Wireless",
+   "kind": "keyboard",
+   "family": "steelseries-apex-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1646",
+   "name": "SteelSeries Apex Pro TKL Gen 3 Wireless",
+   "kind": "keyboard",
+   "family": "steelseries-apex-wireless",
+   "proof": "written",
+   "interface": 3
+  }
+ ]
+}
