@@ -16,6 +16,9 @@ escape    (a thing in the room is held with the mouse, and Escape pressed)
   still     held, but not moved: the step before, the brightness, stays
   back      moved: it is where it was, and the step before stays
   new       brought from the list: it is gone, and the step before stays
+later     (the history is kept when the window is closed)
+  desk      a device moved, and another one in the next window: one Undo takes back only the second
+  room      the same with things in the room
 """
 import faulthandler
 import json
@@ -29,7 +32,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape"
+SECTIONS = "arranged", "escape", "later"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -149,6 +152,55 @@ def escape():
     w.key("Escape")
     w.spin(.2)
     check("new", more == count + 1 and len(room.property("things")) == count and saved()["app"]["brightness"] == 50, f"{count}, {more}, {len(room.property('things'))} things")
+    w.quiet()
+
+
+def later():
+    w, _ = start()
+    w.click("Room", seconds=1.5)
+    w.click("Desk", seconds=.6)
+    from v4.window import app
+    view, other = app.window()
+    other.live_devices, other.scene_now = w.bridge.live_devices, w.bridge.scene_now
+    other._scene()
+    other.changed.emit()
+    first, second = (part(w, "K"), part(w, "R")), (view.rootContext().contextProperty("K"), view.rootContext().contextProperty("R"))
+    first[1].enter()
+    second[1].enter()
+
+    def spots():
+        return {e["id"]: e["x"] for e in saved()["desk"]["arrangements"]["My desk"]["devices"]}
+
+    def move(table, id, by):
+        table.select([id], "only")
+        table.grab()
+        table.drag(by, 0, 0)
+        table.drop()
+    move(first[0], KEYBOARD, 30)
+    one = spots()
+    move(second[0], PAD, 40)
+    both = spots()
+    other.undo()
+    check("desk", len(both) == 2 and spots() == one, f"{one}, then {both}, one Undo {spots()}")
+    first[1].add("chair")
+    first[1].add("sofa")
+
+    def things():
+        return {t["name"]: t["x"] for t in next(iter(saved()["rooms"]["rooms"].values()))["things"]}
+
+    def shift(room, name):
+        room.select(next(t["id"] for t in room.property("things") if t["name"] == name))
+        room.nudge(50, 0, 0)
+    start_ = things()
+    shift(first[1], "Chair")
+    one = things()
+    other.changed.emit()
+    other.store.refresh()
+    other.changed.emit()
+    shift(second[1], "Sofa")
+    both = things()
+    other.undo()
+    check("room", start_ != one != both and things() == one, f"{one}, then {both}, one Undo {things()}")
     w.quiet()
 
 

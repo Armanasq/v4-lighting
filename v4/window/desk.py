@@ -49,7 +49,7 @@ class Desk(QObject):
         super().__init__()
         self.bridge, self.chosen = bridge, []  # ids; the last one is the one whose numbers are shown
         self.start, self.wish, self.lines = {}, None, []  # of a drag: where all began, where it is now, what it snaps to
-        self.grip, self.gripped = 0, (None, 0.)  # changes with the same grip are one step to undo
+        self.grip, self.gripped = time.time_ns(), (None, 0.)  # changes with the same grip are one step to undo, so no earlier window may have had it
         self.known, self.now, self.all, self.told = {}, {}, [], {}
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)

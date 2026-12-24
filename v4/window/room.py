@@ -57,7 +57,7 @@ class Room(QObject):
         self.light = self.seen = self.now = self.glow = self.lux = self.walls = self.frame = None
         self.atlas, self.meshes, self.made, self.all = mesh.Atlas(), {}, {}, []
         self.held, self.wish, self.lines = None, None, []
-        self.grip, self.gripped = 0, ("", 0.)
+        self.grip, self.gripped = time.time_ns(), ("", 0.)
         self.bare = False  # while "Points and waves" shows the room without its light, see nodes.py
 
     able = Property(bool, lambda self: Mesh is not None, constant=True)
