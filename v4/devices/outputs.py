@@ -10,6 +10,13 @@ from ..system import setup
 from .base import NotReady
 
 
+def device_rows(grid):
+    """The frame as the BlackWidow V4 itself counts it. In its key rows column 0 has no light and every key
+    is one column further right than in core/layout.py. The light bars, in row 6, are not shifted.
+    Sources that agree: OpenRGB's razer_blackwidow_v4_layout, and razerdash, which lit each light of a real one."""
+    return [[(0, 0, 0), *row[:-1]] for row in grid[:6]] + list(grid[6:])
+
+
 class Direct:
     """The app's own driver (native/v4hid.c), straight to the devices. Needs no other software."""
     rows, columns, fps, lead = 8, 23, 30, 0.
@@ -67,7 +74,7 @@ class Direct:
         return found
 
     def draw(self, grid, pad):
-        data = bytes(value for row in grid for color in row for value in color)
+        data = bytes(value for row in device_rows(grid) for color in row for value in color)
         self._check(self.driver.v4_frame(self.keyboard, data, len(data)))
         if self.pad:
             self._check(self.driver.v4_frame(self.pad, bytes(pad), 3))
@@ -109,7 +116,7 @@ class OpenRazer:
                 for d in (self.keyboard, self.pad) if d}
 
     def draw(self, grid, pad):
-        for r, row in enumerate(grid):
+        for r, row in enumerate(device_rows(grid)):
             for c, color in enumerate(row):
                 self.matrix.matrix[r, c] = color
         self.matrix.draw()
