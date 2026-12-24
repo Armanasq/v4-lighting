@@ -1,6 +1,6 @@
 """All lights together: finds them, draws on each from a thread of its own, and starts over with one that fails.
 
-    hub = Hub(options)             # {backend: what the user has set for it}
+    hub = Hub(options)             # {backend: what the user has set for it}, and "untried": see untried.py
     hub.draw({id: bytes, ...})     # the newest frame of each device; returns at once. Also what they stand for: Light.look
     hub.close()                    # hands every device back
 
@@ -108,6 +108,13 @@ def release(light):
         light.release()
     except Exception as error:
         logging.info("%s was not handed back: %r", light.device.name, error)
+
+
+def chosen(lights):
+    """The ids of the untried products that the user switched on (untried.py). Anyone may have edited the file."""
+    said = lights.get("untried")
+    on = said.get("on") if isinstance(said, dict) else None
+    return sorted({id for id in on if isinstance(id, str)}) if isinstance(on, list) else []
 
 
 class Hub:
@@ -256,7 +263,7 @@ class Hub:
             lights, problem, options = [], None, self.options.get(by) or {}
             try:
                 with _finding[by]:
-                    lights = self.finds[by](self._known(by), options)
+                    lights = self.finds[by](self._known(by), {**options, "untried": chosen(self.options)})
             except NotReady as error:
                 problem = error
             except Exception as error:

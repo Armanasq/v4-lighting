@@ -24,7 +24,7 @@ WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
 FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "chain": int}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
-PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict}
+PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "openrgb": list}
 
 
 def _read(folder):
@@ -119,6 +119,8 @@ def problems(families, makers):
                 yield f"{here}: there is no families/{product['family']}.json"
             if family and family["driver"] == "backends.hid" and "interface" not in product:
                 yield f"{here}: \"interface\" must say which USB interface has the lights"
+            if product["proof"] == "written" and not product.get("openrgb") and any(key.startswith("openrgb") for entry in others().get(product["id"], ()) for key in entry[3]):
+                yield f"{here}: OpenRGB lights it too, so \"openrgb\" must list the names of OpenRGB's detectors for it"
             for key in family.get("needs", ()) if family else ():
                 if key not in when:
                     yield f"{here}: its family needs \"{key}\" in \"when\", because its USB number is not enough"

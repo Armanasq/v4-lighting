@@ -200,6 +200,8 @@ mistakes = [
     wrong(family={"needs": ["release"]}), wrong(product={"id": "FFF0:0001"}), wrong(product={"kind": "lamp"}), wrong(product={"proof": "sure"}),
     wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}])]
 check("lists: 15 mistakes, each found once", mistakes == [1] * 15, mistakes)
+check("lists: OpenRGB's names are missing", wrong(product={"id": "1e71:2001"}) == 1 and wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 0
+      and wrong(product={"id": "1e71:2001", "proof": "tested"}) == 0)
 check("lists: right ones pass", wrong() == wrong(family={"needs": ["release"]}, product=release, more=[{**PRODUCT, "when": {"release": "0200"}}]) == 0)
 
 drivers = {device.id for device in razer.DEVICES.values()} | {steelseries.LaptopKeyboard.device.id, steelseries.RearLights.device.id, setup.MOUSE_ID}
@@ -267,6 +269,9 @@ if RGB and shutil.which("cc"):
     both = {row[0] for row in ROWS if any(key.startswith("openrazer") for key in row[4])}
     wrong = {id for id in devices if id not in both and not set(devices[id]) <= set(mine.get(id, {}))}
     check("names: OpenRGB's, word for word", not wrong, wrong)
+    wrong = {own["id"]: own.get("openrgb") for found in products.products().values() for own in found
+             if own["proof"] == "written" and set(own.get("openrgb", ())) != set(devices.get(own["id"], ()))}
+    check("names: the products have those of all their detectors", not wrong, wrong)
     any_ = {"*/*/*"}
     wrong = {id: (set().union(*devices[id].values()), set().union(*mine[id].values())) for id in devices
              if id in mine and set().union(*devices[id].values()) - any_ != set().union(*mine[id].values()) and "bus" not in set().union(*mine[id].values())}

@@ -30,6 +30,9 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
   maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
 - `model`, `lights`, `sources`: if you know them.
+- `openrgb`: the names of OpenRGB's detectors for it, a list. A `written` product that OpenRGB knows needs them: copy each
+  first argument of the `REGISTER_..._DETECTOR` lines for its USB number, word for word. When the user switches the product
+  on, the app starts its OpenRGB without them; `python3 -m v4.devices.products` says where they are missing.
 - `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
   that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
   don't change these lines by hand. It also says which models it leaves out, and why.
@@ -57,7 +60,8 @@ For a protocol that no driver here speaks. It takes three files, and no other co
    someone else. Then `python3 tests/families_check.py <name>` tries the driver on a simulated device, unplugs it at every
    moment, and throws 40000 wrong reports at its list.
 
-A product stays `written` until someone saw the right colors on a real one. Until then the app asks before it lights it.
+A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
+asks for it (`devices/untried.py`), and OpenRGB may light it.
 
 ## Your device is not known
 

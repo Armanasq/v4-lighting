@@ -7,7 +7,10 @@
    "kind": "motherboard",
    "family": "asus-aura-argb",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "ASUS Aura Addressable"
+   ]
   },
   {
    "id": "0b05:18a3",
@@ -15,7 +18,10 @@
    "kind": "motherboard",
    "family": "asus-aura-argb",
    "proof": "written",
-   "interface": 0
+   "interface": 0,
+   "openrgb": [
+    "ASUS Aura Addressable"
+   ]
   },
   {
    "id": "0b05:18f3",
@@ -23,7 +29,10 @@
    "kind": "motherboard",
    "family": "asus-aura",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "ASUS Aura Motherboard"
+   ]
   },
   {
    "id": "0b05:1939",
@@ -31,7 +40,10 @@
    "kind": "motherboard",
    "family": "asus-aura",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "ASUS Aura Motherboard"
+   ]
   },
   {
    "id": "0b05:19af",
@@ -39,7 +51,10 @@
    "kind": "motherboard",
    "family": "asus-aura",
    "proof": "written",
-   "interface": 2
+   "interface": 2,
+   "openrgb": [
+    "ASUS Aura Motherboard"
+   ]
   }
  ]
 }

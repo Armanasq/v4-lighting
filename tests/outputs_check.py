@@ -702,6 +702,9 @@ def section(name):
     (base.TMP / "rt").mkdir(mode=0o700)
     os.environ.pop("DISPLAY", None)
     os.environ.update(XDG_CONFIG_HOME=str(base.TMP / "cfg"), XDG_SESSION_TYPE="x11", PULSE_SERVER="unix:/nonexistent", XDG_RUNTIME_DIR=str(base.TMP / "rt"), V4_HIDRAW=str(base.TMP / "hid"), XDG_CACHE_HOME=str(base.TMP / "cache"))
+    from v4.core import ipc
+    if ipc.RUNTIME != base.TMP / "rt/v4-lighting":  # something imported it before the line above, and it is the folder of the app in use
+        sys.exit(f"FAIL  this check would write to {ipc.RUNTIME}")
     try:
         globals()[name]()
     finally:

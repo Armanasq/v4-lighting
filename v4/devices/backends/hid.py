@@ -1,13 +1,12 @@
 """Every USB light that has a small driver of its own on native/hid_light.h. Which product has which driver is said in the
 product list (devices/products): its family names the file in native/, and here nothing depends on a product.
 
-    "lights": {"hid": {"on": ["048d:6006"],                      products that the user wants to try
-                       "chains": {"0b05:19af": [60, 0, 36]}}}    how many lights hang on each header of a controller
+    "lights": {"hid": {"chains": {"0b05:19af": [60, 0, 36]}}}    how many lights hang on each header of a controller
 
 A header can't be asked how many lights hang on it. Its driver always lights the longest chain it may have ("chain" in the
 family). Without "chains" a header is one light, so all that hangs on it has one color.
 
-A product that nobody has tried on a real device yet ("proof": "written") stays dark until the user asks for it. The
+A product that nobody has tried on a real device yet stays dark until the user asks for it, see untried.py. The
 C driver checks the device again by itself, and every byte that it sends.
 """
 import ctypes
@@ -16,7 +15,7 @@ import os
 import time
 
 from ...system import setup
-from .. import shapes
+from .. import shapes, untried
 from ..base import TESTED, WRITTEN, Light, NotReady
 from ..products import families, fits, products
 
@@ -96,12 +95,13 @@ def connected():
 
 
 def find(known, options):
-    lights, problem, wanted = [], None, options.get("on") or []
+    lights, problem = [], None
     for id, product, node, release in connected():
         if id in known or time.monotonic() < _later.get(node, 0):
             continue
-        if product["proof"] != "tested" and product["id"] not in wanted:
-            problem = problem or NotReady(f"There is a driver for the {product['name']}, but nobody has tried it on a real one. Switch it on to try it")
+        refused = untried.refusal(product, options)
+        if refused:
+            problem = problem or refused
         elif not os.access(node, os.R_OK | os.W_OK):
             problem = NotReady("V4 Lighting needs permission to control the lights", "access")
         else:

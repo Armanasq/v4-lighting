@@ -16,9 +16,8 @@ from pathlib import Path
 
 from ...core.scene import BLACKWIDOW_V4, TITAN_KEYBOARD, TITAN_REAR, Device, Led
 from ...system import openrgb, setup
-from .. import shapes
+from .. import shapes, untried
 from ..base import PROGRAM, Light, NotReady
-from ..products import products
 from .razer import device_rows
 
 HEADER = struct.Struct("<4sIII")  # "ORGB", device, packet, size of what follows
@@ -305,13 +304,12 @@ class OpenRGBLight(Light):
                 self.client.socket.close()
 
 
-def _start(memory):
+def _start(memory, others):
     """Start OpenRGB's server. Always ends in what the window should say meanwhile."""
     if not openrgb.program():
         raise NotReady("OpenRGB is not installed. It covers devices of many other brands", "openrgb")
     try:
-        problem = openrgb.start(memory, lambda: setup.build_driver("no_smbus"),
-                                [name for found in products().values() for product in found for name in product.get("protocol", {}).get("openrgb", ())])
+        problem = openrgb.start(memory, lambda: setup.build_driver("no_smbus"), others)
     except setup.SetupError as error:
         raise NotReady(str(error), "compiler") from None
     raise NotReady(problem or "OpenRGB is starting")
@@ -334,10 +332,10 @@ def _leave():
 
 def find(known, options):
     global _client
-    on = options.get("on") is True
-    if (not on or options.get("address")) and _leave():
+    on, others = options.get("on") is True, untried.names(options)
+    if (not on or options.get("address") or openrgb.left_out() not in (None, others)) and _leave():  # or it has to start again without others
         return []  # for a moment something may still answer there
-    address = str(options.get("address") or "localhost:6742")
+    address = str(options.get("address") or f"localhost:{openrgb.PORT}")
     host, _, port = address.rpartition(":")
     if not host or not port.isdigit() or not 0 < int(port) < 65536:
         raise NotReady(f"The address of OpenRGB should look like localhost:6742, not {address[:60]}")
@@ -355,7 +353,7 @@ def find(known, options):
     except ConnectionRefusedError:
         if not options.get("address"):
             if on:
-                _start(options.get("memory") is True)
+                _start(options.get("memory") is True, others)
             return []  # not in use
         raise NotReady(f"No OpenRGB server answers at {address}") from None
     except ValueError as error:

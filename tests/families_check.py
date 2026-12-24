@@ -177,15 +177,17 @@ def through_app(family, folder):
     from v4.devices import hub
     from v4.devices.backends import hid
     from v4.devices.products import products
+    from v4.system import openrgb
     f = told(family)
     entry = device(Path(folder), f)
     product = next(p for p in products()[f.ID] if p["family"] == family)
+    openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     lights, problem = [], ""
     h = hub.Hub({}, {"hid": hid.find})
     time.sleep(.5)
     before, status = sent(entry), h.status()
     h.close()
-    h = hub.Hub({"hid": {"on": [f.ID], **getattr(f, "OPTIONS", {})}}, {"hid": hid.find})
+    h = hub.Hub({"hid": getattr(f, "OPTIONS", {}), "untried": {"on": [f.ID]}}, {"hid": hid.find})
     until = time.monotonic() + 8
     while not h.devices and time.monotonic() < until:
         time.sleep(.05)
