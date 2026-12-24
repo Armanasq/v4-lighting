@@ -1359,6 +1359,11 @@ def sizes(room_=False):
             w.spin(.02)
     check("whole", not half, f"{half} controls without a name in 72 looks")
     w.click("All gear")
+    read = w.bridge.live.read
+    w.bridge.live.read = lambda: (frame := read()) and {**frame, "follows": {"device": "1532:0287", "name": "Goliathus Extended Chroma", "seconds": 3.694, "assumed": False}}
+    w.spin(.3)
+    look("gear leads 1100")
+    w.bridge.live.read = read
     w.click("Goliathus Extended Chroma in sync with the desk")
     look("gear alone 1100")
     look_of = w.bridge._lit

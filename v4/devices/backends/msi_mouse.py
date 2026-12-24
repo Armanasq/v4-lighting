@@ -172,13 +172,14 @@ class Mouse(Light):
             self.write(self.wanted)
 
     def write(self, wanted):
-        cost = self.cost(wanted)
+        cost, begin, before = self.cost(wanted), time.monotonic(), self.now[1]
         try:
             code, said = ask("set", *wanted)
             if code != FULL:
                 changes(cost)
         except OSError as error:
             changes(cost)
+            calibration.disturb(self.device.id)
             if error.errno == errno.ENODEV:
                 raise
             self.now = self.now[0], ""  # it may have taken a part
@@ -186,7 +187,10 @@ class Mouse(Light):
             return
         self.take(said)
         self.state = None
-        calibration.disturb(self.device.id)
+        if code != FULL:
+            calibration.disturb(self.device.id)
+            if self.clock and self.now[1] != before:
+                calibration.started(self.device.id, self.clock, (begin + time.monotonic()) / 2)
         if code == FULL:
             self.rest = time.monotonic() + said["wait"]
             self.state = f"At its limit for changes, next at {time.strftime('%H:%M', time.localtime(time.time() + said['wait']))}"

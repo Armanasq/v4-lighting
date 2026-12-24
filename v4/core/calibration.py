@@ -31,7 +31,8 @@ An Item is a dict:
     result    [text], what was found, the most important first
     constants [{"name", "value", "unit", "error", "how", "when"}] for a table of details
     leads     only for "eye": whether the others keep to it when they can. lead(device, on) changes that
-              frame["follows"] is {"device", "name", "seconds"} while they do, for "follows the mouse, 3.7 s", else None
+              frame["follows"] is {"device", "name", "seconds", "assumed"} while they do, for "follows the mouse, 3.7 s", else None.
+              "assumed": the app only thinks it knows where in its round the light is, until the user has done this once
     to        only for a link: "strip", the page of the desk where the strip `device` gets its length, start and end
 
 A Session goes from step to step until `done`:
@@ -75,6 +76,7 @@ SEEN_KEPT = 20     # and corrections by eye, of one time
 HABIT = .15        # seconds that a person may be early or late throughout one group of taps. Assumed: in the owner's six groups of 24 December 2026 it was
                    # up to .1, and those do not tell it from chance
 EYE = .06          # seconds that a correction by eye is off, next to another light. Assumed
+STARTED = .5       # seconds that a light may begin its rainbow before or after the driver thinks. Assumed
 DRIFT = 2e-4       # seconds a second that the clock of a light may change by, for example by its warmth. Assumed
 DELAY = -300, 500  # ms
 REQUEST = "calibrate"  # to the service, see Session.keep()
@@ -161,6 +163,16 @@ def disturb(id):
             clocks["disturbed"] = True
     if id in load():
         change(id, forget)
+
+
+def started(id, told, at):
+    """For a driver: it has just started this light's rainbow, at this moment. It most likely began with red, as it does when it is plugged in
+    (the owner's taps of 24 December 2026: red within 0.1 s of that). Assumed until the user says by eye whether the others are early or late."""
+    def edit(entry):
+        entry["constants"]["phase"] = _constant("phase", {"value": at, "error": STARTED, "how": "assumed: red when the app started it", "when": time.time(),
+                                                          "holds": {**clock(told), "lasts": 0, "assumed": True}})
+    if "round" in load().get(id, {}).get("constants", {}):
+        change(id, edit)
 
 
 def value(data, id, name):
@@ -356,6 +368,11 @@ def leading(data, id, told, red=None):
     return {"round": known["round"]["value"], "red": red, "green": value(data, id, "green"), "blue": value(data, id, "blue")}
 
 
+def assumed(data, id):
+    phase = data.get(id, {}).get("constants", {}).get("phase")
+    return bool(phase and phase["holds"].get("assumed"))
+
+
 def lead(id, on):
     """Whether the other lights keep to this one when they can. As it is known they do, until this says otherwise."""
     def edit(entry):
@@ -392,6 +409,8 @@ def _eye(id, light, entry, now):
     why = broken(phase["holds"], clock(light["clock"])) if phase else "It was not finished"
     if why:
         return {**item, "state": "invalid", "reason": f"{why}. Its round is still known, so this is enough"}
+    if phase["holds"].get("assumed"):
+        return {**item, "state": "due", "reason": "Where it is in its round is assumed, from when the app started it"}
     until = phase["when"] + phase["holds"].get("lasts", 0)
     if now > until:
         return {**item, "state": "due", "until": until, "reason": "By now it can be seen that the lights drift apart"}
@@ -602,11 +621,18 @@ class Eye(Session):
         ipc.leave(REQUEST, "{}")
 
 
+def rouse(id):
+    """Ask for the rainbow of this light on purpose, without the wait after a change of look. That is one of the few changes a day for it."""
+    ipc.leave(REQUEST, json.dumps({"device": id, "start": True}))
+
+
 def tried(text):
-    """What a session told the service with keep(), or {}: {"device", "delay" in ms or "red" on time.monotonic()}."""
+    """What a session told the service with keep(), or {}: {"device", "delay" in ms or "red" on time.monotonic()}, or "start" from rouse()."""
     try:
         asked = json.loads(text)
         name = "delay" if "delay" in asked else "red"
+        if asked.get("start") is True:
+            return {"device": str(asked["device"]), "start": True}
         return {"device": str(asked["device"]), name: min(max(float(asked[name]), DELAY[0]), DELAY[1]) if name == "delay" else float(asked[name])}
     except (ValueError, KeyError, TypeError):
         return {}

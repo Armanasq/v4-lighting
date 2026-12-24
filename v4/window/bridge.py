@@ -209,7 +209,7 @@ class Bridge(QObject):
 
     def _status(self):
         f = self.frame
-        return f and (f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
+        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
                       [(id, d["state"], d.get("effect")) for id, d in f["lights"].items()])
 
     def name(self, id):
@@ -242,12 +242,14 @@ class Bridge(QObject):
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
         own = self.lamps.own(id)
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
+        follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.lamps.effects(id), "number": self._number(id), "assumed": bool(device and device.assumed),
                 "switch": id in SWITCHES, "on": self._switched_on(id),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
+                "leads": f"The others follow it, {follows['seconds']:.1f} s" if follows.get("device") == id else "",
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
                 "effects": ", ".join(l["label"] for l in self._layers(id) if l["on"] and l["role"] != "idle")}
 
