@@ -25,8 +25,12 @@ Pass criteria, written before the first run:
             called what OpenRGB calls it; the note is the danger. One that declares HID LampArray keeps that way. The number next to
             it is still OpenRGB's. The checker finds each of 9 mistakes in shared.json, exactly once: also a number that
             openrgb-devices.txt opens, and one that OpenRGB lights whose detector has no name here
+            With QMK's usage and Vial's mark on such a number our own drivers stay away from it too
  another    a mouse with the number of the M99 Pro but another release, or none, has no driver and is not called that. With two
             products of one number, each is found by its own facts, and none if both fit
+ itself     a keyboard that no list has, with Vial's mark in its serial text and QMK's usage: our driver "vialrgb", and the serial text is nowhere.
+            Not without the mark, not with the mark but another usage, and not if that interface has keys. A wrong "match" in a family is found
+            Without the mark Keychron's own driver for their number, and VIA's for any other
  report     has the id and the descriptors, no serial number
  drivers    products/makers has exactly the devices that backends/razer.py, steelseries.py and msi_mouse.py take and those of the drivers on hid_light.h, and setup-root.sh
             allows no other
@@ -110,14 +114,15 @@ if sys.platform == "linux":
 # Made-up computers.
 MOUSE = bytes.fromhex("05010902a1010901a1000509190129031500250175019503810295017505810105010930093181060c0c0c"[:-2])
 LAMPS = bytes.fromhex("05590901a1018501c0")
+RAW = bytes.fromhex("0660ff0961a1010962150026ff00952075088102c0")  # the start of what QMK's raw HID declares
 
 
-def computer(folder, devices, board="MS-17Q2", model="Titan GT77HX 13VI", bluetooth=(), ask=lambda: catalog.connected()):
+def computer(folder, devices, board="MS-17Q2", model="Titan GT77HX 13VI", bluetooth=(), ask=lambda: catalog.connected(), serial="PRIVATE1"):
     """A /sys with [(id, product, {interface: descriptor}, release)]."""
     for number, (id, product, interfaces, *release) in enumerate(devices, 1):
         device = folder / f"usb/1-{number}"
         device.mkdir(parents=True)
-        for name, value in {"idVendor": id[:4], "idProduct": id[5:], "product": product, "serial": "PRIVATE1", "bcdDevice": "".join(release)}.items():
+        for name, value in {"idVendor": id[:4], "idProduct": id[5:], "product": product, "serial": serial, "bcdDevice": "".join(release)}.items():
             (device / name).write_text(value + "\n")
         for interface, descriptor in interfaces.items():
             hid = device / f"1-{number}:1.{interface}/0003:{id.upper()}.000{interface}"
@@ -172,6 +177,8 @@ with tempfile.TemporaryDirectory() as folder:
     check("shared: OpenRGB is not offered, the danger is named", all((by[id].name, by[id].kind, by[id].way, by[id].ways, by[id].note, by[id].family) ==
           (name, "unknown", catalog.NO_WAY, (), danger[id], "") for id, name in (("3151:5029", "Some board"), ("258a:1007", "Game Mouse")))
           and "erase a memory chip" in danger["3151:5029"] and "moving the pointer" in danger["258a:1007"], by)
+    marked = computer(Path(folder) / "shared raw", [(number, "Board", {1: RAW}) for number in danger], serial="vial:f64c2b3c")
+    check("shared: not taken by a driver that recognizes its devices itself", len(marked) == len(danger) and not any(device.ways or device.family for device in marked), marked)
     check("shared: a device's own standard stays, and so does the number next to it", by["258a:0049"].ways == ("HID LampArray",)
           and by["258a:0049"].note == danger["258a:0049"] and by["3151:4011"].ways == ("OpenRGB",), by)
     two = {"fff0:0009": [{"id": "fff0:0009", "maker": "M", "name": name, "kind": "mouse", "family": "razer", "proof": "written", "when": {"product": product}}
@@ -181,6 +188,14 @@ with tempfile.TemporaryDirectory() as folder:
     one = catalog.describe("fff0:0009", "", "One", product="One")
     catalog.products = listed_
     check("another: two products of one number", (one.name, names) == ("A", [catalog.OWN_DRIVER, catalog.NO_WAY, catalog.NO_WAY]), (one, names))
+    boards = [("feed:0001", "Board", {0: MOUSE, 1: RAW}), ("feed:0002", "Lamps", {1: LAMPS}), ("feed:0003", "Keys too", {1: RAW + bytes.fromhex("05010906a101c0")})]
+    marked, plain = (computer(Path(folder) / name, boards, serial=serial) for name, serial in (("marked", "vial:f64c2b3c PRIVATE1"), ("plain", "PRIVATE1")))
+    ways = [{device.id: (device.name, device.way, device.family) for device in found} for found in (marked, plain)]
+    check("itself: known by its mark and its usage", ways[0]["feed:0001"] == ("Board", catalog.OWN_DRIVER, "vialrgb") and ways[0]["feed:0002"][2] == ways[0]["feed:0003"][2] == ""
+          and "vialrgb" not in [family for *_, family in ways[1].values()], ways)
+    check("itself: the family that asks for more comes first", (more := {device.id: device.family for device in computer(Path(folder) / "makers", [("3434:0001", "K", {1: RAW}), *boards], serial="")})
+          == {"3434:0001": "keychron", "feed:0001": "via", "feed:0002": "", "feed:0003": ""}, more)
+    check("itself: the serial text is nowhere", "PRIVATE1" not in repr(marked) and "f64c2b3c" not in repr(marked), marked)
     said = computer(Path(folder) / "report", [("fff0:0001", "Lamp", {0: MOUSE, 1: LAMPS}, "0102")], ask=lambda: catalog.report("fff0:0001"))
     check("report", LAMPS.hex() in said and '"0102"' in said and '"fff0:0001"' in said and "PRIVATE1" not in said, said)
     # Windows
@@ -215,6 +230,8 @@ check("lists: 15 mistakes, each found once", mistakes == [1] * 15, mistakes)
 check("lists: the name for all of a maker is missing", wrong(product={"id": "046d:0a5c", "openrgb": ["x"]}) == 1 and wrong(product={"id": "046d:0a5c", "openrgb": ["Logitech HID++ 2.0"]}) == 0)
 check("lists: OpenRGB's names are missing", wrong(product={"id": "1e71:2001"}) == 1 and wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 0
       and wrong(product={"id": "1e71:2001", "proof": "tested"}) == 0)
+mistakes = [wrong(family={"match": match}) for match in ({}, {"usage": "ff60"}, {"usage": "ff60:0061", "vendor": "3434:0001"}, {"usage": "ff60:0061", "name": "x"})]
+check("lists: a wrong match is found", mistakes == [1] * 4 and not wrong(family={"match": {"usage": "ff60:0061", "vendor": "3434", "serial": "x"}}), mistakes)
 check("lists: right ones pass", wrong() == wrong(family={"needs": ["release"]}, product=release, more=[{**PRODUCT, "when": {"release": "0200"}}]) == 0)
 SHARED = {"ids": ["fff0:0002"], "danger": "x", "sources": ["x"]}
 mistakes = [len([*products.problems({"f": FAMILY}, {"m": {"maker": "M", "products": [PRODUCT]}}, [{**SHARED, **new}])]) for new in (

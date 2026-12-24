@@ -1,0 +1,25 @@
+{
+ "name": "Keyboards with Vial firmware",
+ "driver": "backends.hid",
+ "native": "vialrgb",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 30,
+ "match": {
+  "usage": "ff60:0061",
+  "serial": "vial:f64c2b3c"
+ },
+ "danger": "The same channel changes keys and macros. While it runs, pressing a light key of the keyboard makes its firmware store what is shown.",
+ "license": "facts only: vial-qmk is GPL-2.0-or-later",
+ "sources": [
+  "https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/quantum/vialrgb.c",
+  "https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/quantum/via.c",
+  "https://github.com/vial-kb/vial-gui/blob/aef8222a/src/main/python/util.py",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/QMKController/QMKVialRGBController/QMKVialRGBController.cpp"
+ ],
+ "note": "whether it has lights is known only after it was asked"
+}

@@ -14,7 +14,7 @@ A device that is plugged in gets the first of these that fits. With a number fro
 the app says what the danger is. `shared.json` also has the names of OpenRGB's detectors for them: the OpenRGB that the app
 starts never uses those, and one that the user started gets no colors for such a device:
 
-1. a product in `makers/`, if everything in its `when` is true;
+1. a product in `makers/`, if everything in its `when` is true; if no product has its number, a family that knows it by itself (`match`);
 2. an open standard that the device itself declares, such as HID LampArray;
 3. another program that lists it: OpenRazer or OpenRGB;
 4. nothing. Then it is named, and nothing is ever sent to it.
@@ -62,6 +62,17 @@ For a protocol that no driver here speaks. It takes three files, and no other co
 3. `tests/families/<name>.py`: what the device should get. Write it from your source and not from the driver, best by
    someone else. Then `python3 tests/families_check.py <name>` tries the driver on a simulated device, unplugs it at every
    moment, and throws 40000 wrong reports at its list.
+
+If the devices of a protocol say themselves that they speak it, no list is needed. Then the family has a `match`, and no products:
+
+```json
+"match": {"usage": "ff60:0061", "serial": "vial:f64c2b3c"}
+```
+
+`usage` is what the interface must declare, and nothing else beside it. `vendor` and `serial` (a part of the serial text) can be added. If
+several families fit, the one that asks for more is tried first, and if its driver says `EPROTONOSUPPORT` after it asked the device, the next.
+A number in `shared.json` is never matched.
+`vialrgb.json` is an example. The product `ID` in its test is a made-up one.
 
 A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
 asks for it (`devices/untried.py`), and OpenRGB may light it.

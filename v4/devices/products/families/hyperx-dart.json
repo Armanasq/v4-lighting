@@ -1,0 +1,21 @@
+{
+ "name": "HyperX Pulsefire Dart, on its cable or through its receiver",
+ "driver": "backends.hid",
+ "native": "hyperx_rows",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 25,
+ "danger": "Another report stores the colors. It is never sent.",
+ "brands": [
+  "HyperX"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXMouseController/HyperXPulsefireDartController/HyperXPulsefireDartController.cpp"
+ ],
+ "note": "No source has a way back to its own colors without storing. A soft white stays until it is unplugged; then it shows its saved colors again."
+}

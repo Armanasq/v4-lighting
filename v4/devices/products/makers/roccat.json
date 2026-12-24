@@ -1,0 +1,93 @@
+{
+ "maker": "Roccat",
+ "products": [
+  {
+   "id": "1e7d:2c88",
+   "name": "Roccat Kone Pro",
+   "kind": "mouse",
+   "family": "roccat-kone-pro",
+   "proof": "written",
+   "interface": 3,
+   "openrgb": [
+    "Roccat Kone Pro"
+   ]
+  },
+  {
+   "id": "1e7d:2c8e",
+   "name": "Roccat Kone Pro Air",
+   "kind": "mouse",
+   "family": "roccat-kone-pro-air",
+   "proof": "written",
+   "interface": 2,
+   "openrgb": [
+    "Roccat Kone Pro Air"
+   ]
+  },
+  {
+   "id": "1e7d:2c92",
+   "name": "Roccat Kone Pro Air (Wired)",
+   "kind": "mouse",
+   "family": "roccat-kone-pro-air",
+   "proof": "written",
+   "interface": 1,
+   "openrgb": [
+    "Roccat Kone Pro Air (Wired)"
+   ]
+  },
+  {
+   "id": "1e7d:2de1",
+   "name": "Roccat Burst Pro",
+   "kind": "mouse",
+   "family": "roccat-kone-pro",
+   "proof": "written",
+   "interface": 3,
+   "openrgb": [
+    "Roccat Burst Pro"
+   ]
+  },
+  {
+   "id": "1e7d:2de6",
+   "name": "Roccat Burst Core",
+   "kind": "mouse",
+   "family": "roccat-burst-core",
+   "proof": "written",
+   "interface": 3,
+   "openrgb": [
+    "Roccat Burst Core"
+   ]
+  },
+  {
+   "id": "1e7d:2e22",
+   "name": "Roccat Kone XTD",
+   "kind": "mouse",
+   "family": "roccat-kone-xtd",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "Roccat Kone XTD"
+   ]
+  },
+  {
+   "id": "1e7d:2e27",
+   "name": "Roccat Kone Aimo",
+   "kind": "mouse",
+   "family": "roccat-kone-aimo",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "Roccat Kone Aimo"
+   ]
+  },
+  {
+   "id": "1e7d:2e2c",
+   "name": "Roccat Kone Aimo 16K",
+   "kind": "mouse",
+   "family": "roccat-kone-aimo",
+   "proof": "written",
+   "interface": 0,
+   "openrgb": [
+    "Roccat Kone Aimo 16K"
+   ]
+  }
+ ]
+}

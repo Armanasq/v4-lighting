@@ -10,6 +10,7 @@ import glob
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import socket
@@ -150,8 +151,9 @@ def reaches_memory():
 # Its server
 
 def _settings(how, others):
-    """A folder with the user's own OpenRGB settings, but with our devices switched off. The user's file stays as it is."""
-    off = dict.fromkeys((*OURS, *others), False)
+    """A folder with the user's own OpenRGB settings, but with our devices switched off. The user's file stays as it is.
+    `others` are names, and USB numbers that must not be in the user's own lists of QMK keyboards there."""
+    off = dict.fromkeys((*OURS, *(name for name in others if not re.fullmatch(r"\w{4}:\w{4}", name))), False)
     if how == "Flatpak":  # the only folder that is the same inside
         base = Path.home() / ".var/app" / FLATPAK / "config"
         theirs, folder = base / "OpenRGB/OpenRGB.json", base / "v4-lighting"
@@ -162,7 +164,10 @@ def _settings(how, others):
         settings = json.loads(theirs.read_text(encoding="utf-8"))
         detectors = settings.setdefault("Detectors", {}).setdefault("detectors", {})
         detectors.update(off)
-    except (OSError, ValueError, AttributeError, TypeError):
+        for kind in "QMKVialRGBDevices", "QMKOpenRGBDevices":
+            mine = settings.get(kind, {}).get("devices", [])
+            mine[:] = [one for one in mine if ":".join(f"{int(one[key], 16):04x}" for key in ("usb_vid", "usb_pid")) not in others]
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
         settings = {"Detectors": {"detectors": off}}
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "OpenRGB.json").write_text(json.dumps(settings), encoding="utf-8")

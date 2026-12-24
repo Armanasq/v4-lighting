@@ -20,6 +20,7 @@ RULES=/etc/udev/rules.d/70-v4-lighting.rules
 MOUSE=/usr/local/libexec/v4-lighting/mouse-light             # setup.py reads it too
 MOUSE_RULE=/usr/share/polkit-1/actions/v4lighting.mouse.policy
 MOUSE_COUNT=/var/lib/v4-lighting
+QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
 OPENRGB_DEVICES=$(dirname "$0")/openrgb-devices.txt
 # The one list of what may be opened: vendor, product, interface, name in the app. setup.py reads it too.
@@ -175,6 +176,90 @@ LIGHTS='
 046d c547 02 logitech-c547    Logitech G915 or G915 TKL
 0738 2221 02 logitech-2221    Logitech X56 stick
 0738 a221 02 logitech-a221    Logitech X56 throttle
+1038 1392 00 steelseries-1392 SteelSeries Rival 300 Dota 2 Edition
+1038 1394 00 steelseries-1394 SteelSeries Rival 300 CS:GO Fade Edition
+1038 150a 00 steelseries-150a SteelSeries QCK Prism Cloth Medium
+1038 150d 00 steelseries-150d SteelSeries QCK Prism Cloth XL
+1038 1514 00 steelseries-1514 SteelSeries QCK Prism Cloth XL CS:GO Neon Rider Ed.
+1038 1516 00 steelseries-1516 SteelSeries QCK Prism Cloth 3XL
+1038 1518 00 steelseries-1518 SteelSeries QCK Prism Cloth 4XL
+1038 151a 00 steelseries-151a SteelSeries QCK Prism Cloth 5XL
+1038 151c 00 steelseries-151c SteelSeries QCK Prism Cloth XL CS:GO Neo Noir Ed.
+1038 151e 00 steelseries-151e SteelSeries QCK Prism Cloth XL Destiny Ed.
+1038 1520 00 steelseries-1520 SteelSeries QCK Prism Cloth XL Destiny 2 Lightfall Ed.
+1038 1610 01 steelseries-1610 SteelSeries Apex Pro
+1038 1612 01 steelseries-1612 SteelSeries Apex 7
+1038 1618 01 steelseries-1618 SteelSeries Apex 7 TKL
+1038 161a 03 steelseries-161a SteelSeries Apex 3
+1038 161c 01 steelseries-161c SteelSeries Apex 5
+1038 1620 01 steelseries-1620 SteelSeries Apex 9 Mini
+1038 1622 01 steelseries-1622 SteelSeries Apex 3 TKL
+1038 1628 01 steelseries-1628 SteelSeries Apex Pro TKL 2023 Wired
+1038 1630 03 steelseries-1630 SteelSeries Apex Pro TKL 2023 Wireless
+1038 1632 03 steelseries-1632 SteelSeries Apex Pro TKL 2023 Wireless
+1038 1634 01 steelseries-1634 SteelSeries Apex 9 TKL
+1038 1640 01 steelseries-1640 SteelSeries Apex Pro 3
+1038 1642 01 steelseries-1642 SteelSeries Apex Pro TKL Gen 3 Wired
+1038 1644 03 steelseries-1644 SteelSeries Apex Pro TKL Gen 3 Wireless
+1038 1646 03 steelseries-1646 SteelSeries Apex Pro TKL Gen 3 Wireless
+1038 1702 00 steelseries-1702 SteelSeries Rival 100
+1038 170c 00 steelseries-170c SteelSeries Rival 100 DotA 2 Edition
+1038 1710 00 steelseries-1710 SteelSeries Rival 300
+1038 1716 00 steelseries-1716 SteelSeries Rival 300 CS:GO Fade Edition (stm32)
+1038 1718 00 steelseries-1718 SteelSeries Rival 300 HP Omen Edition
+1038 171a 00 steelseries-171a SteelSeries Rival 300 CS:GO Hyperbeast Edition
+1038 171e 00 steelseries-171e SteelSeries Rival 310 CS:GO Howl Edition
+1038 1720 00 steelseries-1720 SteelSeries Rival 310
+1038 1722 00 steelseries-1722 SteelSeries Sensei 310
+1038 1724 00 steelseries-1724 SteelSeries Rival 600
+1038 1729 00 steelseries-1729 SteelSeries Rival 110
+1038 172e 00 steelseries-172e SteelSeries Rival 600 Dota 2 Edition
+1038 1736 00 steelseries-1736 SteelSeries Rival 310 PUBG Edition
+1038 1814 00 steelseries-1814 SteelSeries Rival 105
+1038 1816 00 steelseries-1816 SteelSeries Rival 106
+1038 1824 03 steelseries-1824 SteelSeries Rival 3 (Old Firmware)
+1038 1832 00 steelseries-1832 SteelSeries Sensei TEN
+1038 1834 00 steelseries-1834 SteelSeries Sensei TEN CS:GO Neon Rider Edition
+1038 1836 03 steelseries-1836 SteelSeries Aerox 3 Wired
+1038 1838 03 steelseries-1838 SteelSeries Aerox 3 Wireless
+1038 183a 03 steelseries-183a SteelSeries Aerox 3 Wireless Wired
+1038 184c 03 steelseries-184c SteelSeries Rival 3
+1038 1850 03 steelseries-1850 SteelSeries Aerox 5 Wired
+1038 1852 03 steelseries-1852 SteelSeries Aerox 5 Wireless
+1038 1854 03 steelseries-1854 SteelSeries Aerox 5 Wireless Wired
+1038 1858 03 steelseries-1858 SteelSeries Aerox 9 Wireless
+1038 185a 03 steelseries-185a SteelSeries Aerox 9 Wireless Wired
+1038 185c 03 steelseries-185c SteelSeries Aerox 5 Destiny 2 Edition Wireless
+1038 185e 03 steelseries-185e SteelSeries Aerox 5 Destiny 2 Edition Wireless Wired
+1038 1860 03 steelseries-1860 SteelSeries Aerox 5 Diablo IV Edition Wireless
+1038 1862 03 steelseries-1862 SteelSeries Aerox 5 Diablo IV Edition Wireless Wired
+1038 1878 03 steelseries-1878 SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless
+1038 187a 03 steelseries-187a SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless Wired
+1038 1890 03 steelseries-1890 SteelSeries Aerox 3 Wireless Gen 2
+03f0 0490 01 hyperx-0490      HyperX Pulsefire Surge (HP)
+03f0 068e 02 hyperx-068e      HyperX Pulsefire Dart (Wireless)
+03f0 088e 01 hyperx-088e      HyperX Pulsefire Dart (Wired)
+03f0 08c2 02 hyperx-08c2      HyperX Eve 1800 (HP)
+03f0 098f 02 hyperx-098f      HyperX Alloy Origins Core (HP)
+03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
+03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
+0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
+0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
+0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro
+0951 16dc 02 hyperx-16dc      HyperX Alloy FPS RGB
+0951 16de 01 hyperx-16de      HyperX Pulsefire Core
+0951 16e1 02 hyperx-16e1      HyperX Pulsefire Dart (Wireless)
+0951 16e2 01 hyperx-16e2      HyperX Pulsefire Dart (Wired)
+0951 16e4 01 hyperx-16e4      HyperX Pulsefire Raid
+0951 16e6 02 hyperx-16e6      HyperX Alloy Origins Core
+1e7d 2c88 03 roccat-2c88      Roccat Kone Pro
+1e7d 2c8e 02 roccat-2c8e      Roccat Kone Pro Air
+1e7d 2c92 01 roccat-2c92      Roccat Kone Pro Air (Wired)
+1e7d 2de1 03 roccat-2de1      Roccat Burst Pro
+1e7d 2de6 03 roccat-2de6      Roccat Burst Core
+1e7d 2e22 00 roccat-2e22      Roccat Kone XTD
+1e7d 2e27 00 roccat-2e27      Roccat Kone Aimo
+1e7d 2e2c 00 roccat-2e2c      Roccat Kone Aimo 16K
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
@@ -367,6 +452,7 @@ check() {
             access|remove-access|remove-mouse) ;;
             mouse) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which the light of the mouse needs. Install it (polkit) and try again"
                 names="$names $(echo $(packages mouse))" ;;
+            qmk-access) ;;
             openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
             compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
@@ -376,7 +462,7 @@ check() {
     if [ -e /etc/NIXOS ]; then
         fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:+the equivalent of these Debian packages: }${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
     fi
-    case " $* " in *" access "*|*" openrgb-access "*)
+    case " $* " in *" access "*|*" qmk-access "*|*" openrgb-access "*)
         command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
     esac
     [ -n "$names" ] || return 0
@@ -402,6 +488,28 @@ lamp_rule() {
     cat <<'RULE'
 PROGRAM=="/bin/sh -c 'set -- $$(od -An -v -tu1 %S%p/device/report_descriptor); f=1 k=0 p=0 q=0 u=0; while [ $$# != 0 ]; do h=$$(($$1&252)) n=$$(($$1&3)) v=0; shift; [ $$n != 3 ] || n=4; [ $$# -ge $$n ] || exit 1; case $$n in 1) v=$$1;; 2) v=$$(($$1+$$2*256));; 4) v=$$(($$1+$$2*256+$$3*65536+$$4*16777216));; esac; shift $$n; case $$h in 4) p=$$((v&65535)) q=$$p;; 8) u=$$((v&65535)) q=$$p; [ $$n != 4 ] || q=$$((v>>16)); case $$u in 2|6|7) k=1;; esac;; 24|40) [ $$n != 4 ] || exit 1; k=1 q=$$p;; 160) [ $$v:$$q:$$u != 1:89:1 ] || f=0; k=0 u=0;; 128|144|176|192) k=0 u=0;; 164|180|252) exit 1;; esac; case $$q$$k in 7?|11) exit 1;; esac; done; exit $$f'", TAG+="uaccess"
 RULE
+}
+
+# Keyboards of any maker with QMK firmware, by the start of the description of their "raw HID" (usage FF60:61). It never reports keys by
+# itself. But it is also how a keyboard is set up, and most firmware tells there which keys are pressed when it is asked. So this is not
+# part of the job "access": the user is told that and decides. A second application in it or keys (page 7, in any form) keep it closed.
+qmk_rule() {
+    cat <<'RULE'
+PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in *a101*a101*|*0507*|*060700*|*[012]b????0700*) exit 1;; 0660ff0961a101*) exit 0;; esac; exit 1'", TAG+="uaccess"
+RULE
+}
+
+allow_qmk_access() {
+    mkdir -p "${QMK_RULES%/*}"
+    trap 'rm -f "$QMK_RULES.new"' EXIT
+    cat > "$QMK_RULES.new" <<RULES
+# Installed by V4 Lighting for keyboards with QMK firmware. Remove it with: v4lighting.py --uninstall
+SUBSYSTEM!="hidraw", GOTO="v4_qmk_end"
+$(qmk_rule)
+LABEL="v4_qmk_end"
+RULES
+    mv -f "$QMK_RULES.new" "$QMK_RULES"
+    reload_rules installed
 }
 
 # Its description has nothing about keys: usage page 7, however that is written, or a keyboard (usage 1:6). setup.py's
@@ -522,7 +630,7 @@ RULES
 }
 
 remove_access() {
-    rm -f "$RULES" "$OPENRGB_RULES"
+    rm -f "$RULES" "$QMK_RULES" "$OPENRGB_RULES"
     echo "$LEDS" | while read -r _ name file; do
         for light in /sys/class/leds/$name/$file; do [ -z "$file" ] || [ ! -e "$light" ] || chmod go-w "$light"; done
     done
@@ -593,6 +701,7 @@ main() {
                 names=$(packages mouse); [ -z "$names" ] || install $names
                 allow_mouse "$here" ;;
             remove-mouse) remove_mouse ;;
+            qmk-access) allow_qmk_access ;;
             openrgb-access) allow_openrgb_access ;;
             remove-access) remove_access ;;
             qt)

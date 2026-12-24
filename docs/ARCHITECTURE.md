@@ -43,6 +43,7 @@ tests/
   kernel_check.py    lights that Linux drives itself, against folders like those of its drivers
   openrgb_check.py   getting, starting and stopping the real OpenRGB, where it can't reach any device
   families_check.py  every driver on native/hid_light.h, against simulated devices that families/ describes from the sources
+  qmk_check.py       the drivers for QMK keyboards against the keyboards' own firmware, compiled into the test
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
@@ -93,4 +94,6 @@ have a new version, then `catalog_check.py`.
 4. OpenRGB is not ours and keeps none of these rules, so it is off until the user switches it on and has read `RISK`. The
    server that the app starts listens on this computer only, has the devices switched off that the app drives itself or that
    must get nothing (`products/shared.json`), and can't open the memory bus (`native/no_smbus.c`) unless the user allows that too.
-5. Serial numbers and network keys are private. They are never logged, exported or put in `profiles.json`.
+5. The interface that lights a QMK keyboard also sets it up, and can tell which keys are pressed. So it has its own job, `qmk-access`, that
+   says so, and is never part of `access`.
+6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `profiles.json`.

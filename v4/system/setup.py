@@ -20,6 +20,7 @@ from .fetch import FetchError
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
+QMK_RULES = Path("/etc/udev/rules.d/70-v4-qmk.rules")
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
 # (vendor, product, interface): name. From the list in the root script, so the rule and the app can't differ.
@@ -32,6 +33,7 @@ LEDS = HIDRAW / "leds" if "V4_HIDRAW" in os.environ else Path("/sys/class/leds")
 KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)  # driver, name, file: also from there
 MOUSE = Path(re.search(r"^MOUSE=(\S+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
+QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
 
 # job: (button, what will happen)
 JOBS = {
@@ -40,6 +42,9 @@ JOBS = {
                                "same way, so your programs could send them too. Every program on this computer may then also set the "
                                "color of PlayStation controllers and of the Logitech G13 and G510. It does not give access to what you type. "
                                "The lights of a Razer mouse share a part with its movement, so with such a mouse programs can read that too."),
+    "qmk-access": ("Allow access", "This adds one system rule for keyboards with QMK, VIA or Vial firmware, the same that the programs VIA and Vial "
+                                   "need. V4 Lighting only sets their light. But the same connection sets up the keyboard, so every program that you "
+                                   "run can then change what its keys do and, with most of these keyboards, see which keys are pressed."),
     "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
                               "effect. No other command and no other program gets access to the mouse."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
@@ -162,6 +167,13 @@ def mice():
     return found
 
 
+def only(description, usage):
+    """Whether a HID report descriptor is for this usage ("ff60:0061") and nothing else, and has no keys. The rules in setup-root.sh ask the same."""
+    text, (page, number) = description.hex(), (bytes.fromhex(part)[::-1].hex() for part in usage.split(":"))
+    begins = (f"06{page}" if page[2:] != "00" else f"05{page[:2]}") + f"09{number[:2]}a101"
+    return text.startswith(begins) and text.count("a101") == 1 and not re.search("0507|060700|[012]b....0700", text)
+
+
 def lamps(description):
     """Whether the description of an interface has a HID LampArray, and nothing that can report keys or movement of a mouse.
     The same test as the rule in setup-root.sh, step by step: see there."""
@@ -187,27 +199,40 @@ def lamps(description):
     return found
 
 
-def lamp_arrays():
-    """Lights of any maker that follow the HID LampArray standard: [(vendor:product, name, /dev node), ...]."""
+def _described(test, vendor="", serial=""):
+    """[(vendor:product, name, /dev node), ...] of the interfaces of any maker whose description passes the test.
+
+    `serial` must be in the serial text of the device. That is compared here and given to nobody."""
     found = []
     for entry in HIDRAW.glob("hidraw*"):
         try:
             description = (entry / "device/report_descriptor").read_bytes()
             facts = dict(line.split("=", 1) for line in (entry / "device/uevent").read_text(errors="replace").splitlines() if "=" in line)
-            _, vendor, product = (int(part, 16) for part in facts["HID_ID"].split(":"))
+            number = "{1:04x}:{2:04x}".format(*(int(part, 16) for part in facts["HID_ID"].split(":")))
         except (OSError, KeyError, ValueError):
             continue  # unplugged just now
-        if lamps(description):
+        if test(description) and number.startswith(vendor) and serial in facts.get("HID_UNIQ", ""):
             node = HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name
-            found.append((facts.get("HID_PHYS", ""), f"{vendor:04x}:{product:04x}", facts.get("HID_NAME", ""), node))
+            found.append((facts.get("HID_PHYS", ""), number, facts.get("HID_NAME", ""), node))
     return [light for _, *light in sorted(found)]
+
+
+def lamp_arrays():
+    """Lights of any maker that follow the HID LampArray standard."""
+    return _described(lamps)
+
+
+def declared(usage, **more):
+    """Interfaces of any maker that say themselves that they are for this usage, see only()."""
+    return _described(lambda description: only(description, usage), **more)
 
 
 @functools.lru_cache(maxsize=None)
 def _driver_path(name):
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
     source = (PACKAGE / f"native/{name}.c").read_bytes()
-    shared = (PACKAGE / "native/hid_light.h").read_bytes() if b"hid_light.h" in source else b""
+    shared = b"".join((PACKAGE / "native" / file).read_bytes() for file in ("qmk.h", "hid_light.h")
+                      if f'"{file}"'.encode() in source or b'"qmk.h"' in source and file == "hid_light.h")
     digest = hashlib.sha256(source + shared).hexdigest()[:12]
     return cache / f"{name}-{platform.machine()}-{digest}.so"
 
@@ -242,6 +267,9 @@ def done(job, untried=True):
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
         nodes = [*light_nodes(untried).values(), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files if untried)]
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else RULES.exists()
+    if job == "qmk-access":
+        nodes = [node for *_, node in declared(QMK)]
+        return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else QMK_RULES.exists()
     if job == "mouse":
         try:
             source = b"".join((PACKAGE / "native" / name).read_bytes() for name in ("holtek_mouse.h", "mouse_light.c"))
@@ -268,8 +296,8 @@ def done(job, untried=True):
 
 def missing():
     """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
-    may start it. OpenRGB is a choice, never something that is missing, and so is a device that nobody tried."""
-    return [job for job in JOBS if job not in ("qt", "openrgb", "openrgb-access") and not done(job, untried=False)]
+    may start it. OpenRGB and access to QMK keyboards are choices, never something that is missing, and so is a device that nobody tried."""
+    return [job for job in JOBS if job not in ("qt", "openrgb", "openrgb-access", "qmk-access") and not done(job, untried=False)]
 
 
 def _last_line(text):
@@ -408,7 +436,7 @@ def run(jobs, report=lambda percent: None):
     left = [job for job in jobs if not done(job)]
     if not worked or not left:
         return worked, message
-    if left == ["access"]:
+    if left in (["access"], ["qmk-access"]):
         return False, ("The rule is installed. Unplug the devices and plug them back in, or restart the computer, to finish."
                        if _at_the_computer() else
                        "The rule is installed. It gives access to the person logged in at the screen of this computer, and "
@@ -428,7 +456,7 @@ def uninstall():
     qt.remove()
     openrgb.remove()
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
-    jobs = [job for job, there in (("remove-access", RULES.exists() or openrgb.RULES[0].exists()), ("remove-mouse", MOUSE.exists())) if there]
+    jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or openrgb.RULES[0].exists()), ("remove-mouse", MOUSE.exists())) if there]
     return as_root(jobs) if jobs else (True, "Done")
 
 

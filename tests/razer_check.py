@@ -22,7 +22,8 @@ Pass criteria, written before the first run:
  ways      the product list names the own driver first for each of them, and OpenRazer for each model that make_razer.py leaves out.
  off       with all of them switched on, the OpenRGB that this app starts gets a settings file with OpenRGB's names for them switched
            off, for each model that its source lists, and those of products/shared.json. No name of a model that was left out is in it,
-           and the user's own choices stay.
+           and the user's own choices stay. Of the QMK keyboards that the user taught OpenRGB those are gone that were switched on here,
+           and the numbers of shared.json.
  gate      tests/native/razer_check.c, with the address and undefined behaviour sanitizers: see there. Each of its broken drivers fails.
  shapes    every model has the same lights in the same places as backends/openrazer.py would give it, and says that they are
            assumed and that nobody tried it.
@@ -352,6 +353,10 @@ def off(left):
     others = {name for id in left for name in names.get(int(id[5:], 16), ())}
     check("off", wanted and others and found == {**dict.fromkeys(wanted | SHARED | set(server.OURS), False), "Another": False, "One more": True} and not others & set(found),
           f"{len(wanted)} names off, {sum(number not in names for number in MODELS)} models that OpenRGB doesn't know, {len(others)} names left on")
+    kinds = "QMKVialRGBDevices", "QMKOpenRGBDevices"
+    theirs.write_text(json.dumps({kind: {"devices": [{"name": pid, "usb_vid": vid, "usb_pid": pid} for vid, pid in (("0x3434", "0x0123"), ("258A", "1007"), ("feed", "1"))]} for kind in kinds}))
+    found = json.loads((server._settings("", untried.names({"untried": ["3434:0123"]})) / "OpenRGB.json").read_text())
+    check("off", all([one["name"] for one in found[kind]["devices"]] == ["1"] for kind in kinds) and found["Detectors"]["detectors"]["Keychron RGB QMK/ZMK Keyboard"] is False, "QMK keyboards")
 
 
 def shapes_():

@@ -1,0 +1,37 @@
+{
+ "brand": "Roccat",
+ "total": 27,
+ "own": [
+  "1e7d:2c88",
+  "1e7d:2c8e",
+  "1e7d:2c92",
+  "1e7d:2de1",
+  "1e7d:2de6",
+  "1e7d:2e22",
+  "1e7d:2e27",
+  "1e7d:2e2c"
+ ],
+ "openrgb": {
+  "1e7d:2c8b": "OpenRGB writes the stored settings before it takes over the lights. Nothing says if it works without that",
+  "1e7d:2ca6": "OpenRGB uses the interface of the mouse itself and marks saving with a warning, without saying what is stored",
+  "1e7d:2cee": "The source knows stored effects only, no live colors",
+  "1e7d:2cef": "The source knows stored effects only, no live colors",
+  "1e7d:2ee2": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:2f09": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:2f4e": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:2fee": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:303e": "OpenRGB first sends reports whose meaning it does not tell",
+  "1e7d:307a": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:3098": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:30f7": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:311a": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:3124": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:314c": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
+  "1e7d:343a": "OpenRGB writes the stored settings before it takes over the lights. Nothing says if it works without that",
+  "1e7d:343b": "OpenRGB writes the stored settings before it takes over the lights. Nothing says if it works without that",
+  "1e7d:3a34": "OpenRGB first sends reports whose meaning it does not tell",
+  "1e7d:69a0": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys"
+ },
+ "blocked": {},
+ "unknown": []
+}

@@ -2,22 +2,25 @@
 
     "lights": {"untried": {"on": ["1532:0044", "048d:6006"]}}     in looks.json, for the drivers of all makers
 
-The lights that Linux drives itself (backends/kernel.py) are not in the product list, but wait in the same way. Until then OpenRGB may light such a product. Afterwards never both: an OpenRGB that this app started starts again without it before
+The lights that Linux drives itself (backends/kernel.py) and keyboards that
+say themselves how they talk ("match") are not in the product list, but wait in the same way. Until then OpenRGB may light such a product. Afterwards never both: an OpenRGB that this app started starts again without it before
 the first report of our own driver goes out, and one that the user started keeps it. The hub gives each backend this list as "untried".
 """
 from ..system import openrgb
 from .base import NotReady
-from .products import left_alone, others, products
+from .products import dangers, left_alone, others, products
 
 
-def known_as(id):
-    """The names of OpenRGB's detectors for a USB number, for the lights of backends/kernel.py. The one for all of Logitech speaks HID++ 2.0, which G13 and G510 don't."""
-    return sorted({name for name, *_, by in others().get(id, ()) if any(key.startswith("openrgb") for key in by)})
+def known_as(id, every=False):
+    """What OpenRGB calls a USB number that is not in the product list. With `every` also its detector for all of the maker, and the number itself, as
+    users can teach it more QMK keyboards by their number, see openrgb._settings()."""
+    entries = [*others().get(id, ()), *(others().get(id[:5] + "*", ()) if every else ())]
+    return sorted({name for name, *_, by in entries if any(key.startswith("openrgb") for key in by)} | ({id} if every else set()))
 
 
 def names(options):
-    """What OpenRGB calls the devices that it must leave alone: the products that were chosen, and always those of products/shared.json."""
-    return sorted({*left_alone()} | {name for id in options.get("untried", ()) for product in products().get(id) or [{"proof": "written", "openrgb": known_as(id)}]
+    """What OpenRGB calls the devices that it must leave alone: the products that were chosen, and always those of products/shared.json, also by number."""
+    return sorted({*left_alone(), *dangers()} | {name for id in options.get("untried", ()) for product in products().get(id) or [{"proof": "written", "openrgb": known_as(id, every=True)}]
                                      if product["proof"] == "written" for name in product.get("openrgb", ())})
 
 

@@ -1,0 +1,21 @@
+{
+ "name": "Roccat Burst Core",
+ "driver": "backends.hid",
+ "native": "roccat_mice",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "fps": 25,
+ "danger": "Another report stores the color. It is never sent.",
+ "brands": [
+  "Roccat"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatBurstController/RoccatBurstController.cpp"
+ ],
+ "note": ""
+}
