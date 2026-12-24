@@ -9,6 +9,8 @@
  *     second kind (1628; 1620, 1634 before 1.19.7) colors 40, 643 bytes or 513 for 1620 and 1634, back: 3b
  *     third kind (1642; 1620, 1634 from 1.19.7)   feature 4b first, colors 40, back: 41
  *     without a cable (1630 1632 1644 1646)       feature 4b first, colors 61, back: 41. On 1610 a 61 is a picture for its display
+ *     The third kind and those without a cable have no profiles of their own between 4b and 41. After a crash that lasts until the next
+ *     run ends with 41, or until they start again
  *     1620 and 1634 only: output 90, answered by 90 and the version as text. Without a clear answer nothing more is sent
  *
  * From OpenRGB a4d6ce27 (GPL-2.0-or-later, "New driver based on SignalRGB Plugins", Eric Samuelson (edbgon), 05 Jul 2020, Filipe S.

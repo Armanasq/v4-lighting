@@ -206,6 +206,7 @@ LIGHTS='
 1038 1702 00 steelseries-1702 SteelSeries Rival 100
 1038 170c 00 steelseries-170c SteelSeries Rival 100 DotA 2 Edition
 1038 1710 00 steelseries-1710 SteelSeries Rival 300
+1038 1714 00 steelseries-1714 Acer Predator Gaming Mouse (Rival 300)
 1038 1716 00 steelseries-1716 SteelSeries Rival 300 CS:GO Fade Edition (stm32)
 1038 1718 00 steelseries-1718 SteelSeries Rival 300 HP Omen Edition
 1038 171a 00 steelseries-171a SteelSeries Rival 300 CS:GO Hyperbeast Edition
@@ -244,6 +245,7 @@ LIGHTS='
 03f0 098f 02 hyperx-098f      HyperX Alloy Origins Core (HP)
 03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
 03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
+03f0 0f8f 03 hyperx-0f8f      HyperX Pulsefire Haste (HP)
 0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
 0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
 0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro

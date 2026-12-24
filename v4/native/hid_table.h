@@ -5,10 +5,16 @@
 #ifndef HID_TABLE_H
 #define HID_TABLE_H
 struct table;
-struct hl_state { const struct table *table; };
+#include <time.h>
+struct hl_state {
+    const struct table *table;
+    int asleep;           /* it did not answer the last report, */
+    struct timespec when; /* sent then */
+};
 #define HL_STATE
 #include "hid_light.h"
 
+#define QUIET (30000 * HL_MS) /* no color for a sleeping device in this time. As long as hid.py waits for one that failed */
 enum { DARK = 0xFF }; /* a place of the device that shows no light of the frame */
 
 struct message {
@@ -33,7 +39,8 @@ struct table {
     uint8_t count, before;    /* messages; the first `before` go out before a whole frame only */
     const struct message *messages, *back; /* back: to the device's own effect. NULL: the source has none, a soft white stays */
     uint8_t whole, fades;     /* any change sends everything; the device goes back by itself when nothing comes any more */
-    uint8_t answers;          /* each report gets an answer, which must be read */
+    uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
+    uint8_t once;             /* never repeated: it has a battery */
     uint8_t unsure;           /* a device may refuse the `before` ones and still show the colors */
     const struct message *question; /* for the family's own start() */
 };
@@ -111,6 +118,7 @@ static int table_allowed(const struct hl *h, enum hl_way way, const uint8_t *r, 
 static int table_start(struct hl *h)
 {
     h->own.table = table_for(&h->facts);
+    h->steady = h->own.table->once;
     h->lights = h->own.table->cells ? h->own.table->shown : h->own.table->lights;
     return 0;
 }
@@ -118,10 +126,14 @@ static int table_start(struct hl *h)
 static int table_send(struct hl *h, const struct message *m, const uint8_t *report)
 {
     uint8_t answer[64];
+    if (h->own.table->answers)
+        hl_drop(h);
     int error = hl_send(h, m->way, report, m->size);
     if (!error && h->own.table->answers) {
         int got = hl_answer(h, answer, 0, answer, sizeof answer);
-        error = got < 0 ? got : 0;
+        h->own.asleep = got == -ETIMEDOUT;
+        h->own.when = h->last_report;
+        error = got < 0 && !h->own.asleep ? got : 0;
     }
     return error;
 }
@@ -131,9 +143,12 @@ static int table_frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     const struct table *t = h->own.table;
     uint8_t report[HL_REPORT], before[HL_REPORT];
     int error = 0, changed = 0;
-    if (t->whole)
+    if (h->own.asleep && hl_since(&h->own.when) < QUIET)
+        return 0; /* ponytail: a picture that stands still from here on is not shown when it wakes, only the next change */
+    if (t->whole || h->own.asleep)
         old = NULL;
-    for (int i = 0; i < t->count && !error; i++) {
+    h->own.asleep = 0;
+    for (int i = 0; i < t->count && !error && !h->own.asleep; i++) {
         const struct message *m = &t->messages[i];
         fill(t, m, rgb, report);
         if (m->spot && old) {

@@ -1,6 +1,6 @@
 {
  "brand": "SteelSeries",
- "total": 74,
+ "total": 75,
  "own": [
   "1038:1392",
   "1038:1394",
@@ -31,6 +31,7 @@
   "1038:1702",
   "1038:170c",
   "1038:1710",
+  "1038:1714",
   "1038:1716",
   "1038:1718",
   "1038:171a",
@@ -77,7 +78,7 @@
   "1038:172b": "OpenRGB sends four reports whose meaning is not known",
   "1038:1730": "OpenRGB and rivalcfg send it different reports",
   "1038:1830": "Only one source knows a color for it, and it does not say if the color is stored",
-  "1038:183c": "OpenRGB says that it stores every color by itself, rivalcfg has a report for that"
+  "1038:183c": "The sources disagree: OpenRGB says that it stores every color by itself, rivalcfg that it stores none (doc/devices/rival5.rst line 61). So it counts as storing"
  },
  "blocked": {},
  "unknown": []
