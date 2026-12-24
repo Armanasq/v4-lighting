@@ -44,7 +44,8 @@ Only for these, and it says which one before:
 
 - **Access to the lights**: one system rule for the light controls of the devices it knows. It gives no access to what you type. The lights
   of a Razer mouse share a part with its movement, so with such a mouse other programs of yours can read that too.
-- **The light of the MSI M99 Pro mouse**: a small program that can only read this light and set its color and effect.
+- **The light of the MSI M99 Pro mouse**: a small program that can only read this light and set its color and effect. Every program
+  that you run can start it, so it makes at most 6 changes in a minute and 50 in a day: the mouse may keep them in a memory that wears out.
 - **Packages of your system** that are missing: a C compiler, NumPy, Tk, Qt or the PulseAudio tools.
 
 All that runs with these rights is in one file that you can read first: [setup-root.sh](v4/system/setup-root.sh).
