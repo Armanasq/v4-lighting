@@ -176,7 +176,7 @@ def model(source, id, attribute, lights, second):
         raise Left(f"hand back: {hit[0][:110]}")
     if source.name.endswith("kbd_driver.c"):
         version = re.findall(r"request = razer_chroma_standard_get_firmware_version\(\);\s*request\.transaction_id\.id = (0x\w\w);\s*err", source.function(get)[0])
-        lines["version"] = source.text.count("\n", 0, source.function(get)[1]) + 1
+        lines["version"] = source.text.count("\n", 0, source.function(get)[1])  # where its name is, one above its {
     else:
         version = re.findall(r"^request\.transaction_id\.id = (0x\w\w); break;$", case(get, "version"))
     if len(version) != 1:

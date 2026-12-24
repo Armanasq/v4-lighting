@@ -54,6 +54,9 @@ class Light(ABC):
     def release(self):
         """Give the device back to its own lighting and close it. Never stores anything in the device."""
 
+    def refused(self):
+        """Why it must be given back now, as NotReady, or None. The hub asks every few seconds, not on the thread that draws."""
+
     def start(self):
         """On purpose: start the rainbow of its own that it should show, if it has one and does not yet. See `clock`."""
 

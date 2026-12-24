@@ -23,6 +23,10 @@
  * Report: 90 bytes. status, transaction, remaining(2), protocol, size, class, command,
  * arguments(80), checksum (xor of bytes 2..87), reserved. The protocol was documented by the
  * OpenRazer project; the smoke test compares every report here with OpenRazer's own code.
+ *
+ * The numbers in MODELS come from OpenRazer 3.12.1 (GPL-2.0-or-later), driver/razerkbd_driver.c, razermouse_driver.c,
+ * razeraccessory_driver.c and razerchromacommon.c, Copyright (c) 2015 Terri Cain, and razercommon.c, Copyright (c) 2015 Tim Theede,
+ * 2015 Terri Cain.
  */
 #include <errno.h>
 #include <fcntl.h>

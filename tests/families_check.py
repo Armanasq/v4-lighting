@@ -25,6 +25,7 @@ Pass criteria, written before the first run:
  more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
+ later      an OpenRGB that the user starts while a product that nobody tried is lit: the driver is told to give it back, and why
  kept       (only if the product list says that a change may be stored, "keeps") the same frame is never sent again, also not after a second, and through
             the app a color that goes on changing is not sent at all
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
@@ -286,6 +287,16 @@ def through_app(family, folder):
         time.sleep(2 / f.FPS if f.FPS < 5 else 0)  # a slow one
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
+    if lights and product["proof"] != "tested":
+        light, theirs = next(iter(h.workers.values())).light, openrgb.PROC / "999999"
+        alone = light.refused()
+        theirs.mkdir()
+        (theirs / "stat").write_text("999999 (openrgb) S 1 999999 999999 0")
+        (theirs / "comm").write_text("openrgb\n")
+        late = light.refused()
+        for file in (*theirs.iterdir(), theirs):
+            file.rmdir() if file.is_dir() else file.unlink()
+        check("later", alone is None and "did not start" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
     h.close()
     last = plain(sent(entry))
     tested = product["proof"] == "tested"

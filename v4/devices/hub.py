@@ -252,6 +252,19 @@ class Hub:
             resting = {id for id, (name, _, until) in self.failed.items() if now < until + (0 if name == by else 3 * LOOK)}
             return set(self.workers) | resting | {id for id, other in self.twins.items() if other in self.workers}
 
+    def _give_back(self, by):
+        """Hand back the lights of a backend that must not be lit any more, such as one that another program lights now. The next look
+        says why, as the backend then refuses to open it."""
+        with self.changed:
+            workers = [worker for worker in self.workers.values() if worker.by == by and not worker.leaving]
+        for worker in workers:
+            why = worker.light.refused()
+            if why:
+                logging.warning("%s is given back: %s", worker.light.device.name, why)
+                with self.changed:
+                    worker.leaving = True
+                    self.changed.notify_all()
+
     def _look(self, by):
         first = time.monotonic() + FIRST
         for name in self.finds:
@@ -263,6 +276,7 @@ class Hub:
             lights, problem, options = [], None, self.options.get(by) or {}
             try:
                 with _finding[by]:
+                    self._give_back(by)
                     lights = self.finds[by](self._known(by), {**options, "untried": chosen(self.options)})
             except NotReady as error:
                 problem = error
