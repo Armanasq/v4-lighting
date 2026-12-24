@@ -9,7 +9,7 @@ Item {
     onWhichChanged: K.select([which], "only")
     Item {
         id: stage
-        width: parent.width - 268; height: parent.height
+        width: root.width - (root.wide ? 536 : 268); height: parent.height
         Rectangle {
             objectName: "desk from above"; anchors.centerIn: parent; width: K.space.width * root.s; height: K.space.depth * root.s; radius: 4; border.width: 1; border.color: "#3a3e47"
             gradient: Gradient { GradientStop { position: 0; color: "#1c1e23" } GradientStop { position: 1; color: "#141519" } }
@@ -25,8 +25,17 @@ Item {
             }
         }
     }
+    readonly property bool wide: width > 780
     Scroll {
-        x: parent.width - 256; width: 256; height: parent.height; contentHeight: numbers.height
-        StripStart { id: numbers; width: parent.width - 10 }
+        x: stage.width + 12; width: 256; height: parent.height; contentHeight: numbers.height
+        Column {
+            id: numbers; width: parent.width - 10; spacing: 16
+            StripStart { width: parent.width }
+            StripWay { visible: !root.wide; width: parent.width }
+        }
+    }
+    Scroll {
+        visible: root.wide; x: stage.width + 280; width: 256; height: parent.height; contentHeight: list.height
+        StripWay { id: list; width: parent.width - 10 }
     }
 }
