@@ -61,10 +61,11 @@ class Player:
         pattern, layer = min(layers, key=lambda both: bool(both[0].reacts), default=(None, None))
         if not pattern:
             return 0, None
+        own = [both for both in layers if not both[0].reacts]  # that move by themselves: waves from clicks change nothing here
         colors = layer.get("colors") or pattern.colors
         strong = [color for color in colors if max(rgb(color)) >= 128] or [color for color in colors if color] or [0]
         return (int.from_bytes(bytes(round(part * level) for part in rgb(strong[0])), "big"),
-                self.described(pattern, layer, look["tempo"], level) if len(layers) == 1 else None)
+                self.described(pattern, layer, look["tempo"], level) if len(own) <= 1 else None)
 
     @staticmethod
     def described(pattern, layer, tempo, level):

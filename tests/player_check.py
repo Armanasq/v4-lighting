@@ -25,6 +25,7 @@ places on the desk, never from the engine:
   meant     a strip with effects of its own is told the layer that moves on it by itself, with half the seconds at double
             tempo: below key effects, beside a layer for the mousepad, not one that is off. Of two it is the lower one if the
             upper one only adds light, and the upper one if that covers it. Nothing for sound, or if it mirrors
+  lasting   a light that must not be streamed is told the rainbow with waves over it too, but none of two that move by themselves
   room      a ring from H, 1000 mm/s, reaches a light on the wall behind the desk, a floor lamp to the left of it and the strip below
             the edge after the straight distance / speed, worked out here from the furniture, within 5 % or two frames (first when
             10 % of the largest change shows). The strip has one color, and shows the ring at its place nearest to its middle, as
@@ -198,6 +199,19 @@ def meant():
           ", ".join(f"{name}: {found[0] or 'nothing'}" for name, found in result.items()))
 
 
+def lasting():
+    """For a light that is not streamed, waves over a rainbow must not end the rainbow: the owner's mouse stood still in red."""
+    mouse, result = scene.Device("m", "M", "mouse", 60, 120, 1, 1, (Led(0, 0, ((30., 60.),)),)), {}
+    rainbow, wet = {"pattern": "sync", "colors": [0xFF0000, 0x00FF00, 0x0000FF], "seconds": 11.}, {"pattern": "water", "blend": "add"}
+    show = player.Player()
+    show.listen = lambda wanted: None
+    for name, layers in (("alone", [rainbow]), ("waves", [rainbow, wet]), ("two", [rainbow, {"pattern": "comets", "blend": "add"}]), ("only waves", [wet])):
+        show.arrange(looks.clean({"looks": [{"name": "x", "layers": layers}]})[0], [scene.BLACKWIDOW_V4, mouse], {})
+        color, told = show.lasting("m")
+        result[name] = color, told and (told["pattern"], told["seconds"])
+    check("lasting", result["alone"] == result["waves"] == (0xFF0000, ("sync", 11.)) and result["two"][1] is None and result["only waves"][1][0] == "water", str(result))
+
+
 def separate():
     d = data(devices={PAD: {"mode": "mirror", "style": "sync", "brightness": 100}})
     frames = film(d, "aurora", 2) + film(d, "wave", 2)
@@ -261,6 +275,6 @@ def in_room():
 
 
 if __name__ == "__main__":
-    travel(), water(), meant(), separate(), in_room()
+    travel(), water(), meant(), lasting(), separate(), in_room()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))
