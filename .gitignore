@@ -5,3 +5,4 @@ style.txt
 profiles.broken.json
 # Contains device serial numbers
 *.ChromaEffects
+.claude/

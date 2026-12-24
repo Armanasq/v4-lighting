@@ -26,15 +26,7 @@ class Direct:
             raise NotReady("No BlackWidow V4 is plugged in")
         if not all(os.access(node, os.R_OK | os.W_OK) for node in nodes.values()):
             raise NotReady("V4 Lighting needs permission to control the lights", "access")
-        try:
-            self.driver = driver = ctypes.CDLL(str(setup.build_driver()))
-        except setup.SetupError as error:
-            raise NotReady(str(error), "compiler") from None
-        driver.v4_open.restype = ctypes.c_void_p
-        driver.v4_open.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
-        driver.v4_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
-        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status):
-            function.argtypes = [ctypes.c_void_p]
+        self.driver = self.load()
         self.keyboard = self.pad = None
         self.keyboard = self._open(nodes["keyboard"])
         if "pad" in nodes:
@@ -43,6 +35,19 @@ class Direct:
             except NotReady:
                 pass  # the keyboard still works without it
         self.name = "BlackWidow V4" + (" + Goliathus" if self.pad else "")
+
+    @staticmethod
+    def load():
+        try:
+            driver = ctypes.CDLL(str(setup.build_driver()))
+        except setup.SetupError as error:
+            raise NotReady(str(error), "compiler") from None
+        driver.v4_open.restype = ctypes.c_void_p
+        driver.v4_open.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+        driver.v4_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+        for function in (driver.v4_release, driver.v4_close, driver.v4_version, driver.v4_status):
+            function.argtypes = [ctypes.c_void_p]
+        return driver
 
     def _open(self, node):
         error = ctypes.c_int()
