@@ -87,7 +87,7 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     return error;
 }
 
-/* The effect of a mat. No source reads that of a stand; there, and for the rainbow, soft white stays until it is unplugged. */
+/* The effect of a mat. No source reads that of a stand; there, and for the rainbow, it ends in soft white. */
 static int release(struct hl *h)
 {
     uint8_t out[REPORT] = {MAT, 0x51, 0x28}, rest[STAND_LIGHTS * 3];

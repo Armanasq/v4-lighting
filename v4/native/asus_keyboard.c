@@ -217,7 +217,8 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     return error;
 }
 
-/* No source knows how to bring back the keyboard's own effect without setting a new one, so soft white stays until it is unplugged. */
+/* No source knows how to bring back the keyboard's own effect without setting a new one, so it ends in soft white. What ends that is
+ * not known. */
 static int release(struct hl *h)
 {
     uint8_t rest[HL_LIGHTS * 3];
