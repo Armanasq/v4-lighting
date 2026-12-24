@@ -414,6 +414,16 @@ def spots(data, devices):
     return found
 
 
+def desk_at(data):
+    """(x, y, z, angle) of the middle of the top of the desk in use, in the room now in use, or None."""
+    room = now(data)
+    board = room and next((t for t in room["things"] if t["kind"] == "desk" and t["desk"] == data["desk"]["current"]), None)
+    if not board:
+        return None
+    x, y, z, angle = world(room)[board["id"]]
+    return x, y, z + board["size"][2], angle
+
+
 def lifted(data, devices):
     """{device id: ((x, y, z, across, along), ...) for each point of each light} of all that doesn't lie flat on the desk
     in use, for the engine. All in mm from the middle of that desk's top: where the light is, x, y and z, and where it is in the
@@ -425,10 +435,9 @@ def lifted(data, devices):
     room, found = now(data), {}
     if not room:
         return found
-    at, things = world(room), {t["id"]: t for t in room["things"]}
+    things = {t["id"]: t for t in room["things"]}
     board = next((t for t in room["things"] if t["kind"] == "desk" and t["desk"] == data["desk"]["current"]), None)
-    x0, y0, z0, angle = at[board["id"]] if board else (0., 0., 0., 0.)
-    z0 += board["size"][2] if board else 0.
+    x0, y0, z0, angle = desk_at(data) or (0., 0., 0., 0.)
     quarter = round(angle / 90) * 90  # the desk looks at this wall, more or less
     middle, half = turned(-x0, -y0, -quarter), (room["width"] / 2, room["depth"] / 2)
     half = half[::-1] if quarter % 180 else half

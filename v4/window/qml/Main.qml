@@ -5,7 +5,7 @@ Rectangle {
     focus: true
     property string place: "gear"      // where Escape leads from a device: gear, desk or room
     function go(where) { D.open(""); place = where }
-    Textures { id: textures }
+    Textures { id: textures; around: !!D.page.id || window.place !== "room" }
     Loader { anchors.fill: parent; sourceComponent: D.page.id ? device : place === "room" ? room : place === "desk" ? desk : gear }
     Component { id: gear; GearPage {} }
     Component { id: desk; DeskPage {} }

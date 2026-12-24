@@ -130,8 +130,8 @@ class Bridge(QObject):
         self.drawn = drawn
         for number, id in enumerate(self.devices):
             at = self.first[id]
-            own = self.colors[0, at:at + len(self.devices[id].leds)]
-            self.pictures.images[f"glow{number}"] = keycaps.image((self.glows[id].picture(own) * 255 + .5).astype(np.uint8))
+            own = self.colors[0, at:at + len(self.devices[id].leds)].copy()
+            self.pictures.images[f"glow{number}"] = lambda glow=self.glows[id], own=own: keycaps.image((glow.picture(own) * 255 + .5).astype(np.uint8))
         self.pictures.images["colors"] = keycaps.image(drawn)
         self.framed.emit()
 
