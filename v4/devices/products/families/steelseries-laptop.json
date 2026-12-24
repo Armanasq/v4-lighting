@@ -1,0 +1,19 @@
+{
+ "name": "SteelSeries lights in MSI laptops",
+ "driver": "backends.steelseries",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "danger": "The same USB numbers are in many laptops with other keys and commands, and a wrong effect has ended the backlight of two of them for good: github.com/Askannz/msi-perkeyrgb/issues/24. So every product needs its board.",
+ "needs": [
+  "board"
+ ],
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3670",
+  "https://github.com/Askannz/msi-perkeyrgb"
+ ],
+ "note": "off until you switch it on"
+}

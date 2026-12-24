@@ -1,0 +1,23 @@
+{
+ "maker": "Razer",
+ "products": [
+  {
+   "id": "1532:0287",
+   "name": "Razer BlackWidow V4",
+   "kind": "keyboard",
+   "family": "razer",
+   "proof": "tested",
+   "model": "RZ03-0469",
+   "lights": "a light in every key, a light bar on each side"
+  },
+  {
+   "id": "1532:0c02",
+   "name": "Razer Goliathus Extended Chroma",
+   "kind": "mousepad",
+   "family": "razer",
+   "proof": "tested",
+   "model": "RZ02-0250",
+   "lights": "one light zone around the edge"
+  }
+ ]
+}

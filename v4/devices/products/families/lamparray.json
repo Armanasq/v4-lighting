@@ -1,0 +1,16 @@
+{
+ "name": "HID LampArray, the open standard",
+ "driver": "backends.lamparray",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "danger": "",
+ "sources": [
+  "https://usb.org/document-library/hid-usage-tables-15"
+ ],
+ "note": "",
+ "function": "map of its lights (HID LampArray)"
+}
