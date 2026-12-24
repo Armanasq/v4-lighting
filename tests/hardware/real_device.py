@@ -51,7 +51,7 @@ COLORS = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "white"
 def inputs(node):
     """Input devices of the same USB device; a reset would give them new numbers."""
     entry = node.parent if "V4_HIDRAW" in os.environ else Path("/sys/class/hidraw") / node.name
-    usb = (entry / "device").resolve().parents[2]
+    usb = (entry / "device").resolve().parents[1]
     return sorted(str(p.relative_to(usb)) for p in usb.glob("*/*/input/input*"))
 
 
