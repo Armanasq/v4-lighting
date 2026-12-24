@@ -7,6 +7,8 @@ tests/families/<family>.py says what a device should get. It is written from the
 two can disagree. If the products of a family differ, VARIANTS names some and choose() switches the file to one: "nollie@16".
 OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. OWN lights
 it has even so. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
+CHANGED is the one light to change, if not every light of the frame is on the device. ASKS = False: opening asks nothing, but each
+report of a frame must be answered, so a silent device gives an error there.
 Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
@@ -151,7 +153,7 @@ def inside(family, folder):
         check("places", places == f.LIGHT_PLACES and driver.hl_place(handle, count, place) < 0, f"{len(places)}, wrong: {[pair for pair in zip(places, f.LIGHT_PLACES) if pair[0] != pair[1]][:3]}")
     rgb = colors(count)
     error, whole = driver.hl_frame(handle, rgb, len(rgb)), sent(entry)
-    light = count * 2 // 3
+    light = getattr(f, "CHANGED", count * 2 // 3)
     new = rgb[:light * 3] + bytes((250, 3, 128)) + rgb[light * 3 + 3:]
     some = driver.hl_frame(handle, new, len(new)), sent(entry)
     check("frame", not error and plain(whole) == f.frame(rgb) and not some[0] and plain(some[1]) == f.part(light, new),
@@ -212,7 +214,9 @@ def inside(family, folder):
     begin = time.monotonic()
     handle, error = opened(entry)
     silent = time.monotonic() - begin
-    asks = any(way == "a" for way, _ in f.OPENING) or any(line.startswith("o") for line in f.ANSWERS)
+    asks = getattr(f, "ASKS", any(way == "a" for way, _ in f.OPENING) or any(line.startswith("o") for line in f.ANSWERS))
+    if handle and hasattr(f, "ASKS"):
+        crashes += ["silence"] * (driver.hl_frame(handle, rgb, len(rgb)) >= 0)
     check("gone", not crashes and slow < 1 and silent < 2 and bool(handle) != asks, f"at {min(steps, 24)} moments, at most {slow:.2f} s; silent {silent:.2f} s, error {error}; without an error at {crashes}")
 
 

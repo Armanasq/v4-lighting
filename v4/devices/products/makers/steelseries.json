@@ -1,0 +1,485 @@
+{
+ "maker": "SteelSeries",
+ "products": [
+  {
+   "id": "1038:1392",
+   "name": "SteelSeries Rival 300 Dota 2 Edition",
+   "kind": "mouse",
+   "family": "steelseries-rival-300",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1394",
+   "name": "SteelSeries Rival 300 CS:GO Fade Edition",
+   "kind": "mouse",
+   "family": "steelseries-rival-300",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:150a",
+   "name": "SteelSeries QCK Prism Cloth Medium",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:150d",
+   "name": "SteelSeries QCK Prism Cloth XL",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1514",
+   "name": "SteelSeries QCK Prism Cloth XL CS:GO Neon Rider Ed.",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1516",
+   "name": "SteelSeries QCK Prism Cloth 3XL",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1518",
+   "name": "SteelSeries QCK Prism Cloth 4XL",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:151a",
+   "name": "SteelSeries QCK Prism Cloth 5XL",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:151c",
+   "name": "SteelSeries QCK Prism Cloth XL CS:GO Neo Noir Ed.",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:151e",
+   "name": "SteelSeries QCK Prism Cloth XL Destiny Ed.",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1520",
+   "name": "SteelSeries QCK Prism Cloth XL Destiny 2 Lightfall Ed.",
+   "kind": "mousepad",
+   "family": "steelseries-qck",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1610",
+   "name": "SteelSeries Apex Pro",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1612",
+   "name": "SteelSeries Apex 7",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1618",
+   "name": "SteelSeries Apex 7 TKL",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:161a",
+   "name": "SteelSeries Apex 3",
+   "kind": "keyboard",
+   "family": "steelseries-apex-3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:161c",
+   "name": "SteelSeries Apex 5",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1620",
+   "name": "SteelSeries Apex 9 Mini",
+   "kind": "keyboard",
+   "family": "steelseries-apex-9",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1622",
+   "name": "SteelSeries Apex 3 TKL",
+   "kind": "keyboard",
+   "family": "steelseries-apex-3-tkl",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1628",
+   "name": "SteelSeries Apex Pro TKL 2023 Wired",
+   "kind": "keyboard",
+   "family": "steelseries-apex-2023",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1630",
+   "name": "SteelSeries Apex Pro TKL 2023 Wireless",
+   "kind": "keyboard",
+   "family": "steelseries-apex-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1632",
+   "name": "SteelSeries Apex Pro TKL 2023 Wireless",
+   "kind": "keyboard",
+   "family": "steelseries-apex-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1634",
+   "name": "SteelSeries Apex 9 TKL",
+   "kind": "keyboard",
+   "family": "steelseries-apex-9",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1640",
+   "name": "SteelSeries Apex Pro 3",
+   "kind": "keyboard",
+   "family": "steelseries-apex",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1642",
+   "name": "SteelSeries Apex Pro TKL Gen 3 Wired",
+   "kind": "keyboard",
+   "family": "steelseries-apex-gen3",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1038:1644",
+   "name": "SteelSeries Apex Pro TKL Gen 3 Wireless",
+   "kind": "keyboard",
+   "family": "steelseries-apex-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1646",
+   "name": "SteelSeries Apex Pro TKL Gen 3 Wireless",
+   "kind": "keyboard",
+   "family": "steelseries-apex-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1702",
+   "name": "SteelSeries Rival 100",
+   "kind": "mouse",
+   "family": "steelseries-rival-100",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:170c",
+   "name": "SteelSeries Rival 100 DotA 2 Edition",
+   "kind": "mouse",
+   "family": "steelseries-rival-100",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1710",
+   "name": "SteelSeries Rival 300",
+   "kind": "mouse",
+   "family": "steelseries-rival-300",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1716",
+   "name": "SteelSeries Rival 300 CS:GO Fade Edition (stm32)",
+   "kind": "mouse",
+   "family": "steelseries-rival-300",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1718",
+   "name": "SteelSeries Rival 300 HP Omen Edition",
+   "kind": "mouse",
+   "family": "steelseries-rival-300",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:171a",
+   "name": "SteelSeries Rival 300 CS:GO Hyperbeast Edition",
+   "kind": "mouse",
+   "family": "steelseries-rival-300",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:171e",
+   "name": "SteelSeries Rival 310 CS:GO Howl Edition",
+   "kind": "mouse",
+   "family": "steelseries-sensei",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1720",
+   "name": "SteelSeries Rival 310",
+   "kind": "mouse",
+   "family": "steelseries-sensei",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1722",
+   "name": "SteelSeries Sensei 310",
+   "kind": "mouse",
+   "family": "steelseries-sensei",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1724",
+   "name": "SteelSeries Rival 600",
+   "kind": "mouse",
+   "family": "steelseries-rival-600",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1729",
+   "name": "SteelSeries Rival 110",
+   "kind": "mouse",
+   "family": "steelseries-rival-100",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:172e",
+   "name": "SteelSeries Rival 600 Dota 2 Edition",
+   "kind": "mouse",
+   "family": "steelseries-rival-600",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1736",
+   "name": "SteelSeries Rival 310 PUBG Edition",
+   "kind": "mouse",
+   "family": "steelseries-sensei",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1814",
+   "name": "SteelSeries Rival 105",
+   "kind": "mouse",
+   "family": "steelseries-rival-100",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1816",
+   "name": "SteelSeries Rival 106",
+   "kind": "mouse",
+   "family": "steelseries-rival-100",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1824",
+   "name": "SteelSeries Rival 3 (Old Firmware)",
+   "kind": "mouse",
+   "family": "steelseries-rival-3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1832",
+   "name": "SteelSeries Sensei TEN",
+   "kind": "mouse",
+   "family": "steelseries-sensei",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1834",
+   "name": "SteelSeries Sensei TEN CS:GO Neon Rider Edition",
+   "kind": "mouse",
+   "family": "steelseries-sensei",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:1836",
+   "name": "SteelSeries Aerox 3 Wired",
+   "kind": "mouse",
+   "family": "steelseries-aerox",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1838",
+   "name": "SteelSeries Aerox 3 Wireless",
+   "kind": "mouse",
+   "family": "steelseries-aerox-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:183a",
+   "name": "SteelSeries Aerox 3 Wireless Wired",
+   "kind": "mouse",
+   "family": "steelseries-aerox-cable",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:184c",
+   "name": "SteelSeries Rival 3",
+   "kind": "mouse",
+   "family": "steelseries-rival-3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1850",
+   "name": "SteelSeries Aerox 5 Wired",
+   "kind": "mouse",
+   "family": "steelseries-aerox",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1852",
+   "name": "SteelSeries Aerox 5 Wireless",
+   "kind": "mouse",
+   "family": "steelseries-aerox-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1854",
+   "name": "SteelSeries Aerox 5 Wireless Wired",
+   "kind": "mouse",
+   "family": "steelseries-aerox-cable",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1858",
+   "name": "SteelSeries Aerox 9 Wireless",
+   "kind": "mouse",
+   "family": "steelseries-aerox-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:185a",
+   "name": "SteelSeries Aerox 9 Wireless Wired",
+   "kind": "mouse",
+   "family": "steelseries-aerox-cable",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:185c",
+   "name": "SteelSeries Aerox 5 Destiny 2 Edition Wireless",
+   "kind": "mouse",
+   "family": "steelseries-aerox-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:185e",
+   "name": "SteelSeries Aerox 5 Destiny 2 Edition Wireless Wired",
+   "kind": "mouse",
+   "family": "steelseries-aerox-cable",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1860",
+   "name": "SteelSeries Aerox 5 Diablo IV Edition Wireless",
+   "kind": "mouse",
+   "family": "steelseries-aerox-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1862",
+   "name": "SteelSeries Aerox 5 Diablo IV Edition Wireless Wired",
+   "kind": "mouse",
+   "family": "steelseries-aerox-cable",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1878",
+   "name": "SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless",
+   "kind": "mouse",
+   "family": "steelseries-aerox-wireless",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:187a",
+   "name": "SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless Wired",
+   "kind": "mouse",
+   "family": "steelseries-aerox-cable",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1038:1890",
+   "name": "SteelSeries Aerox 3 Wireless Gen 2",
+   "kind": "mouse",
+   "family": "steelseries-aerox-wireless",
+   "proof": "written",
+   "interface": 3
+  }
+ ]
+}

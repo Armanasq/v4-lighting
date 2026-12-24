@@ -176,6 +176,90 @@ LIGHTS='
 046d c547 02 logitech-c547    Logitech G915 or G915 TKL
 0738 2221 02 logitech-2221    Logitech X56 stick
 0738 a221 02 logitech-a221    Logitech X56 throttle
+1038 1392 00 steelseries-1392 SteelSeries Rival 300 Dota 2 Edition
+1038 1394 00 steelseries-1394 SteelSeries Rival 300 CS:GO Fade Edition
+1038 150a 00 steelseries-150a SteelSeries QCK Prism Cloth Medium
+1038 150d 00 steelseries-150d SteelSeries QCK Prism Cloth XL
+1038 1514 00 steelseries-1514 SteelSeries QCK Prism Cloth XL CS:GO Neon Rider Ed.
+1038 1516 00 steelseries-1516 SteelSeries QCK Prism Cloth 3XL
+1038 1518 00 steelseries-1518 SteelSeries QCK Prism Cloth 4XL
+1038 151a 00 steelseries-151a SteelSeries QCK Prism Cloth 5XL
+1038 151c 00 steelseries-151c SteelSeries QCK Prism Cloth XL CS:GO Neo Noir Ed.
+1038 151e 00 steelseries-151e SteelSeries QCK Prism Cloth XL Destiny Ed.
+1038 1520 00 steelseries-1520 SteelSeries QCK Prism Cloth XL Destiny 2 Lightfall Ed.
+1038 1610 01 steelseries-1610 SteelSeries Apex Pro
+1038 1612 01 steelseries-1612 SteelSeries Apex 7
+1038 1618 01 steelseries-1618 SteelSeries Apex 7 TKL
+1038 161a 03 steelseries-161a SteelSeries Apex 3
+1038 161c 01 steelseries-161c SteelSeries Apex 5
+1038 1620 01 steelseries-1620 SteelSeries Apex 9 Mini
+1038 1622 01 steelseries-1622 SteelSeries Apex 3 TKL
+1038 1628 01 steelseries-1628 SteelSeries Apex Pro TKL 2023 Wired
+1038 1630 03 steelseries-1630 SteelSeries Apex Pro TKL 2023 Wireless
+1038 1632 03 steelseries-1632 SteelSeries Apex Pro TKL 2023 Wireless
+1038 1634 01 steelseries-1634 SteelSeries Apex 9 TKL
+1038 1640 01 steelseries-1640 SteelSeries Apex Pro 3
+1038 1642 01 steelseries-1642 SteelSeries Apex Pro TKL Gen 3 Wired
+1038 1644 03 steelseries-1644 SteelSeries Apex Pro TKL Gen 3 Wireless
+1038 1646 03 steelseries-1646 SteelSeries Apex Pro TKL Gen 3 Wireless
+1038 1702 00 steelseries-1702 SteelSeries Rival 100
+1038 170c 00 steelseries-170c SteelSeries Rival 100 DotA 2 Edition
+1038 1710 00 steelseries-1710 SteelSeries Rival 300
+1038 1716 00 steelseries-1716 SteelSeries Rival 300 CS:GO Fade Edition (stm32)
+1038 1718 00 steelseries-1718 SteelSeries Rival 300 HP Omen Edition
+1038 171a 00 steelseries-171a SteelSeries Rival 300 CS:GO Hyperbeast Edition
+1038 171e 00 steelseries-171e SteelSeries Rival 310 CS:GO Howl Edition
+1038 1720 00 steelseries-1720 SteelSeries Rival 310
+1038 1722 00 steelseries-1722 SteelSeries Sensei 310
+1038 1724 00 steelseries-1724 SteelSeries Rival 600
+1038 1729 00 steelseries-1729 SteelSeries Rival 110
+1038 172e 00 steelseries-172e SteelSeries Rival 600 Dota 2 Edition
+1038 1736 00 steelseries-1736 SteelSeries Rival 310 PUBG Edition
+1038 1814 00 steelseries-1814 SteelSeries Rival 105
+1038 1816 00 steelseries-1816 SteelSeries Rival 106
+1038 1824 03 steelseries-1824 SteelSeries Rival 3 (Old Firmware)
+1038 1832 00 steelseries-1832 SteelSeries Sensei TEN
+1038 1834 00 steelseries-1834 SteelSeries Sensei TEN CS:GO Neon Rider Edition
+1038 1836 03 steelseries-1836 SteelSeries Aerox 3 Wired
+1038 1838 03 steelseries-1838 SteelSeries Aerox 3 Wireless
+1038 183a 03 steelseries-183a SteelSeries Aerox 3 Wireless Wired
+1038 184c 03 steelseries-184c SteelSeries Rival 3
+1038 1850 03 steelseries-1850 SteelSeries Aerox 5 Wired
+1038 1852 03 steelseries-1852 SteelSeries Aerox 5 Wireless
+1038 1854 03 steelseries-1854 SteelSeries Aerox 5 Wireless Wired
+1038 1858 03 steelseries-1858 SteelSeries Aerox 9 Wireless
+1038 185a 03 steelseries-185a SteelSeries Aerox 9 Wireless Wired
+1038 185c 03 steelseries-185c SteelSeries Aerox 5 Destiny 2 Edition Wireless
+1038 185e 03 steelseries-185e SteelSeries Aerox 5 Destiny 2 Edition Wireless Wired
+1038 1860 03 steelseries-1860 SteelSeries Aerox 5 Diablo IV Edition Wireless
+1038 1862 03 steelseries-1862 SteelSeries Aerox 5 Diablo IV Edition Wireless Wired
+1038 1878 03 steelseries-1878 SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless
+1038 187a 03 steelseries-187a SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless Wired
+1038 1890 03 steelseries-1890 SteelSeries Aerox 3 Wireless Gen 2
+03f0 0490 01 hyperx-0490      HyperX Pulsefire Surge (HP)
+03f0 068e 02 hyperx-068e      HyperX Pulsefire Dart (Wireless)
+03f0 088e 01 hyperx-088e      HyperX Pulsefire Dart (Wired)
+03f0 08c2 02 hyperx-08c2      HyperX Eve 1800 (HP)
+03f0 098f 02 hyperx-098f      HyperX Alloy Origins Core (HP)
+03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
+03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
+0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
+0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
+0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro
+0951 16dc 02 hyperx-16dc      HyperX Alloy FPS RGB
+0951 16de 01 hyperx-16de      HyperX Pulsefire Core
+0951 16e1 02 hyperx-16e1      HyperX Pulsefire Dart (Wireless)
+0951 16e2 01 hyperx-16e2      HyperX Pulsefire Dart (Wired)
+0951 16e4 01 hyperx-16e4      HyperX Pulsefire Raid
+0951 16e6 02 hyperx-16e6      HyperX Alloy Origins Core
+1e7d 2c88 03 roccat-2c88      Roccat Kone Pro
+1e7d 2c8e 02 roccat-2c8e      Roccat Kone Pro Air
+1e7d 2c92 01 roccat-2c92      Roccat Kone Pro Air (Wired)
+1e7d 2de1 03 roccat-2de1      Roccat Burst Pro
+1e7d 2de6 03 roccat-2de6      Roccat Burst Core
+1e7d 2e22 00 roccat-2e22      Roccat Kone XTD
+1e7d 2e27 00 roccat-2e27      Roccat Kone Aimo
+1e7d 2e2c 00 roccat-2e2c      Roccat Kone Aimo 16K
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
