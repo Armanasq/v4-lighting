@@ -75,14 +75,14 @@ class Adding(QObject):
             lit = b.is_lit(c.id)
             if c.way == catalog.NOT_LIGHTING or c.id in result or lit and not b.trying(c.id) and c.id != self.chosen:  # the one that is open stays
                 continue
-            own, (danger, keeps) = untried(c), catalog.risk(c.family)
+            own, (warn, keeps) = untried(c), catalog.risk(c.family)
             result[c.id] = {
                 "id": c.id, "name": b.name(c.id), "sign": SIGNS.get(c.kind, "usb"),
                 "about": " · ".join(filter(None, ("" if c.kind == catalog.UNKNOWN else c.kind.capitalize(), "Bluetooth" if c.port == "Bluetooth" else "USB"))),
                 "line": "Lit" + ". You are trying it" * b.trying(c.id) if lit else "You are trying it" if b.trying(c.id) else "Its driver was never tried" if own
                         else "Switched off" if b.switchable(c.id) and not b._switched_on(c.id) else "Stays off" if c.ways and blocked(c) else "Not lit" if c.ways else "Can't be lit yet",
                 "why": "" if lit or own and not b.trying(c.id) else b._why_not(c.id), "lit": lit, "try": own, "trying": b.trying(c.id), "switch": b.switchable(c.id), "on": b._switched_on(c.id),
-                "tried": catalog.tried(c), "told": more(c, "about", ""), "danger": danger if own or b.switchable(c.id) else "", "keeps": keeps, "fix": b._fix() if not lit and (b.trying(c.id) or b.switchable(c.id) and b._switched_on(c.id)) and c.id in b._fixable() else "",
+                "tried": catalog.tried(c), "told": more(c, "about", ""), "warn": warn if own or b.switchable(c.id) else "", "keeps": keeps, "fix": b._fix() if not lit and (b.trying(c.id) or b.switchable(c.id) and b._switched_on(c.id)) and c.id in b._fixable() else "",
                 "after": AFTER.get(b.after(c.id, c), ""), "ask": c.id in self.asked,
                 "ways": [{"name": "V4 Lighting" if way == catalog.OWN_DRIVER else way, "used": lit and way == catalog.OWN_DRIVER, "new": way == catalog.OWN_DRIVER and not catalog.tried(c),
                           "line": WAYS.get(way) or ("Its own driver" + ("" if catalog.tried(c) else ". Nobody has tried it on a real one yet"))} for way in c.ways],
@@ -176,7 +176,7 @@ class Adding(QObject):
     @Slot(str, str, int)
     def fill(self, family, address, port):
         """Show what a light needs before it is added. This asks nobody."""
-        self.form, self.offers = {**self.bridge.lamps.families[family], "danger": catalog.risk(family)[0], "family": family, "address": address, "port": port}, []
+        self.form, self.offers = {**self.bridge.lamps.families[family], "warn": catalog.risk(family)[0], "family": family, "address": address, "port": port}, []
         self.changed.emit()
 
     @Slot()

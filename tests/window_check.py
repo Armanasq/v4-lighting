@@ -262,9 +262,10 @@ adding
   says      a mainboard whose driver was never tried: "Nobody has tried this on a real one yet.", the sentence of the list about it, what it
             shows after it is switched off, and a switch. The lights at the back of the laptop (1038:1146) and a mouse that shares
             its number with others have their reason and no switch. What is not known about "after" is not said
-  danger    on the page of each device with a switch stands the "danger" of its family, word for word as in families/<family>.json, before
-            anything is switched on. One that may store each color gets "one still picture", the others don't say that. The laptop's keyboard,
-            which was tried on a real one, says that, and that soft white stays (steelseries.py: "All soft white"), not its own lighting
+  warn      a family with a made-up "warn" shows it on the page of its device before anything is switched on; the lights at the back of
+            the laptop, which can't be, don't. One without it shows nothing, and "danger", which is for developers, is never shown. One that
+            may store each color gets "one still picture", the others don't say that. The laptop's keyboard, which was tried on a real one,
+            says that, and that soft white stays (steelseries.py: "All soft white"), not its own lighting
   still     the card of a light that the service calls steady says "One still picture, as it may store each color", and only then
   try       the switch puts exactly this id into "on" of "untried", and only then. While it is dark there is no question; lit for 2 s
             neither; lit for 4 s "Do you see the colors?" is there
@@ -281,7 +282,7 @@ network   (no question leaves this computer: the answers are given here, and eac
   bridge    a Hue bridge at a typed address: the button on it is mentioned; of its two lights one is chosen, and only its id is sent
   token     a token for Home Assistant is sent once, and is not in the window, status.log or looks.json afterwards; neither shown nor read out while it is typed
   pixels    E1.31 with 120 LEDs in 1 row from universe 7 go out as numbers; "12a" LEDs ask nobody and say why
-  danger    the form of each family shows the "danger" from its file in products/families, if it has one, before anything is asked
+  warn      the form of a family with a made-up "warn" shows it before anything is asked. "danger" is shown for no family
   trouble   what went wrong is said in the words of the helper, and the button can be used again
   remove    needs two clicks. "Keep it" removes nothing
 ports     (a port made for this check, whose name has a serial number in it. The service does not know its folder and never opens it)
@@ -710,8 +711,12 @@ def adding():
     Bytes()
     display()
     w = Window()
+    from v4.devices import catalog
     w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
     steady, board, read, lit, path = "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
+    made_up = "Its own light keys save what is shown. Don't press them while this app lights it."
+    for family in ("asus-aura", "steelseries-laptop"):
+        catalog.families()[family]["warn"] = made_up
     w.bridge.known = connected()
     w.bridge.setBrightness(90, "")  # the first step makes the file
 
@@ -753,11 +758,11 @@ def adding():
             has("SteelSeries ALC", "so it stays off"), has("Test mouse", "Nothing is ever sent to it."), has("Test mouse", "Many mice have this number"),
             any(never in (i.property("text") or "") for i in texts(w.view.contentItem())) is False]
     check("says", all(good) and switches == ["Test mainboard", "Test pad", "Test board", "SteelSeries KLC"], f"{good}, switches {switches}")
-    risks = {one.name: json.loads((Path(__file__).parents[1] / f"v4/devices/products/families/{one.family}.json").read_text())["danger"] for one in w.bridge.known if one.family}
-    stands = {name: has(name, risks[name]) for name in switches if risks[name]}
+    stands = [name for name in said if has(name, made_up)]
+    dangers = [name for name in said for family in catalog.families().values() if family["danger"] and has(name, family["danger"])]
     laptop = has("SteelSeries KLC", "tried on a real one"), has("SteelSeries KLC", "soft white until the computer starts again"), has("SteelSeries KLC", "own lighting back")
-    check("danger", stands == {"Test mainboard": True, "Test board": True, "SteelSeries KLC": True} and [name for name in said if has(name, "one still picture")] == ["Test board"]
-          and laptop == (True, True, False) and not has("SteelSeries ALC", risks["SteelSeries ALC"]), f"{stands}, {laptop}")
+    check("warn", stands == ["Test mainboard", "SteelSeries KLC"] and not dangers and [name for name in said if has(name, "one still picture")] == ["Test board"]
+          and laptop == (True, True, False), f"{stands}, danger {dangers}, {laptop}")
 
     w.click("Test mainboard")
     shown = any(never == i.property("text") for i in texts(w.view.contentItem()))
@@ -863,6 +868,7 @@ def network():
     Bytes()
     display()
     w = Window()
+    from v4.devices import catalog
     w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
     asked, wrong = house(w)
 
@@ -925,15 +931,16 @@ def network():
     sent = last("Add it")
     check("pixels", refused and sent == {"do": "add", "family": "pixels", "address": "10.0.0.11", "mode": "sacn", "count": 120, "rows": 1, "universe": 7, "zigzag": False}, f"refused {refused}, {sent}")
 
-    risks = {id: json.loads(file.read_text())["danger"] for id in w.bridge.lamps.families if (file := Path(__file__).parents[1] / f"v4/devices/products/families/{id}.json").exists()}
-    unsaid, count = [], len(asked)
-    for id, danger in risks.items():
-        w.view.rootContext().contextProperty("A").fill(id, "", 0)
+    page, count, made_up, found = w.view.rootContext().contextProperty("A"), len(asked), "Its own app is logged out while this one lights it.", {}
+    catalog.families()["twinkly"]["warn"] = made_up
+    for id in sorted(w.bridge.lamps.families.keys() & catalog.families().keys()):
+        page.fill(id, "", 0)
         w.spin(.3)
-        unsaid += [id] * (not heard(danger))
-    w.view.rootContext().contextProperty("A").fillNothing()
+        danger = catalog.families()[id]["danger"]
+        found[id] = heard(made_up), bool(danger) and heard(danger)
+    page.fillNothing()
     w.spin(.3)
-    check("danger", not unsaid and len(asked) == count, f"families with a list {[*risks]}, not said for {unsaid}")
+    check("warn", len(found) > 1 and all(said == (id == "twinkly", False) for id, said in found.items()) and len(asked) == count, f"{found}")
 
     kind("WLED")
     w.write("Address", "10.0.0.99")

@@ -59,7 +59,7 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 ## Adding lights
 
 - Looking at a device sends it nothing. A driver that nobody has tried on a real device starts only with the switch "Try it", which says so first,
-  together with what can go wrong with this kind of device. "Switch on" and "Try it" on a card only lead to that page.
+  together with what the user has to know about this kind of device, "warn" in its family. "danger" there is for developers and is not shown. "Switch on" and "Try it" on a card only lead to that page.
 - After some seconds the window asks if the colors can be seen. "No" switches it off again. "Yes" is kept on this computer only, and does not
   make the driver count as tested.
 - One that may store each color says on its card that it gets one still picture.

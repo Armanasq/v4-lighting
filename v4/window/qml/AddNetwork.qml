@@ -68,7 +68,7 @@ Scroll {
                     onPicked: name => A.fill(root.net.families.find(f => f.name === name).id, "", 0) }
                 Txt { visible: root.open; width: parent.width; wrapMode: Text.WordWrap; size: 14; text: root.open ? root.form.hint : "" }
                 Txt { visible: root.open && root.form.warning !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.open ? root.form.warning : "" }
-                Txt { visible: root.open && root.form.danger !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.open ? root.form.danger : ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Txt { visible: root.open && root.form.warn !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.open ? root.form.warn : ""; Accessible.role: Accessible.StaticText; Accessible.name: text }
                 Txt { visible: root.open; width: parent.width; size: 13; color: T.muted; height: 20; text: root.open ? "How well it is known: " + root.form.proof : "" }
                 Entered { id: address; visible: root.needs("address"); label: "Address"; from: root.open ? root.form.address : "" }
                 Entered { id: token; visible: root.needs("token"); label: "Token"; secret: true; from: "" }

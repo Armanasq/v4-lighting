@@ -3,7 +3,7 @@ import QtQuick
 Item {
     id: root
     readonly property var all: A.waiting
-    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", danger: "", keeps: false, after: "", fix: ""})
+    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: ""})
     readonly property var one: all.find(d => d.id === A.at) || none
     readonly property bool wide: width >= 1300
     Row {
@@ -63,10 +63,10 @@ Item {
                 Txt { id: told; x: 50; y: 12; width: parent.width - 68; wrapMode: Text.WordWrap; size: 15; text: root.one.told; Accessible.role: Accessible.StaticText; Accessible.name: text }
             }
             Item {   // before anything is switched on
-                visible: root.one.danger !== ""; width: parent.width; height: danger.height + 24
+                visible: root.one.warn !== ""; width: parent.width; height: warn.height + 24
                 Panel { anchors.fill: parent }
                 Icon { x: 18; y: 13; name: "triangle-alert"; ink: T.warn; size: 20 }
-                Txt { id: danger; x: 50; y: 12; width: parent.width - 68; wrapMode: Text.WordWrap; size: 14; text: root.one.danger; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Txt { id: warn; x: 50; y: 12; width: parent.width - 68; wrapMode: Text.WordWrap; size: 14; text: root.one.warn; Accessible.role: Accessible.StaticText; Accessible.name: text }
             }
             Item {
                 visible: root.one.try || root.one.switch === true

@@ -124,9 +124,9 @@ def untried(found):
 
 
 def risk(family):
-    """(what can go wrong with a device of this family, or "", whether each color may stay in it)."""
-    family = families().get(family) or {"danger": "", "keeps": False}
-    return family["danger"], family["keeps"]
+    """(what the user has to know before a device of this family is switched on, or "", whether each color may stay in it). "danger" is for developers."""
+    family = families().get(family, {})
+    return family.get("warn", ""), family.get("keeps", False)
 
 
 def serial():
