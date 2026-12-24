@@ -31,11 +31,32 @@ Item {
             }
             C.Popup {
                 id: list
-                y: 48; width: 300; height: Math.min(D.profiles.length * 46 + 16, 520); padding: 8
+                y: 48; width: 300; height: Math.min(D.profiles.length * 46 + 16, 520) + (heeds.visible ? heeds.height + 8 : 0); padding: 8
                 closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent
                 enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: T.quick } }
-                background: Panel {}
-                contentItem: ListView {
+                background: Panel { Rectangle { z: -1; anchors.fill: parent; radius: 12; color: "#14161b" } }
+                contentItem: Item {
+                  Column {   // the devices that will not show what is picked here
+                    id: heeds
+                    visible: D.apart.length > 0; width: parent.width; anchors.bottom: parent.bottom
+                    Rectangle { width: parent.width; height: 1; color: "#2effffff" }
+                    Repeater {
+                        model: D.apart.length
+                        Item {
+                            id: heed
+                            required property int index
+                            property var one: D.apart[index] || one
+                            width: heeds.width; height: 26 + why.height + (one.waits ? 6 : 42)
+                            Accessible.role: Accessible.StaticText; Accessible.name: one.name + ": " + one.text
+                            Icon { x: 12; y: 9; size: 16; name: heed.one.waits ? "triangle-alert" : "unlink"; ink: heed.one.waits ? T.warn : T.lamp }
+                            Txt { x: 36; y: 6; height: 20; width: parent.width - 44; size: 14; strong: true; text: heed.one.name }
+                            Txt { id: why; x: 36; y: 26; width: parent.width - 44; size: 13; wrapMode: Text.WordWrap; color: heed.one.waits ? T.warn : T.muted; text: heed.one.text }
+                            Btn { visible: !heed.one.waits; x: 36; y: 30 + why.height; height: 30; size: 13; sign: "link"; iconSize: 15; text: "With the others again"; hint: heed.one.name + " shows the chosen profile again"; onClicked: D.setMode(heed.one.id, "flow") }
+                        }
+                    }
+                  }
+                  ListView {
+                    width: parent.width; height: parent.height - (heeds.visible ? heeds.height + 8 : 0)
                     clip: true; model: list.visible ? D.profiles : []; boundsBehavior: Flickable.StopAtBounds
                     delegate: C.AbstractButton {
                         required property var modelData
@@ -50,7 +71,23 @@ Item {
                             Icon { visible: modelData.favorite; name: "star"; size: 14; ink: T.lamp; x: parent.width - 28; y: 9 }
                         }
                     }
+                  }
                 }
+            }
+        }
+        C.AbstractButton {   // hangs from the bar under the profile
+            id: tab
+            readonly property var first: D.apart[0] || {name: "", text: "", waits: false}
+            parent: root; visible: D.apart.length > 0 && !list.visible; z: 1
+            x: middle.x + profile.x + (profile.width - width) / 2; y: 55; height: 22; width: Math.min(said.implicitWidth + 44, 420)
+            Accessible.name: said.text; Accessible.description: "Opens the list of profiles"
+            onClicked: list.visible ? list.close() : list.open()
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            background: Rectangle { radius: 11; color: "#f0101217"; border.width: tab.visualFocus ? 2 : 1; border.color: tab.first.waits ? T.warn : "#8cffdf9e" }
+            contentItem: Item {
+                Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 13; name: tab.first.waits ? "triangle-alert" : "unlink"; ink: tab.first.waits ? T.warn : T.lamp }
+                Txt { id: said; x: 29; height: parent.height; width: parent.width - 39; size: 13; color: tab.first.waits ? T.warn : T.text
+                    text: D.apart.length > 1 && !D.apart[1].waits === !tab.first.waits ? D.apart.length + (tab.first.waits ? " devices wait" : " devices have a profile of their own") : tab.first.name + (tab.first.waits ? ": " + tab.first.text : " has a profile of its own") }
             }
         }
         Btn { flat: true; sign: "chevron-right"; hint: "Next profile"; anchors.verticalCenter: parent.verticalCenter; onClicked: D.step(1) }

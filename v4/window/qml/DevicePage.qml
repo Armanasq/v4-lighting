@@ -3,6 +3,7 @@ Item {
     id: root
     readonly property var page: D.page
     readonly property bool many: page.lights > 1
+    readonly property bool strip: page.kind === "Strip"   // it shows how it lies on the desk too
     property string tool: "arrow"
     property string shelf: "moving"
     readonly property real before: 292
@@ -16,12 +17,13 @@ Item {
         id: view
         number: Math.max(0, root.page.number); glow: 1.5
         mm: shape ? Math.min((root.room - 48) / shape.width, (root.height - 60 - 62 - 56 - root.below - 34) / shape.height, 2.4) : 1
-        x: root.mid - width / 2; y: 126 + (root.height - 126 - 56 - root.below - 34 - height) / 2
+        x: root.mid - width / 2; y: root.strip ? 134 : 126 + (root.height - 126 - 56 - root.below - 34 - height) / 2
         KeyArea {
             anchors.fill: parent; mm: view.mm; covered: root.page.whole ? [] : root.page.selection || []
             onPressed: (light, more, x, y) => { if (root.many) D.select([light], more ? "toggle" : "only"); D.press(light, x, y) }
         }
     }
+    Loader { active: root.strip; x: root.before; y: 160; width: root.room; height: root.height - root.below - 56 - y - 6; sourceComponent: StripMap { which: root.page.id || "" } }
     MouseArea {   // a frame around keys selects them
         id: box
         property point from

@@ -3,6 +3,7 @@
 Everything comes from the device's own list of lights, so a device the app has never seen gets a picture too.
 Sizes are millimetres from the device's back left corner.
 """
+import functools
 from dataclasses import dataclass
 
 import numpy as np
@@ -109,6 +110,7 @@ def image(array):
     return QImage(array.tobytes(), array.shape[1], array.shape[0], array.shape[1] * 3, QImage.Format_RGB888).copy()
 
 
+@functools.lru_cache(32)  # a device that comes or goes must not cost the time to draw all of them again
 def pictures(device, family):
     """`mask`: letters in red, whole caps in green, the tops of the caps in blue. `shade`: how the caps catch the
     light of the room in red, and where the device's own light comes out in green. `lights`: which light every spot
