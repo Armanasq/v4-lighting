@@ -622,7 +622,7 @@ def strip():
     said = next((text for text, *_ in w.controls() if "Runs its own effect" in text), "")
     check("pinned", ran and "Rainbow flow" in said and not after(), f"{said!r}, then {after()} colors")
     w.click("Follow the profile")
-    followed = w.spin(5, lambda: told(0x52)[0][:3] == ICE)
+    followed = w.spin(5, lambda: told(0x52)[0][:3] == (0, 38, 115))  # ICE as light, by the published formula of sRGB
     check("back", followed and told(0x53)[0] == (1, 1) and not any("Runs its own effect" in text for text, *_ in w.controls()), f"told {told(0x52)[0]}")
     w.click("Desk", seconds=.6)
     w.reach("mm")
