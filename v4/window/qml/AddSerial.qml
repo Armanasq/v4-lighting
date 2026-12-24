@@ -31,7 +31,7 @@ Scroll {
                 Choice { x: 114; width: parent.width - x; say: "Speed in baud"; options: root.all.speeds; value: root.speed; onPicked: name => root.speed = name } }
             Entered { visible: root.all.ports.length > 0; id: count; label: "LEDs"; from: "60" }
             Entered { visible: root.all.ports.length > 0; id: name; label: "Name"; from: "LED strip" }
-            Txt { visible: root.all.ports.length > 0; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "All three are what the program on the board was made with. The length of the strip is set on the desk or in the room." }
+            Txt { visible: root.all.ports.length > 0; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "All three are what the program on the board was made with. The length of the strip is set on the desk or in the room. A board without a serial number of its own has to be chosen here again each time it was unplugged or the computer was off: until then nothing is sent to it." }
             Btn { visible: root.all.ports.length > 0; primary: true; enabled: root.chosen.id !== ""; text: "Light it"; hint: "From now on the colors go to this port"; onClicked: A.lightStrip(root.chosen.id, root.protocol, root.speed, count.text, name.text) }
         }
     }
