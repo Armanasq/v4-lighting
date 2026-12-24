@@ -41,7 +41,8 @@ class Player:
         self.stage, stage = {key: self.stage[key] for key in groups if key in self.engines}, getattr(self, "stage", {})
         self.engines = {key: engine for key, engine in self.engines.items() if key in groups}
         for key, names in groups.items():
-            where = [self.seen(name) for name in names], {name: self.places[name][1] for name in names}, area, leads, None, None, self.lifted
+            where = [self.seen(name) for name in names], {name: self.places[name][1] for name in names}, area, leads, None, None, self.lifted, \
+                {name: scene.on_desk(*self.places[name])[0][1] for name in names if self.covered(name)}
             if key not in self.engines:
                 self.engines[key] = native.Engine(*where)
             elif where != stage[key]:
@@ -78,11 +79,15 @@ class Player:
 
     def seen(self, name):
         """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it. A strip
-        is where its points are."""
+        is where its points are. Waves from keys, sound and water touch the whole light, see engine.h."""
         device, place = self.places[name]
-        if device.kind == "strip" or len(device.leds) > 1 or device.width <= desk.STRETCH or name in self.lifted:
+        if not self.covered(name):
             return device
         return replace(device, leds=desk.open_side(device, place, [other for key, other in self.places.items() if key != name]))
+
+    def covered(self, name):
+        device = self.places[name][0]
+        return device.kind != "strip" and len(device.leds) == 1 and device.width > desk.STRETCH and name not in self.lifted
 
     def listen(self, wanted):
         """Start and stop listening to keys and sound."""
