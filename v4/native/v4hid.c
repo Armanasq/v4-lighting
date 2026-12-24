@@ -6,8 +6,8 @@
  *  1. Only these two USB products, and only the interface that carries lighting. Checked on the
  *     open file itself, not on its name.
  *  2. Nothing is written until the device has answered a read-only version query.
- *  3. allowed() is the only way out. It passes the version query, light frames, and what the
- *     tables EFFECTS and SETTINGS list. Firmware, device mode and key maps are never sent.
+ *  3. allowed() is the only way out. It passes the version and serial number queries, light frames,
+ *     and what the tables EFFECTS and SETTINGS list. Firmware, device mode and key maps are never sent.
  *  4. The first argument is the storage byte, and it is 0 (STORE_NONE) in every report, so the
  *     device's flash memory is not written and unplugging brings back its own settings.
  *     Polling rate is the one command where nobody has documented what that argument means.
@@ -32,8 +32,9 @@
 #include <unistd.h>
 
 enum { REPORT = 90, ARGUMENTS = 8, CHECKSUM = 88, MAX_ROWS = 8, MAX_COLUMNS = 23 };
-enum { CLASS_INFO = 0x00, GET_VERSION = 0x81, CLASS_LIGHT = 0x0F, SET_EFFECT = 0x02, SET_FRAME = 0x03 };
+enum { CLASS_INFO = 0x00, GET_VERSION = 0x81, GET_SERIAL = 0x82, CLASS_LIGHT = 0x0F, SET_EFFECT = 0x02, SET_FRAME = 0x03 };
 enum { STORE_NONE = 0x00, EFFECT_SPECTRUM = 0x03, EFFECT_FRAME = 0x08 };
+enum { SERIAL_TRANSACTION = 0xFF, SERIAL_SIZE = 0x16 }; /* 22 characters, for both devices */
 enum { VERSION_SIZE = 0x02, FRAME_SIZE = 0x47, SHOW_FRAME_SIZE = 0x0C, EFFECT_SIZE = 0x06 };
 enum { REPLY_NEW = 0x00, REPLY_BUSY = 0x01, REPLY_OK = 0x02, REPLY_REFUSED = 0x03, REPLY_TIMEOUT = 0x04, REPLY_UNSUPPORTED = 0x05 };
 /* What calls return besides the errors of the system itself. v4/controls.py has the same list. */
@@ -156,6 +157,8 @@ static int listed(const struct model *model, const uint8_t *report)
     const uint8_t *a = report + ARGUMENTS;
     if (class == CLASS_INFO && command == GET_VERSION)
         return size == VERSION_SIZE && transaction == model->version_transaction ? 0 : -1;
+    if (class == CLASS_INFO && command == GET_SERIAL)
+        return size == SERIAL_SIZE && transaction == SERIAL_TRANSACTION ? 0 : -1;
     if (class == CLASS_LIGHT && command == SET_FRAME)
         return size == FRAME_SIZE && transaction == model->transaction && !a[1] && a[2] < model->rows && !a[3] &&
                a[4] == model->columns - 1 ? 5 + model->columns * 3 : -1;
@@ -241,9 +244,10 @@ static int read_reply(struct v4_device *d, uint8_t *in)
     return -ETIMEDOUT;
 }
 
-/* Send a report and read the whole answer to it into in[REPORT + 1]. Returns 0 or an error. */
-static int ask(struct v4_device *d, uint8_t transaction, uint8_t command_class, uint8_t command, uint8_t size,
-               const uint8_t *arguments, size_t count, uint8_t *in)
+/* Send a report and read the whole answer to it into in[REPORT + 1]: the values are in
+ * in[1 + ARGUMENTS] and on. Returns 0 or an error. */
+static int query(struct v4_device *d, uint8_t transaction, uint8_t command_class, uint8_t command, uint8_t size,
+                 const uint8_t *arguments, size_t count, uint8_t *in)
 {
     const uint8_t *reply = in + 1;
     int status = send_report(d, transaction, command_class, command, size, arguments, count);
@@ -261,15 +265,35 @@ static int ask(struct v4_device *d, uint8_t transaction, uint8_t command_class, 
 static int version(struct v4_device *d)
 {
     uint8_t in[REPORT + 1];
-    int error = ask(d, d->model->version_transaction, CLASS_INFO, GET_VERSION, VERSION_SIZE, NULL, 0, in);
-    const uint8_t *value = in + 1 + ARGUMENTS;
-    return error ? error : value[0] << 8 | value[1];
+    int error = query(d, d->model->version_transaction, CLASS_INFO, GET_VERSION, VERSION_SIZE, NULL, 0, in);
+    return error ? error : in[1 + ARGUMENTS] << 8 | in[2 + ARGUMENTS];
+}
+
+static int serial(struct v4_device *d, char *text)
+{
+    uint8_t in[REPORT + 1];
+    int error = query(d, SERIAL_TRANSACTION, CLASS_INFO, GET_SERIAL, SERIAL_SIZE, NULL, 0, in), n = 0;
+    if (error)
+        return error;
+    for (const uint8_t *c = in + 1 + ARGUMENTS; n < SERIAL_SIZE && c[n]; n++) {
+        if (!((c[n] >= '0' && c[n] <= '9') || (c[n] >= 'A' && c[n] <= 'Z') || (c[n] >= 'a' && c[n] <= 'z')))
+            return -EPROTO;
+        text[n] = (char)c[n];
+    }
+    text[n] = 0;
+    return n ? 0 : -ENODATA;
 }
 
 /* The device's firmware version as major << 8 | minor, or a negative error. */
 int v4_version(struct v4_device *d)
 {
     RETURN_LOCKED(d, version(d));
+}
+
+/* The serial number into text[23]. Returns 0 or a negative error. It is private: never log it. */
+int v4_serial(struct v4_device *d, char *text)
+{
+    RETURN_LOCKED(d, serial(d, text));
 }
 
 /* The device's answer to the last report: 2 means it was accepted. For diagnosis. */
@@ -412,7 +436,7 @@ static int run_effect(struct v4_device *d, int name, int option, uint32_t color1
         return TOO_SOON;
     size_t count = describe(d->model, e, (uint8_t)option, color1, color2, arguments);
     d->drawn = 0; /* so the next frame is sent in full */
-    int error = ask(d, d->model->transaction, CLASS_LIGHT, SET_EFFECT, (uint8_t)(EFFECT_SIZE + 3 * e->colors), arguments, count, in);
+    int error = query(d, d->model->transaction, CLASS_LIGHT, SET_EFFECT, (uint8_t)(EFFECT_SIZE + 3 * e->colors), arguments, count, in);
     d->keep_effect = keep && !error;
     return error;
 }
@@ -438,7 +462,7 @@ static int read_setting(struct v4_device *d, const struct setting *s)
     uint8_t in[REPORT + 1];
     if (!s->read)
         return UNSUPPORTED;
-    int error = ask(d, s->read_transaction, s->class, s->read, s->read_size, arguments, s->value == 2 ? 2 : 0, in);
+    int error = query(d, s->read_transaction, s->class, s->read, s->read_size, arguments, s->value == 2 ? 2 : 0, in);
     const uint8_t *value = in + 1 + ARGUMENTS;
     if (error)
         return error;
@@ -448,14 +472,20 @@ static int read_setting(struct v4_device *d, const struct setting *s)
     return value[s->value];
 }
 
+/* Write it, and read it back where the device can tell. */
 static int write_setting(struct v4_device *d, const struct setting *s, uint8_t value)
 {
     uint8_t arguments[3] = {STORE_NONE, s->light, 0}, in[REPORT + 1];
     arguments[s->value] = value;
-    int error = ask(d, s->write_transaction, s->class, s->write, s->size, arguments, s->value + 1u, in);
-    if (!error && s->name == BRIGHTNESS)
-        d->brightness = value;
-    return error;
+    int error = query(d, s->write_transaction, s->class, s->write, s->size, arguments, s->value + 1u, in);
+    if (error)
+        return error;
+    if (s->read) {
+        const int after = read_setting(d, s);
+        return after < 0 ? after : after == value ? 0 : NO_EFFECT;
+    }
+    d->brightness = value;
+    return 0;
 }
 
 static int get(struct v4_device *d, int name)
@@ -481,12 +511,8 @@ static int set(struct v4_device *d, int name, int value, int keep)
         if (first)
             d->settings[name].saved = 1, d->settings[name].before = (uint8_t)now;
         error = write_setting(d, s, (uint8_t)value);
-        if (!error && s->read) {
-            const int after = read_setting(d, s);
-            error = after < 0 ? after : after == value ? 0 : NO_EFFECT;
-        }
-        if (first && (error == UNSUPPORTED || error == REFUSED))
-            d->settings[name].saved = 0; /* nothing was changed */
+        if (first && (error == UNSUPPORTED || error == REFUSED) && read_setting(d, s) == now)
+            d->settings[name].saved = 0; /* so there is nothing to put back */
     }
     if (!error && keep)
         d->settings[name].saved = 0;
@@ -559,14 +585,16 @@ static int release(struct v4_device *d)
 {
     uint8_t arguments[12];
     int error = 0;
-    for (int name = 0; name < SETTINGS_COUNT; name++)
-        if (d->settings[name].saved) {
-            int failed = write_setting(d, find(d, name), d->settings[name].before);
-            if (!failed)
-                d->settings[name].saved = 0;
-            else if (!error)
-                error = failed;
-        }
+    for (int row = 0; row < SETTINGS_ROWS; row++) {
+        const struct setting *s = &SETTINGS[row];
+        if (s->product != d->model->product || !d->settings[s->name].saved)
+            continue;
+        int failed = write_setting(d, s, d->settings[s->name].before);
+        if (!failed)
+            d->settings[s->name].saved = 0;
+        else if (!error)
+            error = failed;
+    }
     d->drawn = 0;
     if (d->keep_effect)
         return error;

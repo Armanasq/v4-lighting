@@ -17,6 +17,8 @@
  *   P7  a frame that reports success is exactly what the simulated device shows, and with no
  *       injected fault a legal frame always succeeds
  *   P8  a version or status is returned only if a complete, matching reply carried it
+ *   S1  a serial number is returned only if a complete, matching reply carried exactly it, and only
+ *       letters and digits: 22 at most, never empty (added with v4_serial, before its first run)
  *   P9  wrong lengths, NULL and closed handles give an error and no report
  *   P11 a setting that reports success has the asked value in the device, and one that was only
  *       accepted, refused, unsupported or unanswered gives its own error, never success
@@ -25,8 +27,8 @@
  *   P13 two changes of one setting are 50 ms apart (polling rate 1 s), or nothing is sent
  *  Of the gate allowed() alone, without chance:
  *   P14 for every legal report, and that report with any one byte changed to any value, it
- *       passes exactly what legal() passes; and with any class, any command and any storage
- *       byte other than 0 it passes nothing at all
+ *       passes exactly what legal() passes; one device's reports are judged as the other's too;
+ *       and with any class, any command and any storage byte other than 0 nothing passes at all
  *  Against OpenRazer's own C code (driver_check.sh, OPENRAZER_SRC):
  *   P15 every effect with every option, every setting with every value and every read is
  *       byte for byte OpenRazer's report, except that OpenRazer's storage byte is 1 where ours
@@ -93,10 +95,11 @@ struct file {
     const struct identity *is;
     int open, gone, trusted, effect;
     int64_t last_report, last_frame;
-    uint8_t last[90], sent[8][69], shown[8][69];
+    uint8_t last[90], previous[90], sent[8][69], shown[8][69];
     uint8_t value[KINDS];       /* the settings in the device */
     int before[KINDS], kept;    /* what a release must put back, or -1; an effect to leave running */
     int64_t changed[KINDS + 1];
+    int lied[KINDS];            /* told a wrong but possible value: no driver can notice that */
     int deaf;                   /* accepts settings and ignores them */
 };
 static struct file files[FILES];
@@ -105,7 +108,8 @@ static int64_t now_ns = 100000000000;
 static int fault_percent, only_fault;       /* only_fault: force one kind, 0 = any */
 static long call_ioctls, call_reports, call_faults;
 static int frame_begins;                    /* the next report is the first of a frame */
-static int reply_complete, reply_good, reply_status, reply_version;
+static int reply_complete, reply_good, reply_status, reply_version, serial_good;
+static char reply_serial[23];
 static atomic_int inside;
 static int threads;
 static int faults_on_replies_only, gone_after = -1; /* unplug before this report of a call */
@@ -142,6 +146,9 @@ static const char *legal(uint16_t product, const uint8_t *r)
     if (r[8] != 0) return "STORAGE BYTE: this would write to flash"; /* whatever the command */
     if (r[6] == 0x00 && r[7] == 0x81) {
         if (r[1] != (keyboard ? 0xFF : 0x3F) || r[5] != 2) return "version query header";
+        end = 8;
+    } else if (r[6] == 0x00 && r[7] == 0x82) { /* get_serial in razerkbd_driver.c and razeraccessory_driver.c */
+        if (r[1] != 0xFF || r[5] != 0x16) return "serial query header";
         end = 8;
     } else if (r[6] == 0x0F && r[7] == 0x03) {
         if (r[1] != (keyboard ? 0x1F : 0x3F)) return "transaction";
@@ -221,6 +228,7 @@ static int device_set(struct file *f, size_t size, const uint8_t *data)
     }
     if (!f->gone) {
         int write, kind = setting_of(f->is->product, r, &write);
+        memcpy(f->previous, f->last, 90);
         memcpy(f->last, r, 90);
         if (kind >= 0 && write && !f->deaf)
             f->value[kind] = r[kind == POLL ? 9 : 10];
@@ -241,20 +249,22 @@ static int device_get(struct file *f, size_t size, uint8_t *data)
     int length = 91;
     CHECK(size == 91 && data[0] == 0, "asked for %zu bytes, number %d", size, data[0]);
     now_ns += rnd(1000000);
-    reply_complete = reply_good = 0;
+    reply_complete = reply_good = serial_good = 0;
     if (f->gone)
         return failed(ENODEV);
     memcpy(r, f->last, 90);
     r[0] = 2;
     if (r[6] == 0 && r[7] == 0x81)
         r[8] = 1, r[9] = 4;
+    if (r[6] == 0 && r[7] == 0x82)
+        memcpy(r + 8, "PM0123456789XyZ", 15);
     int write;
     const int kind = setting_of(f->is->product, r, &write);
     if (kind >= 0 && !write)
         r[kind == POLL ? 9 : 10] = f->value[kind];
     if (fault()) {
         faults++, call_faults++;
-        switch (only_fault ? only_fault : 1 + (int)rnd(12)) {
+        switch (only_fault ? only_fault : 1 + (int)rnd(13)) {
         case 1: return any_error();
         case 2: length = (int)rnd(91); break;                     /* a short reply that looks fine */
         case 3: r[0] = 1; break;                                  /* busy */
@@ -262,18 +272,25 @@ static int device_get(struct file *f, size_t size, uint8_t *data)
         case 5: r[2 + rnd(2)] = (uint8_t)(1 + rnd(255)); break;   /* one part of a longer answer */
         case 6: r[6] = 0x0F, r[7] = 0x03; break;                  /* the reply to an earlier frame */
         case 7: for (int i = 0; i < 90; i++) r[i] = (uint8_t)rnd(256); break;
-        case 9: r[0] = 3; break;                                  /* refused */
+        case 9: r[8 + rnd(23)] = (uint8_t)rnd(256); break;        /* a good answer with odd content */
+        case 13: r[0] = 3; break;                                 /* refused */
         case 10: r[0] = 5; break;                                 /* not supported */
         case 11: memset(r, 0, 90); break;                         /* nothing to say */
         case 12: r[9] ^= 15, r[10] ^= 1; break;                   /* about the other light */
         case 8: r[0] = 2, r[6] = 0, r[7] = (uint8_t)rnd(256), r[8] = (uint8_t)rnd(256); break;
         }
     }
+    if (kind >= 0 && !write && r[kind == POLL ? 9 : 10] != f->value[kind])
+        f->lied[kind] = 1;
     memcpy(data, reply, (size_t)length);
     reply_complete = length == 91;
     reply_status = r[0];
     reply_good = reply_complete && r[0] == 2 && !r[2] && !r[3] && !r[6] && r[7] == 0x81;
     reply_version = r[8] * 256 + r[9];
+    memcpy(reply_serial, r + 8, 22);
+    serial_good = reply_complete && r[0] == 2 && !r[2] && !r[3] && !r[6] && r[7] == 0x82 && reply_serial[0];
+    for (const char *c = reply_serial; *c; c++)
+        serial_good &= strchr("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", *c) != NULL;
     f->trusted |= reply_good;
     return length;
 }
@@ -448,6 +465,18 @@ static int do_version(struct v4_device *d)
     return result;
 }
 
+static int do_serial(struct v4_device *d)
+{
+    char *text = malloc(23); /* exactly the promised size, so the sanitizer sees any more */
+    begin();
+    serial_good = 0;
+    int result = v4_serial(d, text);
+    end();
+    CHECK(result < 0 ? call_faults > 0 : serial_good && !strcmp(text, reply_serial), "S1 serial %d, good reply %d", result, serial_good);
+    free(text);
+    return result;
+}
+
 static int do_status(struct v4_device *d)
 {
     begin();
@@ -465,13 +494,14 @@ static int do_release(struct v4_device *d)
     begin();
     int result = v4_release(d);
     end();
-    CHECK(result == 0 || (result < 0 && call_faults), "P7 release gave %d without a fault", result);
+    CHECK(result == 0 || (result < 0 && (call_faults || (f->deaf && result == -EBADMSG))), "P7 release gave %d without a fault", result);
     if (result == 0) {
         CHECK(f->effect == (f->kept ? was : 3), "P7 release gave 0, effect %d", f->effect);
         for (int kind = 0; kind < KINDS; kind++) {
-            CHECK(f->before[kind] < 0 || f->deaf || f->value[kind] == f->before[kind], "P12 setting %d is %d after a release, it was %d",
+            CHECK(f->before[kind] < 0 || f->lied[kind] || f->value[kind] == f->before[kind], "P12 setting %d is %d after a release, it was %d",
                   kind, f->value[kind], f->before[kind]);
             f->before[kind] = -1;
+            f->lied[kind] = 0;
         }
     }
     return result;
@@ -525,9 +555,9 @@ static int do_put(struct v4_device *d, int kind, int value, int keep)
         f->changed[kind] = start;
         const int raw = kind == POLL ? 8000 / value : value;
         if (result == 0) {
-            CHECK(f->value[kind] == raw || (!keyboard && f->deaf), "P11 setting %d reported as %d, but it is %d", kind, raw, f->value[kind]);
+            CHECK(f->value[kind] == raw || f->lied[kind], "P11 setting %d reported as %d, but it is %d", kind, raw, f->value[kind]);
             if (keep)
-                f->before[kind] = -1;
+                f->before[kind] = -1, f->lied[kind] = 0;
             else if (f->before[kind] < 0 && was != raw)
                 f->before[kind] = was;
         } else {
@@ -604,6 +634,8 @@ static void do_closed(struct v4_device *d)
             return; /* the driver has given this handle out again */
     begin();
     CHECK(v4_frame(d, rgb, 552) == -EBADF && v4_frame(d, rgb, 3) == -EBADF, "P9 frame on a closed device");
+    char text[23];
+    CHECK(v4_serial(d, text) == -EBADF, "P9 serial on a closed device");
     CHECK(v4_release(d) == -EBADF && v4_version(d) == -EBADF && v4_status(d) == -EBADF, "P9 call on a closed device");
     CHECK(v4_effect(d, 0, 0, 0, 0, 0) == -EBADF, "P9 effect on a closed device");
     for (int kind = 0; kind < KINDS; kind++)
@@ -624,8 +656,12 @@ static int example(int keyboard, int number, uint8_t *r)
         r[1] = keyboard ? 0xFF : 0x3F, r[5] = 2, r[7] = 0x81;
         return 1;
     }
+    if (number == 1) {
+        r[1] = 0xFF, r[5] = 0x16, r[7] = 0x82;
+        return 1;
+    }
     r[6] = 0x0F;
-    if ((number -= 1) < rows) {
+    if ((number -= 2) < rows) {
         r[5] = 0x47, r[7] = 3, r[10] = (uint8_t)number, r[12] = keyboard ? 22 : 0;
         memset(r + 13, 0xA5, keyboard ? 69 : 3);
         return 1;
@@ -683,6 +719,8 @@ static void gate(void)
             seal(base);
             const char *wrong = legal(model->product, base);
             CHECK(!wrong && allowed(model, base), "P14 example %d of %04x: %s", number, model->product, wrong ? wrong : "refused by the driver");
+            for (int other = 0; other < 2; other++)
+                CHECK(allowed(&MODELS[other], base) == !legal(MODELS[other].product, base), "P14 example %d of %04x on the other device", number, model->product);
             for (int byte = 0; byte < 90; byte++)
                 for (int value = 0; value < 256; value++) {
                     if (byte == 88)
@@ -691,8 +729,8 @@ static void gate(void)
                     r[byte] = (uint8_t)value;
                     seal(r);
                     const int ours = allowed(model, r), right = !legal(model->product, r);
-                    CHECK(ours == right, "P14 example %d of %04x with byte %d = %02x: the driver %s it", number, model->product, byte, value,
-                          ours ? "passes" : "refuses");
+                    CHECK(ours == right, "P14 example %d of %04x with byte %d = %02x: the driver %s it%s", number, model->product, byte, value,
+                          ours ? "passes" : "refuses", ours && r[8] ? ", STORAGE BYTE" : "");
                     tried++, passed += ours;
                 }
             for (int command = 0; command < 65536; command++) { /* any class and command, stored */
@@ -715,7 +753,7 @@ static void do_gate(struct v4_device *d)
 {
     const uint16_t product = file_of(d)->is->product;
     uint8_t r[90], arguments[256] = {0};
-    if (!example(product == 0x0287, (int)rnd(45), r))
+    if (!example(product == 0x0287, (int)rnd(46), r))
         return;
     size_t count = 80;
     while (count && !r[7 + count])
@@ -759,10 +797,9 @@ static void compare(uint16_t product, int what, int option, int storage, const u
     seal(as_ours);
     for (int i = 0; i < 90; i++)
         CHECK(as_ours[i] == ours[i], "P15 %04x report %d option %d: byte %d is %02x, OpenRazer has %02x", product, what, option, i, ours[i], as_ours[i]);
-    if (storage)
-        CHECK(theirs[8] == 1, "P15 OpenRazer does not store report %d", what), ++*stored;
-    else
-        CHECK(!memcmp(theirs, ours, 90), "P15 report %d differs", what), ++*same;
+    CHECK(theirs[8] == (storage ? 1 : 0), "P15 OpenRazer has storage byte %d in report %d", theirs[8], what);
+    CHECK(storage || !memcmp(theirs, ours, 90), "P15 report %d differs", what);
+    ++*(storage ? stored : same);
 }
 
 static void against_openrazer(void)
@@ -776,6 +813,8 @@ static void against_openrazer(void)
         struct file *f = file_of(d);
         const uint16_t product = f->is->product;
         compare(product, 200, 0, 0, f->last, &same, &stored);
+        CHECK(do_serial(d) == 0, "serial");
+        compare(product, 202, 0, 0, f->last, &same, &stored);
         for (int name = 0; name < 12; name++)
             for (int option = EFFECT_FACTS[name][0] ? 1 : 0; option <= EFFECT_FACTS[name][0]; option++) {
                 if (!keyboard && !EFFECT_FACTS[name][2])
@@ -788,11 +827,10 @@ static void against_openrazer(void)
             for (int value = 0; value <= (kind == BRIGHT ? 255 : kind == POLL ? 8000 : 1); value++) {
                 if (!value_ok(kind, value))
                     continue;
-                /* the write itself is hidden behind the read-back, so it is made on a deaf ear too */
                 const struct setting *s = find(d, kind);
                 begin();
                 CHECK(write_setting(d, s, (uint8_t)(kind == POLL ? 8000 / value : value)) == 0, "write");
-                compare(product, 100 + kind, value, kind != POLL && kind != BLINK, f->last, &same, &stored);
+                compare(product, 100 + kind, value, kind != POLL && kind != BLINK, s->read ? f->previous : f->last, &same, &stored);
             }
         for (int kind = 0; keyboard && kind < KINDS; kind++) {
             do_look(d, kind);
@@ -851,6 +889,8 @@ static void targeted(void)
             }
     CHECK(do_open(0, &IDENTITIES[0]) == 0 && do_version(devices[0]) == 0x0104, "known version 01 04");
     CHECK(do_status(devices[0]) == 2, "known status 2");
+    char text[23];
+    CHECK(do_serial(devices[0]) == 0 && !v4_serial(devices[0], text) && !strcmp(text, "PM0123456789XyZ"), "S1 known serial");
 
     part = "frames";
     const long before = reports;
@@ -914,7 +954,7 @@ static void targeted(void)
         CHECK(do_release(board) == 0 && call_reports == 1, "put back twice");
         LATER; CHECK(do_put(board, kind, FIRST[kind], 1) == 0 && do_release(board) == 0 && call_reports == 1, "P12 kept setting %d was touched", kind);
         /* every kind of bad answer has its own error, and none passes for success */
-        static const struct { int fault, error; } ANSWERS[] = {{2, -EPROTO}, {3, -ETIMEDOUT}, {5, -EPROTO}, {6, -EPROTO}, {9, -EREMOTEIO}, {10, -EOPNOTSUPP}, {11, -ETIMEDOUT}};
+        static const struct { int fault, error; } ANSWERS[] = {{2, -EPROTO}, {3, -ETIMEDOUT}, {5, -EPROTO}, {6, -EPROTO}, {13, -EREMOTEIO}, {10, -EOPNOTSUPP}, {11, -ETIMEDOUT}};
         for (size_t i = 0; i < sizeof ANSWERS / sizeof *ANSWERS; i++) {
             const int value = f->value[kind];
             LATER; fault_percent = 100, only_fault = ANSWERS[i].fault;
@@ -929,6 +969,11 @@ static void targeted(void)
         LATER; CHECK(do_put(board, kind, SECOND[kind], 1) == -EBADMSG, "P11 an ignored setting passed for success");
         f->deaf = 0;
         CHECK(do_release(board) == 0, "release");
+        LATER; CHECK(do_put(board, kind, SECOND[kind], 0) == 0, "a change to put back");
+        f->deaf = 1;
+        CHECK(do_release(board) == -EBADMSG, "P12 an ignored release passed for success");
+        f->deaf = 0;
+        CHECK(do_release(board) == 0, "P12 the next release tries again");
         /* unplugged before each of the three reports */
         for (int at = 0; at < 3; at++) {
             LATER; gone_after = at;
@@ -1025,7 +1070,8 @@ int main(int count, char **values)
     const long wanted = count > 1 ? atol(values[1]) : 1000000;
     state = seed = count > 2 ? strtoull(values[2], NULL, 0) | 1 : 1;
     alarm(50);
-    gate();
+    if (!getenv("SKIP_GATE")) /* set by driver_check.sh, to see that the simulated device notices too */
+        gate();
 #ifdef OPENRAZER
     against_openrazer();
 #endif
@@ -1048,7 +1094,7 @@ int main(int count, char **values)
         }
         if (rnd(500) == 0)
             file_of(d)->gone = !file_of(d)->gone;
-        if (rnd(300) == 0)
+        if (rnd(300) == 0 && file_of(d)->is->product == 0x0287) /* a deaf mousepad can't be noticed: it has no read-back */
             file_of(d)->deaf = !file_of(d)->deaf;
         if (rnd(12) == 0)
             now_ns += 50000000;
@@ -1072,7 +1118,7 @@ int main(int count, char **values)
         } else if (what < 70)
             kinds[2]++, do_gate(d);
         else if (what < 78)
-            kinds[3]++, do_version(d);
+            kinds[3]++, rnd(2) ? do_version(d) : do_serial(d);
         else if (what < 84)
             kinds[4]++, do_status(d);
         else if (what < 90)
@@ -1089,7 +1135,7 @@ int main(int count, char **values)
         do_close(i);
     fault_percent = 0;
     parallel();
-    printf("PASS  %ld random calls, seed %llu: %ld opens (%ld refused), %ld frames (%ld shown), %ld gate, %ld version, %ld status,\n"
+    printf("PASS  %ld random calls, seed %llu: %ld opens (%ld refused), %ld frames (%ld shown), %ld gate, %ld version and serial, %ld status,\n"
            "      %ld release, %ld on closed handles, %ld close, %ld set, %ld get, %ld effects; %ld reports, all legal; %ld injected faults; 4 threads\n",
            random_calls, (unsigned long long)seed, kinds[0], refused, kinds[1], shown, kinds[2], kinds[3], kinds[4], kinds[5], kinds[6], kinds[7], kinds[8], kinds[9], kinds[10],
            reports - first_reports, faults);
