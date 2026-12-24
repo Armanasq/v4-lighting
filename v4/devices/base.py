@@ -19,8 +19,8 @@ import itertools
 import json
 from abc import ABC, abstractmethod
 
-from ..core import ipc
 from ..core.scene import Device
+from ..core.settings import write
 
 # How sure a backend is that its lights do what it says. The window shows these words. A check against a stand-in of our own proves nothing here.
 TESTED = "tested on a real device"
@@ -49,12 +49,14 @@ def number(ids, there):
 # the next start after a crash gives that back and not our own last color. It is gone when the computer starts again.
 
 def _kept(name):
+    from ..core import ipc  # only now: it takes the folder from the environment as it is at that moment
     return ipc.RUNTIME / f"before-{hashlib.sha256(name.encode()).hexdigest()[:16]}"
 
 
 def remember(name, before):
     with contextlib.suppress(OSError):  # then only a crash would keep it from coming back
-        ipc.leave(_kept(name).name, json.dumps(before))
+        _kept(name).parent.mkdir(mode=0o700, exist_ok=True)
+        write(_kept(name), json.dumps(before))
 
 
 def recall(name):
