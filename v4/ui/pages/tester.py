@@ -178,10 +178,10 @@ class Page:
         self.cards.append(card)
         self.missing = app.label(card, "", 10, wraplength=px(860))
         self.missing.pack(anchor="w")
-        silent = "M1 to M6 and Fn work inside the keyboard and never reach the computer, so they can't be tested here."
+        silent = "M1 to M6 and Fn never reach the computer. Neither do Win and Menu in Gaming Mode (Fn+F10)."
         if sys.platform == "win32":
             silent += " Windows does not tell Num Enter from Enter."
-        app.label(card, silent + " In Gaming Mode (Fn+F10) the keyboard also keeps Win and Menu to itself.", 9, MUTED,
+        app.label(card, silent, 9, MUTED,
                   wraplength=px(860)).pack(anchor="w", pady=(px(6), 0))
 
         self.lights = app.card("Lights", span=2, row=2)
@@ -329,9 +329,7 @@ class Page:
         tested, held, stuck = monitor.tested(), monitor.held(), monitor.stuck(now)
         self.count.config(text=f"{len(tested)} of {len(TESTABLE)} tested")
         self.bar.place(relwidth=len(tested) / len(TESTABLE), relheight=1)
-        preview = self.app.preview
-        x, y = preview.winfo_pointerxy()
-        place = self.app.simulator.at(x - preview.winfo_rootx(), y - preview.winfo_rooty()) or monitor.last
+        place = self.pointed() or monitor.last
         if not self.active:
             self.name.config(text="Paused", fg=WARN)
             self.detail.config(text="Click this window to go on. Keys meant for other windows are ignored.")
@@ -354,7 +352,7 @@ class Page:
 
         chatter = [f"{NAMES[place]} ({key.chatter}x, {key.gap} ms)" for place, key in monitor.keys.items() if key.chatter]
         self.chatter.config(text="Chatter: " + _list(chatter, 4) if chatter else "No chatter so far", fg=WARN if chatter else TEXT)
-        self.stuck.config(text=f"Down for over {STUCK} s: {_names(stuck, 4)}. Stuck, unless you hold it." if stuck
+        self.stuck.config(text=f"Stuck or held for over {STUCK} s: {_names(stuck, 4)}" if stuck
                           else "No stuck keys", fg=WARN if stuck else TEXT)
         missing = TESTABLE - tested
         self.missing.config(text="Every key works." if not missing else _names(missing) if len(missing) <= 20
@@ -363,6 +361,13 @@ class Page:
         if not self.led:
             for place in self.app.keys:
                 self.app.paint(place, None)
+
+    def pointed(self):
+        """The key under the mouse in the picture, or None."""
+        view = self.app.preview
+        x, y = view.winfo_pointerx() - view.winfo_rootx(), view.winfo_pointery() - view.winfo_rooty()
+        items = view.find_overlapping(x, y, x, y)
+        return next((place for place, item in self.app.keys.items() if item in items), None)
 
     def advice(self):
         if self.asking and not self.led:

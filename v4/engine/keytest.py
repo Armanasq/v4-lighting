@@ -1,6 +1,4 @@
-"""What the service needs for the key tester page: the LED test, and presses made on screen."""
-import math
-
+"""The LED test of the key tester page, as the service shows it."""
 from ..core import scene
 
 LEASE = 1  # seconds the LED test goes on without word from the window
@@ -33,9 +31,3 @@ def led_frame(request, now, rows, columns):
         order = [*((r, c) for r, c in _LIGHTS if r < rows and c < columns), None]  # None is the mousepad
         on = order[int(seconds / WALK) % len(order)]
     return [[white if on in ((r, c), [r, c]) else black for c in range(columns)] for r in range(rows)], black if on else white
-
-
-def nearest_key(point, place=scene.DESK[scene.BLACKWIDOW_V4.id]):
-    """The key closest to a desk point, for effects that only know keys."""
-    led, _ = min(scene.on_desk(scene.BLACKWIDOW_V4, place), key=lambda pair: math.dist(pair[1][0], point))
-    return led.row, led.column

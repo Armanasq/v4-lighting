@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check of the keyboard simulator and key tester (v4/ui/pages/tester.py, v4/ui/simulator.py), in three sections that run at the same time.
+"""Check of the key tester, the demos and the presses made on screen (v4/ui/pages/tester.py, v4/ui/demos.py), in three sections that run at the same time.
 
     /usr/bin/python3 tests/tester_check.py          V4_SHOTS=/some/folder also saves screenshots
 
@@ -29,10 +29,7 @@ lights
   garbage   random bytes over all of it, 200 times: no error, only real keys and points on the desk, and the next
             press arrives; a point outside the desk is never sent
   ring      a click on H, F5 or Num 5: the first lit frame of the real service is brightest at that key
-  desk      a click on the mousepad below Space arrives as the desk point that scene.py's sizes give by hand
-            (+-3 mm), and the light starts at a key of the bottom row
-  drag      a sweep from Q to P in two mouse events presses all ten keys once, in order
-  silent    clicks, sweeps and demos send no key event to the system
+  silent    clicks and demos send no key event to the system
   demos     typing spells its sentence, the wave goes left to right, 20 per second is 20 +-10%
   walk      for 8x23 lights: the 132 of docs/HARDWARE.md (110 keys, 4 media keys, 2 bars of 9) one at a time, each once,
             the mousepad last; for 6x22: 114 of them
@@ -64,12 +61,9 @@ HOOKS = {"ui/window.py": [
 '''),
     ('''        from .pages.devices import Devices  # here, because it uses the colors above
         self.devices = Devices(self)
-        self.build()
-''', '''        from .pages.devices import Devices  # here, because they use the colors above
-        from .simulator import Simulator
-        self.devices = Devices(self)
-        self.build()
-        self.simulator = Simulator(self)
+''', '''        from .demos import Demos  # here, because they use the colors above
+        from .pages.devices import Devices
+        self.demos, self.devices = Demos(self), Devices(self)
 '''),
     ('''        if page not in ("settings", "devices"):
             self.shown = page
@@ -92,10 +86,7 @@ HOOKS = {"ui/window.py": [
 '''),
     ('''        self.speed(card, p, "Ripple speed", "seconds to cross", 30)
 ''', '''        self.speed(card, p, "Ripple speed", "seconds to cross", 30)
-        self.simulator.controls(card)
-'''),
-    ('''        self.preview.config(cursor="hand2" if active else "")
-''', '''        self.preview.config(cursor="hand2" if active or self.page == "drop" else "")
+        self.demos.controls(card)
 '''),
     ('''    def paint(self, place, value):
         if self.painted.get(place) == value:
@@ -104,21 +95,16 @@ HOOKS = {"ui/window.py": [
             value = self.tester.color(place, value)
         if self.painted.get(place, -1) == value:  # None is a color too: unlit
 '''),
-    ("outline=TEXT if place == self.followed else color)",
-     "outline=TEXT if place in (self.followed, self.simulator.held) else color)"),
 ], "service/loop.py": [
     ("from ..engine.effects import Engine\n",
      "from ..engine import keytest\nfrom ..engine.effects import Engine\n"),
     ('''        self.idle = inputs.idle_reader()
-''', '''        self.presses, self.test = ipc.Presses(), ipc.Live("test")  # presses made on screen, and the LED test
+''', '''        self.test = ipc.Live("test")  # what the key tester page wants to see
         self.idle = inputs.idle_reader()
 '''),
     ('''        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         if self.style == "off":
-''', '''        keys, points = self.presses.take()  # always emptied, so no old press shows up later
-        if hasattr(self.engine.source, "pressed"):
-            self.engine.source.pressed.extend(keys + [keytest.nearest_key(point) for point in points])
-        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
+''', '''        frame = {"style": self.style, "stamp": now, "asleep": self.asleep, "devices": self.devices}
         request = self.test.read()
         testing = keytest.testing(request, now)
         if self.style == "off" and not testing:
@@ -241,10 +227,10 @@ def fits(host, size):
     from v4.ui.pages import tester
     ui, problems, now = host.ui, [], time.monotonic()
     ui.choose("drop")
-    ui.simulator.play("wave")
+    ui.demos.play("wave")
     host.spin(seconds=1)
     problems += host.cut(f"{size}-drop")
-    ui.simulator.play(None)
+    ui.demos.play(None)
     ui.show("tester")
     problems += host.cut(f"{size}-start")
     page, longest = ui.tester, sorted(tester.TESTABLE, key=lambda p: -len(tester.NAMES[p]))
@@ -377,7 +363,7 @@ def keys():
     tester.STUCK = 1.5
     hands.key(55, True)
     early = spin(lambda: "V" in page.stuck["text"], 1.2)
-    found = spin(lambda: "over 1.5 s: V." in page.stuck["text"], 1)
+    found = spin(lambda: "over 1.5 s: V" in page.stuck["text"], 1)
     shown = host.fill((4, 6))
     hands.key(55, False)
     gone = spin(lambda: page.stuck["text"] == "No stuck keys", 1)
@@ -471,8 +457,8 @@ def child(what):
         host.ui.tester.show_led("walk")
     else:
         host.ui.choose("drop")
-        host.ui.simulator.rate = 20
-        host.ui.simulator.play("typing")
+        host.ui.demos.rate = 20
+        host.ui.demos.play("typing")
     host.root.mainloop()
 
 
@@ -559,33 +545,17 @@ def lights():
              (("H", (3, 7)), ("F5", (0, 7)), ("Num 5", (3, 19)))}
     check("ring", connected and all(k == v for k, v in found.items()), f"clicked {list(found)}, rings at {list(found.values())}")
 
-    # One key (35 px, 19.05 mm) below the middle of Space. By hand: the key block of 23.75 x 6.25 keys is centered on the
-    # keyboard, whose middle lies at (-140, -40). Space is 6.25 wide and starts 1.25 + 3 * 1.25 = 5 keys from the left.
-    x, y = host.on_screen((5, 7))
-    right, down = -140 + (5 + 3.125 - 23.75 / 2) * 19.05, -40 + (5.75 + 1 - 6.25 / 2) * 19.05
-    reader.take()
-    spot = click(x, y + ui.px(35))
-    _, points = reader.take()
-    near = len(points) == 1 and abs(points[0][0] - right) <= 3 and abs(points[0][1] - down) <= 3
-    check("desk", near and spot[0] == 5, f"point {points}, by hand ({right:.0f}, {down:.0f}), light starts at {tester.NAMES[spot]}")
-
-    row = [(2, column) for column in range(2, 12)]
-    hands.point(*host.on_screen(row[0])), spin(seconds=.05), hands.button(True), spin(seconds=.05)
-    hands.point(*host.on_screen(row[-1])), spin(seconds=.05), hands.button(False), spin(seconds=.05)
-    swept = reader.take()
-    check("drag", swept == (row, []) and ui.simulator.held is None, " ".join(tester.NAMES[p] for p in swept[0]))
-
     results = []
-    ui.simulator.rate = 20
+    ui.demos.rate = 20
     for demo in ("typing", "wave"):
-        reader.take(), ui.simulator.play(demo)
+        reader.take(), ui.demos.play(demo)
         spin(seconds=2.3)
         results.append(reader.take()[0])
-    ui.simulator.play("random")
+    ui.demos.play("random")
     spin(seconds=.5)
     ui.choose("ice")  # leaving the page ends a demo
     spin(seconds=.1), reader.take(), spin(seconds=.3)
-    ended = reader.take() == ([], []) and ui.simulator.demo is None
+    ended = reader.take() == ([], []) and ui.demos.demo is None
     said = "".join(tester.NAMES[p].lower().replace("space", " ") for p in results[0])
     xs = [next(k[3] for k in tester.layout.KEYS if k[1:3] == p) for p in results[1]]
     back = sum(b < a - 2 for a, b in zip(xs, xs[1:]))
