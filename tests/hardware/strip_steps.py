@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Small steps on the SP548E strip that its user judges by eye, with V4 Lighting closed:  python3 tests/hardware/strip_steps.py [minutes]
+
+Over and over, always a single region that moves on by one region a step:
+  red     each step waits until the controller has confirmed the one before, about 11 a second
+  green   one step for each turn of the Bluetooth link, sent just after the last turn, about 22 a second
+  blue    30 steps a second, as the app sends them, whatever the link does
+and then for 10 s the first ten regions red and the last ten blue. The question for each color: does it leave out regions?
+
+Measured first, without any change of the light, criteria written before the first run:
+  link    the times at which 60 confirmed messages end lie on one grid: 9 of 10 within 5 ms of a multiple of one period from 7.5 to
+          100 ms; else "just after the last turn" has no meaning and green is not shown
+  sent    red, green and blue: no error, and no step more than 15 ms late in 9 of 10. This says nothing about what the strip shows"""
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from v4.devices.network import banlanx, store  # noqa: E402
+from v4.devices.network.banlanx import BRIGHTNESS, CUSTOM, MODE, PIECES, POWER, QUERY, SPEED, runs  # noqa: E402
+
+
+def grid(times):
+    """(period, phase, how far the worst of the best nine tenths is off) of the grid that fits these times, in seconds."""
+    def off(period, phase):
+        return sorted(abs((t - phase + period / 2) % period - period / 2) for t in times)[int(.9 * len(times)) - 1]
+    best = None
+    for units in range(80, 5, -1):  # the link knows only multiples of 1.25 ms; the longest that fits is the real one, not a part of it
+        period = units * .00125
+        phase = min(times, key=lambda t: off(period, t))
+        if off(period, phase) <= .005 and period > .03:
+            return period, phase, off(period, phase)
+        best = min(best or (1, 0, 1), (period, phase, off(period, phase)), key=lambda x: x[2] / x[0])
+    return best
+
+
+def table(count, colors):
+    return runs([colors.get(n, (0, 0, 0)) for n in range(count)])
+
+
+def main(minutes):
+    entry = next(e for e in store.lights() if e["family"] == "banlanx")
+    count = round(entry["length"] / entry["spacing"])
+    strip = banlanx.Controller(entry["address"])
+    before = strip.state()
+    try:
+        def turns():
+            times = []
+            for _ in range(60):
+                strip.send(QUERY, 1)
+                times.append(time.monotonic())
+                time.sleep(.013)
+                while strip.link.receive(0) is not None:
+                    pass
+            time.sleep(.3)
+            while strip.link.receive(0) is not None:
+                pass
+            return times
+        period, phase, off = grid(turns())
+        steady = off <= .005
+        print("PASS" if steady else "FAIL", f" link   a turn each {1000 * period:.2f} ms, {1000 * off:.1f} ms off at most in 9 of 10", flush=True)
+        strip.send(POWER, 1)
+        strip.send(BRIGHTNESS, 0, 255)
+
+        def run(name, color, step, start, aligned=False):
+            late = []
+            for n in range(count):
+                if step:
+                    due = start + n * step
+                    time.sleep(max(0, due - time.monotonic()))
+                    late.append(time.monotonic() - due)
+                    strip.link.send(banlanx.message(PIECES, 1, *table(count, {n: color})), sure=False)
+                else:
+                    strip.send(PIECES, 1, *table(count, {n: color}))
+            strip.send(PIECES, 1, *table(count, {}))
+            good = not late or sorted(late)[int(.9 * len(late))] < .015
+            print("PASS" if good else "FAIL", f" sent   {name}", f"9 of 10 at most {1000 * sorted(late)[int(.9 * len(late))]:.0f} ms late" if late else "", flush=True)
+            time.sleep(1.2)
+        end = time.monotonic() + 60 * minutes
+        while time.monotonic() < end:
+            for _ in range(2):
+                run("red", (255, 0, 0), 0, 0)
+            for _ in range(2 if steady else 0):
+                strip.send(PIECES, 1, *table(count, {}))
+                now = time.monotonic()  # this one has just been confirmed, so a turn is just over
+                run("green", (0, 255, 0), period, now + .005)
+            for _ in range(2):
+                run("blue", (0, 0, 255), 1 / 30, time.monotonic())
+            for _ in range(10):
+                strip.send(PIECES, 1, *table(count, {**{n: (255, 0, 0) for n in range(10)}, **{n: (0, 0, 255) for n in range(count - 10, count)}}))
+                time.sleep(.9)  # sent again before its memory would store it
+            strip.send(PIECES, 1, *table(count, {}))
+            time.sleep(1.2)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        strip.send(PIECES, 1, *before["pieces"])
+        strip.known = before["mode"], before["effect"]
+        if before["mode"] != CUSTOM:
+            strip.send(MODE, before["mode"], before["effect"])
+        strip.send(BRIGHTNESS, 0, before["brightness"])
+        strip.send(SPEED, before["speed"])
+        strip.send(POWER, before["power"])
+        time.sleep(.3)
+        after = strip.state()
+        print("PASS" if all(after[k] == before[k] for k in ("pieces", "mode", "effect", "power", "speed", "brightness")) else "FAIL", " restored", flush=True)
+        strip.close()
+
+
+if __name__ == "__main__":
+    main(float(sys.argv[1]) if len(sys.argv) > 1 else 5)
