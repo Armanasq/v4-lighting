@@ -156,6 +156,12 @@ def _room(raw, where, desks, problems):
                 break
             at = found[at["on"]]
             seen.add(at["id"])
+    for thing in found.values():  # the size of a desk changes on another page, and what stands on something doesn't know of its size
+        if "on" in thing:
+            thing.update({axis: bounded(thing[axis], (-side / 2, side / 2)) for axis, side in zip("xy", found[thing["on"]]["size"])})
+        elif thing["kind"] == "desk":
+            x, y, *_ = settle(room, thing, thing["x"], thing["y"], thing["z"], thing["angle"])
+            thing.update(x=round(x, 2), y=round(y, 2))
     room["things"] = list(found.values())
     lumens = raw.get("lumens", {})
     good = isinstance(lumens, dict)
