@@ -133,6 +133,7 @@ LIGHTS='
 31e3 1512 02 wooting-1512     Wooting UwU RGB
 2516 003b 01 masterkeys-003b  Cooler Master MasterKeys Pro L
 2516 003c 01 masterkeys-003c  Cooler Master MasterKeys Pro S
+3842 2422 01 evga-2422        EVGA X12
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

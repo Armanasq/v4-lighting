@@ -1,0 +1,13 @@
+{
+ "maker": "EVGA",
+ "products": [
+  {
+   "id": "3842:2422",
+   "name": "EVGA X12",
+   "kind": "mouse",
+   "family": "evga-x12",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}
