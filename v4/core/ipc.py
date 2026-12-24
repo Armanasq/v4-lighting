@@ -82,12 +82,14 @@ def leave(name, text):
 
 def collect(name):
     """The text left by another process, once, or None."""
+    mine = RUNTIME / f"{name}.{os.getpid()}.taken"
     try:
-        text = (RUNTIME / name).read_text(encoding="utf-8")
-        (RUNTIME / name).unlink()
-        return text
+        (RUNTIME / name).replace(mine)  # first: one that is left from now on is the next
+        text = mine.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
-        return None
+        text = None
+    mine.unlink(missing_ok=True)
+    return text
 
 
 def _shared(name, size):

@@ -10,7 +10,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 8CH"
-   ]
+   ],
+   "outputs": [8, 126]
   },
   {
    "id": "16d5:2a08",
@@ -21,7 +22,8 @@
    "interface": 2,
    "openrgb": [
     "Nollie 8_OS2_1"
-   ]
+   ],
+   "outputs": [8, 126]
   },
   {
    "id": "16d5:1f11",
@@ -32,7 +34,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 1_OS2"
-   ]
+   ],
+   "outputs": [1, 630]
   },
   {
    "id": "16d5:2a01",
@@ -43,7 +46,8 @@
    "interface": 2,
    "openrgb": [
     "Nollie 1_OS2_1"
-   ]
+   ],
+   "outputs": [1, 630]
   },
   {
    "id": "16d2:1616",
@@ -54,7 +58,8 @@
    "interface": 2,
    "openrgb": [
     "Nollie 28 12"
-   ]
+   ],
+   "outputs": [12, 42]
   },
   {
    "id": "16d2:1617",
@@ -65,7 +70,8 @@
    "interface": 2,
    "openrgb": [
     "Nollie 28 L1"
-   ]
+   ],
+   "outputs": [8, 525]
   },
   {
    "id": "16d2:1618",
@@ -76,7 +82,8 @@
    "interface": 2,
    "openrgb": [
     "Nollie 28 L2"
-   ]
+   ],
+   "outputs": [8, 525]
   },
   {
    "id": "3061:4716",
@@ -87,7 +94,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 16CH"
-   ]
+   ],
+   "outputs": [16, 256]
   },
   {
    "id": "16d5:4716",
@@ -98,7 +106,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 16_OS2"
-   ]
+   ],
+   "outputs": [16, 256]
   },
   {
    "id": "16d5:2a16",
@@ -109,7 +118,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 16_OS2_1"
-   ]
+   ],
+   "outputs": [16, 256]
   },
   {
    "id": "3061:4714",
@@ -120,7 +130,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 32CH"
-   ]
+   ],
+   "outputs": [32, 256]
   },
   {
    "id": "16d5:4714",
@@ -131,7 +142,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 32_OS2"
-   ]
+   ],
+   "outputs": [32, 256]
   },
   {
    "id": "16d5:2a32",
@@ -142,7 +154,8 @@
    "interface": 0,
    "openrgb": [
     "Nollie 32_OS2_1"
-   ]
+   ],
+   "outputs": [32, 256]
   }
  ]
 }

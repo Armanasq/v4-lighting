@@ -13,7 +13,7 @@ import time
 from ...core.layout import USAGES
 from ...core.scene import DEVICES, Device, Led
 from ...system import setup
-from ..base import PROGRAM, Light, NotReady
+from ..base import PROGRAM, Light, NotReady, keep_ids
 from ..detect import shown
 
 COLUMNS = 23  # keys keep their places of core/layout.py in the frame, so keys and key names work; other lights follow
@@ -21,7 +21,8 @@ KINDS = {1: "keyboard", 2: "mouse", 8: "headset", 11: "headset"}  # LampArrayKin
 RETRY = 30  # seconds before a device that did not answer is asked again
 FAST = 60   # frames per second are enough, even if it takes more
 _later = {}  # {node: when it may be asked again}
-_open = set()  # nodes in use: the ids of two equal devices can swap when one is unplugged
+_open = set()  # nodes in use
+_ids = {}  # {(USB number, node): its id}, see keep_ids()
 
 
 def load():
@@ -97,13 +98,12 @@ class LampArray(Light):
 
 def _numbered():
     """The connected ones with an id for each, also if there are two of one model."""
-    seen = {}
-    for number, name, node in setup.lamp_arrays():
-        seen[number] = seen.get(number, 0) + 1
-        yield number, number + (f"#{seen[number]}" if seen[number] > 1 else ""), shown(name), node
+    there = setup.lamp_arrays()
+    keep_ids(_ids, {(number, node): number for number, _, node in there})
+    return [(number, _ids[number, node], shown(name), node) for number, name, node in there]
 
 
-def find(known, options):
+def find(known, options):  # also for a number of products/shared.json: there only the maker's commands are the danger, see products/README.md
     new = [light for light in _numbered() if light[0] not in DEVICES and light[1] not in known and light[3] not in _open]
     if not new:
         return []

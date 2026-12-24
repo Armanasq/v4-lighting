@@ -14,5 +14,6 @@
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusMonitorController/AsusMonitorController.cpp"
  ],
- "note": "When it is switched off here, soft white stays. What ends that is not known."
+ "note": "When it is switched off here, soft white stays. What ends that is not known.",
+ "after": "white"
 }

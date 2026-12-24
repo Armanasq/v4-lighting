@@ -39,6 +39,8 @@ class Connected:
     ways: tuple  # all ways, best first
     note: str = ""
     family: str = ""  # of products/families, if a driver of ours fits
+    outputs: tuple = ()     # (how many, most lights on one) of a hub or mainboard whose user has to say what hangs on them
+    after: str = "unknown"  # what it shows when our driver lets it go: "white", or not known
 
 
 @lru_cache(maxsize=None)
@@ -110,7 +112,8 @@ def describe(number, port="", name="", maker="", kind="", **facts):
         number, port, (own and own["name"]) or title or name or _usb_ids().get(number) or UNKNOWN,
         (own and own["maker"]) or (makers.pop() if len(makers) == 1 else "") or _usb_ids().get(number[:4]) or maker or UNKNOWN,
         (own and own["kind"]) or (kinds.pop() if len(kinds) == 1 else "") or kind or UNKNOWN,
-        ways[0] if ways else NO_WAY if known else NOT_LIGHTING, tuple(ways), "; ".join(notes), own["family"] if own else "")
+        ways[0] if ways else NO_WAY if known else NOT_LIGHTING, tuple(ways), "; ".join(notes), own["family"] if own else "",
+        tuple(own.get("outputs") or family.get("outputs", ())) if own else (), family.get("after", "unknown") if own else "unknown")
 
 
 def _functions(descriptors):

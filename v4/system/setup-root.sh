@@ -1,5 +1,5 @@
 #!/bin/sh
-# The only part of V4 Lighting that runs as root. It accepts the job names below and nothing else.
+# The only part of V4 Lighting that runs as root. It accepts the job names below and nothing else, but for the USB number in "qmk-access:3434:0e20".
 # With --check first, it only says whether the jobs are possible here. That needs no password.
 # Exit codes: 1 failed, 2 wrong use, 3 unknown distribution, 4 not possible on this system,
 #             5 worked, but only counts after a restart.
@@ -494,6 +494,14 @@ packages() {  # job -> package names here
     esac
 }
 
+# Only this form may get into a rule: vendor and product as udev writes them.
+usb_number() {
+    case $1 in
+        [0-9a-f][0-9a-f][0-9a-f][0-9a-f]:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+        *) fail 2 "not a USB number like 3434:0e20: $1" ;;
+    esac
+}
+
 # Refuse before anything is changed. Runs without root too, and on NixOS without any other program.
 check() {
     names=
@@ -502,7 +510,8 @@ check() {
             access|remove-access|remove-mouse) ;;
             mouse) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which the light of the mouse needs. Install it (polkit) and try again"
                 names="$names $(echo $(packages mouse))" ;;
-            qmk-access) ;;
+            qmk-access) ;;  # without a number only this question can be asked, see main
+            qmk-access:*) usb_number "${job#*:}" ;;
             openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
             compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
@@ -512,7 +521,7 @@ check() {
     if [ -e /etc/NIXOS ]; then
         fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:+the equivalent of these Debian packages: }${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
     fi
-    case " $* " in *" access "*|*" qmk-access "*|*" openrgb-access "*)
+    case " $* " in *" access "*|*" qmk-access"*|*" openrgb-access "*)
         command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
     esac
     [ -n "$names" ] || return 0
@@ -530,13 +539,13 @@ check() {
 }
 
 # Lights of any maker that follow the HID LampArray standard. The device says so in the description of an interface, which
-# is read item by item, as the kernel does. Whatever else is there, nothing in it may be a key (usage page 7), a keyboard,
-# a keypad or a mouse (usages 1:6, 1:7 and 1:2). A page also counts for the short usages before it. What makes that hard to
+# is read item by item, as the kernel does. Whatever else is there, nothing in it may be a key (usage page 7), a keyboard or
+# a keypad (usages 1:6 and 1:7), a mouse or pointer (1:2, 1:1, and X and Y, 1:30 and 1:31), or a touchpad, screen or pen (page 0x0D). A page also counts for the short usages before it. What makes that hard to
 # follow keeps it closed: long items, saved states, and ranges with long usages or on page 1. setup.py's lamps() decides
 # the same. No quotes inside, and below 1024 characters: older versions of udev take no more.
 lamp_rule() {
     cat <<'RULE'
-PROGRAM=="/bin/sh -c 'set -- $$(od -An -v -tu1 %S%p/device/report_descriptor); f=1 k=0 p=0 q=0 u=0; while [ $$# != 0 ]; do h=$$(($$1&252)) n=$$(($$1&3)) v=0; shift; [ $$n != 3 ] || n=4; [ $$# -ge $$n ] || exit 1; case $$n in 1) v=$$1;; 2) v=$$(($$1+$$2*256));; 4) v=$$(($$1+$$2*256+$$3*65536+$$4*16777216));; esac; shift $$n; case $$h in 4) p=$$((v&65535)) q=$$p;; 8) u=$$((v&65535)) q=$$p; [ $$n != 4 ] || q=$$((v>>16)); case $$u in 2|6|7) k=1;; esac;; 24|40) [ $$n != 4 ] || exit 1; k=1 q=$$p;; 160) [ $$v:$$q:$$u != 1:89:1 ] || f=0; k=0 u=0;; 128|144|176|192) k=0 u=0;; 164|180|252) exit 1;; esac; case $$q$$k in 7?|11) exit 1;; esac; done; exit $$f'", TAG+="uaccess"
+PROGRAM=="/bin/sh -c 'set -- $$(od -An -v -tu1 %S%p/device/report_descriptor); f=1 k=0 p=0 q=0 u=0; while [ $$# != 0 ]; do h=$$(($$1&252)) n=$$(($$1&3)) v=0; shift; [ $$n != 3 ] || n=4; [ $$# -ge $$n ] || exit 1; case $$n in 1) v=$$1;; 2) v=$$(($$1+$$2*256));; 4) v=$$(($$1+$$2*256+$$3*65536+$$4*16777216));; esac; shift $$n; case $$h in 4) p=$$((v&65535)) q=$$p;; 8) u=$$((v&65535)) q=$$p; [ $$n != 4 ] || q=$$((v>>16)); case $$u in 1|2|6|7|48|49) k=1;; esac;; 24|40) [ $$n != 4 ] || exit 1; k=1 q=$$p;; 160) [ $$v:$$q:$$u != 1:89:1 ] || f=0; k=0 u=0;; 128|144|176|192) k=0 u=0;; 164|180|252) exit 1;; esac; case $$q$$k in 7?|11|13?) exit 1;; esac; done; exit $$f'", TAG+="uaccess"
 RULE
 }
 
@@ -549,11 +558,19 @@ PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd
 RULE
 }
 
+# For the keyboards that the user agreed to: this one, and those that the rule already has. A rule for all of them, from an older version, goes away.
 allow_qmk_access() {
+    usb_number "$1"
+    all=$({ echo "$1"
+            sed -n 's/^ATTRS{idVendor}=="\([0-9a-f]\{4\}\)", ATTRS{idProduct}=="\([0-9a-f]\{4\}\)", GOTO="v4_qmk_ask"$/\1:\2/p' "$QMK_RULES" 2>/dev/null || true
+          } | sort -u)
     mkdir -p "${QMK_RULES%/*}"
     cat > "$QMK_RULES.new" <<RULES
-# Installed by V4 Lighting for keyboards with QMK firmware. Remove it with: v4lighting.py --uninstall
+# Installed by V4 Lighting for keyboards with QMK firmware that you agreed to. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_qmk_end"
+$(for number in $all; do echo "ATTRS{idVendor}==\"${number%:*}\", ATTRS{idProduct}==\"${number#*:}\", GOTO=\"v4_qmk_ask\""; done)
+GOTO="v4_qmk_end"
+LABEL="v4_qmk_ask"
 $(qmk_rule)
 LABEL="v4_qmk_end"
 RULES
@@ -748,6 +765,7 @@ main() {
     find_manager
     check "$@"
     [ -z "$only_check" ] || { echo "$names"; exit 0; }
+    case " $* " in *" qmk-access "*) fail 2 "qmk-access needs the number of the keyboard" ;; esac
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
     own=
     trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new"' EXIT
@@ -766,7 +784,7 @@ main() {
                 names=$(packages mouse); [ -z "$names" ] || install $names
                 allow_mouse "$own/system" ;;
             remove-mouse) remove_mouse ;;
-            qmk-access) allow_qmk_access ;;
+            qmk-access:*) allow_qmk_access "${job#*:}" ;;
             openrgb-access) allow_openrgb_access ;;
             remove-access) remove_access ;;
             qt)

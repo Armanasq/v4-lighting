@@ -21,7 +21,7 @@ extern int stored;
 static const uint8_t DESCRIBED[] = {0x06, 0x60, 0xFF, 0x09, 0x61, 0xA1, 0x01, 0x09, 0x62, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x95, 0x20, 0x75, 0x08, 0x81, 0x02,
                                     0x09, 0x63, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x95, 0x20, 0x75, 0x08, 0x91, 0x02, 0xC0};
 static uint8_t reply[32];
-static int waiting, messages, rendering = 1;
+static int waiting, messages, rendering = 1, glare; /* glare: the brightest that a light was after any message since it was set to 0 */
 
 static int sim_ioctl(int fd, unsigned long request, void *out)
 {
@@ -41,9 +41,16 @@ static ssize_t sim_write(int fd, const uint8_t *report, size_t size)
     if (size != 33 || *report)
         return errno = EINVAL, -1;
     messages++;
+#ifdef SLOW
+    usleep(5000);
+#endif
     waiting = firmware(report + 1, reply);
     if (rendering)
         firmware_render();
+    uint8_t is[3];
+    firmware_light(0, is);
+    for (int c = 0; c < 3; c++)
+        glare = is[c] > glare ? is[c] : glare;
     return 33;
 }
 static ssize_t sim_read(int fd, void *out, size_t size) { (void)fd; (void)size; memcpy(out, reply, 32); waiting = 0; return 32; }
@@ -85,9 +92,13 @@ int main(void)
     int error = 0, worst = 0, frames = 40, shows = 0;
     firmware_start();
     int size = firmware_state(before);
+    struct timespec begin;
+    clock_gettime(CLOCK_MONOTONIC, &begin);
     struct hl *h = hl_open("/dev/null", 0, &error, NULL, 0);
-    if (!h)
-        return printf("not opened: %d\n", error), 1;
+    if (!h) {
+        firmware_state(after);
+        return printf("{\"error\": %d, \"ms\": %d, \"untouched\": %d, \"stored\": %d}\n", error, (int)(hl_since(&begin) / HL_MS), !memcmp(before, after, (size_t)size), stored), 0;
+    }
     int lights = hl_lights(h), opening = messages, keys = 0;
     for (int i = 0; i < lights; i++) {
         int32_t place[3];
@@ -96,6 +107,9 @@ int main(void)
     firmware_state(after);
     int untouched = !memcmp(before, after, (size_t)size);
     srand(5);
+    messages = 0;
+    error |= hl_release(h);
+    int idle = messages; /* what it sends to give back a light that it never set */
     messages = 0;
     for (int f = 0; f < frames; f++) {
         for (int i = 0; i < lights * 3; i++)
@@ -113,6 +127,10 @@ int main(void)
         firmware_light(i, is);
         dark = is[0] > dark ? is[0] : is[1] > dark ? is[1] : is[2] > dark ? is[2] : dark;
     }
+    usleep(1050000); /* now the driver sends all of it again */
+    messages = glare = 0;
+    error |= hl_frame(h, rgb, (size_t)lights * 3);
+    int again = messages, flash = glare;
     error |= hl_release(h);
     firmware_state(after);
     int back = !memcmp(before, after, (size_t)size);
@@ -129,6 +147,6 @@ int main(void)
     error |= hl_release(h);
     hl_close(h);
     printf("{\"error\": %d, \"lights\": %d, \"keys\": %d, \"opening\": %d, \"untouched\": %d, \"worst\": %d, \"shows\": %d, \"each\": %d, \"dark\": %d, \"back\": %d, "
-           "\"late\": %d, \"stored\": %d}\n", error, lights, keys, opening, untouched, worst, shows == frames * lights, each, dark, back, late, stored);
+           "\"late\": %d, \"stored\": %d, \"again\": %d, \"flash\": %d, \"idle\": %d}\n", error, lights, keys, opening, untouched, worst, shows == frames * lights, each, dark, back, late, stored, again, flash, idle);
     return 0;
 }

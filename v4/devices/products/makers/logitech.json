@@ -201,6 +201,36 @@
    "openrgb": [
     "Logitech X56 Rhino Hotas Throttle"
    ]
+  },
+  {
+   "id": "046d:c21c",
+   "name": "Logitech G13",
+   "kind": "keypad",
+   "family": "kernel",
+   "proof": "written",
+   "openrgb": [
+    "Logitech HID++ 2.0"
+   ]
+  },
+  {
+   "id": "046d:c22d",
+   "name": "Logitech G510",
+   "kind": "keyboard",
+   "family": "kernel",
+   "proof": "written",
+   "openrgb": [
+    "Logitech HID++ 2.0"
+   ]
+  },
+  {
+   "id": "046d:c22e",
+   "name": "Logitech G510 (with headphones)",
+   "kind": "keyboard",
+   "family": "kernel",
+   "proof": "written",
+   "openrgb": [
+    "Logitech HID++ 2.0"
+   ]
   }
  ]
 }

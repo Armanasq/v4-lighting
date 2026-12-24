@@ -7,7 +7,7 @@ hundreds of brands sell devices that talk in only a few ways:
 |---|---|---|---|
 | How it talks | `families/` | one protocol, with its driver, its dangers and its sources | `razer.json` |
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
-| What must get nothing | `shared.json` | USB numbers where a wrong command can break the device, mostly because many products share them | |
+| What must get no maker's commands | `shared.json` | USB numbers where a wrong one can break the device, mostly because many products share them | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
 A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
@@ -18,6 +18,9 @@ starts never uses those, and one that the user started gets no colors for such a
 2. an open standard that the device itself declares, such as HID LampArray;
 3. another program that lists it: OpenRazer or OpenRGB;
 4. nothing. Then it is named, and nothing is ever sent to it.
+
+In `shared.json`, `openrgb` has the names in OpenRGB since 0.8. `openrgb_before` has those of 0.7, which the app never starts, but which
+can run on another computer. One of them belongs to another keyboard today, so they are not switched off.
 
 ## Add a product
 
@@ -76,6 +79,8 @@ A number in `shared.json` is never matched.
 
 In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
 window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
+`outputs` is how many outputs a hub or mainboard has and how many lights the driver takes on one, if the user has to say what hangs
+on them. A product can have its own. `after` is `white` if the driver can only leave soft white behind when it lets go.
 
 A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
 asks for it (`devices/untried.py`), and OpenRGB may light it.

@@ -502,7 +502,7 @@ def opens(rules, vendor, product, interface, release, description):
 
 def rules():
     script = APP / "v4/system/setup-root.sh"
-    out, result = rooted(f'sh "{script}" access qmk-access openrgb-access')
+    out, result = rooted(f'sh "{script}" access qmk-access:feed:0001 openrgb-access')
     written = {name: (out / f"rules/70-v4-{name}.rules").read_text().splitlines() for name in ("lighting", "qmk", "openrgb")}
     found = re.findall(r"^(\w{4}) (\w{4}) (0\w) ([\w-]+)", script.read_text(), re.M)
     two = {entry["id"] for file in (APP / "v4/devices/products/makers").glob("*.json") for entry in json.loads(file.read_text())["products"] if "release" in entry.get("when", {})}

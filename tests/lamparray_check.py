@@ -21,9 +21,14 @@ Pass criteria, written before the first run:
            interface: opened if nothing there can report keys or a mouse, and then the driver finds its six reports. 27
            made-up ones, each with one thing after or before a real LampArray: keys and mice in every way that the HID
            standard has to write them are refused; bytes that only look like it are not. Rule, app and driver agree
+ pointers  (added after a review) a touchpad, a touch screen, a pen, a pointer that is not called a mouse, and X and Y in an application
+           of a maker, each before and after a real LampArray: refused by rule, app and driver. The same numbers on a page of a maker, or in
+           a value, are not
  places    colors for three lamps go where these descriptors say, counted by hand: on a BlackWidow V4, which has no intensity,
            and on a Legion Pro 7, which names the colors of two lamps in a report that has places for eight
  damaged   600 real and made-up descriptors with random changes: the rule and the app always decide the same
+ alike     (added after a review) two of one model: the first is unplugged and comes back in a port that sorts last. It is lit at once, under
+           its own id, while the second keeps its id and is not opened again. Also for the drivers on hid_light.h
  find *    40 lights of 70 x 55 mm at 33 ms, as LampArray.ino says, the first at 3 x 8 mm and the last at 66 x 44 mm;
            the map comes from the device; the strip still shows the example's own blue
  draw *    every light of the strip has the color of its place in the frame
@@ -74,7 +79,7 @@ if "V4_HIDRAW" not in os.environ:  # start again with the simulated device
 sys.path.insert(0, str(HERE))
 from v4.core.layout import NAMES, USAGES, X11_KEYS  # noqa: E402
 from v4.devices import base  # noqa: E402
-from v4.devices.backends import lamparray  # noqa: E402
+from v4.devices.backends import hid, lamparray  # noqa: E402
 from v4.devices.hub import Hub  # noqa: E402
 from v4.system import setup  # noqa: E402
 
@@ -229,6 +234,20 @@ same_number = REAL + bytes.fromhex("0600ff0901a1018504090275089508b102c0")  # a 
 wrong += [("same report number", driver(same_number))] * (driver(same_number) is not None)
 check("others", not wrong and len(real) == 6 and len(SHARED) == 27 and driver(REAL) == [23, 3, 29, 51, 2], f"{len(real)} real, {len(SHARED)} made up, wrong: {wrong}")
 
+POINTERS = {
+    "touchpad": ("050d0905a101 0922a100 0942 7508 9501 8102 c0 c0", False), "touch screen": ("050d0904a101c0", False), "pen": ("050d0902a101c0", False), "touchpad, long": ("0b05000d00a101c0", False),
+    "touchpad, page after": ("0905050da101c0", False), "fingers of a maker": (VENDOR % "050d0951", False), "page in two bytes": (VENDOR % "060d000922", False),
+    "pointer": ("05010901a101 7508 9501 8102 c0", False), "X and Y of a maker": (VENDOR % "050109300931", False), "Y, long": (VENDOR % "0b31000100", False),
+    "a maker's 1 and 30": (VENDOR % "09010930", True), "0d in a number": (VENDOR % "25050d 0901".replace("25050d", "26050d"), True), "page 0d of a maker": ("060dff0905a101c0", True),
+    "page 1301": (VENDOR % "0601130901", True)}
+wrong = []
+for name, (more, wanted) in POINTERS.items():
+    more = bytes.fromhex(more)
+    for data in REAL + more, more + REAL:
+        got = rule(data), setup.lamps(data), driver(data) == driver(REAL)
+        wrong += [(name, got)] * (got != (wanted,) * 3)
+check("pointers", not wrong, f"{len(POINTERS)} made up, wrong (rule, app, driver): {wrong}")
+
 # places
 def shown(name):
     data, = [bytes.fromhex(entry["descriptor"]) for entry in real if name in entry["name"]]
@@ -259,6 +278,45 @@ check("damaged", not differ and 60 < opened < 540, f"{opened} of 600 opened by b
 # left out
 folder = plug(REAL, vendor="00001532", product="00000287")
 check("left out", len(setup.lamp_arrays()) == 1 and lamparray.find(set(), {}) == [] and not (folder / "sent").exists(), "1532:0287 is left to its own driver")
+
+# alike
+class Opened:
+    def __init__(self, driver, id, name, node):
+        self.id, self.node = id, node
+
+
+def two(kind, plug_one, find):
+    """Ids and nodes before, without the first, and with it in the last port."""
+    for name in ("hidraw3", "hidraw5"):
+        plug_one(name)
+    before = find(set())
+    subprocess.run(["rm", "-rf", ROOT / "hidraw3"], check=True)
+    known = {id for id, node in before if node != "hidraw3"}
+    without = find(known)
+    plug_one("hidraw7")
+    after = find(known)
+    for name in ("hidraw5", "hidraw7"):
+        subprocess.run(["rm", "-rf", ROOT / name], check=True)
+    return kind, before, without, after
+
+
+def lit(known):
+    real, lamparray.LampArray = lamparray.LampArray, Opened
+    try:
+        found = sorted((light.id, light.node.parent.name) for light in lamparray.find(known, {}))
+    finally:
+        lamparray.LampArray = real
+    lamparray._open -= {ROOT / "hidraw3/node"}  # what release() does
+    return found
+
+
+subprocess.run(["rm", "-rf", *ROOT.glob("hidraw*")], check=True)
+lamparray._open.clear()
+runs = [two("LampArray", lambda name: plug(REAL, name), lit),
+        two("hid_light.h", lambda name: (plug(MOUSE, name, "00001E71", "00002001") / "device/uevent").write_text(f"HID_ID=0003:00001E71:00002001\nHID_NAME=HUE 2\nHID_PHYS=usb-{name[6:]}/input0\n"),
+            lambda known: sorted((id, node.parent.name) for id, _, node, _ in hid.connected() if id not in known))]
+lamparray._open.clear()
+check("alike", all([node for _, node in before] == ["hidraw3", "hidraw5"] and without == [] and after == [(before[0][0], "hidraw7")] for _, before, without, after in runs), f"{runs}")
 
 if not SOURCE:
     print("NOT RUN   find draw speed again release trouble hub: they need LAMPARRAY_SRC, see the top of this file")

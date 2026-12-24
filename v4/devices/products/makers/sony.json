@@ -1,0 +1,55 @@
+{
+ "maker": "Sony",
+ "products": [
+  {
+   "id": "054c:05c4",
+   "name": "Sony DualShock 4",
+   "kind": "gamepad",
+   "family": "kernel",
+   "proof": "written",
+   "openrgb": [
+    "Sony DualShock 4"
+   ]
+  },
+  {
+   "id": "054c:09cc",
+   "name": "Sony DualShock 4",
+   "kind": "gamepad",
+   "family": "kernel",
+   "proof": "written",
+   "openrgb": [
+    "Sony DualShock 4"
+   ]
+  },
+  {
+   "id": "054c:0ba0",
+   "name": "Sony DualShock 4",
+   "kind": "gamepad",
+   "family": "kernel",
+   "proof": "written",
+   "openrgb": [
+    "Sony DualShock 4"
+   ]
+  },
+  {
+   "id": "054c:0ce6",
+   "name": "Sony DualSense",
+   "kind": "gamepad",
+   "family": "kernel",
+   "proof": "written",
+   "openrgb": [
+    "Sony DualSense"
+   ]
+  },
+  {
+   "id": "054c:0df2",
+   "name": "Sony DualSense Edge",
+   "kind": "gamepad",
+   "family": "kernel",
+   "proof": "written",
+   "openrgb": [
+    "Sony DualSense Edge"
+   ]
+  }
+ ]
+}

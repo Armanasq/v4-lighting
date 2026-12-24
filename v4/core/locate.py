@@ -102,6 +102,7 @@ def found(now, device, entry, answers):
 
 def take(now, device, entry, result):
     """Lay the strip as found. A typed length stays: desk.ends() says by how much it disagrees."""
+    entry.pop("hangs", None)  # the clicks have found the place of every light, up to the last one
     if result["clockwise"] is None:
         desk.set_end(now, device, entry, result["end"])
         return desk.set_start(now, device, entry, result["start"])

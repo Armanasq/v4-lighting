@@ -406,8 +406,8 @@ class Bridge(QObject):
             text += ". Dark while you are away"
         if f.get("rule"):
             text += f". Showing the profile for {f['rule']}"
-        return {"text": text, "good": bool(f["ready"] or self.off), "action": setup.JOBS[job][0] if job else "",
-                "about": setup.JOBS[job][1] if job else "", "busy": False}
+        return {"text": text, "good": bool(f["ready"] or self.off), "action": setup.about(job)[0] if job else "",
+                "about": setup.about(job)[1] if job else "", "busy": False}
 
     searchBusy = Property(bool, lambda self: bool(self.searching), notify=gear)
     searchText = Property(str, lambda self: self.search_text, notify=gear)

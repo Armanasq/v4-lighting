@@ -6,6 +6,7 @@ Windows protects LOCALAPPDATA in the same way by itself.
 import json
 import os
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 
@@ -27,8 +28,24 @@ def read(name):
     return data if isinstance(data, dict) else {}
 
 
+def _keep(name, data):
+    """Move the file aside if read() finds nothing in it, or if another version of the app wrote it: `data` was made without what it holds."""
+    path = folder() / name
+    try:
+        old = json.loads(path.read_bytes())
+        lost = not isinstance(old, dict) or bool(old) and old.get("version") != data.get("version")
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError, RecursionError):
+        lost = True
+    if lost:
+        with suppress(OSError):
+            path.chmod(0o600)
+            path.replace(path.with_name(f"{name}.broken.{path.stat().st_mtime_ns}"))
+
+
 def write(name, data):
-    """Replace the file in one step. It is never readable by others, not even for a moment."""
+    """Replace the file in one step. It is never readable by others, not even for a moment. One that is damaged stays as `name`.broken.<time>."""
     folder().mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder() / name
     temp = path.with_name(f"{name}.{os.getpid()}.tmp")
@@ -38,6 +55,7 @@ def write(name, data):
             json.dump(data, file, indent=1)
             file.flush()
             os.fsync(file.fileno())
+        _keep(name, data)
         os.replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)

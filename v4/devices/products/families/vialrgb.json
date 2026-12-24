@@ -21,5 +21,6 @@
   "https://github.com/vial-kb/vial-gui/blob/aef8222a/src/main/python/util.py",
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/QMKController/QMKVialRGBController/QMKVialRGBController.cpp"
  ],
- "note": "whether it has lights is known only after it was asked"
+ "note": "whether it has lights is known only after it was asked",
+ "warn": "Its light must be switched on before, with an effect that Vial has a name for. If you press a light key of this keyboard while V4 Lighting runs, the keyboard keeps our light as its own: after you unplug it, it stays dark until you choose an effect again."
 }
