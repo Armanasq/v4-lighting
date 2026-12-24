@@ -5,8 +5,8 @@ fork github.com/Bojumbo/banlanx (lib/sptech_model.py, lib/net/sp53x_54xe.py) for
 long answers come in numbered parts was read from an SP548E with firmware V3.0.19. The code is our own.
 
 The known messages give the whole strip one color, or start an effect of the controller itself; none sets single LEDs.
-Whether it stores each color in its memory is not known, so colors are sent only when they really change and
-rarely. message() is the only way out and lets nothing pass that changes how the controller is set up: number and kind
+It stores a color in its memory only when that stays: when its plug was pulled among 31 colors, half a second each, it came
+back with the one before them, which had stayed for 30 s (tests/hardware/strip_storage.py, 24 December 2026). message() is the only way out and lets nothing pass that changes how the controller is set up: number and kind
 of LEDs, order of colors, what happens at power-on, names, Wi-Fi, firmware.
 """
 import itertools
@@ -15,7 +15,7 @@ import time
 
 from . import bluetooth, net, store
 from ..base import TESTED
-from .light import NetworkLight, hsv
+from .light import LINEAR, NetworkLight, hsv
 
 NAME, PORT, NEEDS = "BanlanX SP548E", None, ()
 HINT = "Connects over Bluetooth without pairing. The BanlanX app on a phone can't be connected at the same time."
@@ -23,7 +23,7 @@ SOURCE = "the controller"
 SIZE = "assumed, the controller does not report it, until you set it on the desk"
 MAKER, MODELS, SPI_RGB = 20563, {0x63: "SP548E", 0x69: "SP548E"}, 0x06
 CHARACTERISTIC = "ffe1"
-WARNING = "It may store every color in its memory, which wears it out. Prefer a still color or one of its own effects."
+WARNING = "It stores a color that stays, but none of a moving one. Moving patterns run as its own effects."
 QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED = 0x02, 0x50, 0x51, 0x52, 0x53, 0x54
 SOLID, DYNAMIC = 1, 3          # modes
 ASKS = 4
@@ -46,9 +46,7 @@ EFFECTS = (  # of DYNAMIC, counted from 1
 # The patterns of our engine and what comes near them here, chosen by the names of the effects: how they really look, and
 # how fast each speed is, was not seen yet. {} takes the names of colors. Patterns that are not here come as frames.
 NEAR = {
-    **dict.fromkeys(("sync", "drift", "cycle"), ("Rainbow flow", "Breathing {}", None)),  # of all colors, of one, of two. Its user found
-    # "Rainbow flow" smooth and "Gradient" at speed 4 not
-    **dict.fromkeys(("breathe", "heartbeat"), ("Breathing {}",) * 3),
+    # of all colors, of one, of two. What changes the whole strip at once comes as frames: exact colors, in step with the desk
     **dict.fromkeys(("wave", "radial", "spiral", "plasma", "helix", "ocean", "borealis", "pond", "snake"),
                     ("Rainbow flow", "Wave {}", "Wave {} and {}")),
     **dict.fromkeys(("fire", "lava"), (None, None, "Fire {} and {}")),
@@ -102,9 +100,19 @@ def state(parts):
 class Controller:
     def __init__(self, address):
         self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC), (), 0.  # seconds the last whole answer took
+        self.loose = None  # the last color, while it is not confirmed
 
-    def send(self, command, *values):
-        self.link.send(message(command, *values, known=self.known))
+    def send(self, command, *values, sure=True):
+        """Only a color may go out unconfirmed, for a quick change. The controller has one buffer: what comes right after such a
+        color overwrites its bytes (measured on a real one). For the next color that is harmless, as both have the same form.
+        Before anything else the last color is sent again and confirmed, so two different commands never mix."""
+        data = message(command, *values, known=self.known)
+        if command != COLOR:
+            sure = True
+            if self.loose:
+                self.link.send(self.loose)
+        self.link.send(data, sure)
+        self.loose = None if sure else data
 
     def state(self):
         """Ask, and ask again when a part of the answer was lost: on a real one that happened to 10 of 53 answers of 15 parts."""
@@ -176,7 +184,7 @@ def named(colors):
 def near(pattern, colors, seconds):
     """(name of an effect of the controller, speed) that comes near a pattern of ours, or None."""
     names = named(colors)
-    if pattern not in NEAR or len(set(colors)) < 2 and pattern in ("sync", "drift", "cycle", "wave", "radial", "spiral", "plasma"):
+    if pattern not in NEAR or len(set(colors)) < 2 and pattern in ("wave", "radial", "spiral", "plasma"):
         return None  # these stand still with one color
     rainbow = len(names) > 3 and {"red", "blue"} <= set(names)
     form = NEAR[pattern][0 if rainbow else 1 if len(names) == 1 else 2]
@@ -193,8 +201,8 @@ def near(pattern, colors, seconds):
 
 class Light(NetworkLight):
     proof = TESTED
-    rate = 2.      # colors per second at most, see above
-    calm = 6       # a change of less than this in every channel is not sent
+    rate = 40.     # colors a second at most. It took 40 without delay; the frames that come are 30
+    repeat = 1     # the last color comes again, confirmed
     delay = .05
     controller = played = None
 
@@ -214,14 +222,19 @@ class Light(NetworkLight):
         return before
 
     def check(self):
-        self.controller.state()
+        if self.controller.loose:  # in the middle of a change: a confirmed color tells as much, in a third of the time
+            self.controller.send(COLOR, *self.controller.loose[6:])
+        else:
+            self.controller.state()
 
     def show(self, frame):
         if not self.solid:
             self.controller.send(POWER, 1)
             self.controller.send(MODE, SOLID, 1)
             self.solid, self.played = True, {}
-        self.controller.send(COLOR, *frame, 255)
+        # Its LEDs give light in proportion to the number, screens don't. Without this a color that comes in jumps: 0 to 42 of 255
+        # is hardly seen on a screen, and was the "abrupt" that its user saw in slow changes on 24 December 2026.
+        self.controller.send(COLOR, *frame.translate(LINEAR), 255, sure=not self.again)
 
     def play(self, own):
         """An effect of the controller itself. It runs without us, so this sends at most four messages, and only for what changes."""

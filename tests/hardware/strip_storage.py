@@ -30,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from v4.core import ipc  # noqa: E402
 from v4.devices import network  # noqa: E402
-from v4.devices.network import net, store  # noqa: E402
+from v4.devices.network import banlanx, net, store  # noqa: E402
 
 GREEN, STEADY, EVERY, MOST, ENOUGH = (0, 255, 0), 30, .5, 120, 20
 NOTES = ipc.RUNTIME / "strip-storage.json"  # from "start" to "after"
@@ -80,7 +80,7 @@ def start(lamp):
                 if color == tuple(before["color"]):
                     continue  # else its return would have two meanings
                 turn = time.monotonic()
-                lamp.show(bytes(color))
+                lamp.controller.send(banlanx.COLOR, *color, 255)  # as it is: show() would turn it from a screen color into light
                 sent.append(color)
                 if len(sent) == ENOUGH:
                     say("Pull the plug NOW")

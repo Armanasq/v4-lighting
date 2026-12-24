@@ -53,7 +53,7 @@ in `/sys` after every picture whether both controllers are still there, and send
 | Zones | 0 to 3. Versions 1 to 7 sent 0 to 5 and version 8 sent 0, 1, 2, 5. That zones it does not have were harmless there says nothing about 1146 | 0 to 28 |
 
 - **What would decide it**: a recording of the USB traffic while SteelSeries GG shows a fixed color on this laptop's rear lights,
-  in Windows. That sends nothing new to the controller. If GG sends `0c 00 1d 00` and 29 zones, it is proven.
+  in Windows, see [REAR_LIGHTS_CAPTURE.md](REAR_LIGHTS_CAPTURE.md). That sends nothing new to the controller. If GG sends `0c 00 1d 00` and 29 zones, it is proven.
 - **No read-only question decides it.** The smallest question is the version query `10`: 64 bytes, output report. It is only known
   from 1132, and a right answer would prove that the two speak alike, but not that the color report is right.
 - **The worst that one wrong report could do**: the rear lights are gone for good. The controller is soldered in, and one owner's

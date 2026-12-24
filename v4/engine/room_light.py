@@ -9,6 +9,9 @@ Each surface is a grid of patches, and `lux` is its rows x columns x 3 of float3
 lux for the assumed lumens. What an eye sees there is lux x surface.color; exposure and tone mapping belong to the window,
 and `light.white` is the light on a usual lit place with every lamp white, to set the exposure by.
 
+The other way round, light.match({"back": 0xFF8000}) finds the colors of all lamps that bring the back wall nearest to
+that color.
+
 First comes the direct light, with shadows, and soon after what the walls and things pass on to each other. For that each
 light gets a column that says what it alone gives to each patch at full brightness; a frame is these columns times the
 colors of the moment. So moving something costs a new computation, and changing colors costs next to nothing.
@@ -355,6 +358,7 @@ class _Picture:
     surfaces: list
     emitters: list
     cells: dict           # {device id: the frame cell of each light}, in the order of `emitters`
+    sizes: dict           # {device id: cells in a frame}
     matrix: np.ndarray    # patches x 3 x emitters: lux at full brightness
     white: float
     bounced: bool
@@ -364,7 +368,7 @@ class RoomLight:
     """See above. The computation has a thread of its own, everything else is for the thread that draws.
     With wait=True arrange() returns when all is done."""
     def __init__(self, wait=False):
-        self.version, self._shown, self._indirect = 0, _Picture([], [], {}, np.zeros((0, 3, 0), "f4"), 1., True), None
+        self.version, self._shown, self._indirect = 0, _Picture([], [], {}, {}, np.zeros((0, 3, 0), "f4"), 1., True), None
         self._wait, self._job, self._news, self._drawn = wait, None, threading.Condition(), None
         self._pool = ThreadPoolExecutor(max(1, min(8, (os.cpu_count() or 2) // 2)))
         if not wait:
@@ -397,7 +401,7 @@ class RoomLight:
     def _compute(self, job):
         data, known = job
         if not data:
-            self._show(_Picture([], [], {}, np.zeros((0, 3, 0), "f4"), 1., True))
+            self._show(_Picture([], [], {}, {}, np.zeros((0, 3, 0), "f4"), 1., True))
             return
         now, emitters, devices = room.now(data), room.emitters(data, known), {d.id: d for d in known}
         names, close = {t["id"]: i for i, t in enumerate(now["things"])}, {e.owner for e in emitters}
@@ -421,7 +425,7 @@ class RoomLight:
                 for k in range(4):
                     matrix += weights[:, k, None, None] * indirect[places[:, k]]
             lit = matrix.sum(2).mean(1)
-            return _Picture(found, emitters, cells, matrix, float(np.percentile(lit, 90)) or 1. if len(lit) else 1., bounced)
+            return _Picture(found, emitters, cells, {id: devices[id].rows * devices[id].columns for id in cells}, matrix, float(np.percentile(lit, 90)) or 1. if len(lit) else 1., bounced)
         old = self._indirect[1] if self._indirect and self._indirect[0] == shape else None
         if not self._wait:
             self._show(picture(old, False))
@@ -468,3 +472,62 @@ class RoomLight:
             lux = kernel().frame(shown.matrix, colors)
             self._drawn = shown, colors, [(s, lux[s.start:s.start + s.rows * s.columns].reshape(s.rows, s.columns, 3)) for s in shown.surfaces]
         return self._drawn[2]
+
+    def match(self, wanted, level=.5):
+        """The nearest that the lights can bring some surfaces to these colors: (frames, reached, error).
+
+        wanted: {one of room.SURFACES or the id of a thing: 0xRRGGBB}, as an eye sees it there. `level` is how bright, of
+        what the surface gets on average with everything white. `frames` are for frame() and for the devices. `reached` is the mean
+        color of each surface then, on the same scale as `wanted`, and `error` the root mean square of what is missing or
+        too much anywhere on them, as a share of what was wanted: 0 is perfect, 1 no better than darkness."""
+        shown, rows, goals, weights, faces = self._shown, [], [], [], {}
+        for one in shown.surfaces:
+            name = one.thing or one.face
+            if name in wanted and shown.emitters:
+                seen = shown.matrix[one.start:one.start + one.rows * one.columns].astype(float) * np.array(one.color)[:, None]
+                scale = level * seen.sum(2).mean() or 1.
+                size = math.dist((0, 0, 0), one.right) * math.dist((0, 0, 0), one.down) / len(seen)
+                rows.append(seen / scale)
+                goals.append(np.broadcast_to(linear(wanted[name]), (len(seen), 3)))
+                weights.append(np.full(len(seen), size))
+                faces.setdefault(name, []).append((seen / scale, size))
+        if not rows:
+            return {}, {}, 1.
+        matrix, goal, weight = np.concatenate(rows), np.concatenate(goals), np.concatenate(weights)
+        colors = np.stack([_nearest(matrix[:, c], goal[:, c], weight) for c in range(3)])
+        missing = (weight[:, None] * (np.einsum("ncl,cl->nc", matrix, colors) - goal) ** 2).sum()
+        whole = (weight[:, None] * goal ** 2).sum()
+        reached = {}
+        for name, parts in faces.items():
+            mean = sum(size * np.einsum("ncl,cl->c", part, colors) for part, size in parts) / sum(size * len(part) for part, size in parts)
+            reached[name] = int.from_bytes(_value(mean).tolist(), "big")
+        frames, at, values = {}, 0, _value(colors.T)
+        for device, groups in shown.cells.items():
+            frame = np.zeros((shown.sizes[device], 3), np.uint8)
+            for i, cells in enumerate(groups):
+                frame[cells] = values[at + i]
+            frames[device] = frame.tobytes()
+            at += len(groups)
+        return frames, reached, math.sqrt(missing / whole) if whole else math.sqrt(missing)
+
+
+def _value(light):
+    """The color values, 0 to 255, that give this light: linear() the other way round."""
+    return (np.clip(light, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8)
+
+
+def _nearest(matrix, goal, weight, steps=3000):
+    """0 <= x <= 1 with the least weighted square of matrix x - goal. A lamp that hardly matters for it stays dark."""
+    square, toward = matrix.T @ (matrix * weight[:, None]), matrix.T @ (goal * weight)
+    square += np.eye(len(square)) * 1e-4 * (square.diagonal().max() or 1)
+    pace, x, ahead, t = 1 / np.linalg.norm(square, 2), np.zeros(len(toward)), np.zeros(len(toward)), 1.
+    for _ in range(steps):  # downhill with momentum (Beck and Teboulle 2009), and back into the box
+        new = np.clip(ahead - pace * (square @ ahead - toward), 0, 1)
+        step = new - x
+        if (ahead - new) @ step > 0:  # it overshot: start again from here (O'Donoghue and Candes 2015)
+            t = 1.
+        t, last = (1 + math.sqrt(1 + 4 * t * t)) / 2, t
+        ahead, x = new + (last - 1) / t * step, new
+        if step @ step < 1e-12:
+            break
+    return x

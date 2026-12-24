@@ -3,9 +3,11 @@
 
     python3 tests/hardware/read_capture.py red.pcapng
     python3 tests/hardware/read_capture.py red.pcapng --key 64A3E2     also decode (see below)
+    python3 tests/hardware/read_capture.py rear.pcapng --rear      the laptop's rear lights: PROVEN or DIFFERENT
     python3 tests/hardware/read_capture.py --fresh 0123456789abcdef    the key, from what mouse_read.c read
 
-It only reads the file and talks to no device. docs/MSI_M99_CAPTURE.md says how to make a recording.
+It only reads the file and talks to no device. docs/MSI_M99_CAPTURE.md says how to make a recording of the mouse, and
+docs/REAR_LIGHTS_CAPTURE.md one of the rear lights.
 
 SET is a report sent on the control channel, OUT one sent to an interrupt endpoint, GET an answer that was
 asked for. Commands more than a second apart count as separate changes, and each is compared with the
@@ -28,6 +30,7 @@ HEAD = struct.Struct("<HQIHBHHBBI")  # length, request id, status, function, inf
 CONTROL = 2  # transfer type
 SETUP, STATUS = 0, 2  # stages of a control transfer; the others carry data
 PAUSE = 1.  # seconds without a command that separate two changes
+REAR, ZONES, REPORT = "1038:1146", 29, 524  # what v4/native/steelseries.c would send, see docs/HARDWARE.md
 ADD = (0x25, 0xF6, 0xE4, 0x76, 0x47, 0x54, 0xE6, 0x76)
 
 
@@ -79,7 +82,8 @@ def resolution(options, order):
 
 
 def transfers(data, wanted, number):
-    """The commands sent to one device, as dicts, and that device's own release number."""
+    """The commands sent to one device, as dicts, its own release number, and how many other devices sent something."""
+    others = set()
     found, waiting, commands, release, start = set(), {}, [], None, None
     for time, packet in packets(data):
         start = time if start is None else start
@@ -100,6 +104,8 @@ def transfers(data, wanted, number):
         if number is not None:
             found = {who} if device == number else set()
         if who not in found:
+            if kind == 1 and load:
+                others.add(who)
             continue
         if kind == CONTROL and stage == SETUP:
             if len(load) < 8:
@@ -128,8 +134,8 @@ def transfers(data, wanted, number):
     if start is None:
         raise Bad("the recording is empty")
     if not (release or commands):
-        raise Bad("the mouse is not in this recording; plug it in again while Wireshark records")
-    return commands, release
+        raise Bad("the device is not in this recording; plug it in again while Wireshark records")
+    return commands, release, len(others - found)
 
 
 def unscramble(wire, key):
@@ -154,11 +160,48 @@ def difference(old, new):
     return ", ".join(f"byte {i}: {a:02x} -> {b:02x}" for i, (a, b) in enumerate(zip(old, new)) if a != b)
 
 
+def wrong(data):
+    """What makes a color report another one than the driver's, or ""."""
+    zones = list(data[4:4 + 4 * ZONES:4])
+    if len(data) != REPORT:
+        return f"it has {len(data)} bytes and not {REPORT}"
+    if data[:4] != bytes((0x0C, 0, ZONES, 0)):
+        return f"it starts with {data[:4].hex(' ')} and not 0c 00 1d 00"
+    if zones != list(range(ZONES)):
+        return f"its zones are {', '.join(map(str, zones))} and not 0 to 28 in order"
+    rest = data[4 + 4 * ZONES:]
+    return f"zeros are missing after the last zone, it goes on with {rest[:8].hex(' ')}" if any(rest) else ""
+
+
+def rear(commands):
+    """(verdict, exit code): did SteelSeries' own software send what our driver would? The user chose plain red."""
+    sent = [c for c in commands if c["name"].startswith("SET feature") and c["data"][:1] == b"\x0c"]
+    kinds = {}
+    for c in commands:
+        if c not in sent:
+            kind = f"{c['name']} that starts with {c['data'][:4].hex(' ') or 'nothing'}"
+            kinds[kind] = kinds.get(kind, 0) + 1
+    print("".join(f"Also: {count} x {kind}\n" for kind, count in kinds.items()), end="")
+    if not sent:
+        return "NOT DECIDED: there is no color report (feature, 0c) in it. The software showed the color in another way, see above", 4
+    for c in sent:
+        problem = "the lights refused it" if c["refused"] else wrong(c["data"])
+        if problem:
+            return f"DIFFERENT: color report at {c['time']:.1f} s: {problem}", 3
+    last = sent[-1]["data"]
+    shown = {last[at + 1:at + 4] for at in range(4, 4 + 4 * ZONES, 4)}
+    if not all(color[0] and not color[1] | color[2] for color in shown):
+        return ("NOT DECIDED: the layout is right, but the last report is not plain red on all zones: "
+                + ", ".join(sorted(color.hex(" ") for color in shown)) + ". Record once more with all of the rear lights red"), 4
+    return f"PROVEN: {len(sent)} color reports, all {REPORT} bytes, 0c 00 1d 00, {ZONES} zones in order, red first, then zeros", 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("file", type=Path, nargs="?")
     parser.add_argument("--fresh", type=bytes.fromhex, help="the 8 bytes read from a mouse that was just plugged in")
     parser.add_argument("--id", default="04d9:a31c", help="the device as vendor:product (default %(default)s)")
+    parser.add_argument("--rear", action="store_true", help="say whether the rear lights got what our driver would send")
     parser.add_argument("--device", type=int, help="its number in the recording, if it is not found by itself")
     parser.add_argument("--key", help="6 letters or digits, to decode 8-byte commands")
     args = parser.parse_args()
@@ -169,15 +212,22 @@ def main():
         return
     if not args.file:
         parser.error("name a recording")
+    args.id = REAR if args.rear else args.id
     if not re.fullmatch("[0-9a-fA-F]{4}:[0-9a-fA-F]{4}", args.id):
         parser.error("--id looks like 04d9:a31c")
     if args.key and not re.fullmatch("[0-9A-Za-z]{6}", args.key):
         parser.error("--key is 6 letters or digits")
     vendor, product = (int(x, 16) for x in args.id.split(":"))
-    commands, release = transfers(args.file.read_bytes(), struct.pack("<HH", vendor, product), args.device)
+    commands, release, others = transfers(args.file.read_bytes(), struct.pack("<HH", vendor, product), args.device)
 
     print(f"{args.file.name}: {args.id.lower()}"
           + (f", release {release[0]:x}.{release[1]:02x}" if release else "") + f", {len(commands)} commands")
+    if args.rear:
+        if others:
+            print(f"WARNING: it also holds data of {others} other devices, which can be typed keys. Do not pass this file on")
+        verdict, code = rear(commands)
+        print(verdict)
+        sys.exit(code)
     changes = []
     for command in commands:
         short = len(command["data"]) == 8 and "feature" in command["name"]

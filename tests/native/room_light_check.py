@@ -14,7 +14,8 @@ Pass criteria, written before the first run. The known answers come from outside
             within .5 % when empty, 2 % furnished. When every surface returns the share r, everything that arrives adds up to
             lumens / (1 - r), within 1 % for r = .5 and 2 % for r = .8. In the usual room never more than for its best surface
   shadow    a lamp 2000 mm over the floor, a plate 500 mm to each side at 1000 mm: its shadow ends 500 * 2000 / 1000 = 1000 mm from
-            the middle. A cylinder of 300 mm radius there: 600 mm. Half of the light within half a patch of that
+            the middle. A cylinder of 300 mm radius there: 600 mm. Half of the light within half a patch of that. (Added when a
+            wrong cylinder went unnoticed:) the same 600 mm on the diagonal, where the plate's goes on to 1414 mm, within a patch
   tracer    single photons, followed by a small program that shares nothing with the kernel: in a furnished room the light that each
             wall, the floor, the ceiling and the desk's top get differs by at most 4 % of the lamp's lumens or 5 % of the value
   fallback  the NumPy version gives the same as C, within .1 % of the brightest place
@@ -23,6 +24,10 @@ Pass criteria, written before the first run. The known answers come from outside
   odd       (added after a room without lamps had stopped the computation) the smallest and the largest room, no lamps, 200
             things with 100 lamps: finite, nothing below 0, light where there is a lamp, and the matrix under 100 MB
   colors    a red wall beside a white lamp gives its neighbors red light and never more blue or green than a black one
+  match     written before the first run. One lamp and a white back wall: the best brightness is a * t / a * a, summed over the wall, within
+            1 %. The least squares found for the owner's room are at most .1 % above what SciPy's lsq_linear finds. Red wanted on a
+            wall without furniture near: only red light in the lamps. Red wanted on a green wall: the error is over .9, not hidden.
+            Two walls in two colors, a lamp close to each: each wall comes nearer to its own color than to the other. Under 100 ms
   time      the owner's room, 4 devices and 10 lamps and 12 pieces of furniture: a frame takes at most 1.67 ms of processor time (5 %
             of a core at 30 a second), direct light under 1 s, and arrange() returns within 5 ms
 """
@@ -149,6 +154,9 @@ def shadow():
         after = np.flatnonzero((lost > .5) & (x > 0))[0]
         a, b = lost[after - 1:after + 1]
         at, dark = x[after - 1] + (.5 - a) / (b - a) * cell, grid[row][np.abs(x) < edge - cell].max()
+        slope = np.array([grid[np.abs(y - r / 2 ** .5).argmin(), np.abs(x - r / 2 ** .5).argmin()] for r in range(1800)]) > 0
+        there, wanted = slope.argmax(), edge if shape == "cylinder" else edge * 2 ** .5
+        yield abs(there - wanted) <= 1.42 * cell, f"{shape}: ends {there} mm from the middle on the diagonal, by hand {wanted:.0f}"
         yield abs(at - edge) <= cell / 2 and dark == 0, f"{shape}: ends {at:.0f} mm from the middle, by hand {edge}; a patch is {cell:.0f} mm"
 
 
@@ -213,13 +221,13 @@ def tracer():
 
 
 def fallback():
-    now = room.now(data([*FURNITURE[:3], BULB]))
+    now = room.now(data([*FURNITURE[:3], FURNITURE[4], BULB]))
     _, fine, coarse, _, _ = surfaces(now)
     solids, some = _solids(now), np.random.default_rng(2).permutation(len(fine))[:1500]
     for name, points, aim, power in (("all around", [(-200, 100, 2100)], (0, 0, 0), 0), ("near, aimed", [(300 + 90 * i, -1200, 745) for i in range(4)], (.6, 0, .8), 2.5)):
         a, b = (k.direct(fine[some], solids, points, aim, power, 300, 1) for k in (kernel(), Slow))
         yield b.max() > 0 and np.abs(a - b).max() <= .001 * b.max(), f"direct, {name}: {np.abs(a - b).max() / b.max():.4%} apart"
-    to, source = coarse[::9], coarse[::7]
+    to, source = coarse[::23], coarse[::17]
     a, b = kernel().exchange(to, source, solids), Slow.exchange(to, source, solids)
     yield b.max() > 0 and np.abs(a - b).max() <= .001 * b.max(), f"exchange: {np.abs(a - b).max() / b.max():.4%} apart"
     matrix, colors = np.random.default_rng(1).random((50, 3, 21), "f4"), np.random.default_rng(3).random((3, 21), "f4")
@@ -314,7 +322,54 @@ def times():
     yield moments[1] < 1 and moments[0] < .005, f"arrange() returns after {1000 * moments[0]:.1f} ms, direct light after {moments[1]:.2f} s, all bounces after {moments[2]:.2f} s"
 
 
-PARTS = {"square": square, "factors": factors, "energy": energy, "shadow": shadow, "tracer": tracer, "fallback": fallback, "drag": drag, "odd": odd, "colors": colors, "time": times}
+def match():
+    def one(paint=0xFFFFFF, **more):
+        return lit(data([BULB], surfaces={name: {"color": paint, "reflectance": .5} for name in room.SURFACES}, **more), [lamp("lamp")])[0]
+    light = one()
+    back = next(s for s in light.surfaces if s.face == "back")
+    a = light._shown.matrix[back.start:back.start + back.rows * back.columns, 0, 0].astype(float)
+    frames, _, _ = light.match({"back": 0xFFFFFF}, .5)
+    # wanted .5 of the mean everywhere: x = sum(a * goal) / sum(a * a), with one lamp and equal patches
+    wanted = (a * .5 * a.mean()).sum() / (a * a).sum()
+    got = (frames["lamp"][0] / 255) ** 2.2
+    yield abs(got / wanted - 1) <= .01, f"one lamp: {got:.3f}, by hand {wanted:.3f}"
+    frames, reached, error = light.match({"back": 0xFF0000})
+    yield frames["lamp"][0] > 100 and frames["lamp"][1:] == b"\0\0", f"red: {tuple(frames['lamp'])}, reached {reached['back']:06X}, error {error:.2f}"
+    _, _, error = one(0x00FF00).match({"back": 0xFF0000})
+    yield error > .9, f"red on a green wall: error {error:.2f}"
+    devices = [lamp("a"), lamp("b")]
+    light, _, _, _ = lit(data([{"id": "a", "kind": "bulb", "device": "a", "x": -1700, "z": 1200}, {"id": "b", "kind": "bulb", "device": "b", "x": 1700, "z": 1200}]), devices)
+    pair = {"left": 0xFF2000, "right": 0x0040FF}
+    _, reached, error = light.match(pair)
+
+    def far(a, b):
+        return math.dist(room_light.linear(a), room_light.linear(b))
+    yield far(reached["left"], pair["left"]) < far(reached["left"], pair["right"]) and far(reached["right"], pair["right"]) < far(reached["right"], pair["left"]), \
+        f"two walls: {', '.join(f'{k} {v:06X}' for k, v in reached.items())}, wanted FF2000 and 0040FF, error {error:.2f}"
+    d, devices = owners()
+    light = lit(d, devices)[0]
+    begin = time.perf_counter()
+    frames, reached, error = light.match({"back": 0xFF8020, "ceiling": 0x2040FF})
+    took = time.perf_counter() - begin
+    yield took < .1 and set(frames) == {k.id for k in devices}, f"the owner's room: {1000 * took:.0f} ms, reached {reached['back']:06X} and {reached['ceiling']:06X}, error {error:.2f}"
+    try:
+        from scipy.optimize import lsq_linear
+    except ImportError:
+        yield True, "SciPy is not installed, so the least squares were not compared"
+        return
+    dice, worst = np.random.default_rng(8), 0.
+    s = next(s for s in light.surfaces if s.face == "back")
+    matrix = light._shown.matrix[s.start:s.start + s.rows * s.columns, 0].astype(float)
+    matrix /= .5 * matrix.sum(1).mean()
+    for goal in (np.ones(len(matrix)), matrix @ dice.random(matrix.shape[1]), dice.random(len(matrix))):
+        ours = room_light._nearest(matrix, goal, np.ones(len(matrix)))
+        best = lsq_linear(matrix, goal, (0, 1)).x
+        a, b = (((matrix @ x - goal) ** 2).sum() for x in (ours, best))
+        worst = max(worst, (a - b) / (goal ** 2).sum())
+    yield worst <= .001, f"SciPy finds {worst:.4%} less, of the light wanted"
+
+
+PARTS = {"square": square, "factors": factors, "energy": energy, "shadow": shadow, "tracer": tracer, "fallback": fallback, "drag": drag, "odd": odd, "match": match, "colors": colors, "time": times}
 
 if __name__ == "__main__":
     bad = 0

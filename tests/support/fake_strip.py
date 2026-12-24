@@ -17,7 +17,7 @@ class Link:
     def __init__(self, address, characteristic):
         self.path, self.answer = "", None
 
-    def send(self, data):
+    def send(self, data, sure=True):
         with log.open("a") as file:
             print(*data[1:2], *data[6:], file=file)
         if data[1] == 2:

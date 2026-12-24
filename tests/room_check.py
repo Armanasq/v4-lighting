@@ -21,6 +21,12 @@ Pass criteria, written before the first run. Expected values are worked out by h
   parts     every kind stays within its size and starts at its bottom, also when its details are far too large for it; the
             desk's board is 25 mm thick, or 40 if the user says so, and then the strip under it hangs 15 mm lower;
             put at z = -100 it is there and still shines down
+  lifted    room of 4000 x 3500, desk in the middle of the back wall at y = -1300, so that wall is 450 behind the desk's middle. A light 1000
+            above the desk's top is in the picture at -450 - 1000 = -1450, on any wall: 500 to the right on the back wall at 500; on
+            the right wall 1000 from the back one at 2000 + 1000 = 3000, and on the left one at -3000; behind the user, 1000 to
+            the right, at 2000 + 3500 + 1000 = 6500. One that stands free halfway to the middle of the right wall is at 2000 + 1750.
+            With the desk at the left wall, turned by 270, that wall is the one behind it. The strip under the desk is drawn where it is,
+            a light 200 above the desk 200 farther back, and what lies flat is not in it
   emitters  each light is in exactly one emitter; the lumens of a device add up to its own; what the user set is not assumed
 """
 import copy
@@ -171,6 +177,23 @@ def parts():
     assert near(low.points[0][0][2:], (640,)) and low.aim == (0, 0, -1), low.aim
 
 
+def lifted():
+    def first(x, y, z, seat=(0, -1300, 0)):
+        d = data([{"id": "d", "kind": "desk", "x": seat[0], "y": seat[1], "angle": seat[2]},
+                  {"id": "s", "kind": "wall strip", "device": "t:bent", "x": x, "y": y, "z": z, "path": [[0, 0, 0], [1, 0, 0]]}],
+                 [{"id": "t:lamp", "x": 100, "y": 50, "z": 200 - room.TALL["other"]}, {"id": "t:strip", **desk.around({"width": 1200, "depth": 900}, STRIP, 4350)}],
+                 width=4000, depth=3500, height=2500)
+        return room.lifted(d, [BLACKWIDOW_V4, BENT, LAMP, STRIP])
+    for place, wanted in {(500, -1750, 1740): (500, -450, 1000, 500, -1450), (2000, -750, 1740): (2000, 550, 1000, 3000, -1450),
+                          (-2000, -750, 1740): (-2000, 550, 1000, -3000, -1450), (1000, 1750, 740): (1000, 3050, 0, 6500, -450),
+                          (1000, 0, 740): (1000, 1300, 0, 3750, -450), (-2000, 500, 1740, (-1300, 0, 270)): (-500, -700, 1000, -500, -1700)}.items():
+        found = first(*place)
+        assert near(found["t:bent"][0][0], wanted, 1.01), f"{place}: {found['t:bent'][0][0]}, by hand {wanted}"
+    x, y, z, across, along = found["t:strip"][0][0]
+    assert BLACKWIDOW_V4.id not in found and z < 0 and (x, y) == (across, along) and len(found["t:strip"][0]) == 87
+    assert near(found["t:lamp"][0][0], (100, 50, 200, 100, -150)), found["t:lamp"]
+
+
 def emitters():
     devices = [*DEVICES.values(), LAMP, STRIP]
     d = data([{"id": "d", "kind": "desk"}, {"id": "b", "kind": "bulb", "device": "t:lamp"}], lumens={BLACKWIDOW_V4.id: 90})
@@ -184,7 +207,7 @@ def emitters():
 
 if __name__ == "__main__":
     bad = 0
-    for part in (hostile, nothing, turned, put, walls, below, strip, path, parts, emitters):
+    for part in (hostile, nothing, turned, put, walls, below, strip, path, parts, lifted, emitters):
         try:
             part()
             print(f"PASS  {part.__name__}")

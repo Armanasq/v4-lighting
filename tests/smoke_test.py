@@ -111,7 +111,7 @@ no window manager, so the test sets _NET_ACTIVE_WINDOW and _NET_CLIENT_LIST on t
 sound
   tone      a 1000 Hz tone on a private sound server reads as 1000 Hz +-1%, silence as none
 """
-import colorsys, json, math, os, shutil, signal, struct, subprocess, sys, tempfile, time
+import colorsys, contextlib, json, math, os, shutil, signal, struct, subprocess, sys, tempfile, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -1414,8 +1414,48 @@ while not ipc.receive("quit"):
     check("upgrade", replaced and not crashed and old.poll() is not None, f"replaced {replaced}, errors {crashed}")
 
 
+def _signal(groups, number):
+    """Send a signal to process groups, or 0 to look. Forgets those that have ended, and returns the others."""
+    for group in list(groups):
+        try:
+            os.killpg(group, number)
+        except ProcessLookupError:
+            groups.discard(group)
+    return groups
+
+
+@contextlib.contextmanager
+def sections(script, names):
+    """[(name, process)]: every section runs `script` in a process of its own, on a bus that can't start services. Otherwise
+    it could launch the installed daemon on the real keyboard. When this ends, also by Ctrl+C or kill, all of them end."""
+    bus = Path(tempfile.mkdtemp(prefix="v4bus-")) / "bus.conf"
+    bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
+                   '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>'
+                   '</policy></busconfig>')
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, lambda *_: sys.exit("Interrupted"))
+    running = []
+    try:
+        for name in names:  # a group each, to reach the bus even if dbus-run-session was killed
+            running.append((name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, script, name], text=True,
+                                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                                                   env={**os.environ, "V4_PRIVATE_BUS": "1"})))
+        yield running
+    finally:
+        groups = {process.pid for _, process in running}
+        for number, seconds in ((signal.SIGTERM, 15), (signal.SIGKILL, 2)):  # section() cleans up after SIGTERM
+            end = time.monotonic() + seconds
+            _signal(groups, number)
+            while _signal(groups, 0) and time.monotonic() < end:
+                time.sleep(.05)
+                for _, process in running:
+                    process.poll()
+        shutil.rmtree(bus.parent)
+
+
 def section(name):
     global TMP, APP
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("Interrupted"))
     TMP = Path(tempfile.mkdtemp(prefix=f"v4smoke-{name}-"))
     APP = TMP / "app"
     shutil.copytree(HERE, APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "status.log*", "style.txt",
@@ -1447,24 +1487,16 @@ def section(name):
 def main(script=__file__, title="Smoke test", names=()):
     if not (SRC / "pylib/openrazer/_fake_driver").is_dir():
         sys.exit("Set OPENRAZER_SRC to an OpenRazer source checkout that supports the BlackWidow V4.")
-    # A bus that can't start services: otherwise it could launch the installed daemon on the real keyboard.
-    bus = Path(tempfile.mkdtemp(prefix="v4smoke-")) / "bus.conf"
-    bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
-                   '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>'
-                   '</policy></busconfig>')
-    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, script, name], text=True,
-                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "V4_PRIVATE_BUS": "1"}))
-               for name in names or SECTIONS]
     failed, limit = [], time.monotonic() + 60
-    for name, process in running:
-        try:
-            print(f"{name}\n{process.communicate(timeout=max(1, limit - time.monotonic()))[0]}")
-        except subprocess.TimeoutExpired:
-            process.terminate()
-            print(f"{name}\nFAIL  no result in time\n{process.communicate()[0]}")
-        if process.returncode:
-            failed.append(name)
-    shutil.rmtree(bus.parent)
+    with sections(script, names or SECTIONS) as running:
+        for name, process in running:
+            try:
+                print(f"{name}\n{process.communicate(timeout=max(1, limit - time.monotonic()))[0]}")
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGTERM)
+                print(f"{name}\nFAIL  no result in time\n{process.communicate()[0]}")
+            if process.returncode:
+                failed.append(name)
     print(f"{title}:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 

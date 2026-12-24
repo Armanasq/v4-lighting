@@ -95,7 +95,7 @@ sizes
   whole     between two clicks no control is there without its name (tiles were, for some milliseconds, in 1 of 100 looks)
 In all sections: Qt and QML report no problem.
 """
-import faulthandler, json, os, re, shutil, signal, subprocess, sys, tempfile, time
+import faulthandler, json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
@@ -138,6 +138,35 @@ class Bytes:
         return all(r[6:8] == b"\x0f\2" and r[10] == 3 for r in ends)
 
 
+class Hand:
+    """The mouse. Its events wait in Qt's queue like real ones: QTest handles them at once while it holds Python's lock, and
+    then a page that uses Python objects in Qt's drawing thread, like the 3D room, waits for ever."""
+    def __init__(self, app, core, gui):
+        self.app, self.core, self.gui, self.down, self.start = app, core, gui, core.Qt.NoButton, time.monotonic()
+
+    def _send(self, kind, view, point, button, modifiers):
+        place = self.core.QPointF(point)
+        event = self.gui.QMouseEvent(kind, place, place, self.core.QPointF(view.mapToGlobal(point)), button, self.down, modifiers)
+        event.setTimestamp(round((time.monotonic() - self.start) * 1000) + 1000)
+        self.app.postEvent(view, event)
+        self.app.processEvents()
+
+    def mouseMove(self, view, point):
+        self._send(self.core.QEvent.MouseMove, view, point, self.core.Qt.NoButton, self.core.Qt.NoModifier)
+
+    def mousePress(self, view, button, modifiers, point):
+        self.down = button
+        self._send(self.core.QEvent.MouseButtonPress, view, point, button, modifiers)
+
+    def mouseRelease(self, view, button, modifiers, point):
+        self.down = self.core.Qt.NoButton
+        self._send(self.core.QEvent.MouseButtonRelease, view, point, button, modifiers)
+
+    def mouseClick(self, *where):
+        self.mousePress(*where)
+        self.mouseRelease(*where)
+
+
 class Window:
     """The window in this process, clicked and read by the names of its controls."""
     def __init__(self, size=(1440, 900)):
@@ -151,6 +180,7 @@ class Window:
         from v4.window import app
         QtGui.QAccessible.setActive(True)
         self.app = app.application()
+        self.hand = Hand(self.app, QtCore, QtGui)
         self.view, self.bridge = app.window()
         self.view.resize(*size)
         self.view.show()
@@ -190,20 +220,20 @@ class Window:
     def click(self, name, across=.5, last=False, seconds=.3, shift=False):
         r = self.rect(name, last)
         point = self.core.QPoint(round(r.x() + across * r.width()), r.center().y())
-        self.test.mouseMove(self.view, point)
+        self.hand.mouseMove(self.view, point)
         self.spin(.05)
-        self.test.mouseClick(self.view, self.core.Qt.LeftButton, self.core.Qt.ShiftModifier if shift else self.core.Qt.NoModifier, point)
+        self.hand.mouseClick(self.view, self.core.Qt.LeftButton, self.core.Qt.ShiftModifier if shift else self.core.Qt.NoModifier, point)
         self.spin(seconds)
 
     def drag(self, places, modifier=None):
         """Press at the first place, move over all of them and let go at the last."""
         modifier = modifier or self.core.Qt.NoModifier
         points = [self.core.QPoint(round(x), round(y)) for x, y in places]
-        self.test.mousePress(self.view, self.core.Qt.LeftButton, modifier, points[0])
+        self.hand.mousePress(self.view, self.core.Qt.LeftButton, modifier, points[0])
         for point in points:
-            self.test.mouseMove(self.view, point)
+            self.hand.mouseMove(self.view, point)
             self.spin(.03)
-        self.test.mouseRelease(self.view, self.core.Qt.LeftButton, modifier, points[-1])
+        self.hand.mouseRelease(self.view, self.core.Qt.LeftButton, modifier, points[-1])
         self.spin(.2)
 
     def key(self, name):
@@ -515,7 +545,7 @@ def desk():
     leds = scene.BLACKWIDOW_V4.leds
     distance = {(led.row, led.column): ((led.points[0][0] - 233 + 500) ** 2 + (led.points[0][1] - 76) ** 2) ** .5 for led in leds}
     cells, first, drawn, sent = list(distance), w.bridge.first[off], {}, {}
-    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
+    w.hand.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
     begin = time.monotonic()
     while time.monotonic() - begin < 2.6:
         w.spin(.01)
@@ -531,7 +561,7 @@ def desk():
         return (1 / np.polyfit(far[lit], times[levels.argmax(0)][lit], 1)[0], int(lit.sum())) if lit.sum() > 60 else (0, int(lit.sum()))
     found = speed(sent), speed(drawn)
     check("wave", all(abs(v / 500 - 1) < .1 for v, _ in found), "; ".join(f"{v:.0f} mm/s in the {name} of {n} lights" for (v, n), name in zip(found, ("bytes", "picture"))))
-    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
+    w.hand.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
     w.spin(.9)
     w.shot("room-wave")
 
@@ -799,13 +829,13 @@ def room():
     undo()
     gone, before = saved("chair"), w.bridge.undoText == revision
     tile, goal = w.rect("Add: Chair").center(), np.array(seen(600, 900, 0))
-    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, tile)
+    w.hand.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, tile)
     for i in range(1, 9):
-        w.test.mouseMove(w.view, w.core.QPoint(*(round(v) for v in (np.array([tile.x(), tile.y()]) + (goal - (tile.x(), tile.y())) * i / 8))))
+        w.hand.mouseMove(w.view, w.core.QPoint(*(round(v) for v in (np.array([tile.x(), tile.y()]) + (goal - (tile.x(), tile.y())) * i / 8))))
         w.spin(.03)
     held = saved("chair")
     w.key("Escape")
-    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in goal)))
+    w.hand.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in goal)))
     w.spin(.2)
     check("bring", chair and math.dist((chair["x"], chair["y"]), (600, 900)) <= 50 and step == "New chair" and gone is None and before and held and saved("chair") is None,
           f"at {chair and (chair['x'], chair['y'])}, step {step!r}, undone {gone is None}, while dragging {held is not None}, after Escape {saved('chair')}")
@@ -842,7 +872,7 @@ def room():
     w.click("Remove") if page.property("one") else None
 
     desk_ = saved("desk")
-    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 600, desk_["y"] + 250, 740))))
+    w.hand.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 600, desk_["y"] + 250, 740))))
     w.spin(.3)
 
     def handle(name, end):
@@ -885,7 +915,7 @@ def room():
 
     sent = []
     w.bridge.presses.send = lambda place, on_desk: sent.append(place)
-    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 650, desk_["y"] - 300, 740))))
+    w.hand.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in seen(desk_["x"] + 650, desk_["y"] - 300, 740))))
     w.spin(.2)
     check("wave", len(sent) == 1 and math.dist(sent[0], (650, -300)) < 5, f"at {sent}")
     data, problems = store.clean(json.loads(file.read_text()))[:2]
@@ -957,17 +987,17 @@ def sizes():
 
 
 def main(names):
-    bus = Path(tempfile.mkdtemp(prefix="v4window-")) / "bus.conf"  # a bus that can't start services
-    bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">'
-                   '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
     begin, failed = time.monotonic(), []
-    running = [(name, subprocess.Popen(["dbus-run-session", f"--config-file={bus}", "--", sys.executable, __file__, name], text=True, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, env={**os.environ, "V4_PRIVATE_BUS": "1"})) for name in names or SECTIONS]
-    for name, process in running:
-        print(f"{name}\n{process.communicate()[0]}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
-        if process.returncode:
-            failed.append(name)
-    shutil.rmtree(bus.parent)
+    with smoke.sections(__file__, names or SECTIONS) as running:
+        for name, process in running:
+            try:
+                said = process.communicate(timeout=100)[0]
+            except subprocess.TimeoutExpired:  # what it started is still there and holds the line
+                os.killpg(process.pid, signal.SIGKILL)
+                said = process.communicate()[0]
+            print(f"{name}\n{said}" + (f"ended with {process.returncode}" if process.returncode else ""), flush=True)
+            if process.returncode:
+                failed.append(name)
     print(f"Window check, {time.monotonic() - begin:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 
