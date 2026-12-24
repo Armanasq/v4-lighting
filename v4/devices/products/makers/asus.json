@@ -760,6 +760,54 @@
    "family": "asus-monitor",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "0b05:198c",
+   "name": "ASUS ROG Strix XG27AQ",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1919",
+   "name": "ASUS ROG Strix XG279Q",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1933",
+   "name": "ASUS ROG Strix XG27W",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:1968",
+   "name": "ASUS ROG Strix XG32VC",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:19b9",
+   "name": "ASUS ROG PG32UQ",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0b05:186e",
+   "name": "ASUS ROG Strix XG32VQ",
+   "kind": "monitor",
+   "family": "asus-display",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }

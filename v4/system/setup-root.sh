@@ -115,6 +115,12 @@ LIGHTS='
 0b05 1bca 01 asus-1bca        ASUS ROG SWIFT PG32UCDP
 0b05 1ba3 01 asus-1ba3        ASUS ROG STRIX XG27AQDMG
 0b05 1ac8 02 asus-1ac8        ASUS ROG Aura Monitor Light Bar
+0b05 198c 00 asus-198c        ASUS ROG Strix XG27AQ
+0b05 1919 00 asus-1919        ASUS ROG Strix XG279Q
+0b05 1933 00 asus-1933        ASUS ROG Strix XG27W
+0b05 1968 00 asus-1968        ASUS ROG Strix XG32VC
+0b05 19b9 00 asus-19b9        ASUS ROG PG32UQ
+0b05 186e 00 asus-186e        ASUS ROG Strix XG32VQ
 1e71 2001 00 nzxt-2001        NZXT HUE 2
 1e71 2002 00 nzxt-2002        NZXT HUE 2 Ambient
 1e71 2006 00 nzxt-2006        NZXT Smart Device V2
