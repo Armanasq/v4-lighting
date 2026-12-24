@@ -18,7 +18,9 @@ Pass criteria, written before the first run. Expected values are worked out by h
             points stay within 20 mm of the edge, and it is one emitter with 43 or 44 points: its lights are 50 mm apart, so
             points at least 90 mm apart are 100 apart (first written as 4350 / 90 = 48, which forgot the 50 mm)
   path      a strip 1000 mm to the right and then 500 up: its light at 3/4 of its length, 1125 mm, is 125 mm up the wall
-  parts     every kind stays within its size and starts at its bottom; the desk's board is 25 mm thick
+  parts     every kind stays within its size and starts at its bottom, also when its details are far too large for it; the
+            desk's board is 25 mm thick, or 40 if the user says so, and then the strip under it hangs 15 mm lower;
+            put at z = -100 it is there and still shines down
   emitters  each light is in exactly one emitter; the lumens of a device add up to its own; what the user set is not assumed
 """
 import copy
@@ -61,7 +63,7 @@ def hostile():
     cases = [*junk, *({"rooms": j} for j in junk), *({"rooms": {"R": j}, "current": j} for j in junk)]
     for key in ("width", "surfaces", "things", "lumens"):
         cases += [{"rooms": {"R": {key: j}}} for j in junk]
-    for key in ("id", "kind", "name", "x", "z", "angle", "size", "color", "on", "device", "aim", "spread", "desk", "path"):
+    for key in ("id", "kind", "name", "x", "z", "angle", "size", "details", "color", "on", "device", "aim", "spread", "desk", "path"):
         cases += [{"rooms": {"R": {"things": [good, {"id": "b", "kind": kind, key: j}]}}} for j in junk for kind in ("desk", "wall strip")]
     circle = [{"id": a, "kind": "table", "on": b} for a, b in ("ab", "bc", "ca", "dd", "ex")]
     cases += [{"rooms": {"R": {"things": [good, good, *circle]}}}, {"rooms": {"R": {"things": [good, *({"id": a, "kind": "bulb", "device": "x"} for a in "ab")]}}}]
@@ -92,7 +94,7 @@ def turned():
               {"id": "b", "kind": "bulb", "on": "t", "x": 10, "device": "t:bulb"}], [{"id": "t:lamp", "x": 400, "y": -100}])
     bulb = Device(**{**vars(LAMP), "id": "t:bulb"})
     spots = room.spots(d, [LAMP, bulb])
-    assert near(spots["t:lamp"].points[0][0], (1100, -100, 740 + room.BODIES["other"])) and spots["t:lamp"].flat
+    assert near(spots["t:lamp"].points[0][0], (1100, -100, 740 + room.TALL["other"])) and spots["t:lamp"].flat
     before = spots["t:bulb"].points[0][0]
     assert near(before, (1000, -490, 740 + 450 + 55)) and not spots["t:bulb"].flat, before
     room.put(room.now(d), "d", 1030, -460, 0, 90)
@@ -117,7 +119,7 @@ def walls():
     room.put(room.now(d), "tv", 1700, 200, 900, 0)
     assert near(at(d, "tv"), (1970, 200, 900, 90)), at(d, "tv")
     room.put(room.now(d), "tv", 0, 9999, 9999, 0)
-    assert near(at(d, "tv"), (0, 1720, 2500 - 710, 180)), at(d, "tv")
+    assert near(at(d, "tv"), (0, 1720, 2500 - 700, 180)), at(d, "tv")
 
 
 def below():
@@ -157,6 +159,16 @@ def parts():
         assert not mine or min(s.middle[2] - s.size[2] / 2 for s in mine) < .1 * thing["size"][2], kind
     board = next(s for s in solids if s.thing == "desk")
     assert near(board.size, (1200, 900, 25)) and near(board.middle, (0, 0, 727.5))
+    for kind in room.KINDS.values():
+        for details in ({name: d.most for name, d in kind.details.items()}, {name: d.least for name, d in kind.details.items()}):
+            for part in kind.shape((100, 90, 80), details):
+                assert all(-50.01 <= v <= 50.01 for v in part.low[:2] + part.high[:2]) and 0 <= part.low[2] < part.high[2] <= 80, kind
+    now = {"width": 1200, "depth": 900}
+    thick = data([{"id": "d", "kind": "desk", "details": {"top": 40}}], [{"id": "t:strip", **desk.around(now, STRIP, 4350)}])
+    assert room.solids(room.now(thick))[0].size[2] == 40 and near(room.spots(thick, [STRIP])["t:strip"].points[0][0][2:], (740 - 60,))
+    low = data([{"id": "d", "kind": "desk"}], [{"id": "t:strip", **desk.around(now, STRIP, 4350), "z": -100}])
+    low = room.spots(low, [STRIP])["t:strip"]
+    assert near(low.points[0][0][2:], (640,)) and low.aim == (0, 0, -1), low.aim
 
 
 def emitters():

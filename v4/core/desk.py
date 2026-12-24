@@ -16,7 +16,8 @@ WIDTHS, DEPTHS = (300, 5000), (200, 3000)  # smallest and largest desk, mm
 LENGTHS = 50, 20000  # of a light strip, mm
 SIZES = 20, 3000  # width and depth of any other device, mm
 FACTS = {"density": (1, 5000), "pitch": (1, 5000)}  # of a strip as its user knows it: LEDs in a metre, mm from one chip to the next
-UPRIGHT = {"z": (-2000, 3000), "spread": (1, 360)}  # for room.py: mm above the desk's top, degrees that the light spreads
+# For room.py: mm from the desk's top to the bottom of the device, mm from there to its lights, degrees that the light spreads.
+UPRIGHT = {"z": (-2000, 3000), "tall": (0, 1000), "spread": (1, 360)}
 AIMS = "up", "down", "front", "back", "all"         # and where it shines, "aim"
 MOST = {"arrangements": 50, "devices": 100, "bends": 20}
 DEFAULT = {"unit": "mm", "snap": True, "current": "My desk",

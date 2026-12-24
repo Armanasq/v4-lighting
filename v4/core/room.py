@@ -7,14 +7,15 @@ room says which arrangement it is:
     "width": 4000, "depth": 3500, "height": 2500,
     "surfaces": {"floor": {"color": 0x8A6B4C, "reflectance": .25}, ...},   one for each of SURFACES
     "things": [{"id": "desk", "kind": "desk", "name": "Desk", "desk": "My desk", "x": 0, "y": -1300, "z": 0, "angle": 0,
-                "size": [1200, 900, 740], "color": 0xB08D62}, ...],
+                "size": [1200, 900, 740], "details": {"top": 25, "legs": 50}, "color": 0xB08D62}, ...],
     "lumens": {"1532:0287": 40}}}}                                         what the user set, else it is assumed
 
 Without a room ("current" is "" and "rooms" empty) everything is flat, as it was before there were rooms.
 
 Millimetres from the middle of the floor: x right, y toward the user, z up. Angles are degrees, clockwise as seen from
 above. At angle 0 the front of a thing looks toward the user (+y). A thing's place is the middle of its bottom. "size" is
-width, depth, height; that of a desk follows its arrangement, only its height is the user's.
+width, depth, height; the width and depth of a desk follow its arrangement. "details" are the other measures of its kind,
+like the thickness of the top. furniture.py has all kinds with their standard sizes, which hold for what is not given.
 
 "on" is the id of the thing it stands on. Then x, y, z and angle count from the middle of that thing's top, turned with
 it, so whatever stands on a desk moves with the desk. world() gives places in the room, and put() takes them.
@@ -27,78 +28,16 @@ from dataclasses import dataclass
 
 from . import desk, scene
 from .desk import AIMS, bounded, number, tidy_name
+from .furniture import HANGS, KINDS, ROOM, TALL
 
 SURFACES = "floor", "ceiling", "back", "front", "left", "right"  # back is the wall at the smallest y
-SIZES = {"width": (1000, 20000, 4000), "depth": (1000, 20000, 3500), "height": (1800, 8000, 2500)}  # least, most, usual
 # Usual shares of light that come back, as lighting design assumes them (EN 12464-1: ceiling .7 to .9, walls .5 to .8, floor .2 to .4).
 PAINT = {"floor": (0x8A6B4C, .25), "ceiling": (0xFFFFFF, .8), **{wall: (0xF2EFEA, .65) for wall in SURFACES[2:]}}
 MOST = {"rooms": 20, "things": 200, "path": 50}
-DESK_HEIGHT, TOP = 740, 25  # mm: a usual desk and its board
 WAYS = {"up": (0, 0, 1), "down": (0, 0, -1), "front": (0, 1, 0), "back": (0, -1, 0), "all": (0, 0, 0)}  # for each of AIMS
 WALLS = {"back": 0, "right": 90, "front": 180, "left": 270}  # the angle at which a thing on this wall looks into the room
 
 
-@dataclass(frozen=True)
-class Part:
-    """A box, or a cylinder that stands upright in it, in shares of the thing's size: x and y from -.5 to .5, z from 0 to 1."""
-    shape: str
-    low: tuple
-    high: tuple
-    shade: float = 1.  # how bright its color is beside the thing's own
-
-
-def _box(x0, y0, z0, x1, y1, z1, shade=1.):
-    return Part("box", (x0, y0, z0), (x1, y1, z1), shade)
-
-
-def _round(wide, z0, z1, shade=1.):
-    return Part("cylinder", (-wide / 2, -wide / 2, z0), (wide / 2, wide / 2, z1), shade)
-
-
-def _legs(wide, deep, top):
-    return tuple(_box(min(x, x + a), min(y, y + b), 0, max(x, x + a), max(y, y + b), top, .6)
-                 for x, a in ((-.5, wide), (.5, -wide)) for y, b in ((-.5, deep), (.5, -deep)))
-
-
-@dataclass(frozen=True)
-class Kind:
-    label: str
-    size: tuple
-    color: int
-    parts: tuple
-    bears: bool = False  # other things can stand on it
-    wall: bool = False   # hangs on a wall
-    aim: str = ""        # it can be a light, and usually shines this way
-    z: float = 0.        # the usual height of its bottom
-
-
-_FULL = _box(-.5, -.5, 0, .5, .5, 1)
-_BOARD = 1 - TOP / DESK_HEIGHT
-KINDS = {
-    "desk": Kind("Desk", (1200, 900, DESK_HEIGHT), 0xB08D62, (_box(-.5, -.5, _BOARD, .5, .5, 1), *_legs(.04, .05, _BOARD)), True),
-    "chair": Kind("Chair", (600, 600, 1150), 0x2B2D33, (
-        _round(1, 0, .06, .7), _round(.1, .06, .38, .7), _box(-.42, -.4, .38, .42, .45, .46), _box(-.4, -.5, .46, .4, -.38, 1))),
-    "monitor": Kind("Monitor", (610, 200, 460), 0x18191C, (_box(-.5, -.1, .23, .5, .1, 1), _box(-.05, -.25, .03, .05, -.1, .6), _box(-.2, -.5, 0, .2, .5, .03))),
-    "tv": Kind("TV", (1230, 60, 710), 0x111214, (_FULL,), wall=True, z=900),
-    "pc": Kind("PC", (220, 450, 460), 0x222429, (_FULL,), True),
-    "speakers": Kind("Speakers", (1000, 180, 270), 0x26272B, (_box(-.5, -.5, 0, -.34, .5, 1), _box(.34, -.5, 0, .5, .5, 1))),
-    "shelf": Kind("Shelf", (800, 300, 1800), 0xD9D2C5, (
-        _box(-.5, -.5, 0, -.48, .5, 1), _box(.48, -.5, 0, .5, .5, 1), _box(-.48, -.5, 0, .48, -.46, 1),
-        *(_box(-.48, -.46, at, .48, .5, at + .0125) for at in (.0375, .275, .5125, .75, .9875))), True),
-    "sofa": Kind("Sofa", (2000, 900, 800), 0x596273, (
-        _box(-.4, -.25, .08, .4, .5, .53), _box(-.5, -.5, .08, .5, -.25, 1), _box(-.5, -.25, .08, -.4, .5, .72), _box(.4, -.25, .08, .5, .5, .72))),
-    "bed": Kind("Bed", (1600, 2100, 1000), 0xC9CCD4, (_box(-.5, -.5, 0, .5, -.47, 1, .5), _box(-.5, -.47, .1, .5, .5, .3, .5), _box(-.49, -.47, .3, .49, .49, .52))),
-    "table": Kind("Table", (1000, 600, 450), 0x8F6B47, (_box(-.5, -.5, .93, .5, .5, 1), *_legs(.05, .08, .93)), True),
-    "cabinet": Kind("Cabinet", (800, 400, 750), 0xE4E1DB, (_FULL,), True),
-    "plant": Kind("Plant", (450, 450, 1000), 0x4E7A46, (_round(.55, 0, .3, .8), _round(.12, .3, .5, .6), _round(1, .5, 1))),
-    "window": Kind("Window", (1200, 60, 1200), 0x2A3442, (_FULL,), wall=True, z=900),
-    "door": Kind("Door", (900, 50, 2050), 0xE8E4DC, (_FULL,), wall=True),
-    "floor lamp": Kind("Floor lamp", (320, 320, 1600), 0xE9E4D8, (_round(.8, 0, .02, .3), _round(.08, .02, .82, .3), _round(1, .82, 1)), aim="all"),
-    "bulb": Kind("Bulb", (60, 60, 110), 0xF4F2EC, (_round(1, 0, 1),), aim="all", z=2200),
-    "light panel": Kind("Light panel", (300, 30, 300), 0xF4F4F4, (_FULL,), wall=True, aim="front", z=1200),
-    "light bar": Kind("Light bar", (450, 30, 30), 0xEDEDED, (_FULL,), aim="up"),
-    "wall strip": Kind("Light strip", (2000, 12, 12), 0xF0F0F0, (), wall=True, aim="front", z=2000),
-}
 LINE = [[-1000, 0, 0], [1000, 0, 0]]  # a new strip
 
 
@@ -107,7 +46,7 @@ LINE = [[-1000, 0, 0], [1000, 0, 0]]  # a new strip
 def starter(desks):
     """A room to begin with: the desk in use stands at the middle of the back wall."""
     wide, deep = desk.size(desks)
-    room = {key: usual for key, (_, _, usual) in SIZES.items()}
+    room = {key: usual for key, (_, _, usual) in ROOM.items()}
     room["width"], room["depth"] = max(room["width"], wide + 1000), max(room["depth"], deep + 1500)
     board = {"id": "desk", "kind": "desk", "desk": desks["current"], "x": 0, "y": deep / 2 - room["depth"] / 2 + 50}
     return _room({**room, "things": [board]}, "", desks, [])
@@ -137,6 +76,14 @@ def _thing(raw, room, desks):
     size, color = raw.get("size", kind.size), raw.get("color", kind.color)
     good = isinstance(size, (list, tuple)) and len(size) == 3 and all(number(v) and v > 0 for v in size)
     thing["size"] = [bounded(v, (1, 20000)) for v in (size if good else kind.size)]
+    given = raw.get("details", {})
+    whole = isinstance(given, dict)
+    thing["details"] = {}
+    for key, detail in kind.details.items():
+        value = given.get(key, detail.usual) if whole else detail.usual
+        fine = fine and number(value)
+        thing["details"][key] = bounded(value if number(value) else detail.usual, (detail.least, detail.most))
+    fine = fine and whole
     right = type(color) is int and 0 <= color <= 0xFFFFFF
     thing["color"] = color if right else kind.color
     fine = fine and good and right
@@ -158,7 +105,7 @@ def _thing(raw, room, desks):
         good = isinstance(path, list) and 2 <= len(path) <= MOST["path"] and all(
             isinstance(p, (list, tuple)) and len(p) == 3 and all(map(number, p)) for p in path)
         thing["path"] = [[bounded(v, (-far, far)) for v in p] for p in (path if good else LINE)]
-        thing["size"] = [bounded(max(12, max(c) - min(c)), (1, 20000)) for c in zip(*thing["path"])]
+        thing["size"] = [bounded(max(thing["details"]["band"], max(c) - min(c)), (1, 20000)) for c in zip(*thing["path"])]
         fine = fine and good
     return thing, fine
 
@@ -168,7 +115,7 @@ def _room(raw, where, desks, problems):
         problems.append(where)
         raw = {}
     room = {}
-    for key, (least, most, usual) in SIZES.items():
+    for key, (least, most, usual) in ROOM.items():
         value = raw.get(key, usual)
         if not number(value):
             problems.append(f"{where}.{key}")
@@ -335,7 +282,7 @@ def below(room, id, x, y):
 class Solid:
     """One part of a thing in the room, in mm, turned by `angle` around the upright line through its middle."""
     thing: str
-    part: int      # its number in KINDS[...].parts
+    part: int      # its number among the parts of the thing
     shape: str     # box or cylinder
     middle: tuple  # x, y, z
     size: tuple    # width, depth, height
@@ -352,8 +299,8 @@ def solids(room):
     found, at = [], world(room)
     for thing in room["things"]:
         x, y, z, angle = at[thing["id"]]
-        for i, part in enumerate(KINDS[thing["kind"]].parts):
-            low, high = ([v * s for v, s in zip(end, thing["size"])] for end in (part.low, part.high))
+        for i, part in enumerate(KINDS[thing["kind"]].shape(thing["size"], thing["details"])):
+            low, high = part.low, part.high
             a, b = turned((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, angle)
             found.append(Solid(thing["id"], i, part.shape, (x + a, y + b, z + (low[2] + high[2]) / 2),
                                tuple(h - l for l, h in zip(low, high)), angle, shaded(thing["color"], part.shade)))
@@ -366,8 +313,6 @@ def solids(room):
 # full brightness, in lumens; for a strip per metre. The user corrects them with "lumens" in the room.
 LUMENS = {"keyboard": 40, "keypad": 10, "mousepad": 25, "mouse": 4, "headset": 6, "laptop": 30, "strip": 300, "other": 60}
 LAMPS = {"bulb": 800, "floor lamp": 800, "light panel": 100, "light bar": 300}  # a thing of the room that is a light
-BODIES = {"keyboard": 32, "keypad": 32, "mousepad": 4, "mouse": 38, "headset": 180, "laptop": 22, "strip": 4, "other": 40}  # mm high, assumed
-UNDER = -45  # mm: a strip around the edge of a desk hangs just below its board
 NEAR = 90    # mm between the points that stand for a long light
 
 
@@ -405,7 +350,7 @@ def _in_thing(thing, at, device):
         if "path" in thing:
             a, b, c = _along(thing["path"], u + .5)
         elif aim == "all":
-            a, b, c = 0, 0, high * (.91 if thing["kind"] == "floor lamp" else .5)
+            a, b, c = 0, 0, high - (thing["details"]["shade"] if thing["kind"] == "floor lamp" else high) / 2
         elif aim in ("up", "down"):
             a, b, c = u * wide, v * deep, high * (aim == "up")
         else:
@@ -416,15 +361,19 @@ def _in_thing(thing, at, device):
 
 def _on_desk(board, device, entry, place):
     """Height of a light above the desk's top, where it shines, and its usual lumens."""
-    if device.kind != "strip":
-        kind = device.kind if device.kind in BODIES else "other"
-        return entry.get("z", 0) + BODIES[kind], entry.get("aim", "all"), LUMENS[kind]
-    points = [p for _, where in scene.on_desk(device, place) for p in where]
-    beside = sum(abs(x) > board["size"][0] / 2 - 15 or abs(y) > board["size"][1] / 2 - 15 for x, y in points) > len(points) / 2
+    kind = device.kind if device.kind in TALL else "other"
+    tall, usual, aim = entry.get("tall", TALL[kind]), LUMENS[kind], "all"
     if device.id == scene.TITAN_REAR.id:  # it shines out of the laptop, not from under the desk
-        return entry.get("z", BODIES["laptop"]), entry.get("aim", "back"), LUMENS["laptop"]
-    return (entry.get("z", UNDER if beside else BODIES["strip"]), entry.get("aim", "down" if beside else "up"),
-            entry.get("length", device.width) / 1000 * LUMENS["strip"])
+        tall, usual, aim = entry.get("tall", TALL["laptop"]), LUMENS["laptop"], "back"
+    elif kind == "strip":
+        usual, aim = entry.get("length", device.width) / 1000 * LUMENS["strip"], "up"
+        points = [p for _, where in scene.on_desk(device, place) for p in where]
+        beside = sum(abs(x) > board["size"][0] / 2 - 15 or abs(y) > board["size"][1] / 2 - 15 for x, y in points)
+        if beside > len(points) / 2 and "z" not in entry:
+            return -board["details"]["top"] - HANGS, entry.get("aim", "down"), usual
+        if entry.get("z", 0) < 0:  # below the top
+            tall, aim = 0, "down"
+    return entry.get("z", 0) + tall, entry.get("aim", aim), usual
 
 
 def spots(data, devices):
