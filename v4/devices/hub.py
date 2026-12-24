@@ -151,12 +151,13 @@ class Hub:
             return bool(worker)
 
     def lights(self):
-        """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or ""."""
+        """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
+        "clock": see Light. "steady": every change wears it out, so nothing may blink there."""
         with self.changed:
             workers = list(self.workers.values())
         return {w.id: {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                        "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
-                       "effect": getattr(w.light, "effect", "")} for w in workers}
+                       "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color} for w in workers}
 
     def facts(self):
         """What the devices say about themselves. Private: serial numbers are shown but never logged."""

@@ -37,7 +37,7 @@ Item {
         Row {
             visible: !root.device.own; y: 78; spacing: 10; height: 34
             Toggle { id: sync; checked: root.device.mode !== "own"; say: root.device.name + " in sync with the desk"; anchors.verticalCenter: parent.verticalCenter; onToggled: { D.setMode(root.device.id, checked ? "flow" : "own") } }
-            Txt { text: root.device.mode === "own" ? "On its own" : root.device.mode === "mirror" ? "Mirrors the keyboard" : "In sync with the desk"; size: 15; height: 34 }
+            Txt { text: root.device.mode === "own" ? "On its own, not in sync" : root.device.runs ? "With the desk, own pace" : root.device.mode === "mirror" ? "Mirrors the keyboard" : "In sync with the desk"; size: 15; height: 34; width: Math.min(implicitWidth, root.width - 350) }
         }
         Row {
             y: 78; anchors.right: parent.right; spacing: 8; height: 34

@@ -1002,6 +1002,14 @@ def sizes(room_=False):
             w.spin(.02)
     check("whole", not half, f"{half} controls without a name in 72 looks")
     w.click("All gear")
+    w.click("Goliathus Extended Chroma in sync with the desk")
+    look("gear alone 1100")
+    look_of = w.bridge._lit
+    w.bridge._lit = lambda: {id: {**light, "effect": "neon"} if id == "1532:0287" else light for id, light in look_of().items()}
+    w.bridge.gear.emit()
+    look("gear own pace 1100")
+    w.bridge._lit = look_of
+    w.click("Goliathus Extended Chroma in sync with the desk")
     for size in WIDE:
         w.view.resize(*size)
         look(f"gear {size[0]}")

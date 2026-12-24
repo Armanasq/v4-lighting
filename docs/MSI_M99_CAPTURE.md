@@ -80,7 +80,7 @@ State of 24 December 2026. **The mouse is supported without a recording.** `test
 a steady green. So `0C` sets the color, `0D` the effect, and 8 is steady, as on the Ardor Fury, which has the same release 3.06.
 
 The parts above are still of use for what is open: which of the three lights the color changes, what the other effects
-look like, how fast the speeds are, and whether every change is stored.
+look like and how fast the speeds are.
 
 | Question | Answer | How sure |
 |---|---|---|
@@ -92,10 +92,10 @@ look like, how fast the speeds are, and whether every change is stored.
 | Key of `a31c` | `FB1464`. `a09f` products each have their own (`64A3E2` in MSI's M99 tool) | read from the device, and it answers to it |
 | Meaning of the values | Differs even within `a09f`: fixed color is effect 8 on the Ardor and effect 1 on the M99 and C-13. The color table is 36 bytes on the M99, 24 on the others | effect 8 is steady on `a31c`, seen by the owner. The other numbers are taken from the Ardor Fury |
 | Rear, shield, wheel | No source describes three areas | unknown |
-| Stored on every change? | Yes on `a09f` release 2.39, says one project. Another uses 08 to save. | open; test in part 3 |
+| Stored? | A color and an effect that stayed are: after 11 s without power it came back with ours, `2e 9b ff` and `03 01 ff`, before anything was written (`tests/hardware/mouse_storage.py`, 24 December 2026). Whether it stores colors that keep changing too is open; `tests/hardware/mouse_changing.c` would show it with 12 to 28 writes and was not run | first part certain |
 | Danger | MSI's M99 package holds a flash writer for Holtek's HT66FB5x0 chips. Reading group 09 hangs a C-13 until it is replugged. A PCYes Argus lost its sensor until its settings were written back | certain for `a09f` |
 
-Whether `a31c` stores every change is open, so the driver assumes that it does. It never streams: the mouse gets the main color
+The mouse stores what it is sent, at least when that stays, so the driver never streams to it: the mouse gets the main color
 of the look, or an effect of its own that comes near, 3 seconds after the last change of a setting. The limit of 6 writes a
 minute and 50 a day is our choice. How many the memory bears is not published: Holtek's data sheets of the HT66FB5x0 and
 HT68FB5x0 give only how long it keeps its data. There was a limit of 20 an hour too. It saved the memory nothing, as the day has its
