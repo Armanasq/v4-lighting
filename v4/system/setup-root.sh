@@ -171,6 +171,14 @@ LIGHTS='
 0951 16e2 01 hyperx-16e2      HyperX Pulsefire Dart (Wired)
 0951 16e4 01 hyperx-16e4      HyperX Pulsefire Raid
 0951 16e6 02 hyperx-16e6      HyperX Alloy Origins Core
+1e7d 2c88 03 roccat-2c88      Roccat Kone Pro
+1e7d 2c8e 02 roccat-2c8e      Roccat Kone Pro Air
+1e7d 2c92 01 roccat-2c92      Roccat Kone Pro Air (Wired)
+1e7d 2de1 03 roccat-2de1      Roccat Burst Pro
+1e7d 2de6 03 roccat-2de6      Roccat Burst Core
+1e7d 2e22 00 roccat-2e22      Roccat Kone XTD
+1e7d 2e27 00 roccat-2e27      Roccat Kone Aimo
+1e7d 2e2c 00 roccat-2e2c      Roccat Kone Aimo 16K
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
