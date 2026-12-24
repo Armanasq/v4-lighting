@@ -161,21 +161,24 @@ for newest in (True, False):
     check("once", not same and changed(before) == ["input26:blue/brightness"], f"{old}{same}, {changed(before)}")
 
     missed = []
-    for frames in (0, 1, 5):
+    for frames, whole in (0, True), (1, True), (5, True), (0, False), (5, False):  # the last two: Linux has taken away the file, not yet the folder
         for id, names in OURS.items():
             folders = plug(newest)
             light = find()[id]
             for _ in range(frames):
                 light.draw(b"\1\2\3")
             for name in names:
-                shutil.rmtree(folders[name].resolve())
+                if whole:
+                    shutil.rmtree(folders[name].resolve())
+                else:
+                    (folders[name] / ("brightness" if id == "054c:09cc" else "multi_intensity")).unlink()
             before = contents()
             if not isinstance(problem(lambda: light.draw(b"\1\2\3")), OSError) or changed(before):
                 missed.append((id, frames))
             problem(light.release)
             if changed(before):
                 missed.append((id, "files made"))
-    check("gone", not missed, f"{old}{missed or '12 cases'}")
+    check("gone", not missed, f"{old}{missed or '20 cases'}")
 
     folders = plug(newest)
     before = contents()
