@@ -6,7 +6,8 @@
 tests/families/<family>.py says what a device should get. It is written from the sources and not from the driver, so the
 two can disagree. If the products of a family differ, VARIANTS names some and choose() switches the file to one: "nollie@16".
 OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. MARK is how
-many bytes of a frame's first report have no color, and after() how many ms must follow a report. Pass criteria, written before the first run:
+many bytes of a frame's first report have no color, and after() how many ms must follow a report. OPENED says that what may go out depends
+on the answers of the device. BRIEF are variants of a slow family that only get the checks build and never. Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
@@ -127,7 +128,7 @@ def inside(family, folder):
     if hasattr(f, "STRANGERS"):
         wrong = []
         for i, (answers, asked) in enumerate(f.STRANGERS):
-            entry = device(folder, f, name=f"hidraw{60 + i}")
+            entry = device(folder, f, name=f"hidraw{200 + i}")
             (entry / "answers").write_text("\n".join(answers) + "\n")
             handle, error = opened(entry)
             got = plain(sent(entry))
@@ -214,7 +215,7 @@ def through_app(family, folder):
     rgb = colors(f.LIGHTS)
     if lights:
         h.draw({lights[0].id: rgb})
-        time.sleep(.6)
+        time.sleep(.6 + 2 / f.FPS)
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
     h.close()
@@ -275,7 +276,8 @@ def allow_list(family, f, folder):
         changed.append((dice.choice("ofa") if dice.random() < .1 else way, bytes(report)))
     asked = good + f.NEVER + changed
     descriptors = [f.DESCRIPTOR, KEYS, f.DESCRIPTOR + KEYS, f.DESCRIPTOR + b"\x06", bytes.fromhex("0b060001 00a101c0".replace(" ", ""))]
-    run = subprocess.run([program], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True)
+    known = [device(folder, f) / "node", f.RELEASE] if hasattr(f, "OPENED") else []
+    run = subprocess.run([program, *known], env={**os.environ, **({"LD_PRELOAD": str(folder.parent / "fake.so"), "ASAN_OPTIONS": "verify_asan_link_order=0"} if known else {})}, input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True)
     said = [line == "1" for line in run.stdout.split()]
     if built.returncode or run.returncode or len(said) != len(asked) + len(descriptors):
         return check("never", False, (built.stderr + run.stderr)[-600:])
@@ -300,7 +302,7 @@ def main(names):
             f = told(family)
             (folder / family).mkdir()
             allow_list(family, f, folder / family)
-            for part in ("--inside", "--app", *["--chains"] * hasattr(f, "OPTIONS")):
+            for part in ("--inside", "--app", *["--chains"] * hasattr(f, "OPTIONS")) if family.partition("@")[2] not in getattr(f, "BRIEF", ()) else ():
                 place = folder / family / part[2:]
                 (place / "run").mkdir(parents=True)
                 (place / "hid").mkdir()

@@ -63,6 +63,8 @@ LIGHTS='
 16d5 2a32 00 nollie-16d5-2a32  Nollie 32 (firmware 2.1)
 16d5 1f01 00 nollie-16d5-1f01  PrismRGB Prism 8 or Nollie 8 (firmware 2)
 16d5 2c08 02 nollie-16d5-2c08  PrismRGB Prism 8 (firmware 2.1)
+187c 0550 00 alienware-0550   Alienware and Dell G computers, AW-ELC
+187c 0551 00 alienware-0551   Alienware and Dell G computers, AW-ELC
 1b1c 1b13 01 corsair-1b13     Corsair K70 RGB
 1b1c 1b17 01 corsair-1b17     Corsair K65 RGB
 1b1c 1b20 01 corsair-1b20     Corsair Strafe RGB

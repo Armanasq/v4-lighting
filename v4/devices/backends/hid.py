@@ -58,6 +58,7 @@ class HidLight(Light):
             raise OSError(None, f"it has {count} lights and not {rows} x {columns}")
         self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
+        self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
 
     def facts(self):
         version = self.driver.hl_version(self.handle)
