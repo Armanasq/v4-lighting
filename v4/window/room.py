@@ -38,6 +38,15 @@ def along(origin, way, point, axis):
     return (b * (way @ between) - a * (axis @ between)) / off if abs(off) > 1e-4 * a * c else 0.
 
 
+def settled(data):
+    """The room of these settings. Without one they get one of usual size."""
+    rooms = data["rooms"]
+    if not rooms["current"]:
+        rooms["current"] = "My room"
+        rooms["rooms"].setdefault("My room", room.starter(data["desk"]))
+    return room.now(data)
+
+
 class Room(QObject):
     changed, lit, guided = Signal(), Signal(), Signal()
 
@@ -289,13 +298,7 @@ class Room(QObject):
 
     def _change(self, text, change, drag=None):
         """One step. `change(now, data)` gets the room, which is saved from then on."""
-        def edit(data):
-            rooms = data["rooms"]
-            if not rooms["current"]:
-                rooms["current"] = "My room"
-                rooms["rooms"].setdefault("My room", room.starter(data["desk"]))
-            change(room.now(data), data)
-        return self.bridge._edit(text, edit, drag)
+        return self.bridge._edit(text, lambda data: change(settled(data), data), drag)
 
     def _find(self, now, id=None):
         return next(t for t in now["things"] if t["id"] == (id or self.chosen))

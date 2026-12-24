@@ -190,6 +190,20 @@ room      (needs Qt Quick 3D from the Addons of Qt for Python, else it fails. A 
   kept      looks.json read again by core/looks.py is the same room without a problem
 room_again
   again     opened a second time, after the page of the gear, walls and things are as they were, within 1 of 255 on the average
+room_regions (places in the picture are worked out as in room; places and sizes by hand, see there)
+  add       a region of 1000 mm each way in the middle of the floor, one step to undo; the room is saved with it
+  clear     no two of its handles in the middle lie closer than 24 pixels, their size, in the view that a new one is seen in
+  pull      its corner is drawn within 1.5 pixels of 500, 500, 1000. With Alt, so without the net, within 10 mm: a corner pulled to 900, 800,
+            the upper side to 1400, the arrow Z by 300 and the middle by -600, -250 move just that. One step each
+  keys      Right 1 mm, with Shift 500; Page Up 1 mm up; Page Down with Shift on the upper side makes it 500 lower
+  effect    typed as -700 to -200, -1700 to -900 and 700 to 900: the keys in it, counted from the drawing of the keyboard, and the page says
+            so and that the mousepad stays out. One color there: just those keys turn red. From 800 up it holds no light
+  draw      a box pulled open near nodes of the net goes from node to node, 1000 high; three clicks and one on the first are a triangle
+  front     seen from the front a corner pulled to x -1800 and 1500 up changes the width and the height, not the depth
+  alone     Show only, by keyboard: this region is chosen then, and no other one is in the picture; the desk hidden and shown again; the lights go on
+  net       9 x 8 x 6 = 432 nodes, those nearest to a light counted by hand; three chosen by click and keys, 500 mm each way, make a region of
+            1000 x 500 x 750 above the floor; at 100 mm there are 41 x 36 x 26 = 38376
+  preview   nothing but the room and the tabs; a click on the desk starts a wave there within 5 mm; Escape leads back
 room_simulate (the button "Simulate" on the Room page, with the room of 4000 x 3500 x 2500 mm: 9 x 8 x 6 nodes 500 mm apart. The one at x, y, z
           is number (z / 500 x 8 + (y + 1750) / 500) x 9 + (x + 2000) / 500)
   example   as long as the room is only the example that a new user sees, one sentence says so
@@ -197,11 +211,15 @@ room_simulate (the button "Simulate" on the Room page, with the room of 4000 x 3
             its own color, within 6 of 255, at the pixel worked out from the camera's angles, and there are at least 50 of them
   lines     all dark but (-2000, 1250, 1000) red and its neighbor (-1500, 1250, 1000) green: on the line between them, at 1/4, 1/2 and 3/4 of the way
             on the straight line in the picture, it is more red, as red as green, and more green
-  again     Room, Gear, Room with it on: nodes and lines are the same as before, within 1 of 255 on the average
+  again     switched on again after the service has stopped, all nodes have their color within 1 s and don't fill up from the desk. Room, Gear, Room with
+            it on: nodes and lines are the same as before, within 1 of 255 on the average
   real      with Ice Blue from the service each node is 006CB3 within 1. The service is asked for "room", on the Desk page for "desk", and on the
             Gear page for nothing. With the pointer at (2000, 1750, 0) the page says that place and color, and "No light here"
   leave     with the pointer from there to the bar at the top, it says nothing of a node any more
   button    with its name and whether it is on, reached with Tab and pressed with Space. "Points and waves" and it are never on together
+  tabs      the same button with its name and state in all four tabs, pressed with Space
+  arrows    in Mesh the first arrow goes to the node in the middle, (0, 250, 1500), the next to (500, 250, 1500), Page Up to (500, 250, 2000), and the page
+            says place and color of each
   moves     a ring that grows by 1500 mm in 1.5 s from a click on the desk at (0, -1300, 740) is brightest at (0, -1250, 1000), 265 mm away, and at
             (0, -1250, 1500), 762 mm away, .50 s apart, within .1 s. (Without lights off the desk a wave ends at its own size)
   spread    5 s after a rainbow was chosen all 432 nodes have a color in the picture of the service, and at the place of all 432 there is one in the window
@@ -221,13 +239,13 @@ sizes
 In all sections: Qt and QML report no problem.
 """
 import copy
-import faulthandler, json, os, re, signal, subprocess, sys, time
+import faulthandler, itertools, json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "calibration_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -325,13 +343,20 @@ class Window:
 
     def drag(self, places, modifier=None):
         """Press at the first place, move over all of them and let go at the last."""
-        modifier = modifier or self.core.Qt.NoModifier
+        if modifier:  # mouseMove() says nothing of the keys held down. And these go to parts of a pixel, which are 10 mm at the end of a room
+            left, none, kinds = self.core.Qt.LeftButton, self.core.Qt.NoButton, self.core.QEvent
+            for kind, at, button, buttons in [(kinds.MouseButtonPress, places[0], left, left), *((kinds.MouseMove, at, none, left) for at in places), (kinds.MouseButtonRelease, places[-1], left, none)]:
+                at = self.core.QPointF(*map(float, at))
+                self.app.sendEvent(self.view, self.gui.QMouseEvent(kind, at, self.view.mapToGlobal(at), button, buttons, modifier))
+                self.spin(.03)
+            self.spin(.2)
+            return
         points = [self.core.QPoint(round(x), round(y)) for x, y in places]
-        self.test.mousePress(self.view, self.core.Qt.LeftButton, modifier, points[0])
+        self.test.mousePress(self.view, self.core.Qt.LeftButton, self.core.Qt.NoModifier, points[0])
         for point in points:
             self.test.mouseMove(self.view, point)
             self.spin(.03)
-        self.test.mouseRelease(self.view, self.core.Qt.LeftButton, modifier, points[-1])
+        self.test.mouseRelease(self.view, self.core.Qt.LeftButton, self.core.Qt.NoModifier, points[-1])
         self.spin(.2)
 
     def key(self, name):
@@ -346,12 +371,12 @@ class Window:
         self.key("Return")
         self.spin(.2)
 
-    def reach(self, name):
-        """Tab to a control, which scrolls its page as far as needed."""
+    def reach(self, name, back=False):
+        """Tab to a control, which scrolls its page as far as needed. `back`: with Shift, the other way."""
         for _ in range(80):
             if any(face.state().focused and (text == name or text.startswith(name + ", ")) for text, _, _, face in self.controls()):
                 return True
-            self.key("Tab")
+            self.key("Backtab" if back else "Tab")
         return False
 
     def shot(self, name):
@@ -1997,8 +2022,6 @@ def eye(w, page):
     """Where a place of the room is in the window, worked out from the camera's angles."""
     import math
     import numpy as np
-    left, top, wide, high = 276, 60, w.view.width() - 276 - 316, w.view.height() - 60
-
     def camera():
         yaw, tilt = (math.radians(page.property(name)) for name in ("yaw", "tilt"))
         right = np.array([math.cos(yaw), -math.sin(yaw), 0])
@@ -2009,6 +2032,7 @@ def eye(w, page):
 
     def seen(*place):
         eye, right, up, back = camera()
+        left, top, wide, high = page.property("before"), 60, w.view.width() - page.property("before") - page.property("after"), page.property("foot") - 60
         way, k = np.array(place, float) - eye, high / 2 / math.tan(math.radians(20))
         far = -way @ back
         return left + wide / 2 + way @ right * k / far, top + high / 2 - way @ up * k / far
@@ -2064,17 +2088,17 @@ def room():
     dark = w.spin(6, lambda: w.bridge.frame and not any(w.bridge.colors[0].ravel()))
     w.spin(.6)
     w.shot("room-dark")
-    # Below the buttons at the top and above the line at the bottom there is only the picture.
-    black = part(0, 0, 0, 0)[70:-60].max()
+    # Below the buttons at the top and above those at the bottom with their glow there is only the picture.
+    black = part(0, 0, 0, 0)[70:-100].max()
     w.click("Turn the lights on")
     check("light", r < .03 * b and abs(hue - want) < 10 and dark and black <= 4, f"hue {hue:.0f} of light, {want:.0f} expected, red {r / b:.3f} of blue; brightest in the dark {black}")
     page.setProperty("work", .3)
 
     cut = []
-    for name in ("Front", "Side", "Corner", "Above"):
+    for name in ("Front", "Side", "Perspective", "Top"):
         w.click(name, seconds=1)
         corners = [seen(x, y, z) for x in (-700, 700) for y in (-1700, -900) for z in (0, 760)]  # the desk of 1400 x 800, 5 cm from the wall
-        if not all(left <= x <= left + wide and top + 52 <= y <= top + high for x, y in corners):
+        if not all(left <= x <= left + wide and top + 52 <= y <= top + high - 92 for x, y in corners):
             cut.append((name, [(round(x - left), round(y - top)) for x, y in corners], (wide, high)))
     check("views", not cut, f"the desk is whole and clear of the buttons, but for {cut}")
     start, top_ = (0, -1750 + 50 + 400), 740
@@ -2125,7 +2149,7 @@ def room():
     check("on", monitor["on"] == "desk" and abs(moved[2] - 740) < .01 and abs(moved[1] - (start[1] + 500 + monitor["y"])) < .01, f"on {monitor.get('on')}, in the room at {moved}")
     w.key("Escape")
     w.shot("room-above")
-    w.click("Corner", seconds=1)
+    w.click("Perspective", seconds=1)
     bring("TV", -2000, 300, 1300)
     tv = saved("tv")
     check("wall", tv["angle"] == 270 and tv["x"] == -1970 and abs(tv["y"] - 300) < 60 and abs(tv["z"] + 350 - 1300) < 60, f"at {tv['x']}, {tv['y']}, {tv['z']}, turned {tv['angle']}")
@@ -2158,7 +2182,7 @@ def room():
     w.write("Width of the room in cm", "500")
     check("numbers", typed["size"][0] == 1800 and typed["details"]["seat"] == 500 and usual["size"][0] == 2000 and usual["details"]["seat"] == 440 and saved()["width"] == 5000,
           f"{typed['size']}, seat {typed['details']['seat']}, then {usual['size'][0]}, {usual['details']['seat']}; room {saved()['width']}")
-    w.click("Above", seconds=1)
+    w.click("Top", seconds=1)
     w.click("Remove") if page.property("one") else None
 
     desk_ = saved("desk")
@@ -2334,15 +2358,13 @@ def room_simulate():
     seen = eye(w, page())
     w.spin(1, lambda: L.shown)
     w.spin(1)
-    started, early = time.monotonic(), sum(any(L.raw[i:i + 3]) for i in range(0, len(L.raw), 3))
-    w.spin(6, lambda: {tuple(L.raw[i:i + 3]) for i in range(0, len(L.raw), 3)} == even)  # asked for anew, the light spreads from the desk at 1 m/s
-    print(f"          {early} of 432 lit after 1 s, all {time.monotonic() - started:.1f} s later", flush=True)
+    early = {tuple(L.raw[i:i + 3]) for i in range(0, len(L.raw), 3)} == even
     before = picture("room-again-1")[150:800, 300:1100]
     w.click("Gear", seconds=.6)
     w.click("Room", seconds=1.5)
     seen = eye(w, page())
     after = picture("room-again-2")[150:800, 300:1100]
-    check("again", L.shown and before.mean() > 10 and abs(before - after).mean() < 1, f"on the average {before.mean():.1f}, then {after.mean():.1f}")
+    check("again", early and L.shown and before.mean() > 10 and abs(before - after).mean() < 1, f"all lit at once {early}; on the average {before.mean():.1f}, then {after.mean():.1f}")
     w.click("Simulate")
     def on_now(name):
         return next(bool(face.state().checked) for text, _, _, face in w.controls() if text == name)
@@ -2356,6 +2378,37 @@ def room_simulate():
     w.key("Space")
     states += [not L.on, not on_now("Simulate")]
     check("button", all(states), f"{states}")
+
+    states = []
+    for tab in ("Layout", "Mesh", "Regions", "Preview"):
+        w.click(tab, seconds=.5)
+        there = w.reach("Simulate")
+        states.append([there, not L.on])
+        w.key("Space")
+        w.spin(1.5, lambda: L.shown)
+        face = next(face for text, _, _, face in w.controls() if text == "Simulate")
+        states[-1] += [L.on, bool(face.state().checked), L.shown]
+        w.spin(.3)
+        w.shot("room-simulate-" + tab.lower())
+        w.key("Space")
+        if tab == "Preview":
+            w.key("Escape")
+    check("tabs", all(map(all, states)), f"{states}")
+    w.click("Mesh", seconds=.5)
+    w.click("Simulate", seconds=.5)
+    w.spin(1.5, lambda: L.shown)
+    w.test.mouseMove(w.view, w.core.QPoint(700, 20))
+    w.test.mouseClick(w.view, Q.LeftButton, Q.NoModifier, w.core.QPoint(300, 640))  # beside the room, so the keys are for the picture and no node is chosen
+    w.test.mouseMove(w.view, w.core.QPoint(700, 20))
+    ways = []
+    for key in ("Right", "Right", "PageUp"):
+        w.key(key)
+        w.spin(.3)
+        ways.append(next(([text, face.text(w.gui.QAccessible.Description)] for text, _, _, face in w.controls() if text.startswith("Node ") and "color now" in face.text(w.gui.QAccessible.Description)), ["", ""]))
+    w.shot("room-simulate-arrows")
+    check("arrows", [way[0].split(" cm")[0] for way in ways] == ["Node 0, 25, 150", "Node 50, 25, 150", "Node 50, 25, 200"] and all("Its color now is #006" in way[1] for way in ways), f"{ways}")
+    w.click("Simulate")
+    w.click("Layout", seconds=.5)
 
     from v4.core import looks
     with w.bridge.store.edit("test") as data:
@@ -2378,7 +2431,7 @@ def room_simulate():
         looks.show(data, "Test ring")
     w.key("Escape")  # the desk is chosen now, and has a handle there
     w.spin(3)
-    for view, name in (("Corner", "wave"), ("Front", "wave-front")):
+    for view, name in (("Perspective", "wave"), ("Front", "wave-front")):
         w.click(view, seconds=1)
         w.test.mouseClick(w.view, Q.LeftButton, Q.NoModifier, w.core.QPoint(*map(round, eye(w, page())(0, -1300, 740))))
         w.key("Escape")  # its handles and its name would lie over the nodes, as would the words at the pointer
@@ -2390,7 +2443,7 @@ def room_simulate():
         looks.add(data, "Test wave", [{"pattern": "wave"}])
         looks.show(data, "Test wave")
     w.spin(5)
-    w.click("Corner", seconds=1)
+    w.click("Perspective", seconds=1)
     seen = eye(w, page())
     data, told = picture("room-simulate-rainbow"), np.frombuffer(L.raw, np.uint8).reshape(-1, 3).max(1) > 0
     def around(place):
@@ -2398,9 +2451,195 @@ def room_simulate():
         return data[v - 1:v + 2, u - 1:u + 2].reshape(-1, 3)  # exactly there the edge of a nearer one may be
     dark = [place for place in places if np.ptp(around(place), 1).max() <= 60]
     check("spread", told.sum() == 432 and not dark, f"{told.sum()} in the picture of the service, {432 - len(dark)} in the window, not {[(p, around(p).tolist(), color(*p)) for p in dark[:5]]}")
-    for view in ("Front", "Above", "Side"):
+    for view in ("Front", "Top", "Side"):
         w.click(view, seconds=1)
         w.shot(f"room-simulate-rainbow-{view.lower()}")
+    w.quiet()
+
+
+def room_regions():
+    """Parts of the room. The desk of 1400 x 800 mm stands in the middle of the back wall of a room of 4000 x 3500 x 2500 mm, 50 mm from
+    it, with its top at 740: its middle is at 0, -1300. So what is at x, y on the desk is at x, y - 1300, 740 in the room."""
+    import math
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    from v4.core import scene
+    w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    w.click("Room", seconds=1.5)
+
+    def items(item):
+        for child in item.childItems():
+            yield child
+            yield from items(child)
+    page = next(i for i in items(w.view.contentItem()) if i.metaObject().className().startswith("RoomPage"))
+    seen, Q = eye(w, page), w.core.Qt
+
+    def says(what):
+        return any(text == what or text.startswith(what + ", ") for text, *_ in w.controls())
+
+    def read():
+        return json.loads((smoke.APP / "looks.json").read_text())
+
+    def saved(name="Region"):
+        return read().get("regions", {}).get(name)
+
+    def ends(r):
+        return [r["x"] - r["width"] / 2, r["x"] + r["width"] / 2, r["y"] - r["depth"] / 2, r["y"] + r["depth"] / 2, r["z"], r["z"] + r["height"]]
+
+    def near(a, b, by):
+        return max(abs(p - q) for p, q in zip(a, b)) <= by
+
+    def steps():
+        return len(w.bridge.store.steps["done"])
+
+    def undo(many):
+        for _ in range(many):
+            w.bridge.undo()
+        w.spin(.3)
+
+    def pull(start, end):
+        """With Alt, so nothing is pulled to the net."""
+        a, b = seen(*start), seen(*end)
+        w.drag([(a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10) for i in range(11)], Q.AltModifier)
+
+    def press(key, how=Q.NoModifier):
+        w.test.keyClick(w.view, getattr(Q, "Key_" + key), how)
+        w.spin(.1)
+
+    def click(place, how=Q.NoModifier):
+        w.test.mouseClick(w.view, Q.LeftButton, how, w.core.QPoint(*map(round, seen(*place))))
+        w.spin(.2)
+    keys = [(led.points[0][0] - 373, led.points[0][1] + 114 - 1300) for led in scene.BLACKWIDOW_V4.leds]
+    pad = [(x - 460, y + 83 - 1300) for x, y in scene.GOLIATHUS.leds[0].points]
+
+    before = steps()
+    w.click("Regions", seconds=.5)
+    w.click("Add a region", seconds=.5)
+    data = read()
+    check("add", saved() and ends(saved()) == [-500, 500, -500, 500, 0, 1000] and saved()["on"] == "room" and data["rooms"]["current"] and steps() == before + 1, f"{saved()}, room {data['rooms']['current']!r}, {steps() - before} step")
+    w.shot("volumes-new")
+    knobs = {name: w.rect(f"{name} Region").center() for name in ("Move", "Turn")} | {way: w.rect(f"Move {way}: Region").center() for way in ("to the right or left", "toward you or away", "up or down")}
+    u, v = seen(0, 0, 1000)
+    knobs |= {"name": w.core.QPointF(u, v - 27), "upper": w.core.QPointF(u, v)}
+    apart = min((math.dist((p.x(), p.y()), (q.x(), q.y())), a, b) for (a, p), (b, q) in itertools.combinations(knobs.items(), 2) if {a, b} != {"name", "upper"})
+    check("clear", apart[0] >= 24, f"the nearest two handles are {apart[0]:.0f} pixels apart: {apart[1:]}")
+
+    corner = "Front right corner, upper end of Region"
+    r, before = w.rect(corner), steps()
+    off = math.dist((r.x() + r.width() / 2, r.y() + r.height() / 2), seen(500, 500, 1000))
+    found = []
+    pull((500, 500, 1000), (900, 800, 1000))
+    found.append((ends(saved()), [-500, 900, -500, 800, 0, 1000]))
+    pull((200, 150, 1000), (200, 150, 1400))
+    found.append((ends(saved()), [-500, 900, -500, 800, 0, 1400]))
+    tip = w.rect("Move up or down: Region").center()  # the end of an arrow from the middle
+    long = min(range(0, 3000, 2), key=lambda far: math.dist((tip.x(), tip.y()), seen(200, 150, 700 + far)))
+    pull((200, 150, 700 + long), (200, 150, 700 + long + 300))
+    found.append((ends(saved()), [-500, 900, -500, 800, 300, 1700]))
+    pull((200, 150, 1000), (200 - 600, 150 - 250, 1000))
+    found.append((ends(saved()), [-1100, 300, -750, 550, 300, 1700]))
+    many = steps() - before
+    w.shot("volumes-moved")
+    undo(4)
+    check("pull", off < 1.5 and all(near(*pair, 10) for pair in found) and many == 4 and ends(saved()) == [-500, 500, -500, 500, 0, 1000],
+          f"the corner {off:.1f} pixels off; {[[round(v) for v in got] for got, _ in found]}, {many} steps")
+
+    w.reach("Move Region")
+    before = steps()
+    press("Right"), press("Right", Q.ShiftModifier), press("PageUp"), press("Up")
+    keyed = ends(saved())
+    assert w.reach("Upper side of Region", back=True)
+    press("PageDown", Q.ShiftModifier)
+    low = ends(saved())
+    undo(steps() - before)
+    check("keys", keyed == [1, 1001, -501, 499, 1, 1001] and low == [1, 1001, -501, 499, 1, 501], f"{keyed}, then {low}")
+
+    # From -700 to -200 on the desk, as deep as it is, and from 700 to 900 above the floor
+    for field, text in (("Width of the region in cm", "50"), ("Depth of the region in cm", "80"), ("Height of the region in cm", "20"), ("To the right in cm", "-45"), ("Toward you in cm", "-130"), ("Above the floor in cm", "70")):
+        w.write(field, text)
+    here = {(led.row, led.column + (led.row < 6)) for led, (x, _) in zip(scene.BLACKWIDOW_V4.leds, keys) if -700 <= x <= -200}
+    others = {(led.row, led.column + (led.row < 6)) for led in scene.BLACKWIDOW_V4.leds} - here
+    typed, part = ends(saved()) == [-700, -200, -1700, -900, 700, 900], says(f"BlackWidow V4: {len(here)} of 132")
+    out = any(text.startswith("Goliathus Extended Chroma stays out") for text, *_ in w.controls())
+    w.click("Effect only here: No effect of its own")
+    w.click("One color", last=True, seconds=.8)
+    layer = says("One color 2, Region, layer 1 from the top")
+    red = w.bridge.undoText
+    from v4.core import looks
+    with w.bridge.store.edit("test") as data:
+        look = looks.find(data, w.bridge.current)
+        next(one for one in look["layers"] if one.get("lights") == [{"region": "Region"}])["colors"] = [0xFF0000]
+    only = w.spin(5, lambda: all(lights.frame("keyboard")[at] == (255, 0, 0) for at in here)) and all(lights.frame("keyboard")[at] == ICE for at in others) and lights.all("pad", ICE)
+    w.shot("volumes-effect")
+    w.write("Above the floor in cm", "80")  # now it begins above the lights
+    over = w.spin(5, lambda: lights.all("keyboard", ICE)) and says("No light lies in it")
+    check("effect", typed and part and out and only and layer and over, f"typed {typed}, {len(here)} of 132 keys by hand {part}, pad stays out {out}, only there {only}, {red!r}, layer {layer}, none above them {over}")
+
+    w.key("Escape"), w.key("Escape")
+    w.click("Draw a box on the floor", seconds=.6)
+    w.drag([seen(-1490 + 980 * i / 10, 240 + 1020 * i / 10, 0) for i in range(11)])  # near the net, which is at -1500, -500 and 250, 1250
+    drawn = saved("Region 2")
+    w.shot("volumes-drawn")
+    w.click("Draw one corner by corner on the floor")
+    for x, y in ((600, 100), (1500, 100), (1500, 900), (600, 100)):
+        click((x, y, 0), Q.AltModifier)
+    three = saved("Region 3")
+    corners = sorted((round(three["x"] + x), round(three["y"] + y)) for x, y in three["points"]) if three else []
+    check("draw", drawn and near(ends(drawn), [-1500, -500, 250, 1250, 0, 1000], .1) and len(corners) == 3 and all(any(near(corner, one, 12) for one in corners) for corner in ((600, 100), (1500, 100), (1500, 900))), f"{drawn and ends(drawn)}, {corners}")
+
+    w.click("Front", seconds=.8)
+    w.reach("Region Region 2")
+    w.key("Return")
+    w.shot("volumes-front")
+    pull((-1500, 1250, 1000), (-1800, 1250, 1500))
+    got = ends(saved("Region 2"))
+    undo(1)
+    check("front", near(got, [-1800, -500, 250, 1250, 0, 1500], 10), f"seen from the front a corner takes the height along: {[round(v) for v in got]}")
+    w.click("Perspective", seconds=.8)
+    w.shot("volumes-three")
+
+    w.reach("Region Region 3")
+    w.key("Tab"), w.key("Return")
+    w.spin(.3)
+    alone = [says("Only Region 3 is shown"), says("Show everything again"), [one["name"] for one in w.view.rootContext().contextProperty("V").property("list") if one["shown"]] == ["Region 3"]]
+    w.shot("volumes-alone")
+    w.click("Show everything again", last=True)
+    w.click("Hide Desk", seconds=.5)
+    hidden = says("Show Desk")
+    w.shot("volumes-hidden")
+    w.click("Show Desk")
+    check("alone", all(alone) and hidden and lights.all("pad", ICE), f"{alone}, desk hidden {hidden}")
+
+    w.click("Mesh", seconds=.6)
+    taken = {(int((x + 2000) / 500 + .5), int((y + 1750) / 500 + .5), int(740 / 500 + .5)) for x, y in [*keys, *pad]}
+    first = says(f"{len(taken)} of 432 nodes have a light")
+    w.shot("volumes-net")
+    click((1500, 1250, 0))
+    one = says("1 node chosen, 0 with a light")
+    press("Left", Q.ShiftModifier), press("PageUp", Q.ShiftModifier)
+    several = says("3 nodes chosen, 0 with a light")
+    w.shot("volumes-nodes")
+    w.click("Make a region")
+    made = next((ends(r) for name, r in read()["regions"].items() if name not in ("Region", "Region 2", "Region 3")), None)
+    w.click("Mesh", seconds=.5)
+    w.write("Spacing of the mesh in cm", "10")
+    w.spin(.5)
+    fine = any(text.endswith(" of 38376 nodes have a light") for text, *_ in w.controls())
+    w.shot("volumes-fine")
+    undo(1)
+    check("net", first and one and several and made == [750, 1750, 1000, 1500, 0, 750] and fine, f"{len(taken)} with a light by hand {first}, one {one}, three {several}, {made}, 41 x 36 x 26 {fine}")
+
+    sent = []
+    w.bridge.presses.send = lambda place, on_desk: sent.append(place)
+    w.click("Preview", seconds=.8)
+    bare = not any(text.startswith(("In the list", "In the scene", "Region ", "Effect to add", "Add: ")) for text, *_ in w.controls())
+    w.shot("volumes-preview")
+    click((600, -1300 + 250, 740))
+    w.key("Escape")
+    w.spin(.3)
+    check("preview", bare and len(sent) == 1 and near(sent[0], (600, 250, 0), 5) and says("Add: Chair"), f"bare {bare}, a wave at {sent}")
     w.quiet()
 
 
@@ -2528,6 +2767,10 @@ def desk_sizes():
 
 def room_sizes():
     sizes("room")
+
+
+def scene_sizes():
+    sizes("scene")
 
 
 def calibration_sizes():
@@ -2855,6 +3098,31 @@ def sizes(page=""):
             w.click("In the room", across=.7)
             look(f"room list {size[0]}")
             w.click("Add")
+        fits("3 sizes, 6 states")
+        return
+    if page == "scene":
+        w.click("Room", seconds=1)
+        for size in WIDE:
+            w.view.resize(*size)
+            for tab in ("Mesh", "Regions"):
+                w.click(tab, seconds=.5)
+                look(f"scene {tab} {size[0]}")
+            w.click("Add a region", seconds=.4)
+            look(f"scene region {size[0]}")
+            w.click("Shape: Rectangle")
+            w.click("Polygon")
+            assert w.reach("Corner 1, lower end of Region")
+            look(f"scene corner {size[0]}")
+            w.click("Simulate", seconds=.8)
+            look(f"scene simulate {size[0]}")
+            w.click("Preview", seconds=.5)
+            look(f"scene preview {size[0]}")
+            w.click("Simulate")
+            w.click("Regions", seconds=.5)
+            w.reach("Region Region")
+            w.key("Return")
+            w.click("Delete this region")
+            w.click("Layout")
         fits("3 sizes, 6 states")
         return
     if page == "calibration":

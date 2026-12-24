@@ -4,8 +4,27 @@ import QtQuick3D
 // x right, y toward the user, z up; only the 3D scene itself counts x right, y up, z toward the user.
 Item {
     id: root
-    readonly property real before: 276
-    readonly property real after: 316
+    readonly property string tab: V.tab    // layout, mesh, regions or preview
+    readonly property bool layout: tab === "layout"
+    readonly property bool preview: tab === "preview"   // the room and nothing else
+    readonly property bool editing: tab === "mesh" || tab === "regions"
+    readonly property real before: preview ? 0 : 276
+    readonly property real after: preview ? 0 : 316
+    readonly property real foot: tab === "regions" ? height - layers.height - 16 : height   // the lower end of the picture
+    function sign(kind) { return {monitor: "monitor", bulb: "lightbulb", "light panel": "layout-grid", speakers: "volume-2"}[kind] || "thing-" + kind.replace(" ", "-") }
+    onTabChanged: { pointed = ""; if (!layout && N.on) N.show(false); (editing ? zones : stage).forceActiveFocus(); if (seenFrom) look(seenFrom) }
+    function tell() { V.see(eye, axes.right, axes.up, axes.back, k) }   // from where V is looked at
+    function regionKey(e) { return zones.key(e) }
+    function viewKey(e) {            // whether it was one of these
+        const way = {[Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1]}[e.key], far = e.modifiers & Qt.ShiftModifier ? 100 : 10
+        if (way) orbit(way[0] * far * 2, way[1] * far * 2)
+        else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_4) look(["free", "above", "front", "side"][e.key - Qt.Key_1])
+        else if (e.key === Qt.Key_Plus || e.key === Qt.Key_Equal) zoom(1.25)
+        else if (e.key === Qt.Key_Minus) zoom(.8)
+        else if (e.key === Qt.Key_0) look("free")
+        else return false
+        return true
+    }
     property real yaw: 35            // the eye goes around `middle`, 0 is the user's side
     property real tilt: 28           // above the floor
     property real away: 8000
@@ -36,10 +55,10 @@ Item {
         const to = {free: [35, 28], above: [0, 89.9], front: [0, 9], side: [90, 9]}[from], s = R.space
         const a = to[0] * Math.PI / 180, t = to[1] * Math.PI / 180
         const right = [Math.cos(a), -Math.sin(a), 0], up = [-Math.sin(a) * Math.sin(t), -Math.cos(a) * Math.sin(t), Math.cos(t)], back = [Math.sin(a) * Math.cos(t), Math.cos(a) * Math.cos(t), Math.sin(t)]
-        const half = [view.width / 2 - 24, view.height / 2 - 62], m = [0, 0, s.height / 2], dot = (p, v) => p[0] * v[0] + p[1] * v[1] + p[2] * v[2]
+        const low = 100, half = [view.width / 2 - 24, (view.height - 62 - low) / 2], m = [0, 0, s.height / 2], dot = (p, v) => p[0] * v[0] + p[1] * v[1] + p[2] * v[2]
         // The corners of the room, but not the upper end of two walls that are not drawn, unless nodes are there, and those of everything in it.
         const ends = [[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]]
-        const points = ends.filter(c => L.shown || !(c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01)).map(c => [c[0] * s.width / 2, c[1] * s.depth / 2, c[2] * s.height])
+        const points = ends.filter(c => L.shown || root.editing || !(c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01)).map(c => [c[0] * s.width / 2, c[1] * s.depth / 2, c[2] * s.height])
         for (const o of R.things) for (const c of ends) {
             const b = o.angle * Math.PI / 180, u = c[0] * o.size[0] / 2, v = c[1] * o.size[1] / 2
             points.push([o.x + u * Math.cos(b) - v * Math.sin(b), o.y + u * Math.sin(b) + v * Math.cos(b), o.z + c[2] * o.size[2]])
@@ -53,7 +72,7 @@ Item {
                 x.push(dot(p, right) * k / z); y.push(dot(p, up) * k / z)
             }
             const box = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]
-            for (let i = 0; i < 3; i++) m[i] += ((box[0] + box[1]) * right[i] + (box[2] + box[3]) * up[i]) / 2 * far / k
+            for (let i = 0; i < 3; i++) m[i] += ((box[0] + box[1]) * right[i] + (box[2] + box[3] + 62 - low) * up[i]) / 2 * far / k
             far *= Math.max((box[1] - box[0]) / 2 / half[0], (box[3] - box[2]) / 2 / half[1])
         }
         const turn = ((to[0] - yaw + 540) % 360 + 360) % 360 - 180
@@ -81,7 +100,6 @@ Item {
     Component.onDestruction: { R.leave(); if (L.place === "room") L.place = "" }   // the next page may be there already
     Connections { target: L; property bool was: false; function onChanged() { if (L.shown !== was) { was = L.shown; if (root.seenFrom && !N.on) root.look(root.seenFrom) } } }
     Binding { target: L; property: "place"; value: root.Window.visibility === Window.Hidden || root.Window.visibility === Window.Minimized ? "" : "room" }
-    function tell() { V.see(eye, axes.right, axes.up, axes.back, k) }   // from where V is looked at
 
     component Surface: CustomMaterial {
         property TextureInput falling: TextureInput { texture: Texture { textureData: R.falling; minFilter: Texture.Linear; magFilter: Texture.Linear; mipFilter: Texture.None } }
@@ -94,32 +112,27 @@ Item {
     }
     Surface { id: surface }
     Surface { id: behind; gain: .3; work: root.work * .5 }       // walls behind lit nodes, which would look dark before bright ones
-    Surface { id: glass; gain: .3; strength: V.strength; sourceBlend: CustomMaterial.SrcAlpha; destinationBlend: CustomMaterial.OneMinusSrcAlpha }
+    Surface { id: glass; gain: L.shown ? .3 : 1.25; strength: V.strength; sourceBlend: CustomMaterial.SrcAlpha; destinationBlend: CustomMaterial.OneMinusSrcAlpha }
 
     Rectangle { anchors.fill: parent; color: "#08090b" }
     FocusScope {
         id: stage
-        x: root.before; y: 60; width: root.width - root.before - root.after; height: root.height - 60; clip: true
+        x: root.before; y: 60; width: root.width - root.before - root.after; height: root.foot - 60; clip: true
         onWidthChanged: if (root.seenFrom) root.look(root.seenFrom)
         onHeightChanged: if (root.seenFrom) root.look(root.seenFrom)
         activeFocusOnTab: true
         Accessible.role: Accessible.Graphic; Accessible.name: "The room" + (root.one.id ? ". Chosen: " + root.one.says : ""); Accessible.focusable: true
         Keys.onPressed: e => {
-            const far = e.modifiers & Qt.ShiftModifier ? 100 : 10, some = R.choice !== "", turn = Math.round(root.yaw / 90) * 90 * Math.PI / 180
+            const far = e.modifiers & Qt.ShiftModifier ? 100 : 10, some = R.choice !== "" && root.layout, turn = Math.round(root.yaw / 90) * 90 * Math.PI / 180
             const way = {[Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1]}[e.key]
             if (e.modifiers & Qt.ControlModifier) { if (e.key !== Qt.Key_D || !some) return; R.copy() }
             else if (way && some) R.nudge(Math.round(way[0] * Math.cos(turn) + way[1] * Math.sin(turn)) * far, Math.round(-way[0] * Math.sin(turn) + way[1] * Math.cos(turn)) * far, 0)
-            else if (way) root.orbit(way[0] * far * 2, way[1] * far * 2)
             else if ((e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown) && some) R.nudge(0, 0, e.key === Qt.Key_PageUp ? far : -far)
             else if (e.text === "[" && some) R.turn(-5)
             else if (e.text === "]" && some) R.turn(5)
             else if (e.key === Qt.Key_R && some) R.turn(far > 10 ? -90 : 90)
             else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && some) R.remove()
-            else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_4) root.look(["free", "above", "front", "side"][e.key - Qt.Key_1])
-            else if (e.key === Qt.Key_Plus || e.key === Qt.Key_Equal) root.zoom(1.25)
-            else if (e.key === Qt.Key_Minus) root.zoom(.8)
-            else if (e.key === Qt.Key_0) root.look("free")
-            else return
+            else if (!root.viewKey(e)) return
             e.accepted = true
         }
         View3D {
@@ -135,7 +148,7 @@ Item {
                 PerspectiveCamera { id: camera; z: root.away; fieldOfView: 40; clipNear: Math.max(20, root.away / 60); clipFar: root.away + 40000 }
             }
             RoomNodes { id: net; screen: Qt.vector2d(view.width, view.height) }
-            Model { geometry: R.sides; materials: N.on ? net.walls : L.shown ? behind : surface }   // seen only from inside
+            Model { geometry: R.sides; materials: N.on || root.editing ? net.walls : L.shown ? behind : surface }   // seen only from inside
             Repeater3D {
                 // One model for each thing for as long as it is there. A count would make all of them anew with every new thing,
                 // and Qt does not draw a shape again that is let go of and taken up at once.
@@ -154,10 +167,10 @@ Item {
                     required property string which
                     property var thing: root.placed[which] || thing
                     readonly property vector3d there: Qt.vector3d(thing.x, thing.y, thing.z)
-                    geometry: R.shape(thing.id); materials: N.on ? net.things : L.shown && V.strength < 1 ? glass : surface
+                    geometry: R.shape(thing.id); materials: N.on ? net.things : (root.editing || L.shown) && V.strength < 1 ? glass : surface
                     position: root.scene(thing.x, thing.y, thing.z); eulerRotation.y: -thing.angle
                     // What hangs on a wall that is not drawn is not drawn either, unless it is the one being changed.
-                    visible: thing.chosen || !thing.faces.length || (root.eye.x - thing.x) * thing.faces[0] + (root.eye.y - thing.y) * thing.faces[1] > 0
+                    visible: !(root.editing && V.hidden.indexOf(thing.id) >= 0) && (thing.chosen || !thing.faces.length || (root.eye.x - thing.x) * thing.faces[0] + (root.eye.y - thing.y) * thing.faces[1] > 0)
                 }
             }
             Model { visible: !!root.one.id && !root.one.fixed; geometry: R.around; materials: surface; position: root.one.id ? root.scene(root.one.x, root.one.y, root.one.z) : Qt.vector3d(0, 0, 0); eulerRotation.y: root.one.id ? -root.one.angle : 0 }
@@ -180,17 +193,17 @@ Item {
             property point from
             property point last
             property vector3d grip
-            anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-            cursorShape: what === "pan" || what === "orbit" ? Qt.ClosedHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.OpenHandCursor
+            visible: !root.editing; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            cursorShape: root.preview && !what ? Qt.CrossCursor : what === "pan" || what === "orbit" ? Qt.ClosedHandCursor : root.pointed ? Qt.SizeAllCursor : Qt.OpenHandCursor
             function under(e) { const way = root.sight(e.x, e.y), h = R.at(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z, 12 * root.away / root.k); if (h.id) grip = Qt.vector3d(h.point[0], h.point[1], h.point[2]); return h.id }
             onPressed: e => {
                 stage.forceActiveFocus(Qt.MouseFocusReason)
                 from = last = Qt.point(e.x, e.y); what = ""
-                hit = e.button === Qt.LeftButton ? under(e) : ""
+                hit = e.button === Qt.LeftButton && root.layout ? under(e) : ""
                 if (hit) R.select(hit)
             }
             onPositionChanged: e => {
-                if (!pressed) { root.pointed = under(e); return }
+                if (!pressed) { root.pointed = root.layout ? under(e) : ""; return }
                 if (!what && Math.hypot(e.x - from.x, e.y - from.y) > 4) {
                     what = hit ? "move" : pressedButtons & Qt.LeftButton ? "orbit" : "pan"
                     if (hit) R.grab(hit, grip.x, grip.y, grip.z)
@@ -202,6 +215,7 @@ Item {
             }
             onReleased: e => {
                 if (what === "move") R.drop()
+                else if (!what && e.button === Qt.LeftButton && root.preview) { mark.at = Qt.point(e.x, e.y); ring.restart(); if (under(e)) N.press(grip.x, grip.y, grip.z); else { const way = root.sight(e.x, e.y); N.reach(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z) } }
                 else if (!what && e.button === Qt.LeftButton) { if (hit && R.press(hit, grip.x, grip.y)) { mark.at = Qt.point(e.x, e.y); ring.restart() } else { if (!hit) R.select(""); if (N.on) { const way = root.sight(e.x, e.y); hit ? N.press(grip.x, grip.y, grip.z) : N.reach(root.eye.x, root.eye.y, root.eye.z, way.x, way.y, way.z) } } }
                 what = ""
             }
@@ -211,7 +225,7 @@ Item {
             onWheel: e => root.zoom(Math.pow(1.0015, e.angleDelta.y))
         }
         Repeater {   // where the strips on it start and end. Their names point away from each other, so that they don't hide each other or a handle
-            readonly property bool still: !N.on && hand.what !== "orbit" && hand.what !== "pan"
+            readonly property bool still: root.layout && !N.on && hand.what !== "orbit" && hand.what !== "pan"
             readonly property var tips: still && R.things.length ? R.tips(root.pointed || R.choice) : []
             id: strips
             model: strips.tips.length
@@ -234,7 +248,7 @@ Item {
         }
         RoomPoints { page: root; anchors.fill: parent }
         Repeater {   // handles of what is chosen
-            model: !root.one.id || root.one.fixed || hand.what || N.on ? [] : (root.one.wall ? [] : ["turn"]).concat(["wide", "deep", "tall"])
+            model: !root.one.id || root.one.fixed || hand.what || N.on || !root.layout ? [] : (root.one.wall ? [] : ["turn"]).concat(["wide", "deep", "tall"])
             Item {
                 id: knob
                 required property string modelData
@@ -289,20 +303,43 @@ Item {
         }
         HoverHandler { enabled: L.on; onHoveredChanged: tell(); onPointChanged: tell(); function tell() { const p = point.position; root.tell(); if (hovered && p.y > 60) L.over(p.x - view.width / 2, p.y - view.height / 2, 12); else L.over(0, 0, -1) } }
         Rectangle {
-            visible: L.shown; x: parent.width - width - 8; y: 60; width: fader.width + 24; height: 34; radius: 9; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
+            visible: L.shown && !root.editing; x: parent.width - width - 8; y: 60; width: fader.width + 24; height: 34; radius: 9; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
             Row { id: fader; x: 12; height: parent.height; spacing: 10
                 Txt { height: 34; size: 14; color: T.muted; text: "Things" }
                 Fader { width: 100; from: .1; to: 1; value: V.strength; say: "How clearly things are drawn"; onChanged: v => V.setStrength(v) } }
         }
-        NetSays { anchors.fill: parent; line: 60; at: n => root.seen(Qt.vector3d(n.x, n.y, n.z)) }
+        RoomRegions { id: zones; page: root; anchors.fill: parent; visible: root.editing }
+        NetSays { anchors.fill: parent; line: V.alone.kind && root.editing ? 104 : 60; at: n => root.seen(Qt.vector3d(n.x, n.y, n.z)) }
+        Rectangle {   // what is shown alone
+            visible: root.editing && V.alone.kind !== ""; x: 8; y: 60; width: only.implicitWidth + 20; height: 36; radius: 9; color: "#f0101217"; border.width: 1; border.color: T.lamp
+            Row { id: only; x: 14; height: parent.height; spacing: 6
+                Txt { height: parent.height; size: 14; text: "Only " + V.alone.name + " is shown"; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Btn { width: 30; height: 30; anchors.verticalCenter: parent.verticalCenter; flat: true; sign: "x"; iconSize: 16; hint: "Show everything again"; onClicked: V.isolate(V.alone.kind, V.alone.which) } }
+        }
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter; y: 16; spacing: 8
+            x: parent.width - width - 8; y: parent.height - 92; spacing: 6
             Btn { sign: "zoom-out"; hint: "Smaller"; onClicked: root.zoom(.8) }
             Btn { sign: "zoom-in"; hint: "Larger"; onClicked: root.zoom(1.25) }
-            Segment { height: 36; value: root.seenFrom; onPicked: n => root.look(n)
-                options: [{name: "free", label: "Corner"}, {name: "above", label: "Above"}, {name: "front", label: "Front"}, {name: "side", label: "Side"}] }
-            Btn { sign: "net"; text: view.width > 760 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: { if (N.on) { N.show(false); root.look(root.seenFrom || "free") } L.toggle() } }
-            Btn { sign: "activity"; text: view.width > 640 ? "Points and waves" : ""; hint: text ? "Every light at its place, and how waves get there" : "Points and waves"; checkable: true; checked: N.on; onClicked: { if (checked && L.on) L.toggle(); N.show(checked); root.look(root.seenFrom || "free") } }
+            Segment { height: 36; pad: 12; value: root.seenFrom; onPicked: n => root.look(n)
+                options: [{name: "free", label: "Perspective"}, {name: "above", label: "Top"}, {name: "front", label: "Front"}, {name: "side", label: "Side"}] }
+        }
+        Row {
+            x: 8; y: 16; spacing: 8
+            Segment { height: 36; pad: 12; value: root.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "preview", label: "Preview"}]; onPicked: n => V.setTab(n) }
+            Btn { sign: "net"; text: view.width > 700 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: { if (N.on) { N.show(false); root.look(root.seenFrom || "free") } L.toggle() } }
+            Row {
+                visible: root.tab === "regions"; spacing: 4; leftPadding: 8
+                Repeater {
+                    model: [["arrow", "mouse-pointer-2", "Choose, move and pull regions"], ["box", "draw-box", "Draw a box on the floor"], ["ellipse", "draw-ellipse", "Draw a round one on the floor"], ["polygon", "draw-polygon", "Draw one corner by corner on the floor"]]
+                    Btn { required property var modelData; sign: modelData[1]; hint: modelData[2]; checked: V.tool === modelData[0]; onClicked: zones.tool(modelData[0]) }
+                }
+            }
+            Row {
+                visible: root.tab === "mesh"; spacing: 4; leftPadding: 8
+                Btn { sign: "mouse-pointer-2"; hint: "Choose nodes one by one"; checked: !zones.framing; onClicked: zones.framing = false }
+                Btn { sign: "square-dashed"; hint: "Choose nodes with a frame"; checked: zones.framing; onClicked: zones.framing = true }
+            }
+            Btn { visible: root.layout; sign: "activity"; text: view.width > 640 ? "Points and waves" : ""; hint: text ? "Every light at its place, and how waves get there" : "Points and waves"; checkable: true; checked: N.on; onClicked: { if (checked && L.on) L.toggle(); N.show(checked); root.look(root.seenFrom || "free") } }
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
@@ -310,13 +347,24 @@ Item {
                 id: said
                 anchors.centerIn: parent; spacing: 10
                 Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                    text: D.message || (N.on ? (K.calm ? "This profile does not answer clicks" : N.says) : R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
+                    text: D.message || (root.editing ? zones.help() : root.preview ? "Click anywhere to start a wave, drag to look around" : N.on ? (K.calm ? "This profile does not answer clicks" : N.says) : R.choice ? "Arrow keys move it by 1 cm, with Shift by 10" : "Drag a thing to move it, the empty room to look around" + (view.width > 640 ? ". The right button shifts the view" : "")) }
                 Btn { visible: N.on && K.calm && !D.message; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; primary: true; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
             }
         }
     }
-    Rectangle { y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }
-    RoomList { id: list; page: root; view: view; x: 24; y: 76; width: root.before - 36; height: root.height - 88 }
-    Rectangle { y: 60; x: root.width - root.after + 12; width: root.after - 12; height: root.height - 60; color: "#e60b0c0f" }
-    RoomSide { page: root; x: root.width - root.after + 28; y: 76; width: root.after - 44; height: root.height - 88 }
+    Rectangle { visible: !root.preview; y: 60; width: root.before - 12; height: root.height - 60; color: "#e60b0c0f" }
+    DeskLayers { id: layers; visible: root.tab === "regions"; regions: V; x: root.before + 4; width: root.width - root.before - root.after - 8; height: Math.min(wanted, Math.max(108, root.height * .27)); y: root.height - height - 16 }
+    RoomScene { visible: root.editing; page: root; x: 16; y: 74; width: root.before - 36; height: root.height - 90 }
+    RoomList { id: list; visible: root.layout; page: root; view: view; x: 24; y: 76; width: root.before - 36; height: root.height - 88 }
+    Rectangle { visible: root.layout; y: 60; x: root.width - root.after + 12; width: root.after - 12; height: root.height - 60; color: "#e60b0c0f" }
+    Panel { id: side; visible: root.editing; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
+    Loader { active: root.editing; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8; sourceComponent: root.tab === "mesh" ? mesh : V.one.name ? zone : none
+        Component { id: mesh; DeskMesh { regions: V } }
+        Component { id: zone; DeskRegion { regions: V } }
+        Component { id: none; Column { spacing: 9
+            Txt { text: "Regions"; size: 19; strong: true; height: 26 }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "A region is a part of the room in which an effect of its own shows. Which lights lie in it follows from where they stand, so it stays right when you move things." }
+            Btn { height: 34; size: 14; sign: "plus"; iconSize: 16; text: "Add a region"; hint: "One in the middle of the room"; onClicked: V.add() } } }
+    }
+    RoomSide { visible: root.layout; page: root; x: root.width - root.after + 28; y: 76; width: root.after - 44; height: root.height - 88 }
 }
