@@ -467,6 +467,7 @@ UNTRIED='
 1b1c 1d04 00 corsair-1b1c-1d04  Corsair Carbide SPEC OMEGA RGB
 1e71 170e 00 nzxt-1e71-170e  NZXT Kraken X42, X52, X62 or X72
 1e71 1715 00 nzxt-1e71-1715  NZXT Kraken M22
+2516 0051 01 amd-2516-0051  AMD Wraith Prism
 # to here
 '
 
