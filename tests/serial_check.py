@@ -4,11 +4,13 @@ from the firmware of such strips and not from the backend. A pseudo terminal is 
 only sees names in a temporary folder.
 
 Pass criteria, written before the first run:
- bytes     the 11 frames that were worked out by hand (without those for OpenRGB's way to count for Skydimo) come out byte for byte, for all three protocols
+ bytes     the 15 frames that were worked out by hand (without those for OpenRGB's way to count for Skydimo) come out byte for byte, for all four protocols
  nothing   without options, for a strip that is off, and for 13 wrong settings: no port is opened, not even one that is there, and
            nothing is sent. Settings that name nothing on this computer give no lights and no complaint
  start     a board that is reset by the opening gets no byte before it says that it listens, which it does after 1.1 s, then the first within
            a second, and whole frames only. One that says nothing gets the first after 3 to 3.5 s
+ tape      a BlinkyTape whose first picture would begin at its third light shows the right one from the start, 255 as 254, and black at the end. 512
+           lights are taken, 513 refused
  frames    through the hub: the strip shows what was drawn, in all three protocols; the receiver finds nothing wrong; "proof" says that
            nobody has tried it
  line      frames come no faster than the speed allows: 60 lights at 115200 baud are 186 bytes or 16.1 ms, and 1.8 ms on the strip, so
@@ -163,7 +165,7 @@ def flat(colors):
 wrong = [(name, len(colors)) for name, vectors in strips.VECTORS.items() if name != "skydimo last index"
          for colors, data in vectors if serial.encode(name, flat(colors)) != data]
 frames = sum(len(vectors) for name, vectors in strips.VECTORS.items() if name != "skydimo last index")
-check("bytes", not wrong and frames == 11, f"{frames} frames, wrong: {wrong}")
+check("bytes", not wrong and frames == 15, f"{frames} frames, wrong: {wrong}")
 
 # nothing
 opened, really = [], os.open
@@ -206,6 +208,20 @@ for protocol in ("skydimo", "awa"):
     silent_board.unplug()
 check("start", clean and mute_first and not mute.strip.wrong and all(3 <= w < 3.5 for w in waited),
       f"reset board: first byte after {board.first - board.born:.2f} s, wrong {board.strip.wrong[:2]}; silent ones after {[round(w, 2) for w in waited]} s")
+
+# tape: its program does not set where the first picture begins, and has no value above 254
+board = Board(strips.Blinkytape(3, first=2))
+light, = find(protocol="blinkytape", count=3)
+tape = [(1, 2, 3), (250, 0, 7), (255, 255, 0)]
+draw_until(light, flat(tape), lambda: len(board.strip.frames) > 3, 5)
+light.release()
+time.sleep(.1)
+pictures = [frame for _, frame in board.strip.frames]  # the first is that of the lone 255 at the start: nothing, from the wrong place on
+serial.checked({**good, "protocol": "blinkytape", "count": 512})
+most = problem(lambda: find(protocol="blinkytape", count=513))
+check("tape", board.raw[:1] == b"\xff" and set(map(tuple, pictures[1:-1])) == {((1, 2, 3), (250, 0, 7), (254, 254, 0))} and pictures[-1] == [strips.BLACK] * 3
+      and board.strip.wrong == ["count 2 for a strip of 3 lights"] and isinstance(most, base.NotReady) and "512" in str(most), f"{len(pictures)} pictures, {pictures[:2]}, wrong {board.strip.wrong[:2]}; 513 lights: {most}")
+board.unplug()
 
 # frames, line and release, through the hub, on a supply that gives enough for all of them
 serial.START = .2

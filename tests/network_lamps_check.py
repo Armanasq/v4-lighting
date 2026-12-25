@@ -43,6 +43,8 @@ What all families share ("shared"), each number written before its first run:
     light reported off with the context of our own call, which is how Home Assistant writes a pressed wall switch, is left alone; after a new
     start of Home Assistant one that is off is lit, but not one that a user switched off; one lamp or area of Hue gets no more than 2
     questions in 10 s while it is lit
+Yeelight, Kasa and Elgato (support/fake_lamps_tcp.py, also written without the drivers): colors as the sources describe them; at most 60 messages in any minute to a
+Yeelight, and never set_default; nothing that a source does not send; a Kasa's place of the home is written nowhere; a white Elgato light gets only a brightness.
   - "keeps" unknown ("kept", numbers written before the first run): nothing during a minute of a moving picture, one color 5 s after it stands
     still, and one with one more connection; a test is only green; 39 changes a day and one for the hand-back, an effect of its own counts as one. Once
     its user lets it, 9 to 11 colors in 10 s, uncounted; and as at first when he takes that back
@@ -75,9 +77,10 @@ os.environ.update(XDG_CONFIG_HOME=folder.name + "/config", XDG_RUNTIME_DIR=folde
 os.makedirs(folder.name + "/config")
 
 import fake_lamps_net as fake  # noqa: E402
+import fake_lamps_tcp as fake_tcp  # noqa: E402
 from v4.devices import hub, network, power, wear  # noqa: E402
 from v4.devices.products import families  # noqa: E402
-from v4.devices.network import light as light_module, bluetooth, elk, magichome, manage, net, sp6xx, store, wiz  # noqa: E402
+from v4.devices.network import light as light_module, bluetooth, elgato, elk, kasa, magichome, manage, net, sp6xx, store, wiz, yeelight  # noqa: E402
 
 power.STRIP, power.PLUG = 100, 10 ** 6  # a supply that is large enough. What a smaller one does is in power_check.py
 
@@ -1366,8 +1369,165 @@ def part_bridges():
         hue.Bridge, hue.dtls.Channel, hue.net.udp, light_module.LOOK, hue.Light.settle = kept
 
 
+def part_yeelight():
+    lamp = fake_tcp.Yeelight(HERE(2), EVERYBODY, state={"power": "on", "color_mode": "2", "ct": "3500", "bright": "60"})
+    white = fake_tcp.Yeelight(HERE(3), EVERYBODY, model="mono", support="get_prop set_default set_power toggle set_bright start_cf stop_cf set_scene cron_add cron_get cron_del")
+    look_for("yeelight", (lamp, white)[:1])
+    says("a white lamp is not added", "no colors", manage.add, "yeelight", HERE(3))
+    says("nobody there: the words name the setting", "LAN Control", manage.add, "yeelight", HERE(4))
+    number = manage.add("yeelight", HERE(2))["added"]
+    colors = lambda: sum(method in ("set_scene", "set_power") for _, method, _ in lamp.heard)  # noqa: E731
+    check("not lit by being added", not colors())
+    dark = [yeelight.scene(bytes(color)) for color in ((1, 0, 0), (0, 0, 0), (0, 128, 64))]  # by hand: a brightness is 1 to 100, never 0; 128 of 255 is 50 %
+    check("the darkest color has brightness 1", dark == [("set_scene", ["color", 0xFF0000, 1]), ("set_power", ["off", "smooth", 300]), ("set_scene", ["color", 0x00FF80, 50])], dark)
+
+    def stand():  # the specification: "rgb" and "bright" are apart; a program that says both means the color as on a screen
+        now = lamp.state
+        if now["power"] != "on":
+            return fake.BLACK
+        rgb = int(now["rgb"])
+        return linear([(rgb >> move & 255) * int(now["bright"]) / 100 for move in (16, 8, 0)])
+    life(number, lamp, lambda: {key: lamp.state[key] for key in ("power", "color_mode", "ct", "bright")} == {"power": "on", "color_mode": "2", "ct": "3500", "bright": "60"},
+         colors, stand, (HERE(2),), .06)
+    begin = lamp.heard[0][0]
+    check("never more than 60 messages in a minute", max(sum(at <= other < at + 60 for other, *_ in lamp.heard) for at, *_ in lamp.heard) <= 60 or time.monotonic() - begin < 60)
+    for name, state in (("a color", {"power": "on", "color_mode": "1", "rgb": "65280", "bright": "30"}), ("a hue", {"power": "on", "color_mode": "3", "hue": "200", "sat": "70", "bright": "9"}),
+                        ("off", {"power": "off", "color_mode": "2", "ct": "2700", "bright": "20"})):
+        lamp.state.update(state)
+        light = make(number)
+        check(f"lit from {name}", until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01)), (light.state, stand()))
+        light.release()
+        time.sleep(.2)
+        check(f"gives back {name}", {key: lamp.state[key] for key in state} == state, lamp.state)
+    left_alone(number, lamp, colors, stand, lambda: lamp.change(power="off"), lambda: lamp.change(power="on"), lambda: lamp.change(color_mode="2", ct="4000"))
+    light = make(number)
+    check("lit once more", until(light, (0, 255, 0), lambda: near(stand(), (0, 1, 0), .01), 6) and (paint(light, 5, lambda t: (0, 255, 0)) or light.known.on), light.state)
+    lamp.change(color_mode="2", ct="4000")
+    start = colors()
+    light.show(bytes((255, 0, 0)))  # as if the frame had been on its way already
+    check("also in the moment before a color goes out", colors() == start and light.state == light_module.CHOSEN, (light.state, colors() - start))
+    light.release()
+    stored = {method for _, method, _ in lamp.heard} - {"get_prop", "set_scene", "set_power", "M-SEARCH * HTTP/1.1", None}
+    check("nothing but the search, get_prop, set_scene and set_power", not stored and not lamp.wrong, (stored, lamp.wrong[:2]))
+    lamp.stop()
+    white.stop()
+    garbage("Yeelight", yeelight.SEARCH, socket.SOCK_DGRAM, lambda address: yeelight.lights(address, yeelight.PORT), [
+        b"HTTP/1.1 200 OK\r\nLocation: yeelight://10.213.78.7:55443\r\nid: 0x1\r\nsupport: get_prop set_rgb set_scene set_power\r\n"])
+    garbage("Yeelight messages", yeelight.PORT, socket.SOCK_STREAM, lambda address: yeelight.Lamp(address, yeelight.PORT), [
+        b'{"id":1,"result":["on","9","1","1700","5","1","1","0"]}\r\n', b'{"method":"props","params":{"power":5}}\r\n'])
+
+
+def left_alone(number, lamp, colors, stand, off, on, scene):
+    """Someone else switches it off, on again, and chooses a white or an effect."""
+    light = make(number)
+    picture = lambda t: (0, 0, 255) if t % 2 < 1 else (255, 0, 0)  # noqa: E731
+    paint(light, 5, picture)
+    off()
+    paint(light, 2.5, picture)
+    start = colors()
+    paint(light, 3, picture)
+    check("switched off elsewhere it stays off, and the user reads why", colors() == start and lamp.shown() == fake.BLACK and light.state == light_module.OFF, (light.state, colors() - start))
+    on()
+    check("switched on there it is lit again", until(light, (0, 255, 0), lambda: near(stand(), (0, 1, 0), .01), 6), light.state)
+    paint(light, 4, picture)
+    scene()
+    paint(light, 2.5, picture)
+    start = colors()
+    paint(light, 3, picture)
+    check("what was chosen elsewhere stays", colors() == start and light.state == light_module.CHOSEN, (light.state, colors() - start))
+    light.release()
+
+
+def part_kasa():
+    families()["kasa"]["keeps"] = False  # as if its user had let it; what holds before that is in part_kept()
+    own = {"on_off": 1, "mode": "normal", "hue": 0, "saturation": 0, "color_temp": 3500, "brightness": 40}
+    lamp = fake_tcp.Kasa(HERE(2), EVERYBODY, state=own)
+    strip = fake_tcp.Kasa(HERE(3), EVERYBODY, model="KL430(US)", strip=True)
+    white = fake_tcp.Kasa(HERE(4), EVERYBODY, model="KL110(US)", color=False)
+    busy = fake_tcp.Kasa(HERE(5), EVERYBODY, model="KL430(US)", strip=True, effect=True)
+    found = [item for item in manage.search()["found"] if item["family"] == "kasa"]
+    check("search finds those with colors", sorted(item["address"] for item in found) == [HERE(2), HERE(3), HERE(5)], found)
+    says("a white lamp is not added", "no colors", manage.add, "kasa", HERE(4))
+    is_color = lambda params: any("on_off" in str(part) for part in (params if isinstance(params, (list, tuple)) else [params]))  # noqa: E731
+
+    def shown_of(one):
+        def stand():
+            now = one.state
+            return linear([255 * v for v in colorsys.hsv_to_rgb(now["hue"] / 360, now["saturation"] / 100, now["brightness"] / 100)]) if now["on_off"] == 1 else fake.BLACK
+        return stand
+
+    def count(one):
+        return lambda: sum(is_color(params) for _, _, params in one.heard)
+    number = manage.add("kasa", HERE(2))["added"]
+    check("not lit by being added", not count(lamp)())
+    life(number, lamp, lambda: {key: lamp.state[key] for key in ("on_off", "color_temp", "brightness")} == {"on_off": 1, "color_temp": 3500, "brightness": 40}, count(lamp), shown_of(lamp),
+         (HERE(2),), .08)
+    files = b"".join(path.read_bytes() for path in Path(folder.name).rglob("*") if path.is_file())
+    check("the place of the home is written nowhere", b"latitude" not in files and b"longitude" not in files and "latitude" not in log.getvalue())
+    for name, state in (("a color", {**own, "hue": 200, "saturation": 80, "color_temp": 0}), ("off", {**own, "on_off": 0, "hue": 20, "saturation": 90, "color_temp": 0})):
+        lamp.state.update(state)
+        light = make(number)
+        check(f"lit from {name}", until(light, (0, 0, 255), lambda: near(shown_of(lamp)(), (0, 0, 1), .01)), light.state)
+        light.release()
+        time.sleep(.2)
+        check(f"gives back {name}", {key: lamp.state[key] for key in state} == state, lamp.state)
+    left_alone(number, lamp, count(lamp), shown_of(lamp), lambda: lamp.state.update(on_off=0), lambda: lamp.state.update(on_off=1), lambda: lamp.state.update(color_temp=2700))
+    light = make(manage.add("kasa", HERE(3))["added"])
+    for color in COLORS[:5]:
+        check(f"a strip shows {color}", until(light, color, lambda: near(shown_of(strip)(), linear(color), .08)), shown_of(strip)())
+    light.release()
+    light = make(manage.add("kasa", HERE(5))["added"])
+    paint(light, 2, lambda t: (255, 0, 0))
+    check("a strip that runs an effect is left alone, with words", not count(busy)() and "effect" in light.state, light.state)
+    light.release()
+    check("no message was wrong", not (lamp.wrong or strip.wrong or white.wrong or busy.wrong), (lamp.wrong + strip.wrong + white.wrong + busy.wrong)[:3])
+    for one in (lamp, strip, white, busy):
+        one.stop()
+    good = kasa.hide({"system": {"get_sysinfo": {"mic_type": "IOT.SMARTBULB", "is_color": 1, "deviceId": "0" * 40, "light_state": {"on_off": 1}}}})
+    garbage("Kasa", kasa.PORT, socket.SOCK_STREAM, lambda address: kasa.lights(address, kasa.PORT), [len(good).to_bytes(4, "big") + good, b"\xff\xff\xff\xff" + good])
+
+
+def part_elgato():
+    families()["elgato"]["keeps"] = False  # as if its user had let it; what holds before that is in part_kept()
+    strip = fake_tcp.Elgato(HERE(2), EVERYBODY, state={"on": 1, "hue": 120.0, "saturation": 50.0, "brightness": 30})
+    key = fake_tcp.Elgato(HERE(3), EVERYBODY, product="Elgato Key Light", state={"on": 1, "temperature": 213, "brightness": 20})
+    colors = lambda one=strip: sum(what.startswith("PUT") for _, what, _ in one.heard)  # noqa: E731
+
+    def stand():
+        now = strip.state
+        return linear([255 * v for v in colorsys.hsv_to_rgb(now["hue"] / 360, now["saturation"] / 100, now["brightness"] / 100)]) if now["on"] and "hue" in now else fake.BLACK
+    number = manage.add("elgato", HERE(2))["added"]
+    check("not lit by being added", not colors())
+    life(number, strip, lambda: dict(strip.state) == {"on": 1, "hue": 120.0, "saturation": 50.0, "brightness": 30}, colors, stand, (HERE(2),), .08)
+    for name, state in (("a white", {"on": 1, "temperature": 200, "brightness": 50}), ("off", {"on": 0, "hue": 20.0, "saturation": 90.0, "brightness": 40})):
+        strip.state.clear()
+        strip.state.update(state)
+        light = make(number)
+        check(f"lit from {name}", until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01)), light.state)
+        light.release()
+        time.sleep(.2)
+        check(f"gives back {name}", dict(strip.state) == state, strip.state)
+    left_alone(number, strip, colors, stand, lambda: strip.state.update(on=0), lambda: strip.state.update(on=1),
+               lambda: (strip.state.clear(), strip.state.update(on=1, temperature=200, brightness=50)))
+    number = manage.add("elgato", HERE(3))["added"]
+    light = make(number)
+    paint(light, 2.5, lambda t: (255, 0, 0))
+    check("a white light: as bright as the picture, in its own white", dict(key.state) == {"on": 1, "temperature": 213, "brightness": 100}, key.state)
+    paint(light, 2.5, lambda t: (0, 51, 0))
+    check("and as dark", key.state["brightness"] == 20 and key.state["temperature"] == 213, key.state)
+    paint(light, 2.5, lambda t: (0, 0, 0))
+    check("black is off", key.state["on"] == 0, key.state)
+    light.release()
+    check("and has its own light back", dict(key.state) == {"on": 1, "temperature": 213, "brightness": 20}, key.state)
+    check("no message was wrong", not strip.wrong and not key.wrong, (strip.wrong + key.wrong)[:3])
+    strip.stop()
+    key.stop()
+    garbage("Elgato", elgato.PORT, socket.SOCK_STREAM, lambda address: elgato.lights(address, elgato.PORT), [
+        b'HTTP/1.1 200 OK\r\nContent-Length: 68\r\n\r\n{"productName":"Elgato Light Strip","serialNumber":"A","lights":[{}]}'])
+
+
 PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk, "radio": part_radio,
-         "kept": part_kept, "length": part_length, "words": part_words, "bridges": part_bridges}
+         "kept": part_kept, "length": part_length, "words": part_words, "bridges": part_bridges, "yeelight": part_yeelight, "kasa": part_kasa, "elgato": part_elgato}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)

@@ -15,7 +15,12 @@ Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
+ sizes      the right product that declares a color report in another length or way (WRONG_SIZES): not opened, and nothing sent
+ silent     another device with the same number and interface, as a boot loader can be: a vendor's page FF00, 64 bytes each way, no answer to anything.
+            It gets nothing but the questions of OPENING. BLIND says that no source has a question, a page or a size for the family that would
+            tell the two apart: then this check says that colors go out
  strangers  the right product with an answer of STRANGERS: not opened, and nothing sent but the questions given there
+ boards     (only with OTHER_BOARDS) the right product in a computer whose board, BOARD, has one of these names or none: not opened, and nothing was sent
  opening    exactly the reports of OPENING, and it knows the number of its lights and its version
  twice      while it is open a second opening, as by another copy of the app, gets EBUSY and the device nothing
  frame      a frame with another color for each light gives exactly the reports of frame(); one changed light exactly part()
@@ -39,6 +44,7 @@ Pass criteria, written before the first run:
             if it has none; and a white picture goes out as WHITE, worked out by hand, or as the test's own frame() has it
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
  pictures   (only with PICTURES) these pictures give exactly the reports that stand there
+ seam       handed back, closed and opened again at once, 3 times: the first report after it keeps the gap to the last one before
  anew       opened again on the same node, as after a crash and after a night's sleep, while the device still shows our colors (it then gives the
             answers of CRASHED; after BACK reports of closing the old ones again): it gives back what was there before the first frame, with
             and without a frame of its own in between, and that frame is sent whole. If the device shows neither our colors nor what was there
@@ -61,6 +67,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 KEYS = bytes.fromhex("05010906a101050719e029e71500250175019508810295067508150025650507190029658100c0")
+VENDOR = bytes.fromhex("0600ff0901a101150026ff007508954009018102090191020901b102c0")
 results = []
 
 
@@ -101,6 +108,8 @@ def device(folder, f, number=None, release=None, interface=None, descriptor=None
     (entry / "identity").write_text(f"{number[:4]} {number[5:]} {place}")
     (entry / "descriptor").write_bytes(descriptor or f.DESCRIPTOR)
     (entry / "answers").write_text("\n".join(f.ANSWERS) + "\n")
+    if hasattr(f, "BOARD"):
+        (entry / "board").write_text(f.BOARD + "\n")
     return entry
 
 
@@ -149,6 +158,24 @@ def inside(family, folder):
     handle, error = opened(entry)
     check("others", not wrong and not handle and error == -13 and not sent(entry), f"{len(f.OTHERS)} others and one with keys (error {error}); {wrong or 'all refused'}")
 
+    if hasattr(f, "WRONG_SIZES"):
+        wrong = []
+        for i, descriptor in enumerate(f.WRONG_SIZES):
+            entry = device(folder, f, descriptor=descriptor, name=f"hidraw{450 + i}")
+            handle, error = opened(entry)
+            wrong += [(i, error)] * bool(handle or sent(entry))
+        check("sizes", not wrong, f"{len(f.WRONG_SIZES)} that declare a report in another length or way; {wrong or 'none opened, nothing sent'}")
+
+    entry = device(folder, f, descriptor=VENDOR, name="hidraw78")
+    (entry / "answers").write_text("\n")
+    handle, error = opened(entry)
+    size = max(driver.hl_lights(handle), 0) * 3 if handle else 0
+    if handle:
+        driver.hl_frame(handle, bytes([9]) * size, size)
+        driver.hl_close(handle)
+    got = [one for one in plain(sent(entry)) if one not in f.OPENING]
+    check("silent", bool(got) == getattr(f, "BLIND", False), f"another device on the same number and interface, which answers nothing: {len(got)} reports but questions, error {error}")
+
     if hasattr(f, "STRANGERS"):
         wrong = []
         for i, (answers, asked) in enumerate(f.STRANGERS):
@@ -158,6 +185,15 @@ def inside(family, folder):
             got = plain(sent(entry))
             wrong += [(i, error, len(got))] * bool(handle or got != asked)
         check("strangers", not wrong, f"{len(f.STRANGERS)} with answers that it doesn't know; {wrong or 'all refused'}")
+
+    if hasattr(f, "OTHER_BOARDS"):
+        wrong = []
+        for i, name in enumerate(f.OTHER_BOARDS):
+            entry = device(folder, f, name=f"hidraw{450 + i}")
+            (entry / "board").unlink() if name is None else (entry / "board").write_text(name + "\n")
+            handle, error = opened(entry)
+            wrong += [(name, error)] * bool(handle or error != -95 or sent(entry))
+        check("boards", not wrong, f"{len(f.OTHER_BOARDS)} other names; {wrong or 'all refused'}")
 
     entry = device(folder, f)
     handle, error = opened(entry)
@@ -211,6 +247,15 @@ def inside(family, folder):
     driver.hl_close(handle)
     after = driver.hl_frame(handle, rgb, len(rgb)), driver.hl_release(handle), driver.hl_lights(handle)
     check("closing", last == f.CLOSING and all(a < 0 for a in after) and not sent(entry), f"{len(last)} reports, afterwards {after}")
+
+    seams, entry = [], device(folder, f, name="hidraw61")
+    for _ in range(3):
+        handle, error = opened(entry)
+        driver.hl_frame(handle, rgb, len(rgb)), driver.hl_release(handle), driver.hl_close(handle)
+        seams.append(sent(entry))
+    pairs = [(a[-1], b[0]) for a, b in zip(seams, seams[1:])]
+    gaps = [(b[2] - a[2]) / 1e6 for a, b in pairs]
+    check("seam", min(gaps) >= f.GAP and all((b[2] - a[2]) / 1e6 >= getattr(f, "after", lambda *_: 0)(*a[:2]) for a, b in pairs), f"at least {min(gaps):.2f} of {f.GAP} ms")
 
     wrong = []
     for i, other in enumerate(getattr(f, "MORE", ())):
@@ -307,11 +352,14 @@ def inside(family, folder):
 def through_app(family, folder):
     import time
     from v4.core.layout import USAGES
-    from v4.devices import hub, untried, wear
+    from v4.devices import catalog, hub, untried, wear
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
     f = told(family)
     untried.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
+    if hasattr(f, "BOARD"):
+        catalog.DMI = Path(folder)
+        (catalog.DMI / "board_name").write_text(f.BOARD + "\n")
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
     wear.STILL = .1
@@ -455,7 +503,7 @@ def one(family):
             place = folder / part[2:]
             (place / "run").mkdir(parents=True)
             (place / "hid").mkdir()
-            run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
+            run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=240, cwd=ROOT, env={
                 **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache"),
                 "XDG_CONFIG_HOME": str(place / "config")})
             print(run.stdout, end="")
@@ -470,7 +518,7 @@ def main(names):
         return not all(results)
     every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
              for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(int(os.environ.get("V4_JOBS", 8))) as pool:
         for family, run in zip(every, pool.map(lambda family: subprocess.run([sys.executable, "-B", __file__, "--one", family], capture_output=True, text=True), every)):
             print(run.stdout, end="", flush=True)
             results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))

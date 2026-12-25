@@ -1,5 +1,5 @@
 {
- "name": "Light strips on a serial port (Adalight, AWA, Skydimo)",
+ "name": "Light strips on a serial port (Adalight, AWA, Skydimo, BlinkyTape)",
  "driver": "backends.serial",
  "bus": "serial",
  "systems": [
@@ -13,15 +13,17 @@
  "sources": [
   "https://github.com/adafruit/Adalight/blob/b9d88f8a05e5a3099e9b855cea88b3b29351652c/Arduino/LEDstream/LEDstream.pde",
   "https://github.com/awawa-dev/HyperSerialESP32/blob/master/include/main.h",
-  "https://github.com/awawa-dev/HyperHDR/tree/91d42fcd454356cbce7be574d7f1120e11d66841/sources/led-drivers/serial"
+  "https://github.com/awawa-dev/HyperHDR/tree/91d42fcd454356cbce7be574d7f1120e11d66841/sources/led-drivers/serial",
+  "https://github.com/Blinkinlabs/BlinkyTape_Arduino/blob/master/examples/ProductionSketch/SerialLoop.cpp"
  ],
  "brands": [
   "Arduino",
   "ESP32",
   "Raspberry Pi Pico",
-  "Skydimo"
+  "Skydimo",
+  "BlinkyTape"
  ],
- "license": "facts only: Adalight LGPL-3.0-or-later; HyperSerialESP32 and HyperHDR MIT",
+ "license": "facts only: Adalight LGPL-3.0-or-later; HyperSerialESP32 and HyperHDR MIT; BlinkyTape no license named",
  "note": "off until you name its port",
  "warn": "Choose the port of your strip. Another device on that port, such as a 3D printer, would get the colors as commands."
 }

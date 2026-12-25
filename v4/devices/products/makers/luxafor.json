@@ -1,0 +1,14 @@
+{
+ "maker": "Luxafor",
+ "products": [
+  {
+   "id": "04d8:f372",
+   "name": "Luxafor Flag",
+   "kind": "light",
+   "family": "luxafor-flag",
+   "proof": "written",
+   "interface": 0,
+   "lights": "three on the flag, then three on its back"
+  }
+ ]
+}

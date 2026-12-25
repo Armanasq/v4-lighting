@@ -1,9 +1,13 @@
 {
  "brand": "Lenovo",
  "total": 24,
- "own": [],
- "not yet": {
-  "048d:c195": "OpenRGB only knows stored profiles for it. It also declares HID LampArray, but hid-rgb-ctl issue 10 reports that its firmware takes the lights back",
+ "own": [
+  "17ef:60d5",
+  "17ef:619a",
+  "17ef:c955"
+ ],
+ "blocked": {},
+ "impossible": {
   "048d:c197": "The interface that takes the colors also reports keys, so this app never opens it (keyRGB issue 7)",
   "048d:c935": "The interface that takes the colors also reports keys, so this app never opens it (OpenRGB issue 1624)",
   "048d:c955": "The interface that takes the colors also reports keys, so this app never opens it (interface 0 is a keyboard and interface 1 has 25 bytes of descriptor, too few for the colors, in the samples of linuxhw/LsUSB). No source says whether a change is stored",
@@ -13,21 +17,19 @@
   "048d:c965": "The interface that takes the colors also reports keys, so this app never opens it (interface 0 is a keyboard and interface 1 has 25 bytes of descriptor, too few for the colors, in the samples of linuxhw/LsUSB). No source says whether a change is stored",
   "048d:c967": "The interface that takes the colors also reports keys, so this app never opens it (its only interface is a keyboard, in the samples of linuxhw/LsUSB)",
   "048d:c968": "The interface that takes the colors also reports keys, so this app never opens it (its only interface is a keyboard, in the samples of linuxhw/LsUSB)",
-  "048d:c973": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
   "048d:c975": "The interface that takes the colors also reports keys, so this app never opens it (interface 0 is a keyboard and interface 1 has 25 bytes of descriptor, too few for the colors, in the samples of linuxhw/LsUSB). No source says whether a change is stored",
   "048d:c977": "The interface that takes the colors also reports keys, so this app never opens it (its only interface is a keyboard, in the samples of linuxhw/LsUSB)",
   "048d:c978": "The interface that takes the colors also reports keys, so this app never opens it (its only interface is a keyboard, in the samples of linuxhw/LsUSB)",
+  "048d:c997": "The interface that takes the colors also reports keys, so this app never opens it (OpenRGB issue 4220)"
+ },
+ "unknown": {
+  "048d:c973": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
   "048d:c984": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
   "048d:c985": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
   "048d:c987": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
   "048d:c988": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
-  "048d:c997": "The interface that takes the colors also reports keys, so this app never opens it (OpenRGB issue 4220)",
   "048d:c998": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
-  "17ef:60d5": "OpenRGB marks every mode as saved by the device itself, so each change is stored",
-  "17ef:60e4": "OpenRGB marks every mode as saved by the device itself, so each change is stored",
-  "17ef:619a": "OpenRGB marks every mode as saved by the device itself, so each change is stored",
-  "17ef:c955": "A desktop's motherboard. OpenRGB marks modes as saved by the device itself on some boards. It also declares HID LampArray: OpenRGB issue 6106"
- },
- "blocked": {},
- "unknown": []
+  "048d:c195": "OpenRGB only knows stored profiles for it. It also declares HID LampArray, but hid-rgb-ctl issue 10 reports that its firmware takes the lights back",
+  "17ef:60e4": "Lenovo Legion M300: OpenRGB finds it by its usage FF01:01 only, and a rule here needs the number of the interface. What is missing: a list of its interfaces"
+ }
 }

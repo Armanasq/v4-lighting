@@ -1,0 +1,13 @@
+{
+ "maker": "Intel",
+ "products": [
+  {
+   "id": "2516:01b5",
+   "name": "Intel Arc A770 Limited Edition",
+   "kind": "gpu",
+   "family": "intel-arc-a770",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}

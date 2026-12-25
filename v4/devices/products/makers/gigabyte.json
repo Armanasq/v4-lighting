@@ -2,6 +2,33 @@
  "maker": "Gigabyte",
  "products": [
   {
+   "id": "0414:7a3f",
+   "name": "Gigabyte Aorus 17X keyboard",
+   "kind": "laptop",
+   "family": "aorus-laptop",
+   "proof": "written",
+   "interface": 3,
+   "lights": "one color for all keys"
+  },
+  {
+   "id": "0414:7a43",
+   "name": "Gigabyte Aorus 15BKF keyboard",
+   "kind": "laptop",
+   "family": "aorus-laptop",
+   "proof": "written",
+   "interface": 3,
+   "lights": "one color for all keys"
+  },
+  {
+   "id": "0414:8005",
+   "name": "Gigabyte Aorus 16X keyboard",
+   "kind": "laptop",
+   "family": "aorus-laptop",
+   "proof": "written",
+   "interface": 3,
+   "lights": "one color for all keys"
+  },
+  {
    "id": "048d:5702",
    "name": "Gigabyte mainboard, addressable headers",
    "kind": "motherboard",
@@ -16,6 +43,18 @@
    "family": "gigabyte-fusion2",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "048d:5711",
+   "name": "Gigabyte mainboard, addressable headers",
+   "kind": "motherboard",
+   "family": "gigabyte-fusion2",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    4,
+    256
+   ]
   }
  ]
 }

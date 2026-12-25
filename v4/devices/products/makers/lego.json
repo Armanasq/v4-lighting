@@ -1,0 +1,14 @@
+{
+ "maker": "Lego",
+ "products": [
+  {
+   "id": "0e6f:0241",
+   "name": "Lego Dimensions Toy Pad",
+   "kind": "accessory",
+   "family": "lego-toypad",
+   "proof": "written",
+   "interface": 0,
+   "lights": "center, left, right"
+  }
+ ]
+}
