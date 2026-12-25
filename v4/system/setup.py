@@ -24,7 +24,8 @@ RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 QMK_RULES = Path("/etc/udev/rules.d/70-v4-qmk.rules")
 # What root runs and reads. Kept from the start of the app, so that nobody can exchange it between the user's "yes" and the end of setup.
 MOUSE_SOURCES = "native/holtek_mouse.h", "native/mouse_light.c"
-FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", "system/openrgb-devices.txt", *MOUSE_SOURCES)}
+LINK_SOURCES = "native/light_link.c",
+FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", "system/openrgb-devices.txt", *MOUSE_SOURCES, *LINK_SOURCES)}
 _SCRIPT = FILES["system/setup-root.sh"].decode()
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
@@ -38,6 +39,7 @@ LEDS = HIDRAW / "leds" if "V4_HIDRAW" in os.environ else Path("/sys/class/leds")
 KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", _SCRIPT, re.M)  # driver, name, file: also from there
 MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
+LINK = Path(os.environ.get("V4_LINK") or re.search(r"^LINK=(\S+)", _SCRIPT, re.M)[1])  # what "link" installs. Changed only by tests
 QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
 
 # job: (button, what will happen)
@@ -57,6 +59,10 @@ JOBS = {
                               "effect. Every program that you run can then start it too, but not send the mouse anything else. The mouse may keep "
                               "each change in a memory that wears out, so the program makes at most 6 in a minute and 50 in a day. If this "
                               "system has no C compiler to build it, that is installed as well."),
+    "link": ("Make them faster", "This installs a small program that can only do one thing: ask for shorter pauses in the Bluetooth connection to a light. Moving "
+                                 "patterns then run in smaller steps. Linux lets no ordinary program do that. Every program that you run can then start it "
+                                 "too. It leaves devices alone that are paired, such as keyboards, mice and headsets, and works at most 6 times in a minute. Your lights "
+                                 "work without it too. If this system has no C compiler to build it, that is installed as well."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
@@ -71,8 +77,10 @@ JOBS = {
                                        "and so do the chips of the memory and the motherboard."),
 }
 JOBS["renew"] = "Renew access", ("This puts a newer system rule in the place of the one that you allowed before. Your lights work without it too, but the new one covers "
-                                 "more devices or opens less of them. " + JOBS["access"][1] + " If you have also allowed OpenRGB, or a keyboard with QMK, VIA or Vial "
-                                 "firmware, their rules are renewed too, and what you read then still holds.")
+                                 "more devices or opens less of them. " + JOBS["access"][1] + " If you have also allowed OpenRGB, a keyboard with QMK, VIA or Vial "
+                                 "firmware, or faster Bluetooth lights, that is renewed too, and what you read then still holds.")
+JOBS["renew-link"] = "Allow both", f"{JOBS['renew'][1]} The second part is for your Bluetooth lights. {JOBS['link'][1]}"
+OFFERS = "renew", "link", "renew-link"  # nothing is wrong without them
 if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glob("*.db")):
     # Only possible together with a full update, see setup-root.sh. Say so before the password.
     JOBS.update({job: (button, text + " This system has no package list yet, so all of it is updated too.")
@@ -321,7 +329,7 @@ def installed():
             return path.stat().st_mtime_ns
         except OSError:
             return 0
-    return [changed(path) for path in (RULES, QMK_RULES, openrgb.RULES[0])]
+    return [changed(path) for path in (RULES, QMK_RULES, openrgb.RULES[0], LINK, Path(f"{LINK}.source"))]
 
 
 def outdated():
@@ -336,7 +344,7 @@ def outdated():
         new = subprocess.run(["/bin/sh", str(ROOT_SCRIPT), "--rule", job], capture_output=True, text=True) if path.exists() else None
         if new and new.returncode == 0 and new.stdout != path.read_text():
             found.append(job)
-    return found
+    return found + ["link"] * (LINK.exists() and not done("link"))
 
 
 def done(job, untried=True):
@@ -350,10 +358,13 @@ def done(job, untried=True):
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else QMK_RULES.exists()
     if job == "renew":
         return not outdated()
-    if job == "mouse":
+    if job == "renew-link":
+        return done("link") and not outdated()
+    if job in ("mouse", "link"):
+        program, sources = (MOUSE, MOUSE_SOURCES) if job == "mouse" else (LINK, LINK_SOURCES)
         try:
-            source = b"".join(FILES[name] for name in MOUSE_SOURCES)
-            return not mice() or Path(f"{MOUSE}.source").read_text().split()[0] == hashlib.sha256(source).hexdigest()
+            source = b"".join(FILES[name] for name in sources)
+            return job == "mouse" and not mice() or Path(f"{program}.source").read_text().split()[0] == hashlib.sha256(source).hexdigest()
         except (OSError, IndexError):
             return False
     if job == "compiler":
@@ -376,8 +387,8 @@ def done(job, untried=True):
 
 def missing():
     """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
-    may start it. OpenRGB and access to QMK keyboards are choices, never something that is missing, and so is a device that nobody tried."""
-    return [job for job in JOBS if job not in ("qt", "openrgb", "openrgb-access", "qmk-access") and not done(job, untried=False)]
+    may start it. OpenRGB, access to QMK keyboards and faster Bluetooth lights are choices, never something that is missing, and so is a device that nobody tried."""
+    return [job for job in JOBS if job not in ("qt", "openrgb", "openrgb-access", "qmk-access", "link", "renew-link") and not done(job, untried=False)]
 
 
 def _last_line(text):
@@ -520,8 +531,9 @@ def run(jobs, report=lambda percent: None):
     # The app's own copy of Qt needs no root, unless the system lacks a library for it or has Qt itself.
     copy = "qt" in jobs and "pyside6" not in _check(["qt"]).stdout
     root_jobs = [job for job in jobs if job != "qt" or not copy or qt.missing_libraries()]
-    if "renew" in root_jobs:
-        root_jobs = list(dict.fromkeys([*(job for job in root_jobs if job != "renew"), *outdated()]))
+    if {"renew", "renew-link"} & set(root_jobs):
+        both = ["link"] if "renew-link" in root_jobs else []
+        root_jobs = list(dict.fromkeys([*(job for job in root_jobs if job not in ("renew", "renew-link")), *outdated(), *both]))
     refusal = _refusal(root_jobs) if root_jobs else None
     if refusal or (copy and qt.refusal()):
         return False, refusal or qt.refusal()
@@ -558,7 +570,7 @@ def uninstall():
     qt.remove()
     openrgb.remove()
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
-    jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or openrgb.RULES[0].exists()), ("remove-mouse", MOUSE.exists())) if there]
+    jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or openrgb.RULES[0].exists()), ("remove-mouse", MOUSE.exists()), ("remove-link", LINK.exists())) if there]
     worked, message = as_root(jobs) if jobs else (True, "Done")
     return worked, message.replace(" Nothing was changed.", "")  # what needs no password is gone by now
 

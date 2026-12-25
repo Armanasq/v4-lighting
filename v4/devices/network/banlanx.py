@@ -177,8 +177,8 @@ def most(chips):
 class Controller:
     read = staticmethod(state)  # what an answer says. sp6xx.py has another one
 
-    def __init__(self, address):
-        self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC), (), 0.  # seconds the last whole answer took
+    def __init__(self, address, fast=False):
+        self.link, self.known, self.took = bluetooth.Link(address, CHARACTERISTIC, fast=fast), (), 0.  # seconds the last whole answer took
         self.loose = None  # the last color or table, while it is not confirmed
         self.turns = deque(maxlen=2)  # seconds between two turns of the link: a confirmation takes two of them, or more
 
@@ -298,8 +298,12 @@ class Light(NetworkLight):
     def effect(self):
         return EFFECTS[self.own["effect"] - 1] if self.own else ""
 
+    @property
+    def link(self):
+        return self.controller and self.controller.link
+
     def open(self):
-        self.controller = Controller(self.entry["address"])
+        self.controller = Controller(self.entry["address"], fast=not self.entry.get("gentle"))
         before = self.controller.state()
         self.measured(self.controller.took)  # not the asking again: that would plan its colors up to 0.5 s too early
         self.solid, self.speed, self.played, self.borders = False, before["speed"], {}, []
@@ -344,7 +348,7 @@ class Light(NetworkLight):
             table = runs(fitted(colors, most(len(colors)), self.borders))
             self.controller.send(PIECES, 1, *(v if i % 4 == 0 else LINEAR[v] for i, v in enumerate(table)), sure=not self.again and bool(self.controller.loose))
             # Of two pictures in one turn of the link the controller only shows the second, and a light that moves leaves out a place.
-            # On 24 December 2026 the turns came each 45 ms, and each 15 ms after the laptop was told to.
+            # On 24 December 2026 the turns came each 45 ms, and each 15 ms after the laptop was told to, see bluetooth.Link.hurry().
             # A tenth more than the turns: frames come 60 times a second, and one that is a little early must not wait for the next.
             self.rate = 1.1 / max(min(self.controller.turns), .001)
         else:

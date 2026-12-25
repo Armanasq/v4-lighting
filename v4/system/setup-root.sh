@@ -9,7 +9,7 @@
 # whole file before it does anything. Updating the app meanwhile can't change what root runs.
 # The app hands this file over by content, together with the other files that it needs: see as_root() in setup.py. Whoever starts it
 # by hand from the app's folder has to trust that folder.
-# Only the job "mouse" takes more: it compiles native/mouse_light.c and installs the result for root.
+# Only the jobs "mouse" and "link" take more: they compile native/mouse_light.c and native/light_link.c, and install the result for root.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 DEBIAN_FRONTEND=noninteractive
@@ -23,6 +23,9 @@ RULES=/etc/udev/rules.d/70-v4-lighting.rules
 MOUSE=/usr/local/libexec/v4-lighting/mouse-light             # setup.py reads it too
 MOUSE_RULE=/usr/share/polkit-1/actions/v4lighting.mouse.policy
 MOUSE_COUNT=/var/lib/v4-lighting
+LINK=/usr/local/libexec/v4-lighting/light-link              # this one too
+LINK_RULE=/usr/share/polkit-1/actions/v4lighting.link.policy
+LINK_COUNT=/run/v4-lighting-light-link
 QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
 OPENRGB_DEVICES=$(CDPATH='' cd "$(dirname "$0")" && pwd)/openrgb-devices.txt  # the whole path, as main leaves the folder
@@ -472,7 +475,7 @@ packages() {  # job -> package names here
         "pacman compiler") echo gcc ;;
         "dnf compiler"|"zypper compiler") echo gcc glibc-devel ;;
         *" compiler") echo gcc libc6-dev ;;
-        *" mouse") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
+        *" mouse"|*" link") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
         "pacman sound") echo libpulse ;;
         *" sound") echo pulseaudio-utils ;;
         "pacman numpy") echo python-numpy ;;
@@ -511,9 +514,9 @@ check() {
     names=
     for job; do
         case $job in
-            access|remove-access|remove-mouse) ;;
-            mouse) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which the light of the mouse needs. Install it (polkit) and try again"
-                names="$names $(echo $(packages mouse))" ;;
+            access|remove-access|remove-mouse|remove-link) ;;
+            mouse|link) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which this needs. Install it (polkit) and try again"
+                names="$names $(echo $(packages "$job"))" ;;
             qmk-access) ;;  # without a number only this question can be asked, see main
             qmk-access:*) usb_number "${job#*:}" ;;
             openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
@@ -649,38 +652,59 @@ allow_access() {
 # would let every program of the user send it any command. So root gets a small program that can only read its light and set
 # one color and one effect, with a limit (native/mouse_light.c), and polkit lets the person at this computer start just that.
 allow_mouse() {
-    source=$1/../native
-    mkdir -p "${MOUSE%/*}" "${MOUSE_RULE%/*}" "$MOUSE_COUNT"
+    mkdir -p "$MOUSE_COUNT"
+    allow_program "$MOUSE" "$MOUSE_RULE" v4lighting.mouse "Set the light of the MSI M99 Pro mouse" "V4 Lighting wants to set the light of the mouse" \
+        "$1/../native/holtek_mouse.h" "$1/../native/mouse_light.c"
+}
+
+# Linux opens a Bluetooth connection with long pauses between two turns, and only root may ask for shorter ones. This program can ask for
+# just that, with one address (native/light_link.c).
+allow_link() {
+    allow_program "$LINK" "$LINK_RULE" v4lighting.link "Make the Bluetooth connection to a light faster" "V4 Lighting wants to make the Bluetooth connection to a light faster" \
+        "$1/../native/light_link.c"
+}
+
+# Builds a program that the person at the computer can start as root without a password. Its source comes last, after the headers.
+allow_program() {
+    program=$1 rule=$2 action=$3 about=$4 asks=$5
+    shift 5
+    for source; do :; done
+    mkdir -p "${program%/*}" "${rule%/*}"
     cc -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now \
-        -o "$MOUSE.new" "$source/mouse_light.c" || fail 1 "the program for the mouse could not be built"
-    chmod 755 "$MOUSE.new"
-    cat > "$MOUSE_RULE.new" <<POLICY
+        -o "$program.new" "$source" || fail 1 "${source##*/} could not be built"
+    chmod 755 "$program.new"
+    cat > "$rule.new" <<POLICY
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- Installed by V4 Lighting. It goes away with the uninstall option of v4lighting.py -->
 <policyconfig>
-  <action id="v4lighting.mouse">
-    <description>Set the light of the MSI M99 Pro mouse</description>
-    <message>V4 Lighting wants to set the light of the mouse</message>
+  <action id="$action">
+    <description>$about</description>
+    <message>$asks</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>
       <allow_active>yes</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">$MOUSE</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">$program</annotate>
   </action>
 </policyconfig>
 POLICY
-    mv -f "$MOUSE.new" "$MOUSE"  # the rule comes last: it never allows a program that isn't there
-    mv -f "$MOUSE_RULE.new" "$MOUSE_RULE"
-    cat "$source/holtek_mouse.h" "$source/mouse_light.c" | sha256sum > "$MOUSE.source"  # setup.py sees from it whether this is the newest
+    mv -f "$program.new" "$program"  # the rule comes last: it never allows a program that isn't there
+    mv -f "$rule.new" "$rule"
+    cat "$@" | sha256sum > "$program.source"  # setup.py sees from it whether this is the newest
 }
 
 # The folder with the count stays: it says how often the mouse was written, and which lighting it had at first.
 remove_mouse() {
     rm -f "$MOUSE_RULE" "$MOUSE" "$MOUSE.source" "$MOUSE_RULE.new" "$MOUSE.new"
     rmdir "${MOUSE%/*}" 2>/dev/null || true
+}
+
+remove_link() {
+    rm -f "$LINK_RULE" "$LINK" "$LINK.source" "$LINK_RULE.new" "$LINK.new" "$LINK_COUNT"
+    rmdir "${LINK%/*}" 2>/dev/null || true
 }
 
 # The devices that OpenRGB lights. Its own rules open all of a device, also what is typed on it, and the memory bus. These
@@ -792,22 +816,23 @@ main() {
     case " $* " in *" qmk-access "*) fail 2 "qmk-access needs the number of the keyboard" ;; esac
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
     own=
-    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new"' EXIT
+    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new" "$LINK.new" "$LINK_RULE.new"' EXIT
     trap 'exit 1' HUP INT TERM  # without this the line above would not count for them
-    case " $* " in *" mouse "*)  # now, and not after packages were installed: until then others could have changed it
+    case " $* " in *" mouse "*|*" link "*)  # now, and not after packages were installed: until then others could have changed it
         own=$(mktemp -d /tmp/v4-lighting.XXXXXX)
         mkdir "$own/system" "$own/native"
-        cp "${OPENRGB_DEVICES%/*}/../native/holtek_mouse.h" "${OPENRGB_DEVICES%/*}/../native/mouse_light.c" "$own/native" ;;
+        cp "${OPENRGB_DEVICES%/*}/../native/holtek_mouse.h" "${OPENRGB_DEVICES%/*}/../native/mouse_light.c" "${OPENRGB_DEVICES%/*}/../native/light_link.c" "$own/native" ;;
     esac
     cd /
     exec </dev/null  # nothing may stop and wait for an answer
     for job; do
         case $job in
             access) allow_access ;;
-            mouse)
-                names=$(packages mouse); [ -z "$names" ] || install $names
-                allow_mouse "$own/system" ;;
+            mouse|link)
+                names=$(packages "$job"); [ -z "$names" ] || install $names
+                "allow_$job" "$own/system" ;;
             remove-mouse) remove_mouse ;;
+            remove-link) remove_link ;;
             qmk-access:*) allow_qmk_access "${job#*:}" ;;
             openrgb-access) allow_openrgb_access ;;
             remove-access) remove_access ;;

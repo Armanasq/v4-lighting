@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from ...core import ipc, secrets
 from ...core.scene import Device, Led, pieces
 from .. import base
-from . import net
+from . import net, store
 
 PATIENCE = 2, 30    # seconds between attempts to reach a light, first and longest
 LOOK = 15           # seconds between checks that a light is still there
@@ -115,6 +115,7 @@ class NetworkLight(base.Light):
     closing = 5     # an SP548E over Bluetooth needed 3.0
     settle = LOOK   # seconds from connecting to the first check
     delay = .02     # seconds between arrival at the light and light, as far as published
+    link = None     # its connection, if that is a bluetooth.Link
     asks = False    # whether check() comes before each frame, so that one that was switched off elsewhere is not lit again. For slow ones
 
     def __init__(self, entry, key=None):
@@ -331,6 +332,11 @@ class NetworkLight(base.Light):
         return True
 
     def lost(self, error):
+        if self.link and self.link.overdone():  # better slow than gone. Adding it again forgets this
+            logging.info("%s light: its connection stays slow from now on, as it ended after it was made faster", self.entry["family"])
+            self.entry = {**self.entry, "gentle": True}
+            if any(entry["id"] == self.entry["id"] for entry in store.lights()):
+                store.put(self.entry)
         if self.online:
             logging.info("%s light: connection lost", self.entry["family"])
             self.began = time.monotonic()

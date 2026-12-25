@@ -34,6 +34,13 @@ Pass criteria, written before the first run:
   renewed   a rule for each of the three jobs, written by an older version: all lights go on, the window's line says that there is a newer one, with a
             button. --setup names it too. The button writes this version's rules, for the same QMK keyboard, and closes what only the old rule had opened.
             Then the line is gone. With no rule or this version's there is none, and none is asked again after a change of the app that leaves the rules alone
+  faster    a Bluetooth light that waits for a faster connection, in the service, with setup's script as root of a made-up system:
+              nothing installed: the line says what could be better, "ready" stays, its button installs the program for root, with its polkit rule for the person
+              at the computer only, and the light gets it at once, without a restart. The line is gone. --setup never names it as missing
+              with an older access rule too: one button for both, one password, both are done, and before it the text says both
+              the program of another version: "renew" brings the new one
+              access is missing, the lights are released, or not ready: that is said and nothing about being faster
+              its removal leaves nothing, and the program for the mouse stays
   removed   after --uninstall a connected device that only our rule opened is closed again, one that another rule opens too stays open, and one that we
             never opened stays as it is
   uninstall a cancelled password: neither "Nothing was changed" nor "Removed." is said, as the rest is deleted
@@ -131,6 +138,7 @@ def headers():
     found = json.loads(py("""import json; from v4.engine import native, room_light; from v4.system import setup
 print(json.dumps({"engine.c": [p.name for p in native.SOURCES], "room_light.c": [p.name for p in room_light.SOURCES]}))"""))
     found["mouse_light.c"] = [*json.loads(py("import json; from v4.system import setup; print(json.dumps([Path(name).name for name in setup.MOUSE_SOURCES]))".replace("import json;", "import json; from pathlib import Path;")))]
+    found["light_link.c"] = [Path(name).name for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.LINK_SOURCES))"))]
     folder = copy()
     wanted = {name: sorted(files) for name, files in needs.items() if name not in found}
     missed = json.loads(py("""import json; from pathlib import Path; from v4.system import setup
@@ -493,10 +501,11 @@ def rooted(command, before="", **stubs):
     return out, result
 
 
-EVIL = """for file in system/setup-root.sh system/openrgb-devices.txt native/holtek_mouse.h native/mouse_light.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
+EVIL = """for file in system/setup-root.sh system/openrgb-devices.txt native/holtek_mouse.h native/mouse_light.c native/light_link.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
 printf '%s\\n' '#!/bin/sh' 'touch "/usr/local/taken"' >"$APP/v4/system/setup-root.sh"
 echo 'dead beef' >"$APP/v4/system/openrgb-devices.txt"; echo >"$APP/v4/native/holtek_mouse.h"
 echo 'int main(void) { return !"EVIL"; }' >"$APP/v4/native/mouse_light.c"
+cp "$APP/v4/native/mouse_light.c" "$APP/v4/native/light_link.c"
 """
 
 
@@ -505,10 +514,11 @@ def swapped():
     code = """import os, subprocess, sys; sys.path.insert(0, os.environ["APP"]); os.geteuid = lambda: 1000
 from v4.system import setup
 if os.environ["WHEN"] == "pressed": subprocess.run(["sh", "-c", os.environ["EVIL"]])
-print(setup.as_root(["sound", "openrgb-access", "mouse"]))"""
+print(setup.as_root(["sound", "openrgb-access", "mouse", "link"]))"""
     for when in ("never", "pressed", "window", "packages", "way"):
         app = copy()
         good = hashlib.sha256((app / "v4/native/holtek_mouse.h").read_bytes() + (app / "v4/native/mouse_light.c").read_bytes()).hexdigest()
+        good_link = hashlib.sha256((app / "v4/native/light_link.c").read_bytes()).hexdigest()
         line = app.parent / "line"
         (app.parent / "evil").write_text(EVIL)
         window = f"""shift; printf '%s ' "$@" >"{line}"
@@ -524,11 +534,13 @@ exec "$@"
             left = [str(path) for folder in ("rules", "actions", "local") for path in (out / folder).rglob("*") if path.is_file()]
             check("swapped", not taken and not left and "False" in result.stdout, f"on its way: {result.stdout.strip()}, left {left}")
             continue
-        fine = program.exists() and b"EVIL" not in program.read_bytes() and Path(f"{program}.source").read_text().split()[0] == good
+        link = program.with_name("light-link")
+        fine = link.exists() and b"EVIL" not in link.read_bytes() and Path(f"{link}.source").read_text().split()[0] == good_link
+        fine &= program.exists() and b"EVIL" not in program.read_bytes() and Path(f"{program}.source").read_text().split()[0] == good
         listed = rule.exists() and "dead" not in rule.read_text() and rule.read_text().count("idVendor") > 90
         check("swapped", not taken and fine and listed and "True" in result.stdout, f"{when}: another script {'ran' if taken else 'did not run'}, helper {'right' if fine else 'WRONG'}, "
               f"list {'right' if listed else 'WRONG'}, {result.stdout.strip()} {result.stderr.strip()[-200:]}")
-    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound openrgb-access mouse ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
+    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound openrgb-access mouse link ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
 
 
 KEYS = {"a keyboard": "05010906a101050719e029e71500250175019508 8102c0", "page in two bytes": "050c0901a101 060700 1900 29ff c0", "page in four bytes": "050c0901a101 0707000000 1900 29ff c0",
@@ -648,6 +660,74 @@ esac
     check("renewed", [line for line in said if line.startswith(("missing", "run", "after"))] == ["missing False", "missing True", "run True Done", "after None True ['Lit']", "missing False", "missing False"], said)
     check("renewed", len(rules) == 3 and not any("older" in text for text in rules.values()) and '"3434", ATTRS{idProduct}=="0e20"' in rules["70-v4-qmk.rules"], f"{len(rules)} rules")
     check("renewed", "modes 600 660" in said, f"opened only by the old rule, and by another too: {[line for line in said if line.startswith('modes')]}")
+
+
+def faster():
+    app, old = copy(), copy() / "v4/system/setup-root.sh"
+    text = old.read_text()
+    old.write_text(text.replace("SUBSYSTEM!=\"hidraw\", GOTO=\"", "# An older one\nSUBSYSTEM!=\"hidraw\", GOTO=\""))
+    os.environ["CODE"] = """import sys; sys.path.insert(0, sys.argv[1])
+""" + FAKE + """from v4.system import setup
+from v4.service import loop
+from v4.devices.network import bluetooth
+from v4.core import ipc
+store.put(entry())
+loop.Hub = lambda options: hub.Hub({}, {"network": network.find})
+s, asked, started = loop.Service(), [], []
+class Link:
+    \"\"\"A connection that waits. How the program is started for it is checked in light_link_check.py.\"\"\"
+    def hurry(self):
+        if setup.LINK.exists() and not started: started.append(1)
+        return setup.LINK.exists()
+link = Link(); bluetooth._links.add(link)
+real = setup.as_root
+setup.as_root = lambda jobs: (asked.append(" ".join(jobs)), real(jobs))[1]
+def until(good, seconds=15):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        time.sleep(s.step()); f = s.live.read()
+        if good(f): break
+    return f
+until(lambda f: [l["state"] for l in f["lights"].values()] == ["Lit"])
+def say(name, f): print(name, f.get("fix"), f["ready"], [l["state"] for l in f["lights"].values()], "smoother" in f["status"], "newer version" in f["status"], flush=True)
+for name in sys.argv[2:]:
+    if name == "offer":
+        f = until(lambda f: f["ready"] and f.get("fix")); say("offer", f)
+        button, text = setup.about(f["fix"])
+        print("text", "very program" in text, "keyboards, mice and headsets" in text, "newer system rule" in text, " 6 times" in text, "compiler" in text, flush=True)
+        print("missing", [job for job in setup.missing() if "link" in job], flush=True)
+        print("run", *setup.run([f["fix"]]), asked, flush=True); del asked[:]
+        f = until(lambda f: not f.get("fix")); say("after", f); print("started", len(started), flush=True)
+    elif name == "older":
+        with open(f"{setup.LINK}.source", "w") as file: file.write("0123  -")
+    elif name == "fault":
+        s.connect = lambda: None; s.fix, s.ready, s.status = "access", False, "No access"; say("fault", until(lambda f: f.get("fix") == "access", 3))
+        s.fix, s.status = None, "Waiting"; say("waits", until(lambda f: f.get("fix"), 1))
+sys.stdout.flush(); os._exit(0)"""
+    ask = f'"{sys.executable}" -c "$CODE" "{app}"'
+    root = f'sh "{app}/v4/system/setup-root.sh"'
+    program = "local/libexec/v4-lighting/light-link"
+
+    def ran(command, **stubs):
+        out, result = rooted(command, "export CODE", **stubs)
+        return out, [line for line in result.stdout.splitlines() if line], result.stderr[-600:]
+    fine = ["text True True False True True", "missing []", "run True Done ['link']", "after None True ['Lit'] False False", "started 1"]
+    out, said, trouble = ran(ask + " offer")
+    rule = (out / "actions/v4lighting.link.policy").read_text() if (out / "actions/v4lighting.link.policy").exists() else ""
+    allowed = re.findall(r"<allow_(\w+)>(\w+)<", rule)
+    check("faster", said == ["offer link True ['Lit'] True False", *fine], said or trouble)
+    check("faster", (out / program).exists() and oct((out / program).stat().st_mode)[-4:] == "0755" and allowed == [("any", "no"), ("inactive", "no"), ("active", "yes")]
+          and f">/usr/{program}<" in rule and rule.count('action id="v4lighting.link"') == 1, f"the program and its rule: {allowed}")
+    both = ["offer renew-link True ['Lit'] True True", "text True True True True True", "missing []", "run True Done ['access link']", "after None True ['Lit'] False False", "started 1"]
+    out, said, trouble = ran(f'sh "{old}" access; {ask} offer')
+    check("faster", said == both and "older" not in (out / "rules/70-v4-lighting.rules").read_text(), said or trouble)
+    out, said, trouble = ran(f"{root} link; {ask} older offer")
+    check("faster", said[:1] == ["offer renew True ['Lit'] False True"] and said[3:4] == ["run True Done ['link']"] and said[4:5] == ["after None True ['Lit'] False False"], said or trouble)
+    out, said, trouble = ran(ask + " fault")
+    check("faster", said == ["fault access False ['Lit'] False False", "waits None False ['Lit'] False False"], said or trouble)
+    out, said, trouble = ran(f"{root} mouse link; touch /run/v4-lighting-light-link; {root} remove-link; ls /run/v4-lighting-light-link /usr/share/polkit-1/actions; find /usr/{program.rpartition('/')[0]} -type f")
+    left = sorted(line.rpartition("/")[2] for line in said if "v4lighting" in line or "libexec" in line)
+    check("faster", left == ["mouse-light", "mouse-light.source", "v4lighting.mouse.policy"] and "/run/v4-lighting-light-link" not in said, left or trouble)
 
 
 def removed():
@@ -830,7 +910,7 @@ def told():
 
 BEFORE = {path.name for path in APP.iterdir()}
 PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, updated, menu, saved, key, length, words,
-         swapped, rules, renewed, removed, uninstall, relative, ended, found, jobs, offered, told)
+         swapped, rules, renewed, faster, removed, uninstall, relative, ended, found, jobs, offered, told)
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:
         try:

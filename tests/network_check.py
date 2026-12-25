@@ -627,7 +627,9 @@ def pretended_strip():
             self.loose, self.mixed = False, []
             self.now, self.log, self.there, self.answers = dict(channel=0, power=1, mode=1, effect=1, level=200, color=(9, 8, 7), speed=4), [], True, []
 
-        def __call__(self, address, characteristic):
+        overdone = staticmethod(lambda: False)
+
+        def __call__(self, address, characteristic, fast=False):
             if not self.there:
                 raise OSError("Bluetooth: not in range")
             self.path, self.answers = "", []
