@@ -79,6 +79,9 @@ from v4.devices import hub, network, wear  # noqa: E402
 from v4.devices.products import families  # noqa: E402
 from v4.devices.network import light as light_module, bluetooth, elk, magichome, manage, net, sp6xx, store, wiz  # noqa: E402
 
+for one in "wiz", "elk":
+    families()[one]["keeps"] = False  # as if the user had let each show moving pictures. "kept" has what they get before that
+
 HERE, EVERYBODY = "10.213.78.{}".format, "10.213.78.255"
 KEY = "00112233445566778899aabbccddeeff"
 LOOK = {"pattern": "", "colors": (), "seconds": 6., "level": 1.}

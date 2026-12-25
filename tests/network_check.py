@@ -263,6 +263,7 @@ class Runner:
         while not self.stop:
             for light in network.find(set(self.lights), {}):
                 self.lights[light.device.id] = light
+                light.careful(moving=True)  # its user lets it show moving pictures. What it gets before that is in network_lamps_check.py, "kept"
                 self.threads.append(threading.Thread(target=self.work, args=(light,)))
                 self.threads[-1].start()
             time.sleep(.2)
