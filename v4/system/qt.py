@@ -40,7 +40,7 @@ DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "
 FOLDER = DATA / f"qt-{VERSION}"  # it gets this name only when it is complete
 # What the private copy takes from the system. setup-root.sh installs them.
 LIBRARIES = ("libEGL.so.1", "libGL.so.1", "libX11-xcb.so.1", "libdbus-1.so.3", "libfontconfig.so.1", "libfreetype.so.6",
-             "libglib-2.0.so.0", "libgthread-2.0.so.0", "libwayland-client.so.0", "libwayland-cursor.so.0",
+             "libglib-2.0.so.0", "libgthread-2.0.so.0", "libgssapi_krb5.so.2", "libwayland-client.so.0", "libwayland-cursor.so.0",
              "libxcb-cursor.so.0", "libxcb-icccm.so.4", "libxcb-image.so.0", "libxcb-keysyms.so.1", "libxcb-randr.so.0",
              "libxcb-render-util.so.0", "libxcb-shape.so.0", "libxcb-shm.so.0", "libxcb-sync.so.1", "libxcb-xfixes.so.0",
              "libxcb-xkb.so.1", "libxkbcommon.so.0", "libxkbcommon-x11.so.0")

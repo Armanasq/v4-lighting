@@ -23,8 +23,8 @@ You need Python 3.10 or newer. In the folder of the app:
 python3 v4lighting.py
 ```
 
-The app says what is missing and asks before it installs or downloads anything. The largest part is Qt, which draws the window: about 85 MB. It
-knows the packages of Debian, Ubuntu, Fedora, Arch and openSUSE, but it is used only on Ubuntu 22.04.
+The app says what is missing and asks before it installs or downloads anything. The largest part is Qt, which draws the window: about 85 MB, or up to 350 MB
+where the system has its own package. It knows the packages of Debian, Ubuntu, Fedora, Arch and openSUSE, but it is used only on Ubuntu 22.04.
 
 | Command | What it does |
 |---|---|

@@ -41,6 +41,8 @@ MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mous
 MOUSE_ID = "04d9:a31c"
 LINK = Path(os.environ.get("V4_LINK") or re.search(r"^LINK=(\S+)", _SCRIPT, re.M)[1])  # what "link" installs. Changed only by tests
 QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
+QT_COPY = "It is a download of about 85 MB: a copy from PyPI for this app only."
+QT_PACKAGE = "It is your system's own package. With all that belongs to it, that can be a download of 350 MB."  # so much on a new Fedora 45
 
 # job: (button, what will happen)
 JOBS = {
@@ -67,8 +69,7 @@ JOBS = {
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
     "tk": ("Install", "This installs Tk, which draws the window, from your system's own packages."),
-    "qt": ("Install (85 MB)", "This installs Qt, which draws the window. It is a download of about 85 MB: your system's own "
-                              "package if there is one, or else a copy from PyPI for this app only."),
+    "qt": ("Install (85 MB)", f"This installs Qt, which draws the window. {QT_COPY}"),
 }
 JOBS["renew"] = "Renew access", ("This puts a newer system rule in the place of the one that you allowed before. Your lights work without it too, but the new one covers "
                                  "more devices or opens less of them. " + JOBS["access"][1] + " If you have also allowed a keyboard with QMK, VIA or Vial "
@@ -85,6 +86,8 @@ def about(job):
     name, colon, number = job.partition(":")
     if colon and not (name == "qmk-access" and re.fullmatch("[0-9a-f]{4}:[0-9a-f]{4}", number)):
         raise KeyError(job)
+    if name == "qt" and "pyside6" in _check(["qt"]).stdout:
+        return "Install", JOBS["qt"][1].replace(QT_COPY, QT_PACKAGE)
     return JOBS[name]
 
 
@@ -112,6 +115,8 @@ PROBLEMS = (
     (r"[Tt]emporary failure resolving|[Cc]ould not (resolve|connect)|[Cc]ouldn't (resolve|connect)|[Uu]nreachable|"
      r"[Tt]imed out|[Tt]imeout was reached|Operation too slow|[Cc]onnection (reset|refused|failed)",
      "The download servers can't be reached. Check the internet connection and try again."),
+    (r"could not open file (/var/lib/pacman/local/([\w@.+-]+)-[\w.+:]+-[\w.]+)/desc",
+     "An installation was interrupted and left {1} half unpacked. Repair it first:  sudo rm -r {0} && sudo pacman -S --overwrite 'usr/*' {1}"),
     (r"returned error: 404|error: target not found|unknown trust|corrupted package",
      "The package list of this system is out of date. Update the system first:  sudo pacman -Syu  Then try again."),
     (r"dpkg was interrupted|[Uu]nmet dependencies|fix-broken install' ",
@@ -311,7 +316,7 @@ def build_driver(name="v4hid"):
                              "-o", str(temp), str(PACKAGE / f"native/{name}.c")], capture_output=True, text=True)
     if result.returncode:
         temp.unlink(missing_ok=True)
-        raise SetupError("The light driver could not be built: " + _last_line(result.stderr))
+        raise SetupError("The light driver could not be built: " + _last_line(re.sub(r"(?m)^collect2: error: ld returned .*", "", result.stderr)))  # that line only says that ld failed
     temp.replace(path)
     _built.add(path)
     return path
@@ -407,7 +412,7 @@ def _check(jobs):
 
 
 def _explain(table, output, **words):
-    return next((text.format(**words) for pattern, text in table if re.search(pattern, output, re.M)), None)
+    return next((text.format(*found.groups(), **words) for pattern, text in table if (found := re.search(pattern, output, re.M))), None)
 
 
 def _at_the_computer():
@@ -506,7 +511,7 @@ def run(jobs, report=lambda percent: None):
     """Install what is missing of these jobs. Returns (worked, message for the user).
 
     report(percent) is called during a long download. It may raise FetchError to stop it.
-    Only call this when the user has agreed to JOBS[job][1], which also names the size of large downloads."""
+    Only call this when the user has agreed to about(job)[1], which also names the size of large downloads."""
     former.remove()
     jobs = [job for job in jobs if not done(job)]
     if not jobs:
@@ -570,7 +575,8 @@ def _zenity(kind, text, *options):
 
 def offer(job):
     """Ask before the window can open: in the terminal, or else in a small dialog. Returns (worked, message)."""
-    question = f"V4 Lighting is missing a part it needs to start. {JOBS[job][1]}"
+    button, what = about(job)
+    question = f"V4 Lighting is missing a part it needs to start. {what}"
     refused = False, f"Not installed. To do it later: {later()}"
     if sys.stdin and sys.stdin.isatty():
         try:
@@ -583,7 +589,7 @@ def offer(job):
         print()
         return worked, message
     if shutil.which("zenity"):
-        if subprocess.run(_zenity("--question", question, "--no-markup", f"--ok-label={JOBS[job][0]}", "--cancel-label=Not now"),
+        if subprocess.run(_zenity("--question", question, "--no-markup", f"--ok-label={button}", "--cancel-label=Not now"),
                           capture_output=True).returncode:
             return refused
         window = subprocess.Popen(_zenity("--progress", "Installing. This can take a few minutes.", "--auto-close"),

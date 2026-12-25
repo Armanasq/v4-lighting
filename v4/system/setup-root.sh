@@ -664,6 +664,7 @@ find_manager() {
         ! command -v "$manager" >/dev/null || return 0
     done
     for manager in apt-get dnf pacman zypper; do
+        [ "$manager" != apt-get ] || command -v dpkg >/dev/null || continue  # ALT Linux has apt for RPM, with other names
         ! command -v "$manager" >/dev/null || return 0
     done
     manager=
@@ -691,7 +692,7 @@ packages() {  # job -> package names here
                 for part in core gui widgets svg svgwidgets opengl openglwidgets network quick quick3d; do echo "python3-pyside6.qt$part"; done
                 for part in quick quick-controls quick-dialogs quick-effects quick-shapes quick-templates quick3d; do echo "qml6-module-qt$part"; done
             else
-                echo ca-certificates libegl1 libgl1 libx11-xcb1 libdbus-1-3 libfontconfig1 libfreetype6 libglib2.0-0 \
+                echo ca-certificates libegl1 libgl1 libx11-xcb1 libdbus-1-3 libfontconfig1 libfreetype6 libglib2.0-0 libgssapi-krb5-2 \
                     libwayland-client0 libwayland-cursor0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
                     libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 \
                     libxkbcommon0 libxkbcommon-x11-0
