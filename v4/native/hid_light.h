@@ -12,6 +12,8 @@
  *  5. Every wait ends. A device that says nothing costs an error, not a thread that hangs.
  *  6. After an error the next frame is sent whole.
  *  7. A family that gives back what it read at the start calls hl_recall(), so that a crash doesn't lose it.
+ *  8. Where the user's own strips and fans hang on a plug of the device, start() calls hl_feed() for each plug, and for all together if
+ *     that has a figure. Every frame is then dimmed as a whole until none of them takes more. No figure from the maker: HL_PLUG.
  *
  * Simulated devices for tests: tests/support/fake_hid.c.
  */
@@ -34,6 +36,9 @@
 
 enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400, HL_OUTPUTS = 32 };
 #define HL_MS 1000000LL /* in ns, for the gaps */
+/* mA for a plug: 80% of what its maker allows. HL_PLUG is that of 3 A, which ASUS names for its headers and JST for the usual plug. A light
+ * of 5 V takes 1 mA dark (pjrc.com measured "just under") and 20 more for each color at 255 (Adafruit: 60 mA for white). */
+enum { HL_PLUG = 2400, HL_DARK = 1, HL_COLOR = 20 };
 #ifndef HL_OPEN_MS
 #define HL_OPEN_MS 10000 /* for all questions of start() together: a slow device must not hold up the search for the others */
 #endif
@@ -46,6 +51,7 @@ struct hl_facts {
     size_t size;                       /* of the descriptor */
     uint8_t descriptor[HID_MAX_DESCRIPTOR_SIZE];
 };
+struct hl_feed { int first, lights, mA; }; /* a stretch of the frame that hangs on one plug, or on all of them */
 struct hl_state; /* what a family keeps between frames; it defines this before it includes this file, or not at all */
 struct hl;
 struct hl_family {
@@ -68,6 +74,8 @@ struct hl {
     int opening;
     struct timespec opened;
     int outputs[HL_OUTPUTS]; /* of a hub: the lights on each output, as the user said, or all 0. start() may fill it */
+    int feeds;               /* see hl_feed() */
+    struct hl_feed feed[HL_OUTPUTS + 1];
     struct hl_facts facts;
     struct timespec last_report, last_frame, last_sent;
     pthread_mutex_t lock;
@@ -305,6 +313,33 @@ static inline int hl_say(struct hl *h, const uint8_t *report, size_t size, int m
     return error;
 }
 
+/* For start(): the `lights` of a frame from `first` on hang on a plug that may take `mA`. -E2BIG if they would take that even when they are dark. */
+static inline int hl_feed(struct hl *h, int first, int lights, int mA)
+{
+    if (lights < 1)
+        return 0;
+    if (first < 0 || first + lights > HL_LIGHTS || lights * HL_DARK >= mA || h->feeds == HL_OUTPUTS + 1)
+        return -E2BIG;
+    h->feed[h->feeds++] = (struct hl_feed){first, lights, mA};
+    return 0;
+}
+
+/* Dim the whole frame until each plug stands it, rounded down. */
+static inline void hl_dim(const struct hl *h, const uint8_t *rgb, uint8_t *out, size_t length)
+{
+    uint64_t may = 1, sum = 1;
+    for (int i = 0; i < h->feeds; i++) {
+        const struct hl_feed *f = h->feed + i;
+        uint64_t mine = 0, most = (uint64_t)(f->mA - f->lights * HL_DARK) * 255 / HL_COLOR;
+        for (size_t k = (size_t)f->first * 3; k < (size_t)(f->first + f->lights) * 3 && k < length; k++)
+            mine += rgb[k];
+        if (most * sum < may * mine)
+            may = most, sum = mine;
+    }
+    for (size_t i = 0; i < length; i++)
+        out[i] = (uint8_t)(rgb[i] * may / sum);
+}
+
 static inline int hl_know(int fd, int release, struct hl_facts *f)
 {
     struct hidraw_devinfo info;
@@ -370,7 +405,7 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
     }
     pthread_mutex_lock(&h->lock);
     h->fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
-    h->lights = h->version = h->drawn = h->steady = h->begun = 0;
+    h->lights = h->version = h->drawn = h->steady = h->begun = h->feeds = 0;
     h->opening = 1;
     clock_gettime(CLOCK_MONOTONIC, &h->opened);
     h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
@@ -405,10 +440,12 @@ int hl_place(struct hl *h, int light, int32_t place[3])
     HL_LOCKED(h, !FAMILY.place ? -EOPNOTSUPP : light < 0 || light >= h->lights ? -EINVAL : FAMILY.place(h, light, place));
 }
 
-static int hl_draw(struct hl *h, const uint8_t *rgb, size_t length)
+static int hl_draw(struct hl *h, const uint8_t *wanted, size_t length)
 {
-    if (!rgb || length != (size_t)h->lights * 3)
+    uint8_t rgb[HL_LIGHTS * 3];
+    if (!wanted || length != (size_t)h->lights * 3)
         return -EINVAL;
+    hl_dim(h, wanted, rgb, length);
     int again = h->drawn && !h->steady && FAMILY.again && hl_since(&h->last_sent) >= FAMILY.again;
     if (h->drawn && !again && !memcmp(h->shown, rgb, length))
         return 0;

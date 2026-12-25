@@ -34,6 +34,8 @@ Pass criteria, written before the first run:
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
+ power      (only of a family with "power": "port") MA, what one plug and all together get at most, is not over 80% of the product's "amps", or of 3 A
+            if it has none; and a white picture goes out as WHITE, worked out by hand, or as the test's own frame() has it
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
  pictures   (only with PICTURES) these pictures give exactly the reports that stand there
  anew       opened again on the same node, as after a crash and after a night's sleep, while the device still shows our colors (it then gives the
@@ -128,7 +130,7 @@ def inside(family, folder):
     import ctypes
     import time
     from v4.devices.backends import hid
-    from v4.devices.products import families
+    from v4.devices.products import families, products
     f, folder, native = told(family), Path(folder), families()[family.partition("@")[0]]["native"]
     driver = hid.load(native)
 
@@ -176,6 +178,14 @@ def inside(family, folder):
         check("pictures", not wrong, f"{len(f.PICTURES)} pictures; wrong: {wrong}")
         driver.hl_frame(handle, new, len(new)), sent(entry)
     short = driver.hl_frame(handle, rgb, len(rgb) - 1), driver.hl_frame(handle, None, len(rgb))
+    if families()[family.partition("@")[0]]["power"] == "port":
+        its = next((p for p in products().get(f.ID, ()) if "amps" in p), families()[family.partition("@")[0]])["amps"] or {"each": 3, "all": None}
+        white, value = b"\xff" * count * 3, getattr(f, "WHITE", 255)
+        got = driver.hl_frame(handle, white, len(white)) or plain(sent(entry))
+        wanted = f.frame(bytes([value]) * count * 3)
+        check("power", f.MA[0] <= its["each"] * 800 + .1 and (its["all"] is None or f.MA[1] <= its["all"] * 800 + .1) and got == wanted[-len(got):] and len(got) >= len(f.part(0, white)),
+              f"at most {f.MA} mA of {its['each']} and {its['all']} A; white goes out as {value}")
+        driver.hl_frame(handle, new, len(new)), sent(entry)
     begin = time.monotonic()
     errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
     check("still", not any(errors) and not sent(entry) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")

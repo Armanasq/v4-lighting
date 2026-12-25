@@ -19,7 +19,7 @@ CH32 = [5, 4, 3, 2, 1, 0, 15, 14, 26, 27, 28, 29, 30, 31, 8, 9, 19, 18, 17, 16, 
 CH16OS = [3, 2, 1, 0, 8, 9, 10, 11, 4, 5, 6, 7, 15, 14, 13, 12]
 
 # MA: the most mA for one output and for the whole hub. A light takes 1 mA, and 20 more for each color at 255. The fuses are on
-# nolliergb.com: 2 x 4 A in the Nollie 8, 15 A in the 16 and 32, and unknown for the rest.
+# nolliergb.com: 2 x 4 A in the Nollie 8, 15 A in the 16 and 32, and unknown for the rest. 2400: 80% of the 3 A of a usual plug.
 # TOO_MANY: over the most lights of an output or of the hub in the plug-ins, or over the 4096 of the app. The dark lights alone reach
 # no limit but that of the Nollie 1. MOST: the most lights of an output, where the hub is asked.
 FORMS = {
@@ -40,14 +40,14 @@ FORMS = {
     "L1": dict(ID="16d2:1617", INTERFACE=2, OUTPUTS=[0, 13, 0, 525, 0, 1, 0, 22], ASK=None, PARTS=25, ORDER=RGB, MA=(2000, 2000),
                TOO_MANY=[[0] * 7 + [526], [525, 0, 0, 0, 0, 0, 0, 76]], NEIGHBOURS=["16d2:1614", "16d2:1619", "16d1:1617"]),
     # The limit of output 1 dims.
-    "16": dict(ID="3061:4716", INTERFACE=0, OUTPUTS=[256, 0, 60, 0, 1, 120, 0, 0, 21, 0, 30, 0, 0, 17, 0, 99], ASK=None, PLACES=CH16, MA=(3000, 7500),
+    "16": dict(ID="3061:4716", INTERFACE=0, OUTPUTS=[256, 0, 60, 0, 1, 120, 0, 0, 21, 0, 30, 0, 0, 17, 0, 99], ASK=None, PLACES=CH16, MA=(2400, 7500),
                TOO_MANY=[[0] * 15 + [257]], NEIGHBOURS=["3061:4715", "3061:4717", "1532:4716"]),
     # The limit of output 5 dims. Interface 1 of this one is a keyboard. 3a59 is firmware 3, which speaks over a serial port.
     "16os": dict(ID="16d5:2a16", INTERFACE=0, OUTPUTS=[40, 0, 1, 0, 256, 0, 0, 90, 0, 21, 0, 0, 77, 0, 0, 8], ASK=(0xF9, 8), MOST=256, PLACES=CH16OS,
-                 MA=(3000, 7500), NEIGHBOURS=["16d5:2a15", "16d5:2a17", "3a59:2a16"]),
+                 MA=(2400, 7500), NEIGHBOURS=["16d5:2a15", "16d5:2a17", "3a59:2a16"]),
     # The hub's limit dims.
     "32": dict(ID="3061:4714", INTERFACE=0, OUTPUTS=[30, 0, 1, 60, 0, 24, 0, 16, 0, 12, 0, 0, 90, 45, 8, 0, 20, 20, 20, 20, 20, 20, 27, 27, 27, 27, 0, 0, 7, 0, 0, 33],
-               ASK=None, PLACES=CH32, MA=(3000, 7500), TOO_MANY=[[257] + [0] * 31, [256] * 16 + [1] + [0] * 15],
+               ASK=None, PLACES=CH32, MA=(2400, 7500), TOO_MANY=[[257] + [0] * 31, [256] * 16 + [1] + [0] * 15],
                NEIGHBOURS=["3061:4713", "3061:4715", "1532:4714"]),
 }
 VARIANTS = tuple(FORMS)[1:]

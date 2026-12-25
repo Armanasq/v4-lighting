@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 25,
+ "power": "maker",
  "danger": "0b05:189e is two mice with different lights, so it is not here.",
  "license": "adapted from OpenRGB (GPL-2.0-or-later); facts from g-helper (GPL-3.0)",
  "sources": [

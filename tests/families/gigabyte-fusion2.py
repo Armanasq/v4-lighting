@@ -11,11 +11,19 @@
 Chosen by this project and in no source: OUTPUTS, at most 256 lights, whole headers only, a header without a color order is refused, no reset and
 no "beat" before, giving back the numbers of lights at the end, GAP, FPS and after(). RELEASE is unknown.
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
+from families_common import limited
+
+MA = 2400, None  # no figure of Gigabyte found: 80% of 3 A
+# WHITE, by hand: 120 lights take 120 mA dark, so 2280 mA are left for colors that ask 7200: 255 x 0.31667 = 80.75. 256 lights: 2144 of 15360, 35.6.
 FORMS = {
     # liquidctl test_rgb_fusion2.py, _INIT_5702_DATA and _INIT_8297_DATA: IT5702-GIGABYTE V1.0.10.0 and IT8297BX-GBX570
-    "": dict(ID="048d:5702", OUTPUTS=[120, 33], INFO=bytes.fromhex("cc01000701000a00000000004954353730322d47494741425954452056312e30"
+    "": dict(ID="048d:5702", WHITE=80, OUTPUTS=[120, 33], INFO=bytes.fromhex("cc01000701000a00000000004954353730322d47494741425954452056312e30"
                                                                   "2e31302e30000000000102000200010002000100000102000001025700000000")),
-    "8297": dict(ID="048d:8297", OUTPUTS=[0, 256], INFO=bytes.fromhex("00010001010006000000000049543832393742582d4742583537300000000000"
+    "8297": dict(ID="048d:8297", WHITE=35, OUTPUTS=[0, 256], INFO=bytes.fromhex("00010001010006000000000049543832393742582d4742583537300000000000"
                                                                      "0000000000000000000000000200010002000100000102000001978200000000")),
 }
 VARIANTS = tuple(FORMS)[1:]
@@ -73,6 +81,7 @@ def build(lengths, info):
     counts, said = raised(lengths, info), info[8:11]
 
     def parts(rgb):
+        rgb = limited(rgb, [(sum(lengths[:i]), n, MA[0]) for i, n in enumerate(lengths)])
         return [direct(i, rgb[sum(lengths[:i]) * 3:][:n * 3], info) for i, n in enumerate(lengths)]
 
     def frame(rgb):
@@ -83,8 +92,8 @@ def build(lengths, info):
 
 
 def part(light, rgb):
-    """The reports when only this light changed: its header."""
-    return build(OUTPUTS, INFO)["parts"](rgb)[light >= OUTPUTS[0]]
+    """The reports when only this light changed: its header. Here the limit dims, and it moves with every light, so all headers."""
+    return sum(build(OUTPUTS, INFO)["parts"](rgb), [])
 
 
 def but(info, changes):

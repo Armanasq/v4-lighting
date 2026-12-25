@@ -8,6 +8,7 @@
  ],
  "control": "zones",
  "keeps": false,
+ "power": "maker",
  "danger": "Its key crosses the network readable, as the interface has no encryption.",
  "brands": [
   "Nanoleaf"
