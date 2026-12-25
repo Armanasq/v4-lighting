@@ -465,6 +465,7 @@ find_manager() {
         ! command -v "$manager" >/dev/null || return 0
     done
     for manager in apt-get dnf pacman zypper; do
+        [ "$manager" != apt-get ] || command -v dpkg >/dev/null || continue  # ALT Linux has apt for RPM, with other names
         ! command -v "$manager" >/dev/null || return 0
     done
     manager=
