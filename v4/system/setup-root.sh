@@ -468,6 +468,10 @@ UNTRIED='
 1e71 170e 00 nzxt-1e71-170e  NZXT Kraken X42, X52, X62 or X72
 1e71 1715 00 nzxt-1e71-1715  NZXT Kraken M22
 2516 0051 01 amd-2516-0051  AMD Wraith Prism
+1e71 2007 00 nzxt-1e71-2007  NZXT Kraken X53, X63 or X73
+1e71 2014 00 nzxt-1e71-2014  NZXT Kraken X53, X63 or X73 RGB
+1e71 2012 00 nzxt-1e71-2012  NZXT 2023 RGB Controller
+1e71 2021 00 nzxt-1e71-2021  NZXT 2023 RGB Controller (1e71:2021)
 # to here
 '
 
