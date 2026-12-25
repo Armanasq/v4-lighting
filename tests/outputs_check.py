@@ -34,6 +34,8 @@ hub (simulated lights)
   handback  a light that fails and needs .5 s to be handed back is opened again after that, not before; if the hub closes meanwhile,
             close waits for it
   failing   a light that fails always is tried again at once, then after 6 s, not more; the rest is not disturbed
+  often     one that works for 1.2 s and then fails, each time: opened again at once, then after 6 s, as if it had failed at once. After 60 s of
+            work (.5 here, so that 1.2 are enough) its failures are forgotten: at once each time
   unplug    a light leaves while drawing and comes back: drawn again within 4 s
   twice     the first backend gets a device that two see, even if it needs 1 s longer to find it; the same without USB id
   finder    a backend that hangs while looking, or raises nonsense, does not keep others from being lit
@@ -410,6 +412,32 @@ def hub():
         check("failing", len(gaps) == 2 and gaps[0] < .5 and gaps[1] >= 6 and rate >= 28 and all(light.released == 1 for _, light in opened),
               f"opened again after {', '.join(f'{gap:.1f}' for gap in gaps)} s; the other had {rate:.1f} frames/s")
 
+    def often():
+        from v4.devices import hub as module
+        found = {}
+        for well, name in ((60, "strict"), (.5, "calm")):
+            opened = []
+
+            class Weak(Fake):
+                def draw(self, frame):
+                    if self.ends and time.monotonic() > self.ends[0] + 1.2:
+                        raise OSError(5, "no")
+                    super().draw(frame)
+
+            def find(known, options):
+                if name in known:
+                    return []
+                opened.append(time.monotonic())
+                return [Weak(name)]
+            before, module.WELL = module.WELL, well
+            hub = Hub(backends={name: find})
+            wait(lambda: hub.devices)
+            draw(hub, 6, lambda n: {name: n.to_bytes(4, "big") + bytes(548)}, 120)
+            hub.close()
+            module.WELL = before
+            found[name] = [round(b - a, 1) for a, b in zip(opened, opened[1:])]
+        check("often", len(found["strict"]) == 1 and len(found["calm"]) >= 3 and max(found["calm"]) < 3, f"opened again after {found}")
+
     def unplug():
         plugged, one, two = [True], Fake("u1"), Fake("u2")
         hub = Hub(backends={"unplug": lambda known, options: giving(*([one, two] if plugged[0] else [two]))(known, options)})
@@ -505,6 +533,7 @@ def hub():
         part.start()
     for part in parts:
         part.join()
+    often()
     ten()
     skew()
     check("private", "PRIVATE77" not in log.getvalue() and "Found " in log.getvalue(), f"{len(log.getvalue().splitlines())} log lines")
