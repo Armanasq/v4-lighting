@@ -27,6 +27,8 @@ TRIES = 7           # times that a color goes out again if nobody knows whether 
 REST = 3600         # seconds after which a new connection is worth one more
 OFF, CHOSEN = "Switched off", "Shows what was chosen in another app"  # the state of a light that is left alone
 UNSURE = "Does not say whether it has this color, so it is not sent again. The next color will be"
+CLOSED = "Do not keep a bulb at full brightness for hours in a closed lamp, unless it is made for that."  # Philips Hue and Govee say so
+STEADY = 60         # seconds that a connection must hold before the pauses begin with the short one again
 FRAMES = 8          # the last ones are kept in a file, for a light that was changing when the app was killed
 LINEAR = bytes(round(255 * (v / 255 / 12.92 if v <= 10 else ((v / 255 + .055) / 1.055) ** 2.4)) for v in range(256))  # a color as on a screen, to light
 
@@ -227,7 +229,8 @@ class NetworkLight(base.Light):
                 if known.at == at:
                     self.leaves()
             self.sent, self.sent_at = frame, now
-            self.failed = 0
+            if now - self.up >= STEADY:
+                self.failed = 0
             if self.state == UNSURE:
                 self.state = self.lit
             if self.asks and not known.on:  # see soon that it is lit, to notice when it is not any more
@@ -321,7 +324,7 @@ class NetworkLight(base.Light):
         except net.TROUBLE as error:
             self.lost(error)
             return False
-        self.online, self.missed = True, 0
+        self.online, self.missed, self.up = True, 0, time.monotonic()
         if self.tested is not None:
             self.tested = time.monotonic()  # a slow connection must not eat the time of the test
         if now - self.known.at > REST:

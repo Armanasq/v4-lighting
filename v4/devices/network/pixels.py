@@ -94,9 +94,15 @@ class Light(NetworkLight):
             self.state = SENDING
 
     def restore(self, before):
-        if self.entry["mode"] == "sacn" and self.sent:
-            for _ in range(3):  # E1.31 6.2.6: the stream has ended
-                self.show(self.sent, end=True)
+        """Nobody knows what the lights showed before, and a controller may keep the last picture for ever (Art-Net 4: "Hold last state"). So
+        that is black, three times as packets get lost."""
+        if self.known.frame:
+            black = bytes(len(self.known.frame))
+            for _ in range(3):
+                self.show(black)
+                time.sleep(1 / self.rate)
+            for _ in range(3 * (self.entry["mode"] == "sacn")):  # E1.31 6.2.6: the stream has ended
+                self.show(black, end=True)
 
     def shut(self):
         if self.udp:

@@ -9,6 +9,9 @@ gets few calls with soft transitions.
 It tells every change of our lights ("subscribe_entities"), so a light that is switched off elsewhere is known before the next color. Its
 "context" does not say who did it: for 5 s after a call Home Assistant writes the context of that call to what the light itself reports, also
 if someone pressed its switch. So this goes by what was called: a light that was seen on does not go off because of light.turn_on.
+
+Behind a light can be a relay, which stands 100,000 switchings or only 10,000: WLED switches one 0.6 s after it is off (button.cpp, handleIO()),
+and a group of lights hands "off" to each member, also to a plug that is no color light itself. So black in a picture is the least brightness.
 """
 import colorsys
 import json
@@ -18,17 +21,23 @@ import time
 
 from . import net, store
 from ..base import PROGRAM
-from .light import CHOSEN, OFF, NetworkLight
+from ..wear import changes
+from .light import CHOSEN, CLOSED, OFF, NetworkLight
 from .websocket import WebSocket
 
 NAME, SERVICE, PORT, NEEDS = "Home Assistant", "_home-assistant._tcp.local", 8123, ("address", "token")
 HINT = "In Home Assistant open your profile, Security, Long-lived access tokens. Create one and paste it here."
 WARNING = ("Slow: one color per second, faded. Some lamps store every color in their memory, so prefer calm pictures. "
-           "Without https the token crosses your network unencrypted.")
+           "All groups together get one color per second. Add no group with a plug, relay or switch in it: groups of deCONZ, Zigbee2MQTT, ZHA and "
+           "Hue do not tell all of them, and each dark moment that lasts would switch it. "
+           "Without https the token crosses your network unencrypted. " + CLOSED)
 SOURCE = "Home Assistant"
 TOTAL = 10.     # calls/s to all lights of one Home Assistant
 FRESH = 15      # seconds for which the states of all lights are good enough; the changes of ours come by themselves
 DIM = 8         # of 255: some lamps call less than this off
+DARK = 10.      # seconds of black after which a light is switched off
+BLINK = 1.2     # the same if the user switched it off here. The app itself blinks with up to 1 s of black, to show which light it is
+OFFS = 12       # times a day that a picture may do that: with 10,000 switchings a relay then lives for more than two years
 _TOKEN, _ENTITY = re.compile(r"[\x21-\x7e]{20,1000}"), re.compile(r"light\.[a-z0-9_]{1,90}")
 _MODES = {"hs": 2, "xy": 2, "rgb": 3, "rgbw": 4, "rgbww": 5}  # with a color, and its numbers
 _FADES = 32     # of supported_features
@@ -63,6 +72,7 @@ class Home(net.Shared):
         if not key.get("token"):
             raise net.Refused("The access token is missing. Add it again")
         self.number, self.open, self.failed, self.known, self.asked = 0, {}, {}, {}, float("-inf")
+        self.groups, self.cast = set(), float("-inf")  # those that are lit, and when one of them was last called
         self.last, self.shone, self.quit = {}, set(), {}  # whether we last called it to be on; seen on after that; switched off elsewhere, see _changed()
         self.socket = WebSocket(address, port, "/api/websocket", key.get("tls") is True, key.get("pin"))
         try:
@@ -183,8 +193,43 @@ class Home(net.Shared):
             self._collect(number, 3)
             self.asked = float("-inf")  # so that nobody takes our last color for the light's own
 
+    def turn(self):
+        """Whether a group may be called now. In a radio network each lamp repeats what goes to a group, and Zigbee has room for one such message a
+        second in all (Digi: 8 entries of 8 s each). ponytail: what else names members waits with them,
+        such as WLED with its segments, as nothing tells these from those."""
+        with self.lock:
+            if time.monotonic() - self.cast < 1:
+                return False
+            self.cast = time.monotonic()
+            return True
+
     def close(self):
         self.socket.close()
+
+
+def _members(state):
+    """What a group of any kind says is in it."""
+    about = net.part(state, "attributes")
+    return [one for key in ("entity_id", "group_entities") for one in net.part(about, key, kind=list) if isinstance(one, str)]
+
+
+def _refused(states, entity):
+    """Why a light gets no pictures: something in it can only be switched, or nobody knows what it is. "" if all is well."""
+    todo, seen = [entity], set()
+    while todo:
+        one = todo.pop()
+        if one in seen:
+            continue
+        seen.add(one)
+        todo += _members(states.get(one))
+        about = net.part(states, one, "attributes")
+        name, modes = net.text(about.get("friendly_name"), default=net.text(one)), net.part(about, "supported_color_modes", kind=list)
+        if modes == ["onoff"]:
+            return f"{name} can only be switched on and off. " + (
+                "Each dark moment of a picture would switch it, and a relay wears out. Add the other lights of this group one by one" if one != entity else "It has no colors")
+        if not modes:
+            return f"Home Assistant does not say whether {name} is a relay, which pictures would wear out. Add the other lights of this group one by one"
+    return ""
 
 
 def lights(address, port, door, key):
@@ -198,7 +243,8 @@ def lights(address, port, door, key):
                 result.append({"id": store.ident("homeassistant", address, port, entity), "family": "homeassistant", "address": address,
                                "port": port, "door": door, "ref": entity, "count": 1, "length": 60, "mode": "color" if color else "white",
                                "name": name, "firmware": home.version, "facts": [
-                                   ["Name", name], ["Entity", entity], ["Light", "color" if color else "white"], ["Home Assistant", home.version]]})
+                                   ["Name", name], ["Entity", entity], ["Light", "color" if color else "white"], ["Home Assistant", home.version]],
+                               "refused": _refused(home.known, entity)})
     finally:
         home.leave()
     return result
@@ -207,14 +253,19 @@ def lights(address, port, door, key):
 class Light(NetworkLight):
     proof = PROGRAM
     rate, calm, delay, asks = 1., 6, .5, True   # the middle of a transition of a second
-    home = None
+    home = dark = None      # `dark`: since when the picture is black
+    off = spent = False     # whether that is to be "off" now, and whether that was too often today
+    called = False          # whether our last call was "on", as Home Assistant can tell that late
 
     def _state(self, **how):
-        state = self.home.states(**how).get(self.entry["ref"])
+        states = self.home.states(**how)
+        state, why = states.get(self.entry["ref"]), _refused(states, self.entry["ref"])
         if state is None:
             raise net.Refused("Home Assistant does not have this light any more. Remove it")
         if state.get("state") not in ("on", "off"):
             raise OSError("Home Assistant cannot reach this light")
+        if why:  # asked each time, as a relay can come into a group later
+            raise net.Refused(why)
         return state
 
     def open(self):
@@ -223,6 +274,9 @@ class Light(NetworkLight):
         self.home.follow(self.entry["ref"])
         if state["state"] == "off" and not any(net.part(state, "context").get(who) for who in ("user_id", "parent_id")):
             self.known.on = False  # nobody can be named for it: after a new start of Home Assistant some lights are off that nobody switched off
+        self.called, self.group = False, bool(_members(state) or any(net.part(state, "attributes").get(key) for key in ("is_hue_group", "is_deconz_group")))
+        if self.group:
+            self.home.groups.add(self.entry["ref"])
         self.fades = bool(int(net.number(net.part(state, "attributes").get("supported_features"), 0, 1 << 30, 0)) & _FADES)
         return self._told(state)
 
@@ -236,6 +290,7 @@ class Light(NetworkLight):
             before["brightness"] = net.number(about["brightness"], 0, 255)
         if mode in _MODES:
             before[mode + "_color"] = [net.number(v, 0, 360) for v in net.part(about, mode + "_color", kind=list)]
+            before["seen"] = [net.number(v, 0, 255) for v in net.part(about, "rgb_color", kind=list)]  # only to know ours again, never sent back
         elif mode == "color_temp":
             before["color_temp_kelvin"] = net.number(about.get("color_temp_kelvin"), 500, 20000, 3000)
         elif mode == "white":
@@ -250,7 +305,7 @@ class Light(NetworkLight):
             raise OSError(self.home.failed[self.entry["ref"]])
         relit = self.home.quit.get(self.entry["ref"])
         if relit and state["state"] == "on":
-            self.home.light(self.entry["ref"], False)
+            self._off()
             self.home.last.pop(self.entry["ref"])  # this black is not one of ours, after which a late "off" can come
         if self.home.quit.pop(self.entry["ref"], None) is not None and (relit or state["state"] == "off"):
             self.leave(OFF)
@@ -265,26 +320,71 @@ class Light(NetworkLight):
     def shows(self, state, frame):
         top = max(frame)
         if not state or not top:
-            return not state and not top
+            return not top and (not (self.off and self.called) if not state else not self.off and state.get("brightness", state.get("white", 255)) < DIM)
         color = state.get("rgb_color") or "hs_color" in state and [255 * v for v in colorsys.hsv_to_rgb(state["hs_color"][0] / 360, state["hs_color"][1] / 100, 1)]
+        color, most = (color, 4) if color else (state.get("seen"), 14)  # Home Assistant's own way to xy and back changes a color by up to 13
         if not color and self.entry["mode"] == "color":
             return None if any(key.endswith("_color") for key in state) else False
-        return abs(state.get("brightness", 0) - top) < 4 and (not color or all(abs(a - v * 255 / top) < 4 for a, v in zip(color, frame)))
+        same = abs(state.get("brightness", 0) - top) < 4 and (not color or all(abs(a - v * 255 / top) < most for a, v in zip(color, frame)))
+        return same or (None if most == 14 and color else False)  # a lamp can also show the nearest color that it has
+
+    def draw(self, frame):
+        now, user = time.monotonic(), self.look is None or not self.look["level"]
+        if any(frame):
+            self.dark, self.off = None, False
+        elif self.dark is None:
+            self.dark, self.spent = now, False
+        elif not self.off and now - self.dark >= (BLINK if user else DARK) and (user or not self.spent):
+            self.spent = not user and len(changes(self._offs())) >= OFFS
+            if not self.spent:
+                self.off, self.sent = True, None
+        super().draw(frame)
+
+    def due(self, frame, now):
+        return super().due(frame, now) and self._turn()
+
+    def _turn(self):
+        return not self.group or self.home.turn()
+
+    def _offs(self):
+        return self._file("offs") + ".json"
+
+    def _out(self):
+        return net.part(self.home.known, self.entry["ref"]).get("state") == "off" and not self.called
+
+    def _off(self, **how):
+        out = self._out()
+        self.home.light(self.entry["ref"], False, **how)
+        self.called = False
+        if not out:
+            changes(self._offs(), 1)
 
     def show(self, frame):
-        self.rate = min(1., TOTAL / max(1, self.home.users))
+        self.rate = 1 / max(1, len(self.home.groups)) if self.group else min(1., TOTAL / max(1, self.home.users))
         top, values = max(frame), {"transition": 1} if self.fades else {}
         if top:
             values["brightness"] = top
             if self.entry["mode"] == "color":
                 values["rgb_color"] = [round(v * 255 / top) for v in frame]
-        self.home.light(self.entry["ref"], top > 0, **values)
+        if top or not self.off and not self._out():
+            self.home.light(self.entry["ref"], True, **{"brightness": 1, **values})
+            self.called = True
+        else:
+            self._off(**values)
+        if self.group:
+            self.home.cast = time.monotonic()
 
     def restore(self, before):
+        end = time.monotonic() + 3.5  # ponytail: from the fifth group on they are given back together, as the hub does not wait longer
+        while not self._turn() and time.monotonic() < end:
+            time.sleep(.02)
+        if not before:
+            return self._off(wait=True)
         allowed = ("brightness", "white", "color_temp_kelvin", "effect", *(mode + "_color" for mode in _MODES))
-        self.home.light(self.entry["ref"], bool(before), wait=True, **{k: v for k, v in before.items() if k in allowed})
+        self.home.light(self.entry["ref"], True, wait=True, **{k: v for k, v in before.items() if k in allowed})
 
     def shut(self):
         if self.home:
+            self.home.groups.discard(self.entry["ref"])
             self.home.leave()
             self.home = None

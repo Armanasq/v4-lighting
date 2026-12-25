@@ -497,14 +497,6 @@ def in_vanish():
     wait(lambda: len(shown("goes")) > 30 and len(shown("stays")) > 30, 5)
     start, lamp = time.monotonic(), runner.lights[goes]
     host("unplug goes")
-    time.sleep(5)
-    host("plug goes")
-    back = time.monotonic()
-    good = wait(lambda: any(at > back for at, *_ in shown("goes")[-3:]), 10)
-    ended = [f"{at - start:.1f} s" for at, what, *_ in events("goes") if what == "normal" and at > start]
-    check("a loss of 5 s does not end real-time mode, so no relay switches", good and not ended, (f"lit again after {time.monotonic() - back:.1f} s", ended))
-    start = time.monotonic()
-    host("unplug goes")
     check("a light that vanished is noticed", wait(lambda: lamp.state == "Off or unreachable", 20), f"{time.monotonic() - start:.1f} s, {lamp.state}")
     before, begin = runner.spent[goes][1], time.monotonic()
     time.sleep(3)
@@ -519,6 +511,14 @@ def in_vanish():
     gap = max(b - a for a, b in zip(times, times[1:]))
     check("the other light never waited for it", len(times) / (end - start) >= 55 and gap <= .1,
           f"{len(times) / (end - start):.1f} frames/s, longest gap {1000 * gap:.0f} ms")
+    start = time.monotonic()
+    host("unplug stays")
+    time.sleep(5)
+    host("plug stays")
+    back = time.monotonic()
+    good = wait(lambda: any(at > back for at, *_ in shown("stays")[-3:]), 10)
+    ended = [f"{at - start:.1f} s" for at, what, *_ in events("stays") if what == "normal" and at > start]
+    check("a loss of 5 s does not end real-time mode, so no relay switches", good and not ended, (f"lit again after {time.monotonic() - back:.1f} s", ended))
     runner.close()
 
 
