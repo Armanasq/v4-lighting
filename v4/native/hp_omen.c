@@ -14,6 +14,8 @@
  * Stored: OpenRGB has no message for it, and nobody says whether the controller keeps the last one in a memory that wears out. So it counts as unknown.
  * The controller can't be asked anything: not which zones exist (all seven are sent, as OpenRGB does) nor what they showed before, so nothing is given back.
  * It has settings for suspend too (place 55: 2), which are never changed here, and the speed of the fans is another message, which is not here.
+ * The sources disagree: omen-led takes the zone for a set of bits (1 front, 2 bar, 4 fan) and names type 04 (place 49) "system-vitals mode", and it and HP's
+ * program light with mode 01 and type 0a. This driver follows OpenRGB, with which owners lit theirs. A light may so have another place than its name says.
  * Never tried by this project on a real one.
  */
 #include <stdint.h>

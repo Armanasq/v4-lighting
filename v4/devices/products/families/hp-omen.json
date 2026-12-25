@@ -19,7 +19,7 @@
   "https://github.com/ezotic/omenLights",
   "https://github.com/leogeal/omen-led"
  ],
- "note": "Seven lights: logo, light bar, front fan, CPU cooler, and the lower, middle and upper front fan of a 45L. The tower doesn't say which of them it has. What they showed before can't be read. Whether the controller stores each change is not known. It holds its state as long as it has power (omen-led): the last color stays until it is unplugged, or longer if it stores colors.",
+ "note": "Seven lights: logo, light bar, front fan, CPU cooler, and the lower, middle and upper front fan of a 45L. The sources disagree which number is which light (omen-led takes 3 and 4 for others), so names may be wrong. The tower doesn't say which of them it has. What they showed before can't be read. Whether the controller stores each change is not known. It holds its state as long as it has power (omen-led): the last color stays until it is unplugged, or longer if it stores colors.",
  "after": "last",
  "warn": "It is not known whether this tower stores each color in a memory that wears out, so it gets one still picture and no moving effects."
 }
