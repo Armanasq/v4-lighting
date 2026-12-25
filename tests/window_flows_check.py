@@ -52,7 +52,10 @@ halfway   (a device is dragged on the desk, and Escape pressed)
 setup     (setup beside the window, replaced by one that installs nothing)
   failed    its message looks like a failure, whatever the message before was
   worked    its message does not
+wishes    (a wall in the room is to have a color)
+  kept      the waves that the user put over the profile of the wishes are still there after the next wish
 """
+import contextlib
 import faulthandler
 import json
 import os
@@ -65,7 +68,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup", "wishes"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -80,7 +83,7 @@ def start(look="Ice Blue"):
 
 
 def choose(look):
-    """As a shortcut, the tray or a terminal does it."""
+    """As a shortcut or a terminal does it."""
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", look], check=True, stdout=subprocess.DEVNULL)
 
 
@@ -470,6 +473,19 @@ def setup():
         looks[worked] = w.bridge.message, w.bridge.messageIsTrouble
     check("failed", looks[False] == ("Setup did not work", True), f"{looks[False]}")
     check("worked", looks[True] == ("Setup worked", False), f"{looks[True]}")
+    w.quiet()
+
+
+def wishes():
+    w, _ = start()
+    w.click("Room", seconds=2)
+    room, table = part(w, "R"), part(w, "K")
+    room.wishFor("back", "#ff0000")
+    table.addWaves()
+    before = [layer["pattern"] for layer in layers()]
+    room.wishFor("left", "#0000ff")
+    after = [layer["pattern"] for layer in layers()]
+    check("kept", before.count("water") == 1 and after[-1] == "water" and "sync" in after, f"{before}, then {after}, {w.bridge.message!r}")
     w.quiet()
 
 

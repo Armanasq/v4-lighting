@@ -265,6 +265,10 @@ class Room(QObject):
         found = look.get("wanted") if look else None
         return found if isinstance(found, dict) and all(isinstance(found.get(key), dict) for key in ("faces", "reached")) else {"faces": {}, "reached": {}}
 
+    def _below(self, layer):
+        """Whether a layer covers what is below it. Those that a wish makes do, and what answers keys or comes on top does not."""
+        return self.bridge._role(layer) == "base" and layer.get("blend", "normal") == "normal"
+
     @Property("QVariantMap", notify=changed)
     def wishes(self):
         now = self._wanted()
@@ -284,7 +288,7 @@ class Room(QObject):
         if faces and not frames:
             self.bridge.say("The light in the room is not worked out yet. Try again in a moment." if able else "No light here shows the profile. Set one to \"With the desk\".")
             return
-        layers, name = wishes.layers(frames, able), FACES[face]
+        name = FACES[face]
 
         def change(data):
             look = looks.find(data, data["showing"]["look"])
@@ -292,7 +296,8 @@ class Room(QObject):
                 look = looks.find(data, looks.add(data, "Room light", []))
             look["wanted"] = {"faces": faces, "reached": reached, "error": round(error, 3)}
             if faces:  # without any wish left the colors stay
-                look["layers"] = looks.numbered(layers)
+                over = [layer for layer in look["layers"] if not self._below(layer)][:looks.LAYERS - 1]  # what the user put on top stays
+                look["layers"] = looks.numbered(wishes.layers(frames, able, looks.LAYERS - len(over)) + over)
             looks.show(data, look["name"])
         self.bridge._edit(f"Color on the {name.lower()}" if color else f"No color for the {name.lower()}", change)
 
