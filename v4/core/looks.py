@@ -267,6 +267,11 @@ def clean(raw, known=None):
         if not _finite(raw[key]):
             problems.append(key)
             del data[key]
+    said = data.get("lights", {})  # what the drivers are told, by name. Each reads its own part and trusts only that it is one
+    good = {name: options for name, options in said.items() if isinstance(options, dict)} if isinstance(said, dict) else {}
+    if good != said:
+        problems += [f"lights.{name}" for name in said if name not in good] if isinstance(said, dict) else ["lights"]
+        data["lights"] = good
     return data, problems
 
 

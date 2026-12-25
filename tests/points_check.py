@@ -232,6 +232,7 @@ def serve(which):
             return {d.id: {"name": d.name, "kind": d.kind, "by": "check", "state": "", "fps": 30, "map": "", "proof": "", "effect": "", "clock": None,
                            "steady": False} for d in self.devices}
         draw = lambda self, frames, meant: None  # noqa: E731
+        dark = lambda self: {}  # noqa: E731
         close = lambda self: None  # noqa: E731
     loop.Hub = Hub
     kept, publish = open(ROOT / "frames.jsonl", "w"), ipc.Live.publish

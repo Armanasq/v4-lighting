@@ -56,7 +56,7 @@ class Hotkeys:
 
 class Service:
     def __init__(self, code=""):
-        self.code = code  # which version of the app this is, see only()
+        self.code = code  # which version of the app this is, see turn()
         self.live, self.engine, self.hotkeys = ipc.Live(), None, Hotkeys()
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
@@ -383,35 +383,34 @@ class Service:
                 time.sleep(max(.001, self.step() - (time.monotonic() - start)))
         finally:
             with contextlib.suppress(OSError):
-                ipc.send("ending")  # see only()
+                ipc.send("ending")  # see turn()
             if self.engine:
                 self.engine.close()
             self.release()
 
 
-def only(mine):
-    """The lock of the one service, or None if one with the same files runs. One that is about to end keeps it until its lights are let go, which
-    takes seconds, and may have been told to start again meanwhile: wait for that one. One of another version goes on with its old code, or with
-    the settings of another folder: ask it to end, which gives its lights back. Only once, so that two copies of the app never keep taking turns."""
-    live, start, asked = ipc.Live(), time.monotonic(), False
-    while True:
+def turn(mine):
+    """The lock that the one running service holds, or None if one with the same files goes on. Any other goes on with its old code or with the
+    settings of another folder: it is asked to end and gives its lights back first. Only once, so two copies of the app never keep taking turns.
+    One that is about to end keeps the lock until its lights are let go, which takes seconds: this one waits for it, whatever its files are."""
+    live, begin = ipc.Live(), time.monotonic()
+    for wait in range(300):
         ending = any((ipc.RUNTIME / name).exists() for name in ("quit", "ending"))
-        lock, waited = ipc.single_instance("Controller"), time.monotonic() - start
+        lock = ipc.single_instance("Controller")
         if lock:
             ipc.receive("ending")
             return lock
         same = (live.read() or {}).get("code") == mine
-        if same and not ending or waited > (ENDING if same else 3 * ENDING):  # an old one may still be building its engine
+        if same and (not ending or time.monotonic() > begin + ENDING):
             return None
-        if not same and not ending and not asked and waited > .5:  # not at once: one that starts at this moment has yet to say what it is
+        if wait == 5 and not same:  # not at once: one that starts at this moment has yet to say what it is
             ipc.send("quit")
-            asked = True
-        time.sleep(.05)
+        time.sleep(.1)
 
 
 def run():
     mine = ipc.code()
-    lock = only(mine)
+    lock = turn(mine)
     if not lock:
         return
     ipc.Live().publish({"stamp": 0, "code": mine})  # the first picture can take a minute, if the engine has to be built

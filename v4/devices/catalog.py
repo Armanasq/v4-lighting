@@ -128,11 +128,13 @@ def untried(found):
 
 def agreed(found):
     """How "untried" in looks.json names a device: its number. One that a family recognizes by itself also has its name there, as makers of small
-    series share numbers. The name is the one that the driver compares; "" if the driver doesn't see the device now."""
+    series share numbers. The name is the one that the driver compares, and it ends in the one that USB says; "" if the driver doesn't see the device now."""
     if "match" not in families().get(found.family, {}):
         return found.id
     from .backends import hid
-    return next((f"{one['id']} {one['name']}" for _, fitting, *_ in hid.connected() for one in fitting if one["id"] == found.id), "")
+    names = {one["name"] for _, fitting, *_ in hid.connected() for one in fitting if one["id"] == found.id}
+    own = names if len(names) == 1 else [name for name in names if name.endswith(found.name)]  # of several, never one that may be another
+    return f"{found.id} {[*own][0]}" if len(own) == 1 else ""
 
 
 def risk(family):
