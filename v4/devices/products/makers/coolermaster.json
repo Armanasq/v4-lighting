@@ -30,6 +30,33 @@
    "openrgb": [
     "Cooler Master MasterKeys Pro S"
    ]
+  },
+  {
+   "id": "2516:0065",
+   "name": "Cooler Master MM530",
+   "kind": "mouse",
+   "family": "coolermaster-mouse",
+   "proof": "written",
+   "interface": 1,
+   "lights": "3: wheel, buttons, logo"
+  },
+  {
+   "id": "2516:0141",
+   "name": "Cooler Master MM720",
+   "kind": "mouse",
+   "family": "coolermaster-mouse",
+   "proof": "written",
+   "interface": 1,
+   "lights": "2: wheel, logo"
+  },
+  {
+   "id": "2516:0165",
+   "name": "Cooler Master MM730",
+   "kind": "mouse",
+   "family": "coolermaster-mouse",
+   "proof": "written",
+   "interface": 1,
+   "lights": "2: wheel, logo"
   }
  ]
 }
