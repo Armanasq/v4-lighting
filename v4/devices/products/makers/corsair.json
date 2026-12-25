@@ -103,6 +103,7 @@
    "kind": "headset",
    "family": "corsair-void",
    "proof": "written",
+   "battery": true,
    "interface": 3
   },
   {
@@ -111,6 +112,7 @@
    "kind": "headset",
    "family": "corsair-void",
    "proof": "written",
+   "battery": true,
    "interface": 3
   },
   {

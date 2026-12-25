@@ -449,6 +449,82 @@ LIGHTS='
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
 UNTRIED='
+264a 1fa5 00 thermaltake-264a-1fa5  Thermaltake Riing Plus hub
+264a 1fa6 00 thermaltake-264a-1fa6  Thermaltake Riing Plus hub
+264a 1fa7 00 thermaltake-264a-1fa7  Thermaltake Riing Plus hub
+264a 1fa8 00 thermaltake-264a-1fa8  Thermaltake Riing Plus hub
+264a 1fa9 00 thermaltake-264a-1fa9  Thermaltake Riing Plus hub
+264a 1faa 00 thermaltake-264a-1faa  Thermaltake Riing Plus hub
+264a 1fab 00 thermaltake-264a-1fab  Thermaltake Riing Plus hub
+264a 1fac 00 thermaltake-264a-1fac  Thermaltake Riing Plus hub
+264a 1fad 00 thermaltake-264a-1fad  Thermaltake Riing Plus hub
+264a 1fae 00 thermaltake-264a-1fae  Thermaltake Riing Plus hub
+264a 1faf 00 thermaltake-264a-1faf  Thermaltake Riing Plus hub
+264a 1fb0 00 thermaltake-264a-1fb0  Thermaltake Riing Plus hub
+264a 1fb1 00 thermaltake-264a-1fb1  Thermaltake Riing Plus hub
+264a 1fb2 00 thermaltake-264a-1fb2  Thermaltake Riing Plus hub
+264a 1fb3 00 thermaltake-264a-1fb3  Thermaltake Riing Plus hub
+264a 1fb4 00 thermaltake-264a-1fb4  Thermaltake Riing Plus hub
+264a 1fb5 00 thermaltake-264a-1fb5  Thermaltake Riing Plus hub
+1b1c 0c18 00 corsair-1b1c-0c18  Corsair Hydro H100i Platinum
+1b1c 0c19 00 corsair-1b1c-0c19  Corsair Hydro H100i Platinum SE
+1b1c 0c17 00 corsair-1b1c-0c17  Corsair Hydro H115i Platinum
+1b1c 0c29 00 corsair-1b1c-0c29  Corsair Hydro H60i PRO XT
+1b1c 0c20 00 corsair-1b1c-0c20  Corsair Hydro H100i PRO XT
+1b1c 0c2d 00 corsair-1b1c-0c2d  Corsair Hydro H100i PRO XT v2
+1b1c 0c21 00 corsair-1b1c-0c21  Corsair Hydro H115i PRO XT
+1b1c 0c22 00 corsair-1b1c-0c22  Corsair Hydro H150i PRO XT
+1b1c 0c35 00 corsair-1b1c-0c35  Corsair iCUE H100i Elite RGB
+1b1c 0c36 00 corsair-1b1c-0c36  Corsair iCUE H115i Elite RGB
+1b1c 0c37 00 corsair-1b1c-0c37  Corsair iCUE H150i Elite RGB
+1b1c 0c40 00 corsair-1b1c-0c40  Corsair iCUE H100i Elite RGB White
+1b1c 0c41 00 corsair-1b1c-0c41  Corsair iCUE H150i Elite RGB White
+1b1c 0c0b 00 corsair-1b1c-0c0b  Corsair Lighting Node PRO
+1b1c 0c1a 00 corsair-1b1c-0c1a  Corsair Lighting Node CORE
+1b1c 0c1e 00 corsair-1b1c-0c1e  Corsair LS100 Smart Lighting
+1b1c 0c23 00 corsair-1b1c-0c23  Corsair iCUE LT100 Smart Lighting Towers
+1b1c 1d04 00 corsair-1b1c-1d04  Corsair Carbide SPEC OMEGA RGB
+1e71 170e 00 nzxt-1e71-170e  NZXT Kraken X42, X52, X62 or X72
+1e71 1715 00 nzxt-1e71-1715  NZXT Kraken M22
+2516 0051 01 amd-2516-0051  AMD Wraith Prism
+1e71 2007 00 nzxt-1e71-2007  NZXT Kraken X53, X63 or X73
+1e71 2014 00 nzxt-1e71-2014  NZXT Kraken X53, X63 or X73 RGB
+1e71 2012 00 nzxt-1e71-2012  NZXT 2023 RGB Controller
+1e71 2021 00 nzxt-1e71-2021  NZXT 2023 RGB Controller (1e71:2021)
+0cf2 a100 01 lianli-0cf2-a100  Lian Li UNI HUB SL
+0cf2 a103 01 lianli-0cf2-a103  Lian Li UNI HUB SL V2
+0cf2 a105 01 lianli-0cf2-a105  Lian Li UNI HUB SL V2 (0cf2:a105)
+0cf2 a104 01 lianli-0cf2-a104  Lian Li UNI HUB AL V2
+0cf2 a200 01 lianli-0cf2-a200  Lian Li Strimer Plus L-Connect 3
+16d0 1123 00 srgbmods-16d0-1123  SRGBmods Pico LED Controller
+1a86 e316 00 skydimo-1a86-e316  Skydimo SK0902
+2516 0173 01 coolermaster-2516-0173  Cooler Master LED Controller A1
+2516 01c9 01 coolermaster-2516-01c9  Cooler Master LED Controller A1 V2
+2516 01cb 01 coolermaster-2516-01cb  Cooler Master LED Controller A1 Mini
+2486 3608 00 drgb-2486-3608  DeepRGB LED V4
+2486 3208 00 drgb-2486-3208  DeepRGB L8 V5
+2486 3215 00 drgb-2486-3215  DeepRGB U16 V5
+2486 3228 00 drgb-2486-3228  DeepRGB C16 V5
+2023 1209 00 drgb-2023-1209  DeepRGB LED V3
+2023 1221 00 drgb-2023-1221  DeepRGB Ultra V3
+2023 1226 00 drgb-2023-1226  DeepRGB CORE V3
+2023 1208 00 drgb-2023-1208  DeepRGB LED Controller
+2023 1220 00 drgb-2023-1220  DeepRGB ULTRA
+2023 1210 00 drgb-2023-1210  DeepRGB SIG AB
+2023 1211 00 drgb-2023-1211  DeepRGB SIG CD
+2023 1215 00 drgb-2023-1215  DeepRGB Strimer Controller
+2023 1407 00 drgb-2023-1407  DeepRGB E8
+2023 1416 00 drgb-2023-1416  DeepRGB E16
+2486 3204 00 drgb-2486-3204  Airgoo AG-DRGB04
+2486 3216 00 drgb-2486-3216  Airgoo AG-DRGB16
+2486 3f08 00 drgb-2486-3f08  Airgoo AG-DRGB08
+1368 6077 00 drgb-1368-6077  YICO 8 ELITE
+1368 6078 00 drgb-1368-6078  YICO 08 ELITE
+1368 6079 00 drgb-1368-6079  YICO 08 ELITE
+2486 1616 00 drgb-2486-1616  YICO 16 ELITE
+2023 1614 00 drgb-2023-1614  YICO 14 LCD
+2023 1410 00 drgb-2023-1410  NEEDMAX 10 ELITE
+2023 1412 00 drgb-2023-1412  JPU ELITE
 # make_razer.py writes from here: tests/support/make_razer.py, from the source of OpenRazer
 1532 0044 00 razer-0044        Razer Mamba (Wired)
 1532 0045 00 razer-0045        Razer Mamba (Wireless)
@@ -630,82 +706,6 @@ UNTRIED='
 1532 0f28 00 razer-0f28        Razer Raptor 27 (165Hz)
 1532 0f2b 00 razer-0f2b        Razer Laptop Stand Chroma V2
 1532 0f52 00 razer-0f52        Razer Thunderbolt 5 Dock Chroma
-264a 1fa5 00 thermaltake-264a-1fa5  Thermaltake Riing Plus hub
-264a 1fa6 00 thermaltake-264a-1fa6  Thermaltake Riing Plus hub
-264a 1fa7 00 thermaltake-264a-1fa7  Thermaltake Riing Plus hub
-264a 1fa8 00 thermaltake-264a-1fa8  Thermaltake Riing Plus hub
-264a 1fa9 00 thermaltake-264a-1fa9  Thermaltake Riing Plus hub
-264a 1faa 00 thermaltake-264a-1faa  Thermaltake Riing Plus hub
-264a 1fab 00 thermaltake-264a-1fab  Thermaltake Riing Plus hub
-264a 1fac 00 thermaltake-264a-1fac  Thermaltake Riing Plus hub
-264a 1fad 00 thermaltake-264a-1fad  Thermaltake Riing Plus hub
-264a 1fae 00 thermaltake-264a-1fae  Thermaltake Riing Plus hub
-264a 1faf 00 thermaltake-264a-1faf  Thermaltake Riing Plus hub
-264a 1fb0 00 thermaltake-264a-1fb0  Thermaltake Riing Plus hub
-264a 1fb1 00 thermaltake-264a-1fb1  Thermaltake Riing Plus hub
-264a 1fb2 00 thermaltake-264a-1fb2  Thermaltake Riing Plus hub
-264a 1fb3 00 thermaltake-264a-1fb3  Thermaltake Riing Plus hub
-264a 1fb4 00 thermaltake-264a-1fb4  Thermaltake Riing Plus hub
-264a 1fb5 00 thermaltake-264a-1fb5  Thermaltake Riing Plus hub
-1b1c 0c18 00 corsair-1b1c-0c18  Corsair Hydro H100i Platinum
-1b1c 0c19 00 corsair-1b1c-0c19  Corsair Hydro H100i Platinum SE
-1b1c 0c17 00 corsair-1b1c-0c17  Corsair Hydro H115i Platinum
-1b1c 0c29 00 corsair-1b1c-0c29  Corsair Hydro H60i PRO XT
-1b1c 0c20 00 corsair-1b1c-0c20  Corsair Hydro H100i PRO XT
-1b1c 0c2d 00 corsair-1b1c-0c2d  Corsair Hydro H100i PRO XT v2
-1b1c 0c21 00 corsair-1b1c-0c21  Corsair Hydro H115i PRO XT
-1b1c 0c22 00 corsair-1b1c-0c22  Corsair Hydro H150i PRO XT
-1b1c 0c35 00 corsair-1b1c-0c35  Corsair iCUE H100i Elite RGB
-1b1c 0c36 00 corsair-1b1c-0c36  Corsair iCUE H115i Elite RGB
-1b1c 0c37 00 corsair-1b1c-0c37  Corsair iCUE H150i Elite RGB
-1b1c 0c40 00 corsair-1b1c-0c40  Corsair iCUE H100i Elite RGB White
-1b1c 0c41 00 corsair-1b1c-0c41  Corsair iCUE H150i Elite RGB White
-1b1c 0c0b 00 corsair-1b1c-0c0b  Corsair Lighting Node PRO
-1b1c 0c1a 00 corsair-1b1c-0c1a  Corsair Lighting Node CORE
-1b1c 0c1e 00 corsair-1b1c-0c1e  Corsair LS100 Smart Lighting
-1b1c 0c23 00 corsair-1b1c-0c23  Corsair iCUE LT100 Smart Lighting Towers
-1b1c 1d04 00 corsair-1b1c-1d04  Corsair Carbide SPEC OMEGA RGB
-1e71 170e 00 nzxt-1e71-170e  NZXT Kraken X42, X52, X62 or X72
-1e71 1715 00 nzxt-1e71-1715  NZXT Kraken M22
-2516 0051 01 amd-2516-0051  AMD Wraith Prism
-1e71 2007 00 nzxt-1e71-2007  NZXT Kraken X53, X63 or X73
-1e71 2014 00 nzxt-1e71-2014  NZXT Kraken X53, X63 or X73 RGB
-1e71 2012 00 nzxt-1e71-2012  NZXT 2023 RGB Controller
-1e71 2021 00 nzxt-1e71-2021  NZXT 2023 RGB Controller (1e71:2021)
-0cf2 a100 01 lianli-0cf2-a100  Lian Li UNI HUB SL
-0cf2 a103 01 lianli-0cf2-a103  Lian Li UNI HUB SL V2
-0cf2 a105 01 lianli-0cf2-a105  Lian Li UNI HUB SL V2 (0cf2:a105)
-0cf2 a104 01 lianli-0cf2-a104  Lian Li UNI HUB AL V2
-0cf2 a200 01 lianli-0cf2-a200  Lian Li Strimer Plus L-Connect 3
-16d0 1123 00 srgbmods-16d0-1123  SRGBmods Pico LED Controller
-1a86 e316 00 skydimo-1a86-e316  Skydimo SK0902
-2516 0173 01 coolermaster-2516-0173  Cooler Master LED Controller A1
-2516 01c9 01 coolermaster-2516-01c9  Cooler Master LED Controller A1 V2
-2516 01cb 01 coolermaster-2516-01cb  Cooler Master LED Controller A1 Mini
-2486 3608 00 drgb-2486-3608  DeepRGB LED V4
-2486 3208 00 drgb-2486-3208  DeepRGB L8 V5
-2486 3215 00 drgb-2486-3215  DeepRGB U16 V5
-2486 3228 00 drgb-2486-3228  DeepRGB C16 V5
-2023 1209 00 drgb-2023-1209  DeepRGB LED V3
-2023 1221 00 drgb-2023-1221  DeepRGB Ultra V3
-2023 1226 00 drgb-2023-1226  DeepRGB CORE V3
-2023 1208 00 drgb-2023-1208  DeepRGB LED Controller
-2023 1220 00 drgb-2023-1220  DeepRGB ULTRA
-2023 1210 00 drgb-2023-1210  DeepRGB SIG AB
-2023 1211 00 drgb-2023-1211  DeepRGB SIG CD
-2023 1215 00 drgb-2023-1215  DeepRGB Strimer Controller
-2023 1407 00 drgb-2023-1407  DeepRGB E8
-2023 1416 00 drgb-2023-1416  DeepRGB E16
-2486 3204 00 drgb-2486-3204  Airgoo AG-DRGB04
-2486 3216 00 drgb-2486-3216  Airgoo AG-DRGB16
-2486 3f08 00 drgb-2486-3f08  Airgoo AG-DRGB08
-1368 6077 00 drgb-1368-6077  YICO 8 ELITE
-1368 6078 00 drgb-1368-6078  YICO 08 ELITE
-1368 6079 00 drgb-1368-6079  YICO 08 ELITE
-2486 1616 00 drgb-2486-1616  YICO 16 ELITE
-2023 1614 00 drgb-2023-1614  YICO 14 LCD
-2023 1410 00 drgb-2023-1410  NEEDMAX 10 ELITE
-2023 1412 00 drgb-2023-1412  JPU ELITE
 # to here
 '
 

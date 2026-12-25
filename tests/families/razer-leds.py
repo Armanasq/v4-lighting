@@ -52,13 +52,13 @@ def sealed(report):
     return way, r[:89] + bytes([crc]) + r[90:]
 
 
-def bare(transaction, *rest):
+def unsealed(transaction, *rest):
     """A report whose checksum is still 0. rest: size, class, command, arguments."""
     return "f", pad(91, bytes([0, 0, transaction, 0, 0, 0, *rest]))
 
 
 def out(transaction, *rest):
-    return sealed(bare(transaction, *rest))
+    return sealed(unsealed(transaction, *rest))
 
 
 def checked(colors, shows, closing):
@@ -93,8 +93,8 @@ def commands(t):
 
 def choose(variant=""):
     number, interface, t, lights, battery = FORMS[variant]
-    colors = [(*bare(t, 5, 3, 1, 0, light), rgb_at(11, 3, [i])) for i, light in enumerate(lights)]
-    shows, closing = ([bare(t, 3, 3, 2, 0, light, effect) for light in lights] for effect in (0, 4))
+    colors = [(*unsealed(t, 5, 3, 1, 0, light), rgb_at(11, 3, [i])) for i, light in enumerate(lights)]
+    shows, closing = ([unsealed(t, 3, 3, 2, 0, light, effect) for light in lights] for effect in (0, 4))
     frame, part, valid = checked(colors, shows, closing)
     picture, hand = b"\x11\x22\x33" + bytes(3 * len(lights) - 3), by_hand(HAND[variant])
     assert frame(picture) == hand and [*map(sealed, closing)] == by_hand(LAST[variant])

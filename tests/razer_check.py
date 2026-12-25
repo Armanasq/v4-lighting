@@ -379,7 +379,8 @@ def lists():
     more = json.loads((HERE / "v4/devices/products/makers/razer_more.json").read_text())["products"]  # native/peripherals.c and razer_leds.c light these
     more = {(int(product["id"][5:], 16), product["interface"]) for product in more}
     steps = set(re.findall(r'^ENV{V4_KEYS}=="none", ENV{V4_LIGHTS_0(\w)}=="1", ATTRS{bInterfaceNumber}=="0\1", TAG\+="uaccess"$', text, re.M))
-    check("lists", table == listed | tested and ruled == listed and not listed & more and old == tested | {(V4, 4)} | more and steps == {str(i) for _, i in listed} and listed,
+    asked = set(re.findall(r'ENV{V4_LIGHTS_0(\w)}="1", ENV{V4_KEYS}="ask"$', text, re.M))  # interfaces of all makers whose description is read first
+    check("lists", table == listed | tested and ruled == listed and not listed & more and old == tested | {(V4, 4)} | more and steps == asked >= {str(i) for _, i in listed} and listed,
           f"{len(listed)} models in the list, {len(table) - 2} in the driver, {len(ruled)} in the rule; {table ^ listed ^ tested or ''} {ruled ^ listed or ''}")
     if SOURCE and RGB:
         run = subprocess.run([sys.executable, "-B", HERE / "tests/support/make_razer.py", SOURCE, RGB, "--check"], capture_output=True, text=True)

@@ -6,7 +6,7 @@
 Pass criteria, written before the first run:
 
  trace      the MM700 gets, byte for byte, what Corsair's own program sent to a real one (recorded in ckb-next's issue 842), for all white
- sisters    each product of makers/corsair.json opens at its interface and gets the frame of tests/families/<its family>.py. A keyboard is
+ sisters    each product of makers/corsair.json opens at its interface and gets the frame of tests/families/<its family>.py, but for those that families_check.py opens itself (MORE). A keyboard is
             told twice to use its own effect, 30 ms apart
  stranger   an MM700 that says it is another product: refused after that one question
  left open  an MM700 whose lights are still open: closed and opened once more, and an error if that does not help. No colors then
@@ -47,6 +47,9 @@ def inside(folder):
     check("trace", got == [report(line) for line in TRACE], " | ".join(r[1:18].hex(" ") for _, r in got))
 
     wrong, products = [], json.loads((ROOT / "v4/devices/products/makers/corsair.json").read_text())["products"]
+    elsewhere = {one.ID for name in {p["family"] for p in products} if hasattr(told(name), "MORE") for kind in ("", *getattr(told(name), "VARIANTS", ()))
+                 for f in [told(f"{name}@{kind}" if kind else name)] for one in (f, *f.MORE)}
+    products = [p for p in products if p["id"] not in elsewhere]
     for product in products:
         number, f = product["id"], told(product["family"])
         answers = [line.replace("9b1b", number[7:] + number[5:7]) for line in f.ANSWERS]  # an MM700 says which one it is
@@ -62,7 +65,7 @@ def inside(folder):
             other.hl_release(handle)
             first, second = sent(entry)
             wrong += [(product["name"], "given back too fast")] * (second[2] - first[2] < 30e6)
-    check("sisters", len(products) > 10 and not wrong, f"{len(products)} products; {wrong or 'all as described'}")
+    check("sisters", len(products) > 10 and not wrong, f"{len(products)} products, {len(elsewhere)} more in families_check.py; {wrong or 'all as described'}")
 
     entry = device(folder, mat, "1b1c:1bc9", name="stranger")
     handle, error = opened(driver, entry)

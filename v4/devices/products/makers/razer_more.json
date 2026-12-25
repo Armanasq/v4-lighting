@@ -79,6 +79,7 @@
    "kind": "headset",
    "family": "razer-kraken-v4",
    "proof": "written",
+   "battery": true,
    "interface": 5
   },
   {
@@ -95,6 +96,7 @@
    "kind": "headset",
    "family": "razer-kraken-v4",
    "proof": "written",
+   "battery": true,
    "interface": 5
   },
   {
@@ -111,6 +113,7 @@
    "kind": "mouse",
    "family": "razer-leds",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {

@@ -54,6 +54,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as xml
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="v4mouse-"))
@@ -273,13 +274,14 @@ def following():
     ruled = service.app == "doom"
     run(.5)
     edit(lambda data: data["rules"].clear())
-    tester, frame = loop.keytest.testing, loop.keytest.frame
+    tester, frame, asked = loop.keytest.testing, loop.keytest.frame, service.test
+    service.test = SimpleNamespace(read=lambda: {"device": ID})  # as if the light test were for the mouse
     loop.keytest.testing = lambda request, now: True
     loop.keytest.frame = lambda request, device: bytes([int(time.monotonic() * 9) % 256]) * (device.rows * device.columns * 3)
     try:
         still("tester")
     finally:
-        loop.keytest.testing, loop.keytest.frame = tester, frame
+        loop.keytest.testing, loop.keytest.frame, service.test = tester, frame, asked
     still("identify", lambda: ipc.leave("identify", ID))
     edit(lambda data: data["app"].update(idle_minutes=1))
     service.idle = lambda: 100.

@@ -26,7 +26,7 @@ from types import SimpleNamespace
 
 RELEASE, INTERFACE, TOLD, VERSION = "0100", 0, True, 0
 OPENING, CLOSING, ANSWERS = [], [], []
-GAP, FPS, WHOLE = 0, 20, 400
+GAP, FPS, LASTS = 0, 20, 400
 MA = 2400, 3600  # the most mA for one output and for the whole hub: 1 for a light and 20 more for each color at 255
 # KIND: the version of the protocol, MOST: lights of an output, ALIKE: other products with as many outputs, and their versions.
 FORMS = {

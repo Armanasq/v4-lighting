@@ -20,7 +20,7 @@ RELEASE, INTERFACE, TOLD = "0100", 0, True
 MA = 2400, None  # the most mA for one output, 80% of 3 A as nobody gives a figure: 1 for a light and 20 more for each color at 255
 # A vendor page (FF00), input of 16 bytes and output of 64, no report number.
 DESCRIPTOR = bytes.fromhex("0600ff0901a101150026ff0075089510090181029540090291 02c0".replace(" ", ""))
-WHOLE = 5000
+LASTS = 5000
 GAP, FPS, MARK = 0, 20, 6  # the pieces of red, green and blue differ in the sixth byte
 VARIANTS = "core", "omega"
 # WHITE, by hand: (2400 - 51) * 255 // 20 = 29949 for 153 colors, (2400 - 60) .. = 29835 for 180, (2400 - 50) .. = 29962 for 150.
@@ -97,7 +97,7 @@ def choose(variant=""):
                             for lights in ([204, 204], [0, 204], [1, 0], [100, 50], [30, 190])])
     if variant:  # families_check.py can do cases only without a variant
         del globals()["CASES"]
-        globals().pop("WHOLE", None)  # once is enough, it takes 5 s
+        globals().pop("LASTS", None)  # once is enough, it takes 5 s
     globals().update(NEVER=never(), MORE=[SimpleNamespace(ID=number, RELEASE=RELEASE, INTERFACE=0, DESCRIPTOR=DESCRIPTOR, ANSWERS=ANSWERS, OPENING=OPENING,
                                                           LIGHTS=LIGHTS, frame=frame, CLOSING=CLOSING) for number in SAME_KIND])
 

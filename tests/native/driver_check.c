@@ -1037,7 +1037,7 @@ static void targeted(void)
     CHECK(v4_abilities(0x0C02, &can) == 0 && can.rows == 1 && can.settings == 1 && can.readable == 0, "mousepad abilities");
     for (int name = 0; name < 12; name++)
         CHECK(can.effects[name] == EFFECT_FACTS[name][2], "mousepad ability %d", name);
-    CHECK(v4_abilities(0x0220, &can) == -ENODEV, "abilities of a strange device");
+    CHECK(v4_abilities(0x0FFF, &can) == -ENODEV, "abilities of a strange device");
     do_release(board), do_release(pad);
 
     part = "closed handles"; /* what RazerLight.release() does if SIGTERM lands inside release() */

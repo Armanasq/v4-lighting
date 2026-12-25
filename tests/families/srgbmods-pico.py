@@ -14,7 +14,7 @@ OUTPUTS, TOLD = [41, 23], True  # not dimmed, so that a change stays on its outp
 TOO_MANY = [[513], [0, 513], [513, 513]]
 MA = 2400, None  # the most mA for one output, 80% of 3 A as nobody gives a figure: 1 for a light and 20 more for each color at 255
 WHITE = 244  # by hand: (2400 - 41) * 255 // 20 = 30077 for 123 colors
-WHOLE = 4000
+LASTS = 4000
 LIGHTS, VERSION = sum(OUTPUTS), 0
 OPENING, CLOSING, ANSWERS = [], [], []
 DESCRIPTOR = bytes.fromhex("0600ff0901a101150026ff00750895400901810209019102c0")
