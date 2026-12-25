@@ -2,19 +2,21 @@
 # Setup check: the real setup.py and setup-root.sh with real package managers, sudo and polkit, in containers.
 #
 #     tests/setup_check.sh               what can be checked without downloading anything (about a minute)
-#     tests/setup_check.sh --download    everything. Downloads about 2 GB; do not use it on mobile data
+#     tests/setup_check.sh --download    everything. Do not use it on mobile data, see below
 #     tests/setup_check.sh -v lock       only these cases, with everything they print
 #
 # Without --download it never uses the network: containers have none and images are neither pulled nor built.
 # A case that would need it is listed as NOT RUN, which is neither a pass nor a failure.
-# The size is an estimate: 1 GB of images, 0.6 GB of packages, 85 MB for each own copy of Qt. The installations
-# took 6 to 18 minutes for each distribution on a slow line, three at a time.
+# With --download each thing is loaded once and kept in $V4_CACHE, a folder that is made if it isn't there: the two files of Qt, checked by
+# their hashes, and each package and package list. So the next run loads only what is new to it. Without V4_CACHE all of it is
+# deleted at the end. $V4_CACHE/fetched has the bytes of each file, and the last line of the check their sum. The packages come through a
+# small server beside each container; they are signed, and HTTP mirrors have them for Fedora and Arch.
 #
 # Needs Docker without sudo. It never runs setup on this computer: the app is mounted read-only, no container
 # is privileged or sees /dev or /etc of the host, and at most three run at once. Images that were not here before
 # are removed at the end.
 #
-# For the case qt-trouble without --download: V4_WHEELS is a folder with the two files named in v4/system/qt.py, and
+# For the case qt-trouble without --download: V4_WHEELS is a folder with the two files named in v4/system/qt.py ($V4_CACHE/wheels is one), and
 # V4_DESKTOP is an image of Ubuntu 22.04 with Python and the usual X11 libraries.
 #
 # Pass criteria, written before the first run. An exit code of 0 is never enough on its own.
@@ -23,10 +25,13 @@
 #   sound     parec --version answers
 #   python    numpy adds 0..9 to 45 and Tcl, through tkinter, says that 6*7 is 42
 #   repeat    the same jobs again succeed and change no package
+#   link      light_link.c is built here, belongs to root, its .source is the file's hash, it refuses nonsense with 2, and removing leaves nothing
 # offline-*   Each distribution without a network: setup fails, and the message is about the connection.
+#   tools     A distribution with a name that nobody knows but the same tools gets the same packages.
 # qt-*        Each distribution, and Debian 13: Qt from the system's own package (fedora, arch, suse) or as the
 #             app's own copy from PyPI (ubuntu22, ubuntu24, debian12, and debian13, whose 6.8 is too old). Then a window filled with 006CB3 reads
 #             back as 0, 108, 179, the X11 part loads, and the system's Python has no new package in the second way.
+#             What is asked before says which of the two it is, and how large.
 #             Without --download, debian13 is a Debian 12 that says it is 13 and offers PySide6 6.8.2: the own copy is chosen, and of the
 #             system's packages only what has the libraries in qt.LIBRARIES, and certificates, is asked for.
 # qt-trouble  Own copy, each with its own message and nothing half installed: no network, too little space,
@@ -35,6 +40,11 @@
 #             inside the container. Installing needs no password, and removing leaves nothing.
 # qt-window   Without a terminal, in a real dialog: "Install" leads to a Qt window on the screen with the right
 #             color; a failure is shown in a dialog too.
+# real-*      The real window on a new system with the Qt that a new user gets there. The compiler, NumPy and Qt come from setup, the rest that the
+#             test needs from the system: a screen without a monitor, OpenGL in software, a font.
+#   version   Qt is the app's own copy of the version in v4/system/qt.py (ubuntu22, ubuntu24, debian12, debian13), or the system's, 6.9 or newer
+#   window    window_check.py passes its sections "program", "strip", "start" and "keys": the window is clicked, and what simulated devices get is read back
+#   picture   the window's picture is neither empty nor of one color: more than 200 different ones
 # busy-*      Another real installer is at work: setup waits, and both finish.
 # killed-*    The package manager is killed with NumPy half unpacked: running setup again repairs it, or
 #             (Arch) says exactly which leftover is in the way, and works once that is removed.
@@ -66,6 +76,7 @@
 set -u
 APP=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
+CACHE=${V4_CACHE:-$WORK/cache} WHEELS=${V4_WHEELS:-${V4_CACHE:-$WORK/cache}/wheels}
 VERBOSE=
 DOWNLOAD=
 while :; do
@@ -79,8 +90,8 @@ SYSTEMS="ubuntu22 ubuntu24 debian12 fedora arch suse"
 
 clean() {
     docker ps -aq --filter "name=v4setup-$$-" | xargs -r docker rm -f >/dev/null 2>&1
-    [ ! -e "$WORK/proxy.pid" ] || kill "$(cat "$WORK/proxy.pid")"
     for image in "${IMAGE[@]}" alpine:latest "$OUTCOMES" "$DESKTOP"; do
+        [ -z "${V4_CACHE-}" ] || continue  # kept, like the rest
         grep -qxF "$image" "$WORK/before" || docker rmi "$image" >/dev/null 2>&1
     done
     rm -rf "$WORK"
@@ -126,10 +137,10 @@ LIB
 cat > "$WORK/t/http.sh" <<'HTTP'
 # Some networks block HTTPS from containers. Then the same signed packages come over HTTP.
 for site in https://geo.mirror.pkgbuild.com/ https://mirrors.fedoraproject.org/; do
-    curl -m 15 -so /dev/null $site || blocked=1
+    [ -z "${http_proxy-}" ] && curl -m 15 -so /dev/null $site || blocked=1
 done
 if [ -n "${blocked-}" ]; then
-    echo "NOTE network HTTPS does not work from containers here, so a plain HTTP mirror of the distribution was used"
+    echo "NOTE network the packages come from a plain HTTP mirror of the distribution"
     if [ -d /etc/dnf/repos.override.d ]; then
         printf '%s\n' '[fedora]' metalink= 'baseurl=http://ftp.fau.de/fedora/linux/releases/$releasever/Everything/$basearch/os/' \
             '[updates]' metalink= 'baseurl=http://ftp.fau.de/fedora/linux/updates/$releasever/Everything/$basearch/' \
@@ -256,7 +267,7 @@ QTimer.singleShot(1000, read)
 app.exec()
 PAINT
 cat > "$WORK/t/local.py" <<'LOCAL'
-"""setup.run(["qt"]) with the real files from /wheels, served inside the container the way PyPI serves them.
+"""setup.run(["qt"]) with the real files from /wheels, served inside the container the way PyPI serves them. With "offer": setup.offer("qt").
 SLOW=1 sends slowly, CLOSE=n closes the first n connections early, SERVER=none has no server."""
 import http.server, os, re, sys, threading, time
 sys.path.insert(0, "/app")
@@ -289,42 +300,127 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 port = 9 if os.environ.get("SERVER") == "none" else server.server_port
 qt.SOURCE = f"http://127.0.0.1:{port}/"
-worked, message = setup.run(["qt"])
+worked, message = setup.offer("qt") if "offer" in sys.argv else setup.run(["qt"])
 print(f"\nRESULT {worked}|{message}\nfirst byte asked for: {asked[0] if asked else 'nothing'}, connections: {len(asked)}")
 LOCAL
-cat > "$WORK/t/proxy.py" <<'PROXY'
-"""On the host, if containers can't reach PyPI but this computer can: passes on connections to that one server only."""
-import asyncio, sys
-ALLOWED = "files.pythonhosted.org:443"
+cat > "$WORK/proxy.py" <<'PROXY'
+"""The containers get their packages through this. It loads each file once, keeps it, and says how many bytes that were. Files that
+are still being loaded are passed on as they grow, as some package managers don't wait long."""
+import fcntl, functools, hashlib, http.server, pathlib, re, socket, sys, threading, time, urllib.error, urllib.request
+FOLDER = pathlib.Path(sys.argv[1])
+open_ = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+lock, running = threading.Lock(), {}
+socket.getaddrinfo = functools.lru_cache(None)(socket.getaddrinfo)
 
 
-async def serve(reader, writer):
-    async def copy(source, target):
+class File:
+    def __init__(self, address):
+        self.address, self.path = address, FOLDER / hashlib.sha256(address.encode()).hexdigest()
+        self.part, self.size, self.status, self.ready, self.done = self.path.with_suffix(".part"), None, 200, threading.Event(), False
+        if self.path.exists():
+            self.size, self.done = self.path.stat().st_size, True
+            self.ready.set()
+        else:
+            threading.Thread(target=self.load, daemon=True).start()
+
+    def load(self):
+        have = 0
+        one = open(self.path.with_suffix(".lock"), "w")
         try:
-            while data := await source.read(1 << 16):
-                target.write(data)
-                await target.drain()
-        except OSError:
-            pass
+            while True:
+                try:
+                    fcntl.flock(one, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:  # the server of another case is loading it: read along, as nobody waits long without a byte
+                    if not self.ready.is_set() and self.part.exists() and self.part.stat().st_size:
+                        size = self.path.with_suffix(".size").read_text()
+                        self.size = int(size) if size.isdigit() else None
+                        self.ready.set()
+                    time.sleep(.05)
+            if self.path.exists():
+                self.size, self.done = self.path.stat().st_size, True
+                return
+            if self.ready.is_set():
+                return  # it failed there, so the reader gets too little and asks again
+            self.part.write_bytes(b"")
+            for _ in range(4):
+                request = urllib.request.Request(self.address, headers={"User-Agent": "Mozilla/5.0", **({"Range": f"bytes={have}-"} if have else {})})
+                try:
+                    with open_(request, timeout=60) as answer, open(self.part, "ab" if answer.status == 206 else "wb") as file:
+                        have = have if answer.status == 206 else 0
+                        length = answer.headers.get("Content-Length")
+                        self.size = self.size or (have + int(length) if length else None)
+                        self.path.with_suffix(".size").write_text(str(self.size))
+                        self.ready.set()
+                        while data := answer.read(1 << 16):
+                            file.write(data)
+                            file.flush()
+                            have += len(data)
+                    if self.size in (None, have):
+                        self.part.rename(self.path)
+                        self.size, self.done = have, True
+                        with lock, open(FOLDER.parent / "fetched", "a") as log:
+                            print(have, self.address, file=log)
+                        return
+                except urllib.error.HTTPError as error:
+                    self.status = error.code
+                    return
+                except OSError:
+                    time.sleep(2)
+            self.status = 502
         finally:
-            target.close()
-    request = (await reader.readuntil(b"\r\n\r\n")).decode("latin-1").split()
-    if request[:2] != ["CONNECT", ALLOWED]:
-        writer.write(b"HTTP/1.1 403 Forbidden\r\n\r\n")
-        return writer.close()
-    try:
-        far, near = await asyncio.open_connection(*ALLOWED.split(":"))
-    except OSError:
-        return writer.close()
-    writer.write(b"HTTP/1.1 200 OK\r\n\r\n")
-    await asyncio.gather(copy(reader, near), copy(far, writer))
+            if not self.done:
+                self.status = self.status if self.status != 200 else 502
+                with lock:
+                    running.pop(self.address, None)
+            self.ready.set()
+            one.close()
 
 
-async def main():
-    server = await asyncio.start_server(serve, sys.argv[1], 0)
-    print(server.sockets[0].getsockname()[1], flush=True)
-    await server.serve_forever()
-asyncio.run(main())
+class Server(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if not re.match("http://[a-z0-9.-]+/", self.path):
+            return self.send_error(403)
+        with lock:
+            file = running[self.path] = running.get(self.path) or File(self.path)
+        file.ready.wait()
+        if file.status != 200 and not file.done:
+            return self.send_error(file.status)
+        begin = int(found[1]) if (found := re.fullmatch(r"bytes=(\d+)-", self.headers.get("Range", ""))) and file.size and int(found[1]) < file.size else 0
+        self.send_response(206 if begin else 200)
+        if file.size is not None:
+            self.send_header("Content-Length", str(file.size - begin))
+        if begin:
+            self.send_header("Content-Range", f"bytes {begin}-{file.size - 1}/{file.size}")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        if self.command == "HEAD":
+            return
+        try:
+            source = open(file.part, "rb")
+        except FileNotFoundError:
+            source = open(file.path, "rb")
+        with source:
+            source.seek(begin)
+            while True:
+                done = file.done
+                if data := source.read(1 << 16):
+                    self.wfile.write(data)
+                elif done or file.status != 200:
+                    return
+                else:
+                    time.sleep(.05)
+    do_HEAD = do_GET
+
+    def log_message(self, *_):
+        pass
+
+
+FOLDER.mkdir(parents=True, exist_ok=True)
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 8000), Server)
+print("ready", flush=True)
+server.serve_forever()
 PROXY
 
 # run <case> <image> [docker options]: run the script on stdin in a new container
@@ -334,23 +430,22 @@ run() {
     if [ -z "$DOWNLOAD" ]; then
         set -- "$@" --pull never
         [[ " $* " == *" --network none "* ]] || set -- "$@" --network none
+    elif [[ " $* " != *" --network none "* ]]; then
+        # Both share one network, as a firewall may keep containers away from this computer and from each other.
+        # A name server that answers only this computer costs 5 s for each question, and pacman gives up after 10 s without a byte.
+        docker run -d --rm --name "v4setup-$$-net-$name" --dns-opt timeout:1 -u "$(id -u):$(id -g)" -v "$WORK/proxy.py:/proxy.py:ro" -v "$CACHE:/cache" "$OUTCOMES" \
+            python3 -I /proxy.py /cache/packages >/dev/null || return 1
+        until docker logs "v4setup-$$-net-$name" 2>&1 | grep -q ready; do docker inspect "v4setup-$$-net-$name" >/dev/null || return 1; sleep .2; done
+        set -- "$@" --network "container:v4setup-$$-net-$name" -e http_proxy=http://127.0.0.1:8000 -e no_proxy=127.0.0.1
     fi
     timeout 1800 docker run --rm --name "v4setup-$$-$name" -v "$APP:/app:ro" -v "$WORK/t:/t:ro" ${V4_SHOTS:+-v "$V4_SHOTS:/shots"} "$@" "$image" \
-        sh -c "[ ! -e /t/proxy ] || export https_proxy=\$(cat /t/proxy); . /t/lib.sh; . /t/$name.sh"
+        sh -c ". /t/lib.sh; . /t/$name.sh"
+    set -- $?
+    docker rm -f "v4setup-$$-net-$name" >/dev/null 2>&1
+    return "$1"
 }
 
 qt_case() {
-    if [ "$1" = trouble ] && [ -z "${V4_WHEELS-}" ]; then
-        mkdir "$WORK/wheels"  # once, and then used for every part of this case
-        docker run --rm --name "v4setup-$$-wheels" -e "https_proxy=$(cat "$WORK/t/proxy" 2>/dev/null)" -v "$APP:/app:ro" "$DESKTOP" python3 -B -c '
-import sys, tarfile, tempfile, pathlib; sys.path.insert(0, "/app")
-from v4.system import qt
-folder = pathlib.Path(tempfile.mkdtemp())
-for address, digest, size in qt.PACKAGES["x86_64"][1]:
-    qt.fetch("Qt", qt.SOURCE + address, digest, size, folder / pathlib.Path(address).name, lambda have: None)
-with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as out:
-    for file in folder.iterdir(): out.add(file, file.name)' | tar -x -C "$WORK/wheels"
-    fi
     if [ "$1" = trouble ] || [ "$1" = window ]; then "qt_$1"; return; fi
     if [ "$1" = debian13 ] && [ -z "$DOWNLOAD" ]; then
         run "qt-$1" "$OUTCOMES" --network none <<'SH'
@@ -363,7 +458,7 @@ import re, sys; sys.path.insert(0, "/app")
 from v4.system import qt, setup
 wanted = {"ca-certificates"}
 for library in qt.LIBRARIES:
-    name, number = re.fullmatch(r"(.+)\.so\.(\d+)", library.lower().replace("gthread", "glib").replace("glib-2", "glib2")).groups()
+    name, number = re.fullmatch(r"(.+)\.so\.(\d+)", library.lower().replace("_", "-").replace("gthread", "glib").replace("glib-2", "glib2")).groups()
     wanted.add(name + "-" * name[-1].isdigit() + number)
 asked = set(setup._check(["qt"]).stdout.split())
 print("own copy", qt.refusal() or "possible", "lacking", sorted(wanted - asked), "without need", sorted(asked - wanted))')
@@ -371,25 +466,26 @@ says own-copy "^own copy possible lacking \[\] without need \[\]$"
 SH
         return
     fi
-    run "qt-$1" "${IMAGE[$1]}" <<'SH'
+    run "qt-$1" "${IMAGE[$1]}" -v "$WHEELS:/wheels:ro" <<'SH'
 command -v apt-get >/dev/null || command -v zypper >/dev/null || . /t/http.sh
-[ ! -e /t/proxy ] || echo "NOTE network PyPI is reached through this computer"
 $ROOT numpy >/tmp/log || tail -n5 /tmp/log  # it brings Python, which the images don't have
 out=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import qt; print(qt.problem())'); says before "PySide6"
-out=$(python3 /t/ask.py qt); says install "^True\|Done$"
+case $(. /etc/os-release; echo $ID) in ubuntu|debian) get="python3 /t/local.py" ;; *) get="python3 /t/ask.py qt" ;; esac
+out=$($get | grep -v "^first byte"); says install "^True\|Done$"
 out=$(QT_QPA_PLATFORM=offscreen python3 /t/paint.py)
 case $(. /etc/os-release; echo $ID$VERSION_ID) in
-    ubuntu22.04|ubuntu24.04|debian12|debian13) says paint "^offscreen 6[.0-9]+ own copy 0 108 179$"
+    ubuntu22.04|ubuntu24.04|debian12|debian13) asks="^Install \(85 MB\) .*about 85 MB: a copy"; says paint "^offscreen 6[.0-9]+ own copy 0 108 179$"
         out=$(python3 -c 'import importlib.util as u; print(u.find_spec("PySide6"))'); says python-untouched "^None$" ;;
-    *) says paint "^offscreen 6[.0-9]+ system package 0 108 179$" ;;
+    *) asks="^Install This .*own package.* 350 MB"; says paint "^offscreen 6[.0-9]+ system package 0 108 179$" ;;
 esac
+out=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; print(*setup.about("qt"))'); says asks "$asks"
 out=$(python3 /t/ask.py qt); says repeat "already set up"
 SH
 }
 
 qt_trouble() {
     local cursor=/usr/lib/x86_64-linux-gnu/libxcb-cursor.so.0
-    run qt-trouble "$DESKTOP" --network none --tmpfs /small:size=60m,mode=777 -v "${V4_WHEELS:-$WORK/wheels}:/wheels:ro" \
+    run qt-trouble "$DESKTOP" --network none --tmpfs /small:size=60m,mode=777 -v "$WHEELS:/wheels:ro" \
         $([ ! -e $cursor ] || echo "-v $(readlink -f $cursor):$cursor:ro") <<'SH'
 DATA=/home/u/.local/share/v4-lighting
 id u >/dev/null 2>&1 || useradd -m u
@@ -425,20 +521,49 @@ SH
 }
 
 qt_window() {
-    run qt-window "$DESKTOP" <<'SH'
+    run qt-window "$DESKTOP" -v "$WHEELS:/wheels:ro" <<'SH'
 Xvfb :5 -screen 0 1200x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:5
-offer() { user "$@" DISPLAY=:5 setsid python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; w, m = setup.offer("qt"); print(f"RESULT {w}|{m}")' < /dev/null > /tmp/offer.log 2>&1 & }
+offer() { user "$@" DISPLAY=:5 setsid python3 /t/local.py offer < /dev/null > /tmp/offer.log 2>&1 & }
 press() {  # wait for a dialog of this kind, and press Return in it
     for _ in $(seq 600); do pgrep -f "zenity --$1" >/dev/null && xdotool search --onlyvisible --name "V4 Lighting" >/dev/null 2>&1 && break; sleep .1; done
     sleep 1; [ ! -d /shots ] || import -window root /shots/$1$2.png; pgrep -f "zenity --$1" >/dev/null && xdotool key Return
 }
-offer https_proxy=http://127.0.0.1:9
+offer SERVER=none
 press question 1; that asked "in a dialog" [ $? = 0 ]
 press error; that failure "shown in a dialog" [ $? = 0 ]; wait $!
 out=$(cat /tmp/offer.log); says failure-text "^False\|Qt could not be downloaded"
 offer X=1; press question 2; sleep 8; [ ! -d /shots ] || import -window root /shots/progress.png; wait $!
-out=$(cat /tmp/offer.log); says installed "^True\|Done$"
+out=$(grep -v "^first byte" /tmp/offer.log); says installed "^True\|Done$"
 out=$(user DISPLAY=:5 python3 /t/paint.py 2>&1 | tail -n1); says on-screen "^xcb 6[.0-9]+ own copy 0 108 179$"
+SH
+}
+
+real_case() {
+    run "real-$1" "${IMAGE[$1]}" -v "$WHEELS:/wheels:ro" <<'SH'
+command -v apt-get >/dev/null || command -v zypper >/dev/null || . /t/http.sh
+$ROOT compiler numpy qt >/tmp/log || tail -n5 /tmp/log  # for a system with the app's own copy, "qt" brings the libraries that it takes
+id u >/dev/null 2>&1 || useradd -m u
+if command -v apt-get; then apt-get install -yq --no-install-recommends xvfb xdotool libglib2.0-bin fonts-dejavu-core dbus libgl1-mesa-dri
+elif command -v dnf; then dnf -y --setopt=install_weak_deps=False install xorg-x11-server-Xvfb xdotool glib2 dejavu-sans-fonts dbus-daemon mesa-dri-drivers util-linux
+elif command -v pacman; then pacman -S --noconfirm --needed xorg-server-xvfb xdotool glib2 ttf-dejavu dbus mesa
+else zypper --non-interactive install --no-recommends xorg-x11-server-Xvfb xdotool glib2-tools dejavu-fonts dbus-1 dbus-1-daemon Mesa-dri util-linux; fi >/tmp/log 2>&1 || tail -n5 /tmp/log
+case $(. /etc/os-release; echo $ID) in ubuntu|debian) ask python3 /t/local.py; want="own copy" ;; *) want="system package" ;; esac
+out=$(user env QT_QPA_PLATFORM=offscreen python3 /t/paint.py)
+version=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import qt; print(qt.VERSION.replace(".", "[.]"))'); [ "$want" = "own copy" ] || version="(6[.](9|[1-9][0-9])|[7-9])[.0-9]*"
+says version "^offscreen $version $want 0 108 179$"
+mkdir -p /tmp/shots; chown u /tmp/shots; cd /tmp
+cp -r /app /tmp/app; rm -rf /tmp/app/.ruff_cache; chown -R u /tmp/app  # what tools of a programmer left there is not readable for u
+out=$(user env V4_SHOTS=/tmp/shots timeout 1500 python3 /tmp/app/tests/window_check.py program strip start keys; echo "exit code $?"); echo "$out" >/tmp/window; tail -n 60 /tmp/window
+that window "$(grep -c '^ *PASS' /tmp/window) passed, failed: $(grep '^ *FAIL' /tmp/window | cut -c1-200 | tr '\n' ' ')$(tail -n1 /tmp/window)" sh -c '! grep -q "^ *FAIL" /tmp/window && tail -n1 /tmp/window | grep -qx "exit code 0"'
+out=$(user env QT_QPA_PLATFORM=offscreen python3 -c '
+import sys, pathlib; sys.path.insert(0, "/app")
+from v4.system import qt; qt.load()
+from PySide6.QtGui import QImage
+found = {}
+for path in pathlib.Path("/tmp/shots").glob("*.png"):
+    image = QImage(str(path)); found[path.name] = len({image.pixel(x, y) for x in range(0, image.width(), 3) for y in range(0, image.height(), 3)})
+print("colors in", len(found), "pictures: the fewest", min(found.values(), default=0), "ok" if found and min(found.values()) > 200 else "too few")'); says picture " ok$"
+[ ! -d /shots ] || cp /tmp/shots/*.png /shots/
 SH
 }
 
@@ -460,6 +585,11 @@ says python "^[0-9.]+ 45 [89]\.[0-9]+ 42$"
 packages > /tmp/before
 $ROOT compiler sound numpy tk > /tmp/log; code=$?; packages > /tmp/after
 that repeat "exit code $code, $(wc -l < /tmp/after) lines of packages unchanged" [ "$code $(cat /tmp/after)" = "0 $(cat /tmp/before)" ]
+[ -x /usr/bin/pkexec ] || install -m 755 /bin/true /usr/bin/pkexec  # only looked for: root needs no password
+$ROOT link >/tmp/log; code=$?; tail -n5 /tmp/log; helper=$(sed -n 's/^LINK=\([^ ]*\).*/\1/p' /app/v4/system/setup-root.sh)
+out="exit code $code, $(stat -c '%u %a' $helper) $(cut -d' ' -f1 $helper.source) $(echo nonsense | $helper 2>&1; echo $?)"
+$ROOT remove-link >/dev/null; out="$out, left: $(ls $helper* /usr/share/polkit-1/actions/v4lighting.link* 2>/dev/null)"
+says link "^exit code 0, 0 755 $(sha256sum < /app/v4/native/light_link.c | cut -d' ' -f1) .* 2, left: *$"
 SH
 }
 
@@ -473,6 +603,9 @@ text = sys.stdin.read(); print(setup._explain(setup.PROBLEMS, text) or "Setup fa
 offline_case() {
     local output message
     output=$(run "offline-$1" "${IMAGE[$1]}" --network none <<'SH'
+names=$($ROOT --check compiler sound numpy tk qt)
+printf 'ID=nobodyknows\nVERSION_ID=1\n' > /etc/os-release.new; mv -f /etc/os-release.new /etc/os-release
+that tools "without its name: $names" [ "$names" = "$($ROOT --check compiler sound numpy tk qt)" ]
 $ROOT compiler; echo "exit code $?"
 SH
 )
@@ -512,7 +645,12 @@ if [ -e /var/lib/pacman/db.lck ]; then
     says lock "unable to lock database.*exit code 1"
     rm /var/lib/pacman/db.lck  # what the message says
 fi
-$ROOT numpy > /tmp/log; code=$?; tail -n5 /tmp/log
+$ROOT numpy > /tmp/log 2>&1; code=$?; tail -n5 /tmp/log
+if [ -e /var/lib/pacman/local ] && [ $code != 0 ]; then  # killed before its entry in pacman's list was written
+    repair=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; print(setup._explain(setup.PROBLEMS, open("/tmp/log").read()))')
+    echo "NOTE told $repair"; sh -c "$(echo "${repair#*:  }" | sed "s/sudo //g; s/pacman -S/& --noconfirm/")" > /tmp/log 2>&1  # what the message says
+    $ROOT numpy > /tmp/log 2>&1; code=$?; tail -n5 /tmp/log
+fi
 that again "exit code $code, NumPy adds up" numpy_works
 that again-code "$code" [ $code = 0 ]
 SH
@@ -716,6 +854,8 @@ unknown_case() {
     run unknown alpine:latest --network none <<'SH'
 out=$($ROOT --check numpy tk 2>&1; echo "exit code $?"); says packages "Debian packages: python3-numpy python3-tk exit code 3$"
 out=$($ROOT --check access 2>&1; echo "exit code $?"); says access "no udev.* exit code 4$"
+printf '#!/bin/sh\n' > /usr/bin/apt-get; chmod 755 /usr/bin/apt-get  # as in ALT Linux, where its packages are RPM
+out=$($ROOT --check numpy 2>&1; echo "exit code $?"); says other-apt "Debian packages: python3-numpy exit code 3$"
 SH
     run unknown-message "$OUTCOMES" --network none <<'SH'
 rm /usr/bin/apt-get; ask setsid python3 /t/ask.py numpy tk; says message "^False\|This Linux distribution is not known to V4 Lighting. .*python3-numpy python3-tk$"
@@ -750,6 +890,8 @@ messages_case() {
 slow-mirror|The download servers can't be reached*|error: failed retrieving file 'python-3.14.10-1-x86_64.pkg.tar.zst' from geo.mirror.pkgbuild.com : Operation too slow. Less than 1 bytes/sec transferred the last 10 seconds
 dnf-timeout|The download servers can't be reached*|>>> Curl error (28): Timeout was reached for https://mirrors.fedoraproject.org/metalink?repo=fedora-45&arch=x86_64 [Connection timed out after 30000 milliseconds]
 other-cause|Setup failed: E: Unable to locate package x|E: Unable to locate package x
+half-unpacked|*sudo rm -r /var/lib/pacman/local/python-numpy-2.5.5-1 && sudo pacman -S --overwrite 'usr/?' python-numpy|error: could not open file /var/lib/pacman/local/python-numpy-2.5.5-1/desc: No such file or directory
+old-list|The package list of this system is out of date*|error: failed to prepare transaction (invalid or corrupted package)
 TEXT
 }
 
@@ -801,6 +943,7 @@ SH
 CASES=()
 for name in $SYSTEMS; do CASES+=("install-$name"); done
 for name in $SYSTEMS debian13 trouble window; do CASES+=("qt-$name"); done
+for name in $SYSTEMS debian13; do CASES+=("real-$name"); done
 CASES+=(lock busy-fedora busy-arch busy-suse busy-debian12 killed-fedora killed-arch killed-suse killed-debian12 arch-old
         password rule outdated full full-packages readonly repository unknown images messages python hostile)
 for name in $SYSTEMS; do CASES+=("offline-$name"); done
@@ -808,8 +951,8 @@ for name in $SYSTEMS; do CASES+=("offline-$name"); done
 
 network() {  # does this case need one?
     case $1 in
-        install-*|busy-*|killed-*|arch-old|lock|repository|full-packages) ;;
-        qt-trouble) [ ! -d "${V4_WHEELS:-/nowhere}" ] ;;
+        install-*|real-*|busy-*|killed-*|arch-old|lock|repository|full-packages) ;;
+        qt-trouble) [ ! -d "$WHEELS" ] ;;
         qt-debian13) false ;;
         qt-*) ;;
         *) false ;;
@@ -827,7 +970,7 @@ one() {
         fi
     fi
     case $1 in
-        install-*|offline-*|busy-*|killed-*|qt-*) "${1%%-*}_case" "${1#*-}" ;;
+        install-*|real-*|offline-*|busy-*|killed-*|qt-*) "${1%%-*}_case" "${1#*-}" ;;
         *) "${1//-/_}_case" ;;
     esac > "$WORK/$1.log" 2>&1
     grep -qa '^PASS\|^FAIL' "$WORK/$1.log" || echo "FAIL case nothing was checked" >> "$WORK/$1.log"
@@ -853,7 +996,21 @@ RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no
 DOCKER
 fi
 
-if [ -n "$DOWNLOAD" ] && [[ " ${CASES[*]} " == *" qt-"* ]] && ! grep -qxF "$DESKTOP" "$WORK/before"; then
+if [ -n "$DOWNLOAD" ]; then
+    mkdir -p "$CACHE"; touch "$CACHE/fetched"; before=$(awk '{s += $1} END {printf "%d", s}' "$CACHE/fetched")
+    if [[ " ${CASES[*]} " =~ " qt-"|" real-" ]] && [ ! -d "$WHEELS" ]; then
+        mkdir -p "$CACHE/wheels.new"  # with the app's own code, which checks the hashes and goes on where an earlier try stopped
+        python3 -B -c '
+import pathlib, sys; sys.path.insert(0, sys.argv[1])
+from v4.system import qt
+for address, digest, size in qt.PACKAGES["x86_64"][1]:
+    path = pathlib.Path(sys.argv[2], pathlib.Path(address).name); there = path.stat().st_size if path.exists() else 0
+    qt.fetch("Qt", qt.SOURCE + address, digest, size, path, lambda have: None)
+    print(size - there, qt.SOURCE + address)' "$APP" "$CACHE/wheels.new" >> "$CACHE/fetched" && mv "$CACHE/wheels.new" "$WHEELS" || { echo "FAIL  Qt could not be downloaded"; exit 1; }
+    fi
+fi
+
+if [ -n "$DOWNLOAD" ] && [[ " ${CASES[*]} " =~ " qt-trouble "|" qt-window " ]] && ! grep -qxF "$DESKTOP" "$WORK/before"; then
     # Like the desktop of the owner, but with nothing of Qt except the libraries it takes from the system.
     docker build -q -t "$DESKTOP" - > "$WORK/build" 2>&1 <<'DOCKER' || { cat "$WORK/build"; echo "FAIL  the desktop image could not be built"; exit 1; }
 FROM ubuntu:22.04
@@ -864,18 +1021,6 @@ RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no
  && rm -rf /var/lib/apt/lists/* && useradd -m u
 DOCKER
 fi
-if [ -n "$DOWNLOAD" ] && [[ " ${CASES[*]} " == *" qt-"* ]]; then
-    if ! docker run --rm --name "v4setup-$$-probe" "$DESKTOP" python3 -c \
-            'import urllib.request as r; r.urlopen("https://files.pythonhosted.org/", timeout=15)' > "$WORK/probe" 2>&1 &&
-            ! grep -q "HTTP Error" "$WORK/probe"; then
-        address=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
-        python3 -I "$WORK/t/proxy.py" "$address" > "$WORK/port" 2>/dev/null &
-        echo $! > "$WORK/proxy.pid"; disown
-        until [ -s "$WORK/port" ]; do sleep .1; done
-        echo "http://$address:$(cat "$WORK/port")" > "$WORK/t/proxy"
-    fi
-fi
-
 failed=0 active=0
 for name in "${CASES[@]}"; do
     if [ $active = 3 ]; then wait -n || failed=$((failed + 1)); active=$((active - 1)); fi
@@ -885,4 +1030,5 @@ done
 while [ $active -gt 0 ]; do wait -n || failed=$((failed + 1)); active=$((active - 1)); done
 skipped=$(cat "$WORK/not-run" 2>/dev/null | wc -l)
 echo "$((${#CASES[@]} - skipped)) cases run, $failed failed, $skipped not run, $((SECONDS / 60)) min"
+[ -z "$DOWNLOAD" ] || awk -v before="$before" '{s += $1} END {printf "%d MB loaded in this run, %d MB with the earlier ones, without images\n", (s - before) / 1e6, s / 1e6}' "$CACHE/fetched"
 [ $failed = 0 ]
