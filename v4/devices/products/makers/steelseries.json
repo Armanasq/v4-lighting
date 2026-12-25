@@ -488,6 +488,14 @@
    "family": "steelseries-aerox-wireless",
    "proof": "written",
    "interface": 3
+  },
+  {
+   "id": "1038:0616",
+   "name": "SteelSeries Apex M750",
+   "kind": "keyboard",
+   "family": "steelseries-apex-m750",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }

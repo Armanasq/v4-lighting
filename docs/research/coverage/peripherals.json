@@ -18,7 +18,7 @@
   "0fd9:0080": "Elgato Stream Deck MK.2. It has no lights but a picture on each key, sent as JPEG. OpenRGB draws one-colored pictures"
  },
  "not known": {
-  "1770:ff00": "MSI laptop with three zones. OpenRGB and MSIKLM agree on the 8 bytes (feature 01 02 40 zone red green blue EC), but both open whatever interface comes first. Missing: which one it is and whether it also reports keys, from its descriptor. No source says if a color is stored"
+  "1770:ff00": "MSI laptop with three zones. OpenRGB and MSIKLM agree on the 8 bytes (feature 01 02 40 zone red green blue EC), but both open whatever interface comes first. OpenRGB always writes zones 1 to 7; on a GT72VR the zones 4 to 7 stall the endpoint until it is opened again, and a color only shows after a report that also sets the mode (github.com/jutreuter/msikey, HARDWARE.md). Missing: which interface it is, whether that also reports keys, and which laptops have which zones"
  },
  "unknown": []
 }

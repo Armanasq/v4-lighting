@@ -275,7 +275,7 @@ def rgb_interface(product):
     """The interface in the detector of OpenRGB for this model, read line by line here, not with make_razer.py."""
     folder = RGB / "Controllers/RazerController"
     pid = next(words[1] for words in map(str.split, (folder / "RazerDevices.h").read_text().splitlines()) if words[:1] == ["#define"] and words[2:3] and words[1].endswith("_PID") and int(words[2], 16) == product)
-    if product == 0x0F52:  # its detector names a page only, and the log in OpenRGB's issue 5171 has one such interface: I=0
+    if product in (0x0F52, 0x0F1B):  # their detectors name a page only. OpenRGB's issues 5171 (a log, I=0) and 1923 (a recording, its frames go to 0) say it
         return 0
     line, = (line for line in (folder / "RazerControllerDetect.cpp").read_text().splitlines() if line.startswith("REGISTER_HID_DETECTOR_I") and pid in re.split(r"[\s,]+", line))
     return int(re.split(r"[\s,)]+", line.split(pid)[1].strip(" ,"))[0], 16)

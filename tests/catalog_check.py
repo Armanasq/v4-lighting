@@ -260,7 +260,7 @@ notes = {"white": "soft white stays until it is unplugged", "last": "the last co
 unlike = {name: family.get("after") for name, family in products.families().items() if family.get("after") != next((key for key, words in notes.items() if words in family.get("note", "")), None)}
 check("after", not unlike, unlike)
 UNKNOWN = {"wooting", "hyperx-eve", "hyperx-origins-2", "hyperx-pulsefire", "hyperx-surge", "roccat-kone-aimo", "steelseries-qck", "steelseries-apex-wireless",
-           "vialrgb", "govee", "lifx", "wiz", "elk", "sp6xx", "razer-kraken-v4", "nzxt-lift", "gigabyte-aorus-m2", "roccat-elo", "alienware-keyboards", "creative-g6"}
+           "vialrgb", "govee", "lifx", "wiz", "elk", "sp6xx", "razer-kraken-v4", "nzxt-lift", "gigabyte-aorus-m2", "roccat-elo", "alienware-keyboards", "creative-g6", "steelseries-apex-m750", "roccat-horde"}
 unlike = {name: family["keeps"] for name, family in products.families().items() if [*re.findall(r"Stored: (no|yes|not known)[,.] [\w\"]", family["danger"])] !=
           [{True: "yes", False: "no"}.get(family["keeps"], "not known")] or (family["keeps"] == "unknown") != (name in UNKNOWN)}
 check("stored", not unlike, unlike)

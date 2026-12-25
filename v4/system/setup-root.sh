@@ -253,6 +253,7 @@ LIGHTS='
 1038 1878 03 steelseries-1878 SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless
 1038 187a 03 steelseries-187a SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless Wired
 1038 1890 03 steelseries-1890 SteelSeries Aerox 3 Wireless Gen 2
+1038 0616 02 steelseries-0616 SteelSeries Apex M750
 03f0 0490 01 hyperx-0490      HyperX Pulsefire Surge (HP)
 03f0 068e 02 hyperx-068e      HyperX Pulsefire Dart (Wireless)
 03f0 088e 01 hyperx-088e      HyperX Pulsefire Dart (Wired)
@@ -339,6 +340,8 @@ LIGHTS='
 1532 0043 00 razer-0043        Razer DeathAdder Chroma
 1532 0208 02 razer-0208        Razer Tartarus Chroma
 1532 0207 02 razer-0207        Razer Orbweaver Chroma
+1532 054a 00 razer-054a        Razer Leviathan V2 X
+1532 0532 02 razer-0532        Razer Leviathan V2
 3842 2422 01 evga-2422        EVGA X12
 3842 260e 01 evga-260e        EVGA Z15
 3842 2608 01 evga-2608        EVGA Z15
@@ -349,6 +352,7 @@ LIGHTS='
 10f5 503a 04 turtle-503a      Turtle Beach Command Series KP7
 1044 7a40 03 gigabyte-7a40    Gigabyte Aorus M2
 041e 3256 04 creative-3256    Creative Sound BlasterX G6
+1e7d 303e 01 roccat-303e      Roccat Horde Aimo
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
@@ -527,6 +531,7 @@ UNTRIED='
 1532 0f13 00 razer-0f13        Lian Li O11 Dynamic - Razer Edition
 1532 0f19 00 razer-0f19        Razer Kraken Kitty Edition
 1532 0f1a 00 razer-0f1a        Razer Core X Chroma
+1532 0f1b 00 razer-0f1b        Razer Seiren Emote
 1532 0f1d 00 razer-0f1d        Razer Mouse Bungee V3 Chroma
 1532 0f20 00 razer-0f20        Razer Base Station V2 Chroma
 1532 0f21 00 razer-0f21        Razer Thunderbolt 4 Dock Chroma

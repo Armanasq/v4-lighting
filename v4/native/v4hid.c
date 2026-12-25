@@ -359,6 +359,7 @@ static const struct model MODELS[] = {
     {0x0F13, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 4, 16, 0}, /* Lian Li O11 Dynamic - Razer Edition */
     {0x0F19, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 4, 0}, /* Kraken Kitty Edition */
     {0x0F1A, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 16, 0}, /* Core X Chroma */
+    {0x0F1B, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 4, 16, 0}, /* Seiren Emote */
     {0x0F1D, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 8, 0}, /* Mouse Bungee V3 Chroma */
     {0x0F20, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 8, 0}, /* Base Station V2 Chroma */
     {0x0F21, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 12, 0}, /* Thunderbolt 4 Dock Chroma */

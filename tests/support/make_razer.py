@@ -135,11 +135,12 @@ def interface_two(folder):
     return found
 
 
-RGB_KINDS = {"KEYBOARD": "keyboard", "LAPTOP": "laptop", "KEYPAD": "keypad", "MOUSE": "mouse", "HEADSET": "headset", "LEDSTRIP": "strip"}
+RGB_KINDS = {"KEYBOARD": "keyboard", "LAPTOP": "laptop", "KEYPAD": "keypad", "MOUSE": "mouse", "HEADSET": "headset", "LEDSTRIP": "strip", "MICROPHONE": "microphone"}
 MODE = {0x0068, 0x00A4, 0x0F07, 0x0F26}  # OpenRGB or OpenRazer changes the device mode of these before a frame. This driver never does.
 
-# OpenRGB's detector takes any interface with page 0C, usage 1. The log of a real one in its issue 5171 has just one such interface.
-TOLD = {0x0F52: (0, "OpenRGB issue 5171: the log of a real one, [1532:0F52 U=0001 P=0x000C I=0] (interface)")}
+# OpenRGB's detector takes any interface with page 0C, usage 1. Its issues say which one that is on real ones.
+TOLD = {0x0F52: (0, "OpenRGB issue 5171: the log of a real one, [1532:0F52 U=0001 P=0x000C I=0] (interface)"),
+        0x0F1B: (0, "OpenRGB issue 1923: the descriptor and the maker's own frames of a real one, on interface 0, its only one with lights (interface)")}
 
 
 def alone(folder, taken, pauses):

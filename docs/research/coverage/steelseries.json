@@ -2,6 +2,7 @@
  "brand": "SteelSeries",
  "total": 75,
  "own": [
+  "1038:0616",
   "1038:1392",
   "1038:1394",
   "1038:150a",
@@ -74,7 +75,6 @@
   "1038:1206": "OpenRGB sends its colors to interface 0, where a keyboard normally has its keys, and names no page of its own for the lights"
  },
  "not known": {
-  "1038:0616": "OpenRGB first sends a report of unknown meaning to switch it on",
   "1038:1229": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",
   "1038:1250": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",
   "1038:12aa": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",

@@ -144,6 +144,22 @@
    "family": "razer-orbweaver",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "1532:054a",
+   "name": "Razer Leviathan V2 X",
+   "kind": "speaker",
+   "family": "razer-leviathan",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1532:0532",
+   "name": "Razer Leviathan V2",
+   "kind": "speaker",
+   "family": "razer-leviathan",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }

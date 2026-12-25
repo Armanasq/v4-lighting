@@ -80,6 +80,14 @@
    "family": "roccat-kone-xp",
    "proof": "written",
    "interface": 3
+  },
+  {
+   "id": "1e7d:303e",
+   "name": "Roccat Horde Aimo",
+   "kind": "keyboard",
+   "family": "roccat-horde",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

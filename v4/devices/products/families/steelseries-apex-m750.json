@@ -1,0 +1,30 @@
+{
+ "name": "SteelSeries Apex M750",
+ "driver": "backends.hid",
+ "native": "peripherals",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 15,
+ "power": "maker",
+ "danger": "Stored: not known. The maker's program sends the same report about 19 times a second for live colors, but nobody says it. Other commands on this interface set the keyboard's own profile and are never sent.",
+ "brands": [
+  "SteelSeries"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesApexMController/SteelSeriesApexMController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesControllerDetect.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/641",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/166"
+ ],
+ "note": "The source has no way back to the keyboard's own effect. A soft white stays until it is unplugged. The keys are those of a US keyboard.",
+ "after": "white"
+}
