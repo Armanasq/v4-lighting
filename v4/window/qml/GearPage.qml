@@ -42,7 +42,7 @@ C.ScrollView {
             columns: 3; spacing: 16
             Repeater { model: root.waiting.length; WaitingCard { required property int index; device: root.waiting[index] || device; width: (root.availableWidth - 48 - 32) / 3 } }
         }
-        Txt { visible: !D.devicesFound.length && !D.searchBusy; width: parent.width; height: 160; horizontalAlignment: Text.AlignHCenter; size: 17; color: T.muted
-            text: "No keyboard, mouse or light was found. Plug one in and search again." }
+        Item { visible: !D.devicesFound.length; width: parent.width; height: 120 + first.height
+            NothingHere { id: first; y: 100; anchors.horizontalCenter: parent.horizontalCenter } }
     }
 }

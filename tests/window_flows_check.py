@@ -1000,7 +1000,17 @@ def empty():
     w.spin(8, lambda: w.bridge.frame and w.bridge.scene_now)
     w.spin(2)
     table, room = part(w, "K"), part(w, "R")
-    gear = w.bridge.devicesFound
+    gear, first = w.bridge.devicesFound, {}
+    for size in ((1440, 900), (1100, 700)):
+        w.view.resize(*size)
+        for page in ("Gear", "Desk", "Room"):
+            w.click(page, seconds=1.2)
+            w.shot(f"empty-{page.lower()}-{size[0]}")
+            cut = [i.property("text") for i in wc.texts(w.view.contentItem()) if i.property("truncated")]
+            inside = [text for text, _, rect, _ in w.controls() if text in ("Search again", "Add lights") and rect.y() > 130 and rect.bottom() < size[1]]
+            first[page, size[0]] = sorted(inside) == ["Add lights", "Search again"] and not cut or (inside, cut)
+    check("first", set(first.values()) == {True}, f"{first}")
+    w.view.resize(1440, 900)
     w.click("Room", seconds=1.2)
     in_room = [device.name for device in room.devices]
     room.wishFor("back", "#ff0000")

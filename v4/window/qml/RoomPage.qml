@@ -346,6 +346,7 @@ Item {
         }
         Rectangle { visible: apart.visible; anchors.fill: apart; radius: 8; color: "#101217" }
         Field { id: apart; visible: L.on; x: bar.x + simulate.x + (root.low ? 0 : simulate.width + bar.spacing); y: bar.y + root.low; width: 88; height: 36; say: "Distance between nodes"; value: V.mesh.number; unit: K.unit; onEntered: t => V.setSpacing(t) }
+        NothingHere { visible: root.layout && !K.things.length; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height - 104; brief: true }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 46; width: said.implicitWidth + 28; height: 34; radius: 17; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
             Row {
