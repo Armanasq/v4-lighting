@@ -41,6 +41,7 @@ struct table {
     uint8_t whole, fades;     /* any change sends everything; the device goes back by itself when nothing comes any more */
     uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
     uint8_t once;             /* never repeated: it has a battery, or may store each color */
+    uint8_t slower;           /* ms between two frames at least, if more than the family leaves */
     uint8_t unsure;           /* a device may refuse the `before` ones and still show the colors */
     const struct message *question; /* for the family's own start() */
 };
@@ -119,6 +120,7 @@ static int table_start(struct hl *h)
 {
     h->own.table = table_for(&h->facts);
     h->steady = h->own.table->once;
+    h->slower = h->own.table->slower * HL_MS;
     h->lights = h->own.table->cells ? h->own.table->shown : h->own.table->lights;
     return 0;
 }

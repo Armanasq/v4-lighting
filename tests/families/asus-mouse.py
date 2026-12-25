@@ -60,6 +60,7 @@ OTHERS = [("0b05:197b", "0100", 1), ("0b05:197b", "0100", 2), ("1532:197b", "010
           ("0b05:189e", "0100", 0), ("0b05:189e", "0100", 1), ("0b05:1981", "0100", 0), ("0b05:1962", "0100", 0), ("0b05:1ace", "0100", 0),
           ("0b05:1ace", "0100", 2), ("0b05:18f8", "0100", 0)]
 STRANGERS = [(["o 001203 1203"], [ask(0)])]  # it stops before the effect
+ANSWERS_ALL = True
 GAP, FPS = 1, 25  # ms between reports, frames in a second: chosen by this project
 
 

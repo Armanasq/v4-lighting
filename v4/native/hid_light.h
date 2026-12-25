@@ -10,6 +10,7 @@
  *  3. FAMILY.allowed() sees every report before it goes out, all bytes of it. hl_send() and hl_ask() are the only ways out.
  *  4. Reports and frames keep the gaps of the family. A frame that shows nothing new is sent again only after FAMILY.again.
  *  5. Every wait ends. A device that says nothing costs an error, not a thread that hangs.
+ *     One that leaves HL_PATIENCE reports in a row without the answer that it always gives gets a frame each HL_QUIET, until it answers: it may hang.
  *  6. After an error the next frame is sent whole.
  *  7. A family that gives back what it read at the start calls hl_recall(), so that a crash doesn't lose it.
  *  8. Where the user's own strips and fans hang on a plug of the device, start() calls hl_feed() for each plug, and for all together if
@@ -35,8 +36,9 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400, HL_OUTPUTS = 32 };
+enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400, HL_OUTPUTS = 32, HL_PATIENCE = 25 };
 #define HL_MS 1000000LL /* in ns, for the gaps */
+#define HL_QUIET (5000 * HL_MS)
 /* mA for a plug: 80% of what its maker allows. HL_PLUG is that of 3 A, which ASUS names for its headers and JST for the usual plug. A light
  * of 5 V takes 1 mA dark (pjrc.com measured "just under") and 20 more for each color at 255 (Adafruit: 60 mA for white). */
 enum { HL_PLUG = 2400, HL_DARK = 1, HL_COLOR = 20 };
@@ -71,6 +73,8 @@ static const struct hl_family FAMILY;
 struct hl {
     int fd, lights, version, drawn;
     int steady; /* start() may set it: this one of the family's devices is not to get FAMILY.again */
+    int64_t slower; /* start() may set it: at least this gap between two frames of this one, in ns */
+    int unheard; /* reports since the last answer, see hl_say() */
     int begun; /* a frame was sent, perhaps only in part, since it was opened or given back, or one from before is still shown (hl_take) */
     int opening;
     struct timespec opened;
@@ -309,8 +313,14 @@ static inline int hl_say(struct hl *h, const uint8_t *report, size_t size, int m
     struct pollfd ready = {.fd = h->fd, .events = POLLIN};
     hl_drop(h);
     int error = hl_send(h, HL_OUTPUT, report, size);
-    if (!error && poll(&ready, 1, ms) > 0 && ready.revents & POLLIN && read(h->fd, heard, sizeof heard) < 0)
+    if (error)
+        return error;
+    if (poll(&ready, 1, ms) <= 0 || !(ready.revents & POLLIN))
+        h->unheard += h->unheard < HL_PATIENCE;
+    else if (read(h->fd, heard, sizeof heard) < 0)
         error = -errno;
+    else
+        h->unheard = 0;
     return error;
 }
 
@@ -406,7 +416,8 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
     }
     pthread_mutex_lock(&h->lock);
     h->fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
-    h->lights = h->version = h->drawn = h->steady = h->begun = h->feeds = 0;
+    h->lights = h->version = h->drawn = h->steady = h->begun = h->feeds = h->unheard = 0;
+    h->slower = 0;
     h->opening = 1;
     clock_gettime(CLOCK_MONOTONIC, &h->opened);
     h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
@@ -451,7 +462,9 @@ static int hl_draw(struct hl *h, const uint8_t *wanted, size_t length)
     int again = h->drawn && !h->steady && FAMILY.again && hl_since(&h->last_sent) >= FAMILY.again;
     if (h->drawn && !again && !memcmp(h->shown, rgb, length))
         return 0;
-    hl_keep(&h->last_frame, FAMILY.frame_gap);
+    if (h->unheard >= HL_PATIENCE && hl_since(&h->last_frame) < HL_QUIET)
+        return 0; /* not kept as shown, so the newest picture goes out then */
+    hl_keep(&h->last_frame, h->slower > FAMILY.frame_gap ? h->slower : FAMILY.frame_gap);
     clock_gettime(CLOCK_MONOTONIC, &h->last_frame);
     int whole = !h->drawn || again;
     if (!h->drawn)

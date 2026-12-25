@@ -95,7 +95,7 @@ static const struct message ON_CABLE_BACK = PLAIN(HL_OUTPUT, 64, PADDED(64, 0, 0
 #define VENDOR_PAGE .page = 0xFFC0, .usage = 1
 static const struct table ROWS[] = {
     {IDS{0x10381622, 0}, 1, VENDOR_PAGE, .lights = 8, MESSAGES(APEX_3_TKL), .back = &APEX_3_TKL_BACK},
-    {IDS{0x1038161A, 0}, 3, .lights = 10, MESSAGES(APEX_3), .before = 1},
+    {IDS{0x1038161A, 0}, 3, .lights = 10, MESSAGES(APEX_3), .before = 1, .slower = 100},
     {IDS{0x1038150A, 0x1038150D, 0x10381514, 0x10381516, 0x10381518, 0x1038151A, 0x1038151C, 0x1038151E, 0x10381520, 0}, 0, .lights = 2, MESSAGES(QCK)},
     {IDS{0x10381702, 0x1038170C, 0x10381729, 0x10381814, 0x10381816, 0}, 0, .lights = 1, MESSAGES(RIVAL_100), .before = 1},
     {IDS{0x10381392, 0x10381394, 0x10381710, 0x10381714, 0x10381716, 0x10381718, 0x1038171A, 0}, 0, .lights = 2, MESSAGES(RIVAL_300), .before = 2},
@@ -111,6 +111,7 @@ static const struct tables TABLES = {ROWS, sizeof ROWS / sizeof *ROWS};
 
 static const struct hl_family FAMILY = {
     .fits = table_fits, .allowed = table_allowed, .start = table_start, .frame = table_frame, .release = table_release,
-    /* OpenRGB waits 2 ms after each report of an Aerox 5; for the others nobody gives a limit. Chosen: 2 ms, 25 frames a second. */
+    /* OpenRGB waits 2 ms after each report of an Aerox 5; for the others nobody gives a limit. Chosen: 2 ms, 25 frames a second.
+     * With OpenRGB an Apex 3 stopped for two owners after minutes (issues 3494 and 2346), so it gets 10. */
     .report_gap = 2 * HL_MS, .frame_gap = 40 * HL_MS,
 };
