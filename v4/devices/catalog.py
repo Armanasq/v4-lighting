@@ -42,6 +42,7 @@ class Connected:
     family: str = ""  # of products/families, if a driver of ours fits
     outputs: tuple = ()     # (how many, most lights on one) of a hub or mainboard whose user has to say what hangs on them
     after: str = "unknown"  # what it shows when our driver lets it go: "white" or "last" until it is unplugged, or not known
+    danger: str = ""  # why nothing is ever sent to it, from products/shared.json, unless it describes its lights itself
 
 
 @lru_cache(maxsize=None)
@@ -115,7 +116,7 @@ def describe(number, port="", name="", maker="", kind="", **facts):
         (own and own["maker"]) or (makers.pop() if len(makers) == 1 else "") or _usb_ids().get(number[:4]) or maker or UNKNOWN,
         (own and own["kind"]) or (kinds.pop() if len(kinds) == 1 else "") or kind or UNKNOWN,
         ways[0] if ways else NO_WAY if known else NOT_LIGHTING, tuple(ways), "; ".join(notes), own["family"] if own else "",
-        tuple(own.get("outputs") or family.get("outputs", ())) if own else (), family.get("after", "unknown") if own else "unknown")
+        tuple(own.get("outputs") or family.get("outputs", ())) if own else (), family.get("after", "unknown") if own else "unknown", danger if danger and not ways else "")
 
 
 def tried(found):

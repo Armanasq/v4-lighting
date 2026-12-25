@@ -17,6 +17,7 @@ the app says what the danger is:
 2. an open standard that the device itself declares, such as HID LampArray;
 3. OpenRazer, if that lists it;
 4. nothing. Then it is named, and nothing is ever sent to it. If OpenRGB lists it, the app says that it has no driver for it yet.
+   Of a number in `shared.json` it says "V4 Lighting leaves it alone: " and then the `danger`, so that has to go on from there.
 
 ## Add a product
 

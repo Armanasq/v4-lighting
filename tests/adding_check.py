@@ -53,6 +53,9 @@ rear  (1038:1146, so that its silence in the other sections says something)
   waits     "untried" by hand with its number and its name, and "rear" as a text: nothing is sent
   control   "rear": true by hand, the one way there is, and not on this page: now this made-up device does get reports. Without the board
             of that laptop it gets none, and then this is not judged
+left  (a mouse and a keyboard with QMK's usage and Vial's mark whose numbers are in products/shared.json: owners lost control of such ones)
+  alone     both are listed, and "untried" by hand with their numbers and names: nothing is sent, and there is no switch to try them
+  says      the page and the devices page say in one sentence that V4 Lighting leaves it alone and why, not that there is no driver yet
 """
 import contextlib
 import faulthandler
@@ -70,7 +73,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "tried", "pairs", "hub", "nonsense", "network", "rear"
+SECTIONS = "tried", "pairs", "hub", "nonsense", "network", "rear", "left"
 MAT, PAD, ALC, KLC, MADE = "1b1c:1b9b", "1b1c:1b3b", "1038:1146", "1038:113a", "feed:0001"  # MADE: a keyboard of a small series, with VIA
 HUB = "16d5:1f11"  # one output, and it can't say how many lights hang on it
 QUESTION = "Do you see the colors?"
@@ -620,6 +623,32 @@ def rear():
     board = steelseries.BOARD.read_text().strip() if steelseries.BOARD.exists() else ""
     if board in steelseries.BOARDS:
         check("control", desk.got("alc"), f"{len(desk.got('alc'))} reports")
+    p.quiet()
+
+
+def left():
+    desk = Desk()
+    boards = {"mouse": ("03f0:0f8f", "Pulsefire Haste", "hyperx-surge"), "board": ("258a:0059", "RK61 Board", "vialrgb")}
+    for name, (number, called, like) in boards.items():
+        desk.plug(name, number, called, like=like)
+    wc.display()
+    p = Page(desk)
+    p.w.bridge.setBrightness(90, "")
+    p.w.spin(8, lambda: "revision" in saved())
+    lights = {"untried": {"on": [one for number, called, _ in boards.values() for one in (number, f"{number} {called}")]}}
+    (smoke.APP / "looks.json").write_text(json.dumps({**saved(), "lights": lights, "revision": saved()["revision"] + 1}))
+    p.w.spin(8)
+    p.w.click("Add lights")
+    switches, said = [], []
+    for name, (number, called, _) in boards.items():
+        p.w.click(p.one(number)["name"])
+        p.w.shot("left-" + name)
+        switches += [text for text, *_ in p.w.controls() if text.startswith(("Try ", "Light "))]
+        said.append((p.one(number)["why"], p.one(number)["line"], p.heard("leaves it alone: "), p.heard("driver for it yet") or p.heard("light it yet"), p.w.bridge._why_not(number)))
+    check("alone", not any(desk.got(name) for name in boards) and not switches, f"{[len(desk.got(name)) for name in boards]} reports, switches {switches}")
+    check("says", all(why.startswith("V4 Lighting leaves it alone: ") and why == again and why.count(". ") == 0 and line == "Stays off" and shown and not yet
+                      for why, line, shown, yet, again in said), said)
+    desk.judge()
     p.quiet()
 
 

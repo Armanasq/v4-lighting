@@ -34,7 +34,7 @@ def more(found, name, usual):
 
 
 def blocked(found):
-    return found.id in BLOCKED or more(found, "blocked", False)
+    return found.id in BLOCKED or bool(more(found, "danger", "") or more(found, "blocked", False))
 
 
 def untried(found):
@@ -117,7 +117,7 @@ class Adding(QObject):
                 "id": id, "name": b.name(id) + f" ({place})" * (place > 1), "called": b.name(id), "twins": twins if own or b.trying(id) else 1, "sign": SIGNS.get(c.kind, "usb"),
                 "about": " · ".join(filter(None, ("" if c.kind == catalog.UNKNOWN else c.kind.capitalize(), "Bluetooth" if c.port == "Bluetooth" else "USB"))),
                 "line": "Lit" + ". You are trying it" * b.trying(id) if lit else "You are trying it" if b.trying(id) else "Its driver was never tried" if own
-                        else "Switched off" if b.switchable(id) and not b._switched_on(id) else "Stays off" if c.ways and blocked(c) else "Not lit" if c.ways else "Can't be lit yet",
+                        else "Switched off" if b.switchable(id) and not b._switched_on(id) else "Stays off" if blocked(c) else "Not lit" if c.ways else "Can't be lit yet",
                 "why": "" if lit or own and not b.trying(id) else b._why_not(id), "lit": lit, "try": own, "trying": b.trying(id), "switch": b.switchable(id), "on": b._switched_on(id),
                 "tried": catalog.tried(c), "told": more(c, "about", ""), "warn": warn if own or b.switchable(id) else "", "keeps": keeps, "fix": b._fix() if not lit and (b.trying(id) or b.switchable(id) and b._switched_on(id)) and id in b._fixable() else "",
                 "after": AFTER.get(b.after(id, c), ""), "ask": id in self.asked,

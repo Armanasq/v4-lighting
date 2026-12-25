@@ -471,6 +471,8 @@ class Bridge(QObject):
         known = self._listed(id)
         if known and id not in SWITCHES and not self.trying(id) and adding.untried(known):
             return "Its driver was never tried on a real one. You can try it."
+        if danger := adding.more(known, "danger", ""):
+            return f"V4 Lighting leaves it alone: {danger[0].lower()}{danger[1:]}."
         if not (known.ways if known else id in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, *SWITCHES}):
             return self._told(id) or "V4 Lighting has no driver for it yet."
         if not self.frame:
