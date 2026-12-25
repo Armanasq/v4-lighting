@@ -107,15 +107,23 @@ def clean(entry):
     return result
 
 
-def lights():
-    found = []
+def _read():
+    """The lights in the file, and what is in there but makes no sense. A wrong answer about the supply counts as none, so that strip is dimmer."""
+    found, odd = [], []
     entries = secrets.read(LIGHTS).get("lights")
     for entry in entries if isinstance(entries, list) else ():
         try:
+            if isinstance(entry, dict):
+                said = power.checked(entry)
+                entry = {key: value for key, value in entry.items() if key not in (*power.ASKS, "plug") or key in said}
             found.append(clean(entry))
         except ValueError:
-            continue
-    return found
+            odd.append(entry)
+    return found, odd
+
+
+def lights():
+    return _read()[0]
 
 
 def _salt():
@@ -161,7 +169,7 @@ def remove(number):
 
 def _save(entries):
     before = {entry.get("door") for entry in lights()}
-    secrets.write(LIGHTS, {**secrets.read(LIGHTS), "lights": entries})
+    secrets.write(LIGHTS, {**secrets.read(LIGHTS), "lights": entries + _read()[1]})  # what makes no sense stays: a person may repair it
     for door in before - {entry.get("door") for entry in entries}:
         _set_key(door, None)
 

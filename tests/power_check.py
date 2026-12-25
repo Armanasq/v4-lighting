@@ -21,7 +21,8 @@ seller's watts.
   ways      each way to a light ends in the limit: a frame of the hub, the test of a lamp, manage.test(), an effect of a controller's own, a serial strip; a
             Light that says nothing about what feeds it counts as unknown: (680 - 87) / 5220 x 255 = 28; one of a maker gets each frame as it came
   told      the hub says that a strip is dimmed, and what to tell. With other answers it goes on without being opened again, and says nothing
-  answers   feed() saves them, refuses what can't be, and adding the strip again keeps them. An entry with a wrong one is not lost silently
+  answers   feed() saves them, refuses what can't be, and adding the strip again keeps them. In a file edited by hand a wrong one counts as none and
+            its strip stays; an entry that makes no sense at all is not lit, and is still in the file after the next change
 """
 import json
 import os
@@ -202,6 +203,13 @@ manage.feed(number, volts=24, amps=2.5, plug=True)
 manage.add("banlanx", number)
 kept, = (one["supply"] for one in manage.lights()["lights"])
 check("answers", all(told.values()) and kept == {"volts": 24, "amps": 2.5, "plug": True}, f"{told}, {kept}")
+
+file = store.secrets.read(store.LIGHTS)
+strange = {**file["lights"][0], "id": "banlanx:strange", "count": "many"}
+store.secrets.write(store.LIGHTS, {**file, "lights": [{**file["lights"][0], "plug": None, "volts": "12"}, strange, 7]})
+by_hand = [(one["id"] == file["lights"][0]["id"], one["supply"]) for one in manage.lights()["lights"]]
+manage.feed(number, amps=3)
+check("answers", by_hand == [(True, {"amps": 2.5})] and strange in (rest := store.secrets.read(store.LIGHTS)["lights"]) and 7 in rest and len(rest) == 3, f"{by_hand}, {rest}")
 
 print(f"\nPower check: {'PASS' if all(results) else 'FAIL'}, {sum(map(bool, results))} of {len(results)}")
 sys.stdout.flush()
