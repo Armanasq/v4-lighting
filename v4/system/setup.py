@@ -70,6 +70,9 @@ JOBS = {
                                        "knows. Parts that also carry what you type or how the mouse moves stay closed, "
                                        "and so do the chips of the memory and the motherboard."),
 }
+JOBS["renew"] = "Renew access", ("This puts a newer system rule in the place of the one that you allowed before. Your lights work without it too, but the new one covers "
+                                 "more devices or opens less of them. " + JOBS["access"][1] + " If you have also allowed OpenRGB, or a keyboard with QMK, VIA or Vial "
+                                 "firmware, their rules are renewed too, and what you read then still holds.")
 if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glob("*.db")):
     # Only possible together with a full update, see setup-root.sh. Say so before the password.
     JOBS.update({job: (button, text + " This system has no package list yet, so all of it is updated too.")
@@ -311,6 +314,31 @@ def build_driver(name="v4hid"):
     return path
 
 
+def installed():
+    """What changes whenever a rule that this app has installed does."""
+    def changed(path):
+        try:
+            return path.stat().st_mtime_ns
+        except OSError:
+            return 0
+    return [changed(path) for path in (RULES, QMK_RULES, openrgb.RULES[0])]
+
+
+def outdated():
+    """The jobs whose installed rule is not what this version would write. It is from another version, and goes on working. Takes .3 s."""
+    jobs = [("access", RULES), ("openrgb-access", openrgb.RULES[0])]
+    if QMK_RULES.exists():
+        named = re.findall(r'^ATTRS{idVendor}=="(\w{4})", ATTRS{idProduct}=="(\w{4})", GOTO', QMK_RULES.read_text(), re.M)
+        numbers = {":".join(pair) for pair in named} or {number for number, *_ in declared(QMK)}  # an old one was for all keyboards
+        jobs += [(f"qmk-access:{number}", QMK_RULES) for number in sorted(numbers)]
+    found = []
+    for job, path in jobs:
+        new = subprocess.run(["/bin/sh", str(ROOT_SCRIPT), "--rule", job], capture_output=True, text=True) if path.exists() else None
+        if new and new.returncode == 0 and new.stdout != path.read_text():
+            found.append(job)
+    return found
+
+
 def done(job, untried=True):
     """Check the result itself, not whether an installer said it worked."""
     if job == "access":
@@ -320,6 +348,8 @@ def done(job, untried=True):
     if job.startswith("qmk-access"):
         nodes = [node for number, _, node in declared(QMK) if number == job[11:]]
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else QMK_RULES.exists()
+    if job == "renew":
+        return not outdated()
     if job == "mouse":
         try:
             source = b"".join(FILES[name] for name in MOUSE_SOURCES)
@@ -490,6 +520,8 @@ def run(jobs, report=lambda percent: None):
     # The app's own copy of Qt needs no root, unless the system lacks a library for it or has Qt itself.
     copy = "qt" in jobs and "pyside6" not in _check(["qt"]).stdout
     root_jobs = [job for job in jobs if job != "qt" or not copy or qt.missing_libraries()]
+    if "renew" in root_jobs:
+        root_jobs = list(dict.fromkeys([*(job for job in root_jobs if job != "renew"), *outdated()]))
     refusal = _refusal(root_jobs) if root_jobs else None
     if refusal or (copy and qt.refusal()):
         return False, refusal or qt.refusal()

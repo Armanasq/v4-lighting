@@ -1,6 +1,7 @@
 #!/bin/sh
 # The only part of V4 Lighting that runs as root. It accepts the job names below and nothing else, but for the USB number in "qmk-access:3434:0e20".
-# With --check first, it only says whether the jobs are possible here. That needs no password.
+# With --check first, it only says whether the jobs are possible here, and with --rule it only shows the rule that a job would write.
+# Neither needs a password.
 # Exit codes: 1 failed, 2 wrong use, 3 unknown distribution, 4 not possible on this system,
 #             5 worked, but only counts after a restart.
 #
@@ -562,13 +563,12 @@ RULE
 }
 
 # For the keyboards that the user agreed to: this one, and those that the rule already has. A rule for all of them, from an older version, goes away.
-allow_qmk_access() {
+qmk_rules() {
     usb_number "$1"
     all=$({ echo "$1"
             sed -n 's/^ATTRS{idVendor}=="\([0-9a-f]\{4\}\)", ATTRS{idProduct}=="\([0-9a-f]\{4\}\)", GOTO="v4_qmk_ask"$/\1:\2/p' "$QMK_RULES" 2>/dev/null || true
           } | sort -u)
-    mkdir -p "${QMK_RULES%/*}"
-    cat > "$QMK_RULES.new" <<RULES
+    cat <<RULES
 # Installed by V4 Lighting for keyboards with QMK firmware that you agreed to. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_qmk_end"
 $(for number in $all; do echo "ATTRS{idVendor}==\"${number%:*}\", ATTRS{idProduct}==\"${number#*:}\", GOTO=\"v4_qmk_ask\""; done)
@@ -577,6 +577,11 @@ LABEL="v4_qmk_ask"
 $(qmk_rule)
 LABEL="v4_qmk_end"
 RULES
+}
+
+allow_qmk_access() {
+    mkdir -p "${QMK_RULES%/*}"
+    qmk_rules "$1" > "$QMK_RULES.new"
     mv -f "$QMK_RULES.new" "$QMK_RULES"
     reload_rules installed
 }
@@ -602,20 +607,22 @@ tags() {  # what each line asks for first
 }
 
 reload_rules() {
+    before=$(for node in /dev/hidraw*; do ! given "$node" || echo "$node"; done)  # by the rules until now: udev has not read the new ones yet
     udevadm control --reload || fail 5 "The rule is $1. Restart the computer to finish"
     udevadm trigger --subsystem-match=hidraw --subsystem-match=leds --action=change || true  # setup.py checks the result
     udevadm settle --timeout=5 || true
+    # What only the rule before had opened would stay open until it is unplugged
+    for node in $before; do given "$node" || chmod 600 "$node" || true; done
 }
 
-allow_access() {
+access_rules() {
     # uaccess gives access to the person logged in at this computer, not to everyone.
     # Two steps, because the product and the interface are different parents of the device for udev.
-    mkdir -p "${RULES%/*}"
     # Files in /sys can't be given to one person, so these are for every program here: a color, and nothing else of the device.
     leds=$(echo "$LEDS" | while read -r driver name file; do
         [ -z "$driver" ] || echo "SUBSYSTEM==\"leds\", DRIVERS==\"$driver\", KERNEL==\"$name\", TEST==\"$file\", RUN+=\"/bin/chmod a+w /sys%p/$file\""
     done)
-    cat > "$RULES.new" <<RULES
+    cat <<RULES
 # Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall
 $leds
 SUBSYSTEM!="hidraw", GOTO="v4_end"
@@ -629,6 +636,11 @@ ENV{V4_KEYS}!="none", GOTO="v4_end"
 $(echo "$LIGHTS" | tags)
 LABEL="v4_end"
 RULES
+}
+
+allow_access() {
+    mkdir -p "${RULES%/*}"
+    access_rules > "$RULES.new"
     mv -f "$RULES.new" "$RULES"
     reload_rules installed
 }
@@ -680,20 +692,24 @@ ENV{V4_OPENRGB}=="1", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/repo
 RULE
 }
 
-allow_openrgb_access() {
-    mkdir -p "${OPENRGB_RULES%/*}"
+openrgb_rules() {
     # Only lines of hexadecimal numbers get into the rule, whatever is in the file.
     models=$(grep -E '^[0-9a-f]{4}( [0-9a-f]{4})+$' "$OPENRGB_DEVICES" | while read -r vendor products; do
         echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$(echo "$products" | tr ' ' '|')\", ENV{V4_OPENRGB}=\"1\""
     done)
     [ -n "$models" ] || fail 1 "the list of devices for OpenRGB is damaged. Get V4 Lighting again"
-    cat > "$OPENRGB_RULES.new" <<RULES
+    cat <<RULES
 # Installed by V4 Lighting for OpenRGB. Remove it with: v4lighting.py --uninstall
 SUBSYSTEM!="hidraw", GOTO="v4_openrgb_end"
 $models
 $(openrgb_rule)
 LABEL="v4_openrgb_end"
 RULES
+}
+
+allow_openrgb_access() {
+    mkdir -p "${OPENRGB_RULES%/*}"
+    openrgb_rules > "$OPENRGB_RULES.new"
     mv -f "$OPENRGB_RULES.new" "$OPENRGB_RULES"
     reload_rules installed
 }
@@ -765,6 +781,11 @@ main() {
     only_check=
     [ "${1-}" != --check ] || { only_check=1; shift; }
     [ $# -gt 0 ] || fail 2 "no job given"
+    case "$1 ${2-}" in
+        "--rule access") access_rules; exit 0 ;;
+        "--rule qmk-access:"*) qmk_rules "${2#*:}"; exit 0 ;;
+        "--rule openrgb-access") openrgb_rules; exit 0 ;;
+    esac
     find_manager
     check "$@"
     [ -z "$only_check" ] || { echo "$names"; exit 0; }

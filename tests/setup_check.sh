@@ -50,7 +50,7 @@
 #             The rule for OpenRGB: accepted by udev's checker, opens none of the devices that this app drives itself,
 #             and with a list that names every connected device it opens some, but none with keys or a mouse.
 # outdated    A rule of an older version: offered again if a connected device is not covered, else not.
-#             (The device files are simulated in this case.)
+#             (The device files are simulated in this case.) "renew" puts this version's in its place, with the password, and once.
 # full        Full disk: said so, and an older rule stays whole. full-packages: the same for packages and the driver.
 # readonly    Read-only system: said so.
 # lock        Package or list lock held for 20 s: setup waits and works. Held forever: said so after 2 minutes.
@@ -653,6 +653,10 @@ device hidraw1 1038 113A 000
 /usr/lib/systemd/systemd-udevd --daemon
 ask V4_HIDRAW=/lights TYPED=right python3 /t/ask.py access; says renewed "^False\|The rule is installed. Unplug"
 that new-rule "covers the added device" grep -q '"1038", ATTRS{idProduct}=="113a"' $RULE
+sed -i 1a#old $RULE
+ask TYPED=right python3 /t/ask.py renew; says renew "^True\|Done$"
+that renewed-rule "is this version's" sh -c "$ROOT --rule access | cmp - $RULE"
+ask TYPED= python3 /t/ask.py renew; says renew-once "^True\|Everything is already set up$"
 SH
 }
 

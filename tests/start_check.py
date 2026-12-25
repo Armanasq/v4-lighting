@@ -3,7 +3,7 @@
 
     python3 tests/start_check.py [part ...]
 
-It runs in namespaces of its own: no network, no devices, no session, a home folder of its own. It needs gcc. Without PySide6 (V4_QT names
+It runs in namespaces of its own: no network, no devices, no session, no rules of this computer, a home folder of its own. It needs gcc. Without PySide6 (V4_QT names
 its folder) the part "qt" is skipped. V4_APP names another copy of the app to check instead of this one.
 
 Pass criteria, written before the first run:
@@ -31,6 +31,9 @@ Pass criteria, written before the first run:
             show the app's name and the jobs
   rules     the rules as written, read by a small udev here: each interface in the lists is opened with a description of its own, and none with
             keys, in six ways to write them, by any of the three rules. An ITE ce00 is opened as release 0.03 and not as 0.02
+  renewed   a rule for each of the three jobs, written by an older version: all lights go on, the window's line says that there is a newer one, with a
+            button. --setup names it too. The button writes this version's rules, for the same QMK keyboard, and closes what only the old rule had opened.
+            Then the line is gone. With no rule or this version's there is none, and none is asked again after a change of the app that leaves the rules alone
   removed   after --uninstall a connected device that only our rule opened is closed again, one that another rule opens too stays open, and one that we
             never opened stays as it is
   uninstall a cancelled password: neither "Nothing was changed" nor "Removed." is said, as the rest is deleted
@@ -64,7 +67,7 @@ if os.environ.get("V4_INSIDE") != "1":
            "V4_APP": str(APP), "V4_QT": str(qt), "V4_TMP": str(folder), "QT_QPA_PLATFORM": "offscreen"}
     try:
         sys.exit(subprocess.run(["unshare", "-rmn", "--pid", "--fork", "--kill-child", "--mount-proc", "sh", "-c",
-                                 'mount -t tmpfs none /run; mount -t tmpfs none /sys; ip link set lo up; exec "$@"', "sh", sys.executable, __file__, *sys.argv[1:]],
+                                 'mount -t tmpfs none /run; mount -t tmpfs none /sys; [ ! -d /etc/udev/rules.d ] || mount -t tmpfs none /etc/udev/rules.d; ip link set lo up; exec "$@"', "sh", sys.executable, __file__, *sys.argv[1:]],
                                 env=env).returncode)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
@@ -586,6 +589,58 @@ def rules():
     check("rules", opens(written["qmk"], "feed", "0001", "01", "0100", qmk) and not wrong, f"qmk-access opens {wrong or 'no keys'}")
 
 
+def renewed():
+    old = copy() / "v4/system/setup-root.sh"
+    text = old.read_text()
+    old.write_text(text.replace("SUBSYSTEM!=\"hidraw\", GOTO=\"", "# An older one\nSUBSYSTEM!=\"hidraw\", GOTO=\""))
+    app, new = copy(), copy()
+    with open(new / "v4/system/setup-root.sh", "a") as file:
+        file.write("# another word\n")
+    code = """import sys; sys.path.insert(0, sys.argv[1])
+""" + FAKE + """from v4.system import setup
+from v4.service import loop
+from v4.core import ipc
+print("missing", "renew" in setup.missing(), flush=True)
+if sys.argv[2] == "service":
+    store.put(entry())
+    loop.Hub = lambda options: hub.Hub({}, {"network": network.find})
+    s = loop.Service()
+    def until(good, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            time.sleep(s.step()); f = s.live.read()
+            if good(f): break
+        return f
+    f = until(lambda f: f["ready"] and f.get("fix"), 15)
+    print("told", f.get("fix"), f["ready"], [l["state"] for l in f["lights"].values()], setup.about(f["fix"])[0] if f.get("fix") else "", "|", f["status"], flush=True)
+    print("run", *setup.run([f.get("fix")]), flush=True)
+    f = until(lambda f: not f.get("fix"), 15)
+    print("after", f.get("fix"), f["ready"], [l["state"] for l in f["lights"].values()], flush=True)
+    print("missing", "renew" in setup.missing(), flush=True)
+sys.stdout.flush(); os._exit(0)"""
+    udev = """case "$*" in
+    info*hidraw0) grep -q older /etc/udev/rules.d/70-v4-lighting.rules && printf 'CURRENT_TAGS=:uaccess:\\n' || printf 'CURRENT_TAGS=:seat:\\n' ;;
+    info*hidraw1) printf 'CURRENT_TAGS=:uaccess:\\n' ;;
+esac
+"""
+    # udev has the old state until it goes over the devices again
+    udev = udev.replace("grep -q older /etc/udev/rules.d/70-v4-lighting.rules", "[ ! -e /run/triggered ]") + 'case "$*" in trigger*) touch /run/triggered ;; esac\n'
+    jobs = "access qmk-access:3434:0e20 openrgb-access"
+    dev = ('mkdir /run/dev-renewed; mount -t tmpfs -o mode=755 none /run/dev-renewed; touch /run/dev-renewed/null /run/dev-renewed/urandom; mount --bind /dev/null /run/dev-renewed/null; mount --bind /dev/urandom /run/dev-renewed/urandom; '
+           'mkdir /run/dev-renewed/shm; mount --rbind /run/dev-renewed /dev; touch /dev/hidraw0 /dev/hidraw1; chmod 660 /dev/hidraw*; export CODE V4_FAKE=1')
+    os.environ["CODE"] = code
+    ask = f'"{sys.executable}" -c "$CODE"'
+    out, result = rooted(f'{ask} "{app}" none; sh "{old}" {jobs}; rm -f /run/triggered; {ask} "{app}" service; echo modes $(stat -c %a /dev/hidraw0 /dev/hidraw1); {ask} "{new}" none', dev, udevadm=udev)
+    del os.environ["CODE"]
+    said = result.stdout.splitlines()
+    rules = {path.name: path.read_text() for path in (out / "rules").iterdir()}
+    told = next((line for line in said if line.startswith("told")), "")
+    check("renewed", told.startswith("told renew True ['Lit'] ") and "newer version" in told, told or result.stderr[-600:])
+    check("renewed", [line for line in said if line.startswith(("missing", "run", "after"))] == ["missing False", "missing True", "run True Done", "after None True ['Lit']", "missing False", "missing False"], said)
+    check("renewed", len(rules) == 3 and not any("older" in text for text in rules.values()) and '"3434", ATTRS{idProduct}=="0e20"' in rules["70-v4-qmk.rules"], f"{len(rules)} rules")
+    check("renewed", "modes 600 660" in said, f"opened only by the old rule, and by another too: {[line for line in said if line.startswith('modes')]}")
+
+
 def removed():
     udev = """case "$*" in
     info*hidraw0) [ -e /etc/udev/rules.d/70-v4-lighting.rules ] && printf 'TAGS=:uaccess:seat:\\nCURRENT_TAGS=:uaccess:seat:\\n' || printf 'CURRENT_TAGS=:seat:\\nTAGS=:uaccess:seat:\\n' ;;
@@ -636,7 +691,7 @@ def told():
 
 BEFORE = {path.name for path in APP.iterdir()}
 PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, updated, menu, saved, key, length, words,
-         swapped, rules, removed, uninstall, relative, ended, told)
+         swapped, rules, renewed, removed, uninstall, relative, ended, told)
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:
         try:
