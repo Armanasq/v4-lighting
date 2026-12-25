@@ -13,6 +13,7 @@
   21
  ],
  "fps": 25,
+ "power": "maker",
  "danger": "The same number with release 0002 has four zones and understands other reports.",
  "needs": [
   "release"

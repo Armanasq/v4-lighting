@@ -64,7 +64,7 @@
   "1038:187a",
   "1038:1890"
  ],
- "openrgb": {
+ "not yet": {
   "1038:0616": "OpenRGB first sends a report of unknown meaning to switch it on",
   "1038:1202": "OpenRGB sends its colors to interface 0, where a keyboard normally has its keys, and names no page of its own for the lights",
   "1038:1206": "OpenRGB sends its colors to interface 0, where a keyboard normally has its keys, and names no page of its own for the lights",

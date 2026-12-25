@@ -9,6 +9,8 @@
  "control": "each light",
  "keeps": true,
  "fps": 20,
+ "power": "port",
+ "amps": null,
  "danger": "The sources disagree about storing: OpenRGB says once that the board saves with each update, but the author of diy-rgb-tools found that nothing survives a restart without the command 12, which is never sent. Until that is certain it gets one still picture and no moving effects.",
  "license": "adapted from OpenRGB (Ed Kambulow, Shady Nawara; GPL-2.0-or-later); facts from open-polychrome (MIT) and diy-rgb-tools (no license)",
  "sources": [

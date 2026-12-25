@@ -328,8 +328,8 @@ def beside_strip():
     links = []
 
     class Link(fake_strip.Link):
-        def __init__(self, *where):
-            super().__init__(*where)
+        def __init__(self, *where, **how):
+            super().__init__(*where, **how)
             links.append("open")
 
         def close(self):

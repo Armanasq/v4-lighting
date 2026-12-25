@@ -13,6 +13,7 @@
   "usage": "ff60:0061",
   "serial": "vial:f64c2b3c"
  },
+ "power": "maker",
  "danger": "The same channel changes keys and macros. While it runs, pressing a light key of the keyboard makes its firmware store what is shown.",
  "license": "facts only: vial-qmk is GPL-2.0-or-later",
  "sources": [

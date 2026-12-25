@@ -15,6 +15,7 @@ from ...core.scene import DEVICES, Device, Led
 from ...system import setup
 from ..base import PROGRAM, Light, NotReady, first, keep_ids
 from ..detect import shown
+from ..products import families
 
 COLUMNS = 23  # keys keep their places of core/layout.py in the frame, so keys and key names work; other lights follow
 KINDS = {1: "keyboard", 2: "mouse", 8: "headset", 11: "headset"}  # LampArrayKind, HID Usage Tables 26.2.1
@@ -79,6 +80,7 @@ class LampArray(Light):
             driver.la_lamp(self.handle, i, lamp)
             lamps.append(tuple(lamp))
         self.device, cells = shape(id, name, self.info, lamps)
+        self.belongs(families()["lamparray"])
         self.places = [3 * (row * self.device.columns + column) for row, column in cells]
         self.fps = max(1, min(FAST, int(1e6 / max(self.info[5], 1))))
         self.lead = min(.5, max(lamp[4] for lamp in lamps) / 1e6)

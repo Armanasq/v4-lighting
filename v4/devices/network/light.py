@@ -14,8 +14,9 @@ from dataclasses import dataclass, replace
 
 from ...core import ipc, secrets
 from ...core.scene import Device, Led, pieces
-from .. import base
-from . import net
+from .. import base, wear
+from ..products import families
+from . import net, store
 
 PATIENCE = 2, 30    # seconds between attempts to reach a light, first and longest
 LOOK = 15           # seconds between checks that a light is still there
@@ -115,6 +116,8 @@ class NetworkLight(base.Light):
     closing = 5     # an SP548E over Bluetooth needed 3.0
     settle = LOOK   # seconds from connecting to the first check
     delay = .02     # seconds between arrival at the light and light, as far as published
+    link = None     # its connection, if that is a bluetooth.Link
+    waits = None, 0  # for one that may store each color, see wear.Still
     asks = False    # whether check() comes before each frame, so that one that was switched off elsewhere is not lit again. For slow ones
 
     def __init__(self, entry, key=None):
@@ -126,6 +129,10 @@ class NetworkLight(base.Light):
         self.asked, self.since = None, 0.  # the own effect that was wanted last, and since when
         # A color stays there without us and may be stored each time. So it is only sent with a need, and `rate` counts from when it left.
         self.slow = self.rate <= 1
+        self.keeps = families().get(entry["family"], {}).get("keeps", self.keeps)
+        self.worn = wear.Still(self._file("changes") + ".json", *self.waits)  # not `still`, as draw() has more to do than to send
+        self.told, self.reached, self.after, self.mine = "", None, False, False  # why it waits; what it showed when it was reached; after a test; whether it shows a color of the look
+        self.careful()
         self.known, self.kept, self.count = _known.setdefault(entry["id"], Known()), False, 0
         if self.known.at < 0:  # another process may have had it
             with suppress(OSError):
@@ -161,12 +168,9 @@ class NetworkLight(base.Light):
     def shows(self, state, frame):
         """Whether this state is what the light tells while it shows this frame. None if that can't be said."""
 
-    def ready(self, frame, now):
-        """Whether a frame that differs from the last one may go out now. For a light that wears out with every change."""
-        return True
-
     def restore(self, before):
-        """Show again what open() found."""
+        """Show again what open() found. False if nothing was sent for that."""
+        return False
 
     def shut(self):
         """Close the connections. Must work at any time."""
@@ -180,6 +184,7 @@ class NetworkLight(base.Light):
             self.stays = (self.slow or self.one_color) and self.kept and _known.get(self.entry["id"]) is self.known
             raise OSError("removed or changed by the user")
         now, known = time.monotonic(), self.known
+        self.worn.wants((frame, self.entry.get("own")))
         if not self.online and not self.connect(now):
             return
         if ipc.receive(self.request):
@@ -199,17 +204,26 @@ class NetworkLight(base.Light):
             own = self.wanted(now)
             if own != self.own:
                 if own:
+                    if self.one_color:
+                        self.told = self.worn.waits()
+                        self.state = self.told or self.lit
+                        if self.told:
+                            return
+                        self.worn.goes()
                     self.play(own)
                     self.note(json.dumps(own).encode(), True)
                 self.own, self.sent = own, None
             if own:
                 return
             if frame == self.sent or self.calm and self.sent and any(frame) and max(abs(a - b) for a, b in zip(frame, self.sent)) < self.calm:
+                self.after = False
+                if self.told:
+                    self.state, self.told = self.lit, ""
                 if self.again and now - self.sent_at >= .1:
                     self.again -= 1
                 elif not self.keep or now - self.sent_at < self.keep:
                     return
-            elif self.slow and not self.due(frame, now) or not self.slow and now - self.sent_at < 1 / self.rate or not self.ready(frame, now):
+            elif not self.slow and now - self.sent_at < 1 / self.rate or self.one_color and not self.ready(frame) or self.slow and not self.due(frame, now):
                 return
             elif self.flashes.allow(frame, now):
                 self.again = self.repeat
@@ -221,6 +235,10 @@ class NetworkLight(base.Light):
             known.on = known.on and any(frame)
             known.frame, at = frame, known.at
             self.note(frame)
+            if self.one_color:
+                if frame != self.sent:
+                    self.worn.goes()
+                self.mine, self.after = self.mine or self.tested is None, False
             try:
                 self.show(frame)
             finally:
@@ -228,8 +246,8 @@ class NetworkLight(base.Light):
                     self.leaves()
             self.sent, self.sent_at = frame, now
             self.failed = 0
-            if self.state == UNSURE:
-                self.state = self.lit
+            if self.told or self.state == UNSURE:
+                self.state, self.told = self.lit, ""
             if self.asks and not known.on:  # see soon that it is lit, to notice when it is not any more
                 self.looked = min(self.looked, now - LOOK + 2)
         except net.Busy:
@@ -237,6 +255,19 @@ class NetworkLight(base.Light):
             known.at = max(known.at, time.monotonic()) + 1
         except net.TROUBLE as error:
             self.lost(error)
+
+    def ready(self, frame):
+        """Whether a light that may store each color can have this one now."""
+        if self.sent is None and self.reached is not None and self.shows(self.reached, frame):  # it shows this already, from before a new start
+            self.state, self.told = self.lit, ""
+            return False
+        if self.after and not any(frame) and not self.mine:  # the dark frames of manage.test()
+            self.after = False
+            return False
+        waited, self.told = self.told, self.worn.used() if self.after or self.tested is not None else self.worn.waits()
+        if waited or self.told:
+            self.state = self.told or self.lit
+        return not self.told
 
     def due(self, frame, now):
         """Whether a slow light may have this frame now. Waits for the last moment, after asking it, so that none goes to one that is off."""
@@ -313,7 +344,7 @@ class NetworkLight(base.Light):
             return False
         try:
             before = self.open()
-            self.state, self.sent = self.known.left or self.lit, None
+            self.state, self.sent, self.reached, self.mine = self.known.left or self.lit, None, before, False
             if before is not None:
                 if not self.known.left:
                     self.remember(before)
@@ -331,6 +362,11 @@ class NetworkLight(base.Light):
         return True
 
     def lost(self, error):
+        if self.link and self.link.overdone():  # better slow than gone. Adding it again forgets this
+            logging.info("%s light: its connection stays slow from now on, as it ended after it was made faster", self.entry["family"])
+            self.entry = {**self.entry, "gentle": True}
+            if any(entry["id"] == self.entry["id"] for entry in store.lights()):
+                store.put(self.entry)
         if self.online:
             logging.info("%s light: connection lost", self.entry["family"])
             self.began = time.monotonic()
@@ -350,7 +386,12 @@ class NetworkLight(base.Light):
             if self.online and not known.left and not self.stays:
                 if self.slow and known.frame is not None:
                     time.sleep(min(1., max(0., known.at + 1 / self.rate - time.monotonic())))
-                self.restore(before)
+                sent = True
+                try:
+                    sent = self.restore(before) is not False
+                finally:
+                    if self.one_color and sent:
+                        self.worn.goes()
                 self.forget()
         except (*net.TROUBLE, KeyError, TypeError, AttributeError):  # the last three: a damaged file
             pass  # it is off; the next run gives it back, see remember()
@@ -431,12 +472,14 @@ class NetworkLight(base.Light):
             (secrets.folder() / self._file(kind)).unlink(missing_ok=True)
 
     def test(self, seconds):
-        """Red, green, blue, then white with the first quarter red: that is where the light begins."""
+        """Red, green, blue, then white with the first quarter red: that is where the light begins. Only green where each color may be stored."""
         count = len(self.device.leds)
         size = self.device.rows * self.device.columns
         if seconds >= TEST:
-            self.tested = None
+            self.tested, self.after = None, True
             return None
+        if self.one_color:
+            return bytes((0, 200, 0)) * size
         step = int(seconds)
         if step == 3 and count >= 4:
             return bytes((200, 0, 0)) * (size // 4) + bytes((200, 200, 200)) * (size - size // 4)

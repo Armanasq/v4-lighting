@@ -21,6 +21,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -420,6 +421,11 @@ struct la_device *la_open(const char *path, int *error)
     int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) {
         *error = -errno;
+        return NULL;
+    }
+    if (flock(fd, LOCK_EX | LOCK_NB)) { /* another copy of this driver has it. No other program asks for this lock */
+        close(fd);
+        *error = -EBUSY;
         return NULL;
     }
     pthread_mutex_lock(&pool);

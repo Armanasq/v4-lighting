@@ -1,7 +1,9 @@
-"""What the files in tests/families share: the grid of 6 x 22 lights, and reports with colors in known places.
+"""What the files in tests/families share: the grid of 6 x 22 lights, reports with colors in known places, and what a plug stands.
 
 A color report is (way, bytes with every color 0, {offset in the report: index in the frame's R,G,B bytes}).
 """
+from fractions import Fraction
+
 from v4.core.layout import NAMES, USAGES
 
 GRID = 132
@@ -10,6 +12,14 @@ PLACES = {**NAMES, "Prev": (1, 18), "Play": (1, 19), "Next": (1, 20), "Mute": (1
 SPACE, SHIFT = NAMES["Space"], NAMES["RShift"]
 BY_USAGE = {**USAGES, 0x64: NAMES["LShift"], 0x32: NAMES["Enter"], 0x87: SHIFT, 0x88: SPACE, 0x89: NAMES["Bksp"], 0x8A: SPACE, 0x8B: SPACE,
             0xF0: (5, 13), 0xFB: (0, 17)}
+
+
+def limited(rgb, feeds):
+    """The colors that the plugs stand. feeds: (first light, lights, mA) of each. A light takes 1 mA, and 20 more for each color at 255; the tightest
+    plug dims the whole frame, rounded down."""
+    may, total = min((((mA - count) * 255 // 20, total) for first, count, mA in feeds for total in [sum(rgb[first * 3:(first + count) * 3])] if total),
+                     key=lambda one: Fraction(*one), default=(1, 1))
+    return bytes(v * may // total for v in rgb) if total > may else rgb
 
 
 def cells(keys):

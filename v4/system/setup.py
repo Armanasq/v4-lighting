@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import openrgb, qt
+from . import former, qt
 from .fetch import FetchError
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -24,7 +24,8 @@ RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 QMK_RULES = Path("/etc/udev/rules.d/70-v4-qmk.rules")
 # What root runs and reads. Kept from the start of the app, so that nobody can exchange it between the user's "yes" and the end of setup.
 MOUSE_SOURCES = "native/holtek_mouse.h", "native/mouse_light.c"
-FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", "system/openrgb-devices.txt", *MOUSE_SOURCES)}
+LINK_SOURCES = "native/light_link.c",
+FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", *MOUSE_SOURCES, *LINK_SOURCES)}
 _SCRIPT = FILES["system/setup-root.sh"].decode()
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
@@ -38,6 +39,7 @@ LEDS = HIDRAW / "leds" if "V4_HIDRAW" in os.environ else Path("/sys/class/leds")
 KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", _SCRIPT, re.M)  # driver, name, file: also from there
 MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
+LINK = Path(os.environ.get("V4_LINK") or re.search(r"^LINK=(\S+)", _SCRIPT, re.M)[1])  # what "link" installs. Changed only by tests
 QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
 
 # job: (button, what will happen)
@@ -57,22 +59,22 @@ JOBS = {
                               "effect. Every program that you run can then start it too, but not send the mouse anything else. The mouse may keep "
                               "each change in a memory that wears out, so the program makes at most 6 in a minute and 50 in a day. If this "
                               "system has no C compiler to build it, that is installed as well."),
+    "link": ("Make them faster", "This installs a small program that can only do one thing: ask for shorter pauses in the Bluetooth connection to a light. Moving "
+                                 "patterns then run in smaller steps. Linux lets no ordinary program do that. Every program that you run can then start it "
+                                 "too. It leaves devices alone that are paired, such as keyboards, mice and headsets, and works at most 6 times in a minute. Your lights "
+                                 "work without it too. If this system has no C compiler to build it, that is installed as well."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
     "tk": ("Install", "This installs Tk, which draws the window, from your system's own packages."),
     "qt": ("Install (85 MB)", "This installs Qt, which draws the window. It is a download of about 85 MB: your system's own "
                               "package if there is one, or else a copy from PyPI for this app only."),
-    "openrgb": (f"Install ({openrgb.megabytes()} MB)" if openrgb.copy() else "Install",
-                f"This downloads OpenRGB, about {openrgb.megabytes()} MB, from the site of its makers, for this app only. It "
-                "covers devices of many other brands. " + openrgb.RISK),
-    "openrgb-access": ("Allow access", "This adds one system rule for the light controls of about 1000 devices that OpenRGB "
-                                       "knows. Parts that also carry what you type or how the mouse moves stay closed, "
-                                       "and so do the chips of the memory and the motherboard."),
 }
 JOBS["renew"] = "Renew access", ("This puts a newer system rule in the place of the one that you allowed before. Your lights work without it too, but the new one covers "
-                                 "more devices or opens less of them. " + JOBS["access"][1] + " If you have also allowed OpenRGB, or a keyboard with QMK, VIA or Vial "
-                                 "firmware, their rules are renewed too, and what you read then still holds.")
+                                 "more devices or opens less of them. " + JOBS["access"][1] + " If you have also allowed a keyboard with QMK, VIA or Vial "
+                                 "firmware, or faster Bluetooth lights, that is renewed too, and what you read then still holds. A rule that an earlier version added for OpenRGB is taken away.")
+JOBS["renew-link"] = "Allow both", f"{JOBS['renew'][1]} The second part is for your Bluetooth lights. {JOBS['link'][1]}"
+OFFERS = "renew", "link", "renew-link"  # nothing is wrong without them
 if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glob("*.db")):
     # Only possible together with a full update, see setup-root.sh. Say so before the password.
     JOBS.update({job: (button, text + " This system has no package list yet, so all of it is updated too.")
@@ -321,22 +323,23 @@ def installed():
             return path.stat().st_mtime_ns
         except OSError:
             return 0
-    return [changed(path) for path in (RULES, QMK_RULES, openrgb.RULES[0])]
+    return [changed(path) for path in (RULES, QMK_RULES, former.RULE, LINK, Path(f"{LINK}.source"))]
 
 
 def outdated():
-    """The jobs whose installed rule is not what this version would write. It is from another version, and goes on working. Takes .3 s."""
-    jobs = [("access", RULES), ("openrgb-access", openrgb.RULES[0])]
+    """The jobs whose installed rule is not what this version would write. It is from another version, and goes on working. Takes .3 s.
+    Also "remove-openrgb" for the rule that this version has no use for."""
+    jobs = [("access", RULES)]
     if QMK_RULES.exists():
         named = re.findall(r'^ATTRS{idVendor}=="(\w{4})", ATTRS{idProduct}=="(\w{4})", GOTO', QMK_RULES.read_text(), re.M)
         numbers = {":".join(pair) for pair in named} or {number for number, *_ in declared(QMK)}  # an old one was for all keyboards
         jobs += [(f"qmk-access:{number}", QMK_RULES) for number in sorted(numbers)]
-    found = []
+    found = ["remove-openrgb"] if former.rule() else []
     for job, path in jobs:
         new = subprocess.run(["/bin/sh", str(ROOT_SCRIPT), "--rule", job], capture_output=True, text=True) if path.exists() else None
         if new and new.returncode == 0 and new.stdout != path.read_text():
             found.append(job)
-    return found
+    return found + ["link"] * (LINK.exists() and not done("link"))
 
 
 def done(job, untried=True):
@@ -350,10 +353,13 @@ def done(job, untried=True):
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else QMK_RULES.exists()
     if job == "renew":
         return not outdated()
-    if job == "mouse":
+    if job == "renew-link":
+        return done("link") and not outdated()
+    if job in ("mouse", "link"):
+        program, sources = (MOUSE, MOUSE_SOURCES) if job == "mouse" else (LINK, LINK_SOURCES)
         try:
-            source = b"".join(FILES[name] for name in MOUSE_SOURCES)
-            return not mice() or Path(f"{MOUSE}.source").read_text().split()[0] == hashlib.sha256(source).hexdigest()
+            source = b"".join(FILES[name] for name in sources)
+            return job == "mouse" and not mice() or Path(f"{program}.source").read_text().split()[0] == hashlib.sha256(source).hexdigest()
         except (OSError, IndexError):
             return False
     if job == "compiler":
@@ -365,10 +371,6 @@ def done(job, untried=True):
         return bool(shutil.which("parec"))
     if job == "qt":
         return not qt.problem()
-    if job == "openrgb":
-        return bool(openrgb.program())
-    if job == "openrgb-access":
-        return openrgb.allowed()
     # Really import it: an interrupted installation can leave a folder that only looks like NumPy.
     module = {"numpy": "numpy", "tk": "tkinter"}[job]
     return subprocess.run([sys.executable, "-c", f"import {module}"], capture_output=True).returncode == 0
@@ -376,8 +378,8 @@ def done(job, untried=True):
 
 def missing():
     """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
-    may start it. OpenRGB and access to QMK keyboards are choices, never something that is missing, and so is a device that nobody tried."""
-    return [job for job in JOBS if job not in ("qt", "openrgb", "openrgb-access", "qmk-access") and not done(job, untried=False)]
+    may start it. Access to QMK keyboards and faster Bluetooth lights are choices, never something that is missing, and so is a device that nobody tried."""
+    return [job for job in JOBS if job not in ("qt", "qmk-access", "link", "renew-link") and not done(job, untried=False)]
 
 
 def _last_line(text):
@@ -504,24 +506,18 @@ def run(jobs, report=lambda percent: None):
 
     report(percent) is called during a long download. It may raise FetchError to stop it.
     Only call this when the user has agreed to JOBS[job][1], which also names the size of large downloads."""
+    former.remove()
     jobs = [job for job in jobs if not done(job)]
     if not jobs:
         return True, "Everything is already set up"
-    if "openrgb" in jobs:  # never needs root
-        try:
-            openrgb.download(report)
-        except FetchError as error:
-            return False, str(error)
-        except KeyboardInterrupt:
-            return False, "Stopped. Start it again to go on."
-        jobs.remove("openrgb")
-        if not jobs:
-            return True, "Done"
     # The app's own copy of Qt needs no root, unless the system lacks a library for it or has Qt itself.
     copy = "qt" in jobs and "pyside6" not in _check(["qt"]).stdout
     root_jobs = [job for job in jobs if job != "qt" or not copy or qt.missing_libraries()]
-    if "renew" in root_jobs:
-        root_jobs = list(dict.fromkeys([*(job for job in root_jobs if job != "renew"), *outdated()]))
+    if {"renew", "renew-link"} & set(root_jobs):
+        both = ["link"] if "renew-link" in root_jobs else []
+        root_jobs = list(dict.fromkeys([*(job for job in root_jobs if job not in ("renew", "renew-link")), *outdated(), *both]))
+    elif root_jobs and former.rule():
+        root_jobs.append("remove-openrgb")
     refusal = _refusal(root_jobs) if root_jobs else None
     if refusal or (copy and qt.refusal()):
         return False, refusal or qt.refusal()
@@ -533,8 +529,6 @@ def run(jobs, report=lambda percent: None):
             return False, str(error)
         except KeyboardInterrupt:
             return False, "Stopped. Start it again to go on."
-    if worked and "openrgb-access" in jobs:
-        openrgb.stop()  # the service starts it again, and then it finds the lights that it may open now
     left = [job for job in jobs if not done(job)]
     if not worked or not left:
         return worked, message
@@ -556,9 +550,9 @@ def run(jobs, report=lambda percent: None):
 def uninstall():
     """Remove the system rule and what the app has built or downloaded for itself. Packages of the system stay."""
     qt.remove()
-    openrgb.remove()
+    former.remove()
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
-    jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or openrgb.RULES[0].exists()), ("remove-mouse", MOUSE.exists())) if there]
+    jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or former.rule()), ("remove-mouse", MOUSE.exists()), ("remove-link", LINK.exists())) if there]
     worked, message = as_root(jobs) if jobs else (True, "Done")
     return worked, message.replace(" Nothing was changed.", "")  # what needs no password is gone by now
 
