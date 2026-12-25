@@ -18,7 +18,8 @@ DESCRIPTOR = descriptor(1, 0, ("i", 64, 0), ("o", 64, 0))  # page, usage and siz
 OTHERS = [("04d9:8008", "", 1), ("04d9:8009", "", 1), ("04d9:8008", "", 0), ("04d9:8009", "", 0), ("04d9:a293", "", 0), ("04d9:a293", "", 2), ("04d9:a293", "", 3), ("04d9:a294", "", 1),
           ("3311:a293", "", 1), ("3311:a296", "", 1), ("04d9:a297", "", 1), ("1532:a293", "", 1),
           (ID, "", 1, {"descriptor": descriptor(1, 0, ("i", 64, 0), ("o", 32, 0))}), (ID, "", 1, {"descriptor": descriptor(1, 6, ("i", 64, 0), ("o", 64, 0))})]
-ANSWERS, OPENING, VERSION = [], [], 0  # it answers each packet, which OpenRGB does not wait for
+VERSIONS = ("o", pad(65, [0, 0x7B, 0x12, 0x31, 0, 2, 0, 0, 0x7D, 1, 3]))  # annepro-web protocol.md, readFirmwareVersion: question and answer traced on a real a293
+ANSWERS, OPENING, VERSION = ["o 007b12 7b121300080000" "7d0103240221020502"], [VERSIONS], 0  # it answers each packet, which OpenRGB does not wait for
 GAP, FPS = 50, 4  # "ignoring commands when they're sent faster than 50ms apart"
 MARK = 5  # the fifth byte counts the packets
 ONCE = True  # the source repeats nothing
@@ -36,10 +37,11 @@ COLORS = []
 for number in range(5):
     size = min(51, 210 - number * 51)
     COLORS.append(("o", packet(number, size=size), rgb_at(13, 3, cells(KEYS)[number * 17:][:17])))
-frame, part, valid = family(COLORS, whole=True)
+frame, part, valid = family(COLORS, also=[VERSIONS], whole=True)
 CLOSING = frame(soft(LIGHTS))  # no way back in the source: soft white
 MORE = [SimpleNamespace(ID=number, **{name: globals()[name] for name in ("RELEASE", "INTERFACE", "LIGHTS", "DESCRIPTOR", "ANSWERS", "OPENING", "CLOSING", "frame")}) for number in ("04d9:a292", "3311:a297")]
 NEVER = [
+    *spoiled(VERSIONS),
     *(r for report in COLORS for r in spoiled(report[:2])), ("o", packet(5, size=51)), ("o", packet(5, 6)), ("o", packet(0, 6)), ("o", packet(4, size=51)), ("o", packet(3, size=6)),  # a sixth packet
     *(("o", packet(n, size=size, start=(0x20, 2, slot, 2), to=to)) for to in (0x31, 0x41) for slot in (0, 31, 255) for n, size in enumerate((51, 51, 51, 51, 6))),  # the lasting one
     *(("o", packet(0, 1, 0, (0x20, 4, count), 0x31)) for count in (0, 1, 14)), ("o", packet(0, 1, 0, (0x20, 3, 0xFF, 1, 0, 255, 0))), ("o", packet(0, 1, 0, (0x20, 2, 0, 1, 0, 255, 0), 0x31)),
