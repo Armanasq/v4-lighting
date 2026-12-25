@@ -1,0 +1,32 @@
+{
+ "brand": "NZXT",
+ "total": 21,
+ "own": [
+  "1e71:170e",
+  "1e71:1715",
+  "1e71:2001",
+  "1e71:2002",
+  "1e71:2006",
+  "1e71:2009",
+  "1e71:200d",
+  "1e71:200e",
+  "1e71:200f",
+  "1e71:2010",
+  "1e71:2020"
+ ],
+ "not yet": {},
+ "blocked": {},
+ "not known": {
+  "1e71:1714": "First Smart Device, a hub that turns fans. It says what hangs on it only after 01 5C, which looks for its fans anew, and no source says whether they change speed then (docs/research/cooling.md). One owner could tell: watch the speed while liquidctl initializes it",
+  "1e71:2022": "Also turns fans. Only OpenRGB knows its lights. Missing: a second source, or what the maker's program sends",
+  "1e71:201b": "An NZXT board, whose fans hang on it too. Only OpenRGB knows its lights. Missing: a second source",
+  "1e71:2005": "An NZXT board, whose fans hang on it too. Only OpenRGB knows its lights. Missing: a second source",
+  "1e71:200b": "An NZXT board, whose fans hang on it too. Only OpenRGB knows its lights. Missing: a second source",
+  "1e71:3012": "Kraken 2024 ELITE: runs a pump. liquidctl rules its pump and picture but not its lights, OpenRGB alone lights it. Missing: a second source that its colors leave the pump alone",
+  "1e71:3014": "Kraken 2024 Plus: runs a pump. liquidctl rules its pump and picture but not its lights, OpenRGB alone lights it. Missing: a second source that its colors leave the pump alone",
+  "1e71:2011": "Also turns fans. liquidctl lights no channel of it, as its \"protocol changed\" (smart_device.py lines 431 to 442), while OpenRGB sends it the messages of the HUE 2. Missing: what the maker's program sends",
+  "1e71:2019": "Also turns fans. liquidctl lights no channel of it, as its \"protocol changed\" (smart_device.py lines 431 to 442), while OpenRGB sends it the messages of the HUE 2. Missing: what the maker's program sends",
+  "1e71:201f": "Also turns fans. liquidctl lights no channel of it, as its \"protocol changed\" (smart_device.py lines 431 to 442), while OpenRGB sends it the messages of the HUE 2. Missing: what the maker's program sends"
+ },
+ "unknown": []
+}

@@ -236,7 +236,7 @@ def inside(family, folder):
         entry = device(folder, other, name=f"hidraw{200 + i}")
         handle, error = opened(entry, other.RELEASE)
         count, first = driver.hl_lights(handle), plain(sent(entry))
-        shown = colors(max(count, 0))
+        shown = colors(max(count, 0), 1)  # colors() begins with a gray, which hides a wrong order
         driver.hl_frame(handle, shown, len(shown))
         whole = plain(sent(entry))
         driver.hl_release(handle)

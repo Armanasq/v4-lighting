@@ -1,0 +1,23 @@
+{
+ "name": "NZXT Kraken X42 to X72 and M22",
+ "driver": "backends.hid",
+ "native": "nzxt_kraken",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "maker",
+ "after": "last",
+ "danger": "These run a processor's pump and fans. 02 4D sets their speed on the same interface and is never sent; nor is what liquidctl sends when it starts, which resets the speeds. 1e71:1714, the hub of the first Smart Device, is not here: it has to look for its fans first, and no source says what that does to their speed.",
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, by Martin Hartl; facts only from liquidctl",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NZXTKrakenController",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/kraken2.py",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/docs/kraken-x2-m2-guide.md"
+ ],
+ "note": "Pump and fans keep the curves that they have. The last color stays until it is unplugged: the cooler keeps it as long as it has power, also when the computer is off.",
+ "warn": "This cooler also runs the pump. The driver sends only colors, but nobody has tried it on a real one yet. Watch the temperature when you switch it on for the first time."
+}

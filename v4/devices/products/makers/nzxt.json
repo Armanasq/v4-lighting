@@ -72,6 +72,22 @@
    "family": "nzxt-hue2",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "1e71:170e",
+   "name": "NZXT Kraken X42, X52, X62 or X72",
+   "kind": "cooler",
+   "family": "nzxt-kraken",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:1715",
+   "name": "NZXT Kraken M22",
+   "kind": "cooler",
+   "family": "nzxt-kraken",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }
