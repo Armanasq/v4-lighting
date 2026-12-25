@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""The rule for the four products that were tried on real ones, while the user runs OpenRGB, a program that lights them too:
+"""The rule for a light while the user runs another program that lights it too: never two programs at one light in silence.
 
     python3 tests/two_programs_check.py
 
- waits    it is not opened, as every other product is not (untried.refusal), and the reason names OpenRGB
- back     one that is lit is given back within the hub's next look: Light.refused() says why
+ stays    each of the four products that were tried on real ones is opened, not given back, and untried.beside() names OpenRGB
  alone    without OpenRGB nothing of this happens
+ each     for every product in the list and every program that can light it: it is refused, or the window is told. The program is named
+ running  a hub with the four and one that nobody has tried, and OpenRGB starts: within 15 s the four go on and warn, the other one is given back
+          with the reason. When OpenRGB ends, the warning goes and the other one is lit again
 
-Two programs at one light write between each other's reports, and each of them believes to know what the device shows. Being tried on a real one
-says that our messages are right, not that a second program does no harm. A window that tells of it does not end it, so this asks for both.
-No device is looked for: the processes are files in a made-up folder, the driver a stub that counts how often it is opened."""
+What the card then shows is in window_check.py, "apart". No device is looked for: the processes are files in a made-up folder, the drivers stubs
+that count how often they are opened."""
 import os
 import sys
 import tempfile
+import time
+from dataclasses import replace
 from pathlib import Path
 
 folder = tempfile.TemporaryDirectory(prefix="v4two-")
@@ -23,8 +26,10 @@ os.environ.update(HOME=str(TMP), XDG_CONFIG_HOME=str(TMP / "config"), XDG_RUNTIM
 sys.path.insert(0, os.environ.get("V4_APP") or str(Path(__file__).resolve().parents[1]))
 from v4.core import scene  # noqa: E402
 from v4.devices import untried  # noqa: E402
-from v4.devices.base import NotReady  # noqa: E402
-from v4.devices.backends import msi_mouse, razer, steelseries  # noqa: E402
+from v4.devices.base import Light, NotReady  # noqa: E402
+from v4.devices.backends import hid, msi_mouse, razer, steelseries  # noqa: E402
+from v4.devices.hub import Hub  # noqa: E402
+from v4.devices.products import products  # noqa: E402
 
 PRODUCTS = {"1532:0287": (razer.RazerLight, scene.BLACKWIDOW_V4), "1532:0c02": (razer.RazerLight, scene.GOLIATHUS),
             "1038:113a": (steelseries.LaptopKeyboard, scene.TITAN_KEYBOARD), "04d9:a31c": (msi_mouse.Mouse, None)}
@@ -33,11 +38,21 @@ results, node = [], TMP / "node"
 node.touch()
 
 
-def running(yes):
+def running(name):
     process = untried.PROC / "4242"
     process.mkdir(exist_ok=True)
-    (process / "comm").write_text("openrgb\n" if yes else "editor\n")
+    (process / "comm").write_text(name + "\n")
     (process / "stat").write_text("4242 (x) S 1\n")
+
+
+def fresh(name):
+    running(name)
+    untried._seen = 0., ()  # what a look some seconds ago has seen
+
+
+def check(name, good, said):
+    results.append(good)
+    print(f"{'PASS' if good else 'FAIL'}  {name}: {said}", flush=True)
 
 
 def opens(id):
@@ -69,18 +84,82 @@ def opens(id):
     return bool(count), " ".join(str(one) for one in why.values())
 
 
-for id, (kind, device) in PRODUCTS.items():
-    light = kind.__new__(kind)
-    light.device = device
-    for yes in (False, True):
-        running(yes)
-        why, (opened, said) = light.refused(), opens(id)
-        if yes:
-            good = why is not None and "OpenRGB" in str(why), not opened and "OpenRGB" in said
-        else:
-            good = why is None, "OpenRGB" not in said
-        for name, one in zip(("back", "waits") if yes else ("alone, back", "alone, waits"), good):
-            results.append(one)
-            print(f"{'PASS' if one else 'FAIL'}  {id} {name}: refused() says {why}; opened {opened}, reason {said!r}", flush=True)
+def one_by_one():
+    for id, (kind, device) in PRODUCTS.items():
+        light = kind.__new__(kind)
+        light.device = device
+        for name in ("editor", "openrgb"):
+            fresh(name)
+            why, told, (opened, said) = light.refused(), untried.beside(id), opens(id)
+            check(f"{id} {'stays' if name == 'openrgb' else 'alone'}", why is None and opened and "OpenRGB" not in said and ("OpenRGB" in told if name == "openrgb" else not told),
+                  f"refused() says {why}; opened {opened}, reason {said!r}; told {told!r}")
+
+
+def each():
+    silent, asked = [], 0
+    for program, _, devices in untried._listed():
+        fresh(program["processes"][0].replace("*", ""))
+        for id, fitting in products().items():
+            for product in fitting if devices.match(id) else ():
+                asked += 1
+                words = str(untried.refusal(product, {"untried": [id]}) or "") + untried.beside(id)
+                if program["name"] not in words or ("waits" in words) == (product["proof"] == "tested"):
+                    silent.append((program["name"], id, words))
+    check("each", asked > len(products()) and not silent, f"{asked} pairs, silent or wrong: {silent[:5]}")
+
+
+class Stub(Light):
+    feed, drawn, opened = "maker", {}, []
+
+    def __init__(self, id, product, *_):
+        self.device = replace(scene.GOLIATHUS, id=id, name=product["name"])
+        self.opened.append(id)
+
+    def draw(self, frame):
+        self.drawn[self.device.id] = self.drawn.get(self.device.id, 0) + 1
+
+    def release(self):
+        pass
+
+
+def together():
+    untried_one = "046d:c33e"
+    interface, everyone = products()[untried_one][0]["interface"], {*PRODUCTS, untried_one}
+    hid.setup.interfaces, hid.setup.declared, hid.HidLight = lambda: [(untried_one, interface, "", str(node))], lambda **_: [], Stub
+    fresh("editor")
+    hub = Hub({"untried": {"on": [untried_one]}},
+              {"tried": lambda known, options: [Stub(id, products()[id][0]) for id in PRODUCTS if id not in known], "hid": hid.find})
+
+    def until(wanted, most=15):
+        """Seconds until it is so, with pictures all the time, or None."""
+        begin = time.monotonic()
+        while not wanted():
+            if time.monotonic() - begin > most:
+                return None
+            hub.draw({device.id: bytes([int(time.monotonic() * 20) % 256]) * (device.rows * device.columns * 3) for device in hub.devices})
+            time.sleep(.05)
+        return time.monotonic() - begin
+
+    def told():
+        return {id: light["beside"] for id, light in hub.lights().items()}
+    try:
+        lit = until(lambda: told().keys() == everyone and Stub.drawn.keys() == everyone)
+        check("running, alone", lit is not None and not any(told().values()), f"{told()}")
+        running("openrgb")
+        warned = until(lambda: told().keys() == set(PRODUCTS) and all("OpenRGB" in words for words in told().values()) and "OpenRGB" in hub.dark().get(untried_one, ""))
+        before = dict(Stub.drawn)
+        on = until(lambda: all(Stub.drawn[id] > before[id] + 5 for id in PRODUCTS))
+        check("running, beside", warned is not None and on is not None and Stub.drawn[untried_one] == before[untried_one] and len(Stub.opened) == 5,
+              f"after {warned and round(warned, 1)} s; lit and told {told()}; dark {hub.dark()}; opened {len(Stub.opened)}")
+        running("editor")
+        back = until(lambda: told().keys() == everyone and not any(told().values()))
+        check("running, ended", back is not None and Stub.opened.count(untried_one) == 2 and len(Stub.opened) == 6, f"after {back and round(back, 1)} s; {told()}; opened {len(Stub.opened)}")
+    finally:
+        hub.close()
+
+
+one_by_one()
+each()
+together()
 print(f"Two programs check: {'PASS' if all(results) else 'FAIL'}, {sum(results)} of {len(results)}")
 sys.exit(not all(results))
