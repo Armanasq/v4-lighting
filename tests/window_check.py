@@ -651,7 +651,7 @@ def apart():
     w.click(tab)
     check("waits", shown and words().count(tab) == 1 and "Profile Ice Blue" in words() and "Ember" in words(), f"{shown} under the profile, {words().count(tab)} in the open list")
     w.key("Escape")
-    said["state"] = "Keeps its light today: its changes for looks are used up"
+    said["state"] = "Its changes for today are used up, next at 23:59"
     whole = []
     for width, page in ((1100, "Gear"), (1100, "Desk"), (1440, "Desk"), (1440, "Gear")):
         w.view.resize(width, 900)

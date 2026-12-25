@@ -36,6 +36,9 @@ typed     (a value is typed, and then the mouse clicks elsewhere without Return)
 grips     (one Undo takes back one thing the user did)
   picked    the first color of an effect picked, then its second one: Undo brings back only the second
   visits    a slider of the settings moved, the page left and opened again, the slider moved again: Undo brings back the first value
+hidden    (the effect on the page of a device was hidden, and its strength is at 0)
+  color     a color typed for it: it shows, at full strength, in that color. One Undo hides it again
+  effect    another effect clicked for the same lights: the same
 undone    (looks.json was changed by hand, so there is nothing to go back to)
   says      a click on Undo says why nothing happens
 elsewhere (the page of a device is open, and a shortcut chooses another profile)
@@ -118,7 +121,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "again", "setup", "wishes", "measured", "shorter", "empty", "offer"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "hidden", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "again", "setup", "wishes", "measured", "shorter", "empty", "offer"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -413,6 +416,31 @@ def grips():
         w.click("All gear", seconds=.5)
     w.click(f"Undo: {w.bridge.undoText}")
     check("visits", len(set(values)) == 3 and speed() == values[1], f"{values}, one Undo {speed()}")
+    w.quiet()
+
+
+def hidden():
+    w, _ = start("Ember")
+    w.click(named(w, "Open ", "BlackWidow"), seconds=.8)
+    w.click("One color", last=True, seconds=.4)  # all lights of a device are chosen when its page opens
+    number = w.bridge.chosen["id"]
+    layer = lambda: next(l for l in layers() if l["id"] == number)
+    w.bridge.setOpacity(0., "")
+    w.bridge.toggleLayer(number)
+    w.spin(.3)
+    before = layer()
+
+    def seen(does):
+        does()
+        w.spin(.3)
+        now = layer()
+        w.click(f"Undo: {w.bridge.undoText}", seconds=.3)
+        return now
+    color = seen(lambda: w.bridge.setColors(["#00FF00"], ""))
+    check("color", before["opacity"] == 0 and before["on"] is False and color.get("on", True) and color.get("opacity", 1.) == 1 and color["colors"] == [0xFF00] and layer() == before,
+          f"{before}, then {color}, one Undo {layer()}")
+    effect = seen(lambda: w.click("Cycle", seconds=.4))
+    check("effect", effect.get("on", True) and effect.get("opacity", 1.) == 1 and effect["pattern"] == "cycle" and layer() == before, f"{effect}, one Undo {layer()}")
     w.quiet()
 
 

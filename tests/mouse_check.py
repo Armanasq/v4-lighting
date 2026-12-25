@@ -32,7 +32,7 @@ Pass criteria, written before the first run. "Writes" are counted by the simulat
            quiet day arrives after 60 to 61 seconds, and until then the state says in words how long it takes
  kept      40 of the 50 changes of a day are for looks: the 41st is not written, and the state says why; starting the rainbow on purpose
            is, at once, 10 times. A restart of the app changes nothing about that. When the root program says that its day is used
-           up, looks write nothing for 24 hours, and on purpose works as soon as it allows it. A start on purpose writes nothing
+           up without the app having counted that, nothing is written until the time it names, and from then on both work. A start on purpose writes nothing
            if the look is not a rainbow or the mouse runs it already
  failed    a transfer fails: the light stays and says so, and the helper is not started again in the next 3 s
  gone      unplugged: gone from the app within 3 s. Plugged in again: back
@@ -470,7 +470,7 @@ def sparing():
         show(fake, light, 0x500000, 400, 20.)
         later_ = fake.sets, fake.color
         check("kept", first[:2] == (40, 0) and refused[0] == 40 and first[3] == 50 and purpose[:3] == ["0304ff", "0301ff", "0304ff"] and first[5] and "today" in text
-              and (none, quiet, started, still, later_) == (0, 0, (1, "0301ff"), 1, (2, "500000")) and "limit" in said,
+              and (none, quiet, started, still, later_) == (0, 1, (1, "0301ff"), 2, (2, "500000")) and "limit" in said,
               f"{first}, {text!r}, {refused[1]!r}; day used up: {none, quiet, started, still, later_}, {said!r}")
     finally:
         wear._boot, msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice = real

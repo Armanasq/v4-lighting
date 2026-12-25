@@ -76,6 +76,10 @@ def changes(more=0):
     return wear.changes(LOG, more, time.time())
 
 
+def _when(seconds):
+    return time.strftime("at %H:%M" if seconds < wear.DAY else "on %d %B %Y", time.localtime(time.time() + seconds))
+
+
 def named(folder):
     """The mouse as it calls itself."""
     words = []
@@ -108,8 +112,8 @@ class Mouse(Light):
             self.power = None
         said = ask("read")[1]
         self.take(said)
-        if said["left"] < 1 and said["wait"] > 60 and len(changes()) < FOR_LOOKS:  # the day is used up and we did not count it
-            changes(FOR_LOOKS)
+        if said["left"] < 1:
+            self.full(said)
 
     def tune(self, options):
         self.choice = options.get("effect") if options.get("effect") in EFFECTS else None
@@ -121,6 +125,10 @@ class Mouse(Light):
     def take(self, said):
         self.now = said["color"], said["effect"]
         self.told.update({"firmware": said["release"], "changes left": said["left"]})
+
+    def full(self, said):
+        """Ask for nothing until the time that the program names."""
+        self.rest, self.state = time.monotonic() + said["wait"], f"At its limit for changes, next {_when(said['wait'])}"
 
     def facts(self):
         return self.told
@@ -159,8 +167,9 @@ class Mouse(Light):
             made = changes()
             still = AGAIN if made and time.time() - made[-1] < AGAIN else STILL
             wait = math.ceil(self.since + still - now)
-            if len(made) + self.cost(wanted) > FOR_LOOKS:
-                self.state = "Keeps its light today: its changes for looks are used up"
+            over = len(made) + self.cost(wanted) - FOR_LOOKS
+            if over > 0:
+                self.state = f"Its changes for today are used up, next {_when(sorted(made)[over - 1] + wear.DAY - time.time())}"
             elif wait > 0:
                 self.state = f"Follows in {wait} s" if wait <= 90 else f"Follows in {wait / 60:.0f} minutes"
             else:
@@ -195,8 +204,7 @@ class Mouse(Light):
             if self.clock and self.now[1] != before:
                 calibration.started(self.device.id, self.clock, (begin + time.monotonic()) / 2)
         if code == FULL:
-            self.rest = time.monotonic() + said["wait"]
-            self.state = f"At its limit for changes, next {time.strftime('at %H:%M' if said['wait'] < wear.DAY else 'on %d %B %Y', time.localtime(time.time() + said['wait']))}"
+            self.full(said)
 
     def release(self):
         """Nothing: see the top of this file."""

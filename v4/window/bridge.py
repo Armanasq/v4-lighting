@@ -46,8 +46,16 @@ def hexed(value):
     return f"#{int(value):06X}"
 
 
+def revealed(layer):
+    """What the user gives a color or another effect is to be seen, also if it was hidden or without strength."""
+    layer.pop("on", None)
+    if not layer.get("opacity", 1.):
+        del layer["opacity"]
+
+
 def swapped(layer, effect):
     """Give a layer another effect. Its place, its lights and how it mixes stay."""
+    revealed(layer)
     colors = layer.get("colors", WHITE)[:1]
     for key in set(layer) - KEEP:
         del layer[key]
@@ -1081,7 +1089,7 @@ class Bridge(QObject):
     def setColors(self, colors, drag):
         values = [int(str(c).lstrip("#")[-6:], 16) for c in colors][:native.COLORS]
         if values:
-            self._change_layer("Colors", lambda layer: layer.update(colors=values), drag)
+            self._change_layer("Colors", lambda layer: (layer.update(colors=values), revealed(layer)), drag)
 
     @Property("QVariantList", constant=True)
     def palettes(self):
