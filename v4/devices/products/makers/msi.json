@@ -31,6 +31,15 @@
     "release": "0306"
    },
    "lights": "one color for the whole mouse, or an effect of its own"
+  },
+  {
+   "id": "1462:3fa4",
+   "name": "MSI monitor with Mystic Light",
+   "kind": "monitor",
+   "family": "msi-monitor",
+   "proof": "written",
+   "interface": 0,
+   "lights": "from the left or the start of the strip"
   }
  ]
 }
