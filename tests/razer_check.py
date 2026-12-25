@@ -15,6 +15,8 @@ Pass criteria, written before the first run:
  same      for EVERY model of the list, with another color in each light: version, frame and hand-back are OpenRazer's reports, byte
            for byte and in the same order. A hand-back that OpenRazer's service repeats, the same for each light, goes out once. The
            interface and the pause are OpenRazer's too. Only models with a second source may have interface 2 where OpenRazer has 1.
+           The DeathAdder V2 (0084) alone is handed back with a soft white frame and no effect: one like Static or Off makes it stop until it is
+           unplugged, as at least five owners found (OpenRGB issues 2890, 3496 and 3596).
  openrgb   for those, OpenRGB's own C++ code makes the same frame, byte for byte (its version of the storage byte included).
  lists     makers/razer.json, the table in v4hid.c, and the rule that setup-root.sh writes have the same models and interfaces.
            make_razer.py would write nothing new. openrgb-devices.txt has the 92 models that it had before this driver, as OpenRGB
@@ -169,12 +171,17 @@ def wanted(products, step=1):
     ways = {product: [""] if "set_spectrum_effect" in methods[product] else
             [zones.get(zone, zone) for zone in openrazer.ZONES if f"set_{zones.get(zone, zone)}_spectrum" in methods[product]] for product in products}
     size = {product: (MODELS[product]["protocol"]["rows"], MODELS[product]["protocol"]["columns"]) for product in products}
-    return theirs(SOURCE, WORK, {product: (*size[product], colors(*size[product], step), ways[product]) for product in products})
+    found = theirs(SOURCE, WORK, {product: (*size[product], colors(*size[product], step), ways[product]) for product in products})
+    for product in found.keys() & {0x0084}:  # its version, a frame, and then no effect but a soft white frame
+        rows = size[product][0]
+        soft = theirs(SOURCE, WORK, {product: (*size[product], bytes([32]) * (rows * size[product][1] * 3), [])})[product]
+        found[product] = found[product][:rows + 2] + soft[1:]
+    return found
 
 
 def without_twins(reports):
     """OpenRazer sends one standard effect for each of several lights, all the same. We send it once."""
-    return [report for i, report in enumerate(reports) if report not in reports[:i]]
+    return [report for i, report in enumerate(reports) if report not in reports[max(i - 1, 0):i]]
 
 
 def drawn(product):

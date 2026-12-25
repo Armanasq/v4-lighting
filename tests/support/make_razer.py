@@ -41,6 +41,9 @@ ZONES = "logo", "scroll", "left", "right", "backlight"  # the order in which bac
 # lights the others below without it; the Goliathus Extended (0c02) here works without it too.
 WITHOUT_MODE = {0x007E, 0x0215, 0x0517, 0x0518, 0x0C00, 0x0C01, 0x0C02, 0x0C04, 0x0C05, 0x0C06, 0x0C08, 0x0F08, 0x0F09, 0x0F0D, 0x0F13, 0x0F1A, 0x0F1D,
                 0x0F20, 0x0F21, 0x0F28, 0x0F2B}
+# The DeathAdder V2 stops until it is unplugged, or starts anew, when it gets an effect of its own such as Static or Off; live colors work. At least
+# five owners, Windows and Linux: OpenRGB issues 2890, 3496 and 3596. No other model was reported. So it gets no effect to hand it back.
+NO_EFFECT = {0x0084}
 
 
 OPENRGB_FRAMES = {"RAZER_MATRIX_TYPE_STANDARD": ("standard", 4), "RAZER_MATRIX_TYPE_EXTENDED": ("extended", 5)}  # and the bytes before the colors
@@ -185,6 +188,8 @@ def model(source, id, attribute, lights, second):
     place = next(filter(None, (re.fullmatch(pattern, words) for pattern in PLACES)), None)
     if not place:
         raise Left(f"interface and pause: {words[:110]}")
+    if id in NO_EFFECT:
+        back = "none"
     interface, other = int(place.groupdict().get("index") or place[1] or "0", 0), None
     if source.name.endswith("kbd_driver.c") and interface == 1:
         *theirs, other = second.get(id) or [None]

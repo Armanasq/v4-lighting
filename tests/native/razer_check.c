@@ -253,7 +253,8 @@ static void drive(long count)
         switch (rnd(12)) {
         case 0:
             error = v4_release(d);
-            CHECK(percent || f->gone || (!error && f->shown[0][0] == 0xEE), "release gave %d", error);
+            /* the DeathAdder V2 (0084) stops when it gets an effect (OpenRGB issue 2890): a soft white stays */
+            CHECK(percent || f->gone || (!error && f->shown[0][0] == (f->k->product == 0x0084 ? 32 : 0xEE)), "release gave %d", error);
             end("release");
             break;
         case 1:
