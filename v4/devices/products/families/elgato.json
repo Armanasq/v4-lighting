@@ -1,0 +1,20 @@
+{
+ "name": "Elgato lights",
+ "driver": "network.elgato",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "danger": "None known. Whether the light stores each color is not known, so it gets one per second at most.",
+ "sources": [
+  "https://github.com/frenck/python-elgato"
+ ],
+ "note": "The Light Strip shows one color. The Key Light and its relatives have only white light and show how bright the picture is. A light that runs a scene is left alone. It keeps its last color if the app is killed.",
+ "brands": [
+  "Elgato"
+ ],
+ "license": "new code; facts from python-elgato (Franck Nijhof, MIT) and OpenRGB (Monks, DomePlaysHD, GPL-2.0-or-later)"
+}
