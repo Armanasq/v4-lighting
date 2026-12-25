@@ -229,7 +229,7 @@ def read(folder, rgb):
             continue
         where = ", ".join(f"{line} ({what})" for what, line in lines.items())
         products.append({"id": number, "name": others[number][1], "kind": others[number][3] if kind != "accessory" or others[number][3] != "mouse" else "accessory",
-                         "family": "razer", "proof": "written", **({"openrgb": list(names[id])} if id in names else {}), "protocol": protocol,
+                         "family": "razer", "proof": "written", **({"battery": True} if "get_battery" in attribute("METHODS") else {}), **({"openrgb": list(names[id])} if id in names else {}), "protocol": protocol,
                          "sources": [f"OpenRazer {release}, {source.name}, lines {where}", f"OpenRazer {release}, {path.relative_to(folder)}, class {name} (rows, columns)",
                                      *([other] if other else [])]})
     return sorted(products, key=lambda product: product["id"]), left, without

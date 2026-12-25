@@ -39,6 +39,7 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `openrgb`: a list, needed if the product is `written` and OpenRGB knows its number (the command below says so): the first
   argument of each `REGISTER_..._DETECTOR` line for that number, or for its whole maker, in OpenRGB's source, word for word.
   The app starts its OpenRGB without these names once the user switches the product on, so that never two programs light it.
+- `battery`: `true` only if a source says that it runs on one. Then a picture that stands still is hardly repeated.
 - `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
   that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
   don't change these lines by hand. It also says which models it leaves out, and why.

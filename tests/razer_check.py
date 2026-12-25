@@ -17,6 +17,11 @@ Pass criteria, written before the first run:
            interface and the pause are OpenRazer's too. Only models with a second source may have interface 2 where OpenRazer has 1.
            The DeathAdder V2 (0084) alone is handed back with a soft white frame and no effect: one like Static or Off makes it stop until it is
            unplugged, as at least five owners found (OpenRGB issues 2890, 3496 and 3596).
+ battery   the list says of exactly those models that they have one of which OpenRazer reads the charge.
+ still     a picture that stands still for 2.5 s goes to a model with a battery once, and to one without 3 or 4 times, as Fn keys may change
+           it. A new picture is sent at once to both.
+ pauses    a model that says "busy", or that its wireless part does not answer, gets at most 6 frames in 3 s and not 90, and the window says so.
+           Once it answers again, the newest picture is there within 6 s.
  openrgb   for those, OpenRGB's own C++ code makes the same frame, byte for byte (its version of the storage byte included).
  lists     makers/razer.json, the table in v4hid.c, and the rule that setup-root.sh writes have the same models and interfaces.
            make_razer.py would write nothing new. openrgb-devices.txt has the 92 models that it had before this driver, as OpenRGB
@@ -881,8 +886,7 @@ def beside():
 def refuses():
     product = next(iter(MODELS))
     unplug()
-    folder, before = plug(product), getattr(razer, "ASK", None)
-    razer.ASK = .2
+    folder = plug(product)
     lit = hub.Hub(OPTIONS, {"razer": razer.find})
     id, states, step = f"1532:{product:04x}", [], 0
     try:
@@ -906,9 +910,70 @@ def refuses():
         known_ = {report[6:8] for *_, report in wanted([product])[product]}
         strange = [report[:12].hex() for report in sent(folder) if report[6:8] not in known_]
     finally:
-        razer.ASK = before
         lit.close()
     check("refuses", first and no and yes and not strange, f"{states}, {len(strange)} other reports")
+
+
+def battery():
+    from make_catalog import hardware
+    there = {attribute("USB_PID") for *_, attribute in hardware(SOURCE) if "get_battery" in attribute("METHODS")} & set(MODELS)
+    ours = {number for number, product in MODELS.items() if product.get("battery")}
+    check("battery", there and ours == there, f"{len(ours)} models, {len(ours ^ there)} wrong")
+
+
+def pictures_of(product, folder):
+    """How often a frame was shown."""
+    return sum(report[6:8] in (b"\x0f\x02", b"\x03\x0a") for report in sent(folder))
+
+
+def still():
+    counts = {}
+    for name in "Basilisk V3 Pro (Wireless)", "BlackWidow V3 Pro (Wireless)", "BlackWidow V3":
+        product = next(number for number, entry in MODELS.items() if entry["name"] == f"Razer {name}")
+        unplug()
+        folder = plug(product)
+        light, = razer.find(set(), ON)
+        size, begin = (light.device.rows, light.device.columns), time.monotonic()
+        while time.monotonic() - begin < 2.5:
+            light.draw(colors(*size))
+            time.sleep(.03)
+        same_, before = pictures_of(product, folder), time.monotonic()
+        light.draw(colors(*size, 3))
+        counts[name] = same_, pictures_of(product, folder) - same_
+        light.release()
+    check("still", [*counts.values()][:2] == [(1, 1)] * 2 and counts["BlackWidow V3"][0] in (3, 4) and counts["BlackWidow V3"][1] == 1, f"standing still, then a new one: {counts}")
+
+
+def pauses():
+    result = {}
+    for name in "Basilisk V3 Pro (Wireless)", "BlackWidow V3":
+        product = next(number for number, entry in MODELS.items() if entry["name"] == f"Razer {name}")
+        for state in "busy", "asleep":
+            unplug()
+            folder = plug(product)
+            light, = razer.find(set(), ON)
+            size, step = (light.device.rows, light.device.columns), 0
+
+            def draws(seconds, ends=lambda: False):
+                nonlocal step
+                begin = time.monotonic()
+                while time.monotonic() - begin < seconds and not ends():
+                    step += 1
+                    light.draw(colors(*size, step % 50))
+                    time.sleep(.03)
+                return time.monotonic() - begin
+            draws(.5)
+            (folder / state).touch()
+            before = pictures_of(product, folder)
+            draws(3)
+            many, said = pictures_of(product, folder) - before, light.state
+            (folder / state).unlink()
+            took = draws(8, lambda: light.state is None)
+            before = pictures_of(product, folder)
+            draws(1)
+            result[f"{name} {state}"] = many, said, round(took, 1), pictures_of(product, folder) - before
+            light.release()
+    check("pauses", all(0 < many <= 6 and said and took < 6 and after >= 3 for many, said, took, after in result.values()), str(result))
 
 
 def access():
@@ -947,7 +1012,7 @@ def main():
         skipped.append("everything against OpenRazer: set OPENRAZER_SRC")
         parts = known, lists, shapes_, busy, slow, keys, held, running, older, settings, nameless, access
     else:
-        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, older, settings, nameless, twins, beside, refuses, access
+        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, older, settings, nameless, twins, beside, refuses, battery, still, pauses, access
         parts = [part for part in parts if part.__name__.strip("_") in sys.argv[1:]] or parts
         skipped.extend([] if RGB else ["openrgb: set OPENRGB_SRC"])
     for part in parts:
