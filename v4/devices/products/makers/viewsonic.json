@@ -1,0 +1,14 @@
+{
+ "maker": "ViewSonic",
+ "products": [
+  {
+   "id": "0543:a002",
+   "name": "ViewSonic XG270QC",
+   "kind": "monitor",
+   "family": "viewsonic-xg270qc",
+   "proof": "written",
+   "interface": 0,
+   "lights": "below the screen, then behind it"
+  }
+ ]
+}

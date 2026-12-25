@@ -332,7 +332,22 @@ LIGHTS='
 3061 4720 03 gzg-4720         GaiZhongGai Dial
 060b 7010 03 cougar-7010      Cougar 700K EVO
 3402 0300 02 hyte-0300        HYTE Keeb TKL
+2516 01b5 01 arc-a770-01b5    Intel Arc A770 Limited Edition
 3842 2422 01 evga-2422        EVGA X12
+27b8 01ed 00 thingm-01ed      ThingM blink(1)
+04d8 f372 00 luxafor-f372     Luxafor Flag
+0e6f 0241 00 lego-0241        Lego Dimensions Toy Pad
+0414 7a3f 03 gigabyte-7a3f    Gigabyte Aorus 17X keyboard
+0414 7a43 03 gigabyte-7a43    Gigabyte Aorus 15BKF keyboard
+0414 8005 03 gigabyte-8005    Gigabyte Aorus 16X keyboard
+17ef 60d5 03 lenovo-60d5      Lenovo Legion K500
+17ef 619a 01 lenovo-619a      Lenovo Legion K510 Mini Pro
+0543 a002 00 viewsonic-a002   ViewSonic XG270QC
+3537 100f 02 gamesir-100f     GameSir Nova 2 Lite
+3537 1098 02 gamesir-1098     GameSir Nova 2 Lite (wireless)
+2d99 a106 04 edifier-a106     Edifier Halo PixelBar
+1462 3fa4 00 msi-3fa4         MSI monitor with Mystic Light
+043e 9a8a 01 lg-9a8a          LG 27GN950-B
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

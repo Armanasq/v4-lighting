@@ -1,0 +1,23 @@
+{
+ "name": "Yeelight",
+ "driver": "network.yeelight",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "power": "maker",
+ "danger": "None known. If the Yeelight app is set to keep the last state, the lamp may store every color.",
+ "sources": [
+  "https://www.yeelight.com/download/Yeelight_Inter-Operation_Spec.pdf",
+  "https://gitlab.com/stavros/python-yeelight"
+ ],
+ "note": "The maker says that a color outlasts a power cut only with a command that is never sent. One color per second, the maker's own limit. \"LAN Control\" must be on in the Yeelight app. The light at the back of a ceiling lamp is not lit. The lamp keeps its last color if the app is killed.",
+ "brands": [
+  "Yeelight",
+  "Xiaomi"
+ ],
+ "license": "new code; facts from the maker's document, python-yeelight (Stavros Korokithakis, BSD-2-Clause) and OpenRGB (Adam Honse, GPL-2.0-or-later)"
+}

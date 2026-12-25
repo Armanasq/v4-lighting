@@ -1,0 +1,26 @@
+{
+ "name": "Lego Dimensions Toy Pad",
+ "driver": "backends.hid",
+ "native": "small_lights",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 20,
+ "danger": "No source says whether it stores its colors. So it gets only a color that stands still, until its user allows more.",
+ "brands": [
+  "Lego"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later, RPCS3 GPL-2.0, lego_dimensions_protocol names no license",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LegoDimensionsToypadBaseController/LegoDimensionsToypadBaseController.cpp",
+  "https://github.com/woodenphone/lego_dimensions_protocol/blob/master/lego_dimensions_gateway.py",
+  "https://github.com/RPCS3/rpcs3/blob/master/rpcs3/Emu/Io/Dimensions.cpp"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged, or longer if it stores colors.",
+ "warn": "Nobody knows whether this Toy Pad stores each color in a memory that wears out, so it gets one still picture until you allow more.",
+ "after": "white"
+}

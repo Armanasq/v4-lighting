@@ -27,7 +27,7 @@ Scroll {
             Choice { visible: root.all.ports.length > 0; width: parent.width; say: "Port"; options: root.all.ports.map(p => p.name); value: root.chosen.name; onPicked: name => root.port = root.all.ports.find(p => p.name === name).id }
             Item { visible: root.all.ports.length > 0; width: parent.width; height: 34
                 Txt { width: 110; height: 34; size: 14; color: T.muted; text: "What it speaks" }
-                Segment { x: 114; size: 14; pad: 11; value: root.protocol; options: [{name: "adalight", label: "Adalight"}, {name: "awa", label: "AWA"}, {name: "skydimo", label: "Skydimo"}]; onPicked: name => root.protocol = name } }
+                Segment { x: 114; size: 14; pad: 11; value: root.protocol; options: [{name: "adalight", label: "Adalight"}, {name: "awa", label: "AWA"}, {name: "skydimo", label: "Skydimo"}, {name: "blinkytape", label: "BlinkyTape"}]; onPicked: name => root.protocol = name } }
             Item { visible: root.all.ports.length > 0; width: parent.width; height: 36
                 Txt { width: 110; height: 36; size: 14; color: T.muted; text: "Speed in baud" }
                 Choice { x: 114; width: parent.width - x; say: "Speed in baud"; options: root.all.speeds; value: root.speed; onPicked: name => root.speed = name } }

@@ -1,0 +1,14 @@
+{
+ "maker": "ThingM",
+ "products": [
+  {
+   "id": "27b8:01ed",
+   "name": "ThingM blink(1)",
+   "kind": "light",
+   "family": "blink1",
+   "proof": "written",
+   "interface": 0,
+   "lights": "light A, then light B"
+  }
+ ]
+}

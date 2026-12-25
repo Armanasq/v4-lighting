@@ -1,0 +1,23 @@
+{
+ "maker": "Lenovo",
+ "products": [
+  {
+   "id": "17ef:60d5",
+   "name": "Lenovo Legion K500",
+   "kind": "keyboard",
+   "family": "lenovo-k500",
+   "proof": "written",
+   "interface": 3,
+   "lights": "one color for all keys"
+  },
+  {
+   "id": "17ef:619a",
+   "name": "Lenovo Legion K510 Mini Pro",
+   "kind": "keyboard",
+   "family": "lenovo-k510",
+   "proof": "written",
+   "interface": 1,
+   "lights": "one color for all keys"
+  }
+ ]
+}

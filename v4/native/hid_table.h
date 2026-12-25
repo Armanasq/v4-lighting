@@ -25,6 +25,7 @@ struct message {
     uint16_t (*spot)(const struct message *m, int light, int color);
     uint16_t at, step, first, count; /* for spot(): of the first light in this report to the next one, and which lights */
     uint8_t twice;        /* the colors stand there again, so many bytes further on */
+    uint8_t sum, inverse; /* where the sum of all bytes after the report number up to there goes. 0: none. inverse: 0xFF minus the sum */
 };
 #define PLAIN(way_, size_, bytes_) {.way = way_, .size = size_, .bytes = bytes_}
 
@@ -42,6 +43,7 @@ struct table {
     uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
     uint8_t once;             /* never repeated: it has a battery, or no source repeats */
     uint8_t unsure;           /* a device may refuse the `before` ones and still show the colors */
+    uint8_t sized;            /* only for a device that itself declares each report as long as it is here */
     const struct message *question; /* for the family's own start() */
     uint8_t pause;            /* ms after each report, if this device needs more than FAMILY.report_gap */
 };
@@ -61,6 +63,12 @@ static void fill(const struct table *t, const struct message *m, const uint8_t *
             if (at && !(t->cells && from == DARK))
                 report[at] = report[at + m->twice] = rgb[from * 3 + color];
         }
+    if (m->sum) {
+        uint8_t sum = 0;
+        for (int i = 1; i < m->sum; i++)
+            sum += report[i];
+        report[m->sum] = m->inverse ? 0xFF - sum : sum;
+    }
 }
 
 /* Is it this message for some frame? The colors are taken out, filled in again, and all bytes compared. */
@@ -119,6 +127,11 @@ static int table_allowed(const struct hl *h, enum hl_way way, const uint8_t *r, 
 static int table_start(struct hl *h)
 {
     h->own.table = table_for(&h->facts);
+    for (int i = 0; h->own.table->sized && i < h->own.table->count; i++) {
+        const struct message *m = &h->own.table->messages[i];
+        if (hl_declared(&h->facts, m->way == HL_OUTPUT ? 0x90 : 0xB0, m->bytes[0]) != m->size - 1u)
+            return -EOPNOTSUPP;
+    }
     h->steady = h->own.table->once;
     h->lights = h->own.table->cells ? h->own.table->shown : h->own.table->lights;
     return 0;

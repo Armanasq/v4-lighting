@@ -1,15 +1,16 @@
 {
  "brand": "Gigabyte (laptops)",
  "total": 6,
- "own": [],
- "not yet": {
-  "0414:7a3f": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
-  "0414:7a42": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
-  "0414:7a43": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
-  "0414:7a44": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
-  "0414:8005": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is",
-  "0414:8012": "OpenRGB says it can't tell whether a change is stored in flash and assumes that it is"
- },
+ "own": [
+  "0414:7a3f",
+  "0414:7a43",
+  "0414:8005"
+ ],
  "blocked": {},
- "unknown": []
+ "impossible": {},
+ "unknown": {
+  "0414:7a42": "It takes only one of seven numbered colors, and the only source has two lists of these numbers that contradict each other (GigabyteAorusLaptopController.cpp lines 16 to 24 and 155 to 161). What is missing: the right list, and whether it stores each change",
+  "0414:7a44": "It takes only one of seven numbered colors, and the only source has two lists of these numbers that contradict each other (GigabyteAorusLaptopController.cpp lines 16 to 24 and 155 to 161). What is missing: the right list, and whether it stores each change",
+  "0414:8012": "It takes only one of seven numbered colors, and the only source has two lists of these numbers that contradict each other (GigabyteAorusLaptopController.cpp lines 16 to 24 and 155 to 161). What is missing: the right list, and whether it stores each change"
+ }
 }
