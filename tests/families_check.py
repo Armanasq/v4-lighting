@@ -26,6 +26,8 @@ Pass criteria, written before the first run:
  never      every report of NEVER is refused. Of 40000 changed reports each one that may go out is valid() for the sources
  gone       unplugged after each of the first reports: an error within a second, and no crash. A silent device: an error
             within 2 seconds
+ real       of the products whose real descriptors are known (support/real_descriptors.json) the driver takes the interface that the list
+            names, and none of the others, to which nothing is sent
  more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
@@ -49,6 +51,7 @@ Pass criteria, written before the first run:
  cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
 import importlib.util
+import json
 import os
 import random
 import re
@@ -237,6 +240,15 @@ def inside(family, folder):
         driver.hl_close(handle)
         wrong += [(other.ID, error, count, what) for what, ok in (("opening", first == other.OPENING), ("lights", count == other.LIGHTS),
                                                                   ("frame", whole == other.frame(shown)), ("closing", last == other.CLOSING)) if not ok]
+    real = [entry for entry in json.loads((HERE / "support/real_descriptors.json").read_text())["devices"]
+            if any(p["family"] == family.partition("@")[0] for p in products().get(entry[0], ()))]
+    for i, (number, release, interface, descriptor, issue) in enumerate(real):
+        ours = products()[number][0].get("interface") == interface
+        entry = device(folder, f, number, release, interface, bytes.fromhex(descriptor), name=f"hidraw{300 + i}")
+        handle, error = opened(entry, release)
+        check("real", bool(handle) == ours and (ours or not sent(entry)), f"{number} interface {interface}, descriptor from OpenRGB issue {issue}: {'taken' if handle else f'refused ({error})'}")
+        if handle:
+            driver.hl_close(handle)
     if hasattr(f, "MORE"):
         check("more", not wrong, f"{len(f.MORE)} other products or answers; {wrong or 'all as described'}")
 

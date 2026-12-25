@@ -3,7 +3,8 @@
  "total": 15,
  "own": [
   "048d:5702",
-  "048d:8297"
+  "048d:8297",
+  "1044:7a40"
  ],
  "not yet": {
   "0414:7a3f": "OpenRGB marks it as saving by itself, and no second source was found",
@@ -17,9 +18,10 @@
   "048d:5711": "Has more headers and a calibration, and can switch to HID LampArray, which belongs to the driver for the standard",
   "048d:8950": "Only OpenRGB describes it: no recorded answer and no second source",
   "1044:7a30": "Effects only. OpenRGB marks it as saving by itself, and no second source was found",
-  "1044:7a40": "Not looked at closely: only OpenRGB describes it",
   "1044:7a42": "Cooler. A color for each light, but OpenRGB marks all its modes as saving by themselves"
  },
  "blocked": {},
+ "not possible": {},
+ "not known": {},
  "unknown": []
 }

@@ -82,6 +82,14 @@
    "interface": 2
   },
   {
+   "id": "046d:c336",
+   "name": "Logitech G213",
+   "kind": "keyboard",
+   "family": "logitech-zones",
+   "proof": "written",
+   "interface": 1
+  },
+  {
    "id": "046d:c33e",
    "name": "Logitech G915 (on its cable)",
    "kind": "keyboard",

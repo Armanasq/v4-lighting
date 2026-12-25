@@ -1,0 +1,29 @@
+{
+ "name": "Razer Orbweaver Chroma",
+ "driver": "backends.hid",
+ "native": "razer_leds",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  4,
+  5
+ ],
+ "fps": 20,
+ "power": "maker",
+ "danger": "Stored: no, by the report that shows a picture: its second byte is 0, NOSTORE (OpenRazer, razercommon.h). The reports with the rows and the last one, for the spectrum, have no such byte.",
+ "brands": [
+  "Razer"
+ ],
+ "license": "facts only: OpenRGB and OpenRazer are GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerController/RazerController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerDevices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerControllerDetect.cpp",
+  "https://github.com/openrazer/openrazer/blob/v3.12.1/driver/razercommon.h"
+ ],
+ "note": "Switched off, it shows its spectrum."
+}

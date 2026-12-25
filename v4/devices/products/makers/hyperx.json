@@ -136,30 +136,6 @@
    "family": "hyperx-quadcast-2s",
    "proof": "written",
    "interface": 1
-  },
-  {
-   "id": "03f0:0f8d",
-   "name": "HyperX Pulsefire Mat",
-   "kind": "mousepad",
-   "family": "hyperx-mat",
-   "proof": "written",
-   "interface": 1
-  },
-  {
-   "id": "0951:1705",
-   "name": "HyperX Fury Ultra",
-   "kind": "mousepad",
-   "family": "hyperx-mat",
-   "proof": "written",
-   "interface": 0
-  },
-  {
-   "id": "0951:1741",
-   "name": "HyperX Pulsefire Mat RGB Mouse Pad XL",
-   "kind": "mousepad",
-   "family": "hyperx-mat",
-   "proof": "written",
-   "interface": 0
   }
  ]
 }

@@ -3,35 +3,39 @@
  "total": 27,
  "own": [
   "1e7d:2c88",
+  "1e7d:2c8b",
   "1e7d:2c8e",
   "1e7d:2c92",
   "1e7d:2de1",
   "1e7d:2de6",
   "1e7d:2e22",
   "1e7d:2e27",
-  "1e7d:2e2c"
+  "1e7d:2e2c",
+  "1e7d:3a34"
  ],
- "not yet": {
-  "1e7d:2c8b": "OpenRGB writes the stored settings before it takes over the lights. Nothing says if it works without that",
-  "1e7d:2ca6": "OpenRGB uses the interface of the mouse itself and marks saving with a warning, without saying what is stored",
-  "1e7d:2cee": "The source knows stored effects only, no live colors",
-  "1e7d:2cef": "The source knows stored effects only, no live colors",
-  "1e7d:2ee2": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:2f09": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:2f4e": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:2fee": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:303e": "OpenRGB first sends reports whose meaning it does not tell",
-  "1e7d:307a": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:3098": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:30f7": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:311a": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:3124": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:314c": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys",
-  "1e7d:343a": "OpenRGB writes the stored settings before it takes over the lights. Nothing says if it works without that",
-  "1e7d:343b": "OpenRGB writes the stored settings before it takes over the lights. Nothing says if it works without that",
-  "1e7d:3a34": "OpenRGB first sends reports whose meaning it does not tell",
-  "1e7d:69a0": "OpenRGB writes a stored mode first and needs two interfaces, one of them next to the keys"
+ "not yet": {},
+ "blocked": {
+  "1e7d:2cee": "The only way to a color rewrites the whole profile of the mouse (feature 06, 28 bytes, read back first) and stores it. OpenRGB and Eruption do the same",
+  "1e7d:2cef": "The only way to a color rewrites the whole profile of the mouse (feature 06, 28 bytes, read back first) and stores it. OpenRGB and Eruption do the same",
+  "1e7d:2fee": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it",
+  "1e7d:307a": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it",
+  "1e7d:3098": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it"
  },
- "blocked": {},
+ "not possible": {
+  "1e7d:3124": "Its lights are on interface 3, whose descriptor also declares keys (page FF00 with a list of page 07; recording of a real one, OpenRGB issue 3205). This app never opens such an interface"
+ },
+ "not known": {
+  "1e7d:2ca6": "OpenRGB uses the interface of the mouse itself and marks saving with a warning, without saying what is stored. Missing: just that. The mouse has a battery",
+  "1e7d:2ee2": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
+  "1e7d:2f09": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
+  "1e7d:2f4e": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
+  "1e7d:303e": "OpenRGB first sends reports whose meaning it does not tell. Missing: their meaning, or a recording that shows live colors without them",
+  "1e7d:30f7": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
+  "1e7d:311a": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
+  "1e7d:314c": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
+  "1e7d:343a": "Eruption and OpenRGB agree on the live colors (feature 03, two times red, green, blue, alpha). But both first write a report with settings (02; Eruption also 06, 04 and 01, unexplained), which OpenRGB marks as saving. Missing: whether the live colors show without it",
+  "1e7d:343b": "Eruption and OpenRGB agree on the live colors (feature 03, two times red, green, blue, alpha). But both first write a report with settings (02; Eruption also 06, 04 and 01, unexplained), which OpenRGB marks as saving. Missing: whether the live colors show without it",
+  "1e7d:69a0": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing"
+ },
  "unknown": []
 }

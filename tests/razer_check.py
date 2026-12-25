@@ -28,7 +28,8 @@ Pass criteria, written before the first run:
  openrgb   for those, OpenRGB's own C++ code makes the same frame, byte for byte (its version of the storage byte included).
  lists     makers/razer.json, the table in v4hid.c, and the rule that setup-root.sh writes have the same models and interfaces.
            make_razer.py would write nothing new.
- ways      the product list names the own driver first for each of them, and OpenRazer for each model that make_razer.py leaves out.
+ ways      the product list names the own driver first for each of them, and OpenRazer for each model that make_razer.py leaves out,
+           unless it is in makers/razer_more.json.
  gate      tests/native/razer_check.c, with the address and undefined behaviour sanitizers: see there. Each of its broken drivers fails.
  shapes    every model has the same lights in the same places as backends/openrazer.py would give it, and says that they are
            assumed and that nobody tried it.
@@ -41,7 +42,8 @@ Pass criteria, written before the first run:
  keys      a made-up description with keys, in each way to write it: that interface is not opened or named, for models with interface 0,
            2 and 3; the test in the rule, run by sh as udev does, says the same. A mouse without keys passes both. The V4 is found
            without its description being asked for.
- openrazer a model that OpenRazer's kernel driver holds is left to it, and so is no reason to ask for access. The V4 is not.
+ openrazer a model that OpenRazer's kernel driver holds is left to it, also by the drivers on hid_light.h, and so is no reason to ask for access.
+           The V4 is not.
  untried   nothing is sent to a model, not even a question, before its id is in "untried" of the options, and nobody is asked for access to it.
            After the switch our driver lights it within 15 s. Taking the switch back hands the light back with OpenRazer's reports, and
            nothing more is sent. While the user runs OpenRGB, ours sends nothing and says why, and lights it once that one has ended.
@@ -90,7 +92,7 @@ sys.path[:0] = [str(HERE), str(HERE / "tests/support")]
 from openrazer_reports import reports as theirs  # noqa: E402
 
 from v4.devices import catalog, hub, shapes, untried  # noqa: E402
-from v4.devices.backends import openrazer, razer  # noqa: E402
+from v4.devices.backends import hid, openrazer, razer  # noqa: E402
 from v4.devices.base import WRITTEN, NotReady  # noqa: E402
 from v4.system import setup  # noqa: E402
 
@@ -273,6 +275,8 @@ def rgb_interface(product):
     """The interface in the detector of OpenRGB for this model, read line by line here, not with make_razer.py."""
     folder = RGB / "Controllers/RazerController"
     pid = next(words[1] for words in map(str.split, (folder / "RazerDevices.h").read_text().splitlines()) if words[:1] == ["#define"] and words[2:3] and words[1].endswith("_PID") and int(words[2], 16) == product)
+    if product == 0x0F52:  # its detector names a page only, and the log in OpenRGB's issue 5171 has one such interface: I=0
+        return 0
     line, = (line for line in (folder / "RazerControllerDetect.cpp").read_text().splitlines() if line.startswith("REGISTER_HID_DETECTOR_I") and pid in re.split(r"[\s,]+", line))
     return int(re.split(r"[\s,)]+", line.split(pid)[1].strip(" ,"))[0], 16)
 
@@ -367,16 +371,16 @@ def lists():
              re.findall(r'idVendor}=="(\w+)", ATTRS{idProduct}=="(\w+)", ENV{V4_LIGHTS_0(\w)}="1"(.*)', text) if vendor == "1532" and more == ', ENV{V4_KEYS}="ask"'}
     old = {(int(product, 16), int(interface)) for vendor, product, interface in re.findall(r'idVendor}=="(\w+)", ATTRS{idProduct}=="(\w+)", ENV{V4_LIGHTS_0(\w)}="1"$', text, re.M) if vendor == "1532"}
     tested = {(V4, 3), (0x0C02, 0)}
-    heads = json.loads((HERE / "v4/devices/products/makers/razer_headsets.json").read_text())["products"]  # native/peripherals.c lights these
-    heads = {(int(product["id"][5:], 16), product["interface"]) for product in heads}
+    more = json.loads((HERE / "v4/devices/products/makers/razer_more.json").read_text())["products"]  # native/peripherals.c and razer_leds.c light these
+    more = {(int(product["id"][5:], 16), product["interface"]) for product in more}
     steps = set(re.findall(r'^ENV{V4_KEYS}=="none", ENV{V4_LIGHTS_0(\w)}=="1", ATTRS{bInterfaceNumber}=="0\1", TAG\+="uaccess"$', text, re.M))
-    check("lists", table == listed | tested and ruled == listed and not listed & heads and old == tested | {(V4, 4)} | heads and steps == {str(i) for _, i in listed} and listed,
+    check("lists", table == listed | tested and ruled == listed and not listed & more and old == tested | {(V4, 4)} | more and steps == {str(i) for _, i in listed} and listed,
           f"{len(listed)} models in the list, {len(table) - 2} in the driver, {len(ruled)} in the rule; {table ^ listed ^ tested or ''} {ruled ^ listed or ''}")
     if SOURCE and RGB:
         run = subprocess.run([sys.executable, "-B", HERE / "tests/support/make_razer.py", SOURCE, RGB, "--check"], capture_output=True, text=True)
         check("lists", run.returncode == 0, (run.stdout.strip().splitlines() or [run.stderr])[-1])
         left = re.findall(r"^left out (\S+)", run.stdout, re.M)
-        wrong = [id for id in left if catalog.describe(id).way != catalog.OPENRAZER]
+        wrong = [id for id in left if catalog.describe(id).way != (catalog.OWN_DRIVER if int(id[5:], 16) in {number for number, _ in more} else catalog.OPENRAZER)]
         wrong += [number for number in MODELS if catalog.describe(f"1532:{number:04x}").way != catalog.OWN_DRIVER]
         check("ways", left and not wrong, f"{len(left)} left out, {len(wrong)} wrong {wrong or ''}")
     else:
@@ -526,6 +530,9 @@ def held():
         folder = plug(product, driver=driver)
         os.chmod(folder / "node", 0)
         result.append(bool(setup.light_nodes()) == ours and setup.done("access") == (not ours and setup.RULES.exists()))
+        unplug()
+        plug(0x0504, 3, driver=driver)
+        result.append(bool(hid.connected()) == ours)
     unplug()
     plug(V4, driver="razerkbd")
     check("openrazer", all(result) and "keyboard" in setup.light_nodes(), str(result))

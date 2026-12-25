@@ -1,6 +1,6 @@
 /*
  * logitech: Logitech's lights that speak HID++ 2.0 over an interface without keys (USB 046d): headsets, the G560 speakers, a mouse,
- * and what hangs on some of its receivers. See hid_light.h for the rules that every driver keeps.
+ * the G213 keyboard, and what hangs on some of its receivers. See hid_light.h for the rules that every driver keeps.
  *
  * Every report has 20 bytes: 11, the device (FF: itself. Behind a receiver 1, and 7 for the Powerplay mat), the index of a feature,
  * the function and our mark 5, and 16 bytes. What is sent:
@@ -46,6 +46,8 @@
  *    lines 3200 to 3390 and 3846 to 4160, rgb_power.py, base.py, and docs/devices with the features of real devices
  *  - libratbag f77322f9 (MIT), Copyright 2015 Benjamin Tissoires, Red Hat, Inc: src/hidpp20.c lines 869 to 1105
  *  - g560-led e09c0133 (MIT), Copyright (c) 2021 Claudio Sanches: g560-led.py, the interface and zones of the G560
+ *  - g810-led (GPL-3.0-only), by its authors on GitHub, MatMoul first: src/classes/Keyboard.cpp, setRegion, and OpenRGB's LogitechG213Controller.cpp by
+ *    Eric Samuelson: the G213 has zone 0 for all of it and 1 to 5 for its parts. Solaar's list of a real one: feature 8070, version 5, at the index both of them use
  *  - Linux 6.12 drivers/hid/hid-logitech-dj.c (GPL-2.0-only): the description of a receiver's interface, and number 7 for the mat
  *  - logirgb 210216ec (MIT), Copyright (c) 2026 Maurits van der Schee: docs on 8071, what a real G515 shows
  * Never tried by this project on a real one.
@@ -71,12 +73,13 @@ enum { REFUSED = -EREMOTEIO, NO_FUNCTION = -EOPNOTSUPP }; /* what a device says 
 
 static const struct product {
     uint16_t id;
-    uint8_t interface, device, keyboard;
+    uint8_t interface, device, keyboard, first; /* the zone of the first light */
 } PRODUCTS[] = {
-    {0x0A5B, 3, 0xFF, 0}, {0x0A5C, 3, 0xFF, 0}, {0x0A89, 3, 0xFF, 0}, /* headsets G933, G633, G635 */
-    {0x0AB5, 3, 0xFF, 0}, {0x0AFE, 3, 0xFF, 0}, {0x0B1F, 3, 0xFF, 0}, {0x0A78, 2, 0xFF, 0}, /* G733 three times, speakers G560 */
-    {0xC088, 2, 0xFF, 0}, {0xC539, 2, 1, 0}, {0xC53A, 2, 7, 0}, /* G Pro Wireless on its cable, receiver of a mouse, Powerplay */
-    {0xC33E, 2, 0xFF, 1}, {0xC343, 2, 0xFF, 1}, {0xC541, 2, 1, 1}, {0xC545, 2, 1, 1}, {0xC547, 2, 1, 1}, /* G915 and G915 TKL */
+    {0x0A5B, 3, 0xFF, 0, 0}, {0x0A5C, 3, 0xFF, 0, 0}, {0x0A89, 3, 0xFF, 0, 0}, /* headsets G933, G633, G635 */
+    {0x0AB5, 3, 0xFF, 0, 0}, {0x0AFE, 3, 0xFF, 0, 0}, {0x0B1F, 3, 0xFF, 0, 0}, {0x0A78, 2, 0xFF, 0, 0}, /* G733 three times, speakers G560 */
+    {0xC088, 2, 0xFF, 0, 0}, {0xC539, 2, 1, 0, 0}, {0xC53A, 2, 7, 0, 0}, /* G Pro Wireless on its cable, receiver of a mouse, Powerplay */
+    {0xC336, 1, 0xFF, 0, 1}, /* G213: its keys come over interface 0. Zone 0 is all of it, 1 to 5 are its five parts */
+    {0xC33E, 2, 0xFF, 1, 0}, {0xC343, 2, 0xFF, 1, 0}, {0xC541, 2, 1, 1, 0}, {0xC545, 2, 1, 1, 0}, {0xC547, 2, 1, 1, 0}, /* G915 and G915 TKL */
 };
 
 /* The key of 8081 at each place of the app's keyboard (core/layout.py): up to 53 and 66 to 98 a HID usage less 3, 104 to 111 one less 0x78,
@@ -137,7 +140,7 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
         case 0: return empty(p, 0);
         case 1: return p[0] < own->zones && empty(p, 1);
         case 2: return p[0] < own->zones && p[1] <= own->fixed[p[0]] && empty(p, 2);
-        case 3: return own->version >= VOLATILE && p[0] < h->lights && p[1] == own->fixed[p[0]] && p[5] == 2 && empty(p, 6);
+        case 3: return own->version >= VOLATILE && p[0] >= own->product->first && p[0] < own->product->first + h->lights && p[1] == own->fixed[p[0]] && p[5] == 2 && empty(p, 6);
         case 8: return p[0] <= 1 && empty(p, 1);
         }
     if (index == own->control)
@@ -245,7 +248,7 @@ static int start_zones(struct hl *h)
         answer[0] = 2; /* some G733 don't answer this, and have two zones */
         error = 0;
     }
-    if (error || !answer[0] || answer[0] > ZONES)
+    if (error || !answer[0] || answer[0] > ZONES || (own->product->first && answer[0] < 6))
         return error ? error : -EPROTO;
     own->zones = answer[0];
     for (uint8_t zone = 0; zone < own->zones; zone++) {
@@ -261,7 +264,7 @@ static int start_zones(struct hl *h)
         if (error)
             return error;
     }
-    h->lights = own->zones;
+    h->lights = own->zones - own->product->first;
     return 0;
 }
 
@@ -321,10 +324,10 @@ static int control(struct hl *h, int ours)
 static int frame_zones(struct hl *h, const uint8_t *rgb, const uint8_t *old)
 {
     uint8_t answer[16];
-    int error = 0;
+    int error = 0, first = h->own.product->first;
     for (int zone = 0; zone < h->lights && !error; zone++, rgb += 3)
         if (!old || memcmp(rgb, old + zone * 3, 3))
-            error = CALL(h, h->own.color, 3, 0, answer, (uint8_t)zone, h->own.fixed[zone], rgb[0], rgb[1], rgb[2], 2);
+            error = CALL(h, h->own.color, 3, 0, answer, (uint8_t)(zone + first), h->own.fixed[zone + first], rgb[0], rgb[1], rgb[2], 2);
     return error;
 }
 

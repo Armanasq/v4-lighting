@@ -138,6 +138,9 @@ def interface_two(folder):
 RGB_KINDS = {"KEYBOARD": "keyboard", "LAPTOP": "laptop", "KEYPAD": "keypad", "MOUSE": "mouse", "HEADSET": "headset", "LEDSTRIP": "strip"}
 MODE = {0x0068, 0x00A4, 0x0F07, 0x0F26}  # OpenRGB or OpenRazer changes the device mode of these before a frame. This driver never does.
 
+# OpenRGB's detector takes any interface with page 0C, usage 1. The log of a real one in its issue 5171 has just one such interface.
+TOLD = {0x0F52: (0, "OpenRGB issue 5171: the log of a real one, [1532:0F52 U=0001 P=0x000C I=0] (interface)")}
+
 
 def alone(folder, taken, pauses):
     """([(id, its name, kind, the entry "protocol", source), ...], {id: why not}) of what OpenRGB lights and `taken` doesn't have."""
@@ -155,8 +158,9 @@ def alone(folder, taken, pauses):
         if id in taken:
             continue
         kind, before = OPENRGB_FRAMES.get(row[2], (None, 0)) if row else (None, 0)
-        interface = int(numbers.split(",")[0], 16) if way.startswith("I") else None
-        why = ("other reports than those of this driver" if not kind or function != "DetectRazerControllers" else
+        linear = bool(row) and row[2] == "RAZER_MATRIX_TYPE_LINEAR"  # one report for all, as OpenRazer's ONE_ROW
+        interface = int(numbers.split(",")[0], 16) if way.startswith("I") else TOLD.get(id, (None,))[0]
+        why = ("other reports than those of this driver" if not kind and not linear or function != "DetectRazerControllers" else
                "a frame needs a change of the device mode" if id in MODE else
                "OpenRGB does not say which interface" if interface is None else
                "OpenRGB sends it reports with the number 7" if row[1] == "SPEAKER" else
@@ -167,11 +171,11 @@ def alone(folder, taken, pauses):
             continue
         rows, columns, transaction, extended = int(row[5]), int(row[6]), row[3].lower(), kind == "extended"
         found.append((id, name, RGB_KINDS.get(row[1], "accessory"), {
-            "interface": interface, "rows": rows, "columns": columns, "frame": kind + " exact", "back": kind,
+            "interface": interface, "rows": rows, "columns": columns, "frame": "one row" if linear else kind + " exact", "back": kind or "standard",
             "lights": [{"BACKLIGHT": 5, "ZERO": 0}[row[4]] if extended else 0], "transactions": dict.fromkeys(("version", "frame", "show", "back"), transaction),
             "pause": max(1000, pauses.get(id, 31000 if "Wireless" in name else 0)), "checksum": True},
-            [f"OpenRGB a4d6ce27, RazerController/{detect}, line {line} (interface), {devices}, line {table.count(chr(10), 0, row.start()) + 2} (rows, columns, transaction, light)",
-             f"OpenRGB a4d6ce27, RazerController/{code}, lines 207-258 (order, 1 ms between reports), 795-832 (frames), 933-952 (to show them), 974-992 (hand back)"]))
+            [f"OpenRGB a4d6ce27, RazerController/{detect}, line {line} ({'detector' if id in TOLD else 'interface'}), {devices}, line {table.count(chr(10), 0, row.start()) + 2} (rows, columns, transaction, light)",
+             f"OpenRGB a4d6ce27, RazerController/{code}, lines 207-258 (order, 1 ms between reports), 795-832 (frames), 933-952 (to show them), 974-992 (hand back)", *TOLD.get(id, ())[1:]]))
     return found, left
 
 

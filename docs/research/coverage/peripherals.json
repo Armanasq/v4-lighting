@@ -1,0 +1,24 @@
+{
+ "brand": "Creative, Elgato, MSI, NZXT and Turtle Beach: mice, keyboards and other peripherals",
+ "total": 11,
+ "own": [
+  "041e:3256",
+  "10f5:503a",
+  "1e71:2100"
+ ],
+ "blocked": {
+  "0db0:0b30": "MSI Vigor GK30. OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
+  "0db0:0d11": "MSI Clutch GM11. OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
+  "1462:1562": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
+  "1462:1563": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
+  "1462:1564": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
+  "1462:1601": "MSI laptop MS-1565. OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory"
+ },
+ "not possible": {
+  "0fd9:0080": "Elgato Stream Deck MK.2. It has no lights but a picture on each key, sent as JPEG. OpenRGB draws one-colored pictures"
+ },
+ "not known": {
+  "1770:ff00": "MSI laptop with three zones. OpenRGB and MSIKLM agree on the 8 bytes (feature 01 02 40 zone red green blue EC), but both open whatever interface comes first. Missing: which one it is and whether it also reports keys, from its descriptor. No source says if a color is stored"
+ },
+ "unknown": []
+}

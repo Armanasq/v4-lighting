@@ -25,6 +25,7 @@ struct message {
     uint16_t (*spot)(const struct message *m, int light, int color);
     uint16_t at, step, first, count; /* for spot(): of the first light in this report to the next one, and which lights */
     uint8_t twice;        /* the colors stand there again, so many bytes further on */
+    uint8_t rest;         /* ms that nothing comes behind it, if that is more than the family's report_gap */
     void (*seal)(uint8_t *report, uint16_t size); /* puts in a checksum once the colors are there */
 };
 #define PLAIN(way_, size_, bytes_) {.way = way_, .size = size_, .bytes = bytes_}
@@ -39,6 +40,7 @@ struct table {
     uint16_t shown;           /* lights of the frame, if there are cells */
     uint8_t count, before;    /* messages; the first `before` go out before a whole frame only */
     const struct message *messages, *back; /* back: to the device's own effect. NULL: the source has none, a soft white stays */
+    uint8_t backs;            /* how many reports `back` is. 0 means one */
     uint8_t whole, fades;     /* any change sends everything; the device goes back by itself when nothing comes any more */
     uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
     uint8_t once;             /* never repeated: it has a battery, or may store each color */
@@ -106,7 +108,10 @@ static int all_sized(const struct table *t, const struct hl_facts *f)
     for (int m = 0; t->sized && m < t->count; m++)
         if (!sized(f, &t->messages[m]))
             return 0;
-    return !t->sized || ((!t->back || sized(f, t->back)) && (!t->question || sized(f, t->question)));
+    for (int m = 0; t->sized && t->back && (!m || m < t->backs); m++)
+        if (!sized(f, &t->back[m]))
+            return 0;
+    return !t->sized || !t->question || sized(f, t->question);
 }
 
 static const struct table *table_for(const struct hl_facts *f)
@@ -127,8 +132,11 @@ static int table_allowed(const struct hl *h, enum hl_way way, const uint8_t *r, 
         const struct table *t = &TABLES.rows[i];
         if (!lists(t, &h->facts))
             continue;
-        if (same(t, t->back, way, r, size) || same(t, t->question, way, r, size))
+        if (same(t, t->question, way, r, size))
             return 1;
+        for (int m = 0; t->back && (!m || m < t->backs); m++)
+            if (same(t, &t->back[m], way, r, size))
+                return 1;
         for (int m = 0; m < t->count; m++)
             if (same(t, &t->messages[m], way, r, size))
                 return 1;
@@ -150,6 +158,7 @@ static int table_send(struct hl *h, const struct message *m, const uint8_t *repo
     if (h->own.table->answers)
         hl_drop(h);
     int error = hl_send(h, m->way, report, m->size);
+    hl_keep(&h->last_report, m->rest * HL_MS);
     if (!error && h->own.table->answers) {
         int got = hl_answer(h, answer, 0, answer, sizeof answer);
         h->own.asleep = got == -ETIMEDOUT;
@@ -191,6 +200,14 @@ static int table_release(struct hl *h)
 {
     const struct table *t = h->own.table;
     static const uint8_t SOFT[HL_LIGHTS * 3] = {[0 ... HL_LIGHTS * 3 - 1] = 32};
-    return t->fades ? 0 : t->back ? table_send(h, t->back, t->back->bytes) : table_frame(h, SOFT, NULL);
+    if (t->fades || !t->back)
+        return t->fades ? 0 : table_frame(h, SOFT, NULL);
+    uint8_t report[HL_REPORT];
+    int error = 0;
+    for (int m = 0; !error && (!m || m < t->backs); m++) {
+        fill(t, &t->back[m], SOFT, report);
+        error = table_send(h, &t->back[m], report);
+    }
+    return error;
 }
 #endif

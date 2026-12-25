@@ -247,6 +247,7 @@ static const struct model MODELS[] = {
     {0x00E3, 3, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V4 Pro (Wireless) */
     {0x00F1, 3, EXTENDED_EXACT, 0xFF, 0xFF, 0xFF, 0xFF, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 8, 0}, /* Mouse Dock V2 Pro */
     {0x0203, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 22, 0}, /* BlackWidow Chroma */
+    {0x0204, 2, ONE_ROW, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 1, 12, 0}, /* DeathStalker Chroma */
     {0x0205, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Stealth */
     {0x0209, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 22, 0}, /* BlackWidow Tournament Edition Chroma */
     {0x020F, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade QHD */
@@ -363,6 +364,7 @@ static const struct model MODELS[] = {
     {0x0F21, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 12, 0}, /* Thunderbolt 4 Dock Chroma */
     {0x0F28, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 12, 0}, /* Raptor 27 (165Hz) */
     {0x0F2B, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 15, 0}, /* Laptop Stand Chroma V2 */
+    {0x0F52, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 12, 0}, /* Thunderbolt 5 Dock Chroma */
     // to here
 };
 

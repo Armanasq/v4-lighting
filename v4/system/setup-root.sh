@@ -184,6 +184,7 @@ LIGHTS='
 046d c088 02 logitech-c088    Logitech G Pro Wireless (on its cable)
 046d c539 02 logitech-c539    Mouse on a Logitech Lightspeed receiver
 046d c53a 02 logitech-c53a    Logitech Powerplay
+046d c336 01 logitech-c336    Logitech G213
 046d c33e 02 logitech-c33e    Logitech G915 (on its cable)
 046d c343 02 logitech-c343    Logitech G915 TKL (on its cable)
 046d c541 02 logitech-c541    Logitech G915
@@ -260,7 +261,6 @@ LIGHTS='
 03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
 03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
 03f0 02b5 01 hyperx-02b5      HyperX QuadCast 2 S
-03f0 0f8d 01 hyperx-0f8d      HyperX Pulsefire Mat
 0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
 0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
 0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro
@@ -270,8 +270,6 @@ LIGHTS='
 0951 16e2 01 hyperx-16e2      HyperX Pulsefire Dart (Wired)
 0951 16e4 01 hyperx-16e4      HyperX Pulsefire Raid
 0951 16e6 02 hyperx-16e6      HyperX Alloy Origins Core
-0951 1705 00 hyperx-1705      HyperX Fury Ultra
-0951 1741 00 hyperx-1741      HyperX Pulsefire Mat RGB Mouse Pad XL
 1e7d 2c88 03 roccat-2c88      Roccat Kone Pro
 1e7d 2c8e 02 roccat-2c8e      Roccat Kone Pro Air
 1e7d 2c92 01 roccat-2c92      Roccat Kone Pro Air (Wired)
@@ -330,17 +328,27 @@ LIGHTS='
 1532 0537 03 razer-0537        Razer Kraken V3 X
 1532 0549 03 razer-0549        Razer Kraken V3
 1532 0554 03 razer-0554        Razer Kraken Kitty V2 Pro
+1532 0560 03 razer-0560        Razer Kraken Kitty Black Edition V2
 1532 056b 05 razer-056b        Razer Kraken V4 (Wired)
 1532 056c 05 razer-056c        Razer Kraken V4 (Wireless)
 1532 0587 05 razer-0587        Razer Kraken Kitty V3 Pro (Wired)
 1532 0588 05 razer-0588        Razer Kraken Kitty V3 Pro (Wireless)
+1532 0024 00 razer-0024        Razer Mamba 2012 (Wired)
+1532 0025 00 razer-0025        Razer Mamba 2012 (Wireless)
+1532 003e 00 razer-003e        Razer Naga Epic Chroma
+1532 0043 00 razer-0043        Razer DeathAdder Chroma
+1532 0208 02 razer-0208        Razer Tartarus Chroma
+1532 0207 02 razer-0207        Razer Orbweaver Chroma
 3842 2422 01 evga-2422        EVGA X12
 3842 260e 01 evga-260e        EVGA Z15
 3842 2608 01 evga-2608        EVGA Z15
 3842 260a 01 evga-260a        EVGA Z20
 3842 2610 01 evga-2610        EVGA Z20
+04f2 1830 02 alienware-1830   Alienware AW510K
+04f2 1968 02 alienware-1968   Alienware AW410K
 10f5 503a 04 turtle-503a      Turtle Beach Command Series KP7
 1044 7a40 03 gigabyte-7a40    Gigabyte Aorus M2
+041e 3256 04 creative-3256    Creative Sound BlasterX G6
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
@@ -407,6 +415,7 @@ UNTRIED='
 1532 00e3 03 razer-00e3        Razer Basilisk V4 Pro (Wireless)
 1532 00f1 03 razer-00f1        Razer Mouse Dock V2 Pro
 1532 0203 02 razer-0203        Razer BlackWidow Chroma
+1532 0204 02 razer-0204        Razer DeathStalker Chroma
 1532 0205 02 razer-0205        Razer Blade Stealth
 1532 0209 02 razer-0209        Razer BlackWidow Tournament Edition Chroma
 1532 020f 02 razer-020f        Razer Blade QHD
@@ -523,6 +532,7 @@ UNTRIED='
 1532 0f21 00 razer-0f21        Razer Thunderbolt 4 Dock Chroma
 1532 0f28 00 razer-0f28        Razer Raptor 27 (165Hz)
 1532 0f2b 00 razer-0f2b        Razer Laptop Stand Chroma V2
+1532 0f52 00 razer-0f52        Razer Thunderbolt 5 Dock Chroma
 # to here
 '
 

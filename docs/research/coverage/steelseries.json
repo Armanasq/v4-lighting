@@ -64,22 +64,26 @@
   "1038:187a",
   "1038:1890"
  ],
- "not yet": {
-  "1038:0616": "OpenRGB first sends a report of unknown meaning to switch it on",
+ "not yet": {},
+ "blocked": {
+  "1038:12ec": "Headset. OpenRGB shows a color with the same report that it uses for saving, so each color may wear its memory",
+  "1038:183c": "OpenRGB says that it stores every color by itself, rivalcfg that it stores none (doc/devices/rival5.rst line 61). While they disagree it counts as storing"
+ },
+ "not possible": {
   "1038:1202": "OpenRGB sends its colors to interface 0, where a keyboard normally has its keys, and names no page of its own for the lights",
-  "1038:1206": "OpenRGB sends its colors to interface 0, where a keyboard normally has its keys, and names no page of its own for the lights",
-  "1038:1229": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell",
-  "1038:1250": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell",
-  "1038:12aa": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell",
-  "1038:12ec": "Headset. OpenRGB shows a color with the same report that it uses for saving",
+  "1038:1206": "OpenRGB sends its colors to interface 0, where a keyboard normally has its keys, and names no page of its own for the lights"
+ },
+ "not known": {
+  "1038:0616": "OpenRGB first sends a report of unknown meaning to switch it on",
+  "1038:1229": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",
+  "1038:1250": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",
+  "1038:12aa": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",
   "1038:1614": "The firmware decides which reports it takes, and OpenRGB's rule for it does not fit a firmware known from a recording (4.16.6)",
-  "1038:1700": "OpenRGB and rivalcfg send it different reports",
+  "1038:1700": "The same command 05 00 has another layout in OpenRGB and in rivalcfg. Missing: which is right, from a recording. After OpenRGB lit a Rival 710 its clicks stopped (OpenRGB issue 2270)",
   "1038:1726": "OpenRGB sends four reports whose meaning is not known",
   "1038:172b": "OpenRGB sends four reports whose meaning is not known",
-  "1038:1730": "OpenRGB and rivalcfg send it different reports",
-  "1038:1830": "Only one source knows a color for it, and it does not say if the color is stored",
-  "1038:183c": "The sources disagree: OpenRGB says that it stores every color by itself, rivalcfg that it stores none (doc/devices/rival5.rst line 61). So it counts as storing"
+  "1038:1730": "The same command 05 00 has another layout in OpenRGB and in rivalcfg. Missing: which is right, from a recording. After OpenRGB lit a Rival 710 its clicks stopped (OpenRGB issue 2270)",
+  "1038:1830": "Only one source knows a color for it, and it does not say if the color is stored"
  },
- "blocked": {},
  "unknown": []
 }
