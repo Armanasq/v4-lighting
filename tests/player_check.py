@@ -409,7 +409,7 @@ def on_strip():
         if name not in random:
             wrong += [name + " as one"] * any(a[id + scene.ONE] != b[id] for a, b in zip(made, bytes_of([ends, single], name)))
     strip, places = scene.pieces(single), {id: ()}
-    service = SimpleNamespace(identified=(id, 10), alone="", devices=[strip], single=set(), asleep=False, battery=False, places=places,
+    service = SimpleNamespace(identified=(id, 10), alone="", devices=[strip], single=set(), asleep=False, resting=set(), battery=False, places=places,
                               engine=SimpleNamespace(shown={id: (None, "", 1.)}, meant={}))
     kept, loop.ipc.collect = loop.ipc.collect, lambda name: None
     try:
@@ -481,7 +481,7 @@ def touched():
 def single():
     strip = Device("t:strip", "Strip", "strip", 4350, 10, 1, 87, tuple(Led(0, i, ((25. + 50 * i, 5.),)) for i in range(87)))
     devices, asked = [scene.BLACKWIDOW_V4, strip], []
-    service = SimpleNamespace(identified=("", -math.inf), alone="", devices=devices, single=set(), asleep=False, battery=False, places={d.id: () for d in devices},
+    service = SimpleNamespace(identified=("", -math.inf), alone="", devices=devices, single=set(), asleep=False, resting=set(), battery=False, places={d.id: () for d in devices},
                               engine=SimpleNamespace(shown={d.id: (None, "", 1.) for d in devices}, meant={}))
     frames, kept, loop.ipc.collect = {d.id: bytes([9]) * 3 * d.rows * d.columns for d in devices}, loop.ipc.collect, lambda name: asked.pop() if asked else None
 
