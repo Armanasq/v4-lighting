@@ -7,7 +7,10 @@ their marks). --check writes nothing and says whether they are up to date. A mod
 for letter. Otherwise it is left out, and the reason is printed. Nothing is guessed.
 
 OpenRazer sends to its older keyboards over interface 1, which reports keys too, and this app opens nothing that does. OpenRGB
-reaches many of them over interface 2. That is used only where OpenRGB's reports are the same as OpenRazer's, byte for byte.
+reaches many of them over interface 2. Where OpenRGB's reports are the same as OpenRazer's, byte for byte, both are the source.
+
+The rest of what OpenRGB lights with the same two kinds of frames comes from OpenRGB alone (alone(), below): keyboards and laptops where the
+two differ in the transaction or in a size, and models for which OpenRazer has no frame. They get exactly what OpenRGB sends.
 """
 import json
 import re
@@ -132,6 +135,51 @@ def interface_two(folder):
     return found
 
 
+RGB_KINDS = {"KEYBOARD": "keyboard", "LAPTOP": "laptop", "KEYPAD": "keypad", "MOUSE": "mouse", "HEADSET": "headset", "LEDSTRIP": "strip", "MICROPHONE": "microphone"}
+MODE = {0x0068, 0x00A4, 0x0F07, 0x0F26}  # OpenRGB or OpenRazer changes the device mode of these before a frame. This driver never does.
+
+# OpenRGB's detector takes any interface with page 0C, usage 1. Its issues say which one that is on real ones.
+TOLD = {0x0F52: (0, "OpenRGB issue 5171: the log of a real one, [1532:0F52 U=0001 P=0x000C I=0] (interface)"),
+        0x0F1B: (0, "OpenRGB issue 1923: the descriptor and the maker's own frames of a real one, on interface 0, its only one with lights (interface)")}
+
+
+def alone(folder, taken, pauses):
+    """([(id, its name, kind, the entry "protocol", source), ...], {id: why not}) of what OpenRGB lights and `taken` doesn't have."""
+    folder /= "Controllers/RazerController"
+    devices, detect, code = "RazerDevices.cpp", "RazerControllerDetect.cpp", "RazerController/RazerController.cpp"
+    table, detectors = (folder / devices).read_text(), (folder / detect).read_text()
+    ids = {name: int(value, 16) for name, value in re.findall(r"#define\s+(RAZER_\w+_PID)\s+(0x\w+)", (folder / "RazerDevices.h").read_text())}
+    lines, found, left = {}, [], {}
+    for line, text in enumerate(detectors.splitlines(), 1):
+        if hit := re.match(r'REGISTER_HID_DETECTOR_?(\w*)\( *"([^"]+)", *(?:/\*.*?\*/)?\s*(\w+), *RAZER_VID, *(\w+), *([^)]*?) *\);', text):
+            lines.setdefault(hit[4], []).append((line, *hit.groups()))
+    for pid, hits in lines.items():
+        id, (line, way, name, function, _, numbers) = ids[pid], hits[0]
+        row = re.search(rf"\n    {pid},\n    DEVICE_TYPE_(\w+),\n    (\w+),\n    (0x\w\w),\n    RAZER_LED_ID_(\w+),\n    (\d+),\n    (\d+),", table)
+        if id in taken:
+            continue
+        kind, before = OPENRGB_FRAMES.get(row[2], (None, 0)) if row else (None, 0)
+        linear = bool(row) and row[2] == "RAZER_MATRIX_TYPE_LINEAR"  # one report for all, as OpenRazer's ONE_ROW
+        interface = int(numbers.split(",")[0], 16) if way.startswith("I") else TOLD.get(id, (None,))[0]
+        why = ("other reports than those of this driver" if not kind and not linear or function != "DetectRazerControllers" else
+               "a frame needs a change of the device mode" if id in MODE else
+               "OpenRGB does not say which interface" if interface is None else
+               "OpenRGB sends it reports with the number 7" if row[1] == "SPEAKER" else
+               "an interface that can report keys" if interface == 1 or (interface == 0 and row[1] in ("KEYBOARD", "LAPTOP", "KEYPAD")) else
+               "two detectors" if len(hits) > 1 or int(row[5]) > 9 or int(row[6]) > 25 else "")
+        if why:
+            left[f"1532:{id:04x}"] = why
+            continue
+        rows, columns, transaction, extended = int(row[5]), int(row[6]), row[3].lower(), kind == "extended"
+        found.append((id, name, RGB_KINDS.get(row[1], "accessory"), {
+            "interface": interface, "rows": rows, "columns": columns, "frame": "one row" if linear else kind + " exact", "back": kind or "standard",
+            "lights": [{"BACKLIGHT": 5, "ZERO": 0}[row[4]] if extended else 0], "transactions": dict.fromkeys(("version", "frame", "show", "back"), transaction),
+            "pause": max(1000, pauses.get(id, 31000 if "Wireless" in name else 0)), "checksum": True},
+            [f"OpenRGB a4d6ce27, RazerController/{detect}, line {line} ({'detector' if id in TOLD else 'interface'}), {devices}, line {table.count(chr(10), 0, row.start()) + 2} (rows, columns, transaction, light)",
+             f"OpenRGB a4d6ce27, RazerController/{code}, lines 207-258 (order, 1 ms between reports), 795-832 (frames), 933-952 (to show them), 974-992 (hand back)", *TOLD.get(id, ())[1:]]))
+    return found, left
+
+
 def model(source, id, attribute, lights, second):
     """The entry "protocol" of one model, the lines of the driver where it comes from, and a second source or None."""
     get, write = "razer_attr_read_firmware_version", "razer_attr_write_matrix_"
@@ -204,9 +252,10 @@ def read(folder, rgb):
     lights = {**numbers, **{zone: numbers[light] for zone, light in re.findall(
         r"razer_attr_write_(\w+)_matrix_effect_spectrum\([^{]*\{\s*return razer_attr_write_matrix_effect_spectrum_common\(dev, attr, buf, count, (\w+)\);", mouse.text)}}
     others = {row[0]: row for row in json.loads((V4 / "devices/products/others.json").read_text())["devices"] if any(key.startswith("openrazer") for key in row[4])}
-    products, left, without, second = [], {}, 0, interface_two(rgb)
+    products, left, without, second, charge = [], {}, 0, interface_two(rgb), {}
     for path, name, attribute in hardware(folder):
         id = attribute("USB_PID")
+        charge[id] = "get_battery" in attribute("METHODS")
         if not attribute("HAS_MATRIX"):
             without += 1
             continue
@@ -220,10 +269,24 @@ def read(folder, rgb):
             continue
         where = ", ".join(f"{line} ({what})" for what, line in lines.items())
         products.append({"id": number, "name": others[number][1], "kind": others[number][3] if kind != "accessory" or others[number][3] != "mouse" else "accessory",
-                         "family": "razer", "proof": "written", **({"battery": True} if "get_battery" in attribute("METHODS") else {}), "protocol": protocol,
+                         "family": "razer", "proof": "written", **({"battery": True} if charge[id] else {}), "protocol": protocol,
                          "sources": [f"OpenRazer {release}, {source.name}, lines {where}", f"OpenRazer {release}, {path.relative_to(folder)}, class {name} (rows, columns)",
                                      *([other] if other else [])]})
-    return sorted(products, key=lambda product: product["id"]), left, without
+    pauses = {}
+    for source in sources:  # what OpenRazer leaves after a report to a model for which it has no frame, such as a wireless mouse
+        for id in source.ids:
+            words = source.case("razer_get_report_params" if source.name.endswith("kbd_driver.c") else "razer_get_report", id)[0]
+            if place := next(filter(None, (re.fullmatch(pattern, words) for pattern in PLACES)), None):
+                pauses[id] = source.numbers[place[place.re.groups]]
+    more, why = alone(rgb, {int(product["id"][5:], 16) for product in products}, pauses)
+    wireless = {name.split(" (")[0] for _, name, *_ in more if "Wireless" in name}
+    for id, name, kind, protocol, source in more:
+        number = f"1532:{id:04x}"
+        left.pop(number, None)
+        theirs = others.get(number) or [number, name, "Razer", kind]
+        battery = {"battery": True} if charge.get(id, name.split(" (")[0] in wireless) else {}  # OpenRGB says it only by the name
+        products.append({"id": number, "name": theirs[1], "kind": theirs[3], "family": "razer", "proof": "written", **battery, "protocol": protocol, "sources": source})
+    return sorted(products, key=lambda product: product["id"]), left, without, {number: reason for number, reason in why.items() if number not in left}
 
 
 def c_row(product):
@@ -257,12 +320,14 @@ def files(products):
 
 
 def main(folder, rgb, *options):
-    products, left, without = read(folder, rgb)
+    products, left, without, only = read(folder, rgb)
     texts, written = files(products)
     old = [str(path.relative_to(V4)) for path, text in texts.items() if path.read_text(encoding="utf-8") != text]
     print(len(written), "models,", dict(Counter(product["protocol"]["frame"] for product in written)), "and", without, "without frames in OpenRazer")
     for number, reason in sorted(left.items()):
         print("left out", number, reason)
+    for number, reason in sorted(only.items()):
+        print("only in OpenRGB, and not taken", number, reason)
     if options == ("--check",):
         print("not up to date: " + ", ".join(old) if old else "all three files are up to date")
         return bool(old)

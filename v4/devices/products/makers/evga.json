@@ -8,6 +8,38 @@
    "family": "evga-x12",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "3842:260e",
+   "name": "EVGA Z15",
+   "kind": "keyboard",
+   "family": "evga-z15",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "3842:2608",
+   "name": "EVGA Z15",
+   "kind": "keyboard",
+   "family": "evga-z15",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "3842:260a",
+   "name": "EVGA Z20",
+   "kind": "keyboard",
+   "family": "evga-z20",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "3842:2610",
+   "name": "EVGA Z20",
+   "kind": "keyboard",
+   "family": "evga-z20",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

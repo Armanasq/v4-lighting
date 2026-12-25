@@ -55,6 +55,14 @@
     4,
     256
    ]
+  },
+  {
+   "id": "1044:7a40",
+   "name": "Gigabyte Aorus M2",
+   "kind": "mouse",
+   "family": "gigabyte-aorus-m2",
+   "proof": "written",
+   "interface": 3
   }
  ]
 }

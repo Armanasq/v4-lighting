@@ -1,0 +1,13 @@
+{
+ "maker": "Turtle Beach",
+ "products": [
+  {
+   "id": "10f5:503a",
+   "name": "Turtle Beach Command Series KP7",
+   "kind": "keypad",
+   "family": "turtlebeach-kp7",
+   "proof": "written",
+   "interface": 4
+  }
+ ]
+}

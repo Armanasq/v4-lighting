@@ -1,0 +1,23 @@
+{
+ "name": "Razer Kraken V3",
+ "driver": "backends.hid",
+ "native": "peripherals",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "maker",
+ "danger": "Stored: no, \"By default, the device starts as Wave/Spectrum Cycle\" (OpenRGB's source).",
+ "brands": [
+  "Razer"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerKrakenV3Controller/RazerKrakenV3Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerControllerDetect.cpp"
+ ],
+ "note": "Switched off, it shows its wave again. The Kraken Kitty Black Edition V2 (1532:0560) gets this protocol as in OpenRGB, whose merge request 3900 names a test on a real one; OpenRazer has an older protocol for it."
+}

@@ -1,0 +1,24 @@
+{
+ "name": "Razer Kraken V4",
+ "driver": "backends.hid",
+ "native": "peripherals",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "fps": 20,
+ "power": "maker",
+ "danger": "Stored: not known. OpenRGB only calls the mode direct.",
+ "brands": [
+  "Razer"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerKrakenV4Controller/RazerKrakenV4Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerDevices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerControllerDetect.cpp"
+ ],
+ "note": "Switched off, it shows its wave again. Whether the headset wants a checksum is not said: OpenRGB sends 0 there."
+}

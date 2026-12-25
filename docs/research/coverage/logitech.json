@@ -10,6 +10,7 @@
   "046d:0afe",
   "046d:0b1f",
   "046d:c088",
+  "046d:c336",
   "046d:c33e",
   "046d:c343",
   "046d:c539",
@@ -20,9 +21,10 @@
   "0738:2221",
   "0738:a221"
  ],
- "not yet": {
+ "not yet": {},
+ "blocked": {},
+ "not possible": {
   "046d:*": "Not a product: OpenRGB asks every Logitech device whether it has lights.",
-  "046d:0a87": "The dump of a real one shows version 0 of feature 8070. Only version 2 and later have the byte that says \"don't store this color\", so nothing proves that a color would not be stored.",
   "046d:4053": "The Linux driver for the receiver makes this node and gives it the descriptor of a keyboard. A driver of ours never opens such an interface.",
   "046d:405d": "The Linux driver for the receiver makes this node and gives it the descriptor of a keyboard. A driver of ours never opens such an interface.",
   "046d:405f": "The light of the Powerplay pad. We light it through its receiver, 046d:c53a. The app doesn't see the node that Linux makes for it.",
@@ -42,18 +44,18 @@
   "046d:c087": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
   "046d:c08b": "Its lights are on interface 1, which also carries keys (seen in the descriptor of a real one). A driver of ours never opens such an interface.",
   "046d:c08c": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
-  "046d:c08d": "OpenRGB finds it without an interface, and no source says which one has the lights.",
+  "046d:c08d": "OpenRGB finds it without an interface. In a log of a real one the lights' page is on interface 1, which also reports keys",
   "046d:c08f": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
-  "046d:c090": "No source says which version of feature 8071 it has. Its sister G903 HERO has version 0, and no document says what the byte for storing means there.",
-  "046d:c091": "It has only version 0 of feature 8071. No document says what its byte for storing means in that version, so nothing proves that a color would not be stored.",
   "046d:c092": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
   "046d:c09d": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
   "046d:c232": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
   "046d:c24a": "Its lights are on interface 1, which also carries keys (seen in the descriptor of a real one). A driver of ours never opens such an interface.",
   "046d:c332": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
-  "046d:c336": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
   "046d:c33f": "Its lights are on interface 1, which also carries keys (seen in the descriptor of a real one). A driver of ours never opens such an interface."
  },
- "blocked": {},
- "unknown": []
+ "unknown": {
+  "046d:0a87": "The dump of a real one shows version 0 of feature 8070. Only version 2 and later have the byte that says \"don't store this color\". Missing: whether version 0 stores",
+  "046d:c090": "No source says which version of feature 8071 it has. Its sister G903 HERO has version 0, and no document says what the byte for storing means there.",
+  "046d:c091": "It has only version 0 of feature 8071. No document says what its byte for storing means in that version, so nothing proves that a color would not be stored."
+ }
 }

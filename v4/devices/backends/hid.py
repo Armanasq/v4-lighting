@@ -127,7 +127,8 @@ def connected():
     found, itself, computer = [], {}, catalog.computer()
     for number, interface, release, node in setup.interfaces():
         fitting = [product for product in products().get(number, ()) if fits(product, {**computer, "release": release})]
-        if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface:
+        if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface \
+                and (not number.startswith("1532:") or setup.free(node)):
             found.append((number, fitting, node, release))
     for family, match in matching():
         for number, name, node in setup.declared(**match):

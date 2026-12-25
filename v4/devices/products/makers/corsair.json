@@ -96,6 +96,38 @@
    "family": "corsair_mm700",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "1b1c:0a14",
+   "name": "Corsair Void Pro Wireless",
+   "kind": "headset",
+   "family": "corsair-void",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1b1c:0a1a",
+   "name": "Corsair Void Pro Wireless",
+   "kind": "headset",
+   "family": "corsair-void",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1b1c:0a17",
+   "name": "Corsair Void Pro USB",
+   "kind": "headset",
+   "family": "corsair-void",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1b1c:0a1d",
+   "name": "Corsair Void Pro USB",
+   "kind": "headset",
+   "family": "corsair-void",
+   "proof": "written",
+   "interface": 3
   }
  ]
 }

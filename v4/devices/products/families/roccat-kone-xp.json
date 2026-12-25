@@ -1,0 +1,24 @@
+{
+ "name": "Roccat Kone XP",
+ "driver": "backends.hid",
+ "native": "roccat_mice",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 25,
+ "power": "maker",
+ "danger": "Report 06 stores settings. It is never sent. Stored: no, report 06 does that (OpenRGB).",
+ "brands": [
+  "Roccat"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later, Eruption GPL-3.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatKoneXPController/RoccatKoneXPController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatKoneXPController/RGBController_RoccatKoneXP.cpp",
+  "https://github.com/eruption-project/eruption/blob/master/eruption/src/hwdevices/roccat_kone_xp.rs"
+ ],
+ "note": "OpenRGB stores its settings before it takes over; Eruption does not, and neither does this."
+}

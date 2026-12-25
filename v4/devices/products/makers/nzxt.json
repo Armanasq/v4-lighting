@@ -72,6 +72,14 @@
    "family": "nzxt-hue2",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "1e71:2100",
+   "name": "NZXT Lift",
+   "kind": "mouse",
+   "family": "nzxt-lift",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }

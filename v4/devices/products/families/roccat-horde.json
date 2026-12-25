@@ -1,0 +1,25 @@
+{
+ "name": "Roccat Horde Aimo",
+ "driver": "backends.hid",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "native": "peripherals",
+ "keeps": "unknown",
+ "fps": 10,
+ "power": "maker",
+ "danger": "Stored: not known. The maker's program repeats the same report about 9 times a second, but nobody says it.",
+ "brands": [
+  "Roccat"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatHordeAimoController/RoccatHordeAimoController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatControllerDetect.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2028"
+ ],
+ "note": "6 zones in a row, which OpenRGB only numbers. The source has no way back to the keyboard's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
+}

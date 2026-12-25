@@ -1,0 +1,25 @@
+{
+ "name": "Razer Mamba 2012, Naga Epic Chroma, DeathAdder Chroma, Tartarus Chroma",
+ "driver": "backends.hid",
+ "native": "razer_leds",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "maker",
+ "danger": "Stored: no, the first byte of each report says whether to store it, and it is 0, NOSTORE (OpenRazer, razercommon.h).",
+ "brands": [
+  "Razer"
+ ],
+ "license": "facts only: OpenRGB and OpenRazer are GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerController/RazerController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerDevices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerControllerDetect.cpp",
+  "https://github.com/openrazer/openrazer/blob/v3.12.1/driver/razercommon.h"
+ ],
+ "note": "Switched off, it shows its spectrum."
+}

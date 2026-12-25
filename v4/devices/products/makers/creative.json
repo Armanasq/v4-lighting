@@ -1,0 +1,13 @@
+{
+ "maker": "Creative",
+ "products": [
+  {
+   "id": "041e:3256",
+   "name": "Creative Sound BlasterX G6",
+   "kind": "headset",
+   "family": "creative-g6",
+   "proof": "written",
+   "interface": 4
+  }
+ ]
+}

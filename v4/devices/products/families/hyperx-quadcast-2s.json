@@ -1,0 +1,29 @@
+{
+ "name": "HyperX QuadCast 2 S",
+ "driver": "backends.hid",
+ "native": "peripherals",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  9,
+  12
+ ],
+ "fps": 20,
+ "power": "maker",
+ "danger": "Other reports store colors in it. They are never sent. Stored: no, 44 03 does that (OpenRGB).",
+ "brands": [
+  "HyperX"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXMicrophoneV2Controller/HyperXMicrophoneV2Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXMicrophoneV2Controller/RGBController_HyperXMicrophoneV2.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXMicrophoneV2Controller/HyperXMicrophoneV2ControllerDetect.cpp"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
+}

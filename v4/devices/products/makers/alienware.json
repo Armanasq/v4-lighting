@@ -16,6 +16,22 @@
    "family": "alienware_elc",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "04f2:1830",
+   "name": "Alienware AW510K",
+   "kind": "keyboard",
+   "family": "alienware-keyboards",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "04f2:1968",
+   "name": "Alienware AW410K",
+   "kind": "keyboard",
+   "family": "alienware-keyboards",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }

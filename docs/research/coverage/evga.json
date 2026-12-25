@@ -2,16 +2,17 @@
  "brand": "EVGA",
  "total": 7,
  "own": [
-  "3842:2422"
+  "3842:2422",
+  "3842:2608",
+  "3842:260a",
+  "3842:260e",
+  "3842:2610"
  ],
- "not yet": {
-  "3842:2402": "OpenRGB, the only source, marks its modes as saving by themselves",
-  "3842:2420": "OpenRGB, the only source, marks its modes as saving by themselves",
-  "3842:2608": "OpenRGB, the only source, also writes the sleep time, and does not show giving the lights back by itself",
-  "3842:260a": "OpenRGB, the only source, also writes the sleep time, and does not show giving the lights back by itself",
-  "3842:260e": "OpenRGB, the only source, also writes the sleep time, and does not show giving the lights back by itself",
-  "3842:2610": "OpenRGB, the only source, also writes the sleep time, and does not show giving the lights back by itself"
+ "not yet": {},
+ "blocked": {
+  "3842:2402": "OpenRGB, the only source, marks its modes as saving by themselves, and it has no live mode: each color would wear its memory",
+  "3842:2420": "OpenRGB, the only source, marks its modes as saving by themselves, and it has no live mode: each color would wear its memory"
  },
- "blocked": {},
- "unknown": []
+ "not possible": {},
+ "unknown": {}
 }

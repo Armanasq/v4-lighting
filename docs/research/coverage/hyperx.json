@@ -2,6 +2,7 @@
  "brand": "HyperX",
  "total": 37,
  "own": [
+  "03f0:02b5",
   "03f0:0490",
   "03f0:068e",
   "03f0:088e",
@@ -19,30 +20,30 @@
   "0951:16e4",
   "0951:16e6"
  ],
- "not yet": {
-  "03f0:028c": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "03f0:0294": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "03f0:02b5": "Microphone, on another interface than the older ones. Its colors and its saving have different reports, and it answers each. Not built yet",
-  "03f0:038f": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
-  "03f0:048c": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "03f0:058f": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
-  "03f0:0591": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
-  "03f0:068c": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "03f0:098c": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "03f0:0c8e": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
-  "03f0:0d8b": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "03f0:0f8b": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "03f0:0f8d": "OpenRGB names an interface of its own for the lights on every system, but reads past the end of its list of colors for it. Not built yet",
-  "0951:16e5": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
-  "0951:1705": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
-  "0951:1711": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
-  "0951:171f": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "0951:1734": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
-  "0951:1741": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use"
- },
+ "not yet": {},
  "blocked": {
   "03f0:0f8f": "The pointer became far too slow or too fast for two owners when OpenRGB lit it, and the cause is not known (OpenRGB issue 4560)",
   "0951:1727": "The pointer became far too slow or too fast for two owners when OpenRGB lit it, and the cause is not known (OpenRGB issue 4560)"
  },
- "unknown": []
+ "not possible": {
+  "03f0:028c": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "03f0:0294": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "03f0:038f": "On Linux OpenRGB reaches the lights only through interface 0, which reports the keys. Interface 3, which it uses elsewhere, has no device file here (log of a real 0951:1734: only 0, 1 and 2)",
+  "03f0:048c": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "03f0:058f": "On Linux OpenRGB reaches the lights only through interface 0, which reports the keys. Interface 3, which it uses elsewhere, has no device file here (log of a real 0951:1734: only 0, 1 and 2)",
+  "03f0:0591": "On Linux OpenRGB reaches the lights only through interface 0, which reports the keys. Interface 3, which it uses elsewhere, has no device file here (log of a real 0951:1734: only 0, 1 and 2)",
+  "03f0:068c": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "03f0:098c": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "03f0:0c8e": "On Linux OpenRGB reaches the lights only through interface 0, which reports the keys. Interface 3, which it uses elsewhere, has no device file here (log of a real 0951:1734: only 0, 1 and 2)",
+  "03f0:0d8b": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "03f0:0f8b": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "03f0:0f8d": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "0951:16e5": "On Linux OpenRGB reaches the lights only through interface 0, which reports the keys. Interface 3, which it uses elsewhere, has no device file here (log of a real 0951:1734: only 0, 1 and 2)",
+  "0951:1705": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches all of these mats with libusb",
+  "0951:1711": "On Linux OpenRGB reaches the lights only through interface 0, which reports the keys. Interface 3, which it uses elsewhere, has no device file here (log of a real 0951:1734: only 0, 1 and 2)",
+  "0951:171f": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches it with libusb, which takes the whole interface away from the system (OpenRGB merge request 1417)",
+  "0951:1734": "On Linux OpenRGB reaches the lights only through interface 0, which reports the keys. Interface 3, which it uses elsewhere, has no device file here (log of a real 0951:1734: only 0, 1 and 2)",
+  "0951:1741": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches all of these mats with libusb"
+ },
+ "unknown": {}
 }

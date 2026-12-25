@@ -1,0 +1,32 @@
+{
+ "name": "Alienware AW510K and AW410K",
+ "driver": "backends.hid",
+ "native": "alienware_keyboards",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 5,
+ "power": "maker",
+ "danger": "Stored: not known. OpenRGB has no report that stores, and nobody says whether a color outlives the plug.",
+ "brands": [
+  "Alienware"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AlienwareKeyboardController/AlienwareAW510KController/AlienwareAW510KController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AlienwareKeyboardController/AlienwareAW510KController/RGBController_AlienwareAW510K.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AlienwareKeyboardController/AlienwareAW410KController/AlienwareAW410KController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AlienwareKeyboardController/AlienwareAW410KController/RGBController_AlienwareAW410K.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/1208",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/2108"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged or its own program sets another. The keys are those of a US keyboard.",
+ "after": "white"
+}

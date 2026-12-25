@@ -9,6 +9,7 @@ OUTPUTS are the lights on each output of a hub, and TOLD says that the user ente
 it has even so, and with outputs like those in TOO_MANY it must not be opened. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
 CHANGED is the one light to change, if not every light of the frame is on the device. ASKS = False: opening asks nothing, but each
 report of a frame is answered while the device is awake. ONCE: it has a battery, and no source repeats a frame.
+AGAIN: the source repeats a picture that stands still after so many ms. That one does is part "again".
 KEEPS: no source shows that it forgets the colors, so the product list must say "keeps".
 BRIEF are variants of a slow family that only get the checks build and never.
 Pass criteria, written before the first run:
@@ -30,6 +31,8 @@ Pass criteria, written before the first run:
  never      every report of NEVER is refused. Of 40000 changed reports each one that may go out is valid() for the sources
  gone       unplugged after each of the first reports: an error within a second, and no crash. A silent device: an error
             within 2 seconds
+ real       of the products whose real descriptors are known (support/real_descriptors.json) the driver takes the interface that the list
+            names, and none of the others, to which nothing is sent
  silence    (only with ANSWERS_ALL: a device that answers each report of a frame) it falls silent under a moving picture: at most 25 reports and the frame
             that is under way go out, and then one frame in 5 s. It answers again: full pace within 6 s
  more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
@@ -62,6 +65,7 @@ Pass criteria, written before the first run:
  cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
 import importlib.util
+import json
 import os
 import random
 import re
@@ -235,7 +239,18 @@ def inside(family, folder):
         driver.hl_frame(handle, new, len(new)), sent(entry)
     begin = time.monotonic()
     errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
-    check("still", not any(errors) and not sent(entry) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
+    repeats = getattr(f, "AGAIN", 0)
+    if repeats:  # the source repeats a picture that stands still after so many ms: whole, no sooner, and nothing else
+        sent(entry)
+        begin, picture = time.monotonic(), f.frame(new)
+        while time.monotonic() - begin < 2.5 * repeats / 1000:
+            errors.append(driver.hl_frame(handle, new, len(new)))
+            time.sleep(.001)
+        got = plain(sent(entry))
+        check("again", not any(errors) and got and got == picture * (len(got) // len(picture)) and 1 <= len(got) // len(picture) <= 3, f"{len(got)} reports, {len(picture)} for a picture, in {2.5 * repeats:.0f} ms")
+        driver.hl_frame(handle, new, len(new)), sent(entry)
+        begin, errors = time.monotonic(), []
+    check("still", not any(errors) and (repeats and repeats < 1000 or not sent(entry)) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
     if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
@@ -278,6 +293,15 @@ def inside(family, folder):
         driver.hl_close(handle)
         wrong += [(other.ID, error, count, what) for what, ok in (("opening", first == other.OPENING), ("lights", count == other.LIGHTS),
                                                                   ("frame", whole == other.frame(shown)), ("closing", last == other.CLOSING)) if not ok]
+    real = [entry for entry in json.loads((HERE / "support/real_descriptors.json").read_text())["devices"]
+            if any(p["family"] == family.partition("@")[0] for p in products().get(entry[0], ()))]
+    for i, (number, release, interface, descriptor, issue) in enumerate(real):
+        ours = products()[number][0].get("interface") == interface
+        entry = device(folder, f, number, release, interface, bytes.fromhex(descriptor), name=f"hidraw{300 + i}")
+        handle, error = opened(entry, release)
+        check("real", bool(handle) == ours and (ours or not sent(entry)), f"{number} interface {interface}, descriptor from OpenRGB issue {issue}: {'taken' if handle else f'refused ({error})'}")
+        if handle:
+            driver.hl_close(handle)
     if hasattr(f, "MORE"):
         check("more", not wrong, f"{len(f.MORE)} other products or answers; {wrong or 'all as described'}")
 

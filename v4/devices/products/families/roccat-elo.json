@@ -1,0 +1,24 @@
+{
+ "name": "Roccat Elo 7.1",
+ "driver": "backends.hid",
+ "native": "peripherals",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": "unknown",
+ "fps": 20,
+ "power": "maker",
+ "danger": "Stored: not known. OpenRGB only calls the mode direct.",
+ "brands": [
+  "Roccat"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatEloController/RoccatEloController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatControllerDetect.cpp"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
+}

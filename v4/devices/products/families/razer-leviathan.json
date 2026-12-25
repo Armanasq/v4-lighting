@@ -1,0 +1,27 @@
+{
+ "name": "Razer Leviathan V2 and V2 X",
+ "driver": "backends.hid",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "native": "razer_leds",
+ "keeps": false,
+ "fps": 20,
+ "power": "maker",
+ "danger": "Stored: no, by the meaning that OpenRazer gives the byte 0, NOSTORE, for other Razer devices (razercommon.h). The media keys of the V2 X are on the same interface, and it gets nothing about sound.",
+ "brands": [
+  "Razer"
+ ],
+ "license": "facts only: OpenRGB and OpenRazer are GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/3450",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4002",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerController/RazerController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerDevices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerControllerDetect.cpp",
+  "https://github.com/openrazer/openrazer/blob/v3.12.1/driver/razercommon.h"
+ ],
+ "note": "Switched off, it goes back to its spectrum."
+}

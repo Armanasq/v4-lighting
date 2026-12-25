@@ -1,0 +1,165 @@
+{
+ "maker": "Razer",
+ "products": [
+  {
+   "id": "1532:0504",
+   "name": "Razer Kraken 7.1 Chroma",
+   "kind": "headset",
+   "family": "razer-kraken",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0510",
+   "name": "Razer Kraken 7.1 V2",
+   "kind": "headset",
+   "family": "razer-kraken",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0527",
+   "name": "Razer Kraken Ultimate",
+   "kind": "headset",
+   "family": "razer-kraken",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0533",
+   "name": "Razer Kraken V3 HyperSense",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0537",
+   "name": "Razer Kraken V3 X",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0549",
+   "name": "Razer Kraken V3",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0554",
+   "name": "Razer Kraken Kitty V2 Pro",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0560",
+   "name": "Razer Kraken Kitty Black Edition V2",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:056b",
+   "name": "Razer Kraken V4 (Wired)",
+   "kind": "headset",
+   "family": "razer-kraken-v4",
+   "proof": "written",
+   "interface": 5
+  },
+  {
+   "id": "1532:056c",
+   "name": "Razer Kraken V4 (Wireless)",
+   "kind": "headset",
+   "family": "razer-kraken-v4",
+   "proof": "written",
+   "interface": 5
+  },
+  {
+   "id": "1532:0587",
+   "name": "Razer Kraken Kitty V3 Pro (Wired)",
+   "kind": "headset",
+   "family": "razer-kraken-v4",
+   "proof": "written",
+   "interface": 5
+  },
+  {
+   "id": "1532:0588",
+   "name": "Razer Kraken Kitty V3 Pro (Wireless)",
+   "kind": "headset",
+   "family": "razer-kraken-v4",
+   "proof": "written",
+   "interface": 5
+  },
+  {
+   "id": "1532:0024",
+   "name": "Razer Mamba 2012 (Wired)",
+   "kind": "mouse",
+   "family": "razer-leds",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1532:0025",
+   "name": "Razer Mamba 2012 (Wireless)",
+   "kind": "mouse",
+   "family": "razer-leds",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1532:003e",
+   "name": "Razer Naga Epic Chroma",
+   "kind": "mouse",
+   "family": "razer-leds",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1532:0043",
+   "name": "Razer DeathAdder Chroma",
+   "kind": "mouse",
+   "family": "razer-leds",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1532:0208",
+   "name": "Razer Tartarus Chroma",
+   "kind": "keypad",
+   "family": "razer-leds",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "1532:0207",
+   "name": "Razer Orbweaver Chroma",
+   "kind": "keypad",
+   "family": "razer-orbweaver",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "1532:054a",
+   "name": "Razer Leviathan V2 X",
+   "kind": "speaker",
+   "family": "razer-leviathan",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1532:0532",
+   "name": "Razer Leviathan V2",
+   "kind": "speaker",
+   "family": "razer-leviathan",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

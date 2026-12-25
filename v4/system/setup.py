@@ -123,8 +123,9 @@ class SetupError(Exception):
     pass
 
 
-def _free(entry):
+def free(node):
     """Whether an untried device is ours to light: OpenRazer's drivers, which are proven, don't hold it, and it has a description."""
+    entry = HIDRAW / (node.parent if node.name == "node" else node).name
     try:
         description = (entry / "device/report_descriptor").read_bytes()
         driver = os.path.basename(os.readlink(entry / "device/driver")) if (entry / "device/driver").is_symlink() else ""
@@ -169,7 +170,7 @@ def all_light_nodes(untried=True):
         name = LIGHTS.get((*number.split(":"), f"{interface:x}"))
         if RELEASES.get(name, release) != release:
             continue
-        if name and (untried or not name.endswith("-" + number[5:])) and (not name.startswith(UNTRIED) or _free(HIDRAW / (node.parent if node.name == "node" else node).name)):
+        if name and (untried or not name.endswith("-" + number[5:])) and (not name.startswith(UNTRIED) or free(node)):
             found.append((name, node))
     return found
 

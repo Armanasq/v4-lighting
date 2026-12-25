@@ -1,0 +1,26 @@
+{
+ "name": "Creative Sound BlasterX G6",
+ "driver": "backends.hid",
+ "native": "peripherals",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": "unknown",
+ "fps": 20,
+ "power": "maker",
+ "danger": "Stored: not known. OpenRGB only calls the mode direct. The same reports with other numbers set the sound (5a 12, 5a 2c, 5a 39 and more) and are never sent.",
+ "brands": [
+  "Creative"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later, soundblaster-x-g6-cli GPL-2.0",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CreativeController/CreativeSoundBlasterXG6Controller/CreativeSoundBlasterXG6Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CreativeController/CreativeSoundBlasterXG6Controller/CreativeSoundBlasterXG6ControllerDetect.cpp",
+  "https://github.com/nils-skowasch/soundblaster-x-g6-cli/blob/f0faf3a35d945f65f1073305236c3489a8955696/doc/usb-spec.md",
+  "https://github.com/nils-skowasch/soundblaster-x-g6-cli/blob/f0faf3a35d945f65f1073305236c3489a8955696/payloads/raw/g6-lighting.pcapng"
+ ],
+ "note": "The logo. No source has a way back to the device's own color. A soft white stays until it is unplugged. The maker's program sends each color three times, this driver once.",
+ "after": "white"
+}

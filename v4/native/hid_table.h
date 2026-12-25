@@ -25,6 +25,8 @@ struct message {
     uint16_t (*spot)(const struct message *m, int light, int color);
     uint16_t at, step, first, count; /* for spot(): of the first light in this report to the next one, and which lights */
     uint8_t twice;        /* the colors stand there again, so many bytes further on */
+    uint8_t rest;         /* ms that nothing comes behind it, if that is more than the family's report_gap */
+    void (*seal)(uint8_t *report, uint16_t size); /* puts in a checksum once the colors are there */
     uint8_t sum, inverse; /* where the sum of all bytes after the report number up to there goes. 0: none. inverse: 0xFF minus the sum */
 };
 #define PLAIN(way_, size_, bytes_) {.way = way_, .size = size_, .bytes = bytes_}
@@ -39,12 +41,13 @@ struct table {
     uint16_t shown;           /* lights of the frame, if there are cells */
     uint8_t count, before;    /* messages; the first `before` go out before a whole frame only */
     const struct message *messages, *back; /* back: to the device's own effect. NULL: the source has none, a soft white stays */
+    uint8_t backs;            /* how many reports `back` is. 0 means one */
     uint8_t whole, fades;     /* any change sends everything; the device goes back by itself when nothing comes any more */
     uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
     uint8_t once;             /* never repeated: it has a battery, or may store each color, or no source repeats */
     uint8_t slower;           /* ms between two frames at least, if more than the family leaves */
     uint8_t unsure;           /* a device may refuse the `before` ones and still show the colors */
-    uint8_t sized;            /* only for a device that itself declares each report as long as it is here */
+    uint8_t sized;            /* taken only if its descriptor has each of these reports in just this size */
     const struct message *question; /* for the family's own start() */
     uint8_t pause;            /* ms after each report, if this device needs more than FAMILY.report_gap */
     /* Asked before anything else. It changes nothing, and every source that has it reads an answer. A device that says nothing is another one with
@@ -67,6 +70,8 @@ static void fill(const struct table *t, const struct message *m, const uint8_t *
             if (at && !(t->cells && from == DARK))
                 report[at] = report[at + m->twice] = rgb[from * 3 + color];
         }
+    if (m->seal)
+        m->seal(report, m->size);
     if (m->sum) {
         uint8_t sum = 0;
         for (int i = 1; i < m->sum; i++)
@@ -101,6 +106,26 @@ static int lists(const struct table *t, const struct hl_facts *f)
     return 0;
 }
 
+/* Does the descriptor have this report, as long as the source sends it? A device without report numbers has only 0, which is then not
+ * the first of the bytes that it gets, or is put in front of them. */
+static int sized(const struct hl_facts *f, const struct message *m)
+{
+    const uint8_t kind = m->way == HL_OUTPUT ? 0x90 : 0xB0;
+    size_t bytes = hl_declared(f, kind, m->bytes[0]);
+    return bytes ? bytes == m->size - 1u : m->bytes[0] && hl_declared(f, kind, 0) == m->size;
+}
+
+static int all_sized(const struct table *t, const struct hl_facts *f)
+{
+    for (int m = 0; t->sized && m < t->count; m++)
+        if (!sized(f, &t->messages[m]))
+            return 0;
+    for (int m = 0; t->sized && t->back && (!m || m < t->backs); m++)
+        if (!sized(f, &t->back[m]))
+            return 0;
+    return !t->sized || !t->question || sized(f, t->question);
+}
+
 /* Where no source tells a page and none has a question: does the descriptor have room for each report? */
 static int room(const struct table *t, const struct hl_facts *f)
 {
@@ -114,7 +139,7 @@ static const struct table *table_for(const struct hl_facts *f)
 {
     for (int i = 0; i < TABLES.count; i++)
         if (lists(&TABLES.rows[i], f) && TABLES.rows[i].interface == f->interface &&
-            (TABLES.rows[i].page ? hl_declares(f, TABLES.rows[i].page, TABLES.rows[i].usage) : TABLES.rows[i].hello || room(&TABLES.rows[i], f)))
+            (TABLES.rows[i].page ? hl_declares(f, TABLES.rows[i].page, TABLES.rows[i].usage) : TABLES.rows[i].hello || room(&TABLES.rows[i], f)) && all_sized(&TABLES.rows[i], f))
             return &TABLES.rows[i];
     return NULL;
 }
@@ -128,8 +153,11 @@ static int table_allowed(const struct hl *h, enum hl_way way, const uint8_t *r, 
         const struct table *t = &TABLES.rows[i];
         if (!lists(t, &h->facts))
             continue;
-        if (same(t, t->back, way, r, size) || same(t, t->question, way, r, size) || same(t, t->hello, way, r, size))
+        if (same(t, t->question, way, r, size) || same(t, t->hello, way, r, size))
             return 1;
+        for (int m = 0; t->back && (!m || m < t->backs); m++)
+            if (same(t, &t->back[m], way, r, size))
+                return 1;
         for (int m = 0; m < t->count; m++)
             if (same(t, &t->messages[m], way, r, size))
                 return 1;
@@ -140,11 +168,6 @@ static int table_allowed(const struct hl *h, enum hl_way way, const uint8_t *r, 
 static int table_start(struct hl *h)
 {
     h->own.table = table_for(&h->facts);
-    for (int i = 0; h->own.table->sized && i < h->own.table->count; i++) {
-        const struct message *m = &h->own.table->messages[i];
-        if (hl_declared(&h->facts, m->way == HL_OUTPUT ? 0x90 : 0xB0, m->bytes[0]) != m->size - 1u)
-            return -EOPNOTSUPP;
-    }
     h->steady = h->own.table->once;
     h->slower = h->own.table->slower * HL_MS;
     h->lights = h->own.table->cells ? h->own.table->shown : h->own.table->lights;
@@ -165,6 +188,7 @@ static int table_send(struct hl *h, const struct message *m, const uint8_t *repo
         hl_drop(h);
     hl_keep(&h->last_report, h->own.table->pause * HL_MS);
     int error = hl_send(h, m->way, report, m->size);
+    hl_keep(&h->last_report, m->rest * HL_MS);
     if (!error && h->own.table->answers) {
         int got = hl_answer(h, answer, 0, answer, sizeof answer);
         h->own.asleep = got == -ETIMEDOUT;
@@ -206,6 +230,14 @@ static int table_release(struct hl *h)
 {
     const struct table *t = h->own.table;
     static const uint8_t SOFT[HL_LIGHTS * 3] = {[0 ... HL_LIGHTS * 3 - 1] = 32};
-    return t->fades ? 0 : t->back ? table_send(h, t->back, t->back->bytes) : table_frame(h, SOFT, NULL);
+    if (t->fades || !t->back)
+        return t->fades ? 0 : table_frame(h, SOFT, NULL);
+    uint8_t report[HL_REPORT];
+    int error = 0;
+    for (int m = 0; !error && (!m || m < t->backs); m++) {
+        fill(t, &t->back[m], SOFT, report);
+        error = table_send(h, &t->back[m], report);
+    }
+    return error;
 }
 #endif

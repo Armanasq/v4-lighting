@@ -66,6 +66,30 @@
    "family": "roccat-kone-aimo",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "1e7d:3a34",
+   "name": "Roccat Elo 7.1",
+   "kind": "headset",
+   "family": "roccat-elo",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1e7d:2c8b",
+   "name": "Roccat Kone XP",
+   "kind": "mouse",
+   "family": "roccat-kone-xp",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1e7d:303e",
+   "name": "Roccat Horde Aimo",
+   "kind": "keyboard",
+   "family": "roccat-horde",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

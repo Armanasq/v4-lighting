@@ -132,6 +132,14 @@
    "family": "hyperx-alloy-origins-core",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "03f0:02b5",
+   "name": "HyperX QuadCast 2 S",
+   "kind": "microphone",
+   "family": "hyperx-quadcast-2s",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

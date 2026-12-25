@@ -1,13 +1,28 @@
-"""What a Logitech G733 headset should get, written from Logitech's documents and three programs and not from the driver.
+"""What a Logitech G733 headset, and in MORE a G213 keyboard, should get, written from Logitech's documents and three programs and not from the driver.
 
 Logitech x8070 v7: tables 2 and 4 (questions), 6 and 7 (setZoneEffect: fixed color is effect ID 1, param4 = 2 is no ramp,
 persistence 0 is RAM only), 14 (setSwControl: owner, sync events). The number of the feature and its version: Solaar's dump
 of a 0AFE. libratbag hidpp20.c: this headset answers getInfo with error 5 and has 2 zones. The form of an error: Solaar base.py.
 Logitech's draft of HID++ 2.0: every feature is looked up at the root (0), which tells its number and type, and then at the
 feature set (1), which must tell the same. A type with 40 (hidden) or 20 (internal) is none of ours. iroot.rst: the root tells the version too.
+
+G213 (046d:c336). Solaar docs/devices/G213 Prodigy Gaming Keyboard C366.txt: 8070 is number 0C, version 5. OpenRGB a4d6ce27 LogitechControllerDetect.cpp 1530: interface 1,
+page FF43 usage 0602; LogitechG213Controller.cpp 59-83: 11 FF 0C 3A, zone, 1, R G B, 2. Its five lights are zones 1 to 5 and NOT 0 to 4: RGBController_LogitechG213.cpp
+led_values 23-30, and lines 166-170: "Hardware region 0 is the whole keyboard". g810-led Keyboard.cpp 691 and 829-836 and help.cpp 118 have 1 to 5 too, and
+OpenRGB sends the effects of the whole keyboard to zone 0 (LogitechG213Controller.h 21, .cpp 97). So a color for zone 0 would paint over the other four.
+x8070 counts zones from 0, so with a zone 5 getInfo must say at least 6. MADE UP, no source has recorded these answers: that it says 6, the places of the zones (x8070
+table 3: 1 is primary, 6 to 10 are primary_1 to _5) and the number of effects.
+By hand, first light 11 22 33: 11 FF 0C 85 01 (take), then 11 FF 0C 35 01 01 11 22 33 02 and ten zeros, then zones 2 to 5: 11 FF 0C 35 02 01 00 00 00 02 ...
 """
+from types import SimpleNamespace
+
 ID, RELEASE, INTERFACE, LIGHTS = "046d:0afe", "0100", 3, 2
 OTHERS = [("046d:0afe", "0100", 0), ("046d:0afe", "0100", 2), ("046d:0ac4", "0100", 3), ("046d:0a87", "0100", 3), ("1532:0afe", "0100", 3)]
+KEYS = bytes.fromhex("05010906a101050719e029e71500250175019508810295067508150025650507190029658100c0")  # a boot keyboard, made up
+# Made up from what this project knows of a real G213 (not checked again here): media keys, input only, and page FF43 usage 0602 with the long reports.
+G213 = bytes.fromhex("050c0901a101850375109502150126ff0219012aff028100c0" "0643ff0a0206a101851175089513150026ff000902810009029100c0")
+OTHERS += [("046d:c336", "0100", 1, {"descriptor": G213 + KEYS}), ("046d:c336", "0100", 1, {"descriptor": KEYS + G213}), ("046d:c336", "0100", 0, {"descriptor": G213}),
+           ("046d:c337", "0100", 1, {"descriptor": G213})]
 # 0ac4: G535, no lights. 0a87: G935, version 0 of feature 8070.
 # Made up as Logitech's "HID++ 2.0 Collection Usages" describes it: page FF43, usage 0202, long reports only.
 DESCRIPTOR = bytes.fromhex("0643ff0a0202a101851175089513150026ff000902810009029100c0")
@@ -88,3 +103,26 @@ def valid(way, r):
     if (way, r) in OPENING + [TAKE, GIVE] or way == "o" and len(r) == 20 and r[:4] == b"\x11\xff\x01\x15" and r[4] and not any(r[5:]):
         return True
     return way == "o" and len(r) == 20 and r[:4] == b"\x11\xff\x04\x35" and r[4] < 2 and r[5] == FIXED[r[4]] and r[9] == 2 and not any(r[10:])
+
+
+def keyboard():
+    """The G213: feature 8070 is number 0C, and its lights are zones 1 to 5."""
+    own, (root, tells) = 0x0C, feature(0x8070, 0x0C, 5)
+    info, zones = say(own, 0), [say(own, 1, zone) for zone in range(6)]
+    effects = [[say(own, 2, zone, effect) for effect in range(2)] for zone in range(6)]
+    take, give = say(own, 8, 1, 0), say(own, 8, 0, 0)
+
+    def draw(rgb):
+        return [take, *(say(own, 3, zone, 1, *rgb[zone * 3 - 3:zone * 3], 2) for zone in range(1, 6))]
+
+    assert draw(b"\x11\x22\x33" + bytes(12)) == [("o", bytes.fromhex(line).ljust(20, b"\0")) for line in (
+        "11ff0c8501", "11ff0c35010111223302", "11ff0c35020100000002", "11ff0c35030100000002", "11ff0c35040100000002", "11ff0c35050100000002")]
+    return SimpleNamespace(
+        ID="046d:c336", RELEASE="0100", INTERFACE=1, LIGHTS=5, DESCRIPTOR=G213, frame=draw, CLOSING=[give],
+        OPENING=[*SET, *root, info, *(question for zone in range(6) for question in (zones[zone], *effects[zone]))],
+        ANSWERS=[*SAYS, *tells, answer(info, 6), *(answer(zones[zone], zone, 0, zone + 5 if zone else 1, 2 if zone else 5, 1) for zone in range(6)),
+                 *(answer(effects[zone][effect], zone, effect, 0, effect) for zone in range(6) for effect in range(2)),
+                 answer(take), answer(give), "o 11ff0c35 11ff0c35" + "00" * 16])
+
+
+MORE = [keyboard()]
