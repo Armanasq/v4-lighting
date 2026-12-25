@@ -329,9 +329,15 @@ UNTRIED='
 1532 0060 00 razer-0060        Razer Lancehead Tournament Edition
 1532 0064 00 razer-0064        Razer Basilisk
 1532 0065 00 razer-0065        Razer Basilisk Essential
+1532 0067 00 razer-0067        Razer Naga Trinity
+1532 0069 00 razer-0069        Razer Mamba Hyperflux (Wired)
+1532 006a 00 razer-006a        Razer Abyssus Elite (D.Va Edition)
+1532 006b 00 razer-006b        Razer Abyssus Essential
 1532 006c 00 razer-006c        Razer Mamba Elite (Wired)
+1532 006e 00 razer-006e        Razer DeathAdder Essential
 1532 006f 00 razer-006f        Razer Lancehead Wireless (Receiver)
 1532 0070 00 razer-0070        Razer Lancehead Wireless (Wired)
+1532 0071 00 razer-0071        Razer DeathAdder Essential (White Edition)
 1532 0072 00 razer-0072        Razer Mamba Wireless (Receiver)
 1532 0073 00 razer-0073        Razer Mamba Wireless (Wired)
 1532 0078 00 razer-0078        Razer Viper
@@ -349,55 +355,112 @@ UNTRIED='
 1532 008d 00 razer-008d        Razer Naga Left-Handed Edition
 1532 008f 00 razer-008f        Razer Naga Pro (Wired)
 1532 0090 00 razer-0090        Razer Naga Pro (Wireless)
+1532 0091 00 razer-0091        Razer Viper 8KHz
+1532 0093 00 razer-0093        Razer Naga Classic
 1532 0096 03 razer-0096        Razer Naga X
+1532 0098 00 razer-0098        Razer DeathAdder Essential (2021)
 1532 0099 03 razer-0099        Razer Basilisk V3
 1532 00a1 00 razer-00a1        Razer DeathAdder V2 Lite
+1532 00a3 00 razer-00a3        Razer Cobra
 1532 00a7 00 razer-00a7        Razer Naga V2 Pro (Wired)
 1532 00a8 00 razer-00a8        Razer Naga V2 Pro (Wireless)
 1532 00aa 00 razer-00aa        Razer Basilisk V3 Pro (Wired)
 1532 00ab 00 razer-00ab        Razer Basilisk V3 Pro (Wireless)
+1532 00af 00 razer-00af        Razer Cobra Pro (Wired)
+1532 00b0 00 razer-00b0        Razer Cobra Pro (Wireless)
+1532 00b9 00 razer-00b9        Razer Basilisk V3 X HyperSpeed
 1532 00cb 03 razer-00cb        Razer Basilisk V3 35K
 1532 00cc 00 razer-00cc        Razer Basilisk V3 Pro 35K (Wired)
 1532 00cd 00 razer-00cd        Razer Basilisk V3 Pro 35K (Wireless)
 1532 00d6 00 razer-00d6        Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired)
 1532 00d7 00 razer-00d7        Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)
+1532 00e2 03 razer-00e2        Razer Basilisk V4 Pro (Wired)
+1532 00e3 03 razer-00e3        Razer Basilisk V4 Pro (Wireless)
 1532 00f1 03 razer-00f1        Razer Mouse Dock V2 Pro
+1532 0203 02 razer-0203        Razer BlackWidow Chroma
+1532 0205 02 razer-0205        Razer Blade Stealth
+1532 0209 02 razer-0209        Razer BlackWidow Tournament Edition Chroma
+1532 020f 02 razer-020f        Razer Blade QHD
+1532 0210 02 razer-0210        Razer Blade Pro (Late 2016)
+1532 0211 02 razer-0211        Razer BlackWidow Chroma (Overwatch)
 1532 0215 00 razer-0215        Razer Core
+1532 0216 02 razer-0216        Razer BlackWidow X Chroma
+1532 021a 02 razer-021a        Razer BlackWidow X Tournament Edition Chroma
 1532 021e 02 razer-021e        Razer Ornata Chroma
+1532 0220 02 razer-0220        Razer Blade Stealth (Late 2016)
 1532 0221 02 razer-0221        Razer BlackWidow Chroma V2
+1532 0224 02 razer-0224        Razer Blade (Late 2016)
+1532 0225 02 razer-0225        Razer Blade Pro (2017)
 1532 0226 02 razer-0226        Razer Huntsman Elite
 1532 0227 02 razer-0227        Razer Huntsman
 1532 0228 02 razer-0228        Razer BlackWidow Elite
 1532 022a 02 razer-022a        Razer Cynosa Chroma
+1532 022b 02 razer-022b        Razer Tartarus V2
+1532 022d 02 razer-022d        Razer Blade Stealth (Mid 2017)
+1532 022f 02 razer-022f        Razer Blade Pro FullHD (2017)
+1532 0232 02 razer-0232        Razer Blade Stealth (Late 2017)
+1532 0233 02 razer-0233        Razer Blade 15 (2018)
+1532 0234 02 razer-0234        Razer Blade Pro 17 (2019)
+1532 0239 02 razer-0239        Razer Blade Stealth (2019)
+1532 023a 02 razer-023a        Razer Blade 15 Advanced (2019)
+1532 023b 02 razer-023b        Razer Blade 15 Base (2018)
+1532 023f 02 razer-023f        Razer Cynosa Lite
+1532 0240 02 razer-0240        Razer Blade 15 Mercury (2018)
+1532 0241 02 razer-0241        Razer BlackWidow (2019)
 1532 0243 02 razer-0243        Razer Huntsman Tournament Edition
 1532 0244 02 razer-0244        Razer Tartarus Pro
+1532 0245 02 razer-0245        Razer Blade 15 Mercury (Mid 2019)
+1532 0246 02 razer-0246        Razer Blade 15 Base (Mid 2019)
+1532 024a 02 razer-024a        Razer Blade Stealth (Late 2019)
+1532 024c 02 razer-024c        Razer Blade Pro (Late 2019)
+1532 024d 02 razer-024d        Razer Blade 15 Studio Edition (2019)
 1532 024e 03 razer-024e        Razer BlackWidow V3
+1532 0252 02 razer-0252        Razer Blade Stealth (Early 2020)
+1532 0253 02 razer-0253        Razer Blade 15 Advanced (2020)
+1532 0255 02 razer-0255        Razer Blade 15 Base (Early 2020)
+1532 0256 02 razer-0256        Razer Blade Pro 17 (Early 2020)
 1532 0257 02 razer-0257        Razer Huntsman Mini
 1532 0258 03 razer-0258        Razer BlackWidow V3 Mini HyperSpeed (Wired)
+1532 0259 02 razer-0259        Razer Blade Stealth (Late 2020)
 1532 025a 02 razer-025a        Razer BlackWidow V3 Pro (Wired)
 1532 025c 02 razer-025c        Razer BlackWidow V3 Pro (Wireless)
 1532 025d 02 razer-025d        Razer Ornata V2
 1532 025e 02 razer-025e        Razer Cynosa V2
 1532 0266 03 razer-0266        Razer Huntsman V2 Analog
+1532 0268 02 razer-0268        Razer Blade 15 Base (Late 2020)
 1532 0269 02 razer-0269        Razer Huntsman Mini (JP)
+1532 026a 02 razer-026a        Razer Book 13 (2020)
 1532 026b 03 razer-026b        Razer Huntsman V2 TKL
 1532 026c 03 razer-026c        Razer Huntsman V2
+1532 026d 02 razer-026d        Razer Blade 15 Advanced (Early 2021)
+1532 026f 02 razer-026f        Razer Blade 15 Base (Early 2021)
+1532 0270 02 razer-0270        Razer Blade 14 (2021)
 1532 0271 03 razer-0271        Razer BlackWidow V3 Mini HyperSpeed (Wireless)
+1532 0276 02 razer-0276        Razer Blade 15 Advanced (Mid 2021)
+1532 0279 02 razer-0279        Razer Blade 17 Pro (Mid 2021)
+1532 027a 02 razer-027a        Razer Blade 15 (2021 Base)
 1532 0282 03 razer-0282        Razer Huntsman Mini Analog
+1532 028a 02 razer-028a        Razer Blade 15 Advanced (Early 2022)
+1532 028c 02 razer-028c        Razer Blade 14 (2022)
 1532 028d 03 razer-028d        Razer BlackWidow V4 Pro
 1532 028f 02 razer-028f        Razer Ornata V3
 1532 0290 02 razer-0290        Razer DeathStalker V2 Pro (Wireless)
 1532 0292 03 razer-0292        Razer DeathStalker V2 Pro (Wired)
 1532 0293 02 razer-0293        Razer BlackWidow V4 X
+1532 0294 02 razer-0294        Razer Ornata V3 X
 1532 0295 03 razer-0295        Razer DeathStalker V2
 1532 0296 02 razer-0296        Razer DeathStalker V2 Pro TKL (Wireless)
 1532 0298 03 razer-0298        Razer DeathStalker V2 Pro TKL (Wired)
+1532 029d 02 razer-029d        Razer Blade 14 (2023)
 1532 02a1 02 razer-02a1        Razer Ornata V3
+1532 02a2 02 razer-02a2        Razer Ornata V3 X
 1532 02a3 02 razer-02a3        Razer Ornata V3 Tenkeyless
 1532 02a5 03 razer-02a5        Razer BlackWidow V4 75%
 1532 02a6 03 razer-02a6        Razer Huntsman V3 Pro
 1532 02a7 03 razer-02a7        Razer Huntsman V3 Pro TKL
 1532 02b0 03 razer-02b0        Razer Huntsman V3 Pro Mini
+1532 02b3 03 razer-02b3        Razer Blackwidow V4 Pro 75% (Wired)
+1532 02b4 02 razer-02b4        Razer Blackwidow V4 Pro 75% (Wireless)
 1532 02b9 03 razer-02b9        Razer BlackWidow V4 Mini HyperSpeed (Wired)
 1532 02ba 03 razer-02ba        Razer BlackWidow V4 Mini HyperSpeed (Wireless)
 1532 02cd 03 razer-02cd        Razer Joro
@@ -407,6 +470,7 @@ UNTRIED='
 1532 02d5 02 razer-02d5        Razer BlackWidow V4 Tenkeyless HyperSpeed (Wireless)
 1532 02d7 03 razer-02d7        Razer BlackWidow V4 Tenkeyless HyperSpeed (Wired)
 1532 02e3 02 razer-02e3        Razer Reclusa X Mini 65%
+1532 02e4 03 razer-02e4        Razer Huntsman V3 HE Magnetic Mini
 1532 02ea 03 razer-02ea        Razer Huntsman V3 HE Magnetic Tenkeyless 8KHz
 1532 0517 00 razer-0517        Razer Nommo Chroma
 1532 0518 00 razer-0518        Razer Nommo Pro
@@ -417,9 +481,11 @@ UNTRIED='
 1532 0c05 00 razer-0c05        Razer Strider Chroma
 1532 0c06 00 razer-0c06        Razer Goliathus Chroma 3XL
 1532 0c08 00 razer-0c08        Razer Firefly V2 Pro
+1532 0f03 00 razer-0f03        Razer Tiamat 7.1 V2
 1532 0f08 00 razer-0f08        Razer Base Station Chroma
 1532 0f09 00 razer-0f09        Razer Chroma Hardware Development Kit (HDK)
 1532 0f0d 00 razer-0f0d        Razer Laptop Stand Chroma
+1532 0f0e 02 razer-0f0e        Razer Chroma PC Case Lighting Kit
 1532 0f13 00 razer-0f13        Lian Li O11 Dynamic - Razer Edition
 1532 0f19 00 razer-0f19        Razer Kraken Kitty Edition
 1532 0f1a 00 razer-0f1a        Razer Core X Chroma

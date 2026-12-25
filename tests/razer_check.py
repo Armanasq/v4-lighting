@@ -15,6 +15,8 @@ Pass criteria, written before the first run:
  same      for EVERY model of the list, with another color in each light: version, frame and hand-back are OpenRazer's reports, byte
            for byte and in the same order. A hand-back that OpenRazer's service repeats, the same for each light, goes out once. The
            interface and the pause are OpenRazer's too. Only models with a second source may have interface 2 where OpenRazer has 1.
+           For a model that names only OpenRGB, OpenRGB's own C++ code makes all of these reports instead, the interface is that of its
+           detector, and the pause is at least its 1 ms and never less than OpenRazer's. This holds wherever a part says "OpenRazer's reports".
  openrgb   for those, OpenRGB's own C++ code makes the same frame, byte for byte (its version of the storage byte included).
  lists     makers/razer.json, the table in v4hid.c, and the rule that setup-root.sh writes have the same models and interfaces.
            make_razer.py would write nothing new. openrgb-devices.txt has the 92 models that it had before this driver, as OpenRGB
@@ -65,6 +67,7 @@ Pass criteria, written before the first run:
  access    no permission for a new model: the V4 is lit, and the next look asks for the job "access". With permission nobody is asked.
 """
 import ctypes
+import functools
 import hashlib
 import json
 import os
@@ -103,6 +106,7 @@ from v4.system import setup  # noqa: E402
 
 ROOT, WORK = Path(os.environ["V4_HIDRAW"]), Path(os.environ["V4_HIDRAW"]).parent / "work"
 MODELS = {int(product["id"][5:], 16): product for product in razer.UNTRIED.values()}
+ALONE = {number for number, product in MODELS.items() if not any("OpenRazer" in source for source in product["sources"])}  # only OpenRGB has them
 MOUSE = bytes.fromhex("05010902a1010901a100050919012905150025017501950581029501750381010501093009311581257f7508950281060938950181 06c0c0")  # wheel, buttons
 V4 = 0x0287
 IDS = [product["id"] for product in MODELS.values()]
@@ -164,12 +168,17 @@ def sent(folder):
 def wanted(products, step=1):
     """{product: OpenRazer's reports}. The ways to hand back are read from OpenRazer's service, as its client sees them."""
     from make_catalog import hardware
+    products = set(products)
+    found = {product: [(rgb_interface(product), None, report) for report in rgb_reports(product, "all", step)] for product in products & ALONE}
+    products -= ALONE
+    if not products:
+        return found
     methods = {attribute("USB_PID"): attribute("METHODS") for *_, attribute in hardware(SOURCE)}
     zones = {"scroll_wheel": "scroll"}
     ways = {product: [""] if "set_spectrum_effect" in methods[product] else
             [zones.get(zone, zone) for zone in openrazer.ZONES if f"set_{zones.get(zone, zone)}_spectrum" in methods[product]] for product in products}
     size = {product: (MODELS[product]["protocol"]["rows"], MODELS[product]["protocol"]["columns"]) for product in products}
-    return theirs(SOURCE, WORK, {product: (*size[product], colors(*size[product], step), ways[product]) for product in products})
+    return {**found, **theirs(SOURCE, WORK, {product: (*size[product], colors(*size[product], step), ways[product]) for product in products})}
 
 
 def without_twins(reports):
@@ -256,14 +265,33 @@ def same():
         problem = difference(drawn(product), without_twins([report for *_, report in right[product]]))
         two = places == {1} and protocol["interface"] == 2 and any("OpenRGB" in source for source in entry["sources"])
         twos += [f"{product:04x}"] * two
-        if problem or not (places == {protocol["interface"]} or two) or pauses != {protocol["pause"]}:
+        slow = protocol["pause"] >= 1000 if pauses == {None} else pauses == {protocol["pause"]}
+        if problem or not (places == {protocol["interface"]} or two) or not slow:
             wrong[f"{product:04x}"] = problem or (places, pauses)
     check("same", not wrong, f"{len(MODELS) - len(wrong)} of {len(MODELS)} models identical, {sum(map(len, right.values()))} reports; over interface 2 instead of 1: {' '.join(twos)} {wrong or ''}")
 
 
-def openrgb():
-    """OpenRGB's RazerController.cpp with stand-ins for its libraries: SetLEDs() of the models that have two sources."""
-    chosen = {number: product["protocol"] for number, product in MODELS.items() if any("OpenRGB" in source for source in product["sources"])}
+def rgb_interface(product):
+    """The interface in the detector of OpenRGB for this model, read line by line here, not with make_razer.py."""
+    folder = RGB / "Controllers/RazerController"
+    pid = next(words[1] for words in map(str.split, (folder / "RazerDevices.h").read_text().splitlines()) if words[:1] == ["#define"] and words[2:3] and words[1].endswith("_PID") and int(words[2], 16) == product)
+    line, = (line for line in (folder / "RazerControllerDetect.cpp").read_text().splitlines() if line.startswith("REGISTER_HID_DETECTOR_I") and pid in re.split(r"[\s,]+", line))
+    return int(re.split(r"[\s,)]+", line.split(pid)[1].strip(" ,"))[0], 16)
+
+
+def rgb_reports(product, what, step=1):
+    """What OpenRGB sends for one frame ("frame"), or also to ask for the version before it and for the spectrum effect after it ("all")."""
+    size = (MODELS[product]["protocol"]["rows"], MODELS[product]["protocol"]["columns"])
+    run = subprocess.run([rgb_program(), f"{product:x}", colors(*size, step).hex(), what], capture_output=True, text=True, timeout=60, check=True, env={**os.environ, "LD_PRELOAD": ""})
+    found = [bytes.fromhex(line) for line in run.stdout.split()]
+    # A thread of OpenRGB's asks the Blade 14 of 2021 and 2022 for its mode every 2.5 s, or its lights go out. Our frames go out again each second.
+    return [report for report in found if product not in (0x0270, 0x028C) or report[6:8] != b"\x00\x84"]
+
+
+@functools.lru_cache
+def rgb_program():
+    """OpenRGB's RazerController.cpp with stand-ins for its libraries, for the models that name it."""
+    chosen = [number for number, product in MODELS.items() if any("OpenRGB" in source for source in product["sources"])]
     folder = RGB / "Controllers/RazerController"
     stand = WORK / "openrgb"
     stand.mkdir()
@@ -291,9 +319,10 @@ def openrgb():
 const razer_device *device_list[] = {{{", ".join(f"&d{i}" for i in range(len(rows)))}}};
 const unsigned RAZER_NUM_DEVICES = {len(rows)};
 static int on;
+static unsigned char last[91];
 extern "C" int hid_send_feature_report(hid_device *, const unsigned char *data, size_t size)
-{{ if (on) {{ for (size_t i = 1; i < size; i++) printf("%02x", data[i]); puts(""); }} return (int)size; }}
-extern "C" int hid_get_feature_report(hid_device *, unsigned char *data, size_t size) {{ memset(data, 0, size); return (int)size; }}
+{{ memcpy(last, data, size); if (on) {{ for (size_t i = 1; i < size; i++) printf("%02x", data[i]); puts(""); }} return (int)size; }}
+extern "C" int hid_get_feature_report(hid_device *, unsigned char *data, size_t size) {{ memset(data, 0, size); memcpy(data, last, 9); data[1] = 2; return (int)size; }}
 extern "C" void hid_close(hid_device *) {{}}
 int main(int, char **argv)
 {{
@@ -301,20 +330,24 @@ int main(int, char **argv)
     for (char *c = argv[2]; *c; c += 6) {{ unsigned r, g, b; sscanf(c, "%2x%2x%2x", &r, &g, &b); colors.push_back(r | g << 8 | b << 16); }}
     RazerController *device = new RazerController(nullptr, nullptr, "", (unsigned short)strtol(argv[1], nullptr, 16), "");
     on = 1;
+    if (argv[3][0] == 'a') device->GetFirmwareString();
     device->SetLEDs(colors.data());
+    if (argv[3][0] == 'a') device->SetModeSpectrumCycle();
     fflush(stdout);
     _Exit(0);
 }}
 ''')
     built = subprocess.run(["g++", "-std=c++17", "-w", "-I", stand, "-o", stand / "run", stand / "main.cpp", stand / "RazerController.cpp", "-pthread"], capture_output=True, text=True)
-    wrong = {}
-    for number, protocol in chosen.items() if not built.returncode else ():
-        size = protocol["rows"], protocol["columns"]
-        run = subprocess.run([stand / "run", f"{number:x}", colors(*size).hex()], capture_output=True, text=True, timeout=60)
-        theirs_ = [bytes.fromhex(line) for line in run.stdout.split()]
-        if theirs_ != [report for *_, report in asked[number]][1:size[0] + 2]:
-            wrong[f"{number:04x}"] = len(theirs_), run.stderr[-200:]
-    check("openrgb", not built.returncode and chosen and not wrong, f"{len(chosen)} models, {len(wrong)} wrong {wrong or ''}{built.stderr[:900]}")
+    if built.returncode:
+        raise SystemExit(built.stderr[:2000])
+    return stand / "run"
+
+
+def openrgb():
+    """SetLEDs() of OpenRGB for the models that have two sources."""
+    chosen = [number for number, product in MODELS.items() if number not in ALONE and any("OpenRGB" in source for source in product["sources"])]
+    wrong = [f"{number:04x}" for number in chosen if rgb_reports(number, "frame") != [report for *_, report in asked[number]][1:MODELS[number]["protocol"]["rows"] + 2]]
+    check("openrgb", chosen and not wrong, f"{len(chosen)} models with two sources, {len(wrong)} wrong {wrong or ''}; {len(ALONE)} come from OpenRGB alone")
 
 
 def rule():
@@ -338,7 +371,7 @@ def lists():
     rgb = {int(word, 16) for line in (HERE / "v4/system/openrgb-devices.txt").read_text().splitlines() if line.startswith("1532") for word in line.split()[1:]}
     tested = {(V4, 3), (0x0C02, 0)}
     steps = set(re.findall(r'^ENV{V4_KEYS}=="none", ENV{V4_LIGHTS_0(\w)}=="1", ATTRS{bInterfaceNumber}=="0\1", TAG\+="uaccess"$', text, re.M))
-    check("lists", table == listed | tested and ruled == listed and old == tested | {(V4, 4)} and steps == {str(i) for _, i in listed} and len(rgb & set(MODELS)) == 92 and not rgb & {V4, 0x0C02} and listed,
+    check("lists", table == listed | tested and ruled == listed and old == tested | {(V4, 4)} and steps == {str(i) for _, i in listed} and len(rgb & set(MODELS) - ALONE) == 92 and not rgb & {V4, 0x0C02} and listed,
           f"{len(listed)} models in the list, {len(table) - 2} in the driver, {len(ruled)} in the rule; {table ^ listed ^ tested or ''} {ruled ^ listed or ''}")
     if SOURCE and RGB:
         run = subprocess.run([sys.executable, "-B", HERE / "tests/support/make_razer.py", SOURCE, RGB, "--check"], capture_output=True, text=True)

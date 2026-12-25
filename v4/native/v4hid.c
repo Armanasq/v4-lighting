@@ -27,6 +27,11 @@
  * The numbers in MODELS come from OpenRazer 3.12.1 (GPL-2.0-or-later), driver/razerkbd_driver.c, razermouse_driver.c,
  * razeraccessory_driver.c and razerchromacommon.c, Copyright (c) 2015 Terri Cain, and razercommon.c, Copyright (c) 2015 Tim Theede,
  * 2015 Terri Cain.
+ *
+ * Models whose row in makers/razer.json names only OpenRGB come from OpenRGB (https://gitlab.com/CalcProgrammer1/OpenRGB, commit a4d6ce27,
+ * GPL-2.0-or-later), Controllers/RazerController: RazerController/RazerController.cpp by Adam Honse (CalcProgrammer1), 22 Jan 2021 (lines
+ * 207-258, 795-832, 933-952, 974-992: the same four reports), RazerDevices.cpp and RazerControllerDetect.cpp (the numbers). Facts only. OpenRGB asks
+ * these for their effects and serial number too, and writes a brightness; this driver doesn't.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -133,8 +138,9 @@ enum {
 #define POLLING_GAP_NS 1000000000L /* the keyboard may reconnect after each change */
 
 /* How a model gets the colors of a row and is told to show them. The size is a number in the report,
- * not its length. STANDARD has the number of a frame where EXTENDED has the storage byte. */
-enum frames { EXTENDED, EXTENDED_EXACT, STANDARD, ONE_ROW };
+ * not its length: OpenRazer's is always the same, that of the EXACT ones counts the arguments. STANDARD
+ * has the number of a frame where EXTENDED has the storage byte. */
+enum frames { EXTENDED, EXTENDED_EXACT, STANDARD, ONE_ROW, STANDARD_EXACT };
 /* How its lights are handed back to its own spectrum effect. */
 enum back { BACK_EXTENDED, BACK_MOUSE, BACK_STANDARD };
 
@@ -187,9 +193,15 @@ static const struct model MODELS[] = {
     {0x0060, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 600, 1, 16, 0}, /* Lancehead Tournament Edition */
     {0x0064, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 600, 1, 2, 0}, /* Basilisk */
     {0x0065, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04}, 1, 0, 600, 1, 1, 0}, /* Basilisk Essential */
+    {0x0067, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 3, 0}, /* Naga Trinity */
+    {0x0069, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 1000, 1, 2, 0}, /* Mamba Hyperflux (Wired) */
+    {0x006A, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 1, 0}, /* Abyssus Elite (D.Va Edition) */
+    {0x006B, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 1, 0}, /* Abyssus Essential */
     {0x006C, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 600, 1, 20, 0}, /* Mamba Elite (Wired) */
+    {0x006E, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 2, 0}, /* DeathAdder Essential */
     {0x006F, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 31000, 1, 16, 0}, /* Lancehead Wireless (Receiver) */
     {0x0070, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 31000, 1, 16, 0}, /* Lancehead Wireless (Wired) */
+    {0x0071, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 2, 0}, /* DeathAdder Essential (White Edition) */
     {0x0072, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 31000, 1, 16, 0}, /* Mamba Wireless (Receiver) */
     {0x0073, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 31000, 1, 16, 0}, /* Mamba Wireless (Wired) */
     {0x0078, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x04}, 1, 0, 600, 1, 1, 0}, /* Viper */
@@ -207,55 +219,112 @@ static const struct model MODELS[] = {
     {0x008D, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01, 0x10}, 3, 0, 600, 1, 3, 0}, /* Naga Left-Handed Edition */
     {0x008F, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_MOUSE, {0x05}, 1, 0, 600, 1, 3, 0}, /* Naga Pro (Wired) */
     {0x0090, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_MOUSE, {0x05}, 1, 0, 31000, 1, 3, 0}, /* Naga Pro (Wireless) */
+    {0x0091, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 1, 0}, /* Viper 8KHz */
+    {0x0093, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 1000, 1, 3, 0}, /* Naga Classic */
     {0x0096, 3, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x01, 0x11}, 2, 0, 600, 1, 2, 0}, /* Naga X */
+    {0x0098, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 1000, 1, 2, 0}, /* DeathAdder Essential (2021) */
     {0x0099, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 11, 0}, /* Basilisk V3 */
     {0x00A1, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04}, 1, 0, 600, 1, 1, 0}, /* DeathAdder V2 Lite */
+    {0x00A3, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 1, 0}, /* Cobra */
     {0x00A7, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 3, 0}, /* Naga V2 Pro (Wired) */
     {0x00A8, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 3, 0}, /* Naga V2 Pro (Wireless) */
     {0x00AA, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V3 Pro (Wired) */
     {0x00AB, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V3 Pro (Wireless) */
+    {0x00AF, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 11, 0}, /* Cobra Pro (Wired) */
+    {0x00B0, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 11, 0}, /* Cobra Pro (Wireless) */
+    {0x00B9, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 1, 0}, /* Basilisk V3 X HyperSpeed */
     {0x00CB, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 13, 0}, /* Basilisk V3 35K */
     {0x00CC, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V3 Pro 35K (Wired) */
     {0x00CD, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V3 Pro 35K (Wireless) */
     {0x00D6, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 12, 0}, /* Basilisk V3 Pro 35K Phantom Green Edition (Wired) */
     {0x00D7, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 12, 0}, /* Basilisk V3 Pro 35K Phantom Green Edition (Wireless) */
+    {0x00E2, 3, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 1000, 1, 13, 0}, /* Basilisk V4 Pro (Wired) */
+    {0x00E3, 3, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 13, 0}, /* Basilisk V4 Pro (Wireless) */
     {0x00F1, 3, EXTENDED_EXACT, 0xFF, 0xFF, 0xFF, 0xFF, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 8, 0}, /* Mouse Dock V2 Pro */
+    {0x0203, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 22, 0}, /* BlackWidow Chroma */
+    {0x0205, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Stealth */
+    {0x0209, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 22, 0}, /* BlackWidow Tournament Edition Chroma */
+    {0x020F, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade QHD */
+    {0x0210, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 25, 0}, /* Blade Pro (Late 2016) */
+    {0x0211, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 22, 0}, /* BlackWidow Chroma (Overwatch) */
     {0x0215, 0, STANDARD, 0xFF, 0xFF, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 600, 1, 9, 0}, /* Core */
+    {0x0216, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 22, 0}, /* BlackWidow X Chroma */
+    {0x021A, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 22, 0}, /* BlackWidow X Tournament Edition Chroma */
     {0x021E, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Ornata Chroma */
+    {0x0220, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Stealth (Late 2016) */
     {0x0221, 2, STANDARD, 0x3F, 0x3F, 0x3F, 0xFF, BACK_STANDARD, {0x00}, 1, 0, 600, 6, 22, 0}, /* BlackWidow Chroma V2 */
+    {0x0224, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade (Late 2016) */
+    {0x0225, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 25, 0}, /* Blade Pro (2017) */
     {0x0226, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 9, 22, 0}, /* Huntsman Elite */
     {0x0227, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman */
     {0x0228, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* BlackWidow Elite */
     {0x022A, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Cynosa Chroma */
+    {0x022B, 2, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 1000, 4, 6, 0}, /* Tartarus V2 */
+    {0x022D, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Stealth (Mid 2017) */
+    {0x022F, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 25, 0}, /* Blade Pro FullHD (2017) */
+    {0x0232, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Stealth (Late 2017) */
+    {0x0233, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 (2018) */
+    {0x0234, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Pro 17 (2019) */
+    {0x0239, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Stealth (2019) */
+    {0x023A, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Advanced (2019) */
+    {0x023B, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Base (2018) */
+    {0x023F, 2, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 1, 0}, /* Cynosa Lite */
+    {0x0240, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Mercury (2018) */
+    {0x0241, 2, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 6, 22, 0}, /* BlackWidow (2019) */
     {0x0243, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 18, 0}, /* Huntsman Tournament Edition */
     {0x0244, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 1, 21, 0}, /* Tartarus Pro */
+    {0x0245, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Mercury (Mid 2019) */
+    {0x0246, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 1, 1, 0}, /* Blade 15 Base (Mid 2019) */
+    {0x024A, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 1, 1, 0}, /* Blade Stealth (Late 2019) */
+    {0x024C, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Pro (Late 2019) */
+    {0x024D, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Studio Edition (2019) */
     {0x024E, 3, EXTENDED, 0x1F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* BlackWidow V3 */
+    {0x0252, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 1, 1, 0}, /* Blade Stealth (Early 2020) */
+    {0x0253, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Advanced (2020) */
+    {0x0255, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 1, 16, 0}, /* Blade 15 Base (Early 2020) */
+    {0x0256, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade Pro 17 (Early 2020) */
     {0x0257, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 15, 0}, /* Huntsman Mini */
     {0x0258, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 16, 0}, /* BlackWidow V3 Mini HyperSpeed (Wired) */
+    {0x0259, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 1, 16, 0}, /* Blade Stealth (Late 2020) */
     {0x025A, 2, EXTENDED, 0x1F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* BlackWidow V3 Pro (Wired) */
     {0x025C, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 22, 0}, /* BlackWidow V3 Pro (Wireless) */
     {0x025D, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Ornata V2 */
     {0x025E, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Cynosa V2 */
     {0x0266, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 8, 22, 0}, /* Huntsman V2 Analog */
+    {0x0268, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Base (Late 2020) */
     {0x0269, 2, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 15, 0}, /* Huntsman Mini (JP) */
+    {0x026A, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Book 13 (2020) */
     {0x026B, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 18, 0}, /* Huntsman V2 TKL */
     {0x026C, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V2 */
+    {0x026D, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Advanced (Early 2021) */
+    {0x026F, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 1, 16, 0}, /* Blade 15 Base (Early 2021) */
+    {0x0270, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 14 (2021) */
     {0x0271, 3, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 5, 16, 0}, /* BlackWidow V3 Mini HyperSpeed (Wireless) */
+    {0x0276, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Advanced (Mid 2021) */
+    {0x0279, 2, STANDARD_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 17 Pro (Mid 2021) */
+    {0x027A, 2, STANDARD_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_STANDARD, {0x00}, 1, 0, 1000, 1, 16, 0}, /* Blade 15 (2021 Base) */
     {0x0282, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 15, 0}, /* Huntsman Mini Analog */
+    {0x028A, 2, STANDARD_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 15 Advanced (Early 2022) */
+    {0x028C, 2, STANDARD_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 14 (2022) */
     {0x028D, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 1, 600, 8, 23, 0}, /* BlackWidow V4 Pro */
     {0x028F, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 1, 10, 0}, /* Ornata V3 */
     {0x0290, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 22, 0}, /* DeathStalker V2 Pro (Wireless) */
     {0x0292, 3, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* DeathStalker V2 Pro (Wired) */
     {0x0293, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* BlackWidow V4 X */
+    {0x0294, 2, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 1, 0}, /* Ornata V3 X */
     {0x0295, 3, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* DeathStalker V2 */
     {0x0296, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 17, 0}, /* DeathStalker V2 Pro TKL (Wireless) */
     {0x0298, 3, EXTENDED, 0x3F, 0x3F, 0x3F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 17, 0}, /* DeathStalker V2 Pro TKL (Wired) */
+    {0x029D, 2, STANDARD_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_STANDARD, {0x00}, 1, 0, 1000, 6, 16, 0}, /* Blade 14 (2023) */
     {0x02A1, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 1, 10, 0}, /* Ornata V3 */
+    {0x02A2, 2, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 1, 0}, /* Ornata V3 X */
     {0x02A3, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 1, 8, 0}, /* Ornata V3 Tenkeyless */
     {0x02A5, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 1, 600, 6, 16, 0}, /* BlackWidow V4 75% */
     {0x02A6, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V3 Pro */
     {0x02A7, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V3 Pro TKL */
     {0x02B0, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 15, 0}, /* Huntsman V3 Pro Mini */
+    {0x02B3, 3, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 6, 18, 0}, /* Blackwidow V4 Pro 75% (Wired) */
+    {0x02B4, 2, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x05}, 1, 0, 31000, 6, 18, 0}, /* Blackwidow V4 Pro 75% (Wireless) */
     {0x02B9, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 14, 0}, /* BlackWidow V4 Mini HyperSpeed (Wired) */
     {0x02BA, 3, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 5, 14, 0}, /* BlackWidow V4 Mini HyperSpeed (Wireless) */
     {0x02CD, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 1, 600, 6, 16, 0}, /* Joro */
@@ -265,6 +334,7 @@ static const struct model MODELS[] = {
     {0x02D5, 2, EXTENDED, 0x9F, 0x9F, 0x9F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 4900, 6, 18, 0}, /* BlackWidow V4 Tenkeyless HyperSpeed (Wireless) */
     {0x02D7, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 18, 0}, /* BlackWidow V4 Tenkeyless HyperSpeed (Wired) */
     {0x02E3, 2, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 5, 16, 0}, /* Reclusa X Mini 65% */
+    {0x02E4, 3, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 6, 22, 0}, /* Huntsman V3 HE Magnetic Mini */
     {0x02EA, 3, EXTENDED, 0x1F, 0x1F, 0x1F, 0xFF, BACK_EXTENDED, {0x05}, 1, 0, 600, 6, 22, 0}, /* Huntsman V3 HE Magnetic Tenkeyless 8KHz */
     {0x0517, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 2, 24, 0}, /* Nommo Chroma */
     {0x0518, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 2, 8, 0}, /* Nommo Pro */
@@ -275,9 +345,11 @@ static const struct model MODELS[] = {
     {0x0C05, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 19, 0}, /* Strider Chroma */
     {0x0C06, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 1, 0}, /* Goliathus Chroma 3XL */
     {0x0C08, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 17, 0}, /* Firefly V2 Pro */
+    {0x0F03, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 17, 0}, /* Tiamat 7.1 V2 */
     {0x0F08, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 15, 0}, /* Base Station Chroma */
     {0x0F09, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 4, 16, 0}, /* Chroma Hardware Development Kit (HDK) */
     {0x0F0D, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 16, 0}, /* Laptop Stand Chroma */
+    {0x0F0E, 2, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 2, 16, 0}, /* Chroma PC Case Lighting Kit */
     {0x0F13, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 4, 16, 0}, /* Lian Li O11 Dynamic - Razer Edition */
     {0x0F19, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 4, 0}, /* Kraken Kitty Edition */
     {0x0F1A, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 16, 0}, /* Core X Chroma */
@@ -406,7 +478,8 @@ static int only_colors(const struct model *model, const uint8_t *report)
             used = 5 + bytes;
         break;
     case 0x030B:
-        if (model->frames == STANDARD && transaction == model->transaction && size == 0x46 &&
+        if ((model->frames == STANDARD || model->frames == STANDARD_EXACT) && transaction == model->transaction &&
+            size == (model->frames == STANDARD ? 0x46 : 4 + bytes) &&
             a[0] == 0xFF && a[1] < model->rows && !a[2] && a[3] == last)
             used = 4 + bytes;
         break;
@@ -621,13 +694,14 @@ static const struct { uint8_t class, command, size, row, last, colors; } ROWS[] 
     [EXTENDED_EXACT] = {CLASS_LIGHT, SET_FRAME, 0, 2, 4, 5}, /* the size is that of the arguments */
     [STANDARD] = {CLASS_OLD_LIGHT, OLD_FRAME, 0x46, 1, 3, 4},
     [ONE_ROW] = {CLASS_OLD_LIGHT, OLD_ONE_ROW, 0x32, 0, 1, 2},
+    [STANDARD_EXACT] = {CLASS_OLD_LIGHT, OLD_FRAME, 0, 1, 3, 4},
 };
 
 static int frame(struct v4_device *d, const uint8_t *rgb, size_t length)
 {
     const struct model *m = d->model;
     const size_t width = m->columns * 3u;
-    const int f = m->frames, old = f == STANDARD || f == ONE_ROW;
+    const int f = m->frames, old = f != EXTENDED && f != EXTENDED_EXACT, standard = f == STANDARD || f == STANDARD_EXACT;
     static const uint8_t show[3] = {STORE_NONE, 0, EFFECT_FRAME}, old_show[2] = {OLD_EFFECT_FRAME, STORE_NONE}; /* the rows just sent */
     uint8_t arguments[5 + MAX_COLUMNS * 3] = {STORE_NONE};
     if (!rgb || length != m->rows * width)
@@ -644,13 +718,13 @@ static int frame(struct v4_device *d, const uint8_t *rgb, size_t length)
     for (uint8_t row = 0; row < m->rows && !error; row++, rgb += width) {
         if (!refresh && !memcmp(d->shown[row], rgb, width))
             continue;
-        if (f == STANDARD)
+        if (standard)
             arguments[0] = 0xFF; /* the number of the frame */
         arguments[ROWS[f].row] = row;
         arguments[ROWS[f].last] = m->columns - 1;
         memcpy(arguments + ROWS[f].colors, rgb, width);
         memcpy(d->shown[row], rgb, width);
-        error = send_report(d, m->transaction, ROWS[f].class, ROWS[f].command, f == EXTENDED_EXACT ? (uint8_t)(5 + width) : ROWS[f].size,
+        error = send_report(d, m->transaction, ROWS[f].class, ROWS[f].command, ROWS[f].size ? ROWS[f].size : (uint8_t)(ROWS[f].colors + width),
                             arguments, ROWS[f].colors + width);
         changed = 1;
     }
