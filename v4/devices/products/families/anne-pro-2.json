@@ -20,6 +20,7 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AnnePro2Controller/AnnePro2Controller.cpp",
   "https://github.com/manualmanul/Annemone",
   "https://github.com/ywxt/annepro-web/blob/ee105a59be09157d8a286712ea55139580aec7a6/research/captures/preview-light-native-roundtrip.json",
+  "https://github.com/ywxt/annepro-web/blob/ee105a59be09157d8a286712ea55139580aec7a6/research/protocol.md",
   "https://github.com/OpenAnnePro/AnnePro2-Tools/blob/a13b82c362e928f4f867cb47d3644e07768b40a8/src/annepro2.rs"
  ],
  "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged or another effect is chosen on the keyboard.",

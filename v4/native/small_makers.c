@@ -9,7 +9,9 @@
  *     XPG Summoner             07 ea before the first frame; 07 a3 08 00 half 00, then 64 lights of 4 bytes: 64, color
  *     Fnatic Streak, mini      00 0f length(3) offset(3), 57 of the bytes 0f 03 and then the colors of all lights
  *     Anne Pro 2               00 7b 10 41 5number length 00 00 7d 20 03 ff 02, 51 of 210 bytes with the colors
+ *                              at the opening 00 7b 12 31 00 02 00 00 7d 01 03, a question for its versions
  *     GaiZhongGai              00 10 to 13, 21 lights in the order green, red, blue; 00 ff gives it back its own effect
+ *                              at the opening 00 20, a question for its first colors
  *     Cougar 700K EVO          00 14 2c 0b 00 ff 64 00 part, 14 x (key, color)
  *
  * Do they keep it? Not known for Dark Project and XPG, where the only word is OpenRGB's, which marks both as without saving. The others no.
@@ -21,6 +23,9 @@
  * Told apart by number, interface and the exact size of every report in the descriptor. hid_light.h refuses an interface with keys. 04d9:8008 and
  * 04d9:8009 are an Anne Pro 2 in its firmware update mode (AnnePro2-Tools, src/annepro2.rs lines 4 to 7 and 65): OpenRGB sends them colors,
  * here they are in products/shared.json and get nothing.
+ * A stranger with the same number, page and size, like a boot loader, answers nothing to the questions above and gets no color. For the Fnatic
+ * (OpenRGB, leddy, SignalRGB's plugins) and the Cougar (OpenRGB) no source reads anything or has a page or size that is not the commonest
+ * one, FF00 with 64 bytes, so a stranger there would get colors.
  *
  * Adapted from OpenRGB a4d6ce27 (GPL-2.0-or-later), Controllers/:
  * DarkProject/DarkProjectKeyboardController.cpp lines 17 to 104 (Chris M, 8 Apr 2022; its report descriptor is in issue 2292),
@@ -28,7 +33,7 @@
  * XPGSummonerKeyboardController/XPGSummonerController.cpp and the matrix in its RGBController (Erick Granados),
  * FnaticStreakController/FnaticStreakController.cpp SendRequest and SendRGBToDevice, based on the project leddy by Hanna Czenczek,
  * AnnePro2Controller/AnnePro2Controller.cpp SendDirect and DeviceUpdateLEDs (Sergey Gavrilov, 6 Jun 2021), from github.com/manualmanul/Annemone; captured
- * from the maker's program in github.com/ywxt/annepro-web, research/captures/preview-light-native-roundtrip.json,
+ * from the maker's program in github.com/ywxt/annepro-web ee105a59, research/captures/preview-light-native-roundtrip.json and research/protocol.md,
  * GaiZongGaiKeyboardController/GaiZhongGaiController.cpp SendColors and the destructor (An Yang, 24 Jun 2023),
  * CougarController/CougarKeyboardController/CougarKeyboardController.cpp SetLedsDirect (Chris M, 5 Apr 2022).
  *
@@ -150,6 +155,8 @@ static const struct message MINISTREAK_ALL[] = {PIECES(2 + 106 * 3)};
 /* One byte shorter than the interface declares, as OpenRGB and Annemone send it. The length is in the report. */
 #define ANNE_17(number, lights_) {.way = HL_OUTPUT, .size = 64, .spot = in_a_row, .at = 13, .step = 3, .first = number * 17, .count = lights_, \
     .bytes = PADDED(64, 0, 0x7B, 0x10, 0x41, 0x50 + number, 4 + lights_ * 3, 0, 0, 0x7D, 0x20, 3, 0xFF, 2)}
+/* Its firmware versions, byte for byte as the maker's program asks. A real 04d9:a293 answers 7b 12 13 00 08 00 00 7d 01 03, and six bytes */
+static const struct message ANNE_VERSION = PLAIN(HL_OUTPUT, 65, PADDED(65, 0, 0x7B, 0x12, 0x31, 0, 2, 0, 0, 0x7D, 1, 3));
 static const struct message ANNE_PRO[] = {ANNE_17(0, 17), ANNE_17(1, 17), ANNE_17(2, 17), ANNE_17(3, 17), ANNE_17(4, 2)};
 
 static uint16_t green_first(const struct message *m, int light, int color) { return in_a_row(m, light, (const int[]){1, 0, 2}[color]); }
@@ -160,6 +167,8 @@ static const struct message KEYS_42[] = {GREEN_FIRST(0, 21), GREEN_FIRST(1, 21)}
 static const struct message KEYS_20[] = {GREEN_FIRST(0, 20)};
 static const struct message KEYS_17[] = {GREEN_FIRST(0, 17)};
 static const struct message DIAL[] = {GREEN_FIRST(0, 4)};
+/* "Get color only sends command code, and the keyboard returns LED color data" */
+static const struct message GET_COLOR = PLAIN(HL_OUTPUT, 65, PADDED(65, 0, 0x20));
 static const struct message OFFLINE = PLAIN(HL_OUTPUT, 65, PADDED(65, 0, 0xFF));
 
 /* The last report has one new light and 13 of the one before: a place left at 0 would be the key Esc, black. */
@@ -190,13 +199,13 @@ static const struct table ROWS[] = {
     {IDS{0x125F9418, 0}, 2, 0xFF01, 1, 126, SUMMONER, .shown = 132, MESSAGES(XPG), .before = 1, .once = 1},
     {IDS{0x2F0E0101, 0}, 1, 0, 0, 124, STREAK, GRID, MESSAGES(STREAK_ALL), .fades = 1},
     {IDS{0x2F0E0102, 0}, 1, 0, 0, 106, MINISTREAK, GRID, MESSAGES(MINISTREAK_ALL), .fades = 1},
-    {IDS{0x04D9A292, 0x04D9A293, 0x3311A297, 0}, 1, 0, 0, 70, ANNE, GRID, MESSAGES(ANNE_PRO), .once = 1, .pause = 50},
-    {IDS{0x30614700, 0}, 3, 0, 0, 68, SIXTYEIGHT, GRID, MESSAGES(KEYS_68), .back = &OFFLINE, .once = 1},
-    {IDS{0x30614701, 0}, 3, 0, 0, 42, FORTYTWO, GRID, MESSAGES(KEYS_42), .back = &OFFLINE, .once = 1},
-    {IDS{0x30614770, 0}, 3, 0, 0, 20, PAD, GRID, MESSAGES(KEYS_20), .back = &OFFLINE, .once = 1},
-    {IDS{0x30614772, 0}, 3, 0, 0, 20, PAD_20, GRID, MESSAGES(KEYS_20), .back = &OFFLINE, .once = 1},
-    {IDS{0x30614771, 0}, 3, 0, 0, 17, PAD, GRID, MESSAGES(KEYS_17), .back = &OFFLINE, .once = 1},
-    {IDS{0x30614720, 0}, 3, 0, 0, 4, MESSAGES(DIAL), .whole = 1, .back = &OFFLINE, .once = 1},
+    {IDS{0x04D9A292, 0x04D9A293, 0x3311A297, 0}, 1, 0, 0, 70, ANNE, GRID, MESSAGES(ANNE_PRO), .once = 1, .pause = 50, .hello = &ANNE_VERSION},
+    {IDS{0x30614700, 0}, 3, 0, 0, 68, SIXTYEIGHT, GRID, MESSAGES(KEYS_68), .back = &OFFLINE, .once = 1, .hello = &GET_COLOR},
+    {IDS{0x30614701, 0}, 3, 0, 0, 42, FORTYTWO, GRID, MESSAGES(KEYS_42), .back = &OFFLINE, .once = 1, .hello = &GET_COLOR},
+    {IDS{0x30614770, 0}, 3, 0, 0, 20, PAD, GRID, MESSAGES(KEYS_20), .back = &OFFLINE, .once = 1, .hello = &GET_COLOR},
+    {IDS{0x30614772, 0}, 3, 0, 0, 20, PAD_20, GRID, MESSAGES(KEYS_20), .back = &OFFLINE, .once = 1, .hello = &GET_COLOR},
+    {IDS{0x30614771, 0}, 3, 0, 0, 17, PAD, GRID, MESSAGES(KEYS_17), .back = &OFFLINE, .once = 1, .hello = &GET_COLOR},
+    {IDS{0x30614720, 0}, 3, 0, 0, 4, MESSAGES(DIAL), .whole = 1, .back = &OFFLINE, .once = 1, .hello = &GET_COLOR},
     {IDS{0x060B7010, 0}, 3, 0xFF00, 1, 113, COUGAR, GRID, MESSAGES(COUGAR_ALL), .once = 1},
 };
 static const struct tables TABLES = {ROWS, sizeof ROWS / sizeof *ROWS};

@@ -151,6 +151,7 @@ static int table_start(struct hl *h)
         return 0;
     uint8_t answer[64];
     hl_drop(h);
+    hl_keep(&h->last_report, h->own.table->pause * HL_MS);
     int error = hl_send(h, hello->way, hello->bytes, hello->size), got = error ? error : hl_answer(h, answer, 0, answer, sizeof answer);
     return got < 0 ? got : 0;
 }
