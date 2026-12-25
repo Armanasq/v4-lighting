@@ -48,6 +48,7 @@ tests/
   qmk_check.py       the drivers for QMK keyboards against the keyboards' own firmware, compiled into the test
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
+  strip_day_check.py   and stores at most 40 colors, effects and hand-backs a day
   light_link_check.py  the Bluetooth connection to a light that is made faster: once for each connection, and never again if it broke off
   start_check.py     from a fresh download to working lights: setup, building, first start, saving, in namespaces without network or devices
   network_*_check.py lights on the network, against pretended ones; searches/ holds every question that a search may send
