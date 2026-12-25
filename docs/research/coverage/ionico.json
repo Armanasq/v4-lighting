@@ -1,7 +1,9 @@
 {
  "brand": "Ionico",
- "total": 1,
- "own": [],
+ "total": 2,
+ "own": [
+  "048d:ce00"
+ ],
  "not yet": {},
  "blocked": {},
  "not possible": {},
