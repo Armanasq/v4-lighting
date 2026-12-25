@@ -28,6 +28,20 @@ show      every combination of desk and device, rule and choice, look, released 
 rules     a rule and a choice by hand follow a renamed look; a deleted one is reported and does no harm
 cycle     next and previous go through the favorites, or all, around the end; devices with their own look keep it
 files     an exported look comes back the same on a computer without the groups; old profile files can be read
+layers    a file with a look of 16 layers and one of 20: the first comes in whole, the second with its lowest 16, which are those that the
+          engine draws, and its name and the 4 are told. In looks.json too, whose copy keeps all 20
+disk      no space for the first or the second file: the edit is refused and stays refused, what was there and its undo steps
+          are still there, and nothing is left lying around. A new start without space shows the looks unsaved
+kept      a damaged file is still there after another one was damaged; one that may not be read is never replaced; one that
+          can't be copied stops nothing
+hostile   numbers no float can hold, 500 lists in each other, half characters and NaN in fields this version does not know:
+          the file loads, and the next edit can be saved. 3000 old and 3000 new files with 1 to 3 random faults: the same, and
+          a second look at the result finds no fault. Every place in the desk and the room can be worked out from it
+grip      a drag that moves a device now this way, now that way is as large as its beginning and its end say, and an
+          equal token after a new start or for something else begins a new step
+too many  the 101st region is refused in words, not dropped in silence
+moved     the arrangement that the desk in the room has can be renamed and deleted, and the room follows
+message   what the window leaves for the service while that reads the one before is not lost
 speed     loading 200 looks with 8 layers each takes under 50 ms, and one edit during a drag under 5 ms
 """
 import copy
@@ -642,6 +656,46 @@ def files():
     return "ok"
 
 
+def layers():
+    raw = simple("Full", "Over")
+    for look, count in zip(raw["looks"], (16, 20)):
+        look["layers"] = [{"id": i + 1, "pattern": f"p{i}"} for i in range(count)]
+    path = folder("layers", {"looks.json": raw, "file.json": raw})
+    found, problems = read_looks(path / "file.json")
+    names = [[layer["pattern"] for layer in look["layers"]] for look in found]
+    assert names == [[f"p{i}" for i in range(16)]] * 2, [len(one) for one in names]
+    assert len(problems) == 1 and "Over" in problems[0] and "4 layers" in problems[0] and "16" in problems[0], problems
+    store = Store(path)
+    with store.edit("Bring in") as data:
+        looks.bring_in(data, found)
+    assert [len(look["layers"]) for look in store.data["looks"]] == [16] * 4
+    assert len(json.loads((path / "looks.broken.json").read_text())["looks"][1]["layers"]) == 20
+    return problems[0]
+
+
+def message():
+    from v4.core import ipc
+    read = Path.read_text
+
+    def meanwhile(path, *how, **more):  # the other process leaves the next one just as this one has been read
+        text = read(path, *how, **more)
+        Path.read_text = read
+        ipc.leave("order", "second")
+        return text
+    ipc.leave("order", "first")
+    Path.read_text = meanwhile
+    try:
+        found = [ipc.collect("order") for _ in range(3)]
+    finally:
+        Path.read_text = read
+    assert found == ["first", "second", None], found
+    (ipc.RUNTIME / "order").write_bytes(b"\xff")
+    ipc.collect("order")
+    left = [path.name for path in ipc.RUNTIME.glob("order*")]
+    assert not left, left
+    return "each once"
+
+
 def speed():
     raw = {"looks": [{"name": f"Look {i}", "layers": [
         {"id": n, "pattern": "wave", "colors": [i, n, 255, 65535], "seconds": 5.5, "scale": 400, "direction": 30, "opacity": .5,
@@ -665,6 +719,208 @@ def speed():
     result = f"load {load:.1f} ms, edit {change:.1f} ms"
     assert load < 50 and change < 5, result
     return result
+
+
+def disk():
+    import resource
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)  # as with a full disk, writing fails then
+    before = resource.getrlimit(resource.RLIMIT_FSIZE)
+    for what, colors in (("history.json", 1), ("looks.json", 3000)):  # with many colors it is the larger file
+        store = Store(folder(f"disk {what}", {"looks.json": simple("A", "B")}))
+        with store.edit("Colors") as data:
+            data["looks"][1]["layers"][0]["colors"] = [7] * colors
+        with store.edit("First") as data:
+            data["looks"][0]["tempo"] = 2.
+        good, files = text(store), sorted(store.path.parent.iterdir())
+        sizes = [len(file) for file in good]
+        resource.setrlimit(resource.RLIMIT_FSIZE, (sizes[0] - 200 if colors > 1 else 10, before[1]))
+        try:
+            with store.edit("Refused") as data:
+                data["looks"][0]["tempo"] = 3.
+            raise AssertionError("there was space")
+        except OSError:
+            pass
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, before)
+        assert text(store) == good and sorted(store.path.parent.iterdir()) == files, (what, sorted(store.path.parent.iterdir()))
+        for again in (store, Store(store.path.parent)):
+            assert again.waiting() == ("First", None) and again.data["looks"][0]["tempo"] == 2, (what, again.waiting())
+        with store.edit("Later") as data:
+            assert data["looks"][0]["tempo"] == 2, "the refused edit came back"
+            data["looks"][1]["tempo"] = 1.5
+        assert store.undo() == "Later" and store.undo() == "First" and store.data["looks"][0]["tempo"] == 1
+    path = folder("disk at the start", {"profiles.json": OLD})
+    resource.setrlimit(resource.RLIMIT_FSIZE, (10, before[1]))
+    try:
+        assert looks.find(Store(path).data, "Zed")
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, before)
+    assert [file.name for file in path.iterdir()] == ["profiles.json"] and looks.find(Store(path).data, "Zed")
+    return "both files, and at the first start"
+
+
+def kept():
+    path = folder("kept", {"looks.json": '{"looks": [{"name": "Precious"'})
+    Store(path).show("Ember")
+    for fault in ("fly", "swim"):
+        raw = json.loads((path / "looks.json").read_text())
+        raw.update(devices={"x": {"mode": fault}}, revision=raw["revision"] + 1)
+        (path / "looks.json").write_text(json.dumps(raw))
+        Store(path), Store(path)  # the window and the service
+    found = [file.read_text() for file in path.glob("looks.broken*")]
+    assert len(found) == 3 and all(sum(word in file for file in found) == 1 for word in ("Precious", "fly", "swim")), found
+    if os.geteuid():
+        path = folder("not mine", {"looks.json": simple("Precious", "B")})
+        os.chmod(path / "looks.json", 0)
+        store = Store(path)
+        assert store.data["looks"] and store.problems
+        try:
+            store.show("Ember")
+            raise AssertionError("a file that nobody read was replaced")
+        except PermissionError:
+            pass
+        os.chmod(path / "looks.json", 0o600)
+        assert store.refresh() and store.show("B") == "B" and looks.find(Store(path).data, "Precious")
+        path = folder("no copy", {"looks.json": "{"})
+        os.chmod(path, 0o500)
+        try:
+            assert Store(path).problems
+        finally:
+            os.chmod(path, 0o700)
+    return "ok"
+
+
+def hostile():
+    from v4.core import desk, regions, room, scene
+    big, deep = "1" + "0" * 400, "[" * 500 + "]" * 500
+    layer = '{"looks": [{"name": "A", "layers": [{"pattern": "p", %s}]}, {"name": "B", "layers": []}]}'
+    rest = '{"looks": [{"name": "A", "layers": []}, {"name": "B", "layers": []}], %s}'
+    files = [layer % f'"{key}": {value}' for key in ("opacity", "scale", "seconds", "after") for value in (big, deep)]
+    files += [layer % '"label": "\\ud800"', layer % f'"lights": [{{"device": "d", "x": {deep}}}]', layer % '"from": {"device": "d", "x": NaN}']
+    files += [rest % f'"{key}": {value}' for key in ("x", "showing", "app", "change", "groups", "devices", "rules", "regions", "mesh", "desk", "rooms", "revision")
+              for value in (big, deep, f'{{"at": {big}}}', f'{{"brightness": {big}, "idle_minutes": NaN}}', '{"new": NaN}', f'{{"new": {deep}}}',
+                            '{"R": {"on": "desk", "shape": "box", "new": NaN}}', '{"G": [{"device": "d", "new": NaN}]}')]
+    for number, content in enumerate(files):
+        store = Store(folder(f"hostile{number}", {"looks.json": content}))
+        store.show("B")
+        assert store.undo() and store.redo() and Store(store.path.parent).data["showing"]["look"] == "B", content[:200]
+    path = folder("hostile old", {"profiles.json": json.dumps(OLD)[:-1] + f', "x": {deep}}}'})
+    assert Store(path).problems and refused(read_looks, path / "profiles.json")
+    odd = [None, True, False, 0, -1, 1.5, 1e300, float("nan"), float("inf"), 10 ** 400, "", "x" * 300, "\ud800", [], {}, [None], [[1, 2]], {"a": 1}, {"": []}]
+
+    def worse(data):
+        """One value anywhere in it becomes another, goes, or comes twice."""
+        holder = data
+        while True:
+            key = rng.choice(list(holder) if isinstance(holder, dict) else range(len(holder)))
+            if isinstance(holder[key], (dict, list)) and holder[key] and rng.random() < .8:
+                holder = holder[key]
+                continue
+            if rng.random() < .15:
+                del holder[key]
+            else:
+                holder[key] = copy.deepcopy(rng.choice(odd))
+            return
+    rng = random.Random(5)
+    whole = simple("A", "B", groups={"G": [{"device": KEYS, "keys": ["W"]}]}, rules={"a": {"look": "A", "devices": {PAD: "B"}}}, devices={PAD: {"mode": "own", "look": "B"}},
+                   showing={"look": "B", "off": False, "at": 5.}, app={"brightness": 50, "idle_minutes": 2}, change={"spread": True, "speed": 900}, mesh={"desk": 50, "room": 500, "effects": ["desk"]},
+                   regions={"R": {"on": "desk", "shape": "box", "x": 5, "y": 5, "angle": 5}, "P": {"on": "room", "shape": "polygon", "points": [[0, 0], [100, 0], [0, 100]]}})
+    whole["looks"][0]["layers"][0].update(lights=[{"region": "R"}, {"group": "G"}, {"device": KEYS, "cells": [[1, 2]]}], keys={"W A": 5}, opacity=.5, when="idle", after=5)
+    strip = scene.Device("strip", "Strip", "strip", 5000, 10, 1, 1, (scene.Led(0, 0, tuple((i * 100., 5.) for i in range(50))),))
+    lamp = scene.Device("lamp", "Lamp", "other", 60, 60, 1, 1, (scene.Led(0, 0, ((30, 30),)),))
+    devices = [scene.BLACKWIDOW_V4, scene.GOLIATHUS, strip, lamp]
+    table = desk.clean(None)[0]["arrangements"]["My desk"]
+    desk.fill(table, devices)
+    entry = next(e for e in table["devices"] if e["id"] == "strip")
+    entry.update(desk.along(table, strip, 4000, "under"))
+    desk.set_end(table, strip, entry, ["back left", -20])
+    whole["desk"] = {"unit": "cm", "snap": True, "current": "My desk", "arrangements": {"My desk": table, "Two": copy.deepcopy(table)}}
+    now = room.starter(whole["desk"])
+    now["things"] += [room.new(now, whole["desk"], kind) for kind in ("bulb", "wall strip", "table")]
+    now["things"][1]["device"], now["lumens"] = "lamp", {KEYS: 50}
+    whole["rooms"] = {"current": "My room", "rooms": {"My room": now}}
+    assert looks.clean(json.loads(json.dumps(whole)))[1] == [], looks.clean(whole)[1]
+    faulty = 0
+    for new in (False, True):
+        for _ in range(3000):
+            raw = copy.deepcopy(whole if new else {"random": {"per_key": True, "fade": False}, **OLD})
+            for _ in range(rng.randrange(1, 4)):
+                worse(raw)
+            told = json.dumps(raw)[:3000]
+            try:
+                data, problems = looks.clean(raw) if new else convert_module.convert(settings.clean(raw)[0])[::2]
+            except ValueError as error:
+                assert str(error) in ("There is no usable look in this file.", "This is not a file of V4 Lighting looks.", "This is not a V4 Lighting settings file."), (error, told)
+                continue
+            except Exception as error:
+                raise AssertionError(told) from error
+            faulty += bool(problems)
+            try:
+                saved = json.loads(json.dumps(data, allow_nan=False))
+                assert looks.clean(copy.deepcopy(saved)) == (saved, []), looks.clean(copy.deepcopy(saved))[1]
+                places, lifted = desk.places(saved["desk"], devices, everything=True), room.lifted(saved, devices)
+                regions.lights(saved, regions.standing(places, lifted)), room.emitters(saved, devices), looks.shown(saved, [KEYS, PAD], "a", KEYS)
+                assert all(math.isfinite(c) for device, place in places.values() for _, points in scene.on_desk(device, place) for point in points for c in point)
+            except Exception as error:
+                raise AssertionError(told) from error
+    return f"{len(files)} files by hand, 6000 with random faults, {faulty} of them named"
+
+
+def grip():
+    raw = simple("A", desk={"arrangements": {"My desk": {"width": 1600, "depth": 800, "devices": [{"id": "a", "x": 0, "y": 0}]}}})
+    store, rng = Store(folder("grip", {"looks.json": raw})), random.Random(1)
+    first = core(store.data)
+    for number in range(300):
+        with store.edit("Move", drag="desk1") as data:
+            entry = data["desk"]["arrangements"]["My desk"]["devices"][0]
+            if rng.random() < .7:
+                entry["x"] = number + 1
+            if rng.random() < .7:
+                entry["y"] = -number - 1
+            entry["bends"] = [number + 1, *range(400, 400 + number % 5)]
+    step, last = store.steps["done"][-1], core(store.data)
+    assert len(store.steps["done"]) == 1 and len(step) < 400, f"{len(step)} characters for one drag"
+    store = Store(store.path.parent)
+    with store.edit("Move", drag="desk1") as data:
+        data["desk"]["arrangements"]["My desk"]["devices"][0].update(x=900)
+    with store.edit("Brightness of the mouse", drag="desk1") as data:  # each control of the window counts its own drags
+        looks.set_device(data, "mouse", brightness=5)
+    assert store.undo() == "Brightness of the mouse"
+    assert store.undo() and core(store.data) == last, "two drags became one step"
+    assert store.undo() and core(store.data) == first and store.undo() is None
+    return f"{len(step)} characters"
+
+
+def too_many():
+    store = Store(folder("many", {"looks.json": simple("A", regions={f"R{i}": {"on": "desk", "shape": "box"} for i in range(100)})}))
+
+    def more():
+        with store.edit("Region") as data:
+            data["regions"]["One more"] = {"on": "desk", "shape": "box"}
+    assert len(store.data["regions"]) == 100 and not store.problems and "One more" in refused(more)
+    return "ok"
+
+
+def moved():
+    from v4.core import room
+    store = Store(folder("moved", {"looks.json": simple("A", desk={"current": "Old", "arrangements": {
+        "Old": {"width": 1000, "depth": 700, "devices": []}, "Two": {"width": 2000, "depth": 900, "devices": []}}})}))
+    with store.edit("Room") as data:
+        data["rooms"] = {"current": "R", "rooms": {"R": room.starter(data["desk"])}}
+
+    def board():
+        thing = store.data["rooms"]["rooms"]["R"]["things"][0]
+        return thing["desk"], thing["size"][:2]
+    assert board() == ("Old", [1000, 700])
+    with store.edit("Rename") as data:  # as the window does it
+        data["desk"]["arrangements"] = {"New" if name == "Old" else name: one for name, one in data["desk"]["arrangements"].items()}
+        data["desk"]["current"] = "New"
+    assert board() == ("New", [1000, 700]), board()
+    with store.edit("Delete") as data:
+        del data["desk"]["arrangements"]["New"]
+        data["desk"]["current"] = "Two"
+    assert board() == ("Two", [2000, 900]) and store.undo() and board() == ("New", [1000, 700]) and store.undo() and board() == ("Old", [1000, 700])
+    return "ok"
 
 
 def differences():
@@ -698,7 +954,8 @@ def differences():
 
 
 PARTS = {f.__name__.replace("_", " "): f for f in (
-    convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files, speed)}
+    convert, same, old_file, bad, future, edit, differences, undo, restart, drag, limit, together, crash, show, rules, cycle, files,
+    disk, kept, hostile, grip, too_many, moved, layers, message, speed)}
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)

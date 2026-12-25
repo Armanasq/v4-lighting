@@ -47,7 +47,7 @@ class Boxes:
 
     def arrays(self):
         ends = np.array([(i, j, k) for k in (0, 1) for j in (-.5, .5) for i in (-.5, .5)])
-        pairs = [(a, b) for a in range(8) for b in range(a) if bin(a ^ b).count("1") == 1]
+        pairs = np.array([(a, b) for a in range(8) for b in range(a) if bin(a ^ b).count("1") == 1])
         places = []
         for x, y, z, angle, size in self.boxes:
             (u, v, up), turn = (ends * size).T, math.radians(angle)

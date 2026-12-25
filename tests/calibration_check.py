@@ -26,6 +26,7 @@ Pass criteria, written before the first run. The known answer is the round, the 
  due       "good" until the time it says, "due" a minute later
  file      mode 600; half a file, other types, negative and huge numbers never raise, and cost only the damaged value; reset() and
            restore() give the same file back
+ kept      a file that is damaged or from a newer version is copied, mode 600, before the next measured value replaces it. A good one is not
  blink     while the slider is open, two lights go on and off together, 1 s each; the one with 200 ms changes 160 to 240 ms before the other,
            which is what its lateness would take up again. The mouse gets nothing
  delay     3 to 3.5 s after the last keep() the profile is back; with the position kept, the engine draws that light 0.2 s ahead
@@ -289,6 +290,17 @@ def keeping():
         wrong += [(name, bad_value)] if set(kept) != {"round", "delay"} - {name} else []
     path.unlink()
     check("file", mode == 0o600 and back and not wrong, f"mode {mode:o}, back {back}, wrong {wrong}")
+    lost = []
+    for old in (text[:60], "[1]", text.replace('"version": 1', '"version": 2')):  # half a file, another type, a newer version of the app
+        path.write_text(old)
+        test.change("c", lambda entry: entry["constants"].update(delay={"value": 7, "when": 1.}))
+        copies = [p for p in path.parent.glob("calibration.json.broken.*")]
+        lost += [] if [p.read_text() for p in copies] == [old] and copies[0].stat().st_mode & 0o777 == 0o600 and test.value(test.load(), "c", "delay") == 7 else [old[:30]]
+        test.change("c", lambda entry: entry["constants"].update(delay={"value": 8, "when": 1.}))
+        lost += ["a copy of a good file"] if len(list(path.parent.glob("calibration.json.broken.*"))) > len(copies) else []
+        for p in (*copies, path):
+            p.unlink()
+    check("kept", not lost, f"replaced without a copy: {lost}")
 
 
 def serving():

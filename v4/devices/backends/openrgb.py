@@ -155,6 +155,8 @@ def danger(found, local):
     if why or found.usb or NOT_USB.match(found.location):
         return why or ""
     if not local:  # what is connected there can't be seen, only whether OpenRGB has this name, and so not for a bad number
+        if found.name in left_alone("openrgb_before"):
+            return left_alone("openrgb_before")[found.name]
         known = any(found.name == name and any(key.startswith("openrgb") for key in by) for entries in others().values() for name, *_, by in entries)
         return "" if known else "OpenRGB on another computer does not say which USB number it has, and a few numbers must not get colors"
     places = [f"/dev/{entry.name}" for entry in setup.HIDRAW.glob("hidraw*")] + [f"HID: {entry.name}" for entry in USB.glob("*-*")]
@@ -391,7 +393,16 @@ def find(known, options):
         raise NotReady(f"What answers at {address} does not talk like OpenRGB ({error})") from None
     except OSError:
         raise NotReady(f"OpenRGB at {address} does not answer") from None
-    new = [(found, danger(found, _client.local)) for found in _client.found if found.usable and found.id not in known and found.id not in LEFT]
+    ours = openrgb.left_out() is not None
+    asked = [found for found in _client.found if ours and found.usb in options.get("untried", ())]  # our own drivers have these
+    unknown = [found for found in asked if found.name not in untried.learned.get(found.usb, ())]
+    if unknown:  # this OpenRGB is newer than products/others.json. It starts again without them, once for each name
+        for found in unknown:
+            untried.learned.setdefault(found.usb, set()).add(found.name)
+        _leave()
+        return []
+    new = [(found, danger(found, _client.local)) for found in _client.found
+           if found.usable and found.id not in known and found.id not in LEFT and found not in asked]
     lights = [OpenRGBLight(_client, found) for found, why in new if not why]
     _client.lights += len(lights)
     refused = next((f"Nothing is sent to the {found.name}: {why}" for found, why in new if why), None)

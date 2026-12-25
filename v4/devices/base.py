@@ -28,21 +28,21 @@ PROGRAM = "tested on another project's own program"
 WRITTEN = "written from the standard, not tried"
 
 
+def keep_ids(ids, there):
+    """Gives each device an id in `ids`, {place: id}: its USB number, and with "#2" the second of one model. `there` is {place: number}.
+    It keeps that while it is plugged in: ids by position would change for the others when one is unplugged."""
+    for gone in ids.keys() - there.keys():
+        del ids[gone]
+    for place, number in there.items():
+        if place not in ids:
+            ids[place] = next(id for id in itertools.chain([number], (f"{number}#{n}" for n in itertools.count(2))) if id not in ids.values())
+
+
 class NotReady(Exception):
     """The lights can't be reached. The message is shown; `fix` names a setup job that solves it."""
     def __init__(self, message, fix=None):
         super().__init__(message)
         self.fix = fix
-
-
-def number(ids, there):
-    """Brings `ids`, {(vendor:product, what tells it from another of its model): its id}, up to date with the devices that are `there` now. Two of
-    one model keep their ids when one of them goes: otherwise the other is found once more under the free one, and lit by two drivers."""
-    for gone in ids.keys() - set(there):
-        del ids[gone]
-    for model, which in there:
-        if (model, which) not in ids:
-            ids[model, which] = next(id for id in itertools.chain([model], (f"{model}#{n}" for n in itertools.count(2))) if id not in ids.values())
 
 
 # What a light showed before our first color, for one that can't go back by itself. It is on disk until the light has it back, so that
@@ -94,11 +94,15 @@ class Light(ABC):
 
     @abstractmethod
     def draw(self, frame: bytes):
-        """Show device.rows * device.columns * 3 bytes of RGB, row by row."""
+        """Show device.rows * device.columns * 3 bytes of RGB, row by row. False if nothing was sent because it waits: only what was sent
+        shows that the light still works."""
 
     @abstractmethod
     def release(self):
         """Give the device back to its own lighting and close it. Never stores anything in the device."""
+
+    def refused(self):
+        """Why it must be given back now, as NotReady, or None. The hub asks every few seconds, not on the thread that draws."""
 
     def start(self):
         """On purpose: start the rainbow of its own that it should show, if it has one and does not yet. See `clock`."""

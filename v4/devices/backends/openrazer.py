@@ -19,7 +19,7 @@ STILL, STORE_GAP = 2, 10  # seconds a color must stand still, and between two th
 AGAIN = 1  # seconds until an unchanged frame is sent again, in case Fn keys changed the effect
 _lock = threading.RLock()  # the service answers one call at a time anyway
 _manager, _synced, _open = None, False, 0
-_ids = {}  # see base.number(). Serial numbers are private: never log them
+_ids = {}  # see base.keep_ids(). Serial numbers are private: never log them
 _nothing = None  # the service, its devices and those that other drivers have, when there was nothing for this one
 
 
@@ -150,7 +150,7 @@ def find(known, options):
             if _manager is None or [d.serial for d in _manager.devices] != [str(s) for s in serials] or not _open:
                 _manager = DeviceManager()
             lights, there = [], {(f"{int(razer._vid):04x}:{int(razer._pid):04x}", str(razer.serial)): razer for razer in _manager.devices}
-            base.number(_ids, there)
+            base.keep_ids(_ids, {one: one[0] for one in there})
             for one, razer in there.items():
                 id = _ids[one]
                 if id in known:

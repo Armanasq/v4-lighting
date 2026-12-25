@@ -2,11 +2,12 @@
 
 Source: github.com/sbidy/pywizlight, commit e5a45481383e, MIT: pywizlight/discovery.py L15-61 (search), bulb.py L218-222 and L895-936
 (setPilot), L61-62 (the least brightness), bulblibrary.py L150-183 (what a module's name says), rgbcw.py (how much of the white
-light goes with a color), utils.py L31-55 and README.md "Signed requests" (the key of newer firmware). WiZ describes none of it itself.
+light goes with a color), utils.py L29-48 and README.md "Signed requests" (the key of newer firmware). WiZ describes none of it itself.
 
 Sent are getSystemConfig, getPilot and setPilot, the message that all apps change the color with. No source says whether a lamp stores
 each color, so it gets one per second at most. Firmware 1.39.1 stops answering until its power is cut (issue 222), so it is only asked
-who it is. What it showed before comes back, except that a daily rhythm becomes the scene it was at.
+who it is. What it showed before comes back: a daily rhythm by "on" and nothing else (README.md L168, L405), and one that was off is given
+its own color before it goes off, so that it is not ours when it is switched on again. If it tells none, ours stays its latest.
 ponytail: a light of several segments shows one color; bulb.py's "elm" would light each, when someone has one to try it.
 """
 import base64
@@ -17,11 +18,12 @@ import re
 import time
 
 from . import net, store
-from .light import LINEAR, NetworkLight
+from .light import CHOSEN, LINEAR, OFF, NetworkLight
 
 NAME, PORT, NEEDS = "WiZ", 38899, ("address",)
 HINT = "WiZ lights that the WiZ app has set up need no pairing. Some with newer firmware want a key, and say so."
-WARNING = "Slow: one color per second. Whether a lamp stores every color in its memory is not known, so prefer calm pictures."
+WARNING = ("Slow: one color per second. Whether a lamp stores every color in its memory is not known, so prefer calm pictures. "
+           "One that was off may show our last color when you switch it on.")
 SOURCE = "WiZ light"
 PROBE = "broadcast", PORT, (b'{"method":"registration","params":{"phoneMac":"AAAAAAAAAAAA","register":false,"phoneIp":"1.2.3.4",'
                             b'"id":"1"}}'), PORT
@@ -139,38 +141,53 @@ def lights(address, port, token=""):
 
 
 class Light(NetworkLight):
-    rate, calm = 1., 6
+    rate, calm, asks = 1., 6, True
     lamp = None
 
     def open(self):
         self.lamp = Lamp(self.entry["address"], self.entry["port"], self.key.get("key"))
         if store.ident("wiz", self.lamp.mac) != self.entry["id"]:
             raise net.Refused("Another light has this address now. Search again")
-        now = self.lamp.now
-        if now.get("state") is not True:
-            return {"state": False}
-        before = {"state": True, "dimming": int(net.number(now.get("dimming"), 1, 100, 100))}
+        return self._state(self.lamp.now)
+
+    def _state(self, now):
+        before = {"state": now.get("state") is True, "dimming": int(net.number(now.get("dimming"), 1, 100, 100))}
         if net.number(now.get("sceneId"), 1, 10000, 0):
             before["sceneId"] = int(now["sceneId"])
+            before["rhythm"] = "schdPsetId" in now  # bulb.py L459-461: then the scene is only the one of this hour
             if net.number(now.get("speed"), 10, 200, 0):
                 before["speed"] = int(now["speed"])
         elif net.number(now.get("temp"), 1000, 10000, 0):
             before["temp"] = int(now["temp"])
-        else:
+        elif any(name in now for name in "rgbcw"):
             before.update({name: int(net.number(now.get(name), 0, 255, 0)) for name in "rgbcw"})
         return before
 
     def check(self):
         start = time.monotonic()
-        self.lamp.ask("getPilot")
+        now = self.lamp.ask("getPilot")
         self.measured(time.monotonic() - start)
+        return self._state(now)
+
+    def away(self, state):
+        return OFF if not state["state"] else CHOSEN if "sceneId" in state or "temp" in state else ""
+
+    def shows(self, state, frame):
+        return pilot(frame).items() <= state.items()
 
     def show(self, frame):
+        self.leaves()
         self.lamp.set(**pilot(frame))
 
     def restore(self, before):
-        allowed = ("state", "dimming", "sceneId", "speed", "temp", *"rgbcw")
-        self.lamp.set(**{name: value for name, value in before.items() if name in allowed})
+        allowed = ("dimming", "sceneId", "speed", "temp", *"rgbcw")
+        color = {name: before[name] for name in allowed if name in before}
+        try:
+            if before["state"] or len(color) > 1:  # one that is off may tell only its brightness
+                self.lamp.set(**{"state": True, **({} if before.get("rhythm") else color)})
+        finally:
+            if not before["state"]:
+                self.lamp.set(state=False)
 
     def shut(self):
         if self.lamp:

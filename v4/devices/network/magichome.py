@@ -8,6 +8,8 @@ A color goes out only in the form whose first byte is 41, "persistence false" th
 take this form. Left out: 01 to 03 and those for LEDs one by one (A1 to A7), white ones, B6, Christmas lights and 35 from version 10,
 which want other messages, and 45, 81 and others that the source calls unknown. Nobody says how often a color may come; the only number
 is 2 a second for A3 with a weak network chip (signalrgb-magichome-bridge, README.md L131-137). So one per second goes out.
+An effect of its own comes back at full brightness if the model has a brightness for effects: these models don't tell the old one. (That
+it is in the red byte, base_device.py L714-720, holds only for A2 and A3, L174-177.) 41 is a static color as 61 is, L747.
 ponytail: white is mixed from red, green and blue; a lamp's own white light stays dark while we light it.
 """
 import re
@@ -15,12 +17,12 @@ import socket
 import time
 
 from . import net, store
-from .light import LINEAR, NetworkLight
+from .light import CHOSEN, LINEAR, OFF as SWITCHED_OFF, NetworkLight
 
 NAME, PORT, NEEDS = "Magic Home", 5577, ("address",)
 HINT = "Magic Home lights that their app has set up need no pairing."
 WARNING = ("Slow: one color per second. It gets the message that does not store a color, as far as others found out, but no maker "
-           "confirms that, so prefer calm pictures.")
+           "confirms that, so prefer calm pictures. An effect of its own that it was running comes back at full brightness.")
 SOURCE = "the controller"
 SIZE = "assumed, the controller does not report it, until you set it on the desk"
 ASK, ASK_PORT = b"HF-A11ASSISTHREAD", 48899
@@ -33,7 +35,7 @@ MODELS = {0x04: ("Controller RGB&W", True, 999), 0x06: ("Controller RGBW", False
 LONG = 0x07, 0x0E, 0x1E, 0x25, 0x35   # their colors have a byte more, for a second white
 LAMPS = 0x0E, 0x1E, 0x35, 0x44, 0x54  # one lamp, the others light a strip
 COLORS, WHITES, BOTH = 0xF0, 0x0F, 0x00
-STATIC, EFFECTS = 0x61, range(0x25, 0x39)
+STATICS, EFFECTS = (0x61, 0x41), range(0x25, 0x39)
 _MAC = re.compile(r"[0-9a-f]{12}")
 
 
@@ -134,7 +136,7 @@ def lights(address, port):
 
 
 class Light(NetworkLight):
-    rate, calm = 1., 6
+    rate, calm, asks = 1., 6, True
     settle = 4      # seconds until it is asked whether it shows our colors: it fades to them
     lamp = None
 
@@ -144,16 +146,28 @@ class Light(NetworkLight):
         self.lamp = Lamp(self.entry["address"], self.entry["port"])
         now = self.first = self.lamp.now
         self.on, self.obeys = now[2] == 0x23, False
-        return {"on": self.on, "pattern": now[3], "speed": now[5], "color": list(now[6:9]), "whites": [now[9], now[11]], "choice": now[12]}
+        return self._state(now)
+
+    @staticmethod
+    def _state(now):
+        return {"on": now[2] == 0x23, "pattern": now[3], "speed": now[5], "color": list(now[6:9]), "whites": [now[9], now[11]], "choice": now[12]}
 
     def check(self):
         start = time.monotonic()
         now = self.lamp.state()
         self.measured(time.monotonic() - start)
+        self.on = now[2] == 0x23
         if self.sent and not self.obeys:  # nobody has tried this form on every model
             same = (now[3], now[6:9]) == (self.first[3], self.first[6:9])
             self.obeys = not same or now[6:9] == self.sent.translate(LINEAR)
             self.state = "Lit" if self.obeys else "Does not take colors that are not stored, so it can't be lit"
+        return self._state(now)
+
+    def away(self, state):
+        return SWITCHED_OFF if not state["on"] else CHOSEN if state["pattern"] not in STATICS else ""
+
+    def shows(self, state, frame):
+        return state["on"] and state["pattern"] in STATICS and state["color"] == list(frame.translate(LINEAR))
 
     def show(self, frame):
         if not self.on:
@@ -165,7 +179,7 @@ class Light(NetworkLight):
         """`before` is from a file, and message() and effect() check it like everything else. What it showed can't be given back if that
         was a pattern made in the app or music."""
         color, whites, choice = before["color"], before["whites"], before["choice"]
-        if before["pattern"] == STATIC:
+        if before["pattern"] in STATICS:
             if choice not in (COLORS, WHITES):  # old ones don't say it
                 choice = WHITES if any(whites) and not any(color) else COLORS
             self.lamp.color(color, whites, choice)

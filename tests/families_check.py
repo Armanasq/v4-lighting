@@ -27,12 +27,20 @@ Pass criteria, written before the first run:
  more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
+ later      an OpenRGB that the user starts while a product that nobody tried is lit: the driver is told to give it back, and why
  kept       (only if the product list says that a change may be stored, "keeps", or the family has ONCE) the same frame is never sent again,
             also not after a second. With "keeps", a color that goes on changing is not sent at all through the app
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
+ pictures   (only with PICTURES) these pictures give exactly the reports that stand there
+ anew       opened again on the same node, as after a crash and after a night's sleep, while the device still shows our colors (it then gives the
+            answers of CRASHED; after BACK reports of closing the old ones again): it gives back what was there before the first frame, with
+            and without a frame of its own in between, and that frame is sent whole. If the device shows neither our colors nor what was there
+            before (OTHERWISE), what it shows now is given back. After closing properly nothing of this is left on the disk
+ dropped    (only with DROPS) a device that doesn't take the first reports of closing gets them again, and it is an error if it never takes them
+ refused    (only with REFUSED) an answer that the sources know as an error is one, and the next frame is sent whole
  cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
 import importlib.util
@@ -162,6 +170,10 @@ def inside(family, folder):
     some = driver.hl_frame(handle, new, len(new)), sent(entry)
     check("frame", not error and plain(whole) == f.frame(rgb) and not some[0] and plain(some[1]) == f.part(light, new),
           f"{len(whole)} reports for a whole frame, first {whole[1][1][:8].hex(' ') if len(whole) > 1 else ''}; {len(some[1])} for one light")
+    if hasattr(f, "PICTURES"):
+        wrong = [i for i, (picture, reports) in enumerate(f.PICTURES) if driver.hl_frame(handle, picture, len(picture)) or plain(sent(entry)) != reports]
+        check("pictures", not wrong, f"{len(f.PICTURES)} pictures; wrong: {wrong}")
+        driver.hl_frame(handle, new, len(new)), sent(entry)
     short = driver.hl_frame(handle, rgb, len(rgb) - 1), driver.hl_frame(handle, None, len(rgb))
     begin = time.monotonic()
     errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
@@ -202,6 +214,54 @@ def inside(family, folder):
     if hasattr(f, "MORE"):
         check("more", not wrong, f"{len(f.MORE)} other products or answers; {wrong or 'all as described'}")
 
+    entry, wrong = device(folder, f, name="hidraw60"), []
+    whole, other = f.frame(rgb), getattr(f, "OTHERWISE", {"answers": f.ANSWERS, "frame": f.frame, "closing": f.CLOSING})
+    for name, ours, draws, closes, reports in (
+            ("first", 0, 1, 0, f.OPENING + whole), ("crash", 1, 0, 1, f.OPENING + f.CLOSING), ("next", 0, 1, 0, f.OPENING + whole),
+            ("something else", 2, 1, 1, f.OPENING + other["frame"](rgb) + other["closing"]), ("again", 0, 1, 0, f.OPENING + whole),
+            ("crash, frame", 1, 1, 0, f.OPENING + whole), ("second crash", 1, 1, 1, f.OPENING + whole + f.CLOSING), ("after closing", 0, 1, 1, f.OPENING + whole + f.CLOSING)):
+        (entry / "awake").unlink(missing_ok=True)
+        (entry / "then").unlink(missing_ok=True)
+        (entry / "answers").write_text("\n".join((f.ANSWERS, getattr(f, "CRASHED", f.ANSWERS), other["answers"])[ours]) + "\n")
+        (entry / "later").write_text("\n".join(f.ANSWERS) + "\n")
+        if ours == 1 and closes and hasattr(f, "BACK"):
+            (entry / "then").write_text(f"after {len(reports) - len(f.CLOSING) + f.BACK} awake")
+        handle, error = opened(entry)
+        if handle:
+            error = (draws and driver.hl_frame(handle, rgb, len(rgb))) or (closes and driver.hl_release(handle))
+            driver.hl_close(handle)
+        got = plain(sent(entry))
+        wrong += [(name, error, len(got), len(reports), next((a[1][:12].hex(" ") for a, b in zip(got, reports) if a != b), ""))] * bool(error or got != reports)
+    left = [path.name for path in Path(os.environ["XDG_RUNTIME_DIR"]).glob("v4-lighting/*")]
+    check("anew", not wrong and not left, f"8 openings on one node; {wrong or left or 'all as described'}")
+
+    if hasattr(f, "DROPS"):
+        wrong = []
+        for i, (back, reports) in enumerate(f.DROPS):
+            entry = device(folder, f, name=f"hidraw{320 + i}")
+            handle, _ = opened(entry)
+            driver.hl_frame(handle, rgb, len(rgb)), sent(entry)
+            (entry / "answers").write_text("\n".join(f.CRASHED) + "\n")
+            (entry / "later").write_text("\n".join(f.ANSWERS) + "\n")
+            (entry / "then").write_text(f"after {back} awake")
+            error, got = driver.hl_release(handle), plain(sent(entry))
+            wrong += [(i, error, len(got))] * (got != reports or bool(error) != (back > len(reports)))
+            driver.hl_close(handle)
+        check("dropped", not wrong, f"{len(f.DROPS)} times; {wrong or 'sent again, or an error'}")
+
+    if hasattr(f, "REFUSED"):
+        wrong = []
+        for i, (answers, count) in enumerate(f.REFUSED):
+            entry = device(folder, f, name=f"hidraw{300 + i}")
+            (entry / "answers").write_text("\n".join(answers) + "\n")
+            handle, _ = opened(entry)
+            sent(entry)
+            error, tried = driver.hl_frame(handle, rgb, len(rgb)), plain(sent(entry))
+            (entry / "answers").write_text("\n".join(f.ANSWERS) + "\n")
+            wrong += [(i, error, len(tried))] * (error >= 0 or tried != whole[:count] or driver.hl_frame(handle, rgb, len(rgb)) != 0 or plain(sent(entry)) != whole)
+            driver.hl_close(handle)
+        check("refused", not wrong, f"{len(f.REFUSED)} answers; {wrong or 'each an error, and the next frame whole'}")
+
     slow, crashes = 0, []
     steps = len(f.OPENING) + len(f.frame(rgb))
     for i in range(1, min(steps, 24) + 1):
@@ -212,7 +272,8 @@ def inside(family, folder):
         if handle:
             error = min(driver.hl_frame(handle, rgb, len(rgb)) or driver.hl_frame(handle, new, len(new)), 0)
             driver.hl_release(handle), driver.hl_close(handle)
-        slow = max(slow, time.monotonic() - begin)
+        # a frame that waits a second by itself (FPS = 1) is timed from the unplugging
+        slow = max(slow, time.time() - (entry / "gone").stat().st_mtime if f.FPS == 1 else time.monotonic() - begin)
         crashes += [i] * (error >= 0)
     entry = device(folder, f, name="hidraw99")
     (entry / "mute").touch()
@@ -294,6 +355,16 @@ def through_app(family, folder):
         time.sleep(2 / f.FPS if f.FPS < 5 else 0)  # a slow one
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
+    if lights and product["proof"] != "tested":
+        light, theirs = next(iter(h.workers.values())).light, openrgb.PROC / "999999"
+        alone = light.refused()
+        theirs.mkdir()
+        (theirs / "stat").write_text("999999 (openrgb) S 1 999999 999999 0")
+        (theirs / "comm").write_text("openrgb\n")
+        late = light.refused()
+        for file in (*theirs.iterdir(), theirs):
+            file.rmdir() if file.is_dir() else file.unlink()
+        check("later", alone is None and "did not start" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
     h.close()
     last = plain(sent(entry))
     tested = product["proof"] == "tested"
@@ -347,7 +418,8 @@ def allow_list(family, f, folder):
         changed.append((dice.choice("ofa") if dice.random() < .1 else way, bytes(report)))
     asked = good + f.NEVER + changed
     descriptors = [f.DESCRIPTOR, KEYS, f.DESCRIPTOR + KEYS, f.DESCRIPTOR + b"\x06", bytes.fromhex("0b060001 00a101c0".replace(" ", ""))]
-    run = subprocess.run([program, device(folder, f) / "node", f.RELEASE or "0", *map(str, outputs(f))], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True)
+    run = subprocess.run([program, device(folder, f) / "node", f.RELEASE or "0", *map(str, outputs(f))], input="\n".join([f"{way} {r.hex()}" for way, r in asked] + [f"k {d.hex()}" for d in descriptors]) + "\n", capture_output=True, text=True,
+                         env={**os.environ, "XDG_RUNTIME_DIR": str(folder)})
     said = [line == "1" for line in run.stdout.split()]
     if built.returncode or run.returncode or len(said) != len(asked) + len(descriptors):
         return check("never", False, (built.stderr + run.stderr)[-600:])
@@ -370,7 +442,8 @@ def one(family):
             (place / "run").mkdir(parents=True)
             (place / "hid").mkdir()
             run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
-                **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache")})
+                **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache"),
+                "XDG_CONFIG_HOME": str(place / "config")})
             print(run.stdout, end="")
             if run.returncode and "FAIL" not in run.stdout:
                 check(part[2:], False, run.stderr[-900:])

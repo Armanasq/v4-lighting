@@ -65,6 +65,8 @@ ANSWERS += [says((7, 3, 2, effect), 7, 3, 2, effect) for effect in (PER_KEY, EFF
 ANSWERS += [says((0xA8, 8), 0xA8, 8, 0)] + [says((0xA8, 0x0A, first), 0xA8, 0x0A, 0, min(9, LIGHTS - first)) for first in FIRSTS]
 CLOSING = [o(0xA8, 8, TYPE)] + [packet(first, COLORS) for first in FIRSTS] + [
     o(7, 3, 1, BRIGHT), o(8, 3, 1), o(7, 3, 2, EFFECT)]  # read again, because with a limit below 255 the firmware rounds down
+# While the light is off the keyboard says 0 for its effect. Setting that later would only switch it off again, with effect 23 left behind it.
+STRANGERS = [([*ANSWERS[:3], says((8, 3, 2), 8, 3, 2, 0)], OPENING[:4])]
 
 
 def hsv(r, g, b):

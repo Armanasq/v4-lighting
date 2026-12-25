@@ -96,8 +96,8 @@ def _thing(raw, room, desks):
                 fine = False
     if raw["kind"] == "desk":
         name = raw.get("desk", desks["current"])
-        known = isinstance(name, str) and name in desks["arrangements"]
-        thing["desk"], fine = name if known else desks["current"], fine and known
+        fine = fine and isinstance(name, str)
+        thing["desk"] = name if isinstance(name, str) and name in desks["arrangements"] else desks["current"]  # its own was renamed or deleted
         board = desks["arrangements"][thing["desk"]]
         thing["size"][:2] = board["width"], board["depth"]
     if raw["kind"] == "wall strip":
@@ -156,6 +156,12 @@ def _room(raw, where, desks, problems):
                 break
             at = found[at["on"]]
             seen.add(at["id"])
+    for thing in found.values():  # the size of a desk changes on another page, and what stands on something doesn't know of its size
+        if "on" in thing:
+            thing.update({axis: bounded(thing[axis], (-side / 2, side / 2)) for axis, side in zip("xy", found[thing["on"]]["size"])})
+        elif thing["kind"] == "desk":
+            x, y, *_ = settle(room, thing, thing["x"], thing["y"], thing["z"], thing["angle"])
+            thing.update(x=round(x, 2), y=round(y, 2))
     room["things"] = list(found.values())
     lumens = raw.get("lumens", {})
     good = isinstance(lumens, dict)
@@ -414,6 +420,28 @@ def spots(data, devices):
             add(device, points, aim, angle + place.angle, entry.get("spread"), usual, board["id"],
                 board["id"] == first and height > 0 and "z" not in entry)
     return found
+
+
+def walled(data):
+    """Give the arrangement of each desk in the room now in use the walls of that room, if it shows walls or has a strip along them. They are in
+    mm from the middle of the desk, as desk.walls_of() has them. If the desk doesn't stand square to them, "turn" says by how many degrees they
+    are turned around its middle."""
+    room, arrangements = now(data), data["desk"]["arrangements"]
+    if not room:
+        return
+    at, done = world(room), set()
+    for thing in room["things"]:
+        if thing["kind"] != "desk" or thing["desk"] in done:
+            continue
+        done.add(thing["desk"])
+        arrangement, (x, y, _, angle) = arrangements[thing["desk"]], at[thing["id"]]
+        if "room" not in arrangement and not any(e.get("run", {}).get("edge") == "room" for e in arrangement["devices"]):
+            continue
+        square = round(angle / 90) * 90
+        corners = [turned(a * room["width"] / 2 - x, b * room["depth"] / 2 - y, -square) for a, b in ((-1, -1), (1, 1))]
+        arrangement["room"] = [round(end(axis), 2) for end in (min, max) for axis in zip(*corners)]
+        if angle != square:
+            arrangement["turn"] = round(square - angle, 2)
 
 
 def desk_at(data):

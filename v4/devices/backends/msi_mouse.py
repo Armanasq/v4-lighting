@@ -18,15 +18,15 @@ import os
 import subprocess
 import time
 
-from ...core import calibration, secrets
+from ...core import calibration
 from ...system import setup
-from .. import shapes
+from .. import shapes, wear
 from ..base import Light, NotReady
 
 COMMAND = ["pkexec", "--disable-internal-agent", str(setup.MOUSE)]
 RETRY, AFTER_FAILURE = 30, 600  # seconds until find() asks again, and after a failed change
 STILL, AGAIN = 60, 300  # seconds that a choice must stand still, and as long as the last change is not longer ago than AGAIN
-LOG, DAY, FOR_LOOKS = "mouse.json", 86400, 40  # when the light was changed, so many of the changes of a day may be for looks
+LOG, FOR_LOOKS = "mouse.json", wear.MOST  # when the light was changed, so many of the changes of a day may be for looks
 FULL, GONE = 3, 4  # exit codes of the program
 
 # 8 is steady: the owner saw a steady green on 24 December 2026. That is the numbering of the Ardor Fury, which has the same
@@ -73,12 +73,7 @@ def ask(*arguments):
 
 
 def changes(more=0):
-    """When it was changed in the last day, on time.time(). `more` changes are made now."""
-    now, known = time.time(), secrets.read(LOG).get("changes")
-    found = [at for at in known if type(at) in (int, float) and now - DAY < at <= now] if isinstance(known, list) else []
-    if more:
-        secrets.write(LOG, {"changes": found + [now] * more})
-    return found + [now] * more
+    return wear.changes(LOG, more, time.time())
 
 
 def named(folder):

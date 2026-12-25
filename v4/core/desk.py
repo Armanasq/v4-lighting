@@ -90,6 +90,8 @@ def _entry(raw, limits, found):
         good = _good_run(raw["run"])
         if good:
             entry["run"] = copy.deepcopy(raw["run"])
+            if raw["run"]["at"][:2] == [raw["x"], raw["y"]]:  # still on its edge, from which fill() works out its place, also when the walls have moved
+                entry.update(x=raw["x"], y=raw["y"])
         fine = fine and good
     return entry, fine
 
@@ -308,6 +310,7 @@ class Edge:
     def __init__(self, now, device, what):
         x, y = now["width"] / 2, now["depth"] / 2
         self.walls = walls_of(now) if what == "room" else (-x, -y, x, y)
+        self.turn = now.get("turn", 0) if what == "room" else 0
         left, back, right, front = self.walls
         self.inside = {"desk": 0, "under": UNDER + device.height, "room": device.height}[what] - device.height / 2
         self.middle = (left + right) / 2, (back + front) / 2
@@ -340,16 +343,19 @@ class Edge:
         return [CORNERS[(side + far) % 4], round(at - far * self.edges[side], 2)]
 
     def point(self, at):
+        return _turned(*self._point(at), self.turn)
+
+    def _point(self, at):
         side, at = self.side(at)
         (left, back, right, front), i = self.walls, self.inside
         return ((left + i + at, back + i), (right - i, back + i + at), (right - i - at, front - i), (left + i, front - i - at))[side]
 
     def nearest(self, x, y):
         """The place on the line that is nearest to a point."""
-        found = []
+        found, (x, y) = [], _turned(x, y, -self.turn)
         for side in range(4):
             start, (a, b) = sum(self.sides[:side]), ((1, 0), (0, 1), (-1, 0), (0, -1))[side]
-            from_x, from_y = self.point(start)
+            from_x, from_y = self._point(start)
             at = min(max((x - from_x) * a + (y - from_y) * b, 0), self.sides[side])
             found.append((math.dist((x, y), (from_x + a * at, from_y + b * at)), start + at))
         return min(found)[1] % self.around
@@ -367,7 +373,13 @@ def _points(device, entry):
 
 
 def _tips(device, entry):
-    return _points(device, entry)[::len(entry.get("bends", ())) + 1]
+    points = _points(device, entry)
+    return [points[0], points[-1]]
+
+
+def _corners(device, entry):
+    """Its bends without those behind its end, where the length was typed smaller or the light says another one. strip() has it so too."""
+    return tidy_bends(entry.get("bends", ()), entry.get("laid", entry.get("length", device.width)))
 
 
 def _hold(device, entry, point, tip=0):
@@ -384,15 +396,16 @@ def _lay(now, device, entry):
     if "end" in run:  # it may go around more than once: as often as comes nearest to its length
         gap = (line.at(run["end"]) - start) * way % line.around
         laid = run.get("about", laid)
-        laid = max(1, gap + line.around * max(0 if gap else 1, round((laid - gap) / line.around)))
+        rounds = min(round((laid - gap) / line.around), int((LENGTHS[1] - gap) / line.around))
+        laid = max(1, gap + line.around * max(0 if gap else 1, rounds))
         laid = entry["laid"] = round(min(laid, LENGTHS[1]), 2)
     side, at = line.side(start)
     if way < 0 and at < .01:  # at a corner, it leaves along the side before
         side, at = (side + 3) % 4, line.sides[side - 1]
     elif way > 0 and line.sides[side] - at < .01:
         side, at = (side + 1) % 4, 0
-    entry["angle"], bends, to = (90 * side + (0 if way > 0 else 180)) % 360, [], line.sides[side] - at if way > 0 else at
-    while to < laid and len(bends) < MOST["bends"]:
+    entry["angle"], bends, to = round(90 * side + (0 if way > 0 else 180) + line.turn, 2) % 360, [], line.sides[side] - at if way > 0 else at
+    while round(to, 2) < laid and len(bends) < MOST["bends"]:
         bends.append(round(way * to, 2))
         side = (side + way) % 4
         to += line.sides[side]
@@ -460,7 +473,9 @@ def _set(now, device, entry, key, at):
     if key == "start" and "laid" not in entry:  # its end was not set, so all of it moves
         return _hold(device, entry, at)
     tips, first = _tips(device, entry), key == "start"
-    kept, laid, bends = tips[first], entry.get("laid", entry.get("length", device.width)), entry.get("bends", [])
+    kept, laid, bends = tips[first], entry.get("laid", entry.get("length", device.width)), _corners(device, entry)
+    if "bends" in entry:
+        entry["bends"] = bends
     if not bends:
         a, b = (at, kept) if first else (kept, at)
         entry["angle"], laid = round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])), 2) % 360, math.dist(a, b)
@@ -489,6 +504,7 @@ def set_end(now, device, entry, at):
         entry["run"] = {key: value for key, value in run.items() if key != "end"}
         return _lay(now, device, entry)
     entry.pop("laid", None)
+    entry["bends"] = _corners(device, entry)
     _hold(device, entry, start)
 
 
@@ -502,7 +518,7 @@ def set_length(now, device, entry, length):
     if run:
         entry["run"] = {key: value for key, value in run.items() if key != "about"}
         return _lay(now, device, entry)
-    entry["bends"] = tidy_bends(entry.get("bends", ()), entry.get("laid", entry.get("length", device.width)))
+    entry["bends"] = _corners(device, entry)
     _hold(device, entry, start)
 
 
@@ -524,7 +540,7 @@ def swap_ends(now, device, entry):
         run = {**_run(now, device, entry), "clockwise": not was["clockwise"], "start": end}
         entry["run"] = {**run, "end": start} if "end" in run else run
         return _lay(now, device, entry)
-    bends = entry.get("bends", [])
+    bends = _corners(device, entry)
     turns = sum(1 if bend > 0 else -1 for bend in bends)
     entry["bends"] = [round(math.copysign(was["laid"] - abs(bend), -bend), 2) for bend in reversed(bends)]
     entry["angle"] = round(entry["angle"] + 180 + 90 * turns, 2) % 360
@@ -534,7 +550,7 @@ def swap_ends(now, device, entry):
 def way(now, device, entry):
     """The corners in the order the strip passes them: {"corner": one of CORNERS, "" for a free strip, "mm": how far from its
     start, "right": whether it turns right there, "x", "y"}. A strip that goes around more than once passes some again."""
-    run, bends = _run(now, device, entry), entry.get("bends", ())
+    run, bends = _run(now, device, entry), _corners(device, entry)
     line = Edge(now, device, run["edge"]) if run else None
     places = {corner: line.point(sum(line.sides[:i])) for i, corner in enumerate(CORNERS)} if run else {"": (0, 0)}
     return [{"corner": min(places, key=lambda name: math.dist(places[name], (x, y))), "mm": abs(bend), "right": bend > 0, "x": round(x, 2), "y": round(y, 2)}
@@ -546,7 +562,7 @@ def start_at(now, device, entry, number):
     at = way(now, device, entry)[number]
     if at["corner"]:
         return set_start(now, device, entry, [at["corner"], 0])
-    bends = entry["bends"]
+    bends = _corners(device, entry)
     entry["angle"] = round(entry["angle"] + 90 * sum(1 if bend > 0 else -1 for bend in bends[:number + 1]), 2) % 360
     entry["bends"] = [round(math.copysign(abs(bend) - at["mm"], bend), 2) for bend in bends[number + 1:]]
     if "laid" in entry:  # its end was set and stays
@@ -581,7 +597,7 @@ def reorder(now, device, entry, row, to):
     if row == to:
         return False
     if not run:
-        start, bends = _tips(device, entry)[0], entry["bends"]
+        start, bends = _tips(device, entry)[0], _corners(device, entry)
         parts = [(abs(bend) - (abs(bends[i - 1]) if i else 0), bend) for i, bend in enumerate(bends)]
         parts.insert(to - 1, parts.pop(row - 1))
         at, entry["bends"] = 0, []

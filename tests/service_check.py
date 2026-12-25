@@ -571,6 +571,7 @@ class Chips:
         self.done, self.open, self.outputs = {id: [] for id in plugged}, {}, {}
         hid.connected = lambda: [(id, products.products()[id], id, "0100") for id in self.done]
         hid.load = lambda name: self
+        hid.untried.openrgb.in_the_way = lambda names: ""  # not one that runs on this computer
         hid.os = types.SimpleNamespace(access=lambda *_: True, strerror=os.strerror, R_OK=4, W_OK=2)
 
     def hl_open(self, node, release, error, outputs, count):
@@ -617,7 +618,7 @@ class Cable:
     """A serial strip on a pseudo terminal, whose bytes are thrown away."""
     def __init__(self, name):
         from v4.devices.backends import serial
-        serial.PORTS = TMP / "ports"
+        serial.PORTS, serial.plugged = TMP / "ports", lambda port: (True, ("1", "1", "2"))
         serial.PORTS.mkdir(exist_ok=True)
         self.master, self.slave = os.openpty()
         os.set_blocking(self.master, False)
@@ -687,7 +688,7 @@ def options():
     change(lambda l: l["hid"]["outputs"].update({board: [8, 2]}), (([2, 1, 0], [1, 1], 1), lambda: chips.lit(board) == 10))
     change(lambda l: l["serial"]["strips"][0].update(name="Shelf"), (([2, 1, 0], [2, 1], 1), lambda: "Shelf" in {d.name for d in service.hub.devices}))
     change(lambda l: l["untried"]["on"].append(other), (([2, 1, 1], [2, 1], 1), lambda: other in service.hub.workers))
-    change(lambda l: l["untried"]["on"].remove(other), (([2, 1, 1], [2, 1], 1), lambda: chips.done[other][-2:] == ["back", "close"] and other not in service.hub.workers))
+    change(lambda l: l["untried"]["on"].remove(other), (([2, 1, 1], [2, 1], 1), lambda: chips.done[other][-1] == "close" and other not in service.hub.workers))
     change(lambda l: l["serial"]["strips"][1].update(on=False), (([2, 1, 1], [2, 1], 1), lambda: second["port"] not in service.hub.workers))
     service.release()
     return start == ([0, 1, 0], [1, 1], 1) and all(asked) and all(ok is True for ok in told), \

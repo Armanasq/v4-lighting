@@ -1,7 +1,7 @@
 """BanlanX SP630E, SP633E to SP635E, SP638E to SP63AE and their SP64xE twins over Bluetooth: controllers for strips, all in one color.
 
 Source: github.com/monty68/uniled, commit 7b2536984403, MIT, custom_components/uniled/lib/ble/banlanx_6xx.py: L676-808 (models and what
-they light), L833-866 (how they are recognized), L897-960 (the frame and the answer), L1142-1145, L1230-1234, L1267-1275 and L1344 (the
+they light), L833-866 (how they are recognized), L897-960 (the frame and the answer), L1142-1145, L1234-1238, L1267-1275 and L1344 (the
 messages). They speak the same frame as the SP548E in banlanx.py, so message() there lets through what goes out.
 
 Nobody says whether they store a color, and an SP548E stores each one that stays. So this light is never streamed, just as the mouse in
@@ -11,9 +11,9 @@ ponytail: a white light that its user lets shine together with the color stays a
 import math
 import time
 
-from ...core import secrets
+from ..wear import MOST, changes
 from . import banlanx, bluetooth, net, store
-from .light import LINEAR, NetworkLight
+from .light import CHOSEN, LINEAR, OFF, NetworkLight
 
 NAME, PORT, NEEDS = "BanlanX SP63xE and SP64xE", None, ()
 HINT = "Connects over Bluetooth without pairing. The BanlanX app on a phone can't be connected at the same time."
@@ -25,7 +25,7 @@ MODELS = {0x1F: ("SP630E", (0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8E
           **{code + twin: (f"SP6{3 + twin // 12}{name}E", kinds) for twin in (0, 12) for code, name, kinds in (
               (0x22, 3, (0x05,)), (0x23, 4, (0x07,)), (0x24, 5, (0x0A,)), (0x27, 8, (0x06,)), (0x28, 9, (0x08,)), (0x29, "A", (0x0B, 0x0E)))}}
 PAUSE = .4       # seconds between two messages, as UniLED leaves them (UNILED_COMMAND_SETTLE_DELAY in lib/ble/device.py)
-STILL, AGAIN, DAY, MOST = 60, 300, 86400, 40  # as in msi_mouse.py
+STILL, AGAIN = 60, 300  # as in msi_mouse.py
 
 
 def state(parts):
@@ -95,7 +95,13 @@ class Light(NetworkLight):
         return self.now
 
     def check(self):
-        self.controller.state()
+        return self.controller.state()
+
+    def away(self, state):
+        return OFF if not state["power"] else CHOSEN if state["mode"] != banlanx.SOLID else ""
+
+    def shows(self, state, frame):
+        return {"power": 1, "mode": banlanx.SOLID, "brightness": 255, "color": list(frame.translate(LINEAR))}.items() <= state.items()
 
     def draw(self, frame):
         if frame != self.wanted_color:
@@ -112,17 +118,10 @@ class Light(NetworkLight):
         return bytes((0, 200, 0)) * (self.device.rows * self.device.columns)
 
     def _changes(self, more=0):
-        """When it was changed in the last day, on time.time(), also by other processes. `more` changes are made now."""
-        file, now = self.request.replace("test", "changes") + ".json", time.time()
-        known = secrets.read(file).get("changes")
-        found = [at for at in known if type(at) in (int, float) and now - DAY < at <= now] if isinstance(known, list) else []
-        if more:
-            secrets.write(file, {"changes": found + [now] * more})
-        return found
+        return changes(self.request.replace("test", "changes") + ".json", more)
 
     def ready(self, frame, now):
-        same = {"power": 1, "mode": banlanx.SOLID, "brightness": 255, "color": list(frame.translate(LINEAR))}
-        if self.sent is None and same.items() <= self.now.items():
+        if self.sent is None and self.shows(self.now, frame):
             self.state = self.lit  # it shows this already, from before a new start
             return False
         made = self._changes()

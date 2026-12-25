@@ -10,6 +10,11 @@ no port is ever looked for, opened or asked but one that the user has named here
 not noticed. The name of a port can hold a serial number: it is in no message, no log and no id. "port" can also be that
 name, /dev/serial/by-id/..., but then it is in the file with the looks.
 
+Many bridges (CH340) have no serial number, or all the same one. Nothing then tells a strip from a printer with such a bridge, and
+udev gives both one name in by-id. So for these the number stands for one socket and for one time of being plugged in: after
+that, also after a restart, the user has to choose the port again. "greets": true sends nothing before the board has said that it is a
+strip. The Adalight sketch of Adafruit says so each second while it waits; AWA only when it starts, so only where opening the port resets it.
+
 Sources (facts only; tests/support/serial_strips.py has them with commit and lines, from the side of the strip):
   Adalight  github.com/adafruit/Adalight, Arduino/LEDstream/LEDstream.pde. Dark after 15 s without a picture
   AWA       github.com/awawa-dev/HyperSerialESP32, include/main.h. Three sums at the end; a damaged picture is not shown
@@ -33,7 +38,7 @@ from pathlib import Path
 from ..base import Light, NotReady
 from ..network.light import place
 
-PORTS = Path("/dev/serial/by-id")
+PORTS, PLACES, TTYS = Path("/dev/serial/by-id"), Path("/dev/serial/by-path"), Path("/sys/class/tty")
 SPEEDS = {speed: getattr(termios, f"B{speed}") for speed in (
     115200, 230400, 460800, 500000, 921600, 1000000, 1500000, 2000000, 3000000, 4000000) if hasattr(termios, f"B{speed}")}
 # {protocol: (the most lights, what the board says when it is ready)}. AWA: from 3010 on its buffer can overrun. Skydimo: its largest model
@@ -48,18 +53,40 @@ SPACE = 17   # millimetres between two lights if the user gives no length: 60 li
 _later = {}  # {what the user has set for a strip: (when it may be tried again, what the user is told until then)}
 
 
-def ident(port):
+def ident(*what):
     """A name for a port that gives no serial number away: they are short, so without a secret all could be tried."""
     try:
         secret = Path("/etc/machine-id").read_bytes()[:32]
     except OSError:
         secret = b""
-    return f"serial:{hashlib.blake2b(str(port).encode(errors='replace'), key=secret, digest_size=6).hexdigest()}"
+    text = " ".join(map(str, what)).encode(errors="replace")
+    return f"serial:{hashlib.blake2b(text, key=secret, digest_size=6).hexdigest()}"
+
+
+def plugged(port):
+    """(whether its serial number is its own, when it was plugged in) for a port of a USB device, or None. From /sys, so nothing is opened."""
+    inside = (TTYS / port.resolve().name / "device").resolve()
+    for device in (inside, *inside.parents):
+        try:
+            when = [(device / file).read_text().strip() for file in ("busnum", "devnum")]  # Linux counts on with each device
+            serial = (device / "serial").read_text(errors="replace").strip() if (device / "serial").exists() else ""
+            # 0001 is in every new CP2102, and others have 0 or 123456
+            own = len(serial) >= 6 and len(set(serial)) >= 4 and serial.upper() not in "0123456789ABCDEF"
+            return own, (Path("/proc/sys/kernel/random/boot_id").read_text().strip(), *when)
+        except OSError:
+            continue  # not the USB device yet, or just unplugged
+    return None
 
 
 def ports():
-    """{ident: port} of what is plugged in. Only the names are read."""
-    return {ident(port): str(port) for port in sorted(PORTS.glob("*"))}
+    """{what the user writes for it: port} of what is plugged in. No port is opened."""
+    found, seen = {}, set()
+    for port in (*sorted(PORTS.glob("*")), *sorted(PLACES.glob("*"))):
+        known = plugged(port)
+        if known and known[0] == (port.parent == PORTS) and port.resolve() not in seen:  # newer versions of udev give a place two names
+            seen.add(port.resolve())
+            found[ident(port) if known[0] else ident(port, *known[1])] = str(port)
+    return found
 
 
 def encode(protocol, rgb):
@@ -87,6 +114,8 @@ def checked(strip):
         port = ports().get(port)  # None: not plugged in
     elif not isinstance(port, str) or Path(port).parent != PORTS or Path(port).name == "..":
         raise ValueError(f"choose its port in {PORTS}")
+    elif os.path.lexists(port) and port not in ports().values():
+        raise ValueError("it has no serial number of its own, so its name can stand for another device. Use the number from: python3 -m v4.devices.backends.serial")
     if not isinstance(protocol, str) or protocol not in PROTOCOLS:
         raise ValueError(f"choose one of {', '.join(PROTOCOLS)}")
     if type(speed) is not int or speed not in SPEEDS:
@@ -98,7 +127,10 @@ def checked(strip):
     if type(length) not in (int, float) or not 10 <= length <= 100000:
         length = max(10, count * SPACE)
     name = " ".join("".join(c if c.isprintable() else " " for c in name).split())[:60] if isinstance(name, str) else ""
-    return port, protocol, speed, count, name or "LED strip", length
+    greets = strip.get("greets") is True
+    if greets and not PROTOCOLS[protocol][1]:
+        raise ValueError(f"a strip with {protocol} never says that it is one")
+    return port, protocol, speed, count, name or "LED strip", length, greets
 
 
 def duration(protocol, speed, count):
@@ -110,8 +142,8 @@ class Strip(Light):
     closing = 4  # a frame on its way, a dark one, and a port that is stuck
     state = "Starting"
 
-    def __init__(self, id, port, protocol, speed, count, name, length):
-        self.settings = port, protocol, speed, count, name, length
+    def __init__(self, id, port, protocol, speed, count, name, length, greets):
+        self.settings = port, protocol, speed, count, name, length, greets
         self.protocol, self.device = protocol, place({"id": id, "name": name, "count": count, "length": length})
         self.takes = duration(protocol, speed, count)
         self.fps, self.lead = max(1, min(FAST, int(1 / self.takes))), min(.5, self.takes)
@@ -124,7 +156,7 @@ class Strip(Light):
         except (OSError, termios.error) as error:
             os.close(self.port)
             raise OSError(error.args[0], error.args[1]) from None
-        self.started, self.free, self.heard = time.monotonic(), 0., b""
+        self.started, self.free, self.heard, self.greets, self.greeted = time.monotonic(), 0., b"", greets, False
 
     def same(self, options):
         return self.settings in [settings for settings, _ in wanted(options)]
@@ -143,6 +175,7 @@ class Strip(Light):
 
     def ready(self):
         """Whether the board listens. Empties what it says, or it could get stuck on that."""
+        greeting = PROTOCOLS[self.protocol][1]
         for _ in range(64):
             try:
                 said = os.read(self.port, 4096)
@@ -150,12 +183,16 @@ class Strip(Light):
                 break
             if not said:
                 raise OSError(errno.ENODEV, "unplugged")
-            self.heard = (self.heard + said)[-64:]
-        if self.state == "Starting":
-            greeting = PROTOCOLS[self.protocol][1]
-            if not (greeting and greeting in self.heard) and time.monotonic() < self.started + START:
+            self.heard += said
+            self.greeted |= bool(greeting) and greeting in self.heard
+            self.heard = self.heard[-64:]
+        if self.state != "Lit" and not self.greeted:
+            if time.monotonic() < self.started + START:
                 return False
-            self.state = "Lit"
+            if self.greets:
+                self.state = "It has not said that it is a light strip, so nothing is sent to it"
+                return False
+        self.state = "Lit"
         return True
 
     def send(self, frame):
@@ -197,12 +234,17 @@ def wanted(options):
 
 def find(known, options):
     lights, problem, seen = [], None, set(known)
+    strips = options.get("strips")
+    chosen = {strip.get("port") for strip in strips if isinstance(strip, dict) and isinstance(strip.get("port"), str)} if isinstance(strips, list) else ()
     for settings, error in wanted(options):
         if error:
             problem = NotReady(f"A strip on a serial port is not set up right: {error}")
             continue
         port, name = settings[0], settings[4]
         if not port:
+            if any(Path(other).parent == PLACES and number not in chosen for number, other in ports().items()):
+                problem = NotReady(f"{name}: a device without a serial number was plugged in, and it could be another one. Choose the port again if it is the strip. "
+                                   "Its number: python3 -m v4.devices.backends.serial")
             continue
         id = ident(port)
         until, before = _later.get(settings, (0, None))

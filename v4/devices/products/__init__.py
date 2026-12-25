@@ -23,11 +23,11 @@ CONTROLS = "each light", "zones", "one color", "effects"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str, "outputs": list, "after": str}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
-PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "openrgb": list}
+PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "openrgb": list, "outputs": list}
 
 
 def _read(folder):
@@ -76,9 +76,10 @@ def dangers():
 
 
 @lru_cache(maxsize=None)
-def left_alone():
-    """{what OpenRGB calls whatever has one of these numbers: why nothing may be sent to it}. No other device has such a name there."""
-    return {name: entry["danger"] for entry in _shared() for name in entry.get("openrgb", ())}
+def left_alone(key="openrgb"):
+    """{what OpenRGB calls whatever has one of these numbers: why nothing may be sent to it}. No other device has such a name there. With
+    "openrgb_before" what 0.7 called them, which today can be the name of another device."""
+    return {name: entry["danger"] for entry in _shared() for name in entry.get(key, ())}
 
 
 def fits(product, facts):
@@ -164,7 +165,7 @@ def problems(families, makers, shared=()):
     opened, named = {f"{vendor}:{number}" for vendor, *numbers in rows for number in numbers}, set()
     for entry in shared:
         where = f"shared.json, {entry.get('ids')}"
-        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {"openrgb": list})]
+        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {"openrgb": list, "openrgb_before": list})]
         yield from wrong
         if wrong:
             continue

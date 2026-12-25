@@ -15,6 +15,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -52,7 +53,9 @@ PORT, PROC = 6742, Path("/proc")
 OURS = "Razer Blackwidow V4", "Razer Goliathus Extended", "MSI GE68HX Keyboard", "HID LampArray Device"
 NOTE = ipc.RUNTIME / "openrgb.json"  # which process this app started
 AGAIN = 60  # seconds until a server that ended by itself is started again
+OLDEST, PATIENCE = .8, 20  # the first version that is started, see _too_old(), and the seconds that it has to say which it is: some unpack themselves
 _failed = 0.
+_asked = {}  # {the command, and when its file was written: (what _too_old() said, when)}
 _starting = threading.Lock()  # so that nobody asks in_the_way() while it starts
 
 
@@ -152,7 +155,8 @@ def reaches_memory():
 
 def _settings(how, others):
     """A folder with the user's own OpenRGB settings, but with our devices switched off. The user's file stays as it is.
-    `others` are names, and USB numbers that must not be in the user's own lists of QMK keyboards there."""
+    `others` are names, and USB numbers that must not be in the user's own lists of QMK keyboards there. ValueError if there is a file that can't be
+    read: OpenRGB would then use what the user has switched off, and nobody here would know."""
     off = dict.fromkeys((*OURS, *(name for name in others if not re.fullmatch(r"\w{4}:\w{4}", name))), False)
     if how == "Flatpak":  # the only folder that is the same inside
         base = Path.home() / ".var/app" / FLATPAK / "config"
@@ -161,14 +165,28 @@ def _settings(how, others):
         theirs = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "OpenRGB/OpenRGB.json"
         folder = DATA / "openrgb-settings"
     try:
-        settings = json.loads(theirs.read_text(encoding="utf-8"))
-        detectors = settings.setdefault("Detectors", {}).setdefault("detectors", {})
-        detectors.update(off)
-        for kind in "QMKVialRGBDevices", "QMKOpenRGBDevices":
-            mine = settings.get(kind, {}).get("devices", [])
-            mine[:] = [one for one in mine if ":".join(f"{int(one[key], 16):04x}" for key in ("usb_vid", "usb_pid")) not in others]
-    except (OSError, ValueError, KeyError, AttributeError, TypeError):
-        settings = {"Detectors": {"detectors": off}}
+        settings = json.loads(theirs.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, ValueError):
+        settings = None
+    detectors = settings.setdefault("Detectors", {}) if isinstance(settings, dict) else None
+    detectors = detectors.setdefault("detectors", {}) if isinstance(detectors, dict) else None
+    if not isinstance(detectors, dict):
+        raise ValueError(f"OpenRGB was not started: {theirs} can't be read, and it says what you switched off there. Repair or delete that file")
+    detectors.update(off)
+
+    def right(one):
+        """Whether an entry for a QMK keyboard is not one of `others`. What is written wrong could be, so it is left out too."""
+        try:
+            return ":".join(f"{int(one[key], 16) & 0xffff:04x}" for key in ("usb_vid", "usb_pid")) not in others  # as OpenRGB counts
+        except (ValueError, KeyError, TypeError, IndexError):
+            return False
+    for kind in {"QMKVialRGBDevices", "QMKOpenRGBDevices"} & settings.keys():
+        try:
+            settings[kind]["devices"] = [one for one in settings[kind].get("devices", ()) if right(one)]
+        except (AttributeError, TypeError):
+            del settings[kind]
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "OpenRGB.json").write_text(json.dumps(settings), encoding="utf-8")
     return folder
@@ -203,17 +221,71 @@ def left_out():
     return _note().get("others", []) if ours() else None
 
 
+def _told(folder, name):
+    """The start of a file in /proc. Path.read_text() takes three times as long, and there are a thousand processes."""
+    file = os.open(f"{folder}/{name}", os.O_RDONLY)
+    try:
+        return os.read(file, 4096).decode(errors="replace")
+    finally:
+        os.close(file)
+
+
+def _is_one(folder):
+    """Whether a process is an OpenRGB, by its name or its program. An AppImage that was unpacked runs as "AppRun.wrapped". What a process gets
+    as arguments does not count, as an editor or a script can have the name there.
+
+    ponytail: that of another user is missed if it runs as "AppRun.wrapped" from a folder without the name, as only root may see its program."""
+    name = _told(folder, "comm").lower()
+    if name.startswith("openrgb"):
+        return True
+    try:
+        return os.path.basename(os.readlink(f"{folder}/exe")).lower().startswith("openrgb")
+    except OSError:  # of another user
+        return name.startswith("apprun") and "/.mount_openrg" in _told(folder, "cmdline").split("\0")[0].lower()  # where an AppImage of that name is while it runs
+
+
 def _of_others():
     """Whether an OpenRGB runs that this app did not start. Ours has a session of its own, see stop()."""
     pid = ours()
     for folder in PROC.glob("[0-9]*"):
         try:
-            state, *_, session = (folder / "stat").read_text(errors="replace").rpartition(")")[2].split()[:4]
-            if (folder / "comm").read_text(errors="replace").lower().startswith("openrgb") and state != "Z" and int(session) != pid:
-                return True
+            if _is_one(folder):
+                state, *_, session = _told(folder, "stat").rpartition(")")[2].split()[:4]
+                if state != "Z" and int(session) != pid:
+                    return True
         except (OSError, ValueError):
             pass  # it ended just now
     return False
+
+
+def _too_old(command, env):
+    """Why this OpenRGB of the user must not be started, or "". Those before 0.8 send reports to keyboards of products/shared.json while they search
+    (SinowealthControllerDetect.cpp of 0.7, lines 108 and 225 to 232). With --version it only prints that and ends, before it looks for anything (cli.cpp there)."""
+    try:
+        key = *command, Path(shutil.which(command[0]) or command[0]).stat().st_mtime_ns
+        answer, at = _asked.get(key, ("", None))
+        if at is not None and (not answer or time.monotonic() < at + AGAIN):
+            return answer
+        with tempfile.TemporaryFile() as said:
+            process = subprocess.Popen([*command, "--version"], stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.DEVNULL, start_new_session=True, env=env)
+            try:
+                process.wait(PATIENCE)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+            said.seek(0)
+            version = re.search(rb"^OpenRGB (\d+\.\d+)", said.read(1 << 16), re.M)
+    except OSError as error:
+        return f"OpenRGB could not be started: {error.strerror or error}"
+    if not version:
+        answer = "OpenRGB was not started, because it did not say which version it is"
+    elif float(version[1]) < OLDEST:  # between 0.7 and 0.8 came 0.71
+        answer = (f"This OpenRGB is version {version[1].decode()}. V4 Lighting only starts {OLDEST} or newer, from openrgb.org, because an older one can "
+                  "send commands to keyboards that break from them")
+    else:
+        answer = ""
+    _asked[key] = answer, time.monotonic()
+    return answer
 
 
 def in_the_way(names):
@@ -271,15 +343,21 @@ def _start(memory, guard, others):
         return "OpenRGB from Flatpak can't be kept away from the memory and the motherboard. Allow that, or remove it"
     if not (ctypes.util.find_library("fuse") and os.access("/dev/fuse", os.W_OK)):
         env["APPIMAGE_EXTRACT_AND_RUN"] = "1"  # an AppImage of the user then unpacks itself at every start
+    refused = _too_old(command, env) if how != "own copy" else ""  # that one is as new as COPIES
+    if refused:
+        return refused
     try:
+        settings = str(_settings(how, others))
         ipc.RUNTIME.mkdir(mode=0o700, exist_ok=True)
         with open(log, "wb") as output:
             process = subprocess.Popen(
-                [*command, "--server", "--server-host", "127.0.0.1", "--server-port", str(PORT), "--noautoconnect", "--config", str(_settings(how, others))],
+                [*command, "--server", "--server-host", "127.0.0.1", "--server-port", str(PORT), "--noautoconnect", "--config", settings],
                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True, env=env)
         NOTE.write_text(json.dumps({"pid": process.pid, "born": _born(process.pid), "others": list(others)}))
     except OSError as error:
         return f"OpenRGB could not be started: {error.strerror or error}"
+    except ValueError as error:
+        return str(error)
     atexit.register(stop)
     return ""
 

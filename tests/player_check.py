@@ -39,6 +39,9 @@ places on the desk, never from the engine:
             of 255 beside, from 1.3 s after it is there, "zones", "map" and "heat" left out: they belong to keys). On the empty desk, where
             no light is, a drop reaches a node after distance / speed (300 mm at 273.8 mm/s: 1.10 s, within 15 %). The player gives one
             color for each node of regions.mesh(), in its order, and a layer for a region shows only on the nodes in it
+  many      a room of 20 x 20 x 8 m at 100 mm has 201 x 201 x 81 = 3272481 nodes: they are counted without being made (under 1 MB; the list alone
+            takes hundreds), and the window is told "many" with that number. At 1000 mm it has 21 x 21 x 9 = 3969: with 63 light points
+            they are shown (3969 + 2 x 63 = 4095 of 4096), with 64 not
   pixels    the mesh as the resolution of the effects, which Arman asked for ("change the dpi or resolution of the lighting effects"). With "desk" in
             data["mesh"]["effects"], on 1200 x 600: every key shows exactly the color of its nearest node, worked out here as round(x / mm) and
             round(y / mm), within 1 of 255, in all patterns but "zones", "map" and "heat", with presses; at 200, 100, 50 and 25 mm the keys show at
@@ -100,6 +103,7 @@ import math
 import random
 import sys
 import tempfile
+import tracemalloc
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -690,6 +694,21 @@ def net():
           f"{top} of 255; {len(want)} nodes, {len(colors) // 3} colors, wrong {wrong[:3]}, gone when off: {gone}")
 
 
+def many():
+    big = looks.clean(convert.convert(settings.clean({"sync": {}})[0], "Traveling Wave")[0])[0]
+    big["rooms"], problems = room.clean({"current": "R", "rooms": {"R": {"width": 20000, "depth": 20000, "height": 8000}}}, big["desk"])
+    big["mesh"] = {"desk": 50, "room": 100}
+    tracemalloc.start()
+    net = player.Player.nodes(big, "room", 100)
+    peak = tracemalloc.get_traced_memory()[1] / 1e6
+    tracemalloc.stop()
+    told = loop.Service.net_facts(SimpleNamespace(engine=SimpleNamespace(net=net), net="room", data=big), {})
+    big["mesh"]["room"] = 1000
+    shown = [bool(player.Player.nodes(big, "room", used)[0]) for used in (63, 64)]
+    check("many", not problems and peak < 1 and (told["count"], told["why"], told["apart"]) == (3272481, "many", 100) and shown == [True, False],
+          f"{peak:.2f} MB, told {told}, 3969 nodes with 63 and 64 light points: {shown}")
+
+
 def pixels():
     keys, pad = scene.BLACKWIDOW_V4, scene.GOLIATHUS
     lamp = Device("t:lamp", "Lamp", "other", 100, 100, 1, 1, (Led(0, 0, ((50, 50),)),))
@@ -773,6 +792,6 @@ def pixels():
 
 
 if __name__ == "__main__":
-    pixels(), net(), same(), notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
+    pixels(), net(), many(), same(), notes(), travel(), water(), meant(), lasting(), separate(), in_room(), on_strip(), touched(), single(), two_keyboards()
     print("Player check:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     sys.exit(bool(failed))

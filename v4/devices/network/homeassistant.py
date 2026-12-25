@@ -6,6 +6,7 @@ Home Assistant answers a call only when the light has done it, so this does not 
 call open. No limit is published. Behind it can be a slow radio network, or lamps that store each color, so it
 gets few calls with soft transitions.
 """
+import colorsys
 import json
 import re
 import ssl
@@ -13,7 +14,7 @@ import time
 
 from . import net, store
 from ..base import PROGRAM
-from .light import NetworkLight
+from .light import CHOSEN, OFF, NetworkLight
 from .websocket import WebSocket
 
 NAME, SERVICE, PORT, NEEDS = "Home Assistant", "_home-assistant._tcp.local", 8123, ("address", "token")
@@ -181,8 +182,12 @@ class Light(NetworkLight):
     def open(self):
         self.home = Home.join(self.entry["door"], self.entry["address"], self.entry["port"], self.key)
         state = self._state(age=2)
+        self.fades = bool(int(net.number(net.part(state, "attributes").get("supported_features"), 0, 1 << 30, 0)) & _FADES)
+        return self._told(state)
+
+    @staticmethod
+    def _told(state):
         about = net.part(state, "attributes")
-        self.fades = bool(int(net.number(about.get("supported_features"), 0, 1 << 30, 0)) & _FADES)
         if state["state"] == "off":
             return {}
         mode, before = about.get("color_mode"), {}
@@ -199,9 +204,23 @@ class Light(NetworkLight):
         return before
 
     def check(self):
-        self._state()
+        state = self._state()
         if self.entry["ref"] in self.home.failed:
             raise OSError(self.home.failed[self.entry["ref"]])
+        return self._told(state)
+
+    def away(self, state):
+        """ponytail: a picture that moves switches it on again before this is asked; listen to its changes if that disturbs someone."""
+        return OFF if not state else CHOSEN if "effect" in state else ""
+
+    def shows(self, state, frame):
+        top = max(frame)
+        if not state or not top:
+            return not state and not top
+        color = state.get("rgb_color") or "hs_color" in state and [255 * v for v in colorsys.hsv_to_rgb(state["hs_color"][0] / 360, state["hs_color"][1] / 100, 1)]
+        if not color and self.entry["mode"] == "color":
+            return None if any(key.endswith("_color") for key in state) else False
+        return abs(state.get("brightness", 0) - top) < 4 and (not color or all(abs(a - v * 255 / top) < 4 for a, v in zip(color, frame)))
 
     def show(self, frame):
         self.rate = min(1., TOTAL / max(1, self.home.users))

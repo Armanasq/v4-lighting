@@ -43,6 +43,8 @@ def valid(raw, _=""):
         if raw["on"] == "desk" and key in ("z", "height"):
             found.pop(key, None)
             continue
+        if raw["shape"] == "polygon" and key in ("width", "depth"):
+            continue  # follow from its points, also where these lie in one line
         found[key] = value = raw.get(key, usual)
         if not _within(value, SIZES if key in ("width", "depth", "height") else (-SIZES[1], SIZES[1])):
             raise ValueError
@@ -54,7 +56,7 @@ def valid(raw, _=""):
         if not isinstance(points, list) or not 3 <= len(points) <= MOST[1] or not all(
                 isinstance(p, list) and len(p) == 2 and all(_within(v, (-SIZES[1], SIZES[1])) for v in p) for p in points):
             raise ValueError
-        for key, values in zip(("width", "depth"), zip(*points)):  # follow from its points
+        for key, values in zip(("width", "depth"), zip(*points)):
             found[key] = round(max(values) - min(values), 2)
     return found
 
@@ -109,20 +111,31 @@ def lights(data, where):
     return found
 
 
-def mesh(data, where, on="desk"):
-    """The nodes of the net over the desk or through the room, [(x, y, z, whether a light is at it), ...], and how many mm they are
-    apart. A light is at the node nearest to it. The net is for seeing, snapping and choosing, and the
-    resolution of the effects only if the user wants that, see followed(): keys are 19 mm apart, so a net of 50 mm makes them coarser."""
+def _net(data, on):
+    """How many mm the nodes are apart, both ends of each side, and how many steps there are along it. No sides without a room."""
     apart = data.get("mesh", {}).get(on, MESH[on][0])
     if on == "desk":
         width, depth = desk.size(data["desk"])
         sides = (-width / 2, width / 2), (-depth / 2, depth / 2), (0., 0.)
     else:
         now = room.now(data)
-        if not now:
-            return [], apart
-        sides = (-now["width"] / 2, now["width"] / 2), (-now["depth"] / 2, now["depth"] / 2), (0., now["height"])
-    counts = [round((high - low) / apart) for low, high in sides]
+        sides = ((-now["width"] / 2, now["width"] / 2), (-now["depth"] / 2, now["depth"] / 2), (0., now["height"])) if now else ()
+    return apart, sides, [round((high - low) / apart) for low, high in sides]
+
+
+def count(data, on="desk"):
+    """How many nodes mesh() gives, without making them: in a large room there can be millions."""
+    counts = _net(data, on)[2]
+    return math.prod(n + 1 for n in counts) if counts else 0
+
+
+def mesh(data, where, on="desk"):
+    """The nodes of the net over the desk or through the room, [(x, y, z, whether a light is at it), ...], and how many mm they are
+    apart. A light is at the node nearest to it. The net is for seeing, snapping and choosing, and the
+    resolution of the effects only if the user wants that, see followed(): keys are 19 mm apart, so a net of 50 mm makes them coarser."""
+    apart, sides, counts = _net(data, on)
+    if not sides:
+        return [], apart
     taken = set()
     for leds in where.values():
         for _, _, points in leds:
@@ -205,15 +218,16 @@ def snapped(data, x, y, on="desk"):
 def chosen(data, nodes, on="desk"):
     """[region, ...] around these nodes of mesh(), given as (x, y, z): on the desk a polygon around exactly those of each part that hangs
     together, in the room one box around all of them, which may take in others."""
-    every, _ = mesh(data, {}, on)
+    every, apart = mesh(data, {}, on)
     axes = [sorted({node[i] for node in every}) for i in range(3)]
     steps = [axis[1] - axis[0] if len(axis) > 1 else 0. for axis in axes]
     left = {tuple(round((v - axis[0]) / step) if step else 0 for v, axis, step in zip(node, axes, steps)) for node in nodes}
     if not left:
         return []
+    steps = [step or apart for step in steps]  # around the only node of a side it is as wide as the net
     if on == "room":
         (x, a), (y, b), (z, c) = ((axis[0] + (min(v) + max(v)) / 2 * step, (max(v) - min(v) + 1) * step) for v, axis, step in zip(zip(*left), axes, steps))
-        return [valid({"on": on, "shape": "box", "x": x, "y": y, "z": z - c / 2, "width": a, "depth": b, "height": c})]
+        return [valid({"on": on, "shape": "box", "x": x, "y": y, "z": z - c / 2, "width": min(a, SIZES[1]), "depth": min(b, SIZES[1]), "height": c})]
     found = []
     while left:
         part, fresh = set(), {left.pop()}
@@ -262,7 +276,10 @@ def followed(data):
 
     def nearest(value, whole, on):
         """On an axis of mesh(), which goes on beside it: a strip along the desk may hang off."""
-        step = whole / (round(whole / fine[on]) or 1)
+        count = round(whole / fine[on])
+        if not count:
+            return -whole / 2  # the only one
+        step = whole / count
         return math.floor((value + whole / 2) / step + .5) * step - whole / 2
 
     def put(point):

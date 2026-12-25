@@ -1,7 +1,7 @@
 """Finds what is missing on Linux and installs it, asking for the password in the system's own dialog.
 
 Only the standard library is used here, because this also repairs a system without numpy or tkinter.
-Everything that runs as root is in setup-root.sh, which accepts job names and nothing else.
+Everything that runs as root is in setup-root.sh, which accepts job names and nothing else, but for a USB number: "qmk-access:3434:0e20".
 """
 import functools
 import hashlib
@@ -42,9 +42,12 @@ JOBS = {
                                "same way, so your programs could send them too. Every program on this computer may then also set the "
                                "color of PlayStation controllers and of the Logitech G13 and G510. It does not give access to what you type. "
                                "The lights of a Razer mouse share a part with its movement, so with such a mouse programs can read that too."),
-    "qmk-access": ("Allow access", "This adds one system rule for keyboards with QMK, VIA or Vial firmware, the same that the programs VIA and Vial "
-                                   "need. V4 Lighting only sets their light. But the same connection sets up the keyboard, so every program that you "
-                                   "run can then change what its keys do and, with most of these keyboards, see which keys are pressed."),
+    "qmk-access": ("Allow access", "This adds one system rule for the keyboard that you switched on, which has QMK, VIA or Vial firmware. V4 Lighting only "
+                                   "sets its light. But the same connection sets up the keyboard, so every program that you run can then change what "
+                                   "its keys do, and that stays for good, on every computer. It can read and write its macros, which may hold "
+                                   "passwords, and with most of these keyboards see which keys are pressed. With some firmware it can also erase all "
+                                   "settings, or make the keyboard wait for new firmware. Any keyboard with the same USB number is included. "
+                                   "Uninstalling V4 Lighting takes the rule away."),
     "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
                               "effect. No other command and no other program gets access to the mouse."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
@@ -64,6 +67,14 @@ if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glo
     # Only possible together with a full update, see setup-root.sh. Say so before the password.
     JOBS.update({job: (button, text + " This system has no package list yet, so all of it is updated too.")
                  for job, (button, text) in JOBS.items() if job in ("compiler", "sound", "numpy", "tk", "qt")})
+
+def about(job):
+    """(button, what will happen) of a job. "qmk-access:3434:0e20" is "qmk-access" for one keyboard."""
+    name, colon, number = job.partition(":")
+    if colon and not (name == "qmk-access" and re.fullmatch("[0-9a-f]{4}:[0-9a-f]{4}", number)):
+        raise KeyError(job)
+    return JOBS[name]
+
 
 # What went wrong, recognized in the output of pkexec, sudo and the package managers. The first match counts.
 NO_DIALOG = r"No authentication agent|Error getting authority"
@@ -132,15 +143,20 @@ def interfaces():
     return found
 
 
-def light_nodes(untried=True):
-    """The /dev nodes that carry lighting: {name in LIGHTS: path}, only for connected devices. `untried`: also those that stay dark until the
-    user asks for them (devices/untried.py). Their names end in the number of the product."""
-    found = {}
+def all_light_nodes(untried=True):
+    """The /dev nodes that carry lighting: [(name in LIGHTS, path)], only for connected devices, two of one model twice. `untried`: also those that
+    stay dark until the user asks for them (devices/untried.py). Their names end in the number of the product."""
+    found = []
     for number, interface, _, node in interfaces():
         name = LIGHTS.get((*number.split(":"), f"{interface:x}"))
         if name and (untried or not name.endswith("-" + number[5:])) and (not name.startswith(UNTRIED) or _free(HIDRAW / (node.parent if node.name == "node" else node).name)):
-            found.setdefault(name, node)
+            found.append((name, node))
     return found
+
+
+def light_nodes(untried=True):
+    """The same as {name: path}, with the first of each model."""
+    return dict(reversed(all_light_nodes(untried)))
 
 
 def kernel_lights():
@@ -171,11 +187,11 @@ def only(description, usage):
     """Whether a HID report descriptor is for this usage ("ff60:0061") and nothing else, and has no keys. The rules in setup-root.sh ask the same."""
     text, (page, number) = description.hex(), (bytes.fromhex(part)[::-1].hex() for part in usage.split(":"))
     begins = (f"06{page}" if page[2:] != "00" else f"05{page[:2]}") + f"09{number[:2]}a101"
-    return text.startswith(begins) and text.count("a101") == 1 and not re.search("0507|060700|[012]b....0700", text)
+    return text.startswith(begins) and text.count("a101") == 1 and not re.search("0507|060700|0707000000|[012]b....0700", text)
 
 
 def lamps(description):
-    """Whether the description of an interface has a HID LampArray, and nothing that can report keys or movement of a mouse.
+    """Whether the description of an interface has a HID LampArray, and nothing that can report keys, a pointer or touches.
     The same test as the rule in setup-root.sh, step by step: see there."""
     found = risky = False
     page = of = usage = at = 0
@@ -188,13 +204,13 @@ def lamps(description):
             page = of = value & 0xFFFF
         elif kind == 0x08:
             usage, of = value & 0xFFFF, value >> 16 if size == 4 else page
-            risky |= usage in (2, 6, 7)
+            risky |= usage in (1, 2, 6, 7, 0x30, 0x31)
         elif kind in (0x18, 0x28):
             risky, of = True, page
         elif kind in (0x80, 0x90, 0xA0, 0xB0, 0xC0):
             found |= kind == 0xA0 and (value, of, usage) == (1, 0x59, 1)
             risky, usage = False, 0
-        if of == 7 or (of == 1 and risky):
+        if of in (7, 0x0D) or (of == 1 and risky):
             return False
     return found
 
@@ -265,10 +281,10 @@ def done(job, untried=True):
     """Check the result itself, not whether an installer said it worked."""
     if job == "access":
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
-        nodes = [*light_nodes(untried).values(), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files if untried)]
+        nodes = [*(node for _, node in all_light_nodes(untried)), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files if untried)]
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else RULES.exists()
-    if job == "qmk-access":
-        nodes = [node for *_, node in declared(QMK)]
+    if job.startswith("qmk-access"):
+        nodes = [node for number, _, node in declared(QMK) if number == job[11:]]
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else QMK_RULES.exists()
     if job == "mouse":
         try:
@@ -436,7 +452,7 @@ def run(jobs, report=lambda percent: None):
     left = [job for job in jobs if not done(job)]
     if not worked or not left:
         return worked, message
-    if left in (["access"], ["qmk-access"]):
+    if len(left) == 1 and re.match("(qmk-)?access", left[0]):
         return False, ("The rule is installed. Unplug the devices and plug them back in, or restart the computer, to finish."
                        if _at_the_computer() else
                        "The rule is installed. It gives access to the person logged in at the screen of this computer, and "

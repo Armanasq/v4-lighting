@@ -208,7 +208,7 @@ class App(Widgets):
         if job is None:
             self.banner.pack_forget()
             return
-        action, explanation = setup.JOBS[job]
+        action, explanation = setup.about(job)
         self.fix_text.config(text=f"{status}. {explanation}", fg=TEXT)
         self.fix_button.config(text=action, state="normal")
         self.banner.pack(after=self.under, fill="x", pady=(0, self.px(12)))
