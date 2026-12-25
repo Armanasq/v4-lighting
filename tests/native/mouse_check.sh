@@ -77,7 +77,11 @@ broken not-saved     'L[126] '    $l 's/^    return save();/    return 1;/' &
 broken no-sync       'L6 '        $l 's/ \&\& !fsync(ledger_file)//' &
 broken half          'L[13] '     $l 's/if (needed > left_at(time(NULL)))/if (needed \&\& !left_at(time(NULL)))/' &
 broken always        'L1 '        $l 's/const int color = memcmp(now, wanted, 3) != 0/const int color = 1/' &
-broken wait          'L4 '        $l 's/{MINUTE, DAY};/{MINUTE, MINUTE};/' &
+broken wait          'L4 '        $l 's/{MINUTE, DAY, YEAR};/{MINUTE, MINUTE, YEAR};/' &
+broken year          'L10 '       $l 's/PER_YEAR = 1000/PER_YEAR = 1001/' &
+broken wait-a-year   'L10 '       $l 's/{MINUTE, DAY, YEAR};/{MINUTE, DAY, DAY};/' &
+broken start-again   'L11 '       $l 's/^        memcpy(ledger.magic, MAGIC, sizeof MAGIC);$/        memset(ledger.writes, 0, sizeof ledger.writes), memcpy(ledger.magic, MAGIC, sizeof MAGIC);/' &
+broken not-taken     'L11 '       $l 's/file.st_size == FIRST_SIZE/0/' &
 broken 2099          'L5 '        $l 's/^    return !wrong || save() ? 0 : -EIO;/    return 0;/' &
 broken future        'L5 '        $l 's/if (ledger.writes\[i\] > now)$/if (0)/' &
 wait

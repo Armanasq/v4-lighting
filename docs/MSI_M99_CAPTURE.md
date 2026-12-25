@@ -97,8 +97,10 @@ look like and how fast the speeds are.
 
 The mouse stores what it is sent, at least when that stays, so the driver never streams to it: the mouse gets the main color
 of the look, or an effect of its own that comes near, 3 seconds after the last change of a setting. The limit of 6 writes a
-minute and 50 a day is our choice. How many the memory bears is not published: Holtek's data sheets of the HT66FB5x0 and
-HT68FB5x0 give only how long it keeps its data. There was a limit of 20 an hour too. It saved the memory nothing, as the day has its
+minute, 50 a day and 1000 a year is our choice. How many the memory bears is published for the chip that the mouse probably has: "Flash program
+memory can be re-programmed up to 10,000 times" (Holtek, data sheet HT66FB540/542/550/560, V1.81 of 29 October 2021, page 7, "Features").
+50 a day would use that up in 200 days, 1000 a year in ten years. That sheet names no other memory that keeps its data. Not known: whether the chip is one
+of these (only the flash writer in MSI's package says so), and whether the mouse spreads its writes over several places. There was a limit of 20 an hour too. It saved the memory nothing, as the day has its
 own, and left the owner with a mouse that did not change.
 
 **Access on Linux.** hidraw can never reach interface 2, so usbfs is the only way. Two ways to allow it:

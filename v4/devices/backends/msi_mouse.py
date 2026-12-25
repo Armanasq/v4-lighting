@@ -6,7 +6,7 @@ So only native/mouse_light.c opens it. The setup job "mouse" installs that. See 
 It keeps what it is sent without power (tests/hardware/mouse_storage.py), in a memory that wears out. So this light is never
 streamed: it gets the main color of the look, or one of its own effects that comes near it, and only after the choice has stood still
 for a minute, or for five if the last change is not longer ago: so trying ten effects costs one or two changes. Keys, sound and
-the app in front change nothing (Light.one_color). The hard limit for changes, 50 a day, is in the program that runs as root; the
+the app in front change nothing (Light.one_color). The hard limit for changes, 50 a day and 1000 a year, is in the program that runs as root; the
 last 10 of them are kept for start(), when the user asks for the rainbow that the other lights keep to.
 The mouse keeps its color when the app ends, so that starting it again costs nothing. Its old lighting comes back when the
 user switches the mouse off, see find().
@@ -195,7 +195,7 @@ class Mouse(Light):
                 calibration.started(self.device.id, self.clock, (begin + time.monotonic()) / 2)
         if code == FULL:
             self.rest = time.monotonic() + said["wait"]
-            self.state = f"At its limit for changes, next at {time.strftime('%H:%M', time.localtime(time.time() + said['wait']))}"
+            self.state = f"At its limit for changes, next {time.strftime('at %H:%M' if said['wait'] < wear.DAY else 'on %d %B %Y', time.localtime(time.time() + said['wait']))}"
 
     def release(self):
         """Nothing: see the top of this file."""

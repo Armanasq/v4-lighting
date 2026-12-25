@@ -12,7 +12,12 @@
  *  L7  no mouse, or two: 4. Other arguments: 2, and no file and no mouse is opened
  *  L8  if any transfer fails, the exit code is not 0 and the mouse never got more writes than the file has counted
  *  L9  "first" stays what the mouse had before the very first change, also when a change breaks off in the middle. If another
- *      program changed the mouse since, it is what that one left, and is not printed before we change it again */
+ *      program changed the mouse since, it is what that one left, and is not printed before we change it again
+ * Written on 25 December 2026, before the limit for a year was built:
+ *  L10 over 800 simulated days with a caller that never stops asking the mouse counts at most 1000 writes in any 365 days, and that limit is
+ *      reached. The "wait" is right there too: a second before, the change is refused, and then it is taken
+ *  L11 a count of the first version (50 times, "V4mouse1", 424 bytes) is taken over with every time in it: "first", "left" and "wait" are the
+ *      same as before. Also if that broke off after the file was made longer. If it can't be saved, nothing is sent and the old times are still there */
 #include "../support/fake_mouse.h"
 #define main program
 #define DEVICES "devices"
@@ -140,6 +145,54 @@ int main(void)
         mouse.now++;
         CHECK(change(0) == 0, "L4 now it is time");
     }
+    part = "year";
+    fresh();
+    count = 0;
+    for (const int64_t end = mouse.now + 800ll * DAY; mouse.now < end && count < 19000;) {
+        if (change(0) == 0) { mouse.now += 700 + rand() % 3000; continue; }
+        const long wait = says("wait");
+        if (wait > DAY) {
+            mouse.now += wait - 1;
+            CHECK(change(0) == 3 && says("wait") == 1, "L10 a second before");
+            mouse.now++;
+        } else
+            mouse.now += wait;
+    }
+    int most = 0;
+    for (int i = 0, y = 0; i < count; i++) {
+        while (times[i] - times[y] >= 365ll * DAY) y++;
+        most = i - y + 1 > most ? i - y + 1 : most;
+    }
+    CHECK(most == 1000 && count <= 3000, "L10 %d writes in a year, %d in all", most, count);
+    fprintf(stderr, "      %d writes in 800 days, at most %d in 365 days\n", count, most);
+
+    part = "first version";
+    for (int kind = 0; kind < 4; kind++) { /* taken over; made longer and broken off; can't be written; can't be synced */
+        fresh();
+        struct { char magic[8]; uint8_t state, first[6], last[6], spare[3]; int64_t writes[50]; } old = {"V4mouse1", 2, {1, 2, 3, 8, 255, 0}, {255, 0, 255, 4, 1, 255}, {0}, {0}};
+        memcpy(old.magic, "V4mouse1", 8);
+        for (int i = 0; i < 50; i++) old.writes[(i + 7) % 50] = mouse.now - 1000 * (50 - i); /* all of the last day, not in order */
+        CHECK(sizeof old == 424, "L11 the first version has %zu bytes", sizeof old);
+        FILE *f = fopen("ledger", "w");
+        fwrite(&old, sizeof old, 1, f);
+        fclose(f);
+        if (kind == 1) truncate("ledger", sizeof ledger);
+        if (kind > 1) {
+            mouse.full = kind - 1;
+            CHECK(go("set", "123456", "08ff00") == 1 && !written(), "L11 not saved");
+            mouse.full = 0;
+        }
+        CHECK(go("set", "123456", "0401ff") == 3 && !written() && strstr(said, "\"first\": \"010203 08ff00\"") && says("left") == 0 && says("wait") == DAY - 50000, "L11 taken over, case %d", kind);
+        mouse.now += DAY - 50000;
+        CHECK(change(0) == 0 && change(0) == 3 && says("wait") == 1000, "L11 the times that were counted, case %d", kind);
+        int there = 0;
+        FILE *g = fopen("ledger", "r");
+        fseek(g, 24, SEEK_SET);
+        for (int64_t at; fread(&at, sizeof at, 1, g) == 1;) there += at != 0;
+        fclose(g);
+        CHECK(there == 51, "L11 %d times in the file", there);
+    }
+
     part = "two for one";
     fresh();
     for (int i = 0; i < 49; i++) change(0), mouse.now += 15;

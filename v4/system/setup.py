@@ -55,7 +55,7 @@ JOBS = {
                                    "Uninstalling V4 Lighting takes the rule away."),
     "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
                               "effect. Every program that you run can then start it too, but not send the mouse anything else. The mouse may keep "
-                              "each change in a memory that wears out, so the program makes at most 6 in a minute and 50 in a day. If this "
+                              "each change in a memory that wears out, so the program makes at most 6 in a minute, 50 in a day and 1000 in a year. If this "
                               "system has no C compiler to build it, that is installed as well."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),

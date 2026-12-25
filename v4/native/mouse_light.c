@@ -4,14 +4,15 @@
  *     mouse-light set RRGGBB EEPPPP      take this color and this effect with its two values
  *
  * It finds the mouse by itself, takes nothing else from its caller, and writes only what the mouse does not have already.
- * Every write may go to memory that wears out, so there is a hard limit: at most 6 in any minute and 50 in
- * any day, counted in a file that only root can change. A write is counted before it is sent. If it can't be counted, it
- * isn't sent. The file also keeps the lighting that the mouse had before this program, to give back even after a crash.
+ * Every write may go to memory that wears out, so there is a hard limit: at most 6 in any minute, 50 in any day and 1000 in
+ * any 365 days, counted in a file that only root can change. The flash of the chip that the mouse probably has stands 10,000 (docs/MSI_M99_CAPTURE.md),
+ * so that is ten years of the most. A write is counted before it is sent. If it can't be counted, it isn't sent. The file also keeps the lighting that the mouse had before this program, to give back even after a crash.
  *
  * Prints one line of JSON. Exit codes: 0 done; 1 failed; 2 wrong use; 3 the limit, nothing was changed; 4 no such mouse.
  * v4/system/setup-root.sh installs it. The safety rules for the mouse itself are in holtek_mouse.h. */
 #include <dirent.h>
 #include <inttypes.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/file.h>
@@ -25,34 +26,41 @@
 #ifndef LEDGER
 #define LEDGER "/var/lib/v4-lighting/mouse"
 #endif
-enum { PER_MINUTE = 6, PER_DAY = 50, MINUTE = 60, DAY = 86400 };
+enum { PER_MINUTE = 6, PER_DAY = 50, PER_YEAR = 1000, MINUTE = 60, DAY = 86400, YEAR = 365 * DAY };
 
 static struct ledger {
     char magic[8];
     uint8_t state, first[6], last[6], spare[3]; /* color and effect: before our first change, and as we left them */
-    int64_t writes[PER_DAY];                    /* when, in seconds since 1970; 0 = never */
+    int64_t writes[PER_YEAR];                   /* when, in seconds since 1970; 0 = never. The first version had 50 */
 } ledger;
 enum { NEW, HALF, SURE }; /* state: never written; a change was begun; the mouse was seen to hold `last` */
 static int ledger_file = -1;
-static const char MAGIC[8] = "V4mouse1";
+static const char MAGIC[8] = "V4mouse2", FIRST[8] = "V4mouse1";
+enum { FIRST_SIZE = offsetof(struct ledger, writes) + 50 * sizeof(int64_t) };
+
+static int least(int a, int b)
+{
+    return a < b ? a : b;
+}
 
 static int left_at(int64_t now)
 {
-    int minute = 0, day = 0;
-    for (int i = 0; i < PER_DAY; i++) {
+    int minute = 0, day = 0, year = 0;
+    for (int i = 0; i < PER_YEAR; i++) {
         minute += ledger.writes[i] > now - MINUTE;
         day += ledger.writes[i] > now - DAY;
+        year += ledger.writes[i] > now - YEAR;
     }
-    return PER_MINUTE - minute < PER_DAY - day ? PER_MINUTE - minute : PER_DAY - day;
+    return least(least(PER_MINUTE - minute, PER_DAY - day), PER_YEAR - year);
 }
 
 /* Seconds until `needed` writes are possible. */
 static int64_t wait_for(int needed, int64_t now)
 {
-    static const int SPANS[] = {MINUTE, DAY};
-    int64_t best = left_at(now) >= needed ? 0 : DAY;
-    for (int i = 0; i < 2 * PER_DAY; i++) { /* only when a write leaves its minute or day can it get better */
-        int64_t then = ledger.writes[i / 2] + SPANS[i % 2] - now;
+    static const int SPANS[] = {MINUTE, DAY, YEAR};
+    int64_t best = left_at(now) >= needed ? 0 : YEAR;
+    for (int i = 0; i < 3 * PER_YEAR; i++) { /* only when a write leaves its minute, day or year can it get better */
+        int64_t then = ledger.writes[i / 3] + SPANS[i % 3] - now;
         if (then > 0 && then < best && left_at(now + then) >= needed)
             best = then;
     }
@@ -70,7 +78,7 @@ static int spend(void)
     int oldest = 0;
     if (left_at(now) < 1)
         return 0;
-    for (int i = 1; i < PER_DAY; i++)
+    for (int i = 1; i < PER_YEAR; i++)
         if (ledger.writes[i] < ledger.writes[oldest])
             oldest = i;
     ledger.writes[oldest] = now;
@@ -90,11 +98,23 @@ static int open_ledger(void)
         memcpy(ledger.magic, MAGIC, sizeof MAGIC);
         return save() ? 0 : -EIO;
     }
-    if (file.st_size != sizeof ledger || pread(ledger_file, &ledger, sizeof ledger, 0) != sizeof ledger ||
-        memcmp(ledger.magic, MAGIC, sizeof MAGIC))
+    /* A file of the first version is the beginning of one of today. It is made longer first and renamed last: broken off between, it is
+     * still one of the first version, with all that it has counted. */
+    memset(&ledger, 0, sizeof ledger);
+    if (file.st_size == FIRST_SIZE && pread(ledger_file, &ledger, FIRST_SIZE, 0) == FIRST_SIZE && !memcmp(ledger.magic, FIRST, sizeof FIRST) &&
+        (ftruncate(ledger_file, sizeof ledger) || fsync(ledger_file) || fstat(ledger_file, &file)))
+        return -EIO;
+    if (file.st_size != sizeof ledger || pread(ledger_file, &ledger, sizeof ledger, 0) != sizeof ledger)
+        return -EUCLEAN;
+    if (!memcmp(ledger.magic, FIRST, sizeof FIRST)) {
+        memcpy(ledger.magic, MAGIC, sizeof MAGIC);
+        if (!save())
+            return -EIO;
+    }
+    if (memcmp(ledger.magic, MAGIC, sizeof MAGIC))
         return -EUCLEAN;
     int wrong = 0;
-    for (int i = 0; i < PER_DAY; i++) /* the clock was wrong then or is now: count these as new, but not for ever */
+    for (int i = 0; i < PER_YEAR; i++) /* the clock was wrong then or is now: count these as new, but not for ever */
         if (ledger.writes[i] > now)
             ledger.writes[i] = now, wrong = 1;
     return !wrong || save() ? 0 : -EIO;
