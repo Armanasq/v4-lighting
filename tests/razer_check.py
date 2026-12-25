@@ -783,7 +783,7 @@ def beside():
     unplug()
     keyboard, others = plug(V4), []
     for n, (vendor, product, interface) in enumerate(key for key in setup.LIGHTS if key[0] != "1532"):
-        others.append(plug(int(product, 16), int(interface, 16), number=300 + n))
+        others.append(plug(int(product, 16), int(interface, 16), number=100000 + n))
         entry = others[-1] / "device/uevent"
         entry.write_text(entry.read_text().replace("00001532", f"0000{vendor.upper()}"))
     there, lights = {number for number, *_ in setup.interfaces()}, []
