@@ -1487,10 +1487,18 @@ def part_elgato():
 
     def stand():
         now = strip.state
-        return linear([255 * v for v in colorsys.hsv_to_rgb(now["hue"] / 360, now["saturation"] / 100, now["brightness"] / 100)]) if now["on"] else fake.BLACK
+        return linear([255 * v for v in colorsys.hsv_to_rgb(now["hue"] / 360, now["saturation"] / 100, now["brightness"] / 100)]) if now["on"] and "hue" in now else fake.BLACK
     number = manage.add("elgato", HERE(2))["added"]
     check("not lit by being added", not colors())
     life(number, strip, lambda: dict(strip.state) == {"on": 1, "hue": 120.0, "saturation": 50.0, "brightness": 30}, colors, stand, (HERE(2),), .08)
+    for name, state in (("a white", {"on": 1, "temperature": 200, "brightness": 50}), ("off", {"on": 0, "hue": 20.0, "saturation": 90.0, "brightness": 40})):
+        strip.state.clear()
+        strip.state.update(state)
+        light = make(number)
+        check(f"lit from {name}", until(light, (0, 0, 255), lambda: near(stand(), (0, 0, 1), .01)), light.state)
+        light.release()
+        time.sleep(.2)
+        check(f"gives back {name}", dict(strip.state) == state, strip.state)
     left_alone(number, strip, colors, stand, lambda: strip.state.update(on=0), lambda: strip.state.update(on=1),
                lambda: (strip.state.clear(), strip.state.update(on=1, temperature=200, brightness=50)))
     number = manage.add("elgato", HERE(3))["added"]
