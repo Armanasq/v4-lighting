@@ -18,6 +18,6 @@
   "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/kraken2.py",
   "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/docs/kraken-x2-m2-guide.md"
  ],
- "note": "Pump and fans keep the curves that they have. The last color stays until it is unplugged: the cooler keeps it as long as it has power, also when the computer is off.",
+ "note": "Pump and fans keep the curves that they have, and the last color stays until it is unplugged: the cooler keeps it as long as it has power, also when the computer is off.",
  "warn": "This cooler also runs the pump. The driver sends only colors, but nobody has tried it on a real one yet. Watch the temperature when you switch it on for the first time."
 }

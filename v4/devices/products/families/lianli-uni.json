@@ -1,0 +1,25 @@
+{
+ "name": "Lian Li UNI hubs and Strimer Plus",
+ "driver": "backends.hid",
+ "native": "lianli_uni",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "fps": 4,
+ "power": "port",
+ "amps": null,
+ "danger": "The hubs turn the fans over the same interface: 2x sets a speed, and 10 with 31, 42 or 62 lets them follow the mainboard. 10 is also the effect of port 0, so no effect but the steady 01 may go out. A report of the wrong size is thrown away without a word. a101 and a102 are not here: nobody wrote down theirs.",
+ "license": "facts only: w-connect, lianli-unihub-rgb and lian-li-linux are MIT, louver GPL-2.0, OpenRGB's drivers GPL-2.0-only or GPL-2.0-or-later",
+ "sources": [
+  "https://github.com/Fallstop/w-connect/blob/HEAD/docs/protocol.md",
+  "https://github.com/sgtaziz/lian-li-linux",
+  "https://github.com/artemistomaras/lianli-unihub-rgb",
+  "https://github.com/ronaldorcampos/louver/blob/HEAD/louver/devices.py",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LianLiController"
+ ],
+ "note": "You enter how many lights are on each port. Only still pictures: nobody says whether the hub stores each one. It is not known how to give its own light back, so choose it in the maker's program again. The fans keep the speed that they have.",
+ "warn": "Enter how many lights are on each port: 16 for each fan of a UNI hub SL, 20 for each of an AL V2, up to 27 for each part of a Strimer. The fans keep the speed that they have."
+}

@@ -472,6 +472,13 @@ UNTRIED='
 1e71 2014 00 nzxt-1e71-2014  NZXT Kraken X53, X63 or X73 RGB
 1e71 2012 00 nzxt-1e71-2012  NZXT 2023 RGB Controller
 1e71 2021 00 nzxt-1e71-2021  NZXT 2023 RGB Controller (1e71:2021)
+0cf2 a100 01 lianli-0cf2-a100  Lian Li UNI HUB SL
+0cf2 a103 01 lianli-0cf2-a103  Lian Li UNI HUB SL V2
+0cf2 a105 01 lianli-0cf2-a105  Lian Li UNI HUB SL V2 (0cf2:a105)
+0cf2 a104 01 lianli-0cf2-a104  Lian Li UNI HUB AL V2
+0cf2 a200 01 lianli-0cf2-a200  Lian Li Strimer Plus L-Connect 3
+16d0 1123 00 srgbmods-16d0-1123  SRGBmods Pico LED Controller
+1a86 e316 00 skydimo-1a86-e316  Skydimo SK0902
 # to here
 '
 

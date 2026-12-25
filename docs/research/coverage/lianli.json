@@ -1,20 +1,24 @@
 {
  "brand": "Lian Li",
  "total": 11,
- "own": [],
- "not yet": {
-  "0416:7371": "Runs a pump and fans. No source shows that they go on as before",
-  "0416:7373": "Runs a pump and fans. No source shows that they go on as before",
-  "0416:8050": "Only OpenRGB describes it, and how the lights are given back is not shown",
-  "0cf2:7750": "Not a sure identification: a monitor of AOC has the same number (OpenRGB issue 5046)",
-  "0cf2:a100": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
-  "0cf2:a101": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
-  "0cf2:a102": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
-  "0cf2:a103": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
-  "0cf2:a104": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
-  "0cf2:a105": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
-  "0cf2:a200": "Only OpenRGB describes it, says that its direct colors stutter, and does not show how the lights are given back"
- },
+ "own": [
+  "0cf2:a100",
+  "0cf2:a103",
+  "0cf2:a104",
+  "0cf2:a105",
+  "0cf2:a200"
+ ],
+ "not yet": {},
  "blocked": {},
+ "not possible": {
+  "0416:8050": "OpenRGB reaches it with libusb and not as a HID device, which would need the kernel driver off and access to all of its interfaces",
+  "0cf2:7750": "OpenRGB reaches it with libusb control transfers, not as a HID device. A monitor of AOC has the same number too (OpenRGB issue 5046)"
+ },
+ "not known": {
+  "0cf2:a101": "UNI hub AL. Its messages are known, but nobody has written down the size of its reports, and the sister a105 throws away reports of a wrong size without a word (OpenRGB issue 5539). One owner could tell with a listing of its report descriptor",
+  "0cf2:a102": "UNI hub SL Infinity. Its messages are known, but nobody has written down the size of its reports, and the sister a105 throws away reports of a wrong size without a word (OpenRGB issue 5539). One owner could tell with a listing of its report descriptor",
+  "0416:7371": "GA II Trinity: runs a pump and fans. The sister GA II LCD has messages for both on the same interface (liquidctl, lian_li_ga-2-lcd.md); what the Trinity does with its pump while it is lit is in no source",
+  "0416:7373": "GA II Trinity: runs a pump and fans. The sister GA II LCD has messages for both on the same interface (liquidctl, lian_li_ga-2-lcd.md); what the Trinity does with its pump while it is lit is in no source"
+ },
  "unknown": []
 }
