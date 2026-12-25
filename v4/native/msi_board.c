@@ -27,6 +27,7 @@
  *
  * Stored: nothing. The last byte "is the save flag" and is only set "to save the active configuration to flash" (OpenRGB,
  * MSIMotherboard162Controller.cpp, line 97; the later formats have the byte at their end too).
+ * A recording of MSI's own program on an MS-7D78 has message 52 with the same 185 bytes, the zones at the same places, and 0 as the last byte.
  * None of these messages is about a fan or pump. No source says that the lights change how a board cools.
  *
  * MSI: at most 75 lights of the kind WS2812B on a JRAINBOW header, 3 A (manual of the MPG Z590M, page 41). So more is refused, and hl_feed() dims.

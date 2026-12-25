@@ -2,6 +2,7 @@
  "what": "Which MSI mainboard speaks which message format, and on what evidence. blocked: it can do harm. unknown: not enough known. v4/native/msi_board.c lights only those with the verdict own.",
  "descriptor": "Bytes of the HID report descriptor of a real board (wDescriptorLength), from github.com/linuxhw/LsUSB, folder Desktop/MSI/MS-7/<board>. In every sample the computer's board is the one the USB number names, there is one interface, bcdDevice is 0.01 and the maker MSI",
  "product": "Product text of every sample that has one: MYSTIC LIGHT. Only MS-7B16 says PRO CARBON 10. So the text does not tell the formats apart",
+ "recorded": "MSI's own program on an MS-7D78 (recording 0_1462_7D78_ReportDescriptor.pcapng in an issue of OpenRGB): one interface, 254 bytes of descriptor, and five feature reports 52 of 185 bytes. Each zone stands where the 185 format has it, and the last byte is 0 while colors change. That board itself stays out, because its headers ignore colors for each light",
  "name": "/sys/class/dmi/id/board_name ends with the board in brackets, as in MAG B550 TOMAHAWK (MS-7C91). The driver wants the number that the USB number names",
  "formats": {
   "185": "feature report 52 of 185 bytes with its number (byte 184: save) and 53 of 725",
