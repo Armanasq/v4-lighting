@@ -492,13 +492,14 @@ def presses():
         lost += fresh.take()[1][-1:] != [(-1234, 56)]
         strange += late.take() != ([], [(-1234, 56)])
     test = ipc.Live("test")
-    for junk in (b"\xff\xfe\x00", b"[" * 16000, b"[1]\0", b'{"show":"red","stamp":"x","version":7}\0'):
+    for junk in (b"\xff\xfe\x00", b"[" * 16000, b"[1]\0", b'{"show":"red","device":"x","stamp":"x","version":7}\0'):
         test.memory[:len(junk)] = junk
         strange += keytest.testing(test.read(), 1.)
-    for junk in (None, 7, [], {}, {"show": []}, *({"show": "red", "stamp": 1, **more} for more in (
+    for junk in (None, 7, [], {}, {"show": []}, {"show": "red", "stamp": 1}, *({"show": "red", "device": "x", "stamp": 1, **more} for more in (
+            {"device": 7}, {"device": None},
             {"show": {}}, {"show": ""}, {"show": "walk"}, {"stamp": "x"}, {"stamp": float("nan")}, {"stamp": 5}, {"stamp": -1e300}))):
         strange += keytest.testing(junk, 1.)
-    check("garbage", not lost and not strange and keytest.testing({"show": "red", "stamp": 1}, 1.), f"{lost} lost, {strange} strange")
+    check("garbage", not lost and not strange and keytest.testing({"show": "red", "device": "x", "stamp": 1}, 1.), f"{lost} lost, {strange} strange")
     del late_reader, late, writer, fresh, test
 
     w.bridge.presses = ipc.Presses()  # the junk above counts from elsewhere

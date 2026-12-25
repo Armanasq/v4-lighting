@@ -12,7 +12,7 @@
  "power": "port",
  "amps": null,
  "outputs": [2, 204],
- "danger": "Speaks the language of the Commander Pro (0c10, 1d00), which rules fans: that one is never taken. 34, 35 and 37 change the hub's own effects and are never sent. Two sources call 33 a save: a homemade firmware stores its settings with it if one has changed, which here is only the switch between its own light and ours.",
+ "danger": "Speaks the language of the Commander Pro (0c10, 1d00), which rules fans: that one is never taken. 34, 35 and 37 change the hub's own effects and are never sent. Two sources call 33 a save: a homemade firmware stores its settings with it if one has changed, which here is only the switch between its own light and ours. Stored: no, the hub goes back to its own light 20 s after the last message (OpenRGB, CorsairLightingNodeController).",
  "license": "adapted from OpenRGB, GPL-2.0-or-later, by Adam Honse; facts only from liquidctl and OpenLinkHub",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairLightingNodeController",

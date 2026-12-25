@@ -15,7 +15,7 @@
   "all": 4.5,
   "source": "https://www.coolermaster.com/en-global/products/led-controller-a1/"
  },
- "danger": "B0 saves what is shown, and B1 resets, also something called fan: neither is ever sent. The ARGB controllers 2516:1000 and 1011 speak other languages.",
+ "danger": "B0 saves what is shown, and B1 resets, also something called fan: neither is ever sent. The ARGB controllers 2516:1000 and 1011 speak other languages. Stored: no, that takes a message of its own, B0 (OpenRGB, CMARGBGen2A1Controller).",
  "license": "adapted from OpenRGB, GPL-2.0-or-later, by Morgan Guimard, Fabian R and Daniel Clark",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMARGBGen2A1Controller",

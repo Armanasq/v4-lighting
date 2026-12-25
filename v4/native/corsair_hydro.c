@@ -21,7 +21,7 @@
  * Nikola Jurkovic (2025), GPL-2.0-or-later: the tables and their order. OpenRGB starts its number from a variable that was never set, and offers up to 32
  * lights on fans of coolers that have none. Facts only: liquidctl 292dc561, driver/hydro_platinum.py (GPL-3.0-or-later: the same tables, which product
  * has how many lights) and OpenLinkHub, src/devices/elite/elite.go (GPL-3.0-or-later: the same tables, product 0c2d).
- * Nothing says "store" here; liquidctl: "Animations still require successive calls", so colors are what is shown now. Never tried by this project on a real one.
+ * Nothing says "store" here; liquidctl: "Animations still require successive calls". Nobody says that a color is lost with the power, so it counts as unknown. Never tried by this project on a real one.
  */
 #include <stdint.h>
 struct hl_state { uint8_t number, said[65]; }; /* the last answer */

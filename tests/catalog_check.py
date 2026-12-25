@@ -264,7 +264,8 @@ unlike = {name: family.get("after") for name, family in products.families().item
 check("after", not unlike, unlike)
 UNKNOWN = {"wooting", "hyperx-eve", "hyperx-origins-2", "hyperx-pulsefire", "hyperx-surge", "roccat-kone-aimo", "steelseries-qck", "steelseries-apex-wireless",
            "vialrgb", "govee", "lifx", "wiz", "elk", "sp6xx", "razer-kraken-v4", "nzxt-lift", "gigabyte-aorus-m2", "roccat-elo", "alienware-keyboards", "creative-g6", "steelseries-apex-m750", "roccat-horde",
-           "aorus-laptop", "dark-project", "elgato", "gamesir-nova2", "hp-omen", "intel-arc-a770", "kasa", "lego-toypad", "poseidon-z", "xpg-summoner"}
+           "aorus-laptop", "dark-project", "elgato", "gamesir-nova2", "hp-omen", "intel-arc-a770", "kasa", "lego-toypad", "poseidon-z", "xpg-summoner",
+           "corsair-hydro", "lianli-uni", "skydimo"}
 unlike = {name: family["keeps"] for name, family in products.families().items() if [*re.findall(r"Stored: (no|yes|not known)[,.] [\w\"]", family["danger"])] !=
           [{True: "yes", False: "no"}.get(family["keeps"], "not known")] or (family["keeps"] == "unknown") != (name in UNKNOWN)}
 check("stored", not unlike, unlike)

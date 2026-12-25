@@ -16,7 +16,7 @@ from types import SimpleNamespace
 RELEASE, INTERFACE, VERSION = "0100", 1, 0
 MA = 1600, 3600  # the most mA for one port and for the whole hub, 80% of the maker's figures: 1 for a light and 20 more for each color at 255
 DESCRIPTOR = bytes.fromhex("0601ff0901a101150026ff00750895400901810209019102c0")
-GAP, FPS, MARK, AGAIN = 0, 25, 5, 40
+GAP, FPS, MARK, WHOLE = 0, 25, 5, 40
 VARIANTS = ("mini",)
 GEN1, SILENT = "Gen 1", None  # instead of the devices of a Gen 2 port: [(its bit, its lights), ...]
 # WHITE, by hand: (1600 - 65) * 255 // 20 = 19571 for the 195 colors of the first port, and (1600 - 57) .. = 19673 for 171.

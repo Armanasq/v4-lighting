@@ -11,7 +11,7 @@
  "fps": 4,
  "power": "port",
  "amps": null,
- "danger": "The hubs turn the fans over the same interface: 2x sets a speed, and 10 with 31, 42 or 62 lets them follow the mainboard. 10 is also the effect of port 0, so no effect but the steady 01 may go out. A report of the wrong size is thrown away without a word. a101 and a102 are not here: nobody wrote down theirs.",
+ "danger": "The hubs turn the fans over the same interface: 2x sets a speed, and 10 with 31, 42 or 62 lets them follow the mainboard. 10 is also the effect of port 0, so no effect but the steady 01 may go out. A report of the wrong size is thrown away without a word. a101 and a102 are not here: nobody wrote down theirs. Stored: not known. No source says it.",
  "license": "facts only: w-connect, lianli-unihub-rgb and lian-li-linux are MIT, louver GPL-2.0, OpenRGB's drivers GPL-2.0-only or GPL-2.0-or-later",
  "sources": [
   "https://github.com/Fallstop/w-connect/blob/HEAD/docs/protocol.md",

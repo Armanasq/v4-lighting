@@ -47,7 +47,7 @@ Pass criteria, written before the first run:
  moving     (only with STILL_ONLY) with a firmware that is known to hang under moving pictures, or that can't be told from it, the light stays with one still
             picture also when its user lets it have more. With any other that is lifted
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
- repeated   (only with AGAIN, in ms) the same frame is sent again, whole, after this time, because the device goes back to its own light; not a second before.
+ repeated   (only with WHOLE, in ms) the same frame is sent again, whole, after this time, because the device goes back to its own light; not a second before.
             repeated() gives what is sent then, if the first frame has more in front
  numbers    (only with bare()) the reports of 33 frames in a row have the numbers that they must have
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
@@ -265,13 +265,13 @@ def inside(family, folder):
     if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
-    if hasattr(f, "AGAIN"):
+    if hasattr(f, "WHOLE"):
         begin, early = time.monotonic(), 0
-        while time.monotonic() - begin < f.AGAIN / 1000 - 1:
+        while time.monotonic() - begin < f.WHOLE / 1000 - 1:
             early += driver.hl_frame(handle, new, len(new)) or len(sent(entry))
             time.sleep(.2)
         time.sleep(1.1)
-        check("repeated", not early and not driver.hl_frame(handle, new, len(new)) and plain(sent(entry)) == getattr(f, "repeated", f.frame)(new), f"whole after {f.AGAIN} ms; {early} reports a second before")
+        check("repeated", not early and not driver.hl_frame(handle, new, len(new)) and plain(sent(entry)) == getattr(f, "repeated", f.frame)(new), f"whole after {f.WHOLE} ms; {early} reports a second before")
     for i in range(33 if hasattr(f, "bare") else 8):  # past 31, where a number of 5 bits begins again
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
