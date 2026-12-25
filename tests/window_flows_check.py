@@ -66,6 +66,11 @@ measured  (a mouse with a rainbow of 11.07 s of its own is made up, and tapped b
   back      "Take it back" after the brightness of a light was measured: the room too has the number from before
 shorter   (a strip of 6 m with a chip each 50 mm, its page opened from the Desk page, and there Undo to the 3 m it was before)
   page      the page then shows the strip with the 60 lights that it has, all of them selected, without an error
+empty     (nothing that has lights is connected, as at a first start without any)
+  desk      the page of all gear, the Desk page and the Room page agree that there is none
+  advice    the Calibration page does not say to turn the lights on, which they are
+  saved     after the desk was made 10 cm wider its arrangement names no device
+  pages     every page opens and its buttons for all devices can be pressed: no error in the window or from Qt
 """
 import contextlib
 import faulthandler
@@ -80,7 +85,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup", "wishes", "measured", "shorter"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup", "wishes", "measured", "shorter", "empty"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -651,6 +656,48 @@ def shorter():
         page = w.bridge.page
         errors.append(page) if (page["lights"], page["whole"]) != (60, True) else None
     check("page", before == [60, 120] and many() == 60 and w.bridge.device == id and not errors, f"{before} lights, then {many()}, {errors[:1]}")
+    w.quiet()
+
+
+def empty():
+    lights, errors = wc.Bytes(), []
+    for folder in lights.folders.values():
+        folder.rename(smoke.TMP / folder.name)  # unplugged
+    wc.display()
+    choose("Ice Blue")
+    sys.path.insert(0, str(smoke.APP))
+    from v4.devices import detect
+    detect.search = lambda: []
+    sys.excepthook = lambda kind, error, trace: errors.append(repr(error))
+    w = wc.Window()
+    w.spin(8, lambda: w.bridge.frame and w.bridge.scene_now)
+    w.spin(2)
+    table, room = part(w, "K"), part(w, "R")
+    gear = w.bridge.devicesFound
+    w.click("Room", seconds=1.2)
+    in_room = [device.name for device in room.devices]
+    room.wishFor("back", "#ff0000")
+    w.click("Desk", seconds=.8)
+    w.shot("empty")
+    on_desk = [thing["name"] for thing in table.property("things")]
+    check("desk", not gear and not on_desk and not in_room, f"Gear: {w.bridge.status['text']!r}, Desk {on_desk}, Room {in_room}")
+    table.setNumber("width", "170")
+    w.spin(.3)
+    kept = [device["id"] for one in saved()["desk"]["arrangements"].values() for device in one["devices"]]
+    check("saved", not kept, f"{kept}")
+    for name in ("Add a region", "Simulate", "Preview", "Layout", "Add waves", "Copy", "All profiles, and ready-made ones", "Change its effects", "Gear", "Calibration", "Copy all as text", "Gear", "Settings", "Next profile", "Gear"):
+        if any(text == name for text, *_ in w.controls()):
+            w.click(name, seconds=.8)
+    w.click("Calibration", seconds=.8)
+    items = [w.view.contentItem()]
+    texts = [text for i in items if items.extend(i.childItems()) or i.isVisible() and isinstance(text := i.property("text"), str) and text]
+    advice = [text for text in texts if "Turn the lights on" in text]
+    check("advice", "Calibration" in texts and not w.bridge.off and not advice, f"lights off {w.bridge.off}, {advice}")
+    w.bridge.togglePower()
+    w.spin(1)
+    w.bridge.togglePower()
+    w.spin(.5)
+    check("pages", not errors, f"{errors}")
     w.quiet()
 
 
