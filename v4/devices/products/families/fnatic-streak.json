@@ -1,0 +1,23 @@
+{
+ "name": "Fnatic Streak and miniStreak",
+ "driver": "backends.hid",
+ "native": "small_makers",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 20,
+ "danger": "05 changes a profile, 13 stores it and 04 chooses one. They are never sent.",
+ "license": "adapted from OpenRGB (based on leddy by Hanna Czenczek; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/FnaticStreakController/FnaticStreakController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/FnaticStreakController/RGBController_FnaticStreak.cpp"
+ ],
+ "note": "It goes back to its own profile by itself when no colors come any more. An owner of a miniStreak Silent reported that it stays dark with OpenRGB (issue 6099)."
+}

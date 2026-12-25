@@ -1,0 +1,23 @@
+{
+ "name": "Cougar 700K EVO",
+ "driver": "backends.hid",
+ "native": "small_makers",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 20,
+ "danger": "12 stores, and 14 00 chooses a profile. They are never sent.",
+ "license": "adapted from OpenRGB (Chris M; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CougarController/CougarKeyboardController/CougarKeyboardController.cpp"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
+}

@@ -314,6 +314,21 @@ LIGHTS='
 2516 0065 01 cm-mouse-0065    Cooler Master MM530
 2516 0141 01 cm-mouse-0141    Cooler Master MM720
 2516 0165 01 cm-mouse-0165    Cooler Master MM730
+195d 2061 02 darkproject-2061 Dark Project KD3B V2
+264a 3006 01 poseidon-z       Thermaltake Poseidon Z RGB
+125f 9418 02 xpg-9418         XPG Summoner
+2f0e 0101 01 fnatic-0101      Fnatic Streak
+2f0e 0102 01 fnatic-0102      Fnatic miniStreak
+04d9 a292 01 annepro-a292     Anne Pro 2
+04d9 a293 01 annepro-a293     Anne Pro 2 (C18)
+3311 a297 01 annepro-a297     Anne Pro 2 (Hexcore)
+3061 4700 03 gzg-4700         GaiZhongGai 68+4 PRO
+3061 4701 03 gzg-4701         GaiZhongGai 42 PRO
+3061 4770 03 gzg-4770         GaiZhongGai 17+4+Touch PRO
+3061 4771 03 gzg-4771         GaiZhongGai 17 PRO
+3061 4772 03 gzg-4772         GaiZhongGai 20 PRO
+3061 4720 03 gzg-4720         GaiZhongGai Dial
+060b 7010 03 cougar-7010      Cougar 700K EVO
 3842 2422 01 evga-2422        EVGA X12
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no

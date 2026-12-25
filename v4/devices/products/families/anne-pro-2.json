@@ -1,0 +1,26 @@
+{
+ "name": "Anne Pro 2",
+ "driver": "backends.hid",
+ "native": "small_makers",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 4,
+ "danger": "20 02 stores a light effect. 02 with 01, 31, 32 and 43 belong to the firmware update. They are never sent. 04d9:8008 and 04d9:8009 are the keyboard in its update mode and get nothing.",
+ "license": "adapted from OpenRGB (Sergey Gavrilov, after Annemone; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AnnePro2Controller/AnnePro2Controller.cpp",
+  "https://github.com/manualmanul/Annemone",
+  "https://github.com/ywxt/annepro-web/blob/ee105a59be09157d8a286712ea55139580aec7a6/research/captures/preview-light-native-roundtrip.json",
+  "https://github.com/OpenAnnePro/AnnePro2-Tools/blob/a13b82c362e928f4f867cb47d3644e07768b40a8/src/annepro2.rs"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until another effect is chosen on the keyboard or it is unplugged.",
+ "after": "white"
+}

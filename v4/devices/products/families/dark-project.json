@@ -1,0 +1,24 @@
+{
+ "name": "Dark Project KD3B V2",
+ "driver": "backends.hid",
+ "native": "small_makers",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 20,
+ "danger": "",
+ "license": "adapted from OpenRGB (Chris M; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/DarkProject/DarkProjectKeyboardController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2292"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
+}
