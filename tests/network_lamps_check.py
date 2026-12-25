@@ -1372,6 +1372,8 @@ def part_yeelight():
     number = manage.add("yeelight", HERE(2))["added"]
     colors = lambda: sum(method in ("set_scene", "set_power") for _, method, _ in lamp.heard)  # noqa: E731
     check("not lit by being added", not colors())
+    dark = [yeelight.scene(bytes(color)) for color in ((1, 0, 0), (0, 0, 0), (0, 128, 64))]  # by hand: a brightness is 1 to 100, never 0; 128 of 255 is 50 %
+    check("the darkest color has brightness 1", dark == [("set_scene", ["color", 0xFF0000, 1]), ("set_power", ["off", "smooth", 300]), ("set_scene", ["color", 0x00FF80, 50])], dark)
 
     def stand():  # the specification: "rgb" and "bright" are apart; a program that says both means the color as on a screen
         now = lamp.state
