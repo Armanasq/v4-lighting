@@ -18,6 +18,9 @@ user      when another app logs in we say so and send nothing more, for at least
           that app shows; switched off by its button the light stays off
 user too  (added on 25 December 2026) an effect chosen at the light stays, and a light switched off stays off, also when the connection is lost
           and comes back; a light that went back to its movie for want of frames is lit again
+says      (added on 25 December 2026) then the app says why: chosen in another app, or switched off
+crash     (added on 25 December 2026) killed, and the computer started again: an effect or off that the user chose while the app was dead stays. The
+          light itself went back to its movie, which can't be told from a chosen one: that stays too, and the warning says so
 back      release() gives back the mode from before: movie, color, effect and off; also after kill -9 and one more run
 strict    the light never saw a request or frame that the documents do not allow, and stored nothing; only login, verify and led/mode were ever
           changed. Only the lights, and in a search the group and the broadcast address, got packets
@@ -165,6 +168,7 @@ time.sleep(.2)
 one.looked = two.looked = three.looked = 0.
 time.sleep(3)
 chosen = [lamps[n].state()["mode"] for n in ("first", "old", "new")]
+check("says: why it is left alone", (one.state, two.state, three.state) == ("Shows what was chosen in another app", "Switched off", "Lit"), (one.state, two.state, three.state))
 for n in ("first", "old", "new"):
     lamps[n].set("silent=1")
 one.looked = two.looked = three.looked = 0.
@@ -178,6 +182,20 @@ later = [lamps[n].state()["mode"] for n in ("first", "old", "new")]
 runner.close()
 ended = [lamps[n].state()["mode"] for n in ("first", "old")]
 check("user too: an effect and off stay, a movie does not", lit and lost and chosen == later == ["effect", "off", "rt"] and ended == ["effect", "off"], (chosen, later, ended))
+some = "first", "old", "new"
+for n in some:
+    lamps[n].set("mode=color")
+lit = small_net.crash([ids[n] for n in some], (0, 0, 99), lambda: all(shown(n, [0, 0, 99] * entries[n]["count"]) for n in some), True)
+fell = wait(lambda: all(lamps[n].state()["mode"] == "movie" for n in some), 5)
+lamps["first"].set("mode=effect")
+lamps["old"].set("mode=off")
+runner = Runner()
+runner.pictures.update(dict.fromkeys((ids[n] for n in some), still(1, 200, 3)))
+lit2 = wait(lambda: all(shown(n, [1, 200, 3] * entries[n]["count"]) for n in some), 6)
+runner.close()
+now = [lamps[n].state()["mode"] for n in some]
+check("crash: what its user chose since then stays", lit and fell and lit2 and now == ["effect", "off", "movie"], now)
+check("crash: the warning says what a movie means", "movie" in getattr(twinkly, "WARNING", ""))
 said = [(name, line[2]) for name, lamp in lamps.items() for kind in ("wrong", "stored") for line in lamp.lines(kind)]
 check("strict: nothing that the documents do not allow", not said, said[:3])
 changed = {one["path"] for lamp in lamps.values() for one in http(lamp) if one["method"] != "GET"}

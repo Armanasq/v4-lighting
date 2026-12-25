@@ -17,5 +17,6 @@
   "https://github.com/seerge/g-helper/blob/ddece35f5cb3b19b46ad88db1e06d3db036f511f/app/Peripherals/Mouse/Models/Balteus.cs",
   "https://github.com/linuxhw/Dmesg"
  ],
- "note": "When it is switched off here, a mat gets back the effect that it told, and a headset stand stays soft white, as no source can ask it. What ends that is not known."
+ "note": "When it is switched off here, a mat gets back the effect that it told, and a headset stand stays soft white, as no source can ask it. What ends that is not known.",
+ "warn": "Switched off again, a headset stand stays soft white, and nobody has found out what ends that. A mat gets its own effect back."
 }

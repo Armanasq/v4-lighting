@@ -40,7 +40,7 @@ class Connected:
     note: str = ""
     family: str = ""  # of products/families, if a driver of ours fits
     outputs: tuple = ()     # (how many, most lights on one) of a hub or mainboard whose user has to say what hangs on them
-    after: str = "unknown"  # what it shows when our driver lets it go: "white", or not known
+    after: str = "unknown"  # what it shows when our driver lets it go: "white" or "last" until it is unplugged, or not known
 
 
 @lru_cache(maxsize=None)

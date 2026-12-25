@@ -19,6 +19,6 @@
   "https://github.com/Epomaker/hack70",
   "https://github.com/Epomaker/th26"
  ],
- "note": "One color for the whole keyboard. 36b0:3081 and 36b0:31ac are refused: their firmware stores every color",
+ "note": "One color for the whole keyboard. 36b0:3081 and 36b0:31ac are refused: their firmware stores every color. After a crash the next start gives the light from before back, also if you have chosen a plain color since and left our color as it was",
  "warn": "Its light must be switched on before, and if you press a light key while V4 Lighting runs, the keyboard keeps our color as its own, also after you unplug it. Some makers changed the firmware so that every color is stored, which slowly wears out its memory, and no program can tell: so it gets only a color that stands still, at most 40 changes a day."
 }

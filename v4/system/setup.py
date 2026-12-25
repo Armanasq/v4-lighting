@@ -3,6 +3,7 @@
 Only the standard library is used here, because this also repairs a system without numpy or tkinter.
 Everything that runs as root is in setup-root.sh, which accepts job names and nothing else, but for a USB number: "qmk-access:3434:0e20".
 """
+import ctypes
 import functools
 import hashlib
 import os
@@ -21,17 +22,21 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 QMK_RULES = Path("/etc/udev/rules.d/70-v4-qmk.rules")
+# What root runs and reads. Kept from the start of the app, so that nobody can exchange it between the user's "yes" and the end of setup.
+MOUSE_SOURCES = "native/holtek_mouse.h", "native/mouse_light.c"
+FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", "system/openrgb-devices.txt", *MOUSE_SOURCES)}
+_SCRIPT = FILES["system/setup-root.sh"].decode()
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
 # (vendor, product, interface): name. From the list in the root script, so the rule and the app can't differ.
-LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in
-          re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)}
+LIGHTS = {(vendor, product, interface): name for vendor, product, interface, name in re.findall(r"^(\w{4}) (\w{4}) 0(\w) ([\w-]+)", _SCRIPT, re.M)}
+RELEASES = dict(re.findall(r"^\w{4} \w{4} \w\w ([\w-]+) +release=(\w{4}) ", _SCRIPT, re.M))  # name: the only release that is ours
 UNTRIED = "razer-"  # how the names begin of those that nobody here has tried
 OPENRAZER = "razerkbd", "razermouse", "razeraccessory", "razerkraken"  # its drivers. Linux has one named razer, which is not one of them
-KEYS = "0507", "060700", "000700", "0707000000", "05010906"  # what the description of a device with keys has in it, see setup-root.sh
+KEYS = re.search(r"^KEYS='\*(.+)\*'$", _SCRIPT, re.M)[1].split("*|*")  # what the description of a device with keys has in it: also from there
 LEDS = HIDRAW / "leds" if "V4_HIDRAW" in os.environ else Path("/sys/class/leds")
-KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)  # driver, name, file: also from there
-MOUSE = Path(re.search(r"^MOUSE=(\S+)", ROOT_SCRIPT.read_text(encoding="utf-8"), re.M)[1])  # what the job "mouse" installs
+KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", _SCRIPT, re.M)  # driver, name, file: also from there
+MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
 QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
 
@@ -49,7 +54,9 @@ JOBS = {
                                    "settings, or make the keyboard wait for new firmware. Any keyboard with the same USB number is included. "
                                    "Uninstalling V4 Lighting takes the rule away."),
     "mouse": ("Allow access", "This installs a small program that can only read the light of your MSI mouse and set its color and "
-                              "effect. No other command and no other program gets access to the mouse."),
+                              "effect. Every program that you run can then start it too, but not send the mouse anything else. The mouse may keep "
+                              "each change in a memory that wears out, so the program makes at most 6 in a minute and 50 in a day. If this "
+                              "system has no C compiler to build it, that is installed as well."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
@@ -112,18 +119,18 @@ class SetupError(Exception):
 
 
 def _free(entry):
-    """Whether an untried device is ours to light: OpenRazer's drivers, which are proven, don't hold it, and it reports no
-    keys. The rule in setup-root.sh asks for the keys too."""
+    """Whether an untried device is ours to light: OpenRazer's drivers, which are proven, don't hold it, and it has a description."""
     try:
-        description = (entry / "device/report_descriptor").read_bytes().hex()
+        description = (entry / "device/report_descriptor").read_bytes()
         driver = os.path.basename(os.readlink(entry / "device/driver")) if (entry / "device/driver").is_symlink() else ""
     except OSError:
         return False
-    return bool(description) and driver not in OPENRAZER and not any(keys in description for keys in KEYS)
+    return bool(description) and driver not in OPENRAZER
 
 
 def interfaces():
-    """[(vendor:product, number of the interface, release like "0003" or "", /dev node)] of all HID interfaces that are connected."""
+    """[(vendor:product, number of the interface, release like "0003" or "", /dev node)] of the HID interfaces that are connected. Those with
+    keys are left out, as no rule in setup-root.sh opens them."""
     found = []
     for entry in sorted(HIDRAW.glob("hidraw*")):
         try:
@@ -138,6 +145,12 @@ def interfaces():
             release = ((entry / "device").resolve().parents[1] / "bcdDevice").read_text().strip().lower()
         except OSError:
             release = ""
+        try:
+            description = (entry / "device/report_descriptor").read_bytes().hex()
+        except OSError:
+            description = ""
+        if any(keys in description for keys in KEYS):
+            continue
         found.append((f"{identity[1]}:{identity[2]}".lower(), int(place[1]), release,
                       HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name))
     return found
@@ -147,8 +160,10 @@ def all_light_nodes(untried=True):
     """The /dev nodes that carry lighting: [(name in LIGHTS, path)], only for connected devices, two of one model twice. `untried`: also those that
     stay dark until the user asks for them (devices/untried.py). Their names end in the number of the product."""
     found = []
-    for number, interface, _, node in interfaces():
+    for number, interface, release, node in interfaces():
         name = LIGHTS.get((*number.split(":"), f"{interface:x}"))
+        if RELEASES.get(name, release) != release:
+            continue
         if name and (untried or not name.endswith("-" + number[5:])) and (not name.startswith(UNTRIED) or _free(HIDRAW / (node.parent if node.name == "node" else node).name)):
             found.append((name, node))
     return found
@@ -187,7 +202,7 @@ def only(description, usage):
     """Whether a HID report descriptor is for this usage ("ff60:0061") and nothing else, and has no keys. The rules in setup-root.sh ask the same."""
     text, (page, number) = description.hex(), (bytes.fromhex(part)[::-1].hex() for part in usage.split(":"))
     begins = (f"06{page}" if page[2:] != "00" else f"05{page[:2]}") + f"09{number[:2]}a101"
-    return text.startswith(begins) and text.count("a101") == 1 and not re.search("0507|060700|0707000000|[012]b....0700", text)
+    return text.startswith(begins) and text.count("a101") == 1 and not re.search("[012]b....0700|" + "|".join(KEYS), text)
 
 
 def lamps(description):
@@ -246,19 +261,37 @@ def declared(usage, **more):
 @functools.lru_cache(maxsize=None)
 def _driver_path(name):
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
-    source = (PACKAGE / f"native/{name}.c").read_bytes()
-    shared = b"".join((PACKAGE / "native" / file).read_bytes() for file in ("qmk.h", "hid_light.h")
-                      if f'"{file}"'.encode() in source or b'"qmk.h"' in source and file == "hid_light.h")
-    digest = hashlib.sha256(source + shared).hexdigest()[:12]
+    files, source = [f"{name}.c"], b""
+    for file in files:  # which grows: a header can have headers of its own
+        text = (PACKAGE / "native" / file).read_bytes()
+        source += text
+        files += [more for more in re.findall(r'^#include "([\w.]+)"', text.decode(), re.M) if more not in files]
+    digest = hashlib.sha256(source).hexdigest()[:12]
     return cache / f"{name}-{platform.machine()}-{digest}.so"
+
+
+def _compiler():
+    return shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+
+
+_built = set()  # by this process: these are not built again, whatever is wrong with them
+
+
+def _loads(path):
+    """Whether the system can use this library. Not if a power failure cut it off or it was built on another system."""
+    try:
+        ctypes.CDLL(str(path))
+        return True
+    except OSError:
+        return False
 
 
 def build_driver(name="v4hid"):
     """Compile native/<name>.c on first use. The name of the result holds a hash, so new source is always rebuilt."""
     path = _driver_path(name)
-    if path.exists():
+    if path.exists() and (path in _built or _loads(path)):
         return path
-    compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    compiler = _compiler()
     if not compiler:
         raise SetupError("The light driver needs a C compiler to be built")
     temp = path.with_suffix(f".{os.getpid()}.tmp")
@@ -274,6 +307,7 @@ def build_driver(name="v4hid"):
         temp.unlink(missing_ok=True)
         raise SetupError("The light driver could not be built: " + _last_line(result.stderr))
     temp.replace(path)
+    _built.add(path)
     return path
 
 
@@ -288,13 +322,13 @@ def done(job, untried=True):
         return all(os.access(n, os.R_OK | os.W_OK) for n in nodes) if nodes else QMK_RULES.exists()
     if job == "mouse":
         try:
-            source = b"".join((PACKAGE / "native" / name).read_bytes() for name in ("holtek_mouse.h", "mouse_light.c"))
+            source = b"".join(FILES[name] for name in MOUSE_SOURCES)
             return not mice() or Path(f"{MOUSE}.source").read_text().split()[0] == hashlib.sha256(source).hexdigest()
         except (OSError, IndexError):
             return False
     if job == "compiler":
-        try:
-            return bool(build_driver())
+        try:  # what was built before is not enough: the next device may need another driver
+            return bool(_compiler() and build_driver())
         except SetupError:
             return False
     if job == "sound":
@@ -374,9 +408,29 @@ def _refusal(jobs):
     return None
 
 
+# What the password allows: this text, with the check sum of all that follows it. Nobody can change either once the password window is
+# open. The rest comes through standard input into a folder that only root can write, so it isn't in the way in that window or in logs.
+UNPACK = """: V4 Lighting setup
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH; umask 077
+own=$(mktemp -d /tmp/v4-lighting.XXXXXX) || exit 1
+trap 'rm -rf "$own"' EXIT; trap 'exit 1' HUP INT TERM
+mkdir "$own/system" "$own/native" && cat >"$own/system/setup-root.sh" || exit 1
+[ "$(sha256sum <"$own/system/setup-root.sh")" = "$1  -" ] || { echo "V4: The files of the setup were changed on their way. Nothing was done" >&2; exit 1; }
+shift
+/bin/sh "$own/system/setup-root.sh" "$@"
+"""
+
+
+def _parcel():
+    """setup-root.sh, which first writes the other files next to itself."""
+    files = b"".join(b'cat >"$(dirname "$0")/../%s" <<\'V4_END_OF_FILE\'\n%sV4_END_OF_FILE\n' % (name.encode(), text) for name, text in FILES.items() if name != "system/setup-root.sh")
+    return files + FILES["system/setup-root.sh"]
+
+
 def as_root(jobs):
     """Ask for the password and let setup-root.sh do these jobs. Returns (worked, message for the user)."""
-    command = ["/bin/sh", str(ROOT_SCRIPT), *jobs]
+    parcel = _parcel()
+    command = ["/bin/sh", "-c", UNPACK, "v4-lighting", hashlib.sha256(parcel).hexdigest(), *jobs]
     words = {"by_hand": by_hand(jobs), "manual": f"You can run this in a terminal instead:\n{by_hand(jobs)}"}
     in_terminal = bool(sys.stdin and sys.stdin.isatty())
     ways = {}
@@ -394,7 +448,7 @@ def as_root(jobs):
         print("This can take a few minutes...", flush=True)
     for way, prefix in ways.items():
         try:
-            result = subprocess.run(prefix + command, capture_output=True, text=True, errors="replace")
+            result = subprocess.run(prefix + command, input=parcel.decode(), capture_output=True, text=True, encoding="utf-8", errors="replace")
         except KeyboardInterrupt:
             return False, "Stopped. Start it again to finish."
         output = result.stderr + "\n" + result.stdout
@@ -463,7 +517,7 @@ def run(jobs, report=lambda percent: None):
         except SetupError as error:
             return False, str(error)
     if left == ["qt"]:
-        return False, f"Qt is installed, but does not start: {qt.problem()}"
+        return False, f"Qt is installed, but can't be used: {qt.problem()}"
     return False, "Setup finished, but this is still missing: " + ", ".join(left)
 
 
@@ -473,7 +527,8 @@ def uninstall():
     openrgb.remove()
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
     jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or openrgb.RULES[0].exists()), ("remove-mouse", MOUSE.exists())) if there]
-    return as_root(jobs) if jobs else (True, "Done")
+    worked, message = as_root(jobs) if jobs else (True, "Done")
+    return worked, message.replace(" Nothing was changed.", "")  # what needs no password is gone by now
 
 
 def notify(message):

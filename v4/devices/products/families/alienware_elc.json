@@ -21,5 +21,6 @@
   "https://github.com/Zeecka/alienfx-leds/blob/a34fa1f19d184588478b1b1eb4578487d00060ce/src/alienfix/protocol.py",
   "https://github.com/Zeecka/alienfx-leds/issues/6"
  ],
- "note": "About one change in a second, as the controller needs pauses. On some computers one of the zones is the power button."
+ "note": "About one change in a second, as the controller needs pauses. On some computers one of the zones is the power button.",
+ "warn": "On some computers one of these lights is the power button, and then it gets our colors too."
 }

@@ -209,6 +209,17 @@ int firmware_light(int i, uint8_t rgb[3])
     memcpy(rgb, &color, 3);
     return own && rgb_matrix_config.enable;
 }
+void firmware_switch(int on) { on ? rgb_matrix_enable_noeeprom() : rgb_matrix_disable_noeeprom(); }
+#ifdef KEYCHRON
+void firmware_set(const uint8_t *was)
+{
+    memcpy(&rgb_matrix_config, was, sizeof rgb_matrix_config);
+    per_key_rgb_type = was[sizeof rgb_matrix_config];
+    memcpy(per_key_led, was + sizeof rgb_matrix_config + 1, sizeof per_key_led);
+}
+#else
+void firmware_set(const uint8_t *was) { memcpy(&rgb_matrix_config, was, sizeof rgb_matrix_config); }
+#endif
 int firmware_state(uint8_t *out)
 {
     memcpy(out, &rgb_matrix_config, sizeof rgb_matrix_config);

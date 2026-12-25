@@ -1,17 +1,17 @@
 """The lights the user has added (network.json) and the keys of those that need one (network-keys.json).
 
-Both are private files, see core/secrets.py. Only the helper process writes them; the service reads.
+Both are private files, see core/secrets.py. The helper process writes them, and the service what it learns about a light. A helper
+goes on when its window is closed, so there can be several: whoever changes a file holds a lock from reading to writing.
 """
 import hashlib
 import os
-import threading
 
-from ...core import secrets
+from ...core import ipc, secrets
 from . import bluetooth, net
 
 LIGHTS, KEYS = "network.json", "network-keys.json"
 MOST = 4096  # LEDs of one light
-_salting = threading.Lock()
+LOCK = "Network"
 
 
 def _text(limit):
@@ -107,14 +107,21 @@ def lights():
     return found
 
 
+def _salt():
+    salt = secrets.read(LIGHTS).get("salt")
+    return salt if isinstance(salt, str) and len(salt) == 32 else None
+
+
 def ident(family, *parts):
     """A stable id for profiles.json that gives away neither serial number nor address: a hash with a secret, since
     all hardware addresses of a maker could be tried in minutes. Removing and adding a light keeps its place."""
-    with _salting:  # in the first search several families ask at once
-        salt = secrets.read(LIGHTS).get("salt")
-        if not isinstance(salt, str) or len(salt) != 32:
-            salt = os.urandom(16).hex()
-            secrets.write(LIGHTS, {**secrets.read(LIGHTS), "salt": salt})
+    salt = _salt()
+    if not salt:
+        with ipc.held(LOCK):  # in the first search several families ask at once
+            salt = _salt()
+            if not salt:
+                salt = os.urandom(16).hex()
+                secrets.write(LIGHTS, {**secrets.read(LIGHTS), "salt": salt})
     return f"{family}:{hashlib.blake2b(repr(parts).encode(), key=salt.encode(), digest_size=6).hexdigest()}"
 
 
@@ -124,25 +131,28 @@ def stamp():
 
 def put(entry):
     """Add a light, or replace it where it was."""
-    entry, saved = clean(entry), lights()
-    places = [i for i, old in enumerate(saved) if old["id"] == entry["id"]]
-    if places:
-        saved[places[0]] = entry
-    else:
-        saved.append(entry)
-    _save(saved)
+    entry = clean(entry)
+    with ipc.held(LOCK):
+        saved = lights()
+        places = [i for i, old in enumerate(saved) if old["id"] == entry["id"]]
+        if places:
+            saved[places[0]] = entry
+        else:
+            saved.append(entry)
+        _save(saved)
 
 
 def remove(number):
     """Forget a light, and its key if no other light needs it."""
-    _save([entry for entry in lights() if entry["id"] != number])
+    with ipc.held(LOCK):
+        _save([entry for entry in lights() if entry["id"] != number])
 
 
 def _save(entries):
     before = {entry.get("door") for entry in lights()}
     secrets.write(LIGHTS, {**secrets.read(LIGHTS), "lights": entries})
     for door in before - {entry.get("door") for entry in entries}:
-        set_key(door, None)
+        _set_key(door, None)
 
 
 def key(door):
@@ -156,6 +166,11 @@ def doors():
 
 
 def set_key(door, value):
+    with ipc.held(LOCK):
+        _set_key(door, value)
+
+
+def _set_key(door, value):
     keys = secrets.read(KEYS)
     if keys.pop(door, None) is None and not value:
         return

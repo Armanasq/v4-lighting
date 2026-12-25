@@ -21,5 +21,6 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5273"
  ],
  "note": "Owners disagree: with OpenRGB it works on 1872 in issue 352 and on 18a3 in 5273, but nothing lights up on 1872 in 248 and 1086. A header gets colors only if \"outputs\" says how many lights hang on it.",
- "outputs": [4, 120]
+ "outputs": [4, 120],
+ "warn": "Enter how many lights hang on each header, or they stay dark."
 }

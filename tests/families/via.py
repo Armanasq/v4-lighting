@@ -60,6 +60,15 @@ def part(light, rgb):
     return [new for new, was in zip(lit(rgb), lit(bytes((1, 1, 1)))) if new != was]
 
 
+def instead(effect, bright, *color):
+    return [line for line in ANSWERS if line.split()[1] not in ("00080202", "00080201", "00080204")] + [
+        says((8, 2, 2), 8, 2, 2, effect), says((8, 2, 1), 8, 2, 1, bright), says((8, 2, 4), 8, 2, 4, *color)]
+
+
+# After a crash: effect 1 and the last color, here colors(1) of families_check.py. The brightness is read again in the closing, and then it is the old one.
+CRASHED, BACK = instead(1, 1, *hsv(1, 1, 1)[:2]), 2
+# Effect 1 too, but another color than ours: somebody has chosen that since.
+OTHERWISE = {"answers": instead(1, 99, 77, 200), "frame": frame, "closing": [o(7, 2, 4, 77, 200), o(7, 2, 1, 99), o(8, 2, 1), o(7, 2, 2, 1)]}
 NEVER = [
     o(9, 2), o(9, 3), o(9, 2, 1), o(9),                                                       # save
     o(5, 0, 1, 1, 0, 4), o(6), o(0x13, 0, 0, 2, 0, 4), o(0x15, 0, 0, 0, 0, 4),                # write the key map

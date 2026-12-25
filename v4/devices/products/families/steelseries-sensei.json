@@ -19,5 +19,6 @@
   "https://github.com/flozz/rivalcfg/blob/189ff05f4022d58b9bac5cf388ad4a4b4892fc7f/rivalcfg/handlers/rgbgradient.py",
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SteelSeriesController/SteelSeriesSenseiController/SteelSeriesSenseiController.cpp"
  ],
- "note": "No source has a way back to its own colors without storing. A soft white stays until it is unplugged; then it shows its saved colors again."
+ "note": "No source has a way back to its own colors without storing. A soft white stays until it is unplugged; then it shows its saved colors again.",
+ "after": "white"
 }
