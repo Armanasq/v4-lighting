@@ -17,7 +17,7 @@ OpenRGB; rear lights: ge66-lighting, 29 zones by M-Control-Releases v1.4.6), not
  alone     one of the two is silent: the other one is found all the same, and the next look tells about the silent one
  switches  each light has a switch of its own, and the one that is off is not even asked for its version
  together  drawn from two threads, 40 frames on each take 1.9 to 2.4 s: neither waits for the other
- silent    a keyboard that does not answer: NotReady within 0.6 s, and then not asked again for 30 s
+ silent    a keyboard that does not answer: NotReady within 0.6 s, and then not asked again for 30 s, in which the reason stays
  gone      unplugged, and refused colors: OSError from draw(); release() raises nothing
  release   release sends 2 reports with every key gray, and nothing after them
  speed     40 different frames take 1.9 to 2.4 s, and no two reports are less than 10 ms apart
@@ -179,9 +179,9 @@ folder = plug()
 start = time.monotonic()
 error = problem(lambda: steelseries.find(set(), {"keyboard": True, "rear": True}))
 took = time.monotonic() - start
-again = steelseries.find(set(), {"keyboard": True, "rear": True})
-check("silent", isinstance(error, NotReady) and took < .6 and again == [] and len(sent(folder)) == 1, f"{took:.2f} s, {error}")
-steelseries._next_try = {kind: at - steelseries.RETRY for kind, at in steelseries._next_try.items()}
+again = problem(lambda: steelseries.find(set(), {"keyboard": True, "rear": True}))
+check("silent", isinstance(error, NotReady) and took < .6 and str(again) == str(error) and len(sent(folder)) == 1, f"{took:.2f} s, {error}")
+steelseries._next_try = {kind: (at - steelseries.RETRY, why) for kind, (at, why) in steelseries._next_try.items()}
 problem(lambda: steelseries.find(set(), {"keyboard": True, "rear": True}))
 check("silent", len(sent(folder)) == 2, "asked again after 30 s")
 

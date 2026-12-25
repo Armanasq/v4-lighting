@@ -119,7 +119,7 @@ class NetworkLight(base.Light):
 
     def __init__(self, entry, key=None):
         self.entry, self.key, self.device = entry, key or {}, place(entry)
-        self.state, self.gone, self.online, self.began = "Connecting", False, False, time.monotonic()
+        self.state, self.gone, self.stays, self.online, self.began = "Connecting", False, False, False, time.monotonic()
         self.failed, self.missed, self.retry, self.looked, self.lead = 0, 0, 0., 0., self.delay
         self.flashes, self.sent, self.sent_at, self.again = Flashes(), None, 0., 0
         self.tested, self.request, self.own = None, request(entry["id"]), None
@@ -175,6 +175,9 @@ class NetworkLight(base.Light):
 
     def draw(self, frame):
         if self.gone:
+            # Only its name or length is new: the next Light goes on with this one's color, as after a kill. Its own light in between would be
+            # one change more for a lamp that wears out, and for minutes what the user sees
+            self.stays = (self.slow or self.one_color) and self.kept and _known.get(self.entry["id"]) is self.known
             raise OSError("removed or changed by the user")
         now, known = time.monotonic(), self.known
         if not self.online and not self.connect(now):
@@ -339,7 +342,7 @@ class NetworkLight(base.Light):
     def release(self):
         before, known = self.recall(), self.known
         try:
-            if self.online and not known.left:
+            if self.online and not known.left and not self.stays:
                 if self.slow and known.frame is not None:
                     time.sleep(min(1., max(0., known.at + 1 / self.rate - time.monotonic())))
                 self.restore(before)

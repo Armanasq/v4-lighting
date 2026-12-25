@@ -3,7 +3,7 @@
 
     python3 tests/start_check.py [part ...]
 
-It runs in namespaces of its own: no network, no devices, no session, a home folder of its own. It needs gcc. Without PySide6 (V4_QT names
+It runs in namespaces of its own: no network, no devices, no session, no rules of this computer, a home folder of its own. It needs gcc. Without PySide6 (V4_QT names
 its folder) the part "qt" is skipped. V4_APP names another copy of the app to check instead of this one.
 
 Pass criteria, written before the first run:
@@ -19,6 +19,9 @@ Pass criteria, written before the first run:
   fetch     of two downloads of OpenRGB at once one works, the other says why not
   folder    from a folder that can't be written, --select ends without a traceback and its last line says why, and the service runs
   quit      --quit also ends a service that is still building the engine
+  updated   the app's files change while the service runs, or it is a version that does not say which one it is: --select and the window each end it in the
+            normal way, lights given back, and one of the new version runs. The same version goes on. Two copies in turn: one start for each
+            call. While the window of one is open the other may light once, then that window's copy has the lights again, and nothing more in 12 s
   menu      GLib reads the exact path back from the menu entry, with spaces, umlauts, %, $, quotes, ` and \\ in it. It is installed without GNOME too
   saved     3 processes that add 40 lights each at the same moment: 120 are there
   key       a new key of a bridge ends the running connection
@@ -28,11 +31,23 @@ Pass criteria, written before the first run:
             show the app's name and the jobs
   rules     the rules as written, read by a small udev here: each interface in the lists is opened with a description of its own, and none with
             keys, in six ways to write them, by any of the three rules. An ITE ce00 is opened as release 0.03 and not as 0.02
+  renewed   a rule for each of the three jobs, written by an older version: all lights go on, the window's line says that there is a newer one, with a
+            button. --setup names it too. The button writes this version's rules, for the same QMK keyboard, and closes what only the old rule had opened.
+            Then the line is gone. With no rule or this version's there is none, and none is asked again after a change of the app that leaves the rules alone
   removed   after --uninstall a connected device that only our rule opened is closed again, one that another rule opens too stays open, and one that we
             never opened stays as it is
   uninstall a cancelled password: neither "Nothing was changed" nor "Removed." is said, as the rest is deleted
   relative  the rule for OpenRGB is complete also if the script is started from its own folder. With a damaged list nothing is written
   ended     setup that is ended while it builds the helper leaves no file behind
+  found     hand-made devices: a doubled maker's name, one without a name, a Bluetooth mouse whose address is no serial number, a laptop's touchpad (left
+            out), two equal mice (both kept), a serial number of zeros (not shown); its release, power, interfaces and mouse buttons as its files say. The
+            same from an answer of Windows, where a camera is left out
+  jobs      root's script with a stand-in for apt: the package list is fetched once and only if needed, two jobs need one password, a failure names the
+            package, an unknown job does nothing
+  offered   the real window and service with two simulated devices, by a user without access to one: "Allow access" is offered, a cancelled password is
+            told, and after the right one both are lit and the offer is gone. The number of the model stands only under what comes from lists. A mouse
+            that is plugged in is new after a search, said to have no driver, and gone after the next one
+  garbage   an older service that holds the lock and writes nonsense into the shared memory: the window stays, and within 15 s both devices are lit
   told      before the mouse helper: that all programs can start it, that the mouse may wear out, how often it writes, and that a compiler may come along
   traces    this check leaves nothing in the app's folder, where the next one would take it for the user's settings
   words     a full disk and a silent Bluetooth lamp are named as what they are
@@ -61,7 +76,7 @@ if os.environ.get("V4_INSIDE") != "1":
            "V4_APP": str(APP), "V4_QT": str(qt), "V4_TMP": str(folder), "QT_QPA_PLATFORM": "offscreen"}
     try:
         sys.exit(subprocess.run(["unshare", "-rmn", "--pid", "--fork", "--kill-child", "--mount-proc", "sh", "-c",
-                                 'mount -t tmpfs none /run; mount -t tmpfs none /sys; ip link set lo up; exec "$@"', "sh", sys.executable, __file__, *sys.argv[1:]],
+                                 'mount -t tmpfs none /run; mount -t tmpfs none /sys; [ ! -d /etc/udev/rules.d ] || mount -t tmpfs none /etc/udev/rules.d; ip link set lo up; exec "$@"', "sh", sys.executable, __file__, *sys.argv[1:]],
                                 env=env).returncode)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
@@ -320,6 +335,65 @@ def quit():
     check("quit", early and ended, f"while the engine is built: {'ended' if ended else 'goes on for 40 s and more'}")
 
 
+def updated():
+    env = {**home(), "PYTHONPATH": f"{QT}:{os.environ['PYTHONPATH']}", "QSG_RENDER_LOOP": "basic"}
+    one, two = copy("one"), copy("two")
+    started = []
+
+    def lines(app, text):
+        log = app / "status.log"
+        return log.read_text().count(text) if log.exists() else 0
+
+    def app(folder, *options):
+        started.append(subprocess.Popen([sys.executable, folder / "v4lighting.py", *options], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        return started[-1]
+
+    def counts():
+        """Of both copies: started, ended, and those that gave the lights back first."""
+        return tuple(lines(folder, f" {text}") for folder in (one, two) for text in ("Service started", "Service ended", "Released the lights"))
+
+    def settle(wanted, seconds=60):
+        end = time.monotonic() + seconds
+        while counts() != wanted and time.monotonic() < end:
+            time.sleep(.1)
+        reached = counts()
+        time.sleep(4)  # it stays so, and has found what there is
+        return reached == counts() == wanted
+
+    def change(folder, file="v4/service/loop.py"):
+        with open(folder / file, "a") as opened:
+            opened.write("\n")
+    old = one / "v4/service/loop.py"
+    new = old.read_text()
+    old.write_text(new.replace('"code": self.code, ', "").replace('"code": mine', '"stamp": 0'))
+    app(one, "--select", "next")
+    begun = settle((1, 0, 0, 0, 0, 0))
+    old.write_text(new)
+    app(one, "--select", "next")
+    check("updated", begun and settle((2, 1, 1, 0, 0, 0)), f"--select, after a version that does not say which one it is: started, ended, released {counts()[:3]}")
+    app(one, "--select", "next")
+    check("updated", settle((2, 1, 1, 0, 0, 0)), f"the same version again: {counts()[:3]}")
+    change(one)
+    app(one, "--select", "next")
+    check("updated", settle((3, 2, 2, 0, 0, 0)), f"--select of a newer version: {counts()[:3]}")
+    app(two, "--select", "next")
+    first = settle((3, 3, 3, 1, 0, 0))
+    app(one, "--select", "next")
+    check("updated", first and settle((4, 3, 3, 1, 1, 1)), f"two copies in turn: {counts()}")
+    if QT:
+        change(one, "v4/window/qml/Main.qml")
+        window = app(one)
+        check("updated", settle((5, 4, 4, 1, 1, 1)) and window.poll() is None, f"the window of a newer version: {counts()[:3]}")
+        app(two, "--select", "next")
+        reached = settle((6, 5, 5, 2, 2, 2))
+        time.sleep(8)
+        check("updated", reached and counts() == (6, 5, 5, 2, 2, 2), f"--select of the other copy while that window is open: {counts()}")
+    app(one, "--quit")
+    if not all([ends(process, 30) for process in started]):
+        check("updated", False, "the window or a shortcut did not end")
+        [process.kill() for process in started]
+
+
 def menu():
     read = """import re; from gi.repository import GLib; from v4.system import desktop; from pathlib import Path
 wrong = []
@@ -524,6 +598,58 @@ def rules():
     check("rules", opens(written["qmk"], "feed", "0001", "01", "0100", qmk) and not wrong, f"qmk-access opens {wrong or 'no keys'}")
 
 
+def renewed():
+    old = copy() / "v4/system/setup-root.sh"
+    text = old.read_text()
+    old.write_text(text.replace("SUBSYSTEM!=\"hidraw\", GOTO=\"", "# An older one\nSUBSYSTEM!=\"hidraw\", GOTO=\""))
+    app, new = copy(), copy()
+    with open(new / "v4/system/setup-root.sh", "a") as file:
+        file.write("# another word\n")
+    code = """import sys; sys.path.insert(0, sys.argv[1])
+""" + FAKE + """from v4.system import setup
+from v4.service import loop
+from v4.core import ipc
+print("missing", "renew" in setup.missing(), flush=True)
+if sys.argv[2] == "service":
+    store.put(entry())
+    loop.Hub = lambda options: hub.Hub({}, {"network": network.find})
+    s = loop.Service()
+    def until(good, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            time.sleep(s.step()); f = s.live.read()
+            if good(f): break
+        return f
+    f = until(lambda f: f["ready"] and f.get("fix"), 15)
+    print("told", f.get("fix"), f["ready"], [l["state"] for l in f["lights"].values()], setup.about(f["fix"])[0] if f.get("fix") else "", "|", f["status"], flush=True)
+    print("run", *setup.run([f.get("fix")]), flush=True)
+    f = until(lambda f: not f.get("fix"), 15)
+    print("after", f.get("fix"), f["ready"], [l["state"] for l in f["lights"].values()], flush=True)
+    print("missing", "renew" in setup.missing(), flush=True)
+sys.stdout.flush(); os._exit(0)"""
+    udev = """case "$*" in
+    info*hidraw0) grep -q older /etc/udev/rules.d/70-v4-lighting.rules && printf 'CURRENT_TAGS=:uaccess:\\n' || printf 'CURRENT_TAGS=:seat:\\n' ;;
+    info*hidraw1) printf 'CURRENT_TAGS=:uaccess:\\n' ;;
+esac
+"""
+    # udev has the old state until it goes over the devices again
+    udev = udev.replace("grep -q older /etc/udev/rules.d/70-v4-lighting.rules", "[ ! -e /run/triggered ]") + 'case "$*" in trigger*) touch /run/triggered ;; esac\n'
+    jobs = "access qmk-access:3434:0e20 openrgb-access"
+    dev = ('mkdir /run/dev-renewed; mount -t tmpfs -o mode=755 none /run/dev-renewed; touch /run/dev-renewed/null /run/dev-renewed/urandom; mount --bind /dev/null /run/dev-renewed/null; mount --bind /dev/urandom /run/dev-renewed/urandom; '
+           'mkdir /run/dev-renewed/shm; mount --rbind /run/dev-renewed /dev; touch /dev/hidraw0 /dev/hidraw1; chmod 660 /dev/hidraw*; export CODE V4_FAKE=1')
+    os.environ["CODE"] = code
+    ask = f'"{sys.executable}" -c "$CODE"'
+    out, result = rooted(f'{ask} "{app}" none; sh "{old}" {jobs}; rm -f /run/triggered; {ask} "{app}" service; echo modes $(stat -c %a /dev/hidraw0 /dev/hidraw1); {ask} "{new}" none', dev, udevadm=udev)
+    del os.environ["CODE"]
+    said = result.stdout.splitlines()
+    rules = {path.name: path.read_text() for path in (out / "rules").iterdir()}
+    told = next((line for line in said if line.startswith("told")), "")
+    check("renewed", told.startswith("told renew True ['Lit'] ") and "newer version" in told, told or result.stderr[-600:])
+    check("renewed", [line for line in said if line.startswith(("missing", "run", "after"))] == ["missing False", "missing True", "run True Done", "after None True ['Lit']", "missing False", "missing False"], said)
+    check("renewed", len(rules) == 3 and not any("older" in text for text in rules.values()) and '"3434", ATTRS{idProduct}=="0e20"' in rules["70-v4-qmk.rules"], f"{len(rules)} rules")
+    check("renewed", "modes 600 660" in said, f"opened only by the old rule, and by another too: {[line for line in said if line.startswith('modes')]}")
+
+
 def removed():
     udev = """case "$*" in
     info*hidraw0) [ -e /etc/udev/rules.d/70-v4-lighting.rules ] && printf 'TAGS=:uaccess:seat:\\nCURRENT_TAGS=:uaccess:seat:\\n' || printf 'CURRENT_TAGS=:seat:\\nTAGS=:uaccess:seat:\\n' ;;
@@ -566,6 +692,135 @@ def ended():
     check("ended", not left and "v4-lighting." not in result.stdout, f"left {left}, {result.stdout.split()}")
 
 
+def found():
+    hid = Path(tempfile.mkdtemp(dir=TMP))
+
+    def plug(node, bus, number, name, place, serial="", descriptor=b"", **usb):
+        folder = hid / node / "usb/1-1:1.0/x"
+        folder.mkdir(parents=True)
+        (hid / node / "device").symlink_to(folder)
+        (folder / "uevent").write_text(f"DRIVER=x\nHID_ID={bus}:0000{number[:4]}:0000{number[5:]}\nHID_NAME={name}\nHID_PHYS={place}\nHID_UNIQ={serial}\n")
+        (folder / "report_descriptor").write_bytes(descriptor)
+        for file, text in usb.items():
+            (folder.parents[1] / file).write_text(text + "\n")
+    mouse = bytes.fromhex("05010902a1010901a10005091901290515002501950575018102950175038101c0c0")  # five buttons and three empty bits
+    plug("hidraw20", "0003", "046D:C077", "Logitech Logitech USB Optical Mouse", "usb-a-1/input0", "0000000000", mouse, bcdDevice="7200", bMaxPower="98mA", bNumInterfaces=" 1")
+    plug("hidraw21", "0003", "046D:C077", "Logitech Logitech USB Optical Mouse", "usb-a-2/input0", "A1B2C3D4")
+    plug("hidraw22", "0005", "004C:0269", "Magic Mouse", "aa:bb:cc:dd:ee:ff", "11:22:33:44:55:66")
+    plug("hidraw23", "0018", "04F3:3208", "ELAN0304:00 04F3:3208", "i2c-ELAN0304:00")
+    plug("hidraw24", "0003", "1234:5678", "", "usb-a-3/input0")
+    seen = json.loads(py("import json; from v4.devices import detect as d; print(json.dumps(sorted(([x.name, x.kind, x.link, x.serial, dict(x.facts)] for x in d.search()), key=str)))",
+                         env={**home(), "V4_HIDRAW": str(hid)}))
+    names = [["Logitech USB Optical Mouse", "Mouse", "USB", ""], ["Logitech USB Optical Mouse", "Mouse", "USB", "A1B2C3D4"], ["Magic Mouse", "Mouse", "Bluetooth", ""],
+             ["Unnamed device", "Other", "USB", ""]]
+    check("found", [one[:4] for one in seen] == names, [one[:4] for one in seen])
+    wanted = {"Device release": "72.00", "Works as": "mouse with 5 buttons", "Power it may draw": "98 mA", "USB interfaces": "1"}
+    check("found", seen[0][4] == wanted, seen[0][4])
+    answer = [{"id": r"USB\VID_1532&PID_0287\6&1A2B3C&0&6", "class": "USB", "name": "Razer BlackWidow V4"},
+              {"id": r"USB\VID_1532&PID_0287&MI_02\7&99&0&0002", "class": "HIDClass", "name": "Razer BlackWidow V4"},
+              {"id": r"HID\VID_1532&PID_0287&MI_00\8&1&0&0000", "class": "Keyboard", "name": None},
+              {"id": r"USB\VID_046D&PID_C077\A1B2C3D4", "class": "USB", "name": "USB Optical Mouse"},
+              {"id": r"HID\VID_046D&PID_C077\7&5&0&0000", "class": "Mouse", "name": None},
+              {"id": r"USB\VID_5986&PID_116F\0001", "class": "Camera", "name": "HD Camera"}]
+    seen = json.loads(py("import json; from v4.devices import detect as d; print(json.dumps(sorted([x.id, x.name, x.kind, x.serial] for x in d._windows(sys.argv[1]))))", json.dumps(answer)))
+    check("found", seen == [["046d:c077", "USB Optical Mouse", "Mouse", "A1B2C3D4"], ["1532:0287", "Razer BlackWidow V4", "Keyboard", ""]], f"Windows: {seen}")
+
+
+def jobs():
+    apt = """echo "apt $*" >>/usr/local/log; [ ! -e /usr/local/offline ] || exit 100
+case "$*" in *update*) touch /usr/local/fresh ;; *) [ -e /usr/local/fresh ] || exit 100 ;; esac"""
+    script = f'sh "{APP}/v4/system/setup-root.sh"'
+    steps = "; ".join(f": >/usr/local/log; {before} {script} {words} 2>&1; echo \"code $?\"; cat /usr/local/log; echo ==" for before, words in (
+        ("", "compiler"), ("", "sound access"), ("touch /usr/local/offline;", "numpy"), ("", 'access "rm -rf /"')))
+    out, result = rooted(steps, "echo ID=debian >/run/os-release; mount --bind /run/os-release /etc/os-release", **{"apt-get": apt})
+    one, two, three, four, *_ = result.stdout.split("==\n")
+    check("jobs", "code 0" in one and one.count("update") == 1 and one.count("gcc libc6-dev") == 2, f"no list yet: {one.count('update')} update, {one.count('gcc libc6-dev')} tries")
+    check("jobs", "code 0" in two and "update" not in two and "pulseaudio-utils" in two and (out / "rules/70-v4-lighting.rules").exists(), "two jobs at once")
+    check("jobs", "code 1" in three and "apt could not install python3-numpy" in three, "offline: " + three.split("V4: ")[-1].split("\n")[0])
+    check("jobs", "code 2" in four and "apt" not in four, "unknown: " + four.split("\n")[0])
+
+
+GARBAGE = """import sys, time; sys.path.insert(0, sys.argv[1])
+from v4.core import ipc
+lock, live = ipc.single_instance("Controller"), ipc.Live()
+while not ipc.receive("quit"):
+    for data in (b'{"style": "ice"}', b'{"version": 7}', b"[1, 2", b"7", bytes(range(1, 200))):
+        live.memory[:len(data) + 1] = data + bytes(1)
+        time.sleep(.02)
+"""
+WINDOW = """import os, shutil, subprocess, sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from v4.window import app
+from v4.core import ipc
+folder, node, garbage = Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
+if garbage:
+    old = subprocess.Popen([sys.executable, "-c", garbage, sys.argv[1]], env={**os.environ, "LD_PRELOAD": ""})
+    time.sleep(1)
+ipc.start_service()
+gui = app.application(); view, w = app.window()
+def until(good, seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        w.tick(); gui.processEvents(); time.sleep(.01)
+        if good(): return True
+    return False
+def plug(on):
+    place = folder / "hid/hidraw30"
+    if not on: return shutil.rmtree(place)
+    (place / "device").mkdir(parents=True)
+    (place / "device/uevent").write_text("HID_ID=0003:00001038:00001234\\nHID_NAME=SteelSeries SteelSeries Rival\\nHID_PHYS=usb-a-9/input0\\n")
+def search():
+    until(lambda: not w.searchBusy, 5); w.search(); until(lambda: not w.searchBusy, 5)
+    return next((d for d in w.devicesFound if "Rival" in d["name"]), None)
+lit = lambda: sorted(d["name"] for d in w.devicesFound if d["lit"])
+both = lambda: len(lit()) == 2 and not w.status["action"]
+if garbage:
+    print("garbage", until(both, 15), old.poll() is not None)
+else:
+    print("offer", until(lambda: w.status["action"] == "Allow access" and lit(), 15), lit())
+    w.fix(); print("cancel", until(lambda: "Cancelled" in (w.note or ""), 8), w.note)
+    (folder / "pkexec").write_text(f"#!/bin/sh\\nsleep .3; chmod 600 '{node}'"); w.note = ""
+    w.fix(); print("done", until(both, 12), lit(), w.note)
+    O = view.rootContext().contextProperty("O"); O.tell("1532:0287")
+    print("lists", [group["title"] for group in O.facts if any("RZ03-0469" in str(value) for _, value in group["rows"])])
+    unseen = search(); plug(True); new = search(); text = w.searchText; plug(False); gone = search()
+    print("search", unseen, new and (new["lit"], new["note"]), text.partition(". ")[2], gone)
+ipc.send("quit"); until(lambda: ipc.single_instance("Controller"), 8)
+sys.stdout.flush(); os._exit(0)
+"""
+
+
+def offered():
+    if not QT:
+        return print("SKIP  offered, garbage: no PySide6 here")
+    sys.path.insert(0, str(HERE / "tests"))
+    import smoke_test as smoke
+    app, folder = copy(), Path(tempfile.mkdtemp(dir=TMP))
+    env, before = {**home(), "PYTHONPATH": f"{QT}:{os.environ['PYTHONPATH']}"}, dict(os.environ)
+    smoke.TMP = folder
+    lights = smoke.fake_lights()
+    env.update(LD_PRELOAD=os.environ["LD_PRELOAD"], V4_HIDRAW=str(folder / "hid"), QT_QUICK_BACKEND="software")
+    os.environ.clear(), os.environ.update(before)
+    for name, words in ("keyboard", "BlackWidow V4"), ("pad", "Goliathus Extended Chroma"):
+        with open(lights[name] / "device/uevent", "a") as file:
+            file.write(f"HID_NAME=Razer Razer {words}\n")
+    node = lights["keyboard"] / "node"
+    node.chmod(0)
+    env["PATH"] = f"{stub('pkexec', 'exit 126', folder)}:{env['PATH']}"
+
+    def said(garbage):  # as a user who is not root, as root may open everything
+        run = subprocess.run(["unshare", "--map-user=1000", "--map-group=1000", sys.executable, "-c", WINDOW, app, folder, node, garbage], env=env, capture_output=True, text=True, timeout=200)
+        return dict(line.partition(" ")[::2] for line in run.stdout.splitlines()) or {"error": run.stderr[-900:]}
+    told, both = said(""), "['Razer BlackWidow V4', 'Razer Goliathus Extended Chroma']"
+    check("offered", told.get("offer") == "True ['Razer Goliathus Extended Chroma']" and told["cancel"].startswith("True Cancelled"), f"{told.get('offer')}, {told.get('cancel') or told}")
+    check("offered", told.get("done") == f"True {both} Done", told.get("done"))
+    check("offered", told.get("lists") == "['From lists, not from the device']", f"the number of the model: {told.get('lists')}")
+    check("offered", told.get("search") == "None (False, 'V4 Lighting has no driver for it yet.') New: SteelSeries Rival None", told.get("search"))
+    told = said(GARBAGE)
+    check("garbage", told.get("garbage") == "True True", told)
+
+
 def told():
     text = py("from v4.system import setup; print(setup.JOBS['mouse'][1])")
     limits = [str(int(number)) for number in re.search(r"PER_MINUTE = (\d+), PER_DAY = (\d+)", (APP / "v4/native/mouse_light.c").read_text()).groups()]
@@ -573,8 +828,8 @@ def told():
 
 
 BEFORE = {path.name for path in APP.iterdir()}
-PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, menu, saved, key, length, words,
-         swapped, rules, removed, uninstall, relative, ended, told)
+PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, updated, menu, saved, key, length, words,
+         swapped, rules, renewed, removed, uninstall, relative, ended, found, jobs, offered, told)
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:
         try:
