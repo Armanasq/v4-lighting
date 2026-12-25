@@ -16,6 +16,7 @@ openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAd
   frames    random colors arrive in each device file as row, first, last column and colors; H of the V4 at 3,8
   stored    3 s of animation write nothing to the DeathAdder, whose colors are stored; a still color is written once
   lost      the daemon is killed: no light left within 3 s; started again: all four within 12 s
+  a day     43 hand-backs in a day: OpenRazer stores the effect of each, so only 40 set one. The later ones leave the lights dark
   release   afterwards the devices with a frame have Spectrum, and effect sync is on again as it was
 service (the whole service with the same four devices)
   scene     the window gets every device with its lights as v4.core.scene has them, and the colors of each light
@@ -217,6 +218,25 @@ def openrazer():
     hub.close()
     ends = [bool((base.TMP / "dev" / name / "matrix_effect_spectrum").read_bytes()) for name in files.values()]
     check("release", all(ends) and wait(lambda: manager().sync_effects, 2), f"spectrum {ends}, sync {manager().sync_effects}")
+
+    from v4.core import secrets
+    from v4.devices import wear as worn
+    framed = {id: base.TMP / "dev" / name for id, name in files.items()}
+    logs = {id: f"changes-{id.replace(':', '-')}.json" for id in files}
+    for log_ in logs.values():
+        (secrets.folder() / log_).unlink(missing_ok=True)
+    times = {id: 0 for id in files}
+    for _ in range(worn.MOST + 3):
+        for path in framed.values():
+            (path / "matrix_effect_spectrum").write_bytes(b"")
+        lights = [light for light in backend.find(set(want) - set(files), {}) if light.device.id in files]
+        for light in lights:
+            light.draw(bytes((9, 8, 7)) * (light.device.rows * light.device.columns))
+            light.release()
+        for id, path in framed.items():
+            times[id] += bool((path / "matrix_effect_spectrum").read_bytes())
+    black = [id for id in files if not any(content(id)[3:][i] for i in range(12))]
+    check("a day", set(times.values()) == {worn.MOST} and black == list(files), f"{worn.MOST + 3} hand-backs: stored {times}, then dark: {black}")
 
 
 # An OpenRGB server, from Documentation/OpenRGBSDK.md in OpenRGB.
