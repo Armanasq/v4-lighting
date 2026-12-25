@@ -44,7 +44,7 @@ Item {
                     id: about
                     x: 18; y: 14; width: parent.width - 36; spacing: 8
                     Item { width: parent.width; height: 26
-                        Txt { width: parent.width - kind.width - 16; height: 26; text: root.one.name; size: 19; strong: true }
+                        Txt { width: parent.width - kind.width - 16; height: 26; text: root.one.name; size: 19; strong: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13 }
                         Txt { id: kind; anchors.right: parent.right; height: 26; size: 14; color: T.muted; text: root.one.about } }
                     Txt { size: 13; color: T.muted; height: 20; text: root.one.ways.length ? "Who can light it" : "Nothing can light it yet" }
                     Repeater { model: root.one.ways

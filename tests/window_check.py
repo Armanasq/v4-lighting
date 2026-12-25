@@ -3772,7 +3772,13 @@ def sizes(page=""):
         fits("3 sizes, 2 shelves, 3 states of the Studio, settings and facts")
         return
     if page == "adding":
-        w.bridge.known = connected()
+        from types import SimpleNamespace as Made
+        from v4.devices import catalog, products
+        longest = products.products()["26ce:01a2"][0]  # a mainboard that needs numbers, may store each color, and has the longest text of its own
+        w.bridge.known = [*connected(), Made(id=longest["id"], port="1-9", name=longest["name"], maker="", kind="mainboard", way=catalog.OWN_DRIVER, ways=(catalog.OWN_DRIVER, catalog.OPENRGB),
+                                             note="never tried on a real one", family=longest["family"], tried=False, after="unknown", outputs=tuple(catalog.families()[longest["family"]]["outputs"])),
+                            Made(id="1532:ffff", port="1-8", name="Razer BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)", maker="", kind="keyboard", way=catalog.OWN_DRIVER,
+                                 ways=(catalog.OWN_DRIVER,), note="never tried on a real one", family="corsair_mm700", tried=False)]  # the longest name
         _, _, port = port_here()
         for size in WIDE:
             w.view.resize(*size)
@@ -3781,7 +3787,11 @@ def sizes(page=""):
             for name in [one.name for one in w.bridge.known]:
                 w.click(name)
                 look(f"adding {name} {size[0]}")
-            w.click("Strip on a serial port")
+                if size == WIDE[0] and name == longest["name"]:
+                    w.shot("adding-longest")
+            w.reach("Strip on a serial port")  # below the edge of the small window until the keyboard gets there
+            w.key("Space")
+            w.spin(.3)
             look(f"ports {size[0]}")
             if size == WIDE[0]:
                 w.click("Port: Choose the port")
@@ -3789,7 +3799,7 @@ def sizes(page=""):
                 w.click("Light it")
                 look(f"ports lit {size[0]}")
             w.click("All gear")
-        fits("3 sizes, 9 states")
+        fits("3 sizes, 11 states")
         return
     if page == "network":
         house(w)
@@ -3849,7 +3859,7 @@ def sizes(page=""):
             w.click("Preview")
             look(f"desk preview {size[0]}")
             w.click("Layout")
-        fits("3 sizes, 9 states")
+        fits("3 sizes, 10 states")
         return
     if page == "room":
         w.click("Room", seconds=1)
