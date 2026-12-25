@@ -100,7 +100,7 @@ check("odd", odd == ({}, {}, {key: STRIP[key] for key in ("volts", "amps", "watt
 
 class Lamp(banlanx.Light):
     """The driver of the real strip without its controller."""
-    shown, played_, opened, last = [], [], 0, None
+    shown, played_, opened, last, pieces = [], [], 0, None, False
 
     def open(self):
         Lamp.opened, Lamp.last = Lamp.opened + 1, self

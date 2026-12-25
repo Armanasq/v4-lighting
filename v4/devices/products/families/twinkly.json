@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "power": "maker",
+ "fps": 60,
  "danger": "Only one app can be logged in, so Twinkly's own app is logged out while the lights are lit from here.",
  "brands": [
   "Twinkly"

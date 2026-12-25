@@ -9,6 +9,7 @@
  "control": "one color",
  "keeps": false,
  "power": "user",
+ "fps": 30,
  "danger": "The first byte 31 would store every color, so only 41 is sent.",
  "sources": [
   "https://github.com/lightinglibs/flux_led",
