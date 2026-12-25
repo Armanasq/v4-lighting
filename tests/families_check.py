@@ -15,6 +15,9 @@ Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
+ silent     another device with the same number and interface, as a boot loader can be: a vendor's page FF00, 64 bytes each way, no answer to anything.
+            It gets nothing but the questions of OPENING. BLIND says that no source has a question, a page or a size for the family that would
+            tell the two apart: then this check says that colors go out
  strangers  the right product with an answer of STRANGERS: not opened, and nothing sent but the questions given there
  opening    exactly the reports of OPENING, and it knows the number of its lights and its version
  twice      while it is open a second opening, as by another copy of the app, gets EBUSY and the device nothing
@@ -62,6 +65,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 KEYS = bytes.fromhex("05010906a101050719e029e71500250175019508810295067508150025650507190029658100c0")
+VENDOR = bytes.fromhex("0600ff0901a101150026ff007508954009018102090191020901b102c0")
 results = []
 
 
@@ -149,6 +153,16 @@ def inside(family, folder):
     entry = device(folder, f, descriptor=f.DESCRIPTOR + KEYS, name="hidraw79")
     handle, error = opened(entry)
     check("others", not wrong and not handle and error == -13 and not sent(entry), f"{len(f.OTHERS)} others and one with keys (error {error}); {wrong or 'all refused'}")
+
+    entry = device(folder, f, descriptor=VENDOR, name="hidraw78")
+    (entry / "answers").write_text("\n")
+    handle, error = opened(entry)
+    size = max(driver.hl_lights(handle), 0) * 3 if handle else 0
+    if handle:
+        driver.hl_frame(handle, bytes([9]) * size, size)
+        driver.hl_close(handle)
+    got = [one for one in plain(sent(entry)) if one not in f.OPENING]
+    check("silent", bool(got) == getattr(f, "BLIND", False), f"another device on the same number and interface, which answers nothing: {len(got)} reports but questions, error {error}")
 
     if hasattr(f, "STRANGERS"):
         wrong = []
