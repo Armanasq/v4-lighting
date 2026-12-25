@@ -430,6 +430,23 @@ UNTRIED='
 1532 0f21 00 razer-0f21        Razer Thunderbolt 4 Dock Chroma
 1532 0f28 00 razer-0f28        Razer Raptor 27 (165Hz)
 1532 0f2b 00 razer-0f2b        Razer Laptop Stand Chroma V2
+264a 1fa5 00 thermaltake-264a-1fa5  Thermaltake Riing Plus hub
+264a 1fa6 00 thermaltake-264a-1fa6  Thermaltake Riing Plus hub
+264a 1fa7 00 thermaltake-264a-1fa7  Thermaltake Riing Plus hub
+264a 1fa8 00 thermaltake-264a-1fa8  Thermaltake Riing Plus hub
+264a 1fa9 00 thermaltake-264a-1fa9  Thermaltake Riing Plus hub
+264a 1faa 00 thermaltake-264a-1faa  Thermaltake Riing Plus hub
+264a 1fab 00 thermaltake-264a-1fab  Thermaltake Riing Plus hub
+264a 1fac 00 thermaltake-264a-1fac  Thermaltake Riing Plus hub
+264a 1fad 00 thermaltake-264a-1fad  Thermaltake Riing Plus hub
+264a 1fae 00 thermaltake-264a-1fae  Thermaltake Riing Plus hub
+264a 1faf 00 thermaltake-264a-1faf  Thermaltake Riing Plus hub
+264a 1fb0 00 thermaltake-264a-1fb0  Thermaltake Riing Plus hub
+264a 1fb1 00 thermaltake-264a-1fb1  Thermaltake Riing Plus hub
+264a 1fb2 00 thermaltake-264a-1fb2  Thermaltake Riing Plus hub
+264a 1fb3 00 thermaltake-264a-1fb3  Thermaltake Riing Plus hub
+264a 1fb4 00 thermaltake-264a-1fb4  Thermaltake Riing Plus hub
+264a 1fb5 00 thermaltake-264a-1fb5  Thermaltake Riing Plus hub
 # to here
 '
 

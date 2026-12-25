@@ -47,7 +47,7 @@ Pass criteria, written before the first run:
             and without a frame of its own in between, and that frame is sent whole. If the device shows neither our colors nor what was there
             before (OTHERWISE), what it shows now is given back. After closing properly nothing of this is left on the disk
  dropped    (only with DROPS) a device that doesn't take the first reports of closing gets them again, and it is an error if it never takes them
- refused    (only with REFUSED) an answer that the sources know as an error is one, and the next frame is sent whole
+ refused    (only with REFUSED) an answer that the sources know as an error is one, after so many reports of the frame or exactly these, and the next frame is sent whole
  cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
 import importlib.util
@@ -283,7 +283,7 @@ def inside(family, folder):
             sent(entry)
             error, tried = driver.hl_frame(handle, rgb, len(rgb)), plain(sent(entry))
             (entry / "answers").write_text("\n".join(f.ANSWERS) + "\n")
-            wrong += [(i, error, len(tried))] * (error >= 0 or tried != whole[:count] or driver.hl_frame(handle, rgb, len(rgb)) != 0 or plain(sent(entry)) != whole)
+            wrong += [(i, error, len(tried))] * (error >= 0 or tried != (whole[:count] if isinstance(count, int) else count) or driver.hl_frame(handle, rgb, len(rgb)) != 0 or plain(sent(entry)) != whole)
             driver.hl_close(handle)
         check("refused", not wrong, f"{len(f.REFUSED)} answers; {wrong or 'each an error, and the next frame whole'}")
 

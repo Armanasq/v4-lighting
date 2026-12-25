@@ -20,7 +20,7 @@ Pass criteria, written before the first run:
  made up    unlisted device: named by itself, not a lighting device. Nameless one: "unknown", not a guess. 04d9:a09f is
             not the M99 Pro. The keyboard in another MSI laptop has no own driver. A chip that many products share is not
             called a lamp. Two of one model are both there
- outputs   a product has "outputs" exactly if its driver can answer that nobody says how many lights hang there (ENODATA in native/), and
+ outputs   a product has "outputs" exactly if its driver can answer that nobody says how many lights hang there (ENODATA in native/, or hl_told()), and
            the two numbers are those that the driver checks
  after      a family has "after" exactly if its note says that soft white, or the last color, stays until it is unplugged
  lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once. The former field "openrgb" is one more, in a product and in shared.json
@@ -242,9 +242,9 @@ native, told, unlike = ROOT / "v4/native", {own["id"]: own.get("outputs") or pro
 for id, own in ((own["id"], products.families()[own["family"]]) for found in products.products().values() for own in found):
     code = (native / f"{own['native']}.c").read_text() if own.get("native") else ""
     want = None
-    if "-ENODATA" in code and own["driver"] == "backends.hid":
+    if ("-ENODATA" in code or "hl_told(" in code) and own["driver"] == "backends.hid":
         row = re.search(rf"\{{0x{id[:4]}, 0x{id[5:]}, \d+, (\d+), \d+, \d+, (\d+),", code, re.I)
-        headers = re.search(r"HEADERS = (\d+)|HEADERS\[\] = \{([\d, ]+)\}", code)
+        headers = re.search(rf"\{{0x{id[:4]}, 0x{id[5:]}, (\d+)\}}", code, re.I) or re.search(r"(?:HEADERS|OUTPUTS) = (\d+)|HEADERS\[\] = \{([\d, ]+)\}", code)
         want = [int(n) for n in row.groups()] if row else [int(headers[1] or len(headers[2].split(","))), int(re.search(r"\bMOST = (\d+)", code)[1])]
     if told[id] != want:
         unlike.append((id, told[id], want))
