@@ -1,0 +1,25 @@
+{
+ "name": "Thermaltake Riing Plus hubs",
+ "driver": "backends.hid",
+ "native": "thermaltake_riing",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "port",
+ "amps": null,
+ "outputs": [5, 20],
+ "after": "last",
+ "danger": "The same hub turns the fans, with 32 51, and stores its state with 32 53: neither is ever sent. Hubs for Riing Quad and Riing Trio fans speak a similar language, but nobody has measured what waking them does to the fans.",
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, Copyright (C) 2020 Adam Honse; facts only from riing-rs and TTController",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ThermaltakeRiingController/ThermaltakeRiingController",
+  "https://github.com/djffkfl365/riing-rs/blob/240076ed/docs/design/0003-lighting-and-devices.md",
+  "https://github.com/MoshiMoshi0/TTController/tree/724a7392"
+ ],
+ "note": "You enter how many lights are on each port: a Riing Plus fan has 12, a Pure Plus fan 9. The fans keep their speed, and the last color stays until it is unplugged or the computer is off.",
+ "warn": "Enter how many lights are on each port of the hub. The fans keep the speed that they have."
+}

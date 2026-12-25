@@ -1,0 +1,11 @@
+{
+ "brand": "Arctic",
+ "total": 1,
+ "own": [],
+ "not yet": {},
+ "blocked": {},
+ "not possible": {
+  "1a86:7523": "a serial chip (CH340) that hundreds of other things have too, and no HID"
+ },
+ "unknown": []
+}

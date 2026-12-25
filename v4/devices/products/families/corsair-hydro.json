@@ -1,0 +1,23 @@
+{
+ "name": "Corsair Hydro Platinum, PRO XT and Elite coolers",
+ "driver": "backends.hid",
+ "native": "corsair_hydro",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "maker",
+ "danger": "These run a processor's pump and fans, over the same interface. Speeds are command 0, and command 3 with 14 first; of command 3 only two known tables may go out. Messages less than 5 ms apart lock the cooler up. Commander Core coolers (0c1c, 0c32, 0c3c and others) speak another language and are not here: lighting them stops their fan curves.",
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, by Kasper and Nikola Jurkovic; facts only from liquidctl and OpenLinkHub",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairHydroPlatinumController",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/hydro_platinum.py",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/docs/corsair-platinum-pro-xt-guide.md",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/main/src/devices/elite/elite.go"
+ ],
+ "note": "Pump and fans go on as they were set: the driver has no message for them. Afterwards the cooler shows its own light.",
+ "warn": "This cooler also runs the pump. The driver sends only colors, but nobody has tried it on a real one yet. Watch the temperature when you switch it on for the first time."
+}

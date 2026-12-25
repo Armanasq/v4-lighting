@@ -11,6 +11,8 @@ CHANGED is the one light to change, if not every light of the frame is on the de
 report of a frame is answered while the device is awake. ONCE: it has a battery, and no source repeats a frame.
 AGAIN: the source repeats a picture that stands still after so many ms. That one does is part "again".
 KEEPS: no source shows that it forgets the colors, so the product list must say "keeps".
+bare() is for a protocol that numbers its reports: it gives a report with a right checksum back as frame() writes it, and numbered() says
+whether the numbers of some reports in a row go on as they must.
 BRIEF are variants of a slow family that only get the checks build and never.
 Pass criteria, written before the first run:
 
@@ -45,10 +47,13 @@ Pass criteria, written before the first run:
  moving     (only with STILL_ONLY) with a firmware that is known to hang under moving pictures, or that can't be told from it, the light stays with one still
             picture also when its user lets it have more. With any other that is lifted
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
+ repeated   (only with AGAIN, in ms) the same frame is sent again, whole, after this time, because the device goes back to its own light; not a second before.
+            repeated() gives what is sent then, if the first frame has more in front
+ numbers    (only with bare()) the reports of 33 frames in a row have the numbers that they must have
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
  power      (only of a family with "power": "port") MA, what one plug and all together get at most, is not over 80% of the product's "amps", or of 3 A
-            if it has none; and a white picture goes out as WHITE, worked out by hand, or as the test's own frame() has it
+            if it has none; and a white picture goes out as WHITE, worked out by hand, or as the test's own frame() has it, or its changed() if a frame after the first has less
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
  pictures   (only with PICTURES) these pictures give exactly the reports that stand there
  seam       handed back, closed and opened again at once, 3 times: the first report after it keeps the gap to the last one before
@@ -57,7 +62,7 @@ Pass criteria, written before the first run:
             and without a frame of its own in between, and that frame is sent whole. If the device shows neither our colors nor what was there
             before (OTHERWISE), what it shows now is given back. After closing properly nothing of this is left on the disk
  dropped    (only with DROPS) a device that doesn't take the first reports of closing gets them again, and it is an error if it never takes them
- refused    (only with REFUSED) an answer that the sources know as an error is one, and the next frame is sent whole
+ refused    (only with REFUSED) an answer that the sources know as an error is one, after so many reports of the frame or exactly these, and the next frame is sent whole
  rare       (only with RARE, for one that must not change often; written on 25 December 2026, before it was built) through the hub: a color that goes on
             changing is not sent at all. The first one that stands still is, the next one only so many seconds later, also after the light was
             let go and opened again (with the user's switch for moving pictures on: that is about memory), and until then the state says how long.
@@ -95,7 +100,13 @@ def told(family):
     spec.loader.exec_module(module)
     if variant:
         module.choose(variant)
+    global bare
+    bare = getattr(module, "bare", bare)
     return module
+
+
+def bare(way, report):
+    return report
 
 
 def outputs(f):
@@ -138,7 +149,7 @@ def sent(entry):
 
 
 def plain(reports):
-    return [(way, report) for way, report, _ in reports]
+    return [(way, bare(way, report)) for way, report, _ in reports]
 
 
 def colors(count, start=0):
@@ -163,7 +174,7 @@ def inside(family, folder):
 
     wrong = []
     for i, (number, release, interface, *more) in enumerate(f.OTHERS):  # more: {"serial" or "descriptor": another one}
-        entry = device(folder, f, number, release, interface, name=f"hidraw{80 + i}", **(more[0] if more else {}))
+        entry = device(folder, f, number, release, interface, name=f"hidraw{500 + i}", **(more[0] if more else {}))
         handle, error = opened(entry, release)
         wrong += [(number, release, interface, *more, error)] * bool(handle or sent(entry))
     entry = device(folder, f, descriptor=f.DESCRIPTOR + KEYS, name="hidraw79")
@@ -233,7 +244,7 @@ def inside(family, folder):
         its = next((p for p in products().get(f.ID, ()) if "amps" in p), families()[family.partition("@")[0]])["amps"] or {"each": 3, "all": None}
         white, value = b"\xff" * count * 3, getattr(f, "WHITE", 255)
         got = driver.hl_frame(handle, white, len(white)) or plain(sent(entry))
-        wanted = f.frame(bytes([value]) * count * 3)
+        wanted = getattr(f, "changed", f.frame)(bytes([value]) * count * 3)
         check("power", f.MA[0] <= its["each"] * 800 + .1 and (its["all"] is None or f.MA[1] <= its["all"] * 800 + .1) and got == wanted[-len(got):] and len(got) >= len(f.part(0, white)),
               f"at most {f.MA} mA of {its['each']} and {its['all']} A; white goes out as {value}")
         driver.hl_frame(handle, new, len(new)), sent(entry)
@@ -254,7 +265,14 @@ def inside(family, folder):
     if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
-    for i in range(8):
+    if hasattr(f, "AGAIN"):
+        begin, early = time.monotonic(), 0
+        while time.monotonic() - begin < f.AGAIN / 1000 - 1:
+            early += driver.hl_frame(handle, new, len(new)) or len(sent(entry))
+            time.sleep(.2)
+        time.sleep(1.1)
+        check("repeated", not early and not driver.hl_frame(handle, new, len(new)) and plain(sent(entry)) == getattr(f, "repeated", f.frame)(new), f"whole after {f.AGAIN} ms; {early} reports a second before")
+    for i in range(33 if hasattr(f, "bare") else 8):  # past 31, where a number of 5 bits begins again
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
     pairs = [*zip(first + whole, (first + whole)[1:]), *zip(fast, fast[1:])]
@@ -265,6 +283,8 @@ def inside(family, folder):
     per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
     early = [a[1][:3].hex(" ") for a, b in pairs if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
     check("pace", min(gaps) >= f.GAP and not early and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms{f'; too early after {early[:3]}' if early else ''}")
+    if hasattr(f, "bare"):
+        check("numbers", f.numbered([report for _, report, _ in fast]), f"{len(fast)} reports")
     driver.hl_release(handle)
     last = plain(sent(entry))
     driver.hl_close(handle)
@@ -285,7 +305,7 @@ def inside(family, folder):
         entry = device(folder, other, name=f"hidraw{200 + i}")
         handle, error = opened(entry, other.RELEASE)
         count, first = driver.hl_lights(handle), plain(sent(entry))
-        shown = colors(max(count, 0))
+        shown = colors(max(count, 0), 1)  # colors() begins with a gray, which hides a wrong order
         driver.hl_frame(handle, shown, len(shown))
         whole = plain(sent(entry))
         driver.hl_release(handle)
@@ -349,7 +369,7 @@ def inside(family, folder):
             sent(entry)
             error, tried = driver.hl_frame(handle, rgb, len(rgb)), plain(sent(entry))
             (entry / "answers").write_text("\n".join(f.ANSWERS) + "\n")
-            wrong += [(i, error, len(tried))] * (error >= 0 or tried != whole[:count] or driver.hl_frame(handle, rgb, len(rgb)) != 0 or plain(sent(entry)) != whole)
+            wrong += [(i, error, len(tried))] * (error >= 0 or tried != (whole[:count] if isinstance(count, int) else count) or driver.hl_frame(handle, rgb, len(rgb)) != 0 or plain(sent(entry)) != whole)
             driver.hl_close(handle)
         check("refused", not wrong, f"{len(f.REFUSED)} answers; {wrong or 'each an error, and the next frame whole'}")
 
@@ -487,9 +507,9 @@ def through_app(family, folder):
         check("later", alone is None and "OpenRGB is running" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
     h.close()
     last = plain(sent(entry))
-    tested = product["proof"] == "tested"
+    tested, steady = product["proof"] == "tested", getattr(f, "repeated", f.frame)(rgb)
     check("reason", tested or list(dark) == [f.ID] and dark[f.ID] == status[1], f"what the window says about it: {dark}")
-    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(f.frame(rgb)):] == f.frame(rgb) and last[-len(f.CLOSING):] == f.CLOSING
+    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(steady):] == steady and last[-len(f.CLOSING):] == f.CLOSING
           and proof == (["tested on a real device"] if tested else ["written from the standard, not tried"]), f"{lights and lights[0].name}; before consent {len(before)} reports: {status[1][:70]!r}")
     if hasattr(f, "LIGHT_PLACES"):
         wrong = [(i, place) for i, (place, (*_, key)) in enumerate(zip(places or (), f.LIGHT_PLACES)) if key in USAGES and divmod(place // 3, lights[0].columns) != USAGES[key]]

@@ -1,0 +1,13 @@
+{
+ "brand": "SRGBmods",
+ "total": 2,
+ "own": [
+  "16d0:1123"
+ ],
+ "not yet": {},
+ "blocked": {},
+ "not possible": {},
+ "unknown": {
+  "16d0:1205": "LED Controller v1 has a page of settings, and no source says whether it stores them"
+ }
+}

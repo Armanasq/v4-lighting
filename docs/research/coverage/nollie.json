@@ -1,0 +1,34 @@
+{
+ "brand": "Nollie and PrismRGB",
+ "total": 22,
+ "own": [
+  "16d2:1616",
+  "16d2:1617",
+  "16d2:1618",
+  "16d2:1f01",
+  "16d5:1f01",
+  "16d5:1f11",
+  "16d5:2a01",
+  "16d5:2a08",
+  "16d5:2a16",
+  "16d5:2a32",
+  "16d5:2c08",
+  "16d5:4714",
+  "16d5:4716",
+  "3061:4714",
+  "3061:4716"
+ ],
+ "not yet": {},
+ "blocked": {},
+ "not possible": {
+  "3a59:2a01": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:2a08": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:2a16": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:2a32": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:3335": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:92a8": "firmware 3 speaks over a serial port and not over HID"
+ },
+ "unknown": {
+  "16d2:1f11": "the hub has to be told the number of its lights with FE 03, and no source says whether it stores that"
+ }
+}

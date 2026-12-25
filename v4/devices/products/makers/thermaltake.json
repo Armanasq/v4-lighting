@@ -8,6 +8,142 @@
    "family": "poseidon-z",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "264a:1fa5",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fa6",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fa7",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fa8",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fa9",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1faa",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fab",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fac",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fad",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fae",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1faf",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fb0",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fb1",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fb2",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fb3",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fb4",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "264a:1fb5",
+   "name": "Thermaltake Riing Plus hub",
+   "kind": "fan",
+   "family": "thermaltake-riing",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }

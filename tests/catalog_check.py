@@ -20,7 +20,7 @@ Pass criteria, written before the first run:
  made up    unlisted device: named by itself, not a lighting device. Nameless one: "unknown", not a guess. 04d9:a09f is
             not the M99 Pro. The keyboard in another MSI laptop has no own driver. A chip that many products share is not
             called a lamp. Two of one model are both there
- outputs   a product has "outputs" exactly if its driver can answer that nobody says how many lights hang there (ENODATA in native/), and
+ outputs   a product has "outputs" exactly if its driver can answer that nobody says how many lights hang there (ENODATA in native/, or hl_told()), and
            the two numbers are those that the driver checks
  after      a family has "after" exactly if its note says that soft white, or the last color, stays until it is unplugged
  stored     each family says in its "danger" once "Stored: no", "yes" or "not known", with who says so, and "keeps" says the same. "no" needs more than
@@ -249,11 +249,11 @@ native, told, unlike = ROOT / "v4/native", {own["id"]: own.get("outputs") or pro
 for id, own in ((own["id"], products.families()[own["family"]]) for found in products.products().values() for own in found):
     code = (native / f"{own['native']}.c").read_text() if own.get("native") else ""
     want = None
-    if "-ENODATA" in code and own["driver"] == "backends.hid":
+    if ("-ENODATA" in code or "hl_told(" in code) and own["driver"] == "backends.hid":
         row = re.search(rf"\{{0x{id[:4]}, 0x{id[5:]}, \d+, (\d+), \d+, \d+, (\d+),", code, re.I)
         board = re.search(rf"\{{0x{id[5:]}, \d+, \{{[\d, ]+\}}, ([^}}]+)\}}, /\*", code, re.I)  # a table with a set of headers for each board
         other = re.search(r"== 0x(\w+) \? (\d+) : (\d+);", code)  # one product has another number of headers
-        headers = re.search(r"HEADERS = (\d+)|HEADERS\[\] = \{([\d, ]+)\}", code)
+        headers = re.search(rf"\{{0x{id[:4]}, 0x{id[5:]}, (\d+)\}}", code, re.I) or re.search(r"(?:HEADERS|OUTPUTS) = (\d+)|HEADERS\[\] = \{([\d, ]+)\}", code)
         want = [int(n) for n in row.groups()] if row else [len(re.findall(r"\bR\d", board[1])), int(re.search(r"\bMOST = (\d+)", code)[1])] if board else [
             int(other[2 if other[1].lower() == id[5:] else 3]) if other else int(headers[1] or len(headers[2].split(","))), int(re.search(r"\bMOST = (\d+)", code)[1])]
     if told[id] != want:

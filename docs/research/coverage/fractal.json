@@ -1,0 +1,12 @@
+{
+ "brand": "Fractal Design",
+ "total": 2,
+ "own": [],
+ "not yet": {},
+ "blocked": {},
+ "not possible": {},
+ "unknown": {
+  "36bc:0001": "Scape headset: only OpenRGB describes it, and not whether it stores the colors",
+  "36bc:2001": "the same headset with a cable"
+ }
+}

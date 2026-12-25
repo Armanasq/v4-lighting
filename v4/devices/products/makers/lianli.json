@@ -1,0 +1,65 @@
+{
+ "maker": "Lian Li",
+ "products": [
+  {
+   "id": "0cf2:a100",
+   "name": "Lian Li UNI HUB SL",
+   "kind": "fan",
+   "family": "lianli-uni",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    4,
+    64
+   ]
+  },
+  {
+   "id": "0cf2:a103",
+   "name": "Lian Li UNI HUB SL V2",
+   "kind": "fan",
+   "family": "lianli-uni",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    4,
+    96
+   ]
+  },
+  {
+   "id": "0cf2:a105",
+   "name": "Lian Li UNI HUB SL V2 (0cf2:a105)",
+   "kind": "fan",
+   "family": "lianli-uni",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    4,
+    96
+   ]
+  },
+  {
+   "id": "0cf2:a104",
+   "name": "Lian Li UNI HUB AL V2",
+   "kind": "fan",
+   "family": "lianli-uni",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    4,
+    120
+   ]
+  },
+  {
+   "id": "0cf2:a200",
+   "name": "Lian Li Strimer Plus L-Connect 3",
+   "kind": "accessory",
+   "family": "lianli-uni",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    12,
+    27
+   ]
+  }
+ ]
+}

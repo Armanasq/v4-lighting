@@ -1,0 +1,17 @@
+{
+ "maker": "SRGBmods",
+ "products": [
+  {
+   "id": "16d0:1123",
+   "name": "SRGBmods Pico LED Controller",
+   "kind": "strip",
+   "family": "srgbmods-pico",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    2,
+    512
+   ]
+  }
+ ]
+}

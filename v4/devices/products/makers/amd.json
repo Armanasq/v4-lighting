@@ -1,0 +1,13 @@
+{
+ "maker": "AMD",
+ "products": [
+  {
+   "id": "2516:0051",
+   "name": "AMD Wraith Prism",
+   "kind": "cooler",
+   "family": "amd-wraith-prism",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}

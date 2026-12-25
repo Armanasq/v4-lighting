@@ -1,0 +1,20 @@
+{
+ "name": "AMD Wraith Prism",
+ "driver": "backends.hid",
+ "native": "wraith_prism",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "maker",
+ "danger": "50 55 stores what is shown, and is never sent. The fan hangs on the board and not on this USB plug.",
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, by Adam Honse; the way back to its own light: facts only from cm-rgb, MIT",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AMDWraithPrismController",
+  "https://github.com/gfduszynski/cm-rgb/blob/master/cm_rgb/ctrl.py"
+ ],
+ "note": "Works only if the cooler's USB cable is on the board. Afterwards it shows its own light."
+}

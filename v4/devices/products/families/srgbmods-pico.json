@@ -1,0 +1,22 @@
+{
+ "name": "SRGBmods Pico LED Controller",
+ "driver": "backends.hid",
+ "native": "srgbmods_pico",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "port",
+ "amps": null,
+ "outputs": [2, 512],
+ "danger": "The second byte of a report is a reset that nobody has described, and is always 0. The older LED Controller (16d0:1205) has a page of settings, and nobody says whether it stores them, so it is not here.",
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, by Adam Honse",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SRGBmodsController/SRGBmodsPicoController"
+ ],
+ "note": "You enter how many lights are on each output. The hub goes back to its own light 10 seconds after the last color.",
+ "warn": "Enter how many lights are on each output. Bright pictures are dimmed so that no plug gets more than 2.4 A."
+}

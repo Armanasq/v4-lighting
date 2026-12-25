@@ -335,6 +335,16 @@ static inline int hl_feed(struct hl *h, int first, int lights, int mA)
     return 0;
 }
 
+/* For start() of a hub that can't say what hangs on it: takes the lights that the user entered, at most `most` on each of its `count`
+ * outputs, each of them a plug of `mA`. -ENODATA if nobody entered any. */
+static inline int hl_told(struct hl *h, int count, int most, int mA)
+{
+    int error = 0;
+    for (int i = 0; i < HL_OUTPUTS && !error; h->lights += h->outputs[i++])
+        error = h->outputs[i] < 0 || h->outputs[i] > (i < count ? most : 0) ? -E2BIG : hl_feed(h, h->lights, h->outputs[i], mA);
+    return error ? error : h->lights ? 0 : -ENODATA;
+}
+
 /* Dim the whole frame until each plug stands it, rounded down. */
 static inline void hl_dim(const struct hl *h, const uint8_t *rgb, uint8_t *out, size_t length)
 {

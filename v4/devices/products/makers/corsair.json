@@ -128,6 +128,170 @@
    "family": "corsair-void",
    "proof": "written",
    "interface": 3
+  },
+  {
+   "id": "1b1c:0c18",
+   "name": "Corsair Hydro H100i Platinum",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c19",
+   "name": "Corsair Hydro H100i Platinum SE",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c17",
+   "name": "Corsair Hydro H115i Platinum",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c29",
+   "name": "Corsair Hydro H60i PRO XT",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c20",
+   "name": "Corsair Hydro H100i PRO XT",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c2d",
+   "name": "Corsair Hydro H100i PRO XT v2",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c21",
+   "name": "Corsair Hydro H115i PRO XT",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c22",
+   "name": "Corsair Hydro H150i PRO XT",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c35",
+   "name": "Corsair iCUE H100i Elite RGB",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c36",
+   "name": "Corsair iCUE H115i Elite RGB",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c37",
+   "name": "Corsair iCUE H150i Elite RGB",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c40",
+   "name": "Corsair iCUE H100i Elite RGB White",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c41",
+   "name": "Corsair iCUE H150i Elite RGB White",
+   "kind": "cooler",
+   "family": "corsair-hydro",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1b1c:0c0b",
+   "name": "Corsair Lighting Node PRO",
+   "kind": "case",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    2,
+    204
+   ]
+  },
+  {
+   "id": "1b1c:0c1a",
+   "name": "Corsair Lighting Node CORE",
+   "kind": "case",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    1,
+    204
+   ]
+  },
+  {
+   "id": "1b1c:0c1e",
+   "name": "Corsair LS100 Smart Lighting",
+   "kind": "strip",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    1,
+    204
+   ]
+  },
+  {
+   "id": "1b1c:0c23",
+   "name": "Corsair iCUE LT100 Smart Lighting Towers",
+   "kind": "strip",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    2,
+    204
+   ]
+  },
+  {
+   "id": "1b1c:1d04",
+   "name": "Corsair Carbide SPEC OMEGA RGB",
+   "kind": "case",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    2,
+    204
+   ]
   }
  ]
 }

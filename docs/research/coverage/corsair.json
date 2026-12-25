@@ -7,6 +7,23 @@
   "1b1c:0a1a",
   "1b1c:0a1d",
   "1b1c:0a34",
+  "1b1c:0c0b",
+  "1b1c:0c17",
+  "1b1c:0c18",
+  "1b1c:0c19",
+  "1b1c:0c1a",
+  "1b1c:0c1e",
+  "1b1c:0c20",
+  "1b1c:0c21",
+  "1b1c:0c22",
+  "1b1c:0c23",
+  "1b1c:0c29",
+  "1b1c:0c2d",
+  "1b1c:0c35",
+  "1b1c:0c36",
+  "1b1c:0c37",
+  "1b1c:0c40",
+  "1b1c:0c41",
   "1b1c:1b20",
   "1b1c:1b33",
   "1b1c:1b36",
@@ -17,34 +34,10 @@
   "1b1c:1b44",
   "1b1c:1b9b",
   "1b1c:1ba5",
-  "1b1c:1bc9"
+  "1b1c:1bc9",
+  "1b1c:1d04"
  ],
- "not yet": {
-  "1b1c:0c09": "Not HID: reached with libusb, which this app does not use. The same device runs the pump",
-  "1b1c:0c0b": "Not decided: 33 FF shows the colors and may also store. The sources disagree",
-  "1b1c:0c10": "Not decided: 33 FF shows the colors and may also store. The sources disagree",
-  "1b1c:0c12": "Disputed: OpenRGB calls it H150i PRO RGB and reaches it with libusb (CorsairHydroControllerDetect.cpp line 27), OpenLinkHub H150i PLATINUM, over HID (devices.go line 764). It runs a pump",
-  "1b1c:0c13": "Not HID: reached with libusb, which this app does not use. The same device runs the pump",
-  "1b1c:0c15": "Not HID: reached with libusb, which this app does not use. The same device runs the pump",
-  "1b1c:0c17": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c18": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c19": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c1a": "Not decided: 33 FF shows the colors and may also store. The sources disagree",
-  "1b1c:0c1e": "Not decided: 33 FF shows the colors and may also store. The sources disagree",
-  "1b1c:0c20": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c21": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c22": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c23": "Not decided: 33 FF shows the colors and may also store. The sources disagree",
-  "1b1c:0c29": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c2d": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c35": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c36": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c37": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c40": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:0c41": "Runs a pump. OpenRGB warns that the cooler can lock up if messages come too fast (CorsairHydroPlatinumController.cpp, SendColors)",
-  "1b1c:1d00": "Not decided: 33 FF shows the colors and may also store. The sources disagree",
-  "1b1c:1d04": "Not decided: 33 FF shows the colors and may also store. The sources disagree"
- },
+ "not yet": {},
  "blocked": {
   "1b1c:0c1c": "Lighting needs software mode, and no source shows that fans and pump run on unchanged in it: OpenLinkHub sets their speed itself right after (cc.go lines 437 to 451, ccxt.go 303 to 310, lsh.go 454 to 460)",
   "1b1c:0c1d": "Lighting needs software mode, and no source shows that fans and pump run on unchanged in it: OpenLinkHub sets their speed itself right after (cc.go lines 437 to 451, ccxt.go 303 to 310, lsh.go 454 to 460)",
@@ -119,11 +112,18 @@
   "1b1c:1bfd": "Software mode changes what keys do: Fn, brightness, volume wheel and media keys are then left to the program (OpenLinkHub, ckb-next). OpenRGB's own note says that this lasts until the next USB start if nobody ends it (CorsairPeripheralV2Controller.cpp lines 141 to 151): after a crash of our program it would stay so until it is unplugged. Letters and numbers go on",
   "1b1c:2b00": "A receiver. Behind it are mice and keyboards whose buttons and keys software mode changes",
   "1b1c:2b01": "Software mode changes what keys do: Fn, brightness, volume wheel and media keys are then left to the program (OpenLinkHub, ckb-next). OpenRGB's own note says that this lasts until the next USB start if nobody ends it (CorsairPeripheralV2Controller.cpp lines 141 to 151): after a crash of our program it would stay so until it is unplugged. Letters and numbers go on",
-  "1b1c:2b32": "Software mode changes what buttons do: they are then reported to the program, which has to act on them (ckb-next, OpenLinkHub). OpenRGB's own note says that this lasts until the next USB start if nobody ends it (CorsairPeripheralV2Controller.cpp lines 141 to 151), so also after a crash of our program"
+  "1b1c:2b32": "Software mode changes what buttons do: they are then reported to the program, which has to act on them (ckb-next, OpenLinkHub). OpenRGB's own note says that this lasts until the next USB start if nobody ends it (CorsairPeripheralV2Controller.cpp lines 141 to 151), so also after a crash of our program",
+  "1b1c:0c10": "It rules fans. The kernel's driver corsair-cpro is bound to it, and takes any report that comes within 300 ms for its own answer (corsair-cpro.c lines 104 and 158 to 161), so our traffic could give a fan program a wrong temperature. One owner reports that its fan settings were gone until a restart after OpenRGB was opened (OpenRGB issue 713)",
+  "1b1c:1d00": "It rules fans, and is the Commander Pro of a case (OpenRGB, OpenLinkHub). As 1b1c:0c10: the kernel's driver takes our answers for its own"
  },
- "not possible": {},
+ "not possible": {
+  "1b1c:0c09": "Not HID: OpenRGB and liquidctl reach it with libusb bulk transfers, which would need the kernel driver off. The same device runs the pump",
+  "1b1c:0c13": "Not HID: OpenRGB and liquidctl reach it with libusb bulk transfers, which would need the kernel driver off. The same device runs the pump",
+  "1b1c:0c15": "Not HID: OpenRGB and liquidctl reach it with libusb bulk transfers, which would need the kernel driver off. The same device runs the pump"
+ },
  "unknown": {
   "1b1c:1b82": "OpenRGB lights it without the messages that its sister 1b2d needs, and no second source knows it. Missing: which is right, from a recording of the maker's program or a test by an owner",
-  "1b1c:1bc6": "OpenRGB drives it with the older protocol, OpenLinkHub with the newer one, which needs software mode. Missing: which one it speaks, from a recording or a test by an owner"
+  "1b1c:1bc6": "OpenRGB drives it with the older protocol, OpenLinkHub with the newer one, which needs software mode. Missing: which one it speaks, from a recording or a test by an owner",
+  "1b1c:0c12": "The sources disagree what it is: OpenRGB calls it H150i PRO RGB and reaches it with libusb (CorsairHydroControllerDetect.cpp line 27), OpenLinkHub H150i PLATINUM, over HID (devices.go line 764). It runs a pump, so nothing is tried. Missing: a description of the device's interfaces"
  }
 }

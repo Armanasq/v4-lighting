@@ -1,0 +1,293 @@
+{
+ "maker": "DeepRGB and others",
+ "products": [
+  {
+   "id": "2486:3608",
+   "name": "DeepRGB LED V4",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    512
+   ]
+  },
+  {
+   "id": "2486:3208",
+   "name": "DeepRGB L8 V5",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    512
+   ]
+  },
+  {
+   "id": "2486:3215",
+   "name": "DeepRGB U16 V5",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    16,
+    256
+   ]
+  },
+  {
+   "id": "2486:3228",
+   "name": "DeepRGB C16 V5",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    32,
+    256
+   ]
+  },
+  {
+   "id": "2023:1209",
+   "name": "DeepRGB LED V3",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    256
+   ]
+  },
+  {
+   "id": "2023:1221",
+   "name": "DeepRGB Ultra V3",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    16,
+    256
+   ]
+  },
+  {
+   "id": "2023:1226",
+   "name": "DeepRGB CORE V3",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    30,
+    256
+   ]
+  },
+  {
+   "id": "2023:1208",
+   "name": "DeepRGB LED Controller",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    256
+   ]
+  },
+  {
+   "id": "2023:1220",
+   "name": "DeepRGB ULTRA",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    16,
+    256
+   ]
+  },
+  {
+   "id": "2023:1210",
+   "name": "DeepRGB SIG AB",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    16,
+    256
+   ]
+  },
+  {
+   "id": "2023:1211",
+   "name": "DeepRGB SIG CD",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    6,
+    256
+   ]
+  },
+  {
+   "id": "2023:1215",
+   "name": "DeepRGB Strimer Controller",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    6,
+    256
+   ]
+  },
+  {
+   "id": "2023:1407",
+   "name": "DeepRGB E8",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    132
+   ]
+  },
+  {
+   "id": "2023:1416",
+   "name": "DeepRGB E16",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    16,
+    132
+   ]
+  },
+  {
+   "id": "2486:3204",
+   "name": "Airgoo AG-DRGB04",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    4,
+    256
+   ]
+  },
+  {
+   "id": "2486:3216",
+   "name": "Airgoo AG-DRGB16",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    16,
+    256
+   ]
+  },
+  {
+   "id": "2486:3f08",
+   "name": "Airgoo AG-DRGB08",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    256
+   ]
+  },
+  {
+   "id": "1368:6077",
+   "name": "YICO 8 ELITE",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    256
+   ]
+  },
+  {
+   "id": "1368:6078",
+   "name": "YICO 08 ELITE",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    256
+   ]
+  },
+  {
+   "id": "1368:6079",
+   "name": "YICO 08 ELITE",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    8,
+    132
+   ]
+  },
+  {
+   "id": "2486:1616",
+   "name": "YICO 16 ELITE",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    16,
+    256
+   ]
+  },
+  {
+   "id": "2023:1614",
+   "name": "YICO 14 LCD",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    14,
+    132
+   ]
+  },
+  {
+   "id": "2023:1410",
+   "name": "NEEDMAX 10 ELITE",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    10,
+    132
+   ]
+  },
+  {
+   "id": "2023:1412",
+   "name": "JPU ELITE",
+   "kind": "strip",
+   "family": "drgb",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    12,
+    60
+   ]
+  }
+ ]
+}

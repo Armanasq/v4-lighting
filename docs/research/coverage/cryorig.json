@@ -1,0 +1,11 @@
+{
+ "brand": "Cryorig",
+ "total": 1,
+ "own": [],
+ "not yet": {},
+ "blocked": {},
+ "not possible": {},
+ "unknown": {
+  "1e71:1712": "H7 Quad Lumi: only OpenRGB describes it. Whether it stores the colors, and how its own light comes back: no source"
+ }
+}

@@ -80,6 +80,54 @@
    "family": "nzxt-lift",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "1e71:170e",
+   "name": "NZXT Kraken X42, X52, X62 or X72",
+   "kind": "cooler",
+   "family": "nzxt-kraken",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:1715",
+   "name": "NZXT Kraken M22",
+   "kind": "cooler",
+   "family": "nzxt-kraken",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2007",
+   "name": "NZXT Kraken X53, X63 or X73",
+   "kind": "cooler",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2014",
+   "name": "NZXT Kraken X53, X63 or X73 RGB",
+   "kind": "cooler",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2012",
+   "name": "NZXT 2023 RGB Controller",
+   "kind": "strip",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e71:2021",
+   "name": "NZXT 2023 RGB Controller (1e71:2021)",
+   "kind": "strip",
+   "family": "nzxt-hue2",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }
