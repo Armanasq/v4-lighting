@@ -88,6 +88,14 @@
    "openrgb": [
     "Roccat Kone Aimo 16K"
    ]
+  },
+  {
+   "id": "1e7d:3a34",
+   "name": "Roccat Elo 7.1",
+   "kind": "headset",
+   "family": "roccat-elo",
+   "proof": "written",
+   "interface": 3
   }
  ]
 }

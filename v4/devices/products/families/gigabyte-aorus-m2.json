@@ -1,0 +1,23 @@
+{
+ "name": "Gigabyte Aorus M2",
+ "driver": "backends.hid",
+ "native": "peripherals",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "fps": 20,
+ "danger": "",
+ "brands": [
+  "Gigabyte"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GigabyteAorusMouseController/GigabyteAorusMouseController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GigabyteAorusMouseController/GigabyteAorusMouseControllerDetect.cpp"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
+}

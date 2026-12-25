@@ -99,6 +99,14 @@
    "openrgb": [
     "NZXT RGB & Fan Controller"
    ]
+  },
+  {
+   "id": "1e71:2100",
+   "name": "NZXT Lift",
+   "kind": "mouse",
+   "family": "nzxt-lift",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }

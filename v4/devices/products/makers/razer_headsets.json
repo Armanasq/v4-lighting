@@ -1,0 +1,93 @@
+{
+ "maker": "Razer",
+ "products": [
+  {
+   "id": "1532:0504",
+   "name": "Razer Kraken 7.1 Chroma",
+   "kind": "headset",
+   "family": "razer-kraken",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0510",
+   "name": "Razer Kraken 7.1 V2",
+   "kind": "headset",
+   "family": "razer-kraken",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0527",
+   "name": "Razer Kraken Ultimate",
+   "kind": "headset",
+   "family": "razer-kraken",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0533",
+   "name": "Razer Kraken V3 HyperSense",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0537",
+   "name": "Razer Kraken V3 X",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0549",
+   "name": "Razer Kraken V3",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:0554",
+   "name": "Razer Kraken Kitty V2 Pro",
+   "kind": "headset",
+   "family": "razer-kraken-v3",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "1532:056b",
+   "name": "Razer Kraken V4 (Wired)",
+   "kind": "headset",
+   "family": "razer-kraken-v4",
+   "proof": "written",
+   "interface": 5
+  },
+  {
+   "id": "1532:056c",
+   "name": "Razer Kraken V4 (Wireless)",
+   "kind": "headset",
+   "family": "razer-kraken-v4",
+   "proof": "written",
+   "interface": 5
+  },
+  {
+   "id": "1532:0587",
+   "name": "Razer Kraken Kitty V3 Pro (Wired)",
+   "kind": "headset",
+   "family": "razer-kraken-v4",
+   "proof": "written",
+   "interface": 5
+  },
+  {
+   "id": "1532:0588",
+   "name": "Razer Kraken Kitty V3 Pro (Wireless)",
+   "kind": "headset",
+   "family": "razer-kraken-v4",
+   "proof": "written",
+   "interface": 5
+  }
+ ]
+}

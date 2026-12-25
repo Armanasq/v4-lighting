@@ -138,6 +138,7 @@ LIGHTS='
 1e71 200f 00 nzxt-200f        NZXT Smart Device V2
 1e71 2010 00 nzxt-2010        NZXT RGB and Fan Controller
 1e71 2020 00 nzxt-2020        NZXT RGB and Fan Controller with 6 light channels
+1e71 2100 00 nzxt-2100            NZXT Lift
 16d2 1f01 00 nollie-16d2-1f01  Nollie 8
 16d5 2a08 02 nollie-16d5-2a08  Nollie 8 (firmware 2.1)
 16d5 1f11 00 nollie-16d5-1f11  Nollie 1 (firmware 2)
@@ -167,6 +168,10 @@ LIGHTS='
 1b1c 1b3b 00 corsair-1b3b     Corsair MM800 RGB Polaris
 1b1c 1b9b 01 corsair-1b9b     Corsair MM700 RGB
 1b1c 1bc9 01 corsair-1bc9     Corsair MM700 RGB 3XL
+1b1c 0a14 03 corsair-0a14         Corsair Void Pro Wireless
+1b1c 0a1a 03 corsair-0a1a         Corsair Void Pro Wireless
+1b1c 0a17 03 corsair-0a17         Corsair Void Pro USB
+1b1c 0a1d 03 corsair-0a1d         Corsair Void Pro USB
 046d 0a5b 03 logitech-0a5b    Logitech G933
 046d 0a5c 03 logitech-0a5c    Logitech G633
 046d 0a78 02 logitech-0a78    Logitech G560
@@ -253,6 +258,7 @@ LIGHTS='
 03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
 03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
 03f0 0f8f 03 hyperx-0f8f      HyperX Pulsefire Haste (HP)
+03f0 02b5 01 hyperx-02b5          HyperX QuadCast 2 S
 0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
 0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
 0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro
@@ -270,6 +276,7 @@ LIGHTS='
 1e7d 2e22 00 roccat-2e22      Roccat Kone XTD
 1e7d 2e27 00 roccat-2e27      Roccat Kone Aimo
 1e7d 2e2c 00 roccat-2e2c      Roccat Kone Aimo 16K
+1e7d 3a34 03 roccat-3a34          Roccat Elo 7.1
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
 26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
@@ -312,6 +319,11 @@ LIGHTS='
 2516 003b 01 masterkeys-003b  Cooler Master MasterKeys Pro L
 2516 003c 01 masterkeys-003c  Cooler Master MasterKeys Pro S
 3842 2422 01 evga-2422        EVGA X12
+3842 260e 01 evga-260e            EVGA Z15
+3842 2608 01 evga-2608            EVGA Z15
+3842 260a 01 evga-260a            EVGA Z20
+3842 2610 01 evga-2610            EVGA Z20
+1044 7a40 03 gigabyte-7a40        Gigabyte Aorus M2
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
@@ -494,6 +506,17 @@ UNTRIED='
 1532 0f21 00 razer-0f21        Razer Thunderbolt 4 Dock Chroma
 1532 0f28 00 razer-0f28        Razer Raptor 27 (165Hz)
 1532 0f2b 00 razer-0f2b        Razer Laptop Stand Chroma V2
+1532 0504 03 razer-0504           Razer Kraken 7.1 Chroma
+1532 0510 03 razer-0510           Razer Kraken 7.1 V2
+1532 0527 03 razer-0527           Razer Kraken Ultimate
+1532 0533 03 razer-0533           Razer Kraken V3 HyperSense
+1532 0537 03 razer-0537           Razer Kraken V3 X
+1532 0549 03 razer-0549           Razer Kraken V3
+1532 0554 03 razer-0554           Razer Kraken Kitty V2 Pro
+1532 056b 05 razer-056b           Razer Kraken V4 (Wired)
+1532 056c 05 razer-056c           Razer Kraken V4 (Wireless)
+1532 0587 05 razer-0587           Razer Kraken Kitty V3 Pro (Wired)
+1532 0588 05 razer-0588           Razer Kraken Kitty V3 Pro (Wireless)
 # to here
 '
 

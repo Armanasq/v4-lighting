@@ -1,0 +1,23 @@
+{
+ "name": "Razer Kraken 7.1",
+ "driver": "backends.hid",
+ "native": "peripherals",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": false,
+ "fps": 20,
+ "danger": "The same command with another address writes the EEPROM. Only the RAM is ever written.",
+ "brands": [
+  "Razer"
+ ],
+ "license": "facts only: OpenRGB and OpenRazer are GPL-2.0-or-later",
+ "sources": [
+  "https://github.com/openrazer/openrazer/blob/v3.12.1/driver/razerkraken_driver.c",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerKrakenController/RazerKrakenController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RazerController/RazerControllerDetect.cpp"
+ ],
+ "note": "Switched off, it shows its spectrum again."
+}

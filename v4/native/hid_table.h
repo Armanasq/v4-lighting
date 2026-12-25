@@ -25,6 +25,7 @@ struct message {
     uint16_t (*spot)(const struct message *m, int light, int color);
     uint16_t at, step, first, count; /* for spot(): of the first light in this report to the next one, and which lights */
     uint8_t twice;        /* the colors stand there again, so many bytes further on */
+    void (*seal)(uint8_t *report, uint16_t size); /* puts in a checksum once the colors are there */
 };
 #define PLAIN(way_, size_, bytes_) {.way = way_, .size = size_, .bytes = bytes_}
 
@@ -42,6 +43,7 @@ struct table {
     uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
     uint8_t once;             /* never repeated: it has a battery */
     uint8_t unsure;           /* a device may refuse the `before` ones and still show the colors */
+    uint8_t sized;            /* taken only if its descriptor has each of these reports in just this size */
     const struct message *question; /* for the family's own start() */
 };
 
@@ -60,6 +62,8 @@ static void fill(const struct table *t, const struct message *m, const uint8_t *
             if (at && !(t->cells && from == DARK))
                 report[at] = report[at + m->twice] = rgb[from * 3 + color];
         }
+    if (m->seal)
+        m->seal(report, m->size);
 }
 
 /* Is it this message for some frame? The colors are taken out, filled in again, and all bytes compared. */
@@ -88,11 +92,28 @@ static int lists(const struct table *t, const struct hl_facts *f)
     return 0;
 }
 
+/* Does the descriptor have this report, as long as the source sends it? A device without report numbers has only 0, which is then not
+ * the first of the bytes that it gets, or is put in front of them. */
+static int sized(const struct hl_facts *f, const struct message *m)
+{
+    const uint8_t kind = m->way == HL_OUTPUT ? 0x90 : 0xB0;
+    size_t bytes = hl_declared(f, kind, m->bytes[0]);
+    return bytes ? bytes == m->size - 1u : m->bytes[0] && hl_declared(f, kind, 0) == m->size;
+}
+
+static int all_sized(const struct table *t, const struct hl_facts *f)
+{
+    for (int m = 0; t->sized && m < t->count; m++)
+        if (!sized(f, &t->messages[m]))
+            return 0;
+    return !t->sized || !t->back || sized(f, t->back);
+}
+
 static const struct table *table_for(const struct hl_facts *f)
 {
     for (int i = 0; i < TABLES.count; i++)
         if (lists(&TABLES.rows[i], f) && TABLES.rows[i].interface == f->interface &&
-            (!TABLES.rows[i].page || hl_declares(f, TABLES.rows[i].page, TABLES.rows[i].usage)))
+            (!TABLES.rows[i].page || hl_declares(f, TABLES.rows[i].page, TABLES.rows[i].usage)) && all_sized(&TABLES.rows[i], f))
             return &TABLES.rows[i];
     return NULL;
 }
