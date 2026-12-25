@@ -138,8 +138,9 @@ class Light(NetworkLight):
     heard = 0.      # when the bridge last said that the stream is ours, on a clock that also counts sleep
 
     def __init__(self, entry, key=None):
-        super().__init__(entry, key)
         self.area = entry["mode"] == "area"
+        self.keeps = False if self.area else "unknown"  # the stream is made for moving pictures; of single lamps nobody says it
+        super().__init__(entry, key)
         self.path = f"{'entertainment_configuration' if self.area else 'light'}/{entry['ref']}"
         if self.area:
             self.fps, self.rate, self.keep, self.delay, self.settle = 50, 60., .5, .05, 1  # fps decides; `rate` only stops bursts

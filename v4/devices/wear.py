@@ -1,13 +1,19 @@
-"""How often the lights were changed that wear out with every change: in files, as the limit is for a day and not for one run of the app."""
+"""How often the lights were changed that wear out with every change: in files, as the limit is for a day and not for one run of the app.
+
+Whether a light stores each color says "keeps" of its family (devices/products): true, false, or "unknown" where nobody has data. Then it is
+treated as true until its user lets this one light show moving pictures: "lights": {"moving": {"on": [its id]}} in looks.json.
+"""
+import math
 import threading
 import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from ..core import ipc, secrets
+from ..core import secrets
 
 DAY = 24 * 3600
 MOST = 40  # changes a day
+STILL = 5  # seconds that a color must stand still before it goes out
 _lock = threading.Lock()
 
 
@@ -33,6 +39,7 @@ def _passed(saved, now, boot, up):
 @contextmanager
 def _alone():
     """Nobody else counts meanwhile, no thread and no other process. A folder that can't be written has no lock, and takes no count either."""
+    from ..core import ipc  # only now, as in base.py: it takes its folder from the environment as it is at that moment
     with _lock:
         lock = ipc.held("Changes", folder=secrets.folder())
         try:
@@ -66,3 +73,33 @@ def changes(file, more=0, now=None):
             with suppress(() if more else OSError):
                 secrets.write(file, {"changes": [wall - age for age in ages], "wall": wall, "boot": boot, "up": up})
         return [now - age for age in ages]
+
+
+class Still:
+    """Lets only a color out that has stood still, and so few a day that one is left for the hand-back."""
+    def __init__(self, file, wait=None, pause=0):
+        self.file, self.wait, self.pause = file, wait, pause  # seconds that it must stand still, and at least from one to the next
+        self.wanted, self.since, self.shown, self.sent = None, 0., None, False
+
+    def wants(self, frame):
+        if frame != self.wanted:
+            self.wanted, self.since = frame, time.monotonic()
+
+    def used(self):
+        """What to tell the user when no more may go out today, or ""."""
+        return "Keeps its light today: its changes are used up" if len(changes(self.file)) >= MOST - 1 else ""
+
+    def waits(self):
+        """What to tell him while the wanted one has to wait, or "" if it may go out."""
+        wait = self.since + (STILL if self.wait is None else self.wait) - time.monotonic()
+        if wait <= 0 or self.pause:
+            if used := self.used():
+                return used
+            made = changes(self.file) if self.pause else ()
+            wait = max(wait, max(made) + self.pause - time.time() if made else 0)
+        return "" if wait <= 0 else f"Follows in {math.ceil(wait)} s" if wait <= 90 else f"Follows in {wait / 60:.0f} minutes"
+
+    def goes(self):
+        """Count one, before it is sent: one that fails may have changed the light."""
+        changes(self.file, 1)
+        self.shown, self.sent = None, True

@@ -609,48 +609,26 @@ def later():
 
 @part
 def killed():
-    """The service is killed while a light that Linux drives and one that OpenRGB drives show red, is started again, and lets them go: each shows
+    """The service is killed while a light that Linux drives shows red, is started again, and lets it go: it shows
     what it had before the first start, and not the red. The same once more after a normal end, with another color set in between by
     somebody else: that one comes back, not an older one."""
-    import types
-    from v4.devices.backends import kernel, openrgb
+    from v4.devices.backends import kernel
     folder = TMP / "leds"
     folder.mkdir()
     for name, text in (("multi_index", "red green blue"), ("multi_intensity", "9 8 7"), ("max_brightness", "255")):
         (folder / name).write_text(text)
-    server = {"active": 1, "colors": [1, 2]}  # mode 0 is Direct, 1 is one with a color for each light
 
-    def client():
-        def send(number, *packets):
-            for packet, content in packets:
-                if packet == openrgb.SET_MODE:
-                    server["active"] = int.from_bytes(content[:4], "little")
-                else:
-                    server["colors"] = [int.from_bytes(content[at:at + 3], "little") for at in range(2, len(content), 4)]
-        return types.SimpleNamespace(leaving=False, lights=1, address="localhost:1", send=send, socket=types.SimpleNamespace(close=lambda: None))
-
-    def lights():
-        openrgb._before.clear()  # as in a new process
-        found = types.SimpleNamespace(id="openrgb:board", name="Board", kind="other", number=0, size=2, direct=0, zones=[("", 2, {}, 0, 0)],
-                                      modes=[("Direct", 0x20, 1, b""), ("Static", 0x20, 1, b"")], **{key: value for key, value in server.items()})
-        return kernel.KernelLight("054c:0df2", [folder / "multi_intensity"]), openrgb.OpenRGBLight(client(), found)
-
-    def showing():
-        return (folder / "multi_intensity").read_text(), dict(server)
+    def light():
+        return kernel.KernelLight("054c:0df2", [folder / "multi_intensity"])
     told = []
     for _ in range(2):
-        for light in lights():
-            light.draw(RED * light.device.columns)
-        lit = showing()
-        for light in lights():
-            light.draw(RED * light.device.columns)
-            light.release()
-        told.append((lit, showing()))
-        if len(told) == 1:
-            (folder / "multi_intensity").write_text("3 2 1")
-            server["colors"] = [5, 6]
-    red = "255 0 0", {"active": 0, "colors": [255, 255]}
-    return told == [(red, ("9 8 7", {"active": 1, "colors": [1, 2]})), (red, ("3 2 1", {"active": 1, "colors": [5, 6]}))], f"{told}"
+        light().draw(RED)
+        lit, again = (folder / "multi_intensity").read_text(), light()
+        again.draw(RED)
+        again.release()
+        told.append((lit, (folder / "multi_intensity").read_text()))
+        (folder / "multi_intensity").write_text("3 2 1")
+    return told == [("255 0 0", "9 8 7"), ("255 0 0", "3 2 1")], f"{told}"
 
 
 class Chips:
@@ -660,7 +638,7 @@ class Chips:
         self.done, self.open, self.outputs = {id: [] for id in plugged}, {}, {}
         hid.connected = lambda: [(id, products.products()[id], id, "0100") for id in self.done]
         hid.load = lambda name: self
-        hid.untried.openrgb.in_the_way = lambda names: ""  # not one that runs on this computer
+        hid.untried.openrgb_runs = lambda: False  # not one that runs on this computer
         hid.os = types.SimpleNamespace(access=lambda *_: True, strerror=os.strerror, R_OK=4, W_OK=2)
 
     def hl_open(self, node, release, error, outputs, count):

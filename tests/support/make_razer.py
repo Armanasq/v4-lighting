@@ -111,15 +111,6 @@ def match(patterns, words, what):
     return found[0]
 
 
-def detectors(folder):
-    """{id: OpenRGB's names for the device}, to switch them off in the OpenRGB that this app starts, once the user wants our driver."""
-    ids = dict(re.findall(r"#define\s+(RAZER_\w+_PID)\s+(0x\w+)", (folder / "Controllers/RazerController/RazerDevices.h").read_text()))
-    found = {}
-    for name, id in re.findall(r'^REGISTER_HID_DETECTOR\w*\( *"([^"]+)",.*?RAZER_VID, *(\w+)', (folder / "Controllers/RazerController/RazerControllerDetect.cpp").read_text(), re.M):
-        found.setdefault(int(ids[id], 16), {})[name] = None
-    return found
-
-
 def interface_two(folder):
     """{id: (kind of frame, its length byte, transaction, rows, columns, where that stands)} of what OpenRGB lights over interface 2."""
     folder /= "Controllers/RazerController"
@@ -208,7 +199,7 @@ def read(folder, rgb):
     lights = {**numbers, **{zone: numbers[light] for zone, light in re.findall(
         r"razer_attr_write_(\w+)_matrix_effect_spectrum\([^{]*\{\s*return razer_attr_write_matrix_effect_spectrum_common\(dev, attr, buf, count, (\w+)\);", mouse.text)}}
     others = {row[0]: row for row in json.loads((V4 / "devices/products/others.json").read_text())["devices"] if any(key.startswith("openrazer") for key in row[4])}
-    products, left, without, second, names = [], {}, 0, interface_two(rgb), detectors(rgb)
+    products, left, without, second = [], {}, 0, interface_two(rgb)
     for path, name, attribute in hardware(folder):
         id = attribute("USB_PID")
         if not attribute("HAS_MATRIX"):
@@ -224,7 +215,7 @@ def read(folder, rgb):
             continue
         where = ", ".join(f"{line} ({what})" for what, line in lines.items())
         products.append({"id": number, "name": others[number][1], "kind": others[number][3] if kind != "accessory" or others[number][3] != "mouse" else "accessory",
-                         "family": "razer", "proof": "written", **({"openrgb": list(names[id])} if id in names else {}), "protocol": protocol,
+                         "family": "razer", "proof": "written", "protocol": protocol,
                          "sources": [f"OpenRazer {release}, {source.name}, lines {where}", f"OpenRazer {release}, {path.relative_to(folder)}, class {name} (rows, columns)",
                                      *([other] if other else [])]})
     return sorted(products, key=lambda product: product["id"]), left, without

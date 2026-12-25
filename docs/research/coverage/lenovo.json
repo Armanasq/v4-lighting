@@ -2,7 +2,7 @@
  "brand": "Lenovo",
  "total": 24,
  "own": [],
- "openrgb": {
+ "not yet": {
   "048d:c195": "OpenRGB only knows stored profiles for it. It also declares HID LampArray, but hid-rgb-ctl issue 10 reports that its firmware takes the lights back",
   "048d:c197": "The interface that takes the colors also reports keys, so this app never opens it (keyRGB issue 7)",
   "048d:c935": "The interface that takes the colors also reports keys, so this app never opens it (OpenRGB issue 1624)",

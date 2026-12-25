@@ -99,7 +99,7 @@ empty     (nothing that has lights is connected, as at a first start without any
   advice    the Calibration page does not say to turn the lights on, which they are
   saved     after the desk was made 10 cm wider its arrangement names no device
   pages     every page opens and its buttons for all devices can be pressed: no error in the window or from Qt
-offer     (the service says "fix": "renew": the rules for access have a newer version, and all works)
+offer     (the service says "fix": "renew": the rules for access have a newer version, and all works. Then "link": Bluetooth lights could be faster. Then both at once)
   short     one line, and "What changes" shows what the button does before it is there
   at        in both sizes "2 devices lit" as always, no device asks for anything, and the offer stands on the Gear page once, whole, with its button
 """
@@ -1055,24 +1055,30 @@ def empty():
 def offer():
     w, _ = start()
     from v4.system import setup
-    said, real = "All goes on as before, and there is a newer version of the rule that gives access to the lights", w.bridge.live.read
-    w.bridge.live.read = lambda: (frame := real()) and {**frame, "fix": "renew", "status": said, "ready": True}
-    w.spin(1)
-    button, about = setup.about("renew")
-    first = [text for text, *_ in w.controls()]
-    w.shot("offer")
-    w.click("What changes")
-    check("short", "What changes" in first and button not in first and w.bridge.working is None, "its button is only there after what it does")
-    for size in ((1440, 900), (1100, 700)):
-        w.view.resize(*size)
-        w.spin(.8)
-        w.shot(f"offer-{size[0]}")
-        shown = [item for item in wc.texts(w.view.contentItem()) if said in (item.property("text") or "")]
-        whole = len(shown) == 1 and about in shown[0].property("text") and not shown[0].property("truncated") and shown[0].height() <= shown[0].parentItem().height()
-        status, cards = w.bridge.status, w.bridge.devicesFound
-        words = [text for text, *_ in w.controls()]
-        check(f"at {size[0]}", status["text"] == "2 devices lit" and status["good"] and whole and words.count(button) == 1 and all(d["lit"] and not d["fix"] for d in cards),
-              f"{status['text']!r}, good {status['good']}, whole {whole}, {words.count(button)} button, cards {[(d['name'], d['lit'], d['fix']) for d in cards]}")
+    rule, real, now = "there is a newer version of the rule that gives access to the lights", w.bridge.live.read, {}
+    link = "moving patterns could run smoother on your Bluetooth lights"
+    w.bridge.live.read = lambda: (frame := real()) and {**frame, **now, "ready": True}
+    for job, what in {"renew": rule, "link": link, "renew-link": f"{rule} and {link}"}.items():
+        said = f"All goes on as before, and {what}"
+        now.update(fix=job, status=said)
+        w.spin(1)
+        button, about = setup.about(job)
+        first = [text for text, *_ in w.controls()]
+        w.shot(f"offer-{job}")
+        w.click("What changes")
+        check(f"{job} short", "What changes" in first and button not in first and w.bridge.working is None, "its button is only there after what it does")
+        for size in ((1440, 900), (1100, 700)):
+            w.view.resize(*size)
+            w.spin(.8)
+            w.shot(f"offer-{job}-{size[0]}")
+            shown = [item for item in wc.texts(w.view.contentItem()) if said in (item.property("text") or "")]
+            whole = len(shown) == 1 and about in shown[0].property("text") and not shown[0].property("truncated") and shown[0].height() <= shown[0].parentItem().height()
+            status, cards = w.bridge.status, w.bridge.devicesFound
+            words = [text for text, *_ in w.controls()]
+            check(f"{job} at {size[0]}", status["text"] == "2 devices lit" and status["good"] and whole and words.count(button) == 1 and all(d["lit"] and not d["fix"] for d in cards),
+                  f"{status['text']!r}, good {status['good']}, whole {whole}, {words.count(button)} button, cards {[(d['name'], d['lit'], d['fix']) for d in cards]}")
+        now.update(fix=None, status="")
+        w.spin(1)
     w.quiet()
 
 
