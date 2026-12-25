@@ -329,6 +329,7 @@ LIGHTS='
 3061 4772 03 gzg-4772         GaiZhongGai 20 PRO
 3061 4720 03 gzg-4720         GaiZhongGai Dial
 060b 7010 03 cougar-7010      Cougar 700K EVO
+3402 0300 02 hyte-0300        HYTE Keeb TKL
 3842 2422 01 evga-2422        EVGA X12
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
