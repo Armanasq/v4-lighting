@@ -1,0 +1,19 @@
+{
+ "name": "Skydimo SK0902",
+ "driver": "backends.hid",
+ "native": "skydimo",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "fps": 20,
+ "power": "maker",
+ "danger": "Skydimo's other lights are behind the maker's serial chips (1a86:7523 and others), which many products share: never take one of those.",
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, by Bartholomew Ho",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/SkydimoHIDController"
+ ],
+ "note": "Only one source. Only still pictures: nobody says whether it stores each one, or how to give its own light back."
+}
