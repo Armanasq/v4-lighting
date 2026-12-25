@@ -18,7 +18,7 @@ from pathlib import Path
 from ...core.scene import BLACKWIDOW_V4, TITAN_KEYBOARD, TITAN_REAR, Device, Led
 from ...system import openrgb, setup
 from .. import base, shapes, untried
-from ..base import PROGRAM, Light, NotReady
+from ..base import PROGRAM, Light, NotReady, first
 from ..products import dangers, left_alone, others
 from .razer import device_rows
 
@@ -405,9 +405,10 @@ def find(known, options):
            if found.usable and found.id not in known and found.id not in LEFT and found not in asked]
     lights = [OpenRGBLight(_client, found) for found, why in new if not why]
     _client.lights += len(lights)
-    refused = next((f"Nothing is sent to the {found.name}: {why}" for found, why in new if why), None)
-    if refused and not lights:
-        raise NotReady(refused)
+    dark = {found.id: NotReady(f"Nothing is sent to the {found.name}: {why}") for found, why in new if why}
+    options.get("why", {}).update(dark)
+    if dark and not lights:
+        raise first(dark)
     if on and not _client.lights:
         if openrgb.allowed():
             raise NotReady("OpenRGB is running and found no lights that this app can use")

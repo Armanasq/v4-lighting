@@ -19,7 +19,7 @@ from functools import partial
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
 from .. import shapes, untried, wear
-from ..base import TESTED, WRITTEN, Light, NotReady, keep_ids
+from ..base import TESTED, WRITTEN, Light, NotReady, first, keep_ids
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
 from . import lamparray
@@ -155,7 +155,7 @@ def connected():
 
 
 def find(known, options):
-    lights, problem = [], None
+    lights, why = [], options.get("why", {})
     for id, fitting, node, release in connected():
         product = fitting[0]
         said = outputs(options, id)
@@ -163,34 +163,34 @@ def find(known, options):
         if id in known:
             continue
         if time.monotonic() < until:
-            problem = problem or before
+            why[id] = before
             continue
         refused = untried.refusal(product, options)
         if refused:
-            problem = problem or refused
+            why[id] = refused
         elif not os.access(node, os.R_OK | os.W_OK):
-            problem = NotReady("V4 Lighting needs permission to control the lights", f"qmk-access:{product['id']}" if "match" in families()[product["family"]] else "access")
+            why[id] = NotReady("V4 Lighting needs permission to control the lights", f"qmk-access:{product['id']}" if "match" in families()[product["family"]] else "access")
         else:
             for product in fitting:
                 try:
                     lights.append(HidLight(id, product, node, release, said))
                     lights[-1].refused = partial(untried.refusal, product, options)
-                    _later.pop((node, said), None)  # another family may have failed before
+                    _later.pop((node, said), None), why.pop(id, None)  # another family may have failed before
                     break
                 except NotReady as error:  # its driver can't be built. The lights opened before still count
-                    problem = error
+                    why[id] = error
                     break
                 except OSError as error:
-                    problem = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
+                    why[id] = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
                                         errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
                                         errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
                                         errno.ESHUTDOWN: f"Switch on the light of the {product['name']} with its own keys, or choose another effect there: V4 Lighting "
                                                          "could not give back a light that is off, or an effect that the keyboard has no name for",
                                         errno.EPROTONOSUPPORT: f"The {product['name']} answers, but has no lights that V4 Lighting can control",
                                         }.get(error.errno, f"The {product['name']} did not answer ({error.strerror})"))
-                    _later[node, said] = time.monotonic() + RETRY, problem
+                    _later[node, said] = time.monotonic() + RETRY, why[id]
                     if error.errno != errno.EPROTONOSUPPORT:  # it said so itself, so the next family may ask
                         break
-    if problem and not lights:
-        raise problem
+    if why and not lights:
+        raise first(why)
     return lights

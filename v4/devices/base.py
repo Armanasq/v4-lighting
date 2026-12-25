@@ -45,6 +45,11 @@ class NotReady(Exception):
         self.fix = fix
 
 
+def first(why):
+    """Of {id: NotReady} the one to raise if no light was found: one that a setup job solves, if there is one."""
+    return next((problem for problem in why.values() if problem.fix), None) or next(iter(why.values()))
+
+
 # What a light showed before our first color, for one that can't go back by itself. It is on disk until the light has it back, so that
 # the next start after a crash gives that back and not our own last color. It is gone when the computer starts again.
 

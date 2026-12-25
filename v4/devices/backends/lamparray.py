@@ -13,7 +13,7 @@ import time
 from ...core.layout import USAGES
 from ...core.scene import DEVICES, Device, Led
 from ...system import setup
-from ..base import PROGRAM, Light, NotReady, keep_ids
+from ..base import PROGRAM, Light, NotReady, first, keep_ids
 from ..detect import shown
 
 COLUMNS = 23  # keys keep their places of core/layout.py in the frame, so keys and key names work; other lights follow
@@ -107,22 +107,23 @@ def find(known, options):  # also for a number of products/shared.json: there on
     new = [light for light in _numbered() if light[0] not in DEVICES and light[1] not in known and light[3] not in _open]
     if not new:
         return []
-    if not all(os.access(node, os.R_OK | os.W_OK) for *_, node in new):
-        raise NotReady("V4 Lighting needs permission to control the lights", "access")
-    driver, lights, problem = load(), [], None
+    lights, why = [], options.get("why", {})
     for _, id, name, node in new:
+        if not os.access(node, os.R_OK | os.W_OK):
+            why[id] = NotReady("V4 Lighting needs permission to control the lights", "access")
+            continue
         until, before = _later.get(node, (0, None))
         if time.monotonic() < until:
-            problem = problem or before
+            why[id] = before
             continue
         try:
-            lights.append(LampArray(driver, id, name, node))
+            lights.append(LampArray(load(), id, name, node))
             _open.add(node)
         except OSError as error:
-            problem = NotReady(f"{name} did not say where its lights are ({error.strerror})")
-            _later[node] = time.monotonic() + RETRY, problem
-    if problem and not lights:
-        raise problem
+            why[id] = NotReady(f"{name} did not say where its lights are ({error.strerror})")
+            _later[node] = time.monotonic() + RETRY, why[id]
+    if why and not lights:
+        raise first(why)
     return lights
 
 

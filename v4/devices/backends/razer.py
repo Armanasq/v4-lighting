@@ -14,7 +14,7 @@ from functools import partial
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS
 from ...system import setup
 from .. import products, shapes, untried
-from ..base import TESTED, WRITTEN, Light, NotReady
+from ..base import TESTED, WRITTEN, Light, NotReady, first
 from ..controls import Controls
 
 UNTRIED = {setup.UNTRIED + id[5:]: product for id, found in products.products().items() for product in found if "protocol" in product}
@@ -132,21 +132,18 @@ def find(known, options):
             id = DEVICES[name].id
             _ids[node] = next(one for one in itertools.chain([id], (f"{id}#{n}" for n in itertools.count(2))) if one not in _ids.values())
     nodes = {node: name for name in DEVICES for node, its in plugged.items() if its == name and _ids[node] not in known}
-    refused = {name: no for name in nodes.values() if name in UNTRIED and (no := untried.refusal(UNTRIED[name], options))}
-    nodes = {node: name for node, name in nodes.items() if name not in refused}
-    if not nodes:
-        for no in refused.values():
-            raise no
-        return []
-    open_ones = {node: name for node, name in nodes.items() if os.access(node, os.R_OK | os.W_OK)}
-    problem = NotReady("V4 Lighting needs permission to control the lights", "access") if len(open_ones) < len(nodes) else None
-    driver, lights = load() if open_ones else None, []
-    for node, name in open_ones.items():
+    lights, why = [], options.get("why", {})
+    for node, name in nodes.items():
+        refused = untried.refusal(UNTRIED[name], options) if name in UNTRIED else None
+        if refused or not os.access(node, os.R_OK | os.W_OK):
+            why[_ids[node]] = refused or NotReady("V4 Lighting needs permission to control the lights", "access")
+            continue
         device = DEVICES[name] if _ids[node] == DEVICES[name].id else replace(DEVICES[name], id=_ids[node])
         try:
+            driver = load()
             lights.append(RazerColors(driver, node, device, UNTRIED[name], options) if name in UNTRIED else RazerLight(driver, node, device))
         except NotReady as error:
-            problem = problem or error  # the other devices still work without it
-    if problem and not lights:
-        raise problem
+            why[_ids[node]] = error  # the other devices still work without it
+    if why and not lights:
+        raise first(why)
     return lights

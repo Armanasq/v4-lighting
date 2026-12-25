@@ -22,7 +22,7 @@ from functools import partial
 
 from ...system import setup
 from .. import base, shapes, untried
-from ..base import Light, NotReady, keep_ids
+from ..base import Light, NotReady, first, keep_ids
 from ..products import families, products
 
 PRODUCTS = {id: product for id, found in products().items() for product in found if families()[product["family"]]["driver"] == "backends.kernel"}
@@ -83,7 +83,7 @@ class KernelLight(Light):
 
 
 def find(known, options):
-    lights, problem, there = [], None, setup.kernel_lights()
+    lights, why, there = [], options.get("why", {}), setup.kernel_lights()
     keep_ids(_ids, {place: place[0] for place in there if place[0] in PRODUCTS})
     for (number, device), files in there.items():
         if number not in PRODUCTS:
@@ -95,15 +95,15 @@ def find(known, options):
         product = {**PRODUCTS[number], "openrgb": untried.known_as(number)}
         refused = untried.refusal(product, options)
         if refused:
-            problem = problem or refused
+            why[id] = refused
         elif not all(os.access(file, os.R_OK | os.W_OK) for file in files):
-            problem = NotReady("V4 Lighting needs permission to control the lights", "access")
+            why[id] = NotReady("V4 Lighting needs permission to control the lights", "access")
         else:
             try:
                 lights.append(KernelLight(id, files))
                 lights[-1].refused = partial(untried.refusal, product, options)
             except (OSError, ValueError) as error:
-                problem = NotReady(f"The light of the {PRODUCTS[number]['name']} can't be used ({getattr(error, 'strerror', None) or error})")
-    if problem and not lights:
-        raise problem
+                why[id] = NotReady(f"The light of the {PRODUCTS[number]['name']} can't be used ({getattr(error, 'strerror', None) or error})")
+    if why and not lights:
+        raise first(why)
     return lights

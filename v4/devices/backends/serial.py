@@ -233,7 +233,7 @@ def wanted(options):
 
 
 def find(known, options):
-    lights, problem, seen = [], None, set(known)
+    lights, problem, seen, why = [], None, set(known), options.get("why", {})
     strips = options.get("strips")
     chosen = {strip.get("port") for strip in strips if isinstance(strip, dict) and isinstance(strip.get("port"), str)} if isinstance(strips, list) else ()
     for settings, error in wanted(options):
@@ -251,7 +251,7 @@ def find(known, options):
         if id in seen:
             continue
         if time.monotonic() < until:
-            problem = problem or before
+            problem = why[id] = before
             continue
         seen.add(id)
         try:
@@ -263,13 +263,13 @@ def find(known, options):
                 group = grp.getgrgid(group).gr_name
             except KeyError:
                 pass
-            problem = NotReady(f"{name}: only the group {group} may use this serial port. In a terminal: sudo usermod -aG {group} $USER   Then restart"
+            problem = why[id] = NotReady(f"{name}: only the group {group} may use this serial port. In a terminal: sudo usermod -aG {group} $USER   Then restart"
                                if group not in (0, "root") else f"{name}: only root may use this serial port")
             continue
         try:
             lights.append(Strip(id, *settings))
         except OSError as error:
-            problem = NotReady(f"{name}: another program uses its serial port" if error.errno in (errno.EBUSY, errno.EAGAIN)
+            problem = why[id] = NotReady(f"{name}: another program uses its serial port" if error.errno in (errno.EBUSY, errno.EAGAIN)
                                else f"{name} can't be used ({error.strerror})")
             _later[settings] = time.monotonic() + RETRY, problem
     if problem and not lights:

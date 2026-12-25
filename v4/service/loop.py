@@ -341,7 +341,7 @@ class Service:
         self.hub.draw({**frames, **ones}, self.meant)
         frame.update(points=self.turn, touches=[(point, at) for point, at in self.engine.touches if now - at < 10])
         # "colors" has every device of the "scene" message, light by light.
-        frame.update(ready=self.ready, status=self.status, info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
+        frame.update(ready=self.ready, status=self.status, why=self.hub.dark(), info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
                      colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=self.fix or getattr(sound, "fix", None))
         if sound:
             frame.update(bands=[round(float(v), 3) for v in sound.bands], peak=sound.peak)

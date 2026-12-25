@@ -810,6 +810,37 @@ def resized():
     return shown == [8] and not gone and not failed, f"shown {shown}, handed back {gone} times, failures {len(failed)}"
 
 
+@part
+def why():
+    """Three devices of one driver: one is lit, one it refuses, one can't be opened without a setup job. Another driver lights the refused one after
+    2 s. What the window gets has the reason of each that is dark, word for word, nothing about the lit one, and nothing any more about one that
+    another driver lights or that was unplugged. A light that was given up is marked as such, with its reason there and not twice."""
+    lit, late, there, begin = Seen(shapes.matrix("a", "A", "mouse", 1, 1)), Seen(shapes.matrix("b", "B", "mouse", 1, 1)), {"b", "c"}, time.monotonic()
+
+    def picky(known, options):
+        reasons = {"b": NotReady("Switch B on to try it"), "c": NotReady("C needs permission", "access")}
+        options["why"].update({id: reason for id, reason in reasons.items() if id in there and id not in known})
+        return [lit] if "a" not in known else []
+    service, edit, run = serving(lit)
+    service.hub.close()
+    service.hub = hub.Hub({}, {"picky": picky, "other": lambda known, options: [late] if time.monotonic() > begin + 2 and "b" not in known else []})
+    told = []
+    service.live.publish = lambda frame, before=service.live.publish: (told.append(frame.get("why")), before(frame))
+    run(1)
+    first = told[-1]
+    run(hub.LOOK * 2 + 1)
+    then = told[-1]
+    there.clear()
+    run(hub.LOOK + 1)
+    gone = told[-1]
+    with service.hub.changed:
+        service.hub.stopped["c"], service.hub.why["picky"] = {"state": "Left alone", "stopped": True}, {"c": NotReady("again")}
+    given_up = service.hub.dark(), service.hub.lights()["c"].get("stopped")
+    service.release()
+    good = first == {"b": "Switch B on to try it", "c": "C needs permission"} and then == {"c": "C needs permission"} and gone == {} and given_up == ({}, True)
+    return good, f"at first {first}, then {then}, unplugged {gone}, given up {given_up}"
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):

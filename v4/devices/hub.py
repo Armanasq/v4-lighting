@@ -136,6 +136,7 @@ class Hub:
         self.frames, self.looks, self.count, self.closing = {}, {}, 0, False
         self.workers, self.problems = {}, {}
         self.failed = {}  # {id: (backend, times, when it may be tried again)}
+        self.why = {name: {} for name in self.finds}  # {backend: {id: why it does not light this one}}
         self.stopped = {}  # {id: what lights() says about a light that is left alone}
         self.twins = {}   # {id: the id under which another backend already lights it}
         self.looked = {name: threading.Event() for name in self.finds}
@@ -218,6 +219,12 @@ class Hub:
                 "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
                 "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "effects": w.light.effects}
 
+    def dark(self):
+        """{id: one sentence} of what is connected and not lit, from the first backend that has something to say about it."""
+        with self.changed:
+            told = {id: str(problem) for name in reversed(self.finds) for id, problem in self.why[name].items()}
+            return {id: why for id, why in told.items() if id not in self.workers and id not in self.stopped}
+
     def facts(self):
         """What the devices say about themselves. Private: serial numbers are shown but never logged."""
         with self.changed:
@@ -266,7 +273,7 @@ class Hub:
             rest = 0 if changed or times == 1 else min(REST[0] * 2 ** (times - 2), REST[1])
             if steady and times >= TRIES:  # each try may wear it out
                 rest = math.inf
-                self.stopped[worker.id] = {**self._about(worker), "clock": None, "state": f"Left alone: it failed {times} times. Switch the lights off and on to try again"}
+                self.stopped[worker.id] = {**self._about(worker), "clock": None, "stopped": True, "state": f"Left alone: it failed {times} times. Switch the lights off and on to try again"}
             self.failed[worker.id] = worker.by, times, time.monotonic() + rest
         logging.warning("Lost %s: %r", worker.light.device.name, error)
         self.wake[worker.by].set()
@@ -323,10 +330,10 @@ class Hub:
             with _finding[by]:  # until each light has a thread or is let go: another hub may look right after
                 if self.closing:  # while this one waited
                     return
-                lights, problem, options = [], None, self._said(by)
+                lights, problem, options, why = [], None, self._said(by), {}
                 try:
                     self._give_back(by)
-                    lights = self.finds[by](self._known(by), options)
+                    lights = self.finds[by](self._known(by), {**options, "why": why})
                 except NotReady as error:
                     problem = error
                 except Exception as error:
@@ -340,6 +347,7 @@ class Hub:
             if problem and str(problem) != str(self.problems.get(by)):
                 logging.warning("%s: %s", by, problem)
             with self.changed:
+                self.why[by] = why
                 self.problems.pop(by, None)
                 if problem:
                     self.problems[by] = problem
