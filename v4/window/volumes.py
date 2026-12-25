@@ -178,7 +178,7 @@ class Volumes(Regions):
         found = {id for id, away in self.away.items() if away and id != "mesh"}
         if kind == "region":
             inside = {part["device"] for part in self.bridge.regions_lights().get(which, ())}
-            stay = {spot.owner for id, spot in room.spots(self.data, self.bridge.live_devices).items() if id in inside}
+            stay = {spot.owner for id, spot in room.spots(self.data, self.bridge.there).items() if id in inside}
             found |= {thing["id"] for thing in self._things()} - stay
         return [*found]
 

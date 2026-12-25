@@ -192,7 +192,11 @@ class Bridge(QObject):
         for id, device in known.items():
             if self.devices.get(id) != device:
                 self.spots[id], self.glows[id], self.cells[id] = keycaps.spots(device), light.Glow(device), light.frame_cells(device)
+        whole = self.device in self.devices and len(self.selected) == len(self.devices[self.device].leds)
         self.devices, at = known, 0
+        if self.device in known:  # it may have other lights now, as a strip that got shorter
+            lights = range(len(known[self.device].leds))
+            self.selected = frozenset(lights if whole else self.selected.intersection(lights))
         for number, (id, device) in enumerate(known.items()):
             self.first[id], at = at, at + len(device.leds)
             for name, picture in keycaps.pictures(device, self.family).items():
@@ -236,6 +240,16 @@ class Bridge(QObject):
             self.search_text = "The system did not answer. Try again."
         self._scene()
         self.gear.emit()
+        self.changed.emit()  # see `there`
+
+    @property
+    def there(self):
+        """The devices of the service that are really there. While there is none, it goes on with these two: the small pictures of the effects need some."""
+        usual = {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id}
+        if {d.id for d in self.live_devices} != usual:
+            return self.live_devices
+        found = {d.id for d in self.found} | self._lit().keys()
+        return [d for d in self.live_devices if d.id in found]
 
     def _lit(self):
         """The lights the service holds. While they are off it holds none, so the last known ones count."""
@@ -738,9 +752,9 @@ class Bridge(QObject):
     def regions_lights(self):
         """Which lights lie in each region, as the service works it out: regions.lights(). self.where is where each light stands, and
         self.lifted what room.lifted() says of those that don't lie flat on the desk."""
-        now = self.store.data["revision"], self.live_devices
+        now = self.store.data["revision"], self.there
         if now != self.standing:
-            data, devices = self.store.data, self.live_devices
+            data, devices = self.store.data, now[1]
             self.lifted = room.lifted(data, devices)
             self.where = regions.standing(desk.places(data["desk"], devices, everything=True), self.lifted)
             self.standing, self.inside = now, regions.lights(data, self.where)
