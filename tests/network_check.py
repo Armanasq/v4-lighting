@@ -61,14 +61,21 @@ hue       (only when named; the bridge is diyHue, whose DTLS end is OpenSSL's ow
           right within 0.5 s; 45 to 51 packets/s leave for the stream; a single lamp gets at most 4 changes/s and ends
           within 0.02 of the CIE color; an unchanged picture outlives the bridge's limit of 10 s; after release() and
           also after kill -9 and one more run each lamp shows what it did before; a bridge with another certificate
-          gets no key; after removing all its lights the key is gone
+          gets no key; after removing all its lights the key is gone. Written on 25 December 2026, before the first run: a single lamp
+          that is switched off elsewhere during a moving picture does not come on again in the next 6 s, is told as "Switched off"
+          within 17 s, and is lit again within 17 s of being switched on there; a stream that someone else ends does not start again in
+          the next 8 s, also not when that one then starts his own, and is told within 7 s; a test starts it again; one that ran out
+          while the bridge was out of reach for 12 s starts again by itself within 20 s
 homeassistant (only when named; the program is Home Assistant itself with its demonstration lights) search finds it; without a
           token and with a wrong one adding is refused with what to do and nothing is saved; with the user's token it offers
           exactly the lights that Home Assistant lists; what is drawn on a color, a white and an RGBW light is what Home
           Assistant's other interface (REST) tells, exactly in brightness and within 2 of 255 per channel; at most 1.2 calls/s and light;
           the connection lives longer than its heartbeat of 55 s; after release() and also after kill -9 and one more run all
           lights are as before: off, a color, a white (also an effect, but these lights never lose theirs, so that proves nothing); when Home Assistant stops, that is told, and when it runs again the light
-          is lit again by itself; the token is in no answer, id or log and gone after the last light
+          is lit again by itself; the token is in no answer, id or log and gone after the last light. Written on 25 December 2026, before the
+          first run: a light that is switched off elsewhere, with the same account, during a moving picture and during one that blinks
+          between black and a color, does not come on again in the next 6 s, is told as "Switched off" within 3 s, and is lit again
+          within 17 s of being switched on there
 hostile   a slow drip, an endless, a too long, a deeply nested, a random answer, a redirect, 1e99 LEDs and wrong types are
           each refused with a text within 4 s, by a bridge within 9 s and without the token; the redirect is not followed; a hostile name is cut to plain text; garbage
           during a search neither stops it nor adds anything
@@ -589,27 +596,27 @@ def in_quiet():
 
 
 def in_banlanx():
-    import itertools
+    """Four parts at the same time, each with a strip and settings of its own: together they wait for a minute and a half and work for 3 s."""
+    def one(name):
+        rooms = {"XDG_CONFIG_HOME": f"/tmp/config-{name}", "XDG_RUNTIME_DIR": f"/tmp/run-{name}"}
+        return name, subprocess.run([sys.executable, __file__, "--inside", "banlanx_" + name], env={**os.environ, **rooms}, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
+    with ThreadPoolExecutor(4) as pool:
+        for name, done in pool.map(one, ("colors", "effects", "storage", "pieces")):
+            print(done.stdout, end="", flush=True)
+            if done.returncode:
+                failed.append(name)
+                print(f"  FAIL banlanx: its part {name} ended with {done.returncode}", flush=True)
+
+
+def pretended_strip():
+    """(its address, what is logged, the controller, a function that starts the real hub, one that draws on it, one with the last checks)"""
     import logging
-    import random
     from v4.devices import hub, network
-    from v4.devices.network import banlanx, bluetooth, manage, store
+    from v4.devices.network import bluetooth
     address, log = "AA:BB:CC:12:34:56", []
     logging.basicConfig(level=logging.DEBUG, format="%(message)s", handlers=[type("Keep", (logging.Handler,), {
         "emit": lambda self, record: log.append(record.getMessage())})()])
-    found = helper(do="search")
-    check("a search without GLib says why", "GLib" in found.get("problem", ""), found.get("problem", found.get("error")))
-
-    passed = set()
-    for command, count in itertools.product(range(256), range(6)):
-        for values in itertools.product((0, 1, 3, 200), repeat=count):
-            try:
-                banlanx.message(command, *values)
-                passed.add((command, count))
-            except ValueError:
-                pass
-    check("only the six allowed messages", passed == {(2, 1), (0x50, 1), (0x51, 2), (0x52, 4), (0x53, 2), (0x54, 1)}, len(passed))
-    check("a message as in the source", banlanx.message(0x52, 255, 0, 1, 254).hex(" ") == "53 52 00 01 00 04 ff 00 01 fe")
 
     class Controller:
         """Keeps what it is told. Its answer has the layout of UniLED's decoder, in parts of 14 bytes like the real one."""
@@ -671,6 +678,55 @@ def in_banlanx():
     bluetooth.Link = device
     bluetooth.seen = lambda *_: [{"address": address, "name": "SP548E", "maker": 20563, "data": bytes((0x63, 0x10))},
                                  {"address": "AA:BB:CC:12:34:57", "name": "Lamp", "maker": 20563, "data": bytes((0x57, 0x10))}]
+    number, hubs = bluetooth_number(), []
+
+    def begin():
+        hubs.append(hub.Hub(backends={"network": network.find}))
+        wait(lambda: hubs[-1].devices, 3)
+        return hubs[-1]
+
+    def draw(picture, seconds, pattern="", colors=(), level=lambda t: 1.):
+        start = time.monotonic()
+        while time.monotonic() < start + seconds:
+            now = time.monotonic() - start
+            meant = {number: {"pattern": pattern, "colors": colors, "seconds": 6., "level": level(now)}} if pattern is not None else {}
+            hubs[-1].draw({number: bytes(picture(now))}, meant)
+            time.sleep(1 / 30)
+        return device.colors(start)
+
+    def finish(allowed=(2, 0x50, 0x51, 0x52, 0x53, 0x54)):
+        check("nothing else was ever sent", {command for _, command, _ in device.log} <= set(allowed))
+        check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
+    return address, log, device, begin, draw, finish
+
+
+def bluetooth_number():
+    """What the app calls the pretended strip."""
+    from v4.devices.network import banlanx
+    number, = (light["address"] for light in banlanx.nearby(0))
+    return number
+
+
+def in_banlanx_colors():
+    import itertools
+    import random
+    from v4.devices import network
+    from v4.devices.network import banlanx, manage
+    found = helper(do="search")
+    check("a search without GLib says why", "GLib" in found.get("problem", ""), found.get("problem", found.get("error")))
+
+    passed = set()
+    for command, count in itertools.product(range(256), range(6)):
+        for values in itertools.product((0, 1, 3, 200), repeat=count):
+            try:
+                banlanx.message(command, *values)
+                passed.add((command, count))
+            except ValueError:
+                pass
+    check("only the six allowed messages", passed == {(2, 1), (0x50, 1), (0x51, 2), (0x52, 4), (0x53, 2), (0x54, 1)}, len(passed))
+    check("a message as in the source", banlanx.message(0x52, 255, 0, 1, 254).hex(" ") == "53 52 00 01 00 04 ff 00 01 fe")
+
+    address, log, device, begin, draw, finish = pretended_strip()
     chance, good = random.Random(1), device.parts()
     for _ in range(20000):
         parts = [bytearray(part) for part in good]
@@ -694,7 +750,7 @@ def in_banlanx():
     check("asks again when a part of the answer is lost, but not forever", told == [9, 8, 7] and not silent and len(device.lost) == 9 - banlanx.ASKS)
     device.lost = []
 
-    number, = (light["address"] for light in banlanx.nearby(0))
+    number = bluetooth_number()
     added = manage.add("banlanx", number)["lights"][0]
     facts = {name: (value, source) for name, value, source in added["facts"]}
     check("its own effects, which run along the strip wherever that lies, are only shown if the user wants", added["near"] is False)
@@ -710,17 +766,7 @@ def in_banlanx():
     device.slow, device.lost = 0, []
     check("a lost part does not make the planned delay longer", all(abs(lead - .1625) <= .03 for lead in leads.values()), leads)
 
-    lit = hub.Hub(backends={"network": network.find})
-
-    def draw(picture, seconds, pattern="", colors=(), level=lambda t: 1.):
-        start = time.monotonic()
-        while time.monotonic() < start + seconds:
-            now = time.monotonic() - start
-            meant = {number: {"pattern": pattern, "colors": colors, "seconds": 6., "level": level(now)}} if pattern is not None else {}
-            lit.draw({number: bytes(picture(now))}, meant)
-            time.sleep(1 / 30)
-        return device.colors(start)
-    wait(lambda: lit.devices, 3)
+    lit = begin()
     before = dict(device.now)
     sent = draw(lambda t: (int(50 * t), 0, 200), 4)
     steps = [max(abs(a - b) for a, b in zip(*pair)) for pair in zip(sent, sent[1:])]
@@ -739,6 +785,24 @@ def in_banlanx():
     check("a lost connection is reported and comes back", told == "Off or unreachable" and lit.lights()[number]["state"] == "Lit"
           and device.now["color"] == (0, 0, 26), told)
     published = json.dumps([lit.lights(), number, log])
+    check("the address stays private", address not in published and "aabbcc123456" not in published.lower())
+    check("nothing but a color ever follows an unconfirmed color", not device.mixed, device.mixed)
+    lit.close()
+    check("it shows its own color again", device.now == before, device.now)
+
+    finish()
+
+
+def in_banlanx_effects():
+    from v4.devices import network
+    from v4.devices.network import manage, store
+    _, _, device, begin, draw, finish = pretended_strip()
+    number = bluetooth_number()
+    manage.add("banlanx", number)
+    manage.adjust(number, near=True)
+    lit, before = begin(), dict(device.now)
+    draw(lambda t: (0, 0, 90), 1)
+
     def until(mode):
         return wait(lambda: draw(lambda t: (0, 0, 90), .1) and False or device.now["mode"] == mode, 6)
     manage.play(number, 9, speed=7, brightness=100)
@@ -789,7 +853,6 @@ def in_banlanx():
     manage.play(number, 9, speed=7)
     until(3)
     check("nothing but a color ever follows an unconfirmed color", not device.mixed, device.mixed)
-    check("the address stays private", address not in published and "aabbcc123456" not in published.lower())
     lit.close()
     check("it shows its own color again", device.now == before, device.now)
 
@@ -799,12 +862,21 @@ def in_banlanx():
     killed, = network.find(set(), {})
     killed.draw(bytes((0, 0, 255)))
     middle = dict(device.now)  # now it is gone without release()
-    lit = hub.Hub(backends={"network": network.find})
-    wait(lambda: lit.devices, 3)
+    lit = begin()
     draw(lambda t: (0, 255, 0), 1)
     lit.close()
     check("after a kill the next run gives back the effect", middle["color"] == (0, 0, 255) and device.now == before,
           f"blue: {middle['color']}, then {device.now}")
+    finish()
+
+
+def in_banlanx_storage():
+    from v4.devices import network
+    from v4.devices.network import manage
+    _, _, device, _, _, finish = pretended_strip()
+    number = bluetooth_number()
+    manage.add("banlanx", number)
+    manage.adjust(number, near=True, length=4350, density=720, spacing=50)
     sys.path.insert(0, str(ROOT / "tests/hardware"))
     import strip_storage as trial
     trial.STEADY, trial.EVERY, results = .5, .02, {}
@@ -836,16 +908,22 @@ def in_banlanx():
     check("the storage test tells how a controller stores", all(good for good, _ in results.values()), results)
     colors = trial.changing()
     check("its changing colors all differ and none is green", len(set(colors)) == 120 and not any(g == 255 and r < 200 and b < 200 for r, g, b in colors))
-    allowed = {2, 0x50, 0x51, 0x52, 0x53, 0x54}
-    check("nothing else was ever sent", {command for _, command, _ in device.log} <= allowed)
+    finish()
 
-    # A controller that can light its pieces
+
+def in_banlanx_pieces():
+    """A controller that can light its pieces."""
+    from v4.devices import network
+    from v4.devices.network import banlanx, manage, store
+    _, log, device, begin, _, finish = pretended_strip()
+    number = bluetooth_number()
+    manage.add("banlanx", number)
+    manage.adjust(number, length=4350, density=720, spacing=50)
     dark, own_table = (0, 0, 0), (6, 255, 0, 0, 6, 0, 255, 0, 6, 0, 0, 255) + (0,) * 44
     device.now.update(mode=3, effect=5, color=(9, 8, 7), pieces=own_table)
     device.mixed, before = [], dict(device.now)
     manage.adjust(number, near=False)
-    lit = hub.Hub(backends={"network": network.find})
-    wait(lambda: lit.devices, 3)
+    lit = begin()
 
     def tables(since):
         return [(at, values[1:]) for at, command, values in device.log if command == 0x63 and at >= since]
@@ -902,13 +980,11 @@ def in_banlanx():
     lamp, = network.find(set(), {})
     lamp.draw(bytes((0, 0, 255)) * 87)
     middle = dict(device.now)
-    lit = hub.Hub(backends={"network": network.find})
-    wait(lambda: lit.devices, 3)
+    lit = begin()
     paint(lambda t: [(0, 255, 0)] * 87, 1)
     lit.close()
     check("also after a kill", middle["mode"] == 7 and device.now == before, device.now)
-    check("no surprise in the log", not [line for line in log if "Traceback" in line or "handed back" in line], log[-3:])
-    store.remove(number)
+    finish((2, 0x50, 0x51, 0x52, 0x53, 0x54, 0x63))
 
 
 def in_pixels():
@@ -1015,8 +1091,10 @@ def in_hue():
     def lamps():
         return {lamp["name"]: {k: lamp["state"][k] for k in ("on", "bri", "xy", "ct", "colormode")} for lamp in web(f"{door}/api/{key}/lights").values()}
     # What the user had: one lamp warm white, one in a color, one off.
-    for lamp, state in ((1, '{\"on\":true,\"bri\":120,\"ct\":400}'), (2, '{\"on\":true,\"bri\":60,\"xy\":[0.3,0.5]}'), (3, '{\"on\":false}')):
-        host(f"exec hue curl -s -X PUT http://127.0.0.1/api/x/lights/{lamp}/state -d '{state}'")
+    def was():
+        for lamp, state in ((1, '{\"on\":true,\"bri\":120,\"ct\":400}'), (2, '{\"on\":true,\"bri\":60,\"xy\":[0.3,0.5]}'), (3, '{\"on\":false}')):
+            host(f"exec hue curl -s -X PUT http://127.0.0.1/api/x/lights/{lamp}/state -d '{state}'")
+    was()
     before = lamps()
 
     def same(now):
@@ -1061,6 +1139,40 @@ def in_hue():
     after = lamps()
     check("each lamp is as before", same(after), {name: after[name] for name in after if after[name] != before[name]})
 
+    def act(action, who=key):
+        host(f"exec hue curl -sk -X PUT -H 'hue-application-key: {who}' https://127.0.0.1/clip/v2/resource/entertainment_configuration/{ref} "
+             f"-d '{{\"action\":\"{action}\"}}'")
+
+    def streamer():
+        there, = web(f"{door}/clip/v2/resource/entertainment_configuration/{ref}", headers={"hue-application-key": key})["data"]
+        return there["status"] == "active" and there["active_streamer"]["rid"]
+
+    def stays(good, seconds):
+        return not wait(lambda: not good(), seconds)
+    runner = Runner()
+    ref = next(e for e in store.lights() if e["id"] == area)["ref"]
+    runner.pictures[area] = lambda count, size: bytes((count % 200, 100, 0, 0, 100, 50))
+    host("exec hue curl -s -X PUT http://127.0.0.1/api/x/config -d '{\"linkbutton\":true}'")
+    other = web(door + "/api", {"devicetype": "other#app", "generateclientkey": True})[0]["success"]["username"]
+    wait(streamer, 10)
+    mine = streamer()
+    time.sleep(2)
+    act("stop")
+    told = wait(lambda: runner.lights[area].state == "Switched off", 7)
+    quiet = stays(lambda: not streamer(), 8)
+    act("start", other)
+    check("a stream that someone else ends is not started again", mine and told and quiet and stays(lambda: streamer() == other, 8), [told, quiet, runner.lights[area].state])
+    act("stop", other)
+    helper(do="test", id=area)
+    check("but for a test", wait(lambda: streamer() == mine, 8) and runner.lights[area].state == "Lit", runner.lights[area].state)
+    time.sleep(6)
+    host("unplug hue")
+    time.sleep(12)
+    host("plug hue")
+    check("one that ran out starts again", ready(lambda: streamer() == mine and near(lamps()["Right"]) == "green", 20), runner.lights[area].state)
+    runner.close()
+    was()
+
     said.append(helper(do="choose", family="hue", address=AT["hue"], ids=[number["Shelf"]]))
     store.put({**next(e for e in store.lights() if e["id"] == area), "address": SUBNET + "98"})  # only the single lamp now
     lamp, = network.find({area}, {})
@@ -1078,6 +1190,26 @@ def in_hue():
     check("and is red, as sRGB defines it", red["on"] and abs(red["xy"][0] - .64) < .02 and abs(red["xy"][1] - .33) < .02 and red["bri"] >= 253, red)
     lamp.release()
     check("and off again", same(lamps()))
+    lamp, = network.find({area}, {})
+
+    def moving(seconds, good):
+        """Draws a moving picture until it is `good`."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not good():
+            lamp.draw(bytes((int(60 * time.monotonic()) % 250, 200, 90)))
+            time.sleep(1 / 30)
+        return time.monotonic() < end
+    moving(4, lambda: False)
+    host("exec hue curl -s -X PUT http://127.0.0.1/api/x/lights/3/state -d '{\"on\":false}'")
+    again = moving(6, lambda: lamps()["Shelf"]["on"])
+    told = moving(11, lambda: lamp.state == "Switched off")
+    check("a lamp that is switched off elsewhere stays off", not again and told and not lamps()["Shelf"]["on"], [again, lamp.state])
+    host("exec hue curl -s -X PUT http://127.0.0.1/api/x/lights/3/state -d '{\"on\":true}'")
+    check("and is lit again once it is on there", moving(17, lambda: lamp.state == "Lit") and moving(2, lambda: lamps()["Shelf"]["xy"][1] > .35), [lamp.state, lamps()["Shelf"]])
+    lamp.release()
+    after = lamps()["Shelf"]
+    check("then it gets back what was chosen there", after["on"], after)
+    host("exec hue curl -s -X PUT http://127.0.0.1/api/x/lights/3/state -d '{\"on\":false}'")
 
     store.put({**next(e for e in store.lights() if e["id"] == area), "address": AT["hue"]})
     code = ("import sys, time; sys.path.insert(0, 'tests'); import network_check as n; r = n.Runner(); "
@@ -1136,11 +1268,14 @@ def in_homeassistant():
 
     # What the user had: a color, a white, an effect, and one that is off.
     kitchen, ceiling, bed, office = "light.kitchen_lights", "light.ceiling_lights", "light.bed_light", "light.office_rgbw_lights"
-    rest("services/light/turn_on", {"entity_id": kitchen, "hs_color": [200, 60], "brightness": 90})
-    rest("services/light/turn_on", {"entity_id": ceiling, "color_temp_kelvin": 3000, "brightness": 150})
     effects = next(s for s in rest("states") if s["entity_id"] == bed)["attributes"].get("effect_list") or []
-    rest("services/light/turn_on", {"entity_id": bed, "brightness": 70, **({"effect": effects[0]} if effects else {})})
-    rest("services/light/turn_off", {"entity_id": office})
+
+    def was():
+        rest("services/light/turn_on", {"entity_id": kitchen, "hs_color": [200, 60], "brightness": 90})
+        rest("services/light/turn_on", {"entity_id": ceiling, "color_temp_kelvin": 3000, "brightness": 150})
+        rest("services/light/turn_on", {"entity_id": bed, "brightness": 70, **({"effect": effects[0]} if effects else {})})
+        rest("services/light/turn_off", {"entity_id": office})
+    was()
     before = states()
     check("the lights have an effect, a white, a color and off to give back", before[bed]["effect"] == effects[0] and before[office]["state"] == "off"
           and before[ceiling]["color_mode"] == "color_temp" and before[kitchen]["color_mode"] == "hs", before[bed]["effect"])
@@ -1168,6 +1303,7 @@ def in_homeassistant():
         seen = now
         time.sleep(.05)
     check("about one call per second and light", 4 <= len(changes) <= 7, f"{len(changes)} in 6 s")
+
     runner.pictures[ids[office]] = lambda count, size: bytes(3)
     check("black is off", wait(lambda: states()[office]["state"] == "off", 4))
     homes = {light.home for light in runner.lights.values()}
@@ -1179,6 +1315,30 @@ def in_homeassistant():
     runner.close()
     after = states()
     check("each light is as before", after == before, {name: (before[name], after[name]) for name in after if after[name] != before[name]})
+
+    def left(name):
+        """Switched off by another program with the same account, whether it stays so, and whether it comes back."""
+        rest("services/light/turn_off", {"entity_id": name})
+        light, again = runner.lights[ids[name]], []
+        told = wait(lambda: again.append(states()[name]["state"] == "on") or light.state == "Switched off", 3)
+        lit = any(again[1:]) or wait(lambda: states()[name]["state"] == "on", 6)
+        rest("services/light/turn_on", {"entity_id": name})
+        return [told, not lit, wait(lambda: light.state == "Lit", 17)]
+    runner = Runner()
+    runner.pictures[ids[kitchen]] = lambda count, size: bytes((count * 7 % 250, 200, 90))
+    runner.pictures[ids[office]] = lambda count, size: bytes((0, 200, 0)) if time.monotonic() % 4 < 2 else bytes(3)
+    time.sleep(3)
+    several = [left(kitchen) for _ in range(3)]
+    check("one that is switched off elsewhere stays off until it is on there", several == [[True] * 3] * 3, several)
+    several = []
+    for _ in range(3):
+        wait(lambda: states()[office]["state"] == "off", 5)
+        wait(lambda: states()[office]["state"] == "on", 5)
+        time.sleep(.3)
+        several.append(left(office))
+    check("also when the picture blinks", several == [[True] * 3] * 3, several)
+    runner.close()
+    was()
 
     code = ("import sys, time; sys.path.insert(0, 'tests'); import network_check as n; r = n.Runner(); "
             f"[r.pictures.__setitem__(i, lambda c, s: bytes((0, 0, 99))) for i in {list(ids.values())!r}]; time.sleep(60)")
@@ -1252,7 +1412,8 @@ def in_hostile():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--inside"]:
         sys.path.insert(0, str(ROOT))
-        os.makedirs("/tmp/config", exist_ok=True)
+        os.makedirs(os.environ["XDG_CONFIG_HOME"], exist_ok=True)
+        os.makedirs(os.environ["XDG_RUNTIME_DIR"], exist_ok=True)
         globals()["in_" + sys.argv[2]]()
         sys.exit(bool(failed))
     wanted = sys.argv[1:] or [part for part in PARTS if part not in HEAVY]
