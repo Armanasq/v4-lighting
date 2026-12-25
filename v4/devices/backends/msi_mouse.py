@@ -95,6 +95,7 @@ class Mouse(Light):
     """One color for the whole mouse. `options`: "effect", a name in EFFECTS, if it should not follow the look, with "speed" 0 to
     4 and "brightness" 0 to 100; and "color", if that should not follow it."""
     fps, one_color, effects = 2, True, CHOICES
+    feed = "maker"
     state = None
 
     def __init__(self, usb, options):

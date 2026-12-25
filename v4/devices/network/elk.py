@@ -96,6 +96,7 @@ def lights(number, port=None):
 
 
 class Light(NetworkLight):
+    curve = LINEAR
     rate, calm, delay = 1., 6, .05
     link = None
 

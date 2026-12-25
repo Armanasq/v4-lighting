@@ -1424,6 +1424,8 @@ def in_hostile():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--inside"]:
         sys.path.insert(0, str(ROOT))
+        from v4.devices import power
+        power.STRIP, power.PLUG = 100, 10 ** 6  # a supply that is large enough. What a smaller one does is in power_check.py
         os.makedirs(os.environ["XDG_CONFIG_HOME"], exist_ok=True)
         os.makedirs(os.environ["XDG_RUNTIME_DIR"], exist_ok=True)
         globals()["in_" + sys.argv[2]]()

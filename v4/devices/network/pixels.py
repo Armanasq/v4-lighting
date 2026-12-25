@@ -64,6 +64,7 @@ def lights(address, port, mode="ddp", count=0, rows=1, zigzag=False, universe=1,
 
 
 class Light(NetworkLight):
+    feed = "user"
     proof = PROGRAM
     fps, rate, keep, repeat = 40, 43., .9, 2  # E1.31 6.6: at most 44 frames/s; unchanged ones 3 times, then each 0.8 to 1 s
     udp = None

@@ -223,13 +223,13 @@ check("tape", board.raw[:1] == b"\xff" and set(map(tuple, pictures[1:-1])) == {(
       and board.strip.wrong == ["count 2 for a strip of 3 lights"] and isinstance(most, base.NotReady) and "512" in str(most), f"{len(pictures)} pictures, {pictures[:2]}, wrong {board.strip.wrong[:2]}; 513 lights: {most}")
 board.unplug()
 
-# frames, line and release, through the hub
+# frames, line and release, through the hub, on a supply that gives enough for all of them
 serial.START = .2
 shown, speeds, dark, proofs, ids = [], {}, [], set(), []
 for protocol, count, speed in (("adalight", 60, 115200), ("skydimo", 300, 115200), ("awa", 300, 2000000), ("adalight", 300, 115200)):
     board = Board(strips.MAKE[protocol](count))
     serial._later.clear()
-    h = hub.Hub({"serial": options(protocol, count, speed)}, {"serial": serial.find})
+    h = hub.Hub({"serial": options(protocol, count, speed, volts=5, amps=100, plug=False)}, {"serial": serial.find})
     until = time.monotonic() + 3
     while not h.devices and time.monotonic() < until:
         time.sleep(.01)

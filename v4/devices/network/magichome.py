@@ -136,6 +136,7 @@ def lights(address, port):
 
 
 class Light(NetworkLight):
+    curve = LINEAR
     rate, calm, asks = 1., 6, True
     settle = 4      # seconds until it is asked whether it shows our colors: it fades to them
     lamp = None

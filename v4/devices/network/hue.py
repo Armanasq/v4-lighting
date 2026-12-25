@@ -133,6 +133,7 @@ def _state(lamp):
 
 
 class Light(NetworkLight):
+    feed = "maker"
     proof = PROGRAM
     bridge = channel = udp = streamer = None
     heard = 0.      # when the bridge last said that the stream is ours, on a clock that also counts sleep

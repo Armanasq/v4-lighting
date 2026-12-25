@@ -70,6 +70,7 @@ def lights(address, port):
 
 
 class Light(NetworkLight):
+    feed = "user"
     fps, rate, keep, repeat = 60, 70., .8, 1
     proof = PROGRAM
     settle = 1  # seconds until it is asked whether it shows our colors
@@ -77,11 +78,15 @@ class Light(NetworkLight):
 
     def open(self):
         address, count = self.entry["address"], self.entry["count"]
-        _, mac, now = _info(address, self.entry["port"])
+        info, mac, now = _info(address, self.entry["port"])
         if store.ident("wled", mac) != self.entry["id"]:  # the router gave the address to another one
             raise net.Refused("Another light has this address now. Search again")
         if now != count:
             raise net.Refused(f"It has {now} LEDs now, not {count}. Add it again")
+        # Above 0 it limits itself to that many mA, as its user has set there. What they said here counts too
+        limited = "amps" not in self.entry and net.number(info["leds"].get("maxpwr"), 0, 1 << 20, 0) > 0
+        self.feed = "maker" if limited else "user"
+        self.take(self.entry)
         self.delay = .003 + 30e-6 * count  # a WS2812 takes 30 us per LED to load
         self.measured(net.reachable(address, self.entry["port"]))
         self.udp = net.udp(address, self.entry["sync"])
