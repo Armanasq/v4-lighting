@@ -82,6 +82,7 @@ QUESTION = "Do you see the colors?"
 class Desk:
     """What hangs on the computer, and what each got: `agreed` is {name: [[from, to], ...]}, when the user's switch was on, in ns."""
     def __init__(self):
+        sys.path.insert(0, str(smoke.APP))  # before a file in families/ loads v4: from this folder it would write its settings here
         source = smoke.HERE / "tests/support/fake_hid.c"
         subprocess.run(["cc", "-Wall", "-Werror", "-shared", "-fPIC", "-o", smoke.TMP / "fake.so", source, "-ldl"], check=True)
         os.environ["LD_PRELOAD"] = str(smoke.TMP / "fake.so")
@@ -154,7 +155,6 @@ class Desk:
 class Page:
     """The window at this page."""
     def __init__(self, desk):
-        sys.path.insert(0, str(smoke.APP))
         from v4.devices import catalog, untried
         untried.PROC = smoke.TMP / "away"  # an OpenRGB of whoever runs this is not looked for in this process
         catalog.USB, catalog.HID, real, self.errors = desk.usb, smoke.TMP / "none", catalog.connected, []
