@@ -58,7 +58,7 @@ import tempfile
 import time
 from pathlib import Path
 
-os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # as v4/window/__init__.py does
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # as v4/__init__.py does
 import numpy as np  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
