@@ -15,7 +15,7 @@
   "all": null,
   "source": "https://www.manualslib.com/manual/2173781/Msi-Mpg-Z590m.html?page=41"
  },
- "danger": "Messages of a wrong length, or with the byte for storing set, have killed the light controller of MSI boards, and with it fan control and the display of temperatures on some. So only 52 boards are lit whose message format is known, after four checks (board name, size of the description, both message sizes, length of the answer), and that byte is always 0.",
+ "danger": "Messages of a wrong length, or with the byte for storing set, have killed the light controller of MSI boards, and with it fan control and the display of temperatures on some. So only 52 boards are lit whose message format is known, after four checks (board name, size of the description, both message sizes, length of the answer), and that byte is always 0. Stored: no, that byte is the only thing that saves (OpenRGB, MSIMotherboard162Controller.cpp).",
  "license": "adapted from OpenRGB (T-bond, Adam Honse, after mystic-why by Aleksandr Garashchenko; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIMotherboardController/MSIMotherboard185Controller/MSIMotherboard185Controller.cpp",

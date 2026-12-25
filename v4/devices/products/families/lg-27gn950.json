@@ -10,7 +10,7 @@
  "keeps": false,
  "power": "maker",
  "fps": 20,
- "danger": "",
+ "danger": "Stored: no, the monitor falls back to its own effect as soon as no colors come.",
  "brands": [
   "LG"
  ],

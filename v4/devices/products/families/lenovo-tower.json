@@ -10,7 +10,7 @@
  "keeps": false,
  "fps": 20,
  "power": "maker",
- "danger": "CC 5E stores the light and is never sent. Other Lenovo boards have the same USB number and may store every change, so only the boards 3787 and 378B are lit.",
+ "danger": "CC 5E stores the light and is never sent. Other Lenovo boards have the same USB number and may store every change, so only the boards 3787 and 378B are lit. Stored: no, after a power cut the light from before was back on both boards (merge request 3760).",
  "license": "adapted from OpenRGB (Morgan Guimard; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LenovoMotherboardController/LenovoMotherboardController.cpp",

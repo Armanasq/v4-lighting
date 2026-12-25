@@ -10,7 +10,7 @@
  "power": "maker",
  "keeps": false,
  "fps": 20,
- "danger": "",
+ "danger": "Stored: no, the firmware goes back to its own effects with one command.",
  "license": "adapted from OpenRGB (An Yang; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GaiZongGaiKeyboardController/GaiZhongGaiController.cpp",

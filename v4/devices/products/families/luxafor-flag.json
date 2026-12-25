@@ -10,7 +10,7 @@
  "keeps": false,
  "power": "maker",
  "fps": 20,
- "danger": "",
+ "danger": "Stored: no, its maker says that it stays dark after a start until a color is set.",
  "brands": [
   "Luxafor"
  ],

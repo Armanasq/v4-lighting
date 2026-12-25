@@ -10,7 +10,7 @@
  "keeps": false,
  "power": "maker",
  "fps": 20,
- "danger": "The first blink(1) has the same number and one light only, which shows the color of the second.",
+ "danger": "The first blink(1) has the same number and one light only, which shows the color of the second. Stored: no, its maker has other commands to change the stored pattern (P) and to save it (W), which are never sent.",
  "brands": [
   "ThingM"
  ],

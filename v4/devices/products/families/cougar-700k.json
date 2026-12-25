@@ -14,7 +14,7 @@
   22
  ],
  "fps": 20,
- "danger": "12 stores, and 14 00 chooses a profile. They are never sent.",
+ "danger": "12 stores, and 14 00 chooses a profile. They are never sent. Stored: no, only 12 does that.",
  "license": "adapted from OpenRGB (Chris M; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CougarController/CougarKeyboardController/CougarKeyboardController.cpp"

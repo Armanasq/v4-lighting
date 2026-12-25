@@ -10,7 +10,7 @@
  "keeps": "unknown",
  "fps": 20,
  "power": "maker",
- "danger": "The same report with another power mode changes the lights of a sleeping computer, and another message sets the speed of the fans. Neither is ever sent.",
+ "danger": "The same report with another power mode changes the lights of a sleeping computer, and another message sets the speed of the fans. Neither is ever sent. Stored: not known. It holds its state as long as it has power (omen-led), and no source says more.",
  "license": "adapted from OpenRGB (Travis, S4NDM4NN; GPL-2.0-or-later); facts from omenLights by ezotic",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HPOmen30LController/HPOmen30LController.cpp",

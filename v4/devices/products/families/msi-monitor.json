@@ -10,7 +10,7 @@
  "keeps": false,
  "power": "maker",
  "fps": 20,
- "danger": "",
+ "danger": "Stored: no, the last byte says whether a picture is kept in flash, and it is always 0.",
  "brands": [
   "MSI"
  ],

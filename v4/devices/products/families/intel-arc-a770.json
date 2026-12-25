@@ -10,7 +10,7 @@
  "keeps": "unknown",
  "power": "maker",
  "fps": 20,
- "danger": "No source says whether the card stores each color. So it gets only a color that stands still, until its user allows more.",
+ "danger": "Stored: not known. No source says it. So it gets only a color that stands still, until its user allows more.",
  "brands": [
   "Intel"
  ],
