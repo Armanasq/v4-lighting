@@ -294,12 +294,11 @@ def inside(family, folder):
 def through_app(family, folder):
     import time
     from v4.core.layout import USAGES
-    from v4.devices import hub
+    from v4.devices import hub, untried
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
-    from v4.system import openrgb
     f = told(family)
-    openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
+    untried.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
     hid.STILL = .1
@@ -357,7 +356,7 @@ def through_app(family, folder):
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
     if lights and product["proof"] != "tested":
-        light, theirs = next(iter(h.workers.values())).light, openrgb.PROC / "999999"
+        light, theirs = next(iter(h.workers.values())).light, untried.PROC / "999999"
         alone = light.refused()
         theirs.mkdir()
         (theirs / "stat").write_text("999999 (openrgb) S 1 999999 999999 0")
@@ -365,7 +364,7 @@ def through_app(family, folder):
         late = light.refused()
         for file in (*theirs.iterdir(), theirs):
             file.rmdir() if file.is_dir() else file.unlink()
-        check("later", alone is None and "did not start" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
+        check("later", alone is None and "OpenRGB is running" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
     h.close()
     last = plain(sent(entry))
     tested = product["proof"] == "tested"

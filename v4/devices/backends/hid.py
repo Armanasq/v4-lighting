@@ -146,8 +146,7 @@ def connected():
     for family, match in matching():
         for number, name, node in setup.declared(**match):
             if number not in products() and number not in dangers():  # a number of shared.json is nobody's: a wrong command can break it
-                itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written",
-                                                                  "openrgb": untried.known_as(number, every=True)})
+                itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written"})
     for (number, node), fitting in sorted(itself.items()):
         found.append((number, fitting, node, ""))
     keep_ids(_ids, {(number, node): number for number, _, node, _ in found})

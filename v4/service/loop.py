@@ -19,7 +19,7 @@ from ..engine import inputs, keytest
 from ..engine.keytest import spread
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import focus, setup
+from ..system import focus, former, setup
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -426,6 +426,7 @@ def run():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[log])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so logging out still releases the lights
     logging.info("Service started")
+    former.end()  # before our drivers look for their devices
     try:
         Service(mine).run()
     except KeyboardInterrupt:

@@ -499,7 +499,7 @@ class Bridge(QObject):
     def devicesFound(self):
         """Everything connected: what is lit first, then what is not."""
         known, shown = self.entries, {**self._lit(), **self._left()}
-        found = {**{key: None for key, c in known.items() if c.ways}, **{d.id: d for d in self.found}}  # also what is no keyboard or mouse but has lights
+        found = {**{key: None for key, c in known.items() if c.way != catalog.NOT_LIGHTING}, **{d.id: d for d in self.found}}  # also what is no keyboard or mouse but has lights
         there, numbers = {self.key(id) for id in shown}, {adding.number_of(key) for key in known}
         found = {id: d for id, d in found.items() if id in shown or id not in there and (id in known or id not in numbers)}  # one card for each, whatever its light is called
         strips = [id for id in self.strips if id in self.unchosen or self._told(id)]  # that are there and stay dark
