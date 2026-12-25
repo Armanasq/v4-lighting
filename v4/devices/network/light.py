@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 
 from ...core import ipc, secrets
 from ...core.scene import Device, Led, pieces
-from .. import base, wear
+from .. import base, power, wear
 from ..products import families
 from . import net, store
 
@@ -28,6 +28,8 @@ TRIES = 7           # times that a color goes out again if nobody knows whether 
 REST = 3600         # seconds after which a new connection is worth one more
 OFF, CHOSEN = "Switched off", "Shows what was chosen in another app"  # the state of a light that is left alone
 UNSURE = "Does not say whether it has this color, so it is not sent again. The next color will be"
+CLOSED = "Do not keep a bulb at full brightness for hours in a closed lamp, unless it is made for that."  # Philips Hue and Govee say so
+STEADY = 60         # seconds that a connection must hold before the pauses begin with the short one again
 FRAMES = 8          # the last ones are kept in a file, for a light that was changing when the app was killed
 LINEAR = bytes(round(255 * (v / 255 / 12.92 if v <= 10 else ((v / 255 + .055) / 1.055) ** 2.4)) for v in range(256))  # a color as on a screen, to light
 
@@ -88,6 +90,17 @@ def place(entry):
     return Device(entry["id"], entry["name"], "strip" if rows == 1 < count else "other", length, height, rows, columns, leds)
 
 
+def feeds(entry, usual):
+    """What feeds a light, see "feed" in base.py. `usual`: that of a family without a file in products/."""
+    said = families().get(entry["family"], {}).get("power", usual)
+    return "maker" if said == "user" and "zone" not in entry and entry["count"] == 1 else said  # a bulb with the controller of a strip inside
+
+
+def measured(entry):
+    """Whether somebody told the length of a strip. Else it is only assumed, for the drawing."""
+    return entry.get("rows", 1) == 1 and any(fact[0] == "Length" for fact in entry.get("facts", ()))
+
+
 def request(number):
     """The name of the request file that asks a light to show its test, see core/ipc.py."""
     return "test-" + hashlib.sha256(number.encode()).hexdigest()[:16]
@@ -117,6 +130,7 @@ class NetworkLight(base.Light):
     settle = LOOK   # seconds from connecting to the first check
     delay = .02     # seconds between arrival at the light and light, as far as published
     link = None     # its connection, if that is a bluetooth.Link
+    curve = power.PLAIN  # what it makes of a byte before it sends it
     waits = None, 0  # for one that may store each color, see wear.Still
     asks = False    # whether check() comes before each frame, so that one that was switched off elsewhere is not lit again. For slow ones
 
@@ -129,7 +143,8 @@ class NetworkLight(base.Light):
         self.asked, self.since = None, 0.  # the own effect that was wanted last, and since when
         # A color stays there without us and may be stored each time. So it is only sent with a need, and `rate` counts from when it left.
         self.slow = self.rate <= 1
-        self.keeps = families().get(entry["family"], {}).get("keeps", self.keeps)
+        self.keeps, self.feed = families().get(entry["family"], {}).get("keeps", self.keeps), feeds(entry, self.feed)
+        self.take(entry)
         self.worn = wear.Still(self._file("changes") + ".json", *self.waits)  # not `still`, as draw() has more to do than to send
         self.told, self.reached, self.after, self.mine = "", None, False, False  # why it waits; what it showed when it was reached; after a test; whether it shows a color of the look
         self.careful()
@@ -137,6 +152,14 @@ class NetworkLight(base.Light):
         if self.known.at < 0:  # another process may have had it
             with suppress(OSError):
                 self.known.at = time.monotonic() - max(0., time.time() - self._mark().stat().st_mtime)
+
+    def take(self, entry):
+        """Its entry, with another effect or other answers about what feeds it. All else in it needs a new Light."""
+        self.entry, count = entry, entry["count"]
+        if "zone" in entry:  # it does not say how many lights it has. ponytail: a guess, and exact only with the watts that its user enters
+            count = entry["zone"] if "spacing" in entry or entry.get("volts") != 5 else max(entry["zone"], round(entry["length"] / 17))
+        known = entry if measured(entry) else {key: value for key, value in entry.items() if key != "length"}
+        self.supply = power.Supply(known, count, power.STRIP, self.curve) if self.feed == "user" else None
 
     # What a family provides
 
@@ -195,7 +218,8 @@ class NetworkLight(base.Light):
                 self.shut()
                 if not self.connect(now):
                     return
-            frame = self.test(max(0., now - self.tested)) or frame
+            test = self.test(max(0., now - self.tested))
+            frame = self.dimmed(test) if test else frame
         try:
             if now - self.looked >= LOOK:
                 self.visit(now)
@@ -245,7 +269,8 @@ class NetworkLight(base.Light):
                 if known.at == at:
                     self.leaves()
             self.sent, self.sent_at = frame, now
-            self.failed = 0
+            if now - self.up >= STEADY:
+                self.failed = 0
             if self.told or self.state == UNSURE:
                 self.state, self.told = self.lit, ""
             if self.asks and not known.on:  # see soon that it is lit, to notice when it is not any more
@@ -291,7 +316,7 @@ class NetworkLight(base.Light):
         if look is None or self.tested is not None or not look["level"]:
             return None
         own = self.entry.get("own") or (self.like(look) if self.entry.get("near", False) else None)
-        own = own and {**own, "brightness": round(own["brightness"] * look["level"])}
+        own = own and {**own, "brightness": min(round(own["brightness"] * look["level"]), self.supply.most() if self.supply else 255)}
         if own != self.asked:
             self.asked, self.since = own, now
         return own if own is None or now - self.since >= SETTLED else self.own
@@ -352,7 +377,7 @@ class NetworkLight(base.Light):
         except net.TROUBLE as error:
             self.lost(error)
             return False
-        self.online, self.missed = True, 0
+        self.online, self.missed, self.up = True, 0, time.monotonic()
         if self.tested is not None:
             self.tested = time.monotonic()  # a slow connection must not eat the time of the test
         if now - self.known.at > REST:

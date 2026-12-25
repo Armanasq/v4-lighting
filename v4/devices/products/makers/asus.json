@@ -836,6 +836,14 @@
    "family": "asus-display",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "0b05:1bed",
+   "name": "ASUS Aura mainboard",
+   "kind": "motherboard",
+   "family": "asus-aura",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }

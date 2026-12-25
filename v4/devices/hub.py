@@ -33,6 +33,7 @@ FORGET = {"hid", "kernel"}
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 TRIES = 3       # so often a light that wears out with every change may fail, one time after another; then it is left alone
+WELL = 60       # seconds that a light has to work until its failures are forgotten. 100 frames were 3 s, and one that fails after 4 was opened anew all day
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
 HANG = 1        # seconds after which a light that is still busy counts as not responding, or the time for 5 of its frames
 SMOOTH = 30     # frames per second at least, for the window, also if all lights are slower
@@ -65,7 +66,7 @@ class Worker(threading.Thread):
         self.hub, self.light, self.by, self.id, self.facts = hub, light, by, light.device.id, light.facts()
         self.beside = ""  # what else could light it now, see untried.beside()
         self.leaving = False  # it is handed back and opened anew, with other options or after a sleep
-        self.jobs, self.busy, self.took, self.drawn, self.end = deque(), 0., 0., 0, 0.
+        self.jobs, self.busy, self.took, self.drawn, self.first, self.end = deque(), 0., 0., 0, None, 0.
 
     def run(self):
         lost = None
@@ -106,6 +107,7 @@ class Worker(threading.Thread):
             self.end, self.busy = time.monotonic(), 0.
             self.took += ((self.end - start) - self.took) * (.2 if self.drawn else 1)
             self.drawn += sent
+            self.first = self.first or self.end
 
     def state(self):
         if self.busy and time.monotonic() - self.busy > max(HANG, 5 / self.light.fps):
@@ -218,7 +220,8 @@ class Hub:
     def lights(self):
         """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
         "clock": see Light. "steady": every change wears it out, so nothing may blink there. "keeps", "effects": see Light.
-        "battery": whether it runs on one. "beside": which other program runs that could light it too, in words, or ""."""
+        "battery": whether it runs on one. "beside": which other program runs that could light it too, in words, or "".
+        "power": what to tell the user if it is dimmed for what feeds it, see power.py."""
         with self.changed:
             workers = list(self.workers.values())
             stopped = dict(self.stopped)
@@ -229,6 +232,7 @@ class Hub:
         return {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                 "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
                 "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "keeps": w.light.keeps, "effects": w.light.effects, "beside": w.beside,
+                "power": w.light.supply.says() if w.light.supply else "",
                 "battery": any(product.get("battery") for product in products().get(w.id[:9], ()))}
 
     def dark(self):
@@ -280,7 +284,7 @@ class Hub:
             changed = getattr(worker.light, "gone", False)  # by the user, see network/light.py. That is no failure, and nothing to rest after
             before = self.failed[worker.id][1] if worker.id in self.failed else 0
             steady = worker.light.one_color  # it draws seldom, so once is enough to show that it works. Being unplugged is no failure
-            well = worker.drawn >= 1 or getattr(error, "errno", None) == errno.ENODEV if steady else worker.drawn >= 100
+            well = worker.drawn >= 1 or getattr(error, "errno", None) == errno.ENODEV if steady else worker.first and time.monotonic() - worker.first >= WELL
             times = before if changed else 1 if well else before + 1
             rest = 0 if changed or times == 1 else min(REST[0] * 2 ** (times - 2), REST[1])
             if steady and times >= TRIES:  # each try may wear it out

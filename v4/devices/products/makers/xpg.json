@@ -1,0 +1,13 @@
+{
+ "maker": "XPG",
+ "products": [
+  {
+   "id": "125f:9418",
+   "name": "XPG Summoner",
+   "kind": "keyboard",
+   "family": "xpg-summoner",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

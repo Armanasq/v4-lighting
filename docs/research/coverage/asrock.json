@@ -2,11 +2,11 @@
  "brand": "ASRock",
  "total": 2,
  "own": [
-  "26ce:01a2"
+  "26ce:01a2",
+  "26ce:01a6"
  ],
- "not yet": {
-  "26ce:01a6": "The strip of a DeskMini. Only OpenRGB describes it"
- },
+ "not yet": {},
  "blocked": {},
- "unknown": []
+ "unknown": {},
+ "not possible": {}
 }

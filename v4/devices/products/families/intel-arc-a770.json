@@ -1,0 +1,25 @@
+{
+ "name": "Intel Arc A770 Limited Edition",
+ "driver": "backends.hid",
+ "native": "intel_arc",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 20,
+ "danger": "No source says whether the card stores each color. So it gets only a color that stands still, until its user allows more.",
+ "brands": [
+  "Intel"
+ ],
+ "license": "adapted from OpenRGB, GPL-2.0-or-later (Adam Honse)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/IntelArcA770LEController/IntelArcA770LEController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/IntelArcA770LEController/RGBController_IntelArcA770LE.cpp"
+ ],
+ "note": "The source has no way back to the card's own effect. A soft white stays until it is unplugged from power, or longer if it stores colors. The logo has only white light. Its fans are not touched.",
+ "warn": "Nobody knows whether this graphics card stores each color in a memory that wears out, so it gets one still picture until you allow more.",
+ "after": "white"
+}

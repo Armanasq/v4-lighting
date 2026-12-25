@@ -15,6 +15,7 @@ openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAd
   stored    3 s of animation write nothing to the DeathAdder, whose colors are stored; a still color is written once
   lost      the daemon is killed: no light left within 3 s; started again: all four within 12 s
   a day     43 hand-backs in a day: OpenRazer stores the effect of each, so only 40 set one. The later ones leave the lights dark
+  counted   the DeathAdder after 38 colors in a day: one more is written, the next is not (the last one of a day is always kept), and its state says why
   release   afterwards the devices with a frame have Spectrum, and effect sync is on again as it was
 service (the whole service with the same four devices)
   scene     the window gets every device with its lights as v4.core.scene has them, and the colors of each light
@@ -33,6 +34,8 @@ hub (simulated lights)
   handback  a light that fails and needs .5 s to be handed back is opened again after that, not before; if the hub closes meanwhile,
             close waits for it
   failing   a light that fails always is tried again at once, then after 6 s, not more; the rest is not disturbed
+  often     one that works for 1.2 s and then fails, each time: opened again at once, then after 6 s, as if it had failed at once. After 60 s of
+            work (.5 here, so that 1.2 are enough) its failures are forgotten: at once each time
   unplug    a light leaves while drawing and comes back: drawn again within 4 s
   twice     the first backend gets a device that two see, even if it needs 1 s longer to find it; the same without USB id
   finder    a backend that hangs while looking, or raises nonsense, does not keep others from being lit
@@ -230,6 +233,18 @@ def openrazer():
     black = [id for id in files if not any(content(id)[3:][i] for i in range(12))]
     check("a day", set(times.values()) == {worn.MOST} and black == list(files), f"{worn.MOST + 3} hand-backs: stored {times}, then dark: {black}")
 
+    id, = set(want) - set(files)
+    log_, said = f"changes-{id.replace(':', '-')}.json", []
+    (secrets.folder() / log_).unlink(missing_ok=True)
+    worn.changes(log_, worn.MOST - 2)
+    light, = (one for one in backend.find(set(files), {}) if one.device.id == id)
+    for color in (bytes((1, 2, 3)), bytes((4, 5, 6))):
+        light.last, light.since, light.wrote = color * 2, 0., -backend.STORE_GAP  # it has stood still for long
+        light.draw(color * 2)
+        said.append((zones(), light.state))
+    light.release()
+    check("counted", said[0] == ([bytes((1, 2, 3))] * 2, backend.StoredLight.state) and said[1][0] == said[0][0] and "used up" in said[1][1], f"{said}")
+
 
 def chroma():
     from v4.devices import detect
@@ -301,6 +316,7 @@ def chroma():
 
 class Fake(Light):
     """A light that takes `work` seconds for a frame. `fail` can be set to an exception."""
+    feed = "maker"
     def __init__(self, id, work=.005, name=None, fps=30, size=(8, 23)):
         self.device = Device(id, name or f"Light {id}", "keyboard", 100, 50, *size, (Led(0, 0, ((1, 1),)),))
         self.work, self.fps, self.fail, self.ends, self.frames, self.released = work, fps, None, [], [], 0
@@ -395,6 +411,32 @@ def hub():
         hub.close()
         check("failing", len(gaps) == 2 and gaps[0] < .5 and gaps[1] >= 6 and rate >= 28 and all(light.released == 1 for _, light in opened),
               f"opened again after {', '.join(f'{gap:.1f}' for gap in gaps)} s; the other had {rate:.1f} frames/s")
+
+    def often():
+        from v4.devices import hub as module
+        found = {}
+        for well, name in ((60, "strict"), (.5, "calm")):
+            opened = []
+
+            class Weak(Fake):
+                def draw(self, frame):
+                    if self.ends and time.monotonic() > self.ends[0] + 1.2:
+                        raise OSError(5, "no")
+                    super().draw(frame)
+
+            def find(known, options):
+                if name in known:
+                    return []
+                opened.append(time.monotonic())
+                return [Weak(name)]
+            before, module.WELL = module.WELL, well
+            hub = Hub(backends={name: find})
+            wait(lambda: hub.devices)
+            draw(hub, 6, lambda n: {name: n.to_bytes(4, "big") + bytes(548)}, 120)
+            hub.close()
+            module.WELL = before
+            found[name] = [round(b - a, 1) for a, b in zip(opened, opened[1:])]
+        check("often", len(found["strict"]) == 1 and len(found["calm"]) >= 3 and max(found["calm"]) < 3, f"opened again after {found}")
 
     def unplug():
         plugged, one, two = [True], Fake("u1"), Fake("u2")
@@ -491,6 +533,7 @@ def hub():
         part.start()
     for part in parts:
         part.join()
+    often()
     ten()
     skew()
     check("private", "PRIVATE77" not in log.getvalue() and "Found " in log.getvalue(), f"{len(log.getvalue().splitlines())} log lines")

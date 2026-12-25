@@ -312,6 +312,7 @@ def serving():
     loop.Store.__init__.__defaults__ = (settings.FOLDER,)
 
     class Seen(Light):
+        feed = "maker"
         def __init__(self, device, steady=False):
             self.device, self.one_color, self.frames = device, steady, []
 

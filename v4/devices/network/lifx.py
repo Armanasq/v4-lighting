@@ -13,12 +13,12 @@ import time
 
 from . import net, store
 from ..base import WRITTEN
-from .light import CHOSEN, OFF, NetworkLight, hsv
+from .light import CHOSEN, CLOSED, OFF, NetworkLight, hsv
 
 NAME, SERVICE, PORT, NEEDS = "LIFX", "_lifx._udp.local", 56700, ("address",)
 HINT = "LIFX lights need no pairing once they are in your Wi-Fi. If one is not found, its address is shown by your router."
 WARNING = ("Slow: one color per second, faded. Nobody has published whether these lights store every color in their memory, so prefer calm pictures. "
-           "A color that you choose in the LIFX app meanwhile is replaced by the next one from here. An effect is left alone.")
+           "A color that you choose in the LIFX app meanwhile is replaced by the next one from here. An effect is left alone. " + CLOSED)
 SOURCE = "the light"
 SIZE = "assumed, for 8 zones per metre, until you set it on the desk"
 FADE = 1000     # milliseconds of each change

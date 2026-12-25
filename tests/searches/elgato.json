@@ -1,0 +1,4 @@
+{
+ "service": "_elg._tcp.local",
+ "source": "https://github.com/home-assistant/core/blob/a02ad2186b10/homeassistant/generated/zeroconf.py#L516"
+}

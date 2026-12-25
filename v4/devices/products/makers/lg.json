@@ -1,0 +1,13 @@
+{
+ "maker": "LG",
+ "products": [
+  {
+   "id": "043e:9a8a",
+   "name": "LG 27GN950-B",
+   "kind": "monitor",
+   "family": "lg-27gn950",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}

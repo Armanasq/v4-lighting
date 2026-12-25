@@ -11,7 +11,8 @@ ID, RELEASE, INTERFACE, LIGHTS = "0951:16e6", "0100", 2, GRID
 OTHERS = [("0951:16e6", "0100", 0), ("0951:16e6", "0100", 1), ("0951:16e8", "0100", 2), ("1532:16e6", "0100", 2)]
 DESCRIPTOR = descriptor(0xFF90, 0xFF00, ("i", 64, 0), ("o", 64, 0))  # made up
 # The source repeats the colors all the time, as the device goes back by itself without them: nothing to close.
-ANSWERS, OPENING, CLOSING, VERSION = [], [], [], 0
+# Asked before anything else: GetVariant() there. The answer has the version, the name and the layout; its first bytes are made up.
+ANSWERS, OPENING, CLOSING, VERSION = [f"o 0010 {pad(64, [0x10, 0, 0, 60]).hex()}"], [("o", pad(65, [0, 0x10]))], [], 0
 GAP, FPS = 1, 25  # chosen by this project
 KEYS = {  # a key's place among 94 colors
     'Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Prt Scr Pau': [*range(0, 8), *range(48, 56)],
@@ -38,7 +39,7 @@ def reports():
 
 
 COLORS = reports()
-frame, part, valid = family(COLORS, whole=True)
+frame, part, valid = family(COLORS, whole=True, also=OPENING)
 NEVER = [*spoiled(COLORS[0][:2]), ("o", pad(65, [0, 0xA2, 7, 0, 60])), ("o", pad(65, [0, 0xA2, 6, 0, 60])), ("o", pad(65, [0, 0xA2, 0, 0, 20])), ("o", pad(65, [0, 0xA7, 0, 0, 1, 0xFF])),
-         ("o", pad(65, [0, 0x10])), ("o", bytes([0, 0xA2, 0, 0, 60]) + bytes(6) + b"\1" + bytes(53)), ("f", pad(65, [0, 4, 0xF2, 0, 0, 0, 0, 0, 0, 9]))]
-# a piece too many, wrong sizes, brightness, the question for the layout, a color in an empty place, a sister's way to direct lighting
+         ("o", pad(65, [0, 0x10, 1])), ("o", bytes([0, 0xA2, 0, 0, 60]) + bytes(6) + b"\1" + bytes(53)), ("f", pad(65, [0, 4, 0xF2, 0, 0, 0, 0, 0, 0, 9]))]
+# a piece too many, wrong sizes, brightness, the question with one byte more, a color in an empty place, a sister's way to direct lighting

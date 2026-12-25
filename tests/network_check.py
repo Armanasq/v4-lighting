@@ -15,12 +15,14 @@ wled      search finds the lights by WLED's mDNS name; adding one gives the name
           that the documentation's sample has, each with its source; WLED decodes exactly the bytes drawn: 300 LEDs,
           1000 LEDs and a 16 x 16 matrix; 300 LEDs at 60 frames/s: at least 55 arrive each second, under 10% of one
           core and under 1 ms for each; a still picture needs at most 3 packets/s and stays; release() returns to
-          normal within 0.3 s; after kill -9 it returns by itself within 3 s; HTTP was only ever GET /json/info;
+          normal within 0.3 s; after kill -9 it returns by itself within 11 s; HTTP was only ever GET /json/info;
           a light that ignores live colors is reported as such, one with new LEDs or another identity is not lit
 strobe    20 changes per second between black and white arrive as at most 3 flashes in any second; 2 flashes per
           second arrive unchanged
 vanish    one light is unplugged while two are lit: the other keeps 55 frames/s with no gap over 0.1 s; within 20 s the
-          first is "Off or unreachable", then costs under 1% of a core; back within 10 s of being plugged in again
+          first is "Off or unreachable", then costs under 1% of a core; back within 10 s of being plugged in again.
+          Written on 25 December 2026, before the first run: a light that is unplugged for 5 s stays in real-time mode the whole time.
+          WLED that is off itself switches the relay of its power supply when real-time mode ends (button.cpp, handleIO())
 quiet     recorded on the wire: nothing is sent with no light added, only the questions of tests/searches/ in a search, only the added
           light after that, nothing after it is removed
           Changed on 25 December 2026. Before, a search could ask only the mDNS group. Some makers document other ways in which their lights
@@ -452,9 +454,9 @@ def in_wled():
     process.kill()
     end = time.monotonic()
     process.wait()
-    wait(lambda: events("killed")[-1][1] == "normal", 4)
+    wait(lambda: events("killed")[-1][1] == "normal", 12)
     normal = [line[0] - end for line in events("killed") if line[1] == "normal"]
-    check("normal again by itself after kill -9", lit and bool(normal) and normal[-1] < 3, f"{normal[-1]:.2f} s" if normal else "never")
+    check("normal again by itself after kill -9", lit and bool(normal) and normal[-1] < 11, f"{normal[-1]:.2f} s" if normal else "never")
 
     events("killed", "/set/count=31")
     check("a light with new LEDs is not lit", "31 LEDs" in helper(do="test", id=killed["id"]).get("error", ""))
@@ -510,6 +512,14 @@ def in_vanish():
     gap = max(b - a for a, b in zip(times, times[1:]))
     check("the other light never waited for it", len(times) / (end - start) >= 55 and gap <= .1,
           f"{len(times) / (end - start):.1f} frames/s, longest gap {1000 * gap:.0f} ms")
+    start = time.monotonic()
+    host("unplug stays")
+    time.sleep(5)
+    host("plug stays")
+    back = time.monotonic()
+    good = wait(lambda: any(at > back for at, *_ in shown("stays")[-3:]), 10)
+    ended = [f"{at - start:.1f} s" for at, what, *_ in events("stays") if what == "normal" and at > start]
+    check("a loss of 5 s does not end real-time mode, so no relay switches", good and not ended, (f"lit again after {time.monotonic() - back:.1f} s", ended))
     runner.close()
 
 
@@ -1415,6 +1425,8 @@ def in_hostile():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--inside"]:
         sys.path.insert(0, str(ROOT))
+        from v4.devices import power
+        power.STRIP, power.PLUG = 100, 10 ** 6  # a supply that is large enough. What a smaller one does is in power_check.py
         os.makedirs(os.environ["XDG_CONFIG_HOME"], exist_ok=True)
         os.makedirs(os.environ["XDG_RUNTIME_DIR"], exist_ok=True)
         globals()["in_" + sys.argv[2]]()

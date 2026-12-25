@@ -420,7 +420,8 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
     h->slower = 0;
     h->opening = 1;
     clock_gettime(CLOCK_MONOTONIC, &h->opened);
-    h->last_report = h->last_frame = h->last_sent = (struct timespec){0};
+    h->last_frame = h->last_sent = (struct timespec){0};
+    h->last_report = h->opened; /* somebody may have sent the device something just now: our hand-back before this opening, or another program */
     *h->memory = 0;
     for (int i = 0; i < HL_OUTPUTS; i++)
         h->outputs[i] = i < count ? outputs[i] : 0;

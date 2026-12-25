@@ -5,6 +5,7 @@
  * Every report is an output report of 64 bytes without a number, so 0 is in front. The keyboard answers each one with 64 bytes. What is sent,
  * and nothing else:
  *
+ *     01 02                       which version? Asked first, as the maker's program does, and answered by 05 00
  *     41 02                       the computer controls the lights
  *     c0 02 place 00 colors       16 colors, red first, for the key numbers from place x 8. Eight reports, places 0 to 14, are all keys
  *     41 00                       the keyboard controls its lights again
@@ -29,7 +30,7 @@
  */
 #include "hid_light.h"
 
-enum { SIZE = 65, REPORTS = 8, EACH = 16, CONTROL = 0x41, COLORS = 0xC0, KEYBOARD = 0, COMPUTER = 2, NO = 255 };
+enum { SIZE = 65, REPORTS = 8, EACH = 16, HELLO = 0x01, CONTROL = 0x41, COLORS = 0xC0, KEYBOARD = 0, COMPUTER = 2, NO = 255 };
 enum { L_ROWS = 6, L_COLUMNS = 22, S_ROWS = 6, S_COLUMNS = 18 };
 
 /* The number of each key by its place, row after row. */
@@ -69,7 +70,10 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
     const uint8_t *keys = keys_of(h, &count);
     if (way != HL_OUTPUT || size != SIZE || r[0])
         return 0;
-    if (r[1] == COLORS) {
+    if (r[1] == HELLO) {
+        if (r[2] != 2)
+            return 0;
+    } else if (r[1] == COLORS) {
         if (r[2] != 2 || r[3] % 2 || r[3] >= REPORTS * 2 || r[4])
             return 0;
         for (used = 5; used < 5 + EACH * 3; used++) /* a color only where a key is */
@@ -93,10 +97,14 @@ static int say(struct hl *h, const uint8_t out[SIZE])
 
 static int control(struct hl *h, uint8_t who) { return say(h, (uint8_t[SIZE]){0, CONTROL, who}); }
 
+/* Something else on this number, which says nothing or another thing, gets no more than the question. */
 static int start(struct hl *h)
 {
+    uint8_t in[SIZE];
     keys_of(h, &h->lights);
-    return 0;
+    hl_drop(h);
+    int error = hl_send(h, HL_OUTPUT, (uint8_t[SIZE]){0, HELLO, 2}, SIZE), got = error ? error : hl_answer(h, (const uint8_t[]){5, 0}, 2, in, sizeof in);
+    return got < 0 ? got : 0;
 }
 
 static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)

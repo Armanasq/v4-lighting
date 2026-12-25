@@ -7,6 +7,7 @@ import hashlib
 import os
 
 from ...core import ipc, secrets
+from .. import power
 from . import bluetooth, net
 
 LIGHTS, KEYS = "network.json", "network-keys.json"
@@ -55,6 +56,14 @@ def _flag(value):
     return value
 
 
+def _answer(key):
+    def check(value):
+        if power.checked({key: value}) != {key: value}:
+            raise ValueError
+        return value
+    return check
+
+
 def _point(value):
     x, y = value
     return [float(net.number(v, -1e5, 1e5)) for v in (x, y)]
@@ -74,6 +83,7 @@ EXTRA = {
     "gentle": _flag,                                     # True: its Bluetooth connection broke off when it was made faster, so it stays slow
     "near": _flag,                                       # True: an effect of its own that comes near our look. It runs along the strip, wherever that lies
     "density": _number(1, 2000), "spacing": _number(1, 1000, float),  # of a strip: LEDs per metre, millimetres per chip
+    "volts": _answer("volts"), "amps": _answer("amps"), "watts": _answer("watts"), "plug": _flag,  # what feeds a strip, see power.py
     "universe": _number(0, 63999), "serial": _text(60), "firmware": _text(40), "sync": _number(1, 65535),
 }
 

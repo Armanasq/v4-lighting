@@ -10,6 +10,7 @@ ID, RELEASE, INTERFACE, LIGHTS = "1038:161a", "0100", 3, 10
 OTHERS = [("1038:1146", "0100", 0), ("1038:161a", "0100", 0), ("1038:161a", "0100", 1), ("1038:161b", "0100", 3), ("1532:161a", "0100", 3)]
 DESCRIPTOR = descriptor(0xFFC0, 1, ("i", 32, 0), ("o", 32, 0))  # made up
 ANSWERS, OPENING, VERSION = [], [], 0
+BLIND = True  # OpenRGB reads nothing from it and tells no page
 GAP, FPS = 2, 10  # chosen by this project: with OpenRGB it stops for some after minutes (issues 3494 and 2346)
 MARK = 3  # bytes in front of the first color
 COLORS = [("o", pad(33, [0, 0x0B, 0]), rgb_at(3, 3, range(10)))]

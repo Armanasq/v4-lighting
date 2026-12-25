@@ -18,6 +18,7 @@ import time
 from collections import deque
 
 from . import bluetooth, net, store
+from .. import wear
 from ..base import TESTED
 from .light import LINEAR, NetworkLight, hsv
 
@@ -32,6 +33,8 @@ QUERY, POWER, BRIGHTNESS, COLOR, MODE, SPEED, PIECES = 0x02, 0x50, 0x51, 0x52, 0
 SOLID, DYNAMIC, CUSTOM = 1, 3, 7   # modes
 SLOTS = 14     # pieces in its table, each of 0 to 150 chips and one color
 ASKS = 4
+LOOKS = 30     # so many of the changes that its memory takes in a day may be for colors and effects. The others are for giving it back
+USED = "Shows colors in place of its own effects today: its changes are used up"
 FAST = 60      # frames a second that we ask for; the link decides how many of them are sent
 STAY, CLOSE = 2.5, 100.   # borders between pieces stay while the sum of squares they are off by is at most so many times the least, and this for each chip
 COLORS = "red", "green", "blue", "yellow", "cyan", "purple", "white"
@@ -284,11 +287,47 @@ def near(pattern, colors, seconds):
 
 
 class Light(NetworkLight):
+    curve = LINEAR
+    feed = "user"
     proof = TESTED
     rate = 40.     # colors a second at most. It took 40 without delay. For pieces the link decides, see show()
     repeat = 1     # the last color comes again, confirmed
     delay = .05
     controller = played = None
+    counted, denied = 0., None  # when the color left that was counted last; the own effect that it can't have today
+    changed = set()  # the lights that start again because the user changed something about them
+
+    def spend(self):
+        """Count a color or effect that will stay, and so goes into its memory. False if there were too many of them today."""
+        if len(wear.changes(self.worn.file)) >= LOOKS:
+            return False
+        wear.changes(self.worn.file, 1)
+        return True
+
+    def draw(self, frame):
+        super().draw(frame)
+        # A color that is about to stay. When there were too many today, it is sent again each second, which keeps it out of the memory.
+        if self.online and not self.pieces and self.sent is not None and self.sent_at != self.counted and time.monotonic() - self.sent_at >= 1.5:
+            self.counted = self.sent_at
+            self.keep = None if self.spend() else 1.
+
+    def wanted(self, now):
+        """Its own effects stay too. When there were too many today, our colors come instead: they can be kept out of its memory."""
+        own = super().wanted(now)
+        if own and own != self.own:
+            if own != self.denied and self.spend():
+                self.denied = None
+            else:
+                self.denied, own = own, None
+                self.state = USED
+        elif self.state == USED and own != self.denied:
+            self.state = self.lit
+        return own
+
+    def release(self):
+        if self.gone:
+            Light.changed.add(self.entry["id"])
+        super().release()
 
     def like(self, look):
         found = near(look["pattern"], look["colors"], look["seconds"])
@@ -303,6 +342,11 @@ class Light(NetworkLight):
         return self.controller and self.controller.link
 
     def open(self):
+        # What it gets back at the end stays, so that is counted at the start. One that we lit already goes on: not after a lost connection, and
+        # not after its user changed its length, should it stay dark for the rest of the day.
+        new = self.known.frame is None
+        if new and self.entry["id"] not in self.changed and len(wear.changes(self.worn.file)) >= wear.MOST:
+            raise net.Refused("Keeps its light today: its changes are used up")
         self.controller = Controller(self.entry["address"], fast=not self.entry.get("gentle"))
         before = self.controller.state()
         self.measured(self.controller.took)  # not the asking again: that would plan its colors up to 0.5 s too early
@@ -314,7 +358,11 @@ class Light(NetworkLight):
             raise OSError("starts again, region by region")
         # Each message starts anew the 2 s that a picture must stay before its memory takes it (read in the dump, and as measured with
         # colors). So while we light its pieces, one comes every second, and nothing that we show wears that memory out.
-        self.keep, self.fps = (1., FAST) if self.entry.get("pieces") else (None, 30)
+        self.pieces = bool(self.entry.get("pieces"))
+        self.keep, self.fps = (1., FAST) if self.pieces else (None, 30)
+        if new:
+            wear.changes(self.worn.file, 1)
+        self.changed.discard(self.entry["id"])
         return before
 
     def shows(self, state, frame):
@@ -336,14 +384,14 @@ class Light(NetworkLight):
     def show(self, frame):
         if not self.solid:
             self.controller.send(POWER, 1)
-            self.controller.send(*((BRIGHTNESS, 0, 255) if self.keep else (MODE, SOLID, 1)))
-            if self.keep:  # Between two drawings of a table it leaves out 10 - speed passes, and one takes about 41 ms, as it sends 1200
+            self.controller.send(*((BRIGHTNESS, 0, 255) if self.pieces else (MODE, SOLID, 1)))
+            if self.pieces:  # Between two drawings of a table it leaves out 10 - speed passes, and one takes about 41 ms, as it sends 1200
                 self.controller.send(SPEED, 10)  # LEDs (0x288ca and 0x28b58 in the dump). At 5, as it was, that is 4 pictures a second
                 self.speed = 10
             self.solid, self.played = True, {}
         # Its LEDs give light in proportion to the number, screens don't. Without this a color that comes in jumps: 0 to 42 of 255
         # is hardly seen on a screen, and was the "abrupt" that its user saw in slow changes on 24 December 2026.
-        if self.keep:
+        if self.pieces:
             colors = list(zip(*[iter(frame)] * 3))
             table = runs(fitted(colors, most(len(colors)), self.borders))
             self.controller.send(PIECES, 1, *(v if i % 4 == 0 else LINEAR[v] for i, v in enumerate(table)), sure=not self.again and bool(self.controller.loose))

@@ -1,0 +1,14 @@
+{
+ "maker": "Edifier",
+ "products": [
+  {
+   "id": "2d99:a106",
+   "name": "Edifier Halo PixelBar",
+   "kind": "speaker",
+   "family": "edifier-pixelbar",
+   "proof": "written",
+   "interface": 4,
+   "lights": "its light bar, not its screen"
+  }
+ ]
+}

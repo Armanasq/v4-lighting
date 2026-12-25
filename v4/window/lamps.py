@@ -59,6 +59,12 @@ class Lamps(QObject):
         self.ask(do="play", id=id, **(told or {"effect": None}))
         self.changed.emit()
 
+    def feed(self, id, said):
+        """What the user says about what feeds a strip, see devices/power.py."""
+        self.known[id] = {**self.known[id], "supply": said}  # shown at once
+        self.ask(do="feed", id=id, **{key: said.get(key) for key in ("volts", "amps", "watts", "plug")})
+        self.changed.emit()
+
     def poll(self):
         """Take over an answer that has come, and ask the next question. Called with every picture."""
         if self.asking and not self.asking[0].is_alive():
