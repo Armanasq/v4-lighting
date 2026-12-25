@@ -72,8 +72,11 @@ static const struct message HASTE[] = {
     {.way = HL_FEATURE, .size = 65, .bytes = PADDED(65, 0, 0x81, [8] = 2), .spot = in_a_row, .at = 2, .step = 3, .count = 1},
 };
 
+/* What OpenRGB asks for the layout: the answer has the version and the name of the keyboard. */
+static const struct message WHO = PLAIN(HL_OUTPUT, 65, PADDED(65, 0, 0x10));
+
 static const struct table ROWS[] = {
-    {IDS{0x095116E6, 0x03F0098F, 0}, 2, .lights = 94, .cells = CORE, .shown = 132, MESSAGES(ORIGINS_CORE), .whole = 1, .fades = 1},
+    {IDS{0x095116E6, 0x03F0098F, 0}, 2, .hello = &WHO, .lights = 94, .cells = CORE, .shown = 132, MESSAGES(ORIGINS_CORE), .whole = 1, .fades = 1},
     {IDS{0x03F00CC2, 0}, 3, .lights = 74, .cells = ORIGINS2, .shown = 132, MESSAGES(ORIGINS_2), .before = 1, .whole = 1},
     {IDS{0x03F008C2, 0}, 2, .lights = 10, MESSAGES(EVE), .before = 1, .whole = 1},
     {IDS{0x095116E1, 0x03F0068E, 0}, 2, 0xFF00, HL_ANY, .lights = 2, MESSAGES(DART), .whole = 1, .once = 1}, /* its receiver */
