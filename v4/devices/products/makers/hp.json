@@ -1,0 +1,13 @@
+{
+ "maker": "HP",
+ "products": [
+  {
+   "id": "103c:84fd",
+   "name": "HP Omen 25L, 30L, 40L or 45L",
+   "kind": "case",
+   "family": "hp-omen",
+   "proof": "written",
+   "interface": 0
+  }
+ ]
+}
