@@ -1,4 +1,4 @@
-"""Light strips on a serial port, with an Arduino, ESP32 or Pico, or ready-made ones like Skydimo: Adalight, AWA, Skydimo.
+"""Light strips on a serial port, with an Arduino, ESP32 or Pico, or ready-made ones like Skydimo and BlinkyTape.
 
     "lights": {"serial": {"strips": [{"on": true, "port": "serial:0123456789ab", "protocol": "adalight",
                                       "speed": 115200, "count": 60, "name": "Behind the screen", "length": 1200,
@@ -23,7 +23,11 @@ Sources (facts only; tests/support/serial_strips.py has them with commit and lin
   AWA       github.com/awawa-dev/HyperSerialESP32, include/main.h. Three sums at the end; a damaged picture is not shown
   Skydimo   no source of its maker. The number of lights is sent as HyperHDR's DriverSerialSkydimo.cpp and Skydimo's own
             program do; OpenRGB sends one less. Dark after about 1.5 s without a picture
-None of them stores anything. All keep a picture only while they get it again, or for ever (AWA), so each frame is sent.
+  BlinkyTape  github.com/Blinkinlabs/BlinkyTape_Arduino, examples/ProductionSketch/SerialLoop.cpp, the program that each one is sold with.
+            255 ends a picture, so the brightest value is 254. It takes 512 lights. After the first byte its own pattern is gone until it is
+            plugged in again. OpenRGB (a4d6ce2, BlinkyTapeController.cpp, by Matt Mets, who makes them) sends the same, but for any number of
+            lights, and without the 255 at the start, so its first picture can begin at any light
+None of them stores anything. All keep a picture only while they get it again, or for ever (AWA, BlinkyTape), so each frame is sent.
 """
 import contextlib
 import errno
@@ -46,7 +50,7 @@ PORTS, PLACES, TTYS = Path("/dev/serial/by-id"), Path("/dev/serial/by-path"), Pa
 SPEEDS = {speed: getattr(termios, f"B{speed}") for speed in (
     115200, 230400, 460800, 500000, 921600, 1000000, 1500000, 2000000, 3000000, 4000000) if hasattr(termios, f"B{speed}")}
 # {protocol: (the most lights, what the board says when it is ready)}. AWA: from 3010 on its buffer can overrun. Skydimo: its largest model
-PROTOCOLS = {"adalight": (4096, b"Ada\n"), "awa": (3009, b"Awa driver"), "skydimo": (1024, None)}
+PROTOCOLS = {"adalight": (4096, b"Ada\n"), "awa": (3009, b"Awa driver"), "skydimo": (1024, None), "blinkytape": (512, None)}
 START = 3    # seconds that a board has to say so. Opening the port resets many, and until then the bytes go to the program that loads new firmware
 SLOWEST = .8  # seconds that a frame may take
 STUCK = .5   # seconds more than a frame takes, after which the port counts as gone
@@ -121,6 +125,8 @@ def unchosen(strips):
 
 def encode(protocol, rgb):
     count = len(rgb) // 3
+    if protocol == "blinkytape":
+        return rgb.replace(b"\xff", b"\xfe") + b"\xff"
     if protocol == "skydimo":
         return b"Ada\0" + struct.pack(">H", count) + rgb
     high, low = divmod(count - 1, 256)
@@ -228,7 +234,10 @@ class Strip(Light):
     def send(self, frame):
         """A frame is always sent to its end: the strip would take the next one for its rest."""
         time.sleep(max(0, min(self.takes, self.free - time.monotonic())))  # until the one before has left the line
-        begun, data = time.monotonic(), memoryview(encode(self.protocol, frame))
+        begun, data = time.monotonic(), encode(self.protocol, frame)
+        if self.protocol == "blinkytape" and not self.free:
+            data = b"\xff" + data  # its program does not set where a picture begins before the first 255
+        data = memoryview(data)
         while data:
             if not select.select((), (self.port,), (), max(0, begun + self.takes + STUCK - time.monotonic()))[1]:
                 raise OSError(errno.ETIMEDOUT, "it takes no more data")
