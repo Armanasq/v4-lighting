@@ -34,7 +34,11 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
   maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
 - `model`, `lights`, `sources`: if you know them.
-- `battery`: `true` only if a source says that it runs on one. Then a picture that stands still is hardly repeated.
+- `battery`: `true` only if a source says that it runs on one. Then a picture that stands still is repeated after 20 s at the earliest, and its
+  lights go off after 10 minutes in which nobody used the computer, or what the user sets (`"app": {"battery_minutes": 10}` in `looks.json`).
+  One that gets a single still picture stays lit, as each change may wear it out. Sources: OpenRazer's `get_battery_level` (Razer), the names
+  "Wireless", "2.4GHz" and "Receiver" in OpenRGB's detectors and the "(Wired)" or "USB" number of the same model (ASUS, HyperX, Logitech,
+  Roccat, SteelSeries), HeadsetControl's table (Logitech G733 and G933) and Linux' `hid-playstation.c` (Sony).
 - `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
   that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
   don't change these lines by hand. It also says which models it leaves out, and why.

@@ -3686,7 +3686,8 @@ def studio():
 def settings():
     """The settings, and what is known about a device. Known answers: the values in looks.json, the file that starts the app at login, and
     what the simulated keyboard answers: serial number TESTKEYBOARD01 and firmware 1.4. The copied text has the firmware and
-    not the serial number, and no file has it. Which apps are open is given here, as nothing manages windows on this display."""
+    not the serial number, and no file has it. Which apps are open is given here, as nothing manages windows on this display. Devices on a
+    battery go off after 10 minutes until the user chooses another time, on its own beside the one for all lights."""
     Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
@@ -3707,6 +3708,10 @@ def settings():
     w.click("Another profile spreads over the desk")
     data = saved()
     check("lights", data["app"]["idle_minutes"] == 15 and speed == 10000 and data["change"]["spread"] is False, f"{data['app']}, {speed} mm/s, then {data['change']}")
+    usual = O.property("all")["battery"]
+    w.click("Not sooner")
+    check("battery", usual == 10 and "battery_minutes" not in data["app"] and saved()["app"]["battery_minutes"] == 0 == O.property("all")["battery"] and saved()["app"]["idle_minutes"] == 15,
+          f"{usual} minutes at first, then {saved()['app']}")
     w.click("Light everything when I log in")
     there = desktop.AUTOSTART.exists() and "--service" in desktop.AUTOSTART.read_text()
     w.click("Light everything when I log in")

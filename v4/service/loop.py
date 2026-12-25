@@ -76,6 +76,7 @@ class Service:
         self.data, self.app = self.store.data, ""  # the app whose rule applies
         self.ready, self.status, self.check = False, "Connecting...", 0
         self.asleep, self.fix, self.notified = False, None, False
+        self.resting = set()  # the lights on a battery that are dark, as nobody uses the computer
         self.rules, self.old_rules = None, False  # when the installed system rules were last changed, and whether they are of an older version
         self.focus = self.seen = self.front = None
         self.chosen = self.data["showing"]["at"]
@@ -273,14 +274,14 @@ class Service:
                 steady, self.meant[device.id] = self.engine.lasting(device.id) if device.id in self.places else (0, None)
                 found[device.id] = bytes(rgb(steady)) * (device.rows * device.columns)
                 continue
-            level = 1 if testing else 0 if self.asleep else self.engine.shown[name][2]
+            level = 1 if testing else 0 if self.asleep or name in self.resting else self.engine.shown[name][2]
             found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
             if not testing and (name not in self.places or color is not None and name == self.identified[0]):
                 found[device.id] = bytes(rgb(color if name == self.identified[0] and color else 0)) * (device.rows * device.columns)
                 if self.alone and name == device.id:
                     lit = {3 * (led.row * device.columns + led.column) + k for i, led in enumerate(device.leds) if str(i) == self.alone for k in range(3)}
                     found[device.id] = bytes(v if i in lit else 0 for i, v in enumerate(found[device.id]))
-            elif not testing and not self.asleep and name in self.engine.meant:
+            elif not testing and not self.asleep and name not in self.resting and name in self.engine.meant:
                 self.meant[name] = self.engine.meant[name]
         return found
 
@@ -318,6 +319,9 @@ class Service:
         self.asleep = bool(limit and not sound and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
+        # ponytail: the use of the computer counts, not that of each device, so a mouse that lies there while the user types stays lit
+        limit = looks.battery_minutes(self.data) * 60
+        self.resting = {id for id, light in lights.items() if light["battery"]} if limit and not sound and idle > limit and not testing else set()
         single = {id for id, light in lights.items() if light["steady"]}  # of now: after "off" the same devices come back to a new hub
         if single != self.single:
             self.single = single

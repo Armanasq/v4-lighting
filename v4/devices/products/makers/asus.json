@@ -71,6 +71,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     6,
@@ -83,6 +84,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     6,
@@ -131,6 +133,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     6,
@@ -143,6 +146,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     6,
@@ -179,6 +183,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     7,
@@ -227,6 +232,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     6,
@@ -239,6 +245,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     6,
@@ -311,6 +318,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     5,
@@ -323,6 +331,7 @@
    "kind": "keyboard",
    "family": "asus-keyboard",
    "proof": "written",
+   "battery": true,
    "interface": 1,
    "shape": [
     5,
@@ -415,6 +424,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -439,6 +449,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -447,6 +458,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -455,6 +467,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -463,6 +476,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -471,6 +485,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -479,6 +494,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -495,6 +511,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -503,6 +520,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -511,6 +529,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -519,6 +538,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -535,6 +555,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -543,6 +564,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -583,6 +605,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -591,6 +614,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -615,6 +639,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -623,6 +648,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -631,6 +657,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {
@@ -639,6 +666,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
+   "battery": true,
    "interface": 0
   },
   {

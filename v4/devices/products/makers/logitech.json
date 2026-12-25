@@ -7,6 +7,7 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
+   "battery": true,
    "interface": 3
   },
   {
@@ -39,6 +40,7 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
+   "battery": true,
    "interface": 3
   },
   {
@@ -47,6 +49,7 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
+   "battery": true,
    "interface": 3
   },
   {
@@ -55,6 +58,7 @@
    "kind": "headset",
    "family": "logitech-zones",
    "proof": "written",
+   "battery": true,
    "interface": 3
   },
   {
@@ -63,6 +67,7 @@
    "kind": "mouse",
    "family": "logitech-zones",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -71,6 +76,7 @@
    "kind": "mouse",
    "family": "logitech-receiver",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -87,6 +93,7 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -95,6 +102,7 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -103,6 +111,7 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -111,6 +120,7 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -119,6 +129,7 @@
    "kind": "keyboard",
    "family": "logitech-g915",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {

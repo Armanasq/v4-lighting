@@ -27,6 +27,7 @@ from . import wear
 TESTED = "tested on a real device"
 PROGRAM = "tested on another project's own program"
 WRITTEN = "written from the standard, not tried"
+AGAIN = 20  # seconds until a picture that stands still goes to a device with a battery again. It may have slept meanwhile
 
 
 def keep_ids(ids, there):

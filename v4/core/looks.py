@@ -8,7 +8,7 @@
  "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
  "devices": {"1532:0c02": {"mode": "own", "look": "Night", "brightness": 80}},
  "rules": {"firefox": {"look": "Night"}, "doom": {"devices": {"1532:0287": "Arena"}}},
- "app": {"brightness": 100, "idle_minutes": 0},
+ "app": {"brightness": 100, "idle_minutes": 0, "battery_minutes": 10},     the last one for lights that run on one; missing: 10
  "change": {"spread": true, "speed": 1000},      another look, on and off go through the room at so many mm/s, or all at once
  "desk": {...}, "rooms": {...}}     see desk.py and room.py
 
@@ -345,6 +345,12 @@ def shown(data, devices, app="", main=None):
             look, mode = now, "flow"
         result[device] = look, mode, data["app"]["brightness"] / 100 * entry["brightness"] / 100
     return result
+
+
+def battery_minutes(data):
+    """After how many minutes without a key or the mouse the lights on a battery go off, 0 for never."""
+    minutes = data["app"].get("battery_minutes", 10)
+    return minutes if type(minutes) in (int, float) and 0 <= minutes <= 240 else 10
 
 
 def drawable(data, look, idle=0., found=None):
