@@ -18,7 +18,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from ..core import desk, ipc, looks, regions, room, scene, settings
 from ..core.layout import KEY_AT
 from ..core.store import Store
-from ..devices import catalog, detect
+from ..devices import catalog, detect, power
 from ..engine import native, samples
 from ..system import setup
 from . import adding, keycaps, light
@@ -86,6 +86,7 @@ class Bridge(QObject):
         self.plugged, self.next_look = catalog.places(), 0.  # see _watch()
         self.found, self.known, self.searching, self.search_text, self.held = [], [], None, "", {}  # known: [catalog.Connected], who could light what
         self.strips, self.unchosen = {}, set()  # {id: name} of the strips on a serial port that are on, and those whose port has to be chosen again, see adding.py
+        self.serial = lambda data=None: {}  # {id: its entry in looks.json} of them, by adding.py
         self.keyed = None, {}  # see `entries`
         self.agreed = {}  # {key: how "untried" names it} of what is known, see `entries` and catalog.agreed()
         self.standing, self.where, self.inside, self.lifted = None, {}, {}, {}  # see regions_lights()
@@ -274,7 +275,7 @@ class Bridge(QObject):
     def _status(self):
         f = self.frame
         return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
-                      [(id, d["state"], d.get("effect"), d.get("steady")) for id, d in f["lights"].items()])
+                      [(id, d["state"], d.get("effect"), d.get("steady"), d.get("power")) for id, d in f["lights"].items()])
 
     def name(self, id):
         return self.named(id) or self.reported(id)
@@ -318,7 +319,7 @@ class Bridge(QObject):
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
         follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else "Bluetooth" if listed and listed.port == "Bluetooth" else "USB" if listed else self._link(id), "lit": bool(lit),
-                "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "assumed": bool(device and device.assumed),
+                "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
@@ -426,6 +427,42 @@ class Bridge(QObject):
         self._edit(f"{'Moving pictures' if on else 'One still picture'} on {self.name(id)}", lambda data: data.setdefault("lights", {}).update(
             moving={"on": [*(one for one in self._moving(data) if one != id), *[id] * on]}))
 
+    def _feeds(self, id):
+        """What the user has said about what feeds a strip, as text for each answer, or {} where that is not theirs to say."""
+        strip, lamp = self.serial().get(id), self.lamps.known.get(id) or {}
+        said = power.checked(strip) if strip else lamp.get("supply")
+        if said is None:
+            return {}
+        desk_ = self.store.data["desk"]
+        typed = next((e.get("length") for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == id), None)
+        length = typed or (strip.get("length") if strip else lamp["length"] if lamp["measured"] else None) or 0
+        return {**{key: f"{said[key]:g}" if key in said else "" for key in power.ASKS}, "plug": {True: "yes", False: "no"}.get(said.get("plug"), ""), "length": length,
+                "strip": bool(strip) or lamp.get("kind") == "strip"}
+
+    @Slot(str, str, str)
+    def setFeed(self, id, key, text):
+        """One answer about what feeds a strip. "" if the user does not know it."""
+        strip, unit = self.serial().get(id), {"volts": "v", "amps": "a", "watts": "w"}.get(key, "")
+        said = dict(power.checked(strip) if strip else (self.lamps.known.get(id) or {}).get("supply") or {})
+        said.pop(key, None)
+        try:
+            value = {"yes": True, "no": False}[text] if key == "plug" and text else float(text.strip().lower().removesuffix(unit).replace(",", ".")) if text.strip() else None
+        except (KeyError, ValueError):
+            value = -1  # as is what can't be
+        if value is not None:
+            said[key] = value
+        if power.checked(said) != said:
+            self.say("Enter " + {"amps": "the amperes from the label of the supply, 0.1 to 100", "watts": "the watts for one metre, 0.5 to 100"}.get(key, "one of the answers"))
+        elif strip:
+            def change(data):
+                entry = self.serial(data)[id]
+                for one in (*power.ASKS, "plug"):
+                    entry.pop(one, None)
+                entry.update(said)
+            self._edit(f"What feeds {self.name(id)}", change)
+        else:
+            self.lamps.feed(id, said)
+
     @Property("QVariantList", notify=changed)
     def apart(self):
         """The devices that do not show the chosen profile now, and why: what is missing when it seems not to work."""
@@ -434,6 +471,8 @@ class Bridge(QObject):
             state, showing = light["state"], self._shown().get(id)
             if state not in ("Lit", "Connecting"):
                 found.append({"id": id, "name": self.name(id), "waits": True, "text": state})
+            elif light.get("power", "").startswith("Dimmed: tell") and self._feeds(id):  # only what the user can answer
+                found.append({"id": id, "name": self.name(id), "waits": True, "asks": True, "text": light["power"]})
             elif self._entry(id)["mode"] == "own" and showing and showing[0] and not self.off:
                 found.append({"id": id, "name": self.name(id), "waits": False, "text": f"Has a profile of its own, {showing[0]['name']}"})
         return sorted(found, key=lambda one: not one["waits"])

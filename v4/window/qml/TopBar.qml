@@ -48,11 +48,12 @@ Item {
                             id: heed
                             required property int index
                             property var one: D.apart[index] || one
-                            width: heeds.width; height: 26 + why.height + (one.waits ? 6 : 42)
+                            width: heeds.width; height: 26 + why.height + (one.waits && !one.asks ? 6 : 42)
                             Accessible.role: Accessible.StaticText; Accessible.name: one.name + ": " + one.text
                             Icon { x: 12; y: 9; size: 16; name: heed.one.waits ? "triangle-alert" : "unlink"; ink: heed.one.waits ? T.warn : T.lamp }
                             Txt { x: 36; y: 6; height: 20; width: parent.width - 44; size: 14; strong: true; text: heed.one.name }
                             Txt { id: why; x: 36; y: 26; width: parent.width - 44; size: 13; wrapMode: Text.WordWrap; color: heed.one.waits ? T.warn : T.muted; text: heed.one.text }
+                            Btn { visible: heed.one.asks === true; x: 36; y: 30 + why.height; height: 30; size: 13; text: "Tell it"; hint: "What feeds " + heed.one.name; onClicked: { const id = heed.one.id; list.close(); D.open(id) } }
                             Btn { visible: !heed.one.waits; x: 36; y: 30 + why.height; height: 30; size: 13; sign: "link"; iconSize: 15; text: "With the others again"; hint: heed.one.name + " shows the chosen profile again"; onClicked: D.setMode(heed.one.id, "flow") }
                         }
                     }
@@ -84,16 +85,17 @@ Item {
         C.AbstractButton {   // under the profile, where the page leaves room for it
             id: tab
             readonly property var first: D.apart[0] || {name: "", text: "", waits: false}
+            readonly property bool several: D.apart.length > 1 && !D.apart[1].waits === !first.waits
             parent: root; visible: D.apart.length > 0 && !list.visible; z: 1
             x: Math.max(24, Math.min(middle.x + profile.x + (profile.width - width) / 2, root.width - width - 24)); y: 63; height: 24; width: Math.min(said.implicitWidth + 44, root.width - 48)
-            Accessible.name: said.text; Accessible.description: "Opens the list of profiles"
-            onClicked: list.visible ? list.close() : list.open()
+            Accessible.name: said.text; Accessible.description: first.asks && !several ? "Opens the questions about it" : "Opens the list of profiles"
+            onClicked: first.asks && !several ? D.open(first.id) : list.visible ? list.close() : list.open()
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             background: Rectangle { radius: 11; color: "#f0101217"; border.width: tab.visualFocus ? 2 : 1; border.color: tab.first.waits ? T.warn : "#8cffdf9e" }
             contentItem: Item {
                 Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 13; name: tab.first.waits ? "triangle-alert" : "unlink"; ink: tab.first.waits ? T.warn : T.lamp }
                 Txt { id: said; x: 29; height: parent.height; width: parent.width - 39; size: 13; color: tab.first.waits ? T.warn : T.text
-                    text: D.apart.length > 1 && !D.apart[1].waits === !tab.first.waits ? D.apart.length + (tab.first.waits ? " devices wait" : " devices have a profile of their own") : tab.first.name + (tab.first.waits ? ": " + tab.first.text : " has a profile of its own") }
+                    text: tab.several ? D.apart.length + (tab.first.waits ? " devices wait" : " devices have a profile of their own") : tab.first.name + (tab.first.waits ? ": " + tab.first.text : " has a profile of its own") }
             }
         }
         Btn { flat: true; sign: "chevron-right"; hint: "Next profile"; anchors.verticalCenter: parent.verticalCenter; onClicked: D.step(1) }

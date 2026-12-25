@@ -23,6 +23,8 @@
  * Whether the QcK stores its colors is not known: OpenRGB marks it as without saving, but also the Apex 3, for which it has a report
  * that saves. So it gets only a color that stands still ("keeps" in its family file).
  *
+ * Asked first, and answered with two bytes by every one of them (10 00, or 90 00 for a Sensei or Rival 310): the version. See VERSION below.
+ *
  * The receiver answers each report. Without an answer the mouse sleeps: OpenRGB passes over that, and here nothing more is sent for 30 s.
  * The rainbow of the Aerox is that of the factory (22), no source can bring the user's own setting back.
  *
@@ -92,16 +94,21 @@ static const struct message ON_CABLE[] = {PART(0x21, 0), PART(0x21, 1), PART(0x2
 static const struct message THROUGH_AIR[] = {PART(0x61, 0), PART(0x61, 1), PART(0x61, 2)};
 static const struct message ON_CABLE_BACK = PLAIN(HL_OUTPUT, 64, PADDED(64, 0, 0x22, 0xFF)), THROUGH_AIR_BACK = PLAIN(HL_OUTPUT, 64, PADDED(64, 0, 0x62, 0xFF));
 
+/* The version of the firmware. OpenRGB and rivalcfg ask a Rival 3 and a Rival 300 for it, rivalcfg and libratbag (f77322f9) the Rival 100 and the
+ * Sensei, only libratbag the Rival 600. Nobody has a question for the Rival 106 and 110, the QcK and the Apex 3. */
+static const struct message VERSION = PLAIN(HL_OUTPUT, 3, REPORT(0, 0x10, 0)), VERSION_90 = PLAIN(HL_OUTPUT, 3, REPORT(0, 0x90, 0));
+
 #define VENDOR_PAGE .page = 0xFFC0, .usage = 1
 static const struct table ROWS[] = {
     {IDS{0x10381622, 0}, 1, VENDOR_PAGE, .lights = 8, MESSAGES(APEX_3_TKL), .back = &APEX_3_TKL_BACK},
     {IDS{0x1038161A, 0}, 3, .lights = 10, MESSAGES(APEX_3), .before = 1},
     {IDS{0x1038150A, 0x1038150D, 0x10381514, 0x10381516, 0x10381518, 0x1038151A, 0x1038151C, 0x1038151E, 0x10381520, 0}, 0, .lights = 2, MESSAGES(QCK)},
-    {IDS{0x10381702, 0x1038170C, 0x10381729, 0x10381814, 0x10381816, 0}, 0, .lights = 1, MESSAGES(RIVAL_100), .before = 1},
-    {IDS{0x10381392, 0x10381394, 0x10381710, 0x10381714, 0x10381716, 0x10381718, 0x1038171A, 0}, 0, .lights = 2, MESSAGES(RIVAL_300), .before = 2},
-    {IDS{0x10381824, 0x1038184C, 0}, 3, .lights = 4, MESSAGES(RIVAL_3), .before = 1},
-    {IDS{0x1038171E, 0x10381720, 0x10381722, 0x10381736, 0x10381832, 0x10381834, 0}, 0, .lights = 2, MESSAGES(SENSEI)},
-    {IDS{0x10381724, 0x1038172E, 0}, 0, .lights = 8, MESSAGES(RIVAL_600)},
+    {IDS{0x10381702, 0x1038170C, 0x10381814, 0}, 0, .hello = &VERSION, .lights = 1, MESSAGES(RIVAL_100), .before = 1},
+    {IDS{0x10381729, 0x10381816, 0}, 0, .lights = 1, MESSAGES(RIVAL_100), .before = 1},
+    {IDS{0x10381392, 0x10381394, 0x10381710, 0x10381714, 0x10381716, 0x10381718, 0x1038171A, 0}, 0, .hello = &VERSION, .lights = 2, MESSAGES(RIVAL_300), .before = 2},
+    {IDS{0x10381824, 0x1038184C, 0}, 3, .hello = &VERSION, .lights = 4, MESSAGES(RIVAL_3), .before = 1},
+    {IDS{0x1038171E, 0x10381720, 0x10381722, 0x10381736, 0x10381832, 0x10381834, 0}, 0, .hello = &VERSION_90, .lights = 2, MESSAGES(SENSEI)},
+    {IDS{0x10381724, 0x1038172E, 0}, 0, .hello = &VERSION, .lights = 8, MESSAGES(RIVAL_600)},
     {IDS{0x10381836, 0x10381850, 0}, 3, VENDOR_PAGE, .lights = 3, MESSAGES(AEROX), .back = &AEROX_BACK},
     {IDS{0x1038183A, 0x10381854, 0x1038185A, 0x1038185E, 0x10381862, 0x1038187A, 0}, 3, VENDOR_PAGE, .lights = 3, MESSAGES(ON_CABLE), .back = &ON_CABLE_BACK},
     {IDS{0x10381838, 0x10381852, 0x10381858, 0x1038185C, 0x10381860, 0x10381878, 0x10381890, 0}, 3, VENDOR_PAGE, .lights = 3, MESSAGES(THROUGH_AIR),

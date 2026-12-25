@@ -1,0 +1,13 @@
+{
+ "maker": "Dark Project",
+ "products": [
+  {
+   "id": "195d:2061",
+   "name": "Dark Project KD3B V2",
+   "kind": "keyboard",
+   "family": "dark-project",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

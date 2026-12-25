@@ -39,6 +39,7 @@ def _call(function, *arguments):
 
 
 class MatrixLight(Light):
+    feed, fps = "maker", 30
     proof = PROGRAM  # OpenRazer's own service, with simulated devices
 
     def __init__(self, razer, id):
@@ -88,6 +89,7 @@ class MatrixLight(Light):
 
 class StoredLight(Light):
     """Named lights without a frame. See the top of this file."""
+    feed, one_color = "maker", True
     fps = 2
     proof = PROGRAM
     state = "Shows only colors that stand still: the device stores each one"
@@ -102,6 +104,7 @@ class StoredLight(Light):
         self.device = Device(id, str(razer.name), kind, width, height, 1, len(spots),
                              tuple(Led(0, i, ((x * width, y * height),)) for i, (x, y) in enumerate(spots)))
         self.razer, self.asked = razer, 0.
+        self.worn = wear.Still(f"changes-{id.replace(':', '-')}.json")
         self.last, self.since, self.stored, self.wrote = None, 0., None, -STORE_GAP
         self._facts = {"firmware": str(razer.firmware_version), "serial": str(razer.serial)}
 
@@ -117,6 +120,11 @@ class StoredLight(Light):
             _call(self.razer._dbus_interfaces["device"].getVidPid)
         if frame == self.stored or now - self.since < STILL or now - self.wrote < STORE_GAP:
             return
+        why = self.worn.used()
+        self.state = why or StoredLight.state
+        if why:
+            return
+        self.worn.goes()  # not through Light.give(), as only draw() notices that it was unplugged
         for i, static in enumerate(self.setters):
             if self.stored is None or self.stored[3 * i:3 * i + 3] != frame[3 * i:3 * i + 3]:
                 _call(static, *frame[3 * i:3 * i + 3])

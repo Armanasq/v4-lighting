@@ -45,6 +45,5 @@
   "0951:1734": "On Linux OpenRGB reaches the lights only through interface 0, which reports the keys. Interface 3, which it uses elsewhere, has no device file here (log of a real 0951:1734: only 0, 1 and 2)",
   "0951:1741": "Its lights have an interface without an endpoint for input, so Linux makes no device file for it. OpenRGB reaches all of these mats with libusb"
  },
- "not known": {},
- "unknown": []
+ "unknown": {}
 }

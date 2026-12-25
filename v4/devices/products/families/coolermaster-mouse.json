@@ -1,0 +1,22 @@
+{
+ "name": "Cooler Master mice MM530, MM720 and MM730",
+ "driver": "backends.hid",
+ "native": "coolermaster_mouse",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "power": "maker",
+ "keeps": false,
+ "fps": 20,
+ "danger": "50 55 stores what is shown in the mouse, and 41 01 and 41 00 belong to that. They are never sent. Other messages with 51 set the buttons.",
+ "license": "adapted from OpenRGB (Chris M, Dracrius; GPL-2.0-or-later); facts from PeriHub (MIT)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMMMController/CMMMController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMMMController/RGBController_CMMMController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/1782",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/2305"
+ ],
+ "note": "At the end the mouse gets back the colors and the mode that it had. If the app crashes, it keeps the last colors until the app starts again or it is plugged in again."
+}

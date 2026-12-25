@@ -49,6 +49,7 @@ LIGHTS='
 0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
 0b05 1939 02 aura-1939        ASUS Aura, mainboards
 0b05 19af 02 aura-19af        ASUS Aura, mainboards
+0b05 1bed 02 aura-1bed        ASUS Aura, mainboards
 0b05 18aa 01 asus-18aa        ASUS TUF Gaming K7
 0b05 194b 01 asus-194b        ASUS TUF Gaming K3
 0b05 1a83 01 asus-1a83        ASUS ROG Azoth USB
@@ -283,7 +284,63 @@ LIGHTS='
 1e7d 2c8b 03 roccat-2c8b      Roccat Kone XP
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
+048d 5711 01 gigabyte-5711    Gigabyte mainboards, addressable headers
 26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
+26ce 01a6 00 asrock-01a6      ASRock DeskMini, addressable strip
+103c 84fd 00 hp-84fd          HP Omen 25L, 30L, 40L or 45L
+17ef c955 00 lenovo-c955      Lenovo Legion T5 (boards 3787 and 378B)
+1462 7c71 00 msi-7c71         MSI MEG Z490 ACE
+1462 7c73 00 msi-7c73         MSI MPG Z490 GAMING CARBON WIFI
+1462 7c75 00 msi-7c75         MSI MPG Z490 GAMING PLUS
+1462 7c77 00 msi-7c77         MSI MEG Z490I UNIFY
+1462 7c79 00 msi-7c79         MSI MPG Z490 GAMING EDGE WIFI
+1462 7c80 00 msi-7c80         MSI MAG Z490 TOMAHAWK
+1462 7c81 00 msi-7c81         MSI MAG B460 TOMAHAWK
+1462 7c82 00 msi-7c82         MSI MAG B460M MORTAR WIFI
+1462 7c87 00 msi-7c87         MSI B450M BAZOOKA MAX WIFI
+1462 7c90 00 msi-7c90         MSI MPG B550 GAMING CARBON WIFI
+1462 7c91 00 msi-7c91         MSI MAG B550 TOMAHAWK
+1462 7c92 00 msi-7c92         MSI MPG B550I GAMING EDGE WIFI
+1462 7c94 00 msi-7c94         MSI MAG B550M MORTAR
+1462 7c95 00 msi-7c95         MSI B550M PRO-VDH WIFI
+1462 7c98 00 msi-7c98         MSI Z490 PLUS
+1462 7d03 00 msi-7d03         MSI MPG Z590 GODLIKE
+1462 7d06 00 msi-7d06         MSI MPG Z590 GAMING FORCE
+1462 7d07 00 msi-7d07         MSI MPG Z590 GAMING EDGE WIFI
+1462 7d08 00 msi-7d08         MSI MAG Z590 TOMAHAWK
+1462 7d09 00 msi-7d09         MSI Z590-A PRO WIFI
+1462 7d13 00 msi-7d13         MSI MEG B550 UNIFY
+1462 7d14 00 msi-7d14         MSI A520M PRO
+1462 7d15 00 msi-7d15         MSI MAG B560 TOMAHAWK WIFI
+1462 7d17 00 msi-7d17         MSI MAG B560M MORTAR
+1462 7d18 00 msi-7d18         MSI MAG B560M PRO-VDH
+1462 7d19 00 msi-7d19         MSI MPG B560I GAMIING EDGE WIFI
+1462 7d25 00 msi-7d25         MSI PRO Z690-A WIFI DDR4
+1462 7d28 00 msi-7d28         MSI MEG Z690 UNIFY-X
+1462 7d30 00 msi-7d30         MSI MPG Z690 CARBON WIFI
+1462 7d31 00 msi-7d31         MSI MPG EDGE WIFI DDR4
+1462 7d36 00 msi-7d36         MSI PRO Z690-P DDR4
+1462 7d37 00 msi-7d37         MSI PRO B760M-VC WIFI (MS-7D37) - fans on JRAINBOW2
+1462 7d40 00 msi-7d40         MSI MPG B760i EDGE WIFI DDR4
+1462 7d41 00 msi-7d41         MSI MAG B660M TOMAHAWK WIFI DDR4
+1462 7d42 00 msi-7d42         MSI MAG B660 MORTAR WIFI DDR4
+1462 7d43 00 msi-7d43         MSI PRO B660M-A WIFI DDR4
+1462 7d50 00 msi-7d50         MSI MEG X570S ACE MAX
+1462 7d52 00 msi-7d52         MSI MPG X570S CARBON EK X
+1462 7d53 00 msi-7d53         MSI MPG X570S EDGE MAX WIFI
+1462 7d54 00 msi-7d54         MSI MAG X570S TOMAHAWK MAX WIFI
+1462 7d59 00 msi-7d59         MSI PRO B660-A DDR4
+1462 7d69 00 msi-7d69         MSI MEG X670E ACE
+1462 7d70 00 msi-7d70         MSI MPG X670E Carbon WIFI
+1462 7d73 00 msi-7d73         MSI MPG B650I EDGE WIFI
+1462 7d76 00 msi-7d76         MSI MAG B650M MORTAR WIFI
+1462 7d89 00 msi-7d89         MSI MPG Z790 CARBON WIFI
+1462 7d91 00 msi-7d91         MSI MAG Z790 TOMAHAWK WIFI
+1462 7d96 00 msi-7d96         MSI MAG B760 TOMAHAWK WIFI DDR5
+1462 7d97 00 msi-7d97         MSI MAG B660 MORTAR MAX WIFI DDR4
+1462 7d99 00 msi-7d99         MSI PRO B760M-A WIFI DDR4
+1462 7e06 00 msi-7e06         MSI PRO Z790-P WIFI DDR4
+1462 7e07 00 msi-7e07         MSI PRO Z790-A WIFI DDR4
 31e3 1100 02 wooting-1100     Wooting One
 31e3 1101 02 wooting-1101     Wooting One
 31e3 1102 02 wooting-1102     Wooting One
@@ -353,6 +410,41 @@ LIGHTS='
 1044 7a40 03 gigabyte-7a40    Gigabyte Aorus M2
 041e 3256 04 creative-3256    Creative Sound BlasterX G6
 1e7d 303e 01 roccat-303e      Roccat Horde Aimo
+2516 0065 01 cm-mouse-0065    Cooler Master MM530
+2516 0141 01 cm-mouse-0141    Cooler Master MM720
+2516 0165 01 cm-mouse-0165    Cooler Master MM730
+195d 2061 02 darkproject-2061 Dark Project KD3B V2
+264a 3006 01 poseidon-z       Thermaltake Poseidon Z RGB
+125f 9418 02 xpg-9418         XPG Summoner
+2f0e 0101 01 fnatic-0101      Fnatic Streak
+2f0e 0102 01 fnatic-0102      Fnatic miniStreak
+04d9 a292 01 annepro-a292     Anne Pro 2
+04d9 a293 01 annepro-a293     Anne Pro 2 (C18)
+3311 a297 01 annepro-a297     Anne Pro 2 (Hexcore)
+3061 4700 03 gzg-4700         GaiZhongGai 68+4 PRO
+3061 4701 03 gzg-4701         GaiZhongGai 42 PRO
+3061 4770 03 gzg-4770         GaiZhongGai 17+4+Touch PRO
+3061 4771 03 gzg-4771         GaiZhongGai 17 PRO
+3061 4772 03 gzg-4772         GaiZhongGai 20 PRO
+3061 4720 03 gzg-4720         GaiZhongGai Dial
+060b 7010 03 cougar-7010      Cougar 700K EVO
+3402 0300 02 hyte-0300        HYTE Keeb TKL
+2516 01b5 01 arc-a770-01b5    Intel Arc A770 Limited Edition
+3842 2422 01 evga-2422        EVGA X12
+27b8 01ed 00 thingm-01ed      ThingM blink(1)
+04d8 f372 00 luxafor-f372     Luxafor Flag
+0e6f 0241 00 lego-0241        Lego Dimensions Toy Pad
+0414 7a3f 03 gigabyte-7a3f    Gigabyte Aorus 17X keyboard
+0414 7a43 03 gigabyte-7a43    Gigabyte Aorus 15BKF keyboard
+0414 8005 03 gigabyte-8005    Gigabyte Aorus 16X keyboard
+17ef 60d5 03 lenovo-60d5      Lenovo Legion K500
+17ef 619a 01 lenovo-619a      Lenovo Legion K510 Mini Pro
+0543 a002 00 viewsonic-a002   ViewSonic XG270QC
+3537 100f 02 gamesir-100f     GameSir Nova 2 Lite
+3537 1098 02 gamesir-1098     GameSir Nova 2 Lite (wireless)
+2d99 a106 04 edifier-a106     Edifier Halo PixelBar
+1462 3fa4 00 msi-3fa4         MSI monitor with Mystic Light
+043e 9a8a 01 lg-9a8a          LG 27GN950-B
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

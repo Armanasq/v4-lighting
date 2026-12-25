@@ -2,11 +2,12 @@
  "brand": "Ducky",
  "total": 3,
  "own": [],
- "not yet": {
-  "04d9:0245": "Can store what it is sent",
-  "04d9:0348": "No source says how to give the lights back",
-  "04d9:0356": "No source says how to give the lights back"
+ "not yet": {},
+ "blocked": {
+  "04d9:0245": "Opens the same settings session (41 01) as the One 2, whose Fn key and macros stopped (OpenRGB issue 2202). No report of a One itself",
+  "04d9:0348": "The Fn key and the macros stopped working while OpenRGB held the keyboard (OpenRGB issue 2202). The cause is not known",
+  "04d9:0356": "The Fn key and the macros stopped working while OpenRGB held the keyboard (OpenRGB issue 2202). The cause is not known"
  },
- "blocked": {},
+ "not possible": {},
  "unknown": []
 }

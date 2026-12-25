@@ -1,0 +1,13 @@
+{
+ "maker": "HYTE",
+ "products": [
+  {
+   "id": "3402:0300",
+   "name": "HYTE Keeb TKL",
+   "kind": "keyboard",
+   "family": "hyte-keeb",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

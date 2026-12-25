@@ -1,0 +1,6 @@
+{
+ "to": "broadcast",
+ "port": 9999,
+ "hex": "d0f281f88bff9af7d5ef94b6d1b4c09fec95e68fe187e8caf08bf68bf6",
+ "source": "https://github.com/python-kasa/python-kasa, commit 44bf98c8c2b5, kasa/discover.py L327-345 and L421-425: get_sysinfo, disguised as in kasa/transports/xortransport.py, without the length"
+}

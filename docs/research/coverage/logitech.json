@@ -53,10 +53,9 @@
   "046d:c332": "OpenRGB lights it over interface 1. On every relative with a known descriptor that one carries keys, and a driver of ours never opens such an interface.",
   "046d:c33f": "Its lights are on interface 1, which also carries keys (seen in the descriptor of a real one). A driver of ours never opens such an interface."
  },
- "not known": {
+ "unknown": {
   "046d:0a87": "The dump of a real one shows version 0 of feature 8070. Only version 2 and later have the byte that says \"don't store this color\". Missing: whether version 0 stores",
   "046d:c090": "No source says which version of feature 8071 it has. Its sister G903 HERO has version 0, and no document says what the byte for storing means there.",
   "046d:c091": "It has only version 0 of feature 8071. No document says what its byte for storing means in that version, so nothing proves that a color would not be stored."
- },
- "unknown": []
+ }
 }

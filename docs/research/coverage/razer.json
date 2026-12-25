@@ -230,7 +230,7 @@
   "1532:0501": "OpenRazer knows only on and off for the light of the Kraken Classic, no color",
   "1532:0506": "OpenRazer knows only on and off for the light of the Kraken Classic, no color"
  },
- "not known": {
+ "unknown": {
   "068e:00d8": "Over Bluetooth. OpenRGB's detector for it is switched off, without a reason. Missing: whether it takes colors there",
   "1532:0068": "OpenRazer or OpenRGB switches it to \"driver mode\" before it takes colors. This app never changes the mode. Missing: whether it shows colors without, and what else the mode changes",
   "1532:00a4": "OpenRazer or OpenRGB switches it to \"driver mode\" before it takes colors. This app never changes the mode. Missing: whether it shows colors without, and what else the mode changes",
@@ -243,6 +243,5 @@
   "1532:0f17": "OpenRazer or OpenRGB switches it to \"driver mode\" before it takes colors. This app never changes the mode. Missing: whether it shows colors without, and what else the mode changes",
   "1532:0f1f": "Controller for bought strips. Colors go as reports of 320 bytes over a second interface, so it needs two device files at once. Missing: whether the command with the number of lights is stored, and what current its six plugs bear",
   "1532:0f26": "OpenRazer or OpenRGB switches it to \"driver mode\" before it takes colors. This app never changes the mode. Missing: whether it shows colors without, and what else the mode changes"
- },
- "unknown": []
+ }
 }

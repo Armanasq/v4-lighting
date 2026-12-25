@@ -17,7 +17,7 @@ from functools import partial
 
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
-from .. import shapes, untried
+from .. import catalog, shapes, untried
 from ..base import TESTED, WRITTEN, Light, NotReady, first, keep_ids
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
@@ -117,9 +117,9 @@ class HidLight(Light):
 def connected():
     """[(id, [product, ...], node, release)] of what is plugged in and has a driver here; of several products the first that opens is it. Two of
     one model get ids of their own."""
-    found, itself = [], {}
+    found, itself, computer = [], {}, catalog.computer()
     for number, interface, release, node in setup.interfaces():
-        fitting = [product for product in products().get(number, ()) if fits(product, {"release": release})]
+        fitting = [product for product in products().get(number, ()) if fits(product, {**computer, "release": release})]
         if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface \
                 and (not number.startswith("1532:") or setup.free(node)):
             found.append((number, fitting, node, release))

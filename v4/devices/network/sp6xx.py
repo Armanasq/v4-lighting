@@ -82,7 +82,8 @@ def lights(number, port=None):
 
 
 class Light(NetworkLight):
-    fps, waits, delay = 2, (STILL, AGAIN), .05
+    curve = LINEAR
+    waits, delay = (STILL, AGAIN), .05
     controller = None
 
     def open(self):

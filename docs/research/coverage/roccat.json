@@ -26,7 +26,7 @@
   "1e7d:3124": "Its lights are on interface 3, whose descriptor also declares keys (page FF00 with a list of page 07; recording of a real one, OpenRGB issue 3205). This app never opens such an interface",
   "1e7d:30f7": "Its lights go over interface 3, whose descriptor also declares the keyboard page (07) for its input (recording in OpenRGB issue 3856), so the guard against keyloggers refuses it. The maker's program also writes a report with settings (11) before the switch, and OpenRGB issue 5997 says live colors do nothing on one"
  },
- "not known": {
+ "unknown": {
   "1e7d:2ca6": "OpenRGB uses the interface of the mouse itself and marks saving with a warning, without saying what is stored. Missing: just that. The mouse has a battery",
   "1e7d:2ee2": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
   "1e7d:2f09": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
@@ -36,6 +36,5 @@
   "1e7d:343a": "Eruption and OpenRGB agree on the live colors (feature 03, two times red, green, blue, alpha). But both first write a report with settings (02; Eruption also 06, 04 and 01, unexplained), which OpenRGB marks as saving. Missing: whether the live colors show without it",
   "1e7d:343b": "Eruption and OpenRGB agree on the live colors (feature 03, two times red, green, blue, alpha). But both first write a report with settings (02; Eruption also 06, 04 and 01, unexplained), which OpenRGB marks as saving. Missing: whether the live colors show without it",
   "1e7d:69a0": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing"
- },
- "unknown": []
+ }
 }

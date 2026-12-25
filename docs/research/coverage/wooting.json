@@ -40,9 +40,10 @@
   "31e3:1512"
  ],
  "not yet": {
-  "03eb:ff01": "First firmware, with another protocol",
-  "03eb:ff02": "First firmware, with another protocol"
+  "03eb:ff01": "First firmware, with a protocol of its own under the number of a chip maker. Wooting's newer firmware changes the number to 31e3, which this app lights",
+  "03eb:ff02": "First firmware, with a protocol of its own under the number of a chip maker. Wooting's newer firmware changes the number to 31e3, which this app lights"
  },
  "blocked": {},
+ "not possible": {},
  "unknown": []
 }

@@ -18,12 +18,12 @@ import re
 import time
 
 from . import net, store
-from .light import CHOSEN, LINEAR, OFF, NetworkLight
+from .light import CHOSEN, CLOSED, LINEAR, OFF, NetworkLight
 
 NAME, PORT, NEEDS = "WiZ", 38899, ("address",)
 HINT = "WiZ lights that the WiZ app has set up need no pairing. Some with newer firmware want a key, and say so."
 WARNING = ("Slow: one color per second. Whether a lamp stores every color in its memory is not known, so prefer calm pictures. "
-           "One that was off may show our last color when you switch it on.")
+           "One that was off may show our last color when you switch it on. " + CLOSED)
 SOURCE = "WiZ light"
 PROBE = "broadcast", PORT, (b'{"method":"registration","params":{"phoneMac":"AAAAAAAAAAAA","register":false,"phoneIp":"1.2.3.4",'
                             b'"id":"1"}}'), PORT

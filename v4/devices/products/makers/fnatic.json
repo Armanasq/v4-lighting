@@ -1,0 +1,21 @@
+{
+ "maker": "Fnatic",
+ "products": [
+  {
+   "id": "2f0e:0101",
+   "name": "Fnatic Streak",
+   "kind": "keyboard",
+   "family": "fnatic-streak",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "2f0e:0102",
+   "name": "Fnatic miniStreak",
+   "kind": "keyboard",
+   "family": "fnatic-streak",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}

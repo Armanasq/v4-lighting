@@ -70,6 +70,7 @@ class Adding(QObject):
         self.unchosen, self.free = [], []  # the strips whose port has to be chosen again, by their place in the list, and which it could be
         self.busy, self.found, self.problem, self.form, self.offers = "", None, "", {}, []  # of the network, see net()
         self.question, self.forms = None, 0  # what is asked for just now, and how many forms were opened
+        bridge.serial = lambda data=None: {self._id(one): one for one in self._strips(data)}
         bridge.lamps.answered.connect(self._answered)
         bridge.gear.connect(self.changed)
         bridge.changed.connect(self.changed)

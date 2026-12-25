@@ -56,10 +56,12 @@ VERSION, GAP, FPS, MARK = 0, 0, 30, 2
 
 def choose(variant=""):
     """Switch this file to one of the forms."""
-    for name in ("TOO_MANY", "STRANGERS"):  # the first only where the user says how many lights there are, the second only where the hub does
+    for name in ("TOO_MANY", "STRANGERS", "BLIND"):  # the first only where the user says how many lights there are, the second only where the hub does
         globals().pop(name, None)
     globals().update({"PARTS": 0, "PLACES": None, "ORDER": GRB}, **FORMS[variant])
     size = 1024 if PLACES else 64
+    if not ASK and not PLACES:  # no source asks these small hubs anything, and 64 bytes are what a boot loader has too
+        globals()["BLIND"] = True
     globals().update(
         SIZE=size + 1,  # with the 0 in front that stands for "no report number"
         SHOW=not PLACES or ASK is not None,  # FF shows the frame. The big ones with the old firmware go by FLAGS instead

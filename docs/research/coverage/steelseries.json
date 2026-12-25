@@ -74,7 +74,7 @@
   "1038:1202": "OpenRGB sends its colors to interface 0, where a keyboard normally has its keys, and names no page of its own for the lights",
   "1038:1206": "OpenRGB sends its colors to interface 0, where a keyboard normally has its keys, and names no page of its own for the lights"
  },
- "not known": {
+ "unknown": {
   "1038:1229": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",
   "1038:1250": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",
   "1038:12aa": "Headset. OpenRGB sends each color between other reports whose meaning it does not tell. Missing: their meaning, and what a headset does with them while it plays",
@@ -84,6 +84,5 @@
   "1038:172b": "OpenRGB sends four reports whose meaning is not known",
   "1038:1730": "The same command 05 00 has another layout in OpenRGB and in rivalcfg. Missing: which is right, from a recording. After OpenRGB lit a Rival 710 its clicks stopped (OpenRGB issue 2270)",
   "1038:1830": "Only one source knows a color for it, and it does not say if the color is stored"
- },
- "unknown": []
+ }
 }

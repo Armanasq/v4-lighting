@@ -31,8 +31,10 @@ clock = [1000.]
 time.monotonic = time.time = lambda: clock[0]
 time.sleep = lambda seconds: clock.__setitem__(0, clock[0] + max(0, seconds))
 
-from v4.devices import network  # noqa: E402
+from v4.devices import network, power  # noqa: E402
 from v4.devices.network import banlanx, bluetooth, manage, store  # noqa: E402
+
+power.STRIP, power.PLUG = 100, 10 ** 6  # a supply that is large enough. What a smaller one does is in power_check.py
 
 DEVICE, RADIO = "/org/bluez/hci0/dev_A", "/org/bluez/hci0"
 lines, heard = [], [False]

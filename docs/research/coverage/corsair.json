@@ -122,9 +122,8 @@
   "1b1c:2b32": "Software mode changes what buttons do: they are then reported to the program, which has to act on them (ckb-next, OpenLinkHub). OpenRGB's own note says that this lasts until the next USB start if nobody ends it (CorsairPeripheralV2Controller.cpp lines 141 to 151), so also after a crash of our program"
  },
  "not possible": {},
- "not known": {
+ "unknown": {
   "1b1c:1b82": "OpenRGB lights it without the messages that its sister 1b2d needs, and no second source knows it. Missing: which is right, from a recording of the maker's program or a test by an owner",
   "1b1c:1bc6": "OpenRGB drives it with the older protocol, OpenLinkHub with the newer one, which needs software mode. Missing: which one it speaks, from a recording or a test by an owner"
- },
- "unknown": []
+ }
 }

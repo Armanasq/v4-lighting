@@ -37,7 +37,8 @@ def report(*start):
 # 41 repeats the question (PROTOCOL.md). What comes after colors is in no source; made up like that too.
 ANSWERS = [f"o 0041{mode:02x} {bytes([0x41, mode]).ljust(64, bytes(1)).hex()}" for mode in (2, 0)] + [
     f"o 00c002{at:02x} {bytes([0xC0, 2, at]).ljust(64, bytes(1)).hex()}" for at in range(0, 16, 2)]
-OPENING, CLOSING = [], [report(0x41, 0)]  # firmware control
+ANSWERS.append(f"o 000102 {bytes([5, 0, 0, 0, *b'1.02.00', 0]).ljust(64, bytes([255])).hex()}")  # PROTOCOL.md "05 00: Firmware Version"
+OPENING, CLOSING = [report(1, 2)], [report(0x41, 0)]  # the version, as libcmmk's cmmk_get_firmware_version; firmware control
 
 
 def colors(rgb):
@@ -77,7 +78,7 @@ COMMANDS = [
     report(0x51, 0, 0, 0, 1), report(0x51), report(0x51, 1), report(0x51, 0x28, 0, 0, 0), report(0x51, 0x28, 0, 0, 0x0A), report(0x51, 0x28, 0, 0, 0xFE), report(0x51, 0x29),
     report(0x51, 0x2C, 0, 0, 0, 0, 0, 255, 255, 255, 1, 1, 1), report(0x51, 0xA0, 1, 0, 0, 7), report(0x51, 0xA8), report(0x51, 0xA8, 2, 0, 1, 1, 1),  # profile and effects
     report(0x41, 1), report(0x41, 3), report(0x41, 4), report(0x41, 0xFF), report(0x41, 2, 1), report(0x41, 0, 1), report(0x41, 0, *bytes(61), 1),  # other control
-    report(0x01, 2), report(0x40, 0x20), report(0x40), report(0x52), report(0x52, 0x28), report(0x52, 0x29), report(0x52, 0x2C), report(0x52, 0xA8),  # not needed
+    report(0x01, 3), report(0x40, 0x20), report(0x40), report(0x52), report(0x52, 0x28), report(0x52, 0x29), report(0x52, 0x2C), report(0x52, 0xA8),  # not needed
     report(0xC0, 0), report(0xC0, 0, 0, 0, 1, 1, 1), report(0xC0, 1, 1, 0, 11, 1, 1, 1), report(0xC0, 0xF0, 0, 0, 1), report(0xC0, 3),
     *[report(0xC0, 2, at) for at in (1, 3, 15, 16, 17, 18, 32, 255)], report(0xC0, 2, 0, 1), report(0xC0, 2, 0, 0, *bytes(48), 1), report(0xC0, 2, 0, 0, *bytes(59), 1),
     report(0), report(2), report(0xFF),
@@ -89,6 +90,8 @@ def valid(way, r):
     """Whether the sources know such a report for the lights of this keyboard, apart from the lists above."""
     if way != "o" or len(r) != 65 or r[0]:
         return False
+    if r[1] == 1:
+        return (way, bytes(r)) == OPENING[0]
     if r[1] == 0x41:
         return r[2] in (0, 2) and not any(r[3:])
     if r[1] != 0xC0 or r[2] != 2 or r[3] % 2 or r[3] > 14 or r[4] or any(r[53:]):
