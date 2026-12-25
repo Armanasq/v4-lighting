@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -384,7 +385,7 @@ static pthread_mutex_t hl_list = PTHREAD_MUTEX_INITIALIZER;
 void hl_close(struct hl *h);
 
 /* Open a hidraw node. `release` is bcdDevice, which hidraw does not tell. On failure NULL and a negative error in *error:
- * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer, -ENODATA nobody says how many
+ * -ENODEV another device, -EACCES an interface with keys or no permission, -ETIMEDOUT no answer, -EBUSY another copy of this driver has it, -ENODATA nobody says how many
  * lights a hub has, -E2BIG too many lights, -EPROTONOSUPPORT it answers, but does not speak this protocol, -ESHUTDOWN its light is off and could
  * not be given back like that. `outputs`: the lights on each of its first `count`
  * outputs, if the user said so. */
@@ -415,7 +416,8 @@ struct hl *hl_open(const char *path, int release, int *error, const int *outputs
 #ifdef HL_STATE
     memset(&h->own, 0, sizeof h->own);
 #endif
-    *error = h->fd < 0 ? -errno : count > HL_OUTPUTS ? -E2BIG : hl_know(h->fd, release, &h->facts);
+    /* A second copy of this driver on the same device would double what it gets. The lock stops only those who ask for it, so no other program. */
+    *error = h->fd < 0 ? -errno : flock(h->fd, LOCK_EX | LOCK_NB) ? -EBUSY : count > HL_OUTPUTS ? -E2BIG : hl_know(h->fd, release, &h->facts);
     if (!*error)
         *error = FAMILY.start(h);
     if (!*error && (h->lights < 1 || h->lights > HL_LIGHTS))

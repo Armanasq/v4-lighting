@@ -17,6 +17,7 @@ Pass criteria, written before the first run:
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
  strangers  the right product with an answer of STRANGERS: not opened, and nothing sent but the questions given there
  opening    exactly the reports of OPENING, and it knows the number of its lights and its version
+ twice      while it is open a second opening, as by another copy of the app, gets EBUSY and the device nothing
  frame      a frame with another color for each light gives exactly the reports of frame(); one changed light exactly part()
  still      the same frame 20 times gives nothing more, unless the family repeats it to stay lit, then no sooner than it says
  closing    exactly CLOSING; afterwards every call is an error
@@ -162,6 +163,8 @@ def inside(family, folder):
     handle, error = opened(entry)
     count, version, first = driver.hl_lights(handle), driver.hl_version(handle), sent(entry)
     check("opening", plain(first) == f.OPENING and count == f.LIGHTS and version == f.VERSION, f"error {error}, {count} lights, version {version:x}, {len(first)} reports")
+    again, error = opened(entry)
+    check("twice", not again and error == -16 and not sent(entry), f"opened a second time meanwhile: error {error}")
     if hasattr(f, "LIGHT_PLACES"):
         place = (ctypes.c_int32 * 3)()
         places = [tuple(place) for i in range(count) if not driver.hl_place(handle, i, place)]

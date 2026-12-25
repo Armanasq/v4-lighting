@@ -46,6 +46,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -355,6 +356,7 @@ static int fake_nanosleep(const struct timespec *wanted, struct timespec *left)
 }
 
 #define open(path, flags) fake_open(path, flags)
+#define flock(fd, how) 0 /* tests/service_check.py locked */
 #define close(fd) fake_close(fd)
 #define read(fd, data, size) fake_read(fd, data, size)
 #define write(fd, data, size) fake_write(fd, data, size)
