@@ -337,7 +337,7 @@ def pairs():
     w.shot("pairs-twins")
     second, says = len(desk.got("mat2")), [text for text in p.words() if text not in before]
     listed = [one["name"] for one in w.view.rootContext().contextProperty("A").property("waiting") if one["id"].partition("#")[0] == MAT]
-    told = len(listed) > 1 or [text for text in p.words() if "two" in text.lower() or "both" in text.lower()]
+    told = len(listed) > 1 or [text for text in p.words() if re.search(r"\b(two|both)\b", text.lower())]
     check("twins", lit and (not second or told), f"second mat {second} reports, listed as {listed}, new on the page {says[:6]}")
     check("asks", asks, f"{[*w.bridge._lit().values()][:1]}")
     if told:
