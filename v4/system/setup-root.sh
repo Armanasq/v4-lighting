@@ -447,6 +447,19 @@ UNTRIED='
 264a 1fb3 00 thermaltake-264a-1fb3  Thermaltake Riing Plus hub
 264a 1fb4 00 thermaltake-264a-1fb4  Thermaltake Riing Plus hub
 264a 1fb5 00 thermaltake-264a-1fb5  Thermaltake Riing Plus hub
+1b1c 0c18 00 corsair-1b1c-0c18  Corsair Hydro H100i Platinum
+1b1c 0c19 00 corsair-1b1c-0c19  Corsair Hydro H100i Platinum SE
+1b1c 0c17 00 corsair-1b1c-0c17  Corsair Hydro H115i Platinum
+1b1c 0c29 00 corsair-1b1c-0c29  Corsair Hydro H60i PRO XT
+1b1c 0c20 00 corsair-1b1c-0c20  Corsair Hydro H100i PRO XT
+1b1c 0c2d 00 corsair-1b1c-0c2d  Corsair Hydro H100i PRO XT v2
+1b1c 0c21 00 corsair-1b1c-0c21  Corsair Hydro H115i PRO XT
+1b1c 0c22 00 corsair-1b1c-0c22  Corsair Hydro H150i PRO XT
+1b1c 0c35 00 corsair-1b1c-0c35  Corsair iCUE H100i Elite RGB
+1b1c 0c36 00 corsair-1b1c-0c36  Corsair iCUE H115i Elite RGB
+1b1c 0c37 00 corsair-1b1c-0c37  Corsair iCUE H150i Elite RGB
+1b1c 0c40 00 corsair-1b1c-0c40  Corsair iCUE H100i Elite RGB White
+1b1c 0c41 00 corsair-1b1c-0c41  Corsair iCUE H150i Elite RGB White
 # to here
 '
 

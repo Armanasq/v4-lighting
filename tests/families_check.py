@@ -35,7 +35,7 @@ Pass criteria, written before the first run:
  kept       (only if the product list says that a change may be stored, "keeps", or the family has ONCE) the same frame is never sent again,
             also not after a second. With "keeps", a color that goes on changing is not sent at all through the app
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
- numbers    (only with bare()) the reports of 8 frames in a row have the numbers that they must have
+ numbers    (only with bare()) the reports of 33 frames in a row have the numbers that they must have
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
  power      (only of a family with "power": "port") MA, what one plug and all together get at most, is not over 80% of the product's "amps", or of 3 A
@@ -204,7 +204,7 @@ def inside(family, folder):
     if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
-    for i in range(8):
+    for i in range(33 if hasattr(f, "bare") else 8):  # past 31, where a number of 5 bits begins again
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
     pairs = [*zip(first + whole, (first + whole)[1:]), *zip(fast, fast[1:])]
