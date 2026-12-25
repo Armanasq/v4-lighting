@@ -11,7 +11,7 @@
  "fps": 20,
  "power": "port",
  "amps": null,
- "danger": "The hubs with an F in their name rule fans over the same interface, with a message that changes fans and light together. Nobody says what those fans do while colors come, so they are not here.",
+ "danger": "The hubs with an F in their name rule fans over the same interface, with a message that changes fans and light together. Nobody says what those fans do while colors come, so they are not here. Stored: no, the hub goes back to its own light half a second after the last color. The author of airgoo-led-driver saw it on a 2486:3216; for the others OpenRGB only shows that they need something every half second.",
  "brands": [
   "DeepRGB",
   "Airgoo",

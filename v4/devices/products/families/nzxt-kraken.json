@@ -11,7 +11,7 @@
  "fps": 20,
  "power": "maker",
  "after": "last",
- "danger": "These run a processor's pump and fans. 02 4D sets their speed on the same interface and is never sent; nor is what liquidctl sends when it starts, which resets the speeds. 1e71:1714, the hub of the first Smart Device, is not here: it has to look for its fans first, and no source says what that does to their speed.",
+ "danger": "These run a processor's pump and fans. 02 4D sets their speed on the same interface and is never sent; nor is what liquidctl sends when it starts, which resets the speeds. 1e71:1714, the hub of the first Smart Device, is not here: it has to look for its fans first, and no source says what that does to their speed. Stored: no, it lasts as long as the cooler has power (liquidctl, docs/kraken-x2-m2-guide.md).",
  "license": "adapted from OpenRGB, GPL-2.0-or-later, by Martin Hartl; facts only from liquidctl",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NZXTKrakenController",

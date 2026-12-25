@@ -7,10 +7,10 @@
   "linux"
  ],
  "control": "each light",
- "keeps": false,
+ "keeps": "unknown",
  "fps": 20,
  "power": "maker",
- "danger": "These run a processor's pump and fans, over the same interface. Speeds are command 0, and command 3 with 14 first; of command 3 only two known tables may go out. Messages less than 5 ms apart lock the cooler up. Commander Core coolers (0c1c, 0c32, 0c3c and others) speak another language and are not here: lighting them stops their fan curves.",
+ "danger": "These run a processor's pump and fans, over the same interface. Speeds are command 0, and command 3 with 14 first; of command 3 only two known tables may go out. Messages less than 5 ms apart lock the cooler up. Commander Core coolers (0c1c, 0c32, 0c3c and others) speak another language and are not here: lighting them stops their fan curves. Stored: not known. liquidctl and OpenLinkHub send colors all the time and no message that stores, but neither says that a color is lost with the power.",
  "license": "adapted from OpenRGB, GPL-2.0-or-later, by Kasper and Nikola Jurkovic; facts only from liquidctl and OpenLinkHub",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairHydroPlatinumController",

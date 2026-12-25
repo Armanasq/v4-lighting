@@ -13,7 +13,7 @@
  "amps": null,
  "outputs": [5, 20],
  "after": "last",
- "danger": "The same hub turns the fans, with 32 51, and stores its state with 32 53: neither is ever sent. Hubs for Riing Quad and Riing Trio fans speak a similar language, but nobody has measured what waking them does to the fans.",
+ "danger": "The same hub turns the fans, with 32 51, and stores its state with 32 53: neither is ever sent. Hubs for Riing Quad and Riing Trio fans speak a similar language, but nobody has measured what waking them does to the fans. Stored: no, that takes a message of its own, 32 53, which writes to the hub's flash (riing-rs, docs/design/0002-protocol.md).",
  "license": "adapted from OpenRGB, GPL-2.0-or-later, Copyright (C) 2020 Adam Honse; facts only from riing-rs and TTController",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ThermaltakeRiingController/ThermaltakeRiingController",
