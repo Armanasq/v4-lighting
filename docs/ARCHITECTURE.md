@@ -18,7 +18,7 @@ v4/
                      HID LampArray standard. openrgb.py: other brands, through OpenRGB. serial.py: strips that the
                      user has named on a serial port. kernel.py: lights that Linux drives itself
     network/         lights on the local network and over Bluetooth: one module per family
-  service/           the background process
+  service/           the background process. loop.py: what it does all the time. power.py: the lights are given back before the computer sleeps
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
@@ -26,7 +26,7 @@ v4/
   ui/                the former window, no longer opened. window.py: the frame of the window. widgets.py: its building blocks. preview.py, theme.py
     pages/           one module per page
   system/            installing what is missing, menu entry, shortcuts, login startup, the app in front.
-                     openrgb.py: finds, gets, starts and stops OpenRGB
+                     openrgb.py: finds, gets, starts and stops OpenRGB. battery.py: whether a laptop runs on its battery
   native/            C: device drivers and the rendering engine
   assets/
 tests/
@@ -35,6 +35,7 @@ tests/
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
+  sleep_check.py     sleep, shutdown and battery, with a bus and a logind of its own
   structure_check.py the rules below
   steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
   mouse_check.py     the M99 Pro mouse from the look down to the bytes, against a simulated one

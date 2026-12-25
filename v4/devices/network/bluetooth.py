@@ -100,8 +100,8 @@ def _value(variant):
         lib.g_variant_unref(variant)
 
 
-def _call(path, interface, method, values="()", timeout=5., want_fd=False):
-    """Call BlueZ. `values` is GVariant text. With want_fd the answer's first value is an open file."""
+def _call(path, interface, method, values="()", timeout=5., want_fd=False, to=BLUEZ):
+    """Call BlueZ, or another service of the system. `values` is GVariant text. With want_fd the answer's first value is an open file."""
     lib, error, files = _load(), ctypes.c_void_p(), ctypes.c_void_p()
     bus = lib.g_bus_get_sync(1, None, ctypes.byref(error))  # shared by all; never closed
     if not bus:
@@ -110,7 +110,7 @@ def _call(path, interface, method, values="()", timeout=5., want_fd=False):
     if not asked:
         _raise(error)
     answer = lib.g_dbus_connection_call_with_unix_fd_list_sync(
-        bus, BLUEZ.encode(), path.encode(), interface.encode(), method.encode(), asked, None, 1, int(1000 * timeout), None,
+        bus, to.encode(), path.encode(), interface.encode(), method.encode(), asked, None, 1, int(1000 * timeout), None,
         ctypes.byref(files) if want_fd else None, None, ctypes.byref(error))
     lib.g_variant_unref(asked)
     if not answer:

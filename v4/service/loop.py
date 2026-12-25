@@ -18,7 +18,8 @@ from ..engine import inputs, keytest
 from ..engine.keytest import spread
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import focus, setup
+from ..system import battery, focus, setup
+from . import power
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -60,6 +61,8 @@ class Service:
         self.live, self.engine, self.hotkeys = ipc.Live(), None, Hotkeys()
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
+        self.away, self.door = None, threading.Lock()  # since when the computer is about to sleep, sleeps or ends; held while a hub is made
+        self.battery, self.fed = False, set()  # whether the computer runs on its battery, and the lights that don't: those of the network
         self.hub, self.devices, self.connected = None, None, None  # connected: as the hub has them, devices: with the pieces of strips
         self.change, self.single = Change(), set()  # single: the lights that every change wears out
         self.presses = ipc.Presses()
@@ -217,8 +220,12 @@ class Service:
                 "colors": b64encode(colors).decode(), **({} if colors else {"why": "own" if mesh else "many"})}
 
     def connect(self):
+        if self.away and time.monotonic() > self.away + power.LONGEST:  # that clock stands still in a sleep
+            logging.info("Nobody said that the computer woke")
+            self.back()
         if not self.hub:
-            self.hub = Hub(self.data.get("lights", {}))
+            with self.door:
+                self.hub = Hub(self.data.get("lights", {}), **({"resting": True} if self.away else {}))
         self.ready, status, self.fix = self.hub.status()
         if status != self.status:
             self.status = status
@@ -256,6 +263,25 @@ class Service:
             self.hub, self.change = None, Change()  # when they are lit again, that starts from the dark
             logging.info("Released the lights")
 
+    def leave(self):
+        """The computer is about to sleep or to be switched off. On the thread of power.py; when this returns, it does."""
+        with self.door:
+            self.away, hub = time.monotonic(), self.hub
+        if hub:
+            hub.rest(True, power.WAIT)
+
+    def back(self):
+        with self.door:
+            self.away, hub = None, self.hub
+        if hub:
+            hub.rest(False)
+
+    def charge(self):
+        """Not on the thread that draws: some computers take their time to say it."""
+        while True:
+            self.battery = battery.running()
+            time.sleep(battery.EVERY)
+
     def finish(self, frames, now, testing):
         """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks, or
         only one light of it: "id" or "id" and the number of the light on the next line.
@@ -271,7 +297,7 @@ class Service:
                 steady, self.meant[device.id] = self.engine.lasting(device.id) if device.id in self.places else (0, None)
                 found[device.id] = bytes(rgb(steady)) * (device.rows * device.columns)
                 continue
-            level = 1 if testing else 0 if self.asleep else self.engine.shown[name][2]
+            level = 1 if testing else 0 if self.asleep else self.engine.shown[name][2] * (looks.on_battery(self.data) if self.battery and name not in self.fed else 1)
             found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
             if not testing and (name not in self.places or color is not None and name == self.identified[0]):
                 found[device.id] = bytes(rgb(color if name == self.identified[0] and color else 0)) * (device.rows * device.columns)
@@ -316,6 +342,7 @@ class Service:
         self.asleep = bool(limit and not sound and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
+        self.fed = {id for id, light in lights.items() if light["by"] == "network"}
         single = {id for id, light in lights.items() if light["steady"]}  # of now: after "off" the same devices come back to a new hub
         if single != self.single:
             self.single = single
@@ -378,6 +405,9 @@ class Service:
     def run(self):
         self.kept = inputs.before_display_ends(self.display_ended)
         threading.Thread(target=give_back, daemon=True).start()
+        if power.ours():
+            power.watch(self.leave, self.back)
+            threading.Thread(target=self.charge, daemon=True).start()
         try:
             while not ipc.receive("quit"):
                 start = time.monotonic()

@@ -7,9 +7,9 @@ import sys
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
-from ..core import settings
+from ..core import looks, settings
 from ..devices import detect
-from ..system import desktop, focus
+from ..system import battery, desktop, focus
 
 UNKNOWN = "not reported"
 PRIVATE = re.compile("serial|address|key$|token", re.IGNORECASE)
@@ -32,12 +32,16 @@ class Settings(QObject):
     @Property("QVariantMap", notify=changed)
     def all(self):
         data = self.bridge.store.data
-        return {"idle": data["app"]["idle_minutes"], "spread": data["change"]["spread"], "speed": data["change"]["speed"] / 1000,
+        return {"idle": data["app"]["idle_minutes"], "battery": round(100 * looks.on_battery(data)), "hasBattery": battery.there(), "spread": data["change"]["spread"], "speed": data["change"]["speed"] / 1000,
                 "folder": str(settings.FOLDER), "login": sys.platform != "win32" and desktop.starts_at_login(), "canLogin": sys.platform != "win32"}
 
     @Slot(int)
     def setIdle(self, minutes):
         self.bridge._edit("When the lights go off", lambda data: data["app"].update(idle_minutes=minutes))
+
+    @Slot(int)
+    def setBattery(self, percent):
+        self.bridge._edit("How bright the lights are on battery", lambda data: data["app"].update(battery=percent))
 
     @Slot(bool)
     def setSpread(self, on):

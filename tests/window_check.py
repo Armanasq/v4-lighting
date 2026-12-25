@@ -3669,6 +3669,22 @@ def settings():
     w.click("Settings", seconds=.6)
     w.shot("settings")
     w.click("15 min")
+    # Added with the setting: without a battery there is none, and with one 50 % is chosen until the user chooses another. The buttons are his choices
+    from v4.system import battery
+    named = lambda: any(name == "25 %" for name, *_ in w.controls())  # noqa: E731
+    battery.SUPPLIES = smoke.TMP / "supplies"
+    O.changed.emit()
+    w.spin(.5)
+    without = named()
+    for name, kind in (("AC", "Mains"), ("BAT0", "Battery")):
+        (battery.SUPPLIES / name).mkdir(parents=True)
+        (battery.SUPPLIES / name / "type").write_text(kind + "\n")
+    O.changed.emit()
+    w.spin(.5)
+    there, usual = named(), O.all["battery"]
+    w.shot("settings-battery")
+    w.click("25 %")
+    check("battery", not without and there and usual == 50 and saved()["app"].get("battery") == 25, f"without one {without}, with one {there}, {usual} %, then {saved()['app']}")
     w.click("Speed over the desk", .99)
     speed = saved()["change"]["speed"]
     w.click("Another profile spreads over the desk")

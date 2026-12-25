@@ -8,7 +8,7 @@
  "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
  "devices": {"1532:0c02": {"mode": "own", "look": "Night", "brightness": 80}},
  "rules": {"firefox": {"look": "Night"}, "doom": {"devices": {"1532:0287": "Arena"}}},
- "app": {"brightness": 100, "idle_minutes": 0},
+ "app": {"brightness": 100, "idle_minutes": 0, "battery": 50},                "battery", in percent, may be missing: on_battery()
  "change": {"spread": true, "speed": 1000},      another look, on and off go through the room at so many mm/s, or all at once
  "desk": {...}, "rooms": {...}}     see desk.py and room.py
 
@@ -43,6 +43,7 @@ RESERVED = {"next", "off", *STEPS}  # what --select takes besides names
 BLENDS = ("normal", "add", "lighten", "multiply", "screen")
 CHANGE = {"spread": True, "speed": 1000}  # to the corner of a desk of 1200 x 900 in about a second
 LARGEST = sys.float_info.max
+ON_BATTERY = .5  # the usual one
 SHOWN = {"mode": "flow", "look": "", "brightness": 100}  # a device without an entry
 
 
@@ -314,6 +315,12 @@ def dangling(data):
              for name in (rule.get("look"), *rule.get("devices", {}).values()) if name and not find(data, name)]
     return found + [("device", device, entry["look"]) for device, entry in data["devices"].items()
                     if entry["mode"] == "own" and not find(data, entry["look"])]
+
+
+def on_battery(data):
+    """How bright the lights are while the computer runs on its battery, 0 to 1 of what they are else. "battery" in "app" of the file, in percent."""
+    percent = data["app"].get("battery")
+    return percent / 100 if type(percent) in (int, float) and 0 <= percent <= 100 else ON_BATTERY
 
 
 def rule_for(data, app):

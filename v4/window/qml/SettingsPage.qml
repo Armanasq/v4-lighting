@@ -26,6 +26,8 @@ Item {
                     Txt { text: "Lights"; size: 19; strong: true; height: 26 }
                     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Go off when nobody has used the computer for" }
                     Segment { size: 14; pad: 11; value: "" + root.all.idle; onPicked: n => O.setIdle(Number(n)); options: [{name: "0", label: "Never"}, {name: "5", label: "5 min"}, {name: "15", label: "15 min"}, {name: "30", label: "30 min"}, {name: "60", label: "1 hour"}] }
+                    Txt { visible: root.all.hasBattery; width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Brightness while this computer runs on its battery" }
+                    Segment { visible: root.all.hasBattery; size: 14; pad: 11; value: "" + root.all.battery; onPicked: n => O.setBattery(Number(n)); options: [{name: "100", label: "Full"}, {name: "75", label: "75 %"}, {name: "50", label: "50 %"}, {name: "25", label: "25 %"}, {name: "0", label: "Off"}] }
                     Item { width: 1; height: 4 }
                     Item { width: parent.width; height: 40
                         Txt { width: parent.width - 60; height: parent.height; wrapMode: Text.WordWrap; size: 15; text: "Another profile spreads over the desk from the keyboard" }

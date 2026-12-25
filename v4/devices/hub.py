@@ -2,6 +2,7 @@
 
     hub = Hub(options)             # {backend: what the user has set for it}, and "untried": see untried.py
     hub.draw({id: bytes, ...})     # the newest frame of each device; returns at once. Also what they stand for: Light.look
+    hub.rest(True)                 # hands them back until hub.rest(False), such as while the computer sleeps
     hub.close()                    # hands every device back
 
 A device that is missing from a frame is left alone until it is in one again. Every backend looks for its devices on
@@ -142,10 +143,10 @@ def chosen(lights):
 
 
 class Hub:
-    def __init__(self, options=None, backends=None):
+    def __init__(self, options=None, backends=None, resting=False):
         self.options, self.finds = options or {}, backends or _load()  # {name: find}, best first
         self.changed = threading.Condition()
-        self.frames, self.looks, self.count, self.closing = {}, {}, 0, False
+        self.frames, self.looks, self.count, self.closing, self.resting = {}, {}, 0, False, resting
         self.workers, self.problems = {}, {}
         self.failed = {}  # {id: (backend, times, when it may be tried again)}
         self.why = {name: {} for name in self.finds}  # {backend: {id: why it does not light this one}}
@@ -248,12 +249,29 @@ class Hub:
             names = [worker.light.device.name for worker in self.workers.values()]
             problems = [self.problems[name] for name in self.finds if name in self.problems] + [f"{light['name']}: {light['state']}" for light in self.stopped.values()]
         problem = next((p for p in problems if getattr(p, "fix", None)), None) or (problems[0] if problems and not names else None)
+        if self.resting:
+            return bool(names), "The lights rest while the computer sleeps", None
         if problem:
             return bool(names), str(problem), getattr(problem, "fix", None)
         if names:
             return True, " + ".join(names[:2]) + (f" + {len(names) - 2} more" if len(names) > 2 else ""), None
         looking = not all(event.is_set() for event in self.looked.values())
         return False, "Connecting..." if looking else "No lights that V4 Lighting can use are connected", None
+
+    def rest(self, on, seconds=4):
+        """Give back what goes on burning in the computer's sleep, and open nothing until rest(False). What keeps its colors by itself stays as it is:
+        giving that back would cost a change each time. Returns when they have let go, or after so many seconds."""
+        begin = time.monotonic()
+        with self.changed:
+            self.resting = on
+            workers = [worker for worker in self.workers.values() if on and not worker.light.one_color]
+            for worker in workers:
+                worker.leaving = True
+            self.changed.notify_all()
+        for worker in workers:
+            worker.join(max(0, begin + seconds - time.monotonic()))
+        for event in self.wake.values() if not on else ():
+            event.set()
 
     def close(self):
         with self.changed:
@@ -333,6 +351,9 @@ class Hub:
             self.looked[name].wait(max(0, first - time.monotonic()))
         while not self.closing:
             self.wake[by].clear()
+            if self.resting:
+                self.wake[by].wait(LOOK)
+                continue
             if by in FORGET and _slept() > slept + 1:  # before the last look, so also what was opened at that moment
                 slept = _slept()
                 with self.changed:
@@ -351,7 +372,7 @@ class Hub:
                 except Exception as error:
                     logging.debug("%s", by, exc_info=True)
                     problem = NotReady(f"The lights did not respond ({type(error).__name__})")
-                changed = options != self._said(by)  # in the meantime
+                changed = options != self._said(by) or self.resting  # in the meantime
                 for light in lights:
                     release(light) if changed else self._add(light, by)
             if changed:
@@ -376,7 +397,7 @@ class Hub:
             twin = next((w.id for w in self.workers.values() if w.by != by and _same(w.light.device, device)), None)
             if twin:
                 self.twins[device.id] = twin
-            wanted = not (self.closing or twin or device.id in self.workers)
+            wanted = not (self.closing or self.resting or twin or device.id in self.workers)
             if wanted:
                 order = list(self.finds)
                 self.workers = dict(sorted([*self.workers.items(), (device.id, worker)], key=lambda item: order.index(item[1].by)))
