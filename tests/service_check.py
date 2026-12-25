@@ -425,8 +425,8 @@ c.loop.run()
 
 @part
 def again():
-    """The real service process, started again while the one before lets its lights go, which takes 3 s: after "quit", after SIGTERM, and with
-    "quit" not even read yet. Each time the new one lights them, and only after they were let go. A second start while one simply runs
+    """The real service process, started again while the one before lets its lights go, which takes 3 s: after "quit", after SIGTERM, with
+    "quit" not even read yet, and after a SIGTERM that comes while an object is freed, where Python drops what a handler raises. Each time the new one lights them, and only after they were let go. A second start while one simply runs
     ends within 5 s and changes nothing. After SIGKILL the next start lights them too."""
     events = TMP / "events"
     code = f"""
@@ -448,12 +448,18 @@ c.loop.Store.__init__.__defaults__ = (c.settings.FOLDER,)
 c.loop.Player.listen = lambda self, wanted: None
 c.loop.focus.watch = lambda: (lambda: "", None)
 c.hub._load = lambda: {{"made up": c.giving(light)}}
+class Freed:
+    def __del__(self):
+        time.sleep(.5)
+step = c.loop.Service.step
+if os.environ.get("V4_FREEING"):
+    c.loop.Service.step = lambda self: (Freed(), step(self))[1]
 c.loop.run()
 """
     children = []
 
-    def start():
-        children.append(subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "V4_CHECK": str(TMP)}, stderr=subprocess.DEVNULL))
+    def start(**more):
+        children.append(subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "V4_CHECK": str(TMP), **more}, stderr=subprocess.DEVNULL))
         return children[-1]
 
     def reached(*words):
@@ -483,8 +489,11 @@ c.loop.run()
             told.append((how, reached(*so_far)))
         now.kill()
         now.wait()
-        start()
+        now = start(V4_FREEING="1")
         told.append(("kill", reached(*so_far, "lit")))
+        time.sleep(.7)
+        now.terminate()
+        told.append(("term while freeing", reached(*so_far, "lit", "back")))
     finally:
         for child in children:
             child.kill()

@@ -97,6 +97,7 @@ Item {
             Fader { x: 38; y: 84; width: 160; from: 0; to: 100; stepSize: 1; value: root.page.brightness || 0; say: "Brightness of " + root.page.name; onChanged: (v, drag) => D.setDeviceBrightness(root.page.id, v, drag) }
             Txt { anchors.right: parent.right; anchors.rightMargin: 14; y: 84; height: 28; text: (root.page.brightness || 0) + " %"; strong: true }
         }
+        Btn { visible: root.page.testable === true; width: 260; sign: "keyboard"; text: "Test the keys"; hint: "Which keys arrive, and whether every light works"; onClicked: E.open(root.page.id) }
       }
     }
     Panel { id: shelf; x: root.before; y: root.height - root.below - 12; width: root.room; height: root.below - 34 }

@@ -21,18 +21,19 @@ v4/
     network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process. loop.py: what it does all the time. sleep.py: the lights are given back before the computer sleeps
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
+                     testing.py: the key test, from the presses that this window gets
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
     shaders/         after a change:  qsb --glsl "300 es,150" --hlsl 50 --msl 12 -o x.frag.qsb x.frag
-  ui/                the former window, no longer opened. window.py: the frame of the window. widgets.py: its building blocks. preview.py, theme.py
-    pages/           one module per page
   system/            installing what is missing, menu entry, shortcuts, login startup, the app in front.
                      former.py: takes away what earlier versions installed for OpenRGB. battery.py: whether a laptop runs on its battery
   native/            C: device drivers and the rendering engine
   assets/
 tests/
-  smoke_test.py      the whole app against simulated devices
+  smoke_test.py      the drivers, the service, setup and the command line against simulated devices, down to the bytes. No window
   window_check.py    the window, clicked, down to the bytes that simulated devices get
+  tester_check.py    the key test and the presses made on screen, with real key events on a screen of its own
+  desk_check.py      where devices stand on the desk, and what is kept of a damaged file
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
@@ -68,8 +69,8 @@ tests/
 `tests/structure_check.py` enforces the first three.
 
 1. `core` imports nothing from the app. `engine` and `system` import only `core`. `devices` imports `core` and `system`.
-2. `service` puts them together. `ui` may use `core`, `system`, `devices.detect` and `devices.catalog`, but never drives
-   a device.
+2. `service` puts them together. `window` may use `core`, `system` and the few modules of `devices` and `engine` that are named there, but never
+   drives a device: for the test of the lights it asks the service, which shows the color like any effect.
 3. No loose modules in `v4/`.
 4. Every light implements `devices/base.py`. Adding a family means adding one module, not changing others.
 5. Positions are millimetres on the desk (`core/scene.py`). An effect never asks what device it is drawing on.
@@ -80,8 +81,7 @@ tests/
 What the lights show is data: a **look** is a stack of layers. `core/looks.py` defines the format, checks it and
 says what each device shows. `core/store.py` keeps `looks.json` and the undo history, for all processes.
 `core/changes.py` finds and reverses the difference between two versions. `core/convert.py` makes looks from
-`profiles.json`, once, and leaves that file alone. The window and the service still use `core/settings.py` and
-`profiles.json`; both change over together with the new window.
+`profiles.json`, the file of the first versions, once, and leaves it alone. `core/settings.py` reads that file.
 
 ## How sure a light is
 
@@ -109,7 +109,7 @@ have a new version, then `catalog_check.py`.
    opens the memory bus, so lights on memory and most graphics cards have no driver.
 5. The interface that lights a QMK keyboard also sets it up, and can tell which keys are pressed. So it has its own job, `qmk-access`, that
    says so, opens only the keyboards that the user switched on, by USB number, and is never part of `access`.
-6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `profiles.json`.
+6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `looks.json`.
 7. Where the user's own strips hang on a plug of a device, `native/hid_light.h` dims every frame until each plug stands it: at most 80% of what its
    maker allows (`amps` in `products/families/`), or of 3 A where nobody says. It is an estimate from the colors, not a measurement.
    A strip with a supply of its own, on the network, over Bluetooth or on a serial port, is dimmed the same way in `devices/power.py`, through

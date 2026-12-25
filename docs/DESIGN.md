@@ -13,6 +13,7 @@ The aim: the control that people know from a single keyboard, over everything in
 | Gear | What do I have, and what does it show now? One click opens a device |
 | Add lights | What is connected but not lit, and why? What can I add from the network, over Bluetooth or on a serial port? |
 | A device | Its keys or lights one by one, and what is known about it |
+| Key test | Does every key of this keyboard arrive, is one stuck or does it chatter, and does every light work? From the page of a keyboard |
 | Desk | Where does everything lie? Seen from above, to scale |
 | Room | The same in three dimensions, with furniture, lamps and walls |
 | Studio | The profile, effect by effect |
@@ -68,6 +69,17 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - One that may store each color says on its card that it gets one still picture.
 - A device that must not get anything has its reason there and no switch.
 - The network is asked only by "Search now", and a serial port is opened only by "Light it". A strip on a board without a serial number of its own stays dark after a restart until its port is chosen again: that is one step, from Gear, and the strip keeps its place and its profile.
+
+## The key test
+
+- Only presses that the system gives this window count, so what is typed in other windows or on a lock screen never does. Which keys and when is
+  kept in memory until the page closes, and nowhere else.
+- While it listens no key works the window. Holding Esc for 2 seconds or a click on "Stop" gives the keys back, and a short Esc is a test like any other.
+- Which of several keyboards a key came from is only known on X11. Elsewhere the page says that the keys of all keyboards count. The desktop may
+  keep some keys for itself: the page says so when only a few are missing.
+- Its button is only there if it is known which light is which key, so not for every keyboard, and not on Windows, where nobody tried it.
+- A color for the lights stands still until another is chosen, so nothing flashes. The service shows it on the tested keyboard only, within the same
+  limits as any effect, and ends it by itself 1 second after the window stops asking. A light that wears out with changes has no such test.
 
 ## Rules
 

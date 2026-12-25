@@ -413,7 +413,7 @@ def on_strip():
                               engine=SimpleNamespace(shown={id: (None, "", 1.)}, meant={}))
     kept, loop.ipc.collect = loop.ipc.collect, lambda name: None
     try:
-        blinks = loop.Service.finish(service, {id: bytes(261), id + scene.ONE: bytes(3)}, 10.1, False)
+        blinks = loop.Service.finish(service, {id: bytes(261), id + scene.ONE: bytes(3)}, 10.1)
     finally:
         loop.ipc.collect = kept
     check("pieces", strip == replace(chips, together=True) and not wrong and blinks == {id: b"\xff" * 261, id + scene.ONE: b"\xff" * 3},
@@ -487,8 +487,8 @@ def single():
 
     def shown(text, now, later=0.):
         asked.append(text)
-        found = loop.Service.finish(service, frames, now, False)
-        return loop.Service.finish(service, frames, now + later, False) if later else found
+        found = loop.Service.finish(service, frames, now)
+        return loop.Service.finish(service, frames, now + later) if later else found
     try:
         one, whole = shown("t:strip\n33", 10), shown("t:strip", 20)
         fine = one["t:strip"] == bytes(99) + b"\xff" * 3 + bytes(3 * 53) and one[KB] == frames[KB] and whole["t:strip"] == b"\xff" * 261

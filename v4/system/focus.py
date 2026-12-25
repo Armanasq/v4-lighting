@@ -42,7 +42,7 @@ def _x11():
     def read(window, atom, bits):
         kind, width, count, rest, data = long(), integer(), long(), long(), ctypes.c_void_p()
         # A window can close before it is asked, and Xlib's own handler would then end the process.
-        # Only set around this call, which waits for its answer, because Tk has a handler too.
+        # Only set around this call, which waits for its answer, because Qt has a handler too.
         before = x.XSetErrorHandler(ignore)
         failed = x.XGetWindowProperty(display, window, atom, 0, 1024, False, 0, kind, width, count, rest, data)
         x.XSetErrorHandler(before)

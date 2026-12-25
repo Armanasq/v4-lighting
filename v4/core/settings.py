@@ -1,9 +1,7 @@
-"""Saved settings: one validated profiles.json next to the app, so the folder stays portable."""
+"""The settings of versions before looks.json, from profiles.json, which core/convert.py makes looks of; and how files are written."""
 import copy
 import json
-import logging
 import os
-import shutil
 import time
 from pathlib import Path
 
@@ -11,7 +9,6 @@ from . import desk
 
 FOLDER = Path(__file__).resolve().parents[2]
 CONFIG = FOLDER / "profiles.json"
-SELECTION = FOLDER / "style.txt"
 
 # Shortcut number, name, one-line description. The order is the Ctrl+Menu cycle order.
 STYLES = {
@@ -109,19 +106,6 @@ def valid_name(name, taken=()):
         raise ValueError(f"{name} is a built-in name. Choose another one.")
     if name.casefold() in taken:
         raise ValueError(f"There is already a profile called {name}.")
-    return name
-
-
-def names(data, besides=None):
-    return {p["name"].casefold() for p in data["profiles"] if p is not besides}
-
-
-def free_name(data, name):
-    """The name itself, or with a number if a profile already uses it."""
-    taken, base, number = names(data), name, 2
-    while name.casefold() in taken:
-        end = f" {number}"
-        name, number = base[:NAME_LENGTH - len(end)].rstrip() + end, number + 1
     return name
 
 
@@ -260,139 +244,3 @@ def read(path=CONFIG):
         return clean(json.loads(Path(path).read_text(encoding="utf-8-sig")))
     except UnicodeDecodeError as error:
         raise ValueError(str(error)) from error
-
-
-def load(previous=DEFAULTS):
-    """Load the saved settings, or `previous` if the file is unreadable. A damaged file is kept as
-    profiles.broken.json, never lost."""
-    if not CONFIG.exists():
-        save(previous)
-    try:
-        data, problems = read()
-    except ValueError as error:
-        data, problems = clean(previous)[0], [str(error)]
-    if problems:
-        shutil.copyfile(CONFIG, CONFIG.with_name("profiles.broken.json"))
-        logging.warning("Replaced invalid settings with defaults: %s", ", ".join(problems))
-    return data, problems
-
-
-def save(data):
-    write(CONFIG, json.dumps(data, indent=2))
-
-
-def stamp(path=CONFIG):
-    """Changes whenever the file is written, even with the same content. None if there is no file."""
-    try:
-        return path.stat().st_mtime_ns
-    except OSError:
-        return None
-
-
-def selected():
-    try:
-        style = SELECTION.read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError):
-        return "sync"
-    return style if style in STYLES or style == "off" else "sync"
-
-
-def select(style):
-    if style == "next":
-        order, current = list(STYLES), selected()
-        style = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
-    write(SELECTION, style)
-    return style
-
-
-# Profiles
-
-def profile(data, name):
-    return next((p for p in data["profiles"] if p["name"].casefold() == name.strip().casefold()), None)
-
-
-def target_name(target):
-    """What to call a style or profile an app rule points to."""
-    return STYLES[target][1] if target in STYLES else target
-
-
-def in_order(data):
-    """Profiles as shown and cycled: favorites first, each group in the user's order."""
-    return sorted(data["profiles"], key=lambda p: not p["favorite"])
-
-
-def neighbor(data, step):
-    """The profile after or before the last applied one, among the favorites if there are any."""
-    ring = [p for p in data["profiles"] if p["favorite"]] or data["profiles"]
-    place = next((i for i, p in enumerate(ring) if p["name"] == data["profile"]), -1 if step > 0 else 0)
-    return ring[(place + step) % len(ring)] if ring else None
-
-
-def unsaved(data, style, values):
-    """True if these settings exist nowhere else: no profile has them and they are not the defaults."""
-    return values != DEFAULTS[style] and all(p["settings"] != values for p in data["profiles"] if p["style"] == style)
-
-
-def put(data, style, values):
-    """Replace the live settings of a style and remember the earlier ones for undo.
-
-    Unsaved work already waiting there is only given up for newer unsaved work, so stepping through
-    profiles after an edit can still be undone."""
-    old, live = data["undo"], data[style]
-    if not (old and unsaved(data, old["style"], old["settings"])) or unsaved(data, style, live):
-        data["undo"] = {"selected": selected(), "profile": data["profile"], "style": style, "settings": live}
-    data[style] = copy.deepcopy(values)
-
-
-def undo(data):
-    """Bring back what the last profile replaced. Returns the style to select. Undoing twice redoes."""
-    back, data["undo"] = data["undo"], None
-    put(data, back["style"], back["settings"])
-    data["profile"] = back.get("profile") if back.get("profile") in [p["name"] for p in data["profiles"]] else ""
-    return back["selected"]
-
-
-def apply(data, found):
-    put(data, found["style"], found["settings"])
-    data["profile"] = found["name"]
-
-
-def choose(what):
-    """Carry out --select. Returns the name of what is now selected, or raises ValueError."""
-    if what in STYLES or what in ("next", "off"):
-        return select(what)
-    data, _ = load()
-    found = neighbor(data, STEPS[what]) if what in STEPS else profile(data, what)
-    if not found:
-        raise ValueError("no profiles are saved yet" if what in STEPS else
-                         f"there is no style or profile called {what!r}. Styles: {', '.join(STYLES)}. Profiles: "
-                         + (", ".join(p["name"] for p in in_order(data)) or "none"))
-    apply(data, found)
-    save(data)
-    select(found["style"])
-    return found["name"]
-
-
-# Files
-
-def read_profiles(path):
-    """The profiles in an exported file, either a single profile or all settings, and the bad ones."""
-    try:
-        raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-    except UnicodeDecodeError as error:
-        raise ValueError(str(error)) from error
-    problems = []
-    if not isinstance(raw, dict) or not raw.get("profiles"):
-        raise ValueError("There are no profiles in this file.")
-    return _profiles(raw["profiles"], problems), problems
-
-
-def combine(old, new):
-    """Imported settings, plus the profiles and app rules only the current ones have."""
-    data = copy.deepcopy(new)
-    for entry in old["profiles"]:
-        if not any(all(entry[key] == p[key] for key in ("name", "style", "settings")) for p in new["profiles"]):
-            data["profiles"].append({**copy.deepcopy(entry), "name": free_name(data, entry["name"])})
-    apps = {app.casefold() for app in new["apps"]}
-    data["apps"].update({app: target for app, target in old["apps"].items() if app.casefold() not in apps})
-    return data

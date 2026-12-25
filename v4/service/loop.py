@@ -17,7 +17,6 @@ from ..core.store import Store
 from ..devices.hub import Hub, give_back
 from ..devices.network import bluetooth
 from ..engine import inputs, keytest
-from ..engine.keytest import spread
 from ..engine.native import EngineError
 from ..engine.player import Player
 from ..system import battery, focus, former, setup
@@ -27,6 +26,7 @@ from .change import Change
 OVERRIDE = ipc.RUNTIME / "override"
 TRYING = 3  # seconds after the window's last word, see calibration.Session.keep()
 ENDING = 10  # seconds that another service may need to let its lights go
+ENDED = []  # not empty once the system has asked this one to end
 NOTICED = .002  # seconds that a light must be later than planned: laying the picture out anew holds every light up for a moment
 USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
 
@@ -69,7 +69,7 @@ class Service:
         self.change, self.single = Change(), set()  # single: the lights that every change wears out
         self.presses = ipc.Presses()
         self.points, self.shape, self.turn = ipc.Live("points"), None, 0.  # the lights as the effects see them, for the window
-        self.test = ipc.Live("test")  # what the key tester page wants to see
+        self.test = ipc.Live("test")  # the color that the key test wants to see
         self.mesh, self.net = ipc.Live("mesh"), ""  # the mesh that the window shows live, "desk" or "room", as {"on", "stamp"}; and which one is
         self.identified, self.alone = ("", -math.inf), ""  # a device id and when it was asked to blink, and which light of it if not all
         self.asked = {}, -math.inf  # what the user tries on the calibration page, and when he did, see calibration.Session.keep()
@@ -285,7 +285,7 @@ class Service:
             self.battery = battery.running()
             time.sleep(battery.EVERY)
 
-    def finish(self, frames, now, testing):
+    def finish(self, frames, now):
         """Dim each device as asked, and darken it where it is switched off on the Desk page. The one to identify blinks, or
         only one light of it: "id" or "id" and the number of the light on the next line.
         A light that changes wear out gets one color that depends only on the settings, whatever else goes on."""
@@ -300,14 +300,14 @@ class Service:
                 steady, self.meant[device.id] = self.engine.lasting(device.id) if device.id in self.places else (0, None)
                 found[device.id] = bytes(rgb(steady)) * (device.rows * device.columns)
                 continue
-            level = 1 if testing else 0 if self.asleep or name in self.resting else self.engine.shown[name][2] * (looks.on_battery(self.data) if self.battery and name in self.fed else 1)
+            level = 0 if self.asleep or name in self.resting else self.engine.shown[name][2] * (looks.on_battery(self.data) if self.battery and name in self.fed else 1)
             found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
-            if not testing and (name not in self.places or color is not None and name == self.identified[0]):
+            if name not in self.places or color is not None and name == self.identified[0]:
                 found[device.id] = bytes(rgb(color if name == self.identified[0] and color else 0)) * (device.rows * device.columns)
                 if self.alone and name == device.id:
                     lit = {3 * (led.row * device.columns + led.column) + k for i, led in enumerate(device.leds) if str(i) == self.alone for k in range(3)}
                     found[device.id] = bytes(v if i in lit else 0 for i, v in enumerate(found[device.id]))
-            elif not testing and not self.asleep and name not in self.resting and name in self.engine.meant:
+            elif not self.asleep and name not in self.resting and name in self.engine.meant:
                 self.meant[name] = self.engine.meant[name]
         return found
 
@@ -354,16 +354,12 @@ class Service:
             self.single = single
             self.show_points()
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
-        if testing:  # full brightness, whatever the settings say
-            grid, pad = keytest.led_frame(request, now, 8, 23)
-            frames = {device.id: spread(device, grid, pad) for device in outputs(self.devices)}
-        else:
-            follows = self.keep_step(now, lights)
-            frames = self.engine.frames(now, idle)
-            # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
-            frame["follows"] = follows if self.engine.led else None
+        follows = self.keep_step(now, lights)
+        frames = self.engine.frames(now, idle)
+        # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
+        frame["follows"] = follows if self.engine.led else None
         net = frames.get(scene.NET)
-        frames = self.finish(frames, now, testing)
+        frames = self.finish(frames, now)
         if net:
             level = 0 if self.asleep else self.data["app"]["brightness"] / 100
             frames[scene.NET] = net.translate(bytes(round(v * level) for v in range(256)))
@@ -385,6 +381,10 @@ class Service:
         for id, frame_ in self.match(now).items():
             frames[id] = frame_
             self.meant.pop(id, None)
+        for device in self.devices if testing else ():
+            if device.id == request["device"] and device.id not in self.single:
+                frames[device.id] = keytest.frame(request, device)
+                self.meant.pop(device.id, None)
         ones = {id.removesuffix(scene.ONE): frames.pop(id) for id in list(frames) if id.endswith(scene.ONE)}
         self.hub.draw({**frames, **ones}, self.meant)
         frame.update(points=self.turn, touches=[(point, at) for point, at in self.engine.touches if now - at < 10])
@@ -418,7 +418,7 @@ class Service:
             sleep.watch(self.leave, self.back)
             threading.Thread(target=self.charge, daemon=True).start()
         try:
-            while not ipc.receive("quit"):
+            while not ipc.receive("quit") and not ENDED:
                 start = time.monotonic()
                 time.sleep(max(.001, self.step() - (time.monotonic() - start)))
         finally:
@@ -489,7 +489,11 @@ def run():
     except OSError:  # a folder that can't be written is no reason to stay dark
         log = logging.NullHandler()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[log])
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so logging out still releases the lights
+
+    def end(*_):  # so logging out still releases the lights
+        ENDED.append(True)
+        sys.exit()  # Python drops this one if it is just in a __del__, and then the loop sees the note
+    signal.signal(signal.SIGTERM, end)
     logging.info("Service started")
     former.end()  # before our drivers look for their devices
     try:

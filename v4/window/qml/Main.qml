@@ -6,7 +6,7 @@ Rectangle {
     property string place: "gear"      // where Escape leads from a device: gear, desk, room, calibration, profiles, studio, settings or adding
     function go(where) { D.open(""); place = where }
     Textures { id: textures; around: !!D.page.id || window.place !== "room" }
-    Loader { anchors.fill: parent; anchors.topMargin: bar.notice; sourceComponent: D.page.id ? device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : place === "profiles" ? profiles : place === "studio" ? studio : place === "settings" ? settings : place === "adding" ? adding : gear }
+    Loader { anchors.fill: parent; anchors.topMargin: bar.notice; sourceComponent: D.page.id ? E.on ? keytest : device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : place === "profiles" ? profiles : place === "studio" ? studio : place === "settings" ? settings : place === "adding" ? adding : gear }
     Component { id: gear; GearPage {} }
     Component { id: desk; DeskPage {} }
     Component { id: calibration; CalibrationPage {} }
@@ -16,6 +16,7 @@ Rectangle {
     Component { id: adding; AddPage {} }
     Component { id: room; Loader { source: "RoomPage.qml" } }   // by name, as Qt Quick 3D may not be there
     Component { id: device; DevicePage {} }
+    Component { id: keytest; KeyTestPage {} }
     TopBar { id: bar; width: parent.width }
     MouseArea {   // A click elsewhere finishes what is being typed, before it does anything else: it may choose another device or profile
         readonly property var typing: window.Window.activeFocusItem && window.Window.activeFocusItem.echoMode !== undefined ? window.Window.activeFocusItem : null
@@ -27,5 +28,5 @@ Rectangle {
     Shortcut { sequences: [StandardKey.Redo]; onActivated: D.redo() }
     Shortcut { sequence: "Ctrl+Up"; onActivated: D.setBrightness(Math.min(100, D.brightness + 10), "keys") }
     Shortcut { sequence: "Ctrl+Down"; onActivated: D.setBrightness(Math.max(0, D.brightness - 10), "keys") }
-    Shortcut { sequence: "Escape"; onActivated: if (K.cancel()); else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && (window.place === "profiles" || window.place === "settings" || window.place === "adding")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
+    Shortcut { sequence: "Escape"; onActivated: if (K.cancel()); else if (E.on) E.close(); else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && (window.place === "profiles" || window.place === "settings" || window.place === "adding")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
 }

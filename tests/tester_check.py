@@ -1,76 +1,75 @@
 #!/usr/bin/env python3
-"""Check of the key tester, the demos and the presses made on screen (v4/ui/pages/tester.py, v4/ui/demos.py), in three sections that run at the same time.
+"""Check of the key test on the page of a keyboard (v4/window/testing.py, qml/KeyTestPage.qml) and of the presses made on screen, in sections.
 
-    /usr/bin/python3 tests/tester_check.py          V4_SHOTS=/some/folder also saves screenshots
+    /usr/bin/python3 tests/tester_check.py [section ...]          V4_SHOTS=/some/folder also saves screenshots
 
-It uses the real window, service and driver with real X key and mouse events (XTEST, as xdotool does) on private
-displays, and simulated devices. It does not show that a worn switch or a dead LED is found on real hardware, and it
-does not run on Windows. Needs what the window section of smoke_test.py needs, plus libXtst, xmodmap, xinput and cc.
+It uses the real window, service and driver with real X key and mouse events (XTEST, as xdotool does) on private displays, and simulated
+devices. It does not show that a worn switch or a dead LED is found on a real keyboard, nor how Wayland behaves. Needs what window_check.py
+needs, plus libXtst, xmodmap and xinput. The page at three window sizes is in window_check.py, tester_sizes.
 
 Pass criteria, written before the first run. The key names come from the X server's own key map, not from this repo:
 keys
-  sources   all 104 key codes, tapped for 15 ms one after another: exact events and 5 ms polling both report
-            every press and release, in order, at the position with the server's name for that code
-  each      on the page, each of the 103 testable codes lights its own key and no other while down, then stays
-            marked; the count ends at "103 of 103"; code 134, which is no key of this keyboard, changes nothing
+  names     the server's name of each of the 104 key codes is the one that the page has for it
+  each      each of the 103 keys of the BlackWidow V4 that can arrive lights its own key in the picture and no other while it is down, with its
+            name on the page, and stays marked. The count ends at "103 of 103"; code 134, no key of this keyboard, changes nothing
+faults
   rollover  6 keys held: 6 down now; 3 let go: 3 down now, still 6 at most
   chatter   back 8 ms after release: chatter, with the gap the test itself measured (+-2 ms); after 60 ms: none
   stuck     a key held past the limit is named as stuck, not before, and no longer once it is up
   repeat    a key held for 1 s (the server repeats it) is 1 press, held for 1 s +-50 ms
-  controls  Tab, Space, Enter, Alt and arrows change no page, button or focus; a click on a tab leaves
-  privacy   keys typed while another window has the focus are not counted, and the page says it is paused
-  wayland   with a Wayland session the page still counts presses in its own window, without repeats
-  closed    opening the page 80 times leaves no connection behind (this X server allows 64)
-  others    with a second keyboard on the X server that has this one's name: its H counts, the other one's does not
-            and is named; without it every key counts and the page says so
+  words     a screen reader hears "H key, chatters" for the one with chatter and "L key, arrived" for the one without
+ways
+  controls  Tab, Space, Enter, Alt, arrows, F10, Ctrl+Z, Ctrl+Up and a short Esc change no page, focus or setting; the page says how to stop
+  out       Esc held for 1.5 s goes on. Held for 2 s, and for .7 s more, in which it repeats: the test has stopped, the page is still there, and keys
+            are not counted. Then Tab and Space reach "Green" and light it, "Go on" counts again, and after another long Esc a short one leads back
+            to the page of the keyboard, where Tab moves again and Ctrl+Down takes the brightness from 100 to 90 %
+  closed    opening the page 80 times leaves no connection behind (this X server allows 64), and a key still arrives
+privacy
+  other     keys typed while another window has the focus are not counted, and the page says it is paused; after that it goes on
+  grab      nor are those typed while another program holds the keyboard, as a screen that asks for a password does. (The X server reports them all
+            the same to who asks for raw events, so those are never counted by themselves.)
+  nothing   no name, place or time of a key is in any file of the app or its runtime folder afterwards: these are the same, but for the live picture
+boards
+  others    with a second keyboard on the X server that the system lists as this one: its H counts, the other one's does not and is named;
+            without it every key counts and the page says so
+  wayland   in a Wayland session, where no list of keyboards can be had, the page counts presses in its own window, without repeats
+  laptop    the 99 keys of the Titan are 97 without Fn and Power. Code 43, H, is the light of USB usage 0x0B
+  unknown   a keyboard whose lights nobody can tell apart by key has no button for the test
 lights
+  led       at 50 % brightness and with the lights off: Red is FF0000 on all 132 lights (110 keys, 4 media keys, 2 bars of 9, docs/HARDWARE.md), while
+            the mousepad keeps its look, 00365A, or is dark with the lights off. Then the look is back, or both devices are given back
+  steady    from each click on a color to the next nothing changes in the bytes: no light goes on and off
+  leaves    another page chosen during the test ends it; a light that wears out with each change has no such test, and the page says so
+  killed    the window is killed (SIGKILL) during it: over within 1.5 s
+presses   (made on screen, without the key test)
   channel   10,000 presses from another process, read while they come and only afterwards: all, in order
   bounded   40,000 unread presses: no wait, no growth, the newest 16,384 arrive
   garbage   random bytes over all of it, 200 times: no error, only real keys and points on the desk, and the next
             press arrives; a point outside the desk is never sent
   ring      a click on H, F5 or Num 5: the first lit frame of the real service is brightest at that key
-  silent    clicks and demos send no key event to the system
-  demos     typing spells its sentence, the wave goes left to right, 20 per second is 20 +-10%
-  walk      for 8x23 lights: the 132 of docs/HARDWARE.md (110 keys, 4 media keys, 2 bars of 9) one at a time, each once,
-            the mousepad last; for 6x22: 114 of them
-  led       red at 50% brightness and with the lights released: FF0000 everywhere, then the style is back
-  bars      in the bytes at the keyboard the questions run along 6.0 to 6.8, 6.9 to 6.17 and the media keys (one column
-            further right there, 0.19 to 0.22) in this order, never two at a time. Answer, Back, Skip, Stop and a
-            double click do what they say; file and text hold the answers; a new page goes on where it stopped; a
-            damaged file starts empty
-  killed    the window is killed (SIGKILL) during the LED test: over within 1.5 s; during a demo: no press more
-large and keys
-  fits      at 96 and 192 dpi nothing on the page or the Water Drop page is cut off, in every state
+  silent    clicks send no key event to the system
+  typed     the same for these three keys pressed on the keyboard itself
 """
-import ctypes, ctypes.util, json, os, random, re, signal, subprocess, sys, time
+import ctypes, ctypes.util, hashlib, os, random, re, signal, subprocess, sys, time
 from pathlib import Path
 
 import smoke_test as smoke
+import window_check as wc
 from smoke_test import check, wait
 
-SECTIONS = ("keys", "lights", "large")
-
-def prepare():
-    sys.path.insert(0, str(smoke.APP))
-
-
-def display(dpi=96):
-    r, w = os.pipe()
-    smoke.spawn("Xvfb", "-displayfd", w, "-screen", "0", f"{1250 * dpi // 96}x{960 * dpi // 96}x24", "-dpi", dpi, "-maxclients", 64,
-                pass_fds=[w], stderr=subprocess.DEVNULL)
-    os.environ["DISPLAY"] = ":" + os.read(r, 16).decode().strip()
+SECTIONS = ("keys", "faults", "ways", "privacy", "boards", "lights", "presses")
+KEYBOARD, ESC = "1532:0287", 9
+RED, HALF = (255, 0, 0), wc.HALF
 
 
 class Hands:
-    """Presses real keys and moves the real pointer of the private display."""
+    """Presses real keys of the private display."""
     def __init__(self):
         from v4.core import keys
         self.x, self.display = keys.x11()
         self.x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
         self.test = ctypes.CDLL(ctypes.util.find_library("Xtst"))
         self.test.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
-        self.test.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
-        self.test.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
 
     def key(self, code, down):
         self.test.XTestFakeKeyEvent(self.display, code, down, 0)
@@ -81,105 +80,33 @@ class Hands:
             self.key(code, down)
             time.sleep(seconds)
 
-    def button(self, down):
-        self.test.XTestFakeButtonEvent(self.display, 1, down, 0)
-        self.x.XSync(self.display, 0)
-
-    def point(self, x, y):
-        self.test.XTestFakeMotionEvent(self.display, -1, round(x), round(y), 0)
-        self.x.XSync(self.display, 0)
-
-
-class Host:
-    """The app's window in this process."""
-    def __init__(self):
-        import tkinter as tk
-        from v4.ui import window
-        self.root = tk.Tk(className="V4-lighting")
-        self.ui = window.App(self.root)
-        self.errors = []
-        self.root.report_callback_exception = lambda *e: self.errors.append(repr(e[1]))
-        self.root.geometry("+0+0")
-        self.spin()
-        self.root.focus_force()  # there is no window manager to do it
-
-    def spin(self, condition=lambda: False, seconds=.25):
-        end = time.monotonic() + seconds
-        while time.monotonic() < end and not condition():
-            self.root.update()
-            time.sleep(.002)
-        return condition()
-
-    def on_screen(self, place):
-        view = self.ui.preview
-        x, y = view.coords(self.ui.preview.legends[place])
-        return view.winfo_rootx() + x, view.winfo_rooty() + y
-
-    def fill(self, place):
-        return self.ui.preview.itemcget(self.ui.preview.lights[place], "fill")
-
-    def widgets(self, widget=None):
-        for child in (widget or self.ui.body).winfo_children():
-            yield child
-            yield from self.widgets(child)
-
-    def press(self, text):
-        """Use the button with this text. Looks at the page only, so it can't confuse it with a tab."""
-        next(w for w in self.widgets() if w.winfo_class() == "Button" and w["text"] == text).invoke()
-
-    def cut(self, name):
-        """What doesn't fit: the rows in the body, or a widget in its parent."""
-        self.spin(seconds=.15)
-        if folder := os.environ.get("V4_SHOTS"):
-            subprocess.run(["import", "-window", "root", f"{folder}/{name}.png"])
-        body = self.ui.body
-        need = sum(body.grid_bbox(0, row)[3] for row in range(body.grid_size()[1]))
-        return [f"{name} needs {need} of {body.winfo_height()}"] * (need > body.winfo_height()) + [
-            f"{name} made the page {body.winfo_width()} wide"] * (body.winfo_width() != self.ui.px(900)) + [
-            f"{name}: {w['text'][:40]!r} is cut off" for w in self.widgets()
-            if w.winfo_ismapped() and w.winfo_class() in ("Label", "Button")
-            and (w.winfo_width() < w.winfo_reqwidth() or w.winfo_height() < w.winfo_reqheight())]
+    def twice(self, code, gap):
+        """Two presses. Returns the milliseconds between them as measured here."""
+        self.key(code, True), time.sleep(.05), self.key(code, False)
+        start = time.monotonic()
+        time.sleep(gap)
+        self.key(code, True)
+        real = (time.monotonic() - start) * 1000
+        time.sleep(.05), self.key(code, False)
+        return real
 
 
-def fits(host, size):
-    """Every state of the two pages, with the longest texts they can show."""
-    from v4.ui.pages import tester
-    ui, problems, now = host.ui, [], time.monotonic()
-    ui.choose("drop")
-    ui.demos.play("wave")
-    host.spin(seconds=1)
-    problems += host.cut(f"{size}-drop")
-    ui.demos.play(None)
-    ui.show("tester")
-    problems += host.cut(f"{size}-start")
-    page, longest = ui.tester, sorted(tester.TESTABLE, key=lambda p: -len(tester.NAMES[p]))
+def begin(page=True, *more):
+    """The window on the page of the keyboard, with the key test open."""
+    lights = wc.Bytes()
+    wc.display(1440, 900, *more)
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = wc.Window()
+    w.spin(12, lambda: lights.all("keyboard", wc.ICE) and w.bridge.frame and w.bridge.frame["ready"])
+    w.click("Open BlackWidow V4", seconds=.6)
+    w.E = next(c for c in w.bridge.children() if type(c).__name__ == "Testing")
+    if page:
+        w.click("Test the keys", seconds=.4)
+    return lights, w, Hands()
 
-    def press(places, chatter=()):
-        page.restart()
-        host.spin(lambda: page.active, 2)
-        for place in places:
-            for ms, down in ((1000, True), (1090, False), *(((1098, True), (1190, False)) if place in chatter else ())):
-                page.monitor.event(ms, place, down, now)
-    press(longest[20:], longest[20:29])
-    for place in longest[50:56]:
-        page.monitor.event(2000, place, True, now - 20)
-    page.monitor.event(2001, longest[60], True, time.monotonic())
-    page.other = "AT Translated Set 2 keyboard"
-    problems += host.cut(f"{size}-faults")
-    press(tester.TESTABLE)
-    page.show_led("walk")
-    host.spin(seconds=1.2)
-    problems += host.cut(f"{size}-walk")
-    page.survey()
-    host.spin(seconds=.3)
-    problems += host.cut(f"{size}-bars")
-    page.answers = {group: answers[0] for group, (_, _, answers) in tester.GROUPS.items()}
-    page.result()
-    problems += host.cut(f"{size}-result")
-    page.show_led(None)
-    host.spin(seconds=.3)
-    problems += host.cut(f"{size}-done")
-    check("fits", not problems and not host.errors, f"{size} dpi. " + "; ".join(problems + host.errors))
+
+def says(w, part):
+    return any(part in name for name, *_ in w.controls())
 
 
 def server_names():
@@ -192,230 +119,372 @@ SAME = dict(Escape="Esc", grave="`", minus="-", equal="=", bracketleft="[", brac
             apostrophe="'", comma=",", period=".", slash="/", Return="Enter", space="Space", BackSpace="Backspace",
             Caps_Lock="Caps Lock", Print="Print Screen", Scroll_Lock="Scroll Lock", Prior="Page Up", Next="Page Down",
             Shift_L="Left Shift", Shift_R="Right Shift", Control_L="Left Ctrl", Control_R="Right Ctrl", Alt_L="Left Alt",
-            Alt_R="Right Alt", Super_L="Win", Super_R="Fn", Num_Lock="Num Lock", KP_Divide="Num /", KP_Multiply="Num *",
+            Alt_R="Right Alt", Super_L="Win", Super_R="Right Win", Num_Lock="Num Lock", KP_Divide="Num /", KP_Multiply="Num *",
             KP_Subtract="Num -", KP_Add="Num +", KP_Enter="Num Enter", KP_Home="Num 7", KP_Up="Num 8", KP_Prior="Num 9",
             KP_Left="Num 4", KP_Begin="Num 5", KP_Right="Num 6", KP_End="Num 1", KP_Down="Num 2", KP_Next="Num 3",
             KP_Insert="Num 0", KP_Delete="Num .")
 
 
+def named(server, code):
+    return SAME.get(server.get(code), str(server.get(code)).capitalize())
+
+
 def keys():
-    display()
-    prepare()
-    from v4.core import keys as reader, layout
-    from v4.ui.pages import tester
-    hands, server = Hands(), server_names()
+    lights, w, hands = begin()
+    from v4.core import layout
+    from v4.window import testing
+    E, server = w.E, server_names()
     codes = {key[6]: key[1:3] for key in layout.KEYS if key[6]}
-    wrong = [f"{code} is {server.get(code)}, not {tester.NAMES[place]}" for code, place in codes.items()
-             if SAME.get(server.get(code), str(server.get(code)).capitalize()) != tester.NAMES[place]]
+    wrong = [f"{code} is {named(server, code)}, not {testing.NAMES[place]}" for code, place in codes.items() if named(server, code) != testing.NAMES[place]]
+    check("names", len(codes) == 104 and not wrong, f"{len(codes)} codes. {'; '.join(wrong)}")
 
-    find, exact = ctypes.util.find_library, reader.KeyEvents()
-    ctypes.util.find_library = lambda name: None if name == "Xi" else find(name)
-    polled = reader.KeyEvents()
-    ctypes.util.find_library = find
-    kinds = exact.exact, polled.exact
-    time.sleep(.05)
-    for code in codes:
-        hands.tap(code)
-    time.sleep(.05)
-    expected = [(place, down) for place in codes.values() for down in (True, False)]
-    got = [[event[1:3] for event in source.take()] for source in (exact, polled)]
-    exact.close(), polled.close()
-    check("sources", not wrong and kinds == (True, False) and got == [expected, expected],
-          f"{len(codes)} codes, exact {len(got[0])} and polled {len(got[1])} of {len(expected)} events. {'; '.join(wrong)}")
+    spots = {s["light"]: s for s in w.bridge.spotsOfPage}
+    area = w.rect("Lights of BlackWidow V4")
+    mm = area.width() / w.bridge.devices[KEYBOARD].width
 
-    host = Host()
-    ui, spin = host.ui, host.spin
-    ui.choose("ice")
-    ui.show("tester")
-    page = ui.tester
-    spin()
-    held, tested, untested = "#5ee6a8", "#2c6350", "#232a35"
-    bad = []
-    for code, place in codes.items():
-        if tester.NAMES[place] == "Fn":
+    def lit():
+        """The lights whose key is filled in the picture, by its pixels: a little inside its lower edge, below the letter."""
+        image = w.view.grabWindow()
+        found = set()
+        for light in E.places.values():
+            s = spots[light]
+            color = image.pixelColor(round(area.x() + (s["x"] + s["w"] / 2) * mm), round(area.y() + (s["y"] + s["h"] - 3.2) * mm))
+            if min(color.red(), color.green()) > 120:
+                found.add(light)
+        return found
+    bad, before = [], lit()
+    for number, (code, place) in enumerate(codes.items()):
+        if code == 134:
             continue
-        before = {p: host.fill(p) for p in ui.preview.lights if p != place}
+        light = E.places[place]
         hands.key(code, True)
-        shown = spin(lambda: host.fill(place) == held, 1) and before == {p: host.fill(p) for p in before}
-        named = page.name["text"] == f"{tester.NAMES[place]}   code {code}"
+        shown = w.spin(1, lambda: E.now["marks"][light] == "down now") and w.spin(.6, lambda: lit() == {light})
+        name = E.now["key"]
+        if number in (0, 60):
+            w.shot(f"tester-down-{number}")
         hands.key(code, False)
-        if not (spin(lambda: host.fill(place) == tested, 1) and shown and named):
-            bad.append(f"{tester.NAMES[place]} ({shown}, {named}, {host.fill(place)})")
-    counted = page.count["text"]
-    last = page.monitor.last
-    hands.tap(134), spin()
-    check("each", not bad and counted == "103 of 103 tested" and page.monitor.last == last and host.fill((5, 12)) == "#000000",
-          f"{counted}. {'; '.join(bad)}")
+        if not (w.spin(1, lambda: E.now["marks"][light] == "arrived") and shown and name == testing.NAMES[place]):
+            bad.append(f"{testing.NAMES[place]} ({shown}, {name}, {E.now['marks'][light]})")
+    counted, last = E.now["count"], E.now["key"]
+    hands.tap(134), w.spin(.2)
+    check("each", not before and not bad and counted == "103 of 103 keys arrived" and says(w, counted) and (E.now["count"], E.now["key"]) == (counted, last)
+          and sum(m == "arrived" for m in E.now["marks"]) == 103 and says(w, "Every key arrived"), f"{counted}. {'; '.join(bad)}")
+    w.shot("tester-all")
+    w.quiet()
 
-    page.restart(), spin()
-    six = [38, 39, 40, 41, 44, 45]
+
+def faults():
+    lights, w, hands = begin()
+    from v4.window import testing
+    E, six = w.E, [38, 39, 40, 41, 44, 45]
     for code in six:
         hands.key(code, True)
-    spin()
-    down = page.rollover["text"]
+    w.spin(.2)
+    down = E.now["held"]
+    w.shot("tester-six")
     for code in six[:3]:
         hands.key(code, False)
-    spin()
-    after = page.rollover["text"]
+    w.spin(.2)
+    after = E.now["held"]
     for code in six[3:]:
         hands.key(code, False)
-    spin()
-    check("rollover", down == "Down now: 6     Most at once: 6" and after == "Down now: 3     Most at once: 6", f"{down} | {after}")
+    w.spin(.2)
+    check("rollover", down == "Down now: 6. Most at once: 6" and after == "Down now: 3. Most at once: 6" and says(w, "Down now: 0. Most at once: 6"), f"{down} | {after}")
 
-    def double(code, gap):
-        hands.key(code, True), time.sleep(.05), hands.key(code, False)
-        start = time.monotonic()
-        time.sleep(gap)
-        hands.key(code, True)
-        real = (time.monotonic() - start) * 1000
-        time.sleep(.05), hands.key(code, False), spin()
-        return real
-    real = double(43, .008)
-    first = page.monitor.keys[3, 7]
+    w.click("Start again")
+    real = hands.twice(43, .008)
+    w.spin(.2)
+    first, said = E.monitor.keys[3, 7], E.now["chatter"]
     inside = first.chatter == 1 and first.presses == 2 and abs(first.gap - real) <= 2
-    named = page.chatter["text"]
-    double(46, .060)
-    other = page.monitor.keys[3, 10]
-    check("chatter", inside and named == f"Chatter: H (1x, {first.gap} ms)" and host.fill((3, 7)) == "#ffc46b"
-          and other.presses == 2 and not other.chatter, f"{named}; the test measured {real:.1f} ms; L: {other.chatter}")
+    hands.twice(46, .060)
+    w.spin(.2)
+    other = E.monitor.keys[3, 10]
+    check("chatter", inside and said == f"Chatter: H (once, {first.gap} ms)" and says(w, said) and other.presses == 2 and not other.chatter,
+          f"{said}; the test measured {real:.1f} ms; L: {other.chatter}")
+    check("words", says(w, "H key, chatters") and says(w, "L key, arrived"), "")
+    w.shot("tester-chatter")
 
-    tester.STUCK = 1.5
+    testing.STUCK = 1.5
+    light = E.places[4, 6]
     hands.key(55, True)
-    early = spin(lambda: "V" in page.stuck["text"], 1.2)
-    found = spin(lambda: "over 1.5 s: V" in page.stuck["text"], 1)
-    shown = host.fill((4, 6))
+    early = w.spin(1.2, lambda: "V" in E.now["stuck"])
+    found = w.spin(1, lambda: "over 1.5 s: V" in E.now["stuck"])
+    shown = E.now["marks"][light]
+    w.shot("tester-stuck")
     hands.key(55, False)
-    gone = spin(lambda: page.stuck["text"] == "No stuck keys", 1)
-    tester.STUCK = 10
-    check("stuck", not early and found and shown == "#ffc46b" and gone, f"early {early}, found {found}, gone {gone}")
+    gone = w.spin(1, lambda: E.now["stuck"] == "No stuck keys" and E.now["marks"][light] == "arrived")
+    testing.STUCK = 10
+    check("stuck", not early and found and shown == "stuck" and gone, f"early {early}, found {found}, gone {gone}")
 
-    hands.key(56, True), spin(seconds=1), hands.key(56, False), spin()
-    key = page.monitor.keys[4, 7]
-    check("repeat", key.presses == 1 and abs(key.hold - 1000) <= 50, f"{key.presses} press, {key.hold} ms")
+    hands.key(56, True), w.spin(1), hands.key(56, False), w.spin(.2)
+    key = E.monitor.keys[4, 7]
+    check("repeat", key.presses == 1 and abs(key.hold - 1000) <= 50 and says(w, f"Pressed once, held {key.hold:,} ms"), f"{key.presses} press, {key.hold} ms")
+    w.quiet()
 
-    saved = (smoke.APP / "profiles.json").read_text(), (smoke.APP / "style.txt").read_text()
-    for code in (23, 65, 23, 23, 65, 36, 64, 116, 114, 113, 111, 108, 67, 76):  # Tab, Space, Enter, Alt, arrows, F10
-        hands.tap(code), spin(seconds=.03)
-    still = ui.page == "tester" and ui.tester is page and page.led is None and host.root.focus_get() == page.catcher
-    unchanged = saved == ((smoke.APP / "profiles.json").read_text(), (smoke.APP / "style.txt").read_text())
-    hands.point(ui.tabs["settings"].winfo_rootx() + 20, ui.tabs["settings"].winfo_rooty() + 10), spin()
-    hands.button(True), spin(), hands.button(False), spin()
-    left = ui.page == "settings" and page.events._raw is None
-    check("controls", still and unchanged and left, f"stayed {still}, settings unchanged {unchanged}, left by mouse {left}")
 
-    ui.show("tester")
-    page = ui.tester
-    spin(lambda: page.active, 1)
-    other = smoke.spawn(sys.executable, "-c", "import tkinter as t; r = t.Tk(); r.geometry('+900+700'); r.update(); "
-                        "r.focus_force(); r.after(1500, r.destroy); r.mainloop()")
-    paused = spin(lambda: page.name["text"] == "Paused", 3)
-    spin(seconds=.2)
-    hands.tap(43), spin()
-    ignored = not page.monitor.tested() and host.fill((3, 7)) == untested
-    other.wait(5)
-    host.root.focus_force(), spin(lambda: page.active, 1), hands.tap(43), spin()
-    check("privacy", paused and ignored and page.monitor.tested() == {(3, 7)}, f"paused {paused}, ignored {ignored}, goes on after")
+def ways():
+    lights, w, hands = begin(True, "-maxclients", 64)
+    E, path = w.E, smoke.APP / "looks.json"
 
-    os.environ["XDG_SESSION_TYPE"] = "wayland"
-    ui.show("tester")
-    page = ui.tester
-    spin()
-    hands.key(43, True), spin(seconds=1), hands.key(43, False), spin()
-    hands.tap(23), spin()
-    real = double(44, .008)
-    h, j = page.monitor.keys.get((3, 7)), page.monitor.keys.get((3, 8))
-    ok = page.events is None and h and h.presses == 1 and abs(h.hold - 1000) <= 50 and (2, 1) in page.monitor.tested()
-    check("wayland", ok and j and j.chatter == 1 and abs(j.gap - real) <= 2 and host.root.focus_get() == page.catcher,
-          f"H {h and h.presses} press of {h and h.hold} ms, J chatter {j and j.gap} ms, measured {real:.1f}")
-    os.environ["XDG_SESSION_TYPE"] = "x11"
+    def focus():
+        return [name for name, _, _, face in w.controls() if face.state().focused]
+    saved, had = path.read_bytes(), focus()
+    for code in (23, 65, 23, 23, 65, 36, 64, 116, 114, 113, 111, 108, 67, 76, 9):  # Tab, Space, Enter, Alt, arrows, F1, F10, Esc
+        hands.tap(code), w.spin(.03)
+    for code in (52, 111):  # with Ctrl: Z and Up, which are shortcuts of the window
+        hands.key(37, True), hands.tap(code), hands.key(37, False), w.spin(.05)
+    w.spin(.3)
+    check("controls", E.on and w.bridge.device == KEYBOARD and focus() == had and path.read_bytes() == saved and not E.light and says(w, "hold Esc for 2 seconds"),
+          f"on {E.on}, focus {had} then {focus()}, unchanged {path.read_bytes() == saved}")
+
+    hands.key(ESC, True), w.spin(1.5), hands.key(ESC, False), w.spin(.2)
+    short = E.now["state"]
+    hands.key(ESC, True), w.spin(2.7), hands.key(ESC, False), w.spin(.3)
+    stopped = E.now["state"], E.on, w.bridge.device
+    count = E.now["count"]
+    hands.tap(43), w.spin(.2)
+    ignored = E.now["count"] == count
+    w.shot("tester-stopped")
+    reached = w.reach("Green")
+    hands.tap(65), w.spin(.2)
+    green = w.spin(3, lambda: lights.all("keyboard", (0, 255, 0)))
+    w.reach("Off", back=True)
+    hands.tap(65)
+    w.reach("Go on", back=True)
+    hands.tap(65), w.spin(.3)
+    hands.tap(43), w.spin(.2)
+    again = E.now["state"] == "listening" and E.monitor.keys[3, 7].presses == 1
+    hands.key(ESC, True), w.spin(2.3), hands.key(ESC, False), w.spin(.2)
+    hands.tap(ESC), w.spin(.4)
+    back = not E.on and w.bridge.device == KEYBOARD and says(w, "Test the keys")
+    before = focus()
+    hands.tap(23), w.spin(.2)
+    moved = focus() != before
+    hands.key(37, True), hands.tap(116), hands.key(37, False)
+    dimmer = w.spin(2, lambda: w.bridge.brightness == 90)
+    check("out", short == "listening" and stopped == ("stopped", True, KEYBOARD) and ignored and reached and green and again and back and moved and dimmer,
+          f"after 1.5 s {short}, after 2.7 s {stopped}, ignored {ignored}, Green by keyboard {reached and green}, goes on {again}, back {back}, focus moved {moved}, Ctrl+Down {dimmer}")
 
     for _ in range(80):
-        ui.show("tester")
-    spin(lambda: ui.tester.active, 1), hands.tap(43), spin()
-    check("closed", len(ui.tester.monitor.tested()) == 1 and not host.errors, "; ".join(host.errors) or "still reads keys")
+        E.open(KEYBOARD), w.bridge.tick()
+        E.close(), w.bridge.tick()
+    E.open(KEYBOARD), w.spin(.3)
+    hands.tap(43), w.spin(.2)
+    check("closed", E.now["count"] == "1 of 103 keys arrived", E.now["count"])
+    w.quiet()
 
-    page = ui.tester
-    alone = "every keyboard count" in page.source["text"] and page.monitor.tested() == {(3, 7)}
+
+def privacy():
+    lights, w, hands = begin()
+    from v4.core import ipc
+    E = w.E
+
+    def files():
+        """What is in the files of the app, its settings and its runtime folder, but for the live picture of the lights."""
+        found = {}
+        for folder in (smoke.APP, ipc.RUNTIME, Path(os.environ["XDG_CONFIG_HOME"])):
+            for path in folder.rglob("*"):
+                if path.is_file() and "__pycache__" not in path.parts and path.name not in ("live", "sent"):
+                    found[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return found
+    w.spin(1)
+    before = files()
+    other = w.gui.QWindow()
+    other.setGeometry(900, 700, 80, 80)
+    other.show(), other.requestActivate()
+    paused = w.spin(3, lambda: E.now["state"] == "paused")
+    hands.tap(43), w.spin(.2)
+    ignored, said = E.now["count"], says(w, "Paused")
+    w.shot("tester-paused")
+    other.close(), w.view.requestActivate(), w.spin(1, lambda: E.now["state"] == "listening")
+    hands.tap(43), w.spin(.2)
+    check("other", paused and said and ignored == "0 of 103 keys arrived" and E.now["count"] == "1 of 103 keys arrived", f"paused {paused}, meanwhile {ignored}, then {E.now['count']}")
+
+    from v4.core import keys as reader
+    raw, _ = reader.raw_events()
+    x, display = reader.x11()
+    x.XGrabKeyboard.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
+    x.XUngrabKeyboard.argtypes, x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_ulong], [ctypes.c_void_p, ctypes.c_int]
+    refused = x.XGrabKeyboard(display, x.XDefaultRootWindow(display), 0, 1, 1, 0)
+    hands.tap(44), hands.tap(45), w.spin(.3)
+    counted, reported = E.now["count"], len(raw())
+    x.XUngrabKeyboard(display, 0), x.XSync(display, 0)
+    w.spin(1, lambda: E.now["state"] == "listening")
+    hands.tap(46), w.spin(.2)
+    check("grab", not refused and reported == 4 and counted == "1 of 103 keys arrived" and E.now["count"] == "2 of 103 keys arrived" and E.now["key"] == "L",
+          f"{reported} raw events, counted {counted}, after it {E.now['count']}")
+    after = files()
+    changed = [name for name in after if before.get(name) != after[name]]
+    check("nothing", len(before) > 100 and not changed, f"{len(before)} files, changed: {changed}")
+    w.quiet()
+
+
+def boards():
+    lights, w, hands = begin()
+    from v4.core import keys as reader, scene
+    E = w.E
+    hands.tap(43), w.spin(.2)
+    alone = "every keyboard count" in E.now["source"] and E.now["count"] == "1 of 103 keys arrived"
     subprocess.run(["xinput", "create-master", "Razer BlackWidow V4"], check=True)
     number = subprocess.run(["xinput", "list", "--id-only", "Razer BlackWidow V4 pointer"], check=True, capture_output=True).stdout
     razer, xi = Hands(), ctypes.CDLL(ctypes.util.find_library("Xi"))
     xi.XISetClientPointer.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int]
     xi.XISetClientPointer(razer.display, 0, int(number))  # its presses now come from the new keyboard
-    page.restart(), spin(), hands.tap(43), spin()
-    ignored, said = not page.monitor.tested(), page.source["text"]
-    razer.tap(43), razer.tap(44), hands.tap(44), spin()
-    counted = page.monitor.tested() == {(3, 7), (3, 8)} and page.monitor.keys[3, 8].presses == 1
-    razer.tap(43), spin()
-    check("others", alone and ignored and "from another keyboard: Virtual core XTEST keyboard" in said and counted
-          and page.source["text"].startswith("Only this keyboard counts"), f"alone {alone}, other ignored {ignored}: {said}")
-    fits(host, 96)
-    ui.close()
+    # Two real keyboards share one focus. This one has its own, which is nowhere yet
+    xi.XISetFocus.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong]
+    master = subprocess.run(["xinput", "list", "--id-only", "Razer BlackWidow V4 keyboard"], check=True, capture_output=True).stdout
+    xi.XISetFocus(razer.display, int(master), w.view.winId(), 0), razer.x.XSync(razer.display, 0)
+    listed = reader.boards
+    reader.boards = lambda: {"Razer BlackWidow V4 XTEST keyboard": KEYBOARD, "Virtual core XTEST keyboard": reader.INSIDE}  # as /proc lists real ones
+    w.click("Start again")
+    hands.tap(43), w.spin(.2)
+    ignored, said = E.now["count"], E.now["source"]
+    w.shot("tester-other")
+    razer.tap(43), razer.tap(44), hands.tap(44), w.spin(.2)
+    counted = E.now["count"] == "2 of 103 keys arrived" and E.monitor.keys[3, 8].presses == 1
+    razer.tap(43), w.spin(.2)
+    check("others", alone and ignored == "0 of 103 keys arrived" and "from another keyboard: Virtual core XTEST keyboard" in said and counted
+          and E.now["source"].startswith("Only this keyboard counts"), f"alone {alone}, other {ignored}: {said}, both {counted}, {E.now['source']}")
+    reader.boards = listed
+
+    os.environ["XDG_SESSION_TYPE"], found = "wayland", reader.raw_events
+    reader.raw_events = lambda: None
+    w.click("Start again"), w.spin(.2)
+    hands.key(43, True), w.spin(1), hands.key(43, False), w.spin(.2)
+    hands.tap(23), w.spin(.2)
+    real = hands.twice(44, .008)
+    w.spin(.2)
+    h, j = E.monitor.keys.get((3, 7)), E.monitor.keys.get((3, 8))
+    check("wayland", h and h.presses == 1 and abs(h.hold - 1000) <= 50 and (2, 1) in E.monitor.keys and j and j.chatter == 1 and abs(j.gap - real) <= 2
+          and "every keyboard count" in E.now["source"], f"H {h and h.presses} press of {h and h.hold} ms, J chatter {j and j.gap} ms, measured {real:.1f}")
+    os.environ["XDG_SESSION_TYPE"], reader.raw_events = "x11", found
+
+    nobody = scene.Device("feed:1", "Test keyboard", "keyboard", 300, 100, 1, 10, tuple(scene.Led(0, i, ((30. * i + 15, 50.),)) for i in range(10)))
+    w.bridge.rooms.read = lambda: None
+    w.bridge.live_devices = [*w.bridge.live_devices, scene.TITAN_KEYBOARD, nobody]
+    w.bridge._scene()
+    w.click("Gear", seconds=.5)
+    left = not E.on
+    w.bridge.open(scene.TITAN_KEYBOARD.id), w.spin(.5)
+    w.click("Test the keys", seconds=.4)
+    hands.tap(43), w.spin(.2)
+    marked = [led.column for led, mark in zip(scene.TITAN_KEYBOARD.leds, E.now["marks"]) if mark]
+    w.shot("tester-laptop")
+    check("laptop", left and E.now["count"] == "1 of 97 keys arrived" and marked == [0x0B], f"{E.now['count']}, light {marked}, {E.now['silent']}")
+    w.bridge.open("feed:1"), w.spin(.5)
+    check("unknown", not E.on and w.bridge.device == "feed:1" and not says(w, "Test the keys"), f"on {E.on}")
+    w.quiet()
 
 
-def large():
-    display(192)
-    prepare()
-    host = Host()
-    fits(host, 192)
-    host.ui.close()
+def lights():
+    given, w, hands = begin()
+    E, pad = w.E, "pad"
+    w.bridge.setBrightness(50, "")
 
+    def shows(color, seconds=3., rest=None):
+        return w.spin(seconds, lambda: given.all("keyboard", color) and given.all(pad, rest or color))
+    dim = shows(HALF)
+    w.click("Red")
+    red, got = shows(RED, rest=HALF), given.frame("keyboard")  # its keys are one column further right there
+    count = sum(got.get((led.row, led.column + (led.row < 6))) == RED for led in w.bridge.devices[KEYBOARD].leds)
+    w.shot("tester-red")
+    told = says(w, "Every key should be red now")
 
-def child(what):
-    """A window in a process of its own, to be killed. `send` only fills the channel."""
-    sys.path.insert(0, str(smoke.APP))
+    def colors():
+        """Every color that any light of the keyboard has got, in the order in which they came."""
+        rows = [r[13:] for r in smoke.reports(given.folders["keyboard"]) if r[6:8] == b"\x0f\3"]
+        found = [{bytes(row[3 * c:3 * c + 3]) for c in range(1, 23)} for row in rows]
+        return [one for i, one in enumerate(found) if not i or one != found[i - 1]]
+    (given.folders["keyboard"] / "sent").write_bytes(b"")
+    w.spin(1.5)
+    w.click("Blue"), w.spin(1.5)
+    went = colors()
+    w.click("Off")
+    back = shows(HALF)
+    check("steady", went == [{bytes(RED)}, {bytes((0, 0, 255))}], f"{went}")
+    w.click("Turn the lights off")
+    off = w.spin(3, given.released)
+    w.click("Red")
+    released = shows(RED, 8, (0, 0, 0))
+    w.click("Off")
+    again = w.spin(3, given.released)
+    check("led", dim and red and count == 132 and told and back and off and released and again,
+          f"{count} lights, red {red}, told {told}, back {back}, while off {released}, given back {off} and again {again}")
+    w.click("Turn the lights on")
+    shows(HALF, 8)
+    w.click("Red")
+    on = shows(RED, rest=HALF)
+    w.click("Desk", seconds=.1)
+    left = shows(HALF, 1.5) and not E.on
+    look = w.bridge._lit
+    w.bridge._lit = lambda: {id: {**light, "steady": True} for id, light in look().items()}
+    w.bridge.open(KEYBOARD), w.spin(.5)
+    w.click("Test the keys", seconds=.4)
+    none = says(w, "few changes") and "Red" not in [name for name, *_ in w.controls()]
+    w.shot("tester-steady")
+    w.bridge._lit = look
+    check("leaves", on and left and none, f"red {on}, over on the Desk page {left}, none for a light that wears out {none}")
+
     from v4.core import ipc
+    live = ipc.Live()
+    window = smoke.spawn(sys.executable, __file__, "child", env={**os.environ, "V4_APP": str(smoke.APP)})
+    began = w.spin(12, lambda: (live.read() or {}).get("testing"))
+    time.sleep(1.5)
+    held = live.read()["testing"] and given.all("keyboard", RED)
+    window.send_signal(signal.SIGKILL)
+    start = time.monotonic()
+    over = wait(lambda: given.all("keyboard", HALF), 1.5)
+    check("killed", began and held and over, f"held {held}, over after {time.monotonic() - start:.2f} s")
+    w.quiet()
+
+
+def child(what=""):
+    """A process of its own: a window with the light test, to be killed, or with "send" one that only fills the channel."""
+    sys.path.insert(0, str(smoke.APP))
     if what == "send":
+        from v4.core import ipc
         from v4.core.layout import KEYS
         places, presses = [key[1:3] for key in KEYS], ipc.Presses()
         for i in range(10000):
             presses.send(places[i * 7 % 110])
         return
-    host = Host()
-    if what == "led":
-        host.ui.show("tester")
-        host.ui.tester.show_led("walk")
-    else:
-        host.ui.choose("drop")
-        host.ui.demos.rate = 20
-        host.ui.demos.play("typing")
-    host.root.mainloop()
+    w = wc.Window()
+    w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"])
+    w.click("Open BlackWidow V4", seconds=.5)
+    w.click("Test the keys", seconds=.3)
+    w.click("Red")
+    w.spin(60)
 
 
-def lights():
-    display()
-    prepare()
-    from v4.core import ipc, keys, settings
+def presses():
+    given, w, hands = begin(page=False)
+    from v4.core import ipc, keys as reader, layout
     from v4.engine import keytest
-    from v4.ui.pages import tester
+    from v4.window import testing
     path = ipc.RUNTIME / "presses"
-    places = [key[1:3] for key in tester.layout.KEYS]
+    places = [key[1:3] for key in layout.KEYS]
     expected = [places[i * 7 % 110] for i in range(10000)]
-
-    def start(what):
-        return smoke.spawn(sys.executable, __file__, "child", what, env={**os.environ, "V4_APP": str(smoke.APP)})
-    reader, late, got = ipc.Presses(), ipc.Presses(), []
-    process = start("send")
+    late_reader, late, got = ipc.Presses(), ipc.Presses(), []
+    process = smoke.spawn(sys.executable, __file__, "child", "send", env={**os.environ, "V4_APP": str(smoke.APP)})
     while process.poll() is None:
-        got += reader.take()[0]
+        got += late_reader.take()[0]
         time.sleep(.0005)
-    got += reader.take()[0]
-    check("channel", process.returncode == 0 and got == expected and late.take() == (expected, []),
-          f"{len(got)} of {len(expected)} in order")
+    got += late_reader.take()[0]
+    check("channel", process.returncode == 0 and got == expected and late.take() == (expected, []), f"{len(got)} of {len(expected)} in order")
 
-    writer, size, begin = ipc.Presses(), path.stat().st_size, time.monotonic()
+    writer, size, start = ipc.Presses(), path.stat().st_size, time.monotonic()
     many = [places[i * 13 % 110] for i in range(40000)]
     for place in many:
         writer.send(place)
-    took = time.monotonic() - begin
-    check("bounded", late.take()[0] == many[-16384:] and path.stat().st_size == size and took < 2,
-          f"40,000 sent in {took * 1000:.0f} ms, {size:,} bytes before and after")
+    took = time.monotonic() - start
+    check("bounded", late.take()[0] == many[-16384:] and path.stat().st_size == size and took < 2, f"40,000 sent in {took * 1000:.0f} ms, {size:,} bytes before and after")
 
     lost = strange = 0
     for i in range(200):
         junk = random.Random(i).randbytes(size if i % 2 else 8)
         late.memory[:len(junk)] = junk
         taken, points = late.take()
-        strange += sum(place not in tester.NAMES for place in taken) + sum(max(map(abs, point)) > 3000 for point in points)
+        strange += sum(place not in places for place in taken) + sum(max(map(abs, point)) > (ipc.Presses.AWAY if len(point) == 3 else 3000) for point in points)
         fresh = ipc.Presses()  # a service that starts now
         writer.send((3, 7)), writer.send((99999, 0), on_desk=True), writer.send((7, 7))
         lost += late.take()[0][-1:] != [(3, 7)]
@@ -423,176 +492,62 @@ def lights():
         lost += fresh.take()[1][-1:] != [(-1234, 56)]
         strange += late.take() != ([], [(-1234, 56)])
     test = ipc.Live("test")
-    for junk in (b"\xff\xfe\x00", b"[" * 16000, b"[1]\0", b'{"show":"red","stamp":"x","start":1,"version":1}\0'):
+    for junk in (b"\xff\xfe\x00", b"[" * 16000, b"[1]\0", b'{"show":"red","stamp":"x","version":7}\0'):
         test.memory[:len(junk)] = junk
         strange += keytest.testing(test.read(), 1.)
-    for junk in (None, 7, [], {}, {"show": []}, *({"show": "red", "stamp": 1, "start": 1, **more} for more in (
-            {"show": {}}, {"stamp": "x"}, {"stamp": float("nan")}, {"start": -1e300}, {"show": "lights"}, {"show": "lights", "lights": 3}))):
+    for junk in (None, 7, [], {}, {"show": []}, *({"show": "red", "stamp": 1, **more} for more in (
+            {"show": {}}, {"show": ""}, {"show": "walk"}, {"stamp": "x"}, {"stamp": float("nan")}, {"stamp": 5}, {"stamp": -1e300}))):
         strange += keytest.testing(junk, 1.)
-    check("garbage", not lost and not strange, f"{lost} lost, {strange} strange")
+    check("garbage", not lost and not strange and keytest.testing({"show": "red", "stamp": 1}, 1.), f"{lost} lost, {strange} strange")
+    del late_reader, late, writer, fresh, test
 
-    ok = []
-    for rows, columns, count in ((8, 23, 132), (6, 22, 114)):
-        seen = []
-        for i in range(count + 1):
-            grid, pad = keytest.led_frame({"show": "walk", "start": 0}, (i + .5) * keytest.WALK, rows, columns)
-            on = [(r, c) for r in range(rows) for c in range(columns) if grid[r][c] != (0, 0, 0)]
-            seen += on or ["pad"] * (pad == (255, 255, 255))
-            ok.append(len(on) + (pad != (0, 0, 0)) == 1)
-        ok.append(len(set(seen)) == count + 1 and seen[-1] == "pad" and seen[:2] == [(0, 0), (0, 1)] and set(places) < set(seen))
-    check("walk", all(ok), "132 and 114 lights")
-
-    settings.select("drop")
-    hands, live, watcher = Hands(), ipc.Live(), keys.KeyEvents()
-    keyboard = smoke.fake_lights()["keyboard"]
-    host = Host()
-    ui, spin = host.ui, host.spin
-    connected = spin(lambda: (frame := live.read()) and frame.get("ready"), 10)
+    w.bridge.presses = ipc.Presses()  # the junk above counts from elsewhere
+    w.click("Profile " + w.bridge.current)
+    w.click("Water Drop", seconds=.5)
+    raw, _ = reader.raw_events()
 
     def dark():
-        return (frame := live.read()) and not any(map(any, frame["keys"]))
+        colors = given.frame("keyboard")
+        return bool(colors) and set(colors.values()) == {(0, 0, 0)}
 
-    def click(x, y):
-        """Click there and return the brightest key of the first frame with light."""
-        spin(dark, 4)
-        hands.point(x, y), spin(seconds=.05), hands.button(True)
-        spin(lambda: dark() is False, 2)
-        frame = live.read()["keys"]
-        hands.button(False), spin(seconds=.05)
-        return max(tester.NAMES, key=lambda p: sum(frame[p[0]][p[1]] >> s & 255 for s in (0, 8, 16)))
-    found = {name: tester.NAMES[click(*host.on_screen(place))] for name, place in
-             (("H", (3, 7)), ("F5", (0, 7)), ("Num 5", (3, 19)))}
-    check("ring", connected and all(k == v for k, v in found.items()), f"clicked {list(found)}, rings at {list(found.values())}")
-
-    results = []
-    ui.demos.rate = 20
-    for demo in ("typing", "wave"):
-        reader.take(), ui.demos.play(demo)
-        spin(seconds=2.3)
-        results.append(reader.take()[0])
-    ui.demos.play("random")
-    spin(seconds=.5)
-    ui.choose("ice")  # leaving the page ends a demo
-    spin(seconds=.1), reader.take(), spin(seconds=.3)
-    ended = reader.take() == ([], []) and ui.demos.demo is None
-    said = "".join(tester.NAMES[p].lower().replace("space", " ") for p in results[0])
-    xs = [next(k[3] for k in tester.layout.KEYS if k[1:3] == p) for p in results[1]]
-    back = sum(b < a - 2 for a, b in zip(xs, xs[1:]))
-    check("demos", said == "the quick brown fox jumps over the lazy dog  the quick"[:len(said)]
-          and all(41 <= len(r) <= 51 for r in results) and 1 <= back <= 2 and ended,
-          f"typed {said!r}, wave of {len(xs)} keys, started over {back} times, ended {ended}")
-    check("silent", watcher.take() == [], "no key events")
-    watcher.close()
-
-    ui.set(ui.data["app"], "brightness", 50)
-    ui.choose("ice")
-
-    def everywhere(color, style):
-        frame = live.read()
-        return (frame and frame["style"] == style and {frame["keys"][r][c] for r, c in tester.NAMES} == {color}
-                and frame["pad"] == [color >> 16, color >> 8 & 255, color & 255])
-    dim = spin(lambda: everywhere(0x00365A, "ice"), 2)
-    ui.show("tester")
-    host.press("Red")
-    red = spin(lambda: everywhere(0xFF0000, "test"), 1) and spin(lambda: host.fill((3, 7)) == "#ff0000", 1)
-    host.press("Off")
-    back = spin(lambda: everywhere(0x00365A, "ice"), 1)
-    ui.choose("off"), ui.show("tester")
-    host.press("Green")
-    released = spin(lambda: everywhere(0x00FF00, "test"), 3)
-    ui.show("settings")  # leaving the page ends the test
-    off = spin(lambda: live.read()["style"] == "off", .5)
-    check("led", dim and red and back and released and off, f"red {red}, back {back}, while released {released}, released again {off}")
-
-    def sent():
-        """The lights that are on in the last picture the keyboard got: {(row, column): color}."""
-        rows = {r[10]: r[13:82] for r in smoke.reports(keyboard)[-60:] if r[6:8] == b"\x0f\3"}
-        return {(r, c): bytes(data[c * 3:c * 3 + 3]) for r, data in rows.items() for c in range(23) if any(data[c * 3:c * 3 + 3])}
-    ui.choose("ice"), ui.show("tester")
-    page, done, white = ui.tester, {}, b"\xff\xff\xff"
-
-    def run(lights):
-        """Whether the keyboard gets exactly these lights, one after another, then none."""
-        spin(lambda: page.replies[0]["state"] == "normal", 5)
-        pictures, wanted = [], [{place: white} for place in lights] + [{}]
-
-        def look():
-            now = sent()
-            if pictures[-1:] != [now] and (pictures or now == wanted[0]):
-                pictures.append(now)
-            return len(pictures) >= len(wanted)
-        spin(look, 6)
-        return pictures == wanted
-    host.press("Bars and media keys...")
-    done["left bar"] = run([(6, column) for column in range(9)])
-    host.press("Left edge, front to back")
-    host.press("Nothing lit")  # the second half of a double click
-    second = page.group == "6.9-6.17"
-    done["right bar"] = run([(6, column) for column in range(9, 18)])
-    host.press("Back")
-    done["back"] = second and page.group == "6.0-6.8"
-    spin(seconds=.35), host.press("Left edge, back to front")
-    host.press("Skip")
-    done["skip"] = page.group == "0.18-0.21"
-    done["media keys"] = run([(0, column) for column in range(19, 23)])
-    host.press("The media keys, left to right")
-    text = next(w for w in host.widgets() if w.winfo_class() == "Text").get("1.0", "end").strip()
-    host.press("Copy")
-    done["text"] = host.root.clipboard_get() == text and text.splitlines()[1:] == [
-        "6.0-6.8: left edge, back to front", "6.9-6.17: not answered", "0.18-0.21: the media keys, left to right"]
-    done["file"] = json.loads((smoke.APP / "lights.json").read_text()) == {
-        "6.0-6.8": "left edge, back to front", "0.18-0.21": "the media keys, left to right"}
-    ui.show("settings"), ui.show("tester")
-    page = ui.tester
-    host.press("Bars and media keys...")
-    done["goes on"] = page.group == "6.9-6.17" and page.led == "lights"
-    host.press("Stop")
-    done["stop"] = page.led is None and spin(lambda: everywhere(0x00365A, "ice"), 1)
-    (smoke.APP / "lights.json").write_text('["damaged')
-    done["damaged file"] = tester.load_lights() == {}
-    check("bars", all(done.values()), "failed: " + ", ".join(k for k, ok in done.items() if not ok) if not all(done.values())
-          else "both bars and the media keys, seen in the driver's bytes")
-    errors = host.errors
-    ui.close()
-
-    settings.select("ice")
-    window = start("led")
-    began = wait(lambda: (live.read() or {}).get("style") == "test", 8)
-    time.sleep(1.5)
-    held = live.read()["style"] == "test"
-    window.send_signal(signal.SIGKILL)
-    begin = time.monotonic()
-    over = wait(lambda: everywhere(0x00365A, "ice"), 1.5)
-    took = time.monotonic() - begin
-    window = start("demo")
-    reader.take()
-    ran = wait(lambda: len(reader.take()[0]) > 0, 8)
-    window.send_signal(signal.SIGKILL), window.wait()
-    reader.take()
-    fell = wait(dark, 3)
-    check("killed", began and held and over and ran and fell and reader.take() == ([], []) and not errors,
-          f"LED test over after {took:.2f} s, demo dark {fell}. {'; '.join(errors)}")
+    def brightest(act):
+        """The brightest key of the first frame with light after this."""
+        w.spin(5, dark)
+        act()
+        w.spin(2, lambda: not dark())
+        colors = given.frame("keyboard")
+        return max(((row, column - 1) for row, column in colors if row < 6), key=lambda p: sum(colors[p[0], p[1] + 1]))
+    found = {name: testing.NAMES.get(brightest(lambda: w.click(name + " key", seconds=0))) for name in ("H", "F5", "KP5")}
+    check("ring", found == {"H": "H", "F5": "F5", "KP5": "Num 5"}, f"clicked and brightest: {found}")
+    check("silent", raw() == [], "no key events")
+    typed = [testing.NAMES.get(brightest(lambda: hands.tap(code))) for code in (43, 71, 84)]
+    check("typed", typed == ["H", "F5", "Num 5"], f"{typed}")
+    w.quiet()
 
 
-def main():
-    failed, begin = [], time.monotonic()
-    with smoke.sections(__file__, SECTIONS) as running:
+def main(names):
+    start, failed = time.monotonic(), []
+    with smoke.sections(__file__, names or SECTIONS, 2) as running:
         for name, process in running:
-            print(f"{name}\n{process.communicate()[0]}")
+            print(f"{name}\n{process.communicate()[0]}", flush=True)
             if process.returncode:
                 failed.append(name)
-    print(f"Tester check, {time.monotonic() - begin:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
+    print(f"Tester check, {time.monotonic() - start:.0f} s:", "FAIL in " + ", ".join(failed) if failed else "PASS")
     return bool(failed)
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["child"]:
         smoke.APP = Path(os.environ["V4_APP"])
-        child(sys.argv[2])
-    elif len(sys.argv) > 1:
+        child(*sys.argv[2:])
+    elif os.environ.get("V4_PRIVATE_BUS"):
         signal.signal(signal.SIGALRM, lambda *_: sys.exit("FAIL  no result within 55 s"))  # and clean up
         signal.alarm(55)
         setattr(smoke, sys.argv[1], globals()[sys.argv[1]])
-        smoke.section(sys.argv[1])
+        try:
+            smoke.section(sys.argv[1])
+        except SystemExit as end:
+            print(end.code if isinstance(end.code, str) else "", end="", flush=True)
+            os._exit(1 if end.code else 0)  # now, as Qt would call the display that is gone already an error
     else:
-        sys.exit(main())
+        sys.exit(main(sys.argv[1:]))

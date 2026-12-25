@@ -1,18 +1,14 @@
 """The keyboard as the system reports it: which keys are down, and every press and release.
 
 Keys come as LED positions, without text and without history. Read them only while something needs them."""
-import collections
 import ctypes
 import ctypes.util
 import os
 import re
 import sys
-import threading
-import time
 import weakref
 
 from .layout import WINDOWS_KEYS, X11_KEYS
-from .scene import BLACKWIDOW_V4
 
 WINDOWS = sys.platform == "win32"
 
@@ -88,7 +84,7 @@ def boards(path="/proc/bus/input/devices"):
 
 def presses():
     """A function giving [(LED position, keyboard as in boards(), or "" if nobody knows)] pressed since its last call."""
-    raw = _raw_events()
+    raw = raw_events()
     if raw:
         take, names = raw
 
@@ -110,7 +106,7 @@ def presses():
     return compare
 
 
-def _raw_events():
+def raw_events():
     """X11: a function giving every press and release since its last call, and one giving the names of all
     input devices by number. None without XInput 2.
 
@@ -161,47 +157,3 @@ def _raw_events():
         return events
     weakref.finalize(take, x.XCloseDisplay, display).atexit = False
     return take, names
-
-
-class KeyEvents:
-    """Every press and release, for the key tester. Close it after use.
-
-    take() gives (milliseconds, LED position, is down, other): `other` names the keyboard if it is not the one this
-    app is for. Exact on X11. On Windows, or without XInput, a thread compares the held keys every 5 ms instead, so
-    a release and press within one interval look like nothing happened, and nobody knows which keyboard it was.
-    `apart` says whether this keyboard is there and can be told from others.
-    Raises RuntimeError where keys can't be read."""
-    def __init__(self):
-        self.held, self._raw = key_reader(), _raw_events()
-        self.exact = bool(self._raw)
-        self.apart = self.exact and any(BLACKWIDOW_V4.name in name for name in self._raw[1]().values())
-        self.stop = threading.Event()
-        self.queue = collections.deque(maxlen=4096)
-        if not self.exact:
-            threading.Thread(target=self._poll, args=(key_reader(),), daemon=True).start()
-
-    def take(self):
-        if not self.exact:
-            return [self.queue.popleft() for _ in range(len(self.queue))]
-        read, names = self._raw
-        events = read()
-        if events:
-            names = names()  # now, as a keyboard may have come or gone
-            ours = {number for number, name in names.items() if BLACKWIDOW_V4.name in name}
-            self.apart = bool(ours)
-            events = [(ms, place, down, names.get(source, "another keyboard") if ours and source not in ours else "")
-                      for ms, place, down, source in events]
-        return events
-
-    def _poll(self, read):
-        before = read()
-        while not self.stop.is_set():
-            time.sleep(.005)  # finer than Event.wait on Windows
-            now, ms = read(), round(time.monotonic() * 1000)
-            self.queue.extend([(ms, place, False, "") for place in before - now]
-                              + [(ms, place, True, "") for place in now - before])
-            before = now
-
-    def close(self):
-        self.stop.set()
-        self.held = self._raw = None
