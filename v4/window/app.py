@@ -2,6 +2,7 @@
 import gc
 import os
 import sys
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QTimer, QUrl
@@ -83,6 +84,8 @@ def run():
     ipc.receive("raise"), ipc.receive("close")  # drop requests left from an earlier run
     app = application()
     view, bridge = window()
+    ipc.start_service()  # also if one runs: it may be of another version
+    bridge.waited = time.monotonic()
     gc.collect(), gc.freeze()  # else the collector goes through all of this again and stops a drag for 8 to 20 ms every second
 
     def tick():

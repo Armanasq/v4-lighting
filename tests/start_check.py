@@ -19,6 +19,9 @@ Pass criteria, written before the first run:
   fetch     of two downloads of OpenRGB at once one works, the other says why not
   folder    from a folder that can't be written, --select ends without a traceback and its last line says why, and the service runs
   quit      --quit also ends a service that is still building the engine
+  updated   the app's files change while the service runs, or it is a version that does not say which one it is: --select and the window each end it in the
+            normal way, lights given back, and one of the new version runs. The same version goes on. Two copies in turn: one start for each
+            call. While the window of one is open the other may light once, then that window's copy has the lights again, and nothing more in 12 s
   menu      GLib reads the exact path back from the menu entry, with spaces, umlauts, %, $, quotes, ` and \\ in it. It is installed without GNOME too
   saved     3 processes that add 40 lights each at the same moment: 120 are there
   key       a new key of a bridge ends the running connection
@@ -320,6 +323,65 @@ def quit():
     check("quit", early and ended, f"while the engine is built: {'ended' if ended else 'goes on for 40 s and more'}")
 
 
+def updated():
+    env = {**home(), "PYTHONPATH": f"{QT}:{os.environ['PYTHONPATH']}", "QSG_RENDER_LOOP": "basic"}
+    one, two = copy("one"), copy("two")
+    started = []
+
+    def lines(app, text):
+        log = app / "status.log"
+        return log.read_text().count(text) if log.exists() else 0
+
+    def app(folder, *options):
+        started.append(subprocess.Popen([sys.executable, folder / "v4lighting.py", *options], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        return started[-1]
+
+    def counts():
+        """Of both copies: started, ended, and those that gave the lights back first."""
+        return tuple(lines(folder, f" {text}") for folder in (one, two) for text in ("Service started", "Service ended", "Released the lights"))
+
+    def settle(wanted, seconds=60):
+        end = time.monotonic() + seconds
+        while counts() != wanted and time.monotonic() < end:
+            time.sleep(.1)
+        reached = counts()
+        time.sleep(4)  # it stays so, and has found what there is
+        return reached == counts() == wanted
+
+    def change(folder, file="v4/service/loop.py"):
+        with open(folder / file, "a") as opened:
+            opened.write("\n")
+    old = one / "v4/service/loop.py"
+    new = old.read_text()
+    old.write_text(new.replace('"code": self.code, ', "").replace('"code": mine', '"stamp": 0'))
+    app(one, "--select", "next")
+    begun = settle((1, 0, 0, 0, 0, 0))
+    old.write_text(new)
+    app(one, "--select", "next")
+    check("updated", begun and settle((2, 1, 1, 0, 0, 0)), f"--select, after a version that does not say which one it is: started, ended, released {counts()[:3]}")
+    app(one, "--select", "next")
+    check("updated", settle((2, 1, 1, 0, 0, 0)), f"the same version again: {counts()[:3]}")
+    change(one)
+    app(one, "--select", "next")
+    check("updated", settle((3, 2, 2, 0, 0, 0)), f"--select of a newer version: {counts()[:3]}")
+    app(two, "--select", "next")
+    first = settle((3, 3, 3, 1, 0, 0))
+    app(one, "--select", "next")
+    check("updated", first and settle((4, 3, 3, 1, 1, 1)), f"two copies in turn: {counts()}")
+    if QT:
+        change(one, "v4/window/qml/Main.qml")
+        window = app(one)
+        check("updated", settle((5, 4, 4, 1, 1, 1)) and window.poll() is None, f"the window of a newer version: {counts()[:3]}")
+        app(two, "--select", "next")
+        reached = settle((6, 5, 5, 2, 2, 2))
+        time.sleep(8)
+        check("updated", reached and counts() == (6, 5, 5, 2, 2, 2), f"--select of the other copy while that window is open: {counts()}")
+    app(one, "--quit")
+    if not all([ends(process, 30) for process in started]):
+        check("updated", False, "the window or a shortcut did not end")
+        [process.kill() for process in started]
+
+
 def menu():
     read = """import re; from gi.repository import GLib; from v4.system import desktop; from pathlib import Path
 wrong = []
@@ -573,7 +635,7 @@ def told():
 
 
 BEFORE = {path.name for path in APP.iterdir()}
-PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, menu, saved, key, length, words,
+PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, updated, menu, saved, key, length, words,
          swapped, rules, removed, uninstall, relative, ended, told)
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:

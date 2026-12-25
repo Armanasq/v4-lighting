@@ -52,7 +52,8 @@ class Hotkeys:
 
 
 class Service:
-    def __init__(self):
+    def __init__(self, code=""):
+        self.code = code  # which version of the app this is, see turn()
         self.live, self.engine, self.hotkeys = ipc.Live(), None, Hotkeys()
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
@@ -270,7 +271,7 @@ class Service:
         self.refresh(now)
         if not self.engine:
             self.arrange(self.connected)
-        frame = {"stamp": now, "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
+        frame = {"stamp": now, "code": self.code, "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
         if not self.engine:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
             return .05
@@ -356,10 +357,25 @@ class Service:
             self.release()
 
 
+def turn(mine):
+    """The lock that the one running service holds, or None if one with the same files runs. Any other goes on with its old code or with the
+    settings of another folder: it is asked to end and gives its lights back first. Only once, so two copies of the app never keep taking turns."""
+    live = ipc.Live()
+    for wait in range(300):
+        lock = ipc.single_instance("Controller")
+        if lock or (live.read() or {}).get("code") == mine:
+            return lock
+        if wait == 5:  # not at once: one that starts at this moment has yet to say what it is
+            ipc.send("quit")
+        time.sleep(.1)
+
+
 def run():
-    lock = ipc.single_instance("Controller")
+    mine = ipc.code()
+    lock = turn(mine)
     if not lock:
         return
+    ipc.Live().publish({"stamp": 0, "code": mine})  # the first picture can take a minute, if the engine has to be built
     ipc.receive("quit")  # one from before. From now on it counts, also while the first start still builds the engine
     try:
         log = RotatingFileHandler(settings.FOLDER / "status.log", maxBytes=100000, backupCount=1, encoding="utf-8")
@@ -369,7 +385,7 @@ def run():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so logging out still releases the lights
     logging.info("Service started")
     try:
-        Service().run()
+        Service(mine).run()
     except KeyboardInterrupt:
         pass
     except Exception:
