@@ -458,15 +458,19 @@ class Bluez:
 
 
 class Clock:
-    """Hours in a moment, for lights that wait for minutes."""
+    """Hours in a moment, for lights that wait for minutes. It goes on where the last one ended: light.py keeps when a light got its last color,
+    and with a clock that went back, the same light in a later part waited for minutes."""
+    ended = 5e8
+
     def __enter__(self):
-        self.now, self.real = 5e8, (time.monotonic, time.time, time.sleep, time.clock_gettime)
+        self.now, self.real = Clock.ended, (time.monotonic, time.time, time.sleep, time.clock_gettime)
         time.monotonic = time.time = lambda: self.now
         time.clock_gettime = lambda _: self.now
         time.sleep = lambda seconds: setattr(self, "now", self.now + max(0, seconds))
 
     def __exit__(self, *_):
         time.monotonic, time.time, time.sleep, time.clock_gettime = self.real
+        Clock.ended = self.now
 
 
 def part_sp6xx():
