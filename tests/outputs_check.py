@@ -545,7 +545,7 @@ def moving():
     lights = {id: Fake(id) for id in ("1234:0001", "1234:0001#2", "1234:0002", "1234:0003")}
     one, two, kept, free = lights.values()
     for light, keeps in (one, "unknown"), (two, "unknown"), (kept, True), (free, False):
-        light.belongs({"keeps": keeps, "power": "maker"})
+        light.belongs({"keeps": keeps, "power": "maker", "fps": 30})
     hub = Hub(backends={"made up": giving(*lights.values())})
     wait(lambda: len(hub.devices) == 4)
 

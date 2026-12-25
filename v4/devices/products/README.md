@@ -83,7 +83,8 @@ from one that does. The others get still ones, whatever their user allows.
 In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
 window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
 `outputs` is how many outputs a hub or mainboard has and how many lights the driver takes on one, if the user has to say what hangs
-on them. A product can have its own. `power` says what feeds the lights:
+on them. A product can have its own. `fps` is the most colors a second that a light of the family gets: what its source or its maker's own program
+sends, and 10 if none of them says. `power` says what feeds the lights:
 
 - `maker`: the maker's own supply, which fits them. Nothing is limited.
 - `user`: a supply that the user chose. The app asks what its label says, and until then counts with little (`devices/power.py`).

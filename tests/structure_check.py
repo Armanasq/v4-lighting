@@ -73,7 +73,7 @@ for path in modules:
         for line in re.findall(r"^.*\b(?!self|super\(\)|hub)[\w\])]+\.draw\(.*$", text, re.M):
             if "lamp.draw(lamp.sent" not in line:  # what went out already, once more
                 wrong.append(f"{path.relative_to(ROOT)}: use give(), which dims it, in {line.strip()}")
-    if parts[0] == "devices" and re.search(r"^class \w+\((base\.)?Light\)", text, re.M) and not re.search(r"belongs\(|^    feed = |self\.feed", text, re.M):
+    if parts[0] == "devices" and re.search(r"^class \w+\((base\.)?Light\)", text, re.M) and not re.search(r"belongs\(|^    feed\b|self\.feed", text, re.M):
         wrong.append(f"{path.relative_to(ROOT)}: nothing says what feeds its lights, see feed in devices/base.py")
 print("\n".join(wrong) or f"Structure check: PASS, {len(modules)} modules")
 sys.exit(bool(wrong))

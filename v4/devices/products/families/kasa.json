@@ -9,6 +9,7 @@
  "control": "one color",
  "keeps": "unknown",
  "power": "maker",
+ "fps": 30,
  "danger": "None known. Whether the lamp stores each color is not known, so it gets one still picture, or one color per second once its user allows more.",
  "sources": [
   "https://github.com/python-kasa/python-kasa"

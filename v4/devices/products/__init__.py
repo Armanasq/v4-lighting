@@ -26,8 +26,8 @@ CONTROLS = "each light", "zones", "one color", "effects"
 POWERS = "maker", "user", "port"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
-FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "power": str, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "moves": str, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str}
+FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "power": str, "fps": int, "danger": str, "sources": list, "note": str}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "match": dict, "moves": str, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
@@ -120,8 +120,10 @@ def problems(families, makers, shared=()):
             continue
         if not re.fullmatch(r"(backends|network)\.\w+", family["driver"]) or not (HERE.parent / (family["driver"].replace(".", "/") + ".py")).exists():
             yield f"{where}: there is no driver {family['driver']}"
-        if family["driver"] == "backends.hid" and not (family.get("fps", 0) > 0 and (HERE.parents[1] / f"native/{family.get('native')}.c").exists()):
-            yield f"{where}: a family of backends.hid needs \"native\", the name of its C file, and \"fps\""
+        if family["driver"] == "backends.hid" and not (HERE.parents[1] / f"native/{family.get('native')}.c").exists():
+            yield f"{where}: a family of backends.hid needs \"native\", the name of its C file"
+        if not 1 <= family["fps"] <= 60:
+            yield f"{where}: \"fps\", the most colors a second that its source sends, must be 1 to 60"
         for key, allowed in ("bus", BUSES), ("control", CONTROLS), ("power", POWERS):
             if family[key] not in allowed:
                 yield f"{where}: \"{key}\" must be one of {', '.join(allowed)}"

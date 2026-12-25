@@ -143,7 +143,8 @@ class NetworkLight(base.Light):
         self.asked, self.since = None, 0.  # the own effect that was wanted last, and since when
         # A color stays there without us and may be stored each time. So it is only sent with a need, and `rate` counts from when it left.
         self.slow = self.rate <= 1
-        self.keeps, self.feed = families().get(entry["family"], {}).get("keeps", self.keeps), feeds(entry, self.feed)
+        family = families().get(entry["family"], {})
+        self.keeps, self.fps, self.feed = family.get("keeps", self.keeps), family.get("fps", self.fps), feeds(entry, self.feed)
         self.take(entry)
         self.worn = wear.Still(self._file("changes") + ".json", *self.waits)  # not `still`, as draw() has more to do than to send
         self.told, self.reached, self.after, self.mine = "", None, False, False  # why it waits; what it showed when it was reached; after a test; whether it shows a color of the look

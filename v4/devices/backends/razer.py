@@ -67,7 +67,7 @@ class RazerColors(Light):
         self.driver, self.device = driver, device
         self.belongs(products.families()["razer"])
         self.proof = TESTED if product["proof"] == "tested" else WRITTEN
-        self.fps = min(30, 1e6 / (product["protocol"]["pause"] * (device.rows + 1)))
+        self.fps = min(self.fps, 1e6 / (product["protocol"]["pause"] * (device.rows + 1)))
         self.handle = driver.v4_open(str(node).encode(), ctypes.byref(error))
         if not self.handle:
             raise NotReady(f"{device.name} did not answer ({os.strerror(-error.value)})")
