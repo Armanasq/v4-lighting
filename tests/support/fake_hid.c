@@ -10,11 +10,13 @@
  *     sent         every report the driver sent: way (o, f or a), 8 bytes monotonic ns, 8 bytes size, the report
  *     gone, mute   if there: every call fails; nothing is answered. "after N gone" in the file `then` does it after N reports.
  *     awake        if there: the file `later` has the answers, no longer `answers`. "after N awake" in `then` does it from report N on.
+ *     board        what /sys/class/dmi/id/board_name says to the thread that opened this node last. Without it that file is missing for it
  *     noise        "COUNT HEX": after each output report so many foreign ones can be read before the answer; -1: without end
  */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <linux/hidraw.h>
 #include <poll.h>
 #include <stdarg.h>
@@ -93,6 +95,22 @@ static void keep(int fd, char way, const void *report, size_t size)
         if (!left)
             fclose(fopen(file(fd, state), "w"));
     }
+}
+
+int open(const char *path, int flags, ...)
+{
+    static _Thread_local char board[4200];
+    int (*real)(const char *, int, ...) = (int (*)(const char *, int, ...))dlsym(RTLD_NEXT, "open");
+    size_t n = strlen(path);
+    va_list list;
+    va_start(list, flags);
+    int mode = flags & (O_CREAT | __O_TMPFILE) ? va_arg(list, int) : 0;
+    va_end(list);
+    if (n > 5 && n < 4096 && !strcmp(path + n - 5, "/node"))
+        strcpy(stpncpy(board, path, n - 4), "board");
+    if (*board && !strcmp(path, "/sys/class/dmi/id/board_name"))
+        path = board;
+    return real(path, flags, mode);
 }
 
 int ioctl(int fd, unsigned long request, ...)

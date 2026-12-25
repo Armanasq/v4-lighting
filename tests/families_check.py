@@ -16,6 +16,7 @@ Pass criteria, written before the first run:
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
  strangers  the right product with an answer of STRANGERS: not opened, and nothing sent but the questions given there
+ boards     (only with OTHER_BOARDS) the right product in a computer whose board, BOARD, has one of these names or none: not opened, and nothing was sent
  opening    exactly the reports of OPENING, and it knows the number of its lights and its version
  frame      a frame with another color for each light gives exactly the reports of frame(); one changed light exactly part()
  still      the same frame 20 times gives nothing more, unless the family repeats it to stay lit, then no sooner than it says
@@ -100,6 +101,8 @@ def device(folder, f, number=None, release=None, interface=None, descriptor=None
     (entry / "identity").write_text(f"{number[:4]} {number[5:]} {place}")
     (entry / "descriptor").write_bytes(descriptor or f.DESCRIPTOR)
     (entry / "answers").write_text("\n".join(f.ANSWERS) + "\n")
+    if hasattr(f, "BOARD"):
+        (entry / "board").write_text(f.BOARD + "\n")
     return entry
 
 
@@ -157,6 +160,15 @@ def inside(family, folder):
             got = plain(sent(entry))
             wrong += [(i, error, len(got))] * bool(handle or got != asked)
         check("strangers", not wrong, f"{len(f.STRANGERS)} with answers that it doesn't know; {wrong or 'all refused'}")
+
+    if hasattr(f, "OTHER_BOARDS"):
+        wrong = []
+        for i, name in enumerate(f.OTHER_BOARDS):
+            entry = device(folder, f, name=f"hidraw{450 + i}")
+            (entry / "board").unlink() if name is None else (entry / "board").write_text(name + "\n")
+            handle, error = opened(entry)
+            wrong += [(name, error)] * bool(handle or error != -95 or sent(entry))
+        check("boards", not wrong, f"{len(f.OTHER_BOARDS)} other names; {wrong or 'all refused'}")
 
     entry = device(folder, f)
     handle, error = opened(entry)
