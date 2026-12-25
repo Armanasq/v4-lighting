@@ -8,9 +8,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 8CH"
-   ],
    "outputs": [8, 126],
    "amps": {"each": 4, "all": 8, "source": "https://nolliergb.com/products"}
   },
@@ -21,9 +18,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 8_OS2_1"
-   ],
    "outputs": [8, 126],
    "amps": {"each": 4, "all": 8, "source": "https://nolliergb.com/products"}
   },
@@ -34,9 +28,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 1_OS2"
-   ],
    "outputs": [1, 630],
    "amps": {"each": 2.6, "all": 2.6, "source": "https://nolliergb.com/products"}
   },
@@ -47,9 +38,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 1_OS2_1"
-   ],
    "outputs": [1, 630],
    "amps": {"each": 2.6, "all": 2.6, "source": "https://nolliergb.com/products"}
   },
@@ -60,9 +48,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 28 12"
-   ],
    "outputs": [12, 42]
   },
   {
@@ -72,9 +57,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 28 L1"
-   ],
    "outputs": [8, 525]
   },
   {
@@ -84,9 +66,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 28 L2"
-   ],
    "outputs": [8, 525]
   },
   {
@@ -96,9 +75,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 16CH"
-   ],
    "outputs": [16, 256],
    "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
@@ -109,9 +85,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 16_OS2"
-   ],
    "outputs": [16, 256],
    "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
@@ -122,9 +95,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 16_OS2_1"
-   ],
    "outputs": [16, 256],
    "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
@@ -135,9 +105,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 32CH"
-   ],
    "outputs": [32, 256],
    "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
@@ -148,9 +115,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 32_OS2"
-   ],
    "outputs": [32, 256],
    "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
@@ -161,9 +125,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 32_OS2_1"
-   ],
    "outputs": [32, 256],
    "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   }

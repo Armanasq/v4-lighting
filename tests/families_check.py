@@ -18,6 +18,7 @@ Pass criteria, written before the first run:
  strangers  the right product with an answer of STRANGERS: not opened, and nothing sent but the questions given there
  boards     (only with OTHER_BOARDS) the right product in a computer whose board, BOARD, has one of these names or none: not opened, and nothing was sent
  opening    exactly the reports of OPENING, and it knows the number of its lights and its version
+ twice      while it is open a second opening, as by another copy of the app, gets EBUSY and the device nothing
  frame      a frame with another color for each light gives exactly the reports of frame(); one changed light exactly part()
  still      the same frame 20 times gives nothing more, unless the family repeats it to stay lit, then no sooner than it says
  closing    exactly CLOSING; afterwards every call is an error
@@ -174,6 +175,8 @@ def inside(family, folder):
     handle, error = opened(entry)
     count, version, first = driver.hl_lights(handle), driver.hl_version(handle), sent(entry)
     check("opening", plain(first) == f.OPENING and count == f.LIGHTS and version == f.VERSION, f"error {error}, {count} lights, version {version:x}, {len(first)} reports")
+    again, error = opened(entry)
+    check("twice", not again and error == -16 and not sent(entry), f"opened a second time meanwhile: error {error}")
     if hasattr(f, "LIGHT_PLACES"):
         place = (ctypes.c_int32 * 3)()
         places = [tuple(place) for i in range(count) if not driver.hl_place(handle, i, place)]
@@ -316,15 +319,14 @@ def inside(family, folder):
 def through_app(family, folder):
     import time
     from v4.core.layout import USAGES
-    from v4.devices import hub
+    from v4.devices import hub, untried, wear
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
-    from v4.system import openrgb
     f = told(family)
-    openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
+    untried.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
-    hid.STILL = .1
+    wear.STILL = .1
     if "match" in families()[family.partition("@")[0]]:
         for i, number in enumerate(dangers()):
             device(Path(folder), f, number, name=f"hidraw{200 + i}")
@@ -362,12 +364,12 @@ def through_app(family, folder):
     rgb = colors(f.LIGHTS)
     places = lights and next(iter(h.workers.values())).light.places
     if lights and (families()[family.partition("@")[0]]["keeps"] or hasattr(f, "KEEPS")):
-        hid.STILL, _ = 2, sent(entry)
+        wear.STILL, _ = 2, sent(entry)
         for i in range(12):
             h.draw({lights[0].id: bytes([20 * i]) * (lights[0].rows * lights[0].columns * 3)})
             time.sleep(.05)
         check("kept, in the app", not (moving := sent(entry)), f"{len(moving)} reports while the color changes")
-        hid.STILL = .1
+        wear.STILL = .1
     if lights:
         frame = bytearray(lights[0].rows * lights[0].columns * 3)
         for i, place in enumerate(places or range(0, len(rgb), 3)):
@@ -379,7 +381,7 @@ def through_app(family, folder):
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
     if lights and product["proof"] != "tested":
-        light, theirs = next(iter(h.workers.values())).light, openrgb.PROC / "999999"
+        light, theirs = next(iter(h.workers.values())).light, untried.PROC / "999999"
         alone = light.refused()
         theirs.mkdir()
         (theirs / "stat").write_text("999999 (openrgb) S 1 999999 999999 0")
@@ -387,7 +389,7 @@ def through_app(family, folder):
         late = light.refused()
         for file in (*theirs.iterdir(), theirs):
             file.rmdir() if file.is_dir() else file.unlink()
-        check("later", alone is None and "did not start" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
+        check("later", alone is None and "OpenRGB is running" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
     h.close()
     last = plain(sent(entry))
     tested = product["proof"] == "tested"

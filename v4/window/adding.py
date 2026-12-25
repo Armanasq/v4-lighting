@@ -20,7 +20,7 @@ from ..devices import catalog
 BLOCKED = {"1038:1146"}  # nothing may be sent to it, whatever a list says
 LOOK = 2  # seconds between looking for serial ports
 WAIT = 4  # seconds that it has to be lit before the question if the colors can be seen
-WAYS = {catalog.OPENRAZER: "Another program that knows it", catalog.OPENRGB: "Another program that knows it", catalog.CHROMA: "A program of its maker",
+WAYS = {catalog.OPENRAZER: "Another program that knows it", catalog.CHROMA: "A program of its maker",
         catalog.LAMPARRAY: "The open standard for lights. The device describes them itself"}
 AFTER = {"own": "Switched off again, V4 Lighting gives it its own lighting back.", "white": "Switched off again, it shows soft white until it is unplugged.",
          "start": "Switched off again, it shows soft white until the computer starts again.",

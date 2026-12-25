@@ -7,10 +7,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-300",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 300 Dota 2 Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1394",
@@ -18,10 +15,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-300",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 300 CS:GO Fade Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:150a",
@@ -29,10 +23,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth Medium"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:150d",
@@ -40,10 +31,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth XL"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1514",
@@ -51,10 +39,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth XL CS:GO Neon Rider Ed."
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1516",
@@ -62,10 +47,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth 3XL"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1518",
@@ -73,10 +55,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth 4XL"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:151a",
@@ -84,10 +63,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth 5XL"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:151c",
@@ -95,10 +71,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth XL CS:GO Neo Noir Ed."
-   ]
+   "interface": 0
   },
   {
    "id": "1038:151e",
@@ -106,10 +79,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth XL Destiny Ed."
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1520",
@@ -117,10 +87,7 @@
    "kind": "mousepad",
    "family": "steelseries-qck",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries QCK Prism Cloth XL Destiny 2 Lightfall Ed."
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1610",
@@ -128,10 +95,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex Pro"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1612",
@@ -139,10 +103,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex 7"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1618",
@@ -150,10 +111,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex 7 TKL"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:161a",
@@ -161,10 +119,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-3",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Apex 3"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:161c",
@@ -172,10 +127,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex 5"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1620",
@@ -183,10 +135,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-9",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex 9 Mini"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1622",
@@ -194,10 +143,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-3-tkl",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex 3 TKL"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1628",
@@ -205,10 +151,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-2023",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex Pro TKL 2023 Wired"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1630",
@@ -216,10 +159,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Apex Pro TKL 2023 Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1632",
@@ -227,10 +167,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Apex Pro TKL 2023 Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1634",
@@ -238,10 +175,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-9",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex 9 TKL"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1640",
@@ -249,10 +183,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex Pro 3"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1642",
@@ -260,10 +191,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-gen3",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "SteelSeries Apex Pro TKL Gen 3 Wired"
-   ]
+   "interface": 1
   },
   {
    "id": "1038:1644",
@@ -271,10 +199,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Apex Pro TKL Gen 3 Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1646",
@@ -282,10 +207,7 @@
    "kind": "keyboard",
    "family": "steelseries-apex-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Apex Pro TKL Gen 3 Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1702",
@@ -293,10 +215,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-100",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 100"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:170c",
@@ -304,10 +223,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-100",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 100 DotA 2 Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1710",
@@ -315,11 +231,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-300",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 300",
-    "SteelSeries Rival 300 Black Ops Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1714",
@@ -327,10 +239,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-300",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "Acer Predator Gaming Mouse (Rival 300)"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1716",
@@ -338,10 +247,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-300",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 300 CS:GO Fade Edition (stm32)"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1718",
@@ -349,10 +255,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-300",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 300 HP Omen Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:171a",
@@ -360,10 +263,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-300",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 300 CS:GO Hyperbeast Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:171e",
@@ -371,10 +271,7 @@
    "kind": "mouse",
    "family": "steelseries-sensei",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 310 CS:GO Howl Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1720",
@@ -382,10 +279,7 @@
    "kind": "mouse",
    "family": "steelseries-sensei",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 310"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1722",
@@ -393,10 +287,7 @@
    "kind": "mouse",
    "family": "steelseries-sensei",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Sensei 310"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1724",
@@ -404,10 +295,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-600",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 600"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1729",
@@ -415,10 +303,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-100",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 110"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:172e",
@@ -426,10 +311,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-600",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 600 Dota 2 Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1736",
@@ -437,10 +319,7 @@
    "kind": "mouse",
    "family": "steelseries-sensei",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 310 PUBG Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1814",
@@ -448,10 +327,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-100",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 105"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1816",
@@ -459,10 +335,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-100",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Rival 106"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1824",
@@ -470,10 +343,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-3",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Rival 3 (Old Firmware)"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1832",
@@ -481,10 +351,7 @@
    "kind": "mouse",
    "family": "steelseries-sensei",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Sensei TEN"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1834",
@@ -492,10 +359,7 @@
    "kind": "mouse",
    "family": "steelseries-sensei",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "SteelSeries Sensei TEN CS:GO Neon Rider Edition"
-   ]
+   "interface": 0
   },
   {
    "id": "1038:1836",
@@ -503,10 +367,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 3 Wired"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1838",
@@ -514,10 +375,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 3 Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:183a",
@@ -525,10 +383,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-cable",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 3 Wireless Wired"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:184c",
@@ -536,10 +391,7 @@
    "kind": "mouse",
    "family": "steelseries-rival-3",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Rival 3"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1850",
@@ -547,10 +399,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 5 Wired"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1852",
@@ -558,10 +407,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 5 Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1854",
@@ -569,10 +415,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-cable",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 5 Wireless Wired"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1858",
@@ -580,10 +423,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 9 Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:185a",
@@ -591,10 +431,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-cable",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 9 Wireless Wired"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:185c",
@@ -602,10 +439,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 5 Destiny 2 Edition Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:185e",
@@ -613,10 +447,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-cable",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 5 Destiny 2 Edition Wireless Wired"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1860",
@@ -624,10 +455,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 5 Diablo IV Edition Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1862",
@@ -635,10 +463,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-cable",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 5 Diablo IV Edition Wireless Wired"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1878",
@@ -646,10 +471,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:187a",
@@ -657,10 +479,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-cable",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless Wired"
-   ]
+   "interface": 3
   },
   {
    "id": "1038:1890",
@@ -668,10 +487,7 @@
    "kind": "mouse",
    "family": "steelseries-aerox-wireless",
    "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "SteelSeries Aerox 3 Wireless Gen 2"
-   ]
+   "interface": 3
   }
  ]
 }

@@ -32,10 +32,7 @@
    "interface": 1,
    "when": {
     "release": "0003"
-   },
-   "openrgb": [
-    "Clevo Keyboard (ITE 8291)"
-   ]
+   }
   },
   {
    "id": "048d:ce00",
@@ -46,10 +43,7 @@
    "interface": 1,
    "when": {
     "release": "0003"
-   },
-   "openrgb": [
-    "Ionico Keyboard"
-   ]
+   }
   }
  ]
 }

@@ -20,7 +20,7 @@
   "0738:2221",
   "0738:a221"
  ],
- "openrgb": {
+ "not yet": {
   "046d:*": "Not a product: OpenRGB asks every Logitech device whether it has lights.",
   "046d:0a87": "The dump of a real one shows version 0 of feature 8070. Only version 2 and later have the byte that says \"don't store this color\", so nothing proves that a color would not be stored.",
   "046d:4053": "The Linux driver for the receiver makes this node and gives it the descriptor of a keyboard. A driver of ours never opens such an interface.",

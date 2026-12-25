@@ -20,8 +20,9 @@ SIZE = 1 << 20  # of which only the used part takes memory: lights in the thousa
 VERSION = 7  # of the shared frame; raise it when its fields change
 
 
-def single_instance(name):
-    """Return a lock to keep for the life of the process, or None if another one holds it."""
+def single_instance(name, folder=None):
+    """Return a lock to keep for the life of the process, or None if another one holds it. Without `folder` its file is in the runtime folder,
+    which may be emptied or be another one for the next process."""
     if WINDOWS:
         import ctypes
         import ctypes.wintypes
@@ -33,8 +34,9 @@ def single_instance(name):
             return None
         return handle or None
     import fcntl
-    RUNTIME.mkdir(mode=0o700, exist_ok=True)
-    lock = open(RUNTIME / (name + ".lock"), "a")
+    folder = folder or RUNTIME
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock = open(folder / (name + ".lock"), "a", encoding="utf-8")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return lock
@@ -44,10 +46,10 @@ def single_instance(name):
 
 
 @contextmanager
-def held(name, seconds=5):
+def held(name, seconds=5, folder=None):
     """Hold a lock that other processes and threads use briefly too. Raises TimeoutError if it stays taken."""
     end = time.monotonic() + seconds
-    while not (lock := single_instance(name)):
+    while not (lock := single_instance(name, folder)):
         if time.monotonic() > end:
             raise TimeoutError(f"Another V4 Lighting process has kept {name} locked for {seconds} s")
         time.sleep(.001)

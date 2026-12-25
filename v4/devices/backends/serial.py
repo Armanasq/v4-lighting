@@ -41,6 +41,7 @@ from pathlib import Path
 
 from ..base import Light, NotReady
 from ..network.light import place
+from ..products import families
 
 PORTS, PLACES, TTYS = Path("/dev/serial/by-id"), Path("/dev/serial/by-path"), Path("/sys/class/tty")
 SPEEDS = {speed: getattr(termios, f"B{speed}") for speed in (
@@ -175,6 +176,7 @@ class Strip(Light):
     def __init__(self, id, port, protocol, speed, count, name, length, greets):
         self.settings = port, protocol, speed, count, name, length, greets
         self.protocol, self.device = protocol, place({"id": id, "name": name, "count": count, "length": length})
+        self.belongs(families()["serial-strips"])
         self.takes = duration(protocol, speed, count)
         self.fps, self.lead = max(1, min(FAST, int(1 / self.takes))), min(.5, self.takes)
         try:

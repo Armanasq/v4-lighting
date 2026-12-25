@@ -90,7 +90,7 @@
   "0b05:1c8d",
   "0b05:1c9b"
  ],
- "openrgb": {
+ "not yet": {
   "0b05:181c": "Its lights are on the same interface as keys (Linux logs), and our drivers refuse such an interface",
   "0b05:1824": "The wireless Spatha: by OpenRGB its lights are where the wired one has its keys. No log of this one was found",
   "0b05:184d": "Its lights depend on where the number pad hangs, and no source says whether the switch to colors from the computer (41 03) is stored",
