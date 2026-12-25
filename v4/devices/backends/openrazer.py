@@ -2,13 +2,15 @@
 
 A device with a frame ("matrix") is drawn freely. One without it, such as a DeathAdder Chroma, has only named lights,
 and OpenRazer's driver stores each of their colors in the mouse's memory (VARSTORE in razermouse_driver.c). That memory
-wears out, so those lights get a color only after it has stood still, and never an animation.
+wears out, so those lights get a color only after it has stood still, and never an animation. A frame is not stored, but the built-in
+effect that hands a device with a frame back is (VARSTORE in the drivers of nearly all), so that is counted, see ../wear.py.
 """
+import logging
 import threading
 import time
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS, Device, Led
-from .. import base, shapes
+from .. import base, shapes, wear
 from ..base import PROGRAM, Light
 from .razer import device_rows
 
@@ -64,8 +66,13 @@ class MatrixLight(Light):
         _call(self.matrix.draw)
 
     def release(self):
-        """Hand the device back with a built-in effect, so it doesn't freeze on the last frame."""
+        """Hand the device back with a built-in effect, so it doesn't freeze on the last frame. Dark, once its changes of a day are used up."""
         try:
+            log = f"changes-{self.device.id.replace(':', '-')}.json"
+            if len(wear.changes(log)) >= wear.MOST:
+                logging.info("%s stays dark: OpenRazer would store the effect that hands it back, and its changes of today are used up", self.device.name)
+                return self.draw(bytes(self.device.rows * self.device.columns * 3))
+            wear.changes(log, 1)
             fx = self.razer.fx
             for light in [fx] if fx.has("spectrum") else [getattr(fx.misc, zone) for zone in ZONES]:
                 if light and getattr(light, "spectrum", None):
