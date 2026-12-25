@@ -153,7 +153,7 @@ def inside(family, folder):
 
     wrong = []
     for i, (number, release, interface, *more) in enumerate(f.OTHERS):  # more: {"serial" or "descriptor": another one}
-        entry = device(folder, f, number, release, interface, name=f"hidraw{80 + i}", **(more[0] if more else {}))
+        entry = device(folder, f, number, release, interface, name=f"hidraw{500 + i}", **(more[0] if more else {}))
         handle, error = opened(entry, release)
         wrong += [(number, release, interface, *more, error)] * bool(handle or sent(entry))
     entry = device(folder, f, descriptor=f.DESCRIPTOR + KEYS, name="hidraw79")

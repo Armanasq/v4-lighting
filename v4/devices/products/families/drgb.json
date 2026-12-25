@@ -1,0 +1,31 @@
+{
+ "name": "DeepRGB, Airgoo and YICO light hubs",
+ "driver": "backends.hid",
+ "native": "drgb",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "port",
+ "amps": null,
+ "danger": "The hubs with an F in their name rule fans over the same interface, with a message that changes fans and light together. Nobody says what those fans do while colors come, so they are not here.",
+ "brands": [
+  "DeepRGB",
+  "Airgoo",
+  "YICO",
+  "NEEDMAX",
+  "JPU"
+ ],
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, by Zhi Yan; airgoo-led-driver (MIT) and FanControl.DRGB (MIT) for facts only",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/DRGBController",
+  "https://github.com/murdarch/airgoo-led-driver/blob/f5f7635cceefd287c058a1b31d25146646fdf327/airgoo.py",
+  "https://github.com/Rin010/FanControl.DRGB/blob/2f9e2ebd5a1d021d3670e8e5058b00b0f56c61d3/docs/protocol.md",
+  "https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"
+ ],
+ "note": "You enter how many lights are on each output. The hub goes back to its own light half a second after the last color.",
+ "warn": "Enter how many lights are on each output. Bright pictures are dimmed so that no plug gets more than 2.4 A and all together no more than 3.6 A."
+}
