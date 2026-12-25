@@ -162,6 +162,7 @@ def find(known, options):
                 except OSError as error:
                     why[id] = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
                                         errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
+                                        errno.EBUSY: f"Another copy of V4 Lighting has the {product['name']}",
                                         errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
                                         errno.ESHUTDOWN: f"Switch on the light of the {product['name']} with its own keys, or choose another effect there: V4 Lighting "
                                                          "could not give back a light that is off, or an effect that the keyboard has no name for",

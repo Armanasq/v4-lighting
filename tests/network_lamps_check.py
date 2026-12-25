@@ -458,12 +458,13 @@ class Bluez:
 class Clock:
     """Hours in a moment, for lights that wait for minutes."""
     def __enter__(self):
-        self.now, self.real = 5e8, (time.monotonic, time.time, time.sleep)
+        self.now, self.real = 5e8, (time.monotonic, time.time, time.sleep, time.clock_gettime)
         time.monotonic = time.time = lambda: self.now
+        time.clock_gettime = lambda _: self.now
         time.sleep = lambda seconds: setattr(self, "now", self.now + max(0, seconds))
 
     def __exit__(self, *_):
-        time.monotonic, time.time, time.sleep = self.real
+        time.monotonic, time.time, time.sleep, time.clock_gettime = self.real
 
 
 def part_sp6xx():

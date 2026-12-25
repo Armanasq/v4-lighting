@@ -491,6 +491,95 @@ c.loop.run()
 
 
 @part
+def alone():
+    """The service is started again while one runs: that one goes on, the new one ends. It is started after the runtime folder was emptied, and from
+    a session with another runtime folder: the new one lights only after the old one let the lights go, and then the old one is gone. Never two at
+    once. One that has the same files but does not end, as if it hung, keeps the lights: the new one gives up after about 30 s. A settings folder
+    that can't be written is no reason to stay dark."""
+    code = """if 1:
+        import sys, time
+        sys.path.insert(0, sys.argv[1])
+        from v4.core import ipc
+        from v4.service import loop
+        lock = loop.turn("same")
+        print(time.monotonic() if lock else "none", flush=True)
+        if not lock:
+            sys.exit()
+        ipc.Live().publish({"stamp": time.monotonic(), "code": "same"})
+        while sys.argv[2] == "hangs" or not ipc.receive("quit"):
+            time.sleep(.02)
+        time.sleep(1)  # the lights are let go
+        print(time.monotonic(), flush=True)"""
+    app, running = os.environ.get("V4_APP") or str(ROOT), []
+
+    def start(rt="rt", how="", config="config"):
+        (TMP / rt).mkdir(mode=0o700, exist_ok=True)
+        running.append(subprocess.Popen([sys.executable, "-c", code, app, how], stdout=subprocess.PIPE, text=True,
+                                        env={**os.environ, "XDG_RUNTIME_DIR": str(TMP / rt), "XDG_CONFIG_HOME": str(TMP / config)}))
+        return running[-1]
+
+    def begins(program):
+        said = program.stdout.readline().strip()
+        return None if said == "none" else float(said)
+
+    def over(old, begin):
+        """The old one ended before the new one began."""
+        try:
+            return old.wait(3) == 0 and float(old.stdout.readline()) <= begin
+        except subprocess.TimeoutExpired:
+            return False
+    try:
+        first = start()
+        told = {"first": begins(first) is not None}
+        told["again"] = begins(start()) is None and first.poll() is None
+        shutil.rmtree(TMP / "rt/v4-lighting")
+        second = start()
+        told["emptied"] = over(first, begins(second))
+        third = start("rt2")
+        told["other session"] = over(second, begins(third))
+        fourth = start("rt3", "hangs")
+        told["back"] = over(third, begins(fourth))
+        begin = time.monotonic()
+        told["one that hangs"] = begins(start("rt4")) is None and fourth.poll() is None and time.monotonic() - begin > 20
+        (TMP / "closed").mkdir()
+        (TMP / "closed").chmod(0o500)
+        told["not writable"] = begins(start("rt5", config="closed")) is not None
+    finally:
+        for program in running:
+            program.kill()
+    return all(told.values()), f"{told}"
+
+
+@part
+def locked():
+    """Each of the four drivers for hidraw nodes refuses one that a copy of it has open, with EBUSY, also with this copy in another process, and
+    before it asks the device anything. When the copy is gone, it goes on to look at what the node is. A program that does not ask for the lock
+    opens the node all the time."""
+    import ctypes
+    from v4.system import setup
+    if os.environ.get("V4_APP"):
+        setup.PACKAGE = Path(os.environ["V4_APP"]) / "v4"
+    node, told = TMP / "node", {}
+    node.touch()
+    for name, function, between in (("v4hid", "v4_open", ()), ("steelseries", "steel_open", (0x113a,)), ("lamparray", "la_open", ()), ("via", "hl_open", (0,))):
+        opening, error = getattr(ctypes.CDLL(str(setup.build_driver(name))), function), ctypes.c_int()
+        opening.restype = ctypes.c_void_p
+        more = (None, 0) if name == "via" else ()
+
+        def tried():
+            error.value = 0
+            return (opening(str(node).encode(), *between, ctypes.byref(error), *more), error.value)
+        other = subprocess.Popen([sys.executable, "-c", "import fcntl, sys; f = open(sys.argv[1]); fcntl.flock(f, fcntl.LOCK_EX); print(1, flush=True); sys.stdin.read()",
+                                  str(node)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        other.stdout.readline()
+        first = tried()
+        open(node, "r+b").close()
+        other.communicate()
+        told[name] = first, tried()
+    return all(one == (None, -errno.EBUSY) and two[0] is None and two[1] not in (0, -errno.EBUSY) for one, two in told.values()), f"{told}"
+
+
+@part
 def later():
     """What the user asked of a light while all are off is not done when they go on again: "Test" and the delay tried on the calibration page. And the
     switch that lets a change go through the room, switched on again after another look was chosen without it, shows nothing of the old look."""
