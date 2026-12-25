@@ -56,6 +56,7 @@ class KernelLight(Light):
                 self.before = ["0 0 128"]  # the DualSense is blue at first, but its driver says 0 0 0 until a color is set
         product = PRODUCTS[id[:9]]
         self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", 1, 1)
+        self.belongs(families()["kernel"])
 
     def draw(self, frame):
         if len(self.files) == 1:

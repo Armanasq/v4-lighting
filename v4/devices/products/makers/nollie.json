@@ -8,7 +8,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "outputs": [8, 126]
+   "outputs": [8, 126],
+   "amps": {"each": 4, "all": 8, "source": "https://nolliergb.com/products"}
   },
   {
    "id": "16d5:2a08",
@@ -17,7 +18,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "outputs": [8, 126]
+   "outputs": [8, 126],
+   "amps": {"each": 4, "all": 8, "source": "https://nolliergb.com/products"}
   },
   {
    "id": "16d5:1f11",
@@ -26,7 +28,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "outputs": [1, 630]
+   "outputs": [1, 630],
+   "amps": {"each": 2.6, "all": 2.6, "source": "https://nolliergb.com/products"}
   },
   {
    "id": "16d5:2a01",
@@ -35,7 +38,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "outputs": [1, 630]
+   "outputs": [1, 630],
+   "amps": {"each": 2.6, "all": 2.6, "source": "https://nolliergb.com/products"}
   },
   {
    "id": "16d2:1616",
@@ -71,7 +75,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "outputs": [16, 256]
+   "outputs": [16, 256],
+   "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
   {
    "id": "16d5:4716",
@@ -80,7 +85,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "outputs": [16, 256]
+   "outputs": [16, 256],
+   "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
   {
    "id": "16d5:2a16",
@@ -89,7 +95,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "outputs": [16, 256]
+   "outputs": [16, 256],
+   "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
   {
    "id": "3061:4714",
@@ -98,7 +105,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "outputs": [32, 256]
+   "outputs": [32, 256],
+   "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
   {
    "id": "16d5:4714",
@@ -107,7 +115,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "outputs": [32, 256]
+   "outputs": [32, 256],
+   "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   },
   {
    "id": "16d5:2a32",
@@ -116,7 +125,8 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "outputs": [32, 256]
+   "outputs": [32, 256],
+   "amps": {"each": 3, "all": 15, "source": "https://nolliergb.com/products and, for one output, https://signalrgb.com/blog/the-ultimate-guide-to-rgb-controllers/"}
   }
  ]
 }

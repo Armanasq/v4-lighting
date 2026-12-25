@@ -8,6 +8,7 @@
  ],
  "control": "one color",
  "keeps": "unknown",
+ "power": "maker",
  "danger": "Stored: not known. Govee does not say whether a light keeps each color in its memory, so it gets at most one per second.",
  "brands": [
   "Govee"

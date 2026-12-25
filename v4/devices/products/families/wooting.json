@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": "unknown",
  "fps": 30,
+ "power": "maker",
  "danger": "The keyboard gets its own colors back at the end. Stored: not known. Two owners had to reset their keyboard's own light settings after OpenRGB's live colors (OpenRGB issue 2251), and Wooting's guide doesn't say what is kept.",
  "license": "adapted from the wooting-rgb-sdk, Copyright 2018 Wooting Technologies B.V. (MPL-2.0); facts from OpenRGB (GPL-2.0-or-later)",
  "sources": [

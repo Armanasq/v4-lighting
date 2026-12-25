@@ -13,7 +13,7 @@ v4/
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
                      untried.py: which of them stay dark until the user asks, or
                      while the user's own OpenRGB runs.
-                     wear.py: counts the changes of lights that wear out with each one, 40 a day
+                     wear.py: counts the changes of lights that wear out with each one, 40 in a day that really passed, whatever the clock says
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. serial.py: strips that the user has named on a serial port. kernel.py: lights that Linux drives itself
@@ -34,6 +34,7 @@ tests/
   window_check.py    the window, clicked, down to the bytes that simulated devices get
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
+  wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   structure_check.py the rules below
   steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
@@ -103,3 +104,7 @@ have a new version, then `catalog_check.py`.
 5. The interface that lights a QMK keyboard also sets it up, and can tell which keys are pressed. So it has its own job, `qmk-access`, that
    says so, opens only the keyboards that the user switched on, by USB number, and is never part of `access`.
 6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `profiles.json`.
+7. Where the user's own strips hang on a plug of a device, `native/hid_light.h` dims every frame until each plug stands it: at most 80% of what its
+   maker allows (`amps` in `products/families/`), or of 3 A where nobody says. It is an estimate from the colors, not a measurement.
+8. A light that may store each color (`keeps` of its family is true, or "unknown" as nobody has data) gets one still picture, once it has stood still, and at most 40
+   changes a day (`devices/wear.py`, through `Light.give()`). Where it is unknown its user can let one light show moving pictures.

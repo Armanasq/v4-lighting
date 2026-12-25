@@ -182,8 +182,10 @@ static int start(struct hl *h)
     if (mainboard)
         error = find_effects(h, !strncmp((char *)name + 2, "AULA3-AR32", 10));
     h->lights = h->own.board;
-    for (int i = 0; i < h->own.headers; i++)
+    for (int i = 0; i < h->own.headers && !error; i++) {
+        error = hl_feed(h, h->lights, h->own.lengths[i], HL_PLUG); /* rog.asus.com, support FAQ 1056087: at most 3 A at 5 V for a header */
         h->lights += h->own.lengths[i];
+    }
     return error ? error : h->lights ? 0 : -ENODATA;
 }
 

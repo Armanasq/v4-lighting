@@ -9,6 +9,8 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
+ "power": "port",
+ "amps": null,
  "danger": "Reports sent without a gap have hung such a chip until the power was cut (GigabyteRGBController). One owner's B450 header stayed dark after OpenRGB (issue 2050). White needs up to 60 mA for each light: a long strip needs its own power supply. Stored: no, CC 5E does that (OpenRGB).",
  "license": "adapted from OpenRGB (jackun, megadjc; GPL-2.0-or-later); facts from liquidctl, cougar-rgb and GigabyteRGBController (GPL-3.0) and RGBControl (MIT)",
  "sources": [

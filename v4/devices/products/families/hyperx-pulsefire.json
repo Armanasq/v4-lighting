@@ -9,6 +9,7 @@
  "control": "one color",
  "keeps": "unknown",
  "fps": 20,
+ "power": "maker",
  "danger": "Stored: not known. OpenRGB only calls the mode direct.",
  "brands": [
   "HyperX"

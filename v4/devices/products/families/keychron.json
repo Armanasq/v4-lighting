@@ -13,6 +13,7 @@
   "usage": "ff60:0061",
   "vendor": "3434"
  },
+ "power": "maker",
  "danger": "The firmware does not check the number of a light: one too large writes into other memory. The same channel changes keys, macros and settings. Stored: no, Keychron's firmware 57e682ca changes these colors without its EEPROM.",
  "license": "facts only: Keychron's qmk_firmware is GPL-2.0-or-later",
  "sources": [

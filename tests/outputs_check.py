@@ -14,6 +14,7 @@ openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAd
   frames    random colors arrive in each device file as row, first, last column and colors; H of the V4 at 3,8
   stored    3 s of animation write nothing to the DeathAdder, whose colors are stored; a still color is written once
   lost      the daemon is killed: no light left within 3 s; started again: all four within 12 s
+  a day     43 hand-backs in a day: OpenRazer stores the effect of each, so only 40 set one. The later ones leave the lights dark
   release   afterwards the devices with a frame have Spectrum, and effect sync is on again as it was
 service (the whole service with the same four devices)
   scene     the window gets every device with its lights as v4.core.scene has them, and the colors of each light
@@ -37,6 +38,12 @@ hub (simulated lights)
   finder    a backend that hangs while looking, or raises nonsense, does not keep others from being lit
   shapes    every light of every generic shape lies on its device and in its frame
   private   no serial number of any light in the log
+moving (made-up lights of which nobody knows whether they store each color, written before the first run)
+  careful   2 s of moving colors: nothing is sent, and the light says when it follows. One of a family that stores nothing gets each
+  allowed   "moving" in looks.json names one of the two of a model: from then on that one gets each frame, without being opened again, and the other
+            none. One that is known to store each color gets none, whatever "moving" says
+  back      taken out again: nothing is sent; what stands still for a moment is sent once and counted
+
 wear (backends/hid.py with a keyboard that may store every color, its driver replaced by a stub; the clock runs 20000 times as fast)
   tries     every message times out, for a day: at most 3 tries, each with one hand-back, then none. The light and the status line say so
   a day     the same while the lights go off and on every 10 minutes, for two days: at most 40 colors and hand-backs in any 24 hours
@@ -57,7 +64,7 @@ from v4.devices import shapes
 from v4.devices.base import Light, NotReady
 from v4.devices.hub import Hub
 
-SECTIONS = ("openrazer", "service", "chroma", "hub", "wear")
+SECTIONS = ("openrazer", "service", "chroma", "hub", "wear", "moving")
 log = io.StringIO()
 
 
@@ -203,6 +210,25 @@ def openrazer():
     hub.close()
     ends = [bool((base.TMP / "dev" / name / "matrix_effect_spectrum").read_bytes()) for name in files.values()]
     check("release", all(ends) and wait(lambda: manager().sync_effects, 2), f"spectrum {ends}, sync {manager().sync_effects}")
+
+    from v4.core import secrets
+    from v4.devices import wear as worn
+    framed = {id: base.TMP / "dev" / name for id, name in files.items()}
+    logs = {id: f"changes-{id.replace(':', '-')}.json" for id in files}
+    for log_ in logs.values():
+        (secrets.folder() / log_).unlink(missing_ok=True)
+    times = {id: 0 for id in files}
+    for _ in range(worn.MOST + 3):
+        for path in framed.values():
+            (path / "matrix_effect_spectrum").write_bytes(b"")
+        lights = [light for light in backend.find(set(want) - set(files), {}) if light.device.id in files]
+        for light in lights:
+            light.draw(bytes((9, 8, 7)) * (light.device.rows * light.device.columns))
+            light.release()
+        for id, path in framed.items():
+            times[id] += bool((path / "matrix_effect_spectrum").read_bytes())
+    black = [id for id in files if not any(content(id)[3:][i] for i in range(12))]
+    check("a day", set(times.values()) == {worn.MOST} and black == list(files), f"{worn.MOST + 3} hand-backs: stored {times}, then dark: {black}")
 
 
 def chroma():
@@ -468,6 +494,37 @@ def hub():
     ten()
     skew()
     check("private", "PRIVATE77" not in log.getvalue() and "Found " in log.getvalue(), f"{len(log.getvalue().splitlines())} log lines")
+
+
+def moving():
+    from v4.devices import wear as worn
+    worn.STILL = .5
+    lights = {id: Fake(id) for id in ("1234:0001", "1234:0001#2", "1234:0002", "1234:0003")}
+    one, two, kept, free = lights.values()
+    for light, keeps in (one, "unknown"), (two, "unknown"), (kept, True), (free, False):
+        light.belongs({"keeps": keeps, "power": "maker"})
+    hub = Hub(backends={"made up": giving(*lights.values())})
+    wait(lambda: len(hub.devices) == 4)
+
+    def paint(seconds, color=None):
+        before, end, n = [len(light.frames) for light in lights.values()], time.monotonic() + seconds, 0
+        while time.monotonic() < end:
+            n += 1
+            hub.draw({id: bytes(color or (n % 250, 9, 9)) * 184 for id in lights})
+            time.sleep(1 / 31)
+        return [len(light.frames) - count for light, count in zip(lights.values(), before)]
+    got, told = paint(2), [light["state"] for light in hub.lights().values()]
+    check("careful", got[:3] == [0, 0, 0] and got[3] > 20 and told == ["Follows in 1 s"] * 3 + ["Lit"] and [light["steady"] for light in hub.lights().values()] == [True] * 3 + [False], (got, told))
+    took = hub.adopt({"moving": {"on": ["1234:0001#2", "1234:0002", 5]}})
+    got = paint(2)
+    told = [light["state"] for light in hub.lights().values()]
+    check("allowed", took and got[0] == got[2] == 0 and got[1] > 20 and told[1] == "Lit" != told[0] and not any(light.released for light in lights.values()), (took, got))
+    took = [hub.adopt({"moving": said}) for said in ({}, {"on": "1234:0001"}, "x", None)]
+    paint(.1)
+    got, still = paint(2), paint(2, (1, 2, 3))
+    check("back", all(took) and got[:3] == [0, 0, 0] and still[:3] == [1, 1, 1] and len(worn.changes("changes-1234-0001#2.json")) == 1, (took, got, still))
+    hub.close()
+    check("handed back", [len(worn.changes(f"changes-{id.replace(':', '-')}.json")) for id in lights] == [2, 2, 2, 0], "the hand-back counts too")
 
 
 def wear():

@@ -2,6 +2,12 @@
 
 OpenRGB a4d6ce27: AsusAuraUSBController.cpp, AsusAuraAddressableController.cpp, RGBController_AsusAuraUSB.cpp.
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
+from families_common import limited
+
 ID, RELEASE, INTERFACE = "0b05:18a3", "", 0
 OUTPUTS, TOLD = [25, 0, 60, 7], True  # what the user says for each header. All count: they are below the project's 120, and the controller tells no limit
 HEADERS, LIGHTS = 4, sum(OUTPUTS)  # the table below at 02
@@ -21,6 +27,7 @@ ANSWERS = [
 OPENING = [report(0x82), report(0xB0)]
 VERSION = 0x0102
 GAP, FPS = 1, 20  # chosen by this project
+MA, WHITE = (2400, None), 165  # see asus-aura.py: the longest header has 60 lights here too
 
 
 def direct(header, rgb):
@@ -39,7 +46,8 @@ def build(lengths):
         return [report(0x3B, header, 0, number) for header, n in enumerate(lengths) if n]
 
     def frame(rgb):
-        """All reports for the first frame: direct mode (FF) for each header, then the colors."""
+        """All reports for the first frame: direct mode (FF) for each header, then the colors, as far as each header stands them."""
+        rgb = limited(rgb, [(sum(lengths[:i]), n, MA[0]) for i, n in enumerate(lengths)])
         return mode(0xFF) + sum(parts(lengths, rgb), [])
 
     return {"frame": frame, "closing": mode(5), "lights": sum(lengths)}  # Rainbow, without a color

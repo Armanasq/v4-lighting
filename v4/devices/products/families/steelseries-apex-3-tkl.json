@@ -9,6 +9,7 @@
  "control": "zones",
  "keeps": false,
  "fps": 25,
+ "power": "maker",
  "danger": "Stored: no, it \"does not appear to have persistent memory\" when the USB plug is pulled (OpenRGB's source).",
  "brands": [
   "SteelSeries"

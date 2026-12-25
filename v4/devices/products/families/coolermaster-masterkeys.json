@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": true,
  "fps": 20,
+ "power": "maker",
  "danger": "The command 50 55 stores, and is never sent. Stored: yes, OpenRGB marks these as saving by themselves. libcmmk says that only 50 55 saves, so this may be too careful.",
  "license": "adapted from OpenRGB (Tam D; GPL-2.0-or-later); facts from libcmmk (LGPL-3.0-or-later)",
  "sources": [

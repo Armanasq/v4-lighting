@@ -9,8 +9,9 @@ import time
 from base64 import b64encode
 from dataclasses import asdict
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
-from ..core import calibration, desk, ipc, looks, regions, room, scene, settings
+from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings
 from ..core.color import rgb
 from ..core.store import Store
 from ..devices.hub import Hub
@@ -393,17 +394,46 @@ class Service:
             self.release()
 
 
+def alone():
+    """The lock that a user has once, whatever the runtime folder is, or None while another service of his holds it. The one in the runtime folder is not
+    enough: that folder can be emptied under a running service, and a start by cron, su or ssh can have another one."""
+    try:
+        lock = ipc.single_instance("Service", secrets.folder())
+        if lock and not ipc.WINDOWS:
+            lock.truncate(0)
+            lock.write(str(ipc.RUNTIME))
+            lock.flush()
+        return lock
+    except OSError:
+        return True  # a home that can't be written, or has no locks, is no reason to stay dark
+
+
+def ask_other():
+    """Ask the service that holds alone() to end, in the runtime folder that it listens to."""
+    with contextlib.suppress(OSError, ValueError):
+        place = Path((secrets.folder() / "Service.lock").read_text(encoding="utf-8"))
+        if place.is_absolute():
+            place.mkdir(mode=0o700, exist_ok=True)
+            (place / "quit").touch()
+
+
 def turn(mine):
-    """The lock that the one running service holds, or None if one with the same files goes on. Any other goes on with its old code or with the
+    """The locks that the one running service holds, or None if one with the same files goes on. Any other goes on with its old code or with the
     settings of another folder: it is asked to end and gives its lights back first. Only once, so two copies of the app never keep taking turns.
     One that is about to end keeps the lock until its lights are let go, which takes seconds: this one waits for it, whatever its files are."""
-    live, begin = ipc.Live(), time.monotonic()
+    live, begin, lock = ipc.Live(), time.monotonic(), None
     for wait in range(300):
         ending = any((ipc.RUNTIME / name).exists() for name in ("quit", "ending"))
-        lock = ipc.single_instance("Controller")
+        lock = lock or ipc.single_instance("Controller")
         if lock:
-            ipc.receive("ending")
-            return lock
+            whole = alone()
+            if whole:
+                ipc.receive("ending")
+                return lock, whole
+            if wait == 5:  # not at once, as below
+                ask_other()
+            time.sleep(.1)
+            continue
         same = (live.read() or {}).get("code") == mine
         if same and (not ending or time.monotonic() > begin + ENDING):
             return None

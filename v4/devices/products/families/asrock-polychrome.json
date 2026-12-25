@@ -9,6 +9,8 @@
  "control": "each light",
  "keeps": true,
  "fps": 20,
+ "power": "port",
+ "amps": null,
  "danger": "The command 12 stores, and is never sent. Stored: yes, OpenRGB says that the board saves with each update. The author of diy-rgb-tools saw the opposite, so this may be too careful.",
  "license": "adapted from OpenRGB (Ed Kambulow, Shady Nawara; GPL-2.0-or-later); facts from open-polychrome (MIT) and diy-rgb-tools (no license)",
  "sources": [

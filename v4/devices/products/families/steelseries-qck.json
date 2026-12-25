@@ -9,6 +9,7 @@
  "control": "one color",
  "keeps": "unknown",
  "fps": 25,
+ "power": "maker",
  "danger": "Stored: not known. OpenRGB marks it as without saving, and no other source says anything.",
  "brands": [
   "SteelSeries"

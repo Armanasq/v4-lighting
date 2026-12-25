@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 25,
+ "power": "maker",
  "danger": "Almost the same report stores the colors. It is never sent. Stored: no, 10 50 does that (OpenRGB).",
  "brands": [
   "Roccat"

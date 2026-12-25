@@ -13,6 +13,7 @@
   22
  ],
  "fps": 20,
+ "power": "maker",
  "danger": "Other reports change its profiles. They are never sent. Stored: no, without a steady stream it goes back to its own effect (OpenRGB's source).",
  "brands": [
   "HyperX"

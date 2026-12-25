@@ -37,6 +37,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -67,6 +68,10 @@ static int hid_open(const char *path, struct hidraw_devinfo *info, int *interfac
     int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0)
         return -errno;
+    if (flock(fd, LOCK_EX | LOCK_NB)) { /* another copy of this driver has it. No other program asks for this lock */
+        close(fd);
+        return -EBUSY;
+    }
     if (ioctl(fd, HIDIOCGRAWINFO, info) < 0 || ioctl(fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0) {
         int error = -errno;
         close(fd);

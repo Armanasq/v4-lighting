@@ -20,14 +20,16 @@ KINDS = ("keyboard", "keypad", "mouse", "mousepad", "headset", "headset stand", 
 PROOFS = {"tested": "", "written": "never tried on a real one"}  # and what the user should know about it
 BUSES, SYSTEMS = ("usb", "bluetooth", "network", "serial", "program"), ("linux", "win32")
 CONTROLS = "each light", "zones", "one color", "effects"
+# What feeds the lights: the maker's own supply that fits them, one that the user chose, or a plug of the device on which the user's strips hang.
+POWERS = "maker", "user", "port"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
-FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str, "outputs": list, "after": str}
+FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "power": str, "danger": str, "sources": list, "note": str}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
-PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "outputs": list, "battery": bool}
+PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "outputs": list, "amps": (dict, type(None)), "battery": bool}
 
 
 def _read(folder):
@@ -82,6 +84,13 @@ def fits(product, facts):
                for name, value in product.get("when", {}).items() for fact in (facts.get(name),))
 
 
+def _amps(entry):
+    """Whether "amps" says what a plug may give, and who says so."""
+    amps = entry.get("amps")
+    return amps is None or (amps.keys() == {"each", "all", "source"} and str(amps["source"]).startswith("https://")
+                            and all(type(v) in (int, float) and 0 < v <= 50 for v in (amps["each"], amps["each"] if amps["all"] is None else amps["all"])))
+
+
 def problems(families, makers, shared=()):
     """What is wrong in the lists, in words for whoever wrote the line."""
     def keys(where, entry, must, may):
@@ -92,7 +101,7 @@ def problems(families, makers, shared=()):
             if not wanted:
                 yield f"{where}: \"{name}\" is not known here"
             elif not isinstance(value, wanted):
-                yield f"{where}: \"{name}\" must be a {getattr(wanted, '__name__', 'bool or text')}"
+                yield f"{where}: \"{name}\" must be a {' or '.join(one.__name__ for one in (wanted if isinstance(wanted, tuple) else (wanted,)))}"
 
     for name, family in families.items():
         where = f"families/{name}.json"
@@ -104,7 +113,7 @@ def problems(families, makers, shared=()):
             yield f"{where}: there is no driver {family['driver']}"
         if family["driver"] == "backends.hid" and not (family.get("fps", 0) > 0 and (HERE.parents[1] / f"native/{family.get('native')}.c").exists()):
             yield f"{where}: a family of backends.hid needs \"native\", the name of its C file, and \"fps\""
-        for key, allowed in ("bus", BUSES), ("control", CONTROLS):
+        for key, allowed in ("bus", BUSES), ("control", CONTROLS), ("power", POWERS):
             if family[key] not in allowed:
                 yield f"{where}: \"{key}\" must be one of {', '.join(allowed)}"
         if family["keeps"] not in (True, False, "unknown"):
@@ -113,6 +122,12 @@ def problems(families, makers, shared=()):
             yield f"{where}: \"systems\" must name some of {', '.join(SYSTEMS)}"
         if not family["sources"]:
             yield f"{where}: \"sources\" must say where the protocol is documented"
+        its = [p for file in makers.values() for p in file.get("products", ()) if isinstance(p, dict) and p.get("family") == name]
+        if (family["power"] == "port") != ("amps" in family) or family["power"] != "port" and any("outputs" in one or "amps" in one for one in (family, *its)):
+            yield f"{where}: with \"outputs\", \"power\" is \"port\", and \"amps\" says what one and all may give and who says so, or null"
+        for one in (family, *its):
+            if not _amps(one):
+                yield f"{where}: \"amps\" of {one.get('name')} must be null or have \"each\", \"all\" (or null) in amperes and \"source\", an address"
         match = family.get("match", {"usage": "0000:0000"})
         if "usage" not in match or any(key not in MATCH or not re.fullmatch(MATCH[key], str(value)) for key, value in match.items()):
             yield f"{where}: \"match\" needs a \"usage\" like ff60:0061, and can have {' and '.join(key for key in MATCH if key != 'usage')}"

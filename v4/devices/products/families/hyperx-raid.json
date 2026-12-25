@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
+ "power": "maker",
  "danger": "Stored: no, without repeats it \"will reset to default (flash)\" (OpenRGB's source).",
  "brands": [
   "HyperX"

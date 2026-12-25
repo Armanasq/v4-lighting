@@ -9,6 +9,8 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
+ "power": "port",
+ "amps": {"each": 3, "all": null, "source": "https://rog.asus.com/jp/support/faq/1056087/"},
  "danger": "Stored: no, the mainboards take the same live message EC 40, and there EC 3F 55 stores (OpenRGB).",
  "license": "facts only: OpenRGB (Martin Hartl, Adam Honse, rytypete) is GPL-2.0-or-later",
  "sources": [

@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -152,6 +153,7 @@ static int fake_sleep(const struct timespec *t, struct timespec *left)
 }
 #define ioctl(fd, request, data) fake_ioctl(fd, request, data)
 #define open(path, flags) fake_open(path, flags)
+#define flock(fd, how) 0 /* tests/service_check.py locked */
 #define close(fd) fake_close(fd)
 #define clock_gettime(id, t) fake_gettime(id, t)
 #define nanosleep(t, left) fake_sleep(t, left)

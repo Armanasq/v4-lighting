@@ -9,6 +9,8 @@
  "control": "each light",
  "keeps": false,
  "fps": 30,
+ "power": "port",
+ "amps": null,
  "danger": "Many lights in white can overload the hub's plug or fuse, so bright pictures are dimmed, and more lights than it can feed are refused. 16d2:1f11 has to be told the number of its lights, and no source says whether it stores that, so it is not here. Stored: no, 80 stores the hub's settings and F4 writes to its memory (hypercolor, OpenNollie), and neither is sent.",
  "brands": [
   "Nollie",

@@ -7,6 +7,7 @@
  ],
  "control": "each light",
  "keeps": false,
+ "power": "user",
  "danger": "Behind a serial port can be a 3D printer or a machine, and its USB number does not tell. So there are no products here: only a port that the user has named is ever opened. Stored: no, the sketches for the controller store nothing (Adalight, HyperSerial).",
  "sources": [
   "https://github.com/adafruit/Adalight/blob/b9d88f8a05e5a3099e9b855cea88b3b29351652c/Arduino/LEDstream/LEDstream.pde",
