@@ -1,5 +1,6 @@
 /*
- * asrock_polychrome: the lights of ASRock mainboards with Polychrome USB (26ce:01a2) and the strips and fans on their addressable headers.
+ * asrock_polychrome: the lights of ASRock mainboards with Polychrome USB (26ce:01a2) and the strips and fans on their addressable headers,
+ * and the strip of a DeskMini X300 (26ce:01a6), for which an owner changed only the number in OpenRGB (its issue 1177).
  * See hid_light.h for the rules that every driver keeps.
  *
  * Every report is an output report of 64 bytes without a number, so 0 is in front. The board answers each one with 64 bytes. What is sent,
@@ -60,7 +61,7 @@ static int header_of(int zone)
 
 static int fits(const struct hl_facts *f)
 {
-    return f->vendor == 0x26CE && f->product == 0x01A2 && f->interface == 0 && hl_declared(f, 0x90, 0) == SIZE - 1 && !hl_declares(f, 0x59, 1);
+    return f->vendor == 0x26CE && (f->product == 0x01A2 || f->product == 0x01A6) && f->interface == 0 && hl_declared(f, 0x90, 0) == SIZE - 1 && !hl_declares(f, 0x59, 1);
 }
 
 static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t size)

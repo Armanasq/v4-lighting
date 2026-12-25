@@ -275,6 +275,7 @@ LIGHTS='
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
 26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
+26ce 01a6 00 asrock-01a6      ASRock DeskMini, addressable strip
 103c 84fd 00 hp-84fd          HP Omen 25L, 30L, 40L or 45L
 17ef c955 00 lenovo-c955      Lenovo Legion T5 (boards 3787 and 378B)
 1462 7c71 00 msi-7c71         MSI MEG Z490 ACE
