@@ -84,7 +84,8 @@ class Calibrating(QObject):
         """What to measure now: what is no longer right, then a rainbow that never was. The rest only helps if something looks wrong."""
         return next((item for state in ("invalid", "due", "never") for item in self.all if item["state"] == state and (state != "never" or item["kind"] == "taps")), {})
 
-    undoText = Property(str, lambda self: self.back[0] if self.back else "", notify=changed)
+    # Only if something is different now: a test may end with nothing
+    undoText = Property(str, lambda self: self.back[0] if self.back and calibration.load().get(self.back[1][0]) != self.back[1][1] else "", notify=changed)
 
     @Property("QVariantMap", notify=stepped)
     def session(self):

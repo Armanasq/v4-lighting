@@ -62,6 +62,7 @@ measured  (a mouse with a rainbow of 11.07 s of its own is made up, and tapped b
   gone      it is unplugged while the taps go on: within 5 s the page no longer asks for them and says why
   off       the lights are switched off while another light is brought in time with the slider: within 5 s the page no longer asks for it and says why
   again     it is gone while its result is shown: Again says that it is not there
+  nothing   a test that was stopped before anything was found leaves nothing to take back
 """
 import contextlib
 import faulthandler
@@ -558,6 +559,10 @@ def measured():
     def asks():
         return any(text.startswith("Press when it is at its most") for text, *_ in w.controls())
     w.click("Calibration", seconds=1.5)
+    begun()
+    M.stop()
+    w.spin(.3)
+    check("nothing", M.property("undoText") == "" and rounds() is None, f"{M.property('undoText')!r}, {w.bridge.message!r}")
     begun()
     taps(5)
     told.update(number="13", since=500.)
