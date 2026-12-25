@@ -244,6 +244,7 @@ def later():
     from v4.window import app
     view, other = app.window()
     other.live_devices, other.scene_now = w.bridge.live_devices, w.bridge.scene_now
+    other.frame = w.bridge.frame  # its clock does not run here, so the service has not told it what is lit
     other._scene()
     other.changed.emit()
     first, second = (part(w, "K"), part(w, "R")), (view.rootContext().contextProperty("K"), view.rootContext().contextProperty("R"))

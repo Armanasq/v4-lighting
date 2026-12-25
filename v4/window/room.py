@@ -5,6 +5,7 @@ of sight for the mouse, and what they meet is worked out here. Changes are edits
 Until the first one, the room is one of usual size with the desk in it, and nothing of it is saved.
 """
 import copy
+import json
 import math
 import time
 import zlib
