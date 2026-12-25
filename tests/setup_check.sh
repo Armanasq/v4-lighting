@@ -12,6 +12,9 @@
 # deleted at the end. $V4_CACHE/fetched has the bytes of each file, and the last line of the check their sum. The packages come through a
 # small server beside each container; they are signed, and HTTP mirrors have them for Fedora and Arch.
 #
+# Measured on 25 December 2026, in MB: Qt 85, Ubuntu 22.04 and 24.04 180 each, Debian 12 150, Debian 13 150 and its image 50, Fedora 530,
+# Arch 280, openSUSE 490, the desktop image 195, the other cases 90. Together 2.4 GB, and about an hour on a phone's connection.
+#
 # Needs Docker without sudo. It never runs setup on this computer: the app is mounted read-only, no container
 # is privileged or sees /dev or /etc of the host, and at most three run at once. Images that were not here before
 # are removed at the end.
@@ -314,7 +317,8 @@ socket.getaddrinfo = functools.lru_cache(None)(socket.getaddrinfo)
 
 class File:
     def __init__(self, address):
-        self.address, self.path = address, FOLDER / hashlib.sha256(address.encode()).hexdigest()
+        name = re.sub("^http://.*?/(?=tumbleweed/)", "", address)  # zypper takes the same file from several mirrors
+        self.address, self.path = address, FOLDER / hashlib.sha256(name.encode()).hexdigest()
         self.part, self.size, self.status, self.ready, self.done = self.path.with_suffix(".part"), None, 200, threading.Event(), False
         if self.path.exists():
             self.size, self.done = self.path.stat().st_size, True
@@ -396,11 +400,7 @@ class Server(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
         if self.command == "HEAD":
             return
-        try:
-            source = open(file.part, "rb")
-        except FileNotFoundError:
-            source = open(file.path, "rb")
-        with source:
+        with next(open(name, "rb") for name in (file.path, file.part, file.path) if name.exists()) as source:  # it is renamed when it is whole
             source.seek(begin)
             while True:
                 done = file.done
@@ -656,7 +656,12 @@ SH
 }
 
 arch_old_case() {
-    local output
+    local output name address file
+    mkdir -p "$CACHE/packages"
+    for name in core extra; do  # the archive only has HTTPS, see http.sh, so this computer puts them where the server looks
+        address=http://archive.archlinux.org/repos/2026/10/20/$name/os/x86_64/$name.db file=$CACHE/packages/$(printf %s "$address" | sha256sum | cut -d' ' -f1)
+        [ -e "$file" ] || { curl -sfLm 300 -o "$file.new" "$address" && mv "$file.new" "$file" && echo "$(stat -c %s "$file") $address" >> "$CACHE/fetched"; }
+    done
     output=$(run arch-old "${IMAGE[arch]}" <<'SH'
 . /t/http.sh
 cp /etc/pacman.d/mirrorlist /tmp/now
@@ -993,14 +998,15 @@ fi
 
 if [ -n "$DOWNLOAD" ] && [[ " ${CASES[*]} " =~ " qt-trouble "|" qt-window " ]] && ! grep -qxF "$DESKTOP" "$WORK/before"; then
     # Like the desktop of the owner, but with nothing of Qt except the libraries it takes from the system.
-    docker build -q -t "$DESKTOP" - > "$WORK/build" 2>&1 <<'DOCKER' || { cat "$WORK/build"; echo "FAIL  the desktop image could not be built"; exit 1; }
+    docker build -t "$DESKTOP" - > "$WORK/build" 2>&1 <<'DOCKER' || { cat "$WORK/build"; echo "FAIL  the desktop image could not be built"; exit 1; }
 FROM ubuntu:22.04
 RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends python3 procps zenity xvfb xdotool \
         imagemagick fonts-dejavu-core ca-certificates libegl1 libgl1 libx11-xcb1 libdbus-1-3 libfontconfig1 libfreetype6 libglib2.0-0 \
         libwayland-client0 libwayland-cursor0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
-        libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0 \
+        libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0 libgssapi-krb5-2 \
  && rm -rf /var/lib/apt/lists/* && useradd -m u
 DOCKER
+    sed -nE 's/,//g; s/.*Fetched ([0-9.]+) ([kM])B .*/\1 \2/p' "$WORK/build" | awk '{print int($1 * ($2 == "M" ? 1e6 : 1e3)), "packages of the desktop image"}' >> "$CACHE/fetched"
 fi
 failed=0 active=0
 for name in "${CASES[@]}"; do
