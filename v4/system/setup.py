@@ -118,6 +118,8 @@ PROBLEMS = (
     (r"[Tt]emporary failure resolving|[Cc]ould not (resolve|connect)|[Cc]ouldn't (resolve|connect)|[Uu]nreachable|"
      r"[Tt]imed out|[Tt]imeout was reached|Operation too slow|[Cc]onnection (reset|refused|failed)",
      "The download servers can't be reached. Check the internet connection and try again."),
+    (r"could not open file (/var/lib/pacman/local/([\w@.+-]+)-[\w.+:]+-[\w.]+)/desc",
+     "An installation was interrupted and left {1} half unpacked. Repair it first:  sudo rm -r {0} && sudo pacman -S --overwrite 'usr/*' {1}"),
     (r"returned error: 404|error: target not found|unknown trust|corrupted package",
      "The package list of this system is out of date. Update the system first:  sudo pacman -Syu  Then try again."),
     (r"dpkg was interrupted|[Uu]nmet dependencies|fix-broken install' ",
@@ -415,7 +417,7 @@ def _check(jobs):
 
 
 def _explain(table, output, **words):
-    return next((text.format(**words) for pattern, text in table if re.search(pattern, output, re.M)), None)
+    return next((text.format(*found.groups(), **words) for pattern, text in table if (found := re.search(pattern, output, re.M))), None)
 
 
 def _at_the_computer():
