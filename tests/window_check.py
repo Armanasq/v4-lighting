@@ -51,6 +51,8 @@ desk      (the desk is 1600 mm wide, the mousepad 920 x 294 mm, the keyboard 466
             passes some level: a wave gets weaker on its way, so the engine alone gives 482 mm/s that way and 501 this way)
   several   Ctrl+A, then the brightness at its middle: half the color on both. Red on the mousepad alone: only it is red
   group     saved from the choice, and one click chooses the same again
+  together  both chosen: Shift and Left moves both by 10 mm, and one Undo returns both. R turns one by 90 degrees where it stands and the
+            other around it: what was dx, dy from it is -dy, dx
   off       the mousepad switched off is dark and the keyboard is not; the Test button makes it blink white, and only it
   four      with the laptop's keyboard and rear lights and the owner's strip added to the window: all at their real size
   strip     around the desk its middle line is 1610 mm at the back and 810 at each side, under the edge 1530 and 730, and the
@@ -1433,6 +1435,31 @@ def desk():
     w.click("Both")
     chosen = {text.split(", ")[0] for text, _, _, face in w.controls() if face.state().selected and not text.startswith("In the list")}
     check("group", chosen == {pad, keyboard}, f"chosen {sorted(chosen)}")
+
+    def both_chosen():
+        w.click(keyboard, .1)
+        w.test.keyClick(w.view, w.core.Qt.Key_A, w.core.Qt.ControlModifier)
+    both_chosen()
+    w.key("Down")  # from now on both have a place in the file
+    w.spin(1.2)  # else the next key belongs to the same step
+
+    def places():
+        return [(e["x"], e["y"], e["angle"]) for e in (saved(on), saved(off))]
+    was = places()
+    w.test.keyClick(w.view, w.core.Qt.Key_Left, w.core.Qt.ShiftModifier)
+    w.spin(.2)
+    moved = places()
+    w.click(f"Undo: {w.bridge.undoText}")
+    back = places()
+    both_chosen()
+    w.key("R")
+    w.spin(.2)
+    turned = places()
+    (x, y, _), (x2, y2, _) = was if turned[0][:2] == was[0][:2] else was[::-1]
+    end = turned[1] if turned[0][:2] == was[0][:2] else turned[0]
+    check("together", moved == [(x - 10, y, a) for x, y, a in was] and back == was and [a for *_, a in turned] == [90, 90]
+          and max(abs(end[0] - (x - (y2 - y))), abs(end[1] - (y + x2 - x))) < .02, f"{was}, moved {moved}, back {back == was}, turned {turned}")
+    w.click(f"Undo: {w.bridge.undoText}"), w.click(f"Undo: {w.bridge.undoText}")
 
     w.click(f"Turn {pad} off")
     dark = w.spin(3, lambda: lights.all("pad", (0, 0, 0)) and lights.all("keyboard", HALF))

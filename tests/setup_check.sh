@@ -21,7 +21,7 @@
 # install-*   Each distribution, from its own image: no compiler, no parec and empty package lists before.
 #   driver    build_driver() compiles v4hid.c with its own flags, and the result loads and has v4_open
 #   sound     parec --version answers
-#   python    numpy adds 0..9 to 45 and Tcl, through tkinter, says that 6*7 is 42
+#   python    numpy adds 0..9 to 45
 #   repeat    the same jobs again succeed and change no package
 # offline-*   Each distribution without a network: setup fails, and the message is about the connection.
 # qt-*        Each distribution, and Debian 13: Qt from the system's own package (fedora, arch, suse) or as the
@@ -446,7 +446,7 @@ install_case() {
 that before "no compiler, no parec, no package list" sh -c '
     ! command -v gcc && ! command -v parec && ! ls /var/lib/apt/lists/*Packages* /var/lib/pacman/sync/*.db /var/cache/libdnf5/*/repodata /var/cache/zypp/solv/*oss*' 2>/dev/null
 command -v apt-get >/dev/null || command -v zypper >/dev/null || . /t/http.sh
-$ROOT compiler sound numpy tk > /tmp/log; echo "exit code $?"; tail -n5 /tmp/log
+$ROOT compiler sound numpy > /tmp/log; echo "exit code $?"; tail -n5 /tmp/log
 out=$(python3 -c '
 import ctypes, sys; sys.path.insert(0, "/app")
 from v4.system import setup
@@ -454,10 +454,10 @@ path = setup.build_driver(); ctypes.CDLL(str(path)).v4_open; print("built", path
 says driver "built v4hid-.* missing \[\]$"
 out=$(gcc --version | head -1; parec --version | head -1)
 says sound "pacat [0-9]+"
-out=$(python3 -c 'import numpy, tkinter; print(numpy.__version__, numpy.arange(10).sum(), tkinter.TkVersion, tkinter.Tcl().eval("expr 6*7"))')
-says python "^[0-9.]+ 45 [89]\.[0-9]+ 42$"
+out=$(python3 -c 'import numpy; print(numpy.__version__, numpy.arange(10).sum())')
+says python "^[0-9.]+ 45$"
 packages > /tmp/before
-$ROOT compiler sound numpy tk > /tmp/log; code=$?; packages > /tmp/after
+$ROOT compiler sound numpy > /tmp/log; code=$?; packages > /tmp/after
 that repeat "exit code $code, $(wc -l < /tmp/after) lines of packages unchanged" [ "$code $(cat /tmp/after)" = "0 $(cat /tmp/before)" ]
 SH
 }
@@ -679,7 +679,7 @@ hold /var/lib/dpkg/lock-frontend 20; start=$(date +%s)
 out=$(python3 /t/ask.py numpy); says packages "^True\|Done$"
 that packages-waited "$(($(date +%s) - start)) s" [ $(($(date +%s) - start)) -ge 19 ]
 hold /var/lib/dpkg/lock-frontend 900; start=$(date +%s)
-out=$(python3 /t/ask.py tk); says forever "^False\|Another program is installing software. Try again when it is finished.$"
+out=$(python3 /t/ask.py compiler); says forever "^False\|Another program is installing software. Try again when it is finished.$"
 that forever-waited "$(($(date +%s) - start)) s" [ $(($(date +%s) - start)) -ge 119 ]
 SH
 }
@@ -695,11 +695,11 @@ SH
 
 unknown_case() {
     run unknown alpine:latest --network none <<'SH'
-out=$($ROOT --check numpy tk 2>&1; echo "exit code $?"); says packages "Debian packages: python3-numpy python3-tk exit code 3$"
+out=$($ROOT --check numpy sound 2>&1; echo "exit code $?"); says packages "Debian packages: python3-numpy pulseaudio-utils exit code 3$"
 out=$($ROOT --check access 2>&1; echo "exit code $?"); says access "no udev.* exit code 4$"
 SH
     run unknown-message "$OUTCOMES" --network none <<'SH'
-rm /usr/bin/apt-get; ask setsid python3 /t/ask.py numpy tk; says message "^False\|This Linux distribution is not known to V4 Lighting. .*python3-numpy python3-tk$"
+rm /usr/bin/apt-get; ask setsid python3 /t/ask.py numpy sound; says message "^False\|This Linux distribution is not known to V4 Lighting. .*python3-numpy pulseaudio-utils$"
 SH
 }
 
@@ -714,7 +714,7 @@ ask setsid python3 /t/ask.py compiler; says silverblue "^False\|.*rpm-ostree ins
 rm /usr/bin/rpm-ostree
 ask setsid python3 /t/ask.py sound;    says other-ostree "^False\|.*in its image: pulseaudio-utils"
 rm /run/ostree-booted; program transactional-update
-ask setsid python3 /t/ask.py tk;       says microos "^False\|.*transactional-update pkg install python3-tk"
+ask setsid python3 /t/ask.py numpy;    says microos "^False\|.*transactional-update pkg install python3-numpy"
 rm /usr/bin/transactional-update; rm /etc/os-release; program pacman; printf 'ID=steamos\nID_LIKE=arch\n' > /etc/os-release
 ask setsid python3 /t/ask.py sound;    says steamos "^False\|.*steamos-readonly.*libpulse"
 /usr/lib/systemd/systemd-udevd --daemon

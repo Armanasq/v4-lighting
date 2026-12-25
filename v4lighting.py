@@ -80,7 +80,7 @@ if __name__ == "__main__":
         main()
     except ImportError as error:  # a half installed NumPy raises this without a name
         part = (error.name or ("numpy" if "numpy" in str(error).lower() else "")).split(".")[0]
-        job = {"numpy": "numpy", "tkinter": "tk", "_tkinter": "tk", "PySide6": "qt"}.get(part)
+        job = {"numpy": "numpy", "PySide6": "qt"}.get(part)
         if not job:
             raise
         if os.environ.get("V4_INSTALLED") == job:  # just now, and it still can't be used: asking again would never end

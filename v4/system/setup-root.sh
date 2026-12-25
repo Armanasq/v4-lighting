@@ -570,9 +570,6 @@ packages() {  # job -> package names here
         *" sound") echo pulseaudio-utils ;;
         "pacman numpy") echo python-numpy ;;
         *" numpy") echo python3-numpy ;;
-        "pacman tk") echo python tk ;;
-        "dnf tk") echo python3-tkinter ;;
-        *" tk") echo python3-tk ;;
         "pacman qt") echo pyside6 qt6-svg qt6-quick3d ;;
         "apt-get qt")
             # Ubuntu 25.10 and later have a PySide6 that is new enough, see OLDEST in qt.py. Debian 13 has 6.8. For the others the app
@@ -609,7 +606,7 @@ check() {
                 names="$names $(echo $(packages "$job"))" ;;
             qmk-access) ;;  # without a number only this question can be asked, see main
             qmk-access:*) usb_number "${job#*:}" ;;
-            compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
+            compiler|sound|numpy|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
         esac
     done

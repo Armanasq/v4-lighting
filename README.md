@@ -7,7 +7,7 @@ one picture: it knows where each light is, in millimeters, and an effect moves a
 
 *The mesh page: what the effect does at every point of the desk, also where there is no light.*
 
-- **Gear**: every device that was found, and whether it is lit. If it is not, the page says why.
+- **Gear**: every device that was found, and whether it is lit. If it is not, the page says why. The page of a keyboard can test its keys and lights.
 - **Desk**: put the devices where they really are, and give parts of the desk an effect of their own.
 - **Room**: the same in 3D, with walls, furniture and strips that go around corners.
 - **Looks**: rainbow, waves, embers, one steady color, rings around the keys you press, or the music that is playing. Change them in
@@ -49,7 +49,7 @@ Only for these, and it says which one before:
 - **Faster Bluetooth lights**: a small program that asks for shorter pauses in the connection to a light, so that moving patterns run in
   smaller steps. Linux lets only the administrator do that. Every program that you run can start it, but it does nothing to devices that
   are paired and works at most 6 times in a minute. The lights work without it too.
-- **Packages of your system** that are missing: a C compiler, NumPy, Tk, Qt or the PulseAudio tools.
+- **Packages of your system** that are missing: a C compiler, NumPy, Qt or the PulseAudio tools.
 
 All that runs with these rights is in one file that you can read first: [setup-root.sh](v4/system/setup-root.sh).
 

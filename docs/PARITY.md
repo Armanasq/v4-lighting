@@ -55,7 +55,7 @@ Sources were read, not remembered. The limits of that:
 | Switches with the app in front | no | yes | through a plugin or script | yes [6] | In progress |
 | Key remapping and macros | no | yes, also Hypershift and Snap Tap [5] | no | yes, limited in the free version [6] | No, see below |
 | Interface for other programs | yes, D-Bus [1] | yes, Chroma SDK [2] | yes, its network protocol and HTTP hooks [4] | ? | Partly: command line and shortcuts |
-| Key and light tester | no | ? | no | ? | In progress |
+| Key and light tester | no | ? | no | ? | Yes, on Linux |
 | Works on Linux | yes | no: Windows, and a Mac preview [5] | yes | since recently, a beta for Arch and Debian families [9] | Yes |
 | Works without a maker's software | yes | is that software | yes | yes | Yes |
 

@@ -1,6 +1,6 @@
 """Finds what is missing on Linux and installs it, asking for the password in the system's own dialog.
 
-Only the standard library is used here, because this also repairs a system without numpy or tkinter.
+Only the standard library is used here, because this also repairs a system without numpy or Qt.
 Everything that runs as root is in setup-root.sh, which accepts job names and nothing else, but for a USB number: "qmk-access:3434:0e20".
 """
 import ctypes
@@ -66,7 +66,6 @@ JOBS = {
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
-    "tk": ("Install", "This installs Tk, which draws the window, from your system's own packages."),
     "qt": ("Install (85 MB)", "This installs Qt, which draws the window. It is a download of about 85 MB: your system's own "
                               "package if there is one, or else a copy from PyPI for this app only."),
 }
@@ -78,7 +77,7 @@ OFFERS = "renew", "link", "renew-link"  # nothing is wrong without them
 if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glob("*.db")):
     # Only possible together with a full update, see setup-root.sh. Say so before the password.
     JOBS.update({job: (button, text + " This system has no package list yet, so all of it is updated too.")
-                 for job, (button, text) in JOBS.items() if job in ("compiler", "sound", "numpy", "tk", "qt")})
+                 for job, (button, text) in JOBS.items() if job in ("compiler", "sound", "numpy", "qt")})
 
 def about(job):
     """(button, what will happen) of a job. "qmk-access:3434:0e20" is "qmk-access" for one keyboard."""
@@ -372,8 +371,7 @@ def done(job, untried=True):
     if job == "qt":
         return not qt.problem()
     # Really import it: an interrupted installation can leave a folder that only looks like NumPy.
-    module = {"numpy": "numpy", "tk": "tkinter"}[job]
-    return subprocess.run([sys.executable, "-c", f"import {module}"], capture_output=True).returncode == 0
+    return subprocess.run([sys.executable, "-c", f"import {job}"], capture_output=True).returncode == 0
 
 
 def missing():
@@ -428,7 +426,7 @@ def _refusal(jobs):
     if possible.returncode:
         return _last_line(possible.stderr)
     system = Path("/usr/bin/python3")
-    if ({"numpy", "tk"} & set(jobs) or "pyside6" in possible.stdout) and system.exists() and Path(sys.executable).resolve() != system.resolve():
+    if ("numpy" in jobs or "pyside6" in possible.stdout) and system.exists() and Path(sys.executable).resolve() != system.resolve():
         start = shlex.join([str(system), str(PACKAGE.parent / "v4lighting.py")])
         return f"The app was started with {sys.executable}, which can't use the packages of this system. Start it with:\n{start}"
     if "compiler" in jobs:
