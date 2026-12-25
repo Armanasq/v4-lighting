@@ -35,6 +35,7 @@ tests/
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
+  two_programs_check.py  the rule for the four tried products while OpenRGB runs. It fails until that is built
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   structure_check.py the rules below
   steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
