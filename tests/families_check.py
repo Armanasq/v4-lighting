@@ -10,6 +10,8 @@ it has even so, and with outputs like those in TOO_MANY it must not be opened. M
 CHANGED is the one light to change, if not every light of the frame is on the device. ASKS = False: opening asks nothing, but each
 report of a frame is answered while the device is awake. ONCE: it has a battery, and no source repeats a frame.
 KEEPS: no source shows that it forgets the colors, so the product list must say "keeps".
+bare() is for a protocol that numbers its reports: it gives a report with a right checksum back as frame() writes it, and numbered() says
+whether the numbers of some reports in a row go on as they must.
 BRIEF are variants of a slow family that only get the checks build and never.
 Pass criteria, written before the first run:
 
@@ -32,6 +34,7 @@ Pass criteria, written before the first run:
  kept       (only if the product list says that a change may be stored, "keeps", or the family has ONCE) the same frame is never sent again,
             also not after a second. With "keeps", a color that goes on changing is not sent at all through the app
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
+ numbers    (only with bare()) the reports of 8 frames in a row have the numbers that they must have
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
@@ -73,7 +76,13 @@ def told(family):
     spec.loader.exec_module(module)
     if variant:
         module.choose(variant)
+    global bare
+    bare = getattr(module, "bare", bare)
     return module
+
+
+def bare(way, report):
+    return report
 
 
 def outputs(f):
@@ -114,7 +123,7 @@ def sent(entry):
 
 
 def plain(reports):
-    return [(way, report) for way, report, _ in reports]
+    return [(way, bare(way, report)) for way, report, _ in reports]
 
 
 def colors(count, start=0):
@@ -193,6 +202,8 @@ def inside(family, folder):
     per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
     early = [a[1][:3].hex(" ") for a, b in pairs if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
     check("pace", min(gaps) >= f.GAP and not early and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms{f'; too early after {early[:3]}' if early else ''}")
+    if hasattr(f, "bare"):
+        check("numbers", f.numbered([report for _, report, _ in fast]), f"{len(fast)} reports")
     driver.hl_release(handle)
     last = plain(sent(entry))
     driver.hl_close(handle)
