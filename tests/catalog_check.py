@@ -216,7 +216,7 @@ with tempfile.TemporaryDirectory() as folder:
 # The lists that are written by hand.
 found = [*products.problems(products._read("families"), products._read("makers"), products._shared())]
 check("lists: nothing is wrong", not found and len(products.products()) >= 5, found)
-FAMILY = {"name": "F", "driver": "backends.razer", "bus": "usb", "systems": ["linux"], "control": "zones", "keeps": False, "power": "maker", "danger": "", "sources": ["x"], "note": ""}
+FAMILY = {"name": "F", "driver": "backends.razer", "bus": "usb", "systems": ["linux"], "control": "zones", "keeps": False, "power": "maker", "fps": 30, "danger": "", "sources": ["x"], "note": ""}
 PRODUCT = {"id": "fff0:0001", "name": "P", "kind": "mouse", "family": "f", "proof": "written"}
 
 
@@ -229,13 +229,13 @@ def wrong(family=(), product=(), more=()):
 release = {"when": {"release": "0100"}}
 mistakes = [
     wrong(family={"driver": "backends.nothing"}), wrong(family={"driver": "../../x"}), wrong(family={"bus": "air"}), wrong(family={"control": "all"}),
-    wrong(family={"systems": ["dos"]}), wrong(family={"sources": []}), wrong(family={"keeps": "no"}), wrong(family={"danger": None}),
+    wrong(family={"systems": ["dos"]}), wrong(family={"sources": []}), wrong(family={"keeps": "no"}), wrong(family={"fps": None}), wrong(family={"fps": 0}), wrong(family={"fps": 100}), wrong(family={"danger": None}),
     wrong(family={"needs": ["release"]}), wrong(product={"id": "FFF0:0001"}), wrong(product={"kind": "lamp"}), wrong(product={"proof": "sure"}),
     wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}]),
     wrong(family={"power": None}), wrong(family={"power": "sun"}), wrong(family={"outputs": [2, 30]}), wrong(product={"outputs": [2, 30]}), wrong(family={"power": "port"}),
     wrong(family={"power": "port", "amps": {"each": 0, "all": None, "source": "https://x"}}), wrong(family={"power": "port", "amps": {"each": 3, "source": "https://x"}}),
     wrong(family={"power": "port", "amps": {"each": 3, "all": None, "source": ""}})]
-check("lists: 23 mistakes, each found once", mistakes == [1] * 23, mistakes)
+check("lists: 26 mistakes, each found once", mistakes == [1] * 26, mistakes)
 right = {"power": "port", "outputs": [2, 30], "amps": {"each": 3, "all": 7.5, "source": "https://x"}}
 check("lists: plugs with a figure pass", not wrong(family=right) and not wrong(product={"amps": right["amps"]}, family=right))
 native, told, unlike = ROOT / "v4/native", {own["id"]: own.get("outputs") or products.families()[own["family"]].get("outputs") for found in products.products().values() for own in found}, []

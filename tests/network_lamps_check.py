@@ -1544,12 +1544,17 @@ def part_safety():
     def state(name, modes, **about):
         return {"entity_id": name, "state": "on", "context": itself, "attributes": {"friendly_name": name[6:].title(), "supported_color_modes": modes, "brightness": 9, **about}}
 
+    def opened(entry, key):
+        lamp = homeassistant.Light(entry, key)
+        lamp.careful(moving=True)  # as in make(): this is about a light whose user lets it have moving pictures
+        return lamp
+
     def home(on="on", others=(), number="safety", **about):
         """A light on a new Home Assistant."""
         light_module._known.clear()
         Home.on, Home.who, Home.others = on, itself, list(others)
         Home.about = {"supported_color_modes": ["rgb"], **({"color_mode": "rgb", "brightness": 90, "rgb_color": [9, 9, 9]} if on == "on" else {}), **about}
-        return homeassistant.Light({"id": f"homeassistant:{number}", "family": "homeassistant", "address": HERE(2), "port": 8123, "name": "One", "count": 1, "length": 60,
+        return opened({"id": f"homeassistant:{number}", "family": "homeassistant", "address": HERE(2), "port": 8123, "name": "One", "count": 1, "length": 60,
                                     "mode": "color", "door": "homeassistant:x", "ref": "light.one"}, key)
 
     def offs():
@@ -1599,7 +1604,7 @@ def part_safety():
         homeassistant.DARK = 1
         if len(wear.changes(count)) < 12:
             wear.changes(count, 12 - len(wear.changes(count)))
-        lamp = homeassistant.Light(lamp.entry, key)
+        lamp = opened(lamp.entry, key)
         lamp.look, begin = LOOK, time.monotonic()
         paint(lamp, 6, lambda t: (0, 0, 0))
         check("after 12 on a day the picture does not switch it off any more, also after a new start", not offs() and Home.about.get("brightness") == 1, (offs(), Home.about))
@@ -1630,7 +1635,7 @@ def part_safety():
         sent = len(one.calls)
         lamp.shut()
         reboot()
-        lamp = homeassistant.Light(lamp.entry, key)
+        lamp = opened(lamp.entry, key)
         paint(lamp, 3, lambda t: (9, 200, 9))
         lamp.release()
         check("after a kill and a reboot, a lamp of the Zigbee kind gets back what it showed", Home.last.calls[-1][2] == {"brightness": 90, "xy_color": [.3, .3]},
@@ -1640,8 +1645,8 @@ def part_safety():
         # Groups of a radio network
         lamp = home(others=[state(f"light.g{n}", ["rgb"], color_mode="rgb", rgb_color=[1, 2, 3], **about) for n, about in enumerate(
             ({"is_hue_group": True}, {"is_deconz_group": True}, {"group_entities": ["light.lamp"]}))] + [lamp_], entity_id=["light.lamp"])
-        four = [lamp, *(homeassistant.Light({**lamp.entry, "id": f"homeassistant:g{n}", "ref": f"light.g{n}"}, key) for n in range(3)),
-                homeassistant.Light({**lamp.entry, "id": "homeassistant:lamp", "ref": "light.lamp"}, key)]
+        four = [lamp, *(opened({**lamp.entry, "id": f"homeassistant:g{n}", "ref": f"light.g{n}"}, key) for n in range(3)),
+                opened({**lamp.entry, "id": "homeassistant:lamp", "ref": "light.lamp"}, key)]
         threads = [threading.Thread(target=paint, args=(one, 14, moving)) for one in four]
         for thread in threads:
             thread.start()

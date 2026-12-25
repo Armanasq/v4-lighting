@@ -39,7 +39,7 @@ def _call(function, *arguments):
 
 
 class MatrixLight(Light):
-    feed = "maker"
+    feed, fps = "maker", 30
     proof = PROGRAM  # OpenRazer's own service, with simulated devices
 
     def __init__(self, razer, id):

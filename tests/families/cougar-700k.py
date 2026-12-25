@@ -12,6 +12,7 @@ DESCRIPTOR = descriptor(0xFF00, 1, ("i", 64, 0), ("o", 64, 0))  # made up, apart
 OTHERS = [("060b:7010", "", 0), ("060b:7010", "", 1), ("060b:7010", "", 2), ("060b:7011", "", 3), ("12cf:7010", "", 3), ("12cf:0412", "", 3), ("1532:7010", "", 3),
           (ID, "", 3, {"descriptor": descriptor(0xFF00, 1, ("i", 64, 0), ("o", 32, 0))}), (ID, "", 3, {"descriptor": descriptor(0xFF01, 1, ("i", 64, 0), ("o", 64, 0))})]
 ANSWERS, OPENING, VERSION = [], [], 0
+BLIND = True  # OpenRGB reads nothing from it, and its page and size, FF00 usage 1 with 64 bytes, are just those of the stranger
 GAP, FPS = 1, 20  # the source waits 1 ms after each
 MARK = 9  # bytes in front of the first key
 ONCE = True  # the source repeats nothing

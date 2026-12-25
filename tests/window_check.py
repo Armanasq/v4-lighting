@@ -728,6 +728,8 @@ def adding():
     display()
     w = Window()
     from v4.devices import catalog
+    from types import SimpleNamespace as Made
+    from v4.devices import base
     w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
     more, gone, unknown, steady, board, read, lit, path = {}, {}, [], "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
     made_up = "Its own light keys save what is shown. Don't press them while this app lights it."
@@ -745,7 +747,9 @@ def adding():
             for id, light in frame["lights"].items():
                 light["steady"] = id == steady
             if unknown:
-                frame["lights"][steady]["keeps"] = "unknown"
+                light = Made(keeps="unknown", still=None, one_color=False)
+                base.Light.careful(light)  # the sentence comes from there
+                frame["lights"][steady].update(keeps=light.keeps, because=light.because)
             for id in lit:
                 frame["lights"][id] = {"name": "Test mainboard", "kind": "other", "by": "hid", "state": "Lit", "fps": 20, "map": "", "proof": "", "effect": "", "clock": None}
         return frame

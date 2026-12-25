@@ -83,7 +83,7 @@ def forget(name):
 class Light(ABC):
     """One device that is lit. Raise OSError from any method when it is gone; the hub then drops it."""
     device: Device
-    fps = 30     # the most frames per second it should get
+    fps = 10     # the most frames per second it should get: few, where nobody says. See belongs()
     map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
     proof = WRITTEN  # TESTED, PROGRAM or WRITTEN: for this model, not for the family
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
@@ -107,7 +107,7 @@ class Light(ABC):
 
     def belongs(self, family):
         """For the constructor, after `device`: what devices/products says about its family."""
-        self.keeps, self.feed, rest = family["keeps"], family["power"], family.get("still", 0)  # rest: seconds from one change to the next
+        self.keeps, self.feed, self.fps, rest = family["keeps"], family["power"], family["fps"], family.get("still", 0)  # rest: seconds between two changes
         self.still = wear.Still(f"changes-{self.device.id.replace(':', '-')}.json", pause=rest, most=wear.MOST if self.keeps else math.inf) if self.keeps or rest else None
         self.careful()
 

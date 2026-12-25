@@ -13,6 +13,7 @@ RELEASE, INTERFACE, LIGHTS = "", 1, GRID
 DESCRIPTOR = descriptor(0xFF00, 1, ("i", 64, 0), ("o", 64, 0))  # made up, apart from the size: the source asks for no page
 # After closing it goes back to the effect of its profile by itself: the source has to send something at least every half second.
 ANSWERS, OPENING, CLOSING, VERSION = [], [], [], 0
+BLIND = True  # OpenRGB, leddy (XanClic, fd259425) and SignalRGB's plugins read nothing from it and name the interface only
 GAP, FPS = 1, 20  # chosen by this project: the source has no pause
 MARK = 10  # bytes in front of the first color
 CHANGED = 4 * 22 + 1  # left Shift: the grid has cells without a key, where nothing would change

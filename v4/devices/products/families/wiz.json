@@ -9,6 +9,7 @@
  "control": "one color",
  "keeps": false,
  "power": "maker",
+ "fps": 30,
  "danger": "Firmware 1.39.1 stops until its power is cut when a program lights it, so it is refused.",
  "sources": [
   "https://github.com/sbidy/pywizlight"

@@ -8,6 +8,7 @@
  "control": "each light",
  "keeps": false,
  "power": "maker",
+ "fps": 60,
  "danger": "On some devices the maker's own commands go through the same interface. The driver never sends any, but whoever has access could.",
  "sources": [
   "https://usb.org/document-library/hid-usage-tables-15",

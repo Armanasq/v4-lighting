@@ -339,7 +339,7 @@ def beside_strip():
     from v4.devices import network
     added = fake_strip.manage.add("banlanx", network.banlanx.nearby(0)[0]["address"])["added"]  # not by a search, which asks the real network
     links.clear()  # adding it has asked it once
-    hub._load = lambda: {"msi_mouse": msi_mouse.find, "network": network.find}
+    hub._load = lambda: {"msi_mouse": msi_mouse.find, "openrazer": lambda known, options: [], "network": network.find}
     color(ICE, "wave", colors=RAINBOW)()
     option()()
     service = loop.Service()
@@ -394,7 +394,7 @@ class Pretended:
 def sparing():
     import numpy as np
     chance = np.random.default_rng(5)
-    real = msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice
+    real = msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice, msi_mouse.wear._boot
     msi_mouse.STILL, msi_mouse.AGAIN = USUAL
     msi_mouse.setup.mice = lambda: [here]
     here = (TMP / "usb/1-8", "10")
@@ -404,6 +404,7 @@ def sparing():
         log.unlink(missing_ok=True)
         fake = Pretended()
         msi_mouse.ask, msi_mouse.time = fake.ask, fake
+        msi_mouse.wear._boot = lambda: ("one start", fake.now)  # a change is forgotten by this clock, not by the one on the wall
         return fake, msi_mouse.Mouse(here, {})
 
     def show(fake, light, value, seconds, step=1.):
@@ -471,7 +472,7 @@ def sparing():
               and (none, quiet, started, still, later_) == (0, 0, (1, "0301ff"), 1, (2, "500000")) and "limit" in said,
               f"{first}, {text!r}, {refused[1]!r}; day used up: {none, quiet, started, still, later_}, {said!r}")
     finally:
-        msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice = real
+        msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice, msi_mouse.wear._boot = real
         log.unlink(missing_ok=True)
 
 
