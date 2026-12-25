@@ -7,9 +7,9 @@
   "linux"
  ],
  "control": "each light",
- "keeps": false,
+ "keeps": "unknown",
  "fps": 20,
- "danger": "",
+ "danger": "Stored: not known. OpenRGB only calls the mode direct, and names a report for the profile that it never uses.",
  "brands": [
   "HyperX"
  ],

@@ -9,7 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
- "danger": "The same devices drive fans, with messages that start with 60 and 62. Newer products with numbers close to these understand other messages.",
+ "danger": "The same devices drive fans, with messages that start with 60 and 62. Newer products with numbers close to these understand other messages. Stored: no, it lasts until the device has no power (liquidctl, docs/nzxt-hue2-guide.md).",
  "license": "facts only: OpenRGB is GPL-2.0-or-later, liquidctl GPL-3.0-or-later",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/NZXTHue2Controller/NZXTHue2Controller.cpp",

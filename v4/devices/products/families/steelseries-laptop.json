@@ -7,7 +7,7 @@
  ],
  "control": "each light",
  "keeps": false,
- "danger": "The same USB numbers are in many laptops with other keys and commands, and a wrong effect has ended the backlight of two of them for good: github.com/Askannz/msi-perkeyrgb/issues/24. So every product needs its board.",
+ "danger": "The same USB numbers are in many laptops with other keys and commands, and a wrong effect has ended the backlight of two of them for good: github.com/Askannz/msi-perkeyrgb/issues/24. So every product needs its board. Stored: no, 09 does that, and an owner of a 1169 saw that nothing is kept.",
  "needs": [
   "board"
  ],

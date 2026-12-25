@@ -9,7 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
- "danger": "EC 3F 55 saves the present effect on the board, and whether EC 52 53 is stored is not known: neither is ever sent.",
+ "danger": "EC 3F 55 saves the present effect on the board, and whether EC 52 53 is stored is not known: neither is ever sent. Stored: no, EC 3F 55 does that (OpenRGB).",
  "license": "facts only: OpenRGB (Martin Hartl, Adam Honse, rytypete) is GPL-2.0-or-later, liquidctl GPL-3.0-or-later. The recorded answers in the test are liquidctl's",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraMainboardController.cpp",

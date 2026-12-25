@@ -5,6 +5,7 @@ from fractions import Fraction
 ID, RELEASE, INTERFACE, LIGHTS, VERSION = "feed:0001", "0100", 1, 20, 0
 SERIAL = "vial:f64c2b3c"
 GAP, FPS = 1, 30  # ms between reports, frames in a second: chosen by this project
+KEEPS = "unknown"  # no source shows that it is not stored
 # RawReport with RAW_EPSIZE 32: page FF60, usage 61, 32 bytes in and 32 bytes out, no report number.
 DESCRIPTOR = bytes.fromhex("0660ff0961a101 0962150026ff00952075088102 0963150026ff00952075089102 c0")
 OTHERS = [  # any vendor and product will do, so only the serial text and the usage matter

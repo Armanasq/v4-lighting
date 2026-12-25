@@ -9,7 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 25,
- "danger": "The receiver answers every report, and the answer must be read.",
+ "danger": "The receiver answers every report, and the answer must be read. Stored: no, \"not saved in the onboard memory anymore\" (rivalcfg, doc/devices/aerox3.rst).",
  "brands": [
   "SteelSeries"
  ],

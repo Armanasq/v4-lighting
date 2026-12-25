@@ -23,6 +23,8 @@ Pass criteria, written before the first run:
  outputs   a product has "outputs" exactly if its driver can answer that nobody says how many lights hang there (ENODATA in native/), and
            the two numbers are those that the driver checks
  after      a family has "after" exactly if its note says that soft white, or the last color, stays until it is unplugged
+ stored     each family says in its "danger" once "Stored: no", "yes" or "not known", with who says so, and "keeps" says the same. "no" needs more than
+            OpenRGB's word "Direct": the maker, a test, the firmware's code, or a message of its own for storing. Without that it is one of UNKNOWN
  lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once
  shared     a keyboard with a number of shared.json has no way, though OpenRGB lists that number, keeps its own name and is not
             called what OpenRGB calls it; the note is the danger. One that declares HID LampArray keeps that way. The number next to
@@ -251,6 +253,11 @@ check("outputs", not unlike and sum(map(bool, told.values())) >= 23, unlike)
 notes = {"white": "soft white stays until it is unplugged", "last": "the last color stays until it is unplugged"}
 unlike = {name: family.get("after") for name, family in products.families().items() if family.get("after") != next((key for key, words in notes.items() if words in family.get("note", "")), None)}
 check("after", not unlike, unlike)
+UNKNOWN = {"wooting", "hyperx-eve", "hyperx-origins-2", "hyperx-pulsefire", "hyperx-surge", "roccat-kone-aimo", "steelseries-qck", "steelseries-apex-wireless",
+           "vialrgb", "govee", "lifx", "wiz", "elk", "sp6xx"}
+unlike = {name: family["keeps"] for name, family in products.families().items() if [*re.findall(r"Stored: (no|yes|not known)[,.] [\w\"]", family["danger"])] !=
+          [{True: "yes", False: "no"}.get(family["keeps"], "not known")] or (family["keeps"] == "unknown") != (name in UNKNOWN)}
+check("stored", not unlike, unlike)
 check("lists: the name for all of a maker is missing", wrong(product={"id": "046d:0a5c", "openrgb": ["x"]}) == 1 and wrong(product={"id": "046d:0a5c", "openrgb": ["Logitech HID++ 2.0"]}) == 0)
 check("lists: OpenRGB's names are missing", wrong(product={"id": "1e71:2001"}) == 1 and wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 0
       and wrong(product={"id": "1e71:2001", "proof": "tested"}) == 0)

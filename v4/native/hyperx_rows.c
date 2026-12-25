@@ -10,9 +10,10 @@
  *     Eve 1800              the same with one report of 10 colors
  *     Pulsefire Dart        00 d2 light 00 08, the color twice, 64 for full brightness, 00 for the speed
  *
- * They are live: OpenRGB repeats them on the keyboards after 50 ms without a change, and marks those as
- * without saving. The Dart has a report of its own to store (de ff), which is never sent, and OpenRGB repeats nothing there: it has a
- * battery, so neither does this. A frame is always sent whole, and to all but the Dart again after half a second without a change.
+ * OpenRGB repeats them on the keyboards after 50 ms without a change, and marks those as without saving. The Dart has a report of its own to
+ * store (de ff), which is never sent, and OpenRGB repeats nothing there: it has a battery, so neither does this. A frame is always sent whole. The
+ * Core gets it again after half a second without a change, as it falls back without. Nothing shows that the Origins 2 and the Eve don't store
+ * it, so they get it once.
  * OpenRGB knows the page of the mouse only. The three keyboards are told by the number of their interface, as in the source,
  * and hid_light.h refuses it if it has keys.
  *
@@ -68,8 +69,8 @@ static const struct message DART[] = {ONE(0x10, 0), ONE(0x00, 1)}; /* wheel, log
 
 static const struct table ROWS[] = {
     {IDS{0x095116E6, 0x03F0098F, 0}, 2, .lights = 94, .cells = CORE, .shown = 132, MESSAGES(ORIGINS_CORE), .whole = 1, .fades = 1},
-    {IDS{0x03F00CC2, 0}, 3, .lights = 74, .cells = ORIGINS2, .shown = 132, MESSAGES(ORIGINS_2), .before = 1, .whole = 1},
-    {IDS{0x03F008C2, 0}, 2, .lights = 10, MESSAGES(EVE), .before = 1, .whole = 1},
+    {IDS{0x03F00CC2, 0}, 3, .lights = 74, .cells = ORIGINS2, .shown = 132, MESSAGES(ORIGINS_2), .before = 1, .whole = 1, .once = 1},
+    {IDS{0x03F008C2, 0}, 2, .lights = 10, MESSAGES(EVE), .before = 1, .whole = 1, .once = 1},
     {IDS{0x095116E1, 0x03F0068E, 0}, 2, 0xFF00, HL_ANY, .lights = 2, MESSAGES(DART), .whole = 1, .once = 1}, /* its receiver */
     {IDS{0x095116E2, 0x03F0088E, 0}, 1, 0xFF13, HL_ANY, .lights = 2, MESSAGES(DART), .whole = 1, .once = 1}, /* its cable */
 };

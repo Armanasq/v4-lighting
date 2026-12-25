@@ -9,7 +9,7 @@
  "control": "each light",
  "keeps": true,
  "fps": 20,
- "danger": "OpenRGB marks all keyboards of Cooler Master as saving by themselves, but libcmmk says that only the command 50 55 saves, and that is never sent. Until that is certain it gets one still picture and no moving effects.",
+ "danger": "The command 50 55 stores, and is never sent. Stored: yes, OpenRGB marks these as saving by themselves. libcmmk says that only 50 55 saves, so this may be too careful.",
  "license": "adapted from OpenRGB (Tam D; GPL-2.0-or-later); facts from libcmmk (LGPL-3.0-or-later)",
  "sources": [
   "https://github.com/chmod222/libcmmk/blob/7d33287d86da2457439defe77d3109b434782135/PROTOCOL.md",

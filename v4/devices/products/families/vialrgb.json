@@ -7,13 +7,13 @@
   "linux"
  ],
  "control": "each light",
- "keeps": false,
+ "keeps": "unknown",
  "fps": 30,
  "match": {
   "usage": "ff60:0061",
   "serial": "vial:f64c2b3c"
  },
- "danger": "The same channel changes keys and macros. While it runs, pressing a light key of the keyboard makes its firmware store what is shown.",
+ "danger": "The same channel changes keys and macros. While it runs, pressing a light key of the keyboard makes its firmware store what is shown. Stored: not known. Vial's own firmware stores no live color (vial-qmk dd43959a), but this takes the keyboards of any maker, and some changed theirs for VIA so that it does.",
  "license": "facts only: vial-qmk is GPL-2.0-or-later",
  "sources": [
   "https://github.com/vial-kb/vial-qmk/blob/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/quantum/vialrgb.c",

@@ -7,13 +7,13 @@
   "linux"
  ],
  "control": "each light",
- "keeps": false,
+ "keeps": "unknown",
  "shape": [
   6,
   22
  ],
  "fps": 25,
- "danger": "Its color report has the number that the first Apex keyboards take for a picture on their display.",
+ "danger": "Its color report has the number that the first Apex keyboards take for a picture on their display. Stored: not known. PeriHub says it of the wired models only, whose color report is another one.",
  "brands": [
   "SteelSeries"
  ],

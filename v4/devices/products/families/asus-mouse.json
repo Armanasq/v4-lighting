@@ -9,7 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 25,
- "danger": "0b05:189e is two mice with different lights, so it is not here.",
+ "danger": "0b05:189e is two mice with different lights, so it is not here. Stored: no, 50 03 does that (OpenRGB).",
  "license": "adapted from OpenRGB (GPL-2.0-or-later); facts from g-helper (GPL-3.0)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraMouseController/AsusAuraMouseController.cpp",

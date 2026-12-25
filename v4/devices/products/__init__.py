@@ -22,7 +22,7 @@ BUSES, SYSTEMS = ("usb", "bluetooth", "network", "serial", "program"), ("linux",
 CONTROLS = "each light", "zones", "one color", "effects"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
-FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
+FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "danger": str, "sources": list, "note": str}
 FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str, "outputs": list, "after": str}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
@@ -99,7 +99,7 @@ def problems(families, makers, shared=()):
             if not wanted:
                 yield f"{where}: \"{name}\" is not known here"
             elif not isinstance(value, wanted):
-                yield f"{where}: \"{name}\" must be a {wanted.__name__}"
+                yield f"{where}: \"{name}\" must be a {getattr(wanted, '__name__', 'bool or text')}"
 
     for name, family in families.items():
         where = f"families/{name}.json"
@@ -114,6 +114,8 @@ def problems(families, makers, shared=()):
         for key, allowed in ("bus", BUSES), ("control", CONTROLS):
             if family[key] not in allowed:
                 yield f"{where}: \"{key}\" must be one of {', '.join(allowed)}"
+        if family["keeps"] not in (True, False, "unknown"):
+            yield f"{where}: \"keeps\" must be true, false or \"unknown\""
         if not family["systems"] or set(family["systems"]) - set(SYSTEMS):
             yield f"{where}: \"systems\" must name some of {', '.join(SYSTEMS)}"
         if not family["sources"]:

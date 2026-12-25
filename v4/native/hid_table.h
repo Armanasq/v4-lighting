@@ -40,7 +40,7 @@ struct table {
     const struct message *messages, *back; /* back: to the device's own effect. NULL: the source has none, a soft white stays */
     uint8_t whole, fades;     /* any change sends everything; the device goes back by itself when nothing comes any more */
     uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
-    uint8_t once;             /* never repeated: it has a battery */
+    uint8_t once;             /* never repeated: it has a battery, or may store each color */
     uint8_t unsure;           /* a device may refuse the `before` ones and still show the colors */
     const struct message *question; /* for the family's own start() */
 };

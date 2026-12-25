@@ -23,6 +23,7 @@ FORMS = {
 }
 VARIANTS = tuple(FORMS)[1:]
 RELEASE, INTERFACE, VERSION, GAP, FPS = "", 2, 0, 1, 30
+KEEPS = "unknown"  # no source shows that it is not stored
 OPENING = []
 
 

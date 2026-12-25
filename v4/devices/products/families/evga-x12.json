@@ -9,7 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
- "danger": "None known. Changes are forgotten when the mouse is plugged in again.",
+ "danger": "Stored: no, \"volatile and revert to the onboard profile when the mouse is reconnected\" (OpenRGB's source).",
  "license": "adapted from OpenRGB (QuickMythril; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVGAUSBController/EVGAX12Controller/EVGAX12Controller.cpp",

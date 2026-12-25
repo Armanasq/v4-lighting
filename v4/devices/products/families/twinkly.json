@@ -8,7 +8,7 @@
  ],
  "control": "each light",
  "keeps": false,
- "danger": "Only one app can be logged in, so Twinkly's own app is logged out while the lights are lit from here.",
+ "danger": "Only one app can be logged in, so Twinkly's own app is logged out while the lights are lit from here. Stored: no, real-time frames are only shown, and afterwards comes the stored movie (xled's documentation).",
  "brands": [
   "Twinkly"
  ],

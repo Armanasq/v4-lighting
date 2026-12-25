@@ -11,6 +11,7 @@ OTHERS = [("1e7d:2e27", "0100", 1), ("1e7d:2e27", "0100", 2), ("1e7d:2e28", "010
 DESCRIPTOR = descriptor(0x0B, 0, ("f", 2, 4), ("f", 45, 0x0D), ("f", 5, 0x0E))  # made up
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 2, 25  # chosen by this project
+KEEPS = "unknown"  # no source shows that it is not stored
 MARK = 2  # bytes in front of the first color
 FIRST = [("f", bytes([0x0E, 6, 1, 1, 0, 255]))]  # direct lighting on
 COLORS = [("f", pad(46, [0x0D, 0x2E]), rgb_at(2, 4, range(11)))]  # wheel, left strip 4, right strip 4, lower left, lower right

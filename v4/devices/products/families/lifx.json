@@ -7,7 +7,7 @@
   "win32"
  ],
  "control": "zones",
- "keeps": false,
+ "keeps": "unknown",
  "danger": "Stored: not known. LIFX does not say whether a lamp keeps each color in its memory, so it gets at most one per second. Some lamps start again and again when requests overlap, so there is only ever one at a time.",
  "brands": [
   "LIFX"
