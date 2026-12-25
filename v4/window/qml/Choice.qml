@@ -20,17 +20,22 @@ C.AbstractButton {
     C.Popup {
         id: list
         y: root.height + 6; width: root.width; height: Math.min(root.options.length * 38 + 12, 380); padding: 6; margins: 8
+        focus: true; onOpened: { names.currentIndex = root.options.indexOf(root.value); names.forceActiveFocus(Qt.TabFocusReason) }
         closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent
         background: Panel {}
         contentItem: ListView {
+            id: names
+            focus: true
             clip: true; model: list.visible ? root.options : []; boundsBehavior: Flickable.StopAtBounds
             delegate: C.AbstractButton {
+                id: entry
                 required property string modelData
                 width: ListView.view.width; height: 38
                 Accessible.name: modelData
                 onClicked: root.pick(modelData)
+                Keys.onReturnPressed: root.pick(modelData); Keys.onEnterPressed: root.pick(modelData)
                 HoverHandler { id: hot; cursorShape: Qt.PointingHandCursor }
-                background: Rectangle { radius: 7; color: modelData === root.value ? "#26ffdf9e" : hot.hovered ? "#16ffffff" : "transparent"; border.width: visualFocus ? 2 : 0; border.color: T.lamp }
+                background: Rectangle { radius: 7; color: modelData === root.value ? "#26ffdf9e" : hot.hovered ? "#16ffffff" : "transparent"; border.width: entry.activeFocus ? 2 : 0; border.color: T.lamp }
                 contentItem: Txt { leftPadding: 12; text: modelData; strong: modelData === root.value; color: modelData === root.value ? T.lamp : T.text }
             }
         }

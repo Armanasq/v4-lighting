@@ -24,7 +24,7 @@ OWN_DRIVER, OPENRAZER, OPENRGB, LAMPARRAY = "own driver", "OpenRazer", "OpenRGB"
 CHROMA = "Razer Chroma"  # Windows only, through Razer Synapse
 NO_WAY, NOT_LIGHTING = "known, no way to control it yet", "not a known lighting device"
 UNKNOWN = "unknown"
-USB, HID, DMI = Path("/sys/bus/usb/devices"), Path("/sys/bus/hid/devices"), Path("/sys/class/dmi/id")
+USB, HID, DMI, TTY = Path("/sys/bus/usb/devices"), Path("/sys/bus/hid/devices"), Path("/sys/class/dmi/id"), Path("/sys/class/tty")
 CLASSES = {"01": "audio", "07": "printer", "08": "storage", "09": "hub", "0e": "camera"}  # USB's own codes
 
 
@@ -114,6 +114,58 @@ def describe(number, port="", name="", maker="", kind="", **facts):
         (own and own["kind"]) or (kinds.pop() if len(kinds) == 1 else "") or kind or UNKNOWN,
         ways[0] if ways else NO_WAY if known else NOT_LIGHTING, tuple(ways), "; ".join(notes), own["family"] if own else "",
         tuple(own.get("outputs") or family.get("outputs", ())) if own else (), family.get("after", "unknown") if own else "unknown")
+
+
+def tried(found):
+    """Whether our driver has lit a real one."""
+    return getattr(found, "tried", bool(found.family) and PROOFS["written"] not in found.note)
+
+
+def untried(found):
+    """Whether our driver waits until the user switches this one on, see untried.py."""
+    return OWN_DRIVER in found.ways and not tried(found)
+
+
+def agreed(found):
+    """How "untried" in looks.json names a device: its number. One that a family recognizes by itself also has its name there, as makers of small
+    series share numbers. The name is the one that the driver compares; "" if the driver doesn't see the device now."""
+    if "match" not in families().get(found.family, {}):
+        return found.id
+    from .backends import hid
+    return next((f"{one['id']} {one['name']}" for _, fitting, *_ in hid.connected() for one in fitting if one["id"] == found.id), "")
+
+
+def risk(family):
+    """(what the user has to know before a device of this family is switched on, or "", whether each color may stay in it). "danger" is for developers."""
+    family = families().get(family, {})
+    return family.get("warn", ""), family.get("keeps", False)
+
+
+def serial():
+    """What a strip on a serial port can be, and the ports of this computer with a name that has no serial number in it. Opens none.
+    None where the driver doesn't work."""
+    try:
+        from .backends import serial as driver
+    except ImportError:
+        return None
+
+    def name(port):
+        tty = Path(port).resolve().name
+        folder = (TTY / tty / "device").resolve()
+        product = next((_text(up / "product") for up in (folder, *folder.parents[:3]) if (up / "product").exists()), "")
+        return f"{product} ({tty})" if product else tty
+    return {"ports": [{"id": id, "name": name(port)} for id, port in driver.ports().items()], "speeds": sorted(driver.SPEEDS),
+            "protocols": {protocol: most for protocol, (most, _) in driver.PROTOCOLS.items()}}
+
+
+def serial_problem(strip):
+    """What is wrong with the settings of a strip on a serial port, in words for the user, or ""."""
+    from .backends import serial as driver
+    try:
+        driver.checked(strip)
+    except ValueError as error:
+        return str(error)
+    return ""
 
 
 def _functions(descriptors):

@@ -33,6 +33,7 @@ Item {
             C.Popup {
                 id: list
                 y: 48; width: 300; height: Math.min(D.profiles.length * 46 + 16, 520) + (heeds.visible ? heeds.height + 8 : 0); padding: 8
+                focus: true; onOpened: { names.currentIndex = D.profiles.findIndex(p => p.name === D.current); names.forceActiveFocus(Qt.TabFocusReason) }
                 closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent
                 enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: T.quick } }
                 background: Panel { Rectangle { z: -1; anchors.fill: parent; radius: 12; color: "#14161b" } }
@@ -57,15 +58,19 @@ Item {
                     }
                   }
                   ListView {
+                    id: names
+                    focus: true
                     width: parent.width; height: parent.height - (heeds.visible ? heeds.height + 8 : 0)
                     clip: true; model: list.visible ? D.profiles : []; boundsBehavior: Flickable.StopAtBounds
                     delegate: C.AbstractButton {
+                        id: entry
                         required property var modelData
                         width: ListView.view.width; height: 46
                         Accessible.name: modelData.name
                         onClicked: root.pick(modelData.name)
+                        Keys.onReturnPressed: root.pick(modelData.name); Keys.onEnterPressed: root.pick(modelData.name)
                         HoverHandler { id: hot; cursorShape: Qt.PointingHandCursor }
-                        background: Rectangle { radius: 8; color: modelData.name === D.current ? "#26ffdf9e" : hot.hovered ? "#16ffffff" : "transparent"; border.width: visualFocus ? 2 : 0; border.color: T.lamp }
+                        background: Rectangle { radius: 8; color: modelData.name === D.current ? "#26ffdf9e" : hot.hovered ? "#16ffffff" : "transparent"; border.width: entry.activeFocus ? 2 : 0; border.color: T.lamp }
                         contentItem: Item {
                             Txt { x: 12; y: 6; width: parent.width - 48; height: 20; text: modelData.name; strong: modelData.name === D.current; color: modelData.name === D.current ? T.lamp : T.text }
                             Strip { x: 12; y: 31; width: parent.width - 24; height: 4; colors: modelData.colors }

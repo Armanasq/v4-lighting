@@ -13,10 +13,14 @@ NotReady if the user has to do something first, and returns [] if there is simpl
 hub.py runs each Light on a thread of its own and always hands it the newest frame. So a Light may
 block, may be slow, and need not know about any other.
 """
+import contextlib
+import hashlib
 import itertools
+import json
 from abc import ABC, abstractmethod
 
 from ..core.scene import Device
+from ..core.settings import write
 
 # How sure a backend is that its lights do what it says. The window shows these words. A check against a stand-in of our own proves nothing here.
 TESTED = "tested on a real device"
@@ -41,6 +45,38 @@ class NotReady(Exception):
         self.fix = fix
 
 
+def first(why):
+    """Of {id: NotReady} the one to raise if no light was found: one that a setup job solves, if there is one."""
+    return next((problem for problem in why.values() if problem.fix), None) or next(iter(why.values()))
+
+
+# What a light showed before our first color, for one that can't go back by itself. It is on disk until the light has it back, so that
+# the next start after a crash gives that back and not our own last color. It is gone when the computer starts again.
+
+def _kept(name):
+    from ..core import ipc  # only now: it takes the folder from the environment as it is at that moment
+    return ipc.RUNTIME / f"before-{hashlib.sha256(name.encode()).hexdigest()[:16]}"
+
+
+def remember(name, before):
+    with contextlib.suppress(OSError):  # then only a crash would keep it from coming back
+        _kept(name).parent.mkdir(mode=0o700, exist_ok=True)
+        write(_kept(name), json.dumps(before))
+
+
+def recall(name):
+    """That, if it did not come back yet, or None."""
+    try:
+        return json.loads(_kept(name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def forget(name):
+    with contextlib.suppress(OSError):
+        _kept(name).unlink()
+
+
 class Light(ABC):
     """One device that is lit. Raise OSError from any method when it is gone; the hub then drops it."""
     device: Device
@@ -56,6 +92,10 @@ class Light(ABC):
     effects = {}  # its own effects that the user may set in `options`: {name: (whether a speed changes it, whether a brightness does)}
     tune = None   # tune(options), if it can take over new options while it runs
     lead = 0.    # seconds between draw() and the light changing, so that slow lights can be sent early
+
+    def same(self, options):
+        """Whether it would be opened in the same way with these options, and so may stay as it is while the user changes them."""
+        return False
 
     @abstractmethod
     def draw(self, frame: bytes):

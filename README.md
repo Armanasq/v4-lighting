@@ -87,16 +87,19 @@ a real one yet. If you try one, please tell us what you saw.
 - The models with a driver, by maker, are in [products/makers](v4/devices/products/makers), and those that were lit on a real one say
   `tested`. `python3 -m v4.devices.products` checks these lists.
 
-Not finished: lights on the network or over Bluetooth can't be added in the window yet, only with `python3 -m v4.devices.network`. The
-lights of the MSI laptop stay off until they are switched on in `looks.json`.
+**Add lights** on the Gear page shows what is connected but not lit, and why. It also searches for lights on the network and over Bluetooth, and
+sets up strips on a serial port. This page is new: it was only tried with simulated devices.
+
+The lights at the back of the MSI Titan stay off, whatever you choose: nobody has lit them with single colors yet.
 
 ## Safety
 
 - The app's own drivers for USB devices check every byte before it goes out and send only what is on their list. Each list comes from a
   published source that is named in the driver.
 - Never on a list: new firmware, new meanings for keys and buttons, and settings of a mouse's sensor.
-- Nothing is meant to stay in a device, with two exceptions. The MSI M99 Pro mouse may keep every change, so the app counts and limits them.
-  The SP548E keeps the last steady color.
+- Nothing is meant to stay in a device, but some store what they get, or nobody knows whether they do. Devices that may store each color get
+  one still picture, and the app says so on their card. The MSI M99 Pro mouse runs an effect of its own, and the app counts and limits the
+  changes. The SP548E keeps the last steady color.
 - A device that the app does not know gets nothing.
 - Serial numbers and network keys are never logged or exported.
 

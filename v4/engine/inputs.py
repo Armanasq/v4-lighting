@@ -48,6 +48,17 @@ def idle_reader():
     return read
 
 
+def before_display_ends(act):
+    """Run act() when the X server goes, as when the user logs out. Xlib then ends the process at once, whatever Python still wants to do.
+    Keep what this returns as long as that should hold."""
+    name = None if WINDOWS else ctypes.util.find_library("X11")
+    if not name:
+        return None
+    handler = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)(lambda _: act() or 0)
+    ctypes.CDLL(name).XSetIOErrorHandler(handler)
+    return handler
+
+
 class Keys:
     """Collects new key presses as (LED position, which keyboard)."""
     def __init__(self):

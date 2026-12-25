@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ...core.scene import TITAN_KEYBOARD, TITAN_REAR
 from ...system import setup
-from ..base import TESTED, Light, NotReady
+from ..base import TESTED, Light, NotReady, first
 
 BOARD = Path("/sys/class/dmi/id/board_name")
 BOARDS = {"MS-17Q2"}  # Titan GT77HX 13V
@@ -59,6 +59,9 @@ class LaptopLight(Light):
         self.driver.steel_release(self.handle)
         self.close()
 
+    def same(self, options):
+        return options.get(self.switch) is True
+
     def close(self):
         """Close it and leave its lights as they are."""
         self.driver.steel_close(self.handle)
@@ -88,16 +91,18 @@ def find(known, options):
             return []
     except OSError:
         return []
-    lights, problem = [], None
+    lights, why = [], options.get("why", {})
     for kind in wanted:
         if not os.access(nodes[kind.node], os.R_OK | os.W_OK):
-            problem = NotReady("V4 Lighting needs permission to control the lights", "access")
-        elif time.monotonic() >= _next_try.get(kind, 0):
+            why[kind.device.id] = NotReady("V4 Lighting needs permission to control the lights", "access")
+        elif time.monotonic() < _next_try.get(kind, (0, None))[0]:
+            why[kind.device.id] = _next_try[kind][1]
+        else:
             try:
                 lights.append(kind(nodes[kind.node]))
             except OSError as error:
-                _next_try[kind] = time.monotonic() + RETRY
-                problem = NotReady(f"The {kind.device.name} did not answer ({error.strerror})")
-    if problem and not lights:  # otherwise at the next look, so that one problem does not cost the other light
-        raise problem
+                why[kind.device.id] = NotReady(f"The {kind.device.name} did not answer ({error.strerror})")
+                _next_try[kind] = time.monotonic() + RETRY, why[kind.device.id]
+    if why and not lights:  # otherwise at the next look, so that one problem does not cost the other light
+        raise first(why)
     return lights

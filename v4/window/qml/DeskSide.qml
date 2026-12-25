@@ -104,17 +104,28 @@ Item {
             Field { width: parent.width; label: "Depth"; say: "Depth of the desk"; value: K.space.texts.depth; unit: K.unit; onEntered: t => K.setNumber("depth", t) }
             Btn { height: 32; size: 14; sign: "undo-2"; iconSize: 16; text: "Standard size"; hint: "160 x 80 cm, usual for office work"; onClicked: K.standardDesk() }
             Row { topPadding: 8; spacing: 12
-                Toggle { id: walls; checked: K.space.room; say: "Lights in the room"; onToggled: K.setRoom(checked); anchors.verticalCenter: undefined; y: 5 }
+                Toggle { id: walls; checked: K.space.room; enabled: !K.space.room || !K.space.along; opacity: enabled ? 1 : .5; say: "Lights in the room"; anchors.verticalCenter: undefined; y: 5; onToggled: { K.setRoom(checked); checked = Qt.binding(() => K.space.room) } }
                 Txt { height: 34; text: "Lights in the room"; strong: true }
             }
             Txt { visible: !K.space.room; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "Turn this on to place lamps and strips along the walls too." }
+            Txt { visible: K.space.room && K.space.along !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "It stays on, as " + K.space.along + (K.space.along.indexOf(" and ") < 0 ? " lies" : " lie") + " along the walls."; Accessible.role: Accessible.StaticText; Accessible.name: text }
             Column {
                 visible: K.space.room; width: parent.width; spacing: 9
-                Txt { width: parent.width; size: 14; color: T.muted; height: 20; text: "From the desk to the wall. Room: " + K.space.size }
-                Field { width: parent.width; label: "On the left"; say: "From the desk to the left wall"; value: K.space.texts.left; unit: K.unit; onEntered: t => K.setNumber("left", t) }
-                Field { width: parent.width; label: "Behind it"; say: "From the desk to the wall behind it"; value: K.space.texts.back; unit: K.unit; onEntered: t => K.setNumber("back", t) }
-                Field { width: parent.width; label: "On the right"; say: "From the desk to the right wall"; value: K.space.texts.right; unit: K.unit; onEntered: t => K.setNumber("right", t) }
-                Field { width: parent.width; label: "Behind you"; say: "From the desk to the wall behind you"; value: K.space.texts.front; unit: K.unit; onEntered: t => K.setNumber("front", t) }
+                Txt { width: parent.width; size: 14; color: T.muted; wrapMode: Text.WordWrap; text: "From the desk to the wall. Room: " + K.space.size }
+                Repeater {
+                    model: [["left", "On the left", "left wall"], ["back", "Behind it", "wall behind it"], ["right", "On the right", "right wall"], ["front", "Behind you", "wall behind you"]]
+                    Item {
+                        id: wall
+                        required property var modelData
+                        readonly property string says: "From the desk to the " + modelData[2]
+                        width: parent.width; height: K.space.from ? 24 : 34
+                        Field { visible: !K.space.from; width: parent.width; label: wall.modelData[1]; say: wall.says; value: K.space.texts[wall.modelData[0]]; unit: K.unit; onEntered: t => K.setNumber(wall.modelData[0], t) }
+                        Txt { visible: K.space.from !== ""; width: 96; height: 24; size: 14; color: T.muted; text: wall.modelData[1] }
+                        Txt { visible: K.space.from !== ""; x: 96; height: 24; size: 15; text: K.space.texts[wall.modelData[0]] + " " + K.unit; Accessible.role: Accessible.StaticText; Accessible.name: wall.says + ", " + text }
+                    }
+                }
+                Txt { visible: K.space.from !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "The walls are those of " + K.space.from + ", in which this desk stands."; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                Btn { visible: K.space.from !== ""; height: 32; size: 14; sign: "house"; iconSize: 16; text: "Change the walls in Room"; onClicked: window.go("room") }
             }
             Head { text: "Measuring" }
             Row { spacing: 12

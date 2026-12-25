@@ -10,9 +10,11 @@ Q.Slider {
     property color to_: T.lamp
     signal changed(real v, string token)
     property int grip_: 0
+    Component.onCompleted: grip_ = T.grip()
     implicitHeight: 28; implicitWidth: 180
     focusPolicy: Qt.StrongFocus
-    onPressedChanged: if (pressed) grip_++
+    onPressedChanged: if (pressed) grip_ = T.grip()
+    onActiveFocusChanged: if (activeFocus) grip_ = T.grip()
     onMoved: root.changed(value, say + grip_)
     Accessible.name: say
     HoverHandler { cursorShape: Qt.PointingHandCursor }

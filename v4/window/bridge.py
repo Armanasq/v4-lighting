@@ -4,6 +4,7 @@ It reads looks.json through core/store.py and the live colors through core/ipc.p
 presses. Everything that lights a device happens in the service.
 """
 import copy
+import json
 import logging
 import sys
 import threading
@@ -17,10 +18,10 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from ..core import desk, ipc, looks, regions, room, scene, settings
 from ..core.layout import KEY_AT
 from ..core.store import Store
-from ..devices import detect
+from ..devices import catalog, detect
 from ..engine import native, samples
 from ..system import setup
-from . import keycaps, light
+from . import adding, keycaps, light
 from .lamps import Lamps
 
 ROWS = 160          # pictures that can be in view at once, the live one included
@@ -36,9 +37,9 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
-SWITCHES = {setup.MOUSE_ID: ("msi_mouse", "on")}  # lights that can be left alone: where in "lights" of looks.json, on if it is not there
-UNKNOWN = {"1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off.",
-           "1038:113a": "The driver is ready but is still being tried on the real keyboard, so it stays off."}
+# Lights that can be left alone: where in "lights" of looks.json, and what counts if it is not there
+SWITCHES = {setup.MOUSE_ID: ("msi_mouse", "on", True, "own"), "1038:113a": ("steelseries", "keyboard", False, "start")}
+UNKNOWN = {"1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off."}
 
 
 def hexed(value):
@@ -82,11 +83,12 @@ class Bridge(QObject):
         self.lamps.changed.connect(self.changed)
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
         self.away = 0  # since when a device is missing
-        self.found, self.searching, self.search_text, self.held = [], None, "", {}
+        self.found, self.known, self.searching, self.search_text, self.held = [], [], None, "", {}  # known: [catalog.Connected], who could light what
+        self.agreed = {}  # {id: how "untried" names it} of what is known, see catalog.agreed()
         self.standing, self.where, self.inside, self.lifted = None, {}, {}, {}  # see regions_lights()
         self.staged, self.stage = None, None  # see _stage()
         self.device, self.role, self.selected, self.layer = "", "base", frozenset(), None
-        self.opened, self.note, self.working, self.closing = None, "", None, False
+        self.opened, self.paged, self.note, self.working, self.closing = None, "", "", None, False
         self.colors, self.fresh = np.zeros((ROWS, 1, 3), np.float32), set()  # and its rows that may have changed since they were drawn
         self.rows, self.previews, self.seen = {}, {}, {}  # {what: (row, times in view)}, {what: (source, Preview)}, {what: when it was last drawn}
         self.start = time.monotonic()
@@ -213,7 +215,8 @@ class Bridge(QObject):
 
         def work():
             try:
-                result.append(detect.search())
+                known = catalog.connected()
+                result.append((detect.search(), known, {c.id: catalog.agreed(c) for c in known if catalog.untried(c)}))
             except Exception as error:
                 logging.warning("Could not search for devices: %r", error)
         self.searching = threading.Thread(target=work, daemon=True), result
@@ -225,7 +228,7 @@ class Bridge(QObject):
             return
         result, self.searching = self.searching[1], None
         if result:
-            before, self.found = {(d.id, d.port) for d in self.found}, result[0]
+            before, (self.found, self.known, self.agreed) = {(d.id, d.port) for d in self.found}, result[0]
             new = [d.name for d in self.found if (d.id, d.port) not in before]
             self.search_text = time.strftime("Searched at %H:%M") + (". New: " + ", ".join(new) if before and new else "")
         else:
@@ -236,8 +239,12 @@ class Bridge(QObject):
     def _lit(self):
         """The lights the service holds. While they are off it holds none, so the last known ones count."""
         if self.frame and self.frame["lights"]:
-            self.held = self.frame["lights"]
+            self.held = {id: light for id, light in self.frame["lights"].items() if id not in self._left()}
         return self.held if self.frame and (self.frame["lights"] or self.off) else {}
+
+    def _left(self):
+        """The lights that the service gave up, so nothing reaches them any more. Their state says why."""
+        return {id: light for id, light in ((self.frame or {}).get("lights") or {}).items() if light["state"].startswith("Left alone")}
 
     def _status(self):
         f = self.frame
@@ -263,21 +270,24 @@ class Bridge(QObject):
     def reported(self, id):
         """What a device calls itself, and only if it says nothing the name of its model."""
         found, device = next((d for d in self.found if d.id == id), None), self.devices.get(id)
-        return found.name if found and (found.name != detect.NAMELESS or not device) else device.name if device else id
+        listed = self._listed(id)
+        return found.name if found and (found.name != detect.NAMELESS or not device) else device.name if device else listed.name if listed else self._left()[id]["name"] if id in self._left() else id
 
     def _described(self, id, found=None):
         """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
         device, lit = self.devices.get(id), self._lit().get(id)
-        kind = found.kind if found else "Other"
+        listed = self._listed(id)
+        kind = found.kind if found else listed.kind.capitalize() if listed and listed.kind != catalog.UNKNOWN else self._left().get(id, {}).get("kind", "other").capitalize()
         if kind == "Other" and device:  # the device does not say what it is, but its driver knows
             kind = "Light" if device.kind == "other" else device.kind.capitalize()
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
         own = self.own(id)
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
         follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
-        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else self._link(id), "lit": bool(lit),
+        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else "Bluetooth" if listed and listed.port == "Bluetooth" else "USB" if listed else self._link(id), "lit": bool(lit),
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "assumed": bool(device and device.assumed),
-                "switch": id in SWITCHES, "on": self._switched_on(id),
+                "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
+                "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
@@ -309,22 +319,58 @@ class Bridge(QObject):
         return {"name": set_["effect"].capitalize(), "fastest": 5, "about": ONCE,
                 "speed": 1 + numbers["speed"] if paced else 0, "brightness": numbers["brightness"] if dimmed else -1}
 
+    def _listed(self, id):
+        """What the lists of products say about a connected device."""
+        return next((c for c in self.known if c.id == id), None)
+
+    def is_lit(self, id):
+        return any(one.partition("#")[0] == id for one in self._lit())
+
+    def tried(self, data=None):
+        """The products that the user lets be tried although nobody has before, see devices/untried.py. Anyone may have edited the file."""
+        said = (data or self.store.data).get("lights", {}).get("untried")
+        on = said.get("on") if isinstance(said, dict) else None
+        return on if isinstance(on, list) else []
+
+    def _names(self, id):
+        """What stands for a device in "untried" and "seen": its number, and the name behind it if it has to have one."""
+        number = id.partition("#")[0]
+        return [number, *filter(None, [self.agreed.get(number)])]
+
+    def trying(self, id):
+        return any(name in self.tried() for name in self._names(id))
+
+    @staticmethod
+    def after(id, listed):
+        """What it shows when we let go of it, a key of AFTER in adding.py."""
+        return SWITCHES[id][3] if id in SWITCHES else getattr(listed, "after", "unknown")
+
+    def switchable(self, id):
+        return id in SWITCHES or self.trying(id)
+
     def _switched_on(self, id):
-        driver, key = SWITCHES.get(id, ("", ""))
-        return self.store.data.get("lights", {}).get(driver, {}).get(key) is not False
+        driver, key, usual, _ = SWITCHES.get(id, ("", "", True, ""))
+        return self.store.data.get("lights", {}).get(driver, {}).get(key, usual) is not False
 
     @Slot(str, bool)
     def switchOn(self, id, on):
-        """Light a device, or leave it alone, which gives it its own lighting back."""
+        """Light a device, or leave it alone. One that is only being tried can be switched off here, and on only where it says what that means."""
+        text, trying, names = f"Switch {self.name(id)} {'on' if on else 'off'}", self.trying(id), self._names(id)
         if id in SWITCHES:
-            driver, key = SWITCHES[id]
-            self._edit(f"Switch {self.name(id)} {'on' if on else 'off'}", lambda data: data.setdefault("lights", {}).setdefault(driver, {}).update({key: on}))
+            driver, key, *_ = SWITCHES[id]
+            self._edit(text, lambda data: data.setdefault("lights", {}).setdefault(driver, {}).update({key: on}))
+        elif trying and not on:
+            def change(data):
+                data["lights"]["untried"]["on"] = [one for one in self.tried(data) if one not in names]
+                if isinstance(data.get("seen"), list):
+                    data["seen"] = [one for one in data["seen"] if one not in names]
+            self._edit(text, change)
 
     @Property("QVariantList", notify=changed)
     def apart(self):
         """The devices that do not show the chosen profile now, and why: what is missing when it seems not to work."""
         found = []
-        for id, light in self._lit().items():
+        for id, light in {**self._lit(), **self._left()}.items():
             state, showing = light["state"], self._shown().get(id)
             if state not in ("Lit", "Connecting"):
                 found.append({"id": id, "name": self.name(id), "waits": True, "text": state})
@@ -336,30 +382,46 @@ class Bridge(QObject):
         self.say(text)
         self.lamps.ask(do="lights")  # what is shown may not have come true
 
-    @staticmethod
-    def _link(id):
+    def _link(self, id):
         """How a light is connected that the system does not list as a device."""
-        return {"banlanx": "Bluetooth", "wled": "Network"}.get(id.partition(":")[0], "Connection not known")
+        family = id.partition(":")[0]
+        return ("Bluetooth" if family in ("banlanx", "elk", "sp6xx") else "Network" if family in ("wled", *self.lamps.families) else
+                "Serial port" if family == "serial" else "Connection not known")
 
     def _fixable(self):
         """The devices that the present problem is about."""
-        return {setup.MOUSE_ID} if self._fix() == "mouse" else {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id}
+        job, _, number = self._fix().partition(":")
+        if job == "mouse":
+            return {setup.MOUSE_ID}
+        if number:  # it is for this one alone
+            return {number}
+        ours = {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, *(id for id in SWITCHES if id != setup.MOUSE_ID and self._switched_on(id))}
+        return ours | {c.id for c in self.known if self.trying(c.id)}
 
     def _fix(self):
         return (self.frame or {}).get("fix") or ""
+
+    def _told(self, id):
+        """Why the service does not light a device, in its own words."""
+        return self._left().get(id, {}).get("state") or ((self.frame or {}).get("why") or {}).get(id, "")
 
     def _why_not(self, id):
         if id in UNKNOWN:
             return UNKNOWN[id]
         if not self._switched_on(id):
-            return "You switched it off here. It shows its own lighting."
-        if id not in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, setup.MOUSE_ID}:
-            return "V4 Lighting has no driver for it yet."
+            return "You switched it off here. It shows its own lighting." if SWITCHES[id][2] else "Off until you switch it on."
+        known = self._listed(id)
+        if known and id not in SWITCHES and not self.trying(id) and adding.untried(known):
+            return "Its driver was never tried on a real one. You can try it."
+        if not (known.ways if known else id in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, *SWITCHES}):
+            return self._told(id) or "V4 Lighting has no driver for it yet."
         if not self.frame:
             return "The lights are starting."
         if self.off:
             return "The lights are released."
-        if self._fix() in ("access", "mouse") and id in self._fixable():
+        if self._told(id):
+            return self._told(id)
+        if self._fix().partition(":")[0] in ("access", "qmk-access", "mouse") and id in self._fixable():
             return "Needs your permission once."
         if self.frame["ready"] and not self.frame.get("fix"):  # the status names the lit ones then
             return "It is connected, but V4 Lighting could not light it yet."
@@ -380,8 +442,8 @@ class Bridge(QObject):
     @Property("QVariantList", notify=gear)
     def devicesFound(self):
         """Everything connected: what is lit first, then what is not."""
-        found = {d.id: d for d in self.found}
-        all_ = [self._described(id, found.get(id)) for id in {**dict.fromkeys(self._lit()), **found} if id in found or id in self.devices]
+        found = {**{c.id: None for c in self.known if c.ways}, **{d.id: d for d in self.found}}  # also what is no keyboard or mouse but has lights
+        all_ = [self._described(id, found.get(id)) for id in {**dict.fromkeys(self._lit()), **dict.fromkeys(self._left()), **found} if id in found or id in self.devices or id in self._left()]
         return sorted(all_, key=lambda d: (not d["lit"], d["kind"] != "Keyboard", d["kind"] not in ("Mouse", "Mousepad"), d["number"] < 0, d["name"]))
 
     @Property("QVariantList", notify=gear)
@@ -422,11 +484,11 @@ class Bridge(QObject):
 
         def work():
             try:
-                _, message = setup.run([job])
+                worked, message = setup.run([job])
             except Exception as error:
                 logging.warning("Setup: %r", error)
-                message = "Setup stopped unexpectedly. See status.log."
-            self.working, self.note = None, message
+                worked, message = False, "Setup stopped unexpectedly. See status.log."
+            self.working, self.note, self.trouble = None, message, not worked
             self.gear.emit(), self.said.emit()
         self.working = threading.Thread(target=work, daemon=True)
         self.working.start()
@@ -434,13 +496,14 @@ class Bridge(QObject):
 
     # The profile, and what is always in reach
 
-    def _shown(self):
-        """{device id: (look, mode, brightness)}, with the rule for the app in front."""
-        return looks.shown(self.store.data, list(self.devices), (self.frame or {}).get("rule", ""), self._main())
+    def _shown(self, on=False):
+        """{device id: (look, mode, brightness)}, with the rule for the app in front. `on`: as if the lights were on."""
+        data = self.store.data
+        return looks.shown({**data, "showing": {**data["showing"], "off": False}} if on else data, list(self.devices), (self.frame or {}).get("rule", ""), self._main())
 
     def _look(self):
         """The look that the page now open is about."""
-        shown = self._shown().get(self.device, (None,))[0] if self.device else None
+        shown = self._shown(on=True).get(self.device, (None,))[0] if self.device else None
         return shown or looks.find(self.store.data, self.store.data["showing"]["look"])
 
     @Property("QVariantList", notify=changed)
@@ -535,18 +598,30 @@ class Bridge(QObject):
         return result
 
     def _apply(self):
+        if self.device:
+            self._keep()
         self.changed.emit()
         self.gear.emit()
 
     @Slot()
     def undo(self):
+        self.say("")
         text = self._do(self.store.undo)
-        self.say(f"Undone: {text}" if text else "", trouble=False)
+        if text:  # else _do() has said why, or there was nothing
+            self.say(f"Undone: {text}", trouble=False)
+
+    def let_go(self, drag):
+        """Take back what this drag has changed. It may have changed nothing, and then the last step is another one."""
+        done = self.store.steps.get("done")
+        if done and json.loads(done[-1]).get("drag") == f"{drag} {self.store.began}":
+            self.undo()
 
     @Slot()
     def redo(self):
+        self.say("")
         text = self._do(self.store.redo)
-        self.say(f"Done again: {text}" if text else "", trouble=False)
+        if text:
+            self.say(f"Done again: {text}", trouble=False)
 
     @Slot(str)
     def show(self, name):
@@ -607,6 +682,18 @@ class Bridge(QObject):
         if id:
             self.selected = frozenset(range(len(self.devices[id].leds)))
             self.opened = copy.deepcopy(self._look())
+            self.paged = self.opened["name"]
+        self._settle()
+
+    def _keep(self):
+        """The page of a device stays open when another profile is chosen elsewhere, or when Undo takes its layer away."""
+        look, layers = self._look(), self._layers(self.device)
+        if look["name"] != self.paged:
+            self.paged, self.opened = look["name"], copy.deepcopy(look)
+        elif self.layer in [layer["id"] for layer in layers]:
+            return
+        if self.role not in [layer["role"] for layer in layers]:
+            self.role = self._open_role
         self._settle()
 
     def _settle(self):
@@ -618,8 +705,8 @@ class Bridge(QObject):
         self.changed.emit()
 
     def _layers(self, id):
-        """The layers that reach a device, top first."""
-        shown, device = self._shown().get(id, (None,))[0], self.devices.get(id)
+        """The layers that reach a device, top first. The same while the lights are off."""
+        shown, device = self._shown(on=True).get(id, (None,))[0], self.devices.get(id)
         if not shown or not device:
             return []
         result, names = [], self.labels(shown)

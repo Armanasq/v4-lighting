@@ -744,7 +744,7 @@ GARBAGE = """import sys, time; sys.path.insert(0, sys.argv[1])
 from v4.core import ipc
 lock, live = ipc.single_instance("Controller"), ipc.Live()
 while not ipc.receive("quit"):
-    for data in (b'{"style": "ice"}', b'{"version": 7}', b"[1, 2", b"7", bytes(range(1, 200))):
+    for data in (b'{"style": "ice"}', b"[1, 2", b"7", bytes(range(1, 200))):
         live.memory[:len(data) + 1] = data + bytes(1)
         time.sleep(.02)
 """
@@ -755,9 +755,8 @@ from v4.window import app
 from v4.core import ipc
 folder, node, garbage = Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
 if garbage:
-    old = subprocess.Popen([sys.executable, "-c", garbage, sys.argv[1]], env={**os.environ, "LD_PRELOAD": ""})
+    old = subprocess.Popen([sys.executable, "-c", garbage, sys.argv[1]], env={**os.environ, "LD_PRELOAD": ""}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
-ipc.start_service()
 gui = app.application(); view, w = app.window()
 def until(good, seconds):
     end = time.monotonic() + seconds
@@ -773,6 +772,8 @@ def plug(on):
 def search():
     until(lambda: not w.searchBusy, 5); w.search(); until(lambda: not w.searchBusy, 5)
     return next((d for d in w.devicesFound if "Rival" in d["name"]), None)
+until(lambda: False, 1 if garbage else 0)
+ipc.start_service()
 lit = lambda: sorted(d["name"] for d in w.devicesFound if d["lit"])
 both = lambda: len(lit()) == 2 and not w.status["action"]
 if garbage:

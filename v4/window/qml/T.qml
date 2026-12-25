@@ -16,4 +16,6 @@ QtObject {
     readonly property color raised: "#2a2e37"
     readonly property color raisedTop: "#373c47"
     readonly property int quick: 120
+    property int grips: 0
+    function grip() { return ++grips }           // each time that something is taken hold of is one step to undo, whatever it is and wherever
 }

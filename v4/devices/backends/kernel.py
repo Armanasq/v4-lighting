@@ -17,11 +17,12 @@ one), g15::power_on_backlight_val (is the stored one), and asus::kbd_backlight, 
 Sources: github.com/torvalds/linux a79543c1, drivers/hid/hid-playstation.c and hid-lg-g15.c, drivers/leds/led-class-multicolor.c.
 """
 import os
+import re
 from functools import partial
 
 from ...system import setup
-from .. import shapes, untried
-from ..base import Light, NotReady, keep_ids
+from .. import base, shapes, untried
+from ..base import Light, NotReady, first, keep_ids
 from ..products import families, products
 
 PRODUCTS = {id: product for id, found in products().items() for product in found if families()[product["family"]]["driver"] == "backends.kernel"}
@@ -40,7 +41,10 @@ def write(file, text):
 class KernelLight(Light):
     def __init__(self, id, files):
         self.files, self.last = files, None
-        self.before = [file.read_text().strip() for file in files]
+        self.name, self.before = f"kernel {files[0]}", [file.read_text().strip() for file in files]
+        old = base.recall(self.name)
+        if isinstance(old, list) and len(old) == len(files) and all(isinstance(text, str) and re.fullmatch(r"\d+( \d+ \d+)?", text) for text in old):
+            self.before = old  # what it shows now is ours, from a run that was killed
         folder = files[0].parent
         if len(files) == 1:
             self.order = ["red green blue".split().index(color) for color in (folder / "multi_index").read_text().split()]
@@ -58,6 +62,8 @@ class KernelLight(Light):
             texts = [" ".join(str(round(frame[part] * limit / 255)) for part, limit in zip(self.order, self.limits))]
         else:
             texts = [str(part) for part in frame]
+        if not self.last:
+            base.remember(self.name, self.before)
         self.show(texts)
 
     def show(self, texts):
@@ -73,10 +79,11 @@ class KernelLight(Light):
         if self.last:
             self.last = None
             self.show(self.before)
+            base.forget(self.name)
 
 
 def find(known, options):
-    lights, problem, there = [], None, setup.kernel_lights()
+    lights, why, there = [], options.get("why", {}), setup.kernel_lights()
     keep_ids(_ids, {place: place[0] for place in there if place[0] in PRODUCTS})
     for (number, device), files in there.items():
         if number not in PRODUCTS:
@@ -88,15 +95,15 @@ def find(known, options):
         product = {**PRODUCTS[number], "openrgb": untried.known_as(number)}
         refused = untried.refusal(product, options)
         if refused:
-            problem = problem or refused
+            why[id] = refused
         elif not all(os.access(file, os.R_OK | os.W_OK) for file in files):
-            problem = NotReady("V4 Lighting needs permission to control the lights", "access")
+            why[id] = NotReady("V4 Lighting needs permission to control the lights", "access")
         else:
             try:
                 lights.append(KernelLight(id, files))
                 lights[-1].refused = partial(untried.refusal, product, options)
             except (OSError, ValueError) as error:
-                problem = NotReady(f"The light of the {PRODUCTS[number]['name']} can't be used ({getattr(error, 'strerror', None) or error})")
-    if problem and not lights:
-        raise problem
+                why[id] = NotReady(f"The light of the {PRODUCTS[number]['name']} can't be used ({getattr(error, 'strerror', None) or error})")
+    if why and not lights:
+        raise first(why)
     return lights

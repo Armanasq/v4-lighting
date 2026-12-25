@@ -11,6 +11,7 @@ The aim: the control that people know from a single keyboard, over everything in
 | Page | What it answers |
 |---|---|
 | Gear | What do I have, and what does it show now? One click opens a device |
+| Add lights | What is connected but not lit, and why? What can I add from the network, over Bluetooth or on a serial port? |
 | A device | Its keys or lights one by one, and what is known about it |
 | Desk | Where does everything lie? Seen from above, to scale |
 | Room | The same in three dimensions, with furniture, lamps and walls |
@@ -54,6 +55,16 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - The order of the layers is their priority. There is no number beside it that could say something else.
 - Effect, strength and mixing belong to the layer, not to the region. So one region can have several, and one effect several regions.
 - A device with one light is in a region or not: at least half of its light has to lie there. The window names those that stay out.
+
+## Adding lights
+
+- Looking at a device sends it nothing. A driver that nobody has tried on a real device starts only with the switch "Try it", which says so first,
+  together with what the user has to know about this kind of device, "warn" in its family. "danger" there is for developers and is not shown. "Switch on" and "Try it" on a card only lead to that page.
+- After some seconds the window asks if the colors can be seen. "No" switches it off again. "Yes" is kept on this computer only, and does not
+  make the driver count as tested.
+- One that may store each color says on its card that it gets one still picture.
+- A device that must not get anything has its reason there and no switch.
+- The network is asked only by "Search now", and a serial port is opened only by "Light it".
 
 ## Rules
 

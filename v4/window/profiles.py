@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from ..core import looks
+from ..core import looks, settings
 from ..core.store import read_looks
 from ..engine import native, samples
 
@@ -137,8 +137,7 @@ class Profiles(QObject):
     def save(self, url):
         name = self.bridge.current
         try:
-            with open(url.toLocalFile(), "w", encoding="utf-8") as file:
-                json.dump(looks.exported(self.data, [name]), file, indent=1, ensure_ascii=False)
+            settings.write(url.toLocalFile(), json.dumps(looks.exported(self.data, [name]), indent=1, ensure_ascii=False))
         except (OSError, ValueError) as error:
             self.bridge.say(f"Could not save: {getattr(error, 'strerror', None) or error}")
             return

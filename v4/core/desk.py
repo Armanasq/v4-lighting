@@ -127,6 +127,8 @@ def _arrangement(raw, where, problems):
         problems.append(where + ".devices")
         entries = []
     limits = walls_of(result)
+    if number(raw.get("turn")):  # the walls stand aslant (room.walled() sets this again): their corners reach farther out
+        limits = [end(axis) for end in (min, max) for axis in zip(*(_turned(x, y, raw["turn"]) for x in limits[::2] for y in limits[1::2]))]
     for i, item in enumerate(entries):
         entry, fine = _entry(item, limits, found) or (None, False)
         if not fine:
@@ -634,10 +636,13 @@ def reach(device, angle):
 
 def settle(now, device, x, y, angle, walls=None):
     """The nearest place between the walls, so that nothing can get lost."""
+    turn = 0 if walls else now.get("turn", 0)
     walls, result = walls or walls_of(now), []
-    for at, half, low, high in zip((x, y), reach(device, angle), walls, walls[2:]):
+    for at, half, low, high in zip(_turned(x, y, -turn) if turn else (x, y), reach(device, angle - turn), walls, walls[2:]):
         ends = sorted((low + half, high - half))  # something larger than all this must cover it
         result.append(bounded(at, (max(ends[0], low), min(ends[1], high))))
+    if turn:
+        result = [round(at, 2) for at in _turned(*result, turn)]
     return {"x": result[0], "y": result[1], "angle": round(angle, 2) % 360}
 
 
@@ -701,7 +706,7 @@ def snapped(now, known, name, x, y, distance, skip=()):
     entry = next(e for e in now["devices"] if e["id"] == name)
     own = reach(shaped(known[name], entry), entry["angle"])
     others = [(0, 0, now["width"] / 2, now["depth"] / 2), *(box[1:] for box in boxes(now, known, {name, *skip}))]
-    if "room" in now:
+    if "room" in now and not now.get("turn"):  # aslant ones have no line to pull along
         left, back, right, front = now["room"]
         others.append(((left + right) / 2, (back + front) / 2, (right - left) / 2, (front - back) / 2))
     result, lines = [], []

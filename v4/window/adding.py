@@ -1,0 +1,252 @@
+"""What is connected but not lit: who could light it, trying a driver that nobody has tried, and how many lights hang on an output.
+The page gets it under the name `A`.
+
+Nothing is sent to a device by looking at it here. Only a switch that the user moves writes to "lights" of looks.json, and the service
+does the rest:
+
+    "lights": {"untried": {"on": ["0b05:18f3", "feed:0001 Corne"]},  the user wants to try it, see devices/untried.py and catalog.agreed()
+               "hid": {"outputs": {"0b05:18f3": [30, 0, 24]}}}
+    "seen": ["0b05:18f3"]        the user has seen the colors. It stays on this computer, and outside of "lights", as each change there
+                                 lets the service start all lights anew
+"""
+import sys
+import time
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from ..devices import catalog
+
+BLOCKED = {"1038:1146"}  # nothing may be sent to it, whatever a list says
+WAIT = 4  # seconds that it has to be lit before the question if the colors can be seen
+WAYS = {catalog.OPENRAZER: "Another program that knows it", catalog.OPENRGB: "Another program that knows it", catalog.CHROMA: "A program of its maker",
+        catalog.LAMPARRAY: "The open standard for lights. The device describes them itself"}
+AFTER = {"own": "Switched off again, V4 Lighting gives it its own lighting back.", "white": "Switched off again, it shows soft white until it is unplugged.",
+         "start": "Switched off again, it shows soft white until the computer starts again.",
+         "last": "Switched off again, it keeps the last color until it is unplugged."}
+SIGNS = {"keyboard": "keyboard", "mouse": "mouse", "strip": "lightbulb", "mainboard": "thing-pc"}
+
+
+def more(found, name, usual):
+    """What newer lists say about a connected device, see catalog.Connected."""
+    return getattr(found, name, usual)
+
+
+def blocked(found):
+    return found.id in BLOCKED or more(found, "blocked", False)
+
+
+def untried(found):
+    """Whether the user can let this one be tried."""
+    return not blocked(found) and catalog.untried(found)
+
+
+class Adding(QObject):
+    changed = Signal()
+
+    def __init__(self, bridge):
+        super().__init__(bridge)
+        self.bridge, self.chosen, self.since, self.asked = bridge, "", {}, set()
+        self.ports = None  # of catalog.serial(), read when the page of the strips is opened
+        self.busy, self.found, self.problem, self.form, self.offers = "", None, "", {}, []  # of the network, see net()
+        bridge.lamps.answered.connect(self._answered)
+        bridge.gear.connect(self.changed)
+        bridge.changed.connect(self.changed)
+        bridge.ticked.connect(self._tick)
+
+    def _seen(self, data=None):
+        found = (data or self.bridge.store.data).get("seen")
+        return found if isinstance(found, list) else []
+
+    def _tick(self):
+        """Ask only about what has been lit for a while."""
+        now = time.monotonic()
+        lit = {id for id, light in self.bridge._lit().items() if light["state"] == "Lit" and self.bridge.trying(id)} if not self.bridge.off else set()
+        self.since = {id: self.since.get(id, now) for id in lit}
+        asked = {id for id, begin in self.since.items() if now - begin >= WAIT and not {*self.bridge._names(id)} & {*map(str, self._seen())}}
+        if asked != self.asked:
+            self.asked = asked
+            self.changed.emit()
+
+    @Property("QVariantList", notify=changed)
+    def waiting(self):
+        """What is not lit, and what the user is trying now."""
+        b, result = self.bridge, {}
+        for c in b.known:
+            lit = b.is_lit(c.id)
+            if c.way == catalog.NOT_LIGHTING or c.id in result or lit and not b.trying(c.id) and c.id != self.chosen:  # the one that is open stays
+                continue
+            own, (warn, keeps) = untried(c), catalog.risk(c.family)
+            result[c.id] = {
+                "id": c.id, "name": b.name(c.id), "sign": SIGNS.get(c.kind, "usb"),
+                "about": " · ".join(filter(None, ("" if c.kind == catalog.UNKNOWN else c.kind.capitalize(), "Bluetooth" if c.port == "Bluetooth" else "USB"))),
+                "line": "Lit" + ". You are trying it" * b.trying(c.id) if lit else "You are trying it" if b.trying(c.id) else "Its driver was never tried" if own
+                        else "Switched off" if b.switchable(c.id) and not b._switched_on(c.id) else "Stays off" if c.ways and blocked(c) else "Not lit" if c.ways else "Can't be lit yet",
+                "why": "" if lit or own and not b.trying(c.id) else b._why_not(c.id), "lit": lit, "try": own, "trying": b.trying(c.id), "switch": b.switchable(c.id), "on": b._switched_on(c.id),
+                "tried": catalog.tried(c), "told": more(c, "about", ""), "warn": warn if own or b.switchable(c.id) else "", "keeps": keeps, "fix": b._fix() if not lit and (b.trying(c.id) or b.switchable(c.id) and b._switched_on(c.id)) and c.id in b._fixable() else "",
+                "after": AFTER.get(b.after(c.id, c), ""), "ask": c.id in self.asked,
+                "ways": [{"name": "V4 Lighting" if way == catalog.OWN_DRIVER else way, "used": lit and way == catalog.OWN_DRIVER, "new": way == catalog.OWN_DRIVER and not catalog.tried(c),
+                          "line": WAYS.get(way) or ("Its own driver" + ("" if catalog.tried(c) else ". Nobody has tried it on a real one yet"))} for way in c.ways],
+                "outputs": self._outputs(c), "most": (more(c, "outputs", None) or (0, 0))[1] if own else 0}
+        return list(result.values())
+
+    def _outputs(self, found):
+        count = (more(found, "outputs", None) or (0, 0))[0] if untried(found) or self.bridge.trying(found.id) else 0
+        said = self.bridge.store.data.get("lights", {}).get("hid", {}).get("outputs", {}).get(found.id, [])
+        return [*(said if isinstance(said, list) else []), *[0] * count][:count]
+
+    @Property(str, notify=changed)
+    def at(self):
+        """The one that is open, or the first: the id of a device, "network" or "serial"."""
+        ids = [one["id"] for one in self.waiting]
+        return self.chosen if self.chosen in (*ids, "network", "serial") else ids[0] if ids else "network"
+
+    @Slot(str)
+    def open(self, id):
+        self.chosen = id
+        if id == "serial":
+            self.ports = catalog.serial()
+        self.changed.emit()
+
+    @Slot(str, bool)
+    def attempt(self, id, on):
+        """Try the driver of a device that nobody has tried, or stop that."""
+        found = next((c for c in self.bridge.known if c.id == id), None)
+        if not on:
+            self.bridge.switchOn(id, False)
+        elif found and untried(found) and not self.bridge.trying(id):
+            name = self.bridge._names(id)[-1]
+            if not self.bridge.agreed.get(id, id):
+                self.bridge.say("It isn't there any more. Plug it in and search again")
+                return
+
+            def change(data):
+                data.setdefault("lights", {}).setdefault("untried", {})["on"] = [*self.bridge.tried(data), name]
+            self.bridge._edit(f"Try {self.bridge.name(id)}", change)
+
+    @Slot(str, bool)
+    def answer(self, id, yes):
+        """Whether the user sees the colors."""
+        if not yes:
+            self.bridge.switchOn(id, False)
+            self.bridge.say("Switched off again. Nothing more is sent to it.", False)
+        elif self.bridge._names(id)[-1] not in self._seen():
+            self.bridge._edit("Remember that the colors were seen", lambda data: data.update(seen=[*self._seen(data), self.bridge._names(id)[-1]]))
+
+    @Slot(str, int, str)
+    def setOutput(self, id, at, text):
+        found = next(c for c in self.bridge.known if c.id == id)
+        most, counts = found.outputs[1], self._outputs(found)
+        if not text.strip().isdecimal() or int(text) > most:
+            self.bridge.say(f"Enter 0 to {most} lights")
+            return
+        counts[at] = int(text)
+        self.bridge._edit(f"Lights on output {at + 1}", lambda data: data.setdefault("lights", {}).setdefault("hid", {}).setdefault("outputs", {}).update({id: counts}))
+
+    # Lights on the network and over Bluetooth. Every question goes through Lamps, as a process of its own
+
+    @Property("QVariantMap", notify=changed)
+    def net(self):
+        """What the page shows: `busy` names what is asked for just now, `found` is None before the first search, `form` is the light that is about
+        to be added, and `offers` are the lights of a bridge to choose from."""
+        lamps = self.bridge.lamps
+        return {"busy": self.busy, "searched": self.found is not None, "found": self.found or [], "problem": self.problem, "form": self.form, "offers": self.offers,
+                "families": [{**one, "id": id} for id, one in lamps.families.items() if "address" in one["needs"]],
+                "added": [{"id": id, "name": one["name"], "kind": lamps.families.get(one["family"], {}).get("name", "")} for id, one in lamps.known.items()]}
+
+    def _ask(self, busy, **question):
+        if not self.busy:
+            self.busy = busy
+            self.bridge.say("")
+            self.bridge.lamps.ask(**question)
+            self.changed.emit()
+
+    def _answered(self, question, answer):
+        if question["do"] not in ("search", "add", "choose", "test", "remove") or not self.busy:
+            return
+        self.busy = ""
+        if "found" in answer:
+            self.found, self.problem = answer["found"], answer.get("problem", "")
+        elif "choose" in answer:
+            self.offers = [{"id": one["id"], "name": one["name"], "added": one["added"]} for one in answer["choose"]]
+        elif "added" in answer:
+            self.form, self.offers = {}, []
+            self.found = [{**one, "added": one["added"] or (one["family"], one["address"]) == (question["family"], question["address"])} for one in self.found or []]
+            self.bridge.say("Added. Now it can be put on the desk or in the room.", False)
+        self.changed.emit()
+
+    @Slot()
+    def search(self):
+        self._ask("search", do="search")
+
+    @Slot(str, str, int)
+    def fill(self, family, address, port):
+        """Show what a light needs before it is added. This asks nobody."""
+        self.form, self.offers = {**self.bridge.lamps.families[family], "warn": catalog.risk(family)[0], "family": family, "address": address, "port": port}, []
+        self.changed.emit()
+
+    @Slot()
+    def fillNothing(self):
+        self.form, self.offers = {}, []
+        self.changed.emit()
+
+    @Slot(str, "QVariantMap")
+    def add(self, address, more):
+        """`more`: what the user has entered for this family, all of it text or on and off."""
+        numbers = {key: value for key, value in more.items() if key in ("count", "rows", "universe", "length")}
+        if any(not str(value).strip().isdecimal() for value in numbers.values()):
+            self.bridge.say("Enter whole numbers")
+        elif self.form and not address.strip() and "address" in self.form["needs"]:
+            self.bridge.say("Enter its address")
+        elif self.form:
+            port = self.form["port"] if address == self.form["address"] else 0
+            self._ask("add", do="add", family=self.form["family"], address=address.strip(), **({"port": port} if port else {}),
+                      **{**more, **{key: int(value) for key, value in numbers.items()}})
+            self.form = {**self.form, "address": address.strip(), "port": port}
+
+    @Slot("QStringList")
+    def choose(self, ids):
+        self._ask("choose", do="choose", family=self.form["family"], address=self.form["address"], ids=list(ids), **({"port": self.form["port"]} if self.form["port"] else {}))
+
+    @Slot(str)
+    def show(self, id):
+        self._ask("test", do="test", id=id)
+
+    @Slot(str)
+    def remove(self, id):
+        self._ask("remove", do="remove", id=id)
+
+    # Strips on a serial port. Which ports there are is read from the system; none is opened here, and none by the service before a strip is on
+
+    def _strips(self, data=None):
+        found = (data or self.bridge.store.data).get("lights", {}).get("serial", {}).get("strips")
+        return [one for one in found if isinstance(one, dict)] if isinstance(found, list) else []
+
+    canSerial = Property(bool, lambda self: sys.platform != "win32", constant=True)
+
+    @Property("QVariantMap", notify=changed)
+    def serial(self):
+        there, strips = self.ports or {"ports": [], "speeds": [], "protocols": {}}, self._strips()
+        names, used, lit = {one["id"]: one["name"] for one in there["ports"]}, {one.get("port") for one in strips}, self.bridge._lit()
+        return {"ports": [one for one in there["ports"] if one["id"] not in used], "speeds": [str(speed) for speed in there["speeds"]],
+                "strips": [{"name": str(one.get("name") or "LED strip"), "on": one.get("on") is True, "about": f"{one.get('count')} lights, {names.get(one.get('port'), 'not plugged in')}",
+                            "state": lit[one["port"]]["state"] if one.get("port") in lit else "" if one.get("on") is not True
+                            else self.bridge._told(one.get("port")) or ("Not lit" if one.get("port") in names else "")} for one in strips]}
+
+    @Slot(str, str, str, str, str)
+    def lightStrip(self, port, protocol, speed, count, name):
+        """Only this lets the service open the port."""
+        strip = {"on": True, "port": port, "protocol": protocol, "speed": int(speed) if speed.isdecimal() else 0, "count": int(count) if count.strip().isdecimal() else 0,
+                 "name": name.strip()[:60] or "LED strip"}
+        problem = catalog.serial_problem(strip) if port else "choose its port"
+        if problem:
+            self.bridge.say(problem[0].upper() + problem[1:])
+            return
+        self.bridge._edit(f"Light {strip['name']}", lambda data: data.setdefault("lights", {}).setdefault("serial", {}).update(strips=[*self._strips(data), strip]))
+
+    @Slot(int, bool)
+    def switchStrip(self, at, on):
+        self.bridge._edit(f"Switch {self.serial['strips'][at]['name']} {'on' if on else 'off'}", lambda data: self._strips(data)[at].update(on=on))
+
+    @Slot(int)
+    def removeStrip(self, at):
+        self.bridge._edit(f"Remove {self.serial['strips'][at]['name']}", lambda data: data["lights"]["serial"].update(strips=[one for n, one in enumerate(self._strips(data)) if n != at]))

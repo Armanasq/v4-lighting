@@ -7,6 +7,7 @@ Until the first one, the room is one of usual size with the desk in it, and noth
 import copy
 import math
 import time
+import zlib
 from base64 import b64decode
 
 import numpy as np
@@ -56,7 +57,8 @@ class Room(QObject):
         self.light = self.seen = self.now = self.glow = self.lux = self.walls = self.frame = None
         self.atlas, self.meshes, self.made, self.all = mesh.Atlas(), {}, {}, []
         self.held, self.wish, self.lines = None, None, []
-        self.grip, self.gripped = 0, ("", 0.)
+        self.grip, self.gripped = time.time_ns(), ("", 0.)
+        self.holds = True  # whether what was said of the wishes is still so
         self.bare = False  # while "Points and waves" shows the room without its light, see nodes.py
 
     able = Property(bool, lambda self: Mesh is not None, constant=True)
@@ -88,9 +90,10 @@ class Room(QObject):
         return self.bridge.store.data
 
     def _refresh(self):
+        if self.glow:  # also while another page is open: the next one reads it before enter()
+            self.now = room.now(self.data) or room.starter(self.data["desk"])
         if not self.open:
             return
-        self.now = room.now(self.data) or room.starter(self.data["desk"])
         self.devices = [d for d in self.bridge.live_devices if d.id in self.bridge.devices]
         if self.chosen not in {t["id"] for t in self.now["things"]}:
             self.chosen = ""
@@ -98,6 +101,9 @@ class Room(QObject):
         self._shape()
         at = room.world(self.now)
         self.all = [self._thing(t, at[t["id"]]) for t in self.now["things"]]
+        look = looks.find(self.data, self.data["showing"]["look"])
+        cause = self._wanted().get("cause")  # a profile from before this was saved has none
+        self.holds = cause is None or cause == self._cause(self.data, look)
         self.changed.emit()
 
     def _drawn(self):
@@ -190,7 +196,7 @@ class Room(QObject):
         return {**shown, "texts": text | {"length": measure(self._long(one), self.unit)} if fixed else text, "label": kind.label, "source": kind.source, "color": hexed(one["color"]),
                 "wall": kind.wall, "fixed": fixed, "usual": (one["path"] == room.LINE if fixed else one["size"] == usual) and one["details"] == kind.usual(),
                 "details": [{"key": key, "label": d.label, "text": measure(one["details"][key], self.unit)} for key, d in kind.details.items()],
-                "lamp": one["kind"] in LAMPS, "device": self.bridge.name(one["device"]) if one.get("device") else "No light of yours",
+                "lamp": one["kind"] in LAMPS, "device": next((name for name, id in self._lamps().items() if id == one["device"]), self.bridge.name(one["device"])) if one.get("device") else "No light of yours",
                 "desk": one.get("desk", "")}
 
     @staticmethod
@@ -256,20 +262,38 @@ class Room(QObject):
         self.lux.show(flat[np.minimum(self.atlas.index, len(flat) - 1)])
 
     # A color for a wall, and all lights to match. The wishes are part of the profile that comes of them: looks["wanted"] is
-    # {"faces": {surface: color}, "reached": {surface: color}, "error": as match() says}
+    # {"faces": {surface: color}, "reached": {surface: color}, "error": as match() says, "cause": see _cause()}
 
     def _wanted(self):
         look = looks.find(self.data, self.data["showing"]["look"])
         found = look.get("wanted") if look else None
         return found if isinstance(found, dict) and all(isinstance(found.get(key), dict) for key in ("faces", "reached")) else {"faces": {}, "reached": {}}
 
+    def _below(self, layer):
+        """Whether a layer covers what is below it. Those that a wish makes do, and what answers keys or comes on top does not."""
+        return self.bridge._role(layer) == "base" and layer.get("blend", "normal") == "normal"
+
+    def _able(self):
+        """The devices that show the profile. One that is switched off on the desk stays dark."""
+        on = desk.places(self.data["desk"], self.devices)
+        return [d for d in self.devices if d.id in on and self.bridge._entry(d.id)["mode"] == "flow" and not self.bridge.own(d.id)]
+
+    def _cause(self, data, look):
+        """A number that stays while all is as it was when the wishes were worked out: the colors, the lights and the room."""
+        able, now = {d.id for d in self._able()}, copy.deepcopy(data["desk"]["arrangements"][data["desk"]["current"]])
+        desk.fill(now, self.devices)
+        return zlib.crc32(json.dumps([[layer for layer in look["layers"] if self._below(layer)], [e for e in now["devices"] if e["id"] in able], room.now(data)], sort_keys=True).encode())
+
     @Property("QVariantMap", notify=changed)
     def wishes(self):
         now = self._wanted()
+        if now["faces"] and not self.holds:
+            now = {**now, "reached": {}}
         match = max(0, round(100 - 100 * now.get("error", 1)))
         return {"faces": [{"face": face, "label": label, "wanted": hexed(now["faces"][face]) if face in now["faces"] else "",
                            "reached": hexed(now["reached"][face]) if face in now["reached"] else ""} for face, label in FACES.items()],
-                "text": f"Match {match} %. " + ("The colors on the right are what your lights can do." if match >= 70 else
+                "text": "Your lights, the room or the profile are no longer as they were for these colors. Choose one again to match them anew." if not self.holds else
+                        f"Match {match} %. " + ("The colors on the right are what your lights can do." if match >= 70 else
                         "Parts are too far from any light or too near to one." if len(now["faces"]) == 1 else "Too few lights reach only one of these surfaces.") if now["faces"] else ""}
 
     @Slot(str, str)
@@ -277,12 +301,12 @@ class Room(QObject):
         """Bring this surface to a color with all lights that show the profile, or with "" stop asking for it."""
         now = self._wanted()
         faces = {**now["faces"], face: int(color[1:], 16)} if color else {f: c for f, c in now["faces"].items() if f != face}
-        able = [d for d in self.devices if self.bridge._entry(d.id)["mode"] == "flow" and not self.bridge.own(d.id)]
+        able = self._able()
         frames, reached, error = self.light.match(faces, devices={d.id for d in able}) if faces else ({}, {}, 1.)
         if faces and not frames:
-            self.bridge.say("The light in the room is not worked out yet. Try again in a moment." if able else "No light here shows the profile. Set one to \"With the desk\".")
+            self.bridge.say("The light in the room is not worked out yet. Try again in a moment." if able else "No light here is on and set to \"With the desk\".")
             return
-        layers, name = wishes.layers(frames, able), FACES[face]
+        name = FACES[face]
 
         def change(data):
             look = looks.find(data, data["showing"]["look"])
@@ -290,7 +314,9 @@ class Room(QObject):
                 look = looks.find(data, looks.add(data, "Room light", []))
             look["wanted"] = {"faces": faces, "reached": reached, "error": round(error, 3)}
             if faces:  # without any wish left the colors stay
-                look["layers"] = looks.numbered(layers)
+                over = [layer for layer in look["layers"] if not self._below(layer)][:looks.LAYERS - 1]  # what the user put on top stays
+                look["layers"] = looks.numbered(wishes.layers(frames, able, looks.LAYERS - len(over)) + over)
+                look["wanted"]["cause"] = self._cause(data, look)
             looks.show(data, look["name"])
         self.bridge._edit(f"Color on the {name.lower()}" if color else f"No color for the {name.lower()}", change)
 
@@ -373,7 +399,7 @@ class Room(QObject):
     def _grab(self, how, id, **more):
         self.grip += 1
         self.wish, one = None, self._find(self.now, id)
-        self.held = {"how": how, "id": id, "start": room.world(self.now)[id], "size": list(one["size"]), "drag": f"room{self.grip}", "moved": False, **more}
+        self.held = {"how": how, "id": id, "start": room.world(self.now)[id], "size": list(one["size"]), "drag": f"room{self.grip}", **more}
 
     @Slot(str, float, float, float)
     def grab(self, id, x, y, z):
@@ -394,7 +420,6 @@ class Room(QObject):
             x, y, z, _ = room.world(self.now)[self.chosen]
             high = self._find(self.now)["size"][2]
             self._grab("move", self.chosen, point=np.array([x, y, z + high / 2 * furniture.KINDS[kind].wall]), text=f"New {label}")
-            self.held["moved"] = True
 
     @Slot(str)
     def grabHandle(self, what):
@@ -412,7 +437,6 @@ class Room(QObject):
             (origin, way, near), self.wish = self.wish, None
             how = self.held["how"]
             {"move": self._move, "turn": self._turn}.get(how, self._stretch)(origin, way, near)
-            self.held["moved"] = True
             self.guided.emit()
 
     @Slot()
@@ -426,8 +450,8 @@ class Room(QObject):
         """Leave everything as it was before the drag. Returns whether there was one."""
         held, self.held, self.wish, self.lines = self.held, None, None, []
         self.guided.emit()
-        if held and held["moved"]:
-            self.bridge.undo()
+        if held:
+            self.bridge.let_go(held["drag"])
         return bool(held)
 
     def _say(self, text):
@@ -665,14 +689,19 @@ class Room(QObject):
         faces = ["floor"] if what == "floor" else ["back", "front", "left", "right"]
         self._change(f"Color of the {what}", lambda now, _: [now["surfaces"][face].update(color=int(color[-6:], 16)) for face in faces], drag)
 
+    def _lamps(self):
+        """{name: device id}. Of several with the same name each gets a number."""
+        names = [self.bridge.name(d.id) for d in self.devices]
+        return {f"{name} ({names[:i].count(name) + 1})" if names.count(name) > 1 else name: d.id for i, (name, d) in enumerate(zip(names, self.devices))}
+
     @Property("QVariantList", notify=changed)
     def lights(self):
         """The lights that a lamp of the room can be."""
-        return ["No light of yours", *(self.bridge.name(d.id) for d in (self.devices if self.now else []))]
+        return ["No light of yours", *(self._lamps() if self.now else [])]
 
     @Slot(str)
     def setLight(self, name):
-        id = next((d.id for d in self.devices if self.bridge.name(d.id) == name), None)
+        id = self._lamps().get(name)
 
         def change(now, _):
             for one in now["things"]:

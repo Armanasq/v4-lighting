@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, furniture, ipc, looks
+from ..core import desk, furniture, ipc, looks, room
 from ..engine import native
 from . import keycaps
 from .bridge import WHITE, hexed
@@ -48,8 +48,9 @@ class Desk(QObject):
     def __init__(self, bridge):
         super().__init__()
         self.bridge, self.chosen = bridge, []  # ids; the last one is the one whose numbers are shown
+        self.held = False  # whether the mouse has hold of something
         self.start, self.wish, self.lines = {}, None, []  # of a drag: where all began, where it is now, what it snaps to
-        self.grip, self.gripped = 0, (None, 0.)  # changes with the same grip are one step to undo
+        self.grip, self.gripped = time.time_ns(), (None, 0.)  # changes with the same grip are one step to undo, so no earlier window may have had it
         self.known, self.now, self.all, self.told = {}, {}, [], {}
         bridge.changed.connect(self._refresh)
         bridge.ticked.connect(self._carry)
@@ -121,10 +122,25 @@ class Desk(QObject):
         """The desk and the walls, in mm to draw and as text to change."""
         left, back, right, front = desk.walls_of(self.now)
         width, depth = self.now["width"], self.now["depth"]
-        free = -left - width / 2, -back - depth / 2, right - width / 2, front - depth / 2
-        return {"width": width, "depth": depth, "walls": [left, back, right, front], "room": "room" in self.now,
+        turn = self.now.get("turn", 0)
+        c, s = abs(math.cos(math.radians(turn))), abs(math.sin(math.radians(turn)))
+        x, y = (width * c + depth * s) / 2, (width * s + depth * c) / 2  # how far its corners reach toward the walls
+        free = [max(way, 0) for way in (-left - x, -back - y, right - x, front - y)]
+        corners = list(zip(*(self._turned(a, b, turn) for a in (left, right) for b in (back, front))))
+        return {"width": width, "depth": depth, "walls": [left, back, right, front], "turn": turn, "box": [*map(min, corners), *map(max, corners)], "room": "room" in self.now,
+                "from": self._from(), "along": self._along(),
                 "texts": {"width": self._text(width), "depth": self._text(depth), **dict(zip(WALLS, map(self._text, free)))},
                 "size": f"{self._text(right - left)} x {self._text(front - back)} {self.unit}"}
+
+    def _from(self):
+        """The name of the room, of the page Room, in which this desk stands. Then its walls are the walls here, see room.walled()."""
+        rooms = self.data["rooms"]
+        now = room.now(self.data)
+        return rooms["current"] if now and any(t["kind"] == "desk" and t["desk"] == self.data["desk"]["current"] for t in now["things"]) else ""
+
+    def _along(self):
+        """The strips along the walls, which keep those here while they are the walls of a room."""
+        return " and ".join(self.bridge.name(e["id"]) for e in self.now["devices"] if e.get("run", {}).get("edge") == "room") if self._from() else ""
 
     @Property("QVariantMap", notify=changed)
     def one(self):
@@ -309,7 +325,7 @@ class Desk(QObject):
 
     @Slot()
     def grab(self):
-        self.start, self.grip = self._spots(), self.grip + 1
+        self.start, self.grip, self.held = self._spots(), self.grip + 1, True
 
     @Slot(float, float, float)
     def drag(self, dx, dy, distance):
@@ -319,6 +335,8 @@ class Desk(QObject):
     @Slot(float, float)
     def aim(self, x, y):
         """Turn the last chosen one so that its upper side points here."""
+        if not self.held:
+            return
         x0, y0, _ = self.start[self.chosen[-1]]
         angle = math.degrees(math.atan2(x - x0, y0 - y))
         right = round(angle / 90) * 90
@@ -352,8 +370,18 @@ class Desk(QObject):
     @Slot()
     def drop(self):
         self._carry()
-        self.wish, self.lines = None, []
+        self.wish, self.lines, self.held = None, [], False
         self.guided.emit()
+
+    @Slot(result=bool)
+    def cancel(self):
+        """Leave everything as it was before the drag. Returns whether there was one. The mouse may still move: that does nothing any more."""
+        held, self.wish, self.lines, self.held = self.held, None, [], False
+        if held:
+            self.start, self.moved = {}, True
+            self.guided.emit()
+            self.bridge.let_go(f"desk{self.grip}")
+        return held
 
     def _again(self, what):
         """The grip for keys: presses in quick succession are one step."""
@@ -426,6 +454,8 @@ class Desk(QObject):
             self._strip("Length", lambda now, device, e: desk.set_length(now, device, e, value))
         elif key in ("width", "depth"):
             self._change(NAMES[key], lambda now, _: now.update({key: desk.bounded(value, desk.WIDTHS if key == "width" else desk.DEPTHS)}))
+        elif self._from():
+            self.bridge.say("The walls are those of the room. Change them on the page Room.")
         else:
             def change(now, _):
                 at, half = WALLS.index(key), now["width" if key in ("left", "right") else "depth"] / 2
@@ -488,7 +518,7 @@ class Desk(QObject):
 
     @Slot(str)
     def grabTip(self, key):
-        self.grip += 1
+        self.grip, self.held = self.grip + 1, True
         self.start = {self.chosen[-1]: key}
 
     @Slot(float, float)
@@ -554,7 +584,7 @@ class Desk(QObject):
 
     @Slot(int)
     def grabRow(self, row):
-        self.grip += 1
+        self.grip, self.held = self.grip + 1, True
         self.start, self.moved = {self.chosen[-1]: (row, copy.deepcopy(next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])))}, True
 
     @Slot(int)
@@ -591,6 +621,7 @@ class Desk(QObject):
             return row
         self.grabRow(row)
         self._row(to)
+        self.held = False
         self._explain()
         now = [at["name"] for at in self.one["way"]]
         return 0 if row == 0 else len(now) + 1 if name is None else to if not name else now.index(name) + 1 if name in now else 0
@@ -622,7 +653,7 @@ class Desk(QObject):
     def grabCorner(self, number):
         """Hold a corner, counted from 0."""
         e = next(e for e in self.now["devices"] if e["id"] == self.chosen[-1])
-        self.grip += 1
+        self.grip, self.held = self.grip + 1, True
         self.start = {e["id"]: (number + 1, copy.deepcopy(e))}
 
     @Slot(float, float, float)
@@ -635,7 +666,7 @@ class Desk(QObject):
         lines, half = [], device.height / 2
         if self.snap:
             walls = [[-self.now["width"] / 2, self.now["width"] / 2], [-self.now["depth"] / 2, self.now["depth"] / 2]]
-            if "room" in self.now:
+            if "room" in self.now and not self.now.get("turn"):
                 walls = [low_high + [self.now["room"][axis] + 2 * half, self.now["room"][axis + 2] - 2 * half] for axis, low_high in enumerate(walls)]
             spot = [x, y]
             for axis in (0, 1):  # beside an edge, on either side of it
@@ -703,7 +734,26 @@ class Desk(QObject):
 
     @Slot(str)
     def choose(self, name):
-        self.bridge._edit(f"Arrangement {name}", lambda data: data["desk"].update(current=name))
+        self.bridge._edit(f"Arrangement {name}", lambda data: self._use(data, name))
+
+    @staticmethod
+    def _desks(data):
+        """The desks of each room. Each one says which arrangement it is."""
+        return [[thing for thing in room["things"] if thing["kind"] == "desk"] for room in data["rooms"]["rooms"].values()]
+
+    def _use(self, data, name):
+        """The desk in the room becomes this arrangement too, unless the room has another desk for it."""
+        old, data["desk"]["current"] = data["desk"]["current"], name
+        for desks in self._desks(data):
+            if name not in [one["desk"] for one in desks]:
+                next((one for one in desks if one["desk"] == old), {})["desk"] = name
+
+    def _instead(self, data, old, name):
+        """No desk may name an arrangement that is gone."""
+        data["desk"]["current"] = name
+        for one in sum(self._desks(data), []):
+            if one["desk"] == old:
+                one["desk"] = name
 
     @Slot()
     def copyArrangement(self):
@@ -711,7 +761,7 @@ class Desk(QObject):
             all_ = data["desk"]["arrangements"]
             name = looks.free_name(list(all_), data["desk"]["current"])
             all_[name] = copy.deepcopy(all_[data["desk"]["current"]])
-            data["desk"]["current"] = name
+            self._use(data, name)
         self.bridge._edit("New arrangement", change)
 
     @Slot(str)
@@ -725,15 +775,16 @@ class Desk(QObject):
 
         def change(data):
             data["desk"]["arrangements"] = {name if k == old else k: v for k, v in data["desk"]["arrangements"].items()}
-            data["desk"]["current"] = name
+            self._instead(data, old, name)
         self.bridge._edit(f"Rename {old}", change)
 
     @Slot()
     def deleteArrangement(self):
         def change(data):
             if len(data["desk"]["arrangements"]) > 1:
-                del data["desk"]["arrangements"][data["desk"]["current"]]
-                data["desk"]["current"] = next(iter(data["desk"]["arrangements"]))
+                old = data["desk"]["current"]
+                del data["desk"]["arrangements"][old]
+                self._instead(data, old, next(iter(data["desk"]["arrangements"])))
         self.bridge._edit(f"Delete the arrangement {self.arrangement}", change)
 
     # Light
@@ -767,12 +818,18 @@ class Desk(QObject):
 
     @Slot()
     def addWaves(self):
-        """Put water over the profile of the room. It answers presses on every device that shows it."""
-        name = self.bridge.current
+        """Put water over the profile that the button is about. It answers presses on every device that shows it."""
+        name = self.calm or self.bridge.current
         self.bridge._edit(f"Waves in {name}", lambda data: self.bridge.put_layer(looks.find(data, name), {"pattern": "water", "blend": "add"}, "type"))
 
     @Slot(str)
     def identify(self, id):
+        if self.bridge.off:  # the service would keep it until the lights are on again
+            self.bridge.say("Turn the lights on first.")
+            return
+        if (self.bridge._lit().get(id) or {}).get("steady"):
+            self.bridge.say(f"{self.bridge.name(id)} can't blink: every change wears its light out a little.")
+            return
         ipc.leave("identify", id)
         self.bridge.say(f"{self.bridge.name(id)} blinks white for 5 seconds.", trouble=False)
 

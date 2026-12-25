@@ -23,6 +23,8 @@ from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
 TRYING = 3  # seconds after the window's last word, see calibration.Session.keep()
+ENDING = 10  # seconds that another service may need to let its lights go
+NOTICED = .002  # seconds that a light must be later than planned: laying the picture out anew holds every light up for a moment
 USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
 
 
@@ -54,7 +56,7 @@ class Hotkeys:
 
 class Service:
     def __init__(self, code=""):
-        self.code = code  # which version of the app this is, see turn()
+        self.code = code  # which version of the app this is, see only()
         self.live, self.engine, self.hotkeys = ipc.Live(), None, Hotkeys()
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
@@ -223,7 +225,7 @@ class Service:
             logging.info("%s", status)
             self.notify()
         devices = self.hub.devices or USUAL
-        if devices != self.connected or any(self.lead(name) != lead for name, lead in self.leads.items()):
+        if devices != self.connected or any(abs(self.lead(name) - lead) > NOTICED for name, lead in self.leads.items()):
             self.arrange(devices)
 
     def renewal(self):
@@ -302,6 +304,7 @@ class Service:
         off, spreads = self.engine.off and not testing, self.data["change"]["spread"]
         if off and not (self.hub and spreads):
             self.release()
+            ipc.collect("identify"), ipc.collect(calibration.REQUEST)  # nothing lights up now, and later it would come as a surprise
             self.live.publish({**frame, "status": "Released"})
             return .05
         self.connect()
@@ -331,11 +334,14 @@ class Service:
         if net:
             level = 0 if self.asleep else self.data["app"]["brightness"] / 100
             frames[scene.NET] = net.translate(bytes(round(v * level) for v in range(256)))
-        if spreads and not testing:
+        if not testing:
             shows = {device.id: self.engine.shown[device.id][0]["name"] if device.id in self.places and not off and self.engine.shown[device.id][0] else ""
                      for device in self.devices if device.id in lights and device.id not in self.single}
             if scene.NET in frames:
                 shows[scene.NET] = "" if off else self.engine.looks["desk"]["name"]
+            if not spreads:  # what the next change starts from, if that goes through the room again
+                self.change.shows, self.change.last, self.change.going = shows, dict(frames), {}
+        if spreads and not testing:
             # ponytail: a strip whose controller has one color (scene.ONE) changes at once and only its picture spreads; add it if one is used
             frames = self.change.spread(frames, shows, now, self.engine, self.data["change"]["speed"], self.leads)
             for id in self.change.going:  # no effect of its own that comes near the look, but one that the user chose for the light goes on
@@ -353,7 +359,7 @@ class Service:
         if self.renewal() and self.ready and not fix:  # last, as all works without it
             status, fix = "All goes on as before, and there is a newer version of the rule that gives access to the lights", "renew"
         # "colors" has every device of the "scene" message, light by light.
-        frame.update(ready=self.ready, status=status, info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
+        frame.update(ready=self.ready, status=status, why=self.hub.dark(), info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
                      colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=fix)
         if sound:
             frame.update(bands=[round(float(v), 3) for v in sound.bands], peak=sound.peak)
@@ -363,33 +369,49 @@ class Service:
             return .05
         return 1 / self.hub.fps
 
+    def display_ended(self):
+        """From whichever thread noticed, and the process ends after this. The hub stays, closed, so that no new one opens the lights meanwhile."""
+        logging.info("The display ended")
+        if self.hub:
+            self.hub.close()
+
     def run(self):
+        self.kept = inputs.before_display_ends(self.display_ended)
         try:
             while not ipc.receive("quit"):
                 start = time.monotonic()
                 time.sleep(max(.001, self.step() - (time.monotonic() - start)))
         finally:
+            with contextlib.suppress(OSError):
+                ipc.send("ending")  # see only()
             if self.engine:
                 self.engine.close()
             self.release()
 
 
-def turn(mine):
-    """The lock that the one running service holds, or None if one with the same files runs. Any other goes on with its old code or with the
-    settings of another folder: it is asked to end and gives its lights back first. Only once, so two copies of the app never keep taking turns."""
-    live = ipc.Live()
-    for wait in range(300):
-        lock = ipc.single_instance("Controller")
-        if lock or (live.read() or {}).get("code") == mine:
+def only(mine):
+    """The lock of the one service, or None if one with the same files runs. One that is about to end keeps it until its lights are let go, which
+    takes seconds, and may have been told to start again meanwhile: wait for that one. One of another version goes on with its old code, or with
+    the settings of another folder: ask it to end, which gives its lights back. Only once, so that two copies of the app never keep taking turns."""
+    live, start, asked = ipc.Live(), time.monotonic(), False
+    while True:
+        ending = any((ipc.RUNTIME / name).exists() for name in ("quit", "ending"))
+        lock, waited = ipc.single_instance("Controller"), time.monotonic() - start
+        if lock:
+            ipc.receive("ending")
             return lock
-        if wait == 5:  # not at once: one that starts at this moment has yet to say what it is
+        same = (live.read() or {}).get("code") == mine
+        if same and not ending or waited > (ENDING if same else 3 * ENDING):  # an old one may still be building its engine
+            return None
+        if not same and not ending and not asked and waited > .5:  # not at once: one that starts at this moment has yet to say what it is
             ipc.send("quit")
-        time.sleep(.1)
+            asked = True
+        time.sleep(.05)
 
 
 def run():
     mine = ipc.code()
-    lock = turn(mine)
+    lock = only(mine)
     if not lock:
         return
     ipc.Live().publish({"stamp": 0, "code": mine})  # the first picture can take a minute, if the engine has to be built

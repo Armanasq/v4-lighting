@@ -221,24 +221,24 @@ _given = None   # the mouse that has its old lighting back since it was switched
 def find(known, options):
     """"lights": {"msi_mouse": {"on": false}} switches it off, which gives its old lighting back. Other options: see Mouse."""
     global _rest, _given
-    mice, off = setup.mice(), options.get("on") is False
+    mice, off, why = setup.mice(), options.get("on") is False, options.get("why", {})
     if not off:
         _given = None
     if not mice or setup.MOUSE_ID in known or off and (_given == mice[0] or not setup.done("mouse")):
         return []
     if not setup.done("mouse"):
-        raise NotReady("V4 Lighting needs permission to control the light of the mouse", "mouse")
+        raise why.setdefault(setup.MOUSE_ID, NotReady("V4 Lighting needs permission to control the light of the mouse", "mouse"))
     if time.monotonic() < _rest[0]:
-        raise NotReady(_rest[1])
+        raise why.setdefault(setup.MOUSE_ID, NotReady(_rest[1]))
     try:
         if not off:
             return [Mouse(mice[0], options)]
         wait = give_back()
         if wait:
             _rest = time.monotonic() + wait, "The mouse gets its old lighting back later: it is at its limit for changes"
-            raise NotReady(_rest[1])
+            raise why.setdefault(setup.MOUSE_ID, NotReady(_rest[1]))
         _given = mice[0]
         return []
     except OSError as error:
         _rest = time.monotonic() + RETRY, f"The mouse did not answer ({error.strerror})"
-        raise NotReady(_rest[1]) from None
+        raise why.setdefault(setup.MOUSE_ID, NotReady(_rest[1])) from None
