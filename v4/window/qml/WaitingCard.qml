@@ -20,7 +20,7 @@ Item {
             Rectangle { visible: parent.mouse; x: 42.5; y: 4; width: 1; height: 58; color: "#090a0c" }
             Rectangle { visible: parent.mouse; x: 4; y: 62; width: 78; height: 1; color: "#090a0c" }
             Rectangle { visible: parent.mouse; x: 37; y: 18; width: 12; height: 32; radius: 6; color: "#0a0b0e"; border.width: 1; border.color: T.line }
-            Icon { visible: !parent.mouse; anchors.centerIn: parent; name: root.device.kind.includes("lights") ? "lightbulb" : "usb"; size: 34; ink: T.muted }
+            Icon { visible: !parent.mouse; anchors.centerIn: parent; name: root.device.kind.includes("lights") || root.device.unchosen ? "lightbulb" : "usb"; size: 34; ink: T.muted }
         }
     }
     Btn { anchors.right: parent.right; anchors.margins: 8; y: 8; z: 1; width: 32; height: 32; flat: true; sign: "info"; iconSize: 17; hint: "What is known about " + root.device.name; onClicked: facts.show(root.device.id) }
@@ -37,5 +37,6 @@ Item {
         Btn { visible: root.device.switch && !root.device.on; height: 32; size: 14; sign: "power"; iconSize: 16; text: "Switch on"; hint: "What that means for " + root.device.name; onClicked: root.ask() }
         Btn { visible: root.device.fix !== ""; height: 32; size: 14; text: D.status.action; onClicked: D.fix() }
         Btn { visible: root.device.setup && root.device.fix === ""; height: 32; size: 14; text: "Try it"; hint: "What that means for " + root.device.name; onClicked: root.ask() }
+        Btn { visible: root.device.unchosen; height: 32; size: 14; sign: "usb"; iconSize: 16; text: "Choose its port"; hint: "Choose the port of " + root.device.name + " again"; onClicked: { A.open("serial"); window.go("adding") } }
     }
 }

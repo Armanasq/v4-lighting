@@ -6,6 +6,7 @@ Item {
     readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: ""})
     readonly property var one: all.find(d => d.id === A.at) || none
     readonly property bool wide: width >= 1300
+    readonly property var again: A.serial.strips.find(s => s.again)   // a strip that waits for its port
     Row {
         x: 24; y: 74; spacing: 14; height: 40
         Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
@@ -21,11 +22,11 @@ Item {
             Txt { size: 13; color: T.muted; height: 24; text: "Connected, not lit" }
             Repeater { model: root.all.length
                 AddEntry { required property int index; property var d: root.all[index] || d; width: 288; name: d.name; line: d.line; sign: d.sign; warn: d.try || d.trying; on: d.id === root.one.id; onClicked: A.open(d.id) } }
-            Txt { visible: !root.all.length; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: D.searchBusy ? "Searching" : "Everything that is known to have lights is lit." }
+            Txt { visible: !root.all.length; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: D.searchBusy ? "Searching" : !D.devicesFound.length ? "Nothing with lights was found. Plug it in, then “Search again”." : root.again ? "Everything else that is known to have lights is lit." : "Everything that is known to have lights is lit." }
             Item { width: 1; height: 8 }
             Txt { size: 13; color: T.muted; height: 24; text: "Not found by itself" }
             AddEntry { width: 288; name: "Network and Bluetooth"; line: "WLED, Hue, Home Assistant, SP548E"; sign: "search"; on: A.at === "network"; onClicked: A.open("network") }
-            AddEntry { visible: A.canSerial; width: 288; name: "Strip on a serial port"; line: "Arduino, ESP32, Pico, Skydimo"; sign: "usb"; on: A.at === "serial"; onClicked: A.open("serial") }
+            AddEntry { visible: A.canSerial; width: 288; name: "Strip on a serial port"; line: root.again ? root.again.name + ": choose its port again" : "Arduino, ESP32, Pico, Skydimo"; warn: !!root.again; sign: "usb"; on: A.at === "serial"; onClicked: A.open("serial") }
         }
     }
     AddNetwork { visible: A.at === "network"; x: 336; y: 128; width: root.width - x - 14; height: root.height - y - 16; wide: root.wide }

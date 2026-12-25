@@ -1059,7 +1059,7 @@ def ports():
     w.write("LEDs", "24")
     w.write("Name", "Behind the screen")
     w.click("Light it")
-    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen"}
+    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen", "id": id, "numbered": True}
     offered = "Port: Choose the port" in [text for text, *_ in w.controls()]
     w.shot("ports-lit")
     check("light", strips() == [strip] and not offered, f"{strips()}")

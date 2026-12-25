@@ -1,7 +1,8 @@
 """Light strips on a serial port, with an Arduino, ESP32 or Pico, or ready-made ones like Skydimo: Adalight, AWA, Skydimo.
 
     "lights": {"serial": {"strips": [{"on": true, "port": "serial:0123456789ab", "protocol": "adalight",
-                                      "speed": 115200, "count": 60, "name": "Behind the screen", "length": 1200}]}}
+                                      "speed": 115200, "count": 60, "name": "Behind the screen", "length": 1200,
+                                      "id": "serial:0a1b2c3d4e5f", "numbered": false}]}}
 
     python3 -m v4.devices.backends.serial    the ports of this computer, and what to write for each. It opens none
 
@@ -12,7 +13,9 @@ name, /dev/serial/by-id/..., but then it is in the file with the looks.
 
 Many bridges (CH340) have no serial number, or all the same one. Nothing then tells a strip from a printer with such a bridge, and
 udev gives both one name in by-id. So for these the number stands for one socket and for one time of being plugged in: after
-that, also after a restart, the user has to choose the port again. "greets": true sends nothing before the board has said that it is a
+that, also after a restart, the user has to choose the port again, see choose(). Only "port" and "numbered" (whether the board has a serial
+number of its own) change then: "id" stays, and by it the light keeps its place, its profile and its regions. Entries of earlier versions have
+none, and go by the id of their port. "greets": true sends nothing before the board has said that it is a
 strip. The Adalight sketch of Adafruit says so each second while it waits; AWA only when it starts, so only where opening the port resets it.
 
 Sources (facts only; tests/support/serial_strips.py has them with commit and lines, from the side of the strip):
@@ -29,6 +32,7 @@ import grp
 import hashlib
 import os
 import re
+import secrets
 import select
 import struct
 import termios
@@ -50,7 +54,7 @@ LIGHT = 3e-5  # seconds that a strip needs for each light after a frame has come
 FAST = 60    # frames per second are enough
 RETRY = 30   # seconds before a port that could not be used is tried again
 SPACE = 17   # millimetres between two lights if the user gives no length: 60 lights on a metre
-_later = {}  # {id: when it may be tried again}
+_later = {}  # {"port" of a strip: when it may be tried again}
 
 
 def ident(*what):
@@ -87,6 +91,32 @@ def ports():
             seen.add(port.resolve())
             found[ident(port) if known[0] else ident(port, *known[1])] = str(port)
     return found
+
+
+def own_id(strip):
+    """The id that an entry has itself, or "". """
+    id = strip.get("id")
+    return id if isinstance(id, str) and re.fullmatch(r"serial:[0-9a-f]{12}", id) else ""
+
+
+def choose(strip, number, others, known=lambda id: False):
+    """The entry `strip` for the port with this number of ports(). Its light keeps its id. `others`: the other entries, `known`: whether an id
+    has a place or a profile, for entries of earlier versions: their light had the id of the port, which was its number if the board has one."""
+    port = ports().get(number, "")
+    before, used = strip.get("port"), {own_id(other) or other.get("port") for other in others}
+    ids = own_id(strip), before if isinstance(before, str) and known(before) else "", ident(port) if port else ""
+    id = next((id for id in ids if id and id not in used), "") or f"serial:{secrets.token_hex(6)}"
+    return {**strip, "port": number, "id": id, "numbered": Path(port).parent == PORTS}
+
+
+def unchosen(strips):
+    """The strips whose port has to be chosen again, by their place in the list, and the numbers of the ports that it could be: something without
+    a serial number of its own is plugged in, and nobody has said what it is."""
+    there, strips = ports(), [strip if isinstance(strip, dict) else {} for strip in strips]
+    chosen = [strip.get("port") for strip in strips]
+    free = [number for number, port in there.items() if Path(port).parent == PLACES and number not in chosen]
+    return [at for at, strip in enumerate(strips) if free and strip.get("on") is True and strip.get("numbered") is not True
+            and isinstance(strip.get("port"), str) and strip["port"].startswith("serial:") and strip["port"] not in there], free
 
 
 def encode(protocol, rgb):
@@ -219,9 +249,10 @@ class Strip(Light):
 
 def find(known, options):
     lights, problem, seen = [], None, set(known)
-    strips = options.get("strips")
-    chosen = {strip.get("port") for strip in strips if isinstance(strip, dict) and isinstance(strip.get("port"), str)} if isinstance(strips, list) else ()
-    for strip in strips if isinstance(strips, list) else ():
+    strips = options.get("strips") if isinstance(options.get("strips"), list) else []
+    used = {strip["port"] for strip in strips if isinstance(strip, dict) and isinstance(strip.get("port"), str) and own_id(strip) in seen}
+    again = unchosen(strips)[0] if strips else ()
+    for at, strip in enumerate(strips):
         if not isinstance(strip, dict) or strip.get("on") is not True:
             continue
         try:
@@ -231,14 +262,15 @@ def find(known, options):
             continue
         port, name = settings[0], settings[4]
         if not port:
-            if any(Path(other).parent == PLACES and number not in chosen for number, other in ports().items()):
-                problem = NotReady(f"{name}: a device without a serial number was plugged in, and it could be another one. Choose the port again if it is the strip. "
-                                   "Its number: python3 -m v4.devices.backends.serial")
+            if at in again:
+                problem = NotReady(f"{name}: a device without a serial number was plugged in, and it could be another one. If it is the strip, choose its port again "
+                                   "under Add lights")
             continue
-        id = ident(port)
-        if id in seen or time.monotonic() < _later.get(id, 0):
+        id, number = own_id(strip) or ident(port), strip["port"]
+        if id in seen or number in used or time.monotonic() < _later.get(number, 0):
             continue
         seen.add(id)
+        used.add(number)
         try:
             group = os.stat(port).st_gid
         except OSError:
@@ -254,7 +286,7 @@ def find(known, options):
         try:
             lights.append(Strip(id, *settings))
         except OSError as error:
-            _later[id] = time.monotonic() + RETRY
+            _later[number] = time.monotonic() + RETRY
             problem = NotReady(f"{name}: another program uses its serial port" if error.errno in (errno.EBUSY, errno.EAGAIN)
                                else f"{name} can't be used ({error.strerror})")
     if problem and not lights:

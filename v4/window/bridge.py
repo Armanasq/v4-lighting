@@ -84,6 +84,7 @@ class Bridge(QObject):
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
         self.away = 0  # since when a device is missing
         self.found, self.known, self.searching, self.search_text, self.held = [], [], None, "", {}  # known: [catalog.Connected], who could light what
+        self.unchosen = {}  # {id: name} of the strips whose serial port has to be chosen again, see adding.py
         self.agreed = {}  # {id: how "untried" names it} of what is known, see catalog.agreed()
         self.standing, self.where, self.inside, self.lifted = None, {}, {}, {}  # see regions_lights()
         self.staged, self.stage = None, None  # see _stage()
@@ -252,7 +253,11 @@ class Bridge(QObject):
                       [(id, d["state"], d.get("effect")) for id, d in f["lights"].items()])
 
     def name(self, id):
-        return self._entry(id).get("name") or self.reported(id)
+        return self.named(id) or self.reported(id)
+
+    def named(self, id):
+        """The name that the user gave it, or "". """
+        return self._entry(id).get("name") or ""
 
     @Slot(str, str)
     def rename(self, id, name):
@@ -269,6 +274,8 @@ class Bridge(QObject):
 
     def reported(self, id):
         """What a device calls itself, and only if it says nothing the name of its model."""
+        if id in self.unchosen:
+            return self.unchosen[id]
         found, device = next((d for d in self.found if d.id == id), None), self.devices.get(id)
         listed = self._listed(id)
         return found.name if found and (found.name != detect.NAMELESS or not device) else device.name if device else listed.name if listed else self._left()[id]["name"] if id in self._left() else id
@@ -280,6 +287,8 @@ class Bridge(QObject):
         kind = found.kind if found else listed.kind.capitalize() if listed and listed.kind != catalog.UNKNOWN else self._left().get(id, {}).get("kind", "other").capitalize()
         if kind == "Other" and device:  # the device does not say what it is, but its driver knows
             kind = "Light" if device.kind == "other" else device.kind.capitalize()
+        if id in self.unchosen:
+            kind = "Strip"
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
         own = self.own(id)
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
@@ -289,7 +298,7 @@ class Bridge(QObject):
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
-                "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"],
+                "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"], "unchosen": id in self.unchosen and not lit,
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
                 "leads": f"The others follow it, {follows['seconds']:.1f} s" if follows.get("device") == id else "",
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
@@ -406,6 +415,8 @@ class Bridge(QObject):
         return self._left().get(id, {}).get("state") or ((self.frame or {}).get("why") or {}).get(id, "")
 
     def _why_not(self, id):
+        if id in self.unchosen:
+            return "Its board has no serial number, so its port has to be chosen again."
         if id in UNKNOWN:
             return UNKNOWN[id]
         if not self._switched_on(id):
@@ -443,7 +454,8 @@ class Bridge(QObject):
     def devicesFound(self):
         """Everything connected: what is lit first, then what is not."""
         found = {**{c.id: None for c in self.known if c.ways}, **{d.id: d for d in self.found}}  # also what is no keyboard or mouse but has lights
-        all_ = [self._described(id, found.get(id)) for id in {**dict.fromkeys(self._lit()), **dict.fromkeys(self._left()), **found} if id in found or id in self.devices or id in self._left()]
+        all_ = [self._described(id, found.get(id)) for id in {**dict.fromkeys(self._lit()), **dict.fromkeys(self._left()), **found, **self.unchosen}
+                if id in found or id in self.devices or id in self._left() or id in self.unchosen]
         return sorted(all_, key=lambda d: (not d["lit"], d["kind"] != "Keyboard", d["kind"] not in ("Mouse", "Mousepad"), d["number"] < 0, d["name"]))
 
     @Property("QVariantList", notify=gear)

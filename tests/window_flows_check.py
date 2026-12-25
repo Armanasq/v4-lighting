@@ -68,6 +68,13 @@ walls     (the desk, 1600 x 800, stands in a room of 4000 x 3500, with its middl
             middle of the desk, and every light of the strip along the walls, 10 mm wide, lies 5 mm from one of the drawn walls
   inside    with a desk like that a box of 100 x 100, square to the room and put with its middle 21.5 mm from the wall on the right, comes to lie
             at that wall: at 2375.4, 814.2 from the middle of the desk. A lamp in the corner of the room is still there when the file is read again
+again     (a strip on a board without a serial number of its own, with the real service: chosen, lit, put 45 cm from the corner on the desk, with a
+          profile of its own. Then the computer "starts again", with the board in another USB socket)
+  asks      nothing is sent to the board. Gear shows the strip as not lit and says why, and one click there leads to where its port is chosen
+  one       choosing the port lights it again, in its own profile, and in looks.json only the port of this one strip has changed
+  older     the same with an entry of an earlier version, which has no id of its own, in the same socket: it keeps the id it had on the desk
+  alone     a strip whose board has a serial number is not asked about while it is unplugged and another device without a number is there
+  greets    the switch "Wait until it says that it is a light strip" is there for Adalight alone, and is saved as "greets" for this strip
 setup     (setup beside the window, replaced by one that installs nothing)
   failed    its message looks like a failure, whatever the message before was
   worked    its message does not
@@ -85,7 +92,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "setup"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "again", "setup"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -628,6 +635,152 @@ def walls():
     kept = looks.clean(again)[0]["desk"]["arrangements"]["My desk"]["devices"][-1]
     check("inside", math.dist((put["x"], put["y"]), (2375.35, 814.24)) < .1 and (kept["x"], kept["y"]) == (2350, 800),
           f"at {put['x']:.1f}, {put['y']:.1f}; after reading at {kept['x']:.1f}, {kept['y']:.1f}")
+    w.quiet()
+
+
+def again():
+    from support import fake_serial, serial_strips
+    folder = smoke.TMP / "ports"
+    wc.Bytes()
+    wc.display()
+    sys.path.insert(0, str(smoke.APP))
+    from v4.core import ipc
+    live = ipc.Live()
+    script = smoke.HERE / "tests/support/fake_serial.py"
+    w = None
+
+    def begin_service():
+        service = smoke.spawn(sys.executable, script, smoke.APP, folder)
+        begun = time.monotonic()
+        while time.monotonic() < begun + 15 and (live.read() or {"stamp": 0})["stamp"] < begun:
+            time.sleep(.1)
+        assert service.poll() is None, "another service was there first, so this one ended"
+        return service
+    folder.mkdir()
+    for name in ("by-id", "by-path", "tty"):
+        (folder / name).mkdir()
+    board = fake_serial.Plugged(folder, serial_strips.Adalight(60))
+    service = begin_service()
+    choose("Ice Blue")
+    w = wc.Window()
+    from v4.devices.backends import serial as driver
+    fake_serial.ports(driver, folder)
+    path = smoke.APP / "looks.json"
+
+    def strips():
+        return json.loads(path.read_text())["lights"]["serial"]["strips"]
+
+    def without_port():
+        data = json.loads(path.read_text())
+        data.pop("showing", None), data.pop("revision"), [strip.pop("port") for strip in data["lights"]["serial"]["strips"]]
+        return data
+
+    def words():
+        return [text for text, *_ in w.controls()]
+
+    def lit(name="Shelf"):
+        return any(light["name"] == name and light["state"] == "Lit" for light in ((w.bridge.frame or {}).get("lights") or {}).values())
+
+    def restart(**where):
+        nonlocal board, service
+        service.terminate()
+        service.wait(15)
+        board.unplug()
+        board = fake_serial.Plugged(folder, serial_strips.Adalight(60), **where)
+        service = begin_service()
+        w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not lit())
+        w.spin(4)
+
+    def pick(old):
+        """Choose the port that is there, in the list `old`."""
+        w.click(f"{old}: Choose the port" if old == "Port" else f"{old}: Choose its port again")
+        w.click(board.name)
+    w.click("Add lights", seconds=.5)
+    w.click("Strip on a serial port", seconds=.4)
+    pick("Port")
+    w.write("Name", "Shelf")
+    w.click("Light it")
+    shown = w.spin(15, lit)
+    w.click("Desk", seconds=.8)
+    w.click("In the list: Shelf", seconds=.4)
+    w.write("Start, distance from the corner in cm", "45")
+    w.click("On its own", seconds=.3)
+    w.click("Profile of the choice: " + next(text for text in words() if text.startswith("Profile of the choice: ")).partition(": ")[2])
+    w.click("Ember", seconds=.6)
+    first, kept = strips(), without_port()
+    placed = [e for e in kept["desk"]["arrangements"]["My desk"]["devices"] if e["id"].startswith("serial:") and (e.get("run") or {}).get("start") == ["back left", 450]]
+    before = shown and len(placed) == 1 and any("Ember" in str(one) for one in kept["devices"].values())
+
+    restart(place="1-4")
+    w.click("Gear", seconds=.6)
+    quiet, card = bytes(board.raw), [item.property("text") for item in wc.texts(w.view.contentItem()) if item.property("text")]
+    w.shot("again-gear")
+    way = [text for text in words() if text == "Choose its port"]
+    if way:
+        w.click(way[0], seconds=.6)
+    w.shot("again-page")
+    here = any(text == "Port of Shelf: Choose its port again" for text in words())
+    check("asks", before and not quiet and "Shelf" in card and any("again" in text for text in card) and here,
+          f"set up {before}, {len(quiet)} bytes to the board, on Gear {[text for text in card if 'Shelf' in text or 'again' in text]}, {way}, chosen there {here}")
+    if not here:
+        w.click("Add lights", seconds=.5)
+        w.click("Strip on a serial port", seconds=.4)
+    if here:
+        pick("Port of Shelf")
+    else:  # as it was before: a second one
+        pick("Port")
+        w.write("Name", "Shelf")
+        w.click("Light it")
+    back = w.spin(15, lit)
+    w.spin(1)
+    colors = {tuple(color) for _, frame in board.strip.frames[-5:] for color in frame}
+    now = strips()
+    ember = bool(colors) and all(r >= g >= b for r, g, b in colors) and any(r > 60 for r, g, b in colors)
+    check("one", back and len(now) == 1 and now[0]["port"] != first[0]["port"] and without_port() == kept and ember,
+          f"lit {back}, {len(now)} strips, all but the port as before {without_port() == kept}, colors {sorted(colors)[-2:]}")
+    w.shot("again-lit")
+
+    # An entry of an earlier version: its id came from the socket, and on the desk and in "devices" that is its name
+    old = driver.ident(board.links[1])
+    text = json.dumps(w.bridge.store.data).replace(next(e["id"] for e in placed), old)
+    made = json.loads(text)
+    [strip.pop(key, None) for strip in made["lights"]["serial"]["strips"] for key in ("id", "numbered")]
+    w.bridge._edit("test", lambda data: (data.clear(), data.update(made)))
+    works = w.spin(15, lit)
+    restart(place="1-4")
+    kept = without_port()
+    w.click("Gear", seconds=.6)
+    if "Choose its port" in words():
+        w.click("Choose its port", seconds=.6)
+        pick("Port of Shelf")
+    back, now = w.spin(15, lit), strips()
+    found = without_port()
+    [strip.pop(key, None) for strip in found["lights"]["serial"]["strips"] for key in ("id", "numbered")]
+    check("older", works and back and len(now) == 1 and now[0].get("id") == old and found == kept, f"lit before {works}, lit again {back}, id kept {now[0].get('id') == old}, the rest as before {found == kept}")
+
+    w.click("Remove Shelf", seconds=.4)
+    restart(number="SERIALNUMBER123", place="1-2")
+    w.click("Strip on a serial port", seconds=.4)
+    offered = {}
+    for name in ("Skydimo", "AWA", "Adalight"):
+        w.click(name)
+        offered[name] = any("Wait until it says" in text for text in words())
+    w.click("Wait until it says that it is a light strip")
+    pick("Port")
+    w.write("Name", "Shelf")
+    w.click("Light it")
+    greets, back = strips()[0].get("greets"), w.spin(15, lit)
+    w.shot("again-greets")
+    w.click("Shelf: Wait until it says that it is a light strip")
+    check("greets", offered == {"Skydimo": False, "AWA": False, "Adalight": True} and greets is True and back and not strips()[0].get("greets"),
+          f"{offered}, saved {greets}, lit {back}, then {strips()[0].get('greets')}")
+    w.spin(3, lit)
+    board.unplug()
+    board = fake_serial.Plugged(folder, serial_strips.Adalight(60), place="1-3")
+    w.spin(6)
+    w.click("Gear", seconds=.6)
+    asked = [text for text in words() if "again" in text and "Shelf" in text]
+    check("alone", not asked and not board.raw, f"{asked}, {len(board.raw)} bytes to the other device")
     w.quiet()
 
 

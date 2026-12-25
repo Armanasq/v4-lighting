@@ -9,6 +9,7 @@ does the rest:
     "seen": ["0b05:18f3"]        the user has seen the colors. It stays on this computer, and outside of "lights", as each change there
                                  lets the service start all lights anew
 """
+import json
 import sys
 import time
 
@@ -17,6 +18,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from ..devices import catalog
 
 BLOCKED = {"1038:1146"}  # nothing may be sent to it, whatever a list says
+LOOK = 2  # seconds between looking for serial ports
 WAIT = 4  # seconds that it has to be lit before the question if the colors can be seen
 WAYS = {catalog.OPENRAZER: "Another program that knows it", catalog.OPENRGB: "Another program that knows it", catalog.CHROMA: "A program of its maker",
         catalog.LAMPARRAY: "The open standard for lights. The device describes them itself"}
@@ -46,7 +48,8 @@ class Adding(QObject):
     def __init__(self, bridge):
         super().__init__(bridge)
         self.bridge, self.chosen, self.since, self.asked = bridge, "", {}, set()
-        self.ports = None  # of catalog.serial(), read when the page of the strips is opened
+        self.ports, self.looked = None, (None, 0.)  # of catalog.serial(); for which strips it was read, and when
+        self.unchosen, self.free = [], []  # the strips whose port has to be chosen again, by their place in the list, and which it could be
         self.busy, self.found, self.problem, self.form, self.offers = "", None, "", {}, []  # of the network, see net()
         bridge.lamps.answered.connect(self._answered)
         bridge.gear.connect(self.changed)
@@ -66,6 +69,18 @@ class Adding(QObject):
         if asked != self.asked:
             self.asked = asked
             self.changed.emit()
+        strips = self._strips()
+        if strips != self.looked[0] or now > self.looked[1] + LOOK and (strips or self.chosen == "serial"):
+            self._look(strips)
+
+    def _look(self, strips):
+        """Which serial ports there are now: a strip can be unplugged and come back while the window is open."""
+        before = self.ports, self.unchosen, self.free
+        self.looked = [dict(one) for one in strips], time.monotonic()
+        self.ports, (self.unchosen, self.free) = catalog.serial(), catalog.serial_unchosen(strips)
+        if before != (self.ports, self.unchosen, self.free):
+            self.bridge.unchosen = {self._id(strips[at]): self._name(strips[at]) for at in self.unchosen}
+            self.bridge.gear.emit()  # and that is why it is told here
 
     @Property("QVariantList", notify=changed)
     def waiting(self):
@@ -98,13 +113,13 @@ class Adding(QObject):
     def at(self):
         """The one that is open, or the first: the id of a device, "network" or "serial"."""
         ids = [one["id"] for one in self.waiting]
-        return self.chosen if self.chosen in (*ids, "network", "serial") else ids[0] if ids else "network"
+        return self.chosen if self.chosen in (*ids, "network", "serial") else ids[0] if ids else "serial" if self.unchosen else "network"
 
     @Slot(str)
     def open(self, id):
         self.chosen = id
         if id == "serial":
-            self.ports = catalog.serial()
+            self._look(self._strips())
         self.changed.emit()
 
     @Slot(str, bool)
@@ -221,27 +236,62 @@ class Adding(QObject):
         found = (data or self.bridge.store.data).get("lights", {}).get("serial", {}).get("strips")
         return [one for one in found if isinstance(one, dict)] if isinstance(found, list) else []
 
+    def _id(self, strip):
+        """The id of its light: its own, or in entries of earlier versions that of the port."""
+        return str(strip.get("id") or next((one["light"] for one in (self.ports or {"ports": []})["ports"] if one["id"] == strip.get("port")), strip.get("port")))
+
+    def _name(self, strip):
+        return self.bridge.named(self._id(strip)) or str(strip.get("name") or "LED strip")
+
     canSerial = Property(bool, lambda self: sys.platform != "win32", constant=True)
 
     @Property("QVariantMap", notify=changed)
     def serial(self):
-        there, strips = self.ports or {"ports": [], "speeds": [], "protocols": {}}, self._strips()
+        there, strips = self.ports or {"ports": [], "speeds": []}, self._strips()
         names, used, lit = {one["id"]: one["name"] for one in there["ports"]}, {one.get("port") for one in strips}, self.bridge._lit()
-        return {"ports": [one for one in there["ports"] if one["id"] not in used], "speeds": [str(speed) for speed in there["speeds"]],
-                "strips": [{"name": str(one.get("name") or "LED strip"), "on": one.get("on") is True, "about": f"{one.get('count')} lights, {names.get(one.get('port'), 'not plugged in')}",
-                            "state": lit[one["port"]]["state"] if one.get("port") in lit else "" if one.get("on") is not True
-                            else self.bridge._told(one.get("port")) or ("Not lit" if one.get("port") in names else "")} for one in strips]}
 
-    @Slot(str, str, str, str, str)
-    def lightStrip(self, port, protocol, speed, count, name):
-        """Only this lets the service open the port."""
-        strip = {"on": True, "port": port, "protocol": protocol, "speed": int(speed) if speed.isdecimal() else 0, "count": int(count) if count.strip().isdecimal() else 0,
-                 "name": name.strip()[:60] or "LED strip"}
-        problem = catalog.serial_problem(strip) if port else "choose its port"
+        def state(strip, id):
+            return lit[id]["state"] if id in lit else "" if strip.get("on") is not True else self.bridge._told(id) or ("Not lit" if strip.get("port") in names else "")
+        return {"ports": [one for one in there["ports"] if one["id"] not in used], "speeds": [str(speed) for speed in there["speeds"]],
+                "free": [one for one in there["ports"] if one["id"] in self.free],
+                "strips": [{"name": self._name(one), "on": one.get("on") is True, "about": f"{one.get('count')} lights, {names.get(one.get('port'), 'not plugged in' if at not in self.unchosen else 'its port has to be chosen again')}",
+                            "again": at in self.unchosen, "greets": one.get("greets") is True, "says": one.get("protocol") == "adalight",
+                            "state": "" if at in self.unchosen else state(one, self._id(one))} for at, one in enumerate(strips)]}
+
+    def _known(self, id):
+        """Whether a light has a place, a profile or anything else of its own."""
+        return f'"{id}"' in json.dumps({**self.bridge.store.data, "lights": None})
+
+    def _choose(self, strip, port, others):
+        """`strip` with this port, or None after saying what is wrong."""
+        self._look(self._strips())
+        problem = ("choose its port" if not port else "nothing is on that port any more" if port not in [one["id"] for one in (self.ports or {"ports": []})["ports"]]
+                   else catalog.serial_problem({**strip, "port": port}))
         if problem:
             self.bridge.say(problem[0].upper() + problem[1:])
-            return
-        self.bridge._edit(f"Light {strip['name']}", lambda data: data.setdefault("lights", {}).setdefault("serial", {}).update(strips=[*self._strips(data), strip]))
+            return None
+        return catalog.serial_choose(strip, port, others, self._known)
+
+    @Slot(str, str, str, str, str, bool)
+    def lightStrip(self, port, protocol, speed, count, name, greets):
+        """Only this lets the service open the port."""
+        strip = self._choose({"on": True, "protocol": protocol, "speed": int(speed) if speed.isdecimal() else 0, "count": int(count) if count.strip().isdecimal() else 0,
+                              "name": name.strip()[:60] or "LED strip", **({"greets": True} if greets and protocol == "adalight" else {})}, port, self._strips())
+        if strip:
+            self.bridge._edit(f"Light {strip['name']}", lambda data: data.setdefault("lights", {}).setdefault("serial", {}).update(strips=[*self._strips(data), strip]))
+
+    @Slot(int, str)
+    def chooseStrip(self, at, port):
+        """The same strip on this port. All else stays as it is, see choose() of the driver."""
+        strips = self._strips()
+        strip = self._choose(strips[at], port, [one for n, one in enumerate(strips) if n != at])
+        if strip:
+            self.bridge._edit(f"Choose the port of {self._name(strip)}", lambda data: self._strips(data)[at].update(strip))
+
+    @Slot(int, bool)
+    def greetStrip(self, at, on):
+        self.bridge._edit(f"Let {self._name(self._strips()[at])} say first that it is a light strip" if on else f"Light {self._name(self._strips()[at])} without asking",
+                          lambda data: self._strips(data)[at].update(greets=on))
 
     @Slot(int, bool)
     def switchStrip(self, at, on):

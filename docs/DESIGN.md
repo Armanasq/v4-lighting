@@ -64,7 +64,7 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
   make the driver count as tested.
 - One that may store each color says on its card that it gets one still picture.
 - A device that must not get anything has its reason there and no switch.
-- The network is asked only by "Search now", and a serial port is opened only by "Light it".
+- The network is asked only by "Search now", and a serial port is opened only by "Light it". A strip on a board without a serial number of its own stays dark after a restart until its port is chosen again: that is one step, from Gear, and the strip keeps its place and its profile.
 
 ## Rules
 
