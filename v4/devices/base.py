@@ -84,7 +84,8 @@ class Light(ABC):
     map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
     proof = WRITTEN  # TESTED, PROGRAM or WRITTEN: for this model, not for the family
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
-    one_color = False  # True if every change wears it out: its frames and `look` then depend on nothing but the settings
+    one_color = False  # True if a change costs something, such as memory or battery: its frames and `look` then depend on nothing but the settings
+    because = "it may store each color"  # why it is lit that way, if it is
     look = None  # what the next frame stands for, see Player.meant, or None if it isn't from a look (dark, test, blinking).
                  # For lights that can't follow the frames and have effects of their own
     clock = None  # while it runs a rainbow of its own: {"effect": its code, "since": when it got power, on time.monotonic(), "number": another one

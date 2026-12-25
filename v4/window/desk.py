@@ -827,8 +827,9 @@ class Desk(QObject):
         if self.bridge.off:  # the service would keep it until the lights are on again
             self.bridge.say("Turn the lights on first.")
             return
-        if (self.bridge._lit().get(id) or {}).get("steady"):
-            self.bridge.say(f"{self.bridge.name(id)} can't blink: every change wears its light out a little.")
+        light = self.bridge._lit().get(id) or {}
+        if light.get("steady"):
+            self.bridge.say(f"{self.bridge.name(id)} can't blink: it gets one still picture, as {light.get('because') or 'it may store each color'}.")
             return
         ipc.leave("identify", id)
         self.bridge.say(f"{self.bridge.name(id)} blinks white for 5 seconds.", trouble=False)

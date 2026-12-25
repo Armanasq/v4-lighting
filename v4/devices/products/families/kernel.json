@@ -15,5 +15,5 @@
  ],
  "license": "facts only: GPL-2.0",
  "note": "off until you switch it on",
- "warn": "If a game or Steam sets the color of a controller too, both change it in turn, and afterwards the controller gets the color that Linux knew before. A DualSense whose light a program had switched off shows its usual blue afterwards."
+ "warn": "If a game or Steam sets the color of a controller too, both change it in turn, and afterwards the controller gets the color that Linux knew before. A DualSense whose light a program had switched off shows its usual blue afterwards. Over Bluetooth a controller gets one dim still color, to spare its battery."
 }

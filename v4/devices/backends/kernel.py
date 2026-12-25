@@ -11,6 +11,9 @@ Games and Steam send a color past Linux (hidraw), so its files don't show it: bo
 what the files said. A DualSense that nobody has touched is blue but reads 0 0 0, just like one that a program has set to black. The first is the
 common case, so both get the blue. The user is told ("warn" in families/kernel.json).
 
+A controller on Bluetooth lives on its battery, which the light bar empties (How-To Geek, 8 February 2017: "a battery hog"), and each color is a
+radio message. So there it gets one still color, at a quarter of its brightness. The quarter is our choice: no source has a figure.
+
 The files belong to root. The list of what may be opened, by driver, name and file, is LEDS in system/setup-root.sh, and
 only drivers are in it whose source shows that they don't store a color in the device. Not in it, for example: MSI Claw (stores each
 one), g15::power_on_backlight_val (is the stored one), and asus::kbd_backlight, whose kbd_rgb_mode can store into the BIOS.
@@ -39,8 +42,10 @@ def write(file, text):
 
 
 class KernelLight(Light):
-    def __init__(self, id, files):
-        self.files, self.last = files, None
+    because = "it runs on its battery"
+
+    def __init__(self, id, files, radio=False):
+        self.files, self.last, self.one_color = files, None, radio
         self.name, self.before = f"kernel {files[0]}", [file.read_text().strip() for file in files]
         old = base.recall(self.name)
         if isinstance(old, list) and len(old) == len(files) and all(isinstance(text, str) and re.fullmatch(r"\d+( \d+ \d+)?", text) for text in old):
@@ -58,6 +63,8 @@ class KernelLight(Light):
         self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", 1, 1)
 
     def draw(self, frame):
+        if self.one_color:
+            frame = bytes(part // 4 for part in frame)
         if len(self.files) == 1:
             texts = [" ".join(str(round(frame[part] * limit / 255)) for part, limit in zip(self.order, self.limits))]
         else:
@@ -100,7 +107,7 @@ def find(known, options):
             why[id] = NotReady("V4 Lighting needs permission to control the lights", "access")
         else:
             try:
-                lights.append(KernelLight(id, files))
+                lights.append(KernelLight(id, files, device.startswith("0005:")))  # BUS_BLUETOOTH, linux/input.h
                 lights[-1].refused = partial(untried.refusal, product, options)
             except (OSError, ValueError) as error:
                 why[id] = NotReady(f"The light of the {PRODUCTS[number]['name']} can't be used ({getattr(error, 'strerror', None) or error})")

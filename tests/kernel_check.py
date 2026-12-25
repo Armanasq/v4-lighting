@@ -22,6 +22,9 @@ Pass criteria, written before the first run. All but "rule" once as in Linux 7.2
  gone      unplugged after 0, 1 and 5 frames: OSError at the next one, also for the same color, and no file is made
  again     two of one model get two ids; when the first goes, the second keeps its own; plugged in again, it is found again
  refused   a light of that name with another driver, with two colors, or with no colors (the G15's): not lit
+ radio     (written on 25 December 2026, before it was built) a controller on Bluetooth (0005:... in /sys) lives on its battery: the hub calls it "steady",
+           so it gets one color that depends only on the settings, and white arrives as 63 63 63, a quarter. Black stays black. By cable
+           nothing changes: not "steady", 255 255 255. When it is let go it has the color from before
  rule      the lines that the root script would write, built without root: of all lights they open exactly six files: the color of these
            four. brightness only for the three parts of the DualShock 4; nothing that a driver stores
  access    without permission: NotReady with the job "access", and that job is not done
@@ -50,6 +53,7 @@ from v4.system import openrgb, setup  # noqa: E402
 ROOT = Path(os.environ["V4_HIDRAW"])
 openrgb.PROC = Path(os.environ["XDG_RUNTIME_DIR"]) / "proc"  # an OpenRGB of whoever runs this is not looked for
 results = []
+WHITE = b"\xff\xff\xff"
 OURS = {"054c:0ce6": ["input25:rgb:indicator"], "054c:09cc": ["input26:red", "input26:green", "input26:blue"],
         "046d:c22d": ["g15::kbd_backlight"], "046d:c21c": ["g13:rgb:kbd_backlight"]}
 ALL = {"untried": [*OURS, "1038:1122", "0db0:1901", "0b05:19b6"]}
@@ -213,6 +217,28 @@ for newest in (True, False):
     back = find(set(two) - {"054c:0ce6"})
     check("again", not unused and {"054c:0ce6", "054c:0ce6#2"} <= set(two) and not other and set(back) == {"054c:0ce6"}
           and (twin / "leds/input39:rgb:indicator/multi_intensity").read_text() == "7 7 7", f"{old}{sorted(two)}, without the first {sorted(other)}, again {sorted(back)}")
+
+    folders, told = plug(newest), []
+    first = (ROOT / "sys/class/leds/input25:rgb:indicator").resolve()
+    for radio in False, True:
+        if radio:
+            air = first.parents[1].with_name("0005:054C:0CE6.0001")
+            first.parents[1].rename(air)
+            for link in (ROOT / "sys/class/leds/input25:rgb:indicator", air / "leds/input25:rgb:indicator/device"):
+                link.unlink()
+                link.symlink_to(air / "leds/input25:rgb:indicator" if link.name != "device" else air)
+        h = hub.Hub({"untried": {"on": ["054c:0ce6"]}}, {"kernel": kernel.find})
+        until = time.monotonic() + 3
+        while not h.devices and time.monotonic() < until:
+            time.sleep(.01)
+        shows = [h.lights().get("054c:0ce6", {}).get("steady")]
+        for color in WHITE, bytes(3):
+            h.draw({"054c:0ce6": color})
+            time.sleep(.15)
+            shows.append(text(folders, "input25:rgb:indicator"))
+        h.close()
+        told.append((*shows, text(folders, "input25:rgb:indicator")))
+    check("radio", told == [(False, "255 255 255", "0 0 0", "0 0 128"), (True, "63 63 63", "0 0 0", "0 0 128")], f"{old}cable, Bluetooth: {told}")
 
     folders = plug(newest)
     plain = folders["g15::kbd_backlight"]
