@@ -4,6 +4,7 @@ import logging
 import math
 import signal
 import sys
+import threading
 import time
 from base64 import b64encode
 from dataclasses import asdict
@@ -54,7 +55,8 @@ class Hotkeys:
 
 
 class Service:
-    def __init__(self):
+    def __init__(self, code=""):
+        self.code = code  # which version of the app this is, see turn()
         self.live, self.engine, self.hotkeys = ipc.Live(), None, Hotkeys()
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
@@ -72,6 +74,7 @@ class Service:
         self.data, self.app = self.store.data, ""  # the app whose rule applies
         self.ready, self.status, self.check = False, "Connecting...", 0
         self.asleep, self.fix, self.notified = False, None, False
+        self.rules, self.old_rules = None, False  # when the installed system rules were last changed, and whether they are of an older version
         self.focus = self.seen = self.front = None
         self.chosen = self.data["showing"]["at"]
         self.manual = time.time() - self.chosen < 5  # a choice that just started this service
@@ -225,6 +228,18 @@ class Service:
         if devices != self.connected or any(abs(self.lead(name) - lead) > NOTICED for name, lead in self.leads.items()):
             self.arrange(devices)
 
+    def renewal(self):
+        """Whether what gives access to the lights has a newer version. Found out on a thread, as it takes longer than a picture may."""
+        stamp = setup.installed()
+        if stamp != self.rules:
+            def ask():
+                old = bool(setup.outdated())
+                if self.rules == stamp:  # else it was changed meanwhile, and another one asks
+                    self.old_rules = old
+            self.rules, self.old_rules = stamp, False
+            threading.Thread(target=ask, daemon=True).start()
+        return self.old_rules
+
     def notify(self):
         """Without a window open, say once that the lights need setting up."""
         if not self.fix or self.notified or sys.platform == "win32":
@@ -272,7 +287,7 @@ class Service:
         self.refresh(now)
         if not self.engine:
             self.arrange(self.connected)
-        frame = {"stamp": now, "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
+        frame = {"stamp": now, "code": self.code, "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
         if not self.engine:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
             return .05
@@ -340,9 +355,12 @@ class Service:
         ones = {id.removesuffix(scene.ONE): frames.pop(id) for id in list(frames) if id.endswith(scene.ONE)}
         self.hub.draw({**frames, **ones}, self.meant)
         frame.update(points=self.turn, touches=[(point, at) for point, at in self.engine.touches if now - at < 10])
+        status, fix = self.status, self.fix or getattr(sound, "fix", None)
+        if self.renewal() and self.ready and not fix:  # last, as all works without it
+            status, fix = "All goes on as before, and there is a newer version of the rule that gives access to the lights", "renew"
         # "colors" has every device of the "scene" message, light by light.
-        frame.update(ready=self.ready, status=self.status, why=self.hub.dark(), info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
-                     colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=self.fix or getattr(sound, "fix", None))
+        frame.update(ready=self.ready, status=status, why=self.hub.dark(), info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
+                     colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=fix)
         if sound:
             frame.update(bands=[round(float(v), 3) for v in sound.bands], peak=sound.peak)
         self.live.publish(frame)
@@ -365,31 +383,37 @@ class Service:
                 time.sleep(max(.001, self.step() - (time.monotonic() - start)))
         finally:
             with contextlib.suppress(OSError):
-                ipc.send("ending")  # see only()
+                ipc.send("ending")  # see turn()
             if self.engine:
                 self.engine.close()
             self.release()
 
 
-def only():
-    """The lock of the one service, or None if another one runs. One that is about to end keeps it until its lights are let go, which takes
-    seconds, and may have been told to start again meanwhile: wait for that one."""
-    until = time.monotonic() + ENDING
-    while True:
+def turn(mine):
+    """The lock that the one running service holds, or None if one with the same files goes on. Any other goes on with its old code or with the
+    settings of another folder: it is asked to end and gives its lights back first. Only once, so two copies of the app never keep taking turns.
+    One that is about to end keeps the lock until its lights are let go, which takes seconds: this one waits for it, whatever its files are."""
+    live, begin = ipc.Live(), time.monotonic()
+    for wait in range(300):
         ending = any((ipc.RUNTIME / name).exists() for name in ("quit", "ending"))
         lock = ipc.single_instance("Controller")
-        if lock or not ending or time.monotonic() > until:
-            break
-        time.sleep(.05)
-    if lock:
-        ipc.receive("ending")
-    return lock
+        if lock:
+            ipc.receive("ending")
+            return lock
+        same = (live.read() or {}).get("code") == mine
+        if same and (not ending or time.monotonic() > begin + ENDING):
+            return None
+        if wait == 5 and not same:  # not at once: one that starts at this moment has yet to say what it is
+            ipc.send("quit")
+        time.sleep(.1)
 
 
 def run():
-    lock = only()
+    mine = ipc.code()
+    lock = turn(mine)
     if not lock:
         return
+    ipc.Live().publish({"stamp": 0, "code": mine})  # the first picture can take a minute, if the engine has to be built
     ipc.receive("quit")  # one from before. From now on it counts, also while the first start still builds the engine
     try:
         log = RotatingFileHandler(settings.FOLDER / "status.log", maxBytes=100000, backupCount=1, encoding="utf-8")
@@ -399,7 +423,7 @@ def run():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so logging out still releases the lights
     logging.info("Service started")
     try:
-        Service().run()
+        Service(mine).run()
     except KeyboardInterrupt:
         pass
     except Exception:

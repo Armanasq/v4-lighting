@@ -1,4 +1,5 @@
 """How the window, the lighting service and the command line find and talk to each other."""
+import hashlib
 import json
 import mmap
 import os
@@ -171,12 +172,20 @@ class Presses:
         return taken
 
 
+def code():
+    """Names this copy of the app and what its files are now, so that a service can say which of them it runs."""
+    parts = [str(FOLDER).encode()]
+    for path in sorted(path for path in (FOLDER / "v4").rglob("*") if "__pycache__" not in path.parts and path.is_file()):
+        parts += [str(path.relative_to(FOLDER)).encode(), hashlib.sha256(path.read_bytes()).digest()]
+    return hashlib.sha256(b"\0".join(parts)).hexdigest()[:16]
+
+
 def command(*arguments):
     return [sys.executable, str(FOLDER / "v4lighting.py"), *arguments]
 
 
 def start_service():
-    """Start the lighting service. If one is already running, the new one exits by itself."""
+    """Start the lighting service. If one of this version is already running, the new one exits by itself. One of another version ends first."""
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS else {"start_new_session": True}
     return subprocess.Popen(command("--service"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, **options)
