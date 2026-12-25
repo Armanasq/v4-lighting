@@ -55,6 +55,7 @@ setup     (setup beside the window, replaced by one that installs nothing)
 wishes    (a wall in the room is to have a color)
   kept      the waves that the user put over the profile of the wishes are still there after the next wish
   dark      a device that is switched off on the desk is not counted for it
+  stale     the page says how well the lights match, and no longer once a color was changed by hand or a device was moved
 """
 import contextlib
 import faulthandler
@@ -495,6 +496,22 @@ def wishes():
     check("dark", used == {KEYBOARD}, f"used {used}")
     table.setOn(True)
     w.spin(1)
+    says = lambda: room.property("wishes")["text"].startswith("Match ")
+    room.wishFor("back", "#ff0000")
+    w.spin(.3)
+    first = says()
+    table.select([KEYBOARD, PAD], "only")
+    table.setColor("#00ff00", "")
+    w.spin(.3)
+    by_hand = says()
+    w.bridge.undo()
+    w.spin(.3)
+    undone = says()
+    table.select([PAD], "only")
+    table.setNumber("x", "30")
+    w.spin(.3)
+    w.shot("wishes")
+    check("stale", (first, by_hand, undone, says()) == (True, False, True, False), f"at first {first}, colored by hand {by_hand}, undone {undone}, moved {says()}: {room.property('wishes')['text']!r}")
     w.quiet()
 
 

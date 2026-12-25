@@ -8,6 +8,7 @@ import copy
 import json
 import math
 import time
+import zlib
 from base64 import b64decode
 
 import numpy as np
@@ -58,6 +59,7 @@ class Room(QObject):
         self.atlas, self.meshes, self.made, self.all = mesh.Atlas(), {}, {}, []
         self.held, self.wish, self.lines = None, None, []
         self.grip, self.gripped = time.time_ns(), ("", 0.)
+        self.holds = True  # whether what was said of the wishes is still so
         self.bare = False  # while "Points and waves" shows the room without its light, see nodes.py
 
     able = Property(bool, lambda self: Mesh is not None, constant=True)
@@ -100,6 +102,9 @@ class Room(QObject):
         self._shape()
         at = room.world(self.now)
         self.all = [self._thing(t, at[t["id"]]) for t in self.now["things"]]
+        look = looks.find(self.data, self.data["showing"]["look"])
+        cause = self._wanted().get("cause")  # a profile from before this was saved has none
+        self.holds = cause is None or cause == self._cause(self.data, look)
         self.changed.emit()
 
     def _drawn(self):
@@ -258,7 +263,7 @@ class Room(QObject):
         self.lux.show(flat[np.minimum(self.atlas.index, len(flat) - 1)])
 
     # A color for a wall, and all lights to match. The wishes are part of the profile that comes of them: looks["wanted"] is
-    # {"faces": {surface: color}, "reached": {surface: color}, "error": as match() says}
+    # {"faces": {surface: color}, "reached": {surface: color}, "error": as match() says, "cause": see _cause()}
 
     def _wanted(self):
         look = looks.find(self.data, self.data["showing"]["look"])
@@ -269,13 +274,27 @@ class Room(QObject):
         """Whether a layer covers what is below it. Those that a wish makes do, and what answers keys or comes on top does not."""
         return self.bridge._role(layer) == "base" and layer.get("blend", "normal") == "normal"
 
+    def _able(self):
+        """The devices that show the profile. One that is switched off on the desk stays dark."""
+        on = desk.places(self.data["desk"], self.devices)
+        return [d for d in self.devices if d.id in on and self.bridge._entry(d.id)["mode"] == "flow" and not self.bridge.own(d.id)]
+
+    def _cause(self, data, look):
+        """A number that stays while all is as it was when the wishes were worked out: the colors, the lights and the room."""
+        able, now = {d.id for d in self._able()}, copy.deepcopy(data["desk"]["arrangements"][data["desk"]["current"]])
+        desk.fill(now, self.devices)
+        return zlib.crc32(json.dumps([[layer for layer in look["layers"] if self._below(layer)], [e for e in now["devices"] if e["id"] in able], room.now(data)], sort_keys=True).encode())
+
     @Property("QVariantMap", notify=changed)
     def wishes(self):
         now = self._wanted()
+        if now["faces"] and not self.holds:
+            now = {**now, "reached": {}}
         match = max(0, round(100 - 100 * now.get("error", 1)))
         return {"faces": [{"face": face, "label": label, "wanted": hexed(now["faces"][face]) if face in now["faces"] else "",
                            "reached": hexed(now["reached"][face]) if face in now["reached"] else ""} for face, label in FACES.items()],
-                "text": f"Match {match} %. " + ("The colors on the right are what your lights can do." if match >= 70 else
+                "text": "Your lights, the room or the profile are no longer as they were for these colors. Choose one again to match them anew." if not self.holds else
+                        f"Match {match} %. " + ("The colors on the right are what your lights can do." if match >= 70 else
                         "Parts are too far from any light or too near to one." if len(now["faces"]) == 1 else "Too few lights reach only one of these surfaces.") if now["faces"] else ""}
 
     @Slot(str, str)
@@ -283,8 +302,7 @@ class Room(QObject):
         """Bring this surface to a color with all lights that show the profile, or with "" stop asking for it."""
         now = self._wanted()
         faces = {**now["faces"], face: int(color[1:], 16)} if color else {f: c for f, c in now["faces"].items() if f != face}
-        on = desk.places(self.data["desk"], self.devices)  # one that is switched off there stays dark
-        able = [d for d in self.devices if d.id in on and self.bridge._entry(d.id)["mode"] == "flow" and not self.bridge.own(d.id)]
+        able = self._able()
         frames, reached, error = self.light.match(faces, devices={d.id for d in able}) if faces else ({}, {}, 1.)
         if faces and not frames:
             self.bridge.say("The light in the room is not worked out yet. Try again in a moment." if able else "No light here is on and set to \"With the desk\".")
@@ -299,6 +317,7 @@ class Room(QObject):
             if faces:  # without any wish left the colors stay
                 over = [layer for layer in look["layers"] if not self._below(layer)][:looks.LAYERS - 1]  # what the user put on top stays
                 look["layers"] = looks.numbered(wishes.layers(frames, able, looks.LAYERS - len(over)) + over)
+                look["wanted"]["cause"] = self._cause(data, look)
             looks.show(data, look["name"])
         self.bridge._edit(f"Color on the {name.lower()}" if color else f"No color for the {name.lower()}", change)
 
