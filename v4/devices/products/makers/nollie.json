@@ -8,9 +8,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 8CH"
-   ],
    "outputs": [8, 126]
   },
   {
@@ -20,9 +17,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 8_OS2_1"
-   ],
    "outputs": [8, 126]
   },
   {
@@ -32,9 +26,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 1_OS2"
-   ],
    "outputs": [1, 630]
   },
   {
@@ -44,9 +35,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 1_OS2_1"
-   ],
    "outputs": [1, 630]
   },
   {
@@ -56,9 +44,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 28 12"
-   ],
    "outputs": [12, 42]
   },
   {
@@ -68,9 +53,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 28 L1"
-   ],
    "outputs": [8, 525]
   },
   {
@@ -80,9 +62,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 2,
-   "openrgb": [
-    "Nollie 28 L2"
-   ],
    "outputs": [8, 525]
   },
   {
@@ -92,9 +71,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 16CH"
-   ],
    "outputs": [16, 256]
   },
   {
@@ -104,9 +80,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 16_OS2"
-   ],
    "outputs": [16, 256]
   },
   {
@@ -116,9 +89,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 16_OS2_1"
-   ],
    "outputs": [16, 256]
   },
   {
@@ -128,9 +98,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 32CH"
-   ],
    "outputs": [32, 256]
   },
   {
@@ -140,9 +107,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 32_OS2"
-   ],
    "outputs": [32, 256]
   },
   {
@@ -152,9 +116,6 @@
    "family": "nollie",
    "proof": "written",
    "interface": 0,
-   "openrgb": [
-    "Nollie 32_OS2_1"
-   ],
    "outputs": [32, 256]
   }
  ]

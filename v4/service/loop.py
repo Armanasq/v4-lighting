@@ -14,11 +14,12 @@ from ..core import calibration, desk, ipc, looks, regions, room, scene, settings
 from ..core.color import rgb
 from ..core.store import Store
 from ..devices.hub import Hub
+from ..devices.network import bluetooth
 from ..engine import inputs, keytest
 from ..engine.keytest import spread
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import focus, setup
+from ..system import focus, former, setup
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -356,8 +357,11 @@ class Service:
         self.hub.draw({**frames, **ones}, self.meant)
         frame.update(points=self.turn, touches=[(point, at) for point, at in self.engine.touches if now - at < 10])
         status, fix = self.status, self.fix or getattr(sound, "fix", None)
-        if self.renewal() and self.ready and not fix:  # last, as all works without it
-            status, fix = "All goes on as before, and there is a newer version of the rule that gives access to the lights", "renew"
+        old, slow = self.renewal(), bluetooth.hurry()
+        if (old or slow) and self.ready and not fix:  # last, as all works without it
+            fix = "renew-link" if old and slow else "renew" if old else "link"
+            status = "All goes on as before, and " + " and ".join([
+                *["there is a newer version of the rule that gives access to the lights"] * old, *["moving patterns could run smoother on your Bluetooth lights"] * slow])
         # "colors" has every device of the "scene" message, light by light.
         frame.update(ready=self.ready, status=status, why=self.hub.dark(), info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
                      colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=fix)
@@ -422,6 +426,7 @@ def run():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[log])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so logging out still releases the lights
     logging.info("Service started")
+    former.end()  # before our drivers look for their devices
     try:
         Service(mine).run()
     except KeyboardInterrupt:

@@ -27,7 +27,7 @@ FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
-PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "openrgb": list, "outputs": list, "battery": bool}
+PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "outputs": list, "battery": bool}
 
 
 def _read(folder):
@@ -73,13 +73,6 @@ def others():
 def dangers():
     """{id: why nothing may be sent to it}."""
     return {number: entry["danger"] for entry in _shared() for number in entry["ids"]}
-
-
-@lru_cache(maxsize=None)
-def left_alone(key="openrgb"):
-    """{what OpenRGB calls whatever has one of these numbers: why nothing may be sent to it}. No other device has such a name there. With
-    "openrgb_before" what 0.7 called them, which today can be the name of another device."""
-    return {name: entry["danger"] for entry in _shared() for name in entry.get(key, ())}
 
 
 def fits(product, facts):
@@ -150,11 +143,6 @@ def problems(families, makers, shared=()):
                 yield f"{here}: there is no families/{product['family']}.json"
             if family and family["driver"] == "backends.hid" and "interface" not in product:
                 yield f"{here}: \"interface\" must say which USB interface has the lights"
-            if product["proof"] == "written" and not product.get("openrgb") and any(key.startswith("openrgb") for entry in others().get(product["id"], ()) for key in entry[3]):
-                yield f"{here}: OpenRGB lights it too, so \"openrgb\" must list the names of OpenRGB's detectors for it"
-            # A detector for all of a maker takes the device as soon as its own is off (DetectionManager.cpp there, RunHIDDetector).
-            elif product["proof"] == "written" and (every := {name for name, *_ in others().get(product["id"][:5] + "*", ())} - {*product.get("openrgb", ())}):
-                yield f"{here}: \"openrgb\" must also have {', '.join(every)}, OpenRGB's detector for everything of this maker"
             for key in family.get("needs", ()) if family else ():
                 if key not in when:
                     yield f"{here}: its family needs \"{key}\" in \"when\", because its USB number is not enough"
@@ -163,11 +151,10 @@ def problems(families, makers, shared=()):
                 if not any(when[key] != theirs[key] for key in when.keys() & theirs.keys() if key != "usage"):
                     yield f"{here}: can't be told from {other}. Both need the same thing in \"when\", with different values"
             seen.setdefault(product["id"], []).append((here, when))
-    rows = [line.split() for line in (HERE.parents[1] / "system/openrgb-devices.txt").read_text(encoding="utf-8").splitlines() if line[:1] != "#"]
-    opened, named = {f"{vendor}:{number}" for vendor, *numbers in rows for number in numbers}, set()
+    named = set()
     for entry in shared:
         where = f"shared.json, {entry.get('ids')}"
-        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {"openrgb": list, "openrgb_before": list})]
+        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {})]
         yield from wrong
         if wrong:
             continue
@@ -180,11 +167,6 @@ def problems(families, makers, shared=()):
                 yield f"{where}: {number} is here twice"
             if number in seen:
                 yield f"{where}: {number} is also in makers/, but nothing may be sent to it"
-            if number in opened:
-                yield f"{where}: {number} is in system/openrgb-devices.txt, which lets OpenRGB open it"
-            missing = {name for name, *_, by in others().get(number, ()) if any(key.startswith("openrgb") for key in by)} - {*entry.get("openrgb", ())}
-            if missing:
-                yield f"{where}: \"openrgb\" must also have {', '.join(sorted(missing))}, the names of OpenRGB's detectors for {number}"
             named.add(number)
 
 

@@ -22,12 +22,12 @@ from .base import NotReady
 
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
-             "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("backends.openrgb", "network")
+             "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("network",)
 ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried"}  # what the user sets for these can start them again without the others, see adopt()
-CHOSEN = {"razer", "hid", "kernel", "openrgb"}  # these ask which untried products the user has switched on
+CHOSEN = {"razer", "hid", "kernel"}  # these ask which untried products the user has switched on
 # Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
 # their connection is gone, or must not be told again: the mouse stores it.
-FORGET = {"hid", "kernel", "openrgb"}
+FORGET = {"hid", "kernel"}
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 TRIES = 3       # so often a light that wears out with every change may fail, one time after another; then it is left alone
@@ -172,11 +172,11 @@ class Hub:
     def adopt(self, options):
         """Take over what the user has set without touching the lights that it is not about: a Bluetooth light that is connected again
         can lose what the user allowed for its connection. False if that needs a new hub, as the drivers must share the devices anew."""
-        changed = {name for name in {**self.options, **options} if self.options.get(name) != options.get(name)}
+        changed = {name for name in self.finds.keys() | {"untried"} if self.options.get(name) != options.get(name)}
         old, new = set(chosen(self.options)), set(chosen(options))
         with self.changed:
-            taken = any(w.id[:9] in new - old or w.by == "openrgb" for w in self.workers.values()) and new - old  # another backend may have it
-        if not changed <= ALONE or taken or (options.get("openrgb") or {}).get("on") and changed - {"hid", "serial"}:
+            taken = any(w.id[:9] in new - old for w in self.workers.values())  # another backend may have it
+        if not changed <= ALONE or taken:
             return False
         before, self.options = self.options, options
         with self.changed:

@@ -11,12 +11,12 @@ v4/
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
-                     untried.py: which of them stay dark until the user asks.
+                     untried.py: which of them stay dark until the user asks, or
+                     while the user's own OpenRGB runs.
                      wear.py: counts the changes of lights that wear out with each one, 40 a day
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
-                     HID LampArray standard. openrgb.py: other brands, through OpenRGB. serial.py: strips that the
-                     user has named on a serial port. kernel.py: lights that Linux drives itself
+                     HID LampArray standard. serial.py: strips that the user has named on a serial port. kernel.py: lights that Linux drives itself
     network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
@@ -26,7 +26,7 @@ v4/
   ui/                the former window, no longer opened. window.py: the frame of the window. widgets.py: its building blocks. preview.py, theme.py
     pages/           one module per page
   system/            installing what is missing, menu entry, shortcuts, login startup, the app in front.
-                     openrgb.py: finds, gets, starts and stops OpenRGB
+                     former.py: takes away what earlier versions installed for OpenRGB
   native/            C: device drivers and the rendering engine
   assets/
 tests/
@@ -43,11 +43,11 @@ tests/
   lamparray_check.py LampArray, against Microsoft's own example of such a device
   serial_check.py    strips on a serial port, against receivers written from the firmware of such strips
   kernel_check.py    lights that Linux drives itself, against folders like those of its drivers
-  openrgb_check.py   getting, starting and stopping the real OpenRGB, where it can't reach any device
   families_check.py  every driver on native/hid_light.h, against simulated devices that families/ describes from the sources
   qmk_check.py       the drivers for QMK keyboards against the keyboards' own firmware, compiled into the test
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
+  light_link_check.py  the Bluetooth connection to a light that is made faster: once for each connection, and never again if it broke off
   start_check.py     from a fresh download to working lights: setup, building, first start, saving, in namespaces without network or devices
   network_*_check.py lights on the network, against pretended ones; searches/ holds every question that a search may send
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from
@@ -97,9 +97,9 @@ have a new version, then `catalog_check.py`.
    that is named in the code.
 3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
    One that nobody has tried gets nothing until the user switches it on, and then never from two programs.
-4. OpenRGB is not ours and keeps none of these rules, so it is off until the user switches it on and has read `RISK`. The
-   server that the app starts listens on this computer only, has the devices switched off that the app drives itself or that
-   must get nothing (`products/shared.json`), and can't open the memory bus (`native/no_smbus.c`) unless the user allows that too.
+4. The app has nothing to do with OpenRGB: it never gets, starts or connects to it. It only looks whether a program of that name
+   runs. While one does, products that nobody has tried stay dark or are given back, and the window says why. Nothing here
+   opens the memory bus, so lights on memory and most graphics cards have no driver.
 5. The interface that lights a QMK keyboard also sets it up, and can tell which keys are pressed. So it has its own job, `qmk-access`, that
    says so, opens only the keyboards that the user switched on, by USB number, and is never part of `access`.
 6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `profiles.json`.

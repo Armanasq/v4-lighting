@@ -46,6 +46,9 @@ Only for these, and it says which one before:
   of a Razer mouse share a part with its movement, so with such a mouse other programs of yours can read that too.
 - **The light of the MSI M99 Pro mouse**: a small program that can only read this light and set its color and effect. Every program
   that you run can start it, so it makes at most 6 changes in a minute and 50 in a day: the mouse may keep them in a memory that wears out.
+- **Faster Bluetooth lights**: a small program that asks for shorter pauses in the connection to a light, so that moving patterns run in
+  smaller steps. Linux lets only the administrator do that. Every program that you run can start it, but it does nothing to devices that
+  are paired and works at most 6 times in a minute. The lights work without it too.
 - **Packages of your system** that are missing: a C compiler, NumPy, Tk, Qt or the PulseAudio tools.
 
 All that runs with these rights is in one file that you can read first: [setup-root.sh](v4/system/setup-root.sh).
@@ -57,7 +60,7 @@ python3 v4lighting.py --quit
 python3 v4lighting.py --uninstall
 ```
 
-This removes the menu entry, the shortcuts, the system rule, the program for the mouse and the app's own copy of Qt. Then delete the folder
+This removes the menu entry, the shortcuts, the system rule, the programs for the mouse and for Bluetooth and the app's own copy of Qt. Then delete the folder
 of the app: your looks are in it, in `looks.json`. Keys of network lights are in `~/.config/v4-lighting`. Packages of your system stay.
 
 ## Windows
