@@ -1542,6 +1542,7 @@ def part_safety():
     from v4.devices.network import homeassistant, pixels
     itself, moving = {"id": "new", "parent_id": None, "user_id": None}, lambda t: (int(60 * t) % 200 + 50, 200, 90)
     kept, homeassistant.WebSocket = (homeassistant.WebSocket, light_module.PATIENCE, light_module.LOOK, getattr(homeassistant, "DARK", None)), Home
+    homeassistant.Light.keeps = False  # as if the user had let each show moving pictures, as above
     key = {"token": "x" * 30, "tls": False}
 
     def state(name, modes, **about):
@@ -1709,6 +1710,7 @@ def part_safety():
         paint(lamp, 7.5, moving)
         check("and begins again once it has held", len(lamp.opened) == 2 and lamp.opened[1] - begin < 6.5, [round(at - begin, 1) for at in lamp.opened])
     finally:
+        homeassistant.Light.keeps = "unknown"
         homeassistant.WebSocket, light_module.PATIENCE, light_module.LOOK, homeassistant.DARK = kept
     for family in "hue", "homeassistant", "lifx", "wiz", "govee", "magichome", "elk":
         said = manage.lights()["families"][family]["warning"]
