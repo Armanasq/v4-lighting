@@ -41,6 +41,8 @@ MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mous
 MOUSE_ID = "04d9:a31c"
 LINK = Path(os.environ.get("V4_LINK") or re.search(r"^LINK=(\S+)", _SCRIPT, re.M)[1])  # what "link" installs. Changed only by tests
 QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
+QT_COPY = "It is a download of about 85 MB: a copy from PyPI for this app only."
+QT_PACKAGE = "It is your system's own package. With all that belongs to it, that can be a download of 350 MB."  # so much on a new Fedora 45
 
 # job: (button, what will happen)
 JOBS = {
@@ -67,8 +69,7 @@ JOBS = {
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
     "tk": ("Install", "This installs Tk, which draws the window, from your system's own packages."),
-    "qt": ("Install (85 MB)", "This installs Qt, which draws the window. It is a download of about 85 MB: your system's own "
-                              "package if there is one, or else a copy from PyPI for this app only."),
+    "qt": ("Install (85 MB)", f"This installs Qt, which draws the window. {QT_COPY}"),
     "openrgb": (f"Install ({openrgb.megabytes()} MB)" if openrgb.copy() else "Install",
                 f"This downloads OpenRGB, about {openrgb.megabytes()} MB, from the site of its makers, for this app only. It "
                 "covers devices of many other brands. " + openrgb.RISK),
@@ -91,6 +92,8 @@ def about(job):
     name, colon, number = job.partition(":")
     if colon and not (name == "qmk-access" and re.fullmatch("[0-9a-f]{4}:[0-9a-f]{4}", number)):
         raise KeyError(job)
+    if name == "qt" and "pyside6" in _check(["qt"]).stdout:
+        return "Install", JOBS["qt"][1].replace(QT_COPY, QT_PACKAGE)
     return JOBS[name]
 
 
@@ -516,7 +519,7 @@ def run(jobs, report=lambda percent: None):
     """Install what is missing of these jobs. Returns (worked, message for the user).
 
     report(percent) is called during a long download. It may raise FetchError to stop it.
-    Only call this when the user has agreed to JOBS[job][1], which also names the size of large downloads."""
+    Only call this when the user has agreed to about(job)[1], which also names the size of large downloads."""
     jobs = [job for job in jobs if not done(job)]
     if not jobs:
         return True, "Everything is already set up"
@@ -589,7 +592,8 @@ def _zenity(kind, text, *options):
 
 def offer(job):
     """Ask before the window can open: in the terminal, or else in a small dialog. Returns (worked, message)."""
-    question = f"V4 Lighting is missing a part it needs to start. {JOBS[job][1]}"
+    button, what = about(job)
+    question = f"V4 Lighting is missing a part it needs to start. {what}"
     refused = False, f"Not installed. To do it later: {later()}"
     if sys.stdin and sys.stdin.isatty():
         try:
@@ -602,7 +606,7 @@ def offer(job):
         print()
         return worked, message
     if shutil.which("zenity"):
-        if subprocess.run(_zenity("--question", question, "--no-markup", f"--ok-label={JOBS[job][0]}", "--cancel-label=Not now"),
+        if subprocess.run(_zenity("--question", question, "--no-markup", f"--ok-label={button}", "--cancel-label=Not now"),
                           capture_output=True).returncode:
             return refused
         window = subprocess.Popen(_zenity("--progress", "Installing. This can take a few minutes.", "--auto-close"),
