@@ -63,6 +63,7 @@ measured  (a mouse with a rainbow of 11.07 s of its own is made up, and tapped b
   off       the lights are switched off while another light is brought in time with the slider: within 5 s the page no longer asks for it and says why
   again     it is gone while its result is shown: Again says that it is not there
   nothing   a test that was stopped before anything was found leaves nothing to take back
+  back      "Take it back" after the brightness of a light was measured: the room too has the number from before
 """
 import contextlib
 import faulthandler
@@ -610,6 +611,17 @@ def measured():
     M.stop()
     w.bridge.togglePower()
     w.spin(3)
+    part(w, "R").add("plant")
+    lumens = lambda: next(iter(saved()["rooms"]["rooms"].values()))["lumens"].get(KEYBOARD)
+    before = lumens()
+    M.start(f"candela/{KEYBOARD}")
+    M.answerNumbers({"lux": "3", "cm": "50", "dark": "0"})
+    w.spin(.3)
+    measured_, text = lumens(), M.property("undoText")
+    M.stop()
+    M.undo()
+    w.spin(.3)
+    check("back", text and measured_ not in (None, before) and lumens() == before and not cal.load().get(KEYBOARD), f"{before} lm, measured {measured_}, after {text!r} {lumens()}, {cal.load().get(KEYBOARD)}")
     w.quiet()
 
 

@@ -24,6 +24,7 @@ class Calibrating(QObject):
     def __init__(self, bridge):
         super().__init__(bridge)
         self.bridge, self.opened, self.looked, self.kept = bridge, False, -1e9, 0.
+        self.edited = ""  # the step that a measured brightness was for the undo of the window
         self.there = 0.  # when the light of the test was last seen
         self.all, self.running, self.back, self.trouble = [], None, None, ""  # running: (item, Session); back: (text, for restore())
         bridge.ticked.connect(self._tick)
@@ -117,7 +118,7 @@ class Calibrating(QObject):
         except ValueError as error:
             self.trouble = f"{error}."
         else:
-            self.back = f"What was measured of {item['name']}", before
+            self.back, self.edited = (f"What was measured of {item['name']}", before), ""
         self.changed.emit(), self.stepped.emit()
 
     @Slot(result=bool)
@@ -163,7 +164,8 @@ class Calibrating(QObject):
         item, session = self.running or ({}, None)
         if session and session.done and session.good and session.edits:
             devices = list(self.bridge.devices.values())
-            self.bridge._edit(f"Brightness of {item['name']}", lambda data: session.apply(data, devices))
+            self.edited = f"Brightness of {item['name']}"
+            self.bridge._edit(self.edited, lambda data: session.apply(data, devices))
         self.stepped.emit()
         self._look()
 
@@ -187,7 +189,7 @@ class Calibrating(QObject):
     def forget(self, id):
         self.stop()
         item = next(item for item in self.all if item["id"] == id)
-        self.back = f"Forget {item['title'][0].lower()}{item['title'][1:]} of {item['name']}", calibration.reset(id)
+        self.back, self.edited = (f"Forget {item['title'][0].lower()}{item['title'][1:]} of {item['name']}", calibration.reset(id)), ""
         self._look()
         self.changed.emit()
 
@@ -195,6 +197,8 @@ class Calibrating(QObject):
     def undo(self):
         if self.back:
             calibration.restore(self.back[1])
+            if self.edited and self.bridge.undoText == self.edited:  # the room took the number over
+                self.bridge.undo()
             self.back = None
             self._look()
             self.changed.emit()
