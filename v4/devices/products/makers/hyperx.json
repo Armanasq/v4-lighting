@@ -79,17 +79,6 @@
    ]
   },
   {
-   "id": "03f0:0f8f",
-   "name": "HyperX Pulsefire Haste (HP)",
-   "kind": "mouse",
-   "family": "hyperx-haste",
-   "proof": "written",
-   "interface": 3,
-   "openrgb": [
-    "HyperX Pulsefire Haste"
-   ]
-  },
-  {
    "id": "0951:16be",
    "name": "HyperX Alloy Elite RGB",
    "kind": "keyboard",

@@ -28,7 +28,9 @@ Pass criteria, written before the first run:
             called what OpenRGB calls it; the note is the danger. One that declares HID LampArray keeps that way. The number next to
             it is still OpenRGB's. The checker finds each of 9 mistakes in shared.json, exactly once: also a number that
             openrgb-devices.txt opens, and one that OpenRGB lights whose detector has no name here
-            With QMK's usage and Vial's mark on such a number our own drivers stay away from it too
+            With QMK's usage and Vial's mark on such a number our own drivers stay away from it too. The HyperX Pulsefire Haste is in it, by
+            both numbers: with OpenRGB, whose messages ours were, its pointer became far too slow or too fast for two owners (issue 4560,
+            open). So is 258a:0059, whose keyboard a program stopped for good (rangoli issue 19)
  another    a mouse with the number of the M99 Pro but another release, or none, has no driver and is not called that. With two
             products of one number, each is found by its own facts, and none if both fit
  itself     a keyboard that no list has, with Vial's mark in its serial text and QMK's usage: our driver "vialrgb", and the serial text is nowhere.
@@ -179,6 +181,9 @@ with tempfile.TemporaryDirectory() as folder:
     boards = [catalog.dangers(), *computer(Path(folder) / "shared", [("3151:5029", "Some board", {0: MOUSE}), ("258a:0049", "Lamp board", {1: LAMPS}),
                                                                       ("3151:4011", "Dongle", {}), ("258a:1007", "Game Mouse", {0: MOUSE})])]
     danger, by = boards[0], {device.id: device for device in boards[1:]}
+    reported = [("03f0:0f8f", "Pointer"), ("0951:1727", "Pointer"), ("258a:0059", "Board")]
+    check("shared: the numbers with a report of harm", all(device.way == catalog.NO_WAY and device.note for device in computer(Path(folder) / "reported",
+          [(id, name, {interface: MOUSE for interface in range(4)}) for id, name in reported])), reported)
     check("shared: OpenRGB is not offered, the danger is named", all((by[id].name, by[id].kind, by[id].way, by[id].ways, by[id].note, by[id].family) ==
           (name, "unknown", catalog.NO_WAY, (), danger[id], "") for id, name in (("3151:5029", "Some board"), ("258a:1007", "Game Mouse")))
           and "erase a memory chip" in danger["3151:5029"] and "moving the pointer" in danger["258a:1007"], by)
