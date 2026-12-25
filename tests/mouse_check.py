@@ -122,6 +122,7 @@ def plug(devnum):
 
 class Beside(Light):
     """An ordinary light, to see that the look does move."""
+    feed = "maker"
     device, seen = BLACKWIDOW_V4, set()
 
     def draw(self, frame):

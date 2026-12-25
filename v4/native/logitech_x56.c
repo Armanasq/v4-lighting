@@ -21,7 +21,7 @@ enum { SIZE = 64, NUMBER = 0x09, SET_BRIGHTNESS = 0x02, SET_COLOR = 0x03, BRIGHT
 static int fits(const struct hl_facts *f)
 {
     return f->vendor == 0x0738 && (f->product == 0x2221 || f->product == 0xA221) && f->interface == 2 &&
-           (hl_declares(f, 0xFF00, 1) || hl_declares(f, 0xFF00, 3));
+           (hl_declares(f, 0xFF00, 1) || hl_declares(f, 0xFF00, 3)) && hl_declared(f, 0xB0, NUMBER) >= SIZE - 1;
 }
 
 static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t size)

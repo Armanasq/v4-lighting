@@ -17,12 +17,12 @@ import socket
 import time
 
 from . import net, store
-from .light import CHOSEN, LINEAR, OFF as SWITCHED_OFF, NetworkLight
+from .light import CHOSEN, CLOSED, LINEAR, OFF as SWITCHED_OFF, NetworkLight
 
 NAME, PORT, NEEDS = "Magic Home", 5577, ("address",)
 HINT = "Magic Home lights that their app has set up need no pairing."
 WARNING = ("Slow: one color per second. It gets the message that does not store a color, as far as others found out, but no maker "
-           "confirms that, so prefer calm pictures. An effect of its own that it was running comes back at full brightness.")
+           "confirms that, so prefer calm pictures. An effect of its own that it was running comes back at full brightness. " + CLOSED)
 SOURCE = "the controller"
 SIZE = "assumed, the controller does not report it, until you set it on the desk"
 ASK, ASK_PORT = b"HF-A11ASSISTHREAD", 48899
@@ -136,6 +136,7 @@ def lights(address, port):
 
 
 class Light(NetworkLight):
+    curve = LINEAR
     rate, calm, asks = 1., 6, True
     settle = 4      # seconds until it is asked whether it shows our colors: it fades to them
     lamp = None

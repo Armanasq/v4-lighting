@@ -7,6 +7,8 @@
  ],
  "control": "each light",
  "keeps": false,
+ "power": "maker",
+ "fps": 20,
  "danger": "The same USB numbers are in many laptops with other keys and commands, and a wrong effect has ended the backlight of two of them for good: github.com/Askannz/msi-perkeyrgb/issues/24. So every product needs its board.",
  "needs": [
   "board"

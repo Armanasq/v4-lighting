@@ -7,6 +7,8 @@
  ],
  "control": "one color",
  "keeps": false,
+ "power": "user",
+ "fps": 30,
  "danger": "",
  "sources": [
   "https://github.com/dave-code-ruiz/elkbledom",

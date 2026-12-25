@@ -9,6 +9,7 @@
  "control": "one color",
  "keeps": false,
  "fps": 20,
+ "power": "maker",
  "danger": "",
  "brands": [
   "HyperX"

@@ -2,9 +2,12 @@
 """Keeps the parts of V4 Lighting apart: fails if a module uses one it must not know about.
 
 ALLOWED says which parts each part may import. Everything may use itself and the standard library.
+Every driver hands "keeps" of its families on, so that devices/base.py lets a light that may store each color have few of them.
+Nobody but devices/base.py calls Light.draw(), as give() dims what a supply can't feed. And each driver says what feeds its lights.
 All text in the window goes through Txt.qml, which shows it plain: names come from devices and files, and Qt fetches <img src=...>.
 """
 import ast
+import json
 import re
 import sys
 from pathlib import Path
@@ -21,7 +24,9 @@ ALLOWED = {
 }
 # What a window may use of a part: it may look for devices, but only the service may drive them, and it may draw
 # small previews, but only the service plays looks and listens to keys and sound.
-WINDOWS = {"devices": {"catalog", "detect"}, "engine": {"native", "room_light", "samples"}}
+WINDOWS = {"devices": {"catalog", "detect", "power"}, "engine": {"native", "room_light", "samples"}}
+
+OWN = {"backends.msi_mouse"}  # counts its changes itself, in a program that nobody else can start
 
 
 def imports(path):
@@ -58,5 +63,17 @@ for path in sorted((ROOT / "v4/window/qml").rglob("*.qml")):
     text = path.read_text(encoding="utf-8")
     if path.name == "Txt.qml" and "textFormat: Text.PlainText" not in text or path.name != "Txt.qml" and re.search(r"textFormat|\b(Text|Label|TextEdit|TextArea)\s*\{", text):
         wrong.append(f"{path.relative_to(ROOT)}: only Txt.qml shows text, and as Text.PlainText")
+for path in sorted((ROOT / "v4/devices/products/families").glob("*.json")):  # "keeps" does nothing if the driver does not hand it on
+    driver = json.loads(path.read_text(encoding="utf-8"))["driver"]
+    if driver not in OWN and "belongs(" not in (ROOT / f"v4/devices/{driver.replace('.', '/')}.py").read_text(encoding="utf-8") and not driver.startswith("network."):
+        wrong.append(f"{path.relative_to(ROOT)}: {driver} never calls Light.belongs()")
+for path in modules:
+    parts, text = path.relative_to(ROOT / "v4").parts, path.read_text(encoding="utf-8")
+    if parts[0] in ("devices", "service") and parts != ("devices", "base.py"):
+        for line in re.findall(r"^.*\b(?!self|super\(\)|hub)[\w\])]+\.draw\(.*$", text, re.M):
+            if "lamp.draw(lamp.sent" not in line:  # what went out already, once more
+                wrong.append(f"{path.relative_to(ROOT)}: use give(), which dims it, in {line.strip()}")
+    if parts[0] == "devices" and re.search(r"^class \w+\((base\.)?Light\)", text, re.M) and not re.search(r"belongs\(|^    feed\b|self\.feed", text, re.M):
+        wrong.append(f"{path.relative_to(ROOT)}: nothing says what feeds its lights, see feed in devices/base.py")
 print("\n".join(wrong) or f"Structure check: PASS, {len(modules)} modules")
 sys.exit(bool(wrong))

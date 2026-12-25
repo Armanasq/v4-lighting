@@ -1,0 +1,13 @@
+{
+ "maker": "Thermaltake",
+ "products": [
+  {
+   "id": "264a:3006",
+   "name": "Thermaltake Poseidon Z RGB",
+   "kind": "keyboard",
+   "family": "poseidon-z",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}

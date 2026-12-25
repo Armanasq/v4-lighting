@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
+ "power": "maker",
  "danger": "None known. Changes are forgotten when the mouse is plugged in again.",
  "license": "adapted from OpenRGB (QuickMythril; GPL-2.0-or-later)",
  "sources": [

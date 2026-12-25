@@ -15,6 +15,7 @@ from pathlib import Path
 from ...core.scene import TITAN_KEYBOARD, TITAN_REAR
 from ...system import setup
 from ..base import TESTED, Light, NotReady, first
+from ..products import families
 
 BOARD = Path("/sys/class/dmi/id/board_name")
 BOARDS = {"MS-17Q2"}  # Titan GT77HX 13V
@@ -37,13 +38,13 @@ def load():
 class LaptopLight(Light):
     node: str  # its name in setup.LIGHTS
     switch: str  # its option
-    fps = 20  # as SteelSeries' own software
 
     def __init__(self, node):
         self.driver, error = load(), ctypes.c_int()
         self.handle = self.driver.steel_open(str(node).encode(), int(self.device.id[-4:], 16), ctypes.byref(error))
         if not self.handle:
             raise OSError(-error.value, os.strerror(-error.value))
+        self.belongs(families()["steelseries-laptop"])
 
     def facts(self):
         version = self.driver.steel_version(self.handle)

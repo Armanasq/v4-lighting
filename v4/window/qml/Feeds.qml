@@ -1,0 +1,35 @@
+import QtQuick
+// What only the user knows about what feeds a strip, see devices/power.py. Short once all is answered.
+Column {
+    id: root
+    property var device
+    readonly property var its: device.feeds || ({})
+    readonly property bool asks: !its.volts || !its.amps || !its.plug || its.strip && (!its.watts || !its.length)
+    property bool open: false
+    spacing: 7; topPadding: 8; bottomPadding: 12
+    onDeviceChanged: if (was !== device.id) { was = device.id || ""; open = false }
+    property string was
+    component Says: Txt { width: root.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text }
+    Item { width: parent.width; height: 28
+        Txt { height: 28; text: "What feeds it"; size: 15; strong: true }
+        Btn { visible: !root.asks; anchors.right: parent.right; height: 28; size: 13; flat: true; text: root.open ? "Done" : "Change"; hint: "What feeds " + root.device.name; onClicked: root.open = !root.open } }
+    Says { visible: text !== ""; size: 14; color: T.warn; text: root.device.power || "" }
+    Says { visible: !root.asks && !root.open; size: 14
+        text: root.its.volts + " V, " + root.its.amps + " A" + (root.its.strip ? ", " + root.its.watts + " W per metre, " + (root.its.length / 1000).toFixed(2) + " m" : "") }
+    Column {
+        visible: root.asks || root.open; width: parent.width; spacing: 7
+        Says { text: "The app dims the strip to what you enter. That helps against a supply that is too small, but the app measures nothing. What is empty counts as little." }
+        Item { width: parent.width; height: 34
+            Txt { height: 34; size: 14; color: T.muted; text: "Supply" }
+            Segment { anchors.right: parent.right; pad: 9; size: 13; value: root.its.volts || ""; options: [{name: "5", label: "5 V"}, {name: "12", label: "12 V"}, {name: "24", label: "24 V"}]; onPicked: n => D.setFeed(root.device.id, "volts", n) } }
+        Field { width: parent.width; label: "Its amperes"; say: "Amperes of the supply"; unit: "A"; value: root.its.amps || ""; onEntered: t => D.setFeed(root.device.id, "amps", t) }
+        Field { visible: root.its.strip === true; width: parent.width; label: "Strip takes"; say: "What the strip takes"; unit: "W per metre"; value: root.its.watts || ""; onEntered: t => D.setFeed(root.device.id, "watts", t) }
+        Says { visible: root.its.strip === true; text: "It is in the shop's description. For 9 to 10, write 10." }
+        Field { visible: root.its.strip === true; width: parent.width; label: "Its length"; say: "Length of the strip"; unit: K.unit; value: root.its.length && K.unit ? K.typed(root.its.length) : ""; onEntered: t => { K.select([root.device.id], "only"); K.setNumber("length", t) } }
+        Says { visible: (root.its.length || 0) > 2500; text: "Feed it from both ends." }
+        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; text: "Does the strip get its power through the controller's small plug?" }
+        Segment { pad: 9; size: 13; value: root.its.plug || "?"; options: [{name: "yes", label: "Yes"}, {name: "no", label: "No"}, {name: "?", label: "I don't know"}]; onPicked: n => D.setFeed(root.device.id, "plug", n === "?" ? "" : n) }
+        Says { visible: root.its.plug !== "no"; text: "A small plug carries 3 A. Feed the strip directly from the supply." }
+        Says { text: "Take a strip off its reel before it is lit." }
+    }
+}

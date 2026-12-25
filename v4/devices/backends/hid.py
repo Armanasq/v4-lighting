@@ -11,21 +11,19 @@ C driver checks the device again by itself, and every byte that it sends.
 """
 import ctypes
 import errno
-import math
 import os
 import time
 from functools import partial
 
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
-from .. import shapes, untried, wear
+from .. import catalog, shapes, untried
 from ..base import TESTED, WRITTEN, Light, NotReady, first, keep_ids
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
 from . import lamparray
 
 RETRY = 30  # seconds before a device that did not answer is asked again
-STILL = 5   # seconds that a color must stand still before a light gets it that may store each one
 KEY = 19050  # from one key to the next, in um
 _later = {}  # {(node, what the user said about its outputs): (when it may be asked again, what the user is told until then)}
 _ids = {}  # {(USB number, node): its id}, see keep_ids()
@@ -81,16 +79,15 @@ class HidLight(Light):
         if rows * columns != count or not count:
             self.close()
             raise OSError(None, f"it has {count} lights and not {rows} x {columns}")
-        place, self.places, self.wanted, self.since = (ctypes.c_int32 * 3)(), None, None, 0.
+        place, self.places = (ctypes.c_int32 * 3)(), None
         lamps = [tuple(place) for i in range(count) if not self.driver.hl_place(self.handle, i, place)]
         if lamps:
             self.device, self.places, self.map = placed(id, product["name"], lamps)
         else:
             self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
-        self.one_color = family["keeps"]  # then it gets only what the user has set, and only when that stands still
+        self.belongs(family)
         self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
-        self.shown, self.sent, self.log = None, False, f"changes-{id.replace(':', '-')}.json"
         self.outputs = tuple(outputs)
 
     def same(self, options):
@@ -103,32 +100,14 @@ class HidLight(Light):
     def draw(self, frame):
         if self.places:
             frame = b"".join([frame[i:i + 3] for i in self.places])
-        if self.one_color:
-            now = time.monotonic()
-            if frame != self.wanted:
-                self.wanted, self.since = frame, now
-            wait = self.since + STILL - now
-            self.state = f"Follows in {math.ceil(wait)} s" if wait > 0 else None
-            if wait > 0 or frame == self.shown:
-                return False
-            if len(wear.changes(self.log)) > wear.MOST - 2:  # one is kept for the hand-back
-                self.state = "Keeps its light today: its changes are used up"
-                return False
-            wear.changes(self.log, 1)  # before it is sent: one that fails may have changed it
-        self.shown, self.sent = None, True
         error = self.driver.hl_frame(self.handle, frame, len(frame))
         if error:
             raise OSError(-error, os.strerror(-error))
-        self.shown = frame
 
     def release(self):
-        try:
-            if self.one_color and self.sent:
-                wear.changes(self.log, 1)
-        finally:
-            if self.sent or not self.one_color:  # where nothing was drawn there is nothing to hand back
-                self.driver.hl_release(self.handle)
-            self.close()
+        if not self.one_color or self.still.sent:  # where nothing was drawn there is nothing to hand back
+            self.driver.hl_release(self.handle)
+        self.close()
 
     def close(self):
         self.driver.hl_close(self.handle)
@@ -138,16 +117,15 @@ class HidLight(Light):
 def connected():
     """[(id, [product, ...], node, release)] of what is plugged in and has a driver here; of several products the first that opens is it. Two of
     one model get ids of their own."""
-    found, itself = [], {}
+    found, itself, computer = [], {}, catalog.computer()
     for number, interface, release, node in setup.interfaces():
-        fitting = [product for product in products().get(number, ()) if fits(product, {"release": release})]
+        fitting = [product for product in products().get(number, ()) if fits(product, {**computer, "release": release})]
         if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface:
             found.append((number, fitting, node, release))
     for family, match in matching():
         for number, name, node in setup.declared(**match):
             if number not in products() and number not in dangers():  # a number of shared.json is nobody's: a wrong command can break it
-                itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written",
-                                                                  "openrgb": untried.known_as(number, every=True)})
+                itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written"})
     for (number, node), fitting in sorted(itself.items()):
         found.append((number, fitting, node, ""))
     keep_ids(_ids, {(number, node): number for number, _, node, _ in found})
@@ -183,6 +161,7 @@ def find(known, options):
                 except OSError as error:
                     why[id] = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
                                         errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
+                                        errno.EBUSY: f"Another copy of V4 Lighting has the {product['name']}",
                                         errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
                                         errno.ESHUTDOWN: f"Switch on the light of the {product['name']} with its own keys, or choose another effect there: V4 Lighting "
                                                          "could not give back a light that is off, or an effect that the keyboard has no name for",

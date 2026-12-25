@@ -42,6 +42,7 @@ WHITE, RED = b"\xff\xff\xff", b"\xff\0\0"
 
 class Seen(Light):
     """A light that remembers what it was given: [(when, frame), ...]."""
+    feed = "maker"
     def __init__(self, device, fps=30, steady=False):
         self.device, self.fps, self.one_color, self.frames, self.gone = device, fps, steady, [], 0
 
@@ -491,6 +492,95 @@ c.loop.run()
 
 
 @part
+def alone():
+    """The service is started again while one runs: that one goes on, the new one ends. It is started after the runtime folder was emptied, and from
+    a session with another runtime folder: the new one lights only after the old one let the lights go, and then the old one is gone. Never two at
+    once. One that has the same files but does not end, as if it hung, keeps the lights: the new one gives up after about 30 s. A settings folder
+    that can't be written is no reason to stay dark."""
+    code = """if 1:
+        import sys, time
+        sys.path.insert(0, sys.argv[1])
+        from v4.core import ipc
+        from v4.service import loop
+        lock = loop.turn("same")
+        print(time.monotonic() if lock else "none", flush=True)
+        if not lock:
+            sys.exit()
+        ipc.Live().publish({"stamp": time.monotonic(), "code": "same"})
+        while sys.argv[2] == "hangs" or not ipc.receive("quit"):
+            time.sleep(.02)
+        time.sleep(1)  # the lights are let go
+        print(time.monotonic(), flush=True)"""
+    app, running = os.environ.get("V4_APP") or str(ROOT), []
+
+    def start(rt="rt", how="", config="config"):
+        (TMP / rt).mkdir(mode=0o700, exist_ok=True)
+        running.append(subprocess.Popen([sys.executable, "-c", code, app, how], stdout=subprocess.PIPE, text=True,
+                                        env={**os.environ, "XDG_RUNTIME_DIR": str(TMP / rt), "XDG_CONFIG_HOME": str(TMP / config)}))
+        return running[-1]
+
+    def begins(program):
+        said = program.stdout.readline().strip()
+        return None if said == "none" else float(said)
+
+    def over(old, begin):
+        """The old one ended before the new one began."""
+        try:
+            return old.wait(3) == 0 and float(old.stdout.readline()) <= begin
+        except subprocess.TimeoutExpired:
+            return False
+    try:
+        first = start()
+        told = {"first": begins(first) is not None}
+        told["again"] = begins(start()) is None and first.poll() is None
+        shutil.rmtree(TMP / "rt/v4-lighting")
+        second = start()
+        told["emptied"] = over(first, begins(second))
+        third = start("rt2")
+        told["other session"] = over(second, begins(third))
+        fourth = start("rt3", "hangs")
+        told["back"] = over(third, begins(fourth))
+        begin = time.monotonic()
+        told["one that hangs"] = begins(start("rt4")) is None and fourth.poll() is None and time.monotonic() - begin > 20
+        (TMP / "closed").mkdir()
+        (TMP / "closed").chmod(0o500)
+        told["not writable"] = begins(start("rt5", config="closed")) is not None
+    finally:
+        for program in running:
+            program.kill()
+    return all(told.values()), f"{told}"
+
+
+@part
+def locked():
+    """Each of the four drivers for hidraw nodes refuses one that a copy of it has open, with EBUSY, also with this copy in another process, and
+    before it asks the device anything. When the copy is gone, it goes on to look at what the node is. A program that does not ask for the lock
+    opens the node all the time."""
+    import ctypes
+    from v4.system import setup
+    if os.environ.get("V4_APP"):
+        setup.PACKAGE = Path(os.environ["V4_APP"]) / "v4"
+    node, told = TMP / "node", {}
+    node.touch()
+    for name, function, between in (("v4hid", "v4_open", ()), ("steelseries", "steel_open", (0x113a,)), ("lamparray", "la_open", ()), ("via", "hl_open", (0,))):
+        opening, error = getattr(ctypes.CDLL(str(setup.build_driver(name))), function), ctypes.c_int()
+        opening.restype = ctypes.c_void_p
+        more = (None, 0) if name == "via" else ()
+
+        def tried():
+            error.value = 0
+            return (opening(str(node).encode(), *between, ctypes.byref(error), *more), error.value)
+        other = subprocess.Popen([sys.executable, "-c", "import fcntl, sys; f = open(sys.argv[1]); fcntl.flock(f, fcntl.LOCK_EX); print(1, flush=True); sys.stdin.read()",
+                                  str(node)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        other.stdout.readline()
+        first = tried()
+        open(node, "r+b").close()
+        other.communicate()
+        told[name] = first, tried()
+    return all(one == (None, -errno.EBUSY) and two[0] is None and two[1] not in (0, -errno.EBUSY) for one, two in told.values()), f"{told}"
+
+
+@part
 def later():
     """What the user asked of a light while all are off is not done when they go on again: "Test" and the delay tried on the calibration page. And the
     switch that lets a change go through the room, switched on again after another look was chosen without it, shows nothing of the old look."""
@@ -520,48 +610,26 @@ def later():
 
 @part
 def killed():
-    """The service is killed while a light that Linux drives and one that OpenRGB drives show red, is started again, and lets them go: each shows
+    """The service is killed while a light that Linux drives shows red, is started again, and lets it go: it shows
     what it had before the first start, and not the red. The same once more after a normal end, with another color set in between by
     somebody else: that one comes back, not an older one."""
-    import types
-    from v4.devices.backends import kernel, openrgb
+    from v4.devices.backends import kernel
     folder = TMP / "leds"
     folder.mkdir()
     for name, text in (("multi_index", "red green blue"), ("multi_intensity", "9 8 7"), ("max_brightness", "255")):
         (folder / name).write_text(text)
-    server = {"active": 1, "colors": [1, 2]}  # mode 0 is Direct, 1 is one with a color for each light
 
-    def client():
-        def send(number, *packets):
-            for packet, content in packets:
-                if packet == openrgb.SET_MODE:
-                    server["active"] = int.from_bytes(content[:4], "little")
-                else:
-                    server["colors"] = [int.from_bytes(content[at:at + 3], "little") for at in range(2, len(content), 4)]
-        return types.SimpleNamespace(leaving=False, lights=1, address="localhost:1", send=send, socket=types.SimpleNamespace(close=lambda: None))
-
-    def lights():
-        openrgb._before.clear()  # as in a new process
-        found = types.SimpleNamespace(id="openrgb:board", name="Board", kind="other", number=0, size=2, direct=0, zones=[("", 2, {}, 0, 0)],
-                                      modes=[("Direct", 0x20, 1, b""), ("Static", 0x20, 1, b"")], **{key: value for key, value in server.items()})
-        return kernel.KernelLight("054c:0df2", [folder / "multi_intensity"]), openrgb.OpenRGBLight(client(), found)
-
-    def showing():
-        return (folder / "multi_intensity").read_text(), dict(server)
+    def light():
+        return kernel.KernelLight("054c:0df2", [folder / "multi_intensity"])
     told = []
     for _ in range(2):
-        for light in lights():
-            light.draw(RED * light.device.columns)
-        lit = showing()
-        for light in lights():
-            light.draw(RED * light.device.columns)
-            light.release()
-        told.append((lit, showing()))
-        if len(told) == 1:
-            (folder / "multi_intensity").write_text("3 2 1")
-            server["colors"] = [5, 6]
-    red = "255 0 0", {"active": 0, "colors": [255, 255]}
-    return told == [(red, ("9 8 7", {"active": 1, "colors": [1, 2]})), (red, ("3 2 1", {"active": 1, "colors": [5, 6]}))], f"{told}"
+        light().draw(RED)
+        lit, again = (folder / "multi_intensity").read_text(), light()
+        again.draw(RED)
+        again.release()
+        told.append((lit, (folder / "multi_intensity").read_text()))
+        (folder / "multi_intensity").write_text("3 2 1")
+    return told == [("255 0 0", "9 8 7"), ("255 0 0", "3 2 1")], f"{told}"
 
 
 class Chips:
@@ -571,7 +639,7 @@ class Chips:
         self.done, self.open, self.outputs = {id: [] for id in plugged}, {}, {}
         hid.connected = lambda: [(id, products.products()[id], id, "0100") for id in self.done]
         hid.load = lambda name: self
-        hid.untried.openrgb.in_the_way = lambda names: ""  # not one that runs on this computer
+        hid.untried.openrgb_runs = lambda: False  # not one that runs on this computer
         hid.os = types.SimpleNamespace(access=lambda *_: True, strerror=os.strerror, R_OK=4, W_OK=2)
 
     def hl_open(self, node, release, error, outputs, count):

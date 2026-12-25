@@ -7,6 +7,8 @@
  ],
  "control": "each light",
  "keeps": false,
+ "power": "maker",
+ "fps": 30,
  "danger": "",
  "sources": [
   "https://github.com/openrazer/openrazer",

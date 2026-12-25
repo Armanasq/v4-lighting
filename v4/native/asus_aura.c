@@ -2,7 +2,7 @@
  * asus_aura: the lights of ASUS mainboards, and the strips and fans on their addressable headers (USB 0b05).
  * See hid_light.h for the rules that every driver keeps.
  *
- * Two kinds: the mainboards 18f3, 1939 and 19af, and the "Aura Addressable" controllers 1872 and 18a3, which have only headers.
+ * Two kinds: the mainboards 18f3, 1939, 19af and 1bed, and the "Aura Addressable" controllers 1872 and 18a3, which have only headers.
  * Every report is an output report of 65 bytes. What is sent, and nothing else:
  *
  *     ec 82                              ask for the name of the firmware: ec 02 and 16 letters
@@ -42,16 +42,18 @@ enum { GET_NAME = 0x82, GET_TABLE = 0xB0, ABOUT = 0x31, GET_ABOUT = 0xB1, EFFECT
 enum { RAINBOW = 0x05, OWN_COLORS = 0xFF, BOARD = 4, LAST = 0x80 };
 
 /* All of the 6K75 ones and AR32-0207 are from before that message. The numbers are issues of OpenRGB. */
-static const char FIRMWARE[][16] = {
-    "AULA3-6K75-0109", /* 412: works, but the header and the board follow each other */
-    "AULA3-6K75-0202", /* 1374: works, once the case's own switch lets it */
-    "AULA3-6K75-0207", /* 1962: works. 1086: only with Aura switched on in the BIOS and by the reset button */
-    "AULA3-AR32-0207", /* 3078: works. 5624 and 6176: worked, and then no longer after an update of the system */
+static const struct { char name[16]; int product; } FIRMWARE[] = { /* product: 0 is any older one */
+    {"AULA3-6K75-0109", 0}, /* 412: works, but the header and the board follow each other */
+    {"AULA3-6K75-0202", 0}, /* 1374: works, once the case's own switch lets it */
+    {"AULA3-6K75-0207", 0}, /* 1962: works. 1086: only with Aura switched on in the BIOS and by the reset button */
+    {"AULA3-AR32-0207", 0}, /* 3078: works. 5624 and 6176: worked, and then no longer after an update of the system */
+    {"AULA3-AR36-0104", 0x1BED}, /* 5755: works on a TUF GAMING B850M-PLUS WIFI7. The logs of these two show that OpenRGB lit them without that message */
+    {"AULA3-AR36-0106", 0x1BED}, /* 6068: the strips work on a ROG STRIX X870E-E GAMING WIFI7 NEO. The board's own three lights are not in its table */
 };
 
 static int is_board(const struct hl_facts *f)
 {
-    return f->product == 0x18F3 || f->product == 0x1939 || f->product == 0x19AF;
+    return f->product == 0x18F3 || f->product == 0x1939 || f->product == 0x19AF || f->product == 0x1BED;
 }
 
 static int fits(const struct hl_facts *f)
@@ -155,7 +157,7 @@ static int find_effects(struct hl *h, int counts_from_header)
 static int start(struct hl *h)
 {
     uint8_t name[SIZE], table[SIZE];
-    int mainboard = is_board(&h->facts), known = !mainboard, some = mainboard, error;
+    int mainboard = is_board(&h->facts), known = !mainboard, newer = h->facts.product == 0x1BED, some = mainboard && !newer, error; /* a 1bed names no light of its own */
     for (int i = 0; i < HEADERS; i++)
         some |= h->outputs[i] > 0;
     if (!some) /* only headers, and nobody says what hangs on them: don't even ask */
@@ -165,7 +167,7 @@ static int start(struct hl *h)
         return error;
     name[2 + 16] = 0;
     for (size_t i = 0; i < sizeof FIRMWARE / sizeof *FIRMWARE; i++)
-        known |= !strcmp((char *)name + 2, FIRMWARE[i]);
+        known |= newer == (FIRMWARE[i].product == 0x1BED) && !strcmp((char *)name + 2, FIRMWARE[i].name);
     if (!known)
         return -EOPNOTSUPP;
     const char *number = strrchr((char *)name + 2, '-');
@@ -182,8 +184,10 @@ static int start(struct hl *h)
     if (mainboard)
         error = find_effects(h, !strncmp((char *)name + 2, "AULA3-AR32", 10));
     h->lights = h->own.board;
-    for (int i = 0; i < h->own.headers; i++)
+    for (int i = 0; i < h->own.headers && !error; i++) {
+        error = hl_feed(h, h->lights, h->own.lengths[i], HL_PLUG); /* rog.asus.com, support FAQ 1056087: at most 3 A at 5 V for a header */
         h->lights += h->own.lengths[i];
+    }
     return error ? error : h->lights ? 0 : -ENODATA;
 }
 

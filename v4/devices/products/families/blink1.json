@@ -1,0 +1,26 @@
+{
+ "name": "ThingM blink(1)",
+ "driver": "backends.hid",
+ "native": "small_lights",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "power": "maker",
+ "fps": 20,
+ "danger": "The first blink(1) has the same number and one light only, which shows the color of the second.",
+ "brands": [
+  "ThingM"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later, blink(1) has a license of its own",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ThingMController/BlinkController.cpp",
+  "https://github.com/todbot/blink1/blob/813b66626aec069483b9d255b8c346543f913a23/docs/blink1-hid-commands.md",
+  "https://github.com/todbot/blink1/blob/813b66626aec069483b9d255b8c346543f913a23/hardware/firmware_mk2/usb_descriptors.c",
+  "https://github.com/todbot/blink1mk3/blob/ccf04e26726a4a41ef9689653ae12baa73dbc456/firmware/firmware-v30x/descriptors.h"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
+}

@@ -9,6 +9,7 @@
  "control": "one color",
  "keeps": false,
  "fps": 25,
+ "power": "maker",
  "danger": "Another report stores the color. It is never sent.",
  "brands": [
   "Roccat"

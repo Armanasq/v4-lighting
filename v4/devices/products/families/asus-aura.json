@@ -9,6 +9,8 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
+ "power": "port",
+ "amps": {"each": 3, "all": null, "source": "https://rog.asus.com/jp/support/faq/1056087/"},
  "danger": "EC 3F 55 saves the present effect on the board, and whether EC 52 53 is stored is not known: neither is ever sent.",
  "license": "facts only: OpenRGB (Martin Hartl, Adam Honse, rytypete) is GPL-2.0-or-later, liquidctl GPL-3.0-or-later. The recorded answers in the test are liquidctl's",
  "sources": [
@@ -18,7 +20,7 @@
   "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/aura_led.py",
   "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/tests/test_aura_led.py"
  ],
- "note": "Only for the firmware AULA3-6K75-0109, 0202 and 0207 and AULA3-AR32-0207, which owners lit without the message EC 52 53 (OpenRGB issues 412, 1374, 1962 and 1086, 3078). With 6K75-0207 one of them had to switch Aura on in the BIOS first (1086); with AR32-0207 two report that it stopped after an update of their system (5624, 6176). A header gets colors only if \"outputs\" says how many lights hang on it.",
+ "note": "Only for the firmware AULA3-6K75-0109, 0202 and 0207 and AULA3-AR32-0207, which owners lit without the message EC 52 53 (OpenRGB issues 412, 1374, 1962 and 1086, 3078). With 6K75-0207 one of them had to switch Aura on in the BIOS first (1086); with AR32-0207 two report that it stopped after an update of their system (5624, 6176). On 0b05:1bed only AULA3-AR36-0104 and 0106 (issues 5755, 6068), and there only the headers. A header gets colors only if \"outputs\" says how many lights hang on it.",
  "outputs": [4, 120],
  "warn": "Enter how many lights hang on each header, or they stay dark."
 }

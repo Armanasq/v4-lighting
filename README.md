@@ -103,6 +103,8 @@ The lights at the back of the MSI Titan stay off, whatever you choose: nobody ha
 - Nothing is meant to stay in a device, but some store what they get, or nobody knows whether they do. Devices that may store each color get
   one still picture, and the app says so on their card. The MSI M99 Pro mouse runs an effect of its own, and the app counts and limits the
   changes. The SP548E keeps the last steady color.
+- A light strip with a supply of its own stays dim until you say on its page what feeds it: the app then dims it to what that supply can give. That
+  helps, but it is an estimate from the colors. A supply with a fuse or one that switches itself off is still needed.
 - A device that the app does not know gets nothing.
 - Serial numbers and network keys are never logged or exported.
 
