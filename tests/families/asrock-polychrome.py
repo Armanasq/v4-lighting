@@ -159,7 +159,8 @@ def valid(way, r):
 def choose(variant=""):
     """Switch this file to one of the products: only the number differs."""
     number = FORMS[variant]
-    globals().update(ID=number, OTHERS=[(number, RELEASE, 1), (number, RELEASE, 2), ("26ce:01a3", RELEASE, 0), ("26ce:01a5", RELEASE, 0), ("1532:" + number[5:], RELEASE, 0)])
+    globals().update(ID=number, OTHERS=[(number, RELEASE, 1), (number, RELEASE, 2), ("26ce:01a3", RELEASE, 0), ("26ce:01a5", RELEASE, 0), ("1532:" + number[5:], RELEASE, 0),
+                               *[(number, RELEASE, 0, {"descriptor": DESCRIPTOR.replace(b"\x95\x40", bytes((0x95, size)))}) for size in (0x3F, 0x20, 0x41)]])
     if variant:
         globals().pop("CASES", None)  # families_check.py knows them only for the family itself
 
