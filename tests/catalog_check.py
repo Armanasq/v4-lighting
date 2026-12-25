@@ -244,8 +244,9 @@ for id, own in ((own["id"], products.families()[own["family"]]) for found in pro
     want = None
     if "-ENODATA" in code and own["driver"] == "backends.hid":
         row = re.search(rf"\{{0x{id[:4]}, 0x{id[5:]}, \d+, (\d+), \d+, \d+, (\d+),", code, re.I)
+        board = re.search(rf"\{{0x{id[5:]}, \d+, \{{[\d, ]+\}}, ([^}}]+)\}}, /\*", code, re.I)  # a table with a set of headers for each board
         headers = re.search(r"HEADERS = (\d+)|HEADERS\[\] = \{([\d, ]+)\}", code)
-        want = [int(n) for n in row.groups()] if row else [int(headers[1] or len(headers[2].split(","))), int(re.search(r"\bMOST = (\d+)", code)[1])]
+        want = [int(n) for n in row.groups()] if row else [len(re.findall(r"\bR\d", board[1])), int(re.search(r"\bMOST = (\d+)", code)[1])] if board else [int(headers[1] or len(headers[2].split(","))), int(re.search(r"\bMOST = (\d+)", code)[1])]
     if told[id] != want:
         unlike.append((id, told[id], want))
 check("outputs", not unlike and sum(map(bool, told.values())) >= 23, unlike)
