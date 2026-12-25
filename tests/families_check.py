@@ -9,6 +9,7 @@ OUTPUTS are the lights on each output of a hub, and TOLD says that the user ente
 it has even so, and with outputs like those in TOO_MANY it must not be opened. MARK is how many bytes of a frame's first report have no color, and after() how many ms must follow a report.
 CHANGED is the one light to change, if not every light of the frame is on the device. ASKS = False: opening asks nothing, but each
 report of a frame is answered while the device is awake. ONCE: it has a battery, and no source repeats a frame.
+AGAIN: the source repeats a picture that stands still after so many ms. That one does is part "again".
 KEEPS: no source shows that it forgets the colors, so the product list must say "keeps".
 BRIEF are variants of a slow family that only get the checks build and never.
 Pass criteria, written before the first run:
@@ -191,7 +192,18 @@ def inside(family, folder):
         driver.hl_frame(handle, new, len(new)), sent(entry)
     begin = time.monotonic()
     errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
-    check("still", not any(errors) and not sent(entry) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
+    repeats = getattr(f, "AGAIN", 0)
+    if repeats:  # the source repeats a picture that stands still after so many ms: whole, no sooner, and nothing else
+        sent(entry)
+        begin, picture = time.monotonic(), f.frame(new)
+        while time.monotonic() - begin < 2.5 * repeats / 1000:
+            errors.append(driver.hl_frame(handle, new, len(new)))
+            time.sleep(.001)
+        got = plain(sent(entry))
+        check("again", not any(errors) and got and got == picture * (len(got) // len(picture)) and 1 <= len(got) // len(picture) <= 3, f"{len(got)} reports, {len(picture)} for a picture, in {2.5 * repeats:.0f} ms")
+        driver.hl_frame(handle, new, len(new)), sent(entry)
+        begin, errors = time.monotonic(), []
+    check("still", not any(errors) and (repeats and repeats < 1000 or not sent(entry)) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
     if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")

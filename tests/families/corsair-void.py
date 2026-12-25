@@ -23,6 +23,7 @@ OTHERS = [*((ID, RELEASE, n) for n in (0, 1, 2, 4)), *((number, RELEASE, 3) for 
               descriptor(0xFFC5, 1, SIZES[0], ("o", 18, 0xCB)), descriptor(0xFFC5, 1, SIZES[0]), descriptor(0xFFC5, 1, ("f", 2, 0xC8), ("f", 19, 0xCB))))]
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 2, 20  # chosen by this project
+AGAIN = 1000  # ms, the source's
 MARK = 2
 HOST, CLOSING = [("o", bytes([0xC8, 1, 0]))], [("o", bytes([0xC8, 0, 0]))]
 BASE = pad(20, [0xCB, 6, 0x1C, 0, 0x16, 0, 0x17, 0, 0x1D, 0, 0x18, 0, 0x19, 0])  # the register, then its value

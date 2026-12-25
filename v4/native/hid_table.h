@@ -47,7 +47,7 @@ struct table {
     const struct message *question; /* for the family's own start() */
 };
 
-static uint16_t in_a_row(const struct message *m, int light, int color)
+__attribute__((unused)) static uint16_t in_a_row(const struct message *m, int light, int color)
 {
     return light >= m->first && light < m->first + m->count ? (uint16_t)(m->at + (light - m->first) * m->step + color) : 0;
 }
@@ -106,7 +106,7 @@ static int all_sized(const struct table *t, const struct hl_facts *f)
     for (int m = 0; t->sized && m < t->count; m++)
         if (!sized(f, &t->messages[m]))
             return 0;
-    return !t->sized || !t->back || sized(f, t->back);
+    return !t->sized || ((!t->back || sized(f, t->back)) && (!t->question || sized(f, t->question)));
 }
 
 static const struct table *table_for(const struct hl_facts *f)

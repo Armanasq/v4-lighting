@@ -1,0 +1,28 @@
+{
+ "name": "Turtle Beach Command Series KP7",
+ "driver": "backends.hid",
+ "native": "turtlebeach_kp7",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  9,
+  5
+ ],
+ "fps": 20,
+ "power": "maker",
+ "danger": "Reports for macros and profiles are on the same interface. They are never sent. Stored: no, it \"reverts to its onboard hue shift effect if it stops hearing from the host\" (OpenRGB's source).",
+ "brands": [
+  "Turtle Beach"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/TurtleBeachKP7Controller/TurtleBeachKP7Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/TurtleBeachKP7Controller/TurtleBeachKP7Controller.h",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/TurtleBeachKP7Controller/RGBController_TurtleBeachKP7.cpp"
+ ],
+ "note": "Shows its own effect again by itself soon after the last picture."
+}

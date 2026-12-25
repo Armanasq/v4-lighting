@@ -260,6 +260,7 @@ LIGHTS='
 03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
 03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
 03f0 02b5 01 hyperx-02b5      HyperX QuadCast 2 S
+03f0 0f8d 01 hyperx-0f8d      HyperX Pulsefire Mat
 0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
 0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
 0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro
@@ -269,6 +270,8 @@ LIGHTS='
 0951 16e2 01 hyperx-16e2      HyperX Pulsefire Dart (Wired)
 0951 16e4 01 hyperx-16e4      HyperX Pulsefire Raid
 0951 16e6 02 hyperx-16e6      HyperX Alloy Origins Core
+0951 1705 00 hyperx-1705      HyperX Fury Ultra
+0951 1741 00 hyperx-1741      HyperX Pulsefire Mat RGB Mouse Pad XL
 1e7d 2c88 03 roccat-2c88      Roccat Kone Pro
 1e7d 2c8e 02 roccat-2c8e      Roccat Kone Pro Air
 1e7d 2c92 01 roccat-2c92      Roccat Kone Pro Air (Wired)
@@ -278,6 +281,7 @@ LIGHTS='
 1e7d 2e27 00 roccat-2e27      Roccat Kone Aimo
 1e7d 2e2c 00 roccat-2e2c      Roccat Kone Aimo 16K
 1e7d 3a34 03 roccat-3a34      Roccat Elo 7.1
+1e7d 2c8b 03 roccat-2c8b      Roccat Kone XP
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
 26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
@@ -335,6 +339,7 @@ LIGHTS='
 3842 2608 01 evga-2608        EVGA Z15
 3842 260a 01 evga-260a        EVGA Z20
 3842 2610 01 evga-2610        EVGA Z20
+10f5 503a 04 turtle-503a      Turtle Beach Command Series KP7
 1044 7a40 03 gigabyte-7a40    Gigabyte Aorus M2
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no

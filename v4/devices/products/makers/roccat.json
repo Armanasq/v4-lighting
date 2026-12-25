@@ -72,6 +72,14 @@
    "family": "roccat-elo",
    "proof": "written",
    "interface": 3
+  },
+  {
+   "id": "1e7d:2c8b",
+   "name": "Roccat Kone XP",
+   "kind": "mouse",
+   "family": "roccat-kone-xp",
+   "proof": "written",
+   "interface": 3
   }
  ]
 }
