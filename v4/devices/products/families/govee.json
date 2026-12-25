@@ -7,7 +7,7 @@
   "win32"
  ],
  "control": "one color",
- "keeps": false,
+ "keeps": "unknown",
  "power": "maker",
  "fps": 30,
  "danger": "Stored: not known. Govee does not say whether a light keeps each color in its memory, so it gets at most one per second.",

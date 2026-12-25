@@ -10,7 +10,7 @@
  "keeps": false,
  "power": "user",
  "fps": 30,
- "danger": "The first byte 31 would store every color, so only 41 is sent.",
+ "danger": "The first byte 31 would store every color, so only 41 is sent. Stored: no, 41 is the one that is not kept (flux_led).",
  "sources": [
   "https://github.com/lightinglibs/flux_led",
   "https://github.com/RisingStar1/signalrgb-magichome-bridge"

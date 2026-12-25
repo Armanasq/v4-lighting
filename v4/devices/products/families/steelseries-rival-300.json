@@ -10,7 +10,7 @@
  "keeps": false,
  "fps": 25,
  "power": "maker",
- "danger": "Another report stores the colors. It is never sent.",
+ "danger": "Another report stores the colors. It is never sent. Stored: no, 09 does that (OpenRGB, rivalcfg).",
  "brands": [
   "SteelSeries"
  ],

@@ -14,7 +14,7 @@
  ],
  "fps": 20,
  "power": "maker",
- "danger": "",
+ "danger": "Stored: no, without a steady stream it goes back to its own effect (OpenRGB's source).",
  "brands": [
   "HyperX"
  ],

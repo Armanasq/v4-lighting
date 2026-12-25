@@ -9,7 +9,7 @@
  "keeps": false,
  "power": "maker",
  "fps": 30,
- "danger": "",
+ "danger": "Stored: no, the first byte of each effect says whether to store it, and it is 0, NOSTORE (OpenRazer, razercommon.h).",
  "sources": [
   "https://github.com/openrazer/openrazer",
   "https://gitlab.com/CalcProgrammer1/OpenRGB"

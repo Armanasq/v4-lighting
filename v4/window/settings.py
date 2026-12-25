@@ -32,7 +32,7 @@ class Settings(QObject):
     @Property("QVariantMap", notify=changed)
     def all(self):
         data = self.bridge.store.data
-        return {"idle": data["app"]["idle_minutes"], "battery": round(100 * looks.on_battery(data)), "hasBattery": battery.there(), "spread": data["change"]["spread"], "speed": data["change"]["speed"] / 1000,
+        return {"idle": data["app"]["idle_minutes"], "battery": round(100 * looks.on_battery(data)), "rest": looks.battery_minutes(data), "hasBattery": battery.there(), "spread": data["change"]["spread"], "speed": data["change"]["speed"] / 1000,
                 "folder": str(settings.FOLDER), "login": sys.platform != "win32" and desktop.starts_at_login(), "canLogin": sys.platform != "win32"}
 
     @Slot(int)
@@ -42,6 +42,10 @@ class Settings(QObject):
     @Slot(int)
     def setBattery(self, percent):
         self.bridge._edit("How bright the lights are on battery", lambda data: data["app"].update(battery=percent))
+
+    @Slot(int)
+    def setRest(self, minutes):
+        self.bridge._edit("When the lights on a battery go off", lambda data: data["app"].update(battery_minutes=minutes))
 
     @Slot(bool)
     def setSpread(self, on):

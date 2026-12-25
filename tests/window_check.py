@@ -613,7 +613,8 @@ def looks():
 
 def apart():
     """A mouse that the service lights, with what it says about itself given here: at its limit, with a profile of its own, switched off.
-    The longest of these notices is there in full below the bar, over no control, on Gear and Desk, 1100 and 1440 wide (`whole`)."""
+    The longest of these notices is there in full below the bar, over no control, on Gear and Desk, 1100 and 1440 wide (`whole`). While another
+    program runs that could light it too its card says so instead of "One still picture", though it is lit, and no more after that (`other`)."""
     Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
@@ -626,7 +627,7 @@ def apart():
     def feed():
         frame = copy.deepcopy(read())  # the window keeps what it read
         if frame and said["on"]:
-            frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": CHOICES}
+            frame["lights"][mouse] = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": said["state"], "fps": 2, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": CHOICES, "beside": said.get("beside", "")}
         return frame
     w.bridge.live.read, w.bridge.rooms.read = feed, lambda: None
     w.bridge.live_devices = [*w.bridge.live_devices, scene.Device(mouse, "Test mouse", "mouse", 68, 120, 1, 1, (scene.Led(0, 0, ((34., 85.),)),))]
@@ -667,6 +668,14 @@ def apart():
     w.click("With the others again")
     back = saved()["devices"][mouse]["mode"], [t for t in words() if "of its own" in t]
     check("own", quiet and alone == ("own", True, True) and back == ("flow", []), f"{alone}, after one click {back}")
+    said["beside"], other = "OpenRGB is running, and two programs must not light one device. Close OpenRGB", []
+    for text in (said["beside"], ""):  # it stays lit, so this is not its state
+        said["beside"] = text
+        w.spin(.8)
+        other.append([[t for t in words() if key in t] for key in ("OpenRGB is running", "One still picture")])
+        w.shot("apart-other" if text else "apart-no-other")
+    many = [[len(t) for t in one] for one in other]  # the service looks for real programs, so its own two lights may say it all the time
+    check("other", many[0][0] == many[1][0] + 1 and [one[1] for one in many] == [0, 1] and w.bridge._lit()[mouse]["state"] == "Lit", other)
     # Its own effect, as "lights" in looks.json: a name of the driver, speed 0 to 4 shown as 1 to 5, and only the numbers that this effect has
     w.click(f"Open {name}", seconds=.6)
     options = [saved().get("lights", {}).get("msi_mouse")]
@@ -3794,7 +3803,8 @@ def studio():
 def settings():
     """The settings, and what is known about a device. Known answers: the values in looks.json, the file that starts the app at login, and
     what the simulated keyboard answers: serial number TESTKEYBOARD01 and firmware 1.4. The copied text has the firmware and
-    not the serial number, and no file has it. Which apps are open is given here, as nothing manages windows on this display."""
+    not the serial number, and no file has it. Which apps are open is given here, as nothing manages windows on this display. Devices on a
+    battery go off after 10 minutes until the user chooses another time, on its own beside the one for all lights."""
     Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
@@ -3831,6 +3841,10 @@ def settings():
     w.click("Another profile spreads over the desk")
     data = saved()
     check("lights", data["app"]["idle_minutes"] == 15 and speed == 10000 and data["change"]["spread"] is False, f"{data['app']}, {speed} mm/s, then {data['change']}")
+    usual = O.property("all")["rest"]
+    w.click("Not sooner")
+    check("rest", usual == 10 and "battery_minutes" not in data["app"] and saved()["app"]["battery_minutes"] == 0 == O.property("all")["rest"] and saved()["app"]["idle_minutes"] == 15,
+          f"{usual} minutes at first, then {saved()['app']}")
     w.click("Light everything when I log in")
     there = desktop.AUTOSTART.exists() and "--service" in desktop.AUTOSTART.read_text()
     w.click("Light everything when I log in")

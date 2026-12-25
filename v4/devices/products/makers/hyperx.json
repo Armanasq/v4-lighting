@@ -15,6 +15,7 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -23,6 +24,7 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
+   "battery": true,
    "interface": 1
   },
   {
@@ -56,14 +58,6 @@
    "family": "hyperx-pulsefire",
    "proof": "written",
    "interface": 1
-  },
-  {
-   "id": "03f0:0f8f",
-   "name": "HyperX Pulsefire Haste (HP)",
-   "kind": "mouse",
-   "family": "hyperx-haste",
-   "proof": "written",
-   "interface": 3
   },
   {
    "id": "0951:16be",
@@ -111,6 +105,7 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -119,6 +114,7 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
+   "battery": true,
    "interface": 1
   },
   {

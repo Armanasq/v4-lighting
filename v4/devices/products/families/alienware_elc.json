@@ -11,7 +11,7 @@
  "fps": 1,
  "still": 300,
  "power": "maker",
- "danger": "The same controller takes commands that erase its memory, that store and that change what the power button shows. The driver sends none of them.",
+ "danger": "The same controller takes commands that erase its memory, that store and that change what the power button shows. The driver sends none of them. Stored: no, 21 00 02 does that, and the driver lights the slot FFFF that is not saved (OpenRGB).",
  "brands": [
   "Alienware",
   "Dell"

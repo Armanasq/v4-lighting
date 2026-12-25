@@ -7,14 +7,14 @@
   "linux"
  ],
  "control": "each light",
- "keeps": false,
+ "keeps": "unknown",
  "shape": [
   6,
   22
  ],
  "fps": 25,
  "power": "maker",
- "danger": "",
+ "danger": "Stored: not known. OpenRGB only calls the mode direct.",
  "brands": [
   "HyperX"
  ],

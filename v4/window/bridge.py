@@ -275,7 +275,7 @@ class Bridge(QObject):
     def _status(self):
         f = self.frame
         return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
-                      [(id, d["state"], d.get("effect"), d.get("steady"), d.get("power")) for id, d in f["lights"].items()])
+                      [(id, d["state"], d.get("effect"), d.get("steady"), d.get("beside"), d.get("power")) for id, d in f["lights"].items()])
 
     def name(self, id):
         return self.named(id) or self.reported(id)
@@ -322,7 +322,7 @@ class Bridge(QObject):
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
-                "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
+                "note": (lit.get("beside") or "") if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"], "unchosen": id in self.unchosen and not lit,
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
                 "leads": f"The others follow it, {follows['seconds']:.1f} s" if follows.get("device") == id else "",
@@ -521,6 +521,8 @@ class Bridge(QObject):
         known = self._listed(id)
         if known and id not in SWITCHES and not self.trying(id) and adding.untried(known):
             return "Its driver was never tried on a real one. You can try it."
+        if danger := adding.more(known, "danger", ""):
+            return f"V4 Lighting leaves it alone: {danger[0].lower()}{danger[1:]}."
         if not (known.ways if known else id in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, *SWITCHES}):
             return self._told(id) or "V4 Lighting has no driver for it yet."
         if not self.frame:

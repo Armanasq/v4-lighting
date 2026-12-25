@@ -8,9 +8,9 @@
  ],
  "control": "zones",
  "keeps": false,
- "fps": 25,
+ "fps": 10,
  "power": "maker",
- "danger": "Another report stores the colors. It is never sent.",
+ "danger": "Another report stores the colors. It is never sent. Stored: no, 09 does that (OpenRGB).",
  "brands": [
   "SteelSeries"
  ],

@@ -9,7 +9,7 @@
  "keeps": false,
  "power": "maker",
  "fps": 60,
- "danger": "On some devices the maker's own commands go through the same interface. The driver never sends any, but whoever has access could.",
+ "danger": "On some devices the maker's own commands go through the same interface. The driver never sends any, but whoever has access could. Stored: no, the standard's live updates are not to be kept (HID Usage Tables 1.5, chapter 26).",
  "sources": [
   "https://usb.org/document-library/hid-usage-tables-15",
   "https://github.com/LenovoLegionToolkit-Team/LenovoLegionToolkit/issues/555",

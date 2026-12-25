@@ -23,12 +23,16 @@ Pass criteria, written before the first run:
  outputs   a product has "outputs" exactly if its driver can answer that nobody says how many lights hang there (ENODATA in native/), and
            the two numbers are those that the driver checks
  after      a family has "after" exactly if its note says that soft white, or the last color, stays until it is unplugged
+ stored     each family says in its "danger" once "Stored: no", "yes" or "not known", with who says so, and "keeps" says the same. "no" needs more than
+            OpenRGB's word "Direct": the maker, a test, the firmware's code, or a message of its own for storing. Without that it is one of UNKNOWN
  lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once. The former field "openrgb" is one more, in a product and in shared.json
  shared     a keyboard with a number of shared.json has no way, though OpenRGB lists that number, keeps its own name and is not
             called what OpenRGB calls it; the note is the danger. One that declares HID LampArray keeps that way. The number next to
             it, which only OpenRGB lists, has no way either and says that there is no driver for it yet. The checker finds each of 7
             mistakes in shared.json, exactly once
-            With QMK's usage and Vial's mark on such a number our own drivers stay away from it too
+            With QMK's usage and Vial's mark on such a number our own drivers stay away from it too. The HyperX Pulsefire Haste is in it, by
+            both numbers: with OpenRGB, whose messages ours were, its pointer became far too slow or too fast for two owners (issue 4560,
+            open). So is 258a:0059, whose keyboard a program stopped for good (rangoli issue 19)
  another    a mouse with the number of the M99 Pro but another release, or none, has no driver and is not called that. With two
             products of one number, each is found by its own facts, and none if both fit
  itself     a keyboard that no list has, with Vial's mark in its serial text and QMK's usage: our driver "vialrgb", and the serial text is nowhere.
@@ -180,6 +184,9 @@ with tempfile.TemporaryDirectory() as folder:
     boards = [catalog.dangers(), *computer(Path(folder) / "shared", [("3151:5029", "Some board", {0: MOUSE}), ("258a:0049", "Lamp board", {1: LAMPS}),
                                                                       ("3151:4011", "Dongle", {}), ("258a:1007", "Game Mouse", {0: MOUSE})])]
     danger, by = boards[0], {device.id: device for device in boards[1:]}
+    reported = [("03f0:0f8f", "Pointer"), ("0951:1727", "Pointer"), ("258a:0059", "Board")]
+    check("shared: the numbers with a report of harm", all(device.way == catalog.NO_WAY and device.note for device in computer(Path(folder) / "reported",
+          [(id, name, {interface: MOUSE for interface in range(4)}) for id, name in reported])), reported)
     check("shared: OpenRGB is not offered, the danger is named", all((by[id].name, by[id].kind, by[id].way, by[id].ways, by[id].note, by[id].family) ==
           (name, "unknown", catalog.NO_WAY, (), danger[id], "") for id, name in (("3151:5029", "Some board"), ("258a:1007", "Game Mouse")))
           and "erase a memory chip" in danger["3151:5029"] and "moving the pointer" in danger["258a:1007"], by)
@@ -255,6 +262,12 @@ check("outputs", not unlike and sum(map(bool, told.values())) >= 23, unlike)
 notes = {"white": "soft white stays until it is unplugged", "last": "the last color stays until it is unplugged"}
 unlike = {name: family.get("after") for name, family in products.families().items() if family.get("after") != next((key for key, words in notes.items() if words in family.get("note", "")), None)}
 check("after", not unlike, unlike)
+UNKNOWN = {"wooting", "hyperx-eve", "hyperx-origins-2", "hyperx-pulsefire", "hyperx-surge", "roccat-kone-aimo", "steelseries-qck", "steelseries-apex-wireless",
+           "vialrgb", "govee", "lifx", "wiz", "elk", "sp6xx", "aorus-laptop", "dark-project", "elgato", "gamesir-nova2", "hp-omen", "intel-arc-a770", "kasa",
+           "lego-toypad", "poseidon-z", "xpg-summoner"}
+unlike = {name: family["keeps"] for name, family in products.families().items() if [*re.findall(r"Stored: (no|yes|not known)[,.] [\w\"]", family["danger"])] !=
+          [{True: "yes", False: "no"}.get(family["keeps"], "not known")] or (family["keeps"] == "unknown") != (name in UNKNOWN)}
+check("stored", not unlike, unlike)
 check("lists: the former field for OpenRGB", wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 1 and wrong(product={"id": "1e71:2001"}) == 0)
 mistakes = [wrong(family={"match": match}) for match in ({}, {"usage": "ff60"}, {"usage": "ff60:0061", "vendor": "3434:0001"}, {"usage": "ff60:0061", "name": "x"})]
 check("lists: a wrong match is found", mistakes == [1] * 4 and not wrong(family={"match": {"usage": "ff60:0061", "vendor": "3434", "serial": "x"}}), mistakes)

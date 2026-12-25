@@ -89,6 +89,9 @@ from v4.devices.network import light as light_module, bluetooth, elgato, elk, ka
 
 power.STRIP, power.PLUG = 100, 10 ** 6  # a supply that is large enough. What a smaller one does is in power_check.py
 
+for one in "wiz", "elk":
+    families()[one]["keeps"] = False  # as if the user had let each show moving pictures. "kept" has what they get before that
+
 HERE, EVERYBODY = "10.213.78.{}".format, "10.213.78.255"
 KEY = "00112233445566778899aabbccddeeff"
 LOOK = {"pattern": "", "colors": (), "seconds": 6., "level": 1.}
@@ -119,10 +122,10 @@ def says(what, words, work, *arguments, **more):
         check(what, words in str(error), error)
 
 
-def make(number):
+def make(number, moving=True):
     lamp = network.make(next(entry for entry in store.lights() if entry["id"] == number))
     lamp.look = LOOK
-    lamp.careful(moving=True)  # as if the user lets it, where nobody knows whether it stores each color. "kept" is about the others
+    lamp.careful(moving)  # as if the user lets it, where nobody knows whether it stores each color. "kept" is about the others
     return lamp
 
 
@@ -509,7 +512,7 @@ def part_sp6xx():
     with Clock():
         manage.add("sp6xx", number)
         check("not lit by being added", not colors() and strip.state == before)
-        light = make(number)
+        light = make(number, moving=False)
         check("one color of the look", light.one_color and light.device.kind == "strip")
         check("the first color comes after a minute", run(light, 59, (255, 128, 0)) == [] and run(light, 4, (255, 128, 0)) != [])
         check("shows it", near(strip.shown(), linear((255, 128, 0)), .01), strip.shown())
@@ -535,12 +538,12 @@ def part_sp6xx():
         got = [data for _, data in strip.heard[count:] if data[1] == 0x52]
         check("a test is one color and then the old one, at once", len(got) == 2 and near(strip.shown(), linear((90, 0, 0)), .02), got)
         light.shut()  # killed
-        light = make(number)
+        light = make(number, moving=False)
         check("a new start: what it shows already is not sent again", run(light, 900, (90, 0, 0)) == [] and light.state == "Lit", light.state)
         most = sum(len(run(light, 301, (n + 1, n % 2, 0))) for n in range(60))
         check("at most 40 changes a day, the last one for its own effect", 30 < most < 40 and changes(light) == 39 and "used up" in light.state, (most, changes(light)))
         light.shut()
-        light = make(number)
+        light = make(number, moving=False)
         check("also after a new start", run(light, 3600, (0, 90, 0)) == [], light.state)
         check("the next day it goes on", len(run(light, 90000, (0, 90, 0))) > 0, light.state)
         bluez.fail = True
@@ -552,7 +555,7 @@ def part_sp6xx():
         after = {key: strip.state[key] for key in own}
         check("shows its own effect again", after == own, after)
         count = colors()
-        light = make(number)
+        light = make(number, moving=False)
         run(light, 30, (0, 0, 9))
         light.release()
         check("nothing is sent for half a minute of use", colors() == count)
@@ -1062,7 +1065,7 @@ def part_length():
     Bluez(["AA:BB:CC:12:99:00", "SP634E", b"\x23\x10", strip])
     with Clock():
         number = manage.add("sp6xx", sp6xx.nearby(3)[0]["address"])["added"]
-        light, asked = make(number), lambda: len([1 for _, data in strip.heard if data[1] != 2])
+        light, asked = make(number, moving=False), lambda: len([1 for _, data in strip.heard if data[1] != 2])
         paint(light, 70, lambda t: (90, 0, 0))
         count, made, wrong = asked(), changes(light), 0
         for n in range(10):
@@ -1070,7 +1073,7 @@ def part_length():
             with suppress(OSError):
                 light.draw(bytes((90, 0, 0)))
             light.release()
-            light = make(number)
+            light = make(number, moving=False)
             paint(light, 5, lambda t: (90, 0, 0))
             wrong += not near(strip.shown(), linear((90, 0, 0)), .02)
         check("a strip that counts its changes: ten new lengths change nothing", not wrong and asked() == count and changes(light) == made == 1,
@@ -1539,6 +1542,7 @@ def part_safety():
     from v4.devices.network import homeassistant, pixels
     itself, moving = {"id": "new", "parent_id": None, "user_id": None}, lambda t: (int(60 * t) % 200 + 50, 200, 90)
     kept, homeassistant.WebSocket = (homeassistant.WebSocket, light_module.PATIENCE, light_module.LOOK, getattr(homeassistant, "DARK", None)), Home
+    homeassistant.Light.keeps = False  # as if the user had let each show moving pictures, as above
     key = {"token": "x" * 30, "tls": False}
 
     def state(name, modes, **about):
@@ -1711,6 +1715,7 @@ def part_safety():
         paint(lamp, 7.5, moving)
         check("and begins again once it has held", len(lamp.opened) == 2 and lamp.opened[1] - begin < 6.5, [round(at - begin, 1) for at in lamp.opened])
     finally:
+        homeassistant.Light.keeps = "unknown"
         homeassistant.WebSocket, light_module.PATIENCE, light_module.LOOK, homeassistant.DARK = kept
     for family in "hue", "homeassistant", "lifx", "wiz", "govee", "magichome", "elk":
         said = manage.lights()["families"][family]["warning"]

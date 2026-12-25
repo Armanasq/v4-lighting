@@ -10,7 +10,7 @@
  "keeps": false,
  "fps": 20,
  "power": "maker",
- "danger": "The same receiver takes commands that pair and unpair a mouse. They are never sent.",
+ "danger": "The same receiver takes commands that pair and unpair a mouse. They are never sent. Stored: no, Logitech's description of the feature calls these colors volatile.",
  "brands": [
   "Logitech"
  ],

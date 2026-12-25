@@ -12,6 +12,7 @@ DESCRIPTOR = descriptor(0xFF90, 0xFF00, ("i", 64, 0x44), ("o", 64, 0x44))  # mad
 # The source does not say how the device gets its own effect back: a soft white stays.
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 1, 25  # chosen by this project
+KEEPS = "unknown"  # no source shows that it is not stored
 KEYS = r"""Esc 1 2 3 4 5 6 7 8 9 0 - = Bksp Del Tab Q W E R T Y U I O P [ ] -- Hm Caps A S D F G H J K L ; ' Enter Enter PgU LShift Z X C V B
 N M , . / RShift ↑ -- PgD LCtrl LShift Win LAlt -- Space Space Space -- RAlt Fn ← ↓ →""".split()
 COLORS = [("o", pad(65, [0x44, 2, number]), rgb_at(4, 3, cells(KEYS)[number * 20:][:20])) for number in range(4)]

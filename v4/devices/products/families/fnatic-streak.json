@@ -14,7 +14,7 @@
   22
  ],
  "fps": 20,
- "danger": "05 changes a profile, 13 stores it and 04 chooses one. They are never sent.",
+ "danger": "05 changes a profile, 13 stores it and 04 chooses one. They are never sent. Stored: no, it falls back to its own profile as soon as no colors come.",
  "license": "adapted from OpenRGB (based on leddy by Hanna Czenczek; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/FnaticStreakController/FnaticStreakController.cpp",

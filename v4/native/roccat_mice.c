@@ -9,9 +9,9 @@
  *     Kone XTD                         feature 10 10 02 01, 4 colors; 10 10 00 ff to give back
  *     Kone Pro Air                     output  00 10 10 0b 00 09 64 64 64 0b, 2 colors; the same on its cable and through its receiver
  *
- * They are live. OpenRGB stores the settings of the Kone Pro, the Bursts and the Kone XTD with report 06, and those of the Kone Pro Air
- * with 10 50. Neither is ever sent. It says of the Kone XTD that direct lighting is not saved. The Kone Aimo is
- * live because Eruption sends the same two reports to it 24 times a second.
+ * OpenRGB stores the settings of the Kone Pro, the Bursts and the Kone XTD with report 06, and those of the Kone Pro Air
+ * with 10 50. Neither is ever sent. It says of the Kone XTD that direct lighting is not saved. Whether the Kone Aimo stores
+ * its colors is not known: Eruption sends it the same two reports 24 times a second.
  * It also reads 3 bytes from the Kone Aimo after each frame and does nothing with them: left out here.
  *
  * Facts from two projects, the code is our own:

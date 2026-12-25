@@ -18,7 +18,7 @@ from functools import partial
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
 from .. import catalog, shapes, untried
-from ..base import TESTED, WRITTEN, Light, NotReady, first, keep_ids
+from ..base import AGAIN, TESTED, WRITTEN, Light, NotReady, first, keep_ids
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
 from . import lamparray
@@ -86,7 +86,10 @@ class HidLight(Light):
         else:
             self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
+        if "moves" in family and all(path != node for *_, path in setup.declared(family["moves"])):
+            family = {**family, "keeps": True}  # its firmware may hang under moving pictures
         self.belongs(family)
+        self.battery, self.shown, self.sent = product.get("battery", False), None, 0.
         self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
         self.outputs = tuple(outputs)
 
@@ -98,6 +101,10 @@ class HidLight(Light):
         return {"firmware": f"{version >> 8}.{version & 255}"} if version > 0 else {}
 
     def draw(self, frame):
+        now, still = time.monotonic(), frame == self.shown
+        if self.battery and still and now < self.sent + AGAIN:
+            return False  # no source says that it needs that to stay lit
+        self.shown, self.sent = frame, now
         if self.places:
             frame = b"".join([frame[i:i + 3] for i in self.places])
         error = self.driver.hl_frame(self.handle, frame, len(frame))

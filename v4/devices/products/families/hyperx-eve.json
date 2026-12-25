@@ -7,10 +7,10 @@
   "linux"
  ],
  "control": "zones",
- "keeps": false,
+ "keeps": "unknown",
  "fps": 25,
  "power": "maker",
- "danger": "",
+ "danger": "Stored: not known. OpenRGB only calls the mode direct.",
  "brands": [
   "HyperX"
  ],

@@ -11,7 +11,8 @@
  * A color has 16 bits, low byte first: 5 red, 6 green, 5 blue. The rest of each report is 0. The commands sent, and no others:
  *
  *     21    get ready for colors
- *     20    show the keyboard's own colors again
+ *     20    show the keyboard's own colors again. Also when it is opened: after a program that died its A1 to A3 and Mode keys do nothing until this
+ *           or a replug (the SDK's issue 14)
  *
  * The keyboard answers each command, with 256 bytes in one or more reports, or in the last form with one report of any size.
  *
@@ -119,7 +120,7 @@ static int start(struct hl *h)
     h->own.columns = columns_of(h->facts.product);
     h->own.rows = h->own.columns == 7 ? 5 : ROWS;
     h->lights = h->own.rows * h->own.columns;
-    return 0;
+    return command(h, OWN_COLORS);
 }
 
 static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)

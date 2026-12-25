@@ -15,6 +15,13 @@ Pass criteria, written before the first run:
  same      for EVERY model of the list, with another color in each light: version, frame and hand-back are OpenRazer's reports, byte
            for byte and in the same order. A hand-back that OpenRazer's service repeats, the same for each light, goes out once. The
            interface and the pause are OpenRazer's too. Only models with a second source may have interface 2 where OpenRazer has 1.
+           The DeathAdder V2 (0084) alone is handed back with a soft white frame and no effect: one like Static or Off makes it stop until it is
+           unplugged, as at least five owners found (OpenRGB issues 2890, 3496 and 3596).
+ battery   the list says of exactly those models that they have one of which OpenRazer reads the charge.
+ still     a picture that stands still for 2.5 s goes to a model with a battery once, and to one without 3 or 4 times, as Fn keys may change
+           it. A new picture is sent at once to both.
+ pauses    a model that says "busy", or that its wireless part does not answer, gets at most 6 frames in 3 s and not 90, and the window says so.
+           Once it answers again, the newest picture is there within 6 s.
  openrgb   for those, OpenRGB's own C++ code makes the same frame, byte for byte (its version of the storage byte included).
  lists     makers/razer.json, the table in v4hid.c, and the rule that setup-root.sh writes have the same models and interfaces.
            make_razer.py would write nothing new.
@@ -43,6 +50,11 @@ Pass criteria, written before the first run:
  running   made-up folders like those in /proc. An OpenRGB is known by its name, by its program (that of 0.9, unpacked, has the name
            "AppRun.wrapped"), and if it belongs to another user by the folder that its AppImage made. An editor or Python with OpenRGB's
            name in its arguments, another program's "AppRun.wrapped" and one that has ended are not taken for one.
+ programs  made-up folders again: each other program that lights devices is known as its source names it, also as another user's service and as
+           a script of Python, and holds back only the devices that it can light, by its own list: 13 devices that nobody has tried, of six
+           makers, against six programs. The reason names it. Editors and scripts with such a name in an argument hold nothing back.
+ lit       the V4 and the Goliathus were tried, so they stay lit while OpenRGB runs: they get frames all the time, and within 15 s "beside" of
+           each says so. A program that can't light them says nothing. Within 15 s after its end the words are gone.
  nameless  the ten models that OpenRGB a4d6ce27 doesn't know. The user's may be a newer one that does, so they wait for it too.
  twins     two of one model: both are lit, each with its own colors. When the first goes, the second keeps its number, and is not opened twice.
  beside    the V4 together with every device of other makers in setup-root.sh, among them the light bar of a laptop: the V4 is found, and
@@ -78,7 +90,7 @@ if "V4_HIDRAW" not in os.environ:  # start again with the simulated devices
 sys.path[:0] = [str(HERE), str(HERE / "tests/support")]
 from openrazer_reports import reports as theirs  # noqa: E402
 
-from v4.devices import catalog, hub, shapes, untried  # noqa: E402
+from v4.devices import catalog, hub, products, shapes, untried  # noqa: E402
 from v4.devices.backends import openrazer, razer  # noqa: E402
 from v4.devices.base import WRITTEN, NotReady  # noqa: E402
 from v4.system import setup  # noqa: E402
@@ -154,12 +166,17 @@ def wanted(products, step=1):
     ways = {product: [""] if "set_spectrum_effect" in methods[product] else
             [zones.get(zone, zone) for zone in openrazer.ZONES if f"set_{zones.get(zone, zone)}_spectrum" in methods[product]] for product in products}
     size = {product: (MODELS[product]["protocol"]["rows"], MODELS[product]["protocol"]["columns"]) for product in products}
-    return theirs(SOURCE, WORK, {product: (*size[product], colors(*size[product], step), ways[product]) for product in products})
+    found = theirs(SOURCE, WORK, {product: (*size[product], colors(*size[product], step), ways[product]) for product in products})
+    for product in found.keys() & {0x0084}:  # its version, a frame, and then no effect but a soft white frame
+        rows = size[product][0]
+        soft = theirs(SOURCE, WORK, {product: (*size[product], bytes([32]) * (rows * size[product][1] * 3), [])})[product]
+        found[product] = found[product][:rows + 2] + soft[1:]
+    return found
 
 
 def without_twins(reports):
     """OpenRazer sends one standard effect for each of several lights, all the same. We send it once."""
-    return [report for i, report in enumerate(reports) if report not in reports[:i]]
+    return [report for i, report in enumerate(reports) if report not in reports[max(i - 1, 0):i]]
 
 
 def drawn(product):
@@ -536,7 +553,7 @@ def story(product):
 
         lit.close()
         user = subprocess.Popen(OPENRGB)
-        until(5, untried.openrgb_runs)
+        until(5, untried.running)
         lit = hub.Hub(after, {"razer": razer.find})
         shown(lambda: "OpenRGB is running" in str(lit.problems.get("razer")), 5)
         shown(lambda: False, 2)
@@ -561,7 +578,7 @@ def untried_():
 
 def broken():
     product = next(iter(MODELS))
-    for what, module, name, instead in ("no question", untried, "refusal", lambda *_: None), ("does not look for an OpenRGB", untried, "openrgb_runs", lambda: False):
+    for what, module, name, instead in ("no question", untried, "refusal", lambda *_: None), ("does not look for an OpenRGB", untried, "running", lambda *_: []):
         right = getattr(module, name)
         setattr(module, name, instead)
         try:
@@ -601,7 +618,7 @@ def late():
         times, untried.PROC = [], Path("/proc")
         for _ in range(21):
             start = time.thread_time()
-            untried.openrgb_runs()
+            untried.running()
             times.append(time.thread_time() - start)
         untried.PROC, many = Running, len(list(Path("/proc").glob("[0-9]*")))
         check("late", set(asked_by) == {"find razer"} and sorted(times)[10] < .05, f"asked {len(asked_by)} times by {set(asked_by)}, {1000 * sorted(times)[10]:.1f} ms for {many} processes")
@@ -632,11 +649,82 @@ def running():
             (folder / "4242/cmdline").write_bytes(b"".join(word.encode() + b"\0" for word in arguments.split()))
             if program:
                 (folder / "4242/exe").symlink_to(program)
-            if untried.openrgb_runs() != is_one:
+            if bool(untried.running()) != is_one:
                 wrong.append((name, program, arguments, state))
     finally:
         untried.PROC = before
     check("running", not wrong, f"{len(rows)} programs, wrong: {wrong}")
+
+
+def process(folder, name, program, arguments, state="S"):
+    """The only process in a made-up /proc. `program`: None if it is of another user."""
+    shutil.rmtree(folder, ignore_errors=True)
+    (folder / "4242").mkdir(parents=True)
+    (folder / "4242/stat").write_text(f"4242 ({name}) {state} 1 4242 4242 0")
+    (folder / "4242/comm").write_text(name[:15] + "\n")
+    (folder / "4242/cmdline").write_bytes(b"".join(word.encode() + b"\0" for word in arguments.split()))
+    if program:
+        (folder / "4242/exe").symlink_to(program)
+
+
+def programs():
+    python = "/usr/bin/python3.12"
+    # Which of these each can light: Wooting's SDK, usb.h of ckb-next, devices.go of OpenLinkHub, base_usb.py of Solaar, data/devices of libratbag
+    corsair, wooting, logitech = {"1b1c:1b33", "1b1c:1b39", "1b1c:1ba5", "1b1c:1bc9"}, {"31e3:1510", "03eb:ff01"}, {"046d:c33f", "046d:c088"}
+    ids = {*corsair, *wooting, *logitech, "1038:1724", "1038:1824", "0b05:1846", "0b05:19d2", "1532:0044"}
+    rows = [("openrgb", "/usr/bin/openrgb", "openrgb", "OpenRGB", ids),
+            ("wootility", "/tmp/.mount_WootilAbCdEf/wootility", "wootility", "Wootility", wooting),
+            ("Wootility-5.0.6.AppImage", "/opt/wootility/Wootility-5.0.6.AppImage", "/usr/bin/wootility", "Wootility", wooting),
+            ("wootility-lekker", None, "wootility-lekker", "Wootility", wooting),
+            ("ckb-next-daemon", None, "/usr/bin/ckb-next-daemon", "ckb-next", {"1b1c:1b33", "1b1c:1b39"}),
+            ("OpenLinkHub", None, "/opt/OpenLinkHub/OpenLinkHub", "OpenLinkHub", corsair - {"1b1c:1ba5"}),
+            ("solaar", python, "/usr/bin/python3 -sP /usr/bin/solaar --window=hide", "Solaar", logitech),
+            ("python3", python, "python3 /home/x/.local/bin/solaar", "Solaar", logitech),
+            ("piper", python, "/usr/bin/python3 /usr/bin/piper", "Piper", {"046d:c088", "1038:1724", "0b05:1846"}),
+            ("vim", "/usr/bin/vim", "vim solaar", "", set()), ("python3", python, "python3 /home/x/piper/train.py", "", set()),
+            ("python3", python, "python3 -m http.server solaar", "", set()), ("less", None, "less /opt/OpenLinkHub/OpenLinkHub", "", set()),
+            ("ratbagd", None, "/usr/bin/ratbagd", "", set())]
+    folder, before = WORK / "proc", untried.PROC
+    wrong = [one["name"] for one in products.programs() if not one["sources"] or any(name != name.lower() for name in one["processes"])]
+    untried.PROC = folder
+    try:
+        for name, program, arguments, called, waits in rows:
+            process(folder, name, program, arguments)
+            said = {id: str(untried.refusal({"id": id, "name": "Test", "proof": "written"}, {"untried": [id]}) or "") for id in sorted(ids)}
+            if {id for id, why in said.items() if why} != waits or any(why and f"waits: {called} is running" not in why for why in said.values()):
+                wrong.append((name, arguments, said))
+    finally:
+        untried.PROC = before
+    check("programs", len(ids) == 13 and not wrong, f"{len(rows)} programs, wrong: {wrong}")
+
+
+def lit():
+    unplug()
+    folders, before = {"1532:0287": plug(V4), "1532:0c02": plug(0x0C02, 0)}, untried.PROC
+    untried.PROC = WORK / "proc"
+    shutil.rmtree(untried.PROC, ignore_errors=True)
+    h = hub.Hub({}, {"razer": razer.find})
+    shown = drawing(lambda: h)
+
+    def told():
+        return {id: light.get("beside", "") for id, light in h.lights().items()}
+    try:
+        on = shown(lambda: set(told()) == set(folders), 10)
+        process(untried.PROC, "solaar", None, "solaar")
+        shown(lambda: False, 4)
+        others = not any(told().values())
+        process(untried.PROC, "openrgb", None, "openrgb")
+        start, many = time.monotonic(), {id: len(sent(folder)) for id, folder in folders.items()}
+        says = shown(lambda: len(told()) == 2 and all("OpenRGB is running" in text for text in told().values()), 15)
+        took, text = time.monotonic() - start, told()
+        shown(lambda: False, 1)
+        more = {id: len(sent(folder)) - many[id] for id, folder in folders.items()}
+        shutil.rmtree(untried.PROC)
+        gone = shown(lambda: len(told()) == 2 and not any(told().values()), 15)
+        check("lit", on and others and says and gone and min(more.values()) > 10, f"lit {on}, silent about another {others}, says so after {took:.0f} s {text}, {more} reports meanwhile, gone {gone}")
+    finally:
+        h.close()
+        untried.PROC = before
 
 
 def nameless():
@@ -695,7 +783,7 @@ def beside():
     unplug()
     keyboard, others = plug(V4), []
     for n, (vendor, product, interface) in enumerate(key for key in setup.LIGHTS if key[0] != "1532"):
-        others.append(plug(int(product, 16), int(interface, 16), number=300 + n))
+        others.append(plug(int(product, 16), int(interface, 16), number=100000 + n))
         entry = others[-1] / "device/uevent"
         entry.write_text(entry.read_text().replace("00001532", f"0000{vendor.upper()}"))
     there, lights = {number for number, *_ in setup.interfaces()}, []
@@ -712,8 +800,7 @@ def beside():
 def refuses():
     product = next(iter(MODELS))
     unplug()
-    folder, before = plug(product), getattr(razer, "ASK", None)
-    razer.ASK = .2
+    folder = plug(product)
     lit = hub.Hub(OPTIONS, {"razer": razer.find})
     id, states, step = f"1532:{product:04x}", [], 0
     try:
@@ -737,9 +824,70 @@ def refuses():
         known_ = {report[6:8] for *_, report in wanted([product])[product]}
         strange = [report[:12].hex() for report in sent(folder) if report[6:8] not in known_]
     finally:
-        razer.ASK = before
         lit.close()
     check("refuses", first and no and yes and not strange, f"{states}, {len(strange)} other reports")
+
+
+def battery():
+    from make_catalog import hardware
+    there = {attribute("USB_PID") for *_, attribute in hardware(SOURCE) if "get_battery" in attribute("METHODS")} & set(MODELS)
+    ours = {number for number, product in MODELS.items() if product.get("battery")}
+    check("battery", there and ours == there, f"{len(ours)} models, {len(ours ^ there)} wrong")
+
+
+def pictures_of(product, folder):
+    """How often a frame was shown."""
+    return sum(report[6:8] in (b"\x0f\x02", b"\x03\x0a") for report in sent(folder))
+
+
+def still():
+    counts = {}
+    for name in "Basilisk V3 Pro (Wireless)", "BlackWidow V3 Pro (Wireless)", "BlackWidow V3":
+        product = next(number for number, entry in MODELS.items() if entry["name"] == f"Razer {name}")
+        unplug()
+        folder = plug(product)
+        light, = razer.find(set(), ON)
+        size, begin = (light.device.rows, light.device.columns), time.monotonic()
+        while time.monotonic() - begin < 2.5:
+            light.draw(colors(*size))
+            time.sleep(.03)
+        same_, before = pictures_of(product, folder), time.monotonic()
+        light.draw(colors(*size, 3))
+        counts[name] = same_, pictures_of(product, folder) - same_
+        light.release()
+    check("still", [*counts.values()][:2] == [(1, 1)] * 2 and counts["BlackWidow V3"][0] in (3, 4) and counts["BlackWidow V3"][1] == 1, f"standing still, then a new one: {counts}")
+
+
+def pauses():
+    result = {}
+    for name in "Basilisk V3 Pro (Wireless)", "BlackWidow V3":
+        product = next(number for number, entry in MODELS.items() if entry["name"] == f"Razer {name}")
+        for state in "busy", "asleep":
+            unplug()
+            folder = plug(product)
+            light, = razer.find(set(), ON)
+            size, step = (light.device.rows, light.device.columns), 0
+
+            def draws(seconds, ends=lambda: False):
+                nonlocal step
+                begin = time.monotonic()
+                while time.monotonic() - begin < seconds and not ends():
+                    step += 1
+                    light.draw(colors(*size, step % 50))
+                    time.sleep(.03)
+                return time.monotonic() - begin
+            draws(.5)
+            (folder / state).touch()
+            before = pictures_of(product, folder)
+            draws(3)
+            many, said = pictures_of(product, folder) - before, light.state
+            (folder / state).unlink()
+            took = draws(8, lambda: light.state is None)
+            before = pictures_of(product, folder)
+            draws(1)
+            result[f"{name} {state}"] = many, said, round(took, 1), pictures_of(product, folder) - before
+            light.release()
+    check("pauses", all(0 < many <= 6 and said and took < 6 and after >= 3 for many, said, took, after in result.values()), str(result))
 
 
 def access():
@@ -776,9 +924,9 @@ def main():
     print(f"{len(MODELS)} models: { {name: sum(product['protocol']['frame'] == name for product in MODELS.values()) for name in ('extended', 'extended exact', 'standard', 'one row')} }")
     if not SOURCE:
         skipped.append("everything against OpenRazer: set OPENRAZER_SRC")
-        parts = known, lists, shapes_, busy, slow, keys, held, running, nameless, access
+        parts = known, lists, shapes_, busy, slow, keys, held, running, programs, nameless, access
     else:
-        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, nameless, twins, beside, refuses, access
+        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, programs, lit, nameless, twins, beside, refuses, battery, still, pauses, access
         parts = [part for part in parts if part.__name__.strip("_") in sys.argv[1:]] or parts
         skipped.extend([] if RGB else ["openrgb: set OPENRGB_SRC"])
     for part in parts:

@@ -14,6 +14,7 @@ DESCRIPTOR = bytes.fromhex("06c0ff0901a10106c1ff09f0150026ff0075089540810209f115
 ANSWERS, OPENING, VERSION = [], [], 0
 CLOSING = [("o", pad(65, [0, 0x41]))]  # back to the effect in the keyboard
 GAP, FPS = 1, 25  # chosen by this project
+KEEPS = "unknown"  # no source shows that it is not stored
 CHANGED = 4 * 22 + 1  # left Shift: the grid has cells without a key, where nothing would change
 KEYS = [*range(0x04, 0x31), *range(0x32, 0x53), 0x64, *range(0xE0, 0xE8), 0xF0, 0x31, *range(0x87, 0x8C), *range(0x53, 0x64), 0xFB]
 

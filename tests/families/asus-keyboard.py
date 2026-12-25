@@ -92,6 +92,7 @@ ID, RELEASE, INTERFACE, LIGHTS, ANSWERS, OPENING, CLOSING, VERSION, frame = (
 OTHERS = [("0b05:18f8", "0100", 0), ("0b05:18f8", "0100", 2), ("1532:18f8", "0100", 1), ("0b05:18f9", "0100", 1), ("0b05:1ace", "0100", 1),
           ("0b05:1ace", "0100", 2), ("0b05:19b6", "0100", 1), ("0b05:1945", "0100", 1), ("0b05:197b", "0100", 1), ("0b05:184d", "1103", 1)]
 STRANGERS = [(["o 001212 1212"], [ASK])]  # it stops before the region
+ANSWERS_ALL = True
 GAP, FPS = 1, 25  # ms between reports, frames in a second: chosen by this project
 MARK = 6  # a frame begins with Esc, number 0
 

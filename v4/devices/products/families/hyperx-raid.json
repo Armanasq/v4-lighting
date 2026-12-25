@@ -10,7 +10,7 @@
  "keeps": false,
  "fps": 20,
  "power": "maker",
- "danger": "",
+ "danger": "Stored: no, without repeats it \"will reset to default (flash)\" (OpenRGB's source).",
  "brands": [
   "HyperX"
  ],

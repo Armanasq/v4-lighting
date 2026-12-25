@@ -7,10 +7,10 @@
   "linux"
  ],
  "control": "one color",
- "keeps": true,
+ "keeps": "unknown",
  "fps": 25,
  "power": "maker",
- "danger": "Whether it stores its colors is not known: OpenRGB marks it as without saving, but also the Apex 3, for which it has a report that saves. So it gets only a color that stands still.",
+ "danger": "Stored: not known. OpenRGB marks it as without saving, and no other source says anything.",
  "brands": [
   "SteelSeries"
  ],

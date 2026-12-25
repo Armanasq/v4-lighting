@@ -130,6 +130,6 @@ static int release(struct hl *h)
 
 static const struct hl_family FAMILY = {
     .fits = qmk_fits, .allowed = allowed, .start = start, .frame = frame, .release = release, .place = place,
-    /* The firmware draws every 16 ms, and its USB takes a message a ms. The gaps are ours. Again: its own keys can change the effect. */
-    .report_gap = 1 * HL_MS, .frame_gap = 33 * HL_MS, .again = 1000 * HL_MS, .serial = "vial:f64c2b3c", .asks = 1,
+    /* The firmware draws every 16 ms, and its USB takes a message a ms. The gaps are ours. Never again: a changed firmware may store it. */
+    .report_gap = 1 * HL_MS, .frame_gap = 33 * HL_MS, .again = 0, .serial = "vial:f64c2b3c", .asks = 1,
 };

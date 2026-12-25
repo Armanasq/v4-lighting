@@ -10,7 +10,7 @@
  "keeps": false,
  "fps": 25,
  "power": "maker",
- "danger": "Another report stores the color. It is never sent.",
+ "danger": "Another report stores the color. It is never sent. Stored: no, report 06 does that (OpenRGB).",
  "brands": [
   "Roccat"
  ],

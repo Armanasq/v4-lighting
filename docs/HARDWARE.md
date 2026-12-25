@@ -18,7 +18,7 @@ without changing a light; nobody has run it on the real keyboard yet.
 
 OpenRGB 1.0 knows the two Razer devices. It has no detector for 1038:113a, 1038:1146 or 04d9:a31c; its source after 1.0 has
 one for 113a, for other laptops by their model name. An OpenRGB that the user starts is outside the app's control: these
-devices stay lit by the app then, and both programs may write to the two Razer devices.
+devices stay lit by the app then, both programs may write to the two Razer devices, and the card of each device warns of it.
 
 Interface 1 of the KLC and ALC carries media keys, and interfaces 0 and 1 of the mouse carry its movement and keys.
 Lighting must never open them for writing.
@@ -29,14 +29,22 @@ Lighting must never open them for writing.
 reports, but for one byte: an effect that hands the lights back has storage 0, where OpenRazer has 1 or the active profile, so
 that nothing is written into the device. (The oldest models have no such byte.) `tests/razer_check.py` compares each of them
 with OpenRazer's C code. Nobody has tried one on a real device, so each stays dark until the user switches it on
-(`devices/untried.py`), and it waits while the user's own OpenRGB runs. They get colors, one read-only question and the effect that hands
-the lights back, and no other command. What the device said to a frame is read every 10 s, so that the window doesn't call one
-lit that refuses. If OpenRazer's kernel driver holds the device, it is left to OpenRazer. An interface whose description has keys is never opened, and the system rule gives no
+(`devices/untried.py`), and it waits while the user's own OpenRGB runs (`devices/products/programs.json`). They get colors, one read-only question and the effect that hands
+the lights back, and no other command. What the device said to a frame is read after each one, so that the window doesn't call one
+lit that refuses, and one that is busy or refuses gets fewer and fewer frames. The DeathAdder V2 (0084) stays soft white when the lights
+are given back, as its owners report that any effect
+of its own stops it until it is unplugged (OpenRGB issues 2890, 3496 and 3596). If OpenRazer's kernel driver holds the device, it is left to OpenRazer. An interface whose description has keys is never opened, and the system rule gives no
 access to it. That leaves many older keyboards and the Blades to OpenRazer; `tests/support/make_razer.py` prints which, and
 why.
 
 Not checked anywhere: whether the lights show what they are sent, whether a sleeping mouse wakes or loses battery from it, and
 whether the interface has keys on each real model.
+
+## HyperX without repeats: open
+
+The Pulsefire Surge, Core, FPS Pro and Dart, the Origins 2 65 and the Eve 1800 get a picture once, not again and again as from OpenRGB. No source
+says after how long without a message such a device goes back to its own effect. If one does under a still picture, the light looks as
+if it ignored the app; nothing is harmed. Only a real device can show it.
 
 ## The rear lights, 1038:1146
 

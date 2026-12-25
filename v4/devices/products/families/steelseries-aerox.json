@@ -10,7 +10,7 @@
  "keeps": false,
  "fps": 25,
  "power": "maker",
- "danger": "",
+ "danger": "Stored: no, \"not saved in the onboard memory anymore\" (rivalcfg, doc/devices/aerox3.rst).",
  "brands": [
   "SteelSeries"
  ],

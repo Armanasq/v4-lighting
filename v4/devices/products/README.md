@@ -9,6 +9,7 @@ hundreds of brands sell devices that talk in only a few ways:
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
 | What must get no maker's commands | `shared.json` | USB numbers where a wrong one can break the device, mostly because many products share them | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
+| Which other programs light devices | `programs.json` | the names of their processes and the USB numbers that each can light, by its own list. Those of Windows are a list only: the app has no drivers of its own there | |
 
 A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
 the app says what the danger is:
@@ -17,6 +18,7 @@ the app says what the danger is:
 2. an open standard that the device itself declares, such as HID LampArray;
 3. OpenRazer, if that lists it;
 4. nothing. Then it is named, and nothing is ever sent to it. If OpenRGB lists it, the app says that it has no driver for it yet.
+   Of a number in `shared.json` it says "V4 Lighting leaves it alone: " and then the `danger`, so that has to go on from there.
 
 ## Add a product
 
@@ -32,6 +34,11 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
   maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
 - `model`, `lights`, `sources`: if you know them.
+- `battery`: `true` only if a source says that it runs on one. Then a picture that stands still is repeated after 20 s at the earliest, and its
+  lights go off after 10 minutes in which nobody used the computer, or what the user sets (`"app": {"battery_minutes": 10}` in `looks.json`).
+  One that gets a single still picture stays lit, as each change may wear it out. Sources: OpenRazer's `get_battery_level` (Razer), the names
+  "Wireless", "2.4GHz" and "Receiver" in OpenRGB's detectors and the "(Wired)" or "USB" number of the same model (ASUS, HyperX, Logitech,
+  Roccat, SteelSeries), HeadsetControl's table (Logitech G733 and G933) and Linux' `hid-playstation.c` (Sony).
 - `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
   that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
   don't change these lines by hand. It also says which models it leaves out, and why.
@@ -72,6 +79,9 @@ A number in `shared.json` is never matched.
 
 `still`: so many seconds from one change of color to the next, for a controller that many changes can harm. It then gets one still color.
 
+With `moves`, a usage such as `ff55:0001`, only a device that declares exactly that can show moving pictures: a version without it is known to hang, or can't be told
+from one that does. The others get still ones, whatever their user allows.
+
 In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
 window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
 `outputs` is how many outputs a hub or mainboard has and how many lights the driver takes on one, if the user has to say what hangs
@@ -89,7 +99,7 @@ sends, and 10 if none of them says. `power` says what feeds the lights:
 or the last color stays until the device is unplugged. The window says so, so it is only there if the note has a source for it.
 
 A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
-asks for it (`devices/untried.py`). It also waits while the user's own OpenRGB runs, as two programs must not light one device.
+asks for it (`devices/untried.py`). It also waits while another program of `programs.json` runs that can light it, as two programs must not light one device.
 
 ## Your device is not known
 

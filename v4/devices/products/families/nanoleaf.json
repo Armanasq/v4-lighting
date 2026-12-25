@@ -10,7 +10,7 @@
  "keeps": false,
  "power": "maker",
  "fps": 40,
- "danger": "Its key crosses the network readable, as the interface has no encryption.",
+ "danger": "Its key crosses the network readable, as the interface has no encryption. Stored: no, \"display\" shows an effect without saving it (Nanoleaf's own guide).",
  "brands": [
   "Nanoleaf"
  ],

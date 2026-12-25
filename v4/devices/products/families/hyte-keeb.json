@@ -14,7 +14,7 @@
   22
  ],
  "fps": 30,
- "danger": "04 06 changes settings, 04 02 the profile, 04 f2 the keys and 04 f3 the macros, some of them for good. They are never sent.",
+ "danger": "04 06 changes settings, 04 02 the profile, 04 f2 the keys and 04 f3 the macros, some of them for good. They are never sent. Stored: no, the keyboard goes on with its own effect wherever no colors come.",
  "license": "adapted from OpenRGB (Adam Honse; GPL-2.0-or-later); facts only from the Nexus service (AGPL-3.0)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HYTEKeyboardController/HYTEKeyboardController.cpp",

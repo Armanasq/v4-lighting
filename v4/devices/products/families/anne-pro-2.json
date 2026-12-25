@@ -14,7 +14,7 @@
   22
  ],
  "fps": 4,
- "danger": "20 02 stores a light effect. 02 with 01, 31, 32 and 43 belong to the firmware update. They are never sent. 04d9:8008 and 04d9:8009 are the keyboard in its update mode and get nothing.",
+ "danger": "20 02 stores a light effect. 02 with 01, 31, 32 and 43 belong to the firmware update. They are never sent. 04d9:8008 and 04d9:8009 are the keyboard in its update mode and get nothing. Stored: no, the maker's own program calls 20 03 a preview, and Annemone says that the colors are lost without power.",
  "license": "adapted from OpenRGB (Sergey Gavrilov, after Annemone; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AnnePro2Controller/AnnePro2Controller.cpp",

@@ -7,10 +7,10 @@
   "win32"
  ],
  "control": "one color",
- "keeps": false,
+ "keeps": "unknown",
  "power": "maker",
  "fps": 30,
- "danger": "Firmware 1.39.1 stops until its power is cut when a program lights it, so it is refused.",
+ "danger": "Firmware 1.39.1 stops until its power is cut when a program lights it, so it is refused. Stored: not known. Neither WiZ nor pywizlight says it.",
  "sources": [
   "https://github.com/sbidy/pywizlight"
  ],

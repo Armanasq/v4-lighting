@@ -12,6 +12,7 @@ DESCRIPTOR = descriptor(0xFF90, 0xFF00, ("i", 64, 0x44), ("o", 64, 0x44), ("o", 
 # The source does not say how the device gets its own effect back: a soft white stays.
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 1, 25  # chosen by this project
+KEEPS = "unknown"  # no source shows that it is not stored
 COLORS = [("o", pad(65, [0x44, 2]), rgb_at(4, 3, range(10)))]
 frame, part, valid = family(COLORS, [("o", pad(65, [0x44, 1, 4]))], whole=True)
 CLOSING = frame(soft(LIGHTS))

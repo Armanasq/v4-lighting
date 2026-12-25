@@ -48,7 +48,7 @@ Item {
                     Item { width: parent.width; height: 26
                         Txt { width: parent.width - kind.width - 16; height: 26; text: root.one.name; size: 19; strong: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13 }
                         Txt { id: kind; anchors.right: parent.right; height: 26; size: 14; color: T.muted; text: root.one.about } }
-                    Txt { size: 13; color: T.muted; height: 20; text: root.one.line === "Unplugged" ? "Not connected" : root.one.ways.length ? "Who can light it" : "Nothing can light it yet" }
+                    Txt { size: 13; color: T.muted; height: 20; text: root.one.line === "Unplugged" ? "Not connected" : root.one.ways.length ? "Who can light it" : root.one.line === "Stays off" ? "It stays as it is" : "Nothing can light it yet" }
                     Repeater { model: root.one.ways
                         Item { required property var modelData; width: about.width; height: Math.max(24, line.height)
                             Icon { visible: parent.modelData.used; y: 4; name: "check"; size: 16; ink: T.lamp }

@@ -14,7 +14,7 @@
  ],
  "fps": 25,
  "power": "maker",
- "danger": "",
+ "danger": "Stored: no, \"change, not stored\" (PeriHub, docs/protocols/steelseries-apex.md, of the report 40).",
  "brands": [
   "SteelSeries"
  ],

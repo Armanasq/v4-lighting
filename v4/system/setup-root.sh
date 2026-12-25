@@ -255,7 +255,6 @@ LIGHTS='
 03f0 098f 02 hyperx-098f      HyperX Alloy Origins Core (HP)
 03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
 03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
-03f0 0f8f 03 hyperx-0f8f      HyperX Pulsefire Haste (HP)
 0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
 0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
 0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro

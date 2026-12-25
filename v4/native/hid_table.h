@@ -41,7 +41,8 @@ struct table {
     const struct message *messages, *back; /* back: to the device's own effect. NULL: the source has none, a soft white stays */
     uint8_t whole, fades;     /* any change sends everything; the device goes back by itself when nothing comes any more */
     uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
-    uint8_t once;             /* never repeated: it has a battery, or no source repeats */
+    uint8_t once;             /* never repeated: it has a battery, or may store each color, or no source repeats */
+    uint8_t slower;           /* ms between two frames at least, if more than the family leaves */
     uint8_t unsure;           /* a device may refuse the `before` ones and still show the colors */
     uint8_t sized;            /* only for a device that itself declares each report as long as it is here */
     const struct message *question; /* for the family's own start() */
@@ -145,6 +146,7 @@ static int table_start(struct hl *h)
             return -EOPNOTSUPP;
     }
     h->steady = h->own.table->once;
+    h->slower = h->own.table->slower * HL_MS;
     h->lights = h->own.table->cells ? h->own.table->shown : h->own.table->lights;
     const struct message *hello = h->own.table->hello;
     if (!hello)

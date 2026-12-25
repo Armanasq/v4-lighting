@@ -30,6 +30,8 @@ Pass criteria, written before the first run:
  never      every report of NEVER is refused. Of 40000 changed reports each one that may go out is valid() for the sources
  gone       unplugged after each of the first reports: an error within a second, and no crash. A silent device: an error
             within 2 seconds
+ silence    (only with ANSWERS_ALL: a device that answers each report of a frame) it falls silent under a moving picture: at most 25 reports and the frame
+            that is under way go out, and then one frame in 5 s. It answers again: full pace within 6 s
  more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
@@ -37,6 +39,8 @@ Pass criteria, written before the first run:
  later      an OpenRGB that the user starts while a product that nobody tried is lit: the driver is told to give it back, and why
  kept       (only if the product list says that a change may be stored, "keeps", or the family has ONCE) the same frame is never sent again,
             also not after a second. With "keeps", a color that goes on changing is not sent at all through the app
+ moving     (only with STILL_ONLY) with a firmware that is known to hang under moving pictures, or that can't be told from it, the light stays with one still
+            picture also when its user lets it have more. With any other that is lifted
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
@@ -338,6 +342,28 @@ def inside(family, folder):
         # a frame that waits a second by itself (FPS = 1) is timed from the unplugging
         slow = max(slow, time.time() - (entry / "gone").stat().st_mtime if f.FPS == 1 else time.monotonic() - begin)
         crashes += [i] * (error >= 0)
+    if hasattr(f, "ANSWERS_ALL"):
+        entry, way = device(folder, f, name="hidraw598"), f.frame(rgb)[0][1][:3].hex()
+        (entry / "answers").write_text("\n".join((f"o {way} {'01' * 64}", *f.ANSWERS)) + "\n")
+        handle, error = opened(entry)
+
+        def draw(seconds):
+            end, i = time.monotonic() + seconds, 0
+            sent(entry)
+            while time.monotonic() < end and not error:
+                i += 1
+                driver.hl_frame(handle, colors(f.LIGHTS, i), f.LIGHTS * 3)
+                time.sleep(.01)
+            return len(sent(entry))
+        before, each = draw(1), len(f.frame(rgb))
+        (entry / "mute").touch()
+        silent, later = draw(3), draw(10)
+        (entry / "mute").unlink()
+        draw(6)
+        again = draw(1)
+        driver.hl_close(handle)
+        check("silence", before >= 5 * each and silent <= 25 + 2 * each and each <= later <= 3 * each and again >= 5 * each,
+              f"error {error}, {each} reports a frame; {before} in a second, {silent} in the first 3 s of silence, {later} in the next 10, {again} in a second when it answers again")
     entry = device(folder, f, name="hidraw99")
     (entry / "mute").touch()
     begin = time.monotonic()
@@ -346,7 +372,7 @@ def inside(family, folder):
     if handle and answers:  # it is asked nothing at the opening, so its silence shows with the first frame
         error = driver.hl_frame(handle, rgb, len(rgb))
     silent = time.monotonic() - begin
-    asks = getattr(f, "ASKS", bool(f.OPENING) and (any(way == "a" for way, _ in f.OPENING) or any(line.startswith("o") for line in f.ANSWERS)))
+    asks = getattr(f, "ASKS", bool(f.OPENING) and (any(way == "a" for way, _ in f.OPENING) or any(line.startswith(("o", "r")) for line in f.ANSWERS)))
     if handle and hasattr(f, "ASKS"):
         tried = [(driver.hl_frame(handle, some, len(some)), len(sent(entry))) for some in (rgb, new, rgb)]
         check("asleep", tried == [(0, 1), (0, 0), (0, 0)], f"error and reports of three frames without an answer: {tried}")
@@ -408,6 +434,11 @@ def through_app(family, folder):
         for i in range(12):
             h.draw({lights[0].id: bytes([20 * i]) * (lights[0].rows * lights[0].columns * 3)})
             time.sleep(.05)
+        if hasattr(f, "STILL_ONLY"):
+            light = next(iter(h.workers.values())).light
+            light.careful(moving=True)
+            check("moving", light.one_color is f.STILL_ONLY, f"with leave to move it has {'still' if light.one_color else 'moving'} pictures")
+            light.careful()
         check("kept, in the app", not (moving := sent(entry)), f"{len(moving)} reports while the color changes")
         wear.STILL = .1
     if lights:

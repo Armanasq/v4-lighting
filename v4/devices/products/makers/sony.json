@@ -6,35 +6,40 @@
    "name": "Sony DualShock 4",
    "kind": "gamepad",
    "family": "kernel",
-   "proof": "written"
+   "proof": "written",
+   "battery": true
   },
   {
    "id": "054c:09cc",
    "name": "Sony DualShock 4",
    "kind": "gamepad",
    "family": "kernel",
-   "proof": "written"
+   "proof": "written",
+   "battery": true
   },
   {
    "id": "054c:0ba0",
    "name": "Sony DualShock 4",
    "kind": "gamepad",
    "family": "kernel",
-   "proof": "written"
+   "proof": "written",
+   "battery": true
   },
   {
    "id": "054c:0ce6",
    "name": "Sony DualSense",
    "kind": "gamepad",
    "family": "kernel",
-   "proof": "written"
+   "proof": "written",
+   "battery": true
   },
   {
    "id": "054c:0df2",
    "name": "Sony DualSense Edge",
    "kind": "gamepad",
    "family": "kernel",
-   "proof": "written"
+   "proof": "written",
+   "battery": true
   }
  ]
 }
