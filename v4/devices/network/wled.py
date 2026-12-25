@@ -13,9 +13,14 @@ from .light import NetworkLight
 
 NAME, SERVICE, PORT, NEEDS = "WLED", "_wled._tcp.local", 80, ("address",)
 HINT = "WLED lights need no pairing. The address is shown in the WLED app."
+WARNING = ("If this computer crashes or loses its power, the light keeps the last picture for up to 10 s. With more than 489 LEDs the light's own "
+           "setting decides: 2.5 s, unless you change it in WLED under Config, Sync Interfaces, Realtime, Timeout. If WLED switches your power "
+           "supply with a relay, enter 10000 ms there, so that a short loss of Wi-Fi does not wear the relay out.")
 SOURCE = "WLED on the light"
 SIZE = "assumed, for 60 LEDs per metre, until you set it on the desk"
-SECONDS = 2        # after the last packet WLED returns to normal
+# After the last packet WLED returns to normal. If it is off itself, that switches the relay of its power supply (button.cpp, handleIO()), and a
+# relay stands about 100,000 switchings: with 2 s each short loss of Wi-Fi was one.
+SECONDS = 10
 ONE_PACKET = 489   # LEDs in one DNRGB packet; more go over DDP, which shows all parts at once
 DDP_PORT, DDP_DATA = 4048, 1440  # bytes in a packet: 480 LEDs, as the specification advises
 MILLIMETRES = 1000 / 60  # between two LEDs until the user enters the length: 60 per metre is the most common
