@@ -1,0 +1,33 @@
+{
+ "name": "MSI mainboards, messages of 185 bytes",
+ "driver": "backends.hid",
+ "native": "msi_board",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "port",
+ "amps": {
+  "each": 3,
+  "all": null,
+  "source": "https://www.manualslib.com/manual/2173781/Msi-Mpg-Z590m.html?page=41"
+ },
+ "danger": "Messages of a wrong length, or with the byte for storing set, have killed the light controller of MSI boards, and with it fan control and the display of temperatures on some. So only 52 boards are lit whose message format is known, after four checks (board name, size of the description, both message sizes, length of the answer), and that byte is always 0.",
+ "license": "adapted from OpenRGB (T-bond, Adam Honse, after mystic-why by Aleksandr Garashchenko; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIMotherboardController/MSIMotherboard185Controller/MSIMotherboard185Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIMotherboardController/MSIMotherboardCommon.h",
+  "https://github.com/linuxhw/LsUSB",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/389",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/1523",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4092",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4423",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6082"
+ ],
+ "note": "Which board belongs to which format, and on what evidence, is in docs/research/msi-boards.json. What the board showed before is given back when the app closes. A JCORSAIR header stays dark, and a JRGB header (12 V) has one color for its whole strip.",
+ "outputs": [3, 75],
+ "warn": "Enter how many lights hang on each JRAINBOW header, at most 75, or they stay dark. Use only 5 V strips there and 12 V strips on JRGB."
+}

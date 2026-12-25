@@ -8,6 +8,14 @@
    "family": "asrock-polychrome",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "26ce:01a6",
+   "name": "ASRock DeskMini, addressable strip",
+   "kind": "strip",
+   "family": "asrock-polychrome",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }

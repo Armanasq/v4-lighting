@@ -3,7 +3,8 @@
  "total": 24,
  "own": [
   "17ef:60d5",
-  "17ef:619a"
+  "17ef:619a",
+  "17ef:c955"
  ],
  "blocked": {},
  "impossible": {
@@ -29,7 +30,6 @@
   "048d:c988": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
   "048d:c998": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
   "048d:c195": "OpenRGB only knows stored profiles for it. It also declares HID LampArray, but hid-rgb-ctl issue 10 reports that its firmware takes the lights back",
-  "17ef:60e4": "Lenovo Legion M300: OpenRGB finds it by its usage FF01:01 only, and a rule here needs the number of the interface. What is missing: a list of its interfaces",
-  "17ef:c955": "A desktop's motherboard whose outputs differ from board to board, and OpenRGB marks modes as saved by the device itself on some. It also declares HID LampArray (OpenRGB issue 6106). What is missing: which boards store, and what the maker allows for each output"
+  "17ef:60e4": "Lenovo Legion M300: OpenRGB finds it by its usage FF01:01 only, and a rule here needs the number of the interface. What is missing: a list of its interfaces"
  }
 }

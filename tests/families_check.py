@@ -20,6 +20,7 @@ Pass criteria, written before the first run:
             It gets nothing but the questions of OPENING. BLIND says that no source has a question, a page or a size for the family that would
             tell the two apart: then this check says that colors go out
  strangers  the right product with an answer of STRANGERS: not opened, and nothing sent but the questions given there
+ boards     (only with OTHER_BOARDS) the right product in a computer whose board, BOARD, has one of these names or none: not opened, and nothing was sent
  opening    exactly the reports of OPENING, and it knows the number of its lights and its version
  twice      while it is open a second opening, as by another copy of the app, gets EBUSY and the device nothing
  frame      a frame with another color for each light gives exactly the reports of frame(); one changed light exactly part()
@@ -107,6 +108,8 @@ def device(folder, f, number=None, release=None, interface=None, descriptor=None
     (entry / "identity").write_text(f"{number[:4]} {number[5:]} {place}")
     (entry / "descriptor").write_bytes(descriptor or f.DESCRIPTOR)
     (entry / "answers").write_text("\n".join(f.ANSWERS) + "\n")
+    if hasattr(f, "BOARD"):
+        (entry / "board").write_text(f.BOARD + "\n")
     return entry
 
 
@@ -182,6 +185,15 @@ def inside(family, folder):
             got = plain(sent(entry))
             wrong += [(i, error, len(got))] * bool(handle or got != asked)
         check("strangers", not wrong, f"{len(f.STRANGERS)} with answers that it doesn't know; {wrong or 'all refused'}")
+
+    if hasattr(f, "OTHER_BOARDS"):
+        wrong = []
+        for i, name in enumerate(f.OTHER_BOARDS):
+            entry = device(folder, f, name=f"hidraw{450 + i}")
+            (entry / "board").unlink() if name is None else (entry / "board").write_text(name + "\n")
+            handle, error = opened(entry)
+            wrong += [(name, error)] * bool(handle or error != -95 or sent(entry))
+        check("boards", not wrong, f"{len(f.OTHER_BOARDS)} other names; {wrong or 'all refused'}")
 
     entry = device(folder, f)
     handle, error = opened(entry)
@@ -340,11 +352,14 @@ def inside(family, folder):
 def through_app(family, folder):
     import time
     from v4.core.layout import USAGES
-    from v4.devices import hub, untried, wear
+    from v4.devices import catalog, hub, untried, wear
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
     f = told(family)
     untried.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
+    if hasattr(f, "BOARD"):
+        catalog.DMI = Path(folder)
+        (catalog.DMI / "board_name").write_text(f.BOARD + "\n")
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
     wear.STILL = .1

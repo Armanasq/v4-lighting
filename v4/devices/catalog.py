@@ -69,10 +69,15 @@ def _text(path):
         return ""
 
 
+def computer():
+    """What this computer says that it is."""
+    return {"board": _text(DMI / "board_name"), "model": _text(DMI / "product_name")}
+
+
 def describe(number, port="", name="", maker="", kind="", **facts):
     """What is known about a USB id. The other arguments are what the device says about itself: `release`, `functions`
     from its HID descriptors, `recognized`, the families that know it by itself, and `board` and `model`, which are those of this computer."""
-    board, model = (facts.get(key) or _text(DMI / f"{key}_name".replace("model", "product")) for key in ("board", "model"))
+    board, model = (facts.get(key) or text for key, text in computer().items())
     facts.update(board=board, model=model)
     ours, entries, notes = products().get(number, []), others().get(number, []), []
     fitting = [product for product in ours if fits(product, facts)]

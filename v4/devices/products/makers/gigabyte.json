@@ -43,6 +43,18 @@
    "family": "gigabyte-fusion2",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "048d:5711",
+   "name": "Gigabyte mainboard, addressable headers",
+   "kind": "motherboard",
+   "family": "gigabyte-fusion2",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    4,
+    256
+   ]
   }
  ]
 }
