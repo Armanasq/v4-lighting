@@ -75,15 +75,23 @@ broken not-counted   'L[128] '    $l 's/^    ledger.writes\[oldest\] = now;//' &
 broken newest        'L[124] '     $l 's/ledger.writes\[i\] < ledger.writes\[oldest\]/ledger.writes[i] > ledger.writes[oldest]/' &
 broken not-saved     'L[126] '    $l 's/^    return save();/    return 1;/' &
 broken no-sync       'L6 '        $l 's/ \&\& !fsync(ledger_file)//' &
-broken half          'L[13] '     $l 's/if (needed > left_at(time(NULL)))/if (needed \&\& !left_at(time(NULL)))/' &
+broken half          'L[13] '     $l 's/if (needed > left_at(time_now()))/if (needed \&\& !left_at(time_now()))/' &
 broken always        'L1 '        $l 's/const int color = memcmp(now, wanted, 3) != 0/const int color = 1/' &
 broken wait          'L4 '        $l 's/{MINUTE, DAY, YEAR};/{MINUTE, MINUTE, YEAR};/' &
 broken year          'L10 '       $l 's/PER_YEAR = 1000/PER_YEAR = 1001/' &
 broken wait-a-year   'L10 '       $l 's/{MINUTE, DAY, YEAR};/{MINUTE, DAY, DAY};/' &
 broken start-again   'L11 '       $l 's/^        memcpy(ledger.magic, MAGIC, sizeof MAGIC);$/        memset(ledger.writes, 0, sizeof ledger.writes), memcpy(ledger.magic, MAGIC, sizeof MAGIC);/' &
 broken not-taken     'L11 '       $l 's/file.st_size == FIRST_SIZE/0/' &
-broken 2099          'L5 '        $l 's/^    return !wrong || save() ? 0 : -EIO;/    return 0;/' &
-broken future        'L5 '        $l 's/if (ledger.writes\[i\] > now)$/if (0)/' &
+broken 2099          'L5 '        $l 's/^        recent = DAY;/        ;/' &
+broken future        'L5 '        $l 's/if (ledger.writes\[i\] > ledger.now - recent)$/if (0)/' &
+wait
+broken by-date       'L12 '       $l 's/^    return ledger.now + since_start() - ledger.up;/    return time(NULL);/' &
+broken every-off     'L12 '       $l 's/ledger.now == ledger.seen ? date - up - ledger.date : 0/MOST_OFF/' &
+broken not-the-last  'L12 '       $l 's/ledger.now == ledger.seen ? //; s/date - up - ledger.date : 0/date - up - ledger.date/; s/^    if (date >= ledger.date)/    if (1)/' &
+broken no-off        'L13 '       $l 's/ledger.now == ledger.seen ? date - up - ledger.date : 0/0/' &
+broken time-lost     'L13 '       $l 's/^    if (later)/    if (0)/' &
+broken no-boot       'L14'        $l 's/^    if (size < 36)/    if (0)/' &
+broken from-1970     'L13 '       $l 's/date > 2 \* YEAR ? date : 2 \* YEAR/date/' &
 wait
 broken new-start     'L6 '        $l 's/^        return -EUCLEAN;/        memset(ledger.writes, 0, sizeof ledger.writes);/' &
 broken link          'L6 '        $l 's/O_CLOEXEC | O_NOFOLLOW, 0600/O_CLOEXEC, 0600/' &

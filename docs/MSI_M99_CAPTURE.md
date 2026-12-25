@@ -103,6 +103,11 @@ memory can be re-programmed up to 10,000 times" (Holtek, data sheet HT66FB540/54
 of these (only the flash writer in MSI's package says so), and whether the mouse spreads its writes over several places. There was a limit of 20 an hour too. It saved the memory nothing, as the day has its
 own, and left the owner with a mouse that did not change.
 
+The limits go by a clock of the count's own, as the date of a computer can be wrong at each start or be set. While the computer runs, the
+seconds since its start count. How long it was off, only the date can say, so that counts only if the date was right the last time too, and for 30
+days at most. A computer whose clock is wrong at each start therefore gets new changes only for the time that it runs, and one that starts
+once in the far future gets the changes of one more day, once. A change can wait longer than it has to, but the mouse is never locked for good.
+
 **Access on Linux.** hidraw can never reach interface 2, so usbfs is the only way. Two ways to allow it:
 
 | | udev rule for `/dev/bus/usb` | program that runs as root (chosen) |

@@ -199,6 +199,10 @@ __attribute__((unused)) static ssize_t fake_pwrite(int fd, const void *data, siz
 }
 __attribute__((unused)) static int fake_fsync(int fd) { return mouse.full == 2 ? (errno = EIO, -1) : fsync(fd); }
 __attribute__((unused)) static time_t fake_time(void) { return mouse.now ? mouse.now : time(NULL) + (getenv("FAKE_NOW") ? atol(getenv("FAKE_NOW")) : 0); }
+/* Seconds since the computer was started, asleep or not. They go with the clock, but for what a check puts between them. Beside `mouse`, whose
+ * form other checks know. */
+static int64_t mouse_lag = 1700000000;
+__attribute__((unused)) static int fake_clock(struct timespec *at) { return *at = (struct timespec){.tv_sec = fake_time() - mouse_lag}, 0; }
 static int fake_usleep(unsigned us) { mouse.slept_us += (int)us; return 0; }
 __attribute__((unused)) static int fake_sigtimedwait(const sigset_t *signals, siginfo_t *info, const struct timespec *time)
 {
@@ -222,3 +226,4 @@ __attribute__((unused)) static int fake_sigtimedwait(const sigset_t *signals, si
 #define pwrite(fd, data, size, at) fake_pwrite(fd, data, size, at)
 #define fsync(fd) fake_fsync(fd)
 #define time(where) fake_time()
+#define clock_gettime(which, at) fake_clock(at)

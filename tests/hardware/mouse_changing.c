@@ -53,16 +53,16 @@ static void color_of(int step, const uint8_t *base, uint8_t *color)
 /* One write, counted for the day by spend() as always. For it to pass the limit a minute, the others look older meanwhile. */
 static int write_one(int fd, uint8_t command, const uint8_t *values)
 {
-    int64_t times[PER_DAY], now = time(NULL);
+    int64_t times[PER_YEAR], now = time_now();
     if (tried >= MOST)
         return -EDQUOT;
     tried++;
     memcpy(times, ledger.writes, sizeof times);
-    for (int i = 0; i < PER_DAY; i++)
+    for (int i = 0; i < PER_YEAR; i++)
         if (times[i] > now - MINUTE)
             ledger.writes[i] = now - MINUTE;
     int error = send_command(fd, command, values);
-    for (int i = 0; i < PER_DAY; i++)
+    for (int i = 0; i < PER_YEAR; i++)
         if (ledger.writes[i] == now - MINUTE)
             ledger.writes[i] = times[i];
     return save() ? error : -EIO;
@@ -71,8 +71,8 @@ static int write_one(int fd, uint8_t command, const uint8_t *values)
 static int left_today(void)
 {
     int left = PER_DAY;
-    for (int i = 0; i < PER_DAY; i++)
-        left -= ledger.writes[i] > time(NULL) - DAY;
+    for (int i = 0; i < PER_YEAR; i++)
+        left -= ledger.writes[i] > time_now() - DAY;
     return left;
 }
 
