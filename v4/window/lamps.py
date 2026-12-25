@@ -21,14 +21,26 @@ class Lamps(QObject):
         super().__init__()
         self.known, self.questions, self.asking = {}, [{"do": "lights"}], None  # known: {id: an entry of "lights" in manage.py}
         self.families = {}  # as manage.py describes them
+        self.process, self.unwanted = None, None  # the one that asks now; and (a question that was taken back, the lights before it)
 
     def ask(self, **question):
         """See manage.py for the questions. They go out one after the other; `changed` or `failed` follow.
-        A question replaces one of its kind for the same light that still waits, as while a slider is dragged."""
+        A question replaces one of its kind for the same light that still waits, as while a slider is dragged. Returns what `answered` will name."""
         same = [q for q in self.questions if (q["do"], q.get("id")) == (question["do"], question.get("id"))]
         for old in same:
             self.questions.remove(old)
         self.questions.append({**(same[-1] if same else {}), **question})
+        return self.questions[-1]
+
+    def take_back(self, question):
+        """The user does not want what this question adds. Its answer is not heard, whenever it comes."""
+        waiting = [q for q in self.questions if q is not question]
+        if len(waiting) < len(self.questions):
+            self.questions[:] = waiting
+        elif self.asking and self.asking[2] is question:
+            self.unwanted = question, {*self.known}
+            if self.process:
+                self.process.kill()  # before it has saved anything. If it was faster, poll() removes that again
 
     def effects(self, id):
         return self.known.get(id, {}).get("effects", [])
@@ -51,6 +63,14 @@ class Lamps(QObject):
         """Take over an answer that has come, and ask the next question. Called with every picture."""
         if self.asking and not self.asking[0].is_alive():
             (_, answer, question), self.asking = self.asking, None
+            unwanted, self.unwanted = self.unwanted, None
+            if unwanted and question is unwanted[0]:
+                self.questions.insert(0, {"do": "lights", "without": unwanted})  # first of all: what is new then came from that one
+                return
+            elif "without" in question and "lights" in answer:
+                gone, before = question["without"]
+                self.questions[:0] = [{"do": "remove", "id": light["id"]} for light in answer["lights"]
+                                      if light["id"] not in before and light["family"] == gone["family"] and light["id"] in gone.get("ids", [light["id"]])]
             if "lights" in answer:
                 self.families = answer["families"]
                 if not self.questions:  # else the answer is older than what the user has just chosen
@@ -64,13 +84,21 @@ class Lamps(QObject):
             self.asking = threading.Thread(target=self._talk, args=(question, answer), daemon=True), answer, question
             self.asking[0].start()
 
-    @staticmethod
-    def _talk(question, answer):
+    def _talk(self, question, answer):
         options = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
         try:
-            told = subprocess.run([sys.executable, "-m", "v4.devices.network"], input=json.dumps(question), capture_output=True,
-                                  text=True, timeout=30, cwd=settings.FOLDER, **options).stdout
+            with subprocess.Popen([sys.executable, "-m", "v4.devices.network"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                  text=True, cwd=settings.FOLDER, **options) as process:
+                self.process = process
+                try:
+                    if self.unwanted and self.unwanted[0] is question:  # while it was being started
+                        process.kill()
+                    told = process.communicate(json.dumps({key: value for key, value in question.items() if key != "without"}), timeout=30)[0]
+                finally:
+                    self.process = None
+                    process.kill()
             answer.update(json.loads(told))
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            logging.warning("The helper for network lights: %s", type(error).__name__)
+            if not (self.unwanted and self.unwanted[0] is question):
+                logging.warning("The helper for network lights: %s", type(error).__name__)
             answer["error"] = "The lights of the network did not answer. Try again."

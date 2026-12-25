@@ -340,8 +340,8 @@ def pairs():
     told = len(listed) > 1 or [text for text in p.words() if re.search(r"\b(two|both)\b", text.lower())]
     check("twins", lit and (not second or told), f"second mat {second} reports, listed as {listed}, new on the page {says[:6]}")
     check("asks", asks, f"{[*w.bridge._lit().values()][:1]}")
-    if told:
-        desk.allow("mat2")
+    if any(re.search(r"\b(two|both)\b", text.lower()) for text in before):  # said before the switch was moved, so moving it was the agreement for both
+        desk.agreed["mat2"] = [[*desk.agreed["mat"][0]]]
     desk.unplug("mat"), desk.unplug("mat2")
     w.spin(1)
     w.click("Search again", seconds=2)

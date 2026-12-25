@@ -2,8 +2,9 @@ import QtQuick
 // What is connected but not lit. Opening this page or a device on it sends nothing: only the switches do something.
 Item {
     id: root
+    Component.onCompleted: A.enter()
     readonly property var all: A.waiting
-    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: ""})
+    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: "", called: "", twins: 1})
     readonly property var one: all.find(d => d.id === A.at) || none
     readonly property bool wide: width >= 1300
     readonly property var again: A.serial.strips.find(s => s.again)   // a strip that waits for its port
@@ -47,7 +48,7 @@ Item {
                     Item { width: parent.width; height: 26
                         Txt { width: parent.width - kind.width - 16; height: 26; text: root.one.name; size: 19; strong: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13 }
                         Txt { id: kind; anchors.right: parent.right; height: 26; size: 14; color: T.muted; text: root.one.about } }
-                    Txt { size: 13; color: T.muted; height: 20; text: root.one.ways.length ? "Who can light it" : "Nothing can light it yet" }
+                    Txt { size: 13; color: T.muted; height: 20; text: root.one.line === "Unplugged" ? "Not connected" : root.one.ways.length ? "Who can light it" : "Nothing can light it yet" }
                     Repeater { model: root.one.ways
                         Item { required property var modelData; width: about.width; height: Math.max(24, line.height)
                             Icon { visible: parent.modelData.used; y: 4; name: "check"; size: 16; ink: T.lamp }
@@ -73,13 +74,15 @@ Item {
                 visible: root.one.try || root.one.switch === true
                 width: parent.width; height: go.height + 28
                 Panel { anchors.fill: parent; lit: toggle.checked }
-                Toggle { id: toggle; anchors.right: parent.right; anchors.rightMargin: 18; y: 18; say: (root.one.try ? "Try " : "Light ") + root.one.name
+                Toggle { id: toggle; anchors.right: parent.right; anchors.rightMargin: 18; y: 18; say: (root.one.try ? "Try " : "Light ") + root.one.called
                     checked: root.one.try ? root.one.trying : root.one.on === true
                     onToggled: { if (root.one.try) A.attempt(root.one.id, checked); else D.switchOn(root.one.id, checked); checked = Qt.binding(() => root.one.try ? root.one.trying : root.one.on === true) } }
                 Column {
                     id: go
                     x: 18; y: 14; width: parent.width - 100; spacing: 4
                     Txt { text: root.one.try ? "Try it" : "Light it"; size: 17; strong: true; height: 26 }
+                    Txt { visible: root.one.twins > 1; width: parent.width; wrapMode: Text.WordWrap; size: 14; strong: true; Accessible.role: Accessible.StaticText; Accessible.name: text
+                        text: root.one.twins === 2 ? "Two of this model are connected. This switch is for both, as they can't be told apart after a restart." : root.one.twins + " of this model are connected. This switch is for all of them, as they can't be told apart after a restart." }
                     Txt { visible: root.one.try === true; width: parent.width; wrapMode: Text.WordWrap; size: 14; strong: true; color: T.warn; text: "Nobody has tried this on a real one yet." }
                     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
                         text: [root.one.try ? "V4 Lighting sends it " + (root.one.keeps ? "one still picture, and the next only after your profile has stood still," : "colors,") + " with messages that others have published for it."

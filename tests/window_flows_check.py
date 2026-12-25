@@ -95,9 +95,13 @@ shorter   (a strip of 6 m with a chip each 50 mm, its page opened from the Desk 
   page      the page then shows the strip with the 60 lights that it has, all of them selected, without an error
 empty     (nothing that has lights is connected, as at a first start without any)
   desk      the page of all gear, the Desk page and the Room page agree that there is none
+  first     Gear, Desk and Room say what to do, with "Search again" and "Add lights" there, in both sizes, and nothing is cut off
   advice    the Calibration page does not say to turn the lights on, which they are
   saved     after the desk was made 10 cm wider its arrangement names no device
   pages     every page opens and its buttons for all devices can be pressed: no error in the window or from Qt
+offer     (the service says "fix": "renew": the rules for access have a newer version, and all works)
+  short     one line, and "What changes" shows what the button does before it is there
+  at        in both sizes "2 devices lit" as always, no device asks for anything, and the offer stands on the Gear page once, whole, with its button
 """
 import contextlib
 import faulthandler
@@ -114,7 +118,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "again", "setup", "wishes", "measured", "shorter", "empty"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "again", "setup", "wishes", "measured", "shorter", "empty", "offer"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -1045,6 +1049,30 @@ def empty():
     w.bridge.togglePower()
     w.spin(.5)
     check("pages", not errors, f"{errors}")
+    w.quiet()
+
+
+def offer():
+    w, _ = start()
+    from v4.system import setup
+    said, real = "All goes on as before, and there is a newer version of the rule that gives access to the lights", w.bridge.live.read
+    w.bridge.live.read = lambda: (frame := real()) and {**frame, "fix": "renew", "status": said, "ready": True}
+    w.spin(1)
+    button, about = setup.about("renew")
+    first = [text for text, *_ in w.controls()]
+    w.shot("offer")
+    w.click("What changes")
+    check("short", "What changes" in first and button not in first and w.bridge.working is None, "its button is only there after what it does")
+    for size in ((1440, 900), (1100, 700)):
+        w.view.resize(*size)
+        w.spin(.8)
+        w.shot(f"offer-{size[0]}")
+        shown = [item for item in wc.texts(w.view.contentItem()) if said in (item.property("text") or "")]
+        whole = len(shown) == 1 and about in shown[0].property("text") and not shown[0].property("truncated") and shown[0].height() <= shown[0].parentItem().height()
+        status, cards = w.bridge.status, w.bridge.devicesFound
+        words = [text for text, *_ in w.controls()]
+        check(f"at {size[0]}", status["text"] == "2 devices lit" and status["good"] and whole and words.count(button) == 1 and all(d["lit"] and not d["fix"] for d in cards),
+              f"{status['text']!r}, good {status['good']}, whole {whole}, {words.count(button)} button, cards {[(d['name'], d['lit'], d['fix']) for d in cards]}")
     w.quiet()
 
 

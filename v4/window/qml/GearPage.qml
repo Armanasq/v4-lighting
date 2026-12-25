@@ -6,7 +6,7 @@ C.ScrollView {
     readonly property var lit: D.devicesFound.filter(d => d.lit)
     readonly property var waiting: D.devicesFound.filter(d => !d.lit)
     // Few devices get larger pictures instead of an empty lower half, and four fit without scrolling.
-    readonly property real rest: height - 60 - 58 - 24 - (D.status.action ? 80 : 0) - (waiting.length ? Math.ceil(waiting.length / 3) * 212 : 0)
+    readonly property real rest: height - 60 - 58 - 24 - (help.visible ? help.height + 16 : 0) - (waiting.length ? Math.ceil(waiting.length / 3) * 212 : 0)
     readonly property real tall: Math.max(330, Math.min(620, rest / Math.ceil(lit.length / 2) - 16))
     contentWidth: availableWidth
     topPadding: 60
@@ -25,11 +25,13 @@ C.ScrollView {
             Txt { x: count.x + count.width + 16; width: more.x - 14 - x; horizontalAlignment: Text.AlignRight; y: 14; height: 36; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || D.searchText }
         }
         Item {   // what the app can fix by itself
-            visible: D.status.action !== "" ; width: parent.width; height: 64
-            Panel { anchors.fill: parent; lit: true }
-            Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: "triangle-alert"; ink: T.warn; size: 22 }
-            Txt { x: 56; height: parent.height; width: parent.width - 260; wrapMode: Text.WordWrap; maximumLineCount: 2; text: D.status.text + ". " + D.status.about }
-            Btn { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; primary: true; text: D.status.action; onClicked: D.fix() }
+            id: help
+            property bool more: !D.status.offer   // an offer is one line, and what it means is read before its button is there
+            visible: D.status.action !== ""; width: parent.width; height: Math.max(64, asks.implicitHeight + 28)
+            Panel { anchors.fill: parent; lit: !D.status.offer }
+            Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: D.status.offer ? "info" : "triangle-alert"; ink: D.status.offer ? T.muted : T.warn; size: 22 }
+            Txt { id: asks; x: 56; height: parent.height; width: parent.width - 260; wrapMode: Text.WordWrap; text: (D.status.offer ? D.status.says : D.status.text) + ". " + (help.more ? D.status.about : "") }
+            Btn { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; primary: !D.status.offer; text: help.more ? D.status.action : "What changes"; onClicked: { if (help.more) D.fix(); else help.more = true } }
         }
         Grid {
             id: big

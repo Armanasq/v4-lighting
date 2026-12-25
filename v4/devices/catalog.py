@@ -234,6 +234,11 @@ def _linux():
         yield describe(folder.name[5:14].lower(), "Bluetooth", _text(name), functions=_functions(folder.glob("report_descriptor")))
 
 
+def places():
+    """What changes when something is plugged in or out, and costs next to nothing to ask. None on Windows."""
+    return None if sys.platform == "win32" else [path.name for folder in (USB, HID) for path in sorted(folder.glob("*"))]
+
+
 def connected():
     """Every USB device but the computer's own root hubs, and every Bluetooth one that is a keyboard, mouse or the like.
     ponytail: on Windows only keyboards, mice and the like (detect.search), and without HID LampArray."""
