@@ -7,10 +7,10 @@
  *     feature 00 04 f0    then 6 reports of 64 bytes: the colors of lights 0 to 127, the keys
  *     feature 00 04 f1    then 3 reports of 64 bytes: the colors of lights 0 to 63, of which 0 to 50 exist
  *
- * They are live. The keyboard goes on with its own effect wherever no frame comes, so a frame is repeated ten times a second;
- * new ones go out up to 30 times a second like in the maker's service. Nothing has to be given back. That service first writes the keyboard's settings to stop its effect, and
- * notes that the firmware crashes without pauses there. That is never sent here (04 06), nor profiles, keys, macros (04 02, f2, f3).
- * Without it the own effect may shine through for a moment.
+ * They are live. The keyboard goes on with its own effect wherever no frame comes, so a frame is repeated ten times a second; new ones go
+ * out up to 30 times a second like in the maker's service. Nothing has to be given back. That service first writes the keyboard's settings to
+ * stop its effect, and notes that the firmware crashes without pauses there. That is never sent here (04 06), nor profiles, keys, macros
+ * (04 02, f2, f3). Without it the own effect may shine through for a moment.
  *
  * Told by number, page and size. Interface 2: in the service's test the four interfaces are read as hidraw0 to 3, and this page is on hidraw2.
  *

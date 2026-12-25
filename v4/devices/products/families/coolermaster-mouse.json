@@ -7,6 +7,7 @@
   "linux"
  ],
  "control": "each light",
+ "power": "maker",
  "keeps": false,
  "fps": 20,
  "danger": "50 55 stores what is shown in the mouse, and 41 01 and 41 00 belong to that. They are never sent. Other messages with 51 set the buttons.",

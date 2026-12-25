@@ -7,6 +7,7 @@
  ],
  "control": "one color",
  "keeps": false,
+ "power": "user",
  "danger": "",
  "sources": [
   "https://github.com/dave-code-ruiz/elkbledom",

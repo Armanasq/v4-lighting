@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 10,
+ "power": "maker",
  "danger": "",
  "license": "adapted from OpenRGB (GPL-2.0-or-later)",
  "sources": [

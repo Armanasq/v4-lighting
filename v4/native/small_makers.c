@@ -12,11 +12,11 @@
  *     GaiZhongGai              00 10 to 13, 21 lights in the order green, red, blue; 00 ff gives it back its own effect
  *     Cougar 700K EVO          00 14 2c 0b 00 ff 64 00 part, 14 x (key, color)
  *
- * Do they keep it? No. Anne Pro 2: the maker's own program calls 20 03 a preview, 20 02 is the one that stays, and Annemone says that the
- * colors are lost without power. GaiZhongGai: the firmware has a command back to its "offline effects". Fnatic: falls back to its profile without
- * reports, so a frame is repeated every half second. Cougar has a report of its own to store (12), which is never sent. The effects of the
- * Poseidon are stored by themselves, its direct colors are not. For Dark Project and XPG the only word is OpenRGB's, which marks both as
- * without saving.
+ * Do they keep it? Not known for Dark Project and XPG, where the only word is OpenRGB's, which marks both as without saving. The others no.
+ * Anne Pro 2: the maker's own program calls 20 03 a preview, 20 02 is the one that stays, and Annemone says that the colors are lost without
+ * power. GaiZhongGai: the firmware has a command back to its "offline effects". Fnatic: falls back to its profile without reports, so a frame
+ * is repeated every half second. Cougar has a report of its own to store (12), which is never sent. OpenRGB marks the effects of the Poseidon
+ * as stored by themselves, its direct colors not.
  *
  * Told apart by number, interface and the exact size of every report in the descriptor. hid_light.h refuses an interface with keys. 04d9:8008 and
  * 04d9:8009 are an Anne Pro 2 in its firmware update mode (AnnePro2-Tools, src/annepro2.rs lines 4 to 7 and 65): OpenRGB sends them colors,

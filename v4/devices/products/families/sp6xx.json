@@ -7,6 +7,7 @@
  ],
  "control": "one color",
  "keeps": true,
+ "power": "user",
  "danger": "Whether it stores every color, which wears its memory out, is not known. So it gets one only after a look has stood still, 40 times a day at most.",
  "sources": [
   "https://github.com/monty68/uniled"

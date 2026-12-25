@@ -35,8 +35,8 @@ Sources were read, not remembered. The limits of that:
 
 | Feature | OpenRazer | Razer Synapse 4 and Chroma | OpenRGB with plugins | SignalRGB | V4 Lighting |
 |---|---|---|---|---|---|
-| Razer keyboards, mice, mousepads, headsets, keypads | yes | yes | many | yes | Yes. The BlackWidow V4 and Goliathus directly, and on Linux 111 more that nobody here has tried; others through OpenRazer, OpenRGB or, on Windows, Chroma |
-| Other brands | no | partners, such as Hue and Nanoleaf [2] | yes | yes, "6000+" [6] | Yes: every device that follows HID LampArray, and what OpenRGB can drive in its Direct mode. The app finds, gets, starts and stops OpenRGB. Not tried on a real device of another brand |
+| Razer keyboards, mice, mousepads, headsets, keypads | yes | yes | many | yes | Yes. The BlackWidow V4 and Goliathus directly, and on Linux 111 more that nobody here has tried; others through OpenRazer or, on Windows, Chroma |
+| Other brands | no | partners, such as Hue and Nanoleaf [2] | yes | yes, "6000+" [6] | Yes: every device that follows HID LampArray, and the products of other brands in `devices/products/`, with drivers of its own. Nobody has tried most of them on a real device, so they stay dark until the user switches them on |
 | Lamps on the network | no | partners [2] | some | ? | In progress |
 | Devices come and go while it runs | yes | yes | on request | ? | Yes |
 | One broken device does not stop others | ? | "devices are compartmentalized" [5] | ? | ? | Yes, measured with simulated devices |
@@ -72,7 +72,7 @@ Ranked for someone with a BlackWidow V4 and a Goliathus Extended on Linux. Effor
 3. **Paint single keys**, saved in a profile: WASD in white, for example. Possible, the frames allow it already. Small.
 4. **An interface for other programs.** One local socket that accepts "light these keys for so long" would let scripts
    show a finished build or a new message, and games could be added outside the app. Possible. It must listen on this
-   computer only, for this user only, and check sizes as strictly as the OpenRGB code does. Small.
+   computer only, for this user only, and check every size. Small.
 5. **Shader effects.** Thousands exist and OpenRGB shows that they work well on keys. Possible with OpenGL off screen.
    Large, and it needs a graphics driver in the background service. After layers.
 6. **Load and temperature of the computer** as a bar on the function keys. Possible, Linux has them as plain files. Small,

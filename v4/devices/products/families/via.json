@@ -12,6 +12,7 @@
  "match": {
   "usage": "ff60:0061"
  },
+ "power": "maker",
  "danger": "QMK's own firmware forgets these colors, but some makers changed it so that each one is stored, and the keyboard does not tell. So it gets only a color that stands still. The same channel changes keys and macros.",
  "license": "facts only: qmk_firmware is GPL-2.0-or-later",
  "sources": [

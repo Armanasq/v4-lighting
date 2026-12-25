@@ -9,7 +9,7 @@ that is not plugged in says SKIP too.
 
 Pass criteria, written before the first run:
  here       What this computer has must come out as docs/HARDWARE.md and the owner say:
-              1532:0287 keyboard, own driver, also OpenRazer, OpenRGB and HID LampArray; 1532:0c02 mousepad, own driver;
+              1532:0287 keyboard, own driver, also OpenRazer and HID LampArray; 1532:0c02 mousepad, own driver;
               1038:113a keyboard, own driver, noted as off until switched on; 1038:1146 strip, own driver, noted as
               never tried; 04d9:a31c "MSI M99 Pro", mouse, own driver (both had none when this was first written); 5986:116f camera, 27c6:6094 fingerprint reader and
               8087:0033 Bluetooth: not a known lighting device
@@ -23,11 +23,11 @@ Pass criteria, written before the first run:
  outputs   a product has "outputs" exactly if its driver can answer that nobody says how many lights hang there (ENODATA in native/), and
            the two numbers are those that the driver checks
  after      a family has "after" exactly if its note says that soft white, or the last color, stays until it is unplugged
- lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once
+ lists      the checker finds nothing wrong in the lists, and finds each of 15 mistakes made on purpose, exactly once. The former field "openrgb" is one more, in a product and in shared.json
  shared     a keyboard with a number of shared.json has no way, though OpenRGB lists that number, keeps its own name and is not
             called what OpenRGB calls it; the note is the danger. One that declares HID LampArray keeps that way. The number next to
-            it is still OpenRGB's. The checker finds each of 9 mistakes in shared.json, exactly once: also a number that
-            openrgb-devices.txt opens, and one that OpenRGB lights whose detector has no name here
+            it, which only OpenRGB lists, has no way either and says that there is no driver for it yet. The checker finds each of 7
+            mistakes in shared.json, exactly once
             With QMK's usage and Vial's mark on such a number our own drivers stay away from it too
  another    a mouse with the number of the M99 Pro but another release, or none, has no driver and is not called that. With two
             products of one number, each is found by its own facts, and none if both fit
@@ -39,7 +39,7 @@ Pass criteria, written before the first run:
             allows no other. Since 25 Dec 2026 also the 8 lights that Linux drives itself (backends/kernel.py): the window has to
             know them to offer them. Their numbers are written here by hand from the kernel's own tables, ps_devices in hid-playstation.c
             and lg_g15_devices in hid-lg-g15.c. setup-root.sh must NOT open these in its list LIGHTS: only the file with their color is
- windows    from a made-up Get-PnpDevice answer: BlackWidow through Razer Chroma, no OpenRazer, no own driver
+ windows    from a made-up Get-PnpDevice answer: BlackWidow through Razer Chroma alone, no OpenRazer, no own driver
  count rgb  grep counts as many REGISTER_ lines as the generator used, plus those inside #ifdef ENABLE_UNTESTED. The C
             preprocessor, with OpenRGB's own macros, gives exactly the same ids and names as the file; whatever the file
             has more must be from a udev rule or the amBX
@@ -78,6 +78,7 @@ def skip(name, why):
     print(f"SKIP  {name}: {why}")
 
 
+NOT_YET = "V4 Lighting has no driver for it yet"
 # This computer, first: the real thing, end to end.
 opened = []
 sys.addaudithook(lambda event, arguments: event == "open" and opened.append(str(arguments[0])))
@@ -86,7 +87,7 @@ seen = list(opened)
 if sys.platform == "linux":
     own, no_way, other = catalog.OWN_DRIVER, catalog.NO_WAY, catalog.NOT_LIGHTING
     known = {
-        "1532:0287": ("keyboard", own, {own, "OpenRazer", "OpenRGB", "HID LampArray"}), "1532:0c02": ("mousepad", own, {own, "OpenRazer", "OpenRGB"}),
+        "1532:0287": ("keyboard", own, {own, "OpenRazer", "HID LampArray"}), "1532:0c02": ("mousepad", own, {own, "OpenRazer"}),
         "1038:113a": ("keyboard", own, {own}), "1038:1146": ("strip", own, {own}), "04d9:a31c": ("mouse", own, {own}),
         "5986:116f": ("camera", other, set()), "27c6:6094": ("unknown", other, set()), "8087:0033": ("Bluetooth", other, set())}
     by_id = {device.id: device for device in here}
@@ -172,7 +173,7 @@ with tempfile.TemporaryDirectory() as folder:
     klc = [("1038:113a", "SteelSeries KLC", {})]
     other, listed = (computer(Path(folder) / name, klc, "MS-1234", name)[0] for name in ("Other laptop", "Raider GE68HX 13VF"))
     check("made up: another laptop's keyboard has no own driver", (other.name, other.kind, other.way) == ("SteelSeries KLC", "keyboard", catalog.NO_WAY)
-          and listed.ways == ("OpenRGB",), (other, listed))
+          and listed.ways == () and NOT_YET in listed.note, (other, listed))
     mice = computer(Path(folder) / "mice", [("04d9:a31c", "Mouse", {}, "0306"), ("04d9:a31c", "Mouse", {}, "0307"), ("04d9:a31c", "Mouse", {})])
     check("another: only the known release is the M99 Pro", sorted((m.name, m.way, m.family) for m in mice) ==
           [("MSI M99 Pro", catalog.OWN_DRIVER, "holtek-mouse"), *[("Mouse", catalog.NO_WAY, "")] * 2], mice)
@@ -185,7 +186,7 @@ with tempfile.TemporaryDirectory() as folder:
     marked = computer(Path(folder) / "shared raw", [(number, "Board", {1: RAW}) for number in danger], serial="vial:f64c2b3c")
     check("shared: not taken by a driver that recognizes its devices itself", len(marked) == len(danger) and not any(device.ways or device.family for device in marked), marked)
     check("shared: a device's own standard stays, and so does the number next to it", by["258a:0049"].ways == ("HID LampArray",)
-          and by["258a:0049"].note == danger["258a:0049"] and by["3151:4011"].ways == ("OpenRGB",), by)
+          and by["258a:0049"].note == danger["258a:0049"] and (by["3151:4011"].way, by["3151:4011"].ways, by["3151:4011"].note) == (catalog.NO_WAY, (), NOT_YET), by)
     two = {"fff0:0009": [{"id": "fff0:0009", "maker": "M", "name": name, "kind": "mouse", "family": "razer", "proof": "written", "when": {"product": product}}
                          for name, product in (("A", "One"), ("B", "Two"), ("C", "Two"))]}
     listed_, catalog.products = catalog.products, lambda: two
@@ -210,12 +211,12 @@ with tempfile.TemporaryDirectory() as folder:
     search, detect.search, sys.platform = detect.search, lambda: list(detect._windows(answer)), "win32"
     windows = {device.id: device for device in catalog.connected()}
     detect.search, sys.platform = search, platform
-    check("windows", windows["1532:0287"].ways == ("Razer Chroma", "OpenRGB") and windows["04d9:a31c"].way == catalog.NO_WAY, windows)
+    check("windows", windows["1532:0287"].ways == ("Razer Chroma",) and windows["04d9:a31c"].way == catalog.NO_WAY, windows)
 
 # The lists that are written by hand.
 found = [*products.problems(products._read("families"), products._read("makers"), products._shared())]
 check("lists: nothing is wrong", not found and len(products.products()) >= 5, found)
-FAMILY = {"name": "F", "driver": "backends.razer", "bus": "usb", "systems": ["linux"], "control": "zones", "keeps": False, "danger": "", "sources": ["x"], "note": ""}
+FAMILY = {"name": "F", "driver": "backends.razer", "bus": "usb", "systems": ["linux"], "control": "zones", "keeps": False, "power": "maker", "danger": "", "sources": ["x"], "note": ""}
 PRODUCT = {"id": "fff0:0001", "name": "P", "kind": "mouse", "family": "f", "proof": "written"}
 
 
@@ -230,8 +231,13 @@ mistakes = [
     wrong(family={"driver": "backends.nothing"}), wrong(family={"driver": "../../x"}), wrong(family={"bus": "air"}), wrong(family={"control": "all"}),
     wrong(family={"systems": ["dos"]}), wrong(family={"sources": []}), wrong(family={"keeps": "no"}), wrong(family={"danger": None}),
     wrong(family={"needs": ["release"]}), wrong(product={"id": "FFF0:0001"}), wrong(product={"kind": "lamp"}), wrong(product={"proof": "sure"}),
-    wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}])]
-check("lists: 15 mistakes, each found once", mistakes == [1] * 15, mistakes)
+    wrong(product={"family": "g"}), wrong(product={"when": {"release": "1.0"}}), wrong(product=release, more=[{**PRODUCT, "name": "Q"}]),
+    wrong(family={"power": None}), wrong(family={"power": "sun"}), wrong(family={"outputs": [2, 30]}), wrong(product={"outputs": [2, 30]}), wrong(family={"power": "port"}),
+    wrong(family={"power": "port", "amps": {"each": 0, "all": None, "source": "https://x"}}), wrong(family={"power": "port", "amps": {"each": 3, "source": "https://x"}}),
+    wrong(family={"power": "port", "amps": {"each": 3, "all": None, "source": ""}})]
+check("lists: 23 mistakes, each found once", mistakes == [1] * 23, mistakes)
+right = {"power": "port", "outputs": [2, 30], "amps": {"each": 3, "all": 7.5, "source": "https://x"}}
+check("lists: plugs with a figure pass", not wrong(family=right) and not wrong(product={"amps": right["amps"]}, family=right))
 native, told, unlike = ROOT / "v4/native", {own["id"]: own.get("outputs") or products.families()[own["family"]].get("outputs") for found in products.products().values() for own in found}, []
 for id, own in ((own["id"], products.families()[own["family"]]) for found in products.products().values() for own in found):
     code = (native / f"{own['native']}.c").read_text() if own.get("native") else ""
@@ -246,17 +252,14 @@ check("outputs", not unlike and sum(map(bool, told.values())) >= 23, unlike)
 notes = {"white": "soft white stays until it is unplugged", "last": "the last color stays until it is unplugged"}
 unlike = {name: family.get("after") for name, family in products.families().items() if family.get("after") != next((key for key, words in notes.items() if words in family.get("note", "")), None)}
 check("after", not unlike, unlike)
-check("lists: the name for all of a maker is missing", wrong(product={"id": "046d:0a5c", "openrgb": ["x"]}) == 1 and wrong(product={"id": "046d:0a5c", "openrgb": ["Logitech HID++ 2.0"]}) == 0)
-check("lists: OpenRGB's names are missing", wrong(product={"id": "1e71:2001"}) == 1 and wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 0
-      and wrong(product={"id": "1e71:2001", "proof": "tested"}) == 0)
+check("lists: the former field for OpenRGB", wrong(product={"id": "1e71:2001", "openrgb": ["x"]}) == 1 and wrong(product={"id": "1e71:2001"}) == 0)
 mistakes = [wrong(family={"match": match}) for match in ({}, {"usage": "ff60"}, {"usage": "ff60:0061", "vendor": "3434:0001"}, {"usage": "ff60:0061", "name": "x"})]
 check("lists: a wrong match is found", mistakes == [1] * 4 and not wrong(family={"match": {"usage": "ff60:0061", "vendor": "3434", "serial": "x"}}), mistakes)
 check("lists: right ones pass", wrong() == wrong(family={"needs": ["release"]}, product=release, more=[{**PRODUCT, "when": {"release": "0200"}}]) == 0)
 SHARED = {"ids": ["fff0:0002"], "danger": "x", "sources": ["x"]}
 mistakes = [len([*products.problems({"f": FAMILY}, {"m": {"maker": "M", "products": [PRODUCT]}}, [{**SHARED, **new}])]) for new in (
-    {}, {"danger": ""}, {"sources": []}, {"danger": None}, {"ids": ["FFF0:0002"]}, {"ids": ["fff0:0002"] * 2}, {"ids": ["fff0:0001"]}, {"note": "x"},
-    {"ids": ["1e71:2001"], "openrgb": [name for name, *_ in products.others()["1e71:2001"]]}, {"ids": ["3151:5029"]})]
-check("shared: 9 mistakes, each found once", mistakes == [0] + [1] * 9, mistakes)
+    {}, {"danger": ""}, {"sources": []}, {"danger": None}, {"ids": ["FFF0:0002"]}, {"ids": ["fff0:0002"] * 2}, {"ids": ["fff0:0001"]}, {"openrgb": ["x"]})]
+check("shared: 7 mistakes, each found once", mistakes == [0] + [1] * 7, mistakes)
 
 drivers = {device.id for device in razer.DEVICES.values()} | {steelseries.LaptopKeyboard.device.id, steelseries.RearLights.device.id, setup.MOUSE_ID}
 hids = {(*own["id"].split(":"), f"{own['interface']:x}") for found in products.products().values() for own in found
@@ -325,12 +328,6 @@ if RGB and shutil.which("cc"):
     both = {row[0] for row in ROWS if any(key.startswith("openrazer") for key in row[4])}
     wrong = {id for id in devices if id not in both and not set(devices[id]) <= set(mine.get(id, {}))}
     check("names: OpenRGB's, word for word", not wrong, wrong)
-    wrong = {own["id"]: own.get("openrgb") for found in products.products().values() for own in found
-             if own["proof"] == "written" and set(own.get("openrgb", ())) != {*devices.get(own["id"], ()), *devices.get(own["id"][:5] + "*", ())}}
-    check("names: the products have those of all their detectors", not wrong, wrong)
-    wrong = [entry for entry in products._shared() if set(entry.get("openrgb", ())) != {name for id in entry["ids"] for name in devices.get(id, ())}]
-    check("names: so do the numbers that must get nothing, and no other device has such a name", not wrong and
-          {id for id in devices if products.left_alone().keys() & set(devices[id])} == {id for id in devices if id in products.dangers()}, wrong)
     any_ = {"*/*/*"}
     wrong = {id: (set().union(*devices[id].values()), set().union(*mine[id].values())) for id in devices
              if id in mine and set().union(*devices[id].values()) - any_ != set().union(*mine[id].values()) and "bus" not in set().union(*mine[id].values())}

@@ -14,7 +14,9 @@ from v4.service import loop
 
 class Link:
     """Its answer has the layout of tests/network_check.py, as one part."""
-    def __init__(self, address, characteristic):
+    overdone = staticmethod(lambda: False)
+
+    def __init__(self, address, characteristic, fast=False):
         self.path, self.answer = "", None
 
     def send(self, data, sure=True):

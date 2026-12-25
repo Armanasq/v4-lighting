@@ -141,6 +141,9 @@ static int start(struct hl *h)
             memcpy(h->own.zones[zone], before[zone], 5);
         h->own.places[zone] = (uint8_t)count;
         h->own.lights[zone] = header < 0 || h->outputs[header] > count ? count : h->outputs[header];
+        error = header < 0 ? 0 : hl_feed(h, h->lights, h->own.lights[zone], HL_PLUG); /* no figure of ASRock found */
+        if (error)
+            return error;
         h->lights += h->own.lights[zone];
     }
     return h->lights ? 0 : -ENODATA;

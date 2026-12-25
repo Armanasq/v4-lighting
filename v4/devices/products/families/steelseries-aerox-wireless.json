@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 25,
+ "power": "maker",
  "danger": "The receiver answers every report, and the answer must be read.",
  "brands": [
   "SteelSeries"

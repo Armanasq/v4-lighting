@@ -152,9 +152,8 @@ class Page:
     """The window at this page."""
     def __init__(self, desk):
         sys.path.insert(0, str(smoke.APP))
-        from v4.devices import catalog
-        from v4.system import openrgb
-        openrgb.PROC = smoke.TMP / "away"  # an OpenRGB of whoever runs this is not looked for in this process
+        from v4.devices import catalog, untried
+        untried.PROC = smoke.TMP / "away"  # an OpenRGB of whoever runs this is not looked for in this process
         catalog.USB, catalog.HID, real, self.errors = desk.usb, smoke.TMP / "none", catalog.connected, []
         sys.excepthook = lambda kind, error, trace: self.errors.append(repr(error)) or len(self.errors) < 3 and traceback.print_exception(kind, error, trace)
         self.w, self.desk, self.real, self.catalog = None, desk, real, catalog

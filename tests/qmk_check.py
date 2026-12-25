@@ -42,7 +42,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-from v4.system import openrgb, setup  # noqa: E402
+from v4.devices import untried  # noqa: E402
+from v4.system import setup  # noqa: E402
 
 RAW = "https://raw.githubusercontent.com/"
 VIAL, KEYCHRON, QMK = (RAW + place for place in ("vial-kb/vial-qmk/dd43959ae5c08d8a28d38a1acf7b04e86b14a344/", "Keychron/qmk_firmware/57e682caa0a821e6de1b589e6f983f266151ab02/",
@@ -158,7 +159,7 @@ def asks():
     from v4.devices.products import families
     vial, steps = families_check.told("vialrgb"), {}
     with tempfile.TemporaryDirectory() as folder:
-        os.environ["V4_HIDRAW"], setup.HIDRAW, openrgb.PROC = folder, Path(folder), Path(folder)  # an OpenRGB that runs here now doesn't count
+        os.environ["V4_HIDRAW"], setup.HIDRAW, untried.PROC = folder, Path(folder), Path(folder)  # an OpenRGB that runs here now doesn't count
         one, other = (families_check.device(Path(folder), vial, number, name=f"hidraw{i}") / "node" for i, number in enumerate(("feed:0001", "feed:0003")))
         one.chmod(0), other.chmod(0)
 

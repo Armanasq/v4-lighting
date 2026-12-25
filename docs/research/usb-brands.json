@@ -926,7 +926,7 @@
     "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Documentation/SMBusAccess.md",
     "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/645"
    ],
-   "proof": "V4 blocks it unless allowed (native/no_smbus.c): keep",
+   "proof": "V4 has no driver for it and opens no memory bus: keep",
    "unknown": "",
    "computers_seen": {}
   },
