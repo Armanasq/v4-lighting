@@ -18,6 +18,7 @@ AGAIN = 4000
 LIGHTS, VERSION = sum(OUTPUTS), 0
 OPENING, CLOSING, ANSWERS = [], [], []
 DESCRIPTOR = bytes.fromhex("0600ff0901a101150026ff00750895400901810209019102c0")
+BLIND = True  # OpenRGB reads nothing from it and names no page, and 64 bytes are the stranger's too
 GAP, FPS, MARK = 0, 20, 5
 OTHERS = [(ID, RELEASE, 1), (ID, RELEASE, 2), (ID, RELEASE, 0, {"descriptor": DESCRIPTOR.replace(b"\x95\x40", b"\x95\x20")})] + [(number, RELEASE, 0) for number in ("16d0:1205", "16d0:1122", "16d0:1124", "16d0:1294", "1532:1123")]  # 1205: LED Controller v1
 

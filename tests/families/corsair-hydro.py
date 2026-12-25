@@ -15,12 +15,11 @@ Chosen by this project and in no source: GAP, FPS, RELEASE, DESCRIPTOR (the 64 b
 """
 from types import SimpleNamespace
 
-RELEASE, INTERFACE, VERSION = "0100", 0, 0  # an answer would tell the version, but nothing is asked
+RELEASE, INTERFACE, VERSION = "0100", 0, 0x01010F  # as STATE tells it
 # A vendor page (FF00), input and output of 64 bytes, no report number.
 DESCRIPTOR = bytes.fromhex("0600ff0901a101150026ff00750895400901810209019102c0")
 PRODUCTS = {24: ("0c18", "0c17"), 48: ("0c19",), 16: ("0c22", "0c20", "0c21", "0c29", "0c2d", "0c35", "0c36", "0c37", "0c40", "0c41")}
 VARIANTS = "16", "48"
-OPENING = []
 GAP, FPS = 10, 20
 MARK = 2  # then comes the running number. So all reports of a frame begin alike, and there are SAME of them
 
@@ -42,6 +41,7 @@ def report(command, *data, number=1):
     return "o", b"\0\x3f" + body + bytes([crc8(body)])
 
 
+OPENING = [report(0, 0xFF)]  # liquidctl, get_status: it only asks. The answer's checksum is over all but its first byte (_send_command)
 SETUP = {1: "0101ffffffffffffffffffffffffff7f7f7f7fff00ffffffff00ffffffff00ffffffff00ffffffff00ffffffff00" + "ff" * 15,
          2: bytes(range(0x28)).hex() + "ff" * 21,
          3: bytes(range(0x28, 0x50)).hex() + "ff" * 21}
@@ -119,13 +119,17 @@ def choose(variant=""):
     globals().update(ID="1b1c:" + number, LIGHTS=count, SAME=-(-count // 20))
     globals().update(NEVER=never(), OTHERS=[(ID, RELEASE, 1), (ID, RELEASE, 2), (ID, RELEASE, 0, {"descriptor": DESCRIPTOR.replace(b"\x95\x40", b"\x95\x20")})] + [(other, RELEASE, 0) for other in (
         "1b1c:0c16", "1b1c:0c1a", "1b1c:0c23", "1b1c:0c28", "1b1c:0c2a", "1b1c:0c30", "1b1c:0c32", "1b1c:0c38", "1b1c:0c39", "1b1c:0c3f", "1b1c:0c42", "1e71:" + number)])
-    globals().update(MORE=[SimpleNamespace(ID="1b1c:" + other, RELEASE=RELEASE, INTERFACE=0, DESCRIPTOR=DESCRIPTOR, ANSWERS=ANSWERS, OPENING=[], LIGHTS=lights,
+    globals().update(MORE=[SimpleNamespace(ID="1b1c:" + other, RELEASE=RELEASE, INTERFACE=0, DESCRIPTOR=DESCRIPTOR, ANSWERS=ANSWERS, OPENING=OPENING, VERSION=VERSION, LIGHTS=lights,
                                            frame=frame, CLOSING=CLOSING) for lights, others in PRODUCTS.items() for other in others if other != number])
 
 
 # Every report is answered with the state, in the form of liquidctl's test_hydro_platinum.py: version 1.1.15 at 2 and 3, checksum over all but the first byte.
 STATE = bytes(2) + bytes([0x11, 15, 0, 0, 0, 0xE5, 30]) + bytes(54)
 ANSWERS = ["o 003f " + (STATE + bytes([crc8(STATE[1:])])).hex()]
+
+
+# a wrong checksum, and a device that says back what it hears
+STRANGERS = [(["o 003f " + (STATE + bytes([crc8(STATE[1:]) ^ 1])).hex()], OPENING), (["o 003f " + OPENING[0][1][1:].hex()], OPENING)]
 
 
 def never():
@@ -136,7 +140,7 @@ def never():
         # fans and pump, with all their checksums: quiet, balanced, extreme; fixed duty, by temperature
         *(cooling(0, pump, (2, duty), (2, duty)) for pump in (0, 1, 2) for duty in (0, 0x80, 0xFF)), cooling(0, 1, (0, 0), (0, 0)), cooling(0, 1, (4, 0), (4, 0)),
         *(cooling(3, 0xFF, (2, duty)) for duty in (0, 0x80, 0xFF)), cooling(3, 0xFF, (0, 0)), cooled(0, (0x80, 0x80)), cooled(3, (0x80,)), cooled(3, (0,)),
-        report(0, 0x14), report(3, 0x14), report(3, 0x14, 0, 0xFF, 5), report(0, 0xFF), report(0, 0xFF, 0), report(0), report(3), report(1), report(2), report(7), report(7, 1),
+        report(0, 0x14), report(3, 0x14), report(3, 0x14, 0, 0xFF, 5), report(0, 0xFE), report(0, 0xFF, 1), report(0, 0xFF, *bytes(59), 1), report(0), report(3), report(1), report(2), report(7), report(7, 1),
         # tables that are not of the source, or stand under another command
         *(changed(command, table, at, value) for command, table in tables for at in (0, 1, 2, 19, 25, 39, 40, 60) for value in (0x14, 0x55, 0xFE)),
         *(report(other, *bytes.fromhex(table)) for command, table in tables for other in range(8) if other not in (command, 4)),
@@ -157,6 +161,8 @@ def valid(way, r):
     if way != "o" or len(r) != 65 or r[:2] != b"\0\x3f" or not r[2] >> 3 or crc8(r[2:64]) != r[64]:
         return False
     command, data = r[2] & 7, r[3:64]
+    if not command:
+        return data == b"\xff" + bytes(60)
     if command in (1, 2, 3):
         return data.hex() in (SETUP[command], RESTORED[command])
     lights = min(20, LIGHTS - (command - 4) * 20) if command >= 4 else 0

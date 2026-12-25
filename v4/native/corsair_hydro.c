@@ -3,10 +3,12 @@
  * See hid_light.h for the rules that every driver keeps.
  *
  * These pump the water of a processor. Each report is 3F, number * 8 + command, 61 bytes of data and a checksum (CRC-8, polynomial 07),
- * with a 0 in front as it has no report number. The speeds are command 0, and command 3 with 14 as its first byte. Neither is here: of command
- * 3 only the two tables below go out, byte for byte. The cooler goes on with the curve that it has, by its own water sensor (liquidctl,
+ * with a 0 in front as it has no report number. The speeds are command 0 and command 3, both with 14 as their first byte. Neither is here: of
+ * these commands only the question and the two tables below go out, byte for byte. The cooler goes on with the curve that it has, by its own water sensor (liquidctl,
  * docs/corsair-platinum-pro-xt-guide.md). What is sent, and nothing else:
  *
+ *     command 0 with FF and zeros              how are you? The answer has its own checksum and the firmware version (liquidctl, get_status), and a
+ *                                              device that doesn't give it gets no colors
  *     command 1, 2, 3 with the tables READY    the lights are ours, once before the first colors
  *     command 4, 5, 6                          the colors of lights 1 to 20, 21 to 40 and 41 to 48, in BGR
  *     command 2, 3, 4, 1 with the tables BACK  the cooler's own light again
@@ -22,7 +24,7 @@
  * Nothing says "store" here; liquidctl: "Animations still require successive calls", so colors are what is shown now. Never tried by this project on a real one.
  */
 #include <stdint.h>
-struct hl_state { uint8_t number; };
+struct hl_state { uint8_t number, said[65]; }; /* the last answer */
 #define HL_STATE
 #include "hid_light.h"
 
@@ -89,7 +91,13 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
     if (way != HL_OUTPUT || size != SIZE || r[0] || r[1] != 0x3F || !(r[2] >> 3) || r[SIZE - 1] != checksum(r + 2, SIZE - 3))
         return 0;
     int first = ((r[2] & 7) - 4) * PART, lights = lights_of(&h->facts) - first;
-    if (first < 0) /* cooling is among these */
+    if (!(r[2] & 7)) { /* the question, and not a speed */
+        for (int i = 4; i < SIZE - 1; i++)
+            if (r[i])
+                return 0;
+        return r[3] == 0xFF;
+    }
+    if (first < 0)
         return known(READY, 3, r) || known(BACK, 4, r);
     for (int i = 3 + 3 * (lights < 0 ? 0 : lights > PART ? PART : lights); i < SIZE - 1; i++)
         if (r[i])
@@ -99,7 +107,7 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
 
 static int tell(struct hl *h, uint8_t command, const uint8_t data[DATA])
 {
-    uint8_t out[SIZE] = {0, 0x3F}, in[SIZE];
+    uint8_t out[SIZE] = {0, 0x3F}, *in = h->own.said;
     h->own.number = h->own.number % 31 + 1;
     out[2] = (uint8_t)(h->own.number << 3 | command);
     memcpy(out + 3, data, DATA);
@@ -113,8 +121,14 @@ static int tell(struct hl *h, uint8_t command, const uint8_t data[DATA])
 
 static int start(struct hl *h)
 {
+    static const uint8_t HOW[DATA] = {0xFF};
+    const uint8_t *in = h->own.said;
     h->lights = lights_of(&h->facts);
-    return 0;
+    int error = tell(h, 0, HOW);
+    if (!error && (!in[2] || in[2] == 0xFF || checksum(in + 1, SIZE - 2)) /* FF is our own question again */)
+        error = -EPROTONOSUPPORT;
+    h->version = (in[2] >> 4) << 16 | (in[2] & 15) << 8 | in[3];
+    return error;
 }
 
 static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)

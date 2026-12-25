@@ -123,10 +123,12 @@ assert dimmed([100, 0], b"\xff" * 300) == bytes([97]) * 300 and dimmed([100, 100
 
 
 def choose(variant=""):
-    for name in ("CASES", "MORE"):
+    for name in ("CASES", "MORE", "BLIND"):
         globals().pop(name, None)
     globals().update(FORMS[variant])
     out = size(KIND)
+    if out == 64:  # no source asks these hubs anything or names a page, and 64 bytes are the stranger's too
+        globals()["BLIND"] = True
     globals().update(DESCRIPTOR=descriptor(out), LIGHTS=sum(OUTPUTS), frame=framed(KIND, OUTPUTS))
     globals().update(
         NEVER=never(),

@@ -8,7 +8,7 @@
 
 Difference: 41 03 switches direct mode on in OpenRGB and is "power off" in cm-rgb, which uses it only on the way back.
 Chosen by this project and in no source: only the report with the change, restore() without its first message, FPS, RELEASE, and in DESCRIPTOR all but the page
-and the 64 bytes. What the cooler answers is in no source either: here it repeats the first bytes.
+and the 64 bytes. What the cooler answers, but for the text of its firmware, is in no source either: here it repeats the first bytes.
 """
 ID, RELEASE, INTERFACE = "2516:0051", "0100", 1
 RING = [8, 7, 6, 5, 4, 3, 2, 0x10, 0x0F, 0x0E, 0x0D, 0x0C, 0x0B, 0x0A, 9]
@@ -31,9 +31,10 @@ def report(*data, fill=0):
 
 
 DIRECT, APPLY = report(0x41, 3), report(0x51, 0x28, 0, 0, 0xE0)
-OPENING = []
+OPENING = [report(0x12, 0x20)]  # GetFirmwareVersionString: its text is in bytes 8, 10, 12 ... of the answer
 CLOSING = [report(0x50), report(0x41, 3), report(0x41), APPLY]
-ANSWERS = [f"o 00{starts} {bytes.fromhex(starts).ljust(64, bytes(1)).hex()}" for starts in ("4103", "4100", "5128", "5000", "c00102", "c0010f")]
+ANSWERS = [f"o 00{starts} {bytes.fromhex(starts).ljust(64, bytes(1)).hex()}" for starts in ("4103", "4100", "5128", "5000", "c00102", "c0010f")] + [f"o 001220 {(bytes([0x12, 0x20] + [0] * 6) + 'V1.03'.encode('utf-16-le')).ljust(64, bytes(1)).hex()}"]
+STRANGERS = [([f"o 001220 {bytes([0x12, 0x20]).ljust(64, bytes(1)).hex()}"], OPENING)]  # it only says back what it hears
 
 
 def colors(numbers, rgb):
@@ -65,7 +66,7 @@ NEVER = [
     report(0x51, 0x2C, 1, 0, 0xFE), report(0x51, 0xA0, 1, 0, 0, 3, 0, 0, 5, 6, *[7] * 15), report(0x51, 0xA0, 1), report(0x51, 0x96),  # effects, and which light follows which
     report(0x51, 0x71, 0, 0, 1, 0, 0xFF, 0x4A, 2, 0, 0xFF, 0x4A, 3, 0, 0xFF, 0x4A, 4, 0, 0xFF, 0x4A), report(0x51, 0x71),  # mirage
     report(0x41, 0x80), report(0x41, 1), report(0x41, 2), report(0x41, 4), report(0x41, 3, 1), report(0x41, 0, 1), report(0x40), report(0x42), report(0x43),
-    report(0x12, 0x20), report(0x12), report(0x52, 0x28), report(0x52, 0x2C, 1, 0, 5), report(0x52),  # questions that nobody needs
+    report(0x12), report(0x12, 0x21), report(0x12, 0x20, 1), report(0x52, 0x28), report(0x52, 0x2C, 1, 0, 5), report(0x52),  # questions that nobody needs
     report(0x51, 0x28), report(0x51, 0x28, 0, 0, 0xE1), report(0x51, 0x28, 0, 0, 0xE0, 1), report(0x51, 0x28, 1, 0, 0xE0), report(0x51), report(0), report(0xFF),
     colors([0], [9] * 3), colors([1], [9] * 3), colors([1, 0], [9] * 6), colors([0, 2], [9] * 6), colors([0, 1, 2], [9] * 9), colors([0, 0x11], [9] * 6), colors([0xFF, 1], [9] * 6),
     colors(RING[:14], [9] * 42), colors(RING[::-1], [9] * 45), colors([*RING[:14], 0x11], [9] * 45), colors([*RING[:14], 0], [9] * 45), colors([0, *RING[1:]], [9] * 45), colors([], []),
@@ -79,7 +80,7 @@ def valid(way, r):
     """Whether the sources know such a report on the way there or back, apart from the list above."""
     if way != "o" or len(r) != 65:
         return False
-    if (way, r) in (DIRECT, APPLY, *CLOSING):
+    if (way, r) in (*OPENING, DIRECT, APPLY, *CLOSING):
         return True
     numbers = {2: [0, 1], 15: RING}.get(r[3], [])
     return r[:3] == b"\0\xc0\1" and not r[4] and len(numbers) > 0 and [*r[5::4]][:len(numbers)] == numbers and not any(r[5 + len(numbers) * 4:])
