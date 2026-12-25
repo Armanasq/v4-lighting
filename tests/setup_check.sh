@@ -24,9 +24,11 @@
 #   python    numpy adds 0..9 to 45 and Tcl, through tkinter, says that 6*7 is 42
 #   repeat    the same jobs again succeed and change no package
 # offline-*   Each distribution without a network: setup fails, and the message is about the connection.
-# qt-*        Each distribution, and Debian 13: Qt from the system's own package (fedora, arch, suse, debian13) or as
-#             the app's own copy from PyPI (ubuntu22, ubuntu24, debian12). Then a window filled with 006CB3 reads
+# qt-*        Each distribution, and Debian 13: Qt from the system's own package (fedora, arch, suse) or as the
+#             app's own copy from PyPI (ubuntu22, ubuntu24, debian12, and debian13, whose 6.8 is too old). Then a window filled with 006CB3 reads
 #             back as 0, 108, 179, the X11 part loads, and the system's Python has no new package in the second way.
+#             Without --download, debian13 is a Debian 12 that says it is 13 and offers PySide6 6.8.2: the own copy is chosen, and of the
+#             system's packages only what has the libraries in qt.LIBRARIES, and certificates, is asked for.
 # qt-trouble  Own copy, each with its own message and nothing half installed: no network, too little space,
 #             another window downloading, damaged download, unknown processor. A killed download goes on where it
 #             stopped, and a server that closes the connection twice does not matter. The real files come from a server
@@ -350,6 +352,25 @@ with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as out:
     for file in folder.iterdir(): out.add(file, file.name)' | tar -x -C "$WORK/wheels"
     fi
     if [ "$1" = trouble ] || [ "$1" = window ]; then "qt_$1"; return; fi
+    if [ "$1" = debian13 ] && [ -z "$DOWNLOAD" ]; then
+        run "qt-$1" "$OUTCOMES" --network none <<'SH'
+printf 'ID=debian\nVERSION_ID="13"\n' > /etc/os-release
+printf '#!/bin/sh\ncase "$*" in *python3-pyside6*) printf "Package: python3-pyside6.qtquick\\nVersion: 6.8.2.1-4\\n" ;; *) exit 100 ;; esac\n' > /usr/bin/apt-cache
+asked=$($ROOT --check qt)
+that system "asked for: $asked" sh -c '! echo "$1" | grep -qi "pyside\|qml6"' - "$asked"
+out=$(python3 -c '
+import re, sys; sys.path.insert(0, "/app")
+from v4.system import qt, setup
+wanted = {"ca-certificates"}
+for library in qt.LIBRARIES:
+    name, number = re.fullmatch(r"(.+)\.so\.(\d+)", library.lower().replace("gthread", "glib").replace("glib-2", "glib2")).groups()
+    wanted.add(name + "-" * name[-1].isdigit() + number)
+asked = set(setup._check(["qt"]).stdout.split())
+print("own copy", qt.refusal() or "possible", "lacking", sorted(wanted - asked), "without need", sorted(asked - wanted))')
+says own-copy "^own copy possible lacking \[\] without need \[\]$"
+SH
+        return
+    fi
     run "qt-$1" "${IMAGE[$1]}" <<'SH'
 command -v apt-get >/dev/null || command -v zypper >/dev/null || . /t/http.sh
 [ ! -e /t/proxy ] || echo "NOTE network PyPI is reached through this computer"
@@ -358,7 +379,7 @@ out=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import 
 out=$(python3 /t/ask.py qt); says install "^True\|Done$"
 out=$(QT_QPA_PLATFORM=offscreen python3 /t/paint.py)
 case $(. /etc/os-release; echo $ID$VERSION_ID) in
-    ubuntu22.04|ubuntu24.04|debian12) says paint "^offscreen 6[.0-9]+ own copy 0 108 179$"
+    ubuntu22.04|ubuntu24.04|debian12|debian13) says paint "^offscreen 6[.0-9]+ own copy 0 108 179$"
         out=$(python3 -c 'import importlib.util as u; print(u.find_spec("PySide6"))'); says python-untouched "^None$" ;;
     *) says paint "^offscreen 6[.0-9]+ system package 0 108 179$" ;;
 esac
@@ -785,6 +806,7 @@ network() {  # does this case need one?
     case $1 in
         install-*|busy-*|killed-*|arch-old|lock|repository|full-packages) ;;
         qt-trouble) [ ! -d "${V4_WHEELS:-/nowhere}" ] ;;
+        qt-debian13) false ;;
         qt-*) ;;
         *) false ;;
     esac
@@ -793,7 +815,7 @@ network() {  # does this case need one?
 one() {
     local start=$SECONDS image
     if [ -z "$DOWNLOAD" ]; then
-        case $1 in offline-*) image=${IMAGE[${1#*-}]} ;; qt-*) image=$DESKTOP ;; messages) image= ;; *) image=$OUTCOMES ;; esac
+        case $1 in offline-*) image=${IMAGE[${1#*-}]} ;; qt-debian13) image=$OUTCOMES ;; qt-*) image=$DESKTOP ;; messages) image= ;; *) image=$OUTCOMES ;; esac
         if network "$1" || { [ -n "$image" ] && ! grep -qxF "$image" "$WORK/before"; }; then
             echo "NOT RUN  $1, it needs --download"
             echo "$1" >> "$WORK/not-run"
