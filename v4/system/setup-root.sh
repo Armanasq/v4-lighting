@@ -325,6 +325,7 @@ LIGHTS='
 3537 1098 02 gamesir-1098     GameSir Nova 2 Lite (wireless)
 2d99 a106 04 edifier-a106     Edifier Halo PixelBar
 1462 3fa4 00 msi-3fa4         MSI monitor with Mystic Light
+043e 9a8a 01 lg-9a8a          LG 27GN950-B
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
