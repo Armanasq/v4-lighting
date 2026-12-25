@@ -49,11 +49,16 @@ network  (a WLED on this computer that takes a second to answer, through the rea
   closed    an address where nothing answers: a sentence, the form stays
   add       without Cancel: added and lit, and one more Undo does not take back what the user did before that, or says what it does
   token     a refused address does not cost the token that was pasted
+rear  (1038:1146, so that its silence in the other sections says something)
+  waits     "untried" by hand with its number and its name, and "rear" as a text: nothing is sent
+  control   "rear": true by hand, the one way there is, and not on this page: now this made-up device does get reports. Without the board
+            of that laptop it gets none, and then this is not judged
 """
 import contextlib
 import faulthandler
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -65,7 +70,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "tried", "pairs", "hub", "nonsense", "network"
+SECTIONS = "tried", "pairs", "hub", "nonsense", "network", "rear"
 MAT, PAD, ALC, KLC, MADE = "1b1c:1b9b", "1b1c:1b3b", "1038:1146", "1038:113a", "feed:0001"  # MADE: a keyboard of a small series, with VIA
 HUB = "16d5:1f11"  # one output, and it can't say how many lights hang on it
 QUESTION = "Do you see the colors?"
@@ -79,21 +84,24 @@ class Desk:
         os.environ["LD_PRELOAD"] = str(smoke.TMP / "fake.so")
         self.hid, self.usb, self.entries, self.agreed = smoke.TMP / "hid", smoke.TMP / "sys-usb", {}, {}
         self.hid.mkdir(), self.usb.mkdir(), (smoke.TMP / "away").mkdir()
-        self.plug("alc", ALC, "SteelSeries ALC", like="corsair_mm800"), self.plug("klc", KLC, "SteelSeries KLC", like="corsair_mm800")
+        own = re.search(r"DESCRIPTOR\[\] = \{(.*?)\};", (smoke.HERE / "v4/native/steelseries.c").read_text(), re.S)[1]
+        own = bytes(int(value, 16) for value in re.findall(r"0x([0-9a-fA-F]{1,2})\b", re.sub(r"/\*.*?\*/", "", own, flags=re.S)))
+        self.plug("alc", ALC, "SteelSeries ALC", "corsair_mm800", descriptor=own, release="0108")
+        self.plug("klc", KLC, "SteelSeries KLC", "corsair_mm800", descriptor=own, release="0113")
         self.plug("pad", PAD, "MM800", like="corsair_mm800"), self.plug("made", MADE, "Never asked", like="via")
 
-    def plug(self, name, number, called, like, serial=""):
+    def plug(self, name, number, called, like, **more):
         f, port = families.told(like), len(self.entries) + 1
-        entry = self.entries[name] = families.device(self.hid, f, number, name=f"hidraw{70 + port}", serial=serial)
+        entry = self.entries[name] = families.device(self.hid, f, number, name=f"hidraw{70 + port}", **more)
         event = (entry / "device/uevent")
         event.write_text(event.read_text().replace("HID_NAME=Test", f"HID_NAME={called}"))
         part = self.usb / f"1-{port}/1-{port}:1.0"
         report = part / f"0003:{number.upper()}.0001"
         report.mkdir(parents=True)
-        for path, text in ((part.parent / "idVendor", number[:4]), (part.parent / "idProduct", number[5:]), (part.parent / "product", called), (part.parent / "bcdDevice", f.RELEASE),
+        for path, text in ((part.parent / "idVendor", number[:4]), (part.parent / "idProduct", number[5:]), (part.parent / "product", called), (part.parent / "bcdDevice", more.get("release", f.RELEASE)),
                            (part / "bInterfaceNumber", f"{f.INTERFACE:02}"), (part / "bInterfaceClass", "03"), (part / "bInterfaceProtocol", "00")):
             path.write_text(text + "\n")
-        (report / "report_descriptor").write_bytes(f.DESCRIPTOR)
+        (report / "report_descriptor").write_bytes(more.get("descriptor", f.DESCRIPTOR))
         self.agreed[name] = []
 
     def unplug(self, name):
@@ -136,7 +144,8 @@ class Desk:
                 outside = [when for *_, when in all_ if not any(begin <= when and (end is None or when <= end + 3e9) for begin, end in times)]
                 right[name] = len(all_)
                 wrong += [(name, len(outside))] * bool(outside)
-        check("agreed", not wrong and all(right.values()), f"reports {right}, outside of the agreement {wrong}")
+        if right:
+            check("agreed", not wrong and all(right.values()), f"reports {right}, outside of the agreement {wrong}")
 
 
 class Page:
@@ -585,6 +594,33 @@ def network():
     check("add", lit and (w.bridge.brightness == 90 or "Brightness" in text), f"added {len(w.bridge.lamps.known)}, {len(got)} packets; Undo was {text!r}, brightness {w.bridge.brightness}")
     free.close()
     desk.judge()
+    p.quiet()
+
+
+def rear():
+    desk = Desk()
+    wc.display()
+    p = Page(desk)
+    p.w.bridge.setBrightness(90, "")
+    p.w.spin(1)
+    plain = saved()
+
+    def write(lights):
+        (smoke.APP / "looks.json").write_text(json.dumps({**plain, "lights": lights, "revision": saved()["revision"] + 1}))
+    write({"untried": {"on": [ALC, ALC + " SteelSeries ALC"]}, "steelseries": {"rear": "true"}})
+    p.w.spin(8)
+    p.w.click("Add lights")
+    p.w.click(p.one(ALC)["name"])
+    p.w.shot("rear")
+    switches = [text for text, *_ in p.w.controls() if text.startswith(("Try ", "Light "))]
+    check("waits", not desk.got("alc") and not switches, f"{len(desk.got('alc'))} reports, switches {switches}, {p.one(ALC)['line']!r}, {p.one(ALC)['why']!r}")
+    desk.judge()
+    write({"steelseries": {"rear": True}})
+    p.w.spin(15, lambda: desk.got("alc"))
+    from v4.devices.backends import steelseries
+    board = steelseries.BOARD.read_text().strip() if steelseries.BOARD.exists() else ""
+    if board in steelseries.BOARDS:
+        check("control", desk.got("alc"), f"{len(desk.got('alc'))} reports")
     p.quiet()
 
 
