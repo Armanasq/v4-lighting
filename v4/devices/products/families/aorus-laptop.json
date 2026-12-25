@@ -1,0 +1,25 @@
+{
+ "name": "Gigabyte Aorus laptop keyboards",
+ "driver": "backends.hid",
+ "native": "small_lights",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "one color",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 20,
+ "danger": "OpenRGB can't tell whether these keyboards store a color. So it gets only a color that stands still, until its user allows more.",
+ "brands": [
+  "Gigabyte"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GigabyteAorusLaptopController/GigabyteAorusLaptopController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GigabyteAorusLaptopController/RGBController_GigabyteAorusLaptop.cpp"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged, or longer if it stores colors.",
+ "warn": "Nobody knows whether this keyboard stores each color in a memory that wears out, so it gets one still picture until you allow more.",
+ "after": "white"
+}

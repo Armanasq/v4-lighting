@@ -103,7 +103,7 @@ def lights(address, port):
 
 class Light(NetworkLight):
     proof = WRITTEN
-    fps, keep = 60, .8
+    keep = .8
     settle = 1  # seconds until it is asked for its mode, so that a change by someone else is noticed from then on
     web = udp = None
 

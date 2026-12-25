@@ -14,6 +14,7 @@ v4/
                      untried.py: which of them stay dark until the user asks, or
                      while the user's own OpenRGB runs.
                      wear.py: counts the changes of lights that wear out with each one, 40 in a day that really passed, whatever the clock says
+                     power.py: how bright a strip may be on the supply that its user described
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. serial.py: strips that the user has named on a serial port. kernel.py: lights that Linux drives itself
@@ -35,6 +36,8 @@ tests/
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
   wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
+  two_programs_check.py  the rule for the four tried products while OpenRGB runs. It fails until that is built
+  power_check.py     no strip gets more than its supply can give, with numbers worked out by hand
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   structure_check.py the rules below
   steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
@@ -48,6 +51,7 @@ tests/
   qmk_check.py       the drivers for QMK keyboards against the keyboards' own firmware, compiled into the test
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
+  strip_day_check.py   and stores at most 40 colors, effects and hand-backs a day
   light_link_check.py  the Bluetooth connection to a light that is made faster: once for each connection, and never again if it broke off
   start_check.py     from a fresh download to working lights: setup, building, first start, saving, in namespaces without network or devices
   network_*_check.py lights on the network, against pretended ones; searches/ holds every question that a search may send
@@ -106,5 +110,7 @@ have a new version, then `catalog_check.py`.
 6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `profiles.json`.
 7. Where the user's own strips hang on a plug of a device, `native/hid_light.h` dims every frame until each plug stands it: at most 80% of what its
    maker allows (`amps` in `products/families/`), or of 3 A where nobody says. It is an estimate from the colors, not a measurement.
+   A strip with a supply of its own, on the network, over Bluetooth or on a serial port, is dimmed the same way in `devices/power.py`, through
+   `Light.give()`, from what its user says about the supply. Until they do it stays dark enough for the smallest one. Nobody else calls `Light.draw()`.
 8. A light that may store each color (`keeps` of its family is true, or "unknown" as nobody has data) gets one still picture, once it has stood still, and at most 40
    changes a day (`devices/wear.py`, through `Light.give()`). Where it is unknown its user can let one light show moving pictures.

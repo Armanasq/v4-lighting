@@ -1,0 +1,14 @@
+{
+ "brand": "Realtek",
+ "total": 4,
+ "own": [],
+ "not yet": {},
+ "blocked": {
+  "0bda:9201": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data",
+  "0bda:9210": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data",
+  "0bda:9220": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data",
+  "0bda:9209": "The bridge chip of a storage enclosure. Lights are written through the same vendor channel as its flash and its disk: OpenRGB unlocks vendor writes first, writes flash to save and can restart the chip. A fault can cost data"
+ },
+ "not possible": {},
+ "unknown": {}
+}

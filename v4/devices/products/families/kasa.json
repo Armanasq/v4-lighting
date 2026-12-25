@@ -1,0 +1,23 @@
+{
+ "name": "TP-Link Kasa",
+ "driver": "network.kasa",
+ "bus": "network",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 30,
+ "danger": "None known. Whether the lamp stores each color is not known, so it gets one still picture, or one color per second once its user allows more.",
+ "sources": [
+  "https://github.com/python-kasa/python-kasa"
+ ],
+ "note": "KL and LB lamps and strips with colors that answer without an account. Tapo lights and those that want the TP-Link account are not lit. A strip shows one color. The lamp keeps its last color if the app is killed.",
+ "brands": [
+  "TP-Link",
+  "Kasa"
+ ],
+ "license": "new code; facts from python-kasa (GPL-3.0-or-later) and OpenRGB (Devin Wendt, GPL-2.0-or-later)"
+}

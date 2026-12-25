@@ -15,11 +15,14 @@ The service calls find(). It opens no connection: every light connects on its ow
 import logging
 
 from . import banlanx, homeassistant, hue, pixels, store, wled
-from . import elk, govee, lifx, magichome, nanoleaf, sp6xx, twinkly, wiz
+from . import elgato, elk, govee, kasa, lifx, magichome, nanoleaf, sp6xx, twinkly, wiz, yeelight
+from ..power import ASKS
 from .light import _known
 
 FAMILIES = {"banlanx": banlanx, "wled": wled, "hue": hue, "homeassistant": homeassistant, "pixels": pixels,
-            "wiz": wiz, "magichome": magichome, "sp6xx": sp6xx, "elk": elk, "govee": govee, "lifx": lifx, "nanoleaf": nanoleaf, "twinkly": twinkly}
+            "wiz": wiz, "magichome": magichome, "sp6xx": sp6xx, "elk": elk, "govee": govee, "lifx": lifx, "nanoleaf": nanoleaf, "twinkly": twinkly,
+            "yeelight": yeelight, "kasa": kasa, "elgato": elgato}
+CHANGES = dict.fromkeys(("own", "near", *ASKS, "plug"))  # what can be another one while a light goes on
 _running = {}   # id -> its Light
 _seen = [None, []]  # stamp of the files, entries
 
@@ -36,9 +39,9 @@ def find(known, options):
     entries = {entry["id"]: entry for entry in _seen[1] if entry["family"] in FAMILIES}
     for number, light in list(_running.items()):
         entry = entries.get(number)
-        same = entry and {**entry, "own": None, "near": None} == {**light.entry, "own": None, "near": None}
+        same = entry and {**entry, **CHANGES} == {**light.entry, **CHANGES}
         if same and ("door" not in entry or light.key == (store.key(entry["door"]) or {})):  # a new key too needs a new connection
-            light.entry = entry  # the light itself notices a new effect
+            light.take(entry)  # the light itself notices a new effect
         else:
             light.gone = True  # its next draw() ends it, and the hub asks again
             if not entry:

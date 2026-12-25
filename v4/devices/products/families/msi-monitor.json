@@ -1,0 +1,25 @@
+{
+ "name": "MSI monitors with Mystic Light",
+ "driver": "backends.hid",
+ "native": "msi_monitor",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "power": "maker",
+ "fps": 20,
+ "danger": "",
+ "brands": [
+  "MSI"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIMonitorController/MSIMonitorController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIMonitorController/RGBController_MSIMonitor72.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIMonitorController/MSIMonitorControllerDetect.cpp"
+ ],
+ "note": "The source has no way back to the monitor's own effect. A soft white stays until it is unplugged from power.",
+ "after": "white"
+}

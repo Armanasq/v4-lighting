@@ -16,13 +16,13 @@ import re
 import time
 
 from . import bluetooth, net, store
-from .light import LINEAR, NetworkLight
+from .light import CLOSED, LINEAR, NetworkLight
 
 NAME, PORT, NEEDS = "ELK-BLEDOM Bluetooth lights", None, ()
 HINT = "Connects over Bluetooth without pairing. Its app on a phone can't be connected at the same time."
 WARNING = ("Slow: one color per second. Some lamps store every color in their memory, so prefer calm pictures. It can't be asked what it "
            "shows, so it keeps our last color when the app ends, and stays white after a test. It is recognized by its name only, so add it "
-           "only if you know it: another thing whose name begins with LED- would get the messages of a light.")
+           "only if you know it: another thing whose name begins with LED- would get the messages of a light. " + CLOSED)
 SOURCE = "its Bluetooth name"
 SIZE = "assumed, it does not report it, until you set it on the desk"
 # (start of the name, handle of the characteristic if that tells two apart): (characteristic, message for on, message for a color).
@@ -96,6 +96,7 @@ def lights(number, port=None):
 
 
 class Light(NetworkLight):
+    curve = LINEAR
     rate, calm, delay = 1., 6, .05
     link = None
 

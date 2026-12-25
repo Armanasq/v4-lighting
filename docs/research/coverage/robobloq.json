@@ -4,8 +4,8 @@
  "own": [],
  "not yet": {},
  "blocked": {},
- "not known": {
+ "not possible": {},
+ "unknown": {
   "1a86:fe07": "Monitor strip: only OpenRGB describes it. It sends settings when it starts (brightness, speed, a web address), and doesn't say whether they are stored"
- },
- "unknown": []
+ }
 }

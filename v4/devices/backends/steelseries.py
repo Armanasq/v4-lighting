@@ -38,7 +38,6 @@ def load():
 class LaptopLight(Light):
     node: str  # its name in setup.LIGHTS
     switch: str  # its option
-    fps = 20  # as SteelSeries' own software
 
     def __init__(self, node):
         self.driver, error = load(), ctypes.c_int()

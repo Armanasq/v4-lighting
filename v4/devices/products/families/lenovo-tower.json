@@ -1,0 +1,23 @@
+{
+ "name": "Lenovo Legion T5 towers",
+ "driver": "backends.hid",
+ "native": "lenovo_tower",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "maker",
+ "danger": "CC 5E stores the light and is never sent. Other Lenovo boards have the same USB number and may store every change, so only the boards 3787 and 378B are lit.",
+ "license": "adapted from OpenRGB (Morgan Guimard; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LenovoMotherboardController/LenovoMotherboardController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LenovoMotherboardController/LenovoMotherboardControllerDetect.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3760",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6106"
+ ],
+ "note": "One color each for the fans, the top and the logo. The ambient light has no color and is left alone. What they showed before can't be read: the last color stays until it is unplugged or switched off, then the stored light is back (merge request 3760).",
+ "after": "last"
+}

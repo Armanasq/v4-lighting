@@ -1,0 +1,53 @@
+{
+ "maker": "GaiZhongGai",
+ "products": [
+  {
+   "id": "3061:4700",
+   "name": "GaiZhongGai 68+4 PRO",
+   "kind": "keyboard",
+   "family": "gaizhonggai",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "3061:4701",
+   "name": "GaiZhongGai 42 PRO",
+   "kind": "keyboard",
+   "family": "gaizhonggai",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "3061:4770",
+   "name": "GaiZhongGai 17+4+Touch PRO",
+   "kind": "keyboard",
+   "family": "gaizhonggai",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "3061:4771",
+   "name": "GaiZhongGai 17 PRO",
+   "kind": "keyboard",
+   "family": "gaizhonggai",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "3061:4772",
+   "name": "GaiZhongGai 20 PRO",
+   "kind": "keyboard",
+   "family": "gaizhonggai",
+   "proof": "written",
+   "interface": 3
+  },
+  {
+   "id": "3061:4720",
+   "name": "GaiZhongGai Dial",
+   "kind": "keyboard",
+   "family": "gaizhonggai-dial",
+   "proof": "written",
+   "interface": 3
+  }
+ ]
+}

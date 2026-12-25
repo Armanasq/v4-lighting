@@ -14,11 +14,10 @@
   "0416:8050": "OpenRGB reaches it with libusb and not as a HID device, which would need the kernel driver off and access to all of its interfaces",
   "0cf2:7750": "OpenRGB reaches it with libusb control transfers, not as a HID device. A monitor of AOC has the same number too (OpenRGB issue 5046)"
  },
- "not known": {
-  "0cf2:a101": "UNI hub AL. Its messages are known, but nobody has written down the size of its reports, and the sister a105 throws away reports of a wrong size without a word (OpenRGB issue 5539). One owner could tell with a listing of its report descriptor",
-  "0cf2:a102": "UNI hub SL Infinity. Its messages are known, but nobody has written down the size of its reports, and the sister a105 throws away reports of a wrong size without a word (OpenRGB issue 5539). One owner could tell with a listing of its report descriptor",
+ "unknown": {
   "0416:7371": "GA II Trinity: runs a pump and fans. The sister GA II LCD has messages for both on the same interface (liquidctl, lian_li_ga-2-lcd.md); what the Trinity does with its pump while it is lit is in no source",
-  "0416:7373": "GA II Trinity: runs a pump and fans. The sister GA II LCD has messages for both on the same interface (liquidctl, lian_li_ga-2-lcd.md); what the Trinity does with its pump while it is lit is in no source"
- },
- "unknown": []
+  "0416:7373": "GA II Trinity: runs a pump and fans. The sister GA II LCD has messages for both on the same interface (liquidctl, lian_li_ga-2-lcd.md); what the Trinity does with its pump while it is lit is in no source",
+  "0cf2:a101": "UNI hub AL. Its messages are known, but nobody has written down the size of its reports, and the sister a105 throws away reports of a wrong size without a word (OpenRGB issue 5539). One owner could tell with a listing of its report descriptor",
+  "0cf2:a102": "UNI hub SL Infinity. Its messages are known, but nobody has written down the size of its reports, and the sister a105 throws away reports of a wrong size without a word (OpenRGB issue 5539). One owner could tell with a listing of its report descriptor"
+ }
 }

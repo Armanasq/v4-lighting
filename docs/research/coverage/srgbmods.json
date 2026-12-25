@@ -6,8 +6,8 @@
  ],
  "not yet": {},
  "blocked": {},
- "not known": {
+ "not possible": {},
+ "unknown": {
   "16d0:1205": "LED Controller v1 has a page of settings, and no source says whether it stores them"
- },
- "unknown": []
+ }
 }

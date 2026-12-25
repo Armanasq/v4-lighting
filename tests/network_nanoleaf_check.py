@@ -73,7 +73,7 @@ class Socket:
         self.times.append(time.monotonic())
 
 
-light = nanoleaf.Light({"id": "x", "name": "x", "count": 3, "length": 60, "parts": [374, 651, 235]})
+light = nanoleaf.Light({"family": "nanoleaf", "id": "x", "name": "x", "count": 3, "length": 60, "parts": [374, 651, 235]})
 light.udp, light.packets, light.on = Socket(), 1, True
 light.show(bytes((255, 0, 255, 255, 255, 0, 0, 255, 255)))
 example = bytes.fromhex("0003 0176 FF00FF00 000C 028B FFFF0000 0080 00EB 00FFFF00 01C3")  # with fades of 12, 128 and 451
@@ -82,7 +82,7 @@ for at in (8, 16, 24):
     ours[at:at + 2] = b"\0\1"
 check("bytes: Nanoleaf's example", light.udp.data == bytes(ours), light.udp.data.hex(" "))
 
-many = nanoleaf.Light({"id": "x", "name": "x", "count": 300, "length": 5000, "parts": list(range(300))})
+many = nanoleaf.Light({"family": "nanoleaf", "id": "x", "name": "x", "count": 300, "length": 5000, "parts": list(range(300))})
 many.udp, many.packets, many.on = Socket(), 2, True
 for _ in range(3):
     many.show(bytes(900))

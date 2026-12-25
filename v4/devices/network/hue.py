@@ -16,12 +16,12 @@ import time
 
 from . import dtls, net, store
 from ..base import PROGRAM
-from .light import LOOK, OFF, NetworkLight
+from .light import CLOSED, LOOK, OFF, NetworkLight
 
 NAME, SERVICE, PORT, NEEDS = "Philips Hue bridge", "_hue._tcp.local", 443, ("address", "button")
 HINT = "Press the round button on the bridge, then add it within 30 seconds."
 WARNING = ("A lamp of an entertainment area that is switched off elsewhere may come on again, as the bridge does not tell us. End the stream in "
-           "the Hue app, or add its lamps one by one. Those stay off, unless the picture itself goes black in between.")
+           "the Hue app, or add its lamps one by one. Those stay off, unless the picture itself goes black in between. " + CLOSED)
 SOURCE = "the Hue bridge"
 METRES = 3000   # millimetres across an entertainment area, whose coordinates run from -1 to 1
 TOTAL = 9.      # commands/s to single lamps of one bridge
@@ -133,6 +133,7 @@ def _state(lamp):
 
 
 class Light(NetworkLight):
+    feed = "maker"
     proof = PROGRAM
     bridge = channel = udp = streamer = None
     heard = 0.      # when the bridge last said that the stream is ours, on a clock that also counts sleep

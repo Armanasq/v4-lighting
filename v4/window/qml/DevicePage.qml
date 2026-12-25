@@ -65,6 +65,11 @@ Item {
       Column {
         id: cards
         width: 260; spacing: 12
+        Item {   // before all else, as nobody but the user knows it and the strip stays dim until then
+            visible: root.page.feeds !== undefined && root.page.feeds.plug !== undefined; width: 260; height: feeds.height
+            Panel { anchors.fill: parent }
+            Feeds { id: feeds; x: 14; width: 232; device: root.page }
+        }
         Item {   // first, as with an effect of its own the parts of the profile below count for nothing
             visible: (root.page.ownEffects || []).length > 0; width: 260; height: its.height + 18
             Panel { anchors.fill: parent }

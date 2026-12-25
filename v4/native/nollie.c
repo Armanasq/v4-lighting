@@ -40,6 +40,9 @@
  *  16d5:1f01 can be a Prism 8, so it gets that too.
  * A dark light counts too, and a frame that needs more is dimmed as a whole: see hl_feed() in hid_light.h. "Prism 8.js" also dims everything to 0.75 (line 33). It doesn't say why, and that alone would still let
  * 45 A through, so it is not repeated here.
+ * Without a question (16d5:1f11, 2a01, 2a08 and 2c08, 16d2:1616 to 1618) nothing tells a hub from another device with its number, its
+ *  interface and 64 bytes a report, as a boot loader can be. No source reads anything from these. Only the plug-in of 16d2:1f11 asks for a
+ *  version (FC 01), and none says that 16d5:1f11 answers it.
  * Never tried by this project on a real one.
  */
 #include <stdint.h>

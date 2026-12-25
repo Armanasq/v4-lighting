@@ -1,0 +1,11 @@
+{
+ "brand": "N5312A",
+ "total": 1,
+ "own": [],
+ "not yet": {},
+ "blocked": {},
+ "not possible": {},
+ "unknown": {
+  "4e53:5406": "Missing: what the opening message A0 does and whether colors are stored. Only OpenRGB describes it"
+ }
+}

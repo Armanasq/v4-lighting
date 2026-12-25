@@ -68,6 +68,7 @@ class Session:
 
 
 class ChromaLight(Light):
+    feed = "maker"
     fps = 60
 
     def __init__(self, session, device, grid):

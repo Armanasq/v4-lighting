@@ -153,7 +153,7 @@ def lights(address, port, door, key):
 
 class Light(NetworkLight):
     proof = WRITTEN
-    fps, rate, repeat, keep, delay = 40, RATE, 1, 2, .05  # the middle of a change of 0.1 s
+    rate, repeat, keep, delay = RATE, 1, 2, .05  # the middle of a change of 0.1 s
     web = udp = None
     settle = 1  # seconds until it is asked whether it shows our colors, so that a change by someone else is noticed from then on
     spoke = 0.  # when the last packet left

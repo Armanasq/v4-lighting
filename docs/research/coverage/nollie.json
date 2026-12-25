@@ -21,15 +21,14 @@
  "not yet": {},
  "blocked": {},
  "not possible": {
-  "3a59:2a32": "firmware 3 speaks over a serial port and not over HID",
-  "3a59:2a16": "firmware 3 speaks over a serial port and not over HID",
-  "3a59:3335": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:2a01": "firmware 3 speaks over a serial port and not over HID",
   "3a59:2a08": "firmware 3 speaks over a serial port and not over HID",
-  "3a59:92a8": "firmware 3 speaks over a serial port and not over HID",
-  "3a59:2a01": "firmware 3 speaks over a serial port and not over HID"
+  "3a59:2a16": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:2a32": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:3335": "firmware 3 speaks over a serial port and not over HID",
+  "3a59:92a8": "firmware 3 speaks over a serial port and not over HID"
  },
- "not known": {
+ "unknown": {
   "16d2:1f11": "the hub has to be told the number of its lights with FE 03, and no source says whether it stores that"
- },
- "unknown": []
+ }
 }

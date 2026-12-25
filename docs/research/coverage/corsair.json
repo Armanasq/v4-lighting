@@ -124,8 +124,7 @@
   "1b1c:0c13": "Not HID: OpenRGB and liquidctl reach it with libusb bulk transfers, which would need the kernel driver off. The same device runs the pump",
   "1b1c:0c15": "Not HID: OpenRGB and liquidctl reach it with libusb bulk transfers, which would need the kernel driver off. The same device runs the pump"
  },
- "not known": {
+ "unknown": {
   "1b1c:0c12": "The sources disagree what it is: OpenRGB calls it H150i PRO RGB and reaches it with libusb (CorsairHydroControllerDetect.cpp line 27), OpenLinkHub H150i PLATINUM, over HID (devices.go line 764). It runs a pump, so nothing is tried. Missing: a description of the device's interfaces"
- },
- "unknown": []
+ }
 }

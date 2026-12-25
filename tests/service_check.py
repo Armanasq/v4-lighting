@@ -42,6 +42,7 @@ WHITE, RED = b"\xff\xff\xff", b"\xff\0\0"
 
 class Seen(Light):
     """A light that remembers what it was given: [(when, frame), ...]."""
+    feed = "maker"
     def __init__(self, device, fps=30, steady=False):
         self.device, self.fps, self.one_color, self.frames, self.gone = device, fps, steady, [], 0
 
