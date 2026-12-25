@@ -15,6 +15,7 @@ openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAd
   stored    3 s of animation write nothing to the DeathAdder, whose colors are stored; a still color is written once
   lost      the daemon is killed: no light left within 3 s; started again: all four within 12 s
   a day     43 hand-backs in a day: OpenRazer stores the effect of each, so only 40 set one. The later ones leave the lights dark
+  counted   the DeathAdder after 38 colors in a day: one more is written, the next is not (the last one of a day is always kept), and its state says why
   release   afterwards the devices with a frame have Spectrum, and effect sync is on again as it was
 service (the whole service with the same four devices)
   scene     the window gets every device with its lights as v4.core.scene has them, and the colors of each light
@@ -229,6 +230,18 @@ def openrazer():
             times[id] += bool((path / "matrix_effect_spectrum").read_bytes())
     black = [id for id in files if not any(content(id)[3:][i] for i in range(12))]
     check("a day", set(times.values()) == {worn.MOST} and black == list(files), f"{worn.MOST + 3} hand-backs: stored {times}, then dark: {black}")
+
+    id, = set(want) - set(files)
+    log_, said = f"changes-{id.replace(':', '-')}.json", []
+    (secrets.folder() / log_).unlink(missing_ok=True)
+    worn.changes(log_, worn.MOST - 2)
+    light, = (one for one in backend.find(set(files), {}) if one.device.id == id)
+    for color in (bytes((1, 2, 3)), bytes((4, 5, 6))):
+        light.last, light.since, light.wrote = color * 2, 0., -backend.STORE_GAP  # it has stood still for long
+        light.draw(color * 2)
+        said.append((zones(), light.state))
+    light.release()
+    check("counted", said[0] == ([bytes((1, 2, 3))] * 2, backend.StoredLight.state) and said[1][0] == said[0][0] and "used up" in said[1][1], f"{said}")
 
 
 def chroma():
