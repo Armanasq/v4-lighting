@@ -6,16 +6,23 @@ With the name behind the number only the one that is called so: makers of small 
 The lights that Linux drives itself (backends/kernel.py) and keyboards that
 say themselves how they talk ("match") are not in the product list, but wait in the same way. The hub gives each backend this list as "untried".
 
-Two programs at one light do harm. So such a product also waits while the user runs OpenRGB, a program that lights devices of many makers, and
-is given back if that is started later. This app never talks to it: it only looks whether it runs.
+Two programs at one light do harm. So such a product also waits while the user runs another program that can light it (products/programs.json),
+and is given back if that is started later. One that was tried stays lit, and the window only warns: see beside(). This app never talks to
+these programs: it only looks whether they run.
 """
 import os
+import re
+import time
+from fnmatch import translate
+from functools import lru_cache
 from pathlib import Path
 
 from .base import NotReady
-from .products import others
+from .products import others, products, programs
 
 PROC = Path("/proc")
+BESIDE = 10  # seconds that a look at all processes may count for a warning: it takes 25 ms
+_seen = 0., ()
 
 
 def _told(folder, name):
@@ -27,29 +34,67 @@ def _told(folder, name):
         os.close(file)
 
 
+@lru_cache(maxsize=None)
+def _listed():
+    """[(program, what its name is like, what the names of its devices are like), ...]"""
+    return [(program, *(re.compile("|".join(map(translate, program[key]))) for key in ("processes", "devices"))) for program in programs()]
+
+
 def _is_one(folder):
-    """Whether a process is an OpenRGB, by its name or its program. An AppImage that was unpacked runs as "AppRun.wrapped". What a process gets
-    as arguments does not count, as an editor or a script can have the name there.
+    """Which of the programs a process is, by its name or its program, or None. An AppImage that was unpacked runs as "AppRun.wrapped". What a
+    process gets as arguments does not count, as an editor or a script can have the name there: only the script that a Python runs.
 
-    ponytail: that of another user is missed if it runs as "AppRun.wrapped" from a folder without the name, as only root may see its program."""
-    name = _told(folder, "comm").lower()
-    if name.startswith("openrgb"):
-        return True
+    ponytail: an OpenRGB of another user is missed if it runs as "AppRun.wrapped" from a folder without the name, as only root may see its program.
+    A speech program is called Piper too, and counts as the one for mice."""
+    name = _told(folder, "comm").lower().strip()
+    names = {name}
     try:
-        return os.path.basename(os.readlink(f"{folder}/exe")).lower().startswith("openrgb")
+        names.add(os.path.basename(os.readlink(f"{folder}/exe")).lower())
     except OSError:  # of another user
-        return name.startswith("apprun") and "/.mount_openrg" in _told(folder, "cmdline").split("\0")[0].lower()  # where an AppImage of that name is while it runs
+        if name.startswith("apprun") and "/.mount_openrg" in _told(folder, "cmdline").split("\0")[0].lower():  # where an AppImage of that name is while it runs
+            names.add("openrgb")
+    script = ""
+    if name.startswith("python"):  # "env python3" in the first line of a script takes its name away
+        script = os.path.basename(next((word for word in _told(folder, "cmdline").split("\0")[1:2]), "")).lower()
+    return next((program for program, process, _ in _listed() if any(map(process.match, names)) or program.get("python") and process.match(script)), None)
 
 
-def openrgb_runs():
-    """ponytail: any OpenRGB counts, also one in which the user switched the device off. Which ones it has only its server could tell."""
+def running(old=0):
+    """The programs of products/programs.json that run now, or did at a look at most `old` seconds ago.
+
+    ponytail: any counts, also one in which the user switched the device off. Which ones it has only its server could tell."""
+    global _seen
+    at, found = _seen
+    if old and time.monotonic() - at < old:
+        return found
+    found = []
     for folder in PROC.glob("[0-9]*"):
         try:
-            if _is_one(folder) and _told(folder, "stat").rpartition(")")[2].split()[0] != "Z":
-                return True
+            one = _is_one(folder)
+            if one and one not in found and _told(folder, "stat").rpartition(")")[2].split()[0] != "Z":
+                found.append(one)
         except (OSError, IndexError):
             pass  # it ended just now
-    return False
+    _seen = time.monotonic(), found
+    return found
+
+
+def _rival(id, old=0):
+    """One of the programs that run now and can light this USB device, or None."""
+    now = running(old) if re.match(r"[0-9a-f]{4}:[0-9a-f]{4}", id) else ()
+    return next((program for program, _, devices in _listed() if program in now and devices.match(id[:9])), None)
+
+
+def _close(program):
+    return f"Stop its service {program['service']} first" if "service" in program else f"Close {program['name']} first"
+
+
+def beside(id):
+    """What the window warns of at a product that was tried and so stays lit, or ""."""
+    if not any(product["proof"] == "tested" for product in products().get(id[:9], ())):
+        return ""
+    program = _rival(id, BESIDE)
+    return f"{program['name']} is running, and two programs must not light one device. {_close(program).removesuffix(' first')}" if program else ""
 
 
 def openrgb_knows(id):
@@ -59,11 +104,12 @@ def openrgb_knows(id):
 
 def refusal(product, options, shared=True):
     """Why the app's own driver must not even open this product now, or must give it back, as NotReady, or None. See Light.refused.
-    `shared`: whether OpenRGB could light it too. That counts for one that its list doesn't have as well, as a newer OpenRGB may know it."""
+    `shared`: whether another program could light it too. That counts for one that OpenRGB's list doesn't have as well, as a newer OpenRGB may know it."""
     if product["proof"] == "tested":
         return None
     if not {product["id"], f"{product['id']} {product['name']}"} & {*options.get("untried", ())}:
         return NotReady(f"There is a driver for the {product['name']}, but nobody has tried it on a real one. Switch it on to try it")
-    if shared and openrgb_runs():
-        return NotReady(f"The {product['name']} waits: OpenRGB is running, and two programs must not light one device. Close OpenRGB first")
+    program = _rival(product["id"]) if shared else None
+    if program:
+        return NotReady(f"The {product['name']} waits: {program['name']} is running, and two programs must not light one device. {_close(program)}")
     return None

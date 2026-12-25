@@ -15,6 +15,7 @@
    "kind": "mouse",
    "family": "roccat-kone-pro-air",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -23,6 +24,7 @@
    "kind": "mouse",
    "family": "roccat-kone-pro-air",
    "proof": "written",
+   "battery": true,
    "interface": 1
   },
   {

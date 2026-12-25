@@ -10,7 +10,7 @@
  "keeps": "unknown",
  "power": "maker",
  "fps": 30,
- "danger": "None known. Whether the light stores each color is not known, so it gets one still picture, or one color per second once its user allows more.",
+ "danger": "None known. Stored: not known. So it gets one still picture, or one color per second once its user allows more.",
  "sources": [
   "https://github.com/frenck/python-elgato"
  ],

@@ -9,7 +9,7 @@
  "keeps": "unknown",
  "power": "user",
  "fps": 2,
- "danger": "Stored: not known. The source, uniled, doesn't say it, so it gets a color only after a look has stood still, 40 times a day at most.",
+ "danger": "Stored: not known. The source, uniled, doesn't say it, so it gets a color only after a look has stood still.",
  "sources": [
   "https://github.com/monty68/uniled"
  ],

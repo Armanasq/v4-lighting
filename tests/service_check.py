@@ -9,6 +9,7 @@ import base64
 import errno
 import fcntl
 import os
+import re
 import select
 import shutil
 import signal
@@ -639,11 +640,12 @@ class Chips:
         self.done, self.open, self.outputs = {id: [] for id in plugged}, {}, {}
         hid.connected = lambda: [(id, products.products()[id], id, "0100") for id in self.done]
         hid.load = lambda name: self
-        hid.untried.openrgb_runs = lambda: False  # not one that runs on this computer
+        hid.untried.running = lambda *_: []  # not one that runs on this computer
         hid.os = types.SimpleNamespace(access=lambda *_: True, strerror=os.strerror, R_OK=4, W_OK=2)
 
     def hl_open(self, node, release, error, outputs, count):
-        id, shape = node.decode(), products.products()[node.decode()][0].get("shape")
+        id, product = node.decode(), products.products()[node.decode()][0]
+        shape = product.get("shape") or products.families()[product["family"]].get("shape")
         lights = shape[0] * shape[1] if shape else sum(outputs[:count])
         if not lights:
             error._obj.value = -errno.ENODATA
@@ -835,6 +837,51 @@ def asleep():
     told = (calm, white, frames, awake, again, late, order, chips.lit(board), kept, failed, color())
     return (calm == ([1, 1], 1, [1, 1]) and white == "255 255 255" == again and awake == late == ([2, 2], 2, [1, 1]) and order == ["open", "back", "close", "open"]
             and frames == kept == 1 and not failed and color() == "9 8 7"), f"{told}"
+
+
+@part
+def battery():
+    """A mouse on radio (0b05:197f), one on a cable, and a keyboard on radio that may store each color, all with a still white picture. In 3 s the
+    mouse on radio gets at most one message, the one on a cable all of them (20 or more). 599 s without a key or the mouse: all are white. After
+    601 s the mouse on radio is dark within 2 s, the others stay as they are, and with the next key it is white again. The user sets 0: white after
+    three hours. 30: white after 601 s, dark after 1801. Text in place of the number counts as 10. All go off together after 5 minutes if that is
+    set, as before. And each product with a name that says radio is in the list as one on a battery."""
+    from v4.devices.backends import hid
+    radio, wired, keeps = "0b05:197f", "0b05:197b", "1038:1630"
+    chips, calls, idle = Chips(radio, wired, keeps), {}, [0.]
+    draw = chips.hl_frame
+
+    def counted_(handle, frame, size):
+        id = chips.open[handle][0]
+        calls[id] = calls.get(id, 0) + 1
+        return draw(handle, frame, size)
+    chips.hl_frame = counted_
+    service, edit, run = serving()
+    service.idle, hub._load = lambda: idle[0], lambda: {"hid": hid.find}
+    edit(lambda saved: saved.update(lights={"untried": {"on": [radio, wired, keeps]}, "hid": {"outputs": {id: [3] for id in (radio, wired, keeps)}}}))
+    run(14)
+    steady = [chips.lit(id) for id in (radio, wired, keeps)]
+    calls.clear()
+    run(3)
+    few, told = (calls.get(radio, 0), calls.get(wired, 0)), []
+
+    def white():
+        return [isinstance(chips.done[id][-1], bytes) and set(chips.done[id][-1]) == {255} for id in (radio, wired, keeps)]
+
+    def after(seconds, **app):
+        if app:
+            edit(lambda saved: saved["app"].update(app))
+        idle[0] = seconds
+        run(2)
+        told.append(white())
+    after(599.), after(601.), after(0.)
+    after(10800., battery_minutes=0), after(601., battery_minutes=30), after(1801.), after(599., battery_minutes="ten"), after(601.)
+    after(0., battery_minutes=0), after(301., idle_minutes=5)
+    service.release()
+    lit, dark, all_ = [True] * 3, [False, True, True], [False, False, True]
+    forgotten = [p["name"] for same in products.products().values() for p in same if re.search(r"(?i)wireless|2\.4 ?ghz|receiver|lightspeed", p["name"]) and not p.get("battery")]
+    return all(steady) and few[0] <= 1 and few[1] >= 20 and told == [lit, dark, lit, lit, lit, dark, lit, dark, lit, all_] and not forgotten, \
+        f"lights {steady}, messages in 3 s {few}, white {told}, not in the list as one with a battery {len(forgotten)}: {forgotten[:3]}"
 
 
 @part

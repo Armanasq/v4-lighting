@@ -66,7 +66,7 @@ from v4.core import ipc, looks, settings  # noqa: E402
 settings.FOLDER = TMP / "app"  # before store.py takes it as its default
 settings.FOLDER.mkdir()
 from v4.core.scene import BLACKWIDOW_V4  # noqa: E402
-from v4.devices import hub  # noqa: E402
+from v4.devices import hub, wear  # noqa: E402
 from v4.devices.backends import msi_mouse  # noqa: E402
 from v4.devices.base import Light, NotReady  # noqa: E402
 from v4.service import loop  # noqa: E402
@@ -339,7 +339,7 @@ def beside_strip():
     from v4.devices import network
     added = fake_strip.manage.add("banlanx", network.banlanx.nearby(0)[0]["address"])["added"]  # not by a search, which asks the real network
     links.clear()  # adding it has asked it once
-    hub._load = lambda: {"msi_mouse": msi_mouse.find, "network": network.find}
+    hub._load = lambda: {"msi_mouse": msi_mouse.find, "openrazer": lambda *_: [], "network": network.find}
     color(ICE, "wave", colors=RAINBOW)()
     option()()
     service = loop.Service()
@@ -394,7 +394,7 @@ class Pretended:
 def sparing():
     import numpy as np
     chance = np.random.default_rng(5)
-    real = msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice
+    real = wear._boot, msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice
     msi_mouse.STILL, msi_mouse.AGAIN = USUAL
     msi_mouse.setup.mice = lambda: [here]
     here = (TMP / "usb/1-8", "10")
@@ -404,6 +404,7 @@ def sparing():
         log.unlink(missing_ok=True)
         fake = Pretended()
         msi_mouse.ask, msi_mouse.time = fake.ask, fake
+        wear._boot = lambda: ("one start", fake.now)  # the count of a day goes by this clock, not by the one that the backend reads
         return fake, msi_mouse.Mouse(here, {})
 
     def show(fake, light, value, seconds, step=1.):
@@ -471,7 +472,7 @@ def sparing():
               and (none, quiet, started, still, later_) == (0, 0, (1, "0301ff"), 1, (2, "500000")) and "limit" in said,
               f"{first}, {text!r}, {refused[1]!r}; day used up: {none, quiet, started, still, later_}, {said!r}")
     finally:
-        msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice = real
+        wear._boot, msi_mouse.ask, msi_mouse.time, msi_mouse.STILL, msi_mouse.AGAIN, msi_mouse.setup.mice = real
         log.unlink(missing_ok=True)
 
 

@@ -3,6 +3,7 @@
     families/<how it talks>.json   one per protocol, with its driver, its dangers and where the knowledge comes from
     makers/<maker>.json            the products of a maker, each with its family and what tells it from others
     shared.json                    USB numbers that must get nothing: mostly those of many products, where the commands of one can break another
+    programs.json                  other programs that light devices: the names of their processes, and the devices that each can light
     others.json                    what OpenRGB and OpenRazer list; written by tests/support/make_catalog.py
 
     python3 -m v4.devices.products     # says what is wrong in families/ and makers/, or that nothing is
@@ -11,6 +12,7 @@ It is data: a driver still accepts only what its own code allows, so a wrong lin
 """
 import json
 import re
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -25,7 +27,7 @@ POWERS = "maker", "user", "port"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "power": str, "fps": int, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "match": dict, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "match": dict, "moves": str, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
@@ -44,6 +46,13 @@ def _shared():
 def families():
     """{family: what its file says}."""
     return _read("families")
+
+
+@lru_cache(maxsize=None)
+def programs():
+    """[program, ...] for this system: "name", "processes" as patterns in small letters, "devices" as patterns of vendor:product, "python" if it is a
+    script of Python, "service" if it runs as one. ponytail: those of Windows are a list only, as the app has no drivers of its own there."""
+    return json.loads((HERE / "programs.json").read_text(encoding="utf-8")).get(sys.platform, [])
 
 
 def matching():
@@ -130,6 +139,8 @@ def problems(families, makers, shared=()):
         for one in (family, *its):
             if not _amps(one):
                 yield f"{where}: \"amps\" of {one.get('name')} must be null or have \"each\", \"all\" (or null) in amperes and \"source\", an address"
+        if not re.fullmatch(WHEN["usage"], family.get("moves", "0000:0000")):
+            yield f"{where}: \"moves\" must be a usage like ff55:0001"
         match = family.get("match", {"usage": "0000:0000"})
         if "usage" not in match or any(key not in MATCH or not re.fullmatch(MATCH[key], str(value)) for key, value in match.items()):
             yield f"{where}: \"match\" needs a \"usage\" like ff60:0061, and can have {' and '.join(key for key in MATCH if key != 'usage')}"

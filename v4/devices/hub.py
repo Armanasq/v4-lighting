@@ -19,6 +19,8 @@ import time
 from collections import defaultdict, deque
 
 from .base import NotReady
+from .products import products
+from .untried import beside
 
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
@@ -62,6 +64,7 @@ class Worker(threading.Thread):
     def __init__(self, hub, light, by):
         super().__init__(name=light.device.id, daemon=True)
         self.hub, self.light, self.by, self.id, self.facts = hub, light, by, light.device.id, light.facts()
+        self.beside = ""  # what else could light it now, see untried.beside()
         self.leaving = False  # it is handed back and opened anew, with other options or after a sleep
         self.jobs, self.busy, self.took, self.drawn, self.first, self.end = deque(), 0., 0., 0, None, 0.
 
@@ -217,6 +220,7 @@ class Hub:
     def lights(self):
         """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
         "clock": see Light. "steady": every change wears it out, so nothing may blink there. "keeps", "effects": see Light.
+        "battery": whether it runs on one. "beside": which other program runs that could light it too, in words, or "".
         "power": what to tell the user if it is dimmed for what feeds it, see power.py."""
         with self.changed:
             workers = list(self.workers.values())
@@ -227,7 +231,9 @@ class Hub:
     def _about(w):
         return {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                 "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
-                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "keeps": w.light.keeps, "power": w.light.supply.says() if w.light.supply else "", "effects": w.light.effects}
+                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "keeps": w.light.keeps, "effects": w.light.effects, "beside": w.beside,
+                "power": w.light.supply.says() if w.light.supply else "",
+                "battery": any(product.get("battery") for product in products().get(w.id[:9], ()))}
 
     def dark(self):
         """{id: one sentence} of what is connected and not lit, from the first backend that has something to say about it."""
@@ -316,6 +322,7 @@ class Hub:
         with self.changed:
             workers = [worker for worker in self.workers.values() if worker.by == by and not worker.leaving]
         for worker in workers:
+            worker.beside = beside(worker.id)
             why = worker.light.refused()
             if why:
                 logging.warning("%s is given back: %s", worker.light.device.name, why)

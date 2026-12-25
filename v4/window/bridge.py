@@ -275,7 +275,7 @@ class Bridge(QObject):
     def _status(self):
         f = self.frame
         return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
-                      [(id, d["state"], d.get("effect"), d.get("steady"), d.get("power")) for id, d in f["lights"].items()])
+                      [(id, d["state"], d.get("effect"), d.get("steady"), d.get("beside"), d.get("power")) for id, d in f["lights"].items()])
 
     def name(self, id):
         return self.named(id) or self.reported(id)
@@ -322,7 +322,7 @@ class Bridge(QObject):
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
-                "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
+                "note": (lit.get("beside") or "") if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": self._entry(id)["mode"], "unchosen": id in self.unchosen and not lit,
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
                 "leads": f"The others follow it, {follows['seconds']:.1f} s" if follows.get("device") == id else "",

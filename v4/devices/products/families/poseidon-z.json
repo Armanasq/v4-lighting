@@ -14,7 +14,7 @@
   22
  ],
  "fps": 20,
- "danger": "07 02 and 07 09 change the effects and colors of a profile, which the keyboard stores by itself. They are never sent.",
+ "danger": "07 02 and 07 09 change the effects and colors of a profile, which the keyboard stores by itself. They are never sent. Stored: no, OpenRGB marks its effects as stored, but not the colors that are sent here.",
  "license": "adapted from OpenRGB (Adam Honse; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/ThermaltakePoseidonZRGBController/ThermaltakePoseidonZRGBController.cpp"

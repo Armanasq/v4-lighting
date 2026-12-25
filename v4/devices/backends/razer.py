@@ -14,13 +14,12 @@ from functools import partial
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS
 from ...system import setup
 from .. import products, shapes, untried
-from ..base import TESTED, WRITTEN, Light, NotReady, first
+from ..base import AGAIN, TESTED, WRITTEN, Light, NotReady, first
 from ..controls import Controls
 
 UNTRIED = {setup.UNTRIED + id[5:]: product for id, found in products.products().items() for product in found if "protocol" in product}
 
 PAUSE = .25, 5.  # seconds until the next frame after an answer that is not "done", twice as many each time, up to the second
-AGAIN = 20  # seconds until a picture that stands still goes to a device with a battery again. It may have slept meanwhile
 # REPLY_* in native/v4hid.c. 0 only says that there is no answer yet. "Asleep or busy" also stands for no answer at all.
 ANSWERS = {0: None, 2: None, 3: "Refuses the colors", 5: "Does not know these commands"}
 _ids = {}  # {node: id}: of two of one model the second keeps its own when the first is unplugged

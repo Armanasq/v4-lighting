@@ -15,6 +15,7 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -23,6 +24,7 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
+   "battery": true,
    "interface": 1
   },
   {
@@ -103,6 +105,7 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
+   "battery": true,
    "interface": 2
   },
   {
@@ -111,6 +114,7 @@
    "kind": "mouse",
    "family": "hyperx-dart",
    "proof": "written",
+   "battery": true,
    "interface": 1
   },
   {

@@ -26,6 +26,7 @@ GAP, FPS = 2, 20  # chosen by this project
 MARK = 10
 ONCE = True  # never repeated
 KEEPS = "unknown"  # no source shows that it is not stored
+BLIND = True  # neither source reads anything from its interface 4 or tells its page, and 64 bytes is the size of the stranger too
 
 
 def out(*start):
