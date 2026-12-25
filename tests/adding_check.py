@@ -25,6 +25,7 @@ tried
   anew      the window opened anew, and the service started anew: still lit, and the question is there, as nobody answered it
 pairs  (two mats of one model, and two different keyboards of small series with one number, as such makers share numbers)
   named     the page has an entry for each keyboard, by its own name
+  own       what "untried" would name each of the two has its own name
   this      "Try Alpha" writes the name of Alpha and lights Alpha, and Zeta gets nothing
   twins     after "Try" for one mat the page says that there are two, or the second mat gets nothing
   asks      if both are lit, the question comes as it does for one
@@ -306,6 +307,8 @@ def pairs():
     names = [one["name"] for one in w.view.rootContext().contextProperty("A").property("waiting")]
     w.shot("pairs")
     check("named", {"Zeta", "Alpha"} <= {*names}, f"{names}")
+    own = {c.name: p.catalog.agreed(c) for c in w.bridge.known if c.id == "feed:0002"}
+    check("own", own == {name: "feed:0002 " + name for name in ("Alpha", "Zeta")}, f"{own}")
     shown = next(one for one in names if one in ("Zeta", "Alpha"))
     w.click(shown)
     desk.allow(shown.lower())
@@ -324,8 +327,9 @@ def pairs():
     lit, asks = p.lit("mat"), w.spin(8, lambda: p.heard(QUESTION))
     w.shot("pairs-twins")
     second, says = len(desk.got("mat2")), [text for text in p.words() if text not in before]
-    told = [text for text in p.words() if "two" in text.lower() or "both" in text.lower()] or len([one for one in p.words() if one == "MM700"]) > 3
-    check("twins", lit and (not second or told), f"second mat {second} reports, lit {len([*w.bridge._lit()])}, new on the page {says[:6]}")
+    listed = [one["name"] for one in w.view.rootContext().contextProperty("A").property("waiting") if one["id"].partition("#")[0] == MAT]
+    told = len(listed) > 1 or [text for text in p.words() if "two" in text.lower() or "both" in text.lower()]
+    check("twins", lit and (not second or told), f"second mat {second} reports, listed as {listed}, new on the page {says[:6]}")
     check("asks", asks, f"{[*w.bridge._lit().values()][:1]}")
     if told:
         desk.allow("mat2")
