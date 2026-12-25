@@ -704,7 +704,7 @@ def connected():
     own, never = (catalog.OWN_DRIVER,), "never tried on a real one"
     def made(id, name, kind, ways, family, note, **more):
         return Made(id=id, port="1-1", name=name, maker="", kind=kind, way=ways[0] if ways else catalog.NO_WAY, ways=ways, note=note, family=family, **more)
-    return [made("0b05:18f3", "Test mainboard", "mainboard", (*own, catalog.OPENRGB), "asus-aura", never, tried=False, after="own", outputs=(4, 120),
+    return [made("0b05:18f3", "Test mainboard", "mainboard", own, "asus-aura", never, tried=False, after="own", outputs=(4, 120),
                  about="It forgets its colors when the computer is switched off."),
             made("1b1c:0001", "Test pad", "mousepad", own, "corsair_mm700", never, tried=False),
             made("feed:0001", "Test board", "keyboard", own, "via", never, tried=False),
@@ -3776,7 +3776,7 @@ def sizes(page=""):
         from types import SimpleNamespace as Made
         from v4.devices import catalog, products
         longest = products.products()["26ce:01a2"][0]  # a mainboard that needs numbers, may store each color, and has the longest text of its own
-        w.bridge.known = [*connected(), Made(id=longest["id"], port="1-9", name=longest["name"], maker="", kind="mainboard", way=catalog.OWN_DRIVER, ways=(catalog.OWN_DRIVER, catalog.OPENRGB),
+        w.bridge.known = [*connected(), Made(id=longest["id"], port="1-9", name=longest["name"], maker="", kind="mainboard", way=catalog.OWN_DRIVER, ways=(catalog.OWN_DRIVER,),
                                              note="never tried on a real one", family=longest["family"], tried=False, after="unknown", outputs=tuple(catalog.families()[longest["family"]]["outputs"])),
                             Made(id="1532:ffff", port="1-8", name="Razer BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)", maker="", kind="keyboard", way=catalog.OWN_DRIVER,
                                  ways=(catalog.OWN_DRIVER,), note="never tried on a real one", family="corsair_mm700", tried=False)]  # the longest name

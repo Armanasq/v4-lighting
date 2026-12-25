@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Checks how frames get to the devices: devices/hub.py and the backends, in six sections at the same time.
+"""Checks how frames get to the devices: devices/hub.py and the backends, in five sections at the same time.
 
     OPENRAZER_SRC=/path/to/openrazer /usr/bin/python3 tests/outputs_check.py
 
-No real device or service is touched: OpenRazer runs on a private bus with its own fake device files, and the OpenRGB
-and Chroma servers here are written from their published protocols, not from this app's code. To also try real OpenRGB
-servers, name them: V4_OPENRGB=127.0.0.1:6742,... with the openrgb-python package on PYTHONPATH, which then reads the
-colors back. Without that the check says SKIP. USB itself is not tested, so real devices may differ in timing.
+No real device or service is touched: OpenRazer runs on a private bus with its own fake device files, and the Chroma
+server here is written from its published protocol, not from this app's code. USB itself is not tested, so real devices may differ in timing.
 
 Pass criteria, written before the first run:
 openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAdder Essential without a frame)
@@ -20,18 +18,6 @@ openrazer (the real daemon; BlackWidow V4, Basilisk V3, Firefly V2 and a DeathAd
 service (the whole service with the same four devices)
   scene     the window gets every device with its lights as v4.core.scene has them, and the colors of each light
   one       a mouse to identify blinks white alone; a mousepad switched off on the desk goes dark alone
-openrgb
-  bytes     for protocols 1 to 6: Direct mode and colors arrive with exactly the bytes the protocol describes
-  back      release restores the mode, or the colors, that the server had; a device never drawn on gets nothing
-  usb       a device at /dev/hidrawN gets its USB id; it is not taken if it is known; one without Direct mode is not used
-  shared    a device whose USB number is in products/shared.json gets no packet in 2 s of drawing, in a server that this app did not
-            start, and the reason is said; its neighbour is lit. Known by its hidraw node, by the path that Windows gives, or by
-            OpenRGB's name for it. When only a place is given that tells no number, it is left alone as long as one of those numbers
-            is connected, but not memory and others on another bus; from another computer it is, unless OpenRGB's name for it is known
-  bad       garbage, silence, a packet of 4 GB of which 100 MB come, a million devices, an answer cut short, a matrix larger than its bytes
-            and a closed connection each give a message within 3 s and less than 20 MB more memory
-  changed   after the server says its list changed no device gets another's colors, and drawing goes on within 1 s
-  real      real servers: random colors on every device read back the same with openrgb-python, before and after
 chroma
   grids     keyboard 6x22, mouse 9x7, mousepad 20, headset 5, keypad 4x5, Goliathus 5 equal colors; blue-green-red
             numbers; H at row 3, column 7 (RZKEY_H is 0x0307)
@@ -59,7 +45,7 @@ wear (backends/hid.py with a keyboard that may store every color, its driver rep
   no count  a file of changes that is damaged counts as a day that is used up, and is as good as new a day later. Changes from the future, as
             the clock was wrong, count as made now, also once
 """
-import base64, bisect, http.server, io, json, logging, os, random, re, resource, shutil, socket, statistics, struct, sys, tempfile
+import base64, bisect, http.server, io, json, logging, os, random, re, shutil, socket, statistics, sys, tempfile
 import threading, time
 from pathlib import Path
 
@@ -71,7 +57,7 @@ from v4.devices import shapes
 from v4.devices.base import Light, NotReady
 from v4.devices.hub import Hub
 
-SECTIONS = ("openrazer", "service", "openrgb", "chroma", "hub", "wear")
+SECTIONS = ("openrazer", "service", "chroma", "hub", "wear")
 log = io.StringIO()
 
 
@@ -217,256 +203,6 @@ def openrazer():
     hub.close()
     ends = [bool((base.TMP / "dev" / name / "matrix_effect_spectrum").read_bytes()) for name in files.values()]
     check("release", all(ends) and wait(lambda: manager().sync_effects, 2), f"spectrum {ends}, sync {manager().sync_effects}")
-
-
-# An OpenRGB server, from Documentation/OpenRGBSDK.md in OpenRGB.
-
-def text(value):
-    return struct.pack("<H", len(value) + 1) + value.encode() + b"\0"
-
-
-def mode(name, version, flags, colors, color_mode):
-    return (text(name) + (struct.pack("<i", 77) if version < 6 else b"") + struct.pack("<3I", flags, 0, 100)
-            + (struct.pack("<2I", 0, 50) if version >= 3 else b"") + struct.pack("<3I", 1, 1, 60)
-            + (struct.pack("<I", 40) if version >= 3 else b"") + struct.pack("<2I", 0, color_mode)
-            + struct.pack(f"<H{len(colors)}I", len(colors), *colors))
-
-
-def zone(name, version, kind, count, cells=None):
-    data = text(name) + struct.pack("<4I", kind, count, count, count)
-    if cells:
-        flat = [0xFFFFFFFF if c is None else c for row in cells for c in row]
-        table = struct.pack(f"<2I{len(flat)}I", len(cells), len(cells[0]), *flat)
-        data += struct.pack("<H", len(table)) + table
-    else:
-        data += struct.pack("<H", 0)
-    if version >= 4:
-        data += struct.pack("<H", 1) + text("part") + struct.pack("<3I", 1, 0, count)
-        if version >= 6:
-            data += struct.pack("<HI", 0, 0)
-    if version >= 5:
-        data += struct.pack("<I", 0)
-    if version >= 6:
-        data += struct.pack("<iH", -1, 0) + text("")
-    return data
-
-
-def controller(version, kind=5, name="Test Board", serial="PRIVATE77", location="nowhere", modes=None, active=0, colors=(1, 2, 3)):
-    modes = modes or [mode("Rainbow", version, 1, [0x0000FF], 2), mode("Direct", version, 0x20, [], 1)]
-    data = (struct.pack("<i", kind) + text(name) + text("Maker") + text("About") + text("v9") + text(serial)
-            + text(location) + struct.pack("<Hi", len(modes), active) + b"".join(modes) + struct.pack("<H", 2)
-            + zone("Keys", version, 2, 2, [[0, None], [None, 1]]) + zone("Logo", version, 0, 1) + struct.pack("<H", 3)
-            + b"".join(text(f"L{i}") + (struct.pack("<I", i) if version < 6 else b"") for i in range(3))
-            + struct.pack("<H3I", 3, *colors))
-    if version >= 5:
-        data += struct.pack("<HI", 0, 0)
-    if version >= 6:
-        data += text("") + struct.pack("<I", 0)
-    return struct.pack("<I", len(data) + 4) + data
-
-
-def packet(device, kind, data=b"", size=None):
-    return b"ORGB" + struct.pack("<3I", device, kind, len(data) if size is None else size) + data
-
-
-class OpenRGBServer:
-    def __init__(self, version=5, devices=1, answer=None, make=controller):
-        self.version, self.devices, self.answer, self.make = version, devices, answer, make
-        self.got, self.sockets = [], []
-        self.listener = socket.create_server(("127.0.0.1", 0))
-        self.address = f"127.0.0.1:{self.listener.getsockname()[1]}"
-        threading.Thread(target=self.accept, daemon=True).start()
-
-    def accept(self):
-        while True:
-            try:
-                connection = self.listener.accept()[0]
-            except OSError:
-                return
-            self.sockets.append(connection)
-            threading.Thread(target=self.serve, args=(connection,), daemon=True).start()
-
-    def serve(self, connection):
-        def take(size):
-            data = b""
-            while len(data) < size:
-                part = connection.recv(size - len(data))
-                if not part:
-                    raise OSError
-                data += part
-            return data
-        try:
-            while True:
-                head = take(16)
-                device, kind, size = struct.unpack("<4x3I", head)
-                self.got.append((device, kind, take(size)))
-                reply = self.answer(self, device, kind) if self.answer else None
-                if reply is None:
-                    number = [device - 1000 if self.version >= 6 else device]
-                    reply = {40: lambda: packet(0, 40, struct.pack("<I", self.version)),
-                             0: lambda: packet(0, 0, struct.pack("<I", self.devices) + (struct.pack(
-                                 f"<{self.devices}I", *range(1000, 1000 + self.devices)) if self.version >= 6 else b"")),
-                             1: lambda: packet(device, 1, self.make(self.version, name=f"Test Board {number[0]}"))}.get(kind, lambda: b"")()
-                connection.sendall(reply)
-        except OSError:
-            connection.close()
-
-    def close(self):
-        self.listener.close()
-        for connection in self.sockets:
-            try:
-                connection.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-
-    def writes(self):
-        return [entry for entry in self.got if entry[1] >= 1000]
-
-
-def openrgb():
-    from v4.devices.backends import openrgb as backend
-    wrong = []
-    for version in range(1, 7):
-        server = OpenRGBServer(version, 2)
-        first, second = backend.find(set(), {"address": server.address})
-        frame = bytes(range(10, 19))
-        first.draw(frame)
-        number = 1000 if version >= 6 else 0
-        direct = struct.pack("<i", 1) + mode("Direct", version, 0x20, [], 1)
-        leds = struct.pack("<H", 3) + b"".join(frame[i:i + 3] + b"\0" for i in (0, 3, 6))
-        want = [(number, 1101, struct.pack("<I", len(direct) + 4) + direct), (number, 1050, struct.pack("<I", len(leds) + 4) + leds)]
-        wait(lambda: len(server.writes()) == 2, 1)
-        if server.writes() != want:
-            wrong.append(f"version {version}: {server.writes()}")
-        server.got.clear()
-        second.release()
-        first.release()
-        wait(server.writes, 1)
-        time.sleep(.05)
-        rainbow = struct.pack("<i", 0) + mode("Rainbow", version, 1, [0x0000FF], 2)
-        if server.writes() != [(number, 1101, struct.pack("<I", len(rainbow) + 4) + rainbow)]:
-            wrong.append(f"version {version} back: {server.writes()}")
-        server.close()
-    check("bytes", not [w for w in wrong if "back" not in w], wrong[:1] or "protocols 1 to 6")
-    was_direct = OpenRGBServer(make=lambda v, **more: controller(v, active=1, **more))
-    light, = backend.find(set(), {"address": was_direct.address})
-    light.draw(bytes(9))
-    light.release()
-    wait(lambda: len(was_direct.writes()) == 2, 1)
-    colors = [entry[2][6:] for entry in was_direct.writes()]
-    check("back", not wrong and colors == [bytes(12), struct.pack("<3I", 1, 2, 3)], wrong[:1] or "mode, or colors; nothing for one not drawn on")
-
-    hid = Path(os.environ["V4_HIDRAW"]) / "hidraw9/device"
-    hid.mkdir(parents=True)
-    (hid / "uevent").write_text("DRIVER=x\nHID_ID=0003:0000046D:0000C33F\nHID_NAME=Thing\n")
-
-    def makes(version, name):
-        return controller(version, name=name, location="HID: /dev/hidraw9", modes=[mode("Custom", version, 0x20, [], 1)] if name[-1] == "1" else None)
-    server = OpenRGBServer(devices=2, make=makes)
-    ids = [light.device.id for light in backend.find(set(), {"address": server.address})]
-    check("usb", ids == ["046d:c33f"] and not backend.find({"046d:c33f"}, {"address": server.address}), f"{ids}")
-    server.close()
-
-    (hid.parents[1] / "hidraw8/device").mkdir(parents=True)
-    danger = hid.parents[1] / "hidraw8/device/uevent"
-    said, wrong = {"node": "HID: /dev/hidraw8", "Windows": r"HID: \\?\hid#vid_16d2&pid_1f11&mi_00#7&1", "place": "HID: 0001:0005:00", "name": "?", "bus": "I2C: Bus 1, Address 0x50"}, []
-
-    def tried(what, close, remote=False, name="Board"):
-        """The numbers of the devices that got something from a hub, of 0, `what`, and 1, a keyboard next to it. And what is said."""
-        danger.write_text(f"HID_ID=0003:0000{'258A:00001007' if close else '046D:0000C330'}\nHID_PHYS=usb-1/input0\n")
-        server = OpenRGBServer(devices=2, make=lambda version, name: controller(
-            version, name=names[int(name[-1])], location=said[what] if name[-1] == "0" else "HID: /dev/hidraw9"))
-        names, backend.HERE = (name, "HyperX Alloy Elite 2"), () if remote else ("127.0.0.1",)
-        hub = Hub({"openrgb": {"address": server.address}}, {"openrgb": backend.find})
-        end = time.monotonic() + (3 if what == "node" else 1)
-        while time.monotonic() < end:
-            draw(hub, .1)
-            hub.wake["openrgb"].set()  # look again at once
-        got, problem = {device for device, *_ in server.writes()}, str(hub.problems.get("openrgb", ""))
-        hub.close()
-        server.close()
-        return got, problem
-    for case, want in ((("node", True), {1}), (("node", False), {0, 1}), (("Windows", False), {1}), (("place", True), {1}), (("place", False), {0, 1}),
-                       (("name", False, False, "ZET Fury Pro"), {1}), (("bus", True), {0, 1}), (("node", True, True), {1}), (("node", True, True, "HyperX Alloy Elite 2"), {0, 1})):
-        got, problem = tried(*case)
-        if got != want or case == ("node", True) and "stopped one from moving the pointer" not in problem:
-            wrong.append((*case, got, problem))
-    backend.HERE = ("localhost", "127.0.0.1")
-    danger.unlink()  # unplugged
-    check("shared", not wrong, wrong or "9 devices, each with a neighbour that is lit")
-
-    def once(kind, reply):
-        return lambda server, device, asked: reply(server, device) if asked == kind else None
-
-    def flood(server, device):
-        server.sockets[-1].sendall(packet(device, 1, b"", 0xFFFFFFFF))
-        for _ in range(100):
-            server.sockets[-1].sendall(bytes(1 << 20))
-        return b""
-    # The matrix of Test Board's first zone starts with its size of 24 bytes and says 2 by 2.
-    cells = struct.pack("<H2I", 24, 2, 2)
-    bad = {"garbage": once(40, lambda s, d: b"HTTP/1.1 400 Bad Request\r\n\r\n" * 9), "silence": lambda *_: b"",
-           "4 GB": once(1, lambda s, d: flood(s, d)), "millions": once(0, lambda s, d: packet(0, 0, struct.pack("<I", 10 ** 6))),
-           "cut short": once(1, lambda s, d: packet(d, 1, struct.pack("<I", 104) + controller(5)[4:104])),
-           "matrix": once(1, lambda s, d: packet(d, 1, controller(5).replace(cells, struct.pack("<H2I", 24, 65000, 65000)))),
-           "closed": once(0, lambda s, d: s.close() or b"")}
-    memory, bad_ones, answers = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss, [], []
-    assert cells in controller(5)
-    for name, answer in bad.items():
-        server, start = OpenRGBServer(answer=answer), time.monotonic()
-        try:
-            backend.find(set(), {"address": server.address})
-            bad_ones.append(f"{name}: accepted")
-        except NotReady:
-            answers.append(f"{name} {time.monotonic() - start:.1f} s")
-            if time.monotonic() - start > 3:
-                bad_ones.append(f"{name}: slow")
-        except Exception as error:  # a program that crashes on bad input is what this looks for
-            bad_ones.append(f"{name}: {error!r}")
-        server.close()
-    grown = (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - memory) / 1024
-    check("bad", not bad_ones and grown < 20, f"{bad_ones or ', '.join(answers)}, {grown:.0f} MB more")
-
-    server = OpenRGBServer(devices=3)
-    hub = Hub({"openrgb": {"address": server.address}}, {"openrgb": backend.find})
-    wait(lambda: len(hub.devices) == 3, 3)
-    color = {f"openrgb:test-board-{i}": bytes((50 + i,)) * 9 for i in range(3)}
-    draw(hub, .3, color)
-    # Number 0 is unplugged, so what was 1 is 0 now.
-    server.devices, server.make = 2, lambda v, name: controller(v, name=f"Test Board {int(name[-1]) + 1}")
-    server.got.clear()
-    server.sockets[-1].sendall(packet(0, 100))
-    start = time.monotonic()
-    draw(hub, .2, color)
-    ok = wait(lambda: draw(hub, .05, color) and {(d, data[6]) for d, kind, data in [w for w in server.writes() if w[1] == 1050][-2:]} == {(0, 51), (1, 52)}, 1)
-    asked = next((i for i, entry in enumerate(server.got) if entry[1] == 40), 0)
-    early = [e for e in server.got[:asked] if e[1] == 1050]
-    wrong = [e for e in server.got[asked:] if e[1] == 1050 and e[2][6] != 51 + e[0]]
-    check("changed", ok and len(early) <= 3 and not wrong, f"right again after {time.monotonic() - start:.2f} s, {len(early)} frames were on their way")
-    server.close()
-    hub.close()
-
-    addresses = [a for a in os.environ.get("V4_OPENRGB", "").split(",") if a]
-    if not addresses:
-        return print("SKIP  real      no real OpenRGB server named in V4_OPENRGB")
-    from openrgb import OpenRGBClient
-    for address in addresses:
-        host, port = address.split(":")
-
-        def colors():
-            client = OpenRGBClient(host, int(port), "check")
-            found = {d.name: [(c.red, c.green, c.blue) for c in d.colors] for d in client.devices}
-            client.disconnect()
-            return found
-        before, lights = colors(), backend.find(set(), {"address": address})
-        want = {light.device.name: list(zip(*[iter(noise(light.device))] * 3)) for light in lights}
-        for light in lights:
-            light.draw(noise(light.device))
-        same = lights and len(want) == len(before) and wait(lambda: colors() == want, 2)
-        version = backend._client.version
-        for light in lights:
-            light.release()
-        check("real", same and wait(lambda: colors() == before, 2), f"{address}, protocol {version}: {', '.join(f'{n} {len(c)}' for n, c in want.items())}")
 
 
 def chroma():

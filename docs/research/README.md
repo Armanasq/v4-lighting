@@ -13,7 +13,10 @@ project; what is inferred is marked so in the files. Each entry has its sources,
 
 - **A driver of our own** where the protocol is documented, a color is not stored, and many devices speak it. They are in
   `v4/devices/products/families/`.
-- **Through another program** where one covers a brand well: OpenRGB, OpenRazer, Home Assistant.
+- **Through another program** where one covers a brand well: OpenRazer, Home Assistant. OpenRGB no longer: the app has only
+  drivers of its own for what that knows. `"way": "openrgb"` in `usb-brands.json` was the advice of that day; it now means
+  that OpenRGB's source is where the protocol was read.
+- **Not yet**: in `coverage/`, one file per maker, `not yet` lists what OpenRGB knows and the app has no driver for, with the reason.
 - **Only a name, and no command**, where products can't be told apart or have been damaged: see `never` and `shared_numbers`.
 
 ## Results against our first expectation

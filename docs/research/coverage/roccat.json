@@ -11,7 +11,7 @@
   "1e7d:2e27",
   "1e7d:2e2c"
  ],
- "openrgb": {
+ "not yet": {
   "1e7d:2c8b": "OpenRGB writes the stored settings before it takes over the lights. Nothing says if it works without that",
   "1e7d:2ca6": "OpenRGB uses the interface of the mouse itself and marks saving with a warning, without saying what is stored",
   "1e7d:2cee": "The source knows stored effects only, no live colors",
