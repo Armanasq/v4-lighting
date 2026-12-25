@@ -54,6 +54,7 @@ setup     (setup beside the window, replaced by one that installs nothing)
   worked    its message does not
 wishes    (a wall in the room is to have a color)
   kept      the waves that the user put over the profile of the wishes are still there after the next wish
+  dark      a device that is switched off on the desk is not counted for it
 """
 import contextlib
 import faulthandler
@@ -486,6 +487,14 @@ def wishes():
     room.wishFor("left", "#0000ff")
     after = [layer["pattern"] for layer in layers()]
     check("kept", before.count("water") == 1 and after[-1] == "water" and "sync" in after, f"{before}, then {after}, {w.bridge.message!r}")
+    table.select([PAD], "only")
+    table.setOn(False)
+    w.spin(1)
+    room.wishFor("back", "#ff0000")
+    used = {one["device"] for layer in layers() if layer["pattern"] == "sync" for one in layer.get("lights", ())}
+    check("dark", used == {KEYBOARD}, f"used {used}")
+    table.setOn(True)
+    w.spin(1)
     w.quiet()
 
 

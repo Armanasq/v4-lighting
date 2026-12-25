@@ -283,10 +283,11 @@ class Room(QObject):
         """Bring this surface to a color with all lights that show the profile, or with "" stop asking for it."""
         now = self._wanted()
         faces = {**now["faces"], face: int(color[1:], 16)} if color else {f: c for f, c in now["faces"].items() if f != face}
-        able = [d for d in self.devices if self.bridge._entry(d.id)["mode"] == "flow" and not self.bridge.own(d.id)]
+        on = desk.places(self.data["desk"], self.devices)  # one that is switched off there stays dark
+        able = [d for d in self.devices if d.id in on and self.bridge._entry(d.id)["mode"] == "flow" and not self.bridge.own(d.id)]
         frames, reached, error = self.light.match(faces, devices={d.id for d in able}) if faces else ({}, {}, 1.)
         if faces and not frames:
-            self.bridge.say("The light in the room is not worked out yet. Try again in a moment." if able else "No light here shows the profile. Set one to \"With the desk\".")
+            self.bridge.say("The light in the room is not worked out yet. Try again in a moment." if able else "No light here is on and set to \"With the desk\".")
             return
         name = FACES[face]
 
