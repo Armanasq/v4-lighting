@@ -11,6 +11,12 @@ Chosen by this project and in no source: that the lights of a header come from t
 zone gets back what was read, GAP, FPS, no commit, and that 15 is never sent. Both sources switch the swap table off for direct, OpenRGB because the
 lights flash at each update with it. They send red first for a swapped zone with the table on and off, and OpenRGB streams with it on right after its start. RELEASE is unknown.
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
+from families_common import limited
+
 ID, RELEASE, INTERFACE = "26ce:01a2", "", 0
 HEADERS = (2, 3, 7)  # Addressable Header 1, 2 and 3; polychrome_USB_zone_names
 OUTPUTS, TOLD = [60, 0, 17], True
@@ -18,6 +24,7 @@ OTHERS = [(ID, RELEASE, 1), (ID, RELEASE, 2), ("26ce:01a6", RELEASE, 0), ("26ce:
 # Made up from the plan: page 1 usage 0, 64 bytes in and out, no report number.
 DESCRIPTOR = bytes.fromhex("05010900a101150026ff007508954009008102954009009102c0")
 VERSION, GAP, FPS, MARK = 0, 1, 20, 5
+MA, WHITE = (2400, None), 165  # no figure of ASRock found: 80% of 3 A. 60 lights on the first header, as in asus-aura.py
 
 # All made up in the form that OpenRGB reads: no source has a recorded answer. The numbers of lights go by zone; 1e is "not there", and so is
 # a zone whose bit is missing in "there" (5 here). Swapped: 2 and 4. e2, e3 and what is above 0e count as direct (0f).
@@ -54,6 +61,7 @@ def build(board, said, also=()):
 
     def stream(rgb):
         """All zones in one row, green before red unless red and green are swapped there. 18 lights in the first report, then 19."""
+        rgb = limited(rgb, [(sum(lengths[z] for z in zones if z < zone), lengths[zone], MA[0]) for zone in zones if zone in HEADERS])
         row, at = b"", 0
         for zone in zones:
             colors = [rgb[i + c] for i in range(at, at + lengths[zone] * 3, 3) for c in ((0, 1, 2) if swap >> zone & 1 else (1, 0, 2))]

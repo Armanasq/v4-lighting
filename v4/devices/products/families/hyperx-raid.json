@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
+ "power": "maker",
  "danger": "",
  "brands": [
   "HyperX"

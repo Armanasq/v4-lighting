@@ -73,7 +73,16 @@ A number in `shared.json` is never matched.
 In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
 window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
 `outputs` is how many outputs a hub or mainboard has and how many lights the driver takes on one, if the user has to say what hangs
-on them. A product can have its own. `after` is `white` or `last` if soft white
+on them. A product can have its own. `power` says what feeds the lights:
+
+- `maker`: the maker's own supply, which fits them. Nothing is limited.
+- `user`: a supply that the user chose. The app asks what its label says, and until then counts with little (`devices/power.py`).
+- `port`: plugs of the device, on which the user's own strips hang. Then `amps` has what the maker allows for one plug and for all together, and where
+  that stands: `"amps": {"each": 3, "all": null, "source": "https://..."}`, or `null` if no figure was found. The driver calls `hl_feed()` for each plug,
+  with at most 80% of that, or `HL_PLUG` without a figure, and `hid_light.h` dims the whole frame until each plug stands it. The test names
+  these milliamperes as `MA = (each, all or None)`, and `WHITE`, worked out by hand: the value that a white picture may have.
+
+`after` is `white` or `last` if soft white
 or the last color stays until the device is unplugged. The window says so, so it is only there if the note has a source for it.
 
 A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
@@ -91,6 +100,7 @@ python3 -m v4.devices.catalog --report 1234:5678
 
 1. Nothing is guessed. A product is added only if a source documents exactly that model, or an owner tried it.
 2. Two products with one USB number need a `when` that tells them apart. If that is not possible, neither is lit.
-3. No commands for firmware, and none that write to a device's memory with every change (`keeps` says where a
-   change is always stored).
+3. No commands for firmware, and none that write to a device's memory with every change. `keeps` is `true`
+   where a change may be stored, `false` where a source shows that it is not, and `"unknown"` where nobody has data. Both `true` and
+   `"unknown"` mean one still picture and at most 40 changes a day ([wear.py](../wear.py)). For `"unknown"` the user can lift that, for one light.
 4. Name the source. From a project whose license does not allow copying, take only facts.

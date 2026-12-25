@@ -267,6 +267,8 @@ adding
             the laptop, which can't be, don't. One without it shows nothing, and "danger", which is for developers, is never shown. One that
             may store each color gets "one still picture", the others don't say that. The laptop's keyboard, which was tried on a real one,
             says that, and that soft white stays (steelseries.py: "All soft white"), not its own lighting
+  moving    of one that is "unknown" the card says why and where, its page has a switch with the risk beside it, which writes "moving" with this id
+            and takes it out again; the page of another light has none
   still     the card of a light that the service calls steady says "One still picture, as it may store each color", and only then
   name      a keyboard that only its firmware makes known: the entry is its number and the name that the driver compares, "feed:0001 Maker Test board"
             here, and not the shorter name on the page. Switching off takes exactly that out, and an entry for another name doesn't switch it on
@@ -719,7 +721,7 @@ def adding():
     w = Window()
     from v4.devices import catalog
     w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
-    more, gone, steady, board, read, lit, path = {}, {}, "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
+    more, gone, unknown, steady, board, read, lit, path = {}, {}, [], "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
     made_up = "Its own light keys save what is shown. Don't press them while this app lights it."
     for family in ("asus-aura", "steelseries-laptop"):
         catalog.families()[family]["warn"] = made_up
@@ -734,6 +736,8 @@ def adding():
             frame["lights"].update(gone)
             for id, light in frame["lights"].items():
                 light["steady"] = id == steady
+            if unknown:
+                frame["lights"][steady]["keeps"] = "unknown"
             for id in lit:
                 frame["lights"][id] = {"name": "Test mainboard", "kind": "other", "by": "hid", "state": "Lit", "fps": 20, "map": "", "proof": "", "effect": "", "clock": None}
         return frame
@@ -818,6 +822,26 @@ def adding():
     calm = "One still picture, as it may store each color"
     lights = [d["id"] for d in w.bridge.devicesFound if d["lit"]]
     check("still", steady in lights and len(lights) > 1 and words().count(calm) == 1, f"{lights}, said {words().count(calm)} times")
+
+    unknown.append(1)
+    w.spin(.3)
+    w.bridge.gear.emit()  # it is so from the start, in truth
+    w.spin(.5)
+    told = [text for text in words() if text.startswith("One still picture")]
+    w.bridge.open(steady)
+    w.spin(.5)
+    risk, name = "Nobody knows whether this light stores each color. If it does, moving pictures wear out its memory for good.", w.bridge.name(steady)
+    w.shot("moving")
+    first = risk in words()
+    w.click("Moving pictures on " + name)
+    on = options().get("moving")
+    w.click("Moving pictures on " + name)
+    w.bridge.open(lights[0] if lights[0] != steady else lights[1])
+    w.spin(.5)
+    check("moving", told == ["One still picture, as nobody knows whether it stores each color. Its page can change that"] and first and on == {"on": [steady]}
+          and options()["moving"] == {"on": []} and risk not in words(), f"{told}, {first}, {on}, {options().get('moving')}")
+    w.bridge.open("")
+    unknown.clear()
 
     from families import via
     folder, keyboard, name = smoke.TMP / "hid/hidraw40/device", "feed:0001", "feed:0001 Maker Test board"

@@ -13,6 +13,7 @@
   22
  ],
  "fps": 25,
+ "power": "maker",
  "danger": "Newer models under the same maker's number need messages that also change what keys do. They are not here.",
  "license": "new code. OpenRGB is GPL-2.0-or-later (Adam Honse), OpenLinkHub GPL-3.0 or later (Nikola Jurkovic); facts only from ckb-next (GPL-2.0)",
  "sources": [

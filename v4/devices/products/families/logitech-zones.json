@@ -9,6 +9,7 @@
  "control": "zones",
  "keeps": false,
  "fps": 20,
+ "power": "maker",
  "danger": "Another value in the last byte of a color writes it into the device for good. Other functions of the same feature change what it does at start.",
  "brands": [
   "Logitech"

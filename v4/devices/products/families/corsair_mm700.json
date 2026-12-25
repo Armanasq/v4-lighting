@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 25,
+ "power": "maker",
  "danger": "",
  "license": "new code. OpenRGB is GPL-2.0-or-later (Chris M), OpenLinkHub GPL-3.0 or later (Nikola Jurkovic); facts only from ckb-next (GPL-2.0)",
  "sources": [
