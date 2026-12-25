@@ -23,12 +23,17 @@ from .base import NotReady
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
              "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("backends.openrgb", "network")
-ALONE = {"msi_mouse", "steelseries"}  # what the user sets for these can start them again without the others, see adopt()
+ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried"}  # what the user sets for these can start them again without the others, see adopt()
+CHOSEN = {"razer", "hid", "kernel", "openrgb"}  # these ask which untried products the user has switched on
+# Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
+# their connection is gone, or must not be told again: the mouse stores it.
+FORGET = {"hid", "kernel", "openrgb"}
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 TRIES = 3       # so often a light that wears out with every change may fail, one time after another; then it is left alone
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
 HANG = 1        # seconds after which a light that is still busy counts as not responding, or the time for 5 of its frames
+SMOOTH = 30     # frames per second at least, for the window, also if all lights are slower
 QUICK = .02     # lights that need less than this finish their frames together
 _finding = defaultdict(threading.Lock)  # backends keep a connection, so never look twice at once, not even for two hubs
 
@@ -56,7 +61,7 @@ class Worker(threading.Thread):
     def __init__(self, hub, light, by):
         super().__init__(name=light.device.id, daemon=True)
         self.hub, self.light, self.by, self.id, self.facts = hub, light, by, light.device.id, light.facts()
-        self.leaving = False  # its driver starts again with other options
+        self.leaving = False  # it is handed back and opened anew, with other options or after a sleep
         self.jobs, self.busy, self.took, self.drawn, self.end = deque(), 0., 0., 0, 0.
 
     def run(self):
@@ -85,15 +90,14 @@ class Worker(threading.Thread):
                 job(light)
                 self.busy = 0.
             # Wait until this light may have a frame, and so that it finishes together with the slower ones.
-            wait = max(start + .8 / light.fps - time.monotonic(), hub.slowest() - self.took if self.took < QUICK else 0)
+            # One as fast as the frames come begins a little early, or it would miss every other one. One that wears out counts for itself.
+            wait = max(start + (.8 if light.fps >= hub.fps or light.one_color else 1) / light.fps - time.monotonic(), hub.slowest() - self.took if self.took < QUICK else 0)
             if wait > 0:
                 time.sleep(wait)
             with hub.changed:
                 seen, frame, light.look = hub.count, hub.frames.get(self.id), hub.looks.get(self.id)
-            if frame is None or hub.closing:
-                continue
-            if len(frame) != light.device.rows * light.device.columns * 3:
-                raise ValueError(f"a frame of {len(frame)} bytes")
+            if frame is None or hub.closing or len(frame) != light.device.rows * light.device.columns * 3:
+                continue  # another size: it was drawn for this light before it came back with more or fewer LEDs
             self.busy = start = time.monotonic()
             sent = light.draw(frame) is not False
             self.end, self.busy = time.monotonic(), 0.
@@ -104,6 +108,11 @@ class Worker(threading.Thread):
         if self.busy and time.monotonic() - self.busy > max(HANG, 5 / self.light.fps):
             return "Not responding"
         return getattr(self.light, "state", None) or "Lit"
+
+
+def _slept():
+    """Seconds that this computer has slept since it was started."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic() if hasattr(time, "CLOCK_BOOTTIME") else 0.
 
 
 def release(light):
@@ -144,7 +153,7 @@ class Hub:
     @property
     def fps(self):
         with self.changed:
-            return max((worker.light.fps for worker in self.workers.values()), default=30)
+            return max([SMOOTH, *(worker.light.fps for worker in self.workers.values())])
 
     def lead(self, id):
         worker = self.workers.get(id)
@@ -163,19 +172,26 @@ class Hub:
         """Take over what the user has set without touching the lights that it is not about: a Bluetooth light that is connected again
         can lose what the user allowed for its connection. False if that needs a new hub, as the drivers must share the devices anew."""
         changed = {name for name in {**self.options, **options} if self.options.get(name) != options.get(name)}
-        if not changed <= ALONE or (options.get("openrgb") or {}).get("on"):
+        old, new = set(chosen(self.options)), set(chosen(options))
+        with self.changed:
+            taken = any(w.id[:9] in new - old or w.by == "openrgb" for w in self.workers.values()) and new - old  # another backend may have it
+        if not changed <= ALONE or taken or (options.get("openrgb") or {}).get("on") and changed - {"hid", "serial"}:
             return False
         before, self.options = self.options, options
         with self.changed:
             for worker in self.workers.values():
                 if worker.by in changed:
-                    new = options.get(worker.by) or {}
-                    if worker.light.tune and new.get("on") == (before.get(worker.by) or {}).get("on"):
-                        worker.jobs.append(lambda light, new=new: light.tune(new))
-                    else:
+                    said = options.get(worker.by) or {}
+                    if worker.light.tune and said.get("on") == (before.get(worker.by) or {}).get("on"):
+                        worker.jobs.append(lambda light, said=said: light.tune(said))
+                    elif not worker.light.same(said):
                         worker.leaving = True
+                if worker.by in CHOSEN and worker.id[:9] in old - new:
+                    worker.leaving = True
+            for id in [id for id in self.failed if id[:9] in old ^ new]:  # the user asks for it anew, or not any more
+                self.failed.pop(id), self.stopped.pop(id, None)
             self.changed.notify_all()
-        for name in changed & self.wake.keys():
+        for name in (changed | (CHOSEN if old != new else set())) & self.wake.keys():
             self.wake[name].set()
         return True
 
@@ -258,6 +274,8 @@ class Hub:
     def left(self, worker):
         with self.changed:
             self.workers.pop(worker.id, None)
+            times = self.failed[worker.id][1] if worker.id in self.failed else 0  # no failure, but its backend gets it back before others
+            self.failed[worker.id] = worker.by, times, time.monotonic()
         self.wake[worker.by].set()
 
     def _known(self, by):
@@ -266,7 +284,14 @@ class Hub:
         now = time.monotonic()
         with self.changed:
             resting = {id for id, (name, _, until) in self.failed.items() if now < until + (0 if name == by else 3 * LOOK)}
-            return set(self.workers) | resting | {id for id, other in self.twins.items() if other in self.workers}
+            # What a hub that closed did not get back in time is still in use there.
+            busy = {thread.id for thread in threading.enumerate() if isinstance(thread, Worker) and thread.hub is not self}
+            return set(self.workers) | busy | resting | {id for id, other in self.twins.items() if other in self.workers}
+
+    def _said(self, by):
+        """What the user has set for this backend, and the products that he chose if it asks for them."""
+        options = self.options
+        return {**(options.get(by) or {}), **({"untried": chosen(options)} if by in CHOSEN else {})}
 
     def _give_back(self, by):
         """Hand back the lights of a backend that must not be lit any more, such as one that another program lights now. The next look
@@ -282,31 +307,38 @@ class Hub:
                     self.changed.notify_all()
 
     def _look(self, by):
-        first = time.monotonic() + FIRST
+        first, slept = time.monotonic() + FIRST, _slept()
         for name in self.finds:
             if name == by:
                 break
             self.looked[name].wait(max(0, first - time.monotonic()))
         while not self.closing:
             self.wake[by].clear()
-            lights, problem, options = [], None, self.options.get(by) or {}
-            try:
-                with _finding[by]:
+            if by in FORGET and _slept() > slept + 1:  # before the last look, so also what was opened at that moment
+                slept = _slept()
+                with self.changed:
+                    for worker in self.workers.values():
+                        worker.leaving |= worker.by == by
+                    self.changed.notify_all()
+            with _finding[by]:  # until each light has a thread or is let go: another hub may look right after
+                if self.closing:  # while this one waited
+                    return
+                lights, problem, options = [], None, self._said(by)
+                try:
                     self._give_back(by)
-                    lights = self.finds[by](self._known(by), {**options, "untried": chosen(self.options)})
-            except NotReady as error:
-                problem = error
-            except Exception as error:
-                logging.debug("%s", by, exc_info=True)
-                problem = NotReady(f"The lights did not respond ({type(error).__name__})")
-            if options != (self.options.get(by) or {}):  # they changed in the meantime
+                    lights = self.finds[by](self._known(by), options)
+                except NotReady as error:
+                    problem = error
+                except Exception as error:
+                    logging.debug("%s", by, exc_info=True)
+                    problem = NotReady(f"The lights did not respond ({type(error).__name__})")
+                changed = options != self._said(by)  # in the meantime
                 for light in lights:
-                    release(light)
+                    release(light) if changed else self._add(light, by)
+            if changed:
                 continue
             if problem and str(problem) != str(self.problems.get(by)):
                 logging.warning("%s: %s", by, problem)
-            for light in lights:
-                self._add(light, by)
             with self.changed:
                 self.problems.pop(by, None)
                 if problem:
@@ -315,7 +347,11 @@ class Hub:
             self.wake[by].wait(LOOK)
 
     def _add(self, light, by):
-        device, worker = light.device, Worker(self, light, by)
+        try:
+            device, worker = light.device, Worker(self, light, by)
+        except Exception as error:  # it left just now, and may be back at the next look
+            logging.info("%s could not say what it is: %r", light.device.name, error)
+            return release(light)
         with self.changed:
             twin = next((w.id for w in self.workers.values() if w.by != by and _same(w.light.device, device)), None)
             if twin:

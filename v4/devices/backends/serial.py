@@ -50,7 +50,7 @@ LIGHT = 3e-5  # seconds that a strip needs for each light after a frame has come
 FAST = 60    # frames per second are enough
 RETRY = 30   # seconds before a port that could not be used is tried again
 SPACE = 17   # millimetres between two lights if the user gives no length: 60 lights on a metre
-_later = {}  # {id: when it may be tried again}
+_later = {}  # {what the user has set for a strip: (when it may be tried again, what the user is told until then)}
 
 
 def ident(*what):
@@ -143,6 +143,7 @@ class Strip(Light):
     state = "Starting"
 
     def __init__(self, id, port, protocol, speed, count, name, length, greets):
+        self.settings = port, protocol, speed, count, name, length, greets
         self.protocol, self.device = protocol, place({"id": id, "name": name, "count": count, "length": length})
         self.takes = duration(protocol, speed, count)
         self.fps, self.lead = max(1, min(FAST, int(1 / self.takes))), min(.5, self.takes)
@@ -156,6 +157,9 @@ class Strip(Light):
             os.close(self.port)
             raise OSError(error.args[0], error.args[1]) from None
         self.started, self.free, self.heard, self.greets, self.greeted = time.monotonic(), 0., b"", greets, False
+
+    def same(self, options):
+        return self.settings in [settings for settings, _ in wanted(options)]
 
     def set_up(self, speed):
         fcntl.flock(self.port, fcntl.LOCK_EX | fcntl.LOCK_NB)  # not while another program uses it...
@@ -217,16 +221,23 @@ class Strip(Light):
             os.close(self.port)
 
 
+def wanted(options):
+    """(what the user has set, or None, and what is wrong with it) for each strip that is switched on."""
+    strips = options.get("strips")
+    for strip in strips if isinstance(strips, list) else ():
+        if isinstance(strip, dict) and strip.get("on") is True:
+            try:
+                yield checked(strip), None
+            except ValueError as error:
+                yield None, error
+
+
 def find(known, options):
     lights, problem, seen = [], None, set(known)
     strips = options.get("strips")
     chosen = {strip.get("port") for strip in strips if isinstance(strip, dict) and isinstance(strip.get("port"), str)} if isinstance(strips, list) else ()
-    for strip in strips if isinstance(strips, list) else ():
-        if not isinstance(strip, dict) or strip.get("on") is not True:
-            continue
-        try:
-            settings = checked(strip)
-        except ValueError as error:
+    for settings, error in wanted(options):
+        if error:
             problem = NotReady(f"A strip on a serial port is not set up right: {error}")
             continue
         port, name = settings[0], settings[4]
@@ -236,7 +247,11 @@ def find(known, options):
                                    "Its number: python3 -m v4.devices.backends.serial")
             continue
         id = ident(port)
-        if id in seen or time.monotonic() < _later.get(id, 0):
+        until, before = _later.get(settings, (0, None))
+        if id in seen:
+            continue
+        if time.monotonic() < until:
+            problem = problem or before
             continue
         seen.add(id)
         try:
@@ -254,9 +269,9 @@ def find(known, options):
         try:
             lights.append(Strip(id, *settings))
         except OSError as error:
-            _later[id] = time.monotonic() + RETRY
             problem = NotReady(f"{name}: another program uses its serial port" if error.errno in (errno.EBUSY, errno.EAGAIN)
                                else f"{name} can't be used ({error.strerror})")
+            _later[settings] = time.monotonic() + RETRY, problem
     if problem and not lights:
         raise problem
     return lights

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from ...core.scene import BLACKWIDOW_V4, TITAN_KEYBOARD, TITAN_REAR, Device, Led
 from ...system import openrgb, setup
-from .. import shapes, untried
+from .. import base, shapes, untried
 from ..base import PROGRAM, Light, NotReady
 from ..products import dangers, left_alone, others
 from .razer import device_rows
@@ -192,7 +192,7 @@ def shape(found, id):
 
 class Client:
     def __init__(self, host, port):
-        self.local, self.lock, self.lights = host in HERE, threading.Lock(), 0
+        self.local, self.lock, self.lights, self.address = host in HERE, threading.Lock(), 0, f"{host}:{port}"
         self.socket = socket.create_connection((host, port), timeout=1)
         self.socket.settimeout(ANSWER)
         self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -276,6 +276,12 @@ def _leds(frame):
     return SET_LEDS, struct.pack("<H", count) + data
 
 
+def _usable(before):
+    """Whether this is (mode, [color, ...]), as it was read from a file."""
+    return (isinstance(before, list) and len(before) == 2 and type(before[0]) is int and before[0] >= 0 and isinstance(before[1], list)
+            and all(type(color) is int and 0 <= color < 1 << 32 for color in before[1]))
+
+
 class OpenRGBLight(Light):
     proof = PROGRAM  # OpenRGB's own server, with its simulated devices
 
@@ -287,6 +293,9 @@ class OpenRGBLight(Light):
 
     def facts(self):
         return {"firmware": self.found.firmware, "serial": self.found.serial}
+
+    def _name(self):
+        return f"openrgb {self.client.address} {self.found.id}"
 
     def _mode(self, number):
         return SET_MODE, struct.pack("<i", number) + self.found.modes[number][3]
@@ -300,7 +309,10 @@ class OpenRGBLight(Light):
         packets = [_leds(device_rows(frame)[:3 * self.found.size] if self.device is BLACKWIDOW_V4 else frame)]
         if self.shown is None:
             found = self.found
-            _before.setdefault(found.id, (found.active, found.colors))
+            if found.id not in _before:
+                old = base.recall(self._name()) if found.active == found.direct else None  # then it may show our colors, from a run that was killed
+                _before[found.id] = old if _usable(old) else (found.active, found.colors)
+                base.remember(self._name(), _before[found.id])
             if found.active != found.direct:
                 packets.insert(0, self._mode(found.direct))
         self.client.send(self.found.number, *packets)
@@ -318,6 +330,7 @@ class OpenRGBLight(Light):
                     packets.insert(0, self._mode(mode))
                 self.client.send(self.found.number, *packets)
                 _before.pop(self.found.id, None)
+                base.forget(self._name())
         finally:
             self.client.lights -= 1
             if not self.client.lights:

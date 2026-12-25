@@ -59,6 +59,9 @@ class LaptopLight(Light):
         self.driver.steel_release(self.handle)
         self.close()
 
+    def same(self, options):
+        return options.get(self.switch) is True
+
     def close(self):
         """Close it and leave its lights as they are."""
         self.driver.steel_close(self.handle)
