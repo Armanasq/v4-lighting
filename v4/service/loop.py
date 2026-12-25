@@ -9,17 +9,19 @@ import time
 from base64 import b64encode
 from dataclasses import asdict
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
-from ..core import calibration, desk, ipc, looks, regions, room, scene, settings
+from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings
 from ..core.color import rgb
 from ..core.store import Store
 from ..devices.hub import Hub, give_back
+from ..devices.network import bluetooth
 from ..engine import inputs, keytest
 from ..engine.keytest import spread
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import battery, focus, setup
-from . import power
+from ..system import battery, focus, former, setup
+from . import sleep
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -62,7 +64,7 @@ class Service:
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
         self.away, self.door = None, threading.Lock()  # since when the computer is about to sleep, sleeps or ends; held while a hub is made
-        self.battery, self.fed = False, set()  # whether the computer runs on its battery, and the lights that don't: those of the network
+        self.battery, self.fed = False, set()  # whether the computer runs on its battery, and the lights that live on that
         self.hub, self.devices, self.connected = None, None, None  # connected: as the hub has them, devices: with the pieces of strips
         self.change, self.single = Change(), set()  # single: the lights that every change wears out
         self.presses = ipc.Presses()
@@ -220,7 +222,7 @@ class Service:
                 "colors": b64encode(colors).decode(), **({} if colors else {"why": "own" if mesh else "many"})}
 
     def connect(self):
-        if self.away and time.monotonic() > self.away + power.LONGEST:  # that clock stands still in a sleep
+        if self.away and time.monotonic() > self.away + sleep.LONGEST:  # that clock stands still in a sleep
             logging.info("Nobody said that the computer woke")
             self.back()
         if not self.hub:
@@ -264,11 +266,11 @@ class Service:
             logging.info("Released the lights")
 
     def leave(self):
-        """The computer is about to sleep or to be switched off. On the thread of power.py; when this returns, it does."""
+        """The computer is about to sleep or to be switched off. On the thread of sleep.py; when this returns, it does."""
         with self.door:
             self.away, hub = time.monotonic(), self.hub
         if hub:
-            hub.rest(True, power.WAIT)
+            hub.rest(True, sleep.WAIT)
 
     def back(self):
         with self.door:
@@ -297,7 +299,7 @@ class Service:
                 steady, self.meant[device.id] = self.engine.lasting(device.id) if device.id in self.places else (0, None)
                 found[device.id] = bytes(rgb(steady)) * (device.rows * device.columns)
                 continue
-            level = 1 if testing else 0 if self.asleep else self.engine.shown[name][2] * (looks.on_battery(self.data) if self.battery and name not in self.fed else 1)
+            level = 1 if testing else 0 if self.asleep else self.engine.shown[name][2] * (looks.on_battery(self.data) if self.battery and name in self.fed else 1)
             found[device.id] = frames[device.id].translate(bytes(round(v * level) for v in range(256)))
             if not testing and (name not in self.places or color is not None and name == self.identified[0]):
                 found[device.id] = bytes(rgb(color if name == self.identified[0] and color else 0)) * (device.rows * device.columns)
@@ -342,7 +344,7 @@ class Service:
         self.asleep = bool(limit and not sound and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
-        self.fed = {id for id, light in lights.items() if light["by"] == "network"}
+        self.fed = {id for id, light in lights.items() if light["fed"]}
         single = {id for id, light in lights.items() if light["steady"]}  # of now: after "off" the same devices come back to a new hub
         if single != self.single:
             self.single = single
@@ -383,8 +385,11 @@ class Service:
         self.hub.draw({**frames, **ones}, self.meant)
         frame.update(points=self.turn, touches=[(point, at) for point, at in self.engine.touches if now - at < 10])
         status, fix = self.status, self.fix or getattr(sound, "fix", None)
-        if self.renewal() and self.ready and not fix:  # last, as all works without it
-            status, fix = "All goes on as before, and there is a newer version of the rule that gives access to the lights", "renew"
+        old, slow = self.renewal(), bluetooth.hurry()
+        if (old or slow) and self.ready and not fix:  # last, as all works without it
+            fix = "renew-link" if old and slow else "renew" if old else "link"
+            status = "All goes on as before, and " + " and ".join([
+                *["there is a newer version of the rule that gives access to the lights"] * old, *["moving patterns could run smoother on your Bluetooth lights"] * slow])
         # "colors" has every device of the "scene" message, light by light.
         frame.update(ready=self.ready, status=status, why=self.hub.dark(), info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),
                      colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=fix)
@@ -405,8 +410,8 @@ class Service:
     def run(self):
         self.kept = inputs.before_display_ends(self.display_ended)
         threading.Thread(target=give_back, daemon=True).start()
-        if power.ours():
-            power.watch(self.leave, self.back)
+        if sleep.ours():
+            sleep.watch(self.leave, self.back)
             threading.Thread(target=self.charge, daemon=True).start()
         try:
             while not ipc.receive("quit"):
@@ -420,17 +425,46 @@ class Service:
             self.release()
 
 
+def alone():
+    """The lock that a user has once, whatever the runtime folder is, or None while another service of his holds it. The one in the runtime folder is not
+    enough: that folder can be emptied under a running service, and a start by cron, su or ssh can have another one."""
+    try:
+        lock = ipc.single_instance("Service", secrets.folder())
+        if lock and not ipc.WINDOWS:
+            lock.truncate(0)
+            lock.write(str(ipc.RUNTIME))
+            lock.flush()
+        return lock
+    except OSError:
+        return True  # a home that can't be written, or has no locks, is no reason to stay dark
+
+
+def ask_other():
+    """Ask the service that holds alone() to end, in the runtime folder that it listens to."""
+    with contextlib.suppress(OSError, ValueError):
+        place = Path((secrets.folder() / "Service.lock").read_text(encoding="utf-8"))
+        if place.is_absolute():
+            place.mkdir(mode=0o700, exist_ok=True)
+            (place / "quit").touch()
+
+
 def turn(mine):
-    """The lock that the one running service holds, or None if one with the same files goes on. Any other goes on with its old code or with the
+    """The locks that the one running service holds, or None if one with the same files goes on. Any other goes on with its old code or with the
     settings of another folder: it is asked to end and gives its lights back first. Only once, so two copies of the app never keep taking turns.
     One that is about to end keeps the lock until its lights are let go, which takes seconds: this one waits for it, whatever its files are."""
-    live, begin = ipc.Live(), time.monotonic()
+    live, begin, lock = ipc.Live(), time.monotonic(), None
     for wait in range(300):
         ending = any((ipc.RUNTIME / name).exists() for name in ("quit", "ending"))
-        lock = ipc.single_instance("Controller")
+        lock = lock or ipc.single_instance("Controller")
         if lock:
-            ipc.receive("ending")
-            return lock
+            whole = alone()
+            if whole:
+                ipc.receive("ending")
+                return lock, whole
+            if wait == 5:  # not at once, as below
+                ask_other()
+            time.sleep(.1)
+            continue
         same = (live.read() or {}).get("code") == mine
         if same and (not ending or time.monotonic() > begin + ENDING):
             return None
@@ -453,6 +487,7 @@ def run():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[log])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # so logging out still releases the lights
     logging.info("Service started")
+    former.end()  # before our drivers look for their devices
     try:
         Service(mine).run()
     except KeyboardInterrupt:

@@ -1,8 +1,10 @@
 {
  "brand": "Thermaltake",
  "total": 52,
- "own": [],
- "openrgb": {
+ "own": [
+  "264a:3006"
+ ],
+ "not yet": {
   "264a:1fa5": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
   "264a:1fa6": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
   "264a:1fa7": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
@@ -53,9 +55,9 @@
   "264a:226e": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
   "264a:226f": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
   "264a:2270": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
-  "264a:232b": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back",
-  "264a:3006": "Only OpenRGB describes it, and how the lights are given back is not clear"
+  "264a:232b": "Drives fans too. OpenRGB, the only source read, shows neither that they go on as before nor how to give the lights back"
  },
  "blocked": {},
+ "not possible": {},
  "unknown": []
 }

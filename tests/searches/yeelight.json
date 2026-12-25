@@ -1,0 +1,6 @@
+{
+ "to": "239.255.255.250",
+ "port": 1982,
+ "hex": "4d2d534541524348202a20485454502f312e310d0a484f53543a203233392e3235352e3235352e3235303a313938320d0a4d414e3a2022737364703a646973636f766572220d0a53543a20776966695f62756c620d0a0d0a",
+ "source": "https://www.yeelight.com/download/Yeelight_Inter-Operation_Spec.pdf, 3.1: the search request with its four lines, each ended by \\r\\n, and the empty line of RFC 2616"
+}

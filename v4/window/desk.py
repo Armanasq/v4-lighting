@@ -74,7 +74,8 @@ class Desk(QObject):
         self.all.sort(key=lambda thing: thing["number"])
         for e in saved["devices"]:  # how many chips a strip has follows from its length, and every chip must be lit where it is, also after an undo
             lamp, long = self.bridge.lamps.known.get(e["id"]) or {}, round(e.get("length", 0))
-            if long and lamp.get("spacing") and lamp["length"] != long and self.told.get(e["id"]) != long:
+            wants = lamp.get("spacing") and lamp["length"] != long or lamp.get("supply") is not None and lamp["kind"] == "strip" and (lamp["length"], lamp["measured"]) != (long, True)
+            if long and wants and self.told.get(e["id"]) != long:  # its supply too: the shop tells the watts of one metre
                 self.told[e["id"]] = long  # once, in case it is refused
                 self.bridge.lamps.ask(do="adjust", id=e["id"], length=long)
         self.changed.emit()
@@ -108,6 +109,11 @@ class Desk(QObject):
 
     def _text(self, mm):
         return measure(mm, self.unit)
+
+    @Slot(float, result=str)
+    def typed(self, mm):
+        """This length as its user would type it."""
+        return self._text(mm)
 
     unit = Property(str, lambda self: self.data["desk"]["unit"], notify=changed)
     snap = Property(bool, lambda self: self.data["desk"]["snap"], notify=changed)
@@ -291,6 +297,10 @@ class Desk(QObject):
             now["devices"] = [e for e in now["devices"] if e["id"] in keep]
             saved.clear()
             saved.update(now)
+            strips = self.bridge.serial(data)
+            for e in now["devices"]:
+                if e["id"] in self.chosen and e["id"] in strips and "length" in e:
+                    strips[e["id"]]["length"] = e["length"]
         return self.bridge._edit(text, edit, drag)
 
     def _name(self):

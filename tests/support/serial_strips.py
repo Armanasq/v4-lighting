@@ -1,6 +1,6 @@
 """What strips on a serial port do with the bytes they get, written from their firmware and not from a sender.
 
-    strip = Adalight(60)                  # or Awa(60), Skydimo(60): a strip of 60 lights that is running
+    strip = Adalight(60)                  # or Awa(60), Skydimo(60), Blinkytape(60): a strip of 60 lights that is running
     strip.feed(data, now)                 # any pieces; now is in seconds. feed(b"", now) only lets time pass
     strip.frames                          # [(time, [(r, g, b), ...]), ...]: every picture that came up on the strip
     strip.wrong                           # a text for each sequence, checksum or count that the firmware could not use
@@ -84,13 +84,31 @@ SKYDIMO   NO FIRMWARE IS PUBLIC. What follows was seen from the outside, and sou
   A SECOND DEVICE with the same name and bridge ("Rainbow Music", github.com/GOG1071/skydimo-linux 76baa67, src/skydimo/device.py
   1-47) runs at 1000000, wants "r" and "m" first, and a frame like AWA with the letters "Tnh". It is not simulated here.
 
+BLINKYTAPE   Blinkinlabs' own files Production.ino (the sketch on every new one), SerialLoop.cpp and BlinkyTape.h, and their sender
+      blinkytape.py; OpenRGB a4d6ce2, BlinkyTapeController.cpp 42 and 62-104, its Detect 20-21: USB 1d50:605e.
+  bytes      r g b for each light, each 0 to 254, then one ff: show. No start, no count, no checksum. Both senders turn ff into fe.
+  speed      both senders open the port with 115200, the sketch with 57600. Its 32u4 has USB of its own and ignores it.
+             1200 starts its bootloader (resetToBootloader).
+  order      r g b on the wire; the sketch swaps for its strip.
+  count      a color past the 512th is dropped (MAX_LEDS). The sketch drives 64 lights until a picture has more (SerialLoop.cpp 22-24).
+             Too few: the other lights keep their color. A light with one or two bytes before the ff is dropped.
+  first      its place is not set to 0 before the first ff (SerialLoop.cpp 10): the first picture after a start may begin at any light.
+             A lone ff before it heals that: blinkytape.py sends one when it opens the port ("Flush any incomplete data"), OpenRGB does
+             not. Here the place is 0; Blinkytape(n, first=5) begins at light 5.
+  garbage    is taken for colors until the next ff.
+  silence    the last picture stays for ever. With the first byte the sketch leaves its own pattern and never comes back without a reset,
+             so a strip is handed back with a black frame. Nothing that comes over the port is stored.
+  brightness the colors are dimmed to at most 93 of 255, by the button only; not in strip.frames.
+  size       more than 383 bytes at once hang it under OS X, says blinkytape.py, which writes 300 at a time; elsewhere untested.
+  reset      not by DTR (see ADALIGHT, 32u4). It says nothing. How long it takes to start is not known; here 0 s.
+
 What HyperHDR (91d42fc) and the original receivers do NOT agree on, besides Skydimo's count: its Adalight driver starts with
 2000000 baud (schema-adalight.json 18-22), the sketch has 115200; its "LightBerry APA102" mode sends the count itself instead
 of count - 1 and four bytes for each light (DriverSerialAdalight.cpp 92-121),
 which the original sketch does not know. For AWA both sides are the same.
 """
 BLACK = (0, 0, 0)
-BAUD = {"adalight": 115200, "awa": 2000000, "skydimo": 115200}
+BAUD = {"adalight": 115200, "awa": 2000000, "skydimo": 115200, "blinkytape": 115200}
 
 
 class Strip:
@@ -328,6 +346,37 @@ class Skydimo(Strip):
             self.missing, self.colors = 3 * count, bytearray()
 
 
+class Blinkytape(Strip):
+    def __init__(self, lights, first=0):
+        self.first = first
+        super().__init__(lights)
+
+    def start(self):
+        self.place, self.light, self.colors = self.first, bytearray(), self.shown + [BLACK] * (512 - self.lights)
+
+    @property
+    def waiting(self):
+        return bool(self.light or self.place)
+
+    def byte(self, byte, now):
+        if byte == 255:
+            if self.light:
+                self.fault(f"{len(self.light)} bytes too many before the ff")
+            if self.place:  # a lone ff shows the same again
+                self.fits(self.place)
+            self.show(self.colors[:], now)
+            self.place, self.light = 0, bytearray()
+            return
+        self.light.append(byte)
+        if len(self.light) == 3:
+            if self.place >= 512:
+                self.fault("more than 512 lights")
+            else:
+                self.colors[self.place] = tuple(self.light)
+                self.place += 1
+            self.light = bytearray()
+
+
 # Worked out by hand from the checks above.
 #
 # Adalight, one light ff 80 01: "Ada" 41 64 61; count - 1 = 0: 00 00; 00 ^ 00 ^ 55 = 55; the color as it is.
@@ -349,6 +398,8 @@ class Skydimo(Strip):
 #
 # Skydimo: 41 64 61 00 and the count itself: 1 = 00 01; 290 = 01 22 (this one is also written in aurora's notes, line 195);
 #   256 = 01 00. "skydimo last index" is OpenRGB's way: 0 = 00 00, 255 = 00 ff.
+#
+# Blinkytape: the colors, ff as fe, then ff. 512 lights are the most.
 SHORT, TWO, MANY = [(255, 128, 1)], [(1, 2, 3), (250, 0, 7)], [(1, 2, 3)] * 257
 VECTORS = {
     "adalight": [(SHORT, bytes.fromhex("416461 000055 ff8001")),
@@ -365,18 +416,27 @@ VECTORS = {
     "skydimo last index": [(SHORT, bytes.fromhex("41646100 0000 ff8001")),
                            (TWO, bytes.fromhex("41646100 0001 010203 fa0007")),
                            ([(9, 8, 7)] * 255 + SHORT, bytes.fromhex("41646100 00ff" + "090807" * 255 + "ff8001"))],
+    "blinkytape": [(SHORT, bytes.fromhex("fe8001 ff")),
+                   (TWO, bytes.fromhex("010203 fa0007 ff")),
+                   (MANY, bytes.fromhex("010203" * 257 + "ff")),
+                   ([(9, 8, 7)] * 511 + SHORT, bytes.fromhex("090807" * 511 + "fe8001 ff"))],
 }
-MAKE = {"adalight": Adalight, "awa": Awa, "skydimo": Skydimo, "skydimo last index": lambda lights: Skydimo(lights, True)}
+MAKE = {"adalight": Adalight, "awa": Awa, "skydimo": Skydimo, "skydimo last index": lambda lights: Skydimo(lights, True),
+        "blinkytape": Blinkytape}
 
 
 if __name__ == "__main__":
     for name, vectors in VECTORS.items():
         for colors, data in vectors:
+            if name == "blinkytape":  # it has no 255
+                colors = [tuple(min(part, 254) for part in color) for color in colors]
             for size in (1, 7, len(data)):  # twice in a row, whole and in pieces
                 strip = MAKE[name](len(colors))
                 for start in range(0, 2 * len(data), size):
                     strip.feed((data * 2)[start:start + size], start / 1e6)
                 assert [frame for _, frame in strip.frames] == [colors] * 2 and not strip.wrong and not strip.waiting, (name, strip.wrong)
+        if name == "blinkytape":  # it has no start to look for, see below
+            continue
         # Garbage without the first letter costs nothing, and one bad check byte costs one frame.
         colors, good = vectors[0]
         broken = good[:3] + bytes([1]) + good[4:]
@@ -446,4 +506,20 @@ if __name__ == "__main__":
     assert len(strip.frames) == 1
     strip.feed(b"", 2.7)
     assert strip.shown == [BLACK]
+
+    strip = Blinkytape(2)
+    strip.feed(bytes.fromhex("010203 040506 ff 070809 ff 0a"), 0)  # too few: the second light stays; a byte too many: dropped
+    assert strip.frames == [(0, [(1, 2, 3), (4, 5, 6)]), (0, [(7, 8, 9), (4, 5, 6)])]
+    assert strip.waiting
+    strip.feed(bytes.fromhex("ff ff"), 1000)
+    assert strip.shown == [(7, 8, 9), (4, 5, 6)] and len(strip.frames) == 4 and not strip.waiting and not strip.sent
+    assert strip.wrong == ["count 1 for a strip of 2 lights", "1 bytes too many before the ff"]
+    strip.feed(bytes.fromhex("010203" * 513 + "ff"), 1001)
+    assert strip.wrong[2:] == ["more than 512 lights", "count 512 for a strip of 2 lights"] and strip.shown == [(1, 2, 3)] * 2
+    strip = Blinkytape(2, first=1)
+    strip.feed(VECTORS["blinkytape"][1][1], 0)
+    assert strip.shown == [BLACK, (1, 2, 3)]  # the first picture is one light too far
+    strip = Blinkytape(2, first=1)
+    strip.feed(b"\xff" + VECTORS["blinkytape"][1][1], 0)
+    assert strip.shown == TWO  # not after a lone ff
     print("serial_strips.py: all as worked out by hand")

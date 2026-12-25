@@ -7,14 +7,18 @@ Listening takes the radio's time from the connections. So for a light that is ab
 gets a picture that moves, see _busy(). What the user asks for, as in a search, always goes on.
 """
 import ctypes
+import json
+import logging
 import os
 import re
 import select
+import subprocess
 import sys
 import threading
 import time
 from collections import deque
 
+from ...system import setup
 from . import net
 
 ADDRESS = re.compile(r"[0-9A-F]{2}(:[0-9A-F]{2}){5}")
@@ -24,6 +28,7 @@ _glib = None
 _radio, _listeners = threading.Lock(), {}  # who listens now, and whether for the user: BlueZ takes only one search from a program, and one stop ends it
 _links, _heard = set(), {}  # the connections; address -> when it was last heard, for lights without a maker's number
 STREAM = 5, 2.  # so many messages in so many seconds are a picture that moves
+SOON = 12       # seconds after a connection was made faster in which its end counts as caused by that: it takes 5 to be noticed, and a check more
 FRESH = 40      # seconds for which a light that was heard is worth a connection without listening again
 LATER = "Not found yet. While another Bluetooth light is changing, it is only looked for when you press Search"
 
@@ -189,13 +194,21 @@ def seen(seconds=0., until=None, silent=False, asked=True):
     return now
 
 
+def hurry():
+    """Starts the program that setup installs once for each new connection that should be fast. The service calls this with every picture.
+    Returns whether there is such a connection and the program is missing."""
+    return not all([link.hurry() for link in list(_links)])
+
+
 class Link:
     """A connection to one device: messages out to one characteristic, and its notifications back. Without `notes` for a device that
-    sends none; `handle` is the number of the characteristic, if BlueZ says it."""
-    def __init__(self, address, characteristic, listen=5., notes=True):
+    sends none; `handle` is the number of the characteristic, if BlueZ says it. `fast`: pictures that move go to it, and it was seen to
+    bear a connection with short pauses. Then it gets one, see hurry()."""
+    def __init__(self, address, characteristic, listen=5., notes=True, fast=False):
         if not ADDRESS.fullmatch(address):
             raise ValueError("This is not a Bluetooth address")
-        self.path = self.notes = None
+        self.path = self.notes = self.hurrying = self.faster = None
+        self.address, self.fast, self.told = address, fast, False  # fast: it still waits for that
         self.connecting, self.sent, later = False, deque(maxlen=STREAM[0]), False
         try:  # BlueZ forgets what it has not heard lately
             seen(listen, lambda devices: any(d["address"] == address for d in devices), not notes, asked=False)
@@ -235,6 +248,37 @@ class Link:
         except BaseException:
             self.close()
             raise
+
+    def hurry(self):
+        """Ask for short pauses, beside everything else. False if the program for it is missing."""
+        if self.fast and not self.connecting:
+            if not setup.LINK.exists():
+                if not self.told:
+                    logging.info("Bluetooth: the connection stays as fast as it was: the program for more is not installed")
+                self.told = True
+                return False
+            self.fast, self.hurrying = False, threading.Thread(target=self._hurry, daemon=True)
+            self.hurrying.start()
+        return True
+
+    def _hurry(self):
+        try:
+            done = subprocess.run(["pkexec", "--disable-internal-agent", str(setup.LINK)], input=self.address, capture_output=True, text=True)
+            if done.returncode in (0, 1):  # 1: it is not known whether that worked
+                self.faster = time.monotonic()
+            said = json.loads(done.stdout) if done.returncode in (0, 6) else {}
+            if "interval" in said:
+                return logging.info("Bluetooth: %s ms between two turns", said["interval"])
+            why = f"refused with error {said['refused']}" if said else (done.stderr.strip().splitlines() or [f"exit code {done.returncode}"])[-1]
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            why = type(error).__name__
+        logging.info("Bluetooth: the connection stays as fast as it was: %s", ADDRESS.sub("...", why))
+
+    def overdone(self):
+        """Whether this connection, which has just ended, did so soon after it was made faster."""
+        if self.hurrying:
+            self.hurrying.join(3)  # it may still wait for the answer
+        return self.faster is not None and time.monotonic() - self.faster < SOON
 
     def send(self, data, sure=True):
         """Returns when the device has confirmed it. Not `sure`: when it is on its way, for data that is replaced soon anyway."""

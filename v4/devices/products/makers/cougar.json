@@ -1,0 +1,13 @@
+{
+ "maker": "Cougar",
+ "products": [
+  {
+   "id": "060b:7010",
+   "name": "Cougar 700K EVO",
+   "kind": "keyboard",
+   "family": "cougar-700k",
+   "proof": "written",
+   "interface": 3
+  }
+ ]
+}

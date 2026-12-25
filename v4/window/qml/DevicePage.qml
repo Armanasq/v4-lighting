@@ -65,10 +65,24 @@ Item {
       Column {
         id: cards
         width: 260; spacing: 12
+        Item {   // before all else, as nobody but the user knows it and the strip stays dim until then
+            visible: root.page.feeds !== undefined && root.page.feeds.plug !== undefined; width: 260; height: feeds.height
+            Panel { anchors.fill: parent }
+            Feeds { id: feeds; x: 14; width: 232; device: root.page }
+        }
         Item {   // first, as with an effect of its own the parts of the profile below count for nothing
             visible: (root.page.ownEffects || []).length > 0; width: 260; height: its.height + 18
             Panel { anchors.fill: parent }
             Own { id: its; x: 14; y: 4; width: 232; device: root.page }
+        }
+        Item {   // the choice is for this light alone, as nobody knows it of its model
+            visible: root.page.keeps === "unknown"; width: 260; height: visible ? risk.y + risk.height + 14 : 0
+            Panel { anchors.fill: parent }
+            Txt { x: 14; y: 8; height: 28; text: "Moving pictures"; size: 15; strong: true }
+            Toggle { id: moves; anchors.right: parent.right; anchors.rightMargin: 14; y: 10; checked: root.page.moves === true; say: "Moving pictures on " + root.page.name
+                onToggled: { D.letMove(root.page.id, checked); checked = Qt.binding(() => root.page.moves === true) } }
+            Txt { id: risk; x: 14; y: 40; width: 232; wrapMode: Text.WordWrap; size: 14; color: moves.checked ? T.warn : T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
+                text: "Nobody knows whether this light stores each color. If it does, moving pictures wear out its memory for good." }
         }
         RoleCard { width: 260; role: "base"; title: "Base"; about: "Always on"; icon: "lightbulb" }
         RoleCard { width: 260; role: "type"; title: "When you type"; about: "On top, from the keys you press"; icon: "zap" }
@@ -111,7 +125,7 @@ Item {
     EffectSettings { anchors.fill: side; anchors.margins: 18 }
     Item {
         y: root.height - 40; x: root.before; width: root.width - root.before - 16; height: 34
-        Txt { height: parent.height; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || (root.page.slow ? "Every change is saved. This light takes it when nothing has changed for a minute" : "Every change shows on the device at once and is saved") }
+        Txt { height: parent.height; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || (root.page.slow ? "Every change is saved. This light takes it once nothing has changed for a while" : "Every change shows on the device at once and is saved") }
         Btn { anchors.right: parent.right; height: 32; size: 14; flat: true; sign: "rotate-ccw"; iconSize: 16; visible: root.page.changed === true; text: "Back to how it was"; hint: "Undo everything since this page was opened"; onClicked: D.revert() }
     }
 }

@@ -1,0 +1,25 @@
+{
+ "name": "HYTE Keeb TKL",
+ "driver": "backends.hid",
+ "native": "hyte_keeb",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "power": "maker",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 30,
+ "danger": "04 06 changes settings, 04 02 the profile, 04 f2 the keys and 04 f3 the macros, some of them for good. They are never sent.",
+ "license": "adapted from OpenRGB (Adam Honse; GPL-2.0-or-later); facts only from the Nexus service (AGPL-3.0)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HYTEKeyboardController/HYTEKeyboardController.cpp",
+  "https://github.com/hello-nexus/nexus-service/blob/6184b92b9936a9d49497f8c59b0e1e6831123c99/src/Peripherals/Hyte/Keeb/KeebProtocol.cs",
+  "https://github.com/hello-nexus/nexus-service/blob/6184b92b9936a9d49497f8c59b0e1e6831123c99/src/Lighting/KeebLightingFrameWriter.cs"
+ ],
+ "note": "The keyboard goes on with its own effect when no colors come any more. That effect may shine through for a moment, because it is not stopped."
+}

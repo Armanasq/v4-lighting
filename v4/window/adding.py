@@ -20,7 +20,7 @@ from ..devices import catalog
 BLOCKED = {"1038:1146"}  # nothing may be sent to it, whatever a list says
 LOOK = 2  # seconds between looking for serial ports
 WAIT = 4  # seconds that it has to be lit before the question if the colors can be seen
-WAYS = {catalog.OPENRAZER: "Another program that knows it", catalog.OPENRGB: "Another program that knows it", catalog.CHROMA: "A program of its maker",
+WAYS = {catalog.OPENRAZER: "Another program that knows it", catalog.CHROMA: "A program of its maker",
         catalog.LAMPARRAY: "The open standard for lights. The device describes them itself"}
 AFTER = {"own": "Switched off again, V4 Lighting gives it its own lighting back.", "white": "Switched off again, it shows soft white until it is unplugged.",
          "start": "Switched off again, it shows soft white until the computer starts again.",
@@ -70,6 +70,7 @@ class Adding(QObject):
         self.unchosen, self.free = [], []  # the strips whose port has to be chosen again, by their place in the list, and which it could be
         self.busy, self.found, self.problem, self.form, self.offers = "", None, "", {}, []  # of the network, see net()
         self.question, self.forms = None, 0  # what is asked for just now, and how many forms were opened
+        bridge.serial = lambda data=None: {self._id(one): one for one in self._strips(data)}
         bridge.lamps.answered.connect(self._answered)
         bridge.gear.connect(self.changed)
         bridge.changed.connect(self.changed)

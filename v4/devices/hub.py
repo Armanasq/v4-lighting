@@ -20,19 +20,22 @@ import time
 from collections import defaultdict, deque
 
 from .base import NotReady
+from .products import products
 
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
-             "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("backends.openrgb", "network")
-ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried"}  # what the user sets for these can start them again without the others, see adopt()
-CHOSEN = {"razer", "hid", "kernel", "lamparray", "openrgb"}  # these ask which untried products the user has switched on
+             "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("network",)
+ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()
+CHOSEN = {"razer", "hid", "kernel", "lamparray"}  # these ask which untried products the user has switched on
 # Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
 # their connection is gone, or must not be told again: the mouse stores it.
-FORGET = {"hid", "kernel", "openrgb"}
+FORGET = {"hid", "kernel"}
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 TRIES = 3       # so often a light that wears out with every change may fail, one time after another; then it is left alone
+WELL = 60       # seconds that a light has to work until its failures are forgotten. 100 frames were 3 s, and one that fails after 4 was opened anew all day
 REST = 6, 60    # seconds until a light that failed twice is tried again: the first time, and at most
+PLUGGED = {"keyboard", "keypad", "mouse", "mousepad", "headset", "headset stand", "gamepad", "laptop"}  # what has no supply of its own
 HANG = 1        # seconds after which a light that is still busy counts as not responding, or the time for 5 of its frames
 SMOOTH = 30     # frames per second at least, for the window, also if all lights are slower
 QUICK = .02     # lights that need less than this finish their frames together
@@ -62,8 +65,9 @@ class Worker(threading.Thread):
     def __init__(self, hub, light, by):
         super().__init__(name=light.device.id, daemon=True)
         self.hub, self.light, self.by, self.id, self.facts = hub, light, by, light.device.id, light.facts()
+        self.fed = fed(light, by)
         self.leaving = False  # it is handed back and opened anew, with other options or after a sleep
-        self.jobs, self.busy, self.took, self.drawn, self.end = deque(), 0., 0., 0, 0.
+        self.jobs, self.busy, self.took, self.drawn, self.first, self.end = deque(), 0., 0., 0, None, 0.
 
     def run(self):
         lost = None
@@ -100,15 +104,22 @@ class Worker(threading.Thread):
             if frame is None or hub.closing or len(frame) != light.device.rows * light.device.columns * 3:
                 continue  # another size: it was drawn for this light before it came back with more or fewer LEDs
             self.busy = start = time.monotonic()
-            sent = light.draw(frame) is not False
+            sent = light.give(frame) is not False
             self.end, self.busy = time.monotonic(), 0.
             self.took += ((self.end - start) - self.took) * (.2 if self.drawn else 1)
             self.drawn += sent
+            self.first = self.first or self.end
 
     def state(self):
         if self.busy and time.monotonic() - self.busy > max(HANG, 5 / self.light.fps):
             return "Not responding"
         return getattr(self.light, "state", None) or "Lit"
+
+
+def fed(light, by):
+    """Whether it lives on the power of this computer, as far as the kind of thing tells. Not a strip, a monitor or a speaker: they have a supply of their own."""
+    kinds = {light.device.kind, *(product["kind"] for product in products().get(light.device.id[:9], ()))}
+    return light.feed == "maker" and by != "network" and (by == "steelseries" or bool(kinds & PLUGGED))  # steelseries: a laptop, also its strip at the back
 
 
 def _slept():
@@ -118,7 +129,11 @@ def _slept():
 
 def release(light):
     try:
-        light.release()
+        try:
+            if light.one_color and light.still and light.still.sent:
+                light.still.goes()
+        finally:
+            light.release()
     except Exception as error:
         logging.info("%s was not handed back: %r", light.device.name, error)
 
@@ -135,9 +150,10 @@ def give_back():
         logging.info("Nothing was given back: %r", error)
 
 
-def chosen(lights):
-    """The ids of the untried products that the user switched on (untried.py). Anyone may have edited the file."""
-    said = lights.get("untried")
+def chosen(lights, what="untried"):
+    """The ids of the untried products that the user switched on (untried.py), or of the lights that they let show "moving" pictures (wear.py).
+    Anyone may have edited the file."""
+    said = lights.get(what)
     on = said.get("on") if isinstance(said, dict) else None
     return sorted({id for id in on if isinstance(id, str)}) if isinstance(on, list) else []
 
@@ -185,15 +201,17 @@ class Hub:
     def adopt(self, options):
         """Take over what the user has set without touching the lights that it is not about: a Bluetooth light that is connected again
         can lose what the user allowed for its connection. False if that needs a new hub, as the drivers must share the devices anew."""
-        changed = {name for name in {**self.options, **options} if self.options.get(name) != options.get(name)}
+        changed = {name for name in self.finds.keys() | {"untried"} if self.options.get(name) != options.get(name)}
         old, new = set(chosen(self.options)), set(chosen(options))
         with self.changed:
-            taken = any(w.id[:9] in new - old or w.by == "openrgb" for w in self.workers.values()) and new - old  # another backend may have it
-        if not changed <= ALONE or taken or (options.get("openrgb") or {}).get("on") and changed - {"hid", "serial"}:
+            taken = any(w.id[:9] in new - old for w in self.workers.values())  # another backend may have it
+        if not changed <= ALONE or taken:
             return False
         before, self.options = self.options, options
         with self.changed:
+            moving = chosen(options, "moving")
             for worker in self.workers.values():
+                worker.light.careful(worker.id in moving)
                 if worker.by in changed:
                     said = options.get(worker.by) or {}
                     if worker.light.tune and said.get("on") == (before.get(worker.by) or {}).get("on"):
@@ -220,7 +238,8 @@ class Hub:
 
     def lights(self):
         """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
-        "clock": see Light. "steady": it gets one still picture, "because" of that, so nothing may blink there. "effects": see Light."""
+        "clock": see Light. "steady": it gets one still picture, "because" of that, so nothing may blink there. "keeps", "effects": see Light.
+        "power": what to tell the user if it is dimmed for what feeds it, see power.py. "fed": whether this computer does, see fed()."""
         with self.changed:
             workers = list(self.workers.values())
             stopped = dict(self.stopped)
@@ -230,7 +249,8 @@ class Hub:
     def _about(w):
         return {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                 "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
-                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "because": w.light.because, "effects": w.light.effects}
+                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "because": w.light.because, "keeps": w.light.keeps,
+                "power": w.light.supply.says() if w.light.supply else "", "fed": w.fed, "effects": w.light.effects}
 
     def dark(self):
         """{id: one sentence} of what is connected and not lit, from the first backend that has something to say about it."""
@@ -298,7 +318,7 @@ class Hub:
             changed = getattr(worker.light, "gone", False)  # by the user, see network/light.py. That is no failure, and nothing to rest after
             before = self.failed[worker.id][1] if worker.id in self.failed else 0
             steady = worker.light.one_color  # it draws seldom, so once is enough to show that it works. Being unplugged is no failure
-            well = worker.drawn >= 1 or getattr(error, "errno", None) == errno.ENODEV if steady else worker.drawn >= 100
+            well = worker.drawn >= 1 or getattr(error, "errno", None) == errno.ENODEV if steady else worker.first and time.monotonic() - worker.first >= WELL
             times = before if changed else 1 if well else before + 1
             rest = 0 if changed or times == 1 else min(REST[0] * 2 ** (times - 2), REST[1])
             if steady and times >= TRIES:  # each try may wear it out
@@ -390,6 +410,7 @@ class Hub:
     def _add(self, light, by):
         try:
             device, worker = light.device, Worker(self, light, by)
+            light.careful(device.id in chosen(self.options, "moving"))
         except Exception as error:  # it left just now, and may be back at the next look
             logging.info("%s could not say what it is: %r", light.device.name, error)
             return release(light)

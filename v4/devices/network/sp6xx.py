@@ -8,10 +8,8 @@ Nobody says whether they store a color, and an SP548E stores each one that stays
 backends/msi_mouse.py: it gets one color of the look, and only after that has stood still for a minute, and five after the last change. At most 40 changes a day. Nobody here has seen one light up yet.
 ponytail: a white light that its user lets shine together with the color stays as it is.
 """
-import math
 import time
 
-from ..wear import MOST, changes
 from . import banlanx, bluetooth, net, store
 from .light import CHOSEN, LINEAR, OFF, NetworkLight
 
@@ -84,15 +82,15 @@ def lights(number, port=None):
 
 
 class Light(NetworkLight):
-    fps, one_color, delay = 2, True, .05
-    controller = wanted_color = None
-    since, returns, ours = 0., False, False  # since when that color is wanted; after a test; whether it shows a color of the look
+    curve = LINEAR
+    fps, waits, delay = 2, (STILL, AGAIN), .05
+    controller = None
 
     def open(self):
         self.controller = Controller(self.entry["address"])
-        self.now, self.ours = self.controller.state(), False
+        now = self.controller.state()
         self.measured(self.controller.took)
-        return self.now
+        return now
 
     def check(self):
         return self.controller.state()
@@ -103,58 +101,19 @@ class Light(NetworkLight):
     def shows(self, state, frame):
         return {"power": 1, "mode": banlanx.SOLID, "brightness": 255, "color": list(frame.translate(LINEAR))}.items() <= state.items()
 
-    def draw(self, frame):
-        if frame != self.wanted_color:
-            self.wanted_color, self.since = frame, time.monotonic()
-        super().draw(frame)
-        if self.online and frame == self.sent:
-            self.state, self.returns = self.lit, False
-
-    def test(self, seconds):
-        """One color, as every one counts."""
-        if super().test(seconds) is None:
-            self.returns = True
-            return None
-        return bytes((0, 200, 0)) * (self.device.rows * self.device.columns)
-
-    def _changes(self, more=0):
-        return changes(self.request.replace("test", "changes") + ".json", more)
-
-    def ready(self, frame, now):
-        if self.sent is None and self.shows(self.now, frame):
-            self.state = self.lit  # it shows this already, from before a new start
-            return False
-        made = self._changes()
-        if len(made) >= MOST:
-            self.state = "Keeps its light today: its changes are used up"
-            return False
-        after, self.returns = self.returns, False
-        if self.tested is not None:
-            return True
-        if after:
-            return any(frame) or self.ours  # not for the dark frames of manage.test()
-        wait = math.ceil(max(self.since + STILL - now, made[-1] + AGAIN - time.time() if made else 0))
-        if wait > 0:
-            self.state = f"Follows in {wait} s" if wait <= 90 else f"Follows in {wait / 60:.0f} minutes"
-        return wait <= 0
-
     def show(self, frame):
-        self.ours = self.ours or self.tested is None
-        self._changes(1)  # before the messages: one that is lost may have changed it
         send = self.controller.send
         if self.sent is None:
             send(banlanx.POWER, 1)
             send(banlanx.MODE, banlanx.SOLID, 1)
         send(banlanx.COLOR, *frame.translate(LINEAR), 255)
-        self.state = self.lit
 
     def restore(self, before):
         """`before` is from a file, and message() checks it like everything else."""
         now, send = self.controller.state(), self.controller.send
         kept = "power", "mode", "effect", "brightness", "color"
         if [now[key] for key in kept] == [before[key] for key in kept]:
-            return  # nothing was changed
-        self._changes(1)
+            return False  # nothing was changed
         self.controller.known = before["mode"], before["effect"]
         if now["mode"] != banlanx.SOLID:
             send(banlanx.MODE, banlanx.SOLID, 1)  # it takes a color only in this mode

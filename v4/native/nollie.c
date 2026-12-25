@@ -33,14 +33,16 @@
  *  60 mA for a white light (guide "Why Nollie Controllers Use Molex Over SATA"), so 20 mA for a color at 255; and the products' own pages:
  *  Nollie 8: 2 fuses of 4 A, each for a group of outputs (the 8 PLUS: "4 A continuous per group"). No source says which outputs are a
  *  group, so all lights together may take what one fuse allows, and one output half of that.
- *  Nollie 16 and 32: one fuse of 15 A, and this driver stops at half. One output gets 3 A, usual for such a plug (signalrgb.com, "The
- *  ultimate guide to RGB controllers").
+ *  Nollie 16 and 32: one fuse of 15 A, and this driver stops at half. One output gets 2.4 A, 80% of the 3 A that are usual for such a plug
+ *  (signalrgb.com, "The ultimate guide to RGB controllers").
  *  Nollie 1: from USB, at most 2.6 A. This driver takes 0.5 A, what a USB 2 port gives.
  *  The fuses of the 28 12, L1, L2 and Prism 8 are in no source. 2 A for them is our assumption: half of the smallest fuse named above.
  *  16d5:1f01 can be a Prism 8, so it gets that too.
- * A dark light takes "just under 1 mA" (pjrc.com, "How much current do WS2812 NeoPixel LEDs really use"); that is counted. A frame that
- * needs more is dimmed as a whole. "Prism 8.js" also dims everything to 0.75 (line 33). It doesn't say why, and that alone would still let
+ * A dark light counts too, and a frame that needs more is dimmed as a whole: see hl_feed() in hid_light.h. "Prism 8.js" also dims everything to 0.75 (line 33). It doesn't say why, and that alone would still let
  * 45 A through, so it is not repeated here.
+ * Without a question (16d5:1f11, 2a01, 2a08 and 2c08, 16d2:1616 to 1618) nothing tells a hub from another device with its number, its
+ *  interface and 64 bytes a report, as a boot loader can be. No source reads anything from these. Only the plug-in of 16d2:1f11 asks for a
+ *  version (FC 01), and none says that 16d5:1f11 answers it.
  * Never tried by this project on a real one.
  */
 #include <stdint.h>
@@ -70,12 +72,12 @@ static const struct model MODELS[] = {
     {0x16D2, 0x1616, 2, 12, 2, 0, 42, 504, 2000, 2000, 0, 0, NULL},             /* Nollie 28 12, L1 and L2 */
     {0x16D2, 0x1617, 2, 8, 25, 0, 525, 600, 2000, 2000, 0, 0, NULL},
     {0x16D2, 0x1618, 2, 8, 25, 0, 525, 600, 2000, 2000, 0, 0, NULL},
-    {0x3061, 0x4716, 0, 16, 0, 1, 256, HL_LIGHTS, 3000, 7500, 0, 0, OF_16},     /* Nollie 16 */
-    {0x16D5, 0x4716, 0, 16, 0, 1, 256, HL_LIGHTS, 3000, 7500, 0, 0, OF_16_2},
-    {0x16D5, 0x2A16, 0, 16, 0, 1, 256, HL_LIGHTS, 3000, 7500, ASK_2, ASK_COUNTS_2, OF_16_2},
-    {0x3061, 0x4714, 0, 32, 0, 1, 256, HL_LIGHTS, 3000, 7500, 0, 0, OF_32},     /* Nollie 32 */
-    {0x16D5, 0x4714, 0, 32, 0, 1, 256, HL_LIGHTS, 3000, 7500, 0, 0, OF_32},
-    {0x16D5, 0x2A32, 0, 32, 0, 1, 256, HL_LIGHTS, 3000, 7500, 0, 0, OF_32},
+    {0x3061, 0x4716, 0, 16, 0, 1, 256, HL_LIGHTS, HL_PLUG, 7500, 0, 0, OF_16},     /* Nollie 16 */
+    {0x16D5, 0x4716, 0, 16, 0, 1, 256, HL_LIGHTS, HL_PLUG, 7500, 0, 0, OF_16_2},
+    {0x16D5, 0x2A16, 0, 16, 0, 1, 256, HL_LIGHTS, HL_PLUG, 7500, ASK_2, ASK_COUNTS_2, OF_16_2},
+    {0x3061, 0x4714, 0, 32, 0, 1, 256, HL_LIGHTS, HL_PLUG, 7500, 0, 0, OF_32},     /* Nollie 32 */
+    {0x16D5, 0x4714, 0, 32, 0, 1, 256, HL_LIGHTS, HL_PLUG, 7500, 0, 0, OF_32},
+    {0x16D5, 0x2A32, 0, 32, 0, 1, 256, HL_LIGHTS, HL_PLUG, 7500, 0, 0, OF_32},
 };
 
 static const struct model *model_of(const struct hl_facts *f)
@@ -164,27 +166,19 @@ static int start(struct hl *h)
         h->lights += h->outputs[i];
         most += h->outputs[i] == m->most;
     }
-    /* A hub that nobody told says 0, or its most for every output. With more lights than mA it could not even keep them dark; no
-     * model has an output for which that is true and not for all together. */
-    return !said && (!h->lights || most == m->outputs) ? -ENODATA : h->lights > m->all || h->lights >= m->mA ? -E2BIG : 0;
+    if (!said && (!h->lights || most == m->outputs)) /* what a hub says that nobody told: 0, or its most for every output */
+        return -ENODATA;
+    int error = h->lights > m->all ? -E2BIG : hl_feed(h, 0, h->lights, m->mA);
+    for (int i = 0, first = 0; i < m->outputs && !error; first += h->outputs[i++])
+        error = hl_feed(h, first, h->outputs[i], m->mA_each);
+    return error;
 }
 
-/* What the colors of a frame are multiplied with: may / sum. */
-struct dim { uint32_t may, sum; };
-
-/* Dim more if these lights would take too much: 1 mA each, and 20 mA for a color at 255. */
-static void limit(struct dim *dim, uint32_t sum, int lights, int mA)
-{
-    uint32_t may = (uint32_t)(mA - lights) * 255 / 20;
-    if ((uint64_t)may * dim->sum < (uint64_t)dim->may * sum)
-        *dim = (struct dim){may, sum};
-}
-
-/* The colors of some lights, dimmed and in the order of the hub. */
-static void put(uint8_t *out, const struct model *m, const uint8_t *rgb, int lights, struct dim dim)
+/* The colors of some lights in the order of the hub. */
+static void put(uint8_t *out, const struct model *m, const uint8_t *rgb, int lights)
 {
     for (int i = 0; i < lights * 3; i++)
-        out[m->green_first && i % 3 < 2 ? i / 3 * 3 + 1 - i % 3 : i] = (uint8_t)((uint64_t)rgb[i] * dim.may / dim.sum);
+        out[m->green_first && i % 3 < 2 ? i / 3 * 3 + 1 - i % 3 : i] = rgb[i];
 }
 
 static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
@@ -192,23 +186,15 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     (void)old; /* a hub shows only what came since the last time, so every frame is whole */
     const struct model *m = h->own.model;
     uint8_t out[BIG];
-    uint32_t sum = 0;
-    struct dim dim = {1, 1};
     int error = 0, first[HL_OUTPUTS + 1] = {0};
-    for (int i = 0; i < HL_OUTPUTS; i++) {
-        uint32_t before = sum;
+    for (int i = 0; i < HL_OUTPUTS; i++)
         first[i + 1] = first[i] + h->outputs[i];
-        for (int k = first[i] * 3; k < first[i + 1] * 3; k++)
-            sum += rgb[k];
-        limit(&dim, sum - before, h->outputs[i], m->mA_each);
-    }
-    limit(&dim, sum, h->lights, m->mA);
     for (int i = 0; m->step && i < m->outputs; i++)
         for (int part = 0; part * PART < h->outputs[i] && !error; part++) {
             int lights = h->outputs[i] - part * PART;
             memset(out, 0, SMALL);
             out[1] = (uint8_t)(i * m->step + part);
-            put(out + 2, m, rgb + (first[i] + part * PART) * 3, lights < PART ? lights : PART, dim);
+            put(out + 2, m, rgb + (first[i] + part * PART) * 3, lights < PART ? lights : PART);
             error = hl_send(h, HL_OUTPUT, out, SMALL);
         }
     for (int channel = 0; !m->step && channel < HL_OUTPUTS && !error; channel++) {
@@ -216,7 +202,7 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
         if (!head(h, m, (uint8_t)channel, out))
             continue;
         int output = output_of(m, (uint8_t)channel);
-        put(out + 5, m, rgb + first[output] * 3, h->outputs[output], dim);
+        put(out + 5, m, rgb + first[output] * 3, h->outputs[output]);
         error = hl_send(h, HL_OUTPUT, out, BIG);
         if (out[2])
             hl_keep(&h->last_report, 8 * HL_MS);

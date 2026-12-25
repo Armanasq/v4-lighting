@@ -35,8 +35,8 @@ Pass criteria, written before the first run:
  speed *   40 different frames take 1.3 to 1.6 s: 33 ms each
  again *   the device is not opened a second time; after an error it is, once the hub has let it go
  release * the strip shows the example's own blue again, and nothing is sent after it
- trouble * no access: NotReady with the fix "access". Mute: NotReady, and not asked again for 30 s. Unplugged: OSError
-           from draw(), and release() raises nothing
+ trouble * no access: NotReady with the fix "access". Mute: NotReady, and not asked again for 30 s, but the same reason is given again (nothing at
+           first; since 4be4f5a the message stays until the next try). Unplugged: OSError from draw(), and release() raises nothing
  asked     (this and the next three added on 25 December 2026, before they were built) one that is not on USB, over Bluetooth or inside a laptop, is not
            opened until its number is among the untried products that the user switched on, and says so. One on USB is, as before. Taken off that
            list, refused() gives a reason. The list of the Add page offers just these two
@@ -88,14 +88,14 @@ if "V4_HIDRAW" not in os.environ:  # start again with the simulated device
 
 sys.path.insert(0, str(HERE))
 from v4.core.layout import NAMES, USAGES, X11_KEYS  # noqa: E402
-from v4.devices import base, catalog  # noqa: E402
+from v4.devices import base, catalog, untried  # noqa: E402
 from v4.devices.backends import hid, lamparray  # noqa: E402
 from v4.devices.hub import Hub  # noqa: E402
 from v4.devices.products import families  # noqa: E402
-from v4.system import openrgb, setup  # noqa: E402
+from v4.system import setup  # noqa: E402
 
 ROOT = Path(os.environ["V4_HIDRAW"])
-openrgb.PROC = ROOT  # not the OpenRGB that runs on this computer
+untried.PROC = ROOT  # not the OpenRGB that runs on this computer
 results = []
 # hid_keyboard[0..231] of Linux 6.8: USB code -> Linux key code. X11's codes are 8 higher. 0 and 240 are "none" and "unknown".
 LINUX = [int(n) for n in """0 0 0 0 30 48 46 32 18 33 34 35 23 36 37 38 50 49 24 25 16 19 31 20 22 47 17 45 21 44 2 3
@@ -519,7 +519,7 @@ else:
     (folder / "gone").unlink()
     back = lamparray.find(set(), {})
     back[0].release()
-    check("trouble", getattr(no_access, "fix", 0) == "access" and isinstance(mute, base.NotReady) and then == [] and isinstance(gone, OSError)
+    check("trouble", getattr(no_access, "fix", 0) == "access" and isinstance(mute, base.NotReady) and then is mute and isinstance(gone, OSError)
           and len(back) == 1, f"{no_access} | {mute} | {gone}")
 
     hub = Hub({}, {"lamparray": lamparray.find})

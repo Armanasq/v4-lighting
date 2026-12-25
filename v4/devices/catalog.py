@@ -5,8 +5,9 @@
 
 What is known comes from the lists in products/, see the README there. A device is matched in this order, and the first
 that fits is its way: a product of ours, with everything that its entry asks for; an open standard that the device
-itself declares; another program that lists it. Like detect.py this only reads what the system already knows: it opens
-no device and sends nothing. The serial number is read only of a device that declares the usage of a family which is known by
+itself declares; OpenRazer, if that lists it. One that only OpenRGB knows is named, but there is no way to it.
+
+Like detect.py this only reads what the system already knows: it opens no device and sends nothing. The serial number is read only of a device that declares the usage of a family which is known by
 a part of it (products/, "match"), only to look for that part, and it is never shown or kept. Nothing is guessed: what no source tells is "unknown".
 """
 import json
@@ -20,7 +21,7 @@ from ..system import setup
 from . import detect
 from .products import PROOFS, dangers, families, fits, matching, others, products
 
-OWN_DRIVER, OPENRAZER, OPENRGB, LAMPARRAY = "own driver", "OpenRazer", "OpenRGB", "HID LampArray"
+OWN_DRIVER, OPENRAZER, LAMPARRAY = "own driver", "OpenRazer", "HID LampArray"
 CHROMA = "Razer Chroma"  # Windows only, through Razer Synapse
 NO_WAY, NOT_LIGHTING = "known, no way to control it yet", "not a known lighting device"
 UNKNOWN = "unknown"
@@ -70,10 +71,15 @@ def _text(path):
         return ""
 
 
+def computer():
+    """What this computer says that it is."""
+    return {"board": _text(DMI / "board_name"), "model": _text(DMI / "product_name")}
+
+
 def describe(number, port="", name="", maker="", kind="", **facts):
     """What is known about a USB id. The other arguments are what the device says about itself: `release`, `functions`
     from its HID descriptors, `recognized`, the families that know it by itself, and `board` and `model`, which are those of this computer."""
-    board, model = (facts.get(key) or _text(DMI / f"{key}_name".replace("model", "product")) for key in ("board", "model"))
+    board, model = (facts.get(key) or text for key, text in computer().items())
     facts.update(board=board, model=model)
     ours, entries, notes = products().get(number, []), others().get(number, []), []
     fitting = [product for product in ours if fits(product, facts)]
@@ -100,11 +106,12 @@ def describe(number, port="", name="", maker="", kind="", **facts):
     ways += [LAMPARRAY] * (described and number not in lamps["apart"])
     if described and number in lamps["apart"]:
         notes.append(lamps["apart"][number])
-    ways += [OPENRGB] * any("openrgb" in entry[3] for entry in here)
     if own:
         notes += [note for note in (own.get("lights", ""), family["note"], PROOFS[own["proof"]]) if note]
-    if not ways and by & {"openrgb effects", "openrazer effects"}:
-        notes.append(f"{OPENRGB if 'openrgb effects' in by else OPENRAZER} has only its built-in effects")
+    if not ways and by & {"openrgb", "openrgb effects"}:
+        notes.append("V4 Lighting has no driver for it yet")
+    elif not ways and "openrazer effects" in by:
+        notes.append("OpenRazer has only its built-in effects")
     if not ways and by == {"openrazer dark"}:
         notes.append("OpenRazer has no light functions for it")
     every = others().get(number[:5] + "*")

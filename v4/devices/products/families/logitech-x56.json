@@ -13,6 +13,7 @@
   1
  ],
  "fps": 20,
+ "power": "maker",
  "danger": "Another report stores the color in the device. It is never sent.",
  "brands": [
   "Logitech"

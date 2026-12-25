@@ -17,10 +17,13 @@ import contextlib
 import hashlib
 import itertools
 import json
+import math
 from abc import ABC, abstractmethod
 
 from ..core.scene import Device
 from ..core.settings import write
+from . import wear
+from .power import RISE, STRIP, Supply
 
 # How sure a backend is that its lights do what it says. The window shows these words. A check against a stand-in of our own proves nothing here.
 TESTED = "tested on a real device"
@@ -86,6 +89,10 @@ class Light(ABC):
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
     one_color = False  # True if a change costs something, such as memory or battery: its frames and `look` then depend on nothing but the settings
     because = "it may store each color"  # why it is lit that way, if it is
+    keeps = False  # whether it stores each color: True, False or "unknown", see wear.py
+    still = None  # a wear.Still, if give() has to hold its changes back: see belongs()
+    feed = None  # what feeds it, as "power" of its family: "maker", "port" (its C driver limits that) or "user". Not said, it gets little
+    supply = None  # a power.Supply, for one that its user feeds
     look = None  # what the next frame stands for, see Player.meant, or None if it isn't from a look (dark, test, blinking).
                  # For lights that can't follow the frames and have effects of their own
     clock = None  # while it runs a rainbow of its own: {"effect": its code, "since": when it got power, on time.monotonic(), "number": another one
@@ -97,6 +104,45 @@ class Light(ABC):
     def same(self, options):
         """Whether it would be opened in the same way with these options, and so may stay as it is while the user changes them."""
         return False
+
+    def belongs(self, family):
+        """For the constructor, after `device`: what devices/products says about its family."""
+        self.keeps, self.feed, rest = family["keeps"], family["power"], family.get("still", 0)  # rest: seconds from one change to the next
+        self.still = wear.Still(f"changes-{self.device.id.replace(':', '-')}.json", pause=rest, most=wear.MOST if self.keeps else math.inf) if self.keeps or rest else None
+        self.careful()
+
+    def careful(self, moving=False):
+        """Give a light that may store each color one still picture, and one that has to rest after a change. `moving`: its user lets it have more,
+        which counts only where nobody knows whether it stores them."""
+        rests = bool(self.still and self.still.pause)
+        if self.keeps or rests:
+            before, self.one_color = self.one_color, self.keeps is True or rests or not moving
+            self.because = ("many changes may lock its controller up" if rests else "nobody knows whether it stores each color" if self.keeps == "unknown"
+                            else Light.because)
+            if self.still and before and not self.one_color:
+                self.state = None  # it does not wait any more
+
+    def dimmed(self, frame):
+        """The frame as what feeds the light can stand it. The same one for all that is not fed by its user."""
+        if self.feed in ("maker", "port"):
+            return frame
+        if not self.supply:
+            self.supply = Supply({}, self.device.rows * self.device.columns, STRIP)
+        return self.supply.dim(frame, 255 if self.one_color else RISE)
+
+    def give(self, frame):
+        """draw(), once this frame may go out and as bright as it may be. Whoever has one for a light calls this. False if nothing was sent."""
+        frame = self.dimmed(frame)
+        if not self.still:
+            return self.draw(frame)
+        if self.one_color:
+            self.still.wants(frame)
+            self.state = frame != self.still.shown and self.still.waits() or None
+            if self.state or frame == self.still.shown:
+                return False
+            self.still.goes()
+        self.draw(frame)
+        self.still.shown, self.still.sent = frame, True
 
     @abstractmethod
     def draw(self, frame: bytes):

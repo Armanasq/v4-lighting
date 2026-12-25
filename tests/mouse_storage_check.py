@@ -9,7 +9,8 @@ Pass criteria, written before the first run. The mouse gets 2e9bff 0301ff and ha
  mixed      only the effect was kept, or a third lighting: UNCLEAR
  written    it lost ours, but the app wrote it again before it was read: UNCLEAR and not STORED
  short      gone for 1 s: UNCLEAR
- late       it answers only 4 s after plugging in: UNCLEAR
+ late       it answers only after the app may have written, whose wait is 3 s here: UNCLEAR
+ in time    the same answer with the app's real wait, a minute since 76b5108: STORED
  same       ours and the old color agree, or nothing is ours: UNCLEAR, without unplugging
  never      nobody unplugs it, or it is not there: 1
 No case may write to the mouse.
@@ -103,7 +104,10 @@ try:
     case("mixed", 4, "ff0000 08ff00")
     case("written", 4, OLD, wrote=True)
     case("short", 4, OURS, gone=1)
+    case("in time", 0, OURS, late=5)
+    real, test.SOON = test.SOON, 3
     case("late", 4, OURS, late=5)
+    test.SOON = real
     case("same", 4, ours="ff00ff 0301ff")
     case("same", 4, ours="")
     test.PATIENCE = 1

@@ -45,7 +45,11 @@ Only for these, and it says which one before:
 - **Access to the lights**: one system rule for the light controls of the devices it knows. It gives no access to what you type. The lights
   of a Razer mouse share a part with its movement, so with such a mouse other programs of yours can read that too.
 - **The light of the MSI M99 Pro mouse**: a small program that can only read this light and set its color and effect. Every program
-  that you run can start it, so it makes at most 6 changes in a minute and 50 in a day: the mouse may keep them in a memory that wears out.
+  that you run can start it, so it makes at most 6 changes in a minute, 50 in a day and 1000 in a year: the mouse may
+  keep them in a memory that wears out.
+- **Faster Bluetooth lights**: a small program that asks for shorter pauses in the connection to a light, so that moving patterns run in
+  smaller steps. Linux lets only the administrator do that. Every program that you run can start it, but it does nothing to devices that
+  are paired and works at most 6 times in a minute. The lights work without it too.
 - **Packages of your system** that are missing: a C compiler, NumPy, Tk, Qt or the PulseAudio tools.
 
 All that runs with these rights is in one file that you can read first: [setup-root.sh](v4/system/setup-root.sh).
@@ -57,7 +61,7 @@ python3 v4lighting.py --quit
 python3 v4lighting.py --uninstall
 ```
 
-This removes the menu entry, the shortcuts, the system rule, the program for the mouse and the app's own copy of Qt. Then delete the folder
+This removes the menu entry, the shortcuts, the system rule, the programs for the mouse and for Bluetooth and the app's own copy of Qt. Then delete the folder
 of the app: your looks are in it, in `looks.json`. Keys of network lights are in `~/.config/v4-lighting`. Packages of your system stay.
 
 ## Windows
@@ -100,6 +104,8 @@ The lights at the back of the MSI Titan stay off, whatever you choose: nobody ha
 - Nothing is meant to stay in a device, but some store what they get, or nobody knows whether they do. Devices that may store each color get
   one still picture, and the app says so on their card. The MSI M99 Pro mouse runs an effect of its own, and the app counts and limits the
   changes. The SP548E keeps the last steady color.
+- A light strip with a supply of its own stays dim until you say on its page what feeds it: the app then dims it to what that supply can give. That
+  helps, but it is an estimate from the colors. A supply with a fuse or one that switches itself off is still needed.
 - A device that the app does not know gets nothing.
 - Serial numbers and network keys are never logged or exported.
 

@@ -2,13 +2,15 @@
 
 A device with a frame ("matrix") is drawn freely. One without it, such as a DeathAdder Chroma, has only named lights,
 and OpenRazer's driver stores each of their colors in the mouse's memory (VARSTORE in razermouse_driver.c). That memory
-wears out, so those lights get a color only after it has stood still, and never an animation.
+wears out, so those lights get a color only after it has stood still, and never an animation. A frame is not stored, but the built-in
+effect that hands a device with a frame back is (VARSTORE in the drivers of nearly all), so that is counted, see ../wear.py.
 """
+import logging
 import threading
 import time
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS, Device, Led
-from .. import base, shapes
+from .. import base, shapes, wear
 from ..base import PROGRAM, Light
 from .razer import device_rows
 
@@ -37,6 +39,7 @@ def _call(function, *arguments):
 
 
 class MatrixLight(Light):
+    feed = "maker"
     proof = PROGRAM  # OpenRazer's own service, with simulated devices
 
     def __init__(self, razer, id):
@@ -64,8 +67,13 @@ class MatrixLight(Light):
         _call(self.matrix.draw)
 
     def release(self):
-        """Hand the device back with a built-in effect, so it doesn't freeze on the last frame."""
+        """Hand the device back with a built-in effect, so it doesn't freeze on the last frame. Dark, once its changes of a day are used up."""
         try:
+            log = f"changes-{self.device.id.replace(':', '-')}.json"
+            if len(wear.changes(log)) >= wear.MOST:
+                logging.info("%s stays dark: OpenRazer would store the effect that hands it back, and its changes of today are used up", self.device.name)
+                return self.draw(bytes(self.device.rows * self.device.columns * 3))
+            wear.changes(log, 1)
             fx = self.razer.fx
             for light in [fx] if fx.has("spectrum") else [getattr(fx.misc, zone) for zone in ZONES]:
                 if light and getattr(light, "spectrum", None):
@@ -81,6 +89,7 @@ class MatrixLight(Light):
 
 class StoredLight(Light):
     """Named lights without a frame. See the top of this file."""
+    feed, one_color = "maker", True
     fps = 2
     proof = PROGRAM
     state = "Shows only colors that stand still: the device stores each one"
@@ -95,6 +104,7 @@ class StoredLight(Light):
         self.device = Device(id, str(razer.name), kind, width, height, 1, len(spots),
                              tuple(Led(0, i, ((x * width, y * height),)) for i, (x, y) in enumerate(spots)))
         self.razer, self.asked = razer, 0.
+        self.worn = wear.Still(f"changes-{id.replace(':', '-')}.json")
         self.last, self.since, self.stored, self.wrote = None, 0., None, -STORE_GAP
         self._facts = {"firmware": str(razer.firmware_version), "serial": str(razer.serial)}
 
@@ -110,6 +120,11 @@ class StoredLight(Light):
             _call(self.razer._dbus_interfaces["device"].getVidPid)
         if frame == self.stored or now - self.since < STILL or now - self.wrote < STORE_GAP:
             return
+        why = self.worn.used()
+        self.state = why or StoredLight.state
+        if why:
+            return
+        self.worn.goes()  # not through Light.give(), as only draw() notices that it was unplugged
         for i, static in enumerate(self.setters):
             if self.stored is None or self.stored[3 * i:3 * i + 3] != frame[3 * i:3 * i + 3]:
                 _call(static, *frame[3 * i:3 * i + 3])

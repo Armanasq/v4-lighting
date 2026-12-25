@@ -267,6 +267,8 @@ adding
             the laptop, which can't be, don't. One without it shows nothing, and "danger", which is for developers, is never shown. One that
             may store each color gets "one still picture", the others don't say that. The laptop's keyboard, which was tried on a real one,
             says that, and that soft white stays (steelseries.py: "All soft white"), not its own lighting
+  moving    of one that is "unknown" the card says why and where, its page has a switch with the risk beside it, which writes "moving" with this id
+            and takes it out again; the page of another light has none
   still     the card of a light that the service calls steady says "One still picture, as it may store each color", and only then
   name      a keyboard that only its firmware makes known: the entry is its number and the name that the driver compares, "feed:0001 Maker Test board"
             here, and not the shorter name on the page. Switching off takes exactly that out, and an entry for another name doesn't switch it on
@@ -297,6 +299,14 @@ ports     (a port made for this check, whose name has a serial number in it. The
   wrong     5000 LEDs: at most 4096. 4000 LEDs at 115200 baud take more than .8 s by hand (10 x 12006 / 115200 + .12 = 1.16): refused, nothing saved
   light     "Light it" writes exactly the strip that was entered, and the port is no longer offered
   switch    off, on, removed, and undo brings it back
+supply    (a strip of the network and one on a serial port, dimmed by the real rule in devices/power.py; no question leaves this computer)
+  tells     the card and the line under the bar say "Dimmed: tell which power supply it has", and one click on either opens the page with the questions in view
+  wrong     "60 mA" and "1000" for the amperes ask nobody and change nothing, and the window says why
+  answers   12 V, 5, 10, the length and "No" go out one after the other, each with all that was said before. The length is that of the strip on the desk too.
+            Then the notice is gone, the card has one line with the four, and "Change" brings the questions back
+  plug      without the last answer it still asks: "Dimmed: tell whether its current goes through the small plug"
+  serial    the same questions write exactly these answers into the entry of the strip in looks.json, with its length, and Undo takes the last one back
+  fits      the page at 1100x700 and 1440x900 cuts off no text of the card
 adding_sizes
   fits      as in "sizes", with each device open, and the page of the serial ports
 network_sizes
@@ -315,7 +325,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
@@ -704,7 +714,7 @@ def connected():
     own, never = (catalog.OWN_DRIVER,), "never tried on a real one"
     def made(id, name, kind, ways, family, note, **more):
         return Made(id=id, port="1-1", name=name, maker="", kind=kind, way=ways[0] if ways else catalog.NO_WAY, ways=ways, note=note, family=family, **more)
-    return [made("0b05:18f3", "Test mainboard", "mainboard", (*own, catalog.OPENRGB), "asus-aura", never, tried=False, after="own", outputs=(4, 120),
+    return [made("0b05:18f3", "Test mainboard", "mainboard", own, "asus-aura", never, tried=False, after="own", outputs=(4, 120),
                  about="It forgets its colors when the computer is switched off."),
             made("1b1c:0001", "Test pad", "mousepad", own, "corsair_mm700", never, tried=False),
             made("feed:0001", "Test board", "keyboard", own, "via", never, tried=False),
@@ -719,7 +729,7 @@ def adding():
     w = Window()
     from v4.devices import catalog
     w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not w.bridge.searching)
-    more, gone, steady, board, read, lit, path = {}, {}, "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
+    more, gone, unknown, steady, board, read, lit, path = {}, {}, [], "1532:0c02", "0b05:18f3", w.bridge.live.read, [], smoke.APP / "looks.json"
     made_up = "Its own light keys save what is shown. Don't press them while this app lights it."
     for family in ("asus-aura", "steelseries-laptop"):
         catalog.families()[family]["warn"] = made_up
@@ -734,6 +744,8 @@ def adding():
             frame["lights"].update(gone)
             for id, light in frame["lights"].items():
                 light["steady"] = id == steady
+            if unknown:
+                frame["lights"][steady]["keeps"] = "unknown"
             for id in lit:
                 frame["lights"][id] = {"name": "Test mainboard", "kind": "other", "by": "hid", "state": "Lit", "fps": 20, "map": "", "proof": "", "effect": "", "clock": None}
         return frame
@@ -818,6 +830,26 @@ def adding():
     calm = "One still picture, as it may store each color"
     lights = [d["id"] for d in w.bridge.devicesFound if d["lit"]]
     check("still", steady in lights and len(lights) > 1 and words().count(calm) == 1, f"{lights}, said {words().count(calm)} times")
+
+    unknown.append(1)
+    w.spin(.3)
+    w.bridge.gear.emit()  # it is so from the start, in truth
+    w.spin(.5)
+    told = [text for text in words() if text.startswith("One still picture")]
+    w.bridge.open(steady)
+    w.spin(.5)
+    risk, name = "Nobody knows whether this light stores each color. If it does, moving pictures wear out its memory for good.", w.bridge.name(steady)
+    w.shot("moving")
+    first = risk in words()
+    w.click("Moving pictures on " + name)
+    on = options().get("moving")
+    w.click("Moving pictures on " + name)
+    w.bridge.open(lights[0] if lights[0] != steady else lights[1])
+    w.spin(.5)
+    check("moving", told == ["One still picture, as nobody knows whether it stores each color. Its page can change that"] and first and on == {"on": [steady]}
+          and options()["moving"] == {"on": []} and risk not in words(), f"{told}, {first}, {on}, {options().get('moving')}")
+    w.bridge.open("")
+    unknown.clear()
 
     from families import via
     folder, keyboard, name = smoke.TMP / "hid/hidraw40/device", "feed:0001", "feed:0001 Maker Test board"
@@ -1073,6 +1105,111 @@ def ports():
     w.click(f"Undo: {w.bridge.undoText}")
     check("switch", (off, on, gone, strips()) == (False, True, [], [strip]), f"{off}, {on}, {gone}, {strips()}")
     check("untouched", not select.select([far], [], [], 0)[0], "still no byte came out of the port")
+    w.quiet()
+
+
+def supply():
+    import inspect
+    Bytes()
+    display()
+    w = Window()
+    from v4.core import scene
+    from v4.devices import power
+    from v4.devices.network import manage
+    asked, path, read = [], smoke.APP / "looks.json", w.bridge.live.read
+    net_, line = "banlanx:0a1b", "serial:0a1b2c3d4e5f"
+    real = manage.lights()
+    lamp = {"id": net_, "family": "banlanx", "name": "Shelf", "kind": "strip", "own": None, "count": 1, "length": 5000, "spacing": None, "measured": False, "supply": {}}
+
+    def talk(question, answer):
+        rest = {key: value for key, value in question.items() if key != "do"}
+        inspect.signature(getattr(manage, question["do"])).bind(**rest)
+        if question["do"] != "lights":
+            asked.append(question)
+        if question["do"] == "feed":
+            lamp["supply"] = {key: value for key, value in rest.items() if key != "id" and value is not None}
+        elif question["do"] == "adjust":
+            lamp.update(length=rest["length"], measured=True)
+        answer.update({**real, "lights": [dict(lamp)]})
+    w.bridge.lamps._talk = talk
+    w.bridge.lamps.ask(do="lights")
+    w.bridge.setBrightness(90, "")
+    strip = {"on": True, "port": "serial:000000000000", "protocol": "adalight", "speed": 921600, "count": 60, "name": "Screen", "id": line, "numbered": True}
+    w.bridge._edit("A strip", lambda data: data.setdefault("lights", {}).setdefault("serial", {}).update(strips=[dict(strip)]))
+
+    def entry():
+        return json.loads(path.read_text())["lights"]["serial"]["strips"][0]
+
+    def feed():
+        frame = copy.deepcopy(read())
+        if frame:
+            for id, name, said, count, usual in ((net_, "Shelf", {**lamp["supply"], **({"length": lamp["length"]} if lamp["measured"] else {})}, 87, power.STRIP), (line, "Screen", entry(), 60, power.USB)):
+                its = power.Supply(said, count, usual)
+                its.dim(b"\xff" * 3 * count)
+                frame["lights"][id] = {"name": name, "kind": "strip", "by": "", "state": "Lit", "fps": 20, "map": "", "proof": "", "effect": "", "clock": None, "steady": False, "effects": {}, "power": its.says()}
+        return frame
+    w.bridge.live.read, w.bridge.rooms.read = feed, lambda: None
+    w.bridge.live_devices = [*w.bridge.live_devices, *(scene.Device(id, name, "strip", long, 10, 1, 60, tuple(scene.Led(0, i, ((long * (i + .5) / 60, 5.),)) for i in range(60))) for id, name, long in ((net_, "Shelf", 5000), (line, "Screen", 1020)))]
+    w.bridge._scene()
+    w.spin(10, lambda: len(w.bridge.apart) == 2)
+    w.spin(.5)
+
+    def words():
+        return [text for text, *_ in w.controls()]
+    ask = "Dimmed: tell which power supply it has"
+    said = words().count(ask), [text for text in words() if text.endswith("devices wait")], [d["text"] for d in w.bridge.apart]
+    w.shot("supply-cards")
+    w.click("Open Shelf", seconds=.6)
+    questions = [text for text in ("5 V", "12 V", "24 V", "Amperes of the supply in A", "What the strip takes in W per metre", "Yes", "No", "I don't know") if text in words()]
+    w.shot("supply-asks")
+    unit = w.view.rootContext().contextProperty("K").property("unit")
+
+    for text in ("60 mA", "1000"):
+        w.write("Amperes of the supply in A", text)
+    check("wrong", not asked and not lamp["supply"] and w.bridge.message == "Enter the amperes from the label of the supply, 0.1 to 100", f"{asked}, {w.bridge.message!r}")
+    w.click("12 V")
+    w.write("Amperes of the supply in A", "5")
+    w.write("What the strip takes in W per metre", "10")
+    w.spin(1)
+    long = w.bridge.page["power"]
+    w.write(f"Length of the strip in {unit}", {"mm": "4350", "cm": "435"}[unit])
+    w.spin(1.5)
+    plug = w.bridge.page["power"]
+    w.click("No")
+    w.spin(1)
+    base = {"do": "feed", "id": net_, "volts": 12}
+    feeds, desk_ = [q for q in asked if q["do"] == "feed"], json.loads(path.read_text())["desk"]
+    on_desk = next(e.get("length") for e in desk_["arrangements"][desk_["current"]]["devices"] if e["id"] == net_)
+    line_ = "12 V, 5 A, 10 W per metre, 4.35 m"
+    short = line_ in words() and "12 V" not in words() and not w.bridge.page["power"]
+    w.shot("supply-done")
+    w.click("Change")
+    check("answers", feeds == [{**base, "amps": None, "watts": None, "plug": None}, {**base, "amps": 5, "watts": None, "plug": None}, {**base, "amps": 5, "watts": 10, "plug": None}, {**base, "amps": 5, "watts": 10, "plug": False}]
+          and [q for q in asked if q["do"] != "feed"] == [{"do": "adjust", "id": net_, "length": 4350}] and on_desk == 4350 and short and "12 V" in words(), f"{asked}, on the desk {on_desk}, short {short}")
+    check("plug", (long, plug) == ("Dimmed: tell whether its current goes through the small plug",) * 2, f"{long!r}, {plug!r}")
+
+    w.click("All gear", seconds=.6)
+    tab = f"Screen: {ask}"
+    lone = tab in words()
+    w.shot("supply-notice")
+    w.click(tab, seconds=.6)
+    check("tells", said == (2, ["2 devices wait"], [ask, ask]) and len(questions) == 8 and lone and w.bridge.page.get("id") == line, f"{said}, {questions}, then the line {lone} opened {w.bridge.page.get('id')}")
+    w.click("5 V")
+    w.write("Amperes of the supply in A", "4")
+    w.write("What the strip takes in W per metre", "18 W")
+    w.write(f"Length of the strip in {unit}", {"mm": "1000", "cm": "100"}[unit])
+    w.click("No")
+    w.spin(.6)
+    done = entry()
+    w.click(f"Undo: {w.bridge.undoText}")
+    check("serial", done == {**strip, "volts": 5, "amps": 4, "watts": 18, "length": 1000, "plug": False} and entry() == {key: value for key, value in done.items() if key != "plug"}, f"{done}")
+    cut = []
+    for size in ((1100, 700), (1440, 900)):
+        w.view.resize(*size)
+        w.spin(.6)
+        cut += [item.property("text") for item in texts(w.view.contentItem()) if item.property("truncated")]
+        w.shot(f"supply-{size[0]}")
+    check("fits", not [text for text in cut if text not in ("Shelf", "Screen")], f"cut off: {cut}")
     w.quiet()
 
 
@@ -3792,7 +3929,7 @@ def sizes(page=""):
         from types import SimpleNamespace as Made
         from v4.devices import catalog, products
         longest = products.products()["26ce:01a2"][0]  # a mainboard that needs numbers, may store each color, and has the longest text of its own
-        w.bridge.known = [*connected(), Made(id=longest["id"], port="1-9", name=longest["name"], maker="", kind="mainboard", way=catalog.OWN_DRIVER, ways=(catalog.OWN_DRIVER, catalog.OPENRGB),
+        w.bridge.known = [*connected(), Made(id=longest["id"], port="1-9", name=longest["name"], maker="", kind="mainboard", way=catalog.OWN_DRIVER, ways=(catalog.OWN_DRIVER,),
                                              note="never tried on a real one", family=longest["family"], tried=False, after="unknown", outputs=tuple(catalog.families()[longest["family"]]["outputs"])),
                             Made(id="1532:ffff", port="1-8", name="Razer BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)", maker="", kind="keyboard", way=catalog.OWN_DRIVER,
                                  ways=(catalog.OWN_DRIVER,), note="never tried on a real one", family="corsair_mm700", tried=False)]  # the longest name

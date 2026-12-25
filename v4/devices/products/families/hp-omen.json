@@ -1,0 +1,25 @@
+{
+ "name": "HP Omen towers",
+ "driver": "backends.hid",
+ "native": "hp_omen",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "fps": 20,
+ "power": "maker",
+ "danger": "The same report with another power mode changes the lights of a sleeping computer, and another message sets the speed of the fans. Neither is ever sent.",
+ "license": "adapted from OpenRGB (Travis, S4NDM4NN; GPL-2.0-or-later); facts from omenLights by ezotic",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HPOmen30LController/HPOmen30LController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/604",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/2550",
+  "https://github.com/ezotic/omenLights",
+  "https://github.com/leogeal/omen-led"
+ ],
+ "note": "Seven lights: logo, light bar, front fan, CPU cooler, and the lower, middle and upper front fan of a 45L. The sources disagree which number is which light (omen-led takes 3 and 4 for others), so names may be wrong. The tower doesn't say which of them it has. What they showed before can't be read. Whether the controller stores each change is not known. It holds its state as long as it has power (omen-led): the last color stays until it is unplugged, or longer if it stores colors.",
+ "after": "last",
+ "warn": "It is not known whether this tower stores each color in a memory that wears out, so it gets one still picture and no moving effects."
+}

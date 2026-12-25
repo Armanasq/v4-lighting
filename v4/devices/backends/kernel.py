@@ -61,6 +61,7 @@ class KernelLight(Light):
                 self.before = ["0 0 128"]  # the DualSense is blue at first, but its driver says 0 0 0 until a color is set
         product = PRODUCTS[id[:9]]
         self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", 1, 1)
+        self.belongs(families()["kernel"])
 
     def draw(self, frame):
         if self.one_color:
@@ -98,9 +99,8 @@ def find(known, options):
         id = _ids[number, device]
         if id in known:
             continue
-        # Not by the name in the list with which OpenRGB asks every Logitech device: it has no lights for these
-        product = {**PRODUCTS[number], "openrgb": untried.known_as(number)}
-        refused = untried.refusal(product, options)
+        refusal = partial(untried.refusal, PRODUCTS[number], options, untried.openrgb_knows(number))
+        refused = refusal()
         if refused:
             why[id] = refused
         elif not all(os.access(file, os.R_OK | os.W_OK) for file in files):
@@ -108,7 +108,7 @@ def find(known, options):
         else:
             try:
                 lights.append(KernelLight(id, files, device.startswith("0005:")))  # BUS_BLUETOOTH, linux/input.h
-                lights[-1].refused = partial(untried.refusal, product, options)
+                lights[-1].refused = refusal
             except (OSError, ValueError) as error:
                 why[id] = NotReady(f"The light of the {PRODUCTS[number]['name']} can't be used ({getattr(error, 'strerror', None) or error})")
     if why and not lights:

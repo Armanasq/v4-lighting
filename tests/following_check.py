@@ -202,6 +202,7 @@ class Stage:
         loop.Store.__init__.__defaults__ = (settings.FOLDER,)
 
         class Keyboard(Light):
+            feed = "maker"
             device, frames = scene.BLACKWIDOW_V4, []
 
             def draw(self, frame):
@@ -254,6 +255,7 @@ def serving():
     from v4.devices.base import Light
 
     class Mouse(Light):
+        feed = "maker"
         one_color, effect = True, "neon"
 
         def __init__(self, device):

@@ -13,6 +13,7 @@
   22
  ],
  "fps": 25,
+ "power": "maker",
  "danger": "The firmware decides which reports it takes, so it is asked first. A report of a wrong length is refused.",
  "brands": [
   "SteelSeries"

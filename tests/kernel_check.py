@@ -6,8 +6,8 @@ from the backend. No real light is read or set: the app looks only into a tempor
 Pass criteria, written before the first run. All but "rule" once as in Linux 7.2 and once as before it:
  nothing   without options, with others, and with a product switched on that is not there: no file in the folder changes. The
            message says that nobody has tried it
- openrgb   with a DualSense switched on: an OpenRGB that the app starts is told to leave it alone, and one that the user started keeps
-           it: no file changes, and the message says so. The G13, which OpenRGB doesn't know, is lit
+ openrgb   with a DualSense switched on, while the user runs OpenRGB: no file changes, and the message says so. The G13, which
+           OpenRGB doesn't know, is lit
  later     an OpenRGB that the user starts while they are lit: within 8 s all but the G13 and G510, which
            OpenRGB doesn't know, are given back, and the message says why
  find      with all products and everything else switched on: exactly the DualSense, DualShock 4, G510 and G13, by their USB numbers. The
@@ -48,10 +48,10 @@ sys.path[:0] = [str(HERE.parent), str(HERE)]
 from support import kernel_leds  # noqa: E402
 from v4.devices import base, hub, untried  # noqa: E402
 from v4.devices.backends import kernel  # noqa: E402
-from v4.system import openrgb, setup  # noqa: E402
+from v4.system import setup  # noqa: E402
 
 ROOT = Path(os.environ["V4_HIDRAW"])
-openrgb.PROC = Path(os.environ["XDG_RUNTIME_DIR"]) / "proc"  # an OpenRGB of whoever runs this is not looked for
+untried.PROC = Path(os.environ["XDG_RUNTIME_DIR"]) / "proc"  # an OpenRGB of whoever runs this is not looked for
 results = []
 WHITE = b"\xff\xff\xff"
 OURS = {"054c:0ce6": ["input25:rgb:indicator"], "054c:09cc": ["input26:red", "input26:green", "input26:blue"],
@@ -114,14 +114,13 @@ for newest in (True, False):
     time.sleep(.01)
     check("nothing", not changed(before) and all(isinstance(m, base.NotReady) and "nobody has tried" in str(m) for m in messages), f"{old}{messages[0]}")
 
-    theirs = openrgb.PROC / "999999"
+    theirs = untried.PROC / "999999"
     theirs.mkdir(parents=True)
     (theirs / "stat").write_text("999999 (openrgb) S 1 999999 999999 0")
     (theirs / "comm").write_text("openrgb\n")
     waits, g13 = problem(lambda: kernel.find(set(), {"untried": ["054c:0ce6"]})), find(options={"untried": ["046d:c21c"]})
-    shutil.rmtree(openrgb.PROC)
-    check("openrgb", "did not start" in str(waits) and list(g13) == ["046d:c21c"] and not changed(before) and "Sony DualSense" in untried.names({"untried": ["054c:0ce6"]})
-          and "Sony DualSense" not in untried.names({}), f"{old}{waits}")
+    shutil.rmtree(untried.PROC)
+    check("openrgb", "OpenRGB is running" in str(waits) and list(g13) == ["046d:c21c"] and not changed(before), f"{old}{waits}")
 
     h = hub.Hub({"untried": {"on": ALL["untried"]}}, {"kernel": kernel.find})
     until = time.monotonic() + 3
@@ -141,8 +140,8 @@ for newest in (True, False):
         time.sleep(.01)
     time.sleep(.1)
     left, own, why = {d.id for d in h.devices}, showing(folders, "054c:0ce6"), h.problems.get("kernel")
-    shutil.rmtree(openrgb.PROC)
-    check("later", left == {"046d:c21c", "046d:c22d"} and own == (0, 0, 128) and "did not start" in str(why), f"{old}lit {sorted(left)}, the DualSense shows {own}: {why}")
+    shutil.rmtree(untried.PROC)
+    check("later", left == {"046d:c21c", "046d:c22d"} and own == (0, 0, 128) and "OpenRGB is running" in str(why), f"{old}lit {sorted(left)}, the DualSense shows {own}: {why}")
     h.close()
     time.sleep(.05)
     mine = {name for names in OURS.values() for name in names}

@@ -20,14 +20,16 @@ KINDS = ("keyboard", "keypad", "mouse", "mousepad", "headset", "headset stand", 
 PROOFS = {"tested": "", "written": "never tried on a real one"}  # and what the user should know about it
 BUSES, SYSTEMS = ("usb", "bluetooth", "network", "serial", "program"), ("linux", "win32")
 CONTROLS = "each light", "zones", "one color", "effects"
+# What feeds the lights: the maker's own supply that fits them, one that the user chose, or a plug of the device on which the user's strips hang.
+POWERS = "maker", "user", "port"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
-FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": bool, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str, "outputs": list, "after": str, "still": int, "apart": dict}
+FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "power": str, "danger": str, "sources": list, "note": str}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str, "still": int, "apart": dict}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
-PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "openrgb": list, "outputs": list}
+PRODUCT_MORE = {"when": dict, "model": str, "lights": str, "sources": list, "interface": int, "shape": list, "protocol": dict, "outputs": list, "amps": (dict, type(None))}
 
 
 def _read(folder):
@@ -75,18 +77,18 @@ def dangers():
     return {number: entry["danger"] for entry in _shared() for number in entry["ids"]}
 
 
-@lru_cache(maxsize=None)
-def left_alone(key="openrgb"):
-    """{what OpenRGB calls whatever has one of these numbers: why nothing may be sent to it}. No other device has such a name there. With
-    "openrgb_before" what 0.7 called them, which today can be the name of another device."""
-    return {name: entry["danger"] for entry in _shared() for name in entry.get(key, ())}
-
-
 def fits(product, facts):
     """Whether a device has everything that the entry asks for. What is not known about the device does not fit. A fact
     can be several values, as a device has several usages."""
     return all(value in (fact if isinstance(fact, (tuple, list)) else (fact,))
                for name, value in product.get("when", {}).items() for fact in (facts.get(name),))
+
+
+def _amps(entry):
+    """Whether "amps" says what a plug may give, and who says so."""
+    amps = entry.get("amps")
+    return amps is None or (amps.keys() == {"each", "all", "source"} and str(amps["source"]).startswith("https://")
+                            and all(type(v) in (int, float) and 0 < v <= 50 for v in (amps["each"], amps["each"] if amps["all"] is None else amps["all"])))
 
 
 def problems(families, makers, shared=()):
@@ -99,7 +101,7 @@ def problems(families, makers, shared=()):
             if not wanted:
                 yield f"{where}: \"{name}\" is not known here"
             elif not isinstance(value, wanted):
-                yield f"{where}: \"{name}\" must be a {wanted.__name__}"
+                yield f"{where}: \"{name}\" must be a {' or '.join(one.__name__ for one in (wanted if isinstance(wanted, tuple) else (wanted,)))}"
 
     for name, family in families.items():
         where = f"families/{name}.json"
@@ -111,13 +113,21 @@ def problems(families, makers, shared=()):
             yield f"{where}: there is no driver {family['driver']}"
         if family["driver"] == "backends.hid" and not (family.get("fps", 0) > 0 and (HERE.parents[1] / f"native/{family.get('native')}.c").exists()):
             yield f"{where}: a family of backends.hid needs \"native\", the name of its C file, and \"fps\""
-        for key, allowed in ("bus", BUSES), ("control", CONTROLS):
+        for key, allowed in ("bus", BUSES), ("control", CONTROLS), ("power", POWERS):
             if family[key] not in allowed:
                 yield f"{where}: \"{key}\" must be one of {', '.join(allowed)}"
+        if family["keeps"] not in (True, False, "unknown"):
+            yield f"{where}: \"keeps\" must be true, false or \"unknown\""
         if not family["systems"] or set(family["systems"]) - set(SYSTEMS):
             yield f"{where}: \"systems\" must name some of {', '.join(SYSTEMS)}"
         if not family["sources"]:
             yield f"{where}: \"sources\" must say where the protocol is documented"
+        its = [p for file in makers.values() for p in file.get("products", ()) if isinstance(p, dict) and p.get("family") == name]
+        if (family["power"] == "port") != ("amps" in family) or family["power"] != "port" and any("outputs" in one or "amps" in one for one in (family, *its)):
+            yield f"{where}: with \"outputs\", \"power\" is \"port\", and \"amps\" says what one and all may give and who says so, or null"
+        for one in (family, *its):
+            if not _amps(one):
+                yield f"{where}: \"amps\" of {one.get('name')} must be null or have \"each\", \"all\" (or null) in amperes and \"source\", an address"
         match = family.get("match", {"usage": "0000:0000"})
         if "usage" not in match or any(key not in MATCH or not re.fullmatch(MATCH[key], str(value)) for key, value in match.items()):
             yield f"{where}: \"match\" needs a \"usage\" like ff60:0061, and can have {' and '.join(key for key in MATCH if key != 'usage')}"
@@ -148,11 +158,6 @@ def problems(families, makers, shared=()):
                 yield f"{here}: there is no families/{product['family']}.json"
             if family and family["driver"] == "backends.hid" and "interface" not in product:
                 yield f"{here}: \"interface\" must say which USB interface has the lights"
-            if product["proof"] == "written" and not product.get("openrgb") and any(key.startswith("openrgb") for entry in others().get(product["id"], ()) for key in entry[3]):
-                yield f"{here}: OpenRGB lights it too, so \"openrgb\" must list the names of OpenRGB's detectors for it"
-            # A detector for all of a maker takes the device as soon as its own is off (DetectionManager.cpp there, RunHIDDetector).
-            elif product["proof"] == "written" and (every := {name for name, *_ in others().get(product["id"][:5] + "*", ())} - {*product.get("openrgb", ())}):
-                yield f"{here}: \"openrgb\" must also have {', '.join(every)}, OpenRGB's detector for everything of this maker"
             for key in family.get("needs", ()) if family else ():
                 if key not in when:
                     yield f"{here}: its family needs \"{key}\" in \"when\", because its USB number is not enough"
@@ -161,11 +166,10 @@ def problems(families, makers, shared=()):
                 if not any(when[key] != theirs[key] for key in when.keys() & theirs.keys() if key != "usage"):
                     yield f"{here}: can't be told from {other}. Both need the same thing in \"when\", with different values"
             seen.setdefault(product["id"], []).append((here, when))
-    rows = [line.split() for line in (HERE.parents[1] / "system/openrgb-devices.txt").read_text(encoding="utf-8").splitlines() if line[:1] != "#"]
-    opened, named = {f"{vendor}:{number}" for vendor, *numbers in rows for number in numbers}, set()
+    named = set()
     for entry in shared:
         where = f"shared.json, {entry.get('ids')}"
-        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {"openrgb": list, "openrgb_before": list})]
+        wrong = [*keys(where, entry, {"ids": list, "danger": str, "sources": list}, {})]
         yield from wrong
         if wrong:
             continue
@@ -178,11 +182,6 @@ def problems(families, makers, shared=()):
                 yield f"{where}: {number} is here twice"
             if number in seen:
                 yield f"{where}: {number} is also in makers/, but nothing may be sent to it"
-            if number in opened:
-                yield f"{where}: {number} is in system/openrgb-devices.txt, which lets OpenRGB open it"
-            missing = {name for name, *_, by in others().get(number, ()) if any(key.startswith("openrgb") for key in by)} - {*entry.get("openrgb", ())}
-            if missing:
-                yield f"{where}: \"openrgb\" must also have {', '.join(sorted(missing))}, the names of OpenRGB's detectors for {number}"
             named.add(number)
 
 

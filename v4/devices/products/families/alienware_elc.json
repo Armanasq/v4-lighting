@@ -10,6 +10,7 @@
  "keeps": false,
  "fps": 1,
  "still": 300,
+ "power": "maker",
  "danger": "The same controller takes commands that erase its memory, that store and that change what the power button shows. The driver sends none of them.",
  "brands": [
   "Alienware",

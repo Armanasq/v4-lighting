@@ -112,6 +112,7 @@ class LampArray(Light):
             driver.la_lamp(self.handle, i, lamp)
             lamps.append(tuple(lamp))
         self.device, cells = shape(id, name, self.info, lamps)
+        self.belongs(families()["lamparray"])
         self.places = [3 * (row * self.device.columns + column) for row, column in cells]
         self.fps = max(1, min(FAST, int(1e6 / max(self.info[5], 1))))
         self.lead = min(.5, max(lamp[4] for lamp in lamps) / 1e6)

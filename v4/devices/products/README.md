@@ -11,16 +11,12 @@ hundreds of brands sell devices that talk in only a few ways:
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
 
 A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
-the app says what the danger is. `shared.json` also has the names of OpenRGB's detectors for them: the OpenRGB that the app
-starts never uses those, and one that the user started gets no colors for such a device:
+the app says what the danger is:
 
 1. a product in `makers/`, if everything in its `when` is true; if no product has its number, a family that knows it by itself (`match`);
 2. an open standard that the device itself declares, such as HID LampArray;
-3. another program that lists it: OpenRazer or OpenRGB;
-4. nothing. Then it is named, and nothing is ever sent to it.
-
-In `shared.json`, `openrgb` has the names in OpenRGB since 0.8. `openrgb_before` has those of 0.7, which the app never starts, but which
-can run on another computer. One of them belongs to another keyboard today, so they are not switched off.
+3. OpenRazer, if that lists it;
+4. nothing. Then it is named, and nothing is ever sent to it. If OpenRGB lists it, the app says that it has no driver for it yet.
 
 ## Add a product
 
@@ -36,9 +32,6 @@ Is it sold under another name but known to work like one that is here? Then one 
 - `when`: what tells it from others with the same USB number. Many cheap devices share the number of their chip's
   maker, and the wrong commands have broken some for good. Possible: `release`, `product`, `board`, `usage`, `descriptor`.
 - `model`, `lights`, `sources`: if you know them.
-- `openrgb`: a list, needed if the product is `written` and OpenRGB knows its number (the command below says so): the first
-  argument of each `REGISTER_..._DETECTOR` line for that number, or for its whole maker, in OpenRGB's source, word for word.
-  The app starts its OpenRGB without these names once the user switches the product on, so that never two programs light it.
 - `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
   that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
   don't change these lines by hand. It also says which models it leaves out, and why.
@@ -82,11 +75,20 @@ A number in `shared.json` is never matched.
 In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
 window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
 `outputs` is how many outputs a hub or mainboard has and how many lights the driver takes on one, if the user has to say what hangs
-on them. A product can have its own. `after` is `white` or `last` if soft white
+on them. A product can have its own. `power` says what feeds the lights:
+
+- `maker`: the maker's own supply, which fits them. Nothing is limited.
+- `user`: a supply that the user chose. The app asks what its label says, and until then counts with little (`devices/power.py`).
+- `port`: plugs of the device, on which the user's own strips hang. Then `amps` has what the maker allows for one plug and for all together, and where
+  that stands: `"amps": {"each": 3, "all": null, "source": "https://..."}`, or `null` if no figure was found. The driver calls `hl_feed()` for each plug,
+  with at most 80% of that, or `HL_PLUG` without a figure, and `hid_light.h` dims the whole frame until each plug stands it. The test names
+  these milliamperes as `MA = (each, all or None)`, and `WHITE`, worked out by hand: the value that a white picture may have.
+
+`after` is `white` or `last` if soft white
 or the last color stays until the device is unplugged. The window says so, so it is only there if the note has a source for it.
 
 A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
-asks for it (`devices/untried.py`), and OpenRGB may light it.
+asks for it (`devices/untried.py`). It also waits while the user's own OpenRGB runs, as two programs must not light one device.
 
 ## Your device is not known
 
@@ -100,6 +102,7 @@ python3 -m v4.devices.catalog --report 1234:5678
 
 1. Nothing is guessed. A product is added only if a source documents exactly that model, or an owner tried it.
 2. Two products with one USB number need a `when` that tells them apart. If that is not possible, neither is lit.
-3. No commands for firmware, and none that write to a device's memory with every change (`keeps` says where a
-   change is always stored).
+3. No commands for firmware, and none that write to a device's memory with every change. `keeps` is `true`
+   where a change may be stored, `false` where a source shows that it is not, and `"unknown"` where nobody has data. Both `true` and
+   `"unknown"` mean one still picture and at most 40 changes a day ([wear.py](../wear.py)). For `"unknown"` the user can lift that, for one light.
 4. Name the source. From a project whose license does not allow copying, take only facts.

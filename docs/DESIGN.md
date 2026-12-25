@@ -62,6 +62,9 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
   together with what the user has to know about this kind of device, "warn" in its family. "danger" there is for developers and is not shown. "Switch on" and "Try it" on a card only lead to that page.
 - After some seconds the window asks if the colors can be seen. "No" switches it off again. "Yes" is kept on this computer only, and does not
   make the driver count as tested.
+- What feeds a strip is asked on its page, for the lights whose maker can't know it: volts and amperes of the supply, watts per metre, length, and whether
+  the current goes through the small plug. Until then the strip is dim. Its card and the line under the bar say so, and one click on either leads to the questions.
+  The texts say that it "helps", as the app measures nothing.
 - One that may store each color says on its card that it gets one still picture.
 - A device that must not get anything has its reason there and no switch.
 - The network is asked only by "Search now", and a serial port is opened only by "Light it". A strip on a board without a serial number of its own stays dark after a restart until its port is chosen again: that is one step, from Gear, and the strip keeps its place and its profile.

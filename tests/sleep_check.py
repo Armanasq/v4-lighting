@@ -5,7 +5,7 @@ asked, and /sys/class/power_supply is a folder of the check.
 
     python3 tests/sleep_check.py [part ...]
 
-What each part must show stands in its docstring, written on 25 December 2026 before the first run and before v4/service/power.py existed."""
+What each part must show stands in its docstring, written on 25 December 2026 before the first run and before v4/service/sleep.py existed."""
 import json
 import os
 import shutil
@@ -63,10 +63,10 @@ from v4.devices.base import Light  # noqa: E402
 from v4.service import loop  # noqa: E402
 
 try:
-    from v4.service import power
+    from v4.service import sleep
     from v4.system import battery as supply
 except ImportError:
-    power = None  # before it was built
+    sleep = None  # before it was built
 WHITE = 255
 PARTS, TMP = {}, Path(os.environ.get("V4_CHECK", "/nonexistent"))
 
@@ -116,7 +116,7 @@ def until(seconds, true):
 class Lamp(base.Seen):
     """Opened anew each time, as a real one: `log` has what happened to all of one id."""
     def __init__(self, id, log, steady=False, slow=0.):
-        super().__init__(shapes.matrix(id, f"Light {id}", "mouse", 1, 1), 30, steady)
+        super().__init__(shapes.matrix(id, f"Light {id}", "strip" if id == "strip" else "mouse", 1, 1), 30, steady)
         self.log, self.slow = log, slow
         log.append((time.monotonic(), "open", None))
 
@@ -132,14 +132,14 @@ class Room:
     """The service with lamps a and b, a steady one, and one of the network, on a thread of its own."""
     def __init__(self, supplies=None, slow=0.):
         base.serving()
-        self.logs = {id: [] for id in ("a", "b", "steady", "far")}
+        self.logs = {id: [] for id in ("a", "b", "steady", "far", "strip")}
 
         def find(ids):
             return lambda known, options: [Lamp(id, self.logs[id], id == "steady", slow if id == "b" else 0.) for id in ids if id not in known]
-        hub._load = lambda: {"made up": find(("a", "b", "steady")), "network": find(("far",))}
+        hub._load = lambda: {"made up": find(("a", "b", "steady", "strip")), "network": find(("far",))}
         (TMP / "power").mkdir()
         self.supplies(**(supplies or {}))
-        if power:
+        if sleep:
             supply.SUPPLIES, supply.EVERY = TMP / "power", .3
         loop.inputs.before_display_ends = lambda _: None
         self.service, self.window, self.error = loop.Service(), loop.Store(), None
@@ -238,7 +238,7 @@ def slow():
 @part
 def late():
     """The lights are off, and switched on while the computer goes to sleep: nothing is opened until it woke. And if nobody ever says that it
-    woke, they are lit again by themselves: power.LONGEST, 60 s, here 5."""
+    woke, they are lit again by themselves: sleep.LONGEST, 60 s, here 5."""
     bus, room = Bus(), Room()
     first = room.lit() and until(5, lambda: bus.said("lock"))
     room.edit(lambda saved: saved["showing"].update(off=True))
@@ -249,8 +249,8 @@ def late():
     room.edit(lambda saved: saved["showing"].update(off=False))
     time.sleep(3.5)
     opened = [id for id in room.logs if room.since(id, begin, "open")]
-    if power:
-        power.LONGEST = 5
+    if sleep:
+        sleep.LONGEST = 5
     lit = room.lit(8, when=begin)
     ended = room.end()
     bus.end()
@@ -287,8 +287,8 @@ MAINS, BATTERY = {"type": "Mains", "online": "0"}, {"type": "Battery", "status":
 def battery():
     """White looks, 255. Known answers: on battery 128 (50 %), with "battery": 20 in "app" 51, with 100 again 255; what somebody typed wrongly
     ("x", 101, true) counts as 50 %. With the charger, and on a computer without a battery, 255, also if only the battery of a mouse
-    ("scope": "Device") runs down. Two chargers, one of them on: 255. A light of the network, which has a supply of its own, and one that keeps
-    its colors stay at 255 throughout, and the steady one gets no more than its first picture's color."""
+    ("scope": "Device") runs down. Two chargers, one of them on: 255. A light of the network and a strip on this computer that has a supply
+    of its own (added on 25 December 2026 with the rule that only what the computer feeds is dimmed), and one that keeps its colors stay at 255 throughout, and the steady one gets no more than its first picture's color."""
     bus, room = Bus(False), Room({"AC": {**MAINS, "online": "1"}, "BAT0": {**BATTERY, "status": "Charging"}})
     seen = {"charger": room.lit() and room.shows("a", 255)}
     room.supplies(AC=MAINS, BAT0=BATTERY)
@@ -300,10 +300,10 @@ def battery():
                            "a mouse": {"hidpp": {**BATTERY, "scope": "Device"}}, "battery alone": {"BAT0": BATTERY}, "nothing": {}}.items():
         room.supplies(**supplies)
         seen[name] = room.shows("a", 128 if name.startswith("battery") else 255)
-    others = {id: sorted({value for _, what, value in room.logs[id] if what == "draw"}) for id in ("far", "steady")}
+    others = {id: sorted({value for _, what, value in room.logs[id] if what == "draw"}) for id in ("far", "strip", "steady")}
     ended = room.end()
     bus.end()
-    return all(seen.values()) and others == {"far": [255], "steady": [255]} and ended, f"right: {seen}, the others showed {others}, ended well {ended}"
+    return all(seen.values()) and others == {"far": [255], "strip": [255], "steady": [255]} and ended, f"right: {seen}, the others showed {others}, ended well {ended}"
 
 
 def main():

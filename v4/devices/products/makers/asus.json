@@ -7,10 +7,7 @@
    "kind": "motherboard",
    "family": "asus-aura-argb",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS Aura Addressable"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:18a3",
@@ -18,10 +15,7 @@
    "kind": "motherboard",
    "family": "asus-aura-argb",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS Aura Addressable"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:18f3",
@@ -29,10 +23,7 @@
    "kind": "motherboard",
    "family": "asus-aura",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS Aura Motherboard"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:1939",
@@ -40,10 +31,7 @@
    "kind": "motherboard",
    "family": "asus-aura",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS Aura Motherboard"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:19af",
@@ -51,10 +39,7 @@
    "kind": "motherboard",
    "family": "asus-aura",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS Aura Motherboard"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:18aa",
@@ -66,9 +51,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS TUF Gaming K7"
    ]
   },
   {
@@ -81,9 +63,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS TUF Gaming K3"
    ]
   },
   {
@@ -96,9 +75,6 @@
    "shape": [
     6,
     16
-   ],
-   "openrgb": [
-    "ASUS ROG Azoth USB"
    ]
   },
   {
@@ -111,9 +87,6 @@
    "shape": [
     6,
     16
-   ],
-   "openrgb": [
-    "ASUS ROG Azoth 2.4GHz"
    ]
   },
   {
@@ -126,9 +99,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope"
    ]
   },
   {
@@ -141,9 +111,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope RX"
    ]
   },
   {
@@ -156,9 +123,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope RX EVA-02 Edition"
    ]
   },
   {
@@ -171,9 +135,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope NX Wireless Deluxe USB"
    ]
   },
   {
@@ -186,9 +147,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope NX Wireless Deluxe 2.4GHz"
    ]
   },
   {
@@ -201,9 +159,6 @@
    "shape": [
     7,
     26
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope TKL"
    ]
   },
   {
@@ -216,9 +171,6 @@
    "shape": [
     7,
     26
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope TKL PNK LTD"
    ]
   },
   {
@@ -231,9 +183,6 @@
    "shape": [
     7,
     26
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope RX TKL Wireless Deluxe"
    ]
   },
   {
@@ -246,9 +195,6 @@
    "shape": [
     7,
     26
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope NX TKL Moonlight White"
    ]
   },
   {
@@ -261,9 +207,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope II"
    ]
   },
   {
@@ -276,9 +219,6 @@
    "shape": [
     6,
     24
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope II RX"
    ]
   },
   {
@@ -291,9 +231,6 @@
    "shape": [
     6,
     19
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope II 96 Wireless USB"
    ]
   },
   {
@@ -306,9 +243,6 @@
    "shape": [
     6,
     19
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Scope II 96 RX Wireless USB"
    ]
   },
   {
@@ -321,9 +255,6 @@
    "shape": [
     6,
     26
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Flare"
    ]
   },
   {
@@ -336,9 +267,6 @@
    "shape": [
     6,
     26
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Flare PNK LTD"
    ]
   },
   {
@@ -351,9 +279,6 @@
    "shape": [
     6,
     26
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Flare CoD Black Ops 4 Edition"
    ]
   },
   {
@@ -366,9 +291,6 @@
    "shape": [
     7,
     30
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Flare II"
    ]
   },
   {
@@ -381,9 +303,6 @@
    "shape": [
     7,
     30
-   ],
-   "openrgb": [
-    "ASUS ROG Strix Flare II Animate"
    ]
   },
   {
@@ -396,9 +315,6 @@
    "shape": [
     5,
     16
-   ],
-   "openrgb": [
-    "ASUS ROG Falchion (Wired)"
    ]
   },
   {
@@ -411,9 +327,6 @@
    "shape": [
     5,
     16
-   ],
-   "openrgb": [
-    "ASUS ROG Falchion (Wireless)"
    ]
   },
   {
@@ -426,9 +339,6 @@
    "shape": [
     6,
     19
-   ],
-   "openrgb": [
-    "ASUS TUF Gaming K3 GEN II"
    ]
   },
   {
@@ -441,9 +351,6 @@
    "shape": [
     6,
     19
-   ],
-   "openrgb": [
-    "ASUS TUF Gaming K3 GEN II MIKU EDITION"
    ]
   },
   {
@@ -456,9 +363,6 @@
    "shape": [
     1,
     5
-   ],
-   "openrgb": [
-    "ASUS TUF Gaming K1"
    ]
   },
   {
@@ -471,9 +375,6 @@
    "shape": [
     1,
     5
-   ],
-   "openrgb": [
-    "ASUS TUF Gaming K5"
    ]
   },
   {
@@ -482,10 +383,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Gladius II Core"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1845",
@@ -493,10 +391,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS ROG Gladius II"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:1877",
@@ -504,10 +399,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS ROG Gladius II Origin"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:18b1",
@@ -515,10 +407,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS ROG Gladius II Origin COD"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:18a0",
@@ -526,10 +415,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS ROG Gladius II Wireless"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:197b",
@@ -537,10 +423,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Gladius III"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1c8d",
@@ -548,10 +431,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Gladius III Core"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:197d",
@@ -559,10 +439,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Gladius III Wireless USB"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:197f",
@@ -570,10 +447,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Gladius III Wireless 2.4Ghz"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1a70",
@@ -581,10 +455,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Gladius III Wireless AimPoint USB"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1a72",
@@ -592,10 +463,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Gladius III Wireless AimPoint 2.4Ghz"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:18e5",
@@ -603,10 +471,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Chakram (Wireless)"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:18e3",
@@ -614,10 +479,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Chakram (Wired)"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1958",
@@ -625,10 +487,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Chakram Core"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1a18",
@@ -636,10 +495,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Chakram X USB"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1a1a",
@@ -647,10 +503,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Chakram X 2.4GHz"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1977",
@@ -658,10 +511,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "Asus ROG Spatha X USB"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1979",
@@ -669,11 +519,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "Asus ROG Spatha X 2.4GHz",
-    "Asus ROG Spatha X Dock"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1846",
@@ -681,10 +527,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS ROG Pugio"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:1906",
@@ -692,10 +535,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Pugio II (Wired)"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1908",
@@ -703,10 +543,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Pugio II (Wireless)"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1847",
@@ -714,10 +551,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS ROG Strix Impact"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:18e1",
@@ -725,10 +559,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix Impact II"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1956",
@@ -736,10 +567,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix Impact II Electro Punk"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:19d2",
@@ -747,10 +575,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix Impact II Moonlight White"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1947",
@@ -758,10 +583,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix Impact II Wireless USB"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1949",
@@ -769,10 +591,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix Impact II Wireless 2.4 Ghz"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1a88",
@@ -780,10 +599,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix Impact III"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:195c",
@@ -791,10 +607,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Keris"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:195e",
@@ -802,10 +615,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Keris Wireless USB"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1960",
@@ -813,10 +623,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Keris Wireless 2.4Ghz"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1a66",
@@ -824,10 +631,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Keris Wireless AimPoint USB"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1a68",
@@ -835,10 +639,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Keris Wireless AimPoint 2.4Ghz"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1910",
@@ -846,10 +647,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "ASUS TUF Gaming M3"
-   ]
+   "interface": 1
   },
   {
    "id": "0b05:1a9b",
@@ -857,10 +655,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS TUF Gaming M3 Gen II"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:1898",
@@ -868,10 +663,7 @@
    "kind": "mouse",
    "family": "asus-mouse",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "ASUS TUF Gaming M5"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:1891",
@@ -879,10 +671,7 @@
    "kind": "mousepad",
    "family": "asus-stand",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Balteus"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1890",
@@ -890,10 +679,7 @@
    "kind": "mousepad",
    "family": "asus-stand",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Balteus Qi"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:18d9",
@@ -901,10 +687,7 @@
    "kind": "headset stand",
    "family": "asus-stand",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Throne"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:18c5",
@@ -912,10 +695,7 @@
    "kind": "headset stand",
    "family": "asus-stand",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Throne QI"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1994",
@@ -923,10 +703,7 @@
    "kind": "headset stand",
    "family": "asus-stand",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Throne QI GUNDAM"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1bb4",
@@ -934,10 +711,7 @@
    "kind": "monitor",
    "family": "asus-monitor",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "Asus ROG STRIX XG27UCG"
-   ]
+   "interface": 1
   },
   {
    "id": "0b05:1bc9",
@@ -945,10 +719,7 @@
    "kind": "monitor",
    "family": "asus-monitor",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "Asus ROG STRIX XG27ACDNG"
-   ]
+   "interface": 1
   },
   {
    "id": "0b05:1c9b",
@@ -956,10 +727,7 @@
    "kind": "monitor",
    "family": "asus-monitor",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "Asus ROG SWIFT PG32UCDMR"
-   ]
+   "interface": 1
   },
   {
    "id": "0b05:1b2b",
@@ -967,10 +735,7 @@
    "kind": "monitor",
    "family": "asus-monitor",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "Asus ROG SWIFT PG32UCDM"
-   ]
+   "interface": 1
   },
   {
    "id": "0b05:1bca",
@@ -978,10 +743,7 @@
    "kind": "monitor",
    "family": "asus-monitor",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "Asus ROG SWIFT PG32UCDP"
-   ]
+   "interface": 1
   },
   {
    "id": "0b05:1ba3",
@@ -989,10 +751,7 @@
    "kind": "monitor",
    "family": "asus-monitor",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "Asus ROG STRIX XG27AQDMG"
-   ]
+   "interface": 1
   },
   {
    "id": "0b05:1ac8",
@@ -1000,10 +759,7 @@
    "kind": "light",
    "family": "asus-monitor",
    "proof": "written",
-   "interface": 2,
-   "openrgb": [
-    "Asus ROG Aura Monitor Light Bar"
-   ]
+   "interface": 2
   },
   {
    "id": "0b05:198c",
@@ -1011,10 +767,7 @@
    "kind": "monitor",
    "family": "asus-display",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix XG27AQ"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1919",
@@ -1022,10 +775,7 @@
    "kind": "monitor",
    "family": "asus-display",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix XG279Q"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1933",
@@ -1033,10 +783,7 @@
    "kind": "monitor",
    "family": "asus-display",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix XG27W"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:1968",
@@ -1044,10 +791,7 @@
    "kind": "monitor",
    "family": "asus-display",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix XG32VC"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:19b9",
@@ -1055,10 +799,7 @@
    "kind": "monitor",
    "family": "asus-display",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG PG32UQ"
-   ]
+   "interface": 0
   },
   {
    "id": "0b05:186e",
@@ -1066,10 +807,15 @@
    "kind": "monitor",
    "family": "asus-display",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "ASUS ROG Strix XG32VQ"
-   ]
+   "interface": 0
+  },
+  {
+   "id": "0b05:1bed",
+   "name": "ASUS Aura mainboard",
+   "kind": "motherboard",
+   "family": "asus-aura",
+   "proof": "written",
+   "interface": 2
   }
  ]
 }

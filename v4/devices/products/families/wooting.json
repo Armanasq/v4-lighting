@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 30,
+ "power": "maker",
  "danger": "None known. The keyboard gets its own colors back at the end.",
  "license": "adapted from the wooting-rgb-sdk, Copyright 2018 Wooting Technologies B.V. (MPL-2.0); facts from OpenRGB (GPL-2.0-or-later)",
  "sources": [

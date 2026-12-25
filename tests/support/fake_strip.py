@@ -8,13 +8,18 @@ from pathlib import Path
 app, log = sys.argv[1], Path(sys.argv[2])
 sys.path.insert(0, app)
 from v4.core import secrets
+from v4.devices import power
 from v4.devices.network import bluetooth, manage
 from v4.service import loop
+
+power.STRIP, power.PLUG = 100, 10 ** 6  # a supply that is large enough
 
 
 class Link:
     """Its answer has the layout of tests/network_check.py, as one part."""
-    def __init__(self, address, characteristic):
+    overdone = staticmethod(lambda: False)
+
+    def __init__(self, address, characteristic, fast=False):
         self.path, self.answer = "", None
 
     def send(self, data, sure=True):
