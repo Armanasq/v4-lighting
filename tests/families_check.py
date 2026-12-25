@@ -39,6 +39,7 @@ Pass criteria, written before the first run:
             if it has none; and a white picture goes out as WHITE, worked out by hand, or as the test's own frame() has it
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
  pictures   (only with PICTURES) these pictures give exactly the reports that stand there
+ seam       handed back, closed and opened again at once, 3 times: the first report after it keeps the gap to the last one before
  anew       opened again on the same node, as after a crash and after a night's sleep, while the device still shows our colors (it then gives the
             answers of CRASHED; after BACK reports of closing the old ones again): it gives back what was there before the first frame, with
             and without a frame of its own in between, and that frame is sent whole. If the device shows neither our colors nor what was there
@@ -211,6 +212,15 @@ def inside(family, folder):
     driver.hl_close(handle)
     after = driver.hl_frame(handle, rgb, len(rgb)), driver.hl_release(handle), driver.hl_lights(handle)
     check("closing", last == f.CLOSING and all(a < 0 for a in after) and not sent(entry), f"{len(last)} reports, afterwards {after}")
+
+    seams, entry = [], device(folder, f, name="hidraw61")
+    for _ in range(3):
+        handle, error = opened(entry)
+        driver.hl_frame(handle, rgb, len(rgb)), driver.hl_release(handle), driver.hl_close(handle)
+        seams.append(sent(entry))
+    pairs = [(a[-1], b[0]) for a, b in zip(seams, seams[1:])]
+    gaps = [(b[2] - a[2]) / 1e6 for a, b in pairs]
+    check("seam", min(gaps) >= f.GAP and all((b[2] - a[2]) / 1e6 >= getattr(f, "after", lambda *_: 0)(*a[:2]) for a, b in pairs), f"at least {min(gaps):.2f} of {f.GAP} ms")
 
     wrong = []
     for i, other in enumerate(getattr(f, "MORE", ())):
@@ -456,7 +466,7 @@ def one(family):
             place = folder / part[2:]
             (place / "run").mkdir(parents=True)
             (place / "hid").mkdir()
-            run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=60, cwd=ROOT, env={
+            run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=240, cwd=ROOT, env={
                 **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache"),
                 "XDG_CONFIG_HOME": str(place / "config")})
             print(run.stdout, end="")
@@ -471,7 +481,7 @@ def main(names):
         return not all(results)
     every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
              for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(int(os.environ.get("V4_JOBS", 8))) as pool:
         for family, run in zip(every, pool.map(lambda family: subprocess.run([sys.executable, "-B", __file__, "--one", family], capture_output=True, text=True), every)):
             print(run.stdout, end="", flush=True)
             results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
