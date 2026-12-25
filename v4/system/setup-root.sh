@@ -311,6 +311,7 @@ LIGHTS='
 31e3 1512 02 wooting-1512     Wooting UwU RGB
 2516 003b 01 masterkeys-003b  Cooler Master MasterKeys Pro L
 2516 003c 01 masterkeys-003c  Cooler Master MasterKeys Pro S
+2516 01b5 01 arc-a770-01b5  Intel Arc A770 Limited Edition
 3842 2422 01 evga-2422        EVGA X12
 27b8 01ed 00 thingm-01ed      ThingM blink(1)
 04d8 f372 00 luxafor-f372     Luxafor Flag
