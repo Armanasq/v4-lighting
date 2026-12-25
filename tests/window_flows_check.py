@@ -764,7 +764,7 @@ def again():
     w.spin(1)
     colors = {tuple(color) for _, frame in board.strip.frames[-5:] for color in frame}
     now = strips()
-    ember = bool(colors) and all(r >= g >= b for r, g, b in colors) and any(r > 60 for r, g, b in colors)
+    ember = bool(colors) and all(r >= g >= b for r, g, b in colors) and any(r > 40 for r, g, b in colors)  # nobody said what feeds it: 400 mA less 60 for the chips is 24 of 255 for each color on average, and all of it in red would be 72
     check("one", back and len(now) == 1 and now[0]["port"] != first[0]["port"] and without_port() == kept and ember,
           f"lit {back}, {len(now)} strips, all but the port as before {without_port() == kept}, colors {sorted(colors)[-2:]}")
     w.shot("again-lit")

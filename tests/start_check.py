@@ -612,7 +612,7 @@ if sys.argv[2] == "service":
             time.sleep(s.step()); f = s.live.read()
             if good(f): break
         return f
-    f = until(lambda f: f["ready"] and f.get("fix"), 15)
+    f = until(lambda f: f["ready"] and f.get("fix") and all(l["state"] == "Lit" for l in f["lights"].values()), 15)
     print("told", f.get("fix"), f["ready"], [l["state"] for l in f["lights"].values()], setup.about(f["fix"])[0] if f.get("fix") else "", "|", f["status"], flush=True)
     print("run", *setup.run([f.get("fix")]), flush=True)
     f = until(lambda f: not f.get("fix"), 15)
