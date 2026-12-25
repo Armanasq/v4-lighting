@@ -8,6 +8,7 @@ from PySide6.QtGui import QGuiApplication
 from ..core import calibration
 
 STATES = {"never": "Not measured yet", "good": "Good", "due": "Due", "invalid": "No longer right", "": ""}
+GONE = 3  # seconds without the light that is tested: it may only start again with new settings
 NAMES = {"round": "One round", "green": "Green after red", "blue": "Blue after red", "delay": "Sent earlier by", "candela": "Brightness"}
 
 
@@ -23,6 +24,7 @@ class Calibrating(QObject):
     def __init__(self, bridge):
         super().__init__(bridge)
         self.bridge, self.opened, self.looked, self.kept = bridge, False, -1e9, 0.
+        self.there = 0.  # when the light of the test was last seen
         self.all, self.running, self.back, self.trouble = [], None, None, ""  # running: (item, Session); back: (text, for restore())
         bridge.ticked.connect(self._tick)
         QCoreApplication.instance().aboutToQuit.connect(self.stop)
@@ -38,7 +40,25 @@ class Calibrating(QObject):
         if now - self.looked >= (1 if self.opened else 10) and self.bridge.frame:
             self._look()
 
+    def _lost(self):
+        """Why the test that runs can't go on, or ""."""
+        if not self.running or self.running[1].done or self.running[0]["kind"] == "numbers":  # to measure those a light is switched off on purpose
+            return ""
+        item, session = self.running
+        light, began = self._lights().get(item["device"]), getattr(session, "began", None)
+        if light and (light["clock"] or not began):
+            self.there = time.monotonic()
+            return calibration.broken(began, calibration.clock(light["clock"])) if began else ""
+        if time.monotonic() - self.there < GONE:
+            return ""
+        return "The lights are off" if self.bridge.off else calibration.RAINBOW if light else f"{item['name']} is not there any more"
+
     def _look(self):
+        why = self._lost()
+        if why:
+            self.running[1].at = None  # what was said by eye is about the rainbow as it ran until now
+            self.stop()
+            self.bridge.say(f"{why}. {self.bridge.message}")
         self.looked, now, found = time.monotonic(), time.time(), []
         lights = self._lights()
         names = {id: name if (name := self.bridge.name(id)) != id else light["name"] for id, light in lights.items()}
@@ -88,7 +108,7 @@ class Calibrating(QObject):
         item, self.trouble = next(item for item in self.all if item["id"] == id), ""
         before = item["device"], copy.deepcopy(calibration.load().get(item["device"]))
         try:
-            self.running = item, calibration.start(id, self._lights())
+            self.running, self.there = (item, calibration.start(id, self._lights())), time.monotonic()
         except ValueError as error:
             self.trouble = f"{error}."
         else:

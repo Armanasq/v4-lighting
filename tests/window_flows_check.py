@@ -56,6 +56,11 @@ wishes    (a wall in the room is to have a color)
   kept      the waves that the user put over the profile of the wishes are still there after the next wish
   dark      a device that is switched off on the desk is not counted for it
   stale     the page says how well the lights match, and no longer once a color was changed by hand or a device was moved
+measured  (a mouse with a rainbow of 11.07 s of its own is made up, and tapped by a made-up clock)
+  anew      its rainbow starts anew, as after unplugging it, after 5 of 10 taps, and is 1.5 s later from then on: the page says so and ends the test;
+            no round is saved that is more than .05 s off
+  gone      it is unplugged while the taps go on: within 5 s the page no longer asks for them and says why
+  off       the lights are switched off while another light is brought in time with the slider: within 5 s the page no longer asks for it and says why
 """
 import contextlib
 import faulthandler
@@ -70,7 +75,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup", "wishes"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup", "wishes", "measured"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -512,6 +517,80 @@ def wishes():
     w.spin(.3)
     w.shot("wishes")
     check("stale", (first, by_hand, undone, says()) == (True, False, True, False), f"at first {first}, colored by hand {by_hand}, undone {undone}, moved {says()}: {room.property('wishes')['text']!r}")
+    w.quiet()
+
+
+def measured():
+    wc.Bytes()
+    wc.display()
+    choose("Ice Blue")
+    w = wc.Window()
+    from v4.core import calibration as cal
+    mouse, read, now = "04d9:a31c", w.bridge.live.read, [time.monotonic() - 900]
+    told = {"effect": "0301ff", "since": 100., "number": "12"}
+    light = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": "Lit", "fps": 2, "map": "", "proof": "", "effect": "rainbow", "clock": told, "steady": True}
+    there = [True]
+
+    def feed():
+        frame = read()
+        if frame and there[0]:
+            frame["lights"][mouse] = json.loads(json.dumps(light))
+        return frame
+    w.bridge.live.read = feed
+    w.spin(1)
+    M = part(w, "M")
+
+    def begun():
+        M.start(f"round/{mouse}")
+        M.running[1].time = lambda: now[0]
+
+    def taps(many):
+        for _ in range(many):
+            now[0] += 11.07
+            M.tap()
+            w.spin(.05)
+
+    def rounds():
+        found = cal.load().get(mouse, {}).get("constants", {}).get("round")
+        return found and found["value"]
+
+    def asks():
+        return any(text.startswith("Press when it is at its most") for text, *_ in w.controls())
+    w.click("Calibration", seconds=1.5)
+    begun()
+    taps(5)
+    told.update(number="13", since=500.)
+    now[0] += 1.5
+    w.spin(1.5)
+    said = w.bridge.message
+    taps(5)
+    w.spin(.3)
+    w.shot("measured-anew")
+    check("anew", not asks() and said and (rounds() is None or abs(rounds() - 11.07) < .05), f"saved {rounds()}, asks for more {asks()}, {said!r}")
+    M.stop()
+    begun()
+    taps(3)
+    w.spin(.3)
+    before = asks()
+    there[0] = False
+    w.bridge.say("")
+    w.spin(5)
+    w.shot("measured-gone")
+    check("gone", before and not asks() and w.bridge.message, f"asks for taps before {before}, after {asks()}, {w.bridge.message!r}")
+    there[0] = True
+    w.spin(1.5)
+    M.stop()
+    M.start(f"delay/{KEYBOARD}")
+    w.spin(.3)
+    before = M.property("session").get("kind")
+    w.bridge.say("")
+    w.bridge.togglePower()
+    w.spin(5)
+    w.shot("measured-off")
+    check("off", before == "slider" and not M.property("session")["id"] and w.bridge.message, f"{before}, then {M.property('session')['id']!r}, {w.bridge.message!r}")
+    M.stop()
+    w.bridge.togglePower()
+    w.spin(3)
     w.quiet()
 
 
