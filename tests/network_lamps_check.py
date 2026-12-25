@@ -48,6 +48,11 @@ Yeelight, and never set_default; nothing that a source does not send; a Kasa's p
   - "keeps" unknown ("kept", numbers written before the first run): nothing during a minute of a moving picture, one color 5 s after it stands
     still, and one with one more connection; a test is only green; 39 changes a day and one for the hand-back, an effect of its own counts as one. Once
     its user lets it, 9 to 11 colors in 10 s, uncounted; and as at first when he takes that back
+  - what spares the lights themselves ("safety"), each number written before its first run: a group of Home Assistant with a member that can only be
+    switched is neither added nor lit, however deep that is; black in a picture is the least brightness, and "off" only after 10 s of it, 12 times a day
+    and light at most, also after a new start, but at once (2.5 s) if the user switches it off; a light that is off is not lit for black; all groups
+    together get one call a second, also at the end; DDP, E1.31 and Art-Net end with black, three times; the pause after errors grows until a
+    connection has held; bulbs come with a word about closed lamps
   - a web answer that drips is given up within 2 x timeout + 0.5 s, also with "Connection: close"
 """
 import colorsys
@@ -1110,7 +1115,9 @@ def part_words():
 
 class Home:
     """The other end of a WebSocket to Home Assistant with one light, in the words of its websocket_api/messages.py and commands.py."""
-    last = None
+    last, seen = None, None
+    others = []  # states of more lights, which never change
+    mode = "rgb"
 
     def __init__(self, *_):
         Home.last, self.arrived, self.calls, self.follows = self, [{"type": "auth_required"}, {"type": "auth_ok", "ha_version": "2026.12.3"}], [], None
@@ -1123,7 +1130,7 @@ class Home:
         """`who` is a context; the light itself reports with the last one, as helpers/entity.py does."""
         old, was = dict(self.about), self.on
         Home.on, Home.who = on, who or self.who
-        Home.about = {"supported_color_modes": ["rgb"], "color_mode": "rgb" if on == "on" else None, **({**old, **about} if on == "on" else {})}
+        Home.about = {"supported_color_modes": ["rgb"], **({**old, **about} if on == "on" else {}), "color_mode": self.mode if on == "on" else None}
         self.states.append((time.monotonic(), on))
         if self.follows and (was != on or old != self.about):
             new = {"a": {k: v for k, v in self.about.items() if old.get(k, self) != v}, "c": self.who["id"], **({"s": on} if was != on else {})}
@@ -1134,14 +1141,14 @@ class Home:
         message = json.loads(text)
         kind, number = message["type"], message.get("id")
         if kind == "get_states":
-            self.arrived.append({"id": number, "type": "result", "success": True, "result": [self.full()]})
+            self.arrived.append({"id": number, "type": "result", "success": True, "result": [self.full(), *self.others]})
         elif kind == "subscribe_entities":
             self.follows = number
             self.arrived += [{"id": number, "type": "result", "success": True, "result": None},
                              {"id": number, "type": "event", "event": {"a": {"light.one": {"s": self.on, "a": dict(self.about), "c": self.who["id"]}}}}]
         elif kind == "call_service":
             self.contexts += 1
-            self.calls.append((time.monotonic(), message["service"], message["service_data"]))
+            self.calls.append((time.monotonic(), message["service"], message["service_data"], message["target"]["entity_id"]))
             answer = {"id": number, "type": "result", "success": True, "result": {"context": {"id": f"ours{self.contexts}"}}}
             self.held.append((message, answer))
             if not self.hold:
@@ -1153,11 +1160,12 @@ class Home:
             message, answer = self.held.pop(0)
             values = message["service_data"]
             who = {"id": answer["result"]["context"]["id"], "parent_id": None, "user_id": "u"}
-            self.react(message["service"] == "turn_on", who, values)
+            if message["target"]["entity_id"] == "light.one":
+                self.react(message["service"] == "turn_on", who, values)
             self.arrived.append(answer)
 
     def react(self, on, who, values):
-        self.change("on" if on else "off", who, **({k: values[k] for k in ("brightness", "rgb_color")} if on else {}))
+        self.change("on" if on else "off", who, **({k: values[k] for k in ("brightness", "rgb_color") if k in values} if on else {}))
 
     def receive(self, timeout):
         if not self.arrived:
@@ -1520,8 +1528,186 @@ def part_elgato():
         b'HTTP/1.1 200 OK\r\nContent-Length: 68\r\n\r\n{"productName":"Elgato Light Strip","serialNumber":"A","lights":[{}]}'])
 
 
+def part_safety():
+    from v4.devices import wear
+    from v4.devices.network import homeassistant, pixels
+    itself, moving = {"id": "new", "parent_id": None, "user_id": None}, lambda t: (int(60 * t) % 200 + 50, 200, 90)
+    kept, homeassistant.WebSocket = (homeassistant.WebSocket, light_module.PATIENCE, light_module.LOOK, getattr(homeassistant, "DARK", None)), Home
+    key = {"token": "x" * 30, "tls": False}
+
+    def state(name, modes, **about):
+        return {"entity_id": name, "state": "on", "context": itself, "attributes": {"friendly_name": name[6:].title(), "supported_color_modes": modes, "brightness": 9, **about}}
+
+    def home(on="on", others=(), number="safety", **about):
+        """A light on a new Home Assistant."""
+        light_module._known.clear()
+        Home.on, Home.who, Home.others = on, itself, list(others)
+        Home.about = {"supported_color_modes": ["rgb"], **({"color_mode": "rgb", "brightness": 90, "rgb_color": [9, 9, 9]} if on == "on" else {}), **about}
+        return homeassistant.Light({"id": f"homeassistant:{number}", "family": "homeassistant", "address": HERE(2), "port": 8123, "name": "One", "count": 1, "length": 60,
+                                    "mode": "color", "door": "homeassistant:x", "ref": "light.one"}, key)
+
+    def offs():
+        return [round(at - begin, 1) for at, what, *_ in Home.last.calls if what == "turn_off" and at >= begin]
+    fan, lamp_ = state("light.fan", ["onoff"]), state("light.lamp", ["rgb"])
+    try:
+        # A group with a relay in it
+        store.set_key("homeassistant:x", {**key, "address": HERE(2), "port": 8123})
+        offered = {entry["name"]: entry["id"] for entry in manage.add("homeassistant", HERE(2))["choose"]} if home(friendly_name="One") else None
+        manage.choose("homeassistant", HERE(2), [offered["One"]])
+        check("a single light is added", len(store.lights()) == 1, store.lights())
+        manage.remove(offered["One"])
+        store.set_key("homeassistant:x", {**key, "address": HERE(2), "port": 8123})
+        for what, others, about in (("with a relay", [fan, lamp_], {"entity_id": ["light.lamp", "light.fan"]}),
+                                    ("with a relay in a group in it", [fan, state("light.inner", ["rgb"], entity_id=["light.fan", "light.one"])], {"entity_id": ["light.inner"]}),
+                                    ("with something that Home Assistant does not know, called Fan", [], {"entity_id": ["light.Fan"]}),
+                                    ("of one maker with a relay", [fan], {"group_entities": ["light.fan"]})):
+            lamp = home(others=others, friendly_name="One", **about)
+            says(f"a group {what} is not added", "Fan", manage.choose, "homeassistant", HERE(2), [offered["One"]])
+            paint(lamp, 1.5, moving)
+            check("nor lit if it was added before", "Fan" in lamp.state and not Home.last.calls, (lamp.state, Home.last.calls))
+            lamp.release()
+        lamp = home(others=[fan, lamp_], entity_id=["light.lamp"])
+        paint(lamp, 2, moving)
+        good, one = lamp.state == "Lit", Home.last
+        one.change("on", itself, entity_id=["light.lamp", "light.fan"])
+        paint(lamp, .2, moving)
+        before = len(one.calls)
+        paint(lamp, 3, moving)
+        check("a group without one is lit, until it gets one", good and "Fan" in lamp.state and len(one.calls) == before, (good, lamp.state, one.calls[-3:]))
+        lamp.release()
+
+        # Black is not off
+        lamp, begin = home(), time.monotonic()
+        lamp.look = LOOK
+        paint(lamp, 13.5, lambda t: (0, 200, 0) if t % 4 < 2 else (0, 0, 0))
+        dark = [values for _, what, values, _ in Home.last.calls if what == "turn_on" and values.get("brightness") == 1]
+        check("a picture that blinks never switches a light off", not offs() and len(dark) >= 2 and lamp.state == "Lit", (offs(), len(dark), lamp.state))
+        begin = time.monotonic()
+        paint(lamp, 13, lambda t: (0, 0, 0))
+        check("one that stays black does after 10 s, once", len(offs()) == 1 and 10 <= offs()[0] < 12.5 and Home.on == "off", offs())
+        count = lamp.request.replace("test", "offs") + ".json"
+        check("and that is counted", len(wear.changes(count)) == 1, wear.changes(count))
+        paint(lamp, 2, moving)
+        check("then it is lit again", Home.on == "on" and Home.about["brightness"] == 200, (Home.on, Home.about))
+        lamp.shut()  # killed
+        homeassistant.DARK = 1
+        if len(wear.changes(count)) < 12:
+            wear.changes(count, 12 - len(wear.changes(count)))
+        lamp = homeassistant.Light(lamp.entry, key)
+        lamp.look, begin = LOOK, time.monotonic()
+        paint(lamp, 6, lambda t: (0, 0, 0))
+        check("after 12 on a day the picture does not switch it off any more, also after a new start", not offs() and Home.about.get("brightness") == 1, (offs(), Home.about))
+        homeassistant.DARK = 10.
+        lamp.look, begin = None, time.monotonic()
+        paint(lamp, 4, lambda t: (0, 0, 0))
+        check("but the user does, at once", len(offs()) == 1 and offs()[0] < 2.5 and Home.on == "off", offs())
+        lamp.release()
+        check("at the end it shows what it showed before the kill", Home.on == "on" and Home.about["brightness"] == 90, (Home.on, Home.about))
+        lamp = home("off")
+        lamp.look, begin = LOOK, time.monotonic()
+        paint(lamp, 3, lambda t: (0, 0, 0))
+        check("a light that is off is not lit for black", not [c for c in Home.last.calls if c[1] == "turn_on"] and Home.on == "off", Home.last.calls)
+        paint(lamp, 2, moving)
+        begin = time.monotonic()
+        lamp.release()
+        check("one that was off is off at once when the lights are switched off", Home.on == "off" and len(offs()) == 1 and time.monotonic() - begin < 1.5, offs())
+        check("which counts too", len(wear.changes(count)) >= 14, len(wear.changes(count)))
+
+        # A lamp of the Zigbee kind, whose color Home Assistant tells back by another way than ours, some steps off
+        Home.mode = "xy"
+        lamp = home(color_mode="xy", xy_color=[.3, .3], rgb_color=[200, 210, 220])
+        lamp.draw(bytes((255, 0, 0)))
+        one = Home.last
+        one.react = lambda on, who, values: one.change("on" if on else "off", who, brightness=values.get("brightness"), xy_color=[.6, .3],
+                                                       rgb_color=[max(0, v - 9) for v in values.get("rgb_color", ())])
+        paint(lamp, 4, lambda t: (0, 200, 100))
+        sent = len(one.calls)
+        lamp.shut()
+        reboot()
+        lamp = homeassistant.Light(lamp.entry, key)
+        paint(lamp, 3, lambda t: (9, 200, 9))
+        lamp.release()
+        check("after a kill and a reboot, a lamp of the Zigbee kind gets back what it showed", Home.last.calls[-1][2] == {"brightness": 90, "xy_color": [.3, .3]},
+              (Home.last.calls[-1], sent))
+        Home.mode = "rgb"
+
+        # Groups of a radio network
+        lamp = home(others=[state(f"light.g{n}", ["rgb"], color_mode="rgb", rgb_color=[1, 2, 3], **about) for n, about in enumerate(
+            ({"is_hue_group": True}, {"is_deconz_group": True}, {"group_entities": ["light.lamp"]}))] + [lamp_], entity_id=["light.lamp"])
+        four = [lamp, *(homeassistant.Light({**lamp.entry, "id": f"homeassistant:g{n}", "ref": f"light.g{n}"}, key) for n in range(3)),
+                homeassistant.Light({**lamp.entry, "id": "homeassistant:lamp", "ref": "light.lamp"}, key)]
+        threads = [threading.Thread(target=paint, args=(one, 14, moving)) for one in four]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        calls = [(at, who) for at, _, _, who in Home.last.calls]
+        groups, single = [at for at, who in calls if who != "light.lamp"], [at for at, who in calls if who == "light.lamp"]
+        shares = [sum(who == one.entry["ref"] for _, who in calls) for one in four[:4]]
+        check("four groups get one call a second, all together", len(groups) > 9 and min(b - a for a, b in zip(groups, groups[1:])) > .97 and min(shares) >= 2,
+              (len(groups), shares, [round(b - a, 2) for a, b in zip(groups, groups[1:])]))
+        check("and a lamp beside them its own", len(single) >= 11, len(single))
+        before = len(Home.last.calls)
+        threads = [threading.Thread(target=one.release) for one in four]
+        begin = time.monotonic()
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        ends = [at for at, _, _, who in Home.last.calls[before:] if who != "light.lamp"]
+        check("also when they are given back, all in time", len(ends) == 4 and min(b - a for a, b in zip(ends, ends[1:])) > .97 and time.monotonic() - begin < 5,
+              [round(at - begin, 2) for at in ends])
+
+        # A controller that keeps the last picture
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as taker:
+            taker.bind((HERE(6), 0))
+            taker.settimeout(.1)
+            for mode in pixels.MODES:
+                lamp = pixels.Light({**pixels.lights(HERE(6), taker.getsockname()[1], mode=mode, count=2)[0]})
+                paint(lamp, .5, lambda t: (255, 255, 255) * 2)
+                with suppress(TimeoutError):
+                    while True:
+                        taker.recv(2000)
+                lamp.release()
+                got = []
+                with suppress(TimeoutError):
+                    while True:
+                        got.append(taker.recv(2000))
+                black = [packet[-6:] == bytes(6) for packet in got]
+                ended = [packet[112] & 0x40 for packet in got] if mode == "sacn" else []
+                check(f"{mode}: black three times at the end", black[:3] == [True] * 3 and all(black) and (mode != "sacn" or [bool(e) for e in ended] == [False] * 3 + [True] * 3),
+                      (black, ended))
+
+        # A link that comes and goes
+        class Flaps(light_module.NetworkLight):
+            opened, holds = [], 1.
+
+            def open(self):
+                self.opened.append(time.monotonic())
+
+            def show(self, frame):
+                if time.monotonic() - self.opened[-1] > self.holds:
+                    raise OSError
+        light_module.PATIENCE, light_module.STEADY = (1, 8), 3
+        lamp = Flaps({"id": "wled:flaps", "family": "wled", "name": "One", "count": 1, "length": 60})
+        paint(lamp, 16, moving)
+        pauses = [b - a - 1 for a, b in zip(lamp.opened, lamp.opened[1:])]
+        check("the pause grows while a link holds only for a second", len(pauses) >= 3 and all(p >= .9 * 2 ** n for n, p in enumerate(pauses[:4])), [round(p, 1) for p in pauses])
+        lamp.holds = 5
+        lamp.opened.clear()
+        until(lamp, (1, 2, 3), lambda: len(lamp.opened) == 1, 9)
+        begin = time.monotonic()
+        paint(lamp, 7.5, moving)
+        check("and begins again once it has held", len(lamp.opened) == 2 and lamp.opened[1] - begin < 6.5, [round(at - begin, 1) for at in lamp.opened])
+    finally:
+        homeassistant.WebSocket, light_module.PATIENCE, light_module.LOOK, homeassistant.DARK = kept
+    for family in "hue", "homeassistant", "lifx", "wiz", "govee", "magichome", "elk":
+        said = manage.lights()["families"][family]["warning"]
+        check(f"{family}: the user reads about closed lamps", "closed lamp" in said and said.endswith("."), said)
+
+
 PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk, "radio": part_radio,
-         "kept": part_kept, "length": part_length, "words": part_words, "bridges": part_bridges, "yeelight": part_yeelight, "kasa": part_kasa, "elgato": part_elgato}
+         "kept": part_kept, "length": part_length, "words": part_words, "bridges": part_bridges, "yeelight": part_yeelight, "kasa": part_kasa, "elgato": part_elgato, "safety": part_safety}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)

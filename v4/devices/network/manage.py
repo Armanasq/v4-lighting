@@ -116,6 +116,9 @@ def choose(family, address, ids, port=None):
     if not hasattr(FAMILIES.get(family), "pair"):
         raise ValueError("This is not a bridge")
     chosen, old = [entry for entry in _bridge(family, address, port) if entry["id"] in ids], {e["id"]: e for e in store.lights()}
+    refused = [entry.pop("refused", "") for entry in chosen]
+    if any(refused):
+        raise net.Refused(next(filter(None, refused)))
     for entry in chosen:
         store.put({**entry, "name": old.get(entry["id"], entry)["name"]})
     return {**lights(), "added": [entry["id"] for entry in chosen]}
