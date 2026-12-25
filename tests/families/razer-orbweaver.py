@@ -15,12 +15,12 @@ import runpy
 from pathlib import Path
 
 globals().update({name: value for name, value in runpy.run_path(str(Path(__file__).with_name("razer-leds.py"))).items() if name in (
-    "RELEASE", "ANSWERS", "OPENING", "VERSION", "GAP", "FPS", "MARK", "DESCRIPTOR", "WRONG", "by_hand", "sealed", "bare", "out", "checked", "broken", "commands", "rgb_at")})
+    "RELEASE", "ANSWERS", "OPENING", "VERSION", "GAP", "FPS", "MARK", "DESCRIPTOR", "WRONG", "by_hand", "sealed", "unsealed", "out", "checked", "broken", "commands", "rgb_at")})
 ID, INTERFACE, LIGHTS, AGAIN, T = "1532:0207", 2, 20, 1000, 0x3F
 KEYS = [[row * 5 + column for column in range(5)] for row in range(4)]
 KEYS[3].insert(1, None)  # no key there
-COLORS = [(*bare(T, 4 + len(keys) * 3, 3, 0x0B, 0xFF, row, 1, len(keys)), rgb_at(13, 3, keys)) for row, keys in enumerate(KEYS, 1)]
-frame, part, valid = checked(COLORS, [bare(T, 2, 3, 0x0A, 5, 0)], [bare(T, 1, 3, 0x0A, 4)])
+COLORS = [(*unsealed(T, 4 + len(keys) * 3, 3, 0x0B, 0xFF, row, 1, len(keys)), rgb_at(13, 3, keys)) for row, keys in enumerate(KEYS, 1)]
+frame, part, valid = checked(COLORS, [unsealed(T, 2, 3, 0x0A, 5, 0)], [unsealed(T, 1, 3, 0x0A, 4)])
 CLOSING = by_hand([("3F", "01 03 0A 04", 0x0C)])
 assert CLOSING == [out(T, 1, 3, 0x0A, 4)]
 HAND = [("3F", "13 03 0B FF 01 01 05 11 22 33", 0xE1), ("3F", "13 03 0B FF 02 01 05", 0xE2), ("3F", "13 03 0B FF 03 01 05", 0xE3), ("3F", "16 03 0B FF 04 01 06", 0xE2), ("3F", "02 03 0A 05 00", 0x0E)]

@@ -658,6 +658,7 @@ for label, row, column, *_ in KEYS:
         return len(found) == 8 and all(
             found[r] == (bytes(3) if r < 6 else bytes(ICE)) + bytes(ICE) * 22 for r in found)
     shown = wait(picture, 12)
+    wait(lambda: len(reports(keyboard)) >= 18, 2)  # the picture is whole before the last report has come
     first = [r[6:8] for r in reports(keyboard)][:18]
     order = first == [b"\0\x81", b"\0\x81", b"\0\x82", b"\0\x86", b"\x0f\x84", b"\3\x80", b"\3\x80", b"\3\x82", b"\0\xc0"] + [b"\x0f\3"] * 8 + [b"\x0f\2"]
     # Each light has a thread of its own, so the pad may be ready a moment after the keyboard.
