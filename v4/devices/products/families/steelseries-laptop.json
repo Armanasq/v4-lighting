@@ -9,7 +9,7 @@
  "keeps": false,
  "power": "maker",
  "fps": 20,
- "danger": "The same USB numbers are in many laptops with other keys and commands, and a wrong effect has ended the backlight of two of them for good: github.com/Askannz/msi-perkeyrgb/issues/24. So every product needs its board. Stored: no, 09 does that, and an owner of a 1169 saw that nothing is kept.",
+ "danger": "The same USB numbers are in many laptops with other keys and commands, and a wrong effect has ended the backlight of two of them for good: github.com/Askannz/msi-perkeyrgb/issues/24. So every product needs its board. Stored: no, 09 does that, and nothing was kept: seen by an owner of a 1169, and on the 113a of the GT77HX after the computer was off for five hours (25 Dec 2026).",
  "needs": [
   "board"
  ],
