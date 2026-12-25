@@ -43,6 +43,9 @@ What all families share ("shared"), each number written before its first run:
     light reported off with the context of our own call, which is how Home Assistant writes a pressed wall switch, is left alone; after a new
     start of Home Assistant one that is off is lit, but not one that a user switched off; one lamp or area of Hue gets no more than 2
     questions in 10 s while it is lit
+  - "keeps" unknown ("kept", numbers written before the first run): nothing during a minute of a moving picture, one color 5 s after it stands
+    still, and one with one more connection; a test is only green; 39 changes a day and one for the hand-back, an effect of its own counts as one. Once
+    its user lets it, 9 to 11 colors in 10 s, uncounted; and as at first when he takes that back
   - a web answer that drips is given up within 2 x timeout + 0.5 s, also with "Connection: close"
 """
 import colorsys
@@ -72,7 +75,8 @@ os.environ.update(XDG_CONFIG_HOME=folder.name + "/config", XDG_RUNTIME_DIR=folde
 os.makedirs(folder.name + "/config")
 
 import fake_lamps_net as fake  # noqa: E402
-from v4.devices import hub, network  # noqa: E402
+from v4.devices import hub, network, wear  # noqa: E402
+from v4.devices.products import families  # noqa: E402
 from v4.devices.network import light as light_module, bluetooth, elk, magichome, manage, net, sp6xx, store, wiz  # noqa: E402
 
 HERE, EVERYBODY = "10.213.78.{}".format, "10.213.78.255"
@@ -108,7 +112,12 @@ def says(what, words, work, *arguments, **more):
 def make(number):
     lamp = network.make(next(entry for entry in store.lights() if entry["id"] == number))
     lamp.look = LOOK
+    lamp.careful(moving=True)  # as if the user lets it, where nobody knows whether it stores each color. "kept" is about the others
     return lamp
+
+
+def changes(lamp):
+    return len(wear.changes(lamp.worn.file))
 
 
 def paint(lamp, seconds, picture):
@@ -514,7 +523,7 @@ def part_sp6xx():
         light = make(number)
         check("a new start: what it shows already is not sent again", run(light, 900, (90, 0, 0)) == [] and light.state == "Lit", light.state)
         most = sum(len(run(light, 301, (n + 1, n % 2, 0))) for n in range(60))
-        check("at most 40 changes a day", 30 < most < 40 and len(light._changes()) == 40 and "used up" in light.state, (most, len(light._changes())))
+        check("at most 40 changes a day, the last one for its own effect", 30 < most < 40 and changes(light) == 39 and "used up" in light.state, (most, changes(light)))
         light.shut()
         light = make(number)
         check("also after a new start", run(light, 3600, (0, 90, 0)) == [], light.state)
@@ -632,6 +641,54 @@ def part_elk():
         bluez = Bluez([address, "LEDBLE-7F", None, lamp])
         says("a LEDBLE with the other protocol", "another language", manage.add, "elk", elk.nearby(3)[0]["address"])
         check("gets nothing and is let go", not lamp.heard and not bluez.open and not store.lights())
+
+
+def part_kept():
+    families()["elk"]["keeps"] = "unknown"  # as the product list says it where nobody has data
+    lamp = fake.Elk("ELK-BLEDOM")
+    Bluez(["AA:BB:CC:12:34:56", "ELK-BLEDOM", None, lamp])
+    colors = lambda: [data[4:7] for _, data in lamp.heard if data[2] == 5]  # noqa: E731
+    found = manage.search()["found"]
+    with Clock():
+        number = manage.add("elk", found[0]["address"])["added"]
+        light = make(number)
+        light.careful()
+        paint(light, 60, rainbow)
+        check("a moving picture: nothing", light.one_color and not colors() and light.state.startswith("Follows in "), (colors(), light.state))
+        paint(light, 4.9, lambda t: (200, 100, 0))
+        early = len(colors())
+        paint(light, .3, lambda t: (200, 100, 0))
+        check("a still one: after 5 s", (early, len(colors())) == (0, 1) and near(lamp.shown(), linear((200, 100, 0)), .01) and light.state == "Lit", (early, colors(), light.state))
+        paint(light, 600, lambda t: (200, 100, 0))
+        check("and no more", len(colors()) == 1 and changes(light) == 1, (len(colors()), changes(light)))
+        light.careful(moving=True)
+        paint(light, 10, rainbow)
+        check("its user lets it: 9 to 11 colors in 10 s, uncounted", 9 <= len(colors()) - 1 <= 11 and changes(light) == 1 and light.state == "Lit", (len(colors()) - 1, changes(light), light.state))
+        light.careful()
+        paint(light, 1, lambda t: (0, 9, 200))
+        start = len(colors())
+        paint(light, 60, rainbow)
+        check("he takes that back: nothing again", len(colors()) == start, len(colors()) - start)
+        light.tested = time.monotonic()
+        paint(light, 10, lambda t: (0, 9, 200))
+        got = colors()[start:]
+        check("a test is green, and then the old one at once", got == [bytes(color).translate(light_module.LINEAR) for color in ((0, 200, 0), (0, 9, 200))], got)
+        light.play, light.entry = lambda own: played.append(own), {**light.entry, "own": {"effect": 1, "speed": 5, "brightness": 255}}
+        played, made = [], changes(light)
+        paint(light, 4, lambda t: (0, 9, 200))
+        early = len(played)
+        paint(light, 9, lambda t: (0, 9, 200))
+        check("an effect of its own: after 5 s, and it counts", (early, len(played), changes(light)) == (0, 1, made + 1), (early, len(played), made, changes(light)))
+        del light.entry["own"]
+        for n in range(60):
+            paint(light, 7, lambda t: (4 * n, 200 - 100 * (n % 2), 0))
+        check("39 changes a day", changes(light) == 39 and "used up" in light.state, (changes(light), light.state))
+        light.release()
+        check("nothing went to it at the end, so none is counted", changes(light) == 39, changes(light))
+        start = len(colors())
+        told = manage.test(number)
+        check("a test when all are used up", len(colors()) == start and "used up" in told["tested"]["state"], (len(colors()) - start, told["tested"]))
+    check("no message was wrong", not lamp.wrong, lamp.wrong[:3])
 
 
 def closest(times):
@@ -992,7 +1049,7 @@ def part_length():
         number = manage.add("sp6xx", sp6xx.nearby(3)[0]["address"])["added"]
         light, asked = make(number), lambda: len([1 for _, data in strip.heard if data[1] != 2])
         paint(light, 70, lambda t: (90, 0, 0))
-        count, made, wrong = asked(), len(light._changes()), 0
+        count, made, wrong = asked(), changes(light), 0
         for n in range(10):
             light.gone = True
             with suppress(OSError):
@@ -1001,8 +1058,8 @@ def part_length():
             light = make(number)
             paint(light, 5, lambda t: (90, 0, 0))
             wrong += not near(strip.shown(), linear((90, 0, 0)), .02)
-        check("a strip that counts its changes: ten new lengths change nothing", not wrong and asked() == count and len(light._changes()) == made == 1,
-              (wrong, asked() - count, len(light._changes())))
+        check("a strip that counts its changes: ten new lengths change nothing", not wrong and asked() == count and changes(light) == made == 1,
+              (wrong, asked() - count, changes(light)))
         light.release()
         check("and its own effect is back at the end", {key: strip.state[key] for key in own} == own, strip.state)
 
@@ -1121,6 +1178,7 @@ def part_bridges():
         light_module._known.clear()
         Home.on, Home.about, Home.who = "on", {"color_mode": "rgb", "brightness": 9, "rgb_color": [9, 9, 9], "supported_color_modes": ["rgb"]}, itself
         lamp = homeassistant.Light(entry, {"token": "x"})
+        lamp.careful(moving=True)
         paint(lamp, 3.3, moving)
         return lamp, Home.last
 
@@ -1267,6 +1325,7 @@ def part_bridges():
             one = {"id": f"hue:{n}", "family": "hue", "address": HERE(3), "port": 443, "name": "One", "count": 1, "length": 60, "mode": mode, "door": "hue:1",
                    "ref": ref + str(n), **({"parts": [0]} if mode == "area" else {})}
             lamp = hue.Light(one, {"key": "k", "stream": "00" * 16})
+            lamp.careful(moving=True)
             paint(lamp, 5, moving)
             asked.clear()
             paint(lamp, 10, moving)
@@ -1301,7 +1360,7 @@ def part_bridges():
 
 
 PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk, "radio": part_radio,
-         "length": part_length, "words": part_words, "bridges": part_bridges}
+         "kept": part_kept, "length": part_length, "words": part_words, "bridges": part_bridges}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)

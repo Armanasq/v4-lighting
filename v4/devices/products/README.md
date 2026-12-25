@@ -107,6 +107,7 @@ python3 -m v4.devices.catalog --report 1234:5678
 
 1. Nothing is guessed. A product is added only if a source documents exactly that model, or an owner tried it.
 2. Two products with one USB number need a `when` that tells them apart. If that is not possible, neither is lit.
-3. No commands for firmware, and none that write to a device's memory with every change (`keeps` says where a
-   change is always stored).
+3. No commands for firmware, and none that write to a device's memory with every change. `keeps` is `true`
+   where a change may be stored, `false` where a source shows that it is not, and `"unknown"` where nobody has data. Both `true` and
+   `"unknown"` mean one still picture and at most 40 changes a day ([wear.py](../wear.py)). For `"unknown"` the user can lift that, for one light.
 4. Name the source. From a project whose license does not allow copying, take only facts.

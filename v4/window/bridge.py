@@ -274,7 +274,7 @@ class Bridge(QObject):
     def _status(self):
         f = self.frame
         return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
-                      [(id, d["state"], d.get("effect")) for id, d in f["lights"].items()])
+                      [(id, d["state"], d.get("effect"), d.get("steady")) for id, d in f["lights"].items()])
 
     def name(self, id):
         return self.named(id) or self.reported(id)
@@ -318,7 +318,7 @@ class Bridge(QObject):
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
         follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else "Bluetooth" if listed and listed.port == "Bluetooth" else "USB" if listed else self._link(id), "lit": bool(lit),
-                "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "assumed": bool(device and device.assumed),
+                "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
@@ -414,6 +414,17 @@ class Bridge(QObject):
                 if isinstance(data.get("seen"), list):
                     data["seen"] = [one for one in data["seen"] if one not in names]
             self._edit(text, change)
+
+    def _moving(self, data=None):
+        """The lights that the user lets show moving pictures though nobody knows whether they store each color, see devices/wear.py."""
+        said = (data or self.store.data).get("lights", {}).get("moving")
+        on = said.get("on") if isinstance(said, dict) else None
+        return [id for id in on if isinstance(id, str)] if isinstance(on, list) else []
+
+    @Slot(str, bool)
+    def letMove(self, id, on):
+        self._edit(f"{'Moving pictures' if on else 'One still picture'} on {self.name(id)}", lambda data: data.setdefault("lights", {}).update(
+            moving={"on": [*(one for one in self._moving(data) if one != id), *[id] * on]}))
 
     @Property("QVariantList", notify=changed)
     def apart(self):

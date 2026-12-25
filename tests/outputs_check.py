@@ -51,6 +51,12 @@ hub (simulated lights)
   finder    a backend that hangs while looking, or raises nonsense, does not keep others from being lit
   shapes    every light of every generic shape lies on its device and in its frame
   private   no serial number of any light in the log
+moving (made-up lights of which nobody knows whether they store each color, written before the first run)
+  careful   2 s of moving colors: nothing is sent, and the light says when it follows. One of a family that stores nothing gets each
+  allowed   "moving" in looks.json names one of the two of a model: from then on that one gets each frame, without being opened again, and the other
+            none. One that is known to store each color gets none, whatever "moving" says
+  back      taken out again: nothing is sent; what stands still for a moment is sent once and counted
+
 wear (backends/hid.py with a keyboard that may store every color, its driver replaced by a stub; the clock runs 20000 times as fast)
   tries     every message times out, for a day: at most 3 tries, each with one hand-back, then none. The light and the status line say so
   a day     the same while the lights go off and on every 10 minutes, for two days: at most 40 colors and hand-backs in any 24 hours
@@ -71,7 +77,7 @@ from v4.devices import shapes
 from v4.devices.base import Light, NotReady
 from v4.devices.hub import Hub
 
-SECTIONS = ("openrazer", "service", "openrgb", "chroma", "hub", "wear")
+SECTIONS = ("openrazer", "service", "openrgb", "chroma", "hub", "wear", "moving")
 log = io.StringIO()
 
 
@@ -732,6 +738,37 @@ def hub():
     ten()
     skew()
     check("private", "PRIVATE77" not in log.getvalue() and "Found " in log.getvalue(), f"{len(log.getvalue().splitlines())} log lines")
+
+
+def moving():
+    from v4.devices import wear as worn
+    worn.STILL = .5
+    lights = {id: Fake(id) for id in ("1234:0001", "1234:0001#2", "1234:0002", "1234:0003")}
+    one, two, kept, free = lights.values()
+    for light, keeps in (one, "unknown"), (two, "unknown"), (kept, True), (free, False):
+        light.belongs({"keeps": keeps, "power": "maker"})
+    hub = Hub(backends={"made up": giving(*lights.values())})
+    wait(lambda: len(hub.devices) == 4)
+
+    def paint(seconds, color=None):
+        before, end, n = [len(light.frames) for light in lights.values()], time.monotonic() + seconds, 0
+        while time.monotonic() < end:
+            n += 1
+            hub.draw({id: bytes(color or (n % 250, 9, 9)) * 184 for id in lights})
+            time.sleep(1 / 31)
+        return [len(light.frames) - count for light, count in zip(lights.values(), before)]
+    got, told = paint(2), [light["state"] for light in hub.lights().values()]
+    check("careful", got[:3] == [0, 0, 0] and got[3] > 20 and told == ["Follows in 1 s"] * 3 + ["Lit"] and [light["steady"] for light in hub.lights().values()] == [True] * 3 + [False], (got, told))
+    took = hub.adopt({"moving": {"on": ["1234:0001#2", "1234:0002", 5]}})
+    got = paint(2)
+    told = [light["state"] for light in hub.lights().values()]
+    check("allowed", took and got[0] == got[2] == 0 and got[1] > 20 and told[1] == "Lit" != told[0] and not any(light.released for light in lights.values()), (took, got))
+    took = [hub.adopt({"moving": said}) for said in ({}, {"on": "1234:0001"}, "x", None)]
+    paint(.1)
+    got, still = paint(2), paint(2, (1, 2, 3))
+    check("back", all(took) and got[:3] == [0, 0, 0] and still[:3] == [1, 1, 1] and len(worn.changes("changes-1234-0001#2.json")) == 1, (took, got, still))
+    hub.close()
+    check("handed back", [len(worn.changes(f"changes-{id.replace(':', '-')}.json")) for id in lights] == [2, 2, 2, 0], "the hand-back counts too")
 
 
 def wear():

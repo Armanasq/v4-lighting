@@ -105,3 +105,5 @@ have a new version, then `catalog_check.py`.
 6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `profiles.json`.
 7. Where the user's own strips hang on a plug of a device, `native/hid_light.h` dims every frame until each plug stands it: at most 80% of what its
    maker allows (`amps` in `products/families/`), or of 3 A where nobody says. It is an estimate from the colors, not a measurement.
+8. A light that may store each color (`keeps` of its family is true, or "unknown" as nobody has data) gets one still picture, once it has stood still, and at most 40
+   changes a day (`devices/wear.py`, through `Light.give()`). Where it is unknown its user can let one light show moving pictures.

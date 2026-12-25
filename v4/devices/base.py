@@ -21,6 +21,7 @@ from abc import ABC, abstractmethod
 
 from ..core.scene import Device
 from ..core.settings import write
+from . import wear
 
 # How sure a backend is that its lights do what it says. The window shows these words. A check against a stand-in of our own proves nothing here.
 TESTED = "tested on a real device"
@@ -85,6 +86,8 @@ class Light(ABC):
     proof = WRITTEN  # TESTED, PROGRAM or WRITTEN: for this model, not for the family
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
     one_color = False  # True if every change wears it out: its frames and `look` then depend on nothing but the settings
+    keeps = False  # whether it stores each color: True, False or "unknown", see wear.py
+    still = None  # a wear.Still, if give() has to count its changes: see belongs()
     look = None  # what the next frame stands for, see Player.meant, or None if it isn't from a look (dark, test, blinking).
                  # For lights that can't follow the frames and have effects of their own
     clock = None  # while it runs a rainbow of its own: {"effect": its code, "since": when it got power, on time.monotonic(), "number": another one
@@ -96,6 +99,31 @@ class Light(ABC):
     def same(self, options):
         """Whether it would be opened in the same way with these options, and so may stay as it is while the user changes them."""
         return False
+
+    def belongs(self, family):
+        """For the constructor, after `device`: what devices/products says about its family."""
+        self.keeps, self.still = family["keeps"], wear.Still(f"changes-{self.device.id.replace(':', '-')}.json") if family["keeps"] else None
+        self.careful()
+
+    def careful(self, moving=False):
+        """Give a light that may store each color one still picture. `moving`: its user lets it have more, which counts only where nobody knows."""
+        if self.keeps:
+            before, self.one_color = self.one_color, self.keeps is True or not moving
+            if self.still and before and not self.one_color:
+                self.state = None  # it does not wait any more
+
+    def give(self, frame):
+        """draw(), once this frame may go out. Whoever has one for a light calls this. False if nothing was sent."""
+        if not self.still:
+            return self.draw(frame)
+        if self.one_color:
+            self.still.wants(frame)
+            self.state = frame != self.still.shown and self.still.waits() or None
+            if self.state or frame == self.still.shown:
+                return False
+            self.still.goes()
+        self.draw(frame)
+        self.still.shown, self.still.sent = frame, True
 
     @abstractmethod
     def draw(self, frame: bytes):

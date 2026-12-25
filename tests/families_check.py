@@ -305,6 +305,7 @@ def through_app(family, folder):
     import time
     from v4.core.layout import USAGES
     from v4.devices import hub
+    from v4.devices import wear
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
     from v4.system import openrgb
@@ -312,7 +313,7 @@ def through_app(family, folder):
     openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
-    hid.STILL = .1
+    wear.STILL = .1
     if "match" in families()[family.partition("@")[0]]:
         for i, number in enumerate(dangers()):
             device(Path(folder), f, number, name=f"hidraw{200 + i}")
@@ -350,12 +351,12 @@ def through_app(family, folder):
     rgb = colors(f.LIGHTS)
     places = lights and next(iter(h.workers.values())).light.places
     if lights and (families()[family.partition("@")[0]]["keeps"] or hasattr(f, "KEEPS")):
-        hid.STILL, _ = 2, sent(entry)
+        wear.STILL, _ = 2, sent(entry)
         for i in range(12):
             h.draw({lights[0].id: bytes([20 * i]) * (lights[0].rows * lights[0].columns * 3)})
             time.sleep(.05)
         check("kept, in the app", not (moving := sent(entry)), f"{len(moving)} reports while the color changes")
-        hid.STILL = .1
+        wear.STILL = .1
     if lights:
         frame = bytearray(lights[0].rows * lights[0].columns * 3)
         for i, place in enumerate(places or range(0, len(rgb), 3)):
