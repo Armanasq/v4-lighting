@@ -845,7 +845,7 @@ def adding():
     w.spin(.6)
     count = w.bridge.status["text"]
     for id, title, kind in ((board, "Test mainboard", "other"), ("govee:0a1b", "Shelf light", "strip")):
-        gone[id] = {"name": title, "kind": kind, "by": "hid", "state": said_, "fps": 20, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": {}}
+        gone[id] = {"name": title, "kind": kind, "by": "hid", "state": said_, "fps": 20, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": {}, "stopped": True}
     w.spin(.6)
     cards = {d["name"]: (d["lit"], d["note"]) for d in w.bridge.devicesFound if d["id"] in gone}
     links = [w.bridge._link(id) for id in ("govee:0a1b", "elk:0a1b", "serial:0a1b", "1532:0287")]
@@ -1060,7 +1060,7 @@ def ports():
     w.write("LEDs", "24")
     w.write("Name", "Behind the screen")
     w.click("Light it")
-    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen"}
+    strip = {"on": True, "port": id, "protocol": "adalight", "speed": 115200, "count": 24, "name": "Behind the screen", "id": id, "numbered": True}
     offered = "Port: Choose the port" in [text for text, *_ in w.controls()]
     w.shot("ports-lit")
     check("light", strips() == [strip] and not offered, f"{strips()}")

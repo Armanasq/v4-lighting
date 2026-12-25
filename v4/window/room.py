@@ -5,6 +5,7 @@ of sight for the mouse, and what they meet is worked out here. Changes are edits
 Until the first one, the room is one of usual size with the desk in it, and nothing of it is saved.
 """
 import copy
+import json
 import math
 import time
 import zlib
@@ -94,7 +95,7 @@ class Room(QObject):
             self.now = room.now(self.data) or room.starter(self.data["desk"])
         if not self.open:
             return
-        self.devices = [d for d in self.bridge.live_devices if d.id in self.bridge.devices]
+        self.devices = [d for d in self.bridge.there if d.id in self.bridge.devices]
         if self.chosen not in {t["id"] for t in self.now["things"]}:
             self.chosen = ""
         self.light.arrange(self._drawn(), self.devices)

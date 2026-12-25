@@ -302,6 +302,7 @@ Item {
         Btn { text: "Whole desk"; size: 14; hint: "Show all of the desk"; checked: root.fitted === "desk"; onClicked: root.show("desk") }
         Btn { text: "With the walls"; size: 14; hint: "Show everything around the desk too"; visible: K.space.room; checked: root.fitted === "room"; onClicked: root.show("room") }
     }
+    NothingHere { visible: root.layout && !K.things.length; x: root.stage.x + (root.stage.width - width) / 2; y: root.stage.y + (root.stage.height - height) / 2; later: "Everything that is found comes to lie here by itself. The size of the desk can be entered already." }
     Item {   // how long things are
         id: scale
         readonly property real unit: ({mm: 1, cm: 10})[K.unit] || 25.4

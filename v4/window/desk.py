@@ -64,7 +64,7 @@ class Desk(QObject):
         return self.bridge.store.data
 
     def _refresh(self):
-        self.known = {d.id: d for d in self.bridge.live_devices if d.id in self.bridge.devices}
+        self.known = {d.id: d for d in self.bridge.there if d.id in self.bridge.devices}
         saved = self.data["desk"]["arrangements"][self.data["desk"]["current"]]
         self.now, placed = copy.deepcopy(saved), {e["id"] for e in saved["devices"]}
         desk.fill(self.now, list(self.known.values()))

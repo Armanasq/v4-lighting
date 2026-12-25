@@ -21,7 +21,7 @@ Item {
         Column {
             id: list
             width: parent.width - 10; spacing: 16
-            Txt { visible: !M.groups.length; width: parent.width; height: 120; wrapMode: Text.WordWrap; size: 17; color: T.muted; text: "No light is on that can be calibrated. Turn the lights on, then they are listed here." }
+            Txt { visible: !M.groups.length; width: parent.width; height: 120; wrapMode: Text.WordWrap; size: 17; color: T.muted; text: D.off ? "The lights are off. Turn them on, then what can be calibrated is listed here." : K.things.length ? "None of the lights that are on can be calibrated." : "No light is connected that could be calibrated. As soon as one is lit, it is listed here." }
             Repeater {
                 model: M.groups.length
                 Item {

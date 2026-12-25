@@ -68,6 +68,14 @@ walls     (the desk, 1600 x 800, stands in a room of 4000 x 3500, with its middl
             middle of the desk, and every light of the strip along the walls, 10 mm wide, lies 5 mm from one of the drawn walls
   inside    with a desk like that a box of 100 x 100, square to the room and put with its middle 21.5 mm from the wall on the right, comes to lie
             at that wall: at 2375.4, 814.2 from the middle of the desk. A lamp in the corner of the room is still there when the file is read again
+again     (a strip on a board without a serial number of its own, with the real service: chosen, lit, put 45 cm from the corner on the desk, with a
+          profile of its own. Then the computer "starts again", with the board in another USB socket)
+  asks      nothing is sent to the board. Gear shows the strip as not lit and says why, and one click there leads to where its port is chosen
+  one       choosing the port lights it again, in its own profile, and in looks.json only the port of this one strip has changed
+  older     the same with an entry of an earlier version, which has no id of its own, in the same socket: it keeps the id it had on the desk
+  busy      while another program uses the port, Gear shows the strip with that reason, and does not ask for its port
+  alone     a strip whose board has a serial number is not asked about while it is unplugged and another device without a number is there
+  greets    the switch "Wait until it says that it is a light strip" is there for Adalight alone, and is saved as "greets" for this strip
 setup     (setup beside the window, replaced by one that installs nothing)
   failed    its message looks like a failure, whatever the message before was
   worked    its message does not
@@ -87,12 +95,17 @@ shorter   (a strip of 6 m with a chip each 50 mm, its page opened from the Desk 
   page      the page then shows the strip with the 60 lights that it has, all of them selected, without an error
 empty     (nothing that has lights is connected, as at a first start without any)
   desk      the page of all gear, the Desk page and the Room page agree that there is none
+  first     Gear, Desk and Room say what to do, with "Search again" and "Add lights" there, in both sizes, and nothing is cut off
   advice    the Calibration page does not say to turn the lights on, which they are
   saved     after the desk was made 10 cm wider its arrangement names no device
   pages     every page opens and its buttons for all devices can be pressed: no error in the window or from Qt
+offer     (the service says "fix": "renew": the rules for access have a newer version, and all works)
+  short     one line, and "What changes" shows what the button does before it is there
+  at        in both sizes "2 devices lit" as always, no device asks for anything, and the offer stands on the Gear page once, whole, with its button
 """
 import contextlib
 import faulthandler
+import fcntl
 import json
 import math
 import os
@@ -105,7 +118,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "setup", "wishes", "measured", "shorter", "empty"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "again", "setup", "wishes", "measured", "shorter", "empty", "offer"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -235,6 +248,7 @@ def later():
     from v4.window import app
     view, other = app.window()
     other.live_devices, other.scene_now = w.bridge.live_devices, w.bridge.scene_now
+    other.frame = w.bridge.frame  # its clock does not run here, so the service has not told it what is lit
     other._scene()
     other.changed.emit()
     first, second = (part(w, "K"), part(w, "R")), (view.rootContext().contextProperty("K"), view.rootContext().contextProperty("R"))
@@ -651,6 +665,159 @@ def walls():
     w.quiet()
 
 
+def again():
+    from support import fake_serial, serial_strips
+    folder = smoke.TMP / "ports"
+    wc.Bytes()
+    wc.display()
+    sys.path.insert(0, str(smoke.APP))
+    from v4.core import ipc
+    live = ipc.Live()
+    script = smoke.HERE / "tests/support/fake_serial.py"
+    w = None
+
+    def begin_service():
+        service = smoke.spawn(sys.executable, script, smoke.APP, folder)
+        begun = time.monotonic()
+        while time.monotonic() < begun + 15 and (live.read() or {"stamp": 0})["stamp"] < begun:
+            time.sleep(.1)
+        assert service.poll() is None, "another service was there first, so this one ended"
+        return service
+    folder.mkdir()
+    for name in ("by-id", "by-path", "tty"):
+        (folder / name).mkdir()
+    board = fake_serial.Plugged(folder, serial_strips.Adalight(60))
+    service = begin_service()
+    choose("Ice Blue")
+    w = wc.Window()
+    from v4.devices.backends import serial as driver
+    fake_serial.ports(driver, folder)
+    path = smoke.APP / "looks.json"
+
+    def strips():
+        return json.loads(path.read_text())["lights"]["serial"]["strips"]
+
+    def without_port():
+        data = json.loads(path.read_text())
+        data.pop("showing", None), data.pop("revision"), [strip.pop("port") for strip in data["lights"]["serial"]["strips"]]
+        return data
+
+    def words():
+        return [text for text, *_ in w.controls()]
+
+    def lit(name="Shelf"):
+        return any(light["name"] == name and light["state"] == "Lit" for light in ((w.bridge.frame or {}).get("lights") or {}).values())
+
+    def restart(busy=False, **where):
+        nonlocal board, service
+        service.terminate()
+        service.wait(15)
+        board.unplug()
+        board = fake_serial.Plugged(folder, serial_strips.Adalight(60), **where)
+        if busy:
+            fcntl.flock(board.near, fcntl.LOCK_EX)
+        service = begin_service()
+        w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not lit())
+        w.spin(4)
+
+    def pick(old):
+        """Choose the port that is there, in the list `old`."""
+        w.click(f"{old}: Choose the port" if old == "Port" else f"{old}: Choose its port again")
+        w.click(board.name)
+    w.click("Add lights", seconds=.5)
+    w.click("Strip on a serial port", seconds=.4)
+    pick("Port")
+    w.write("Name", "Shelf")
+    w.click("Light it")
+    shown = w.spin(15, lit)
+    w.click("Desk", seconds=.8)
+    w.click("In the list: Shelf", seconds=.4)
+    w.write("Start, distance from the corner in cm", "45")
+    w.click("On its own", seconds=.3)
+    w.click("Profile of the choice: " + next(text for text in words() if text.startswith("Profile of the choice: ")).partition(": ")[2])
+    w.click("Ember", seconds=.6)
+    first, kept = strips(), without_port()
+    placed = [e for e in kept["desk"]["arrangements"]["My desk"]["devices"] if e["id"].startswith("serial:") and (e.get("run") or {}).get("start") == ["back left", 450]]
+    before = shown and len(placed) == 1 and any("Ember" in str(one) for one in kept["devices"].values())
+
+    restart(place="1-4")
+    w.click("Gear", seconds=.6)
+    quiet, card = bytes(board.raw), [item.property("text") for item in wc.texts(w.view.contentItem()) if item.property("text")]
+    w.shot("again-gear")
+    way = [text for text in words() if text == "Choose its port"]
+    if way:
+        w.click(way[0], seconds=.6)
+    w.shot("again-page")
+    here = any(text == "Port of Shelf: Choose its port again" for text in words())
+    check("asks", before and not quiet and "Shelf" in card and any("again" in text for text in card) and here,
+          f"set up {before}, {len(quiet)} bytes to the board, on Gear {[text for text in card if 'Shelf' in text or 'again' in text]}, {way}, chosen there {here}")
+    if not here:
+        w.click("Add lights", seconds=.5)
+        w.click("Strip on a serial port", seconds=.4)
+    if here:
+        pick("Port of Shelf")
+    else:  # as it was before: a second one
+        pick("Port")
+        w.write("Name", "Shelf")
+        w.click("Light it")
+    back = w.spin(15, lit)
+    w.spin(1)
+    colors = {tuple(color) for _, frame in board.strip.frames[-5:] for color in frame}
+    now = strips()
+    ember = bool(colors) and all(r >= g >= b for r, g, b in colors) and any(r > 60 for r, g, b in colors)
+    check("one", back and len(now) == 1 and now[0]["port"] != first[0]["port"] and without_port() == kept and ember,
+          f"lit {back}, {len(now)} strips, all but the port as before {without_port() == kept}, colors {sorted(colors)[-2:]}")
+    w.shot("again-lit")
+
+    # An entry of an earlier version: its id came from the socket, and on the desk and in "devices" that is its name
+    old = driver.ident(board.links[1])
+    text = json.dumps(w.bridge.store.data).replace(next(e["id"] for e in placed), old)
+    made = json.loads(text)
+    [strip.pop(key, None) for strip in made["lights"]["serial"]["strips"] for key in ("id", "numbered")]
+    w.bridge._edit("test", lambda data: (data.clear(), data.update(made)))
+    works = w.spin(15, lit)
+    restart(place="1-4")
+    kept = without_port()
+    w.click("Gear", seconds=.6)
+    if "Choose its port" in words():
+        w.click("Choose its port", seconds=.6)
+        pick("Port of Shelf")
+    back, now = w.spin(15, lit), strips()
+    found = without_port()
+    [strip.pop(key, None) for strip in found["lights"]["serial"]["strips"] for key in ("id", "numbered")]
+    check("older", works and back and len(now) == 1 and now[0].get("id") == old and found == kept, f"lit before {works}, lit again {back}, id kept {now[0].get('id') == old}, the rest as before {found == kept}")
+
+    w.click("Remove Shelf", seconds=.4)
+    restart(number="SERIALNUMBER123", place="1-2")
+    w.click("Strip on a serial port", seconds=.4)
+    offered = {}
+    for name in ("Skydimo", "AWA", "Adalight"):
+        w.click(name)
+        offered[name] = any("Wait until it says" in text for text in words())
+    w.click("Wait until it says that it is a light strip")
+    pick("Port")
+    w.write("Name", "Shelf")
+    w.click("Light it")
+    greets, back = strips()[0].get("greets"), w.spin(15, lit)
+    w.shot("again-greets")
+    w.click("Shelf: Wait until it says that it is a light strip")
+    check("greets", offered == {"Skydimo": False, "AWA": False, "Adalight": True} and greets is True and back and not strips()[0].get("greets"),
+          f"{offered}, saved {greets}, lit {back}, then {strips()[0].get('greets')}")
+    restart(number="SERIALNUMBER123", place="1-2", busy=True)
+    w.click("Gear", seconds=.6)
+    card = next((d for d in w.bridge.devicesFound if d["name"] == "Shelf"), {})
+    seen = [item.property("text") for item in wc.texts(w.view.contentItem()) if "serial port" in (item.property("text") or "").lower()]
+    w.shot("again-busy")
+    check("busy", card.get("note") == "Another program uses its serial port" and card["note"] in seen and not board.raw and "Choose its port" not in words(), f"{card.get('note')!r}, {seen}")
+    board.unplug()
+    board = fake_serial.Plugged(folder, serial_strips.Adalight(60), place="1-3")
+    w.spin(6)
+    w.click("Gear", seconds=.6)
+    asked = [text for text in words() if "again" in text and "Shelf" in text]
+    check("alone", not asked and not board.raw, f"{asked}, {len(board.raw)} bytes to the other device")
+    w.quiet()
+
+
 def setup():
     w, _ = start()
     from v4.system import setup as jobs
@@ -847,7 +1014,17 @@ def empty():
     w.spin(8, lambda: w.bridge.frame and w.bridge.scene_now)
     w.spin(2)
     table, room = part(w, "K"), part(w, "R")
-    gear = w.bridge.devicesFound
+    gear, first = w.bridge.devicesFound, {}
+    for size in ((1440, 900), (1100, 700)):
+        w.view.resize(*size)
+        for page in ("Gear", "Desk", "Room"):
+            w.click(page, seconds=1.2)
+            w.shot(f"empty-{page.lower()}-{size[0]}")
+            cut = [i.property("text") for i in wc.texts(w.view.contentItem()) if i.property("truncated")]
+            inside = [text for text, _, rect, _ in w.controls() if text in ("Search again", "Add lights") and rect.y() > 130 and rect.bottom() < size[1]]
+            first[page, size[0]] = sorted(inside) == ["Add lights", "Search again"] and not cut or (inside, cut)
+    check("first", set(first.values()) == {True}, f"{first}")
+    w.view.resize(1440, 900)
     w.click("Room", seconds=1.2)
     in_room = [device.name for device in room.devices]
     room.wishFor("back", "#ff0000")
@@ -872,6 +1049,30 @@ def empty():
     w.bridge.togglePower()
     w.spin(.5)
     check("pages", not errors, f"{errors}")
+    w.quiet()
+
+
+def offer():
+    w, _ = start()
+    from v4.system import setup
+    said, real = "All goes on as before, and there is a newer version of the rule that gives access to the lights", w.bridge.live.read
+    w.bridge.live.read = lambda: (frame := real()) and {**frame, "fix": "renew", "status": said, "ready": True}
+    w.spin(1)
+    button, about = setup.about("renew")
+    first = [text for text, *_ in w.controls()]
+    w.shot("offer")
+    w.click("What changes")
+    check("short", "What changes" in first and button not in first and w.bridge.working is None, "its button is only there after what it does")
+    for size in ((1440, 900), (1100, 700)):
+        w.view.resize(*size)
+        w.spin(.8)
+        w.shot(f"offer-{size[0]}")
+        shown = [item for item in wc.texts(w.view.contentItem()) if said in (item.property("text") or "")]
+        whole = len(shown) == 1 and about in shown[0].property("text") and not shown[0].property("truncated") and shown[0].height() <= shown[0].parentItem().height()
+        status, cards = w.bridge.status, w.bridge.devicesFound
+        words = [text for text, *_ in w.controls()]
+        check(f"at {size[0]}", status["text"] == "2 devices lit" and status["good"] and whole and words.count(button) == 1 and all(d["lit"] and not d["fix"] for d in cards),
+              f"{status['text']!r}, good {status['good']}, whole {whole}, {words.count(button)} button, cards {[(d['name'], d['lit'], d['fix']) for d in cards]}")
     w.quiet()
 
 

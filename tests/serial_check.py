@@ -24,6 +24,10 @@ Pass criteria, written before the first run:
            chosen. Afterwards another device of the same model in its place, one in another place, and one beside it that took
            over its name in by-id: none of these is opened, none gets a byte, and the user is asked. The name in by-id alone is never
            enough for such a bridge. A strip with a serial number is found again in another place, without a question
+ again     the port of a strip is chosen again: choose() gives the same entry with another port and nothing else changed, the light has the same id
+           in another socket, and is lit. Without that the strip gets no byte. An entry of an earlier version keeps the id that its light had,
+           if it is known: that of the same socket, or that of a board with a serial number. Two entries never get one id, and two for one port
+           open it once. A strip on a board with a serial number is not asked about because another device is there. A wrong "id" counts as none
  greets    (added after a review) with "greets", a board that never says that it is a strip gets no byte in 4 s, and the window says why; one that
            does say so gets its frames. Refused for Skydimo, which says nothing. A greeting before 5000 other bytes is not missed
 """
@@ -371,6 +375,62 @@ moved = problem(lambda: find(port=chosen))
 let_go(moved, board)
 board.unplug()
 check("swapped", not problems and quiet == [] and isinstance(moved, list) and len(moved) == 1, f"{problems or asked['same place'][1]}")
+
+# again
+wrong = []
+
+
+def lit_ids(*strips, known=()):
+    serial._later.clear()
+    lights = problem(lambda: serial.find(set(known), {"strips": list(strips)}))
+    found = [light.device.id for light in lights] if isinstance(lights, list) else lights
+    for light in lights if isinstance(lights, list) else ():
+        os.close(light.port)
+    for plugged in there:
+        fcntl.ioctl(plugged.slave, termios.TIOCNXCL)
+    return found
+
+
+def number_of(board):
+    return next(number for number, port in serial.ports().items() if Path(port).resolve() == board.port.resolve() or Path(port).resolve() == board.place.resolve())
+
+
+def expect(what, ok):
+    if not ok:
+        wrong.append(what)
+
+
+new = {key: value for key, value in good.items() if key != "port"}
+board = Board(strips.Adalight(2), number="0001", name=NAMELESS)
+there = [board]
+first = serial.choose(new, number_of(board), [])
+old = {**new, "port": number_of(board)}
+expect("new", lit_ids(first) == [first["id"]] and first["numbered"] is False and serial.unchosen([first]) == ([], []))
+before, = lit_ids(old)  # as an earlier version called it
+board.unplug()
+board = Board(strips.Adalight(2), number="0001", name=NAMELESS, place="1-4")
+there = [board]
+said, asked = lit_ids(first), serial.unchosen([{"on": False}, first])
+expect("asked", isinstance(said, base.NotReady) and not board.raw and asked == ([1], [number_of(board)]))
+then = serial.choose(first, number_of(board), [])
+expect("only the port", {**then, "port": 0} == {**first, "port": 0} and then["port"] != first["port"] and lit_ids(then) == [first["id"]])
+second = serial.choose(new, number_of(board), [then])
+expect("own ids", second["id"] != then["id"] and lit_ids(then, second) == [then["id"]] and lit_ids(then, second, known={then["id"]}) == [])
+expect("wrong id", all(lit_ids({**then, "id": bad}) == [serial.ident(board.place)] for bad in ("serial:XYZ", 5, ["x"], "1532:0287", None)))
+numbered = {**then, "port": "serial:000000000000", "numbered": True}
+expect("not asked", lit_ids(numbered) == [] and serial.unchosen([numbered]) == ([], [number_of(board)]))
+board.unplug()
+board = Board(strips.Adalight(2), number="0001", name=NAMELESS)  # the first socket again
+there = [board]
+kept = serial.choose(old, number_of(board), [], lambda id: id == before)
+expect("same socket", kept["id"] == before and lit_ids(kept) == [before])
+board.unplug()
+board = Board(strips.Adalight(2))
+there = [board]
+numbered = serial.choose({**new, "port": "serial:111111111111"}, number_of(board), [], lambda id: id == "serial:111111111111")
+expect("board with a number", numbered["id"] == "serial:111111111111" and numbered["numbered"] is True and serial.choose(new, number_of(board), [])["id"] == number_of(board))
+board.unplug()
+check("again", not wrong, f"wrong: {wrong}")
 
 # greets
 serial.START = 3

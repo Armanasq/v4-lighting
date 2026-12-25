@@ -145,7 +145,7 @@ def risk(family):
 
 def serial():
     """What a strip on a serial port can be, and the ports of this computer with a name that has no serial number in it. Opens none.
-    None where the driver doesn't work."""
+    "light" is the id of the light there for entries without an id of their own. None where the driver doesn't work."""
     try:
         from .backends import serial as driver
     except ImportError:
@@ -156,8 +156,23 @@ def serial():
         folder = (TTY / tty / "device").resolve()
         product = next((_text(up / "product") for up in (folder, *folder.parents[:3]) if (up / "product").exists()), "")
         return f"{product} ({tty})" if product else tty
-    return {"ports": [{"id": id, "name": name(port)} for id, port in driver.ports().items()], "speeds": sorted(driver.SPEEDS),
+    return {"ports": [{"id": id, "name": name(port), "light": driver.ident(port)} for id, port in driver.ports().items()], "speeds": sorted(driver.SPEEDS),
             "protocols": {protocol: most for protocol, (most, _) in driver.PROTOCOLS.items()}}
+
+
+def serial_choose(strip, port, others, known):
+    """See choose() of the driver."""
+    from .backends import serial as driver
+    return driver.choose(strip, port, others, known)
+
+
+def serial_unchosen(strips):
+    """The strips whose port has to be chosen again, by their place in the list, and which it could be. See unchosen() of the driver."""
+    try:
+        from .backends import serial as driver
+    except ImportError:
+        return [], []
+    return driver.unchosen(strips) if strips else ([], [])
 
 
 def serial_problem(strip):
@@ -217,6 +232,11 @@ def _linux():
     for folder in sorted(HID.glob("0005:*")):  # Bluetooth
         name = next(iter(sorted(folder.glob("input/input*/name"))), folder / "none")
         yield describe(folder.name[5:14].lower(), "Bluetooth", _text(name), functions=_functions(folder.glob("report_descriptor")))
+
+
+def places():
+    """What changes when something is plugged in or out, and costs next to nothing to ask. None on Windows."""
+    return None if sys.platform == "win32" else [path.name for folder in (USB, HID) for path in sorted(folder.glob("*"))]
 
 
 def connected():

@@ -9,6 +9,8 @@ Scroll {
     readonly property bool open: !!form.family
     readonly property real half: wide ? (width - 10 - 16) / 2 : width - 10
     function needs(what) { return open && form.needs.indexOf(what) >= 0 }
+    readonly property string asks: (form.number || "") + (net.offers.length ? "" : " open")   // a token stays only until it was taken, and never for another light
+    onAsksChanged: token.text = ""
     readonly property bool first: !wide && open   // one below the other, what is being entered comes first
     onFirstChanged: contentY = 0
     contentHeight: Math.max(left.y + left.height, right.y + right.height) + 8
@@ -91,9 +93,8 @@ Scroll {
                             if (root.needs("token")) more.token = token.text
                             if (root.needs("mode")) { more.mode = pixels.mode; more.count = count.text; more.rows = rows.text; more.zigzag = zigzag.checked; if (pixels.mode !== "ddp") more.universe = universe.text }
                             A.add(root.needs("address") ? address.text : root.form.address, more)
-                            token.text = ""
                         } }
-                    Btn { text: "Cancel"; onClicked: { token.text = ""; A.fillNothing() } } }
+                    Btn { text: "Cancel"; onClicked: A.fillNothing() } }
             }
         }
         Item {
