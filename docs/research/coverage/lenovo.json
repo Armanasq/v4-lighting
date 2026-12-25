@@ -1,7 +1,9 @@
 {
  "brand": "Lenovo",
  "total": 24,
- "own": [],
+ "own": [
+  "17ef:c955"
+ ],
  "not yet": {
   "048d:c195": "OpenRGB only knows stored profiles for it. It also declares HID LampArray, but hid-rgb-ctl issue 10 reports that its firmware takes the lights back",
   "048d:c197": "The interface that takes the colors also reports keys, so this app never opens it (keyRGB issue 7)",
@@ -25,9 +27,9 @@
   "048d:c998": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
   "17ef:60d5": "OpenRGB marks every mode as saved by the device itself, so each change is stored",
   "17ef:60e4": "OpenRGB marks every mode as saved by the device itself, so each change is stored",
-  "17ef:619a": "OpenRGB marks every mode as saved by the device itself, so each change is stored",
-  "17ef:c955": "A desktop's motherboard. OpenRGB marks modes as saved by the device itself on some boards. It also declares HID LampArray: OpenRGB issue 6106"
+  "17ef:619a": "OpenRGB marks every mode as saved by the device itself, so each change is stored"
  },
  "blocked": {},
- "unknown": []
+ "unknown": {},
+ "not possible": {}
 }

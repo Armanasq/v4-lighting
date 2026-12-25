@@ -275,6 +275,7 @@ LIGHTS='
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
 26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
+17ef c955 00 lenovo-c955      Lenovo Legion T5 (boards 3787 and 378B)
 1462 7c71 00 msi-7c71         MSI MEG Z490 ACE
 1462 7c73 00 msi-7c73         MSI MPG Z490 GAMING CARBON WIFI
 1462 7c75 00 msi-7c75         MSI MPG Z490 GAMING PLUS

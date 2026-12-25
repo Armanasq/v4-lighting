@@ -1,0 +1,27 @@
+{
+ "maker": "Lenovo",
+ "products": [
+  {
+   "id": "17ef:c955",
+   "name": "Lenovo Legion T5 (30AGB10)",
+   "kind": "case",
+   "family": "lenovo-tower",
+   "proof": "written",
+   "interface": 0,
+   "when": {
+    "board": "3787"
+   }
+  },
+  {
+   "id": "17ef:c955",
+   "name": "Lenovo Legion T5 (30IAS10)",
+   "kind": "case",
+   "family": "lenovo-tower",
+   "proof": "written",
+   "interface": 0,
+   "when": {
+    "board": "378B"
+   }
+  }
+ ]
+}

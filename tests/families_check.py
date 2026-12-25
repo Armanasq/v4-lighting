@@ -319,11 +319,14 @@ def inside(family, folder):
 def through_app(family, folder):
     import time
     from v4.core.layout import USAGES
-    from v4.devices import hub, untried, wear
+    from v4.devices import catalog, hub, untried, wear
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
     f = told(family)
     untried.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
+    if hasattr(f, "BOARD"):
+        catalog.DMI = Path(folder)
+        (catalog.DMI / "board_name").write_text(f.BOARD + "\n")
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
     wear.STILL = .1
