@@ -54,7 +54,6 @@ START = 3    # seconds that a board has to say so. Opening the port resets many,
 SLOWEST = .8  # seconds that a frame may take
 STUCK = .5   # seconds more than a frame takes, after which the port counts as gone
 LIGHT = 3e-5  # seconds that a strip needs for each light after a frame has come (WS2812)
-FAST = 60    # frames per second are enough
 RETRY = 30   # seconds before a port that could not be used is tried again
 SPACE = 17   # millimetres between two lights if the user gives no length: 60 lights on a metre
 _later = {}  # {"port" of a strip, and what the user has set for it: (when it may be tried again, what the user is told until then)}
@@ -184,7 +183,7 @@ class Strip(Light):
         self.belongs(families()["serial-strips"])
         self.supply = power.Supply(dict(fed), count, power.USB)
         self.takes = duration(protocol, speed, count)
-        self.fps, self.lead = max(1, min(FAST, int(1 / self.takes))), min(.5, self.takes)
+        self.fps, self.lead = max(1, min(self.fps, int(1 / self.takes))), min(.5, self.takes)
         try:
             self.port = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC)
         except OSError as error:
