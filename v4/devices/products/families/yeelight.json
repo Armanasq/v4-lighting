@@ -8,6 +8,7 @@
  ],
  "control": "one color",
  "keeps": false,
+ "power": "maker",
  "danger": "None known. If the Yeelight app is set to keep the last state, the lamp may store every color.",
  "sources": [
   "https://www.yeelight.com/download/Yeelight_Inter-Operation_Spec.pdf",

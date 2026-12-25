@@ -22,7 +22,7 @@ from .light import CHOSEN, OFF, NetworkLight, hsv
 
 NAME, PORT, NEEDS = "TP-Link Kasa", 9999, ("address",)
 HINT = "Kasa lamps and strips with colors (KL and LB models) that the Kasa app has set up need no pairing. Tapo lights do not work here."
-WARNING = ("Slow: one color per second. Whether a lamp stores every color in its memory is not known, so prefer calm pictures. "
+WARNING = ("Slow: one color per second. Whether a lamp stores every color in its memory is not known, so it gets one still picture until you allow more. "
            "One that was off may show our last color when you switch it on.")
 SOURCE = "Kasa light"
 MOST = 1 << 16      # bytes of an answer

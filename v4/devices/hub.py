@@ -22,12 +22,12 @@ from .base import NotReady
 
 BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
-             "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("backends.openrgb", "network")
-ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried"}  # what the user sets for these can start them again without the others, see adopt()
-CHOSEN = {"razer", "hid", "kernel", "openrgb"}  # these ask which untried products the user has switched on
+             "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("network",)
+ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()
+CHOSEN = {"razer", "hid", "kernel"}  # these ask which untried products the user has switched on
 # Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
 # their connection is gone, or must not be told again: the mouse stores it.
-FORGET = {"hid", "kernel", "openrgb"}
+FORGET = {"hid", "kernel"}
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 TRIES = 3       # so often a light that wears out with every change may fail, one time after another; then it is left alone
@@ -99,7 +99,7 @@ class Worker(threading.Thread):
             if frame is None or hub.closing or len(frame) != light.device.rows * light.device.columns * 3:
                 continue  # another size: it was drawn for this light before it came back with more or fewer LEDs
             self.busy = start = time.monotonic()
-            sent = light.draw(frame) is not False
+            sent = light.give(frame) is not False
             self.end, self.busy = time.monotonic(), 0.
             self.took += ((self.end - start) - self.took) * (.2 if self.drawn else 1)
             self.drawn += sent
@@ -117,14 +117,19 @@ def _slept():
 
 def release(light):
     try:
-        light.release()
+        try:
+            if light.one_color and light.still and light.still.sent:
+                light.still.goes()
+        finally:
+            light.release()
     except Exception as error:
         logging.info("%s was not handed back: %r", light.device.name, error)
 
 
-def chosen(lights):
-    """The ids of the untried products that the user switched on (untried.py). Anyone may have edited the file."""
-    said = lights.get("untried")
+def chosen(lights, what="untried"):
+    """The ids of the untried products that the user switched on (untried.py), or of the lights that they let show "moving" pictures (wear.py).
+    Anyone may have edited the file."""
+    said = lights.get(what)
     on = said.get("on") if isinstance(said, dict) else None
     return sorted({id for id in on if isinstance(id, str)}) if isinstance(on, list) else []
 
@@ -172,15 +177,17 @@ class Hub:
     def adopt(self, options):
         """Take over what the user has set without touching the lights that it is not about: a Bluetooth light that is connected again
         can lose what the user allowed for its connection. False if that needs a new hub, as the drivers must share the devices anew."""
-        changed = {name for name in {**self.options, **options} if self.options.get(name) != options.get(name)}
+        changed = {name for name in self.finds.keys() | {"untried"} if self.options.get(name) != options.get(name)}
         old, new = set(chosen(self.options)), set(chosen(options))
         with self.changed:
-            taken = any(w.id[:9] in new - old or w.by == "openrgb" for w in self.workers.values()) and new - old  # another backend may have it
-        if not changed <= ALONE or taken or (options.get("openrgb") or {}).get("on") and changed - {"hid", "serial"}:
+            taken = any(w.id[:9] in new - old for w in self.workers.values())  # another backend may have it
+        if not changed <= ALONE or taken:
             return False
         before, self.options = self.options, options
         with self.changed:
+            moving = chosen(options, "moving")
             for worker in self.workers.values():
+                worker.light.careful(worker.id in moving)
                 if worker.by in changed:
                     said = options.get(worker.by) or {}
                     if worker.light.tune and said.get("on") == (before.get(worker.by) or {}).get("on"):
@@ -207,7 +214,7 @@ class Hub:
 
     def lights(self):
         """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
-        "clock": see Light. "steady": every change wears it out, so nothing may blink there. "effects": see Light."""
+        "clock": see Light. "steady": every change wears it out, so nothing may blink there. "keeps", "effects": see Light."""
         with self.changed:
             workers = list(self.workers.values())
             stopped = dict(self.stopped)
@@ -217,7 +224,7 @@ class Hub:
     def _about(w):
         return {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                 "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
-                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "effects": w.light.effects}
+                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "keeps": w.light.keeps, "effects": w.light.effects}
 
     def dark(self):
         """{id: one sentence} of what is connected and not lit, from the first backend that has something to say about it."""
@@ -357,6 +364,7 @@ class Hub:
     def _add(self, light, by):
         try:
             device, worker = light.device, Worker(self, light, by)
+            light.careful(device.id in chosen(self.options, "moving"))
         except Exception as error:  # it left just now, and may be back at the next look
             logging.info("%s could not say what it is: %r", light.device.name, error)
             return release(light)

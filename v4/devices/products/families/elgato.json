@@ -7,8 +7,9 @@
   "win32"
  ],
  "control": "one color",
- "keeps": false,
- "danger": "None known. Whether the light stores each color is not known, so it gets one per second at most.",
+ "keeps": "unknown",
+ "power": "maker",
+ "danger": "None known. Whether the light stores each color is not known, so it gets one still picture, or one color per second once its user allows more.",
  "sources": [
   "https://github.com/frenck/python-elgato"
  ],

@@ -206,6 +206,7 @@ def lights(address, port, door, key):
 
 class Light(NetworkLight):
     proof = PROGRAM
+    keeps = "unknown"  # any lamp of any maker can be behind it
     rate, calm, delay, asks = 1., 6, .5, True   # the middle of a transition of a second
     home = None
 

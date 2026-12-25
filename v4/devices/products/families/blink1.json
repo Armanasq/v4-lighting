@@ -8,6 +8,7 @@
  ],
  "control": "each light",
  "keeps": false,
+ "power": "maker",
  "fps": 20,
  "danger": "The first blink(1) has the same number and one light only, which shows the color of the second.",
  "brands": [

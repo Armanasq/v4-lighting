@@ -7,9 +7,10 @@
   "linux"
  ],
  "control": "one color",
- "keeps": true,
+ "keeps": "unknown",
+ "power": "maker",
  "fps": 20,
- "danger": "No source says whether it stores its color. So it gets only a color that stands still.",
+ "danger": "No source says whether it stores its color. So it gets only a color that stands still, until its user allows more.",
  "brands": [
   "GameSir"
  ],
@@ -18,6 +19,6 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GameSirController/GameSirController.cpp"
  ],
  "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged, or longer if it stores colors.",
- "warn": "This gamepad may store each color in a memory that wears out, so it gets one still picture and no moving effects.",
+ "warn": "Nobody knows whether this gamepad stores each color in a memory that wears out, so it gets one still picture until you allow more.",
  "after": "white"
 }

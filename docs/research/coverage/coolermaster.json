@@ -5,7 +5,7 @@
   "2516:003b",
   "2516:003c"
  ],
- "openrgb": {
+ "not yet": {
   "2516:0047": "One color only. OpenRGB and libcmmk disagree about its keys",
   "2516:004f": "Effects only, no colors from the computer. OpenRGB marks it as saving by itself, and no second source was found",
   "2516:0065": "Colors go into the custom profile (51 A8), and no source shows how the lights are given back",

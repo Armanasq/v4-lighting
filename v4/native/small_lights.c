@@ -16,7 +16,7 @@
  *
  * blink(1) is live: its maker describes other commands to change the stored pattern (P) and to save it (W), which are never sent. The Luxafor Flag is
  * too: its maker says that it stays dark after a start if no color is set. Of the others no source says that they forget a color, and
- * OpenRGB marks those of Lenovo, ViewSonic and Edifier as saved by the device itself, so their families say "keeps".
+ * OpenRGB marks those of Lenovo, ViewSonic and Edifier as saved by the device itself, so their families say "keeps": true, and the rest "unknown".
  * A device that declares other lengths for these reports than the ones here is left alone.
  *
  * Facts from these projects, the code is our own:

@@ -12,7 +12,7 @@
   "187c:1013": "AW3225QF: OpenRGB names neither an interface nor a usage, so it can't be told from its other parts. What is missing: its report descriptor",
   "187c:1020": "AW3226Q: OpenRGB names only the usage page 00DA, not the interface. What is missing: the number of the interface"
  },
- "later": {
+ "not yet": {
   "04f2:1830": "Not a laptop. Not built in this round: only OpenRGB was found as a source, and its messages were not examined",
   "04f2:1968": "Not a laptop. Not built in this round: only OpenRGB was found as a source, and its messages were not examined"
  }

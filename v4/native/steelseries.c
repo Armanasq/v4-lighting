@@ -40,6 +40,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -213,7 +214,8 @@ struct steel_device *steel_open(const char *path, int product, int *error)
     }
     int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW), version;
     pthread_mutex_lock(&chip->lock);
-    version = fd < 0 ? -errno : is_lighting(chip, fd);
+    /* A second copy of this driver on the same device would double what it gets. No other program asks for this lock. */
+    version = fd < 0 ? -errno : flock(fd, LOCK_EX | LOCK_NB) ? -EBUSY : is_lighting(chip, fd);
     if (!version)
         version = ask_version(chip, fd);
     if (version > 0) {

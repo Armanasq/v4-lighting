@@ -34,10 +34,7 @@
    "kind": "motherboard",
    "family": "gigabyte-fusion2",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "Gigabyte RGB Fusion 2 USB"
-   ]
+   "interface": 0
   },
   {
    "id": "048d:8297",
@@ -45,10 +42,7 @@
    "kind": "motherboard",
    "family": "gigabyte-fusion2",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "Gigabyte RGB Fusion 2 USB"
-   ]
+   "interface": 0
   }
  ]
 }

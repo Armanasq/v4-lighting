@@ -101,6 +101,9 @@ static int start(struct hl *h)
     for (int i = 0; i < HL_OUTPUTS; i++) {
         if (h->outputs[i] < 0 || h->outputs[i] > (i < HEADERS ? MOST : 0))
             return -EINVAL;
+        int error = hl_feed(h, h->lights, h->outputs[i], HL_PLUG); /* no figure of Gigabyte found */
+        if (error)
+            return error;
         h->lights += h->outputs[i];
     }
     if (!h->lights) /* nobody says what hangs on the headers: don't even ask */

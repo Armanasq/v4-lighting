@@ -8,6 +8,7 @@
  ],
  "control": "one color",
  "keeps": true,
+ "power": "maker",
  "fps": 20,
  "danger": "OpenRGB marks this mode as saved by the device itself. So it gets only a color that stands still.",
  "brands": [

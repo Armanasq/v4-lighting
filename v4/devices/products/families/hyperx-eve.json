@@ -9,6 +9,7 @@
  "control": "zones",
  "keeps": false,
  "fps": 25,
+ "power": "maker",
  "danger": "",
  "brands": [
   "HyperX"

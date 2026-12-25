@@ -15,7 +15,8 @@ from .light import CHOSEN, OFF, NetworkLight, hsv
 
 NAME, SERVICE, PORT, NEEDS = "Elgato", "_elg._tcp.local", 9123, ("address",)
 HINT = "Elgato lights that are in your Wi-Fi need no pairing. The Light Strip shows colors, the others only how bright the picture is."
-WARNING = "Slow: one color per second. Whether these lights store every color in their memory is not known, so prefer calm pictures."
+WARNING = ("Slow: one color per second. Whether these lights store every color in their memory is not known, "
+           "so they get one still picture until you allow more.")
 SOURCE = "Elgato light"
 RANGES = {"brightness": (0, 100), "hue": (0, 360), "saturation": (0, 100), "temperature": (143, 344)}
 

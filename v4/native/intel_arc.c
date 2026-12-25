@@ -10,7 +10,7 @@
  * The logo is white and takes its brightness as red: it gets the brightest of the three colors.
  *
  * No source says whether the card stores what it gets (OpenRGB leaves that open: "@save :o:"), or how it gets its own effect back, so its family says
- * "keeps" and it stays white at the end. No message of the source is about the fans, and none here.
+ * "keeps": "unknown", and it stays white at the end. No message of the source is about the fans, and none here.
  *
  * Adapted from OpenRGB a4d6ce27, IntelArcA770LEController.cpp lines 92 to 218 and RGBController_IntelArcA770LE.cpp lines 41 to 78 and 171 to 199, by
  * Adam Honse, GPL-2.0-or-later. Never tried by this project on a real one.

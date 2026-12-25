@@ -9,6 +9,7 @@
  "control": "each light",
  "keeps": false,
  "fps": 25,
+ "power": "maker",
  "danger": "Another report stores the colors. It is never sent. OpenRGB lights it with a different report.",
  "brands": [
   "SteelSeries"
