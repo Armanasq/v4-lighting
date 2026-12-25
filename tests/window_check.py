@@ -311,6 +311,9 @@ adding_sizes
   fits      as in "sizes", with each device open, and the page of the serial ports
 network_sizes
   fits      as in "sizes", the network page with and without a form, a list to choose from and added lights
+tester_sizes
+  fits      as in "sizes", the key test with the longest texts that it can show, stopped, paused, with a color, and with lights that can't be tested,
+            and every text ends inside its panel, 30 pixels or more above the lower edge of the window
 sizes
   fits      at 1100x700, 1440x900 and 1920x1080 and with every page and tab: no text is cut off that is not a user's
             own, no control lies outside the window or over another one in the bar at the top, and everything that can
@@ -325,16 +328,16 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "tester_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
 
 
-def display(width=1920, height=1080):
+def display(width=1920, height=1080, *more):
     r, w = os.pipe()
-    smoke.spawn("Xvfb", "-displayfd", w, "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp", pass_fds=[w], stderr=subprocess.DEVNULL)
+    smoke.spawn("Xvfb", "-displayfd", w, "-screen", "0", f"{width}x{height}x24", "-nolisten", "tcp", *more, pass_fds=[w], stderr=subprocess.DEVNULL)
     os.environ.update(DISPLAY=":" + os.read(r, 16).decode().strip(), QT_QPA_PLATFORM="xcb", LIBGL_ALWAYS_SOFTWARE="1", NO_AT_BRIDGE="1",
                       QSG_RENDER_LOOP="basic")  # QTest holds Python's lock, for which a drawing thread with Python's 3D objects would wait for ever
     os.environ.pop("WAYLAND_DISPLAY", None)
@@ -3619,6 +3622,10 @@ def calibration_sizes():
     sizes("calibration")
 
 
+def tester_sizes():
+    sizes("tester")
+
+
 def profiles():
     """The Profiles page. Known answers: Ice Blue has the hue 220.2 of "looks" in small too; a ready-made profile is taken once and not twice;
     what was saved to a file, deleted and loaded has the same effects as before; saving over it with no room left (100 bytes) says so and
@@ -3872,12 +3879,14 @@ def sizes(page=""):
             if role in clickable and face.state().focusable:
                 if not name:
                     wrong.append(f"{where}: a control without a name at {rect.x()}, {rect.y()}")
-                if min(rect.width(), rect.height()) < 24 and not re.search(" key$|^Side light", name):  # keys have the size of the drawing
+                if min(rect.width(), rect.height()) < 24 and not re.search(" key(, [a-z ]+)?$|^Side light", name):  # keys have the size of the drawing
                     wrong.append(f"{where}: {name!r} is {rect.width()}x{rect.height()}")
                 if rect.y() < 60 and any(r is not rect and n != name and r.y() < 60 and seen(f, r).intersects(seen(face, rect)) for n, o, r, f in all_ if o in clickable):
                     wrong.append(f"{where}: {name!r} lies over another control")
                 if rect.x() < 0 or rect.right() > width:
                     wrong.append(f"{where}: {name!r} is outside")
+            if page == "tester" and rect.bottom() > height - 30:
+                wrong.append(f"{where}: {name!r} ends below its panel")
     def fits(seen):
         check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else seen)
         w.quiet()
@@ -3908,6 +3917,38 @@ def sizes(page=""):
                 w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
                 look(f"profiles {shelf} {size[0]}")
         fits("3 sizes, 2 shelves, 3 states of the Studio, settings and facts")
+        return
+    if page == "tester":
+        from v4.window import testing
+        w.click("Open BlackWidow V4", seconds=.6)
+        E, lit = next(c for c in w.bridge.children() if type(c).__name__ == "Testing"), w.bridge._lit
+        for size in WIDE:
+            w.view.resize(*size)
+            w.spin(.4)
+            w.click("Test the keys", seconds=.5)
+            look(f"tester new {size[0]}")
+            by_name = sorted(E.places, key=lambda place: -len(testing.NAMES[place]))
+            faulty = by_name[20:]  # the 20 longest names are missing, the next ones have every fault
+            for number, place in enumerate(faulty):
+                E.monitor.event(1000, place, True, 0), E.monitor.event(100000, place, False, 0)
+                if number < 12:
+                    E.monitor.event(100029, place, True, time.monotonic() - 99)
+            E.other = "Razer BlackWidow V4 Low-profile Tenkeyless"
+            E.monitor.last = faulty[0]
+            look(f"tester faults {size[0]}")
+            w.click("Red", seconds=.5)
+            look(f"tester red {size[0]}")
+            w.view.isActive = lambda: False
+            look(f"tester paused {size[0]}")
+            del w.view.isActive
+            w.click("Off"), w.click("Stop")
+            look(f"tester stopped {size[0]}")
+            for name, light in (("steady", {"steady": True}), ("dark", None)):
+                w.bridge._lit = lambda: {id: {**one, **(light or {})} for id, one in lit().items() if light}
+                look(f"tester {name} {size[0]}")
+            w.bridge._lit = lit
+            w.click("Back to BlackWidow V4", seconds=.5)
+        fits("3 sizes, 7 states")
         return
     if page == "adding":
         from types import SimpleNamespace as Made

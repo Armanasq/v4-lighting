@@ -13,9 +13,9 @@ from ..core.keys import INSIDE
 from ..core.layout import USAGES
 from . import native
 from .inputs import Keys, Sound
-from .keytest import RAZER_GRIDS
 from .leader import Leader
 
+RAZER_GRIDS = (8, 23), (6, 22)  # frames in which every key has the row and column of core/layout.py
 CORNERS = "/corners"  # no light, see fitting()
 FOLLOWED = 3, 7  # H, in the middle of the keyboard: what a mirroring device shows
 

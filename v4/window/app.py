@@ -23,6 +23,7 @@ from .room import Room
 from .settings import Settings
 from .simulate import Simulation
 from .studio import Studio
+from .testing import Testing
 
 HERE = Path(__file__).parent
 FAMILY = "Barlow Semi Condensed"
@@ -67,6 +68,7 @@ def window(store=None):
     context.setContextProperty("O", Settings(bridge))
     context.setContextProperty("A", Adding(bridge))
     context.setContextProperty("N", nodes)
+    context.setContextProperty("E", Testing(bridge, view))
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

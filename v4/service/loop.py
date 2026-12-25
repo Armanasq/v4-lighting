@@ -17,7 +17,6 @@ from ..core.store import Store
 from ..devices.hub import Hub
 from ..devices.network import bluetooth
 from ..engine import inputs, keytest
-from ..engine.keytest import spread
 from ..engine.native import EngineError
 from ..engine.player import Player
 from ..system import focus, former, setup
@@ -66,7 +65,7 @@ class Service:
         self.change, self.single = Change(), set()  # single: the lights that every change wears out
         self.presses = ipc.Presses()
         self.points, self.shape, self.turn = ipc.Live("points"), None, 0.  # the lights as the effects see them, for the window
-        self.test = ipc.Live("test")  # what the key tester page wants to see
+        self.test = ipc.Live("test")  # the color that the key test wants to see
         self.mesh, self.net = ipc.Live("mesh"), ""  # the mesh that the window shows live, "desk" or "room", as {"on", "stamp"}; and which one is
         self.identified, self.alone = ("", -math.inf), ""  # a device id and when it was asked to blink, and which light of it if not all
         self.asked = {}, -math.inf  # what the user tries on the calibration page, and when he did, see calibration.Session.keep()
@@ -324,8 +323,7 @@ class Service:
             self.show_points()
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         if testing:  # full brightness, whatever the settings say
-            grid, pad = keytest.led_frame(request, now, 8, 23)
-            frames = {device.id: spread(device, grid, pad) for device in outputs(self.devices)}
+            frames = {device.id: keytest.frame(request, device) for device in outputs(self.devices)}
         else:
             follows = self.keep_step(now, lights)
             frames = self.engine.frames(now, idle)

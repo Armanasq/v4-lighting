@@ -10,11 +10,12 @@ import numpy as np
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter
 
-from ..core.layout import KEY_AT, KEYS
+from ..core.layout import KEY_AT, KEYS, USAGES
 from ..core.layout_titan import KEYS as TITAN
 from ..core.scene import TITAN_KEYBOARD
 
 NONE = 0xFFFF  # a spot without a light
+COLUMNS = 23   # of the frames of devices/backends/lamparray.py, which keep the keys in the places of core/layout.py
 _WIDTHS = {(row, column): (label, x, width) for label, row, column, x, width, *_ in KEYS}
 
 

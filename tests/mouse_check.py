@@ -273,14 +273,13 @@ def following():
     ruled = service.app == "doom"
     run(.5)
     edit(lambda data: data["rules"].clear())
-    tester, frame, spread = loop.keytest.testing, loop.keytest.led_frame, loop.spread
+    tester, frame = loop.keytest.testing, loop.keytest.frame
     loop.keytest.testing = lambda request, now: True
-    loop.keytest.led_frame = lambda request, now, *size: (bytes([int(now * 9) % 256]) * 8 * 23 * 3, (1, 2, 3))
-    loop.spread = lambda device, grid, pad: (grid * 2)[:device.rows * device.columns * 3]
+    loop.keytest.frame = lambda request, device: bytes([int(time.monotonic() * 9) % 256]) * (device.rows * device.columns * 3)
     try:
         still("tester")
     finally:
-        loop.keytest.testing, loop.keytest.led_frame, loop.spread = tester, frame, spread
+        loop.keytest.testing, loop.keytest.frame = tester, frame
     still("identify", lambda: ipc.leave("identify", ID))
     edit(lambda data: data["app"].update(idle_minutes=1))
     service.idle = lambda: 100.
