@@ -1,0 +1,23 @@
+{
+ "name": "Luxafor Flag",
+ "driver": "backends.hid",
+ "native": "small_lights",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "danger": "",
+ "brands": [
+  "Luxafor"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/LuxaforController/LuxaforController.cpp",
+  "https://luxafor.com/help/developers/luxafor-flaghid-reference/"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged. The maker's own tool for Linux sends each color twice, because the flag sometimes ignores one; OpenRGB and Linux send it once, and so does this.",
+ "after": "white"
+}

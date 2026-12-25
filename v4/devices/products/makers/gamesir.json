@@ -1,0 +1,21 @@
+{
+ "maker": "GameSir",
+ "products": [
+  {
+   "id": "3537:100f",
+   "name": "GameSir Nova 2 Lite",
+   "kind": "gamepad",
+   "family": "gamesir-nova2",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "3537:1098",
+   "name": "GameSir Nova 2 Lite (wireless)",
+   "kind": "gamepad",
+   "family": "gamesir-nova2",
+   "proof": "written",
+   "interface": 2
+  }
+ ]
+}

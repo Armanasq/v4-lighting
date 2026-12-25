@@ -312,6 +312,18 @@ LIGHTS='
 2516 003b 01 masterkeys-003b  Cooler Master MasterKeys Pro L
 2516 003c 01 masterkeys-003c  Cooler Master MasterKeys Pro S
 3842 2422 01 evga-2422        EVGA X12
+27b8 01ed 00 thingm-01ed      ThingM blink(1)
+04d8 f372 00 luxafor-f372     Luxafor Flag
+0e6f 0241 00 lego-0241        Lego Dimensions Toy Pad
+0414 7a3f 03 gigabyte-7a3f    Gigabyte Aorus 17X keyboard
+0414 7a43 03 gigabyte-7a43    Gigabyte Aorus 15BKF keyboard
+0414 8005 03 gigabyte-8005    Gigabyte Aorus 16X keyboard
+17ef 60d5 03 lenovo-60d5      Lenovo Legion K500
+17ef 619a 01 lenovo-619a      Lenovo Legion K510 Mini Pro
+0543 a002 00 viewsonic-a002   ViewSonic XG270QC
+3537 100f 02 gamesir-100f     GameSir Nova 2 Lite
+3537 1098 02 gamesir-1098     GameSir Nova 2 Lite (wireless)
+2d99 a106 04 edifier-a106     Edifier Halo PixelBar
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

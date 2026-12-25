@@ -15,6 +15,7 @@ Pass criteria, written before the first run:
 
  build      compiles as the app does it, without a warning, and shows only the seven names of hid_light.h
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
+ sizes      the right product that declares a color report in another length or way (WRONG_SIZES): not opened, and nothing sent
  strangers  the right product with an answer of STRANGERS: not opened, and nothing sent but the questions given there
  opening    exactly the reports of OPENING, and it knows the number of its lights and its version
  frame      a frame with another color for each light gives exactly the reports of frame(); one changed light exactly part()
@@ -145,6 +146,14 @@ def inside(family, folder):
     entry = device(folder, f, descriptor=f.DESCRIPTOR + KEYS, name="hidraw79")
     handle, error = opened(entry)
     check("others", not wrong and not handle and error == -13 and not sent(entry), f"{len(f.OTHERS)} others and one with keys (error {error}); {wrong or 'all refused'}")
+
+    if hasattr(f, "WRONG_SIZES"):
+        wrong = []
+        for i, descriptor in enumerate(f.WRONG_SIZES):
+            entry = device(folder, f, descriptor=descriptor, name=f"hidraw{450 + i}")
+            handle, error = opened(entry)
+            wrong += [(i, error)] * bool(handle or sent(entry))
+        check("sizes", not wrong, f"{len(f.WRONG_SIZES)} that declare a report in another length or way; {wrong or 'none opened, nothing sent'}")
 
     if hasattr(f, "STRANGERS"):
         wrong = []
