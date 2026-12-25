@@ -86,6 +86,8 @@ class HidLight(Light):
         else:
             self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
+        if "moves" in family and all(path != node for *_, path in setup.declared(family["moves"])):
+            family = {**family, "keeps": True}  # its firmware may hang under moving pictures
         self.belongs(family)
         self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
         self.outputs = tuple(outputs)

@@ -25,7 +25,7 @@ POWERS = "maker", "user", "port"
 # What an entry can ask for in "when", and how that is written.
 WHEN = {"board": r".+", "release": r"[0-9a-f]{4}", "product": r".+", "usage": r"[0-9a-f]{4}:[0-9a-f]{4}", "descriptor": r"[0-9a-f]{16}"}
 FAMILY = {"name": str, "driver": str, "bus": str, "systems": list, "control": str, "keeps": (bool, str), "power": str, "danger": str, "sources": list, "note": str}
-FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str}
+FAMILY_MORE = {"needs": list, "function": str, "brands": list, "license": str, "native": str, "shape": list, "fps": int, "match": dict, "moves": str, "warn": str, "outputs": list, "amps": (dict, type(None)), "after": str}
 # How a family recognizes a device of any maker by itself: the usage that an interface declares, and if needed its maker and a part of its serial text.
 MATCH = {"usage": WHEN["usage"], "vendor": r"[0-9a-f]{4}", "serial": r".+"}
 PRODUCT = {"id": str, "name": str, "kind": str, "family": str, "proof": str}
@@ -128,6 +128,8 @@ def problems(families, makers, shared=()):
         for one in (family, *its):
             if not _amps(one):
                 yield f"{where}: \"amps\" of {one.get('name')} must be null or have \"each\", \"all\" (or null) in amperes and \"source\", an address"
+        if not re.fullmatch(WHEN["usage"], family.get("moves", "0000:0000")):
+            yield f"{where}: \"moves\" must be a usage like ff55:0001"
         match = family.get("match", {"usage": "0000:0000"})
         if "usage" not in match or any(key not in MATCH or not re.fullmatch(MATCH[key], str(value)) for key, value in match.items()):
             yield f"{where}: \"match\" needs a \"usage\" like ff60:0061, and can have {' and '.join(key for key in MATCH if key != 'usage')}"

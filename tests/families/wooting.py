@@ -7,7 +7,10 @@
                            report 0 and D0. The SDK sends report 5 with 2047 bytes and commands with report 1 and D1: the SDK is right.
 
 Colors are 16 bits (5 red, 6 green, 5 blue), the lower byte first. A row is always 21 places wide, and what the model doesn't have stays 0.
-Chosen by this project and in neither source: interface 2, GAP, FPS, whole frames only, the command 33 only with the first frame.
+Chosen by this project and in neither source: interface 2, GAP, FPS, whole frames only, the command 33 only with the first frame, and the command 32 at the
+opening. The SDK calls it for every model that it knows (wooting_rgb_reset_rgb), and its header says that it restores the keyboard's own colors. After a program that
+died the A1 to A3 and Mode keys do nothing until that or a replug (wooting-rgb-sdk issue 14).
+Moving pictures only with the usage page FF55: OpenRGB's detector says that firmware from 2.12 on has it, and 2.5.9 hangs under them (wooting-rgb-sdk issue 48).
 RELEASE is unknown. The SDK throws the answers away, so what stands in them is made up; their sizes are the SDK's.
 
 fake_hid.c can't yet say something to read() after a FEATURE report, which is what these keyboards do. The lines "r STARTS REPLY" in ANSWERS mean: after a
@@ -24,7 +27,6 @@ FORMS = {
 VARIANTS = tuple(FORMS)[1:]
 RELEASE, INTERFACE, VERSION, GAP, FPS = "", 2, 0, 1, 30
 KEEPS = "unknown"  # no source shows that it is not stored
-OPENING = []
 
 
 def described(size):
@@ -80,7 +82,7 @@ def choose(variant=""):
     """Switch this file to one of the forms."""
     globals().update(FORMS[variant])
     globals().update(
-        LIGHTS=ROWS * COLUMNS, DESCRIPTOR=described(SIZE), ANSWERS=answers(), CLOSING=[command(32)],  # 32: the colors of the keyboard itself
+        LIGHTS=ROWS * COLUMNS, DESCRIPTOR=described(SIZE), ANSWERS=answers(), OPENING=[command(32)], CLOSING=[command(32)], STILL_ONLY=SIZE != V3,  # 32: the colors of the keyboard itself
         # 1500 is the UwU without RGB, 03eb the first firmware with another protocol, and no keyboard ends in 3
         OTHERS=[(ID, RELEASE, i) for i in (0, 1, 3)] + [(number, RELEASE, 2) for number in (
             ID[:-1] + "3", ID[:-1] + "f", "31e3:1500", "31e3:1501", "31e3:1330", "31e3:1520", "03eb:ff01", "03eb:ff02", "1532:" + ID[5:])])

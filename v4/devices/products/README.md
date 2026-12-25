@@ -72,6 +72,9 @@ several families fit, the one that asks for more is tried first, and if its driv
 A number in `shared.json` is never matched.
 `vialrgb.json` is an example. The product `ID` in its test is a made-up one.
 
+With `moves`, a usage such as `ff55:0001`, only a device that declares exactly that can show moving pictures: a version without it is known to hang, or can't be told
+from one that does. The others get still ones, whatever their user allows.
+
 In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
 window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
 `outputs` is how many outputs a hub or mainboard has and how many lights the driver takes on one, if the user has to say what hangs

@@ -9,12 +9,16 @@
  "control": "each light",
  "keeps": "unknown",
  "fps": 30,
+ "moves": "ff55:0001",
  "power": "maker",
- "danger": "The keyboard gets its own colors back at the end. Stored: not known. Two owners had to reset their keyboard's own light settings after OpenRGB's live colors (OpenRGB issue 2251), and Wooting's guide doesn't say what is kept.",
+ "danger": "The keyboard gets its own colors back at the end, and at the start, as its mode keys stay dead after a program that died. Firmware 2.5.9 hangs within a minute of moving pictures (wooting-rgb-sdk issue 48). No message for the version is known, but from 2.12 on it has the usage page ff55 (OpenRGB's detector): without that it gets still pictures only. Stored: not known. Two owners had to reset their keyboard's own light settings after OpenRGB's live colors (OpenRGB issue 2251), and Wooting's guide doesn't say what is kept.",
+ "warn": "With firmware older than 2.12 it only gets still pictures, as version 2.5.9 hangs under moving ones. Wooting's own program updates it.",
  "license": "adapted from the wooting-rgb-sdk, Copyright 2018 Wooting Technologies B.V. (MPL-2.0); facts from OpenRGB (GPL-2.0-or-later)",
  "sources": [
   "https://github.com/WootingKb/wooting-rgb-sdk/blob/b969abe7f1da578e144fbfd9c69cbbed3f6c1cec/src/wooting-usb.c",
   "https://github.com/WootingKb/wooting-rgb-sdk/blob/b969abe7f1da578e144fbfd9c69cbbed3f6c1cec/src/wooting-rgb-sdk.c",
+  "https://github.com/WootingKb/wooting-rgb-sdk/issues/14",
+  "https://github.com/WootingKb/wooting-rgb-sdk/issues/48",
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/WootingKeyboardController",
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4324",
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5332"
