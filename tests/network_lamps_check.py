@@ -943,8 +943,8 @@ def part_radio():
 
 def part_length():
     """The user corrects the length of a strip, with the hub as it runs."""
-    lamp = magic(red=9, green=200, blue=30, power=False)
-    number, opened, family = manage.add("magichome", HERE(2))["added"], [], magichome.Light
+    lamp = fake.MagicHome(HERE(6), EVERYBODY, 0x33, 9, {"red": 9, "green": 200, "blue": 30, "power": False})  # lamps that no other part has
+    number, opened, family = manage.add("magichome", HERE(6))["added"], [], magichome.Light
     connect = family.open
     family.open = lambda self: opened.append(time.monotonic()) or connect(self)
     lights, begin, done, dark = hub.Hub({}, {"network": network.find}), time.monotonic(), 0, []
@@ -955,11 +955,11 @@ def part_length():
             done += 1
             manage.adjust(number, length=1000 + done)
         if now > 6 and (not lamp.state["power"] or [lamp.state[name] for name in ("red", "green", "blue")] == [9, 200, 30]):
-            dark.append(round(now, 1))
+            dark.append(round(now))
         time.sleep(1 / 30)
     got = [at - begin for at, data in lamp.heard if data[:1] in (b"\x41", b"\x71")]
     late = [at - begin for at in opened if at - begin > 6]
-    check("a new length, 13 times: it never shows its own light and is never dark", not dark, dark)
+    check("a new length, 13 times: it never shows its own light and is never dark", not dark, sorted(set(dark)))
     check("at most a color per second", closest(got[1:]) >= .98 and len(got) <= 31, (closest(got[1:]), len(got)))  # the first is ON and the color
     check("the new length is there, and at most a connection per 3 s", lights.devices[0].width == 1013 and len(late) <= 5 and closest(late) >= 2.9, late)  # two for the ten
     manage.adjust(number, length=900)
@@ -970,7 +970,7 @@ def part_length():
         time.sleep(1 / 30)
     check("changed and then removed, it has its own light back", not lamp.state["power"] and lamp.state["green"] == 200, lamp.state)
     lights.close()
-    number = manage.add("magichome", HERE(2))["added"]
+    number = manage.add("magichome", HERE(6))["added"]
     light = make(number)
     until(light, (255, 0, 0), lambda: lamp.state["power"])
     light.gone = True  # changed, and before it is drawn again the lights are switched off
@@ -982,7 +982,7 @@ def part_length():
 
     own = {"mode": 3, "effect": 5, "color_level": 77, "rgb": (9, 200, 30), "power": True, "speed": 3}
     strip = fake.Sp6xx(0x23, state=own)
-    Bluez(["AA:BB:CC:12:34:00", "SP634E", b"\x23\x10", strip])
+    Bluez(["AA:BB:CC:12:99:00", "SP634E", b"\x23\x10", strip])
     with Clock():
         number = manage.add("sp6xx", sp6xx.nearby(3)[0]["address"])["added"]
         light, asked = make(number), lambda: len([1 for _, data in strip.heard if data[1] != 2])
