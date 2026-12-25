@@ -12,7 +12,7 @@ v4/
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
                      untried.py: which of them stay dark until the user asks.
-                     wear.py: counts the changes of lights that wear out with each one, 40 a day
+                     wear.py: counts the changes of lights that wear out with each one, 40 in a day that really passed, whatever the clock says
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
                      HID LampArray standard. openrgb.py: other brands, through OpenRGB. serial.py: strips that the
@@ -34,6 +34,7 @@ tests/
   window_check.py    the window, clicked, down to the bytes that simulated devices get
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
+  wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   structure_check.py the rules below
   steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
