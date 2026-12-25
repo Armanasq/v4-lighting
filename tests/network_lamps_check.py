@@ -35,6 +35,9 @@ What all families share ("shared"), each number written before its first run:
     lost connection, until it is switched on there again or the lights are switched on here
   - what it showed before survives a reboot (an empty runtime folder), only the user can read it, and it is gone once the lamp has it back; if
     the lamp was changed since, that is what it gets back
+  - its length is changed ten times in 2 s and then three times more, 5 s apart ("length"): it never shows its own light meanwhile or is dark, gets at
+    most a color per second and a connection per 3 s. A strip whose changes are counted gets nothing for ten changes. Removed right after a
+    change, or let go as the lights are switched off, a lamp has its own light back
   - a web answer that drips is given up within 2 x timeout + 0.5 s, also with "Connection: close"
 """
 import colorsys
@@ -51,6 +54,7 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,7 +67,7 @@ os.environ.update(XDG_CONFIG_HOME=folder.name + "/config", XDG_RUNTIME_DIR=folde
 os.makedirs(folder.name + "/config")
 
 import fake_lamps_net as fake  # noqa: E402
-from v4.devices import network  # noqa: E402
+from v4.devices import hub, network  # noqa: E402
 from v4.devices.network import light as light_module, bluetooth, elk, magichome, manage, net, sp6xx, store, wiz  # noqa: E402
 
 HERE, EVERYBODY = "10.213.78.{}".format, "10.213.78.255"
@@ -937,6 +941,67 @@ def part_radio():
     check("nothing listens any more", not bluez.searching and not bluetooth._listeners)
 
 
+def part_length():
+    """The user corrects the length of a strip, with the hub as it runs."""
+    lamp = magic(red=9, green=200, blue=30, power=False)
+    number, opened, family = manage.add("magichome", HERE(2))["added"], [], magichome.Light
+    connect = family.open
+    family.open = lambda self: opened.append(time.monotonic()) or connect(self)
+    lights, begin, done, dark = hub.Hub({}, {"network": network.find}), time.monotonic(), 0, []
+    moments = [8 + .2 * n for n in range(10)] + [15, 20, 25]
+    while (now := time.monotonic() - begin) < 30:
+        lights.draw({number: bytes(rainbow(now))})
+        if done < len(moments) and now >= moments[done]:
+            done += 1
+            manage.adjust(number, length=1000 + done)
+        if now > 6 and (not lamp.state["power"] or [lamp.state[name] for name in ("red", "green", "blue")] == [9, 200, 30]):
+            dark.append(round(now, 1))
+        time.sleep(1 / 30)
+    got = [at - begin for at, data in lamp.heard if data[:1] in (b"\x41", b"\x71")]
+    late = [at - begin for at in opened if at - begin > 6]
+    check("a new length, 13 times: it never shows its own light and is never dark", not dark, dark)
+    check("at most a color per second", closest(got[1:]) >= .98 and len(got) <= 31, (closest(got[1:]), len(got)))  # the first is ON and the color
+    check("the new length is there, and at most a connection per 3 s", lights.devices[0].width == 1013 and len(late) <= 5 and closest(late) >= 2.9, late)  # two for the ten
+    manage.adjust(number, length=900)
+    manage.remove(number)
+    end = time.monotonic() + 8
+    while lamp.state["power"] and time.monotonic() < end:
+        lights.draw({number: bytes((255, 0, 0))})
+        time.sleep(1 / 30)
+    check("changed and then removed, it has its own light back", not lamp.state["power"] and lamp.state["green"] == 200, lamp.state)
+    lights.close()
+    number = manage.add("magichome", HERE(2))["added"]
+    light = make(number)
+    until(light, (255, 0, 0), lambda: lamp.state["power"])
+    light.gone = True  # changed, and before it is drawn again the lights are switched off
+    light.release()
+    time.sleep(.3)
+    check("changed as the lights go off: its own light back", not lamp.state["power"], lamp.state)
+    family.open = connect
+    lamp.stop()
+
+    own = {"mode": 3, "effect": 5, "color_level": 77, "rgb": (9, 200, 30), "power": True, "speed": 3}
+    strip = fake.Sp6xx(0x23, state=own)
+    Bluez(["AA:BB:CC:12:34:00", "SP634E", b"\x23\x10", strip])
+    with Clock():
+        number = manage.add("sp6xx", sp6xx.nearby(3)[0]["address"])["added"]
+        light, asked = make(number), lambda: len([1 for _, data in strip.heard if data[1] != 2])
+        paint(light, 70, lambda t: (90, 0, 0))
+        count, made, wrong = asked(), len(light._changes()), 0
+        for n in range(10):
+            light.gone = True
+            with suppress(OSError):
+                light.draw(bytes((90, 0, 0)))
+            light.release()
+            light = make(number)
+            paint(light, 5, lambda t: (90, 0, 0))
+            wrong += not near(strip.shown(), linear((90, 0, 0)), .02)
+        check("a strip that counts its changes: ten new lengths change nothing", not wrong and asked() == count and len(light._changes()) == made == 1,
+              (wrong, asked() - count, len(light._changes())))
+        light.release()
+        check("and its own effect is back at the end", {key: strip.state[key] for key in own} == own, strip.state)
+
+
 def part_words():
     """What manage.py and net.py do with names and with what the user has set."""
     odd = "a\u202eb\u200ec\u2066d\u061ce\u2028f\x1b[31m\x00g\u200fh\ufeffi"
@@ -978,7 +1043,7 @@ def part_words():
 
 
 PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk, "radio": part_radio,
-         "words": part_words}
+         "length": part_length, "words": part_words}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)
