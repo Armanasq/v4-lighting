@@ -1,18 +1,21 @@
 /*
- * gigabyte_fusion2: the two addressable headers D_LED1 and D_LED2 of Gigabyte mainboards with RGB Fusion 2 (ITE chips, USB 048d).
+ * gigabyte_fusion2: the addressable headers of Gigabyte mainboards with RGB Fusion 2 (ITE chips, USB 048d): D_LED1 and D_LED2 on
+ * 5702 and 8297, and up to four on 5711.
  * See hid_light.h for the rules that every driver keeps.
  *
  * Every report is a feature report of 64 bytes with the number cc. What is sent, and nothing else:
  *
  *     cc 60, then read cc                    ask what the controller is: firmware, numbers of lights, order of colors
+ *     cc 61, then read cc                    only a 5711: the order of colors of the third and fourth header
  *     cc 34 numbers 3 bytes                  for how many lights each header is set, half a byte each: 0 up to 32, 1 up to 64, 2 up to 256.
  *                                            Only if it is set for fewer than hang on it, and put back at the end
  *     cc 32 headers                          switches the board's own effect off on these headers, a bit each. 00: on again
- *     cc 58 or 59, place, bytes, colors      up to 19 lights of a header. place: 2 bytes, low first, counted in bytes
+ *     cc 58, 59, 62 or 63, place, bytes, colors      up to 19 lights of a header. place: 2 bytes, low first, counted in bytes
  *
  * Sources. Gigabyte has no public document about these messages.
  *  OpenRGB a4d6ce27, GigabyteRGBFusion2USBController.cpp by jackun and megadjc (GPL-2.0-or-later), adapted: lines 32 to 54 (numbers of
- *  lights), 105 to 158 and 202 to 228 (answer and order), 419 to 467 (34), 472 to 534 (32), 626 to 698 (colors), and the .h, lines 281 to 300.
+ *  lights), 105 to 158 and 202 to 228 (answer and order), 419 to 467 (34), 472 to 534 (32), 626 to 698 (colors), and the .h, lines 281 to 313.
+ *  Owners lit the headers of a 5711 with that: merge request 2810 and issues 5345, 5787, 6157 and 6177. It is on interface 1 (issue 5618).
  *  liquidctl 292dc561, rgb_fusion2.py, Copyright CaseySJ, Jonas Malaco and contributors (GPL-3.0-or-later), and answers of real
  *  controllers in tests/test_rgb_fusion2.py. Facts only.
  *  github.com/simba77/cougar-rgb 2a980a92, device.cpp lines 109 to 184 (GPL-3.0): the same on a real Z790 board. Facts only.
@@ -34,18 +37,22 @@
 #include <stdint.h>
 struct hl_state {
     uint8_t said[3], wanted[3]; /* the numbers of lights as the controller said them, and as this driver needs them. In this order for hl_recall() */
-    uint8_t used, order[2][3];  /* headers with lights, a bit each; where red, green and blue go */
+    uint8_t used, order[4][3];  /* headers with lights, a bit each; where red, green and blue go */
 };
 #define HL_STATE
 #include "hid_light.h"
 
-enum { SIZE = 64, HEADERS = 2, MOST = 256, PACKET = 19, NUMBER = 0xCC };
-enum { ASK = 0x60, NUMBERS = 0x34, OWN_OFF = 0x32, COLORS = 0x58 };
-enum { PRODUCT = 1, WHICH = 2, FIRMWARE = 4, COUNTS = 8, CAN = 11, ORDER = 44, LAMP_ARRAY = 0x02 }; /* places in the answer */
+enum { SIZE = 64, HEADERS = 4, MOST = 256, PACKET = 19, NUMBER = 0xCC };
+enum { ASK = 0x60, ASK_MORE = 0x61, NUMBERS = 0x34, OWN_OFF = 0x32 };
+static const uint8_t COLORS[HEADERS] = {0x58, 0x59, 0x62, 0x63}, BIT[HEADERS] = {0x01, 0x02, 0x08, 0x10}; /* of each header, in 32 */
+enum { PRODUCT = 1, WHICH = 2, FIRMWARE = 4, COUNTS = 8, CAN = 11, ORDER = 44, MORE_ORDER = 4, LAMP_ARRAY = 0x02 }; /* places in the answers */
+
+static int headers(const struct hl_facts *f) { return f->product == 0x5711 ? 4 : 2; }
 
 static int fits(const struct hl_facts *f)
 {
-    return f->vendor == 0x048D && (f->product == 0x5702 || f->product == 0x8297) && f->interface == 0 && hl_declares(f, 0xFF89, 0xCC) &&
+    int known = f->interface == 1 ? f->product == 0x5711 : f->interface == 0 && (f->product == 0x5702 || f->product == 0x8297);
+    return f->vendor == 0x048D && known && hl_declares(f, 0xFF89, 0xCC) &&
            hl_declared(f, 0xB0, NUMBER) == SIZE - 1 && !hl_declares(f, 0x59, 1); /* a LampArray has a driver of its own */
 }
 
@@ -54,13 +61,13 @@ static int at_most(int count, int most) { return count < most ? count : most; }
 static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t size)
 {
     size_t used = 2; /* what is behind must be 0 */
-    int known = 0;
+    int known = 0, header = 0;
     if (size != SIZE || r[0] != NUMBER || way == HL_OUTPUT)
         return 0;
     if (way == HL_ASK) {
         known = 1;
         used = 1;
-    } else if (r[1] == ASK) {
+    } else if (r[1] == ASK || (r[1] == ASK_MORE && headers(&h->facts) == HEADERS)) {
         known = 1;
     } else if (r[1] == NUMBERS) {
         known = !memcmp(r + 2, h->own.wanted, 3) || !memcmp(r + 2, h->own.said, 3);
@@ -68,8 +75,10 @@ static int allowed(const struct hl *h, enum hl_way way, const uint8_t *r, size_t
     } else if (r[1] == OWN_OFF) {
         known = !r[2] || r[2] == h->own.used;
         used = 3;
-    } else if (r[1] == COLORS || r[1] == COLORS + 1) {
-        int at = r[2] | r[3] << 8, left = h->outputs[r[1] - COLORS] * 3 - at;
+    } else {
+        while (header < headers(&h->facts) && r[1] != COLORS[header])
+            header++;
+        int at = r[2] | r[3] << 8, left = header < headers(&h->facts) ? h->outputs[header] * 3 - at : 0;
         known = left > 0 && at % (PACKET * 3) == 0 && r[4] == at_most(left, PACKET * 3);
         used = 5 + (size_t)at_most(r[4], PACKET * 3);
     }
@@ -97,9 +106,10 @@ static int own_off(struct hl *h, uint8_t headers)
 
 static int start(struct hl *h)
 {
-    uint8_t in[SIZE] = {NUMBER}, before[6];
+    uint8_t in[SIZE] = {NUMBER}, more[SIZE] = {NUMBER}, before[6];
+    int count_of = headers(&h->facts);
     for (int i = 0; i < HL_OUTPUTS; i++) {
-        if (h->outputs[i] < 0 || h->outputs[i] > (i < HEADERS ? MOST : 0))
+        if (h->outputs[i] < 0 || h->outputs[i] > (i < count_of ? MOST : 0))
             return -EINVAL;
         int error = hl_feed(h, h->lights, h->outputs[i], HL_PLUG); /* no figure of Gigabyte found */
         if (error)
@@ -118,18 +128,25 @@ static int start(struct hl *h)
     memcpy(h->own.wanted, in + COUNTS, 3);
     if (hl_recall(h, h->own.said, before, sizeof before) && !memcmp(before + 3, in + COUNTS, 3)) /* nobody put them back */
         memcpy(h->own.said, before, 3);
-    for (int i = 0; i < HEADERS; i++) {
-        const uint8_t *order = in + ORDER + 4 * i; /* where blue, green and red go, and 0 */
-        int count = h->outputs[i], now = h->own.wanted[0] >> 4 * i & 15, needs = count <= 32 ? 0 : count <= 64 ? 1 : 2;
+    for (int i = 0; i < count_of; i++) {
+        if (i == 2) { /* only now: a controller that is refused for its first answer gets no second question */
+            error = SET(h, ASK_MORE);
+            got = error ? error : hl_ask(h, more, sizeof more);
+            if (got != SIZE)
+                return got < 0 ? got : -EPROTO;
+        }
+        const uint8_t *order = i < 2 ? in + ORDER + 4 * i : more + MORE_ORDER + 4 * (i - 2); /* where blue, green and red go, and 0 */
+        uint8_t *wanted = &h->own.wanted[i / 2]; /* half a byte for each */
+        int count = h->outputs[i], half = 4 * (i % 2), now = *wanted >> half & 15, needs = count <= 32 ? 0 : count <= 64 ? 1 : 2;
         if (!count)
             continue;
         if (order[0] > 2 || order[1] > 2 || order[2] > 2 || order[3] || (1 << order[0] | 1 << order[1] | 1 << order[2]) != 7)
             return -EOPNOTSUPP;
         for (int color = 0; color < 3; color++)
             h->own.order[i][color] = order[2 - color];
-        h->own.used |= (uint8_t)(1 << i);
+        h->own.used |= BIT[i];
         if (now < needs || now > 4)
-            h->own.wanted[0] = (uint8_t)((h->own.wanted[0] & ~(15 << 4 * i)) | needs << 4 * i);
+            *wanted = (uint8_t)((*wanted & ~(15 << half)) | needs << half);
     }
     return 0;
 }
@@ -144,11 +161,11 @@ static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     int error = old ? 0 : numbers(h, h->own.wanted);
     if (!old && !error)
         error = own_off(h, h->own.used);
-    for (int i = 0; i < HEADERS; i++) {
+    for (int i = 0; i < headers(&h->facts); i++) {
         int count = h->outputs[i];
         for (int at = 0; at < count && !error && (!old || memcmp(rgb, old, (size_t)count * 3)); at += PACKET) {
             int some = at_most(count - at, PACKET);
-            uint8_t out[SIZE] = {NUMBER, (uint8_t)(COLORS + i), (uint8_t)(at * 3), (uint8_t)(at * 3 >> 8), (uint8_t)(some * 3)};
+            uint8_t out[SIZE] = {NUMBER, COLORS[i], (uint8_t)(at * 3), (uint8_t)(at * 3 >> 8), (uint8_t)(some * 3)};
             for (int byte = 0; byte < some * 3; byte++)
                 out[5 + byte / 3 * 3 + h->own.order[i][byte % 3]] = rgb[at * 3 + byte];
             error = hl_send(h, HL_FEATURE, out, sizeof out);
@@ -167,5 +184,5 @@ static int release(struct hl *h)
 
 static const struct hl_family FAMILY = {
     .fits = fits, .allowed = allowed, .start = start, .frame = frame, .release = release,
-    .report_gap = 20 * HL_MS, .frame_gap = 50 * HL_MS, .again = 0, /* so two headers of 256, 28 reports, take 0.6 s */
+    .report_gap = 20 * HL_MS, .frame_gap = 50 * HL_MS, .again = 0, /* so two headers of 256, 28 reports, take 0.6 s, and four 1.2 s */
 };

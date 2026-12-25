@@ -275,6 +275,7 @@ LIGHTS='
 1e7d 2e2c 00 roccat-2e2c      Roccat Kone Aimo 16K
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
+048d 5711 01 gigabyte-5711    Gigabyte mainboards, addressable headers
 26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
 26ce 01a6 00 asrock-01a6      ASRock DeskMini, addressable strip
 103c 84fd 00 hp-84fd          HP Omen 25L, 30L, 40L or 45L
