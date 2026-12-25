@@ -200,6 +200,66 @@
    "family": "corsair-hydro",
    "proof": "written",
    "interface": 0
+  },
+  {
+   "id": "1b1c:0c0b",
+   "name": "Corsair Lighting Node PRO",
+   "kind": "case",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    2,
+    204
+   ]
+  },
+  {
+   "id": "1b1c:0c1a",
+   "name": "Corsair Lighting Node CORE",
+   "kind": "case",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    1,
+    204
+   ]
+  },
+  {
+   "id": "1b1c:0c1e",
+   "name": "Corsair LS100 Smart Lighting",
+   "kind": "strip",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    1,
+    204
+   ]
+  },
+  {
+   "id": "1b1c:0c23",
+   "name": "Corsair iCUE LT100 Smart Lighting Towers",
+   "kind": "strip",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    2,
+    204
+   ]
+  },
+  {
+   "id": "1b1c:1d04",
+   "name": "Corsair Carbide SPEC OMEGA RGB",
+   "kind": "case",
+   "family": "corsair-lighting-node",
+   "proof": "written",
+   "interface": 0,
+   "outputs": [
+    2,
+    204
+   ]
   }
  ]
 }

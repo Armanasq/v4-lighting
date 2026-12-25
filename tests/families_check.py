@@ -35,11 +35,12 @@ Pass criteria, written before the first run:
  kept       (only if the product list says that a change may be stored, "keeps", or the family has ONCE) the same frame is never sent again,
             also not after a second. With "keeps", a color that goes on changing is not sent at all through the app
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
+ repeated   (only with AGAIN, in ms) the same frame is sent again, whole, after this time, because the device goes back to its own light; not a second before
  numbers    (only with bare()) the reports of 33 frames in a row have the numbers that they must have
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
  power      (only of a family with "power": "port") MA, what one plug and all together get at most, is not over 80% of the product's "amps", or of 3 A
-            if it has none; and a white picture goes out as WHITE, worked out by hand, or as the test's own frame() has it
+            if it has none; and a white picture goes out as WHITE, worked out by hand, or as the test's own frame() has it, or its changed() if a frame after the first has less
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
  pictures   (only with PICTURES) these pictures give exactly the reports that stand there
  anew       opened again on the same node, as after a crash and after a night's sleep, while the device still shows our colors (it then gives the
@@ -194,7 +195,7 @@ def inside(family, folder):
         its = next((p for p in products().get(f.ID, ()) if "amps" in p), families()[family.partition("@")[0]])["amps"] or {"each": 3, "all": None}
         white, value = b"\xff" * count * 3, getattr(f, "WHITE", 255)
         got = driver.hl_frame(handle, white, len(white)) or plain(sent(entry))
-        wanted = f.frame(bytes([value]) * count * 3)
+        wanted = getattr(f, "changed", f.frame)(bytes([value]) * count * 3)
         check("power", f.MA[0] <= its["each"] * 800 + .1 and (its["all"] is None or f.MA[1] <= its["all"] * 800 + .1) and got == wanted[-len(got):] and len(got) >= len(f.part(0, white)),
               f"at most {f.MA} mA of {its['each']} and {its['all']} A; white goes out as {value}")
         driver.hl_frame(handle, new, len(new)), sent(entry)
@@ -204,6 +205,13 @@ def inside(family, folder):
     if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
+    if hasattr(f, "AGAIN"):
+        begin, early = time.monotonic(), 0
+        while time.monotonic() - begin < f.AGAIN / 1000 - 1:
+            early += driver.hl_frame(handle, new, len(new)) or len(sent(entry))
+            time.sleep(.2)
+        time.sleep(1.1)
+        check("repeated", not early and not driver.hl_frame(handle, new, len(new)) and plain(sent(entry)) == f.frame(new), f"whole after {f.AGAIN} ms; {early} reports a second before")
     for i in range(33 if hasattr(f, "bare") else 8):  # past 31, where a number of 5 bits begins again
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)

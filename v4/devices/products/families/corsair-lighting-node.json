@@ -1,0 +1,25 @@
+{
+ "name": "Corsair Lighting Node hubs",
+ "driver": "backends.hid",
+ "native": "corsair_lighting_node",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 20,
+ "power": "port",
+ "amps": null,
+ "outputs": [2, 204],
+ "danger": "Speaks the language of the Commander Pro (0c10, 1d00), which rules fans: that one is never taken. 34, 35 and 37 change the hub's own effects and are never sent. Two sources call 33 a save: a homemade firmware stores its settings with it if one has changed, which here is only the switch between its own light and ours.",
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, by Adam Honse; facts only from liquidctl and OpenLinkHub",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairLightingNodeController",
+  "https://github.com/liquidctl/liquidctl/blob/292dc561361cfbc0cdee155c26662131fe160989/liquidctl/driver/commander_pro.py",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/tree/main/src/devices/lnpro",
+  "https://github.com/Legion2/CorsairLightingProtocol"
+ ],
+ "note": "You enter how many lights are on each channel. The hub goes back to its own light 20 seconds after the last color.",
+ "warn": "Enter how many lights are on each channel. Bright pictures are dimmed so that no plug gets more than 2.4 A."
+}
