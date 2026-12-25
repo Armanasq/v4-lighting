@@ -134,7 +134,8 @@ simulate  (the button "Simulate" on the Desk page. The desk of `mesh`, so 33 x 1
   asks      the service is asked at least once a second for "desk" while it is on, and not at all with it off, on another page, or with
             the window hidden; and again after that
   tabs      the same button with its name and whether it is on in all four tabs, reached with Tab and pressed with Space
-  moves     a ring of 500 mm/s from a click at (0, -300) in Preview is brightest at the node 450 mm away .5 s after that 200 mm away, within .1 s
+  moves     a ring of 500 mm/s from a click at (0, -300) in Preview is brightest at the node 450 mm away .5 s after that 200 mm away, within .1 s.
+            The time is the one that the service made the picture for: how late it reaches the window says nothing about the ring
   why       with the lights off, and with both devices showing something of their own, one sentence says so and no node has a color
   still     with a color that does not change no new picture is made in 1 s
   arrows    in Mesh the first arrow goes to the middle, the next to (50, 0) and (50, -50), and the page says the place and color of each
@@ -245,7 +246,7 @@ room_simulate (the button "Simulate" on the Room page, with the room of 4000 x 3
   arrows    in Mesh the first arrow goes to the node in the middle, (0, 250, 1500), the next to (500, 250, 1500), Page Up to (500, 250, 2000), and the page
             says place and color of each
   moves     a ring that grows by 1500 mm in 1.5 s from a click on the desk at (0, -1300, 740) is brightest at (0, -1250, 1000), 265 mm away, and at
-            (0, -1250, 1500), 762 mm away, .50 s apart, within .1 s. (Without lights off the desk a wave ends at its own size)
+            (0, -1250, 1500), 762 mm away, .50 s apart, within .1 s of the service's time, as in simulate. (Without lights off the desk a wave ends at its own size)
   spread    5 s after a rainbow was chosen all 432 nodes have a color in the picture of the service, and at the place of all 432 there is one in the window
 program
   opens     `python3 v4lighting.py` shows a window called V4 Lighting; a second one ends at once and leaves one
@@ -2106,7 +2107,7 @@ def simulate():
     levels = []
     def passing():
         if L.shown:
-            levels.append((time.monotonic(), max(color(200, -300)), max(color(450, -300))))
+            levels.append((w.bridge.frame["stamp"], max(color(200, -300)), max(color(450, -300))))
     nothing, middle = L.shown and not any(L.raw), w.core.QPoint(*map(round, at(0, -300)))
     w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, middle)
     w.spin(2, passing)
@@ -3107,7 +3108,7 @@ def room_simulate():
     levels = []
     def passing():
         if L.shown:
-            levels.append((time.monotonic(), max(color(0, -1250, 1000)), max(color(0, -1250, 1500))))
+            levels.append((w.bridge.frame["stamp"], max(color(0, -1250, 1000)), max(color(0, -1250, 1500))))
     w.test.mouseClick(w.view, Q.LeftButton, Q.NoModifier, w.core.QPoint(*map(round, seen(0, -1300, 740))))
     w.spin(3, passing)
     times = np.array(levels)

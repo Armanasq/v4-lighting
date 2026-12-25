@@ -71,7 +71,27 @@ walls     (the desk, 1600 x 800, stands in a room of 4000 x 3500, with its middl
 setup     (setup beside the window, replaced by one that installs nothing)
   failed    its message looks like a failure, whatever the message before was
   worked    its message does not
+wishes    (a wall in the room is to have a color)
+  kept      the waves that the user put over the profile of the wishes are still there after the next wish
+  dark      a device that is switched off on the desk is not counted for it
+  stale     the page says how well the lights match, and no longer once a color was changed by hand or a device was moved
+measured  (a mouse with a rainbow of 11.07 s of its own is made up, and tapped by a made-up clock)
+  anew      its rainbow starts anew, as after unplugging it, after 5 of 10 taps, and is 1.5 s later from then on: the page says so and ends the test;
+            no round is saved that is more than .05 s off
+  gone      it is unplugged while the taps go on: within 5 s the page no longer asks for them and says why
+  off       the lights are switched off while another light is brought in time with the slider: within 5 s the page no longer asks for it and says why
+  again     it is gone while its result is shown: Again says that it is not there
+  nothing   a test that was stopped before anything was found leaves nothing to take back
+  back      "Take it back" after the brightness of a light was measured: the room too has the number from before
+shorter   (a strip of 6 m with a chip each 50 mm, its page opened from the Desk page, and there Undo to the 3 m it was before)
+  page      the page then shows the strip with the 60 lights that it has, all of them selected, without an error
+empty     (nothing that has lights is connected, as at a first start without any)
+  desk      the page of all gear, the Desk page and the Room page agree that there is none
+  advice    the Calibration page does not say to turn the lights on, which they are
+  saved     after the desk was made 10 cm wider its arrangement names no device
+  pages     every page opens and its buttons for all devices can be pressed: no error in the window or from Qt
 """
+import contextlib
 import faulthandler
 import json
 import math
@@ -85,7 +105,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "setup"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "strip", "walls", "setup", "wishes", "measured", "shorter", "empty"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -100,7 +120,7 @@ def start(look="Ice Blue"):
 
 
 def choose(look):
-    """As a shortcut, the tray or a terminal does it."""
+    """As a shortcut or a terminal does it."""
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", look], check=True, stdout=subprocess.DEVNULL)
 
 
@@ -644,6 +664,214 @@ def setup():
         looks[worked] = w.bridge.message, w.bridge.messageIsTrouble
     check("failed", looks[False] == ("Setup did not work", True), f"{looks[False]}")
     check("worked", looks[True] == ("Setup worked", False), f"{looks[True]}")
+    w.quiet()
+
+
+def wishes():
+    w, _ = start()
+    w.click("Room", seconds=2)
+    room, table = part(w, "R"), part(w, "K")
+    room.wishFor("back", "#ff0000")
+    table.addWaves()
+    before = [layer["pattern"] for layer in layers()]
+    room.wishFor("left", "#0000ff")
+    after = [layer["pattern"] for layer in layers()]
+    check("kept", before.count("water") == 1 and after[-1] == "water" and "sync" in after, f"{before}, then {after}, {w.bridge.message!r}")
+    table.select([PAD], "only")
+    table.setOn(False)
+    w.spin(1)
+    room.wishFor("back", "#ff0000")
+    used = {one["device"] for layer in layers() if layer["pattern"] == "sync" for one in layer.get("lights", ())}
+    check("dark", used == {KEYBOARD}, f"used {used}")
+    table.setOn(True)
+    w.spin(1)
+    says = lambda: room.property("wishes")["text"].startswith("Match ")
+    room.wishFor("back", "#ff0000")
+    w.spin(.3)
+    first = says()
+    table.select([KEYBOARD, PAD], "only")
+    table.setColor("#00ff00", "")
+    w.spin(.3)
+    by_hand = says()
+    w.bridge.undo()
+    w.spin(.3)
+    undone = says()
+    table.select([PAD], "only")
+    table.setNumber("x", "30")
+    w.spin(.3)
+    w.shot("wishes")
+    check("stale", (first, by_hand, undone, says()) == (True, False, True, False), f"at first {first}, colored by hand {by_hand}, undone {undone}, moved {says()}: {room.property('wishes')['text']!r}")
+    w.quiet()
+
+
+def measured():
+    wc.Bytes()
+    wc.display()
+    choose("Ice Blue")
+    w = wc.Window()
+    from v4.core import calibration as cal
+    mouse, read, now = "04d9:a31c", w.bridge.live.read, [time.monotonic() - 900]
+    told = {"effect": "0301ff", "since": 100., "number": "12"}
+    light = {"name": "Test mouse", "kind": "mouse", "by": "msi_mouse", "state": "Lit", "fps": 2, "map": "", "proof": "", "effect": "rainbow", "clock": told, "steady": True}
+    there = [True]
+
+    def feed():
+        frame = read()
+        if frame and there[0]:
+            frame["lights"][mouse] = json.loads(json.dumps(light))
+        return frame
+    w.bridge.live.read = feed
+    w.spin(1)
+    M = part(w, "M")
+
+    def begun():
+        M.start(f"round/{mouse}")
+        M.running[1].time = lambda: now[0]
+
+    def taps(many):
+        for _ in range(many):
+            now[0] += 11.07
+            M.tap()
+            w.spin(.05)
+
+    def rounds():
+        found = cal.load().get(mouse, {}).get("constants", {}).get("round")
+        return found and found["value"]
+
+    def asks():
+        return any(text.startswith("Press when it is at its most") for text, *_ in w.controls())
+    w.click("Calibration", seconds=1.5)
+    begun()
+    M.stop()
+    w.spin(.3)
+    check("nothing", M.property("undoText") == "" and rounds() is None, f"{M.property('undoText')!r}, {w.bridge.message!r}")
+    begun()
+    taps(5)
+    told.update(number="13", since=500.)
+    now[0] += 1.5
+    w.spin(1.5)
+    said = w.bridge.message
+    taps(5)
+    w.spin(.3)
+    w.shot("measured-anew")
+    check("anew", not asks() and said and (rounds() is None or abs(rounds() - 11.07) < .05), f"saved {rounds()}, asks for more {asks()}, {said!r}")
+    M.stop()
+    begun()
+    taps(3)
+    w.spin(.3)
+    before = asks()
+    there[0] = False
+    w.bridge.say("")
+    w.spin(5)
+    w.shot("measured-gone")
+    check("gone", before and not asks() and w.bridge.message, f"asks for taps before {before}, after {asks()}, {w.bridge.message!r}")
+    there[0] = True
+    w.spin(1.5)
+    M.stop()
+    begun()
+    taps(40)
+    w.spin(.3)
+    done = M.property("session")["done"]
+    there[0] = False
+    w.bridge.say("")
+    w.spin(2)
+    w.click("Again", seconds=.4)
+    session = M.property("session")
+    w.shot("measured-again")
+    there[0] = True
+    check("again", done and (w.bridge.message or session["trouble"]), f"done {done}, {w.bridge.message!r}, {session.get('trouble')!r}")
+    M.stop()
+    M.start(f"delay/{KEYBOARD}")
+    w.spin(.3)
+    before = M.property("session").get("kind")
+    w.bridge.say("")
+    w.bridge.togglePower()
+    w.spin(5)
+    w.shot("measured-off")
+    check("off", before == "slider" and not M.property("session")["id"] and w.bridge.message, f"{before}, then {M.property('session')['id']!r}, {w.bridge.message!r}")
+    M.stop()
+    w.bridge.togglePower()
+    w.spin(3)
+    part(w, "R").add("plant")
+    lumens = lambda: next(iter(saved()["rooms"]["rooms"].values()))["lumens"].get(KEYBOARD)
+    before = lumens()
+    M.start(f"candela/{KEYBOARD}")
+    M.answerNumbers({"lux": "3", "cm": "50", "dark": "0"})
+    w.spin(.3)
+    measured_, text = lumens(), M.property("undoText")
+    M.stop()
+    M.undo()
+    w.spin(.3)
+    check("back", text and measured_ not in (None, before) and lumens() == before and not cal.load().get(KEYBOARD), f"{before} lm, measured {measured_}, after {text!r} {lumens()}, {cal.load().get(KEYBOARD)}")
+    w.quiet()
+
+
+def shorter():
+    w, *_ = wc.strip_window(None, "pieces")
+    errors, table = [], part(w, "K")
+    sys.excepthook = lambda kind, error, trace: errors.append(repr(error))
+    w.spin(15, lambda: any("banlanx" in d.id for d in w.bridge.live_devices))
+    id = next(d.id for d in w.bridge.live_devices if "banlanx" in d.id)
+    many = lambda: len(w.bridge.devices[id].leds) if id in w.bridge.devices else 0
+    w.bridge.lamps.ask(do="adjust", id=id, spacing=50)
+    w.click("Desk", seconds=.8)
+    table.select([id], "only")
+    before = []
+    for length in ("300", "600"):
+        table.setNumber("length", length)
+        w.spin(15, lambda: many() == 2 * int(length) // 10)
+        before.append(many())
+    w.click("Effects", seconds=.8)
+    w.click(f"Undo: {w.bridge.undoText}")
+    w.spin(15, lambda: many() == 60)
+    w.spin(.5)
+    w.shot("shorter")
+    with contextlib.suppress(KeyError):
+        page = w.bridge.page
+        errors.append(page) if (page["lights"], page["whole"]) != (60, True) else None
+    check("page", before == [60, 120] and many() == 60 and w.bridge.device == id and not errors, f"{before} lights, then {many()}, {errors[:1]}")
+    w.quiet()
+
+
+def empty():
+    lights, errors = wc.Bytes(), []
+    for folder in lights.folders.values():
+        folder.rename(smoke.TMP / folder.name)  # unplugged
+    wc.display()
+    choose("Ice Blue")
+    sys.path.insert(0, str(smoke.APP))
+    from v4.devices import detect
+    detect.search = lambda: []
+    sys.excepthook = lambda kind, error, trace: errors.append(repr(error))
+    w = wc.Window()
+    w.spin(8, lambda: w.bridge.frame and w.bridge.scene_now)
+    w.spin(2)
+    table, room = part(w, "K"), part(w, "R")
+    gear = w.bridge.devicesFound
+    w.click("Room", seconds=1.2)
+    in_room = [device.name for device in room.devices]
+    room.wishFor("back", "#ff0000")
+    w.click("Desk", seconds=.8)
+    w.shot("empty")
+    on_desk = [thing["name"] for thing in table.property("things")]
+    check("desk", not gear and not on_desk and not in_room, f"Gear: {w.bridge.status['text']!r}, Desk {on_desk}, Room {in_room}")
+    table.setNumber("width", "170")
+    w.spin(.3)
+    kept = [device["id"] for one in saved()["desk"]["arrangements"].values() for device in one["devices"]]
+    check("saved", not kept, f"{kept}")
+    for name in ("Add a region", "Simulate", "Preview", "Layout", "Add waves", "Copy", "All profiles, and ready-made ones", "Change its effects", "Gear", "Calibration", "Copy all as text", "Gear", "Settings", "Next profile", "Gear"):
+        if any(text == name for text, *_ in w.controls()):
+            w.click(name, seconds=.8)
+    w.click("Calibration", seconds=.8)
+    items = [w.view.contentItem()]
+    texts = [text for i in items if items.extend(i.childItems()) or i.isVisible() and isinstance(text := i.property("text"), str) and text]
+    advice = [text for text in texts if "Turn the lights on" in text]
+    check("advice", "Calibration" in texts and not w.bridge.off and not advice, f"lights off {w.bridge.off}, {advice}")
+    w.bridge.togglePower()
+    w.spin(1)
+    w.bridge.togglePower()
+    w.spin(.5)
+    check("pages", not errors, f"{errors}")
     w.quiet()
 
 

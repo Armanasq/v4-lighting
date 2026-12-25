@@ -8,6 +8,7 @@ from PySide6.QtGui import QGuiApplication
 from ..core import calibration
 
 STATES = {"never": "Not measured yet", "good": "Good", "due": "Due", "invalid": "No longer right", "": ""}
+GONE = 3  # seconds without the light that is tested: it may only start again with new settings
 NAMES = {"round": "One round", "green": "Green after red", "blue": "Blue after red", "delay": "Sent earlier by", "candela": "Brightness"}
 
 
@@ -23,6 +24,8 @@ class Calibrating(QObject):
     def __init__(self, bridge):
         super().__init__(bridge)
         self.bridge, self.opened, self.looked, self.kept = bridge, False, -1e9, 0.
+        self.edited = ""  # the step that a measured brightness was for the undo of the window
+        self.there = 0.  # when the light of the test was last seen
         self.all, self.running, self.back, self.trouble = [], None, None, ""  # running: (item, Session); back: (text, for restore())
         bridge.ticked.connect(self._tick)
         QCoreApplication.instance().aboutToQuit.connect(self.stop)
@@ -38,7 +41,25 @@ class Calibrating(QObject):
         if now - self.looked >= (1 if self.opened else 10) and self.bridge.frame:
             self._look()
 
+    def _lost(self):
+        """Why the test that runs can't go on, or ""."""
+        if not self.running or self.running[1].done or self.running[0]["kind"] == "numbers":  # to measure those a light is switched off on purpose
+            return ""
+        item, session = self.running
+        light, began = self._lights().get(item["device"]), getattr(session, "began", None)
+        if light and (light["clock"] or not began):
+            self.there = time.monotonic()
+            return calibration.broken(began, calibration.clock(light["clock"])) if began else ""
+        if time.monotonic() - self.there < GONE:
+            return ""
+        return "The lights are off" if self.bridge.off else calibration.RAINBOW if light else f"{item['name']} is not there any more"
+
     def _look(self):
+        why = self._lost()
+        if why:
+            self.running[1].at = None  # what was said by eye is about the rainbow as it ran until now
+            self.stop()
+            self.bridge.say(f"{why}. {self.bridge.message}")
         self.looked, now, found = time.monotonic(), time.time(), []
         lights = self._lights()
         names = {id: name if (name := self.bridge.name(id)) != id else light["name"] for id, light in lights.items()}
@@ -64,7 +85,8 @@ class Calibrating(QObject):
         """What to measure now: what is no longer right, then a rainbow that never was. The rest only helps if something looks wrong."""
         return next((item for state in ("invalid", "due", "never") for item in self.all if item["state"] == state and (state != "never" or item["kind"] == "taps")), {})
 
-    undoText = Property(str, lambda self: self.back[0] if self.back else "", notify=changed)
+    # Only if something is different now: a test may end with nothing
+    undoText = Property(str, lambda self: self.back[0] if self.back and calibration.load().get(self.back[1][0]) != self.back[1][1] else "", notify=changed)
 
     @Property("QVariantMap", notify=stepped)
     def session(self):
@@ -85,14 +107,18 @@ class Calibrating(QObject):
     def start(self, id):
         self.stop()
         self.bridge.say("")
-        item, self.trouble = next(item for item in self.all if item["id"] == id), ""
+        item, self.trouble = next((item for item in self.all if item["id"] == id), None), ""
+        if not item:  # unplugged while its result was shown
+            self.trouble = "This light is not there any more."
+            self.stepped.emit()
+            return
         before = item["device"], copy.deepcopy(calibration.load().get(item["device"]))
         try:
-            self.running = item, calibration.start(id, self._lights())
+            self.running, self.there = (item, calibration.start(id, self._lights())), time.monotonic()
         except ValueError as error:
             self.trouble = f"{error}."
         else:
-            self.back = f"What was measured of {item['name']}", before
+            self.back, self.edited = (f"What was measured of {item['name']}", before), ""
         self.changed.emit(), self.stepped.emit()
 
     @Slot(result=bool)
@@ -138,7 +164,8 @@ class Calibrating(QObject):
         item, session = self.running or ({}, None)
         if session and session.done and session.good and session.edits:
             devices = list(self.bridge.devices.values())
-            self.bridge._edit(f"Brightness of {item['name']}", lambda data: session.apply(data, devices))
+            self.edited = f"Brightness of {item['name']}"
+            self.bridge._edit(self.edited, lambda data: session.apply(data, devices))
         self.stepped.emit()
         self._look()
 
@@ -162,7 +189,7 @@ class Calibrating(QObject):
     def forget(self, id):
         self.stop()
         item = next(item for item in self.all if item["id"] == id)
-        self.back = f"Forget {item['title'][0].lower()}{item['title'][1:]} of {item['name']}", calibration.reset(id)
+        self.back, self.edited = (f"Forget {item['title'][0].lower()}{item['title'][1:]} of {item['name']}", calibration.reset(id)), ""
         self._look()
         self.changed.emit()
 
@@ -170,6 +197,8 @@ class Calibrating(QObject):
     def undo(self):
         if self.back:
             calibration.restore(self.back[1])
+            if self.edited and self.bridge.undoText == self.edited:  # the room took the number over
+                self.bridge.undo()
             self.back = None
             self._look()
             self.changed.emit()
