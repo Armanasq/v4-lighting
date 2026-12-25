@@ -39,6 +39,15 @@ Pass criteria, written before the first run:
   uninstall a cancelled password: neither "Nothing was changed" nor "Removed." is said, as the rest is deleted
   relative  the rule for OpenRGB is complete also if the script is started from its own folder. With a damaged list nothing is written
   ended     setup that is ended while it builds the helper leaves no file behind
+  found     hand-made devices: a doubled maker's name, one without a name, a Bluetooth mouse whose address is no serial number, a laptop's touchpad (left
+            out), two equal mice (both kept), a serial number of zeros (not shown); its release, power, interfaces and mouse buttons as its files say. The
+            same from an answer of Windows, where a camera is left out
+  jobs      root's script with a stand-in for apt: the package list is fetched once and only if needed, two jobs need one password, a failure names the
+            package, an unknown job does nothing
+  offered   the real window and service with two simulated devices, by a user without access to one: "Allow access" is offered, a cancelled password is
+            told, and after the right one both are lit and the offer is gone. The number of the model stands only under what comes from lists. A mouse
+            that is plugged in is new after a search, said to have no driver, and gone after the next one
+  garbage   an older service that holds the lock and writes nonsense into the shared memory: the window stays, and within 15 s both devices are lit
   told      before the mouse helper: that all programs can start it, that the mouse may wear out, how often it writes, and that a compiler may come along
   traces    this check leaves nothing in the app's folder, where the next one would take it for the user's settings
   words     a full disk and a silent Bluetooth lamp are named as what they are
@@ -683,6 +692,135 @@ def ended():
     check("ended", not left and "v4-lighting." not in result.stdout, f"left {left}, {result.stdout.split()}")
 
 
+def found():
+    hid = Path(tempfile.mkdtemp(dir=TMP))
+
+    def plug(node, bus, number, name, place, serial="", descriptor=b"", **usb):
+        folder = hid / node / "usb/1-1:1.0/x"
+        folder.mkdir(parents=True)
+        (hid / node / "device").symlink_to(folder)
+        (folder / "uevent").write_text(f"DRIVER=x\nHID_ID={bus}:0000{number[:4]}:0000{number[5:]}\nHID_NAME={name}\nHID_PHYS={place}\nHID_UNIQ={serial}\n")
+        (folder / "report_descriptor").write_bytes(descriptor)
+        for file, text in usb.items():
+            (folder.parents[1] / file).write_text(text + "\n")
+    mouse = bytes.fromhex("05010902a1010901a10005091901290515002501950575018102950175038101c0c0")  # five buttons and three empty bits
+    plug("hidraw20", "0003", "046D:C077", "Logitech Logitech USB Optical Mouse", "usb-a-1/input0", "0000000000", mouse, bcdDevice="7200", bMaxPower="98mA", bNumInterfaces=" 1")
+    plug("hidraw21", "0003", "046D:C077", "Logitech Logitech USB Optical Mouse", "usb-a-2/input0", "A1B2C3D4")
+    plug("hidraw22", "0005", "004C:0269", "Magic Mouse", "aa:bb:cc:dd:ee:ff", "11:22:33:44:55:66")
+    plug("hidraw23", "0018", "04F3:3208", "ELAN0304:00 04F3:3208", "i2c-ELAN0304:00")
+    plug("hidraw24", "0003", "1234:5678", "", "usb-a-3/input0")
+    seen = json.loads(py("import json; from v4.devices import detect as d; print(json.dumps(sorted(([x.name, x.kind, x.link, x.serial, dict(x.facts)] for x in d.search()), key=str)))",
+                         env={**home(), "V4_HIDRAW": str(hid)}))
+    names = [["Logitech USB Optical Mouse", "Mouse", "USB", ""], ["Logitech USB Optical Mouse", "Mouse", "USB", "A1B2C3D4"], ["Magic Mouse", "Mouse", "Bluetooth", ""],
+             ["Unnamed device", "Other", "USB", ""]]
+    check("found", [one[:4] for one in seen] == names, [one[:4] for one in seen])
+    wanted = {"Device release": "72.00", "Works as": "mouse with 5 buttons", "Power it may draw": "98 mA", "USB interfaces": "1"}
+    check("found", seen[0][4] == wanted, seen[0][4])
+    answer = [{"id": r"USB\VID_1532&PID_0287\6&1A2B3C&0&6", "class": "USB", "name": "Razer BlackWidow V4"},
+              {"id": r"USB\VID_1532&PID_0287&MI_02\7&99&0&0002", "class": "HIDClass", "name": "Razer BlackWidow V4"},
+              {"id": r"HID\VID_1532&PID_0287&MI_00\8&1&0&0000", "class": "Keyboard", "name": None},
+              {"id": r"USB\VID_046D&PID_C077\A1B2C3D4", "class": "USB", "name": "USB Optical Mouse"},
+              {"id": r"HID\VID_046D&PID_C077\7&5&0&0000", "class": "Mouse", "name": None},
+              {"id": r"USB\VID_5986&PID_116F\0001", "class": "Camera", "name": "HD Camera"}]
+    seen = json.loads(py("import json; from v4.devices import detect as d; print(json.dumps(sorted([x.id, x.name, x.kind, x.serial] for x in d._windows(sys.argv[1]))))", json.dumps(answer)))
+    check("found", seen == [["046d:c077", "USB Optical Mouse", "Mouse", "A1B2C3D4"], ["1532:0287", "Razer BlackWidow V4", "Keyboard", ""]], f"Windows: {seen}")
+
+
+def jobs():
+    apt = """echo "apt $*" >>/usr/local/log; [ ! -e /usr/local/offline ] || exit 100
+case "$*" in *update*) touch /usr/local/fresh ;; *) [ -e /usr/local/fresh ] || exit 100 ;; esac"""
+    script = f'sh "{APP}/v4/system/setup-root.sh"'
+    steps = "; ".join(f": >/usr/local/log; {before} {script} {words} 2>&1; echo \"code $?\"; cat /usr/local/log; echo ==" for before, words in (
+        ("", "compiler"), ("", "sound access"), ("touch /usr/local/offline;", "numpy"), ("", 'access "rm -rf /"')))
+    out, result = rooted(steps, "echo ID=debian >/run/os-release; mount --bind /run/os-release /etc/os-release", **{"apt-get": apt})
+    one, two, three, four, *_ = result.stdout.split("==\n")
+    check("jobs", "code 0" in one and one.count("update") == 1 and one.count("gcc libc6-dev") == 2, f"no list yet: {one.count('update')} update, {one.count('gcc libc6-dev')} tries")
+    check("jobs", "code 0" in two and "update" not in two and "pulseaudio-utils" in two and (out / "rules/70-v4-lighting.rules").exists(), "two jobs at once")
+    check("jobs", "code 1" in three and "apt could not install python3-numpy" in three, "offline: " + three.split("V4: ")[-1].split("\n")[0])
+    check("jobs", "code 2" in four and "apt" not in four, "unknown: " + four.split("\n")[0])
+
+
+GARBAGE = """import sys, time; sys.path.insert(0, sys.argv[1])
+from v4.core import ipc
+lock, live = ipc.single_instance("Controller"), ipc.Live()
+while not ipc.receive("quit"):
+    for data in (b'{"style": "ice"}', b'{"version": 7}', b"[1, 2", b"7", bytes(range(1, 200))):
+        live.memory[:len(data) + 1] = data + bytes(1)
+        time.sleep(.02)
+"""
+WINDOW = """import os, shutil, subprocess, sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from v4.window import app
+from v4.core import ipc
+folder, node, garbage = Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
+if garbage:
+    old = subprocess.Popen([sys.executable, "-c", garbage, sys.argv[1]], env={**os.environ, "LD_PRELOAD": ""})
+    time.sleep(1)
+ipc.start_service()
+gui = app.application(); view, w = app.window()
+def until(good, seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        w.tick(); gui.processEvents(); time.sleep(.01)
+        if good(): return True
+    return False
+def plug(on):
+    place = folder / "hid/hidraw30"
+    if not on: return shutil.rmtree(place)
+    (place / "device").mkdir(parents=True)
+    (place / "device/uevent").write_text("HID_ID=0003:00001038:00001234\\nHID_NAME=SteelSeries SteelSeries Rival\\nHID_PHYS=usb-a-9/input0\\n")
+def search():
+    until(lambda: not w.searchBusy, 5); w.search(); until(lambda: not w.searchBusy, 5)
+    return next((d for d in w.devicesFound if "Rival" in d["name"]), None)
+lit = lambda: sorted(d["name"] for d in w.devicesFound if d["lit"])
+both = lambda: len(lit()) == 2 and not w.status["action"]
+if garbage:
+    print("garbage", until(both, 15), old.poll() is not None)
+else:
+    print("offer", until(lambda: w.status["action"] == "Allow access" and lit(), 15), lit())
+    w.fix(); print("cancel", until(lambda: "Cancelled" in (w.note or ""), 8), w.note)
+    (folder / "pkexec").write_text(f"#!/bin/sh\\nsleep .3; chmod 600 '{node}'"); w.note = ""
+    w.fix(); print("done", until(both, 12), lit(), w.note)
+    O = view.rootContext().contextProperty("O"); O.tell("1532:0287")
+    print("lists", [group["title"] for group in O.facts if any("RZ03-0469" in str(value) for _, value in group["rows"])])
+    unseen = search(); plug(True); new = search(); text = w.searchText; plug(False); gone = search()
+    print("search", unseen, new and (new["lit"], new["note"]), text.partition(". ")[2], gone)
+ipc.send("quit"); until(lambda: ipc.single_instance("Controller"), 8)
+sys.stdout.flush(); os._exit(0)
+"""
+
+
+def offered():
+    if not QT:
+        return print("SKIP  offered, garbage: no PySide6 here")
+    sys.path.insert(0, str(HERE / "tests"))
+    import smoke_test as smoke
+    app, folder = copy(), Path(tempfile.mkdtemp(dir=TMP))
+    env, before = {**home(), "PYTHONPATH": f"{QT}:{os.environ['PYTHONPATH']}"}, dict(os.environ)
+    smoke.TMP = folder
+    lights = smoke.fake_lights()
+    env.update(LD_PRELOAD=os.environ["LD_PRELOAD"], V4_HIDRAW=str(folder / "hid"), QT_QUICK_BACKEND="software")
+    os.environ.clear(), os.environ.update(before)
+    for name, words in ("keyboard", "BlackWidow V4"), ("pad", "Goliathus Extended Chroma"):
+        with open(lights[name] / "device/uevent", "a") as file:
+            file.write(f"HID_NAME=Razer Razer {words}\n")
+    node = lights["keyboard"] / "node"
+    node.chmod(0)
+    env["PATH"] = f"{stub('pkexec', 'exit 126', folder)}:{env['PATH']}"
+
+    def said(garbage):  # as a user who is not root, as root may open everything
+        run = subprocess.run(["unshare", "--map-user=1000", "--map-group=1000", sys.executable, "-c", WINDOW, app, folder, node, garbage], env=env, capture_output=True, text=True, timeout=200)
+        return dict(line.partition(" ")[::2] for line in run.stdout.splitlines()) or {"error": run.stderr[-900:]}
+    told, both = said(""), "['Razer BlackWidow V4', 'Razer Goliathus Extended Chroma']"
+    check("offered", told.get("offer") == "True ['Razer Goliathus Extended Chroma']" and told["cancel"].startswith("True Cancelled"), f"{told.get('offer')}, {told.get('cancel') or told}")
+    check("offered", told.get("done") == f"True {both} Done", told.get("done"))
+    check("offered", told.get("lists") == "['From lists, not from the device']", f"the number of the model: {told.get('lists')}")
+    check("offered", told.get("search") == "None (False, 'V4 Lighting has no driver for it yet.') New: SteelSeries Rival None", told.get("search"))
+    told = said(GARBAGE)
+    check("garbage", told.get("garbage") == "True True", told)
+
+
 def told():
     text = py("from v4.system import setup; print(setup.JOBS['mouse'][1])")
     limits = [str(int(number)) for number in re.search(r"PER_MINUTE = (\d+), PER_DAY = (\d+)", (APP / "v4/native/mouse_light.c").read_text()).groups()]
@@ -691,7 +829,7 @@ def told():
 
 BEFORE = {path.name for path in APP.iterdir()}
 PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, updated, menu, saved, key, length, words,
-         swapped, rules, renewed, removed, uninstall, relative, ended, told)
+         swapped, rules, renewed, removed, uninstall, relative, ended, found, jobs, offered, told)
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:
         try:
