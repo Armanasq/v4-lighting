@@ -2,24 +2,35 @@
 Lighting, through the app's own driver (native/lamparray.c).
 
 The device itself says how many lights it has, where they are, which key each one is and how fast it can go. A model
-that V4 Lighting has its own driver for, or knows to be a risk, is left to that.
+that V4 Lighting has its own driver for, or knows to be a risk, is left to that. The standard was tried over USB only, so
+one that is connected in another way waits until the user switches it on (untried.py).
+
+While the app draws, the device's own lighting is off (AutonomousMode 0), and only this driver switches it on again. So
+that it was switched off is on the disk until then: give_back() does it after a crash, for a device that kept its power.
 
     python3 -m v4.devices.backends.lamparray    what the connected ones say. It changes no light
 """
 import ctypes
+import logging
 import os
 import time
+from contextlib import suppress
+from functools import partial
 
+from ...core import secrets
 from ...core.layout import USAGES
 from ...core.scene import DEVICES, Device, Led
 from ...system import setup
+from .. import untried
 from ..base import PROGRAM, Light, NotReady, first, keep_ids
 from ..detect import shown
+from ..products import families
 
 COLUMNS = 23  # keys keep their places of core/layout.py in the frame, so keys and key names work; other lights follow
 KINDS = {1: "keyboard", 2: "mouse", 8: "headset", 11: "headset"}  # LampArrayKind, HID Usage Tables 26.2.1
 RETRY = 30  # seconds before a device that did not answer is asked again
 FAST = 60   # frames per second are enough, even if it takes more
+TAKEN = "lamps.json"  # {"taken": [the USB numbers of those that may still have their own lighting off]}, in the folder of the user's settings
 _later = {}  # {node: (when it may be asked again, what the user is told until then)}
 _open = set()  # nodes in use
 _ids = {}  # {(USB number, node): its id}, see keep_ids()
@@ -37,6 +48,28 @@ def load():
     driver.la_frame.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
     driver.la_release.argtypes = driver.la_close.argtypes = [ctypes.c_void_p]
     return driver
+
+
+def _taken():
+    said = secrets.read(TAKEN).get("taken")
+    return {number for number in said if isinstance(number, str)} if isinstance(said, list) else set()
+
+
+def _note(number, taken):
+    """A disk that can't be written costs the memory, not the light."""
+    before = _taken()
+    after = before | {number} if taken else before - {number}
+    if after != before:
+        with suppress(OSError):
+            secrets.write(TAKEN, {"taken": sorted(after)})
+
+
+def on_usb(node):
+    """What the system says about the way it is connected. If it says nothing, it isn't."""
+    try:
+        return "HID_ID=0003:" in (setup.HIDRAW / (node.parent if node.name == "node" else node).name / "device/uevent").read_text(errors="replace")
+    except OSError:
+        return False
 
 
 def shape(id, name, info, lamps):
@@ -68,7 +101,7 @@ class LampArray(Light):
 
     def __init__(self, driver, id, name, node):
         self.driver, error = driver, ctypes.c_int()
-        self.node = node
+        self.node, self.noted = node, False
         self.handle = driver.la_open(str(node).encode(), ctypes.byref(error))
         if not self.handle:
             raise OSError(-error.value, os.strerror(-error.value))
@@ -84,16 +117,21 @@ class LampArray(Light):
         self.lead = min(.5, max(lamp[4] for lamp in lamps) / 1e6)
 
     def draw(self, frame):
+        if not self.noted:
+            _note(self.device.id[:9], True)  # before it is taken over
+            self.noted = True
         colors = b"".join([frame[i:i + 3] for i in self.places])
         error = self.driver.la_frame(self.handle, colors, len(colors))
         if error:
             raise OSError(-error, os.strerror(-error))
 
     def release(self):
-        self.driver.la_release(self.handle)
+        error = self.driver.la_release(self.handle)
         self.driver.la_close(self.handle)
         self.handle = None
         _open.discard(self.node)
+        if not error and not any(node in _open for number, _, node in setup.lamp_arrays() if number == self.device.id[:9]):  # two can be of one model
+            _note(self.device.id[:9], False)
 
 
 def _numbered():
@@ -103,12 +141,40 @@ def _numbered():
     return [(number, _ids[number, node], shown(name), node) for number, name, node in there]
 
 
+def give_back():
+    """Switch on the own lighting of what an app that was killed has left dark or in its last color. One that isn't connected waits for that."""
+    taken = _taken()
+    for number, _, node in setup.lamp_arrays() if taken else ():
+        if number not in taken or node in _open or time.monotonic() < _later.get((node, "back"), 0):
+            continue
+        error = ctypes.c_int()
+        try:
+            driver = load()
+        except NotReady:
+            return
+        handle = driver.la_open(str(node).encode(), ctypes.byref(error))
+        if handle:
+            failed = driver.la_release(handle)
+            driver.la_close(handle)
+        if not handle or failed:
+            _later[node, "back"] = time.monotonic() + RETRY
+        else:
+            logging.info("%s has its own lighting back", number)
+            _note(number, False)
+
+
 def find(known, options):  # also for a number of products/shared.json: there only the maker's commands are the danger, see products/README.md
     new = [light for light in _numbered() if light[0] not in DEVICES and light[1] not in known and light[3] not in _open]
-    if not new:
-        return []
-    lights, why = [], options.get("why", {})
-    for _, id, name, node in new:
+    lights, why, apart = [], options.get("why", {}), families()["lamparray"]["apart"]
+    for number, id, name, node in new:
+        product = {"id": number, "name": name, "proof": "tested" if on_usb(node) else "written"}
+        if number in apart:
+            why[id] = NotReady(f"{name}: {apart[number]}")
+            continue
+        refused = untried.refusal(product, options)
+        if refused:
+            why[id] = refused
+            continue
         if not os.access(node, os.R_OK | os.W_OK):
             why[id] = NotReady("V4 Lighting needs permission to control the lights", "access")
             continue
@@ -118,10 +184,12 @@ def find(known, options):  # also for a number of products/shared.json: there on
             continue
         try:
             lights.append(LampArray(load(), id, name, node))
+            lights[-1].refused = partial(untried.refusal, product, options)
             _open.add(node)
         except OSError as error:
             why[id] = NotReady(f"{name} did not say where its lights are ({error.strerror})")
             _later[node] = time.monotonic() + RETRY, why[id]
+    give_back()  # what is not lit now
     if why and not lights:
         raise first(why)
     return lights

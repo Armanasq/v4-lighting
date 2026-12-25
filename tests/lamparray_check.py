@@ -37,6 +37,15 @@ Pass criteria, written before the first run:
  release * the strip shows the example's own blue again, and nothing is sent after it
  trouble * no access: NotReady with the fix "access". Mute: NotReady, and not asked again for 30 s. Unplugged: OSError
            from draw(), and release() raises nothing
+ asked     (this and the next three added on 25 December 2026, before they were built) one that is not on USB, over Bluetooth or inside a laptop, is not
+           opened until its number is among the untried products that the user switched on, and says so. One on USB is, as before. Taken off that
+           list, refused() gives a reason. The list of the Add page offers just these two
+ left      048d:c193 and 048d:c195, which take the colors and show none, are never opened, also if they are switched on, and the reason is given
+ noted     its number is on the disk, in the user's own folder, before the first report that takes it over, and gone after it was given back. If giving
+           back failed it stays. Asking where its lights are is not taking it over
+ back      what a crash left (on the disk, not open here) is given back by give_back() and by the next look, with one release and no color, also if
+           it must not be lit now; if that fails, not again for 30 s. One that is lit is left alone, and one that is not there stays on the disk.
+           The service does it at its start, also with the lights off
  left out  nothing is opened for ids that the app has its own driver for, or knows to be a risk
  hub *     through the hub the strip gets its colors, and lights() says map "device" and the words of `proof`
 """
@@ -50,6 +59,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -57,7 +67,7 @@ SOURCE = os.environ.get("LAMPARRAY_SRC")
 if "V4_HIDRAW" not in os.environ:  # start again with the simulated device
     with tempfile.TemporaryDirectory() as folder:
         folder, env = Path(folder), {**os.environ}
-        for name in ("run", "cache", "hidraw"):
+        for name in ("run", "cache", "hidraw", "config"):
             (folder / name).mkdir(mode=0o700)
         if SOURCE:
             fake, stubs = HERE / "tests/support/fake_lamps.cpp", folder / "stubs"
@@ -74,16 +84,18 @@ if "V4_HIDRAW" not in os.environ:  # start again with the simulated device
             subprocess.run(["g++", "-std=c++17", "-shared", "-fPIC", "-I", stubs, "-o", folder / "fake.so", stubs / "all.cpp", "-ldl"], check=True)
             env["LD_PRELOAD"] = str(folder / "fake.so")
         sys.exit(subprocess.run([sys.executable, "-B", __file__], timeout=60, env={
-            **env, "V4_HIDRAW": f"{folder}/hidraw", "XDG_RUNTIME_DIR": f"{folder}/run", "XDG_CACHE_HOME": f"{folder}/cache"}).returncode)
+            **env, "V4_HIDRAW": f"{folder}/hidraw", "XDG_RUNTIME_DIR": f"{folder}/run", "XDG_CACHE_HOME": f"{folder}/cache", "XDG_CONFIG_HOME": f"{folder}/config"}).returncode)
 
 sys.path.insert(0, str(HERE))
 from v4.core.layout import NAMES, USAGES, X11_KEYS  # noqa: E402
-from v4.devices import base  # noqa: E402
+from v4.devices import base, catalog  # noqa: E402
 from v4.devices.backends import hid, lamparray  # noqa: E402
 from v4.devices.hub import Hub  # noqa: E402
-from v4.system import setup  # noqa: E402
+from v4.devices.products import families  # noqa: E402
+from v4.system import openrgb, setup  # noqa: E402
 
 ROOT = Path(os.environ["V4_HIDRAW"])
+openrgb.PROC = ROOT  # not the OpenRGB that runs on this computer
 results = []
 # hid_keyboard[0..231] of Linux 6.8: USB code -> Linux key code. X11's codes are 8 higher. 0 and 240 are "none" and "unknown".
 LINUX = [int(n) for n in """0 0 0 0 30 48 46 32 18 33 34 35 23 36 37 38 50 49 24 25 16 19 31 20 22 47 17 45 21 44 2 3
@@ -317,6 +329,149 @@ runs = [two("LampArray", lambda name: plug(REAL, name), lit),
             lambda known: sorted((id, node.parent.name) for id, _, node, _ in hid.connected() if id not in known))]
 lamparray._open.clear()
 check("alike", all([node for _, node in before] == ["hidraw3", "hidraw5"] and without == [] and after == [(before[0][0], "hidraw7")] for _, before, without, after in runs), f"{runs}")
+
+# asked, left, noted, back: with a driver that writes down what it is told
+class Told:
+    def __init__(self):
+        self.done, self.bad, self.noted = [], 0, []
+
+    def la_open(self, node, error):
+        self.done.append("open " + Path(node.decode()).parent.name)
+        return 1
+
+    def la_info(self, handle, info):
+        info[:] = [1, 70_000, 55_000, 1000, 1, 33_000]
+
+    def la_lamp(self, handle, i, lamp):
+        lamp[:] = [3000, 8000, 0, 1, 4000, 0, 1]
+
+    def la_frame(self, *_):
+        self.noted.append(noted())
+        self.done.append("frame")
+        return 0
+
+    def la_release(self, _):
+        self.done.append("release")
+        return self.bad
+
+    def la_close(self, _):
+        self.done.append("close")
+
+
+def noted():
+    return sorted(json.loads(path.read_text())["taken"]) if (path := Path(os.environ["XDG_CONFIG_HOME"]) / "v4-lighting/lamps.json").exists() else []
+
+
+def on(bus, name, vendor, product):
+    folder = plug(REAL, name, f"0000{vendor}", f"0000{product}", "Maker Pad")
+    text = (folder / "device/uevent").read_text()
+    (folder / "device/uevent").write_text(text.replace("HID_ID=0003", f"HID_ID={bus}"))
+
+
+def look(**options):
+    told.done.clear()
+    why = {}
+    try:
+        found = lamparray.find(set(), {**options, "why": why})
+    except base.NotReady:
+        found = []
+    return found, {id: str(reason) for id, reason in why.items()}
+
+
+def crash():
+    """As if the service was killed: nothing is closed, and the next one knows nothing."""
+    lamparray._open.clear(), lamparray._later.clear(), told.done.clear()
+
+
+subprocess.run(["rm", "-rf", *ROOT.glob("hidraw*")], check=True)
+real_load, told = lamparray.load, Told()
+lamparray.load = lambda: told
+back = getattr(lamparray, "give_back", lambda: None)
+for name, bus, vendor, product in ("hidraw1", "0003", "239A", "80CE"), ("hidraw2", "0005", "239A", "0001"), ("hidraw3", "0018", "239A", "0002"):
+    on(bus, name, vendor, product)
+found, why = look()
+ids = [light.device.id for light in found]
+[light.release() for light in found]
+found, why_on = look(untried=["239a:0001", "239a:0002"])
+ids_on = sorted(light.device.id for light in found)
+reasons = [str(light.refused()) for light in found]
+[light.release() for light in found]
+catalog_says = {}
+for port in "1-8", "Bluetooth", "Built in":
+    c = catalog.describe("239a:80ce", port, "Maker Pad", functions=(families()["lamparray"]["function"],))
+    catalog_says[port] = catalog.untried(c)
+check("asked", ids == ["239a:80ce"] and sorted(why) == ["239a:0001", "239a:0002"] and all("nobody has tried" in reason for reason in why.values())
+      and ids_on == ["239a:0001", "239a:0002", "239a:80ce"] and not why_on and catalog_says == {"1-8": False, "Bluetooth": True, "Built in": True},
+      f"opened {ids}, why {why}, switched on {ids_on}, offered {catalog_says}")
+
+subprocess.run(["rm", "-rf", *ROOT.glob("hidraw*")], check=True)
+on("0003", "hidraw1", "048D", "C193"), on("0003", "hidraw2", "048D", "C195")
+found, why = look(untried=["048d:c193", "048d:c195"])
+check("left", not found and not told.done and sorted(why) == ["048d:c193", "048d:c195"], f"{told.done}, {why}")
+lamparray._open.clear()
+
+subprocess.run(["rm", "-rf", *ROOT.glob("hidraw*")], check=True)
+on("0003", "hidraw1", "239A", "80CE")
+(light,), _ = look()
+before, told.noted = noted(), []
+light.draw(bytes(3 * light.device.rows * light.device.columns)), light.draw(bytes(3 * light.device.rows * light.device.columns))
+light.release()
+after = noted()
+(light,), _ = look()
+light.draw(bytes(3 * light.device.rows * light.device.columns))
+told.bad = -5
+light.release()
+told.bad = 0
+check("noted", before == [] and told.noted == [["239a:80ce"]] * 3 and after == [] and noted() == ["239a:80ce"], f"before {before}, at the frames {told.noted}, after {after}, after an error {noted()}")
+
+(light,), _ = look()
+light.draw(bytes(3 * light.device.rows * light.device.columns))
+told.done.clear()
+back()
+alone = [*told.done], noted()
+crash(), back()
+given = [*told.done], noted()
+lamparray.find(set(), {})[0].draw(bytes(3 * 1))
+crash()
+told.bad = -5
+back(), back()
+failed = [*told.done], noted()
+told.bad = 0
+crash()
+(ROOT / "hidraw1").rename(ROOT / "away")
+back()
+gone = [*told.done], noted()
+(ROOT / "away").rename(ROOT / "hidraw1")
+on("0005", "hidraw1", "239A", "80CE")  # and now it waits for the user
+crash()
+found, _ = look()
+refused = found, [*told.done], noted()
+FULL = ["open hidraw1", "release", "close"]
+check("back", alone == ([], ["239a:80ce"]) and given == (FULL, []) and failed == (FULL, ["239a:80ce"]) and gone == ([], ["239a:80ce"]) and refused == ([], FULL, []),
+      f"lit {alone}, after a crash {given}, failed twice {failed}, not there {gone}, not to be lit {refused}")
+crash()
+on("0003", "hidraw1", "239A", "80CE")
+(light,), _ = look()
+light.draw(bytes(3)), crash()
+from v4.service import loop  # noqa: E402
+real_step, loop.Service.step = loop.Service.step, lambda self: (time.sleep(.5), loop.ipc.send("quit"))[0] or .01
+loop.Hub, loop.inputs = None, types.SimpleNamespace(idle_reader=lambda: None, before_display_ends=lambda _: None)  # no light, and no display
+
+
+def no_engine():
+    raise loop.EngineError("not here")
+
+
+loop.Player = no_engine
+loop.settings.FOLDER = ROOT / "app"  # never the settings of whoever runs this check
+loop.settings.FOLDER.mkdir()
+loop.Store.__init__.__defaults__ = (loop.settings.FOLDER,)
+loop.Service().run()
+loop.Service.step = real_step
+check("start", told.done == FULL and noted() == [], f"the service started, with no light on: {told.done}")
+subprocess.run(["rm", "-rf", *ROOT.glob("hidraw*")], check=True)
+crash()
+lamparray.load = real_load
 
 if not SOURCE:
     print("NOT RUN   find draw speed again release trouble hub: they need LAMPARRAY_SRC, see the top of this file")

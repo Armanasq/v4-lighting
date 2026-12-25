@@ -25,6 +25,8 @@ CHROMA = "Razer Chroma"  # Windows only, through Razer Synapse
 NO_WAY, NOT_LIGHTING = "known, no way to control it yet", "not a known lighting device"
 UNKNOWN = "unknown"
 USB, HID, DMI, TTY = Path("/sys/bus/usb/devices"), Path("/sys/bus/hid/devices"), Path("/sys/class/dmi/id"), Path("/sys/class/tty")
+BUILT_IN = "Built in"
+APART = "Bluetooth", BUILT_IN  # what the port of a device says if it isn't on USB
 CLASSES = {"01": "audio", "07": "printer", "08": "storage", "09": "hub", "0e": "camera"}  # USB's own codes
 
 
@@ -93,7 +95,11 @@ def describe(number, port="", name="", maker="", kind="", **facts):
             ways.append(CHROMA)
     else:
         ways += [OPENRAZER] * ("openrazer" in by)
-    ways += [LAMPARRAY] * (families()["lamparray"]["function"] in facts.get("functions", ()) and sys.platform in families()["lamparray"]["systems"])
+    lamps = families()["lamparray"]
+    described = lamps["function"] in facts.get("functions", ()) and sys.platform in lamps["systems"]
+    ways += [LAMPARRAY] * (described and number not in lamps["apart"])
+    if described and number in lamps["apart"]:
+        notes.append(lamps["apart"][number])
     ways += [OPENRGB] * any("openrgb" in entry[3] for entry in here)
     if own:
         notes += [note for note in (own.get("lights", ""), family["note"], PROOFS[own["proof"]]) if note]
@@ -122,8 +128,8 @@ def tried(found):
 
 
 def untried(found):
-    """Whether our driver waits until the user switches this one on, see untried.py."""
-    return OWN_DRIVER in found.ways and not tried(found)
+    """Whether our driver waits until the user switches this one on, see untried.py. The open standard was tried over USB only."""
+    return OWN_DRIVER in found.ways and not tried(found) or found.ways[:1] == (LAMPARRAY,) and found.port in APART
 
 
 def agreed(found):
@@ -232,6 +238,11 @@ def _linux():
     for folder in sorted(HID.glob("0005:*")):  # Bluetooth
         name = next(iter(sorted(folder.glob("input/input*/name"))), folder / "none")
         yield describe(folder.name[5:14].lower(), "Bluetooth", _text(name), functions=_functions(folder.glob("report_descriptor")))
+    for folder in sorted(HID.glob("0018:*")):  # inside a laptop, on its I2C bus: only one with lights, as its touchpad is there too
+        found = _functions(folder.glob("report_descriptor"))
+        if families()["lamparray"]["function"] in found:
+            name = re.search(r"^HID_NAME=(.*)$", (folder / "uevent").read_text(errors="replace"), re.M) if (folder / "uevent").exists() else None
+            yield describe(folder.name[5:14].lower(), BUILT_IN, detect.shown(name[1]) if name else "", functions=found)
 
 
 def places():

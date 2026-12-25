@@ -9,8 +9,14 @@
  "keeps": false,
  "danger": "On some devices the maker's own commands go through the same interface. The driver never sends any, but whoever has access could.",
  "sources": [
-  "https://usb.org/document-library/hid-usage-tables-15"
+  "https://usb.org/document-library/hid-usage-tables-15",
+  "https://github.com/LenovoLegionToolkit-Team/LenovoLegionToolkit/issues/555",
+  "https://github.com/xz-dev/hid-rgb-ctl/issues/10"
  ],
- "note": "",
- "function": "map of its lights (HID LampArray)"
+ "note": "Over Bluetooth, and for the keyboard of a laptop that is not on USB, it waits until the user switches it on: nobody has tried it there.",
+ "function": "map of its lights (HID LampArray)",
+ "apart": {
+  "048d:c193": "it describes its lights by the open standard, but ignores the colors until it gets a command of its maker, which V4 Lighting does not send",
+  "048d:c195": "it describes its lights by the open standard, but ignores the colors that it gets"
+ }
 }

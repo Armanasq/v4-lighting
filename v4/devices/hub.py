@@ -24,7 +24,7 @@ BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
              "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("backends.openrgb", "network")
 ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried"}  # what the user sets for these can start them again without the others, see adopt()
-CHOSEN = {"razer", "hid", "kernel", "openrgb"}  # these ask which untried products the user has switched on
+CHOSEN = {"razer", "hid", "kernel", "lamparray", "openrgb"}  # these ask which untried products the user has switched on
 # Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
 # their connection is gone, or must not be told again: the mouse stores it.
 FORGET = {"hid", "kernel", "openrgb"}
@@ -120,6 +120,18 @@ def release(light):
         light.release()
     except Exception as error:
         logging.info("%s was not handed back: %r", light.device.name, error)
+
+
+def give_back():
+    """What a service that was killed had under its control, also if no light is to be lit now."""
+    if sys.platform == "win32":
+        return
+    try:
+        from .backends import lamparray
+        with _finding["lamparray"]:
+            lamparray.give_back()
+    except Exception as error:
+        logging.info("Nothing was given back: %r", error)
 
 
 def chosen(lights):

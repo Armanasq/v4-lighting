@@ -13,7 +13,7 @@ from logging.handlers import RotatingFileHandler
 from ..core import calibration, desk, ipc, looks, regions, room, scene, settings
 from ..core.color import rgb
 from ..core.store import Store
-from ..devices.hub import Hub
+from ..devices.hub import Hub, give_back
 from ..engine import inputs, keytest
 from ..engine.keytest import spread
 from ..engine.native import EngineError
@@ -377,6 +377,7 @@ class Service:
 
     def run(self):
         self.kept = inputs.before_display_ends(self.display_ended)
+        threading.Thread(target=give_back, daemon=True).start()
         try:
             while not ipc.receive("quit"):
                 start = time.monotonic()

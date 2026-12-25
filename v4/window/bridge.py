@@ -317,7 +317,7 @@ class Bridge(QObject):
         own = self.own(id)
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
         follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
-        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else "Bluetooth" if listed and listed.port == "Bluetooth" else "USB" if listed else self._link(id), "lit": bool(lit),
+        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else listed.port if listed and listed.port in catalog.APART else "USB" if listed else self._link(id), "lit": bool(lit),
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
