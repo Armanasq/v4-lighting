@@ -61,6 +61,7 @@ measured  (a mouse with a rainbow of 11.07 s of its own is made up, and tapped b
             no round is saved that is more than .05 s off
   gone      it is unplugged while the taps go on: within 5 s the page no longer asks for them and says why
   off       the lights are switched off while another light is brought in time with the slider: within 5 s the page no longer asks for it and says why
+  again     it is gone while its result is shown: Again says that it is not there
 """
 import contextlib
 import faulthandler
@@ -579,6 +580,19 @@ def measured():
     check("gone", before and not asks() and w.bridge.message, f"asks for taps before {before}, after {asks()}, {w.bridge.message!r}")
     there[0] = True
     w.spin(1.5)
+    M.stop()
+    begun()
+    taps(40)
+    w.spin(.3)
+    done = M.property("session")["done"]
+    there[0] = False
+    w.bridge.say("")
+    w.spin(2)
+    w.click("Again", seconds=.4)
+    session = M.property("session")
+    w.shot("measured-again")
+    there[0] = True
+    check("again", done and (w.bridge.message or session["trouble"]), f"done {done}, {w.bridge.message!r}, {session.get('trouble')!r}")
     M.stop()
     M.start(f"delay/{KEYBOARD}")
     w.spin(.3)

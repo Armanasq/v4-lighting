@@ -105,7 +105,11 @@ class Calibrating(QObject):
     def start(self, id):
         self.stop()
         self.bridge.say("")
-        item, self.trouble = next(item for item in self.all if item["id"] == id), ""
+        item, self.trouble = next((item for item in self.all if item["id"] == id), None), ""
+        if not item:  # unplugged while its result was shown
+            self.trouble = "This light is not there any more."
+            self.stepped.emit()
+            return
         before = item["device"], copy.deepcopy(calibration.load().get(item["device"]))
         try:
             self.running, self.there = (item, calibration.start(id, self._lights())), time.monotonic()
