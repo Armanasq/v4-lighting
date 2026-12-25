@@ -49,6 +49,7 @@ LIGHTS='
 0b05 18f3 02 aura-18f3        ASUS Aura, mainboards
 0b05 1939 02 aura-1939        ASUS Aura, mainboards
 0b05 19af 02 aura-19af        ASUS Aura, mainboards
+0b05 1bed 02 aura-1bed        ASUS Aura, mainboards
 0b05 18aa 01 asus-18aa        ASUS TUF Gaming K7
 0b05 194b 01 asus-194b        ASUS TUF Gaming K3
 0b05 1a83 01 asus-1a83        ASUS ROG Azoth USB
