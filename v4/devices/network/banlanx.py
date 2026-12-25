@@ -284,6 +284,8 @@ def near(pattern, colors, seconds):
 
 
 class Light(NetworkLight):
+    curve = LINEAR
+    feed = "user"
     proof = TESTED
     rate = 40.     # colors a second at most. It took 40 without delay. For pieces the link decides, see show()
     repeat = 1     # the last color comes again, confirmed

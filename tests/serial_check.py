@@ -207,13 +207,13 @@ for protocol in ("skydimo", "awa"):
 check("start", clean and mute_first and not mute.strip.wrong and all(3 <= w < 3.5 for w in waited),
       f"reset board: first byte after {board.first - board.born:.2f} s, wrong {board.strip.wrong[:2]}; silent ones after {[round(w, 2) for w in waited]} s")
 
-# frames, line and release, through the hub
+# frames, line and release, through the hub, on a supply that gives enough for all of them
 serial.START = .2
 shown, speeds, dark, proofs, ids = [], {}, [], set(), []
 for protocol, count, speed in (("adalight", 60, 115200), ("skydimo", 300, 115200), ("awa", 300, 2000000), ("adalight", 300, 115200)):
     board = Board(strips.MAKE[protocol](count))
     serial._later.clear()
-    h = hub.Hub({"serial": options(protocol, count, speed)}, {"serial": serial.find})
+    h = hub.Hub({"serial": options(protocol, count, speed, volts=5, amps=100, plug=False)}, {"serial": serial.find})
     until = time.monotonic() + 3
     while not h.devices and time.monotonic() < until:
         time.sleep(.01)

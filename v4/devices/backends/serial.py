@@ -2,7 +2,8 @@
 
     "lights": {"serial": {"strips": [{"on": true, "port": "serial:0123456789ab", "protocol": "adalight",
                                       "speed": 115200, "count": 60, "name": "Behind the screen", "length": 1200,
-                                      "id": "serial:0a1b2c3d4e5f", "numbered": false}]}}
+                                      "id": "serial:0a1b2c3d4e5f", "numbered": false,
+                                      "volts": 5, "amps": 4, "watts": 18, "plug": false}]}}     what feeds it, see power.py
 
     python3 -m v4.devices.backends.serial    the ports of this computer, and what to write for each. It opens none
 
@@ -39,6 +40,7 @@ import termios
 import time
 from pathlib import Path
 
+from .. import power
 from ..base import Light, NotReady
 from ..network.light import place
 from ..products import families
@@ -155,13 +157,16 @@ def checked(strip):
         raise ValueError(f"enter 1 to {PROTOCOLS[protocol][0]} lights")
     if duration(protocol, speed, count) > SLOWEST:
         raise ValueError(f"{count} lights are too many for {speed} baud")
+    fed = power.checked(strip)
     if type(length) not in (int, float) or not 10 <= length <= 100000:
         length = max(10, count * SPACE)
+    else:
+        fed["length"] = length  # a guess would make the watts for each metre one too
     name = " ".join("".join(c if c.isprintable() else " " for c in name).split())[:60] if isinstance(name, str) else ""
     greets = strip.get("greets") is True
     if greets and not PROTOCOLS[protocol][1]:
         raise ValueError(f"a strip with {protocol} never says that it is one")
-    return port, protocol, speed, count, name or "LED strip", length, greets
+    return port, protocol, speed, count, name or "LED strip", length, greets, tuple(sorted(fed.items()))
 
 
 def duration(protocol, speed, count):
@@ -173,10 +178,11 @@ class Strip(Light):
     closing = 4  # a frame on its way, a dark one, and a port that is stuck
     state = "Starting"
 
-    def __init__(self, id, port, protocol, speed, count, name, length, greets):
-        self.settings = port, protocol, speed, count, name, length, greets
+    def __init__(self, id, port, protocol, speed, count, name, length, greets, fed=()):
+        self.settings = port, protocol, speed, count, name, length, greets, fed
         self.protocol, self.device = protocol, place({"id": id, "name": name, "count": count, "length": length})
         self.belongs(families()["serial-strips"])
+        self.supply = power.Supply(dict(fed), count, power.USB)
         self.takes = duration(protocol, speed, count)
         self.fps, self.lead = max(1, min(FAST, int(1 / self.takes))), min(.5, self.takes)
         try:

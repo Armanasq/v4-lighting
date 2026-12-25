@@ -75,9 +75,11 @@ os.environ.update(XDG_CONFIG_HOME=folder.name + "/config", XDG_RUNTIME_DIR=folde
 os.makedirs(folder.name + "/config")
 
 import fake_lamps_net as fake  # noqa: E402
-from v4.devices import hub, network, wear  # noqa: E402
+from v4.devices import hub, network, power, wear  # noqa: E402
 from v4.devices.products import families  # noqa: E402
 from v4.devices.network import light as light_module, bluetooth, elk, magichome, manage, net, sp6xx, store, wiz  # noqa: E402
+
+power.STRIP, power.PLUG = 100, 10 ** 6  # a supply that is large enough. What a smaller one does is in power_check.py
 
 HERE, EVERYBODY = "10.213.78.{}".format, "10.213.78.255"
 KEY = "00112233445566778899aabbccddeeff"

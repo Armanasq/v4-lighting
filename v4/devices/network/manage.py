@@ -7,7 +7,8 @@ __main__.py offers them as a process. The service notices each change by itself.
 
 A light: id, family, kind ("strip" can be laid out in core/desk.py, "other" can't), name, address, count, rows,
 length (millimetres), proof (how well this family is tested), own (the effect of its own that it runs, see play()) and
-facts, [[name, value, source], ...]: only what the light told, or how it was assumed.
+supply (what its user said about what feeds it, or None if that is not theirs to say, see feed()), measured (whether somebody told
+its length, which else is only assumed) and facts, [[name, value, source], ...]: only what the light told, or how it was assumed.
 near (None if its family can't): whether it shows an effect of its own that comes near our look, which is smoother than frames.
 density (LEDs per metre), spacing (millimetres per chip): what the user entered in adjust(), or None; leds and chips follow.
 
@@ -29,6 +30,7 @@ import threading
 import time
 
 from ...core import desk, ipc
+from .. import power
 from . import FAMILIES, discovery, light, make, net, store
 
 PATIENCE = 8    # seconds for which a removed light may still be given back before its key is ended
@@ -43,6 +45,7 @@ def _shown(entry):
             "address": "Bluetooth" if hasattr(module, "nearby") else entry["address"], "own": entry.get("own"), "proof": module.Light.proof,
             "near": entry.get("near", False) if module.Light.like is not light.NetworkLight.like else None,
             "runs": module.most(entry["zone"]) if entry.get("pieces") else None,
+            "supply": power.checked(entry) if light.feeds(entry, module.Light.feed) == "user" else None, "measured": light.measured(entry),
             "density": entry.get("density"), "spacing": entry.get("spacing"),
             "leds": round(entry["length"] * entry["density"] / 1000) if "density" in entry else None,
             "chips": round(entry["length"] / entry["spacing"]) if "spacing" in entry else None,
@@ -137,7 +140,7 @@ def add(family, address, port=None, **layout):
         entry, = module.lights(net.local(address), port and int(net.number(port, 1, 65535)), **layout)
     old = next((e for e in store.lights() if e["id"] == entry["id"]), None)
     if old:  # added again, for example after a change of its LEDs: what the user entered stays
-        entry.update({key: old[key] for key in ("name", "near", "own", "density", "spacing") if key in old})
+        entry.update({key: old[key] for key in ("name", "near", "own", "density", "spacing", "volts", "amps", "watts", "plug") if key in old})
         length = [fact for fact in old.get("facts", ()) if fact[0] == "Length" and fact[2:] == ["entered by you"]]
         if "zone" in entry:
             entry.update({key: old[key] for key in ("length", "zone", "facts")})
@@ -179,6 +182,17 @@ def adjust(id, length=None, density=None, spacing=None, near=None):
             raise ValueError("Choose on or off")
         entry["near"] = near
     store.put(entry)
+    return lights()
+
+
+def feed(id, volts=None, amps=None, watts=None, plug=None):
+    """What feeds a strip, see power.py: all four answers at once, and None for one that the user does not know."""
+    entry, said = _entry(id), {key: value for key, value in (("volts", volts), ("amps", amps), ("watts", watts), ("plug", plug)) if value is not None}
+    if light.feeds(entry, FAMILIES[entry["family"]].Light.feed) != "user":
+        raise ValueError("Its maker has seen to its power supply")
+    if power.checked(said) != said:
+        raise ValueError("Enter 5, 12 or 24 V, 0.1 to 100 A and 0.5 to 100 W per metre")
+    store.put({**{key: value for key, value in entry.items() if key not in ("volts", "amps", "watts", "plug")}, **said})
     return lights()
 
 

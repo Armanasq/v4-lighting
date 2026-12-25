@@ -214,7 +214,8 @@ class Hub:
 
     def lights(self):
         """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
-        "clock": see Light. "steady": every change wears it out, so nothing may blink there. "keeps", "effects": see Light."""
+        "clock": see Light. "steady": every change wears it out, so nothing may blink there. "keeps", "effects": see Light.
+        "power": what to tell the user if it is dimmed for what feeds it, see power.py."""
         with self.changed:
             workers = list(self.workers.values())
             stopped = dict(self.stopped)
@@ -224,7 +225,7 @@ class Hub:
     def _about(w):
         return {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                 "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
-                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "keeps": w.light.keeps, "effects": w.light.effects}
+                "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "keeps": w.light.keeps, "power": w.light.supply.says() if w.light.supply else "", "effects": w.light.effects}
 
     def dark(self):
         """{id: one sentence} of what is connected and not lit, from the first backend that has something to say about it."""

@@ -314,6 +314,7 @@ def chroma():
 
 class Fake(Light):
     """A light that takes `work` seconds for a frame. `fail` can be set to an exception."""
+    feed = "maker"
     def __init__(self, id, work=.005, name=None, fps=30, size=(8, 23)):
         self.device = Device(id, name or f"Light {id}", "keyboard", 100, 50, *size, (Led(0, 0, ((1, 1),)),))
         self.work, self.fps, self.fail, self.ends, self.frames, self.released = work, fps, None, [], [], 0

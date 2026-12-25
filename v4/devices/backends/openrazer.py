@@ -39,6 +39,7 @@ def _call(function, *arguments):
 
 
 class MatrixLight(Light):
+    feed = "maker"
     proof = PROGRAM  # OpenRazer's own service, with simulated devices
 
     def __init__(self, razer, id):
@@ -88,7 +89,7 @@ class MatrixLight(Light):
 
 class StoredLight(Light):
     """Named lights without a frame. See the top of this file."""
-    one_color = True
+    feed, one_color = "maker", True
     fps = 2
     proof = PROGRAM
     state = "Shows only colors that stand still: the device stores each one"
