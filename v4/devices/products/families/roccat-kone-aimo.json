@@ -7,9 +7,10 @@
   "linux"
  ],
  "control": "each light",
- "keeps": false,
+ "keeps": "unknown",
  "fps": 25,
- "danger": "",
+ "power": "maker",
+ "danger": "Stored: not known. OpenRGB only marks it as without saving.",
  "brands": [
   "Roccat"
  ],

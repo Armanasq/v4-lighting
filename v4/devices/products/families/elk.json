@@ -6,8 +6,9 @@
   "linux"
  ],
  "control": "one color",
- "keeps": false,
- "danger": "",
+ "keeps": "unknown",
+ "power": "user",
+ "danger": "Stored: not known. No source says it, and the lights are of many makers.",
  "sources": [
   "https://github.com/dave-code-ruiz/elkbledom",
   "https://github.com/FergusInLondon/ELK-BLEDOM"

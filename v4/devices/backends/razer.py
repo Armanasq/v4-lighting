@@ -19,8 +19,10 @@ from ..controls import Controls
 
 UNTRIED = {setup.UNTRIED + id[5:]: product for id, found in products.products().items() for product in found if "protocol" in product}
 
-ASK = 10  # seconds between two looks at what a model that nobody has tried said to a frame
-ANSWERS = {3: "Refuses the colors", 5: "Does not know these commands"}  # REPLY_REFUSED and REPLY_UNSUPPORTED in native/v4hid.c
+PAUSE = .25, 5.  # seconds until the next frame after an answer that is not "done", twice as many each time, up to the second
+AGAIN = 20  # seconds until a picture that stands still goes to a device with a battery again. It may have slept meanwhile
+# REPLY_* in native/v4hid.c. 0 only says that there is no answer yet. "Asleep or busy" also stands for no answer at all.
+ANSWERS = {0: None, 2: None, 3: "Refuses the colors", 5: "Does not know these commands"}
 _ids = {}  # {node: id}: of two of one model the second keeps its own when the first is unplugged
 
 
@@ -57,12 +59,14 @@ def load():
 
 
 class RazerColors(Light):
-    """A model that gets only colors. Only a missing device ends it. What it said to a frame is read now and then: that sends nothing, and the
-    two models that were tried don't do it."""
+    """A model that gets only colors. Only a missing device ends it. What it said to a frame is read each time, as OpenRazer does: that sends
+    nothing. One that is busy, asleep or says no gets fewer and fewer frames until it takes one: questions of others got lost in the frames of
+    another program (OpenRazer issue 2290). The two models that were tried don't do this."""
 
     def __init__(self, driver, node, device, product, options):
         error = ctypes.c_int()
         self.driver, self.device = driver, device
+        self.belongs(products.families()["razer"])
         self.proof = TESTED if product["proof"] == "tested" else WRITTEN
         self.fps = min(30, 1e6 / (product["protocol"]["pause"] * (device.rows + 1)))
         self.handle = driver.v4_open(str(node).encode(), ctypes.byref(error))
@@ -70,17 +74,23 @@ class RazerColors(Light):
             raise NotReady(f"{device.name} did not answer ({os.strerror(-error.value)})")
         version = driver.v4_version(self.handle)
         self._facts = {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "", "serial": ""}
-        self.state, self.asked = None, 0.
+        self.state, self.battery, self.shown, self.sent, self.pause = None, product.get("battery", False), None, 0., 0.
         self.refused = partial(untried.refusal, product, options)
 
     def facts(self):
         return self._facts
 
     def draw(self, frame):
+        now = time.monotonic()
+        if now < self.sent + self.pause:
+            return False
+        if self.battery and frame == self.shown and (now < self.sent + AGAIN or not any(frame)):
+            return False
         self._frame(frame)
-        if time.monotonic() > self.asked + ASK:
-            self.asked = time.monotonic()
-            self.state = ANSWERS.get(self.driver.v4_status(self.handle))
+        self.sent = time.monotonic()
+        self.state = ANSWERS.get(self.driver.v4_status(self.handle), "Asleep or busy")
+        self.pause = min(max(2 * self.pause, PAUSE[0]), PAUSE[1]) if self.state else 0.
+        self.shown = None if self.state else frame
 
     def _frame(self, frame):
         error = self.driver.v4_frame(self.handle, frame, len(frame))
@@ -101,6 +111,7 @@ class RazerLight(RazerColors):
     def __init__(self, driver, node, device):
         error = ctypes.c_int()
         self.driver, self.device = driver, device
+        self.belongs(products.families()["razer"])
         self.handle = driver.v4_open(str(node).encode(), ctypes.byref(error))
         if not self.handle:
             raise NotReady(f"The device did not answer ({os.strerror(-error.value)})")

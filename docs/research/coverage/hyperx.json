@@ -9,7 +9,6 @@
   "03f0:098f",
   "03f0:0cc2",
   "03f0:0d8f",
-  "03f0:0f8f",
   "0951:16be",
   "0951:16d3",
   "0951:16d7",
@@ -20,7 +19,7 @@
   "0951:16e4",
   "0951:16e6"
  ],
- "openrgb": {
+ "not yet": {
   "03f0:028c": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
   "03f0:0294": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
   "03f0:02b5": "Microphone, on another interface than the older ones. Its colors and its saving have different reports, and it answers each. Not built yet",
@@ -38,10 +37,12 @@
   "0951:1705": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
   "0951:1711": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
   "0951:171f": "Microphone. It can store its colors, and OpenRGB says that Linux gives such an interface no device file",
-  "0951:1727": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
   "0951:1734": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use",
   "0951:1741": "On Linux OpenRGB reaches the lights only through the interface with the keys or the movement, or with libusb, which this app does not use"
  },
- "blocked": {},
+ "blocked": {
+  "03f0:0f8f": "The pointer became far too slow or too fast for two owners when OpenRGB lit it, and the cause is not known (OpenRGB issue 4560)",
+  "0951:1727": "The pointer became far too slow or too fast for two owners when OpenRGB lit it, and the cause is not known (OpenRGB issue 4560)"
+ },
  "unknown": []
 }

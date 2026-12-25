@@ -13,7 +13,8 @@
   12
  ],
  "fps": 20,
- "danger": "Other reports store colors in it. They are never sent.",
+ "power": "maker",
+ "danger": "Other reports store colors in it. They are never sent. Stored: no, 44 03 does that (OpenRGB).",
  "brands": [
   "HyperX"
  ],

@@ -37,3 +37,4 @@ PICTURES = [(bytes([0x11, 0x22, 0x33]), HAND[3:])]
 NEVER = [*spoiled(COLORS[0][:2]), *(report for first in FIRST for report in spoiled(first)), out(0xFF), out(0xFF, 3), out(0xFF, 3, 1), out(0xFF, 3, 0, 0, 1), out(0xFF, 3, 0, 2), out(0xFF, 5),
          out(0xFF, 6), out(0xFF, 1, 0, 1), out(0xFF, 2, 0, 1), out(0xFF, 4, 1, 0, 9, 9, 9), out(0xFF, 4, 0, 1, 9, 9, 9), out(0xFF, 4, 0, 0, 9, 9, 9, 9), out(0xFF, 4, *bytes(13), 1)]
 # other switches, bytes around the color, a light too many
+KEEPS = "unknown"  # no source shows that it is not stored

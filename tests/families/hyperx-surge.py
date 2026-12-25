@@ -12,6 +12,7 @@ DESCRIPTOR = descriptor(0xFF01, 1, ("i", 8, 7), ("f", 263, 7))  # made up
 # The source does not say how the device gets its own effect back: a soft white stays.
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 10, 20  # chosen by this project
+KEEPS = "unknown"  # no source shows that it is not stored
 PLACES = {first + i: i * 3 + c for c, first in enumerate((0x08, 0x28, 0x48)) for i in range(32)}  # 32 x red, green, blue around it, then the logo
 COLORS = [("f", pad(264, [7, 0x14, 0, 0xA0]), {**PLACES, **rgb_at(0x6C, 3, [32])})]
 frame, part, valid = family(COLORS, whole=True)

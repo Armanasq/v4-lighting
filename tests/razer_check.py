@@ -17,15 +17,18 @@ Pass criteria, written before the first run:
            interface and the pause are OpenRazer's too. Only models with a second source may have interface 2 where OpenRazer has 1.
            For a model that names only OpenRGB, OpenRGB's own C++ code makes all of these reports instead, the interface is that of its
            detector, and the pause is at least its 1 ms and never less than OpenRazer's. This holds wherever a part says "OpenRazer's reports".
+           The DeathAdder V2 (0084) alone is handed back with a soft white frame and no effect: one like Static or Off makes it stop until it is
+           unplugged, as at least five owners found (OpenRGB issues 2890, 3496 and 3596).
+ battery   the list says of exactly those models that they have one of which OpenRazer reads the charge. Of those
+           that it doesn't know, the four that OpenRGB's names call wireless, with or without their cable.
+ still     a picture that stands still for 2.5 s goes to a model with a battery once, and to one without 3 or 4 times, as Fn keys may change
+           it. A new picture is sent at once to both.
+ pauses    a model that says "busy", or that its wireless part does not answer, gets at most 6 frames in 3 s and not 90, and the window says so.
+           Once it answers again, the newest picture is there within 6 s.
  openrgb   for those, OpenRGB's own C++ code makes the same frame, byte for byte (its version of the storage byte included).
  lists     makers/razer.json, the table in v4hid.c, and the rule that setup-root.sh writes have the same models and interfaces.
-           make_razer.py would write nothing new. openrgb-devices.txt has the 92 models that it had before this driver, as OpenRGB
-           may light them until the user switches ours on, and neither of the two tested ones.
+           make_razer.py would write nothing new.
  ways      the product list names the own driver first for each of them, and OpenRazer for each model that make_razer.py leaves out.
- off       with all of them switched on, the OpenRGB that this app starts gets a settings file with OpenRGB's names for them switched
-           off, for each model that its source lists, and those of products/shared.json. No name of a model that was left out is in it,
-           and the user's own choices stay. Of the QMK keyboards that the user taught OpenRGB those are gone that were switched on here,
-           and the numbers of shared.json.
  gate      tests/native/razer_check.c, with the address and undefined behaviour sanitizers: see there. Each of its broken drivers fails.
  shapes    every model has the same lights in the same places as backends/openrazer.py would give it, and says that they are
            assumed and that nobody tried it.
@@ -40,26 +43,17 @@ Pass criteria, written before the first run:
            without its description being asked for.
  openrazer a model that OpenRazer's kernel driver holds is left to it, and so is no reason to ask for access. The V4 is not.
  untried   nothing is sent to a model, not even a question, before its id is in "untried" of the options, and nobody is asked for access to it.
-           The OpenRGB that this app started has it until then, but never looks for the numbers of products/shared.json. After the switch that OpenRGB starts again without it, our driver
-           lights it within 15 s, and at no moment both do. Taking the switch back hands the light back with OpenRazer's reports, nothing
-           more is sent, and OpenRGB gets it again. An OpenRGB that this app did not start keeps running: ours sends nothing and
-           says why, and lights it once that one has ended. The V4 is lit all the time. Options that make no sense switch nothing on.
- broken    the same with five mistakes made on purpose, each of which must be noticed: no question, ours does not ask for an OpenRGB,
-           the OpenRGB is not started again, and OpenRGB is not told the names, or not those of shared.json.
- late      a model is lit, and then an OpenRGB starts that this app did not start: within 6 s the light is handed back with OpenRazer's
+           After the switch our driver lights it within 15 s. Taking the switch back hands the light back with OpenRazer's reports, and
+           nothing more is sent. While the user runs OpenRGB, ours sends nothing and says why, and lights it once that one has ended.
+           The V4 is lit all the time. Options that make no sense switch nothing on.
+ broken    the same with two mistakes made on purpose, each of which must be noticed: no question, and ours does not look for an OpenRGB.
+ late      a model is lit, and then the user starts OpenRGB: within 6 s the light is handed back with OpenRazer's
            reports, nothing more is sent, and the reason is there. The V4 is lit all the time. When that OpenRGB ends, it is lit again. This
            is asked on another thread than the one that draws. With all processes of this computer it takes less than 50 ms of the processor.
  running   made-up folders like those in /proc. An OpenRGB is known by its name, by its program (that of 0.9, unpacked, has the name
            "AppRun.wrapped"), and if it belongs to another user by the folder that its AppImage made. An editor or Python with OpenRGB's
-           name in its arguments, another program's "AppRun.wrapped", our own server and one that has ended are not taken for one.
- older     an OpenRGB of the user is asked for its version. 0.6, 0.61, 0.7, 0.71, and one that says nothing or does not end, are not
-           started, and the message says why. 0.8, 0.81, 0.9, 1.0rc2, 1.0 and 1.1 are. A 0.7 on another computer does not say USB
-           numbers: what it calls 258a:0016 and 258a:0049 (its SinowealthControllerDetect.cpp, lines 225 to 232, read by hand) gets
-           nothing. Since 1.0 the first of these names is that of 258a:010c, which is no danger: it stays switched on, and may be lit.
- settings  one QMK keyboard in the user's OpenRGB.json is written wrong, in 7 ways: everything else in the file stays, also the
-           other keyboards. If the file can't be read, OpenRGB is not started, as it would switch on what the user has switched off.
- nameless  the ten models that OpenRGB a4d6ce27 doesn't know. An OpenRGB that this app did not start may know them: they wait. One that
-           this app started and that has such a device starts again without the name that it says, once, and never gets colors for it.
+           name in its arguments, another program's "AppRun.wrapped" and one that has ended are not taken for one.
+ nameless  the ten models that OpenRGB a4d6ce27 doesn't know. The user's may be a newer one that does, so they wait for it too.
  twins     two of one model: both are lit, each with its own colors. When the first goes, the second keeps its number, and is not opened twice.
  beside    the V4 together with every device of other makers in setup-root.sh, among them the light bar of a laptop: the V4 is found, and
            nothing is sent to the others.
@@ -73,13 +67,11 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-import types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -99,9 +91,7 @@ from openrazer_reports import reports as theirs  # noqa: E402
 
 from v4.devices import catalog, hub, shapes, untried  # noqa: E402
 from v4.devices.backends import openrazer, razer  # noqa: E402
-from v4.devices.backends import openrgb as openrgb_  # noqa: E402
 from v4.devices.base import WRITTEN, NotReady  # noqa: E402
-from v4.system import openrgb as server  # noqa: E402
 from v4.system import setup  # noqa: E402
 
 ROOT, WORK = Path(os.environ["V4_HIDRAW"]), Path(os.environ["V4_HIDRAW"]).parent / "work"
@@ -126,7 +116,10 @@ class Running:
 
 
 failed, skipped, asked = [], [], {}
-server.PROC = Running
+untried.PROC = Running
+
+# An OpenRGB of the user, as far as this app looks: a program of that name.
+OPENRGB = [sys.executable, "-c", "import time; open('/proc/self/comm', 'w').write('openrgb'); time.sleep(60)"]
 
 
 def check(name, passed, detail=""):
@@ -178,12 +171,17 @@ def wanted(products, step=1):
     ways = {product: [""] if "set_spectrum_effect" in methods[product] else
             [zones.get(zone, zone) for zone in openrazer.ZONES if f"set_{zones.get(zone, zone)}_spectrum" in methods[product]] for product in products}
     size = {product: (MODELS[product]["protocol"]["rows"], MODELS[product]["protocol"]["columns"]) for product in products}
-    return {**found, **theirs(SOURCE, WORK, {product: (*size[product], colors(*size[product], step), ways[product]) for product in products})}
+    found = {**found, **theirs(SOURCE, WORK, {product: (*size[product], colors(*size[product], step), ways[product]) for product in products})}
+    for product in found.keys() & {0x0084}:  # its version, a frame, and then no effect but a soft white frame
+        rows = size[product][0]
+        soft = theirs(SOURCE, WORK, {product: (*size[product], bytes([32]) * (rows * size[product][1] * 3), [])})[product]
+        found[product] = found[product][:rows + 2] + soft[1:]
+    return found
 
 
 def without_twins(reports):
     """OpenRazer sends one standard effect for each of several lights, all the same. We send it once."""
-    return [report for i, report in enumerate(reports) if report not in reports[:i]]
+    return [report for i, report in enumerate(reports) if report not in reports[max(i - 1, 0):i]]
 
 
 def drawn(product):
@@ -368,10 +366,11 @@ def lists():
     ruled = {(int(product, 16), int(interface)) for vendor, product, interface, more in
              re.findall(r'idVendor}=="(\w+)", ATTRS{idProduct}=="(\w+)", ENV{V4_LIGHTS_0(\w)}="1"(.*)', text) if vendor == "1532" and more == ', ENV{V4_KEYS}="ask"'}
     old = {(int(product, 16), int(interface)) for vendor, product, interface in re.findall(r'idVendor}=="(\w+)", ATTRS{idProduct}=="(\w+)", ENV{V4_LIGHTS_0(\w)}="1"$', text, re.M) if vendor == "1532"}
-    rgb = {int(word, 16) for line in (HERE / "v4/system/openrgb-devices.txt").read_text().splitlines() if line.startswith("1532") for word in line.split()[1:]}
     tested = {(V4, 3), (0x0C02, 0)}
+    heads = json.loads((HERE / "v4/devices/products/makers/razer_headsets.json").read_text())["products"]  # native/peripherals.c lights these
+    heads = {(int(product["id"][5:], 16), product["interface"]) for product in heads}
     steps = set(re.findall(r'^ENV{V4_KEYS}=="none", ENV{V4_LIGHTS_0(\w)}=="1", ATTRS{bInterfaceNumber}=="0\1", TAG\+="uaccess"$', text, re.M))
-    check("lists", table == listed | tested and ruled == listed and old == tested | {(V4, 4)} and steps == {str(i) for _, i in listed} and len(rgb & set(MODELS) - ALONE) == 92 and not rgb & {V4, 0x0C02} and listed,
+    check("lists", table == listed | tested and ruled == listed and not listed & heads and old == tested | {(V4, 4)} | heads and steps == {str(i) for _, i in listed} and listed,
           f"{len(listed)} models in the list, {len(table) - 2} in the driver, {len(ruled)} in the rule; {table ^ listed ^ tested or ''} {ruled ^ listed or ''}")
     if SOURCE and RGB:
         run = subprocess.run([sys.executable, "-B", HERE / "tests/support/make_razer.py", SOURCE, RGB, "--check"], capture_output=True, text=True)
@@ -380,39 +379,8 @@ def lists():
         wrong = [id for id in left if catalog.describe(id).way != catalog.OPENRAZER]
         wrong += [number for number in MODELS if catalog.describe(f"1532:{number:04x}").way != catalog.OWN_DRIVER]
         check("ways", left and not wrong, f"{len(left)} left out, {len(wrong)} wrong {wrong or ''}")
-        off(left)
     else:
         skipped.append("make_razer.py --check")
-
-
-SHARED = {name for entry in json.loads((HERE / "v4/devices/products/shared.json").read_text())["numbers"] for name in entry.get("openrgb", ())}
-
-
-def off(left):
-    """The names are read from OpenRGB's source line by line here, not with make_razer.py."""
-    folder, names = RGB / "Controllers/RazerController", {}
-    ids = {words[1]: int(words[2], 16) for words in map(str.split, (folder / "RazerDevices.h").read_text().splitlines()) if words[:1] == ["#define"] and words[1].endswith("_PID")}
-    for line in (folder / "RazerControllerDetect.cpp").read_text().splitlines():
-        if line.startswith("REGISTER_HID_DETECTOR"):
-            names.setdefault(ids[next(word for word in re.split(r"[\s,]+", line) if word.endswith("_PID"))], set()).add(line.split('"')[1])
-    theirs, given = Path(os.environ["XDG_CONFIG_HOME"]) / "OpenRGB/OpenRGB.json", []
-    theirs.parent.mkdir(parents=True)
-    theirs.write_text('{"Detectors": {"detectors": {"Another": false, "One more": true}}}')
-    program, start, server.program, server.start = server.program, server.start, lambda: "a program", lambda *more: given.extend(more)
-    try:
-        openrgb_._start(False, untried.names(ON))
-    except NotReady:
-        pass
-    server.program, server.start, server.DATA = program, start, WORK / "data"
-    found = json.loads((server._settings("", given[2]) / "OpenRGB.json").read_text())["Detectors"]["detectors"]
-    wanted = {name for number in MODELS for name in names.get(number, ())}
-    others = {name for id in left for name in names.get(int(id[5:], 16), ())}
-    check("off", wanted and others and found == {**dict.fromkeys(wanted | SHARED | set(server.OURS), False), "Another": False, "One more": True} and not others & set(found),
-          f"{len(wanted)} names off, {sum(number not in names for number in MODELS)} models that OpenRGB doesn't know, {len(others)} names left on")
-    kinds = "QMKVialRGBDevices", "QMKOpenRGBDevices"
-    theirs.write_text(json.dumps({kind: {"devices": [{"name": pid, "usb_vid": vid, "usb_pid": pid} for vid, pid in (("0x3434", "0x0123"), ("258A", "1007"), ("feed", "1"))]} for kind in kinds}))
-    found = json.loads((server._settings("", untried.names({"untried": ["3434:0123"]})) / "OpenRGB.json").read_text())
-    check("off", all([one["name"] for one in found[kind]["devices"]] == ["1"] for kind in kinds) and found["Detectors"]["detectors"]["Keychron RGB QMK/ZMK Keyboard"] is False, "QMK keyboards")
 
 
 def shapes_():
@@ -563,91 +531,85 @@ def held():
     check("openrazer", all(result) and "keyboard" in setup.light_nodes(), str(result))
 
 
-def story(product):
-    """(what, whether it came true, detail) of a model that is switched on and off again next to an OpenRGB."""
-    id, names, runs = f"1532:{product:04x}", MODELS[product]["openrgb"], WORK / "runs"
-    unplug()
-    folder, _ = plug(product), plug(V4)
-    runs.write_text("")
-    with socket.create_server(("127.0.0.1", 0)) as free:
-        server.PORT = free.getsockname()[1]
-    os.environ.update(FAKE_DEVICE=str(folder), FAKE_NAMES=json.dumps(names), FAKE_RUNS=str(runs))
-    fake = [sys.executable, "-B", str(HERE / "tests/support/fake_openrgb.py")]
-    server.program = lambda: ("own copy", fake)
-    backends, before = {"razer": razer.find, "openrgb": openrgb_.find}, {"openrgb": {"on": True}}
-    after, step, lit, user = {**before, "untried": {"on": [id]}}, 0, None, None
+def drawing(lit):
+    """A function that draws all the time, as the service does, until something is true."""
+    step = 0
 
     def shown(condition, seconds=15):
-        """Draw all the time, as the service does, until this is true."""
         def once():
             nonlocal step
             step += 1
-            lit.draw({device.id: colors(device.rows, device.columns, step) for device in lit.devices})
+            lit().draw({device.id: colors(device.rows, device.columns, step) for device in lit().devices})
             return condition()
         return until(seconds, once)
+    return shown
+
+
+def story(product):
+    """(what, whether it came true, detail) of a model that is switched on and off again, and then while the user runs OpenRGB."""
+    id = f"1532:{product:04x}"
+    unplug()
+    folder, _ = plug(product), plug(V4)
+    before, after, lit, user = {}, {"untried": {"on": [id]}}, None, None
+    shown = drawing(lambda: lit)
 
     def ids():
         return {device.id for device in lit.devices}
+
+    def switch(options):
+        nonlocal lit
+        if not lit.adopt(options):  # as the service does it
+            lit.close()
+            lit = hub.Hub(options, {"razer": razer.find})
     try:
-        lit = hub.Hub(before, backends)
-        had = shown(lambda: runs.read_text() == "on\n" and ids() == {"1532:0287"})
+        lit = hub.Hub(before, {"razer": razer.find})
+        had = shown(lambda: ids() == {"1532:0287"})
         shown(lambda: "razer" in lit.problems, 5)  # said at the second look, as the first one found the V4
         problem = str(lit.problems.get("razer"))
-        yield "before", had and not sent(folder) and "nobody has tried it" in problem and ids() == {"1532:0287"}, f"{len(sent(folder))} reports, OpenRGB {runs.read_text().split()}, {problem!r}"
+        yield "before", had and not sent(folder) and "nobody has tried it" in problem and ids() == {"1532:0287"}, f"{len(sent(folder))} reports, {problem!r}"
         os.chmod(folder / "node", 0)
-        said = json.loads((server.DATA / "openrgb-settings/OpenRGB.json").read_text())["Detectors"]["detectors"]
-        yield "shared", SHARED and {name for name in SHARED if said.get(name) is False} == SHARED, f"{len(SHARED)} names, {len(SHARED & set(said))} told"
         yield "access", "access" not in setup.missing() and not setup.done("access"), "not missing, but there to be allowed"
         os.chmod(folder / "node", 0o600)
 
-        anew = not lit.adopt(after)
-        lit.close()
-        lit, start = hub.Hub(after, backends), time.monotonic()
-        on = shown(lambda: ids() == {id, "1532:0287"} and len(sent(folder)) > 9 and runs.read_text() == "on\noff\n")
-        took = time.monotonic() - start
-        shown(lambda: False, 1)
-        yield "on", anew and on and not (folder / "both").exists(), f"after {took:.1f} s {len(sent(folder))} reports, OpenRGB {runs.read_text().split()}, both {(folder / 'both').exists()}"
+        switch(after)
+        start = time.monotonic()
+        on = shown(lambda: ids() == {id, "1532:0287"} and len(sent(folder)) > 9)
+        yield "on", on, f"after {time.monotonic() - start:.1f} s {len(sent(folder))} reports"
 
-        anew = not lit.adopt(before)
-        lit.close()
+        switch(before)
+        gone = shown(lambda: ids() == {"1532:0287"})
         many, back = len(sent(folder)), _handed_back(product, folder, wanted([product])[product])
-        lit = hub.Hub(before, backends)
-        off = shown(lambda: runs.read_text() == "on\noff\non\n")
         shown(lambda: False, 1)
-        yield "off", anew and back and off and len(sent(folder)) == many and ids() == {"1532:0287"}, f"handed back {back}, then {len(sent(folder)) - many} reports, OpenRGB {runs.read_text().split()}"
+        yield "off", gone and back and len(sent(folder)) == many and ids() == {"1532:0287"}, f"handed back {back}, then {len(sent(folder)) - many} reports"
 
         lit.close()
-        server.stop()
-        user = subprocess.Popen([*fake, "--server-port", str(server.PORT)], start_new_session=True)
-        until(5, lambda: runs.read_text().count("on") == 3)
-        lit = hub.Hub(after, backends)
-        shown(lambda: "did not start" in str(lit.problems.get("razer")), 5)
+        user = subprocess.Popen(OPENRGB)
+        until(5, untried.openrgb_runs)
+        lit = hub.Hub(after, {"razer": razer.find})
+        shown(lambda: "OpenRGB is running" in str(lit.problems.get("razer")), 5)
         shown(lambda: False, 2)
         problem = str(lit.problems.get("razer"))
-        quiet = len(sent(folder)) == many and user.poll() is None and "did not start" in problem and ids() == {"1532:0287"}
+        quiet = len(sent(folder)) == many and user.poll() is None and "OpenRGB is running" in problem and ids() == {"1532:0287"}
         user.kill()
         user.wait()
-        yield "theirs", quiet and shown(lambda: ids() == {id, "1532:0287"}) and not (folder / "both").exists(), problem
+        yield "theirs", quiet and shown(lambda: ids() == {id, "1532:0287"}), problem
     finally:
         if lit:
             lit.close()
         if user:
             user.kill()
-        openrgb_._leave()
 
 
 def untried_():
-    for what, ok, detail in story(next(number for number, product in MODELS.items() if "openrgb" in product)):
+    for what, ok, detail in story(next(iter(MODELS))):
         check("untried", ok, f"{what}: {detail}")
     odd = {"untried": "1532:0044"}, {"untried": {"on": "1532:0044"}}, {"untried": {"on": {"1532:0044": True}}}, {"untried": [IDS]}, {"untried": {"on": [7, None, ["1532:0044"]]}}, {}
     check("untried", not any(hub.chosen(options) for options in odd) and hub.chosen(OPTIONS) == sorted(IDS), f"{len(odd)} odd options")
 
 
 def broken():
-    product = next(number for number, product in MODELS.items() if "openrgb" in product)
-    for what, module, name, instead in (("no question", untried, "refusal", lambda *_: None), ("does not look for an OpenRGB", server, "in_the_way", lambda names: ""),
-                                        ("not started again", server, "left_out", lambda: None), ("names not told", untried, "names", lambda options: sorted(untried.left_alone())),
-                                        ("shared.json not told", untried, "left_alone", dict)):
+    product = next(iter(MODELS))
+    for what, module, name, instead in ("no question", untried, "refusal", lambda *_: None), ("does not look for an OpenRGB", untried, "openrgb_runs", lambda: False):
         right = getattr(module, name)
         setattr(module, name, instead)
         try:
@@ -657,29 +619,13 @@ def broken():
         check("broken", noticed, f"{what} -> {noticed}")
 
 
-def theirs_starts(fake):
-    """An OpenRGB that this app did not start."""
-    return subprocess.Popen([*fake, "--server-port", str(server.PORT)], start_new_session=True)
-
-
 def late():
-    product = next(number for number, product in MODELS.items() if "openrgb" in product)
-    id, runs = f"1532:{product:04x}", WORK / "runs"
+    product = next(iter(MODELS))
+    id = f"1532:{product:04x}"
     unplug()
     folder, _ = plug(product), plug(V4)
-    runs.write_text("")
-    with socket.create_server(("127.0.0.1", 0)) as free:
-        server.PORT = free.getsockname()[1]
-    os.environ.update(FAKE_DEVICE=str(folder), FAKE_NAMES=json.dumps(MODELS[product]["openrgb"]), FAKE_RUNS=str(runs))
-    lit, user, step, asked_by, refusal = hub.Hub({"untried": {"on": [id]}}, {"razer": razer.find}), None, 0, [], untried.refusal
-
-    def shown(condition, seconds):
-        def once():
-            nonlocal step
-            step += 1
-            lit.draw({device.id: colors(device.rows, device.columns, step) for device in lit.devices})
-            return condition()
-        return until(seconds, once)
+    lit, user, asked_by, refusal = hub.Hub({"untried": {"on": [id]}}, {"razer": razer.find}), None, [], untried.refusal
+    shown = drawing(lambda: lit)
 
     def ids():
         return {device.id for device in lit.devices}
@@ -690,22 +636,22 @@ def late():
     untried.refusal = asks
     try:
         on = shown(lambda: ids() == {id, "1532:0287"} and len(sent(folder)) > 9, 10)
-        user, start = theirs_starts([sys.executable, "-B", str(HERE / "tests/support/fake_openrgb.py")]), time.monotonic()
+        user, start = subprocess.Popen(OPENRGB), time.monotonic()
         back = shown(lambda: ids() == {"1532:0287"}, 12)
         took, many, handed = time.monotonic() - start, len(sent(folder)), _handed_back(product, folder, wanted([product])[product])
-        shown(lambda: "did not start" in str(lit.problems.get("razer")), 5)
+        shown(lambda: "OpenRGB is running" in str(lit.problems.get("razer")), 5)
         shown(lambda: False, 1)
-        check("late", on and back and took < 6 and handed and len(sent(folder)) == many and "did not start" in str(lit.problems.get("razer")) and ids() == {"1532:0287"},
+        check("late", on and back and took < 6 and handed and len(sent(folder)) == many and "OpenRGB is running" in str(lit.problems.get("razer")) and ids() == {"1532:0287"},
               f"lit {on}, given back {back} after {took:.1f} s, by its reports {handed}, then {len(sent(folder)) - many} more; {lit.problems.get('razer')}")
         user.kill()
         user.wait()
         check("late", shown(lambda: ids() == {id, "1532:0287"} and len(sent(folder)) > many, 10), "lit again when it has ended")
-        times, server.PROC = [], Path("/proc")
+        times, untried.PROC = [], Path("/proc")
         for _ in range(21):
             start = time.thread_time()
-            server._of_others()
+            untried.openrgb_runs()
             times.append(time.thread_time() - start)
-        server.PROC, many = Running, len(list(Path("/proc").glob("[0-9]*")))
+        untried.PROC, many = Running, len(list(Path("/proc").glob("[0-9]*")))
         check("late", set(asked_by) == {"find razer"} and sorted(times)[10] < .05, f"asked {len(asked_by)} times by {set(asked_by)}, {1000 * sorted(times)[10]:.1f} ms for {many} processes")
     finally:
         untried.refusal = refusal
@@ -715,106 +661,40 @@ def late():
 
 
 def running():
-    folder, before, ours = WORK / "proc", server.PROC, server.ours
+    folder, before = WORK / "proc", untried.PROC
     unpacked, mounted = "/home/x/squashfs-root", "/tmp/.mount_OpenRGabcdef"
-    rows = [  # name, program (None: of another user), arguments, state, session, whether it is one
-        ("openrgb", "/usr/bin/openrgb", "openrgb", "S", 5, True), ("OpenRGB_0.9_x86", "/home/x/OpenRGB_0.9_x86_64.AppImage", "./OpenRGB_0.9_x86_64.AppImage", "S", 5, True),
-        ("AppRun.wrapped", f"{unpacked}/usr/bin/OpenRGB", f"{unpacked}/AppRun.wrapped", "S", 5, True), ("AppRun.wrapped", "/tmp/x/usr/bin/OpenRGB (deleted)", "./AppRun.wrapped", "S", 5, True),
-        ("openrgb", None, "/usr/bin/openrgb", "S", 5, True), ("AppRun.wrapped", None, f"{mounted}/AppRun.wrapped --server", "S", 5, True), ("openrgb", "/usr/bin/openrgb", "openrgb", "Z", 5, False),
-        ("AppRun.wrapped", f"{unpacked}/usr/bin/OpenRGB", f"{unpacked}/AppRun.wrapped", "S", 77, False), ("AppRun.wrapped", "/home/x/squashfs-root/usr/bin/krita", "/home/x/squashfs-root/AppRun.wrapped openrgb", "S", 5, False),
-        ("AppRun.wrapped", None, "/tmp/.mount_Krita12/AppRun.wrapped OpenRGB", "S", 5, False), ("vim", "/usr/bin/vim", "vim OpenRGB.cpp", "S", 5, False), ("python3", "/usr/bin/python3.10", "python3 tests/openrgb_check.py", "S", 5, False),
-        ("less", None, "less /home/x/OpenRGB/openrgb.log", "S", 5, False), ("kworker/0:1", None, "", "I", 0, False)]
-    wrong, server.PROC, server.ours = [], folder, lambda: 77
+    rows = [  # name, program (None: of another user), arguments, state, whether it is one
+        ("openrgb", "/usr/bin/openrgb", "openrgb", "S", True), ("OpenRGB_0.9_x86", "/home/x/OpenRGB_0.9_x86_64.AppImage", "./OpenRGB_0.9_x86_64.AppImage", "S", True),
+        ("AppRun.wrapped", f"{unpacked}/usr/bin/OpenRGB", f"{unpacked}/AppRun.wrapped", "S", True), ("AppRun.wrapped", "/tmp/x/usr/bin/OpenRGB (deleted)", "./AppRun.wrapped", "S", True),
+        ("openrgb", None, "/usr/bin/openrgb", "S", True), ("AppRun.wrapped", None, f"{mounted}/AppRun.wrapped --server", "S", True), ("openrgb", "/usr/bin/openrgb", "openrgb", "Z", False),
+        ("AppRun.wrapped", "/home/x/squashfs-root/usr/bin/krita", "/home/x/squashfs-root/AppRun.wrapped openrgb", "S", False),
+        ("AppRun.wrapped", None, "/tmp/.mount_Krita12/AppRun.wrapped OpenRGB", "S", False), ("vim", "/usr/bin/vim", "vim OpenRGB.cpp", "S", False), ("python3", "/usr/bin/python3.10", "python3 tests/openrgb.py", "S", False),
+        ("less", None, "less /home/x/OpenRGB/openrgb.log", "S", False), ("kworker/0:1", None, "", "I", False)]
+    wrong, untried.PROC = [], folder
     try:
-        for name, program, arguments, state, session, is_one in rows:
+        for name, program, arguments, state, is_one in rows:
             shutil.rmtree(folder, ignore_errors=True)
             (folder / "4242").mkdir(parents=True)
-            (folder / "4242/stat").write_text(f"4242 ({name}) {state} 1 4242 {session} 0")
+            (folder / "4242/stat").write_text(f"4242 ({name}) {state} 1 4242 4242 0")
             (folder / "4242/comm").write_text(name + "\n")
             (folder / "4242/cmdline").write_bytes(b"".join(word.encode() + b"\0" for word in arguments.split()))
             if program:
                 (folder / "4242/exe").symlink_to(program)
-            if server._of_others() != is_one:
+            if untried.openrgb_runs() != is_one:
                 wrong.append((name, program, arguments, state))
     finally:
-        server.PROC, server.ours = before, ours
+        untried.PROC = before
     check("running", not wrong, f"{len(rows)} programs, wrong: {wrong}")
 
 
-def older():
-    said, program, answers = WORK / "said", server.program, {}
-    command = WORK / "an-openrgb"
-    command.write_text(f"""#!/bin/sh
-case "$*" in --version) cat {said}; [ -s {said} ] || sleep 60;; *) echo "$*" >> {WORK}/started; exec sleep 60;; esac
-""")
-    command.chmod(0o755)
-    server.program, patience = lambda: ("installed", [str(command)]), getattr(server, "PATIENCE", None)
-    server.PATIENCE = 1
-    try:
-        for version in ("0.6", "0.61", "0.7", "0.71", "", "strange", "0.8", "0.81", "0.9", "1.0rc2", "1.0", "1.1"):
-            said.write_text(f"OpenRGB {version}, for controlling RGB lighting.\n  Version:\t\t {version}\n" if version else "")
-            os.utime(command, (len(answers), len(answers)))  # another program each time
-            (WORK / "started").unlink(missing_ok=True)
-            problem = server.start(True, None)
-            until(3, lambda: problem or (WORK / "started").exists())
-            answers[version] = (WORK / "started").exists(), problem
-            server.stop()
-    finally:
-        server.program, server.PATIENCE = program, patience
-    right = {version: (answer[0], bool(answer[1])) for version, answer in answers.items()}
-    check("older", right == {**dict.fromkeys(("0.6", "0.61", "0.7", "0.71", "", "strange"), (False, True)), **dict.fromkeys(("0.8", "0.81", "0.9", "1.0rc2", "1.0", "1.1"), (True, False))}
-          and "0.71" in str(answers["0.71"][1]) and "0.8" in str(answers["0.71"][1]), f"{answers}")
-    names = {name: catalog.dangers()[id] for name, id in (("FL ESPORTS F11", "258a:0049"), ("Sinowealth Keyboard", "258a:0016"))}
-    far = {name: openrgb_.danger(types.SimpleNamespace(name=name, usb="", location="HID: 1-1"), False) for name in names}
-    near = openrgb_.danger(types.SimpleNamespace(name="Sinowealth Keyboard", usb="258a:010c", location="HID: 1-1"), True)
-    check("older", far == names and near == "" and "Sinowealth Keyboard" not in untried.names({}), f"0.7 on another computer: {far}; 258a:010c here: {near!r}")
-
-
-def settings():
-    theirs, data = Path(os.environ["XDG_CONFIG_HOME"]) / "OpenRGB/OpenRGB.json", server.DATA
-    theirs.parent.mkdir(parents=True, exist_ok=True)
-    server.DATA, wrong, good = WORK / "data", [], {"name": "Mine", "usb_vid": "0xFEED", "usb_pid": "0x0001"}
-    rest = {"Theme": {"theme": "dark"}, "Detectors": {"detectors": {"Another": False, "One more": True}, "initial_detection_delay_ms": 5}}
-    strange = {"name": "x", "usb_vid": "0x3434"}, {**good, "usb_pid": "zz"}, {**good, "usb_pid": None}, {**good, "usb_pid": 7}, "text", None, ["0xFEED", "0x0001"]
-    for bad in strange:
-        for kind in "QMKVialRGBDevices", "QMKOpenRGBDevices":
-            theirs.write_text(json.dumps({**rest, kind: {"devices": [bad, good, {**good, "usb_vid": "0x1258A", "usb_pid": "0x0016"}]}}))  # that one is 258a:0016 for OpenRGB
-            found = json.loads((server._settings("", untried.names({})) / "OpenRGB.json").read_text())
-            detectors = found["Detectors"].pop("detectors")
-            if found != {"Theme": {"theme": "dark"}, "Detectors": {"initial_detection_delay_ms": 5}, kind: {"devices": [good]}} or detectors != {**dict.fromkeys((*SHARED, *server.OURS), False), "Another": False, "One more": True}:
-                wrong.append((kind, bad, found, len(detectors)))
-    for odd in {"devices": 5}, {"devices": {"a": good}}, [good], "text":
-        theirs.write_text(json.dumps({**rest, "QMKVialRGBDevices": odd}))
-        found = json.loads((server._settings("", untried.names({})) / "OpenRGB.json").read_text())
-        if found["Detectors"]["detectors"].get("Another") is not False or found["Theme"] != rest["Theme"] or good["name"] in json.dumps(found):
-            wrong.append(odd)
-    check("settings", not wrong, f"{2 * len(strange) + 4} files, wrong: {wrong[:3]}")
-    command, program, answers = WORK / "never", server.program, []
-    command.write_text(f"#!/bin/sh\ntouch {WORK}/ran\nexec sleep 60\n")
-    command.chmod(0o755)
-    server.program = lambda: ("own copy", [str(command)])
-    try:
-        for text in '{"Detectors": {"detectors": {"Another": false}', '[]', '{"Detectors": 5}', '{"Detectors": {"detectors": ["Another"]}}':
-            theirs.write_text(text)
-            answers.append(server.start(True, None))
-            time.sleep(.2)
-            server.stop()
-        theirs.write_bytes(b"\xef\xbb\xbf" + json.dumps(rest).encode())  # with a byte order mark, which OpenRGB reads
-        marked = json.loads((server._settings("", ()) / "OpenRGB.json").read_text())
-    finally:
-        server.program, server.DATA = program, data
-    theirs.unlink()
-    check("settings", all(str(theirs) in answer for answer in answers) and not (WORK / "ran").exists() and marked["Theme"] == rest["Theme"], f"not to be read: {answers[0]!r}, started {(WORK / 'ran').exists()}")
-
-
 def nameless():
-    ten = sorted(number for number, product in MODELS.items() if "openrgb" not in product)
-    folder, before, wrong = WORK / "proc", server.PROC, []
+    ten = sorted(number for number, product in MODELS.items() if not untried.openrgb_knows(product["id"]))
+    folder, before, wrong = WORK / "proc", untried.PROC, []
     shutil.rmtree(folder, ignore_errors=True)
     (folder / "4242").mkdir(parents=True)
     (folder / "4242/stat").write_text("4242 (openrgb) S 1 4242 4242 0")
     (folder / "4242/comm").write_text("openrgb\n")
-    server.PROC = folder
+    untried.PROC = folder
     try:
         for product in ten:
             unplug()
@@ -823,37 +703,10 @@ def nameless():
                 [light.release() for light in razer.find(set(), {"untried": [f"1532:{product:04x}"]})]
                 wrong.append(f"{product:04x}")
             except NotReady as error:
-                wrong += [f"{product:04x}: {error}"] if "did not start" not in str(error) or sent(simulated) else []
+                wrong += [f"{product:04x}: {error}"] if "OpenRGB is running" not in str(error) or sent(simulated) else []
     finally:
-        server.PROC = before
+        untried.PROC = before
     check("nameless", len(ten) == 10 and not wrong, f"{len(ten)} models wait, wrong: {wrong}")
-
-    # An OpenRGB of the future, started by this app: it has the device, under a name that nobody here knows.
-    class Future:
-        local, version, lights, leaving, lock, address = True, 6, 0, False, threading.Lock(), f"localhost:{server.PORT}"
-        found = [types.SimpleNamespace(usb=f"1532:{ten[0]:04x}", id=f"1532:{ten[0]:04x}", name="Razer Something New", usable=True, location="HID: 1-1",
-                                       kind="other", zones=[], size=1, colors=[], active=0, direct=0, firmware="", serial="")]
-        socket = types.SimpleNamespace(close=lambda: None)
-
-        def check(self):
-            pass
-    chosen, stops, left = {"on": True, "untried": [f"1532:{ten[0]:04x}"]}, [], [untried.names({"untried": [f"1532:{ten[0]:04x}"]})]
-    keep = openrgb_._client, server.ours, server.left_out, server.stop
-    server.ours, server.left_out, server.stop = lambda: 77, lambda: left[0], lambda: stops.append(1)
-    try:
-        openrgb_._client = Future()
-        first = openrgb_.find(set(), chosen)
-        told = untried.names(chosen)
-        left[0], openrgb_._client = told, Future()  # it started again with that name switched off, and has the device all the same
-        try:
-            second = openrgb_.find(set(), chosen)
-        except NotReady as error:
-            second = str(error)
-        other = untried.names({"untried": []})
-    finally:
-        openrgb_._client, server.ours, server.left_out, server.stop = keep
-        getattr(untried, "learned", {}).clear()
-    check("nameless", first == [] and stops == [1] and "Razer Something New" in told and "Razer Something New" not in other and isinstance(second, str), f"started again {len(stops)} time; told {sorted(set(told) - set(other))}; then {second!r}")
 
 
 def twins():
@@ -907,8 +760,7 @@ def beside():
 def refuses():
     product = next(iter(MODELS))
     unplug()
-    folder, before = plug(product), getattr(razer, "ASK", None)
-    razer.ASK = .2
+    folder = plug(product)
     lit = hub.Hub(OPTIONS, {"razer": razer.find})
     id, states, step = f"1532:{product:04x}", [], 0
     try:
@@ -932,9 +784,70 @@ def refuses():
         known_ = {report[6:8] for *_, report in wanted([product])[product]}
         strange = [report[:12].hex() for report in sent(folder) if report[6:8] not in known_]
     finally:
-        razer.ASK = before
         lit.close()
     check("refuses", first and no and yes and not strange, f"{states}, {len(strange)} other reports")
+
+
+def battery():
+    from make_catalog import hardware
+    there = {attribute("USB_PID") for *_, attribute in hardware(SOURCE) if "get_battery" in attribute("METHODS")} & set(MODELS) | {0x00E2, 0x00E3, 0x02B3, 0x02B4}
+    ours = {number for number, product in MODELS.items() if product.get("battery")}
+    check("battery", there and ours == there, f"{len(ours)} models, {len(ours ^ there)} wrong")
+
+
+def pictures_of(product, folder):
+    """How often a frame was shown."""
+    return sum(report[6:8] in (b"\x0f\x02", b"\x03\x0a") for report in sent(folder))
+
+
+def still():
+    counts = {}
+    for name in "Basilisk V3 Pro (Wireless)", "BlackWidow V3 Pro (Wireless)", "BlackWidow V3":
+        product = next(number for number, entry in MODELS.items() if entry["name"] == f"Razer {name}")
+        unplug()
+        folder = plug(product)
+        light, = razer.find(set(), ON)
+        size, begin = (light.device.rows, light.device.columns), time.monotonic()
+        while time.monotonic() - begin < 2.5:
+            light.draw(colors(*size))
+            time.sleep(.03)
+        same_, before = pictures_of(product, folder), time.monotonic()
+        light.draw(colors(*size, 3))
+        counts[name] = same_, pictures_of(product, folder) - same_
+        light.release()
+    check("still", [*counts.values()][:2] == [(1, 1)] * 2 and counts["BlackWidow V3"][0] in (3, 4) and counts["BlackWidow V3"][1] == 1, f"standing still, then a new one: {counts}")
+
+
+def pauses():
+    result = {}
+    for name in "Basilisk V3 Pro (Wireless)", "BlackWidow V3":
+        product = next(number for number, entry in MODELS.items() if entry["name"] == f"Razer {name}")
+        for state in "busy", "asleep":
+            unplug()
+            folder = plug(product)
+            light, = razer.find(set(), ON)
+            size, step = (light.device.rows, light.device.columns), 0
+
+            def draws(seconds, ends=lambda: False):
+                nonlocal step
+                begin = time.monotonic()
+                while time.monotonic() - begin < seconds and not ends():
+                    step += 1
+                    light.draw(colors(*size, step % 50))
+                    time.sleep(.03)
+                return time.monotonic() - begin
+            draws(.5)
+            (folder / state).touch()
+            before = pictures_of(product, folder)
+            draws(3)
+            many, said = pictures_of(product, folder) - before, light.state
+            (folder / state).unlink()
+            took = draws(8, lambda: light.state is None)
+            before = pictures_of(product, folder)
+            draws(1)
+            result[f"{name} {state}"] = many, said, round(took, 1), pictures_of(product, folder) - before
+            light.release()
+    check("pauses", all(0 < many <= 6 and said and took < 6 and after >= 3 for many, said, took, after in result.values()), str(result))
 
 
 def access():
@@ -971,9 +884,9 @@ def main():
     print(f"{len(MODELS)} models: { {name: sum(product['protocol']['frame'] == name for product in MODELS.values()) for name in ('extended', 'extended exact', 'standard', 'one row')} }")
     if not SOURCE:
         skipped.append("everything against OpenRazer: set OPENRAZER_SRC")
-        parts = known, lists, shapes_, busy, slow, keys, held, running, older, settings, nameless, access
+        parts = known, lists, shapes_, busy, slow, keys, held, running, nameless, access
     else:
-        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, older, settings, nameless, twins, beside, refuses, access
+        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, nameless, twins, beside, refuses, battery, still, pauses, access
         parts = [part for part in parts if part.__name__.strip("_") in sys.argv[1:]] or parts
         skipped.extend([] if RGB else ["openrgb: set OPENRGB_SRC"])
     for part in parts:

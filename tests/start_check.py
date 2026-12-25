@@ -9,14 +9,13 @@ its folder) the part "qt" is skipped. V4_APP names another copy of the app to ch
 Pass criteria, written before the first run:
   headers   for every file in v4/native: a change of any file that gcc -MM names for it changes the name of what is compiled. That holds for
             the engine, the room and the mouse helper too, whose files are listed by hand
-  damaged   a compiled driver, engine and SMBus guard that a power failure emptied is compiled again, and then loads
+  damaged   a compiled driver and engine that a power failure emptied is compiled again, and then loads
   useless   a compiler that makes useless files is started once for a driver, not each time that it is asked for
   compiler  is missing if there is none, whatever was compiled before
   packages  Debian's PySide6 is used from 6.9 on, with all parts that the window imports. With none or 6.8.2 the system gets only libraries.
             Arch's comes with QtSvg. A cc without the headers of C is not enough for the mouse helper
   qt        PySide6 without QtQuick, without one of the parts of QtQuick, or 6.8 counts as missing. The app's own copy goes before it
   question  a part that is there but can't be used is asked for once. Then the app ends with code 1 and says so
-  fetch     of two downloads of OpenRGB at once one works, the other says why not
   folder    from a folder that can't be written, --select ends without a traceback and its last line says why, and the service runs
   quit      --quit also ends a service that is still building the engine
   updated   the app's files change while the service runs, or it is a version that does not say which one it is: --select and the window each end it in the
@@ -30,14 +29,30 @@ Pass criteria, written before the first run:
             and installs what was there before. What is changed on its way to root is refused and nothing is done. The password window can
             show the app's name and the jobs
   rules     the rules as written, read by a small udev here: each interface in the lists is opened with a description of its own, and none with
-            keys, in six ways to write them, by any of the three rules. An ITE ce00 is opened as release 0.03 and not as 0.02
-  renewed   a rule for each of the three jobs, written by an older version: all lights go on, the window's line says that there is a newer one, with a
-            button. --setup names it too. The button writes this version's rules, for the same QMK keyboard, and closes what only the old rule had opened.
+            keys, in six ways to write them, by either rule. An ITE ce00 is opened as release 0.03 and not as 0.02
+  renewed   a rule for each of the two jobs, written by an older version, and the one that earlier versions had for OpenRGB: all lights go on, the window's line says that there is a newer one, with a
+            button. --setup names it too. The button writes this version's rules, for the same QMK keyboard, takes away the one for OpenRGB, and closes what only the old rule had opened.
             Then the line is gone. With no rule or this version's there is none, and none is asked again after a change of the app that leaves the rules alone
+  faster    a Bluetooth light that waits for a faster connection, in the service, with setup's script as root of a made-up system:
+              nothing installed: the line says what could be better, "ready" stays, its button installs the program for root, with its polkit rule for the person
+              at the computer only, and the light gets it at once, without a restart. The line is gone. --setup never names it as missing
+              with an older access rule too: one button for both, one password, both are done, and before it the text says both
+              the program of another version: "renew" brings the new one
+              access is missing, the lights are released, or not ready: that is said and nothing about being faster
+              its removal leaves nothing, and the program for the mouse stays
   removed   after --uninstall a connected device that only our rule opened is closed again, one that another rule opens too stays open, and one that we
             never opened stays as it is
   uninstall a cancelled password: neither "Nothing was changed" nor "Removed." is said, as the rest is deleted
-  relative  the rule for OpenRGB is complete also if the script is started from its own folder. With a damaged list nothing is written
+  relative  the rule is complete and the mouse helper is built also if the script is started from its own folder
+  gone      earlier versions could get, start and use OpenRGB. No file of the app has its port, the place that it came from, an option of its server, its
+            settings file, or one of the modules, jobs and lists that did that, and no file is named after it
+  former    the service with what such a version left: "lights": {"openrgb": {"on": true, "memory": true}}, its copy of OpenRGB, one in the PATH, and a
+            server that listens at OpenRGB's port. No traceback, neither is started, nobody connects, the status does not name it, and a change of
+            that setting keeps the lights as they are. The server that the old note proves to be ours is ended, and the note is gone. One that the note
+            does not prove, as its beginning is another or is missing, or that has no note, goes on. Started again, the service ends nothing more
+            The next setup, also with nothing to do, and --uninstall delete the copy, both folders of settings and what is left of a download. The user's
+            own OpenRGB, its settings and other files stay. The rule goes with the next job that needs the password, and with --uninstall, but only if
+            its first line says that it is ours
   ended     setup that is ended while it builds the helper leaves no file behind
   found     hand-made devices: a doubled maker's name, one without a name, a Bluetooth mouse whose address is no serial number, a laptop's touchpad (left
             out), two equal mice (both kept), a serial number of zeros (not shown); its release, power, interfaces and mouse buttons as its files say. The
@@ -131,6 +146,7 @@ def headers():
     found = json.loads(py("""import json; from v4.engine import native, room_light; from v4.system import setup
 print(json.dumps({"engine.c": [p.name for p in native.SOURCES], "room_light.c": [p.name for p in room_light.SOURCES]}))"""))
     found["mouse_light.c"] = [*json.loads(py("import json; from v4.system import setup; print(json.dumps([Path(name).name for name in setup.MOUSE_SOURCES]))".replace("import json;", "import json; from pathlib import Path;")))]
+    found["light_link.c"] = [Path(name).name for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.LINK_SOURCES))"))]
     folder = copy()
     wanted = {name: sorted(files) for name, files in needs.items() if name not in found}
     missed = json.loads(py("""import json; from pathlib import Path; from v4.system import setup
@@ -150,8 +166,7 @@ print(json.dumps(missed))""", folder / "v4", json.dumps(wanted)))
 
 def damaged():
     for what, code in (("driver", "from v4.system.setup import build_driver; path = build_driver('ite8291')"),
-                       ("engine", "from v4.engine import native; path = native.build()"),
-                       ("guard", "from v4.system.setup import build_driver; path = build_driver('no_smbus')")):
+                       ("engine", "from v4.engine import native; path = native.build()")):
         env = home()
         path = Path(py(code + "; print(path)", env=env))
         path.write_bytes(b"")
@@ -265,30 +280,6 @@ def qt():
         os.kill(process, 9)
     code = os.waitstatus_to_exitcode(os.waitpid(process, 0)[1])
     check("question", (asked, code) == (1, 1) and b"can't use it" in seen, f"asked {asked} times, ended with {code}: {seen.decode().strip().splitlines()[-1:]}")
-
-
-def fetch():
-    program = b"#!/bin/sh\nmkdir squashfs-root && echo >squashfs-root/AppRun\nexit\n" + b"#" * 400_000
-    (TMP / "program").write_bytes(program)
-    server = subprocess.Popen([sys.executable, "-c", """import http.server, sys, time
-class Slow(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
-        data, start = open(sys.argv[1], "rb").read(), int(self.headers.get("Range", "bytes=0-")[6:-1])
-        self.send_response(206 if start else 200); self.send_header("Content-Length", len(data) - start); self.end_headers()
-        for i in range(start, len(data), 20000): self.wfile.write(data[i:i + 20000]); time.sleep(.1)
-    log_message = lambda *_: None
-http.server.ThreadingHTTPServer(("127.0.0.1", 8099), Slow).serve_forever()""", str(TMP / "program")])
-    import hashlib
-    time.sleep(1)
-    env = home()
-    code = f"""from v4.system import openrgb
-openrgb.SOURCE, openrgb.UNPACKED, openrgb.copy = "http://127.0.0.1:8099/", 1, lambda: ((0, 0), "t", "x", {hashlib.sha256(program).hexdigest()!r}, {len(program)})
-try: openrgb.download(); print("there" if openrgb.program() else "gone")
-except Exception as error: print(type(error).__name__, error)"""
-    both = [subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(APP)!r})\n{code}"], env=env, stdout=subprocess.PIPE, text=True) for _ in range(2)]
-    said = sorted(process.communicate(timeout=120)[0].strip() for process in both)
-    server.kill()
-    check("fetch", said[1:] == ["there"] and "is downloading OpenRGB already" in said[0], str(said))
 
 
 def ends(process, seconds):
@@ -493,10 +484,11 @@ def rooted(command, before="", **stubs):
     return out, result
 
 
-EVIL = """for file in system/setup-root.sh system/openrgb-devices.txt native/holtek_mouse.h native/mouse_light.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
+EVIL = """for file in system/setup-root.sh native/holtek_mouse.h native/mouse_light.c native/light_link.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
 printf '%s\\n' '#!/bin/sh' 'touch "/usr/local/taken"' >"$APP/v4/system/setup-root.sh"
-echo 'dead beef' >"$APP/v4/system/openrgb-devices.txt"; echo >"$APP/v4/native/holtek_mouse.h"
+echo >"$APP/v4/native/holtek_mouse.h"
 echo 'int main(void) { return !"EVIL"; }' >"$APP/v4/native/mouse_light.c"
+cp "$APP/v4/native/mouse_light.c" "$APP/v4/native/light_link.c"
 """
 
 
@@ -505,10 +497,11 @@ def swapped():
     code = """import os, subprocess, sys; sys.path.insert(0, os.environ["APP"]); os.geteuid = lambda: 1000
 from v4.system import setup
 if os.environ["WHEN"] == "pressed": subprocess.run(["sh", "-c", os.environ["EVIL"]])
-print(setup.as_root(["sound", "openrgb-access", "mouse"]))"""
+print(setup.as_root(["sound", "access", "mouse", "link"]))"""
     for when in ("never", "pressed", "window", "packages", "way"):
         app = copy()
         good = hashlib.sha256((app / "v4/native/holtek_mouse.h").read_bytes() + (app / "v4/native/mouse_light.c").read_bytes()).hexdigest()
+        good_link = hashlib.sha256((app / "v4/native/light_link.c").read_bytes()).hexdigest()
         line = app.parent / "line"
         (app.parent / "evil").write_text(EVIL)
         window = f"""shift; printf '%s ' "$@" >"{line}"
@@ -518,22 +511,24 @@ exec "$@"
 """
         out, result = rooted(f'"{sys.executable}" -c "$CODE"', f"export APP='{app}' WHEN={when} EVIL=\"$(cat '{app.parent}/evil')\" CODE='{code}'", pkexec=window,
                              **{"apt-get": f'[ $WHEN != packages ] || [ -e "$APP/v4/system/setup-root.sh.old" ] || . "{app.parent}/evil"\n'})
-        program, rule = out / "local/libexec/v4-lighting/mouse-light", out / "rules/70-v4-openrgb.rules"
+        program, rule = out / "local/libexec/v4-lighting/mouse-light", out / "rules/70-v4-lighting.rules"
         taken, shown = (out / "local/taken").exists(), line.read_text()
         if when == "way":
             left = [str(path) for folder in ("rules", "actions", "local") for path in (out / folder).rglob("*") if path.is_file()]
             check("swapped", not taken and not left and "False" in result.stdout, f"on its way: {result.stdout.strip()}, left {left}")
             continue
-        fine = program.exists() and b"EVIL" not in program.read_bytes() and Path(f"{program}.source").read_text().split()[0] == good
-        listed = rule.exists() and "dead" not in rule.read_text() and rule.read_text().count("idVendor") > 90
+        link = program.with_name("light-link")
+        fine = link.exists() and b"EVIL" not in link.read_bytes() and Path(f"{link}.source").read_text().split()[0] == good_link
+        fine &= program.exists() and b"EVIL" not in program.read_bytes() and Path(f"{program}.source").read_text().split()[0] == good
+        listed = rule.exists() and rule.read_text().count("idVendor") > 90
         check("swapped", not taken and fine and listed and "True" in result.stdout, f"{when}: another script {'ran' if taken else 'did not run'}, helper {'right' if fine else 'WRONG'}, "
               f"list {'right' if listed else 'WRONG'}, {result.stdout.strip()} {result.stderr.strip()[-200:]}")
-    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound openrgb-access mouse ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
+    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound access mouse link ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
 
 
 KEYS = {"a keyboard": "05010906a101050719e029e71500250175019508 8102c0", "page in two bytes": "050c0901a101 060700 1900 29ff c0", "page in four bytes": "050c0901a101 0707000000 1900 29ff c0",
         "usages with their page": "050c0901a101 0be0000700 8102 c0", "a keypad": "05010907a101 0508 1901 2903 9102 c0", "in second place": "0600ff0901a10109011500750895408102c0 05010906a1010507c0"}
-PLAIN, MOVES = "0600ff0901a101150026ff00750895400902810209039102c0", "05010902a1010901a1000509190129031500250175019503810295017505810105010930093181060c0c"
+PLAIN = "0600ff0901a101150026ff00750895400902810209039102c0"
 
 
 @functools.lru_cache(maxsize=None)
@@ -576,8 +571,8 @@ def opens(rules, vendor, product, interface, release, description):
 
 def rules():
     script = APP / "v4/system/setup-root.sh"
-    out, result = rooted(f'sh "{script}" access qmk-access:feed:0001 openrgb-access')
-    written = {name: (out / f"rules/70-v4-{name}.rules").read_text().splitlines() for name in ("lighting", "qmk", "openrgb")}
+    out, result = rooted(f'sh "{script}" access qmk-access:feed:0001')
+    written = {name: (out / f"rules/70-v4-{name}.rules").read_text().splitlines() for name in ("lighting", "qmk")}
     found = re.findall(r"^(\w{4}) (\w{4}) (0\w) ([\w-]+)", script.read_text(), re.M)
     two = {entry["id"] for file in (APP / "v4/devices/products/makers").glob("*.json") for entry in json.loads(file.read_text())["products"] if "release" in entry.get("when", {})}
     wrong = []
@@ -590,9 +585,6 @@ def rules():
     for vendor, product, interface, name in {(row[0], row[2]): row for row in found}.values():
         wrong += [f"{name}: {way}" for way, text in KEYS.items() if opens(written["lighting"], vendor, product, interface, "0003", text)]
     check("rules", found and not wrong, f"access: {len(found)} interfaces, wrong {wrong[:9] or 'none'}{' and more' if len(wrong) > 9 else ''}")
-    vendor, product = re.search(r"^(\w{4}) (\w{4})", (APP / "v4/system/openrgb-devices.txt").read_text(), re.M).groups()
-    wrong = [way for way, text in {**KEYS, "a mouse": MOVES}.items() if opens(written["openrgb"], vendor, product, "01", "0100", text)]
-    check("rules", opens(written["openrgb"], vendor, product, "01", "0100", PLAIN) and not wrong, f"openrgb-access opens {wrong or 'no keys and no mouse'}")
     qmk = "0660ff0961a1010962150026ff00952075088102096391020cc0"[:-4] + "c0"
     wrong = [way for way, text in KEYS.items() if opens(written["qmk"], "feed", "0001", "01", "0100", qmk[:-2] + text.replace("a101", "a102"))]
     check("rules", opens(written["qmk"], "feed", "0001", "01", "0100", qmk) and not wrong, f"qmk-access opens {wrong or 'no keys'}")
@@ -634,20 +626,88 @@ esac
 """
     # udev has the old state until it goes over the devices again
     udev = udev.replace("grep -q older /etc/udev/rules.d/70-v4-lighting.rules", "[ ! -e /run/triggered ]") + 'case "$*" in trigger*) touch /run/triggered ;; esac\n'
-    jobs = "access qmk-access:3434:0e20 openrgb-access"
+    jobs = "access qmk-access:3434:0e20"
     dev = ('mkdir /run/dev-renewed; mount -t tmpfs -o mode=755 none /run/dev-renewed; touch /run/dev-renewed/null /run/dev-renewed/urandom; mount --bind /dev/null /run/dev-renewed/null; mount --bind /dev/urandom /run/dev-renewed/urandom; '
            'mkdir /run/dev-renewed/shm; mount --rbind /run/dev-renewed /dev; touch /dev/hidraw0 /dev/hidraw1; chmod 660 /dev/hidraw*; export CODE V4_FAKE=1')
     os.environ["CODE"] = code
     ask = f'"{sys.executable}" -c "$CODE"'
-    out, result = rooted(f'{ask} "{app}" none; sh "{old}" {jobs}; rm -f /run/triggered; {ask} "{app}" service; echo modes $(stat -c %a /dev/hidraw0 /dev/hidraw1); {ask} "{new}" none', dev, udevadm=udev)
+    out, result = rooted(f'{ask} "{app}" none; sh "{old}" {jobs}; echo "{OLD_RULE}" >/etc/udev/rules.d/70-v4-openrgb.rules; rm -f /run/triggered; {ask} "{app}" service; echo modes $(stat -c %a /dev/hidraw0 /dev/hidraw1); {ask} "{new}" none', dev, udevadm=udev)
     del os.environ["CODE"]
     said = result.stdout.splitlines()
     rules = {path.name: path.read_text() for path in (out / "rules").iterdir()}
     told = next((line for line in said if line.startswith("told")), "")
     check("renewed", told.startswith("told renew True ['Lit'] ") and "newer version" in told, told or result.stderr[-600:])
     check("renewed", [line for line in said if line.startswith(("missing", "run", "after"))] == ["missing False", "missing True", "run True Done", "after None True ['Lit']", "missing False", "missing False"], said)
-    check("renewed", len(rules) == 3 and not any("older" in text for text in rules.values()) and '"3434", ATTRS{idProduct}=="0e20"' in rules["70-v4-qmk.rules"], f"{len(rules)} rules")
+    check("renewed", set(rules) == {"70-v4-lighting.rules", "70-v4-qmk.rules"} and not any("older" in text for text in rules.values()) and '"3434", ATTRS{idProduct}=="0e20"' in rules["70-v4-qmk.rules"], f"{sorted(rules)}")
     check("renewed", "modes 600 660" in said, f"opened only by the old rule, and by another too: {[line for line in said if line.startswith('modes')]}")
+
+
+def faster():
+    app, old = copy(), copy() / "v4/system/setup-root.sh"
+    text = old.read_text()
+    old.write_text(text.replace("SUBSYSTEM!=\"hidraw\", GOTO=\"", "# An older one\nSUBSYSTEM!=\"hidraw\", GOTO=\""))
+    os.environ["CODE"] = """import sys; sys.path.insert(0, sys.argv[1])
+""" + FAKE + """from v4.system import setup
+from v4.service import loop
+from v4.devices.network import bluetooth
+from v4.core import ipc
+store.put(entry())
+loop.Hub = lambda options: hub.Hub({}, {"network": network.find})
+s, asked, started = loop.Service(), [], []
+class Link:
+    \"\"\"A connection that waits. How the program is started for it is checked in light_link_check.py.\"\"\"
+    def hurry(self):
+        if setup.LINK.exists() and not started: started.append(1)
+        return setup.LINK.exists()
+link = Link(); bluetooth._links.add(link)
+real = setup.as_root
+setup.as_root = lambda jobs: (asked.append(" ".join(jobs)), real(jobs))[1]
+def until(good, seconds=15):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        time.sleep(s.step()); f = s.live.read()
+        if good(f): break
+    return f
+until(lambda f: [l["state"] for l in f["lights"].values()] == ["Lit"])
+def say(name, f): print(name, f.get("fix"), f["ready"], [l["state"] for l in f["lights"].values()], "smoother" in f["status"], "newer version" in f["status"], flush=True)
+for name in sys.argv[2:]:
+    if name == "offer":
+        f = until(lambda f: f["ready"] and f.get("fix")); say("offer", f)
+        button, text = setup.about(f["fix"])
+        print("text", "very program" in text, "keyboards, mice and headsets" in text, "newer system rule" in text, " 6 times" in text, "compiler" in text, flush=True)
+        print("missing", [job for job in setup.missing() if "link" in job], flush=True)
+        print("run", *setup.run([f["fix"]]), asked, flush=True); del asked[:]
+        f = until(lambda f: not f.get("fix")); say("after", f); print("started", len(started), flush=True)
+    elif name == "older":
+        with open(f"{setup.LINK}.source", "w") as file: file.write("0123  -")
+    elif name == "fault":
+        s.connect = lambda: None; s.fix, s.ready, s.status = "access", False, "No access"; say("fault", until(lambda f: f.get("fix") == "access", 3))
+        s.fix, s.status = None, "Waiting"; say("waits", until(lambda f: f.get("fix"), 1))
+sys.stdout.flush(); os._exit(0)"""
+    ask = f'"{sys.executable}" -c "$CODE" "{app}"'
+    root = f'sh "{app}/v4/system/setup-root.sh"'
+    program = "local/libexec/v4-lighting/light-link"
+
+    def ran(command, **stubs):
+        out, result = rooted(command, "export CODE", **stubs)
+        return out, [line for line in result.stdout.splitlines() if line], result.stderr[-600:]
+    fine = ["text True True False True True", "missing []", "run True Done ['link']", "after None True ['Lit'] False False", "started 1"]
+    out, said, trouble = ran(ask + " offer")
+    rule = (out / "actions/v4lighting.link.policy").read_text() if (out / "actions/v4lighting.link.policy").exists() else ""
+    allowed = re.findall(r"<allow_(\w+)>(\w+)<", rule)
+    check("faster", said == ["offer link True ['Lit'] True False", *fine], said or trouble)
+    check("faster", (out / program).exists() and oct((out / program).stat().st_mode)[-4:] == "0755" and allowed == [("any", "no"), ("inactive", "no"), ("active", "yes")]
+          and f">/usr/{program}<" in rule and rule.count('action id="v4lighting.link"') == 1, f"the program and its rule: {allowed}")
+    both = ["offer renew-link True ['Lit'] True True", "text True True True True True", "missing []", "run True Done ['access link']", "after None True ['Lit'] False False", "started 1"]
+    out, said, trouble = ran(f'sh "{old}" access; {ask} offer')
+    check("faster", said == both and "older" not in (out / "rules/70-v4-lighting.rules").read_text(), said or trouble)
+    out, said, trouble = ran(f"{root} link; {ask} older offer")
+    check("faster", said[:1] == ["offer renew True ['Lit'] False True"] and said[3:4] == ["run True Done ['link']"] and said[4:5] == ["after None True ['Lit'] False False"], said or trouble)
+    out, said, trouble = ran(ask + " fault")
+    check("faster", said == ["fault access False ['Lit'] False False", "waits None False ['Lit'] False False"], said or trouble)
+    out, said, trouble = ran(f"{root} mouse link; touch /run/v4-lighting-light-link; {root} remove-link; ls /run/v4-lighting-light-link /usr/share/polkit-1/actions; find /usr/{program.rpartition('/')[0]} -type f")
+    left = sorted(line.rpartition("/")[2] for line in said if "v4lighting" in line or "libexec" in line)
+    check("faster", left == ["mouse-light", "mouse-light.source", "v4lighting.mouse.policy"] and "/run/v4-lighting-light-link" not in said, left or trouble)
 
 
 def removed():
@@ -675,13 +735,97 @@ runpy.run_path(sys.argv[0], run_name="__main__")"""
 
 def relative():
     folder = copy() / "v4/system"
-    out, result = rooted(f'cd "{folder}"; sh setup-root.sh openrgb-access; echo $?')
-    rule = out / "rules/70-v4-openrgb.rules"
+    out, result = rooted(f'cd "{folder}"; sh setup-root.sh access mouse; echo $?')
+    rule, helper = out / "rules/70-v4-lighting.rules", out / "local/libexec/v4-lighting/mouse-light"
     count = rule.read_text().count("idVendor") if rule.exists() else 0
-    check("relative", result.stdout.split() == ["0"] and count > 90, f"{count} vendors in the rule, exit code {result.stdout.strip()}")
-    (folder / "openrgb-devices.txt").write_text("damaged\n")
-    out, result = rooted(f'sh "{folder}/setup-root.sh" openrgb-access; echo $?')
-    check("relative", result.stdout.split() != ["0"] and not any((out / "rules").iterdir()), f"damaged list: exit code {result.stdout.strip()}, {len(list((out / 'rules').iterdir()))} files")
+    check("relative", result.stdout.split()[-1:] == ["0"] and count > 90 and helper.exists(), f"{count} vendors in the rule, helper {helper.exists()}, exit code {result.stdout.split()[-1:]}")
+
+
+def gone():
+    words = r"6742|codeberg\.org|--server|no_smbus|LD_PRELOAD|OpenRGB\.json|appimage-extract|ORGB|openrgb-(?:devices|access)|import[^#\n]*\bopenrgb|(?:backends|system)[./]openrgb|\bopenrgb\.\w+\("
+    files = [path for path in [APP / "v4lighting.py", *sorted((APP / "v4").rglob("*"))] if path.is_file() and "__pycache__" not in path.parts]
+    found = [f"{path.relative_to(APP)}: {match[0]}" for path in files if path.suffix not in (".png", ".qsb", ".ttf", ".so")
+             for match in re.finditer(words, path.read_text(errors="replace"))]
+    named = [str(path.relative_to(APP)) for path in files if "openrgb" in path.name.lower() or "smbus" in path.name.lower()]
+    check("gone", len(files) > 100 and not found and not named, f"{len(files)} files read, {len(found)} places: {found[:6]}, files: {named}")
+
+
+def former():
+    app, env = copy(), home()
+    house = Path(env["HOME"])
+    data, note, started = house / ".local/share/v4-lighting", Path(env["XDG_RUNTIME_DIR"]) / "v4-lighting/openrgb.json", house / "started"
+    env["PATH"] = f"{stub('openrgb', f'echo installed >>{started}; exec sleep 60')}:{env['PATH']}"
+    (data / "openrgb").mkdir(parents=True)
+    stub("AppRun", f"echo copy >>{started}; exec sleep 60", data / "openrgb")
+    port = subprocess.Popen([sys.executable, "-c", """import socket, sys
+port = socket.create_server(("127.0.0.1", 6742)); print("ready", flush=True)
+while True: port.accept()[0].close(); open(sys.argv[1], "a").write("connected\\n")""", str(started)], stdout=subprocess.PIPE, text=True)
+    port.stdout.readline()
+    ask = f"import sys; sys.path.insert(0, {str(app)!r})\n"
+    run = lambda code: subprocess.run([sys.executable, "-c", ask + code], env=env, capture_output=True, text=True, timeout=60)
+    saved = run(SETTING)
+
+    def born(process):
+        return int(Path(f"/proc/{process.pid}/stat").read_text().rpartition(")")[2].split()[19])
+
+    def serve(text):
+        """The service for some seconds, with this note about a server that runs. Whether that goes on, whether the note does, what it says, and its log."""
+        server = subprocess.Popen(["sleep", "300"], start_new_session=True)
+        note.parent.mkdir(mode=0o700, exist_ok=True)
+        if text is not None:
+            note.write_text(text(server))
+        service = subprocess.Popen([sys.executable, app / "v4lighting.py", "--service"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        said = run("""import time
+from v4.core import ipc
+live, end, f = ipc.Live(), time.monotonic() + 40, {}
+while f.get("status", "Connecting...") == "Connecting..." and time.monotonic() < end: time.sleep(.1); f = live.read() or {}  # the first time it builds the engine
+time.sleep(3); f = live.read(); print(f["status"], f.get("fix"))""").stdout.strip()
+        subprocess.run([sys.executable, app / "v4lighting.py", "--quit"], env=env)
+        ends(service, 30)
+        goes_on, errors = server.poll() is None, service.stderr.read()
+        server.kill()
+        server.wait()
+        return goes_on, note.exists(), said, errors
+    true = lambda server: json.dumps({"pid": server.pid, "born": born(server), "others": []})
+    results = [serve(text) for text in (true, None, lambda server: json.dumps({"pid": server.pid, "born": born(server) - 1}),
+                                        lambda server: json.dumps({"pid": server.pid, "born": None}), lambda server: "[]")]
+    log = (app / "status.log").read_text() if (app / "status.log").exists() else ""
+    port.kill()
+    check("former", saved.stdout.split() == ["True", "True"], f"settings with it are read, and a change of it keeps the lights: {saved.stdout.strip()} {saved.stderr[-300:]}")
+    check("former", log.count("Service started") == 5 and "Traceback" not in log and not any("Traceback" in error or said != "No lights that V4 Lighting can use are connected None" for *_, said, error in results),
+          f"the service says: {[said for _, _, said, _ in results]}")
+    check("former", not started.exists(), f"started or connected: {sorted(set(started.read_text().split())) if started.exists() else 'nothing'}")
+    check("former", [result[0] for result in results] == [False, True, True, True, True], f"goes on: ours, without a note, with another beginning, with none, with a damaged note: {[result[0] for result in results]}")
+
+    files = """mkdir -p "$HOME/.local/share/v4-lighting/openrgb" "$HOME/.local/share/v4-lighting/openrgb.new" "$HOME/.local/share/v4-lighting/openrgb-settings" "$HOME/.config/OpenRGB" \
+ "$HOME/.var/app/org.openrgb.OpenRGB/config/v4-lighting" "$HOME/.var/app/org.openrgb.OpenRGB/config/OpenRGB"
+cd "$HOME"; touch .local/share/v4-lighting/openrgb/AppRun .local/share/v4-lighting/openrgb.new/x .local/share/v4-lighting/openrgb-settings/OpenRGB.json .local/share/v4-lighting/openrgb-1.0.part \
+ .var/app/org.openrgb.OpenRGB/config/v4-lighting/OpenRGB.json .var/app/org.openrgb.OpenRGB/config/OpenRGB/OpenRGB.json .config/OpenRGB/OpenRGB.json .local/share/v4-lighting/mine OpenRGB.AppImage; cd /"""
+    theirs = [".config/OpenRGB/OpenRGB.json", ".local/share/v4-lighting/mine", ".var/app/org.openrgb.OpenRGB/config/OpenRGB/OpenRGB.json", "OpenRGB.AppImage"]
+    for what, code, rule, stays in (("setup with nothing to do", "setup.run([])", OLD_RULE, True), ("setup of the lights", "setup.run(['access'])", OLD_RULE, False), ("setup, a rule of others", "setup.run(['access'])", "# OpenRGB udev", True),
+                                    ("--uninstall", "setup.uninstall()", OLD_RULE, False), ("--uninstall, a rule of others", "setup.uninstall()", "# OpenRGB udev", True)):
+        code = f"import os, sys; sys.path.insert(0, {str(app)!r}); os.geteuid = lambda: 1000; from v4.system import setup; print(*{code})"
+        out, result = rooted(f"""{files}
+echo "{rule}" >/etc/udev/rules.d/70-v4-openrgb.rules; "{sys.executable}" -c "{code}"; cd "$HOME"; find . -type f -name '[^.]*' | grep -v cache""", pkexec='[ "$1" != --disable-internal-agent ] || shift; exec "$@"')
+        said, *left = result.stdout.splitlines() or [""]
+        left = sorted(name.removeprefix("./") for name in left)
+        there = (out / "rules/70-v4-openrgb.rules").exists()
+        check("former", left == theirs and there == stays and said.startswith("True"), f"{what}: {said}; left {len(left)} files of the user, the rule {'stays' if there else 'is gone'} {'' if left == theirs else left} {result.stderr[-200:]}")
+
+
+OLD_RULE = "# Installed by V4 Lighting for OpenRGB, a program that lights devices of many brands."
+SETTING = """import json
+from v4.core import looks
+from v4.core.store import Store
+from v4.devices import hub
+old = {"openrgb": {"on": True, "memory": True}}
+store = Store()
+data = store.data; data["lights"] = old
+store.path.write_text(json.dumps(data))
+again = Store()
+print(again.data["lights"] == old and not again.problems)
+h = hub.Hub(old, {"hid": lambda *_: []})
+print(h.adopt({}) and h.adopt(old)); h.close()"""
 
 
 def ended():
@@ -829,8 +973,8 @@ def told():
 
 
 BEFORE = {path.name for path in APP.iterdir()}
-PARTS = (headers, damaged, useless, compiler, packages, qt, fetch, folder, quit, updated, menu, saved, key, length, words,
-         swapped, rules, renewed, removed, uninstall, relative, ended, found, jobs, offered, told)
+PARTS = (headers, damaged, useless, compiler, packages, qt, folder, quit, updated, menu, saved, key, length, words,
+         swapped, rules, renewed, faster, removed, uninstall, relative, gone, former, ended, found, jobs, offered, told)
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:
         try:

@@ -44,6 +44,9 @@ ZONES = "logo", "scroll", "left", "right", "backlight"  # the order in which bac
 # lights the others below without it; the Goliathus Extended (0c02) here works without it too.
 WITHOUT_MODE = {0x007E, 0x0215, 0x0517, 0x0518, 0x0C00, 0x0C01, 0x0C02, 0x0C04, 0x0C05, 0x0C06, 0x0C08, 0x0F08, 0x0F09, 0x0F0D, 0x0F13, 0x0F1A, 0x0F1D,
                 0x0F20, 0x0F21, 0x0F28, 0x0F2B}
+# The DeathAdder V2 stops until it is unplugged, or starts anew, when it gets an effect of its own such as Static or Off; live colors work. At least
+# five owners, Windows and Linux: OpenRGB issues 2890, 3496 and 3596. No other model was reported. So it gets no effect to hand it back.
+NO_EFFECT = {0x0084}
 
 
 OPENRGB_FRAMES = {"RAZER_MATRIX_TYPE_STANDARD": ("standard", 4), "RAZER_MATRIX_TYPE_EXTENDED": ("extended", 5)}  # and the bytes before the colors
@@ -112,15 +115,6 @@ def match(patterns, words, what):
     if len(found) != 1:
         raise Left(f"{what}: {words[:110]}")
     return found[0]
-
-
-def detectors(folder):
-    """{id: OpenRGB's names for the device}, to switch them off in the OpenRGB that this app starts, once the user wants our driver."""
-    ids = dict(re.findall(r"#define\s+(RAZER_\w+_PID)\s+(0x\w+)", (folder / "Controllers/RazerController/RazerDevices.h").read_text()))
-    found = {}
-    for name, id in re.findall(r'^REGISTER_HID_DETECTOR\w*\( *"([^"]+)",.*?RAZER_VID, *(\w+)', (folder / "Controllers/RazerController/RazerControllerDetect.cpp").read_text(), re.M):
-        found.setdefault(int(ids[id], 16), {})[name] = None
-    return found
 
 
 def interface_two(folder):
@@ -228,6 +222,8 @@ def model(source, id, attribute, lights, second):
     place = next(filter(None, (re.fullmatch(pattern, words) for pattern in PLACES)), None)
     if not place:
         raise Left(f"interface and pause: {words[:110]}")
+    if id in NO_EFFECT:
+        back = "none"
     interface, other = int(place.groupdict().get("index") or place[1] or "0", 0), None
     if source.name.endswith("kbd_driver.c") and interface == 1:
         *theirs, other = second.get(id) or [None]
@@ -251,9 +247,10 @@ def read(folder, rgb):
     lights = {**numbers, **{zone: numbers[light] for zone, light in re.findall(
         r"razer_attr_write_(\w+)_matrix_effect_spectrum\([^{]*\{\s*return razer_attr_write_matrix_effect_spectrum_common\(dev, attr, buf, count, (\w+)\);", mouse.text)}}
     others = {row[0]: row for row in json.loads((V4 / "devices/products/others.json").read_text())["devices"] if any(key.startswith("openrazer") for key in row[4])}
-    products, left, without, second, names = [], {}, 0, interface_two(rgb), detectors(rgb)
+    products, left, without, second, charge = [], {}, 0, interface_two(rgb), {}
     for path, name, attribute in hardware(folder):
         id = attribute("USB_PID")
+        charge[id] = "get_battery" in attribute("METHODS")
         if not attribute("HAS_MATRIX"):
             without += 1
             continue
@@ -267,7 +264,7 @@ def read(folder, rgb):
             continue
         where = ", ".join(f"{line} ({what})" for what, line in lines.items())
         products.append({"id": number, "name": others[number][1], "kind": others[number][3] if kind != "accessory" or others[number][3] != "mouse" else "accessory",
-                         "family": "razer", "proof": "written", **({"openrgb": list(names[id])} if id in names else {}), "protocol": protocol,
+                         "family": "razer", "proof": "written", **({"battery": True} if charge[id] else {}), "protocol": protocol,
                          "sources": [f"OpenRazer {release}, {source.name}, lines {where}", f"OpenRazer {release}, {path.relative_to(folder)}, class {name} (rows, columns)",
                                      *([other] if other else [])]})
     pauses = {}
@@ -277,11 +274,13 @@ def read(folder, rgb):
             if place := next(filter(None, (re.fullmatch(pattern, words) for pattern in PLACES)), None):
                 pauses[id] = source.numbers[place[place.re.groups]]
     more, why = alone(rgb, {int(product["id"][5:], 16) for product in products}, pauses)
+    wireless = {name.split(" (")[0] for _, name, *_ in more if "Wireless" in name}
     for id, name, kind, protocol, source in more:
         number = f"1532:{id:04x}"
         left.pop(number, None)
         theirs = others.get(number) or [number, name, "Razer", kind]
-        products.append({"id": number, "name": theirs[1], "kind": theirs[3], "family": "razer", "proof": "written", "protocol": protocol, "sources": source})
+        battery = {"battery": True} if charge.get(id, name.split(" (")[0] in wireless) else {}  # OpenRGB says it only by the name
+        products.append({"id": number, "name": theirs[1], "kind": theirs[3], "family": "razer", "proof": "written", **battery, "protocol": protocol, "sources": source})
     return sorted(products, key=lambda product: product["id"]), left, without, {number: reason for number, reason in why.items() if number not in left}
 
 

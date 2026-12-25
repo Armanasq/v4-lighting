@@ -2,7 +2,7 @@
  "brand": "Acer",
  "total": 1,
  "own": [],
- "openrgb": {
+ "not yet": {
   "0cf2:5130": "Connected through I2C, and this app's drivers are for USB. No source says whether a change is stored"
  },
  "blocked": {},

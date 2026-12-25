@@ -7,10 +7,7 @@
    "kind": "mouse",
    "family": "evga-x12",
    "proof": "written",
-   "interface": 1,
-   "openrgb": [
-    "EVGA X12 Gaming Mouse"
-   ]
+   "interface": 1
   },
   {
    "id": "3842:260e",

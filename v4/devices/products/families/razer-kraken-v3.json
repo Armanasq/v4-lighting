@@ -9,7 +9,8 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
- "danger": "",
+ "power": "maker",
+ "danger": "Stored: no, \"By default, the device starts as Wave/Spectrum Cycle\" (OpenRGB's source).",
  "brands": [
   "Razer"
  ],

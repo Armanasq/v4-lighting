@@ -13,7 +13,8 @@
   21
  ],
  "fps": 25,
- "danger": "The same number with release 0002 has four zones and understands other reports.",
+ "power": "maker",
+ "danger": "The same number with release 0002 has four zones and understands other reports. Stored: no, a byte of the effect says whether to store it, and it is 0 (tuxedo-drivers, ite8291r3-ctl).",
  "needs": [
   "release"
  ],

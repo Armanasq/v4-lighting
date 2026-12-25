@@ -38,3 +38,4 @@ def changed(at, byte):
 NEVER = [*spoiled(COLORS[0][:2]), ("o", pad(64, [0x43, 0x81, 0, 1])), changed(1, 0x81), changed(1, 0xAF), changed(2, 1), changed(3, 1), changed(4, 1), changed(4, 3), changed(5, 0x7F),
          changed(5, 0x1F), changed(6, 1), changed(24, 5), changed(24, 7), changed(28, 1), changed(32, 1), changed(48, 1), changed(49, 9), changed(63, 1), ("o", pad(64, [0x2A, 4, 1, 1]))]
 # the question for the version, other commands, masks and numbers of lights, bytes between and behind the colors, a color of NZXT's hubs
+KEEPS = "unknown"  # no source shows that it is not stored

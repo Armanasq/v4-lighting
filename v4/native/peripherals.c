@@ -16,13 +16,15 @@
  *     EVGA Z15, Z20           feature 06 ea 02 01, the checksum at 07, from 08 for each key ff and its color
  *     HyperX QuadCast 2 S     output 44 01 06 before each frame; 44 02 number 00, 20 colors, 6 times. It answers each one
  *
- * They are live. OpenRGB marks the Void, the Lift, the Aorus M2 and the Elo as without saving and calls the mode of all of them direct. The Kraken 7.1 gets it
- * into its RAM, as OpenRazer says (address 20 would be the EEPROM: never written here). The Kraken V3 starts with its wave each time, says
- * OpenRGB. The Z15 and the microphone have reports of their own to store (04 ea 02 12; 44 03, 42 and 40), which are never sent.
+ * Stored or not: a Void that is switched off and on returns to its own light, says OpenRGB. The Kraken 7.1 gets its color into the RAM, as
+ * OpenRazer says (address 20 would be the EEPROM: never written here). The Kraken V3 starts with its wave each time, says OpenRGB. The EVGAs and
+ * the microphone have reports of their own to store (04 ea 02 12; 44 03, 42 and 40), which are never sent. Of the Kraken V4, the Lift, the Aorus M2
+ * and the Elo nobody says it: OpenRGB only calls their mode direct. So they get a picture once and it is never repeated.
  *
  * What OpenRGB does and this driver doesn't: it asks the Lift for its version and waits for the answer for ever; it
  * switches off the sleep timer of the Z15 and Z20 whenever it finds one (07 ea 02 1b and 03); it sends the microphone colors again without
- * end when it does not answer; it sets the Krakens' brightness to full.
+ * end when it does not answer; it sets the brightness of the Kraken V3 and V4 to full, so one that Razer's software dimmed stays dim here; it sends the
+ * Elo a black color and ff 01 again behind its first color.
  *
  * Each report has to stand in the device's own descriptor with the length that the source gives it, or the device is not taken.
  *

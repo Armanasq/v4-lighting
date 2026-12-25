@@ -9,7 +9,7 @@
 # whole file before it does anything. Updating the app meanwhile can't change what root runs.
 # The app hands this file over by content, together with the other files that it needs: see as_root() in setup.py. Whoever starts it
 # by hand from the app's folder has to trust that folder.
-# Only the job "mouse" takes more: it compiles native/mouse_light.c and installs the result for root.
+# Only the jobs "mouse" and "link" take more: they compile native/mouse_light.c and native/light_link.c, and install the result for root.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 DEBIAN_FRONTEND=noninteractive
@@ -23,9 +23,11 @@ RULES=/etc/udev/rules.d/70-v4-lighting.rules
 MOUSE=/usr/local/libexec/v4-lighting/mouse-light             # setup.py reads it too
 MOUSE_RULE=/usr/share/polkit-1/actions/v4lighting.mouse.policy
 MOUSE_COUNT=/var/lib/v4-lighting
+LINK=/usr/local/libexec/v4-lighting/light-link              # this one too
+LINK_RULE=/usr/share/polkit-1/actions/v4lighting.link.policy
+LINK_COUNT=/run/v4-lighting-light-link
 QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
-OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules
-OPENRGB_DEVICES=$(CDPATH='' cd "$(dirname "$0")" && pwd)/openrgb-devices.txt  # the whole path, as main leaves the folder
+OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules  # of earlier versions
 # What no rule here ever opens: an interface whose description has something about keys. That is usage page 7, in each way to write it, a
 # keyboard (usage 1:6) or a keypad (1:7). setup.py's KEYS are the same. In doubt it stays closed.
 KEYS='*0507*|*060700*|*000700*|*0707000000*|*05010906*|*05010907*'
@@ -138,7 +140,7 @@ LIGHTS='
 1e71 200f 00 nzxt-200f        NZXT Smart Device V2
 1e71 2010 00 nzxt-2010        NZXT RGB and Fan Controller
 1e71 2020 00 nzxt-2020        NZXT RGB and Fan Controller with 6 light channels
-1e71 2100 00 nzxt-2100            NZXT Lift
+1e71 2100 00 nzxt-2100        NZXT Lift
 16d2 1f01 00 nollie-16d2-1f01  Nollie 8
 16d5 2a08 02 nollie-16d5-2a08  Nollie 8 (firmware 2.1)
 16d5 1f11 00 nollie-16d5-1f11  Nollie 1 (firmware 2)
@@ -168,10 +170,10 @@ LIGHTS='
 1b1c 1b3b 00 corsair-1b3b     Corsair MM800 RGB Polaris
 1b1c 1b9b 01 corsair-1b9b     Corsair MM700 RGB
 1b1c 1bc9 01 corsair-1bc9     Corsair MM700 RGB 3XL
-1b1c 0a14 03 corsair-0a14         Corsair Void Pro Wireless
-1b1c 0a1a 03 corsair-0a1a         Corsair Void Pro Wireless
-1b1c 0a17 03 corsair-0a17         Corsair Void Pro USB
-1b1c 0a1d 03 corsair-0a1d         Corsair Void Pro USB
+1b1c 0a14 03 corsair-0a14     Corsair Void Pro Wireless
+1b1c 0a1a 03 corsair-0a1a     Corsair Void Pro Wireless
+1b1c 0a17 03 corsair-0a17     Corsair Void Pro USB
+1b1c 0a1d 03 corsair-0a1d     Corsair Void Pro USB
 046d 0a5b 03 logitech-0a5b    Logitech G933
 046d 0a5c 03 logitech-0a5c    Logitech G633
 046d 0a78 02 logitech-0a78    Logitech G560
@@ -257,8 +259,7 @@ LIGHTS='
 03f0 098f 02 hyperx-098f      HyperX Alloy Origins Core (HP)
 03f0 0cc2 03 hyperx-0cc2      HyperX Origins 2 65 (HP)
 03f0 0d8f 01 hyperx-0d8f      HyperX Pulsefire Core (HP)
-03f0 0f8f 03 hyperx-0f8f      HyperX Pulsefire Haste (HP)
-03f0 02b5 01 hyperx-02b5          HyperX QuadCast 2 S
+03f0 02b5 01 hyperx-02b5      HyperX QuadCast 2 S
 0951 16be 02 hyperx-16be      HyperX Alloy Elite RGB
 0951 16d3 01 hyperx-16d3      HyperX Pulsefire Surge
 0951 16d7 01 hyperx-16d7      HyperX Pulsefire FPS Pro
@@ -276,7 +277,7 @@ LIGHTS='
 1e7d 2e22 00 roccat-2e22      Roccat Kone XTD
 1e7d 2e27 00 roccat-2e27      Roccat Kone Aimo
 1e7d 2e2c 00 roccat-2e2c      Roccat Kone Aimo 16K
-1e7d 3a34 03 roccat-3a34          Roccat Elo 7.1
+1e7d 3a34 03 roccat-3a34      Roccat Elo 7.1
 048d 5702 00 gigabyte-5702    Gigabyte mainboards, addressable headers
 048d 8297 00 gigabyte-8297    Gigabyte mainboards, addressable headers
 26ce 01a2 00 asrock-01a2      ASRock Polychrome mainboards
@@ -318,12 +319,23 @@ LIGHTS='
 31e3 1512 02 wooting-1512     Wooting UwU RGB
 2516 003b 01 masterkeys-003b  Cooler Master MasterKeys Pro L
 2516 003c 01 masterkeys-003c  Cooler Master MasterKeys Pro S
+1532 0504 03 razer-0504        Razer Kraken 7.1 Chroma
+1532 0510 03 razer-0510        Razer Kraken 7.1 V2
+1532 0527 03 razer-0527        Razer Kraken Ultimate
+1532 0533 03 razer-0533        Razer Kraken V3 HyperSense
+1532 0537 03 razer-0537        Razer Kraken V3 X
+1532 0549 03 razer-0549        Razer Kraken V3
+1532 0554 03 razer-0554        Razer Kraken Kitty V2 Pro
+1532 056b 05 razer-056b        Razer Kraken V4 (Wired)
+1532 056c 05 razer-056c        Razer Kraken V4 (Wireless)
+1532 0587 05 razer-0587        Razer Kraken Kitty V3 Pro (Wired)
+1532 0588 05 razer-0588        Razer Kraken Kitty V3 Pro (Wireless)
 3842 2422 01 evga-2422        EVGA X12
-3842 260e 01 evga-260e            EVGA Z15
-3842 2608 01 evga-2608            EVGA Z15
-3842 260a 01 evga-260a            EVGA Z20
-3842 2610 01 evga-2610            EVGA Z20
-1044 7a40 03 gigabyte-7a40        Gigabyte Aorus M2
+3842 260e 01 evga-260e        EVGA Z15
+3842 2608 01 evga-2608        EVGA Z15
+3842 260a 01 evga-260a        EVGA Z20
+3842 2610 01 evga-2610        EVGA Z20
+1044 7a40 03 gigabyte-7a40    Gigabyte Aorus M2
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
@@ -506,17 +518,6 @@ UNTRIED='
 1532 0f21 00 razer-0f21        Razer Thunderbolt 4 Dock Chroma
 1532 0f28 00 razer-0f28        Razer Raptor 27 (165Hz)
 1532 0f2b 00 razer-0f2b        Razer Laptop Stand Chroma V2
-1532 0504 03 razer-0504           Razer Kraken 7.1 Chroma
-1532 0510 03 razer-0510           Razer Kraken 7.1 V2
-1532 0527 03 razer-0527           Razer Kraken Ultimate
-1532 0533 03 razer-0533           Razer Kraken V3 HyperSense
-1532 0537 03 razer-0537           Razer Kraken V3 X
-1532 0549 03 razer-0549           Razer Kraken V3
-1532 0554 03 razer-0554           Razer Kraken Kitty V2 Pro
-1532 056b 05 razer-056b           Razer Kraken V4 (Wired)
-1532 056c 05 razer-056c           Razer Kraken V4 (Wireless)
-1532 0587 05 razer-0587           Razer Kraken Kitty V3 Pro (Wired)
-1532 0588 05 razer-0588           Razer Kraken Kitty V3 Pro (Wireless)
 # to here
 '
 
@@ -561,7 +562,7 @@ packages() {  # job -> package names here
         "pacman compiler") echo gcc ;;
         "dnf compiler"|"zypper compiler") echo gcc glibc-devel ;;
         *" compiler") echo gcc libc6-dev ;;
-        *" mouse") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
+        *" mouse"|*" link") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
         "pacman sound") echo libpulse ;;
         *" sound") echo pulseaudio-utils ;;
         "pacman numpy") echo python-numpy ;;
@@ -600,12 +601,11 @@ check() {
     names=
     for job; do
         case $job in
-            access|remove-access|remove-mouse) ;;
-            mouse) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which the light of the mouse needs. Install it (polkit) and try again"
-                names="$names $(echo $(packages mouse))" ;;
+            access|remove-access|remove-mouse|remove-link|remove-openrgb) ;;
+            mouse|link) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which this needs. Install it (polkit) and try again"
+                names="$names $(echo $(packages "$job"))" ;;
             qmk-access) ;;  # without a number only this question can be asked, see main
             qmk-access:*) usb_number "${job#*:}" ;;
-            openrgb-access) [ -r "$OPENRGB_DEVICES" ] || fail 4 "$OPENRGB_DEVICES is missing" ;;
             compiler|sound|numpy|tk|qt) names="$names $(echo $(packages "$job"))" ;;
             *) fail 2 "unknown job: $job" ;;
         esac
@@ -614,7 +614,7 @@ check() {
     if [ -e /etc/NIXOS ]; then
         fail 4 "NixOS only changes through configuration.nix. Needed there: ${names:+the equivalent of these Debian packages: }${names:-the rule in $0, in services.udev.packages as 70-v4-lighting.rules (extraRules would come too late)}"
     fi
-    case " $* " in *" access "*|*" qmk-access"*|*" openrgb-access "*)
+    case " $* " in *" access "*|*" qmk-access"*)
         command -v udevadm >/dev/null || fail 4 "This system has no udev, which gives programs access to devices. Install udev (part of systemd) and try again" ;;
     esac
     [ -n "$names" ] || return 0
@@ -738,32 +738,48 @@ allow_access() {
 # would let every program of the user send it any command. So root gets a small program that can only read its light and set
 # one color and one effect, with a limit (native/mouse_light.c), and polkit lets the person at this computer start just that.
 allow_mouse() {
-    source=$1/../native
-    mkdir -p "${MOUSE%/*}" "${MOUSE_RULE%/*}" "$MOUSE_COUNT"
+    mkdir -p "$MOUSE_COUNT"
+    allow_program "$MOUSE" "$MOUSE_RULE" v4lighting.mouse "Set the light of the MSI M99 Pro mouse" "V4 Lighting wants to set the light of the mouse" \
+        "$1/../native/holtek_mouse.h" "$1/../native/mouse_light.c"
+}
+
+# Linux opens a Bluetooth connection with long pauses between two turns, and only root may ask for shorter ones. This program can ask for
+# just that, with one address (native/light_link.c).
+allow_link() {
+    allow_program "$LINK" "$LINK_RULE" v4lighting.link "Make the Bluetooth connection to a light faster" "V4 Lighting wants to make the Bluetooth connection to a light faster" \
+        "$1/../native/light_link.c"
+}
+
+# Builds a program that the person at the computer can start as root without a password. Its source comes last, after the headers.
+allow_program() {
+    program=$1 rule=$2 action=$3 about=$4 asks=$5
+    shift 5
+    for source; do :; done
+    mkdir -p "${program%/*}" "${rule%/*}"
     cc -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now \
-        -o "$MOUSE.new" "$source/mouse_light.c" || fail 1 "the program for the mouse could not be built"
-    chmod 755 "$MOUSE.new"
-    cat > "$MOUSE_RULE.new" <<POLICY
+        -o "$program.new" "$source" || fail 1 "${source##*/} could not be built"
+    chmod 755 "$program.new"
+    cat > "$rule.new" <<POLICY
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- Installed by V4 Lighting. It goes away with the uninstall option of v4lighting.py -->
 <policyconfig>
-  <action id="v4lighting.mouse">
-    <description>Set the light of the MSI M99 Pro mouse</description>
-    <message>V4 Lighting wants to set the light of the mouse</message>
+  <action id="$action">
+    <description>$about</description>
+    <message>$asks</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>
       <allow_active>yes</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">$MOUSE</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">$program</annotate>
   </action>
 </policyconfig>
 POLICY
-    mv -f "$MOUSE.new" "$MOUSE"  # the rule comes last: it never allows a program that isn't there
-    mv -f "$MOUSE_RULE.new" "$MOUSE_RULE"
-    cat "$source/holtek_mouse.h" "$source/mouse_light.c" | sha256sum > "$MOUSE.source"  # setup.py sees from it whether this is the newest
+    mv -f "$program.new" "$program"  # the rule comes last: it never allows a program that isn't there
+    mv -f "$rule.new" "$rule"
+    cat "$@" | sha256sum > "$program.source"  # setup.py sees from it whether this is the newest
 }
 
 # The folder with the count stays: it says how often the mouse was written, and which lighting it had at first.
@@ -772,35 +788,14 @@ remove_mouse() {
     rmdir "${MOUSE%/*}" 2>/dev/null || true
 }
 
-# The devices that OpenRGB lights. Its own rules open all of a device, also what is typed on it, and the memory bus. These
-# open only interfaces with nothing about keys or a mouse (usage 1:2) in their description.
-# Page 1 in its long form (060100) is odd enough to stay closed too.
-openrgb_rule() {
-    sed "s/@KEYS@/$KEYS/" <<'RULE'
-ENV{V4_OPENRGB}=="1", PROGRAM=="/bin/sh -c 'x=$$(od -An -v -tx1 %S%p/device/report_descriptor | tr -cd a-f0-9); case $$x in @KEYS@|*05010902*|*060100*) exit 1;; ?*) exit 0;; esac; exit 1'", TAG+="uaccess"
-RULE
+remove_link() {
+    rm -f "$LINK_RULE" "$LINK" "$LINK.source" "$LINK_RULE.new" "$LINK.new" "$LINK_COUNT"
+    rmdir "${LINK%/*}" 2>/dev/null || true
 }
 
-openrgb_rules() {
-    # Only lines of hexadecimal numbers get into the rule, whatever is in the file.
-    models=$(grep -E '^[0-9a-f]{4}( [0-9a-f]{4})+$' "$OPENRGB_DEVICES" | while read -r vendor products; do
-        echo "ATTRS{idVendor}==\"$vendor\", ATTRS{idProduct}==\"$(echo "$products" | tr ' ' '|')\", ENV{V4_OPENRGB}=\"1\""
-    done)
-    [ -n "$models" ] || fail 1 "the list of devices for OpenRGB is damaged. Get V4 Lighting again"
-    cat <<RULES
-# Installed by V4 Lighting for OpenRGB. Remove it with: v4lighting.py --uninstall
-SUBSYSTEM!="hidraw", GOTO="v4_openrgb_end"
-$models
-$(openrgb_rule)
-LABEL="v4_openrgb_end"
-RULES
-}
-
-allow_openrgb_access() {
-    mkdir -p "${OPENRGB_RULES%/*}"
-    openrgb_rules > "$OPENRGB_RULES.new"
-    mv -f "$OPENRGB_RULES.new" "$OPENRGB_RULES"
-    reload_rules installed
+# The rule that earlier versions added for OpenRGB. Only if its first line says that it is ours.
+remove_openrgb() {
+    ! head -n 1 "$OPENRGB_RULES" 2>/dev/null | grep -q '^# Installed by V4 Lighting' || rm -f "$OPENRGB_RULES"
 }
 
 # Whether the rules of this system give a device file to the person at the computer. Newer versions of udev also list what once was.
@@ -812,7 +807,8 @@ remove_access() {
     # Without its rule a device stays open until it is unplugged. So all that were given are closed here, whoever is named in their list
     # of access: the group's part limits that too. Then udev goes over them again and opens those for which another program has a rule.
     given=$(for node in /dev/hidraw*; do ! given "$node" || echo "$node"; done)
-    rm -f "$RULES" "$QMK_RULES" "$OPENRGB_RULES" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new"
+    rm -f "$RULES" "$QMK_RULES" "$RULES.new" "$QMK_RULES.new"
+    remove_openrgb
     for node in $given; do chmod 600 "$node" || true; done  # it may be unplugged just now
     echo "$LEDS" | while read -r _ name file; do
         for light in /sys/class/leds/$name/$file; do [ -z "$file" ] || [ ! -e "$light" ] || chmod go-w "$light"; done
@@ -873,7 +869,6 @@ main() {
     case "$1 ${2-}" in
         "--rule access") access_rules; exit 0 ;;
         "--rule qmk-access:"*) qmk_rules "${2#*:}"; exit 0 ;;
-        "--rule openrgb-access") openrgb_rules; exit 0 ;;
     esac
     find_manager
     check "$@"
@@ -881,24 +876,25 @@ main() {
     case " $* " in *" qmk-access "*) fail 2 "qmk-access needs the number of the keyboard" ;; esac
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
     own=
-    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$OPENRGB_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new"' EXIT
+    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new" "$LINK.new" "$LINK_RULE.new"' EXIT
     trap 'exit 1' HUP INT TERM  # without this the line above would not count for them
-    case " $* " in *" mouse "*)  # now, and not after packages were installed: until then others could have changed it
+    case " $* " in *" mouse "*|*" link "*)  # now, and not after packages were installed: until then others could have changed it
         own=$(mktemp -d /tmp/v4-lighting.XXXXXX)
         mkdir "$own/system" "$own/native"
-        cp "${OPENRGB_DEVICES%/*}/../native/holtek_mouse.h" "${OPENRGB_DEVICES%/*}/../native/mouse_light.c" "$own/native" ;;
+        cp "$(dirname "$0")/../native/holtek_mouse.h" "$(dirname "$0")/../native/mouse_light.c" "$(dirname "$0")/../native/light_link.c" "$own/native" ;;
     esac
     cd /
     exec </dev/null  # nothing may stop and wait for an answer
     for job; do
         case $job in
             access) allow_access ;;
-            mouse)
-                names=$(packages mouse); [ -z "$names" ] || install $names
-                allow_mouse "$own/system" ;;
+            mouse|link)
+                names=$(packages "$job"); [ -z "$names" ] || install $names
+                "allow_$job" "$own/system" ;;
             remove-mouse) remove_mouse ;;
+            remove-link) remove_link ;;
             qmk-access:*) allow_qmk_access "${job#*:}" ;;
-            openrgb-access) allow_openrgb_access ;;
+            remove-openrgb) remove_openrgb; reload_rules removed ;;
             remove-access) remove_access ;;
             qt)
                 [ "$manager" != apt-get ] || apt_refresh  # only a fresh list says whether it has PySide6

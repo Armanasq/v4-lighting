@@ -59,3 +59,4 @@ def choose(variant=""):
 
 
 choose()
+KEEPS = "unknown"  # no source shows that it is not stored

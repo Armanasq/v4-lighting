@@ -17,6 +17,7 @@ Pass criteria, written before the first run:
  others     another product, release or interface, and one whose descriptor has keys: not opened, and nothing was sent to it
  strangers  the right product with an answer of STRANGERS: not opened, and nothing sent but the questions given there
  opening    exactly the reports of OPENING, and it knows the number of its lights and its version
+ twice      while it is open a second opening, as by another copy of the app, gets EBUSY and the device nothing
  frame      a frame with another color for each light gives exactly the reports of frame(); one changed light exactly part()
  still      the same frame 20 times gives nothing more, unless the family repeats it to stay lit, then no sooner than it says
  closing    exactly CLOSING; afterwards every call is an error
@@ -34,6 +35,8 @@ Pass criteria, written before the first run:
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
+ power      (only of a family with "power": "port") MA, what one plug and all together get at most, is not over 80% of the product's "amps", or of 3 A
+            if it has none; and a white picture goes out as WHITE, worked out by hand, or as the test's own frame() has it
  too many   outputs of TOO_MANY: nothing is sent, and the app says that there are too many lights, not that the device was silent
  pictures   (only with PICTURES) these pictures give exactly the reports that stand there
  anew       opened again on the same node, as after a crash and after a night's sleep, while the device still shows our colors (it then gives the
@@ -128,7 +131,7 @@ def inside(family, folder):
     import ctypes
     import time
     from v4.devices.backends import hid
-    from v4.devices.products import families
+    from v4.devices.products import families, products
     f, folder, native = told(family), Path(folder), families()[family.partition("@")[0]]["native"]
     driver = hid.load(native)
 
@@ -160,6 +163,8 @@ def inside(family, folder):
     handle, error = opened(entry)
     count, version, first = driver.hl_lights(handle), driver.hl_version(handle), sent(entry)
     check("opening", plain(first) == f.OPENING and count == f.LIGHTS and version == f.VERSION, f"error {error}, {count} lights, version {version:x}, {len(first)} reports")
+    again, error = opened(entry)
+    check("twice", not again and error == -16 and not sent(entry), f"opened a second time meanwhile: error {error}")
     if hasattr(f, "LIGHT_PLACES"):
         place = (ctypes.c_int32 * 3)()
         places = [tuple(place) for i in range(count) if not driver.hl_place(handle, i, place)]
@@ -176,6 +181,14 @@ def inside(family, folder):
         check("pictures", not wrong, f"{len(f.PICTURES)} pictures; wrong: {wrong}")
         driver.hl_frame(handle, new, len(new)), sent(entry)
     short = driver.hl_frame(handle, rgb, len(rgb) - 1), driver.hl_frame(handle, None, len(rgb))
+    if families()[family.partition("@")[0]]["power"] == "port":
+        its = next((p for p in products().get(f.ID, ()) if "amps" in p), families()[family.partition("@")[0]])["amps"] or {"each": 3, "all": None}
+        white, value = b"\xff" * count * 3, getattr(f, "WHITE", 255)
+        got = driver.hl_frame(handle, white, len(white)) or plain(sent(entry))
+        wanted = f.frame(bytes([value]) * count * 3)
+        check("power", f.MA[0] <= its["each"] * 800 + .1 and (its["all"] is None or f.MA[1] <= its["all"] * 800 + .1) and got == wanted[-len(got):] and len(got) >= len(f.part(0, white)),
+              f"at most {f.MA} mA of {its['each']} and {its['all']} A; white goes out as {value}")
+        driver.hl_frame(handle, new, len(new)), sent(entry)
     begin = time.monotonic()
     errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
     check("still", not any(errors) and not sent(entry) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
@@ -294,15 +307,14 @@ def inside(family, folder):
 def through_app(family, folder):
     import time
     from v4.core.layout import USAGES
-    from v4.devices import hub
+    from v4.devices import hub, untried, wear
     from v4.devices.backends import hid
     from v4.devices.products import dangers, families, products
-    from v4.system import openrgb
     f = told(family)
-    openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
+    untried.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
-    hid.STILL = .1
+    wear.STILL = .1
     if "match" in families()[family.partition("@")[0]]:
         for i, number in enumerate(dangers()):
             device(Path(folder), f, number, name=f"hidraw{200 + i}")
@@ -340,12 +352,12 @@ def through_app(family, folder):
     rgb = colors(f.LIGHTS)
     places = lights and next(iter(h.workers.values())).light.places
     if lights and (families()[family.partition("@")[0]]["keeps"] or hasattr(f, "KEEPS")):
-        hid.STILL, _ = 2, sent(entry)
+        wear.STILL, _ = 2, sent(entry)
         for i in range(12):
             h.draw({lights[0].id: bytes([20 * i]) * (lights[0].rows * lights[0].columns * 3)})
             time.sleep(.05)
         check("kept, in the app", not (moving := sent(entry)), f"{len(moving)} reports while the color changes")
-        hid.STILL = .1
+        wear.STILL = .1
     if lights:
         frame = bytearray(lights[0].rows * lights[0].columns * 3)
         for i, place in enumerate(places or range(0, len(rgb), 3)):
@@ -357,7 +369,7 @@ def through_app(family, folder):
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
     if lights and product["proof"] != "tested":
-        light, theirs = next(iter(h.workers.values())).light, openrgb.PROC / "999999"
+        light, theirs = next(iter(h.workers.values())).light, untried.PROC / "999999"
         alone = light.refused()
         theirs.mkdir()
         (theirs / "stat").write_text("999999 (openrgb) S 1 999999 999999 0")
@@ -365,7 +377,7 @@ def through_app(family, folder):
         late = light.refused()
         for file in (*theirs.iterdir(), theirs):
             file.rmdir() if file.is_dir() else file.unlink()
-        check("later", alone is None and "did not start" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
+        check("later", alone is None and "OpenRGB is running" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
     h.close()
     last = plain(sent(entry))
     tested = product["proof"] == "tested"

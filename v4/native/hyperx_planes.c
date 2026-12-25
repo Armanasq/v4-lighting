@@ -11,9 +11,10 @@
  *     Pulsefire FPS Pro, Core  07 0a, one color, a0 at 08
  *     Pulsefire Raid         07 0a, two colors, a0 at 08
  *
- * They are live: OpenRGB calls them direct, repeats them after 50 ms without a change (the Raid after 1 s) and marks all five devices as
- * without saving. The profile and its effect, color and brightness have other numbers (01, 02, 03, 06, 07), which are never sent. A
- * frame is always sent whole, and again after half a second without a change.
+ * OpenRGB calls them direct, repeats them after 50 ms without a change (the Raid after 1 s) and marks all five devices as without saving. The
+ * profile and its effect, color and brightness have other numbers (01, 02, 03, 06, 07), which are never sent. A frame is always sent whole.
+ * The keyboards and the Raid get it again after half a second without a change, as they fall back without. Nothing shows that the Surge, the
+ * FPS Pro and the Core don't store it, so they get it once.
  *
  * Facts from one project, the code is our own:
  * OpenRGB a4d6ce27 (GPL-2.0-or-later), Controllers/HyperXKeyboardController: HyperXAlloyEliteController.cpp lines 19 to 31, 131 to 180 and
@@ -72,8 +73,8 @@ static const struct message RAID[] = {{BYTES(0x0A, [8] = 0xA0), .spot = in_a_row
 static const struct table ROWS[] = {
     {IDS{0x095116BE, 0}, 2, 0xFF01, HL_ANY, .lights = 128, .cells = ELITE, .shown = 132, MESSAGES(ELITE_RGB), .whole = 1, .fades = 1},
     {IDS{0x095116DC, 0}, 2, 0xFF01, HL_ANY, .lights = 106, .cells = ELITE, .shown = 132, .messages = ELITE_RGB, .count = 3, .whole = 1, .fades = 1},
-    {IDS{0x095116D3, 0x03F00490, 0}, 1, 0xFF01, HL_ANY, .lights = 33, MESSAGES(SURGE), .whole = 1},
-    {IDS{0x095116D7, 0x095116DE, 0x03F00D8F, 0}, 1, 0xFF01, HL_ANY, .lights = 1, MESSAGES(PULSEFIRE), .whole = 1},
+    {IDS{0x095116D3, 0x03F00490, 0}, 1, 0xFF01, HL_ANY, .lights = 33, MESSAGES(SURGE), .whole = 1, .once = 1},
+    {IDS{0x095116D7, 0x095116DE, 0x03F00D8F, 0}, 1, 0xFF01, HL_ANY, .lights = 1, MESSAGES(PULSEFIRE), .whole = 1, .once = 1},
     {IDS{0x095116E4, 0}, 1, 0xFF01, 1, .lights = 2, MESSAGES(RAID), .whole = 1, .fades = 1},
 };
 static const struct tables TABLES = {ROWS, sizeof ROWS / sizeof *ROWS};

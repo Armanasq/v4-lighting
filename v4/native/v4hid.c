@@ -42,6 +42,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -72,6 +73,10 @@ static int hid_open(const char *path, struct hidraw_devinfo *info, int *interfac
     int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0)
         return -errno;
+    if (flock(fd, LOCK_EX | LOCK_NB)) { /* another copy of this driver has it. No other program asks for this lock */
+        close(fd);
+        return -EBUSY;
+    }
     if (ioctl(fd, HIDIOCGRAWINFO, info) < 0 || ioctl(fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0) {
         int error = -errno;
         close(fd);
@@ -142,7 +147,7 @@ enum {
  * has the number of a frame where EXTENDED has the storage byte. */
 enum frames { EXTENDED, EXTENDED_EXACT, STANDARD, ONE_ROW, STANDARD_EXACT };
 /* How its lights are handed back to its own spectrum effect. */
-enum back { BACK_EXTENDED, BACK_MOUSE, BACK_STANDARD };
+enum back { BACK_EXTENDED, BACK_MOUSE, BACK_STANDARD, BACK_NONE /* it stops when it gets an effect: a soft white frame */ };
 
 struct model {
     uint16_t product;
@@ -210,7 +215,7 @@ static const struct model MODELS[] = {
     {0x007C, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04}, 1, 0, 59900, 1, 1, 0}, /* DeathAdder V2 Pro (Wired) */
     {0x007D, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04}, 1, 0, 59900, 1, 1, 0}, /* DeathAdder V2 Pro (Wireless) */
     {0x007E, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 31000, 1, 1, 0}, /* Mouse Dock */
-    {0x0084, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 600, 1, 1, 0}, /* DeathAdder V2 */
+    {0x0084, 0, EXTENDED, 0x3F, 0x3F, 0x3F, 0x3F, BACK_NONE, {0x04, 0x01}, 2, 0, 600, 1, 1, 0}, /* DeathAdder V2 */
     {0x0085, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01}, 2, 0, 600, 1, 2, 0}, /* Basilisk V2 */
     {0x0086, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 31000, 1, 14, 0}, /* Basilisk Ultimate (Wired) */
     {0x0088, 0, EXTENDED, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x04, 0x01, 0x11, 0x10}, 4, 0, 31000, 1, 14, 0}, /* Basilisk Ultimate (Receiver) */
@@ -922,12 +927,17 @@ int v4_abilities(int product, struct v4_abilities *out)
     return -ENODEV;
 }
 
-/* The spectrum effect for each light of a model that gets only colors. */
+/* The spectrum effect for each light of a model that gets only colors, or a soft white if it stands no effect. */
 static int hand_back(struct v4_device *d)
 {
     const struct model *m = d->model;
     int error = 0;
     d->drawn = 0;
+    if (m->back == BACK_NONE) {
+        uint8_t soft[MAX_ROWS * MAX_COLUMNS * 3];
+        memset(soft, 32, sizeof soft);
+        return frame(d, soft, m->rows * m->columns * 3u);
+    }
     for (int i = 0; i < m->lights_count; i++) {
         const uint8_t spectrum[3] = {STORE_NONE, m->lights[i], EFFECT_SPECTRUM}, mouse[3] = {STORE_NONE, m->lights[i], OLD_EFFECT_SPECTRUM};
         const uint8_t standard = OLD_EFFECT_SPECTRUM, id = m->back_transaction;

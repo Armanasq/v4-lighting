@@ -9,7 +9,8 @@
  "control": "one color",
  "keeps": false,
  "fps": 25,
- "danger": "Another report stores the color. It is never sent. For the Rival 106 and 110 OpenRGB sends reports of 9 bytes, as this driver does, and rivalcfg 32, like the maker's program.",
+ "power": "maker",
+ "danger": "Another report stores the color. It is never sent. For the Rival 106 and 110 OpenRGB sends reports of 9 bytes, as this driver does, and rivalcfg 32, like the maker's program. Stored: no, 09 does that (OpenRGB, rivalcfg).",
  "brands": [
   "SteelSeries"
  ],

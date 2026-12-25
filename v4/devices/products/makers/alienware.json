@@ -7,10 +7,7 @@
    "kind": "laptop",
    "family": "alienware_elc",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "Dell G Series LED Controller"
-   ]
+   "interface": 0
   },
   {
    "id": "187c:0551",
@@ -18,10 +15,7 @@
    "kind": "laptop",
    "family": "alienware_elc",
    "proof": "written",
-   "interface": 0,
-   "openrgb": [
-    "Dell G Series LED Controller"
-   ]
+   "interface": 0
   }
  ]
 }

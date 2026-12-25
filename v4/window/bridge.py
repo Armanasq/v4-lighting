@@ -274,7 +274,7 @@ class Bridge(QObject):
     def _status(self):
         f = self.frame
         return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
-                      [(id, d["state"], d.get("effect")) for id, d in f["lights"].items()])
+                      [(id, d["state"], d.get("effect"), d.get("steady")) for id, d in f["lights"].items()])
 
     def name(self, id):
         return self.named(id) or self.reported(id)
@@ -318,7 +318,7 @@ class Bridge(QObject):
         dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
         follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": found.link if found else "Bluetooth" if listed and listed.port == "Bluetooth" else "USB" if listed else self._link(id), "lit": bool(lit),
-                "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "assumed": bool(device and device.assumed),
+                "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again"}.get(self.after(id, listed), ""),
                 "note": "" if lit else self._why_not(id), "fix": self._fix() if not lit and id in self._fixable() else "",
@@ -415,6 +415,17 @@ class Bridge(QObject):
                     data["seen"] = [one for one in data["seen"] if one not in names]
             self._edit(text, change)
 
+    def _moving(self, data=None):
+        """The lights that the user lets show moving pictures though nobody knows whether they store each color, see devices/wear.py."""
+        said = (data or self.store.data).get("lights", {}).get("moving")
+        on = said.get("on") if isinstance(said, dict) else None
+        return [id for id in on if isinstance(id, str)] if isinstance(on, list) else []
+
+    @Slot(str, bool)
+    def letMove(self, id, on):
+        self._edit(f"{'Moving pictures' if on else 'One still picture'} on {self.name(id)}", lambda data: data.setdefault("lights", {}).update(
+            moving={"on": [*(one for one in self._moving(data) if one != id), *[id] * on]}))
+
     @Property("QVariantList", notify=changed)
     def apart(self):
         """The devices that do not show the chosen profile now, and why: what is missing when it seems not to work."""
@@ -442,7 +453,7 @@ class Bridge(QObject):
         job, _, number = self._fix().partition(":")
         if job == "mouse":
             return {setup.MOUSE_ID}
-        if job == "renew":  # all goes on as it is
+        if job in setup.OFFERS:  # all goes on as it is
             return set()
         if number:  # it is for this one alone
             return {number, *(key for key in self.entries if adding.number_of(key) == number and self.trying(key))}
@@ -471,6 +482,8 @@ class Bridge(QObject):
         known = self._listed(id)
         if known and id not in SWITCHES and not self.trying(id) and adding.untried(known):
             return "Its driver was never tried on a real one. You can try it."
+        if danger := adding.more(known, "danger", ""):
+            return f"V4 Lighting leaves it alone: {danger[0].lower()}{danger[1:]}."
         if not (known.ways if known else id in {scene.BLACKWIDOW_V4.id, scene.GOLIATHUS.id, *SWITCHES}):
             return self._told(id) or "V4 Lighting has no driver for it yet."
         if not self.frame:
@@ -499,7 +512,7 @@ class Bridge(QObject):
     def devicesFound(self):
         """Everything connected: what is lit first, then what is not."""
         known, shown = self.entries, {**self._lit(), **self._left()}
-        found = {**{key: None for key, c in known.items() if c.ways}, **{d.id: d for d in self.found}}  # also what is no keyboard or mouse but has lights
+        found = {**{key: None for key, c in known.items() if c.way != catalog.NOT_LIGHTING}, **{d.id: d for d in self.found}}  # also what is no keyboard or mouse but has lights
         there, numbers = {self.key(id) for id in shown}, {adding.number_of(key) for key in known}
         found = {id: d for id, d in found.items() if id in shown or id not in there and (id in known or id not in numbers)}  # one card for each, whatever its light is called
         strips = [id for id in self.strips if id in self.unchosen or self._told(id)]  # that are there and stay dark
@@ -522,14 +535,14 @@ class Bridge(QObject):
         if not f:
             return {"text": "Starting the lights", "good": True, "action": "", "about": "", "busy": True}
         lit = sum(light["state"] == "Lit" for light in f["lights"].values())
-        text = ("The lights are off" if self.off and not f.get("rule") else f["status"] if not f["ready"] or job and job != "renew"
+        text = ("The lights are off" if self.off and not f.get("rule") else f["status"] if not f["ready"] or job and job not in setup.OFFERS
                 else f"{lit} device{'s' * (lit != 1)} lit")
         if f["asleep"]:
             text += ". Dark while you are away"
         if f.get("rule"):
             text += f". Showing the profile for {f['rule']}"
         return {"text": text, "good": bool(f["ready"] or self.off), "action": setup.about(job)[0] if job else "",
-                "about": setup.about(job)[1] if job else "", "says": f["status"], "offer": job == "renew", "busy": False}  # an offer: nothing is wrong, all lights go on
+                "about": setup.about(job)[1] if job else "", "says": f["status"], "offer": job in setup.OFFERS, "busy": False}  # an offer: nothing is wrong, all lights go on
 
     searchBusy = Property(bool, lambda self: bool(self.searching), notify=gear)
     searchText = Property(str, lambda self: self.search_text, notify=gear)

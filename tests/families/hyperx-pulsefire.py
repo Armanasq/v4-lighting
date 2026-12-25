@@ -12,6 +12,7 @@ DESCRIPTOR = descriptor(0xFF01, 1, ("i", 8, 7), ("f", 263, 7))  # made up
 # The source does not say how the device gets its own effect back: a soft white stays.
 ANSWERS, OPENING, VERSION = [], [], 0
 GAP, FPS = 10, 20  # chosen by this project
+KEEPS = "unknown"  # no source shows that it is not stored
 MARK = 2  # bytes in front of the first color
 COLORS = [("f", pad(264, [7, 0x0A, 0, 0, 0, 0, 0, 0, 0xA0]), rgb_at(2, 3, [0]))]
 frame, part, valid = family(COLORS, whole=True)

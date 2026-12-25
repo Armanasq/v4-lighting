@@ -4,6 +4,12 @@ OpenRGB a4d6ce27: AsusAuraUSBController.cpp, AsusAuraMainboardController.cpp, RG
 its test. Choices of this project: SetGen1's message (EC 52 53) is left out and only its loop is done, always in rising order; no header gets more
 lights than the user said, than 120 or than the controller tells; at the end every effect channel gets Rainbow, also of a header without lights.
 """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "support"))
+from families_common import limited
+
 ID, RELEASE, INTERFACE = "0b05:19af", "", 2
 BOARD, HEADERS, LONGEST = 1, 3, 120  # the table below at 1B, at 02, and the project's choice
 OUTPUTS, TOLD, OWN = [47, 0, 100], True, BOARD  # what the user says for each header. Without it only the mainboard's own
@@ -48,6 +54,9 @@ VERSION = 0x0207
 STRANGERS = [([named(name), *ANSWERS[1:]], OPENING[:1]) for name in ("AR32-0309", "6K75-0309", "AR36-0104", "AR60-0111", "6K75-0206", "XX00-0207")] + [
     ([ANSWERS[0], ANSWERS[1].replace("ec3000001e9f03", "ec3000001e9f05"), *ANSWERS[2:]], OPENING[:2])]
 GAP, FPS = 1, 20  # chosen by this project
+# rog.asus.com, support FAQ 1056087: 3 A for a header, and 80% of that is this project's choice. By hand for 60 lights: 2400 - 60 dark = 2340 mA for
+# colors that ask 60 x 60 = 3600: 255 x 0.65 = 165.75.
+MA, WHITE = (2400, None), 165
 
 
 def direct(channel, rgb):
@@ -65,7 +74,8 @@ def parts(leds, lengths, rgb):
 def build(effects, leds, lengths):
     """What follows from the effect channels, the mainboard's own LEDs and the effective lengths."""
     def frame(rgb):
-        """All reports for the first frame: direct mode (FF) for each effect channel, then the colors."""
+        """All reports for the first frame: direct mode (FF) for each effect channel, then the colors, as far as each header stands them."""
+        rgb = limited(rgb, [(leds + sum(lengths[:i]), n, MA[0]) for i, n in enumerate(lengths)])
         return [report(0x35, channel, 0, 0, 0xFF) for channel in sorted(effects)] + sum(parts(leds, lengths, rgb), [])
 
     closing = []

@@ -13,7 +13,8 @@
   1
  ],
  "fps": 20,
- "danger": "Another report stores the color in the device. It is never sent.",
+ "power": "maker",
+ "danger": "Another report stores the color in the device. It is never sent. Stored: no, the report 01 01 does that, as one source says.",
  "brands": [
   "Logitech"
  ],

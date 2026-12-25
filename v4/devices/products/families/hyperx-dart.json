@@ -9,7 +9,8 @@
  "control": "each light",
  "keeps": false,
  "fps": 25,
- "danger": "Another report stores the colors. It is never sent.",
+ "power": "maker",
+ "danger": "Another report stores the colors. It is never sent. Stored: no, DE FF does that (OpenRGB).",
  "brands": [
   "HyperX"
  ],

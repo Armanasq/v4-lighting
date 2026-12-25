@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -152,6 +153,7 @@ static int fake_sleep(const struct timespec *t, struct timespec *left)
 }
 #define ioctl(fd, request, data) fake_ioctl(fd, request, data)
 #define open(path, flags) fake_open(path, flags)
+#define flock(fd, how) 0 /* tests/service_check.py locked */
 #define close(fd) fake_close(fd)
 #define clock_gettime(id, t) fake_gettime(id, t)
 #define nanosleep(t, left) fake_sleep(t, left)
@@ -253,7 +255,8 @@ static void drive(long count)
         switch (rnd(12)) {
         case 0:
             error = v4_release(d);
-            CHECK(percent || f->gone || (!error && f->shown[0][0] == 0xEE), "release gave %d", error);
+            /* the DeathAdder V2 (0084) stops when it gets an effect (OpenRGB issue 2890): a soft white stays */
+            CHECK(percent || f->gone || (!error && f->shown[0][0] == (f->k->product == 0x0084 ? 32 : 0xEE)), "release gave %d", error);
             end("release");
             break;
         case 1:

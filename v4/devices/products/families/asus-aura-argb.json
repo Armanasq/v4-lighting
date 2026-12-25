@@ -9,7 +9,9 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
- "danger": "Whether it stores anything by itself is not known. OpenRGB says only that it can't save on it.",
+ "power": "port",
+ "amps": {"each": 3, "all": null, "source": "https://rog.asus.com/jp/support/faq/1056087/"},
+ "danger": "Stored: no, the mainboards take the same live message EC 40, and there EC 3F 55 stores (OpenRGB).",
  "license": "facts only: OpenRGB (Martin Hartl, Adam Honse, rytypete) is GPL-2.0-or-later",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraAddressableController.cpp",

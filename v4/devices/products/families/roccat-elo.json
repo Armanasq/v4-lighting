@@ -7,9 +7,10 @@
   "linux"
  ],
  "control": "one color",
- "keeps": false,
+ "keeps": "unknown",
  "fps": 20,
- "danger": "",
+ "power": "maker",
+ "danger": "Stored: not known. OpenRGB only calls the mode direct.",
  "brands": [
   "Roccat"
  ],

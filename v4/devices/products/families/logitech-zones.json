@@ -9,7 +9,8 @@
  "control": "zones",
  "keeps": false,
  "fps": 20,
- "danger": "Another value in the last byte of a color writes it into the device for good. Other functions of the same feature change what it does at start.",
+ "power": "maker",
+ "danger": "Another value in the last byte of a color writes it into the device for good. Other functions of the same feature change what it does at start. Stored: no, Logitech's description says that the last byte 0 is volatile.",
  "brands": [
   "Logitech"
  ],

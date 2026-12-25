@@ -9,7 +9,8 @@
  "control": "each light",
  "keeps": false,
  "fps": 10,
- "danger": "",
+ "power": "maker",
+ "danger": "Stored: no, the same protocol has A0 = AA for that (OpenRGB).",
  "license": "adapted from OpenRGB (GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AsusAuraUSBController/AsusAuraMonitorController/AsusAuraMonitorController.cpp",

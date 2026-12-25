@@ -13,7 +13,8 @@
   22
  ],
  "fps": 20,
- "danger": "The effect \"off\" that other programs send first may be stored in the keyboard. It is not sent.",
+ "power": "maker",
+ "danger": "The effect \"off\" that other programs send first may be stored in the keyboard. It is not sent. Stored: no, Logitech's description of the feature calls these colors volatile.",
  "brands": [
   "Logitech"
  ],

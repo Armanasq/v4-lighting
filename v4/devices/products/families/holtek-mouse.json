@@ -7,7 +7,8 @@
  ],
  "control": "one color",
  "keeps": true,
- "danger": "04d9 is the number of the chip's maker, so other mice can have the same one. Each change is stored in a memory that wears out.",
+ "power": "maker",
+ "danger": "04d9 is the number of the chip's maker, so other mice can have the same one. Stored: yes, it still had our color after 11 s without power (docs/MSI_M99_CAPTURE.md).",
  "needs": [
   "release"
  ],

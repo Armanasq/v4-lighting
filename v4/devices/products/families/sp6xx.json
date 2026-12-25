@@ -6,8 +6,9 @@
   "linux"
  ],
  "control": "one color",
- "keeps": true,
- "danger": "Whether it stores every color, which wears its memory out, is not known. So it gets one only after a look has stood still, 40 times a day at most.",
+ "keeps": "unknown",
+ "power": "user",
+ "danger": "Stored: not known. The source, uniled, doesn't say it, so it gets a color only after a look has stood still.",
  "sources": [
   "https://github.com/monty68/uniled"
  ],

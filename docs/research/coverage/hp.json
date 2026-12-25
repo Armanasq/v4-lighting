@@ -2,7 +2,7 @@
  "brand": "HP",
  "total": 1,
  "own": [],
- "openrgb": {
+ "not yet": {
   "103c:84fd": "A desktop. omen-led says that the controller keeps its state, and no source says whether in flash. It can't tell which zones exist either"
  },
  "blocked": {},

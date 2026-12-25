@@ -9,7 +9,8 @@
  "control": "one color",
  "keeps": false,
  "fps": 20,
- "danger": "The same command with another address writes the EEPROM. Only the RAM is ever written.",
+ "power": "maker",
+ "danger": "The same command with another address writes the EEPROM, and is never sent. Stored: no, 04 40 writes the RAM (OpenRazer).",
  "brands": [
   "Razer"
  ],

@@ -9,7 +9,8 @@
  "control": "each light",
  "keeps": false,
  "fps": 20,
- "danger": "",
+ "power": "maker",
+ "danger": "Stored: no, a headset that is switched off and on returns to its own light (OpenRGB's source).",
  "brands": [
   "Corsair"
  ],

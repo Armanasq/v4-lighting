@@ -32,3 +32,4 @@ NEVER = [*spoiled(COLORS[0][:2]), *(("f", bytes([0xCC, mode, 0x64, 9, 9, 9, 0x0B
          *(("f", bytes(start)) for start in ([0xCD, 1, 9, 9, 9, 0, 0, 0], [0xCD, 0, 9, 9, 9, 1, 0, 0], [0xCD, 0, 9, 9, 9, 0, 1, 0], [0xCD, 0, 9, 9, 9, 0, 0, 1],
                                              [0, 0xCD, 0, 9, 9, 9, 0, 0], [0, 0xCD, 0, 9, 9, 9, 0, 0, 0], [0xCE, 0, 9, 9, 9, 0, 0, 0]))]
 # the modes of the hardware, bytes around the color, no report number
+KEEPS = "unknown"  # no source shows that it is not stored

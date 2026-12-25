@@ -5,8 +5,9 @@
 
 What is known comes from the lists in products/, see the README there. A device is matched in this order, and the first
 that fits is its way: a product of ours, with everything that its entry asks for; an open standard that the device
-itself declares; another program that lists it. Like detect.py this only reads what the system already knows: it opens
-no device and sends nothing. The serial number is read only of a device that declares the usage of a family which is known by
+itself declares; OpenRazer, if that lists it. One that only OpenRGB knows is named, but there is no way to it.
+
+Like detect.py this only reads what the system already knows: it opens no device and sends nothing. The serial number is read only of a device that declares the usage of a family which is known by
 a part of it (products/, "match"), only to look for that part, and it is never shown or kept. Nothing is guessed: what no source tells is "unknown".
 """
 import json
@@ -20,7 +21,7 @@ from ..system import setup
 from . import detect
 from .products import PROOFS, dangers, families, fits, matching, others, products
 
-OWN_DRIVER, OPENRAZER, OPENRGB, LAMPARRAY = "own driver", "OpenRazer", "OpenRGB", "HID LampArray"
+OWN_DRIVER, OPENRAZER, LAMPARRAY = "own driver", "OpenRazer", "HID LampArray"
 CHROMA = "Razer Chroma"  # Windows only, through Razer Synapse
 NO_WAY, NOT_LIGHTING = "known, no way to control it yet", "not a known lighting device"
 UNKNOWN = "unknown"
@@ -41,6 +42,7 @@ class Connected:
     family: str = ""  # of products/families, if a driver of ours fits
     outputs: tuple = ()     # (how many, most lights on one) of a hub or mainboard whose user has to say what hangs on them
     after: str = "unknown"  # what it shows when our driver lets it go: "white" or "last" until it is unplugged, or not known
+    danger: str = ""  # why nothing is ever sent to it, from products/shared.json, unless it describes its lights itself
 
 
 @lru_cache(maxsize=None)
@@ -94,11 +96,12 @@ def describe(number, port="", name="", maker="", kind="", **facts):
     else:
         ways += [OPENRAZER] * ("openrazer" in by)
     ways += [LAMPARRAY] * (families()["lamparray"]["function"] in facts.get("functions", ()) and sys.platform in families()["lamparray"]["systems"])
-    ways += [OPENRGB] * any("openrgb" in entry[3] for entry in here)
     if own:
         notes += [note for note in (own.get("lights", ""), family["note"], PROOFS[own["proof"]]) if note]
-    if not ways and by & {"openrgb effects", "openrazer effects"}:
-        notes.append(f"{OPENRGB if 'openrgb effects' in by else OPENRAZER} has only its built-in effects")
+    if not ways and by & {"openrgb", "openrgb effects"}:
+        notes.append("V4 Lighting has no driver for it yet")
+    elif not ways and "openrazer effects" in by:
+        notes.append("OpenRazer has only its built-in effects")
     if not ways and by == {"openrazer dark"}:
         notes.append("OpenRazer has no light functions for it")
     every = others().get(number[:5] + "*")
@@ -113,7 +116,7 @@ def describe(number, port="", name="", maker="", kind="", **facts):
         (own and own["maker"]) or (makers.pop() if len(makers) == 1 else "") or _usb_ids().get(number[:4]) or maker or UNKNOWN,
         (own and own["kind"]) or (kinds.pop() if len(kinds) == 1 else "") or kind or UNKNOWN,
         ways[0] if ways else NO_WAY if known else NOT_LIGHTING, tuple(ways), "; ".join(notes), own["family"] if own else "",
-        tuple(own.get("outputs") or family.get("outputs", ())) if own else (), family.get("after", "unknown") if own else "unknown")
+        tuple(own.get("outputs") or family.get("outputs", ())) if own else (), family.get("after", "unknown") if own else "unknown", danger if danger and not ways else "")
 
 
 def tried(found):
