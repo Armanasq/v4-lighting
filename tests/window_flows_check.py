@@ -64,6 +64,8 @@ measured  (a mouse with a rainbow of 11.07 s of its own is made up, and tapped b
   again     it is gone while its result is shown: Again says that it is not there
   nothing   a test that was stopped before anything was found leaves nothing to take back
   back      "Take it back" after the brightness of a light was measured: the room too has the number from before
+shorter   (a strip of 6 m with a chip each 50 mm, its page opened from the Desk page, and there Undo to the 3 m it was before)
+  page      the page then shows the strip with the 60 lights that it has, all of them selected, without an error
 """
 import contextlib
 import faulthandler
@@ -78,7 +80,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup", "wishes", "measured"
+SECTIONS = "arranged", "escape", "later", "test", "waves", "lamps", "typed", "grips", "undone", "elsewhere", "dark", "keyboard", "halfway", "setup", "wishes", "measured", "shorter"
 KEYBOARD, PAD = "1532:0287", "1532:0c02"
 
 
@@ -622,6 +624,33 @@ def measured():
     M.undo()
     w.spin(.3)
     check("back", text and measured_ not in (None, before) and lumens() == before and not cal.load().get(KEYBOARD), f"{before} lm, measured {measured_}, after {text!r} {lumens()}, {cal.load().get(KEYBOARD)}")
+    w.quiet()
+
+
+def shorter():
+    w, *_ = wc.strip_window(None, "pieces")
+    errors, table = [], part(w, "K")
+    sys.excepthook = lambda kind, error, trace: errors.append(repr(error))
+    w.spin(15, lambda: any("banlanx" in d.id for d in w.bridge.live_devices))
+    id = next(d.id for d in w.bridge.live_devices if "banlanx" in d.id)
+    many = lambda: len(w.bridge.devices[id].leds) if id in w.bridge.devices else 0
+    w.bridge.lamps.ask(do="adjust", id=id, spacing=50)
+    w.click("Desk", seconds=.8)
+    table.select([id], "only")
+    before = []
+    for length in ("300", "600"):
+        table.setNumber("length", length)
+        w.spin(15, lambda: many() == 2 * int(length) // 10)
+        before.append(many())
+    w.click("Effects", seconds=.8)
+    w.click(f"Undo: {w.bridge.undoText}")
+    w.spin(15, lambda: many() == 60)
+    w.spin(.5)
+    w.shot("shorter")
+    with contextlib.suppress(KeyError):
+        page = w.bridge.page
+        errors.append(page) if (page["lights"], page["whole"]) != (60, True) else None
+    check("page", before == [60, 120] and many() == 60 and w.bridge.device == id and not errors, f"{before} lights, then {many()}, {errors[:1]}")
     w.quiet()
 
 
