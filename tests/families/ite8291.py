@@ -26,6 +26,15 @@ def part(light, rgb):
     return whole[1 + light // 21 * 2:][:2]
 
 
+def most(rgb, level):
+    """The picture as it goes out when all keys together ask for more than the maker's program gives white (green 126 and blue 120 of 255)."""
+    return frame(bytes(value * level // 255 for value in rgb))
+
+
+# Written before the limit was built. 126 keys x (255 + 126 + 120) = 63126. White on all would be 126 x 765, so each color gets 63126 * 255 // 96390 = 167.
+# With one key less the level is 168, and rows that did not change go out again, as the level did. All red, and white on 82 keys (62730), stay as they are.
+WHITE, ONE_OFF, RED, SOME = bytes([255]) * 378, bytes([255]) * 375 + bytes(3), bytes([255, 0, 0]) * 126, bytes([255]) * 246 + bytes(132)
+PICTURES = [(WHITE, most(WHITE, 167)[1:]), (ONE_OFF, most(ONE_OFF, 168)[1:]), (SOME, frame(SOME)[1:]), (RED, frame(RED)[1:])]
 NEVER = [
     ("f", bytes([0, 8, 2, 0x33, 0, 50, 0, 0, 1])),  # save
     ("f", bytes([0, 8, 1, 0, 0, 0, 0, 0, 0])),      # off

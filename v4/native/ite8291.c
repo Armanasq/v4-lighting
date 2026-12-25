@@ -84,16 +84,31 @@ static int start(struct hl *h)
     return error;
 }
 
+/* The most that all keys together may ask for: what the program of the maker gives white, green 126 and blue 120 of 255 (tuxedo-drivers,
+ * ite_8291.c, color_scaling, for a board that it does not name). Its comments speak of a tint and not of the current, and three boards
+ * have no scaling at all, so this is care: nobody has said that more does harm, or that it doesn't. Few bright keys, or one full color,
+ * are not touched. */
+enum { MOST = ROWS * COLUMNS * (255 + 126 + 120) };
+
+static int level(const uint8_t *rgb)
+{
+    int sum = 0;
+    for (int i = 0; i < ROWS * COLUMNS * 3; i++)
+        sum += rgb[i];
+    return sum > MOST ? MOST * 255 / sum : 255;
+}
+
 static int frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
 {
+    const int bright = level(rgb), same = old && level(old) == bright;
     int error = old ? 0 : effect(h, (const uint8_t[]){OWN_COLORS, 0, BRIGHTEST, 0, 0});
     for (int row = 0; row < ROWS && !error; row++, rgb += COLUMNS * 3) {
         uint8_t out[ROW] = {0};
-        if (old && !memcmp(rgb, old + row * COLUMNS * 3, COLUMNS * 3))
+        if (same && !memcmp(rgb, old + row * COLUMNS * 3, COLUMNS * 3))
             continue;
         for (int i = 0; i < COLUMNS; i++)
             for (int color = 0; color < 3; color++)
-                out[2 + (2 - color) * COLUMNS + i] = rgb[i * 3 + color];
+                out[2 + (2 - color) * COLUMNS + i] = (uint8_t)(rgb[i * 3 + color] * bright / 255);
         error = hl_send(h, HL_FEATURE, (const uint8_t[CONTROL]){0, SET_ROW, 0, (uint8_t)row}, CONTROL);
         if (!error)
             error = hl_send(h, HL_OUTPUT, out, sizeof out);

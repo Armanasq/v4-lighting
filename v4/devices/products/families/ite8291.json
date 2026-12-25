@@ -29,5 +29,5 @@
   "https://github.com/tuxedocomputers/tuxedo-drivers/blob/be20bb8a180ce265f0bf189e9f6e1046bdf908fb/src/ite_8291/ite_8291.c",
   "https://github.com/pobrn/ite8291r3-ctl/blob/4b43277ce0806c11baf1ab601c3e7734ffb2fedf/ite8291r3_ctl/ite8291r3.py"
  ],
- "note": ""
+ "note": "When all keys together ask for more than the white of tuxedo-drivers (green 126 and blue 120 of 255), all are dimmed by the same factor: full white is 167 of 255. Its authors do that against a tint and not on every board, so this is care and not a known limit."
 }
