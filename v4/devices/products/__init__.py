@@ -3,6 +3,7 @@
     families/<how it talks>.json   one per protocol, with its driver, its dangers and where the knowledge comes from
     makers/<maker>.json            the products of a maker, each with its family and what tells it from others
     shared.json                    USB numbers that must get nothing: mostly those of many products, where the commands of one can break another
+    programs.json                  other programs that light devices: the names of their processes, and the devices that each can light
     others.json                    what OpenRGB and OpenRazer list; written by tests/support/make_catalog.py
 
     python3 -m v4.devices.products     # says what is wrong in families/ and makers/, or that nothing is
@@ -11,6 +12,7 @@ It is data: a driver still accepts only what its own code allows, so a wrong lin
 """
 import json
 import re
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -44,6 +46,13 @@ def _shared():
 def families():
     """{family: what its file says}."""
     return _read("families")
+
+
+@lru_cache(maxsize=None)
+def programs():
+    """[program, ...] for this system: "name", "processes" as patterns in small letters, "devices" as patterns of vendor:product, "python" if it is a
+    script of Python, "service" if it runs as one. ponytail: those of Windows are a list only, as the app has no drivers of its own there."""
+    return json.loads((HERE / "programs.json").read_text(encoding="utf-8")).get(sys.platform, [])
 
 
 def matching():

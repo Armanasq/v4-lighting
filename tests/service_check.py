@@ -638,7 +638,7 @@ class Chips:
         self.done, self.open, self.outputs = {id: [] for id in plugged}, {}, {}
         hid.connected = lambda: [(id, products.products()[id], id, "0100") for id in self.done]
         hid.load = lambda name: self
-        hid.untried.openrgb_runs = lambda: False  # not one that runs on this computer
+        hid.untried.running = lambda *_: []  # not one that runs on this computer
         hid.os = types.SimpleNamespace(access=lambda *_: True, strerror=os.strerror, R_OK=4, W_OK=2)
 
     def hl_open(self, node, release, error, outputs, count):

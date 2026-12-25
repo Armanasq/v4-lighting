@@ -12,7 +12,7 @@ v4/
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
                      untried.py: which of them stay dark until the user asks, or
-                     while the user's own OpenRGB runs.
+                     while another program runs that can light it (products/programs.json).
                      wear.py: counts the changes of lights that wear out with each one, 40 in a day that really passed, whatever the clock says
                      hub.py: runs all lights at once. shapes.py: where lights are if no source says it
     backends/        USB lights and other programs: one module per family. lamparray.py: every maker that follows the
@@ -87,7 +87,7 @@ proves nothing but consistency, so it counts as the last. In the same way `map` 
 ## The catalog
 
 `devices/products/` is the list of all lights: families (how a device talks, and which driver does), makers with their
-products, and what OpenRGB and OpenRazer list. Its README says how to add one. `catalog.py` matches what is plugged in against it.
+products, what OpenRGB and OpenRazer list, and which other programs light what. Its README says how to add one. `catalog.py` matches what is plugged in against it.
 `others.json` is written by `tests/support/make_catalog.py` from the sources of both projects; run that again when they
 have a new version, then `catalog_check.py`.
 
@@ -98,8 +98,9 @@ have a new version, then `catalog_check.py`.
    that is named in the code.
 3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
    One that nobody has tried gets nothing until the user switches it on, and then never from two programs.
-4. The app has nothing to do with OpenRGB: it never gets, starts or connects to it. It only looks whether a program of that name
-   runs. While one does, products that nobody has tried stay dark or are given back, and the window says why. Nothing here
+4. The app has nothing to do with OpenRGB: it never gets, starts or connects to it. Nor with the other programs that light
+   devices (`products/programs.json`): it only looks whether one runs. While one does, the products that it can light and that nobody has
+   tried stay dark or are given back, and the window says why. Those that were tried stay lit, and their cards warn. Nothing here
    opens the memory bus, so lights on memory and most graphics cards have no driver.
 5. The interface that lights a QMK keyboard also sets it up, and can tell which keys are pressed. So it has its own job, `qmk-access`, that
    says so, opens only the keyboards that the user switched on, by USB number, and is never part of `access`.

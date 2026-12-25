@@ -9,6 +9,7 @@ hundreds of brands sell devices that talk in only a few ways:
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
 | What must get no maker's commands | `shared.json` | USB numbers where a wrong one can break the device, mostly because many products share them | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
+| Which other programs light devices | `programs.json` | the names of their processes and the USB numbers that each can light, by its own list. Those of Windows are a list only: the app has no drivers of its own there | |
 
 A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
 the app says what the danger is:
@@ -91,7 +92,7 @@ on them. A product can have its own. `power` says what feeds the lights:
 or the last color stays until the device is unplugged. The window says so, so it is only there if the note has a source for it.
 
 A product stays `written` until someone saw the right colors on a real one. Until then it stays dark until the user
-asks for it (`devices/untried.py`). It also waits while the user's own OpenRGB runs, as two programs must not light one device.
+asks for it (`devices/untried.py`). It also waits while another program of `programs.json` runs that can light it, as two programs must not light one device.
 
 ## Your device is not known
 
