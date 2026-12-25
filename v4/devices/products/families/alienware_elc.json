@@ -9,6 +9,7 @@
  "control": "zones",
  "keeps": false,
  "fps": 1,
+ "still": 300,
  "danger": "The same controller takes commands that erase its memory, that store and that change what the power button shows. The driver sends none of them.",
  "brands": [
   "Alienware",
@@ -19,8 +20,10 @@
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/AlienwareController/AlienwareController.cpp",
   "https://github.com/ahpqmiranda/awelc-ctl/blob/68171cbdec710ead6abc1d1e84327df3a01e80f1/docs/protocol.md",
   "https://github.com/Zeecka/alienfx-leds/blob/a34fa1f19d184588478b1b1eb4578487d00060ce/src/alienfix/protocol.py",
-  "https://github.com/Zeecka/alienfx-leds/issues/6"
+  "https://github.com/Zeecka/alienfx-leds/issues/6",
+  "https://github.com/T-Troll/alienfx-tools/issues/608",
+  "https://github.com/o2csi/candeo/issues/192"
  ],
- "note": "About one change in a second, as the controller needs pauses. On some computers one of the zones is the power button.",
- "warn": "On some computers one of these lights is the power button, and then it gets our colors too."
+ "note": "One still color, and a change every five minutes at most: controllers of this kind have stopped obeying, also with the maker's software, and nobody knows why (alienfx-tools issue 608, candeo issue 192). The five minutes are our choice. On some computers one of the zones is the power button.",
+ "warn": "On some computers one of these lights is the power button, and then it gets our colors too. These lights get one still color, and a new one every five minutes at most."
 }

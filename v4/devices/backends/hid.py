@@ -29,6 +29,7 @@ STILL = 5   # seconds that a color must stand still before a light gets it that 
 KEY = 19050  # from one key to the next, in um
 _later = {}  # {(node, what the user said about its outputs): (when it may be asked again, what the user is told until then)}
 _ids = {}  # {(USB number, node): its id}, see keep_ids()
+_changed = {}  # {id: when it got a color}, for the families with "still". Kept while the light is let go and opened again
 
 
 def load(name):
@@ -88,7 +89,10 @@ class HidLight(Light):
         else:
             self.device = shapes.matrix(id, product["name"], product["kind"] if product["kind"] in shapes.BODIES else "other", rows, columns)
         self.proof, self.fps = TESTED if product["proof"] == "tested" else WRITTEN, family["fps"]
-        self.one_color = family["keeps"]  # then it gets only what the user has set, and only when that stands still
+        self.keeps, self.rest = family["keeps"], family.get("still", 0)  # rest: seconds from one change to the next
+        self.one_color = self.keeps or self.rest > 0  # then it gets only what the user has set, and only when that stands still
+        if not self.keeps:
+            self.because = "many changes may lock its controller up"
         self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
         self.shown, self.sent, self.log = None, False, f"changes-{id.replace(':', '-')}.json"
         self.outputs = tuple(outputs)
@@ -107,14 +111,16 @@ class HidLight(Light):
             now = time.monotonic()
             if frame != self.wanted:
                 self.wanted, self.since = frame, now
-            wait = self.since + STILL - now
+            wait = max(self.since + STILL, _changed.get(self.device.id, -math.inf) + self.rest if frame != self.shown else 0) - now
             self.state = f"Follows in {math.ceil(wait)} s" if wait > 0 else None
             if wait > 0 or frame == self.shown:
                 return False
-            if len(wear.changes(self.log)) > wear.MOST - 2:  # one is kept for the hand-back
+            if self.keeps and len(wear.changes(self.log)) > wear.MOST - 2:  # one is kept for the hand-back
                 self.state = "Keeps its light today: its changes are used up"
                 return False
-            wear.changes(self.log, 1)  # before it is sent: one that fails may have changed it
+            if self.keeps:
+                wear.changes(self.log, 1)  # before it is sent: one that fails may have changed it
+            _changed[self.device.id] = now
         self.shown, self.sent = None, True
         error = self.driver.hl_frame(self.handle, frame, len(frame))
         if error:
@@ -123,7 +129,7 @@ class HidLight(Light):
 
     def release(self):
         try:
-            if self.one_color and self.sent:
+            if self.keeps and self.sent:
                 wear.changes(self.log, 1)
         finally:
             if self.sent or not self.one_color:  # where nothing was drawn there is nothing to hand back

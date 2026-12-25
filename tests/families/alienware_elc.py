@@ -25,6 +25,7 @@ VARIANTS = tuple(FORMS)[1:]
 BRIEF = tuple(form for form in VARIANTS if form != "0e07")  # one that differs in all is enough for the slow checks
 RELEASE, INTERFACE, VERSION = "0200", 0, 0x0101  # firmware 1.1.7
 GAP, FPS = 0, 1  # what must follow a report is in after()
+RARE = True  # controllers of this kind have locked up, see the family's sources. Nobody knows the cause
 MARK = 5  # 21 00 01 begins an animation and 21 00 03 plays it: they differ in the fifth byte
 
 # The real one has 25 bytes: page FF00, usage 1, 33 bytes in and 33 bytes out, no report number. Published are only the first 7,

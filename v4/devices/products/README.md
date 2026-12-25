@@ -77,6 +77,8 @@ several families fit, the one that asks for more is tried first, and if its driv
 A number in `shared.json` is never matched.
 `vialrgb.json` is an example. The product `ID` in its test is a made-up one.
 
+`still`: so many seconds from one change of color to the next, for a controller that many changes can harm. It then gets one still color.
+
 In a family, `danger` is for whoever changes the driver: what must never be sent, and why. `warn`, if there is one, is what the
 window shows before the user switches such a device on: one or two plain sentences, only if the user has to know or decide something.
 `outputs` is how many outputs a hub or mainboard has and how many lights the driver takes on one, if the user has to say what hangs

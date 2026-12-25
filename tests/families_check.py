@@ -42,6 +42,9 @@ Pass criteria, written before the first run:
             before (OTHERWISE), what it shows now is given back. After closing properly nothing of this is left on the disk
  dropped    (only with DROPS) a device that doesn't take the first reports of closing gets them again, and it is an error if it never takes them
  refused    (only with REFUSED) an answer that the sources know as an error is one, and the next frame is sent whole
+ rare       (only with RARE, for one that must not change often; written on 25 December 2026, before it was built) through the hub: a color that goes on
+            changing is not sent at all. The first one that stands still is, the next one only so many seconds later, also after the light was
+            let go and opened again, and until then the state says how long. The hub calls it "steady" and counts no wear for it
  cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
 import importlib.util
@@ -377,6 +380,49 @@ def through_app(family, folder):
         check("places in the app", places and not wrong and len(set(places)) == f.LIGHTS, f"{lights and (lights[0].width, lights[0].height)} mm; wrong: {wrong}")
 
 
+def rare(family, folder):
+    import time
+    from v4.core import secrets
+    from v4.devices import hub
+    from v4.devices.backends import hid
+    from v4.devices.products import families
+    from v4.system import openrgb
+    openrgb.PROC = Path(folder)  # an OpenRGB of whoever runs this is not looked for
+    f, rgb = told(family), lambda n: bytes((n, 0, 0)) * f.LIGHTS
+    entry, hid.STILL = device(Path(folder), f), .5
+    said = families()[family.partition("@")[0]]
+    still, said["still"] = said.get("still", 0), 14  # so that this ends
+
+    def run():
+        h = hub.Hub({"untried": {"on": [f.ID]}}, {"hid": hid.find})
+        until = time.monotonic() + 8
+        while not h.devices and time.monotonic() < until:
+            time.sleep(.05)
+        return h
+
+    def draw(h, frame, seconds):
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            h.draw({f.ID: frame() if callable(frame) else frame})
+            time.sleep(.05)
+        return [when for way, report, when in sent(entry) if (way, report) == f.frame(rgb(1))[-2]], h.lights()[f.ID]
+    h, tick = run(), iter(range(10 ** 6))
+    sent(entry)
+    moving = draw(h, lambda: rgb(next(tick) % 200), 3)[0]
+    first, about = draw(h, rgb(7), 3)
+    second, waits = draw(h, rgb(9), 3)
+    h.close()
+    sent(entry)
+    h = run()
+    again, _ = draw(h, rgb(11), 1)
+    then, _ = draw(h, rgb(11), 14)
+    h.close()
+    apart = (then[0] - first[0]) / 1e9 if first and then else 0
+    counted = secrets.stamp(f"changes-{f.ID.replace(':', '-')}.json")
+    check("rare", still >= 180 and about["steady"] and (len(moving), len(first), len(second), len(again), len(then)) == (0, 1, 0, 0, 1) and apart >= 14 and "Follows in" in waits["state"]
+          and counted is None and "store" not in about.get("because", "store"), f"every {still} s; played: moving {len(moving)}, first {len(first)}, second {len(second)}, opened again {len(again)}, then {len(then)} after {apart:.1f} s; {waits['state']!r}, {about.get('because')!r}")
+
+
 def cases(family, folder):
     from v4.devices.backends import hid
     from v4.devices.products import products
@@ -439,7 +485,7 @@ def one(family):
         folder = Path(folder)
         subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
         allow_list(family, f, folder)
-        for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES")) if family.partition("@")[2] not in getattr(f, "BRIEF", ()) else ():
+        for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES"), *["--rare"] * (hasattr(f, "RARE") and "@" not in family)) if family.partition("@")[2] not in getattr(f, "BRIEF", ()) else ():
             place = folder / part[2:]
             (place / "run").mkdir(parents=True)
             (place / "hid").mkdir()
@@ -452,7 +498,7 @@ def one(family):
 
 
 def main(names):
-    parts = {"--one": one, "--inside": inside, "--app": through_app, "--cases": cases}
+    parts = {"--one": one, "--inside": inside, "--app": through_app, "--cases": cases, "--rare": rare}
     if names[:1] and names[0] in parts:
         parts[names[0]](*names[1:])
         return not all(results)

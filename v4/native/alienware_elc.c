@@ -24,6 +24,8 @@
  * The same controller takes commands that save, erase its memory, dim, or change what the power button shows (21 with other numbers,
  * 22, 25 to 28, FF). allowed() refuses them all. Issue 6 of alienfx-leds tells of a controller that stopped obeying until the computer
  * was without power. Its author blames messages without a gap but can't prove it, so the waits in rest() must stay.
+ * Others locked up too, one also with the maker's own software and nobody knows why (alienfx-tools issue 608, candeo issue 192). So the app
+ * sends this family one still color, and a change every five minutes at most ("still" in its product family).
  * Never tried by this project on a real one. Where each zone sits differs between computers and is not known here.
  */
 #include <stdint.h>
