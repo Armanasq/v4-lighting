@@ -1,0 +1,11 @@
+{
+ "brand": "Robobloq",
+ "total": 1,
+ "own": [],
+ "not yet": {},
+ "blocked": {},
+ "not known": {
+  "1a86:fe07": "Monitor strip: only OpenRGB describes it. It sends settings when it starts (brightness, speed, a web address), and doesn't say whether they are stored"
+ },
+ "unknown": []
+}

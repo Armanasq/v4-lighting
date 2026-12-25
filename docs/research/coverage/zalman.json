@@ -1,0 +1,10 @@
+{
+ "brand": "Zalman",
+ "total": 1,
+ "own": [],
+ "not yet": {},
+ "blocked": {
+  "1c57:7ed0": "bricks: OpenRGB turned its own driver off \"due to bricking, cause unknown, but seems to also happen with official software\" (safety/pc.json)"
+ },
+ "unknown": []
+}
