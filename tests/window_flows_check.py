@@ -103,7 +103,7 @@ empty     (nothing that has lights is connected, as at a first start without any
   saved     after the desk was made 10 cm wider its arrangement names no device
   pages     every page opens and its buttons for all devices can be pressed: no error in the window or from Qt
 offer     (the service says "fix": "renew": the rules for access have a newer version, and all works. Then "link": Bluetooth lights could be faster. Then both at once)
-  short     one line, and "What changes" shows what the button does before it is there
+  short     one line, and "What changes" says in one sentence what the button does before it is there. "Details" shows all of it
   at        in both sizes "2 devices lit" as always, no device asks for anything, and the offer stands on the Gear page once, whole, with its button
 """
 import contextlib
@@ -1094,7 +1094,11 @@ def offer():
         first = [text for text, *_ in w.controls()]
         w.shot(f"offer-{job}")
         w.click("What changes")
-        check(f"{job} short", "What changes" in first and button not in first and w.bridge.working is None, "its button is only there after what it does")
+        shown = [item.property("text") for item in wc.texts(w.view.contentItem()) if said in (item.property("text") or "")]
+        w.shot(f"offer-{job}-brief")
+        check(f"{job} short", "What changes" in first and button not in first and w.bridge.working is None and shown == [f"{said}. {setup.BRIEF[job]}"] and len(setup.BRIEF[job]) < 90,
+              f"its button is only there after what it does, in one sentence: {shown}")
+        w.click("Details")
         for size in ((1440, 900), (1100, 700)):
             w.view.resize(*size)
             w.spin(.8)

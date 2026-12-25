@@ -74,6 +74,13 @@ JOBS["renew"] = "Renew access", ("This puts a newer system rule in the place of 
                                  "more devices or opens less of them. " + JOBS["access"][1] + " If you have also allowed a keyboard with QMK, VIA or Vial "
                                  "firmware, or faster Bluetooth lights, that is renewed too, and what you read then still holds. A rule that an earlier version added for OpenRGB is taken away.")
 JOBS["renew-link"] = "Allow both", f"{JOBS['renew'][1]} The second part is for your Bluetooth lights. {JOBS['link'][1]}"
+BRIEF = {  # what comes first. The whole of it is one click away. Not for a keyboard with QMK: what that opens has to be read
+    "access": "Lets the programs on this computer set the colors of these lights.",
+    "mouse": "Installs a small program that sets the light of your MSI mouse, and nothing else.",
+    "link": "Makes moving patterns smoother.",
+    "renew": "Updates the access that you allowed before.",
+    "renew-link": "Updates the access that you allowed before, and makes moving patterns smoother.",
+}
 OFFERS = "renew", "link", "renew-link"  # nothing is wrong without them
 if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glob("*.db")):
     # Only possible together with a full update, see setup-root.sh. Say so before the password.

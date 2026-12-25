@@ -27,12 +27,15 @@ C.ScrollView {
         Item {   // what the app can fix by itself
             id: help
             property string read: ""   // the offer that was opened
+            property string whole: ""  // and the one whose whole text is shown
+            readonly property bool brief: D.status.brief !== "" && whole !== D.status.action
             readonly property bool more: !D.status.offer || read === D.status.action   // an offer is one line, and what it means is read before its button is there
             visible: D.status.action !== ""; width: parent.width; height: Math.max(64, asks.implicitHeight + 28)
             Panel { anchors.fill: parent; lit: !D.status.offer }
             Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: D.status.offer ? "info" : "triangle-alert"; ink: D.status.offer ? T.muted : T.warn; size: 22 }
-            Txt { id: asks; x: 56; height: parent.height; width: parent.width - 260; wrapMode: Text.WordWrap; text: (D.status.offer ? D.status.says : D.status.text) + ". " + (help.more ? D.status.about : "") }
-            Btn { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; primary: !D.status.offer; text: help.more ? D.status.action : "What changes"; onClicked: { if (help.more) D.fix(); else help.read = D.status.action } }
+            Txt { id: asks; x: 56; height: parent.height; width: parent.width - (details.visible ? 360 : 260); wrapMode: Text.WordWrap; text: (D.status.offer ? D.status.says : D.status.text) + ". " + (help.more ? help.brief ? D.status.brief : D.status.about : "") }
+            Btn { id: details; visible: help.more && D.status.brief !== ""; anchors.right: go.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; flat: true; text: help.brief ? "Details" : "Less"; onClicked: help.whole = help.brief ? D.status.action : "" }
+            Btn { id: go; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; primary: !D.status.offer; text: help.more ? D.status.action : "What changes"; onClicked: { if (help.more) D.fix(); else help.read = D.status.action } }
         }
         Grid {
             id: big

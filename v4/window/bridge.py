@@ -578,9 +578,9 @@ class Bridge(QObject):
         """One line about the lights, and the help the app can give itself."""
         f, job = self.frame, self._fix()
         if self.working:
-            return {"text": "Waiting for your password, then setting up. This can take a minute.", "good": True, "action": "", "about": "", "busy": True}
+            return {"text": "Waiting for your password, then setting up. This can take a minute.", "good": True, "action": "", "about": "", "brief": "", "busy": True}
         if not f:
-            return {"text": "Starting the lights", "good": True, "action": "", "about": "", "busy": True}
+            return {"text": "Starting the lights", "good": True, "action": "", "about": "", "brief": "", "busy": True}
         lit = sum(light["state"] == "Lit" for light in f["lights"].values())
         text = ("The lights are off" if self.off and not f.get("rule") else f["status"] if not f["ready"] or job and job not in setup.OFFERS
                 else f"{lit} device{'s' * (lit != 1)} lit")
@@ -589,7 +589,7 @@ class Bridge(QObject):
         if f.get("rule"):
             text += f". Showing the profile for {f['rule']}"
         return {"text": text, "good": bool(f["ready"] or self.off), "action": setup.about(job)[0] if job else "",
-                "about": setup.about(job)[1] if job else "", "says": f["status"], "offer": job in setup.OFFERS, "busy": False}  # an offer: nothing is wrong, all lights go on
+                "about": setup.about(job)[1] if job else "", "brief": setup.BRIEF.get(job, ""), "says": f["status"], "offer": job in setup.OFFERS, "busy": False}  # an offer: nothing is wrong, all lights go on
 
     searchBusy = Property(bool, lambda self: bool(self.searching), notify=gear)
     searchText = Property(str, lambda self: self.search_text, notify=gear)
