@@ -27,6 +27,7 @@ Pass criteria, written before the first run:
  more       the products of MORE, if the family has it: opening, a whole frame and closing give exactly what each describes
  app        through the hub: nothing is sent before the user asked for a product that nobody tried, nor before the lights on the
             outputs are known if the user has to say them, but for the questions of a device with OWN lights; then the colors arrive
+ reason     and until then the window gets the reason for just this device
  later      an OpenRGB that the user starts while a product that nobody tried is lit: the driver is told to give it back, and why
  kept       (only if the product list says that a change may be stored, "keeps", or the family has ONCE) the same frame is never sent again,
             also not after a second. With "keeps", a color that goes on changing is not sent at all through the app
@@ -310,7 +311,7 @@ def through_app(family, folder):
     lights, problem = [], ""
     h = hub.Hub({}, {"hid": hid.find})
     time.sleep(.5)
-    before, status = sent(entry), h.status()
+    before, status, dark = sent(entry), h.status(), h.dark()
     h.close()
     for wrong in ({}, {f.ID: 30}, {f.ID: ["30"]}, {f.ID: [70000]}, {f.ID: [-3]}, {f.ID: [5, True]}, {f.ID: [1] * 33}) if outputs(f) else ():
         try:
@@ -368,6 +369,7 @@ def through_app(family, folder):
     h.close()
     last = plain(sent(entry))
     tested = product["proof"] == "tested"
+    check("reason", tested or list(dark) == [f.ID] and dark[f.ID] == status[1], f"what the window says about it: {dark}")
     check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(f.frame(rgb)):] == f.frame(rgb) and last[-len(f.CLOSING):] == f.CLOSING
           and proof == (["tested on a real device"] if tested else ["written from the standard, not tried"]), f"{lights and lights[0].name}; before consent {len(before)} reports: {status[1][:70]!r}")
     if hasattr(f, "LIGHT_PLACES"):

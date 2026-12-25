@@ -54,7 +54,7 @@ LIGHT = 3e-5  # seconds that a strip needs for each light after a frame has come
 FAST = 60    # frames per second are enough
 RETRY = 30   # seconds before a port that could not be used is tried again
 SPACE = 17   # millimetres between two lights if the user gives no length: 60 lights on a metre
-_later = {}  # {"port" of a strip: when it may be tried again}
+_later = {}  # {"port" of a strip, and what the user has set for it: (when it may be tried again, what the user is told until then)}
 
 
 def ident(*what):
@@ -173,6 +173,7 @@ class Strip(Light):
     state = "Starting"
 
     def __init__(self, id, port, protocol, speed, count, name, length, greets):
+        self.settings = port, protocol, speed, count, name, length, greets
         self.protocol, self.device = protocol, place({"id": id, "name": name, "count": count, "length": length})
         self.takes = duration(protocol, speed, count)
         self.fps, self.lead = max(1, min(FAST, int(1 / self.takes))), min(.5, self.takes)
@@ -186,6 +187,9 @@ class Strip(Light):
             os.close(self.port)
             raise OSError(error.args[0], error.args[1]) from None
         self.started, self.free, self.heard, self.greets, self.greeted = time.monotonic(), 0., b"", greets, False
+
+    def same(self, options):
+        return self.settings in [settings for _, settings, _ in wanted(options)]
 
     def set_up(self, speed):
         fcntl.flock(self.port, fcntl.LOCK_EX | fcntl.LOCK_NB)  # not while another program uses it...
@@ -247,17 +251,24 @@ class Strip(Light):
             os.close(self.port)
 
 
+def wanted(options):
+    """(its place in the list, what the user has set, or None, and what is wrong with it) for each strip that is switched on."""
+    strips = options.get("strips")
+    for at, strip in enumerate(strips) if isinstance(strips, list) else ():
+        if isinstance(strip, dict) and strip.get("on") is True:
+            try:
+                yield at, checked(strip), None
+            except ValueError as error:
+                yield at, None, error
+
+
 def find(known, options):
-    lights, problem, seen = [], None, set(known)
+    lights, problem, seen, why = [], None, set(known), options.get("why", {})
     strips = options.get("strips") if isinstance(options.get("strips"), list) else []
     used = {strip["port"] for strip in strips if isinstance(strip, dict) and isinstance(strip.get("port"), str) and own_id(strip) in seen}
     again = unchosen(strips)[0] if strips else ()
-    for at, strip in enumerate(strips):
-        if not isinstance(strip, dict) or strip.get("on") is not True:
-            continue
-        try:
-            settings = checked(strip)
-        except ValueError as error:
+    for at, settings, error in wanted(options):
+        if error:
             problem = NotReady(f"A strip on a serial port is not set up right: {error}")
             continue
         port, name = settings[0], settings[4]
@@ -266,8 +277,12 @@ def find(known, options):
                 problem = NotReady(f"{name}: a device without a serial number was plugged in, and it could be another one. If it is the strip, choose its port again "
                                    "under Add lights")
             continue
-        id, number = own_id(strip) or ident(port), strip["port"]
-        if id in seen or number in used or time.monotonic() < _later.get(number, 0):
+        id, number = own_id(strips[at]) or ident(port), strips[at]["port"]
+        until, before = _later.get((number, *settings), (0, None))
+        if id in seen or number in used:
+            continue
+        if time.monotonic() < until:
+            problem = why[id] = before
             continue
         seen.add(id)
         used.add(number)
@@ -280,15 +295,15 @@ def find(known, options):
                 group = grp.getgrgid(group).gr_name
             except KeyError:
                 pass
-            problem = NotReady(f"{name}: only the group {group} may use this serial port. In a terminal: sudo usermod -aG {group} $USER   Then restart"
+            problem = why[id] = NotReady(f"{name}: only the group {group} may use this serial port. In a terminal: sudo usermod -aG {group} $USER   Then restart"
                                if group not in (0, "root") else f"{name}: only root may use this serial port")
             continue
         try:
             lights.append(Strip(id, *settings))
         except OSError as error:
-            _later[number] = time.monotonic() + RETRY
-            problem = NotReady(f"{name}: another program uses its serial port" if error.errno in (errno.EBUSY, errno.EAGAIN)
+            problem = why[id] = NotReady(f"{name}: another program uses its serial port" if error.errno in (errno.EBUSY, errno.EAGAIN)
                                else f"{name} can't be used ({error.strerror})")
+            _later[(number, *settings)] = time.monotonic() + RETRY, problem
     if problem and not lights:
         raise problem
     return lights

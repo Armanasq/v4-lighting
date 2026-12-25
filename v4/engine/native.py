@@ -45,7 +45,8 @@ NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
-COLORS, PARAMETERS, LAYERS, POINTS = 64, 33, 16, 4096
+COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 33, 16, 32, 4096
+FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
 
@@ -258,6 +259,9 @@ class Engine:
         self._early = [early.get(device.id, 0.) for device in devices]
         boxes, leds, points, real = [], [], [], []
         numbers = {device.id: number for number, device in enumerate(devices)}
+
+        def near(values, most=FARTHEST):
+            return [min(max(value, -most), most) for value in values] if values and max(max(values), -min(values)) > most else values
         # Where the lights are for the effects, {device id: [[(x, y, z), ...] of each light]}, and at which of them waves count: `middles`, or
         # for the only light of a device anywhere on a way, {device id: [(x, y, z), ...]}
         self.points, self.ways = {}, {}
@@ -272,7 +276,7 @@ class Engine:
             self.points[device.id] = [[(*point[:2], point[2] if len(point) > 2 else 0.) for point in where] for _, where in lights]
             if len(lights) == 1:
                 self.ways[device.id] = [(*point, 0.) for point in around.get(device.id, ())] or self.points[device.id][0]
-            boxes.append(_Device(place.x, place.y, *size, place.angle,
+            boxes.append(_Device(*near((place.x, place.y, *size)), place.angle,
                                  early.get(device.id, 0.), smooth.get(device.id, 0.), brightness.get(device.id, 1.)))
             for led, where in lights:
                 zone = NODE if device.id == scene.NET else zones.get((led.row, led.column), 2 if zones and led.row == 0 else -5 if zones else 6 + numbers.get(device.id.removesuffix(scene.ONE), number))
@@ -282,11 +286,12 @@ class Engine:
                     points.extend(point[-2:])
                     if room:
                         real.extend(point[:3] if len(point) > 2 else (*point, 0.))
+        points, real = near(points, FARTHEST * (4 if room else 1)), near(real)  # the walls of a room lie in a row in the picture
         layout = _Layout((_Device * len(boxes))(*boxes), (_Led * len(leds))(*leds), (c_double * len(points))(*points),
                          len(boxes), len(leds), len(points) // 2, 0, *(desk or (0, 0, 0, 0)),
                          (c_double * len(real))(*real) if room else None)
         if self._lib.v4e_layout(self._engine, byref(layout)):
-            raise ValueError(f"The engine takes 1 to 32 devices with up to {POINTS} light points, all within 30 m")
+            raise ValueError(f"The engine takes 1 to {DEVICES} devices with up to {POINTS} light points")
         count = iter(range(len(leds)))
         self.middles = {device.id: [self._lib.v4e_middle(self._engine, next(count)) for _ in device.leds] for device in devices}
         if list(devices) != self.devices:

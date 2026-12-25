@@ -845,7 +845,7 @@ def adding():
     w.spin(.6)
     count = w.bridge.status["text"]
     for id, title, kind in ((board, "Test mainboard", "other"), ("govee:0a1b", "Shelf light", "strip")):
-        gone[id] = {"name": title, "kind": kind, "by": "hid", "state": said_, "fps": 20, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": {}}
+        gone[id] = {"name": title, "kind": kind, "by": "hid", "state": said_, "fps": 20, "map": "", "proof": "", "effect": "", "clock": None, "steady": True, "effects": {}, "stopped": True}
     w.spin(.6)
     cards = {d["name"]: (d["lit"], d["note"]) for d in w.bridge.devicesFound if d["id"] in gone}
     links = [w.bridge._link(id) for id in ("govee:0a1b", "elk:0a1b", "serial:0a1b", "1532:0287")]

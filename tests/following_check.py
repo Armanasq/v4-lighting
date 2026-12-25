@@ -374,7 +374,7 @@ def starting():
         state.update(effect="08ff00")
         cal.learn(id, {"effect": "0301ff", "since": 1., "number": "3", "disturbed": True}, tapped(100., 0), [])  # without errors of the hand, which move blue by .026 of a round: only the start is meant here
         stage.service.release()
-        stage.service.devices = None
+        stage.service.connected = None
         plug("21", time.monotonic() - state["power"])
         there()
         stage.run(1)

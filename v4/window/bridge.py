@@ -84,7 +84,7 @@ class Bridge(QObject):
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
         self.away = 0  # since when a device is missing
         self.found, self.known, self.searching, self.search_text, self.held = [], [], None, "", {}  # known: [catalog.Connected], who could light what
-        self.unchosen = {}  # {id: name} of the strips whose serial port has to be chosen again, see adding.py
+        self.strips, self.unchosen = {}, set()  # {id: name} of the strips on a serial port that are on, and those whose port has to be chosen again, see adding.py
         self.agreed = {}  # {id: how "untried" names it} of what is known, see catalog.agreed()
         self.standing, self.where, self.inside, self.lifted = None, {}, {}, {}  # see regions_lights()
         self.staged, self.stage = None, None  # see _stage()
@@ -259,11 +259,11 @@ class Bridge(QObject):
 
     def _left(self):
         """The lights that the service gave up, so nothing reaches them any more. Their state says why."""
-        return {id: light for id, light in ((self.frame or {}).get("lights") or {}).items() if light["state"].startswith("Left alone")}
+        return {id: light for id, light in ((self.frame or {}).get("lights") or {}).items() if light.get("stopped")}
 
     def _status(self):
         f = self.frame
-        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"),
+        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
                       [(id, d["state"], d.get("effect")) for id, d in f["lights"].items()])
 
     def name(self, id):
@@ -288,8 +288,8 @@ class Bridge(QObject):
 
     def reported(self, id):
         """What a device calls itself, and only if it says nothing the name of its model."""
-        if id in self.unchosen:
-            return self.unchosen[id]
+        if id in self.strips:
+            return self.strips[id]
         found, device = next((d for d in self.found if d.id == id), None), self.devices.get(id)
         listed = self._listed(id)
         return found.name if found and (found.name != detect.NAMELESS or not device) else device.name if device else listed.name if listed else self._left()[id]["name"] if id in self._left() else id
@@ -301,7 +301,7 @@ class Bridge(QObject):
         kind = found.kind if found else listed.kind.capitalize() if listed and listed.kind != catalog.UNKNOWN else self._left().get(id, {}).get("kind", "other").capitalize()
         if kind == "Other" and device:  # the device does not say what it is, but its driver knows
             kind = "Light" if device.kind == "other" else device.kind.capitalize()
-        if id in self.unchosen:
+        if id in self.strips:
             kind = "Strip"
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
         own = self.own(id)
@@ -426,7 +426,8 @@ class Bridge(QObject):
 
     def _told(self, id):
         """Why the service does not light a device, in its own words."""
-        return self._left().get(id, {}).get("state") or ((self.frame or {}).get("why") or {}).get(id, "")
+        why = ((self.frame or {}).get("why") or {}).get(id, "").removeprefix(f"{self.reported(id)}: ")  # its name is above it
+        return self._left().get(id, {}).get("state") or why[:1].upper() + why[1:]
 
     def _why_not(self, id):
         if id in self.unchosen:
@@ -444,10 +445,10 @@ class Bridge(QObject):
             return "The lights are starting."
         if self.off:
             return "The lights are released."
+        if id not in self._left() and self._fix().partition(":")[0] in ("access", "qmk-access", "mouse") and id in self._fixable():
+            return "Needs your permission once."
         if self._told(id):
             return self._told(id)
-        if self._fix().partition(":")[0] in ("access", "qmk-access", "mouse") and id in self._fixable():
-            return "Needs your permission once."
         if self.frame["ready"] and not self.frame.get("fix"):  # the status names the lit ones then
             return "It is connected, but V4 Lighting could not light it yet."
         return self.frame["status"] + "."
@@ -468,8 +469,8 @@ class Bridge(QObject):
     def devicesFound(self):
         """Everything connected: what is lit first, then what is not."""
         found = {**{c.id: None for c in self.known if c.ways}, **{d.id: d for d in self.found}}  # also what is no keyboard or mouse but has lights
-        all_ = [self._described(id, found.get(id)) for id in {**dict.fromkeys(self._lit()), **dict.fromkeys(self._left()), **found, **self.unchosen}
-                if id in found or id in self.devices or id in self._left() or id in self.unchosen]
+        strips = [id for id in self.strips if id in self.unchosen or self._told(id)]  # that are there and stay dark
+        all_ = [self._described(id, found.get(id)) for id in dict.fromkeys([*self._lit(), *self._left(), *found, *strips]) if id in found or id in self.devices or id in self._left() or id in strips]
         return sorted(all_, key=lambda d: (not d["lit"], d["kind"] != "Keyboard", d["kind"] not in ("Mouse", "Mousepad"), d["number"] < 0, d["name"]))
 
     @Property("QVariantList", notify=gear)

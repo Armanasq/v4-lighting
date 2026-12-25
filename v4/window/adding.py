@@ -6,8 +6,8 @@ does the rest:
 
     "lights": {"untried": {"on": ["0b05:18f3", "feed:0001 Corne"]},  the user wants to try it, see devices/untried.py and catalog.agreed()
                "hid": {"outputs": {"0b05:18f3": [30, 0, 24]}}}
-    "seen": ["0b05:18f3"]        the user has seen the colors. It stays on this computer, and outside of "lights", as each change there
-                                 lets the service start all lights anew
+    "seen": ["0b05:18f3"]        the user has seen the colors. It stays on this computer, and outside of "lights", as no driver
+                                 has to know it
 """
 import json
 import sys
@@ -75,11 +75,12 @@ class Adding(QObject):
 
     def _look(self, strips):
         """Which serial ports there are now: a strip can be unplugged and come back while the window is open."""
-        before = self.ports, self.unchosen, self.free
+        before = self.ports, self.unchosen, self.free, self.bridge.strips
         self.looked = [dict(one) for one in strips], time.monotonic()
         self.ports, (self.unchosen, self.free) = catalog.serial(), catalog.serial_unchosen(strips)
-        if before != (self.ports, self.unchosen, self.free):
-            self.bridge.unchosen = {self._id(strips[at]): self._name(strips[at]) for at in self.unchosen}
+        self.bridge.strips = {self._id(one): self._name(one) for one in strips if one.get("on") is True}
+        self.bridge.unchosen = {self._id(strips[at]) for at in self.unchosen}
+        if before != (self.ports, self.unchosen, self.free, self.bridge.strips):
             self.bridge.gear.emit()  # and that is why it is told here
 
     @Property("QVariantList", notify=changed)

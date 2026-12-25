@@ -19,7 +19,7 @@ from functools import partial
 from ...core.layout import KEYS, MAIN, USAGES, WIDTH
 from ...system import setup
 from .. import shapes, untried, wear
-from ..base import TESTED, WRITTEN, Light, NotReady, keep_ids
+from ..base import TESTED, WRITTEN, Light, NotReady, first, keep_ids
 from ..detect import shown
 from ..products import dangers, families, fits, matching, products
 from . import lamparray
@@ -27,7 +27,7 @@ from . import lamparray
 RETRY = 30  # seconds before a device that did not answer is asked again
 STILL = 5   # seconds that a color must stand still before a light gets it that may store each one
 KEY = 19050  # from one key to the next, in um
-_later = {}  # {node: when it may be asked again}
+_later = {}  # {(node, what the user said about its outputs): (when it may be asked again, what the user is told until then)}
 _ids = {}  # {(USB number, node): its id}, see keep_ids()
 
 
@@ -60,6 +60,13 @@ def placed(id, name, lamps):
     return device, [3 * (row * device.columns + column) for row, column in cells], "device" if all(x >= 0 for x, *_ in lamps) else "assumed"
 
 
+def outputs(options, id):
+    """How many lights are on each output, as the user said for this device or for all of its model."""
+    known = options.get("outputs")
+    said = known.get(id) or known.get(id[:9]) if isinstance(known, dict) else None
+    return tuple(said) if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()
+
+
 class HidLight(Light):
     state = None
 
@@ -84,6 +91,10 @@ class HidLight(Light):
         self.one_color = family["keeps"]  # then it gets only what the user has set, and only when that stands still
         self.closing = max(self.closing, 4 / self.fps)  # a slow one may be in the middle of a frame
         self.shown, self.sent, self.log = None, False, f"changes-{id.replace(':', '-')}.json"
+        self.outputs = tuple(outputs)
+
+    def same(self, options):
+        return outputs(options, self.device.id) == self.outputs
 
     def facts(self):
         version = self.driver.hl_version(self.handle)
@@ -144,36 +155,42 @@ def connected():
 
 
 def find(known, options):
-    lights, problem, outputs = [], None, options.get("outputs") or {}
+    lights, why = [], options.get("why", {})
     for id, fitting, node, release in connected():
         product = fitting[0]
-        if id in known or time.monotonic() < _later.get(node, 0):
+        said = outputs(options, id)
+        until, before = _later.get((node, said), (0, None))
+        if id in known:
+            continue
+        if time.monotonic() < until:
+            why[id] = before
             continue
         refused = untried.refusal(product, options)
         if refused:
-            problem = problem or refused
+            why[id] = refused
         elif not os.access(node, os.R_OK | os.W_OK):
-            problem = NotReady("V4 Lighting needs permission to control the lights", f"qmk-access:{product['id']}" if "match" in families()[product["family"]] else "access")
+            why[id] = NotReady("V4 Lighting needs permission to control the lights", f"qmk-access:{product['id']}" if "match" in families()[product["family"]] else "access")
         else:
             for product in fitting:
                 try:
-                    said = outputs.get(id) or outputs.get(product["id"]) or ()
-                    said = said if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()
                     lights.append(HidLight(id, product, node, release, said))
                     lights[-1].refused = partial(untried.refusal, product, options)
-                    _later.pop(node, None)  # another family may have failed before
+                    _later.pop((node, said), None), why.pop(id, None)  # another family may have failed before
+                    break
+                except NotReady as error:  # its driver can't be built. The lights opened before still count
+                    why[id] = error
                     break
                 except OSError as error:
-                    _later[node] = time.monotonic() + RETRY
-                    problem = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
+                    why[id] = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
                                         errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
                                         errno.EOPNOTSUPP: f"The {product['name']} has a version that its driver doesn't know yet, so nothing was changed on it",
                                         errno.ESHUTDOWN: f"Switch on the light of the {product['name']} with its own keys, or choose another effect there: V4 Lighting "
                                                          "could not give back a light that is off, or an effect that the keyboard has no name for",
                                         errno.EPROTONOSUPPORT: f"The {product['name']} answers, but has no lights that V4 Lighting can control",
                                         }.get(error.errno, f"The {product['name']} did not answer ({error.strerror})"))
+                    _later[node, said] = time.monotonic() + RETRY, why[id]
                     if error.errno != errno.EPROTONOSUPPORT:  # it said so itself, so the next family may ask
                         break
-    if problem and not lights:
-        raise problem
+    if why and not lights:
+        raise first(why)
     return lights

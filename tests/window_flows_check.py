@@ -73,6 +73,7 @@ again     (a strip on a board without a serial number of its own, with the real 
   asks      nothing is sent to the board. Gear shows the strip as not lit and says why, and one click there leads to where its port is chosen
   one       choosing the port lights it again, in its own profile, and in looks.json only the port of this one strip has changed
   older     the same with an entry of an earlier version, which has no id of its own, in the same socket: it keeps the id it had on the desk
+  busy      while another program uses the port, Gear shows the strip with that reason, and does not ask for its port
   alone     a strip whose board has a serial number is not asked about while it is unplugged and another device without a number is there
   greets    the switch "Wait until it says that it is a light strip" is there for Adalight alone, and is saved as "greets" for this strip
 setup     (setup beside the window, replaced by one that installs nothing)
@@ -100,6 +101,7 @@ empty     (nothing that has lights is connected, as at a first start without any
 """
 import contextlib
 import faulthandler
+import fcntl
 import json
 import math
 import os
@@ -701,12 +703,14 @@ def again():
     def lit(name="Shelf"):
         return any(light["name"] == name and light["state"] == "Lit" for light in ((w.bridge.frame or {}).get("lights") or {}).values())
 
-    def restart(**where):
+    def restart(busy=False, **where):
         nonlocal board, service
         service.terminate()
         service.wait(15)
         board.unplug()
         board = fake_serial.Plugged(folder, serial_strips.Adalight(60), **where)
+        if busy:
+            fcntl.flock(board.near, fcntl.LOCK_EX)
         service = begin_service()
         w.spin(8, lambda: w.bridge.frame and w.bridge.frame["ready"] and not lit())
         w.spin(4)
@@ -794,7 +798,12 @@ def again():
     w.click("Shelf: Wait until it says that it is a light strip")
     check("greets", offered == {"Skydimo": False, "AWA": False, "Adalight": True} and greets is True and back and not strips()[0].get("greets"),
           f"{offered}, saved {greets}, lit {back}, then {strips()[0].get('greets')}")
-    w.spin(3, lit)
+    restart(number="SERIALNUMBER123", place="1-2", busy=True)
+    w.click("Gear", seconds=.6)
+    card = next((d for d in w.bridge.devicesFound if d["name"] == "Shelf"), {})
+    seen = [item.property("text") for item in wc.texts(w.view.contentItem()) if "serial port" in (item.property("text") or "").lower()]
+    w.shot("again-busy")
+    check("busy", card.get("note") == "Another program uses its serial port" and card["note"] in seen and not board.raw and "Choose its port" not in words(), f"{card.get('note')!r}, {seen}")
     board.unplug()
     board = fake_serial.Plugged(folder, serial_strips.Adalight(60), place="1-3")
     w.spin(6)
