@@ -35,6 +35,11 @@ What all families share ("shared"), each number written before its first run:
     lost connection, until it is switched on there again or the lights are switched on here
   - what it showed before survives a reboot (an empty runtime folder), only the user can read it, and it is gone once the lamp has it back; if
     the lamp was changed since, that is what it gets back
+  - Home Assistant and Hue ("bridges"), what their real programs in network_check.py can't be made to do: a light that is switched off while our
+    call is under way is off again within 3 s and stays so; a late "off" of our own black, a late "on" before it, or "off" for a very dark color, stops nothing; a
+    light reported off with the context of our own call, which is how Home Assistant writes a pressed wall switch, is left alone; after a new
+    start of Home Assistant one that is off is lit, but not one that a user switched off; one lamp or area of Hue gets no more than 2
+    questions in 10 s while it is lit
   - a web answer that drips is given up within 2 x timeout + 0.5 s, also with "Connection: close"
 """
 import colorsys
@@ -977,8 +982,261 @@ def part_words():
         hue.pair, hue.lights = pair, listed
 
 
+class Home:
+    """The other end of a WebSocket to Home Assistant with one light, in the words of its websocket_api/messages.py and commands.py."""
+    last = None
+
+    def __init__(self, *_):
+        Home.last, self.arrived, self.calls, self.follows = self, [{"type": "auth_required"}, {"type": "auth_ok", "ha_version": "2026.12.3"}], [], None
+        self.hold, self.held, self.contexts, self.states = False, [], 0, []  # every state it had, with who caused it
+
+    def full(self):
+        return {"entity_id": "light.one", "state": self.on, "attributes": dict(self.about), "context": dict(self.who)}
+
+    def change(self, on, who=None, **about):
+        """`who` is a context; the light itself reports with the last one, as helpers/entity.py does."""
+        old, was = dict(self.about), self.on
+        Home.on, Home.who = on, who or self.who
+        Home.about = {"supported_color_modes": ["rgb"], "color_mode": "rgb" if on == "on" else None, **({**old, **about} if on == "on" else {})}
+        self.states.append((time.monotonic(), on))
+        if self.follows and (was != on or old != self.about):
+            new = {"a": {k: v for k, v in self.about.items() if old.get(k, self) != v}, "c": self.who["id"], **({"s": on} if was != on else {})}
+            gone = [k for k in old if k not in self.about]
+            self.arrived.append({"id": self.follows, "type": "event", "event": {"c": {"light.one": {"+": new, **({"-": {"a": gone}} if gone else {})}}}})
+
+    def send(self, text):
+        message = json.loads(text)
+        kind, number = message["type"], message.get("id")
+        if kind == "get_states":
+            self.arrived.append({"id": number, "type": "result", "success": True, "result": [self.full()]})
+        elif kind == "subscribe_entities":
+            self.follows = number
+            self.arrived += [{"id": number, "type": "result", "success": True, "result": None},
+                             {"id": number, "type": "event", "event": {"a": {"light.one": {"s": self.on, "a": dict(self.about), "c": self.who["id"]}}}}]
+        elif kind == "call_service":
+            self.contexts += 1
+            self.calls.append((time.monotonic(), message["service"], message["service_data"]))
+            answer = {"id": number, "type": "result", "success": True, "result": {"context": {"id": f"ours{self.contexts}"}}}
+            self.held.append((message, answer))
+            if not self.hold:
+                self.work()
+
+    def work(self):
+        """Do the calls that were held back."""
+        while self.held:
+            message, answer = self.held.pop(0)
+            values = message["service_data"]
+            who = {"id": answer["result"]["context"]["id"], "parent_id": None, "user_id": "u"}
+            self.react(message["service"] == "turn_on", who, values)
+            self.arrived.append(answer)
+
+    def react(self, on, who, values):
+        self.change("on" if on else "off", who, **({k: values[k] for k in ("brightness", "rgb_color")} if on else {}))
+
+    def receive(self, timeout):
+        if not self.arrived:
+            time.sleep(min(timeout, .01))
+        return json.dumps(self.arrived.pop(0)) if self.arrived else None
+
+    def close(self):
+        pass
+
+
+def part_bridges():
+    from v4.devices.network import homeassistant, hue
+    other = {"id": "theirs", "parent_id": None, "user_id": "u"}
+    itself = {"id": "new", "parent_id": None, "user_id": None}
+    entry = {"id": "homeassistant:1", "family": "homeassistant", "address": HERE(2), "port": 8123, "name": "One", "count": 1, "length": 60, "mode": "color",
+             "door": "homeassistant:x", "ref": "light.one"}
+    moving = lambda t: (int(60 * t) % 200 + 50, 200, 90)  # noqa: E731
+    old, homeassistant.WebSocket = homeassistant.WebSocket, Home
+
+    def lit():
+        """Our light on a new Home Assistant, after 3.3 s of a moving picture."""
+        light_module._known.clear()
+        Home.on, Home.about, Home.who = "on", {"color_mode": "rgb", "brightness": 9, "rgb_color": [9, 9, 9], "supported_color_modes": ["rgb"]}, itself
+        lamp = homeassistant.Light(entry, {"token": "x"})
+        paint(lamp, 3.3, moving)
+        return lamp, Home.last
+
+    def off_for(lamp, home, seconds=5):
+        """Whether it is told and off within 3 s, and no color comes after that."""
+        paint(lamp, 3, moving)
+        done, told = len(home.states), (lamp.state, Home.on)
+        paint(lamp, seconds - 3, moving)
+        return told == ("Switched off", "off") and len(home.states) == done, (told, home.states[-4:])
+    try:
+        lamp, home = lit()
+        home.change("off")  # with the context of our last call
+        check("a wall switch, told with the context of our own call", *off_for(lamp, home))
+        home.change("on", itself, brightness=80, rgb_color=[1, 2, 3])
+        paint(lamp, 4, moving)
+        check("and lit again once it is on", lamp.state == "Lit" and Home.about["rgb_color"] != [1, 2, 3], (lamp.state, Home.about))
+        lamp.release()
+
+        lamp, home = lit()
+        home.hold, before = True, len(home.calls)
+        while len(home.calls) == before:
+            paint(lamp, .1, moving)
+        home.change("off", other)
+        home.work()
+        home.hold = False
+        crossed = Home.on
+        check("one that is switched off while our call is under way", crossed == "on" and off_for(lamp, home)[0], (crossed, lamp.state, home.states[-4:]))
+        home.change("on", other, brightness=80, rgb_color=[1, 2, 3])
+        again = until(lamp, (0, 200, 90), lambda: lamp.state == "Lit")
+        paint(lamp, .3, moving)
+        home.change("off")
+        good, told = off_for(lamp, home)
+        check("and once more, soon after it was lit again", again and good, (again, told))
+        lamp.release()
+
+        lamp, home = lit()
+        before = len(home.calls)
+        while len(home.calls) == before:
+            paint(lamp, .1, moving)
+        later = threading.Timer(max(0, home.calls[-1][0] + .87 - time.monotonic()), home.change, ("off", other))
+        later.start()
+        paint(lamp, .95, moving)
+        check("one that is switched off in the moment before a call", *off_for(lamp, home))
+        lamp.release()
+
+        lamp, home = lit()
+        home.change("off", other)
+        lamp.release()
+        check("or right before the lights end", Home.on == "off", home.states[-3:])
+
+        lamp, home = lit()
+        blinks = lambda t: (0, 200, 0) if t % 4 < 2 else (0, 0, 0)  # noqa: E731
+        late, plain = [], home.react
+
+        def react(on, who, values):  # "off" comes after our next color
+            if on and late:
+                late.clear()
+                home.change("off")
+            if on:
+                plain(on, who, values)
+            else:
+                late.append(who)
+        home.react = react
+        paint(lamp, 12, blinks)
+        check("a late report of our own black stops nothing", lamp.state == "Lit" and sum(on == "off" for _, on in home.states) >= 2, (lamp.state, home.states))
+        lamp.release()
+
+        lamp, home = lit()
+        slow, plain = [], home.react
+
+        def react(on, who, values):  # "on" comes together with our next black
+            if on:
+                slow.append((who, values))
+            else:
+                plain(True, *slow.pop()) if slow else None
+                plain(False, who, values)
+        home.react = react
+        paint(lamp, 9, lambda t: (0, 200, 0) if t % 4 < 2 else (0, 0, 0))
+        check("nor a late report of the color before it", lamp.state == "Lit" and sum(on == "off" for _, on in home.states) >= 2, (lamp.state, home.states))
+        lamp.release()
+
+        lamp, home = lit()
+        plain = home.react
+        home.react = lambda on, who, values: plain(on and values["brightness"] > 3, who, values)
+        paint(lamp, 9, lambda t: (2, 1, 0) if t % 5 < 2.5 else (0, 200, 0))
+        check("a lamp that calls a very dark color off is lit again", lamp.state == "Lit" and Home.on == "on", (lamp.state, home.states))
+        lamp.release()
+
+        for who, name, left in (itself, "after a new start of Home Assistant one that is off is lit", False), (other, "but not one that a user switched off", True):
+            lamp, home = lit()
+            Home.on, Home.about, Home.who = "off", {"supported_color_modes": ["rgb"]}, who
+
+            def gone(timeout):
+                raise ConnectionError
+            home.receive = gone
+            paint(lamp, 6, moving)
+            check(name, Home.last is not home and (lamp.state, Home.on) == (("Switched off", "off") if left else ("Lit", "on")), (lamp.state, Home.on))
+            lamp.release()
+    finally:
+        homeassistant.WebSocket = old
+
+    asked = []
+
+    class Bridge:
+        """One lamp and one area, as aiohue models them. Without packets nothing ends here, as only its answers matter."""
+        users, lock, area, lamp = 1, threading.Lock(), {"id": "a", "status": "inactive", "light_services": []}, {"on": {"on": True}, "dimming": {"brightness": 50.}}
+        silent = False
+        join = classmethod(lambda cls, *_: cls())
+
+        def list(self, path):
+            asked.append((time.monotonic(), path))
+            if self.silent:
+                raise TimeoutError
+            return [{**(self.area if path.startswith("ent") else self.lamp), "id": path.partition("/")[2]}]
+
+        def ask(self, method, path, body=None, **how):
+            asked.append((time.monotonic(), body))
+            if "action" in body:
+                Bridge.area = {**self.area, "status": "active" if body["action"] == "start" else "inactive",
+                               "active_streamer": {"rid": "ours"} if body["action"] == "start" else None}
+            else:
+                Bridge.lamp = {**self.lamp, **{k: v for k, v in body.items() if k in ("on", "dimming", "color")}}
+
+        def leave(self):
+            pass
+
+    class Channel:
+        def __init__(self, *_):
+            pass
+
+        def send(self, data):
+            pass
+
+        def close(self):
+            pass
+    Bridge.web = type("Web", (), {"reply": {}, "ask": lambda self, *_, **__: None})()
+    kept = hue.Bridge, hue.dtls.Channel, hue.net.udp, light_module.LOOK, hue.Light.settle
+    hue.Bridge, hue.dtls.Channel, light_module.LOOK, hue.Light.settle = Bridge, Channel, 15, 15
+    hue.net.udp = lambda *_: type("Sock", (), {"close": lambda self: None})()
+    ref = "00000000-0000-0000-0000-00000000000"
+    try:
+        for mode, n in ("color", 1), ("area", 2):
+            light_module._known.clear()
+            one = {"id": f"hue:{n}", "family": "hue", "address": HERE(3), "port": 443, "name": "One", "count": 1, "length": 60, "mode": mode, "door": "hue:1",
+                   "ref": ref + str(n), **({"parts": [0]} if mode == "area" else {})}
+            lamp = hue.Light(one, {"key": "k", "stream": "00" * 16})
+            paint(lamp, 5, moving)
+            asked.clear()
+            paint(lamp, 10, moving)
+            questions = [what for _, what in asked if isinstance(what, str)]
+            check(f"Hue, {mode}: at most 2 questions in 10 s", lamp.state == "Lit" and len(questions) <= 2, (lamp.state, questions))
+            if mode == "area":
+                Bridge.silent = True
+                paint(lamp, 11, moving)
+                Bridge.silent, Bridge.area = False, {**Bridge.area, "status": "inactive", "active_streamer": None}
+                paint(lamp, 6, moving)
+                check("a stream that ran out while the bridge was silent starts again", (lamp.state, Bridge.area["status"]) == ("Lit", "active"), (lamp.state, Bridge.area))
+                Bridge.area = {**Bridge.area, "active_streamer": {"rid": "theirs"}}
+                asked.clear()
+                paint(lamp, 7, moving)
+                check("one that someone else took over is left to him", lamp.state == "Switched off" and not [w for _, w in asked if not isinstance(w, str)], (lamp.state, asked))
+                Bridge.silent = True
+                paint(lamp, 8, moving)
+                told, Bridge.silent = lamp.state, False
+                paint(lamp, 4, moving)
+                check("also after a lost connection", (told, lamp.state) == ("Off or unreachable", "Switched off") and not [w for _, w in asked if not isinstance(w, str)],
+                      (told, lamp.state, asked))
+                lamp.release()
+                check("also at the end", not [w for _, w in asked if not isinstance(w, str)], asked)
+            else:
+                sent = [what for _, what in asked if isinstance(what, dict)]
+                check("no color of a lamp that is lit says that it should be on", len(sent) > 30 and not [what for what in sent if "on" in what], sent[:2])
+                Bridge.lamp = {**Bridge.lamp, "on": {"on": False}}
+                lamp.release()
+                check("one that is switched off right before the lights end stays off", not Bridge.lamp["on"]["on"], asked[-2:])
+    finally:
+        hue.Bridge, hue.dtls.Channel, hue.net.udp, light_module.LOOK, hue.Light.settle = kept
+
+
 PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk, "radio": part_radio,
-         "words": part_words}
+         "words": part_words, "bridges": part_bridges}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)

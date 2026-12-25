@@ -291,21 +291,26 @@ class NetworkLight(base.Light):
         elif known.frame is None:
             return
         elif known.on and why and any(known.frame) and not (back and why == CHOSEN):
-            known.left = self.state = why
-            self.forget()  # what it shows is what its user wants
-            logging.info("%s light: %s", self.entry["family"], why)
+            self.leave(why)
         else:
             known.on = not why and any(known.frame)
             if self.slow and self.shows(state, known.frame):
                 self.sent, known.tries = known.frame, 0
                 self.state = self.lit if self.state == UNSURE else self.state
 
+    def leave(self, why):
+        """Someone else did this to a light that we had lit. heed() finds out from what the light shows; a family that knows more calls it itself."""
+        if not self.known.left:
+            self.known.left = self.state = why
+            self.forget()  # what it shows is what its user wants
+            logging.info("%s light: %s", self.entry["family"], why)
+
     def connect(self, now):
         if now < self.retry:
             return False
         try:
             before = self.open()
-            self.state, self.sent = self.lit, None
+            self.state, self.sent = self.known.left or self.lit, None
             if before is not None:
                 if not self.known.left:
                     self.remember(before)

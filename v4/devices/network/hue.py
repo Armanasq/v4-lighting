@@ -5,6 +5,10 @@ passes on 25 changes/s of a stream (sent at up to 50/s against loss) and ends th
 Of the normal interface it takes about 10 lamp commands per second in total.
 The certificate is made by the bridge itself, so it is pinned when the user presses the button for pairing.
 What lamps show after a stream depends on a setting of the user, so what they showed before is given back here.
+
+A lamp stays off if someone switches it off elsewhere: brightness and color without "on" do not switch it on (as openHAB's users found:
+such a command "may not have effect"), so "on" is only sent until it was seen lit. Of an area no source says what the bridge tells of a
+lamp that is switched off during a stream. Only the end of the stream can be told: "status" and "active_streamer" in aiohue's model.
 """
 import re
 import struct
@@ -12,13 +16,16 @@ import time
 
 from . import dtls, net, store
 from ..base import PROGRAM
-from .light import NetworkLight
+from .light import LOOK, OFF, NetworkLight
 
 NAME, SERVICE, PORT, NEEDS = "Philips Hue bridge", "_hue._tcp.local", 443, ("address", "button")
 HINT = "Press the round button on the bridge, then add it within 30 seconds."
+WARNING = ("A lamp of an entertainment area that is switched off elsewhere may come on again, as the bridge does not tell us. End the stream in "
+           "the Hue app, or add its lamps one by one. Those stay off, unless the picture itself goes black in between.")
 SOURCE = "the Hue bridge"
 METRES = 3000   # millimetres across an entertainment area, whose coordinates run from -1 to 1
 TOTAL = 9.      # commands/s to single lamps of one bridge
+ENDS = 10       # seconds without packets after which the bridge ends a stream
 _ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _KEY = re.compile(r"[A-Za-z0-9-]{8,100}")
 
@@ -127,14 +134,15 @@ def _state(lamp):
 
 class Light(NetworkLight):
     proof = PROGRAM
-    bridge = channel = udp = None
+    bridge = channel = udp = streamer = None
+    heard = 0.      # when the bridge last said that the stream is ours, on a clock that also counts sleep
 
     def __init__(self, entry, key=None):
         super().__init__(entry, key)
         self.area = entry["mode"] == "area"
         self.path = f"{'entertainment_configuration' if self.area else 'light'}/{entry['ref']}"
         if self.area:
-            self.fps, self.rate, self.keep, self.delay = 50, 60., .5, .05  # fps decides; `rate` only stops bursts
+            self.fps, self.rate, self.keep, self.delay, self.settle = 50, 60., .5, .05, 1  # fps decides; `rate` only stops bursts
             self.header = b"HueStream\2\0\0\0\0\0\0" + entry["ref"].encode()
         else:
             self.delay, self.calm, self.slow = .15, 4, True
@@ -142,15 +150,35 @@ class Light(NetworkLight):
     def _put(self, path, body, **how):
         self.bridge.ask("PUT", "/clip/v2/resource/" + path, body, **how)
 
-    def open(self):
-        self.bridge = Bridge.join(self.entry["door"], self.entry["address"], self.entry["port"], self.key)
-        self.check()
+    def _here(self):
+        start = time.monotonic()
         here = self.bridge.list(self.path)
         if not here:
             raise net.Refused("The bridge does not have this light any more. Remove it")
+        self.measured(time.monotonic() - start)
+        return here[0]
+
+    def _streams(self, area):
+        """Whether the stream is still ours. If not, someone else ended it, unless the bridge was silent for so long that it can have run out."""
+        streamer = net.text(net.part(area, "active_streamer").get("rid"), 100)
+        self.streamer = self.streamer or streamer
+        if area.get("status") == "active" and streamer == self.streamer:
+            self.heard = time.time()
+            return True
+        if time.time() - self.heard < ENDS:
+            self.leave(OFF)
+        return False
+
+    def open(self):
+        self.bridge = Bridge.join(self.entry["door"], self.entry["address"], self.entry["port"], self.key)
+        here = self._here()
         if not self.area:
-            return {self.entry["ref"]: _state(here[0])}
-        lamps = {net.text(net.part(service).get("rid"), 40) for service in net.part(here[0], "light_services", kind=list)[:20]}
+            return {self.entry["ref"]: _state(here)}
+        if self.known.frame is not None:  # the connection was lost
+            self._streams(here)
+        if self.known.left:
+            return None
+        lamps = {net.text(net.part(service).get("rid"), 40) for service in net.part(here, "light_services", kind=list)[:20]}
         before = {lamp["id"]: _state(lamp) for lamp in self.bridge.list("light") if lamp["id"] in lamps}
         try:
             dtls.library()
@@ -167,7 +195,11 @@ class Light(NetworkLight):
         except net.TROUBLE:
             self._put(self.path, {"action": "stop"})
             raise
+        self.streamer, self.heard = None, time.time()
         return before
+
+    def away(self, state):
+        return "" if self.area or net.part(state, self.entry["ref"], "on").get("on") is True else OFF
 
     def shows(self, state, frame):
         lamp, top = net.part(state, self.entry["ref"]), max(frame)
@@ -178,9 +210,12 @@ class Light(NetworkLight):
             self.entry["mode"] != "color" or bool(color) and all(abs(color[k] - v) < .02 for k, v in xy(frame).items())))
 
     def check(self):
-        start = time.monotonic()
-        self.bridge.ask("GET", "/api/config", limit=1 << 16)
-        self.measured(time.monotonic() - start)
+        here = self._here()
+        if not self.area:
+            return {self.entry["ref"]: _state(here)}
+        self.looked -= LOOK - 5  # so that no silence of ENDS seconds can hide between two answers
+        if not self._streams(here) and not self.known.left:
+            raise OSError("The stream has ended")
 
     def show(self, frame):
         if self.area:
@@ -190,7 +225,10 @@ class Light(NetworkLight):
             return
         self.rate = min(4., TOTAL / max(1, self.bridge.users))
         top = max(frame)
-        body = {"on": {"on": top > 0}, "dynamics": {"duration": round(1000 / self.rate)}}
+        body = {"dynamics": {"duration": round(1000 / self.rate)}}
+        if not top or not self.known.on:
+            body["on"] = {"on": top > 0}
+            self.looked = min(self.looked, time.monotonic() - LOOK + 2)  # see soon that it is lit
         if top:
             body["dimming"] = {"brightness": round(top / 2.55, 1)}
             if self.entry["mode"] == "color":
@@ -203,6 +241,8 @@ class Light(NetworkLight):
             self.channel.close()
             self.channel = None
             self._put(self.path, {"action": "stop"})
+        elif self.known.on and self.away(self.check()):
+            return  # someone switched it off since the last look
         for lamp, state in before.items():
             if _ID.fullmatch(lamp):
                 if not state["on"]["on"]:  # it takes brightness and color only while it is on

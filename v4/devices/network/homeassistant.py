@@ -5,6 +5,10 @@ It opens all of Home Assistant, so it is kept like a password and sent only to t
 Home Assistant answers a call only when the light has done it, so this does not wait, and a light has at most one
 call open. No limit is published. Behind it can be a slow radio network, or lamps that store each color, so it
 gets few calls with soft transitions.
+
+It tells every change of our lights ("subscribe_entities"), so a light that is switched off elsewhere is known before the next color. Its
+"context" does not say who did it: for 5 s after a call Home Assistant writes the context of that call to what the light itself reports, also
+if someone pressed its switch. So this goes by what was called: a light that was seen on does not go off because of light.turn_on.
 """
 import colorsys
 import json
@@ -23,7 +27,8 @@ WARNING = ("Slow: one color per second, faded. Some lamps store every color in t
            "Without https the token crosses your network unencrypted.")
 SOURCE = "Home Assistant"
 TOTAL = 10.     # calls/s to all lights of one Home Assistant
-FRESH = 10      # seconds for which the states of all lights are good enough
+FRESH = 15      # seconds for which the states of all lights are good enough; the changes of ours come by themselves
+DIM = 8         # of 255: some lamps call less than this off
 _TOKEN, _ENTITY = re.compile(r"[\x21-\x7e]{20,1000}"), re.compile(r"light\.[a-z0-9_]{1,90}")
 _MODES = {"hs": 2, "xy": 2, "rgb": 3, "rgbw": 4, "rgbww": 5}  # with a color, and its numbers
 _FADES = 32     # of supported_features
@@ -58,6 +63,7 @@ class Home(net.Shared):
         if not key.get("token"):
             raise net.Refused("The access token is missing. Add it again")
         self.number, self.open, self.failed, self.known, self.asked = 0, {}, {}, {}, float("-inf")
+        self.last, self.shone, self.quit = {}, set(), {}  # whether we last called it to be on; seen on after that; switched off elsewhere, see _changed()
         self.socket = WebSocket(address, port, "/api/websocket", key.get("tls") is True, key.get("pin"))
         try:
             if self._next(3).get("type") != "auth_required":
@@ -94,6 +100,8 @@ class Home(net.Shared):
                     return None
                 raise TimeoutError("Home Assistant does not answer")
             message = net.parse(text)
+            if isinstance(message, dict) and message.get("type") == "event":
+                self._changed(net.part(message, "event"))
             light, _ = self.open.pop(message.get("id"), (None, 0)) if isinstance(message, dict) else (None, 0)
             if light and message.get("success") is not True:
                 self.failed[light] = net.text(net.part(message, "error").get("message"), default="refused")
@@ -101,6 +109,23 @@ class Home(net.Shared):
                 return message
             if time.monotonic() > end + 1:  # it sends without end
                 raise ValueError("The answer makes no sense")
+
+    def _changed(self, event):
+        """A light has another state ("s"), attributes ("a") or context ("c")."""
+        for entity, change in (*net.part(event, "a").items(), *net.part(event, "c").items()):
+            if not _ENTITY.fullmatch(entity) or entity not in self.known:
+                continue
+            old, new = self.known[entity], net.part(change, "+") or net.part(change)
+            context = new.get("c", {})
+            self.known[entity] = {
+                "entity_id": entity, "state": new.get("s", old.get("state")),
+                "attributes": {k: v for k, v in {**net.part(old, "attributes"), **net.part(new, "a")}.items() if k not in net.part(change, "-", "a", kind=list)},
+                "context": {**net.part(old, "context"), **(context if isinstance(context, dict) else {"id": context})}}
+            if new.get("s") == "on" and self.last.get(entity):
+                self.shone.add(entity)
+            elif new.get("s") == "off" and entity in self.shone:
+                self.shone.discard(entity)
+                self.quit[entity] = any(light == entity for light, _ in self.open.values())  # then the open call can light it again
 
     def locked(work):
         """After any trouble here nobody knows what is still under way, so all lights then get a new connection."""
@@ -120,7 +145,8 @@ class Home(net.Shared):
     @locked
     def states(self, age=FRESH):
         """{entity: state} of all lights, at most `age` seconds old."""
-        if time.monotonic() - self.asked > age:  # ponytail: this lists all of Home Assistant; subscribe if someone has 10000 entities
+        self._collect()
+        if time.monotonic() - self.asked > age:  # ponytail: this lists all of Home Assistant; subscribe to all lights if someone has 10000 entities
             answer = self._collect(self._ask("get_states"), 5)
             if answer.get("success") is not True:
                 raise ValueError("Home Assistant does not tell its lights")
@@ -130,15 +156,27 @@ class Home(net.Shared):
         return self.known
 
     @locked
+    def follow(self, entity):
+        self._ask("subscribe_entities", entity_ids=[entity])  # ponytail: until the connection ends, also if this light is removed
+
+    @locked
     def light(self, entity, on, wait=False, **values):
         """The only thing that is ever called: light.turn_on and light.turn_off of one entity."""
         self._collect()
+        if on and entity in self.quit and net.part(self.known, entity).get("state") == "off":
+            return  # since the last check()
         since = [at for light, at in self.open.values() if light == entity]
         if since and not wait:
             if time.monotonic() - min(since) > 20:
                 raise TimeoutError("Home Assistant does not answer")
             raise net.Busy("The light is still changing")
         self.failed.pop(entity, None)
+        lit, before = on and values.get("brightness", 255) >= DIM, self.last.get(entity, True)
+        self.last[entity] = lit
+        if not lit:
+            self.shone.discard(entity)
+        elif before and net.part(self.known, entity).get("state") == "on":  # not after black, whose "off" can still be on its way
+            self.shone.add(entity)
         number = self._ask("call_service", entity, domain="light", service="turn_on" if on else "turn_off", service_data=values,
                            target={"entity_id": entity})
         if wait:
@@ -168,7 +206,7 @@ def lights(address, port, door, key):
 
 class Light(NetworkLight):
     proof = PROGRAM
-    rate, calm, delay = 1., 6, .5   # the middle of a transition of a second
+    rate, calm, delay, asks = 1., 6, .5, True   # the middle of a transition of a second
     home = None
 
     def _state(self, **how):
@@ -182,6 +220,9 @@ class Light(NetworkLight):
     def open(self):
         self.home = Home.join(self.entry["door"], self.entry["address"], self.entry["port"], self.key)
         state = self._state(age=2)
+        self.home.follow(self.entry["ref"])
+        if state["state"] == "off" and not any(net.part(state, "context").get(who) for who in ("user_id", "parent_id")):
+            self.known.on = False  # nobody can be named for it: after a new start of Home Assistant some lights are off that nobody switched off
         self.fades = bool(int(net.number(net.part(state, "attributes").get("supported_features"), 0, 1 << 30, 0)) & _FADES)
         return self._told(state)
 
@@ -207,10 +248,18 @@ class Light(NetworkLight):
         state = self._state()
         if self.entry["ref"] in self.home.failed:
             raise OSError(self.home.failed[self.entry["ref"]])
+        relit = self.home.quit.get(self.entry["ref"])
+        if relit and state["state"] == "on":
+            self.home.light(self.entry["ref"], False)
+            self.home.last.pop(self.entry["ref"])  # this black is not one of ours, after which a late "off" can come
+        if self.home.quit.pop(self.entry["ref"], None) is not None and (relit or state["state"] == "off"):
+            self.leave(OFF)
+            return None
+        if state["state"] == "off" and 0 < max(self.known.frame or b"\0") < DIM:
+            return None
         return self._told(state)
 
     def away(self, state):
-        """ponytail: a picture that moves switches it on again before this is asked; listen to its changes if that disturbs someone."""
         return OFF if not state else CHOSEN if "effect" in state else ""
 
     def shows(self, state, frame):
