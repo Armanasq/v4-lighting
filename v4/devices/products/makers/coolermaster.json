@@ -24,6 +24,42 @@
     6,
     18
    ]
+  },
+  {
+   "id": "2516:0173",
+   "name": "Cooler Master LED Controller A1",
+   "kind": "strip",
+   "family": "coolermaster-a1",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    3,
+    60
+   ]
+  },
+  {
+   "id": "2516:01c9",
+   "name": "Cooler Master LED Controller A1 V2",
+   "kind": "strip",
+   "family": "coolermaster-a1",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    3,
+    60
+   ]
+  },
+  {
+   "id": "2516:01cb",
+   "name": "Cooler Master LED Controller A1 Mini",
+   "kind": "strip",
+   "family": "coolermaster-a1",
+   "proof": "written",
+   "interface": 1,
+   "outputs": [
+    1,
+    60
+   ]
   }
  ]
 }

@@ -479,6 +479,9 @@ UNTRIED='
 0cf2 a200 01 lianli-0cf2-a200  Lian Li Strimer Plus L-Connect 3
 16d0 1123 00 srgbmods-16d0-1123  SRGBmods Pico LED Controller
 1a86 e316 00 skydimo-1a86-e316  Skydimo SK0902
+2516 0173 01 coolermaster-2516-0173  Cooler Master LED Controller A1
+2516 01c9 01 coolermaster-2516-01c9  Cooler Master LED Controller A1 V2
+2516 01cb 01 coolermaster-2516-01cb  Cooler Master LED Controller A1 Mini
 # to here
 '
 

@@ -1,0 +1,26 @@
+{
+ "name": "Cooler Master LED Controller A1",
+ "driver": "backends.hid",
+ "native": "coolermaster_a1",
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 25,
+ "power": "port",
+ "amps": {
+  "each": 2.0,
+  "all": 4.5,
+  "source": "https://www.coolermaster.com/en-global/products/led-controller-a1/"
+ },
+ "danger": "B0 saves what is shown, and B1 resets, also something called fan: neither is ever sent. The ARGB controllers 2516:1000 and 1011 speak other languages.",
+ "license": "adapted from OpenRGB, GPL-2.0-or-later, by Morgan Guimard, Fabian R and Daniel Clark",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMARGBGen2A1Controller",
+  "https://www.coolermaster.com/en-global/products/led-controller-a1/"
+ ],
+ "note": "ARGB Gen 2 devices say how many lights they have; for others you enter it. Afterwards the hub shows its own light.",
+ "warn": "Enter how many lights are on each port with older (Gen 1) devices. Bright pictures are dimmed so that a port gets at most 1.6 A and all together 3.6 A, 80% of what the maker allows."
+}

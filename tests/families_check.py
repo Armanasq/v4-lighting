@@ -35,7 +35,8 @@ Pass criteria, written before the first run:
  kept       (only if the product list says that a change may be stored, "keeps", or the family has ONCE) the same frame is never sent again,
             also not after a second. With "keeps", a color that goes on changing is not sent at all through the app
  asleep     (only with ASKS = False) without an answer: no error, the rest of the frame is not sent, nor are the next frames
- repeated   (only with AGAIN, in ms) the same frame is sent again, whole, after this time, because the device goes back to its own light; not a second before
+ repeated   (only with AGAIN, in ms) the same frame is sent again, whole, after this time, because the device goes back to its own light; not a second before.
+            repeated() gives what is sent then, if the first frame has more in front
  numbers    (only with bare()) the reports of 33 frames in a row have the numbers that they must have
  places     (only if the family tells LIGHT_PLACES) the driver gives exactly these, and the app puts each key where that key is in every look
  shared     (only of a family that recognizes its devices itself, "match") one with a number of products/shared.json is never taken
@@ -211,7 +212,7 @@ def inside(family, folder):
             early += driver.hl_frame(handle, new, len(new)) or len(sent(entry))
             time.sleep(.2)
         time.sleep(1.1)
-        check("repeated", not early and not driver.hl_frame(handle, new, len(new)) and plain(sent(entry)) == f.frame(new), f"whole after {f.AGAIN} ms; {early} reports a second before")
+        check("repeated", not early and not driver.hl_frame(handle, new, len(new)) and plain(sent(entry)) == getattr(f, "repeated", f.frame)(new), f"whole after {f.AGAIN} ms; {early} reports a second before")
     for i in range(33 if hasattr(f, "bare") else 8):  # past 31, where a number of 5 bits begins again
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
@@ -399,9 +400,9 @@ def through_app(family, folder):
         check("later", alone is None and "OpenRGB is running" in str(late), f"an OpenRGB that starts while it is lit: {str(late)[:90]}")
     h.close()
     last = plain(sent(entry))
-    tested = product["proof"] == "tested"
+    tested, steady = product["proof"] == "tested", getattr(f, "repeated", f.frame)(rgb)
     check("reason", tested or list(dark) == [f.ID] and dark[f.ID] == status[1], f"what the window says about it: {dark}")
-    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(f.frame(rgb)):] == f.frame(rgb) and last[-len(f.CLOSING):] == f.CLOSING
+    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(steady):] == steady and last[-len(f.CLOSING):] == f.CLOSING
           and proof == (["tested on a real device"] if tested else ["written from the standard, not tried"]), f"{lights and lights[0].name}; before consent {len(before)} reports: {status[1][:70]!r}")
     if hasattr(f, "LIGHT_PLACES"):
         wrong = [(i, place) for i, (place, (*_, key)) in enumerate(zip(places or (), f.LIGHT_PLACES)) if key in USAGES and divmod(place // 3, lights[0].columns) != USAGES[key]]
