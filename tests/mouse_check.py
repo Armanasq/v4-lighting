@@ -28,8 +28,9 @@ Pass criteria, written before the first run. "Writes" are counted by the simulat
            So that this can fail: an option of another driver, which needs a new hub, makes it 2 connections and 1 closed
  limit     6 writes in a minute, then none; the light stays and says until when. After that minute it takes the newest color
  trying    with the real waiting times and a made-up clock: 2000 people try ten effects, one after the other, in five minutes in all, each
-           for as long as chance has it: never more than 2 of them are written, the last one always is. A single choice after a
-           quiet day arrives after 60 to 61 seconds, and until then the state says in words how long it takes
+           for as long as chance has it: each is written once at most, the last one always is. A single choice after a quiet day
+           arrives after 2 to 3.5 seconds, and until then the state says in words how long it takes. Another one right after it arrives
+           within 10.5 s. A color dragged for 5 s is one write
  kept      40 of the 50 changes of a day are for looks: the 41st is not written, and the state says why; starting the rainbow on purpose
            is, at once, 10 times. A restart of the app changes nothing about that. When the root program says that its day is used
            up without the app having counted that, nothing is written until the time it names, and from then on both work. A start on purpose writes nothing
@@ -428,8 +429,17 @@ def sparing():
             show(fake, light, 0x123456, .5, .5)
             words.append(light.state)
         took = fake.now - start
-        check("trying", most <= 2 and last and 60 <= took <= 61.5 and words[0] == "Follows in 60 s" and words[-2] == "Follows in 1 s" and words[-1] is None,
-              f"at most {most} written; one choice after {took:.0f} s: {words[0]!r} ... {words[-2]!r}, {words[-1]}")
+        start = fake.now
+        while fake.sets < 2 and fake.now < start + 100:
+            show(fake, light, 0x654321, .5, .5)
+        second = fake.now - start
+        fake, light = fresh()
+        for number in range(10):
+            show(fake, light, 0x300000 + number, .5, .5)
+        show(fake, light, 0x300009, 30, .5)
+        dragged = fake.sets
+        check("trying", most <= 10 and last and 2 <= took <= 3.5 and dragged == 1 and second <= 10.5 and words[0] == "Follows in 2 s" and words[-2] == "Follows in 1 s" and words[-1] is None,
+              f"at most {most} written; 5 s of dragging {dragged}; the next choice after {second:.1f} s; one choice after {took:.0f} s: {words[0]!r} ... {words[-2]!r}, {words[-1]}")
 
         def tries(light, fake, count, color):
             before = len(fake.changes)
@@ -573,7 +583,7 @@ try:
     new_mouse()
     plug(10)
     setup.USB, USUAL = TMP / "usb", (msi_mouse.STILL, msi_mouse.AGAIN)
-    msi_mouse.STILL = msi_mouse.AGAIN = .3  # real: 60 and 300 s, see sparing()
+    msi_mouse.STILL = msi_mouse.AGAIN = .3  # real: 2 and 10 s, see sparing()
     access()
     msi_mouse.COMMAND = [str(TMP / "helper")]
     effects()

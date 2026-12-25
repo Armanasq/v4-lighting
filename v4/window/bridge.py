@@ -72,7 +72,7 @@ def without(layer, device, others):
         layer["lights"] = [{**p, "device": id} for p in layer["lights"] for id in others if p.get("device", id) == id]
 
 
-ONCE = ("The mouse wears a little with every change, so yours is sent after a minute without another one. "
+ONCE = ("Each change may wear the mouse a little, so yours is sent when it has stood still for some seconds. "
         "The picture shows the profile, not this effect. The names are those of a similar mouse.")
 
 

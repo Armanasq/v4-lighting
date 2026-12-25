@@ -696,7 +696,7 @@ def apart():
     w.click("Brightness of the own effect", .01)
     options.append(saved()["lights"]["msi_mouse"])
     w.shot("apart-effect")
-    waits = [r.bottom() < w.view.height() and r.height() > 30 for t, _, r, _ in w.controls() if "after a minute" in t]
+    waits = [r.bottom() < w.view.height() and r.height() > 30 for t, _, r, _ in w.controls() if "some seconds" in t]
     w.click(f"Undo: {w.bridge.undoText}")
     options.append(saved()["lights"]["msi_mouse"])
     w.click("Follows the profile")

@@ -23,7 +23,7 @@ MODELS = {0x1F: ("SP630E", (0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8E
           **{code + twin: (f"SP6{3 + twin // 12}{name}E", kinds) for twin in (0, 12) for code, name, kinds in (
               (0x22, 3, (0x05,)), (0x23, 4, (0x07,)), (0x24, 5, (0x0A,)), (0x27, 8, (0x06,)), (0x28, 9, (0x08,)), (0x29, "A", (0x0B, 0x0E)))}}
 PAUSE = .4       # seconds between two messages, as UniLED leaves them (UNILED_COMMAND_SETTLE_DELAY in lib/ble/device.py)
-STILL, AGAIN = 60, 300  # as in msi_mouse.py
+STILL, AGAIN = 60, 300  # seconds, more than in msi_mouse.py, as nobody has tried this one
 
 
 def state(parts):

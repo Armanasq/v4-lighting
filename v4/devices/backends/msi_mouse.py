@@ -5,7 +5,7 @@ So only native/mouse_light.c opens it. The setup job "mouse" installs that. See 
 
 It keeps what it is sent without power (tests/hardware/mouse_storage.py), in a memory that wears out. So this light is never
 streamed: it gets the main color of the look, or one of its own effects that comes near it, and only after the choice has stood still
-for a minute, or for five if the last change is not longer ago: so trying ten effects costs one or two changes. Keys, sound and
+for two seconds, or for ten if the last change is not longer ago, so that a color being dragged costs one change and 6 a minute are enough. Keys, sound and
 the app in front change nothing (Light.one_color). The hard limit for changes, 50 a day and 1000 a year, is in the program that runs as root; the
 last 10 of them are kept for start(), when the user asks for the rainbow that the other lights keep to.
 The mouse keeps its color when the app ends, so that starting it again costs nothing. Its old lighting comes back when the
@@ -25,7 +25,7 @@ from ..base import Light, NotReady
 
 COMMAND = ["pkexec", "--disable-internal-agent", str(setup.MOUSE)]
 RETRY, AFTER_FAILURE = 30, 600  # seconds until find() asks again, and after a failed change
-STILL, AGAIN = 60, 300  # seconds that a choice must stand still, and as long as the last change is not longer ago than AGAIN
+STILL, AGAIN = 2, 10  # seconds that a choice must stand still, and as long as the last change is not longer ago than AGAIN
 LOG, FOR_LOOKS = "mouse.json", wear.MOST  # when the light was changed, so many of the changes of a day may be for looks
 FULL, GONE = 3, 4  # exit codes of the program
 
