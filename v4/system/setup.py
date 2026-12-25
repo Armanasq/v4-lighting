@@ -315,7 +315,7 @@ def build_driver(name="v4hid"):
                              "-o", str(temp), str(PACKAGE / f"native/{name}.c")], capture_output=True, text=True)
     if result.returncode:
         temp.unlink(missing_ok=True)
-        raise SetupError("The light driver could not be built: " + _last_line(result.stderr))
+        raise SetupError("The light driver could not be built: " + _last_line(re.sub(r"(?m)^collect2: error: ld returned .*", "", result.stderr)))  # that line only says that ld failed
     temp.replace(path)
     _built.add(path)
     return path
