@@ -56,7 +56,7 @@ def load():
         from PySide6 import QtCore
         if QtCore.__version_info__[:2] < OLDEST:
             raise ImportError(f"version {QtCore.__version__} is too old")
-        import PySide6.QtQuick, PySide6.QtSvg, PySide6.QtWidgets
+        import PySide6.QtQuick, PySide6.QtSvg, PySide6.QtWidgets  # noqa: F401
         parts = Path(QtCore.QLibraryInfo.path(QtCore.QLibraryInfo.LibraryPath.QmlImportsPath)) / "QtQuick"
         lacking = [part for part in QML if not (parts / part / "qmldir").exists()]
         if lacking:

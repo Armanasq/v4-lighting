@@ -1,0 +1,104 @@
+# Every change: lint, the checks of each system (no device is needed, the lights are made up), and the packages, which are installed and
+# removed on a clean runner. release.yml runs all of it again for a version tag and publishes what it made.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install ruff==0.17.8
+      - run: ruff check --output-format github .
+
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --require-hashes -r requirements-windows.lock
+      - run: python tests/run_checks.py
+
+  test-linux:
+    runs-on: ubuntu-22.04  # the system that V4 Lighting is used on
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What the checks start
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-venv python3-dbus python3-gi dbus xvfb gcc g++ libc6-dev pulseaudio-utils \
+            libegl1 libgl1 libfontconfig1 libglib2.0-0 libx11-xcb1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1
+      - name: Qt and NumPy, next to the system's Python, as only that one sees python3-dbus and python3-gi
+        run: |
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes -r requirements-linux.lock
+      - run: '"$RUNNER_TEMP/venv/bin/python" tests/run_checks.py'
+
+  package-windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --require-hashes -r requirements-windows.lock -r packaging/windows/requirements-build.lock
+      - run: choco install innosetup --no-progress --yes
+      - run: python packaging/windows/build.py --installer
+      - name: Install, check, remove
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = "$env:LOCALAPPDATA\Programs\V4 Lighting"
+          $setup = Get-Item dist\*-setup.exe
+          function Run($file, $arguments) {
+            $done = Start-Process $file -ArgumentList $arguments -Wait -PassThru
+            if ($done.ExitCode) { throw "$file ended with $($done.ExitCode)" }
+          }
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          Run $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=signin'
+          & "$app\v4lighting-cli.exe" --selftest
+          if ($LASTEXITCODE) { throw 'The installed program is not complete' }
+          if ((Get-ItemProperty $run).V4Lighting -notlike "*$app\V4Lighting.exe*") { throw 'No start at sign-in was set' }
+          Run $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'   # over itself, as an update does
+          Run "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          Start-Sleep -Seconds 5  # the uninstaller ends before its own file is gone
+          if (Test-Path "$app\V4Lighting.exe") { throw 'The program is still there' }
+          if ((Get-ItemProperty $run).V4Lighting) { throw 'The start at sign-in is still there' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+          if-no-files-found: error

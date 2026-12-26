@@ -1,4 +1,4 @@
-# Qt and NumPy for Linux on x86_64, Python 3.10 to 3.13, for .github/workflows/checks.yml:
+# Qt and NumPy for Linux on x86_64, Python 3.10 to 3.13, for .github/workflows/ci.yml:
 #     python -m pip install --require-hashes -r requirements-linux.lock
 # The app itself doesn't read this: it takes the system's packages and its own pinned Qt, see v4/system/qt.py.
 # To update, take the SHA-256 of the wheels from https://pypi.org/pypi/<name>/<version>/json

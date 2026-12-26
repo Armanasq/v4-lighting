@@ -1,0 +1,7 @@
+# Keeps the pinned actions up to date. The Python packages are pinned with hashes and updated by hand, see docs/BUILDING.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

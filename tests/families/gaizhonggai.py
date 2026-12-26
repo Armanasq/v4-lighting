@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "support"))
-from families_common import GRID, cells, descriptor, family, pad, soft, spoiled
+from families_common import GRID, cells, descriptor, family, pad, spoiled
 
 EXTRA = {"Top18": 18, "Top19": 19, "Top20": 20, "Side2": 2 * 22 + 21, "Side3": 3 * 22 + 21, "Side4": 4 * 22 + 21}  # cells for the lights that are no keys
 PAD = "KPEnt KP. KP0 KP3 KP2 KP1 KP6 KP5 KP4 KP+ KP9 KP8 KP7 KP- KP* KP/ KPNum "

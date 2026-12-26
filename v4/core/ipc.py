@@ -240,8 +240,26 @@ def code():
     return hashlib.sha256(b"\0".join(parts)).hexdigest()[:16]
 
 
+FROZEN = getattr(sys, "frozen", False)  # the ready-built program, which is its own Python
+CONSOLE = "v4lighting-cli.exe"  # of the two programs of a ready-built one, that with input and output, see packaging/windows
+WINDOWED = "V4Lighting.exe"     # and that without a console window
+
+
 def command(*arguments):
+    """Start this app. Give it no window by the creation flags: it must keep what it writes."""
+    if FROZEN:
+        return [str(Path(sys.executable).with_name(CONSOLE)), *arguments]
     return [sys.executable, str(FOLDER / "v4lighting.py"), *arguments]
+
+
+def helper(module):
+    """Start one of the app's own modules as a process of its own."""
+    return command("--helper", module) if FROZEN else [sys.executable, "-m", module]
+
+
+def program():
+    """What a command that starts this copy of the app names: tells its sign-in entry from that of another copy."""
+    return Path(sys.executable).with_name(WINDOWED) if FROZEN else FOLDER / "v4lighting.py"
 
 
 def start_service():

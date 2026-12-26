@@ -11,7 +11,6 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ..core import desk, furniture, ipc, looks, room
 from ..engine import native
-from . import keycaps
 from .bridge import WHITE, hexed
 
 WALLS = "left", "back", "right", "front"
