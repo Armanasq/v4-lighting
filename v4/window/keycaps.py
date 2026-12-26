@@ -3,14 +3,16 @@
 Everything comes from the device's own list of lights, so a device the app has never seen gets a picture too.
 Sizes are millimetres from the device's back left corner.
 """
+import ctypes
 import functools
+import sys
 from dataclasses import dataclass
 
 import numpy as np
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter
 
-from ..core.layout import KEY_AT, KEYS, USAGES
+from ..core.layout import KEY_AT, KEYS, TYPING, USAGES
 from ..core.layout_titan import KEYS as TITAN
 from ..core.scene import TITAN_KEYBOARD
 
@@ -32,6 +34,29 @@ class Spot:
     letters: str = ""
 
 
+def _typed(user, layout):
+    """{place: the letter or sign that this layout types at that key}. Only Latin ones: a keyboard for Russian or Persian shows Latin ones too."""
+    found = {}
+    for scan, place in TYPING.items():
+        key = user.MapVirtualKeyExW(scan, 1, layout)  # 1: scan code to virtual key
+        char = chr(user.MapVirtualKeyExW(key, 2, layout) & 0x7FFFFFFF) if key else ""  # 2: virtual key to its character; the top bit: a dead key
+        if char and " " < char < "\u0250" and char.isprintable():
+            found[place] = char
+    return found
+
+
+@functools.lru_cache(1)
+def _printed():
+    """What is printed on the typing keys, as far as Windows tells by the user's layout: a German keyboard has Z where a US one has Y."""
+    if sys.platform != "win32":
+        return {}
+    user = ctypes.WinDLL("user32")
+    user.GetKeyboardLayout.restype = ctypes.c_void_p
+    user.GetKeyboardLayout.argtypes = [ctypes.c_uint32]
+    user.MapVirtualKeyExW.argtypes = [ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p]
+    return _typed(user, user.GetKeyboardLayout(0))
+
+
 def ours(device):
     """Whether the keys are laid out and numbered as core/layout.py says, so that they have names."""
     return device.kind == "keyboard" and _WIDTHS.keys() <= {(led.row, led.column) for led in device.leds}
@@ -44,7 +69,7 @@ def _named_keys(device):
         (x, y), place = led.points[0], (led.row, led.column)
         if place in _WIDTHS:
             label, _, width = _WIDTHS[place]
-            yield Spot(light, KEY_AT[place], x - width * key / 2, y - line / 2, width * key, line, True, label)
+            yield Spot(light, KEY_AT[place], x - width * key / 2, y - line / 2, width * key, line, True, _printed().get(place, label))
         elif led.row == 0:
             yield Spot(light, f"Media key {led.column - 17}", x - key / 2 + 2.4, y - .8, key - 4.8, 8.6, True)
         else:
@@ -76,7 +101,8 @@ def _keys_by_place(device):
             half = min(min(gaps) / 2, 9.5) if min(gaps) < 28 else min(min(gaps) - 9.5, 62.)
             # A laptop of an unknown model says which key each light is, not what is printed on it: a US board is assumed
             label = names.get((x, y)) or (KEY_AT.get(USAGES.get(device.leds[light].column), "") if device.id.startswith(TITAN_KEYBOARD.id) else "")
-            yield Spot(light, label or f"Key {light + 1}", x - half, y - tall / 2, 2 * half, tall, True, label)
+            printed = _printed().get(USAGES.get(device.leds[light].column), label) if label else label
+            yield Spot(light, label or f"Key {light + 1}", x - half, y - tall / 2, 2 * half, tall, True, printed)
 
 
 def spots(device):
