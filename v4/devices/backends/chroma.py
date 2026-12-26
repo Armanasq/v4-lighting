@@ -11,10 +11,11 @@ import threading
 import time
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS, Device, Led
+from ...system.chroma_connect import control_problem
 from .. import detect, shapes
 from ..base import Light, NotReady
 
-PORT, FRESH = 54235, 60  # seconds until the plugged in devices are looked up again
+PORT, FRESH = 54235, 15  # seconds until the plugged in devices are looked up again
 # kind: (path, effect, rows, columns, whether the colors are sent in rows)
 GRIDS = {"keyboard": ("/keyboard", "CHROMA_CUSTOM", 6, 22, True), "mouse": ("/mouse", "CHROMA_CUSTOM2", 9, 7, True),
          "mousepad": ("/mousepad", "CHROMA_CUSTOM", 1, 20, False), "headset": ("/headset", "CHROMA_CUSTOM", 1, 5, False),
@@ -41,7 +42,7 @@ class Session:
     def __init__(self):
         info = dict(title="V4 Lighting", description="Lighting for all devices", author=dict(name="Local", contact="local"),
                     device_supported=[*GRIDS, "chromalink"], category="application")
-        root = http.client.HTTPConnection("localhost", PORT, timeout=2)
+        root = http.client.HTTPConnection("localhost", PORT, timeout=5)
         try:
             self.port = int(_request(root, "POST", "/razer/chromasdk", info)["sessionid"])
         except (OSError, ValueError, KeyError, TypeError):
@@ -89,19 +90,32 @@ class ChromaLight(Light):
         if self.in_rows:
             colors = [colors[i:i + self.device.columns] for i in range(0, len(colors), self.device.columns)]
         self.session.send(self.connection, "PUT", self.path, dict(effect=self.effect, param=colors))
+        if self.shown is None:
+            logging.info("%s: Chroma accepted a frame", self.device.name)
         self.shown, self.sent = frame, now
 
+    def same(self, options):
+        return options.get("on") is not False
+
+    def refused(self):
+        if problem := control_problem():
+            return NotReady(problem)
+
     def release(self):
-        """The devices go back to Synapse when the session ends, so the last light ends it."""
+        """End the shared SDK session once its last device is released."""
         with _lock:
             self.session.lights -= 1
             last = self.session.lights == 0
-        try:
             if last:
-                self.session.send(self.connection, "DELETE", "", {})
-        finally:
-            self.session.dead |= last
-            self.connection.close()
+                self.session.dead = True
+        self.connection.close()
+        if last:
+            closing = http.client.HTTPConnection("localhost", self.session.port, timeout=3)
+            try:
+                self.session.send(closing, "DELETE", "", {})
+                logging.info("Chroma SDK released to Razer Synapse and Chroma Studio")
+            finally:
+                closing.close()
 
 
 def _devices():
@@ -144,7 +158,12 @@ def _keyboard(id, name):
 def find(known, options):
     global _session
     lights, paths = [], set()
-    for device, grid in _devices():
+    devices = _devices()
+    problem = "Controlled by Razer Synapse and Chroma Studio" if options.get("on") is False else control_problem()
+    if problem:
+        options.get("why", {}).update({device.id: NotReady(problem) for device, _ in devices})
+        return []
+    for device, grid in devices:
         if grid[0] in paths:
             continue  # Chroma shows the same on every device of a kind
         paths.add(grid[0])

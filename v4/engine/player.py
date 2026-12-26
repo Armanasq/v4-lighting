@@ -121,7 +121,14 @@ class Player:
     @staticmethod
     def described(pattern, layer, tempo, level):
         seconds = layer.get("seconds", pattern.parameters["seconds"].default) if "seconds" in pattern.parameters else 0.
-        return {"pattern": pattern.name, "colors": list(layer.get("colors") or pattern.colors), "seconds": seconds / tempo, "level": level}
+        description = {"pattern": pattern.name, "colors": list(layer.get("colors") or pattern.colors),
+                       "seconds": seconds / tempo, "level": level}
+        if isinstance(layer.get("mouse_effect"), str):
+            description["mouse_effect"] = layer["mouse_effect"]
+        if isinstance(layer.get("mouse_colors"), list) and 1 <= len(layer["mouse_colors"]) <= 8 and all(
+                type(color) is int and 0 <= color <= 0xFFFFFF for color in layer["mouse_colors"]):
+            description["mouse_colors"] = layer["mouse_colors"]
+        return description
 
     def seen(self, name):
         """The device as effects see it: of one light all around a mousepad, the stretch beside what lies on it. A strip

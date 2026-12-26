@@ -5,16 +5,18 @@ import QtQuick.Controls.Basic as C
 Item {
     id: root
     property string shelf: "mine"        // mine, or a category of the ready-made ones, or "" for all of them
+    property string source: ""
+    readonly property string filter: P.sources.indexOf(source) >= 0 ? source : ""  // the last profile of a source may be deleted
     property string words
     readonly property var wanted: words.toLowerCase().split(" ").filter(w => w)
-    readonly property var shown: (shelf === "mine" ? P.mine : P.ready.filter(p => !shelf || p.category === shelf)).filter(p => wanted.every(w => (p.name + " " + (p.category || "")).toLowerCase().indexOf(w) >= 0))
+    readonly property var shown: (shelf === "mine" ? P.mine.filter(p => !filter || p.category === filter) : P.ready.filter(p => !shelf || p.category === shelf)).filter(p => wanted.every(w => (p.name + " " + (p.category || "")).toLowerCase().indexOf(w) >= 0))
     readonly property var one: P.one
     FileDialog { id: saving; title: "Save the profile"; fileMode: FileDialog.SaveFile; defaultSuffix: "json"; nameFilters: ["Profiles (*.json)"]; onAccepted: P.save(selectedFile) }
-    FileDialog { id: loading; title: "Load profiles"; nameFilters: ["Profiles (*.json)", "All files (*)"]; onAccepted: P.load(selectedFile) }
+    FileDialog { id: loading; title: "Load profiles"; nameFilters: ["Lighting profiles (*.json *.ChromaEffects)", "All files (*)"]; onAccepted: { root.source = ""; P.load(selectedFile) } }
     Row {
         x: 24; y: 74; spacing: 14; height: 40
         Txt { height: parent.height; text: "Profiles"; size: 25; strong: true }
-        Segment { anchors.verticalCenter: parent.verticalCenter; value: root.shelf === "mine" ? "mine" : "ready"; onPicked: n => root.shelf = n === "mine" ? "mine" : ""
+        Segment { anchors.verticalCenter: parent.verticalCenter; value: root.shelf === "mine" ? "mine" : "ready"; onPicked: n => { root.source = ""; root.shelf = n === "mine" ? "mine" : "" }
             options: [{name: "mine", label: "Yours, " + P.mine.length}, {name: "ready", label: "Ready-made, " + P.ready.length}] }
     }
     Rectangle {
@@ -31,11 +33,16 @@ Item {
     }
     Flow {
         id: kinds
-        visible: root.shelf !== "mine"
+        visible: root.shelf !== "mine" || P.sources.length > 0
         x: 24; y: 126; width: side.x - 62; spacing: 8
         Repeater {
-            model: [""].concat(P.categories)
-            Btn { required property string modelData; height: 32; size: 14; text: modelData || "All"; checked: root.shelf === modelData; onClicked: root.shelf = modelData }
+            model: [""].concat(root.shelf === "mine" ? P.sources : P.categories)
+            Btn {
+                required property string modelData
+                height: 32; size: 14; text: modelData || "All"
+                checked: (root.shelf === "mine" ? root.filter : root.shelf) === modelData
+                onClicked: { if (root.shelf === "mine") root.source = modelData; else root.shelf = modelData }
+            }
         }
     }
     GridView {
@@ -84,12 +91,14 @@ Item {
                 Txt { width: 56; height: 28; strong: true; horizontalAlignment: Text.AlignRight; text: root.one.tempo + " %" }
             }
             Rectangle { width: parent.width; height: 1; color: "#2effffff" }
-            Btn { width: parent.width; sign: "copy"; size: 14; text: "Copy it"; onClicked: P.copy() }
+            Btn { width: parent.width; sign: "rotate-ccw"; size: 14; text: "Reset to default"; hint: "Effects and tempo as they were before any change. Undo brings your changes back"; enabled: root.one.changed === true; onClicked: P.reset() }
+            Btn { width: parent.width; sign: "copy"; size: 14; text: "Copy it"; onClicked: { root.source = ""; P.copy() } }
             Btn { width: parent.width; sign: "save"; size: 14; text: "Save it to a file"; onClicked: { saving.selectedFile = saving.currentFolder + "/" + encodeURIComponent(P.fileName); saving.open() } }
             Btn { width: parent.width; sign: "trash-2"; size: 14; text: "Delete it"; hint: "Undo brings it back"; enabled: root.one.single === false; onClicked: P.remove() }
             Rectangle { width: parent.width; height: 1; color: "#2effffff" }
-            Btn { width: parent.width; sign: "plus"; size: 14; text: "New, with one color"; onClicked: { root.shelf = "mine"; P.new() } }
+            Btn { width: parent.width; sign: "plus"; size: 14; text: "New, with one color"; onClicked: { root.shelf = "mine"; root.source = ""; P.new() } }
             Btn { width: parent.width; sign: "arrow-down"; size: 14; text: "Load from a file"; onClicked: loading.open() }
+            Btn { width: parent.width; sign: "search"; size: 14; text: "Refresh vendor profiles"; onClicked: P.refreshVendors() }
             Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: D.message && D.messageIsTrouble ? T.warn : T.muted; text: D.message }
         }
     }

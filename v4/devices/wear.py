@@ -57,8 +57,8 @@ def _alone():
                 lock.__exit__(None, None, None)
 
 
-def changes(file, more=0, now=None):
-    """When a light was changed in the last day, on time.time(), also by other processes. `more` changes are made now. A file that can't be
+def changes(file, more=0, now=None, *, period=DAY):
+    """When a light was changed in the requested period, on time.time(), also by other processes. `more` changes are made now. A file that can't be
     understood counts as a day that is used up, and a change from the future, before the clock was set right, as one made now.
     A change is forgotten only after a day has really passed, see _passed()."""
     with _alone():
@@ -67,9 +67,9 @@ def changes(file, more=0, now=None):
         if known is None and secrets.stamp(file) is None:
             known = []
         if not isinstance(known, list) or any(type(at) not in (int, float) for at in known):
-            known, saved = [now] * MOST, {}
+            known, saved = [now] * (MOST if period == DAY else 1000), {}
         there, passed = saved.get("wall") if type(saved.get("wall")) in (int, float) else now, _passed(saved, now, boot, up)
-        ages = [age for at in known if (age := max(0., there - at) + passed) < DAY] + [0.] * more
+        ages = [age for at in known if (age := max(0., there - at) + passed) < period] + [0.] * more
         wall = max(there, now) if ages else now  # never back, or a clock that jumps to and fro would let time pass each time
         if more or known and (saved.get("boot") != boot or "wall" not in saved):  # the first look after a start: from now on the seconds count
             with suppress(() if more else OSError):

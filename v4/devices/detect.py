@@ -179,12 +179,35 @@ def _windows(text):
         yield _describe(number, "", names.get(number, ""), "USB", "2" if "2" in boot else max(boot), serials.get(number, ""))
 
 
+def _windows_hid():
+    import hid
+
+    known = {}
+    for entry in hid.enumerate():
+        bus = entry.get("bus_type")
+        if bus in (0, 3, 4) and entry.get("usage_page") != 0x59:
+            continue  # Filter virtual HID and built-in input collections unless they declare lighting.
+        number = f"{entry['vendor_id']:04x}:{entry['product_id']:04x}"
+        name, boot, link = known.get(number, ("", "", "USB"))
+        if entry.get("usage_page") == 1:
+            boot = max(boot, {2: "2", 6: "1"}.get(entry.get("usage"), ""))
+        if entry.get("bus_type") == 2:
+            link = "Bluetooth"
+        known[number] = name or str(entry.get("product_string") or ""), boot, link
+    if "1038:113a" in known:
+        known.pop("1038:2054", None)  # SteelSeries' virtual input device accompanying the laptop KLC.
+    return [_describe(number, "", name, link, boot) for number, (name, boot, link) in known.items()]
+
+
 def search():
     """Every connected device, those V4 Lighting can light first."""
     if sys.platform == "win32":
-        output = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", POWERSHELL], timeout=30, check=True,
-                                capture_output=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW).stdout
-        found = _windows(output)
+        try:
+            found = _windows_hid()
+        except (ImportError, OSError):
+            output = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", POWERSHELL], timeout=30, check=True,
+                                    capture_output=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW).stdout
+            found = _windows(output)
     else:
         found = _linux()
     return sorted(found, key=lambda d: (d.id not in MODELS, d.kind == "Other", d.name.lower(), d.port))

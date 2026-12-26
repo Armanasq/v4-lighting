@@ -66,13 +66,55 @@ of the app: your looks are in it, in `looks.json`. Keys of network lights are in
 
 ## Windows
 
-The window was never tried on Windows, so expect problems. Only Razer devices can light up there, and only while Razer Synapse with Chroma
-is running. The other USB drivers, `--install` and `--setup` are for Linux only. To try it, with 64-bit Python 3.13:
+Open the same Qt Studio as on Linux. The Windows requirements include Qt Quick 3D for Room and Bleak for Bluetooth lights.
+Use 64-bit Python 3.13 and a C compiler for the native effects engine.
+Zig is one option when no compiler is on PATH.
 
-```
-py -3.13 -m pip install -r requirements-windows.txt
+```powershell
+py -3.13 -m pip install -r requirements-windows.txt ziglang
 py -3.13 v4lighting.py
 ```
+
+Razer Chroma drives the BlackWidow V4 and Goliathus. SteelSeries GG drives the Titan keyboard and rear light through GameSense.
+Keep both vendor services running. The M99 Pro uses its own Windows HID lighting interface. The app batches mouse changes after
+the controls settle and limits writes because the mouse keeps its settings in onboard memory. Disabling it leaves its last effect
+in place and gives MSI Center control.
+
+Use **Gear ? Add lights ? Network and Bluetooth** to discover an SP548E. The app connects directly over Bluetooth LE;
+close any phone app that already has the strip open. Desk placement and room effects use this connection just as they do on Linux.
+
+The Linux app keeps its native drivers and setup commands. In particular, the Linux Titan rear light still requires its own
+hardware verification. The Windows path uses the 30 GameSense zones exposed by GG and adapts them to the existing desk model.
+
+### Bring in earlier looks
+
+To bring in a copy of the earlier V4 Lighting settings, pass the folder that contains its `profiles.json` and optional
+`steelseries_profiles.json` to `--import-legacy`. Imported looks appear alongside your existing Studio looks in **Looks**.
+Ctrl+Menu cycles looks. The captured SteelSeries settings are also kept in `v4/assets/steelseries_profiles.json`.
+
+### Vendor lighting profiles
+
+In **Profiles ? Yours**, use the vendor filters or **Refresh vendor profiles**. The command-line equivalent is
+`py -3.13 v4lighting.py --import-vendors`. Open an exported Razer `.ChromaEffects` file through **Load from a file**
+or `py -3.13 v4lighting.py --import-chroma PATH`. Refreshing a vendor profile preserves Studio layers that you have edited.
+
+| Source | What Studio uses |
+| --- | --- |
+| [SteelSeries Engine](https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/json-handlers-full-keyboard-lighting.md) | The Titan's saved keyboard and rear-light color stops, timing, and assignments. Windows sends a 6 ? 22 RGB bitmap through GameSense for the keyboard and per-zone colors for the rear light. |
+| SteelSeries Prism | Visible global effects imported as reusable Desk and Room looks. The saved per-device layouts target other models. |
+| [Razer Chroma](https://dl.razerzone.com/master-guides/RazerSynapse3/CHROMASTUDIO-en.pdf#page=6) | Supported layers in exported Chroma Studio files, including the four bundled profiles. Studio uses the saved gradient stops and compatible key assignments, and groups nearby phases if a wave exceeds the layer limit. |
+| [MSI Mystic Light](https://us.msi.com/support/technical_details/DT_SW_Mystic_Light) | The M99 Pro's built-in lighting modes through the existing HID backend. Color and brightness updates still use the mouse's write limits. |
+
+Studio approximates vendor wave geometry and resamples gradient stops. The Windows SteelSeries backend uses the supported
+GameSense route. The separate Linux driver describes the volatile USB reports in `v4/native/steelseries.c`.
+
+Choose **MSI Aurora - all devices** (Ctrl+Alt+Shift+8 on Windows) to use the Titan keyboard?s radial palette on the BlackWidow and the Titan chassis palette on the mousepad, mouse, and desk strip. A whole-desk look temporarily takes priority over each device's own look and application rules. Choose another
+look to return to those assignments. The M99 Pro uses its built-in Wave with the available Aurora colors.
+
+Under **Gear ? Settings ? Lights**, **Razer lighting control** switches the keyboard and mousepad between V4 Lighting and
+Synapse / Chroma Studio. The other devices keep running. Enable **Use SteelSeries GG for the Titan during Aurora** to show the
+Titan's active GG profiles while other devices follow Aurora in Studio. Select Aurora for both Titan entries in GG for the
+original keyboard and rear effects. V4 Lighting takes the Titan lights back when you choose a different Studio look.
 
 ## Devices
 
