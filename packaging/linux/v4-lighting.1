@@ -1,0 +1,85 @@
+.TH V4\-LIGHTING 1 "@DATE@" "V4 Lighting @VERSION@" "User Commands"
+.SH NAME
+v4\-lighting \- lighting effects for keyboards, mice and other RGB devices
+.SH SYNOPSIS
+.B v4\-lighting
+.RI [ OPTION ]
+.SH DESCRIPTION
+Without an option,
+.B v4\-lighting
+opens the window. The lights are driven by a service of the signed\-in user, which the window starts and which goes on when the
+window is closed.
+.SH OPTIONS
+.TP
+.BI \-\-select " NAME"
+Show a look by its name. Also
+.BR next ,
+.BR previous\-profile ,
+and
+.B off
+to release the lights.
+.TP
+.B \-\-quit
+Close V4 Lighting completely, window and lights.
+.TP
+.B \-\-install
+Add V4 Lighting to the app menu, start it at login and, on GNOME, set keyboard shortcuts. Stops without a change if a shortcut is taken.
+.TP
+.B \-\-uninstall
+Close it and undo
+.B \-\-install
+and
+.BR \-\-setup .
+.TP
+.B \-\-setup
+Install anything that is still missing. Asks for the password where that takes it.
+.TP
+.B \-\-selftest
+Check that this copy is complete. No device is touched.
+.TP
+.B \-\-diagnose
+Print what a problem report needs, without serial numbers, addresses or the name of the user.
+.TP
+.BI \-\-import\-legacy " FOLDER"
+Add the looks of the earlier app.
+.TP
+.B \-\-import\-vendors
+Refresh the looks from the profiles of the devices' makers that are there.
+.TP
+.BI \-\-import\-chroma " FILE"
+Import a Razer Studio
+.I .ChromaEffects
+export.
+.TP
+.B \-\-service
+Run the lights without a window.
+.TP
+.B \-\-version
+Print the version.
+.TP
+.BR \-h ", " \-\-help
+Print the options.
+.SH FILES
+.TP
+.I ~/.config/v4\-lighting/
+Looks, settings, history and log of each user.
+.TP
+.I /usr/lib/udev/rules.d/70\-v4\-lighting.rules
+Gives the person at the computer access to the light controls of the devices. A rule of the same name in
+.I /etc/udev/rules.d/
+takes its place.
+.TP
+.I /usr/libexec/v4\-lighting/
+The two programs that run as root: for the light of the MSI M99 Pro mouse, and for faster Bluetooth lights.
+.TP
+.I /var/lib/v4\-lighting/
+How often the mouse was written. It stays when the package is removed, so that the limit holds.
+.SH ENVIRONMENT
+.TP
+.B V4_DATA
+Keep looks and settings in this folder instead.
+.SH REPORTING BUGS
+.I https://github.com/Armanasq/v4\-lighting/issues
+.SH COPYRIGHT
+GPL\-3.0\-or\-later. See
+.IR /usr/share/doc/v4\-lighting/copyright .

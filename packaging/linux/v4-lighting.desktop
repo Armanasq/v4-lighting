@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=V4 Lighting
+GenericName=Lighting control
+Comment=Lighting effects for keyboards, mice and other RGB devices
+Exec=v4-lighting
+Icon=v4-lighting
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=RGB;LED;lighting;backlight;keyboard;mouse;mousepad;strip;
+StartupWMClass=V4-lighting
+Actions=next;off;quit;
+
+[Desktop Action next]
+Name=Next look
+Exec=v4-lighting --select next
+
+[Desktop Action off]
+Name=Release the lights
+Exec=v4-lighting --select off
+
+[Desktop Action quit]
+Name=Quit V4 Lighting
+Exec=v4-lighting --quit

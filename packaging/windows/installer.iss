@@ -1,4 +1,4 @@
-; The installer of V4 Lighting for Windows, compiled by build.py: ISCC /DVersion=... /DDist=... /DOut=... installer.iss
+; The installer of V4 Lighting for Windows, compiled by build.py, which passes Version, Numbers (four, for Windows), Dist, Out and Icon.
 ; It installs for the signed-in user only, so it asks for no administrator rights.
 [Setup]
 AppId={{25720D46-79BF-4E56-BA5D-CB7DC2E8E3E5}
@@ -8,6 +8,14 @@ AppVerName=V4 Lighting {#Version}
 AppPublisher=Arman Asgharpoor Golroudbari
 AppPublisherURL=https://github.com/Armanasq/v4-lighting
 AppSupportURL=https://github.com/Armanasq/v4-lighting/issues
+AppUpdatesURL=https://github.com/Armanasq/v4-lighting/releases
+AppCopyright=GPL-3.0-or-later
+; What Windows shows for the installer's own file
+VersionInfoVersion={#Numbers}
+VersionInfoProductTextVersion={#Version}
+VersionInfoDescription=V4 Lighting installer
+UninstallDisplayName=V4 Lighting
+SetupMutex=V4LightingSetup
 DefaultDirName={localappdata}\Programs\V4 Lighting
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -46,6 +54,17 @@ Filename: "{app}\V4Lighting.exe"; Description: "Open V4 Lighting"; Flags: nowait
 Filename: "{app}\v4lighting-cli.exe"; Parameters: "--uninstall"; Flags: runhidden; RunOnceId: "uninstall"
 
 [Code]
+// An older version would not know the settings that a newer one wrote, so it is installed over a newer one only if the user says so.
+function InitializeSetup(): Boolean;
+var Installed: String; Before, Now: Int64;
+begin
+  Result := True;
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{25720D46-79BF-4E56-BA5D-CB7DC2E8E3E5}_is1', 'DisplayVersion', Installed)
+     and StrToVersion(Installed, Before) and StrToVersion('{#Numbers}', Now) and (ComparePackedVersion(Before, Now) > 0) then
+    Result := SuppressibleMsgBox('A newer version of V4 Lighting (' + Installed + ') is installed. Install the older version {#Version} over it?',
+                                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
