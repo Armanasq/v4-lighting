@@ -1,0 +1,12 @@
+#!/bin/sh
+# Of the package v4-lighting. Takes away what Python compiled, which the package does not list.
+set -e
+case "${1-}" in
+    remove|upgrade|deconfigure)
+        if command -v py3clean >/dev/null; then
+            py3clean -p v4-lighting || true
+        fi
+        find /usr/lib/v4-lighting -depth -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+        ;;
+esac
+exit 0
