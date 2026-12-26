@@ -1,5 +1,7 @@
 """Finds what is missing on Linux and installs it, asking for the password in the system's own dialog.
 
+On Windows nothing is installed this way, see REPAIR: every function that the window or the service calls says so there and runs nothing.
+
 Only the standard library is used here, because this also repairs a system without numpy or Qt.
 Everything that runs as root is in setup-root.sh, which accepts job names and nothing else, but for a USB number: "qmk-access:3434:0e20".
 """
@@ -18,6 +20,10 @@ from pathlib import Path
 from . import former, qt
 from .fetch import FetchError
 
+WINDOWS = sys.platform == "win32"
+# What a Windows window says instead: the engine is shipped with the app, so what can be missing there is a damaged or removed file
+REPAIR = ("Get a fresh copy of V4 Lighting, as a file of it may be missing, for example removed by an antivirus program. Or install a compiler "
+          "for it with  py -3.13 -m pip install ziglang  and start the app again.")
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
@@ -89,6 +95,8 @@ if Path("/usr/bin/pacman").exists() and not any(Path("/var/lib/pacman/sync").glo
 
 def about(job):
     """(button, what will happen) of a job. "qmk-access:3434:0e20" is "qmk-access" for one keyboard."""
+    if WINDOWS:
+        return "What to do", REPAIR
     name, colon, number = job.partition(":")
     if colon and not (name == "qmk-access" and re.fullmatch("[0-9a-f]{4}:[0-9a-f]{4}", number)):
         raise KeyError(job)
@@ -341,6 +349,8 @@ def installed():
 def outdated():
     """The jobs whose installed rule is not what this version would write. It is from another version, and goes on working. Takes .3 s.
     Also "remove-openrgb" for the rule that this version has no use for."""
+    if WINDOWS:
+        return []
     jobs = [("access", RULES)]
     if QMK_RULES.exists():
         named = re.findall(r'^ATTRS{idVendor}=="(\w{4})", ATTRS{idProduct}=="(\w{4})", GOTO', QMK_RULES.read_text(), re.M)
@@ -356,6 +366,8 @@ def outdated():
 
 def done(job, untried=True):
     """Check the result itself, not whether an installer said it worked."""
+    if WINDOWS:
+        return False
     if job == "access":
         # A rule from an older version does not cover newer devices. That shows here, only if one is connected.
         nodes = [*(node for _, node in all_light_nodes(untried)), *(node for *_, node in lamp_arrays()), *(file for files in kernel_lights().values() for file in files if untried)]
@@ -390,7 +402,7 @@ def done(job, untried=True):
 def missing():
     """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
     may start it. Access to QMK keyboards and faster Bluetooth lights are choices, never something that is missing, and so is a device that nobody tried."""
-    return [job for job in JOBS if job not in ("qt", "qmk-access", "link", "renew-link") and not done(job, untried=False)]
+    return [] if WINDOWS else [job for job in JOBS if job not in ("qt", "qmk-access", "link", "renew-link") and not done(job, untried=False)]
 
 
 def _last_line(text):
@@ -517,6 +529,8 @@ def run(jobs, report=lambda percent: None):
 
     report(percent) is called during a long download. It may raise FetchError to stop it.
     Only call this when the user has agreed to about(job)[1], which also names the size of large downloads."""
+    if WINDOWS:
+        return False, REPAIR
     former.remove()
     jobs = [job for job in jobs if not done(job)]
     if not jobs:
@@ -560,6 +574,8 @@ def run(jobs, report=lambda percent: None):
 
 def uninstall():
     """Remove the system rule and what the app has built or downloaded for itself. Packages of the system stay."""
+    if WINDOWS:
+        return True, "Done"
     qt.remove()
     former.remove()
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)

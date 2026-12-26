@@ -9,6 +9,7 @@ Its built-in effects are left out on purpose: a bad one has ended the backlight 
 """
 import ctypes
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -84,6 +85,10 @@ _next_try = {}
 def find(known, options):
     """Each only after the user switched it on: "lights": {"steelseries": {"keyboard": true, "rear": true}}. First
     tests/hardware/laptop_keyboard.py tries the real one step by step, with the user watching."""
+    if sys.platform == 'win32':
+        from . import gamesense
+        return gamesense.find(known, options)
+
     nodes = setup.light_nodes()
     wanted = [kind for kind in (LaptopKeyboard, RearLights)
               if options.get(kind.switch) is True and kind.node in nodes and kind.device.id not in known]

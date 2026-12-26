@@ -16,9 +16,10 @@ Item {
         x: 16; y: 74; spacing: 12
         Btn { sign: "chevron-left"; hint: "All profiles"; anchors.verticalCenter: parent.verticalCenter; onClicked: window.go("profiles") }
         Column {
-            Txt { text: D.current; size: 21; strong: true; height: 27; width: root.before - 80 }
-            Txt { text: root.layers.length === 1 ? "One effect" : root.layers.length + " effects, the top one first"; size: 14; color: T.muted; height: 17 }
+            Txt { text: D.current; size: 21; strong: true; height: 27; width: root.before - 130 }
+            Txt { text: root.layers.length === 1 ? "One effect" : root.layers.length + " effects, the top one first"; size: 14; color: T.muted; height: 17; width: root.before - 130 }
         }
+        Btn { anchors.verticalCenter: parent.verticalCenter; flat: true; sign: "rotate-ccw"; hint: "Reset to default"; enabled: S.resettable; onClicked: D.resetLook() }
     }
     Scroll {
         id: scroll

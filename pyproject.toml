@@ -1,0 +1,11 @@
+# Settings of tools. The version is in v4/__init__.py and what the app needs in the requirements files, each in one place.
+[tool.ruff]
+line-length = 160
+target-version = "py310"  # the oldest that runs it: Ubuntu 22.04
+
+[tool.ruff.lint]
+# What is wrong, not what is a matter of taste: code that can't run, unknown names, and what is imported or assigned and never used.
+select = ["E9", "F63", "F7", "F82", "F401", "F811", "F841"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/families/*.py" = ["F821"]  # families_check.py runs them with these names

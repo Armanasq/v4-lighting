@@ -20,6 +20,7 @@ ALLOWED = {
     "devices": {"core", "system"},
     "service": {"core", "engine", "devices", "system"},
     "window": {"core", "engine", "devices", "system"},
+    "tools": {"core", "engine", "devices", "system"},
 }
 # What a window may use of a part: it may look for devices, but only the service may drive them, and it may draw
 # small previews, but only the service plays looks and listens to keys and sound.
@@ -41,7 +42,7 @@ def imports(path):
         else:
             continue
         for name in names:
-            if name[0] == "v4" and len(name) > 1:
+            if name[0] == "v4" and len(name) > 1 and not name[1].startswith("__"):  # the version is a value, not a part
                 yield name[1], name[2] if len(name) > 2 else ""
 
 

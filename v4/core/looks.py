@@ -88,9 +88,16 @@ def _lights(value):
     return isinstance(value, list) and all(map(_part, value))
 
 
+def _painted(value):
+    """"paint": lights of a device with a color each, [{"device", "cells": [[row, column]], "color"}]."""
+    return isinstance(value, list) and all(_part(entry) and "device" in entry and "cells" in entry
+                                           and _color(entry.get("color")) for entry in value)
+
+
 _WINDOW = {"on", "label", "when", "after"}  # what the engine doesn't get
 _LAYER = {"pattern": lambda v: isinstance(v, str) and bool(v), "colors": _colors, "keys": _overlay, "lights": _lights,
           "from": _part, "opacity": _number, "seconds": _number, "on": lambda v: type(v) is bool,
+          "paint": _painted,
           "when": lambda v: isinstance(v, str), "after": lambda v: _number(v) and v >= 0,
           "label": lambda v: isinstance(v, str), "blend": lambda v: isinstance(v, str)}
 
@@ -133,6 +140,11 @@ def _text(value):
     return isinstance(value, str) and len(value) <= NAME_LENGTH and (value.isprintable() or not value)
 
 
+def _default(value):
+    return (isinstance(value, dict) and value.keys() == {"layers", "tempo"} and _number(value["tempo"]) and .25 <= value["tempo"] <= 4
+            and isinstance(value["layers"], list) and len(value["layers"]) <= LAYERS and not any(map(layer_problem, value["layers"])))
+
+
 def _look(entry, name, problems):
     layers = []
     for number, layer in enumerate(entry["layers"], 1):
@@ -150,7 +162,10 @@ def _look(entry, name, problems):
         if not good(look.setdefault(key, usual)):
             problems.append(f"look {name!r}: {key}")
             look[key] = usual
-    for key in look.keys() - {"name", "layers", "category", "favorite", "tempo", "original"}:
+    if "default" in look and not _default(look["default"]):
+        problems.append(f"look {name!r}: default")
+        del look["default"]
+    for key in look.keys() - {"name", "layers", "category", "favorite", "tempo", "original", "default"}:
         if not _finite(look[key]):
             problems.append(f"look {name!r}: {key}")
             del look[key]
@@ -333,15 +348,21 @@ def shown(data, devices, app="", main=None):
     A rule for a device comes first, then the device's own look, then the rule for the desk, then the look the
     user chose. One that is gone counts as not set. None is a released device. `main` is the keyboard that
     mirroring devices show; without it they flow. App "" is for no rule, and for a choice made by hand.
+
+    A look with "whole_desk" takes every device, also one with its own look, except those that the user set
+    on their own or mirroring while it showed: "apart" in "showing".
     """
     rule = rule_for(data, app)
     now = find(data, rule.get("look")) or (None if data["showing"]["off"] else find(data, data["showing"]["look"]))
+    whole, apart = bool(now) and now.get("whole_desk") is True, _apart(data)
     result = {}
     for device in sorted(devices, key=lambda d: d != main):  # the main one first, as others may show the same
         entry = data["devices"].get(device, SHOWN)
         look, mode = find(data, rule.get("devices", {}).get(device)), entry["mode"]
         if look:
             mode = "own"
+        elif whole and device not in apart:
+            look, mode = now, "flow"
         elif mode == "own":
             look = find(data, entry["look"]) if now else None
             mode = "own" if look or not now else "flow"
@@ -352,6 +373,12 @@ def shown(data, devices, app="", main=None):
             look, mode = now, "flow"
         result[device] = look, mode, data["app"]["brightness"] / 100 * entry["brightness"] / 100
     return result
+
+
+def _apart(data):
+    """The devices that left the whole-desk look."""
+    apart = data["showing"].get("apart")
+    return apart if isinstance(apart, list) else []
 
 
 def battery_minutes(data):
@@ -402,6 +429,51 @@ def _required(data, name):
     return look
 
 
+# A look remembers its effects and tempo from before their first change, under "default", so that it can be reset.
+
+def _start(look):
+    return {"layers": copy.deepcopy(look["layers"]), "tempo": look["tempo"]}
+
+
+def _renamed(start, names):
+    """A copy of what _start() gave with these new names of regions."""
+    start = copy.deepcopy(start)
+    for entry in start["layers"]:
+        for part in entry.get("lights", ()):
+            if part.get("region") in names:
+                part["region"] = names[part["region"]]
+    return start
+
+
+def keep_defaults(before, data):
+    """After an edit: give every look whose effects or tempo changed for the first time what it had before."""
+    known = {look["name"]: look for look in before["looks"]}
+    old_names, new_names = list(before.get("regions", {})), list(data.get("regions", {}))
+    # a region under a new name is no change that a reset should take back: what looks go back to is renamed with them
+    names = {a: b for a, b in zip(old_names, new_names) if a != b} if len(old_names) == len(new_names) else {}
+    for number, look in enumerate(data["looks"]):
+        old = known.get(look["name"])
+        if "default" in look:
+            if names and _renamed(look["default"], names) != look["default"]:  # not in place: an unchanged look is also in `before`
+                data["looks"][number] = {**look, "default": _renamed(look["default"], names)}
+        elif old is not None and old is not look:  # an unchanged look is the same object, and 200 of them are not worth a copy each
+            if names or old["layers"] != look["layers"] or old["tempo"] != look["tempo"]:
+                start = _renamed(_start(old), names)
+                if start != {"layers": look["layers"], "tempo": look["tempo"]}:
+                    look["default"] = start
+
+
+def changed(look):
+    """Whether reset() would change anything."""
+    return "default" in look and look["default"] != _start(look)
+
+
+def reset(data, name):
+    """Give a look the effects and tempo back that it had before its first change."""
+    look = _required(data, name)
+    look.update(copy.deepcopy(look.get("default", {})))
+
+
 def add(data, name, layers, category="Mine", original="", place=None):
     """Add a look under this name or the next free one. Returns the name."""
     name = free_name([look["name"] for look in data["looks"]], valid_name(name))
@@ -411,10 +483,24 @@ def add(data, name, layers, category="Mine", original="", place=None):
     return name
 
 
+# What ties a look to the vendor profile or the old file it was imported from. A copy that kept it would be updated in
+# place of the original by the next refresh, and a copy with its "original" would hand the Titan to SteelSeries GG.
+_IMPORTED = ("vendor_key", "vendor_baseline", "vendor_note", "legacy_source")
+
+
+def _own_copy(look):
+    copied = copy.deepcopy(look)
+    if "vendor_key" in copied:
+        copied["original"] = ""
+    for key in (*_IMPORTED, "default"):  # a copy is reset to how it was when it was made
+        copied.pop(key, None)
+    return copied
+
+
 def duplicate(data, name):
     """Add an independent copy right after the look. Returns its name."""
     look = _required(data, name)
-    copied = {**copy.deepcopy(look), "favorite": False, "category": "Mine",
+    copied = {**_own_copy(look), "favorite": False, "category": "Mine",
               "name": free_name([entry["name"] for entry in data["looks"]], look["name"])}
     data["looks"].insert(_place(data, look) + 1, copied)
     return copied["name"]
@@ -444,6 +530,7 @@ def delete(data, name):
     del data["looks"][place]
     if data["showing"]["look"] == look["name"]:
         data["showing"]["look"] = data["looks"][min(place, len(data["looks"]) - 1)]["name"]
+        data["showing"].pop("apart", None)
 
 
 def add_layer(look, entry, place=None):
@@ -455,13 +542,56 @@ def add_layer(look, entry, place=None):
     return number
 
 
+PAINTED = "Custom colors"  # the layer that holds the colors the user gave single lights
+
+
+def painted(look, device):
+    """{(row, column): color} of the lights of this device that have a color of their own."""
+    return {tuple(cell): entry["color"] for layer in look["layers"] for entry in layer.get("paint", ())
+            if entry["device"] == device for cell in entry["cells"]}
+
+
+def paint(look, device, cells, color):
+    """Give these lights a color of their own, or with None take it away. One "Key Map" layer holds them all, and it
+    goes once none is left. Returns that layer, or None."""
+    layer = next((entry for entry in look["layers"] if "paint" in entry), None)
+    if layer is None:
+        if color is None:
+            return None
+        number = add_layer(look, {"pattern": "map", "label": PAINTED, "paint": [], "lights": []})
+        layer = next(entry for entry in look["layers"] if entry["id"] == number)
+    colors = {(entry["device"], tuple(cell)): entry["color"] for entry in layer["paint"] for cell in entry["cells"]}
+    for cell in map(tuple, cells):
+        if color is None:
+            colors.pop((device, cell), None)
+        else:
+            colors[device, cell] = color
+    grouped = {}
+    for (name, cell), shade in sorted(colors.items()):
+        grouped.setdefault((name, shade), []).append(list(cell))
+    layer["paint"] = [{"device": name, "cells": found, "color": shade} for (name, shade), found in grouped.items()]
+    layer["lights"] = [{"device": name, "cells": sorted(list(cell) for other, cell in colors if other == name)}
+                       for name in sorted({name for name, _ in colors})]
+    if colors:
+        return layer
+    look["layers"].remove(layer)
+    return None
+
+
 def show(data, name):
-    data["showing"].update(look=_required(data, name)["name"], off=False)
+    name = _required(data, name)["name"]
+    if name != data["showing"]["look"] or not data["showing"]["off"]:  # not when the same one is only switched on again
+        data["showing"].pop("apart", None)  # choosing a whole-desk look takes every device again
+    data["showing"].update(look=name, off=False)
 
 
 def set_device(data, device, **changes):
     """Change the mode, look or brightness of one device."""
     data["devices"][device] = {**SHOWN, **data["devices"].get(device, {}), **changes}
+    look = find(data, data["showing"]["look"])
+    if "mode" in changes and look and look.get("whole_desk") is True:
+        apart = [one for one in _apart(data) if one != device]
+        data["showing"]["apart"] = apart + [device] * (changes["mode"] != "flow")
 
 
 # Files
@@ -471,6 +601,7 @@ def exported(data, names):
     or room, so what shows only in some shows everywhere in the file."""
     looks = copy.deepcopy([_required(data, name) for name in names])
     for look in looks:
+        look.pop("default", None)
         for entry in look["layers"]:
             if "lights" in entry:
                 rest = [part for part in entry["lights"] if "region" not in part]
@@ -486,5 +617,5 @@ def bring_in(data, looks):
     names = []
     for look in looks:
         names.append(free_name([entry["name"] for entry in data["looks"]], look["name"]))
-        data["looks"].append({**copy.deepcopy(look), "name": names[-1]})
+        data["looks"].append({**_own_copy(look), "name": names[-1]})
     return names

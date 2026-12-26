@@ -10,7 +10,7 @@ import numpy as np
 from PySide6.QtCore import Property, QObject, Slot
 from PySide6.QtGui import QVector3D
 
-from ..core import desk, regions, room
+from ..core import regions, room
 from .nodes import Dots
 from .mesh import CORNER
 from .regions import BESIDE, SIDES, Regions

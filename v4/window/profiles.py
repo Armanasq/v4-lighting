@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from ..core import looks, settings
+from ..core import looks, settings, vendor_profiles
 from ..core.store import read_looks
 from ..engine import native, samples
 
@@ -40,8 +40,15 @@ class Profiles(QObject):
 
     @Property("QVariantList", notify=changed)
     def mine(self):
-        return [{"name": l["name"], "what": f"look/{l['name']}", "favorite": l["favorite"], "on": l["name"] == self.bridge.current, "note": "One of your favorites" if l["favorite"] else ""}
+        return [{"name": l["name"], "what": f"look/{l['name']}", "category": l["category"],
+                 "favorite": l["favorite"], "on": l["name"] == self.bridge.current,
+                 "note": l.get("vendor_note") or ("One of your favorites" if l["favorite"] else "")}
                 for l in looks.in_order(self.data)]
+
+    @Property("QVariantList", notify=changed)
+    def sources(self):
+        in_use = {look["category"] for look in self.data["looks"]}
+        return [source for source in vendor_profiles.VENDORS if source in in_use]
 
     @Property("QVariantList", notify=changed)
     def ready(self):
@@ -73,9 +80,10 @@ class Profiles(QObject):
         group = [l["name"] for l in looks.in_order(self.data) if l["favorite"] == look["favorite"]]
         alone = [self.bridge.name(id) for id, entry in self.data["devices"].items() if entry["mode"] == "own" and entry["look"].casefold() == look["name"].casefold() and id in self.bridge.devices]
         apps = [app for app, rule in self.data["rules"].items() if look["name"].casefold() in {str(name).casefold() for name in (rule.get("look"), *rule.get("devices", {}).values())}]
-        return {"name": look["name"], "favorite": look["favorite"], "tempo": round(look["tempo"] * 100), "first": group[0] == look["name"], "last": group[-1] == look["name"],
+        whole = "Takes every device. One that you set on its own afterwards leaves it. " if look.get("whole_desk") else ""
+        return {"name": look["name"], "changed": looks.changed(look), "favorite": look["favorite"], "tempo": round(look["tempo"] * 100), "first": group[0] == look["name"], "last": group[-1] == look["name"],
                 "single": len(self.data["looks"]) == 1, "layers": len(look["layers"]),
-                "used": (f"Shown by {', '.join(alone)} also on its own. " if alone else "") + (f"Used by {len(apps)} app rule{'s' * (len(apps) != 1)}." if apps else "")}
+                "used": whole + (f"Shown by {', '.join(alone)} also on its own. " if alone else "") + (f"Used by {len(apps)} app rule{'s' * (len(apps) != 1)}." if apps else "")}
 
     def _change(self, text, change, drag=None):
         """`change` gets the data and the profile that shows."""
@@ -107,6 +115,11 @@ class Profiles(QObject):
     @Slot(int, str)
     def setTempo(self, percent, drag):
         self._change("Tempo", lambda _, look: look.update(tempo=percent / 100), drag)
+
+    @Slot()
+    def reset(self):
+        """Its effects and tempo as before the first change."""
+        self._change(f"Reset {self.bridge.current}", lambda data, look: looks.reset(data, look["name"]))
 
     @Slot()
     def copy(self):
@@ -143,10 +156,36 @@ class Profiles(QObject):
             return
         self.bridge.say(f"Saved {name}", trouble=False)
 
+    @Slot()
+    def refreshVendors(self):
+        try:
+            counts, notes = vendor_profiles.import_local(self.bridge.store)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.bridge.say(f"Could not refresh vendor profiles: {error}")
+            return
+        self.bridge._apply()
+        self.bridge.say(self._vendor_message(counts, notes), trouble=bool(notes))
+
+    @staticmethod
+    def _vendor_message(counts, notes):
+        added, updated, kept = (len(group) for group in counts)
+        message = f"Vendor profiles: {added} added, {updated} updated, {kept} edited looks kept."
+        return message + (" " + " ".join(notes) if notes else "")
+
     @Slot(QUrl)
     def load(self, url):
+        path = Path(url.toLocalFile())
+        if path.suffix.casefold() == ".chromaeffects":
+            try:
+                counts, notes = vendor_profiles.import_chroma(self.bridge.store, path)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                self.bridge.say(f"Could not load Chroma profiles: {error}")
+                return
+            self.bridge._apply()
+            self.bridge.say(self._vendor_message(counts, notes), trouble=bool(notes))
+            return
         try:
-            found, problems = read_looks(Path(url.toLocalFile()))
+            found, problems = read_looks(path)
         except (OSError, ValueError) as error:
             self.bridge.say(f"Could not load: {getattr(error, 'strerror', None) or error}".replace("looks", "profiles"))
             return

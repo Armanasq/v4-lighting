@@ -1,0 +1,41 @@
+name: I tried a device
+description: You switched on a driver that nobody had tried, or want a device that is not lit yet.
+labels: [device]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Maker and model, as printed on the device or its box
+    validations:
+      required: true
+  - type: input
+    id: number
+    attributes:
+      label: USB number (vendor:product), as --diagnose shows it
+      placeholder: 1532:0287
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: What did the real device do?
+      options:
+        - Lit as the window shows
+        - Lit, but wrong colors or wrong keys
+        - Stayed dark
+        - Did something unexpected (say what below)
+        - It is not listed by the app at all
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else you saw
+      description: For example whether it kept the color after unplugging, and whether its own effects came back after you quit the app.
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Output of --diagnose
+      render: text
+    validations:
+      required: true

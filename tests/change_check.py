@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp(prefix="v4-change-"))
-os.environ.update(XDG_RUNTIME_DIR=str(TMP), XDG_CONFIG_HOME=str(TMP / "config"))
+os.environ.update(XDG_RUNTIME_DIR=str(TMP), XDG_CONFIG_HOME=str(TMP / "config"), LOCALAPPDATA=str(TMP / "config"))  # LOCALAPPDATA: the user's own files on Windows
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from v4.core import convert, desk, ipc, looks, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402

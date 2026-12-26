@@ -23,11 +23,11 @@ from .base import NotReady
 from .products import products
 from .untried import beside
 
-BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
+BACKENDS = (("backends.chroma", "backends.steelseries", "backends.msi_mouse", "backends.lamparray_windows") if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
              "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("network",)
-ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()
-CHOSEN = {"razer", "hid", "kernel", "lamparray"}  # these ask which untried products the user has switched on
+ALONE = {"chroma", "msi_mouse", "steelseries", "hid", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()
+CHOSEN = {"razer", "hid", "kernel", "lamparray", "lamparray_windows"}  # these ask which untried products the user has switched on
 # Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
 # their connection is gone, or must not be told again: the mouse stores it.
 FORGET = {"hid", "kernel"}
@@ -143,12 +143,11 @@ def release(light):
 
 def give_back():
     """What a service that was killed had under its control, also if no light is to be lit now."""
-    if sys.platform == "win32":
-        return
+    name = "lamparray_windows" if sys.platform == "win32" else "lamparray"
     try:
-        from .backends import lamparray
-        with _finding["lamparray"]:
-            lamparray.give_back()
+        module = importlib.import_module(".backends." + name, __package__)
+        with _finding[name]:
+            module.give_back()
     except Exception as error:
         logging.info("Nothing was given back: %r", error)
 
@@ -360,10 +359,15 @@ class Hub:
         with self.changed:
             workers = [worker for worker in self.workers.values() if worker.by == by and not worker.leaving]
         for worker in workers:
-            worker.beside = beside(worker.id)
+            before, worker.beside = worker.beside, beside(worker.id)
             why = worker.light.refused()
-            if why:
-                logging.warning("%s is given back: %s", worker.light.device.name, why)
+            again = getattr(worker.light, "again", None)
+            closed = before and not worker.beside  # the other program: what it left on the light is not ours
+            if closed and again and not why:
+                self.ask(worker.id, lambda light: light.again())
+            elif why or closed:  # a light that can't just send again is given back and found anew
+                if why:
+                    logging.warning("%s is given back: %s", worker.light.device.name, why)
                 with self.changed:
                     worker.leaving = True
                     self.changed.notify_all()

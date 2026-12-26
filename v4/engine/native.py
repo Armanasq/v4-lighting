@@ -18,6 +18,7 @@ fast time runs for them. A layer may also have
                (one of core/layout.py's GROUPS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
                no device for all of them
     "from"     for the Follow pattern, one light in the same form
+    "paint"    like "keys" for single lights of one device: [{"device", "cells", "color"}]
 A layer above the bottom one is see-through where its pattern shows nothing, unless it has a "background".
 A look may come from a file that somebody edited: what is unknown in it or not connected is left out.
 """
@@ -32,6 +33,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 from ctypes import POINTER, Structure, byref, c_char_p, c_double, c_float, c_int, c_int32, c_int64, c_size_t, c_uint32, c_void_p
 from dataclasses import dataclass
@@ -45,6 +47,8 @@ NATIVE = Path(__file__).resolve().parent.parent / "native"
 SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
+PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
+SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
 COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 33, 16, 32, 4096
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
@@ -67,31 +71,24 @@ def _loads(path):
         return False
 
 
-def build(target=None, sources=None):
-    """Compile the engine on first use, next to the light driver. The name holds a hash of the source.
-    room_light.py builds its kernel here too.
+def _source(sources):
+    """What the sources say, however Git wrote their line ends on this computer."""
+    return b"".join(p.read_bytes().replace(b"\r\n", b"\n") for p in sources)
 
-    `target` cross-compiles with zig, for example "x86_64-windows-gnu".
-    """
+
+def prebuilt(sources=None):
+    """Where the library for 64-bit Windows lies that is shipped for these very sources."""
     sources = sources or SOURCES
-    windows = "windows" in target if target else sys.platform == "win32"
-    flags = [*FLAGS, *([] if windows else ["-fPIC", "-D_FORTIFY_SOURCE=2"]), *(["-target", target] if target else [])]
-    digest = hashlib.sha256(b"".join(p.read_bytes() for p in sources) + " ".join(flags).encode()).hexdigest()[:12]
-    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
-    path = cache / f"{sources[0].stem}-{target or platform.machine()}-{digest}{'.dll' if windows else '.so'}"
-    if path.exists() and (target or path in _built or _loads(path)):
-        return path
-    compiler = next(([found] for found in map(shutil.which, ("cc", "gcc", "clang")) if found), None)
-    if target or not compiler:
-        if not importlib.util.find_spec("ziglang"):
-            raise EngineError("The lighting engine needs a C compiler to be built" +
-                              (". Run: py -m pip install ziglang" if windows else ""))
-        compiler = [sys.executable, "-m", "ziglang", "cc"]
+    digest = hashlib.sha256(_source(sources) + " ".join(FLAGS).encode()).hexdigest()[:12]
+    return PREBUILT / f"{sources[0].stem}-windows-x86_64-{digest}.dll"
+
+
+def _compile(compiler, flags, source, path, windows):
     try:
-        cache.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=cache) as folder:  # compilers may leave more than the library
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=path.parent) as folder:  # compilers may leave more than the library
             temp = Path(folder) / path.name
-            result = subprocess.run([*compiler, *flags, "-o", str(temp), str(sources[0]), *([] if windows else ["-lm"])],
+            result = subprocess.run([*compiler, *flags, "-o", str(temp), str(source), *([] if windows else ["-lm"])],
                                     capture_output=True, text=True)
             if result.returncode:
                 errors = [line.strip() for line in result.stderr.splitlines() if "error" in line]
@@ -101,6 +98,45 @@ def build(target=None, sources=None):
     except OSError as error:
         if not path.exists():  # on Windows another process may have just put it there, and hold it open
             raise EngineError(f"The lighting engine could not be built: {error}") from None
+
+
+def build(target=None, sources=None):
+    """The engine's library: on Windows the one that is shipped, if it is of this source, else compiled on first use, next to the light
+    driver. The name holds a hash of the source. room_light.py gets its kernel here too.
+
+    `target` cross-compiles with zig, for example "x86_64-windows-gnu".
+    """
+    sources = sources or SOURCES
+    windows = "windows" in target if target else sys.platform == "win32"
+    if not target and sys.platform == "win32" and sysconfig.get_platform() == "win-amd64":
+        shipped = prebuilt(sources)
+        if shipped.exists() and _loads(shipped):
+            return shipped
+    flags = [*FLAGS, *([] if windows else ["-fPIC", "-D_FORTIFY_SOURCE=2"]), *(["-target", target] if target else [])]
+    digest = hashlib.sha256(_source(sources) + " ".join(flags).encode()).hexdigest()[:12]
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
+    path = cache / f"{sources[0].stem}-{target or platform.machine()}-{digest}{'.dll' if windows else '.so'}"
+    if path.exists() and (target or path in _built or _loads(path)):
+        return path
+    compiler = next(([found] for found in map(shutil.which, ("cc", "gcc", "clang")) if found), None)
+    if target or not compiler:
+        if not importlib.util.find_spec("ziglang"):
+            raise EngineError("The lighting engine's file for Windows is missing or does not load, and there is no C compiler to build it. Get a "
+                              "fresh copy of V4 Lighting and use 64-bit Python, or run: py -m pip install ziglang" if windows else
+                              "The lighting engine needs a C compiler to be built")
+        compiler = [sys.executable, "-m", "ziglang", "cc"]
+    _compile(compiler, flags, sources[0], path, windows)
+    return path
+
+
+def ship(sources=None):
+    """Make the library in native/prebuilt anew, with zig, and remove those of earlier sources. See tests/prebuilt_check.py."""
+    sources = sources or SOURCES
+    path = prebuilt(sources)
+    _compile([sys.executable, "-m", "ziglang", "cc"], [*FLAGS, *SHIPPED], sources[0], path, True)
+    for old in PREBUILT.glob(f"{sources[0].stem}-*.dll"):
+        if old != path:
+            old.unlink()
     return path
 
 
@@ -358,6 +394,9 @@ class Engine:
             for keys, color in layer.get("keys", {}).items():
                 for light in self._lights({"keys": keys.split()}):
                     overlay[light] = color
+            for part in layer.get("paint", ()):  # single lights with a color each
+                for light in self._lights(part):
+                    overlay[light] = part["color"]
             self._lib.v4e_overlay(self._engine, raw.slot, overlay, len(overlay))
         self._slots, self._given = kept, copy.deepcopy(look)
         for slot, _ in self._together:

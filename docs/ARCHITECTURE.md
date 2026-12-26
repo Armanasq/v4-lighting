@@ -27,6 +27,7 @@ v4/
     shaders/         after a change:  qsb --glsl "300 es,150" --hlsl 50 --msl 12 -o x.frag.qsb x.frag
   system/            installing what is missing, menu entry, shortcuts, login startup, the app in front.
                      former.py: takes away what earlier versions installed for OpenRGB. battery.py: whether a laptop runs on its battery
+  tools/             what looks at the whole program: the self-test of a copy and the report for a problem
   native/            C: device drivers and the rendering engine
   assets/
 tests/
@@ -70,7 +71,8 @@ tests/
 
 1. `core` imports nothing from the app. `engine` and `system` import only `core`. `devices` imports `core` and `system`.
 2. `service` puts them together. `window` may use `core`, `system` and the few modules of `devices` and `engine` that are named there, but never
-   drives a device: for the test of the lights it asks the service, which shows the color like any effect.
+   drives a device: for the test of the lights it asks the service, which shows the color like any effect. `tools` may use everything and
+   nothing uses it but `v4lighting.py`.
 3. No loose modules in `v4/`.
 4. Every light implements `devices/base.py`. Adding a family means adding one module, not changing others.
 5. Positions are millimetres on the desk (`core/scene.py`). An effect never asks what device it is drawing on.

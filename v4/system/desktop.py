@@ -1,18 +1,23 @@
-"""Linux desktop integration: app menu entry, start at login and GNOME shortcuts."""
+"""Desktop integration: start at sign-in on Linux and Windows, and on Linux the app menu entry and GNOME shortcuts."""
 import ast
+import http.client
+import json
 import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
-from ..core.ipc import command
+from ..core.ipc import FROZEN, command, program
 from ..core.settings import FOLDER, STYLES
 
 MEDIA_KEYS = "org.gnome.settings-daemon.plugins.media-keys"
 KEY_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/"
 AUTOSTART = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart/v4-lighting.desktop"
 MENU = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications/v4-lighting.desktop"
+WINDOWS = sys.platform == "win32"
+RUN_KEY, RUN_NAME = r"Software\Microsoft\Windows\CurrentVersion\Run", "V4Lighting"  # of the signed-in user: no administrator needed
 
 
 class InstallError(Exception):
@@ -32,8 +37,28 @@ def _entry(path, *arguments):
                     f"Icon={FOLDER / 'v4/assets/icon.png'}\nStartupWMClass=V4-lighting\n", encoding="utf-8")
 
 
+def _run_line():
+    """The command that Windows runs at sign-in: without a console window, and with the Python that runs now."""
+    if FROZEN:
+        return subprocess.list2cmdline([str(program()), "--service"])
+    python = Path(sys.executable)
+    quiet = python.with_name("pythonw.exe")
+    return subprocess.list2cmdline([str(quiet if quiet.is_file() else python), *command("--service")[1:]])
+
+
+def _run_entry():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            return str(winreg.QueryValueEx(key, RUN_NAME)[0])
+    except OSError:
+        return ""
+
+
 def starts_at_login():
     """Whether this app does. An older program may have left an entry with the same file name."""
+    if WINDOWS:
+        return str(program()).casefold() in _run_entry().casefold()
     try:
         return _quote(FOLDER / "v4lighting.py") in AUTOSTART.read_text(encoding="utf-8")
     except OSError:
@@ -41,6 +66,14 @@ def starts_at_login():
 
 
 def start_at_login(enabled):
+    if WINDOWS:
+        import winreg
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            if enabled:
+                winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ, _run_line())
+            elif starts_at_login():  # not the entry of another copy
+                winreg.DeleteValue(key, RUN_NAME)
+        return
     if enabled:
         _entry(AUTOSTART, "--service")
     else:
@@ -73,8 +106,28 @@ def _paths():
     return ast.literal_eval(_gsettings("get", MEDIA_KEYS, "custom-keybindings").removeprefix("@as "))
 
 
+def _forget_gg():
+    """Take the app out of SteelSeries GG's list, if GG runs and knows it."""
+    from .steelseries_gg import GAME, address
+    try:
+        connection = http.client.HTTPConnection(*address(), timeout=2)
+        try:
+            connection.request("POST", "/remove_game", json.dumps({"game": GAME}), {"Content-Type": "application/json"})
+            connection.getresponse().read()
+        finally:
+            connection.close()
+    except (OSError, http.client.HTTPException):
+        pass
+
+
 def install():
     """Add the menu entry, login start and shortcuts. Stops before any change if a shortcut is taken. Returns what to tell the user."""
+    if WINDOWS:
+        try:
+            start_at_login(True)
+        except OSError as error:
+            raise InstallError(f"Windows refused the sign-in entry: {error.strerror}") from None
+        return ""
     try:
         own, existing, missing = list(_shortcuts()), _paths(), ""
     except InstallError:  # another desktop. The menu and the login work the same there
@@ -103,6 +156,11 @@ def install():
 
 
 def uninstall():
+    """Remove what install() added. On Windows also the entry in SteelSeries GG. The presets stay."""
+    if WINDOWS:
+        start_at_login(False)
+        _forget_gg()
+        return
     MENU.unlink(missing_ok=True)
     start_at_login(False)
     try:

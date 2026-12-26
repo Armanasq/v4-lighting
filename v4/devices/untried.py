@@ -9,9 +9,14 @@ say themselves how they talk ("match") are not in the product list, but wait in 
 Two programs at one light do harm. So such a product also waits while the user runs another program that can light it (products/programs.json),
 and is given back if that is started later. One that was tried stays lit, and the window only warns: see beside(). This app never talks to
 these programs: it only looks whether they run.
+
+On Windows the app lights Razer's and SteelSeries' devices through their makers' programs, so there those are the way to the light and not
+something beside it.
 """
+import ctypes
 import os
 import re
+import sys
 import time
 from fnmatch import translate
 from functools import lru_cache
@@ -23,6 +28,35 @@ from .products import others, products, programs
 PROC = Path("/proc")
 BESIDE = 10  # seconds that a look at all processes may count for a warning: it takes 25 ms
 _seen = 0., ()
+WINDOWS = sys.platform == "win32"
+# {program: how the numbers begin of what it lights for this app}, see devices/backends/chroma.py and gamesense.py
+THROUGH = {"Razer Synapse": ("1532:",), "SteelSeries GG": ("1038:113a", "1038:1146")} if WINDOWS else {}
+
+
+class _Process(ctypes.Structure):  # PROCESSENTRY32W
+    _fields_ = [("size", ctypes.c_uint32), ("usage", ctypes.c_uint32), ("pid", ctypes.c_uint32), ("heap", ctypes.c_size_t),
+                ("module", ctypes.c_uint32), ("threads", ctypes.c_uint32), ("parent", ctypes.c_uint32), ("priority", ctypes.c_int32),
+                ("flags", ctypes.c_uint32), ("name", ctypes.c_wchar * 260)]
+
+
+def _programs():
+    """The file names of the programs that run on Windows. A list that needs no rights, also of what runs as administrator or as the system."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    kernel.Process32FirstW.argtypes = kernel.Process32NextW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_Process)]
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    snapshot = kernel.CreateToolhelp32Snapshot(2, 0)  # 2: of the processes
+    if snapshot == ctypes.c_void_p(-1).value:
+        return []
+    try:
+        entry, names = _Process(ctypes.sizeof(_Process)), []
+        more = kernel.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            names.append(entry.name.lower())
+            more = kernel.Process32NextW(snapshot, ctypes.byref(entry))
+        return names
+    finally:
+        kernel.CloseHandle(snapshot)
 
 
 def _told(folder, name):
@@ -38,6 +72,11 @@ def _told(folder, name):
 def _listed():
     """[(program, what its name is like, what the names of its devices are like), ...]"""
     return [(program, *(re.compile("|".join(map(translate, program[key]))) for key in ("processes", "devices"))) for program in programs()]
+
+
+def _named(name):
+    """Which of the programs has a program file of this name, or None."""
+    return next((program for program, process, _ in _listed() if process.match(name)), None)
 
 
 def _is_one(folder):
@@ -68,7 +107,11 @@ def running(old=0):
     if old and time.monotonic() - at < old:
         return found
     found = []
-    for folder in PROC.glob("[0-9]*"):
+    for name in _programs() if WINDOWS else ():
+        one = _named(name)
+        if one and one not in found:
+            found.append(one)
+    for folder in () if WINDOWS else PROC.glob("[0-9]*"):
         try:
             one = _is_one(folder)
             if one and one not in found and _told(folder, "stat").rpartition(")")[2].split()[0] != "Z":
@@ -82,7 +125,8 @@ def running(old=0):
 def _rival(id, old=0):
     """One of the programs that run now and can light this USB device, or None."""
     now = running(old) if re.match(r"[0-9a-f]{4}:[0-9a-f]{4}", id) else ()
-    return next((program for program, _, devices in _listed() if program in now and devices.match(id[:9])), None)
+    return next((program for program, _, devices in _listed()
+                 if program in now and devices.match(id[:9]) and not id.startswith(THROUGH.get(program["name"], ()))), None)
 
 
 def _close(program):
