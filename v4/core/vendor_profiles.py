@@ -5,7 +5,9 @@ import json
 import os
 import re
 import sqlite3
+import sys
 from contextlib import closing
+from functools import lru_cache
 from pathlib import Path
 
 from . import looks, settings
@@ -23,6 +25,14 @@ AURORA = "Aurora Desk"
 FLOW_TITLES = {"Aqua": "Aqua Flow", "Default": "Pastel Flow", "Drain": "Drain Flow", "Freeway": "Freeway Flow"}
 ASSETS = settings.FOLDER / "v4" / "assets"
 GG_INSTALL = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "SteelSeries" / "GG" / "apps" / "engine"
+PRODUCTS = settings.FOLDER / "v4" / "devices" / "products"  # read as data: core/ uses no code of devices/
+USB = Path(os.environ["V4_HIDRAW"]) / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")
+MOST_BYTES = 16_000_000  # an export with all the profiles of a Chroma Studio is a fraction of this
+MOST_PROFILES = 100
+DAMAGED = (ValueError, KeyError, TypeError, AttributeError, IndexError, ArithmeticError, RecursionError)  # what a damaged or made-up file raises
+# The size of Chroma's own grid for each kind, as devices/backends/chroma.py draws on it, and the word for it in a name.
+CHROMA = {"keyboard": (6, 22, "keyboard"), "mousepad": (1, 20, "pad"), "mouse": (9, 7, "mouse"), "headset": (1, 5, "headset"),
+          "keypad": (4, 5, "keypad")}
 
 # Brightness and color stay editable. These effects use the existing M99 lighting-only transport.
 MOUSE_EFFECTS = (
@@ -38,6 +48,39 @@ EXTENDED = {
     79: (2, 16), 80: (5, 16), 81: (2, 17), 82: (1, 15), 83: (2, 15),
     91: (5, 2), 93: (5, 13),
 }
+
+
+def is_titan():
+    """Whether this computer says that it is the MSI Titan GT77HX 13V. The controller of its keyboard is in many MSI laptops, so USB can't
+    tell, and only of this one do we know the keys' places and have presets."""
+    try:
+        if sys.platform == "win32":
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS") as key:
+                product, board = (str(winreg.QueryValueEx(key, name)[0]) for name in ("SystemProductName", "BaseBoardProduct"))
+        else:
+            product, board = "", Path("/sys/class/dmi/id/board_name").read_text().strip()
+    except OSError:
+        return False
+    return board == "MS-17Q2" or "GT77HX" in product
+
+
+def has_mouse():
+    """Whether an M99 Pro is plugged in: its presets name effects of its own, which no other light has."""
+    if sys.platform == "win32":
+        try:
+            import hid
+            return bool(hid.enumerate(0x04D9, 0xA31C))
+        except (ImportError, OSError):
+            return False
+
+    def said(file):
+        try:
+            return file.read_text().strip()
+        except OSError:
+            return ""
+
+    return any(said(folder / "idVendor") == "04d9" and said(folder / "idProduct") == "a31c" for folder in USB.glob("*"))
 
 
 def _query(path, statement):
@@ -171,23 +214,52 @@ def _razer_cell(led):
     return (0, 17) if flags == 4 and scan == 29 else X11_KEYS.get(scan + 8)
 
 
-def _razer_masks(devices):
+@lru_cache(maxsize=None)
+def _razer_products():
+    """{product number: (kind, name)} of the Razer devices in the product lists."""
+    listed = json.loads((PRODUCTS / "others.json").read_text(encoding="utf-8"))["devices"]
+    found = {number: (kind, name) for number, name, _, kind, _ in listed}
+    ours = json.loads((PRODUCTS / "makers" / "razer.json").read_text(encoding="utf-8"))["products"]
+    found.update({product["id"]: (product["kind"], product["name"]) for product in ours})
+    return {int(number[5:9], 16): value for number, value in found.items() if number.startswith("1532:")}
+
+
+def _razer_device(device):
+    """(id, kind, cells) of one device of a region, or None for one that Chroma has no grid for."""
+    number = int(device["productId"])
+    leds = device.get("leds")
+    if int(device.get("vendorId", 0x1532)) != 0x1532 or not leds:
+        return None
+    kind, name = _razer_products().get(number, ("", ""))
+    if not kind and any(led.get("inputType") == "kbd" for led in leds):
+        kind = "keyboard"
+    if kind not in CHROMA:
+        return None
+    id = f"1532:{number:04x}"
+    if "goliathus" in name.lower():
+        return id, kind, {(0, 0)}  # one color all around
+    rows, columns, _ = CHROMA[kind]
+    if kind == "keyboard":  # by what the keys type, as Studio has another grid than Chroma's
+        cells = {cell for led in leds if (cell := _razer_cell(led)) is not None}
+        if id != BLACKWIDOW_V4.id:  # only it is drawn with light bars
+            cells = {(row, column) for row, column in cells if row < rows and column < columns}
+        return id, kind, cells
+    cells = {(led["row"], led["col"]) for led in leds if 0 <= led["row"] < rows and 0 <= led["col"] < columns}
+    return id, kind, cells or {(row, column) for row in range(rows) for column in range(columns)}  # its places don't fit: all of it
+
+
+def _razer_masks(devices, kinds):
     masks = {}
     for device in devices:
-        vid = int(device.get("vendorId", 0x1532))
-        pid = int(device["productId"])
-        if vid != 0x1532 or pid not in (0x0287, 0x0C02) or not device.get("leds"):
-            continue
-        if pid == 0x0C02:
-            masks.setdefault(GOLIATHUS.id, set()).add((0, 0))
-        else:
-            cells = masks.setdefault(BLACKWIDOW_V4.id, set())
-            cells.update(cell for led in device["leds"] if (cell := _razer_cell(led)) is not None)
+        if found := _razer_device(device):
+            id, kind, cells = found
+            kinds[id] = kind
+            masks.setdefault(id, set()).update(cells)
     return masks
 
 
-def _razer_groups(raw):
-    regions = [(region["params"], _razer_masks(region["devices"])) for region in raw
+def _razer_groups(raw, kinds):
+    regions = [(region["params"], _razer_masks(region["devices"], kinds)) for region in raw
                if region.get("devices")]
     return [(params, masks) for params, masks in regions if any(masks.values())]
 
@@ -209,46 +281,77 @@ def _razer_layer(kind, params, masks):
     return layer
 
 
+def _razer_export(path):
+    """The profiles of a Chroma Studio export. Raises ValueError with what to tell the user."""
+    try:
+        with open(path, "rb") as file:
+            data = file.read(MOST_BYTES + 1)
+    except OSError as error:
+        raise ValueError(f"The file could not be read: {error.strerror}") from None
+    if len(data) > MOST_BYTES:
+        raise ValueError(f"The file is larger than {MOST_BYTES // 1_000_000} MB, too large for a Chroma Studio export")
+    try:
+        profiles = json.loads(data.decode("utf-8-sig"))["profiles"]
+        if not isinstance(profiles, list):
+            raise TypeError
+    except DAMAGED:
+        raise ValueError("This is not a Chroma Studio export, or it is damaged") from None
+    if not 1 <= len(profiles) <= MOST_PROFILES:
+        raise ValueError(f"The file has {len(profiles)} profiles. 1 to {MOST_PROFILES} can be loaded")
+    return profiles
+
+
 def razer_profiles(path):
-    raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     verbs = {"spectrum": "sync", "static": "sync", "wave": "wave", "breathing": "breathe"}
-    found, skipped = [], []
-    for profile in raw["profiles"]:
-        title = profile["title"]
+    found, skipped, kinds = [], [], {}
+    for number, profile in enumerate(_razer_export(path), 1):
+        title = f"Profile {number}"
         try:
+            title = " ".join("".join(c if c.isprintable() else " " for c in str(profile["title"])[:200]).split()) or title
             layers = []
             for source in profile["layers"]:
                 if not source.get("visible", True):
                     continue
-                kind = verbs[source["name"]]
-                groups = _razer_groups(source["regions"])
+                kind = verbs.get(source["name"])
+                if not kind:
+                    raise ValueError(f"its effect {str(source['name'])[:30]} is not supported")
+                groups = _razer_groups(source["regions"], kinds)
                 # Keep the mousepad's own color phase. Adjacent keyboard phases
                 # share a layer when a saved Chroma wave exceeds Studio's limit.
                 if len(groups) > looks.LAYERS:
-                    keyboard = []
-                    standalone = []
+                    keyboards, standalone = {}, []
                     for params, masks in groups:
-                        if frozenset(masks) == {BLACKWIDOW_V4.id}:
-                            keyboard.append((params, masks))
+                        only = next(iter(masks)) if len(masks) == 1 else None
+                        if kinds.get(only) == "keyboard":
+                            keyboards.setdefault(only, []).append((params, masks[only]))
                         else:
                             standalone.append((params, masks))
-                    for i in range(0, len(keyboard), 2):
-                        chunk = keyboard[i:i+2]
-                        merged = set().union(*(masks[BLACKWIDOW_V4.id] for _, masks in chunk))
-                        standalone.append((chunk[0][0], {BLACKWIDOW_V4.id: merged}))
+                    for board, phases in keyboards.items():
+                        for i in range(0, len(phases), 2):
+                            chunk = phases[i:i+2]
+                            standalone.append((chunk[0][0], {board: set().union(*(cells for _, cells in chunk))}))
                     groups = standalone
                 layers.extend(_razer_layer(kind, params, masks) for params, masks in groups)
-            if not layers or len(layers) > looks.LAYERS:
-                raise ValueError("unsupported layer count")
-        except (KeyError, ValueError, TypeError) as error:
+            if not layers:
+                raise ValueError("it lights no device that V4 Lighting knows")
+            if len(layers) > looks.LAYERS:
+                raise ValueError("it has too many layers")
+            if any(map(looks.layer_problem, layers)):
+                raise ValueError("it holds values that can't be used")
+            key = f"chroma:{str(profile['id'])[:80]}"
+        except ValueError as error:
             skipped.append(f"{title} ({error})")
             continue
-        covered = {entry["device"] for layer in layers for entry in layer["lights"]}
-        on = " and ".join(word for device, word in ((BLACKWIDOW_V4.id, "keyboard"), (GOLIATHUS.id, "pad")) if device in covered)
+        except DAMAGED:
+            skipped.append(f"{title} (it is damaged)")
+            continue
+        covered = {kinds[entry["device"]] for layer in layers for entry in layer["lights"]}
+        words = [word for kind, (_, _, word) in CHROMA.items() if kind in covered]
+        on = " and ".join(words) if len(words) < 3 else "all"
         short = re.sub(r"^\d+\s*-\s*", "", title)[:settings.NAME_LENGTH - len(on) - 3].rstrip()  # without a list number
-        found.append({"name": f"{short} ({on})", "category": PAIR, "layers": layers,
+        found.append({"name": f"{short} ({on})", "category": MOUSE if words == ["mouse"] else PAIR, "layers": layers,
                       "vendor_note": "Imported from a Chroma Studio export. Wave speed and grouped phases are approximated.",
-                      "vendor_key": f"chroma:{profile['id']}"})
+                      "vendor_key": key})
     return found, skipped
 
 
@@ -313,39 +416,48 @@ def refresh(store, candidates):
 
 def import_chroma(store, path):
     candidates, skipped = razer_profiles(path)
+    if not candidates:
+        raise ValueError("Nothing in the file could be taken over: " + ", ".join(skipped[:3]))
     return refresh(store, candidates), skipped
 
 
 def import_local(store):
+    """Only what is found on this computer, so that nobody gets the presets of another's devices."""
     notes, candidates = [], []
     engine = GG_INSTALL / "db" / "database.db"
     try:
         steel = steel_profiles(engine) if engine.is_file() else {}
-    except (OSError, sqlite3.Error, ValueError, KeyError) as error:
+    except (OSError, sqlite3.Error, *DAMAGED) as error:
         notes.append(f"SteelSeries Engine: {error}")
         steel = {}
-    if not steel:
+    if not steel and is_titan():  # the presets this model comes with, for where GG can't be read
         bundled = ASSETS / "steelseries_profiles.json"
         if bundled.is_file():
             steel = json.loads(bundled.read_text(encoding="utf-8-sig"))
     for name, profile in steel.items():
         try:
+            layers = steel_layers(profile)
+            if any(map(looks.layer_problem, layers)):
+                raise ValueError("it holds values that can't be used")
             candidates.append({"name": TITLES.get(name, name)[:settings.NAME_LENGTH], "category": LAPTOP,
-                               "layers": steel_layers(profile), "legacy_source": f"{GG}: {name}",
+                               "layers": layers, "legacy_source": f"{GG}: {name}",
                                "original": "steel" if name == "Aurora" else "",
-                               "vendor_note": "Titan keyboard and rear lighting. Wave geometry uses the Studio desk model.",
+                               "vendor_note": "Laptop keyboard and rear lighting. Wave geometry uses the Studio desk model.",
                                "vendor_key": f"engine:{name}"})
-        except (KeyError, TypeError, ValueError) as error:
-            notes.append(f"{GG} {name}: {error}")
+        except DAMAGED as error:
+            notes.append(f"{GG} {name}: {error!r}")
     if "Aurora" in steel:
-        candidates.append({"name": AURORA, "category": DESK, "layers": aurora_layers(steel["Aurora"]), "whole_desk": True,
-                           "original": "msi-aurora", "vendor_key": "engine:msi-aurora",
-                           "vendor_note": "Uses Aurora on the whole desk while holding per-device look overrides in reserve."})
+        try:
+            candidates.append({"name": AURORA, "category": DESK, "layers": aurora_layers(steel["Aurora"]), "whole_desk": True,
+                               "original": "msi-aurora", "vendor_key": "engine:msi-aurora",
+                               "vendor_note": "Uses Aurora on the whole desk while holding per-device look overrides in reserve."})
+        except (*DAMAGED, StopIteration) as error:  # StopIteration: an Aurora of one color only
+            notes.append(f"{AURORA}: {error!r}")
     prism = GG_INSTALL / "prism" / "db" / "database.db"
     if prism.is_file():
         try:
             candidates.extend(prism_profiles(prism))
-        except (OSError, sqlite3.Error, ValueError, KeyError) as error:
+        except (OSError, sqlite3.Error, *DAMAGED) as error:
             notes.append(f"SteelSeries Prism: {error}")
     export = settings.FOLDER / "Razer Lighting - Four Styles.ChromaEffects"
     if export.is_file():
@@ -353,7 +465,8 @@ def import_local(store):
             profiles, skipped = razer_profiles(export)
             candidates.extend(profiles)
             notes.extend(skipped)
-        except (OSError, ValueError, KeyError, TypeError) as error:
+        except (OSError, *DAMAGED) as error:
             notes.append(f"Razer Chroma: {error}")
-    candidates.extend(mouse_profiles())
+    if has_mouse():
+        candidates.extend(mouse_profiles())
     return refresh(store, candidates), notes

@@ -5,8 +5,10 @@ APPS_KEY = r"SOFTWARE\Razer Chroma SDK\Apps"
 APP_KEY = APPS_KEY + r"\V4Lighting.exe"
 
 
-def control_problem(*, reclaim=False):
-    """Check Chroma Connect's switches. REST still accepts frames when a switch is off."""
+def control_problem():
+    """Check Chroma Connect's switches. REST still accepts frames when a switch is off.
+
+    Only Razer's own Connect page can turn one on: Razer writes these values with administrator rights, which this app does not have."""
     if sys.platform != "win32":
         return ""
     import winreg
@@ -20,15 +22,4 @@ def control_problem(*, reclaim=False):
             disabled = winreg.QueryValueEx(key, "Enable")[0] == 0
     except OSError:
         return ""  # Chroma may not be installed yet or may use a different installation layout.
-    if not disabled:
-        return ""
-    if reclaim:
-        try:
-            access = winreg.KEY_SET_VALUE | winreg.KEY_WOW64_32KEY
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, APP_KEY, access=access) as key:
-                winreg.SetValueEx(key, "Enable", 0, winreg.REG_DWORD, 1)
-        except OSError:
-            pass
-        else:
-            return ""
-    return "V4 Lighting is disabled in Razer Chroma > Connect. Enable its entry or select V4 Lighting here to retry."
+    return "V4 Lighting is switched off in Razer Chroma. Open the Razer Chroma app, go to Connect and switch V4 Lighting on." if disabled else ""

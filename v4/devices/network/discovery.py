@@ -4,6 +4,7 @@ One question is sent to the whole network in each family's own way; no address o
 Sources: RFC 6762 and 6763 (mDNS) and the documentation named in each family.
 """
 import ipaddress
+import re
 import select
 import socket
 import struct
@@ -14,6 +15,9 @@ from . import net
 
 MDNS = "224.0.0.251", 5353
 VIRTUAL = "docker", "br-", "veth", "virbr", "vmnet", "vboxnet", "lxc", "cni", "tun", "tap", "wg", "tailscale", "zt", "ppp"
+# What Windows calls such adapters. One that is only made up is a home network all the same if it has a gateway, such as a Hyper-V switch.
+VPN = re.compile(r"vpn|\btap\b|tap-|wintun|wireguard|tailscale|zerotier|anyconnect|fortinet|tunnel|\bppp", re.I)
+MADE_UP = re.compile(r"virtual|hyper-v|vmware|virtualbox|bluetooth|loopback|npcap", re.I)
 MOST = 200     # lights
 PACKETS = 3000
 
@@ -21,14 +25,10 @@ PACKETS = 3000
 def networks():
     """[(name, own address, network)] of the home networks this computer is in, without VPNs and virtual machines."""
     if sys.platform == "win32":
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            try:
-                sock.connect(("192.168.255.254", 9))  # sends nothing, only asks which way it would go
-                own = net.local(sock.getsockname()[0])
-            except (OSError, ValueError):
-                return []
-        # ponytail: Windows does not tell the size of the network without a dependency; homes use /24.
-        return [("", own, ipaddress.ip_network(own + "/24", strict=False))]
+        try:
+            return home(_adapters())
+        except OSError:
+            return _route()
     import fcntl
     found = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -46,6 +46,68 @@ def networks():
             except (OSError, ValueError):
                 continue
     return found
+
+
+def _adapters():
+    """[(type, description, address, mask, gateway)] of every address of every adapter, as Windows lists them."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Address(ctypes.Structure):
+        pass
+
+    Address._fields_ = [("next", ctypes.POINTER(Address)), ("address", ctypes.c_char * 16), ("mask", ctypes.c_char * 16),
+                        ("context", wintypes.DWORD)]
+
+    class Adapter(ctypes.Structure):  # the start of IP_ADAPTER_INFO, as far as it is read
+        pass
+
+    Adapter._fields_ = [("next", ctypes.POINTER(Adapter)), ("combo", wintypes.DWORD), ("name", ctypes.c_char * 260),
+                        ("description", ctypes.c_char * 132), ("length", wintypes.UINT), ("mac", ctypes.c_ubyte * 8),
+                        ("index", wintypes.DWORD), ("type", wintypes.UINT), ("dhcp", wintypes.UINT), ("current", ctypes.c_void_p),
+                        ("addresses", Address), ("gateways", Address)]
+    list_them = ctypes.WinDLL("iphlpapi").GetAdaptersInfo
+    size = wintypes.ULONG(0)
+    list_them(None, ctypes.byref(size))  # says how much room it needs
+    room = ctypes.create_string_buffer(max(size.value, 1))
+    if list_them(room, ctypes.byref(size)):
+        raise OSError("Windows did not list the network adapters")
+    found, adapter = [], ctypes.cast(room, ctypes.POINTER(Adapter))
+    while adapter:
+        one = adapter.contents
+        entry = one.addresses
+        while entry:
+            found.append((one.type, one.description.decode("mbcs", "replace"), entry.address.decode("ascii", "replace"),
+                          entry.mask.decode("ascii", "replace"), one.gateways.address.decode("ascii", "replace")))
+            entry = entry.next.contents if entry.next else None
+        adapter = one.next
+    return found
+
+
+def home(adapters):
+    """Of those the home networks, as networks() gives them: on Ethernet or Wi-Fi, with their real size."""
+    found = []
+    for kind, description, own, mask, gateway in adapters:
+        if kind not in (6, 71) or VPN.search(description) or MADE_UP.search(description) and gateway in ("", "0.0.0.0"):
+            continue
+        try:
+            network = ipaddress.ip_network(f"{net.local(own)}/{mask}", strict=False)
+        except ValueError:  # not connected, or not a home address
+            continue
+        if network.prefixlen >= 8:
+            found.append((description, own, network))
+    return found
+
+
+def _route():
+    """The one network that Windows would send through, taken to be of the usual size."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.connect(("192.168.255.254", 9))  # sends nothing, only asks which way it would go
+            own = net.local(sock.getsockname()[0])
+        except (OSError, ValueError):
+            return []
+    return [("", own, ipaddress.ip_network(own + "/24", strict=False))]
 
 
 def question(services):

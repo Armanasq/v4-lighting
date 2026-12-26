@@ -1,4 +1,4 @@
-"""Whether SteelSeries GG runs, and starting it. On Windows the laptop's keyboard and rear lights are drawn through it."""
+"""Whether SteelSeries GG runs, and starting it when the user asks. On Windows the laptop's keyboard and rear lights are drawn through it."""
 import json
 import logging
 import os
@@ -8,8 +8,9 @@ import sys
 import time
 from pathlib import Path
 
-PATIENCE = 15  # seconds that GG may be away before it is started: it may still be starting with Windows, or restarting itself
-_away, _tried = None, False
+GAME = "V4LIGHTING-STUDIO"  # what the app is called in GG
+PATIENCE = 15  # seconds that GG may be away before the window offers to start it: it may still be starting with Windows
+_away = None
 
 
 def address():
@@ -34,19 +35,19 @@ def running():
 
 
 def revive(there):
-    """Call at every look for the laptop's lights, with whether GG answered. Starts a GG that stays closed, once each
-    time it goes: a computer that asks before it gives administrator rights must not ask over and over."""
-    global _away, _tried
+    """Call at every look for the laptop's lights, with whether GG answered. A GG that stays closed is not started from here:
+    it runs with administrator rights, and whether it gets them is for the user to say, see stopped()."""
+    global _away
     if there:
-        _away, _tried = None, False
-        return
-    now = time.monotonic()
-    if _away is None:
-        _away = now
-    elif not _tried and now - _away >= PATIENCE:
-        _tried = True
-        logging.info("SteelSeries GG is closed and the laptop's lights are drawn through it: %s",
-                     "asked Windows to start it" if start() else "it could not be started")
+        _away = None
+    elif _away is None:
+        _away = time.monotonic()
+        logging.info("SteelSeries GG is closed, and the laptop's lights are drawn through it")
+
+
+def stopped():
+    """Whether the laptop's lights wait for a GG that stays closed."""
+    return _away is not None and time.monotonic() - _away >= PATIENCE
 
 
 def start():

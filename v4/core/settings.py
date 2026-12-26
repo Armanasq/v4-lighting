@@ -2,13 +2,39 @@
 import copy
 import json
 import os
+import shutil
+import sys
 import time
 from pathlib import Path
 
-from . import desk
+from . import desk, secrets
 
 FOLDER = Path(__file__).resolve().parents[2]
 CONFIG = FOLDER / "profiles.json"
+MOVED = "looks.json", "history.json", "style.txt", "profiles.json"  # what versions before kept beside the program
+
+
+def data():
+    """Where the user's presets, their history and the log are. On Windows in the user's own folder, as the program's folder may be
+    replaced by an update, be read-only or be shared with others. Elsewhere beside the program, if the user may write there."""
+    said = os.environ.get("V4_DATA")  # for checks, and for who wants them somewhere else
+    if said:
+        return Path(said)
+    if sys.platform != "win32" and os.access(FOLDER, os.W_OK):
+        return FOLDER
+    return secrets.folder()
+
+
+def move_in(folder):
+    """Copy what a version before kept beside the program to `folder`, once. The originals stay where they are."""
+    if folder == FOLDER or (folder / "looks.json").exists() or not (FOLDER / "looks.json").exists() or os.environ.get("V4_DATA"):
+        return
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for name in reversed(MOVED):  # looks.json last: its presence says that all of it is there
+        if (FOLDER / name).is_file() and not (folder / name).exists():
+            temp = folder / f"{name}.{os.getpid()}.tmp"
+            shutil.copyfile(FOLDER / name, temp)
+            os.replace(temp, folder / name)
 
 # Shortcut number, name, one-line description. The order is the Ctrl+Menu cycle order.
 STYLES = {
@@ -35,7 +61,7 @@ DEFAULTS = {
     "drop": {"seconds": 1.6, "colors": [0x00DFFF, 0x367AFF, 0x865BFF, 0xA0FFED], "echo": True,
              "water": True, "thickness": 115, "fade_time": 4.0, "edges": 0},
     "music": {"seconds": 1.0, "colors": [0x00C5FF, 0x36FF99, 0xFFDC42, 0xFF4267], "gain": 0, "release": .14},
-    "app": {"brightness": 100, "idle_minutes": 0},
+    "app": {"brightness": 100, "idle_minutes": 0, "shortcuts": True},
 }
 
 # Each device by its id: whether effects reach it in order of its place on the desk ("flow"), at the same moment as

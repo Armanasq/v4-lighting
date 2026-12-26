@@ -74,7 +74,8 @@ def _keys_by_place(device):
             # Usual keys are up to 19 mm wide. One with more room than a gap between blocks is a wide key, and keeps
             # clear of its nearest neighbor's usual size.
             half = min(min(gaps) / 2, 9.5) if min(gaps) < 28 else min(min(gaps) - 9.5, 62.)
-            label = names.get((x, y), "")
+            # A laptop of an unknown model says which key each light is, not what is printed on it: a US board is assumed
+            label = names.get((x, y)) or (KEY_AT.get(USAGES.get(device.leds[light].column), "") if device.id.startswith(TITAN_KEYBOARD.id) else "")
             yield Spot(light, label or f"Key {light + 1}", x - half, y - tall / 2, 2 * half, tall, True, label)
 
 

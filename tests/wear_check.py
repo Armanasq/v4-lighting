@@ -19,7 +19,7 @@ from pathlib import Path
 
 if len(sys.argv) < 2:
     with tempfile.TemporaryDirectory(prefix="v4wear-") as folder:
-        env = {**os.environ, "HOME": folder, "XDG_CONFIG_HOME": folder + "/config", "XDG_RUNTIME_DIR": folder + "/rt"}
+        env = {**os.environ, "HOME": folder, "XDG_CONFIG_HOME": folder + "/config", "XDG_RUNTIME_DIR": folder + "/rt", "LOCALAPPDATA": folder + "/config"}  # LOCALAPPDATA: the user's own files on Windows
         os.mkdir(folder + "/rt", 0o700)
         sys.exit(subprocess.run([sys.executable, __file__, "check"], env=env).returncode)
 sys.path.insert(0, os.environ.get("V4_APP") or str(Path(__file__).resolve().parents[1]))

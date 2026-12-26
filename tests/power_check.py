@@ -33,16 +33,19 @@ import time
 from pathlib import Path
 
 TMP = tempfile.TemporaryDirectory(prefix="v4power-")
-for name in ("HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
+for name in ("HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME", "XDG_DATA_HOME", "LOCALAPPDATA"):  # LOCALAPPDATA: the user's own files on Windows
     os.environ[name] = str(Path(TMP.name) / name)
     Path(os.environ[name]).mkdir(mode=0o700)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from v4.core import ipc  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.devices import hub, network, power  # noqa: E402
-from v4.devices.backends import serial  # noqa: E402
 from v4.devices.base import Light  # noqa: E402
 from v4.devices.network import banlanx, light, manage, store  # noqa: E402
+try:
+    from v4.devices.backends import serial  # noqa: E402
+except ImportError:  # strips on a serial port are for Linux
+    serial = None
 
 results = []
 WHITE = lambda count: b"\xff" * 3 * count  # noqa: E731
@@ -177,7 +180,7 @@ check("told", said == {number: "Dimmed: tell which power supply it has", "silent
 
 sent = []
 entry = {"on": True, "port": "", "protocol": "adalight", "speed": 921600, "count": 60, "length": 1000}
-for more, value in ({}, 24), ({"volts": 5, "amps": 2}, 109), ({"volts": 5, "amps": 5, "plug": False}, 255), ({"volts": 5, "amps": 5}, 208):
+for more, value in (({}, 24), ({"volts": 5, "amps": 2}, 109), ({"volts": 5, "amps": 5, "plug": False}, 255), ({"volts": 5, "amps": 5}, 208)) if serial else ():
     _, port = os.openpty()
     serial.ports = lambda: {"serial:0123456789ab": os.ttyname(port)}
     strip = serial.Strip("serial:1", *serial.checked({**entry, "port": "serial:0123456789ab", **more}))
@@ -185,13 +188,16 @@ for more, value in ({}, 24), ({"volts": 5, "amps": 2}, 109), ({"volts": 5, "amps
     strip.give(WHITE(60))
     # 5 A at 5 V: (4000 - 60) / 3600 is more than all, and through the small plug (3000 - 60) / 3600 x 255 = 208.3
     results.append(sent[-1] == bytes([value]) * 180)
-check("serial", all(results[-4:]), [one[0] for one in sent])
+if serial:
+    check("serial", all(results[-4:]), [one[0] for one in sent])
+else:
+    print("SKIP  serial: strips on a serial port are for Linux")
 
 short = supply(length=None)
 values = {**entry, "port": "serial:0123456789ab", "volts": 12, "amps": 5, "watts": 10}  # nothing is plugged in there
-fed = [dict(serial.checked({**values, "length": length})[-1]) for length in (1000, None)]
+fed = [dict(serial.checked({**values, "length": length})[-1]) for length in (1000, None)] if serial else []
 known = [light.measured({"facts": facts, "rows": rows}) for facts, rows in (([], 1), ([["Length", "1 m"]], 1), ([["Length", "1 m"]], 4))]
-check("length", white(short)[0] == 186 and short.asks == "tell how long it is" and ["length" in one for one in fed] == [True, False] and known == [False, True, False], f"{white(short)}, {fed}, {known}")
+check("length", white(short)[0] == 186 and short.asks == "tell how long it is" and ["length" in one for one in fed] == ([True, False] if serial else []) and known == [False, True, False], f"{white(short)}, {fed}, {known}")
 
 told = {}
 for name, answers in {"volts": {"volts": 9}, "amps": {"amps": 0}, "watts": {"watts": 1000}, "plug": {"plug": "yes"}}.items():

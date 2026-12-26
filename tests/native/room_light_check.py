@@ -452,7 +452,8 @@ def once():
            "print(len(made), type(room_light.kernel()).__name__)"
     with tempfile.TemporaryDirectory() as folder:
         said = subprocess.run([sys.executable, "-c", code, str(ROOT)], env={**os.environ, "XDG_CACHE_HOME": folder}, capture_output=True, text=True)
-    yield said.stdout.split() == ["1", "Fast"], f"compiled {said.stdout.strip() or said.stderr[-300:]}"
+    made = "0" if sys.platform == "win32" else "1"  # for Windows it comes ready-built
+    yield said.stdout.split() == [made, "Fast"], f"compiled {said.stdout.strip() or said.stderr[-300:]}"
 
 
 def colors():
