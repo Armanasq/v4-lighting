@@ -28,6 +28,10 @@ The Windows packages also contain the following. Their license texts are in the 
 | [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch) with PortAudio | MIT |
 | [PyInstaller](https://pyinstaller.org)'s start program | GPL-2.0-or-later with an exception that allows any license |
 
+The Linux package (`.deb`) contains Qt through PySide6 and Shiboken, with the copy of ICU that comes with Qt
+([Unicode license](https://github.com/unicode-org/icu/blob/main/LICENSE)). The rest it takes from the system. Its license texts are in
+`/usr/share/doc/v4-lighting/copyright`.
+
 Qt and PySide6 are separate library files in the folder of the program and may be replaced by other builds of the same version. Their source
 is at [download.qt.io](https://download.qt.io/official_releases/).
 
