@@ -1,0 +1,221 @@
+# User guide
+
+What every page of V4 Lighting is for. To install it, see [Windows](INSTALL_WINDOWS.md) or [Linux](INSTALL_LINUX.md).
+
+The pictures show a made-up desk of six devices, lit by the app's own engine.
+
+- [How it works](#how-it-works)
+- [First steps](#first-steps)
+- [The top bar](#the-top-bar)
+- [Gear](#gear)
+- [A device](#a-device)
+- [Test the keys](#test-the-keys)
+- [Add lights](#add-lights)
+- [Desk](#desk)
+- [Room](#room)
+- [Profiles](#profiles)
+- [Studio](#studio)
+- [Calibration](#calibration)
+- [Settings](#settings)
+- [The icon in the notification area](#the-icon-in-the-notification-area)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+
+## How it works
+
+The app is two parts. A **background service** lights your devices, and the **window** is where you change things. Closing the window leaves
+the lights on. **Quit V4 Lighting**, in Settings or in the menu of the icon, ends both. The window comes back with the size and at the place
+you left it.
+
+Every light has a place on your desk, in millimeters. An effect is drawn over that picture, so a wave reaches the keyboard, the mouse and a
+strip at the moment its place says, at the same speed everywhere. A **profile** is a set of effects, such as a rainbow or the music that is
+playing.
+
+## First steps
+
+1. Open V4 Lighting. **Gear** shows what was found, and which of it is lit.
+2. A device that waits says why on its card. A button there does what is needed, where the app can do it.
+3. Open **Desk** and drag each device to where it really is.
+4. Choose a profile in the top bar.
+5. In **Settings → General**, turn on **Light everything when I sign in**.
+
+## The top bar
+
+It stays on every page:
+
+- **Gear**, **Desk** and **Room**, and a lamp that says whether the lights are on.
+- The profile that shows now, with the previous and next one beside it, and a button for [all profiles](#profiles).
+- Undo and redo, the brightness of all lights, and the switch for all lights.
+
+## Gear
+
+![The Gear page: a card for each device with a picture of its lights.](images/screenshot-gear.jpg)
+
+A card for each device that is lit, with a picture of what it shows. There you can switch it off, set its brightness, give it a profile or
+effect of its own, and put it in or out of step with the others.
+
+A device that is connected and not lit has a card that says why, and offers what helps: **Switch on**, **Try it**, **Choose its port**, or
+what to do in another program. The information button shows what is known about the device; **Copy without serial number** copies it for a
+report.
+
+The buttons above the cards lead to **Settings**, **Calibration** and **Add lights**, and **Search again** looks for devices once more.
+
+## A device
+
+Click a card.
+
+- **Keys and lights**: click or drag to select them (Ctrl adds or removes one, Shift a range, Ctrl+A all), then pick a color.
+- **Roles**: what it shows as its **base**, **when you type**, and **when idle** for 1, 5, 15 or 30 minutes.
+- **This device**: whether it follows the desk, mirrors it or runs on its own, and its brightness.
+- **What feeds it**, for a strip with a supply of its own: volts, amps, watts per metre and length. The app keeps to what the supply can give.
+- **Its light**: follow the profile, or an effect of its own with its speed and brightness.
+- **Moving pictures**: for a device where nobody knows whether it stores what it gets. Off, it gets still pictures only.
+- **Effects**, on three shelves: those that run *by themselves*, *from sound*, and *from your typing*. Each has its colors and settings, a
+  strength, and a way to blend with what is under it.
+
+**Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings.
+
+## Test the keys
+
+On a keyboard's page. Press each key once: the picture shows which were seen, which never came, which fired twice within 30 ms (chatter) and
+which are stuck. You can light all keys red, green, blue or white to find a dead light. Hold Esc for two seconds to stop.
+
+## Add lights
+
+**Gear → Add lights** shows what is connected but not lit, and who could light it. **Try it** asks you afterwards whether you saw the colors.
+
+- **Network and Bluetooth**: **Search now** looks on your own network and over Bluetooth, and nothing goes to the internet. A light can also
+  be added by its address, or with a token where it wants one, and strips can be driven by DDP, E1.31 or Art-Net. Close any phone app that
+  holds a Bluetooth strip.
+- **Serial port** (Linux): strips on an Adalight, AWA, Skydimo or BlinkyTape controller. You say the speed and the number of lights. Only
+  choose a port that you know has a light controller on it: a 3D printer is also a serial port.
+
+These pages are new, and were tried with simulated devices.
+
+## Desk
+
+![The Desk page: a keyboard, mouse, mat and strips placed on a drawn desk, with the colors of the effect around them.](images/screenshot-desk.jpg)
+
+The desk seen from above. Drag a device to where it is, turn it with its handle, and pull the ends of a strip. **Simulate** shows the effect
+on the whole surface. A click on an empty place starts a wave there.
+
+- **Layout** places the devices.
+- **Mesh** shows what the effect does at every point of the desk, also where there is no light. Its points measure the desk, give devices
+  places to snap to, and can be chosen to make a region.
+
+  ![The mesh: a grid of points over the desk, each in the color of the effect at its place.](images/screenshot-mesh.jpg)
+
+- **Regions** are rectangles, ellipses or shapes of your own that get effects of their own.
+- **Preview** shows the result alone.
+
+The side panel holds the **arrangements** (keep one for each way your desk is set up: copy, rename, delete), the size of the desk, the
+distances of lights to the walls, the units (cm, mm or inches), snapping, and groups of devices. **With the walls** takes the walls behind the
+desk into the picture.
+
+| Keys | |
+|---|---|
+| Arrows | Move by 1 mm, with Shift by 10 mm |
+| `[` `]`, `R` | Turn a little, turn by 90° |
+| Ctrl+A | Select all |
+| Enter | Start a wave |
+| `+` `-` `0` | Zoom in, out, fit |
+
+## Room
+
+![The Room page: a 3D room with a desk, monitor, shelf and chair, lit by the lights of the desk.](images/screenshot-room.jpg)
+
+The same lights in 3D. Add furniture, windows, doors and lamps from the list, set the size of the room, the wall paint and the floor, and say
+which of your lights a lamp is. **Color a wall with your lights** makes a profile that brings that wall as near to a color as your lights can.
+**Work light** brightens the picture only, so that you see what is dark. **Points and waves** shows the effect in the room, and a double click
+on the desk opens the Desk page.
+
+| Keys | |
+|---|---|
+| `1` to `4`, `0` | Perspective, top, front and side views, reset |
+| Arrows | Move by 1 cm, with Shift by 10 cm |
+| PageUp, PageDown | Higher, lower |
+| `[` `]`, `R` | Turn by 5°, by 90° |
+| Delete, Ctrl+D | Remove, copy |
+
+Drag the empty room to look around; the right button shifts the view. The page needs Qt Quick 3D, and is left out where that is missing.
+
+## Profiles
+
+![The Profiles page: profiles with a strip of their colors.](images/screenshot-looks.jpg)
+
+**Yours** are the profiles on this computer, **Ready-made** are more to choose from, with a search and groups such as
+Calm, Nature, Typing and Music.
+
+For each you can change its effects in the Studio, mark it as a favorite, reorder it, set its tempo (25 to 400 %), copy it, reset or delete
+it, and save it to a `.json` file. **Load from a file** reads such a file, or a Razer `.ChromaEffects` export. **New, with one color** starts
+from scratch.
+
+### Profiles of other programs
+
+**Refresh vendor profiles** brings in the lighting profiles that other programs keep on this computer, and keeps the layers you have edited.
+`--import-vendors` and `--import-chroma PATH` do the same from the [command line](COMMAND_LINE.md).
+
+| Source | What becomes a profile |
+|---|---|
+| [SteelSeries Engine](https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/json-handlers-full-keyboard-lighting.md) | The saved keyboard and rear-light color stops, timing and assignments |
+| SteelSeries Prism | Its global effects, as profiles for the desk and room. Its per-device layouts are for other models |
+| [Razer Chroma](https://dl.razerzone.com/master-guides/RazerSynapse3/CHROMASTUDIO-en.pdf#page=6) | Supported layers of exported Chroma Studio files, with their gradient stops and matching keys. Nearby phases are grouped when a wave has more layers than the app allows |
+| [MSI Mystic Light](https://us.msi.com/support/technical_details/DT_SW_Mystic_Light) | The built-in modes of the M99 Pro mouse |
+
+The shape of a vendor's wave is approximated, and its color stops are resampled.
+
+**MSI Aurora - all devices** is there on the MSI Titan, and where SteelSeries GG has an Aurora profile. It uses the radial colors of the
+laptop keyboard on a BlackWidow and the chassis colors on the mousepad, mouse and desk strip. It goes before the own profile of each device and
+the rules for apps, until you choose another. The M99 Pro uses its built-in wave with the nearest colors.
+
+To bring in the settings of an earlier V4 Lighting, pass the folder with its `profiles.json` to `--import-legacy`.
+
+## Studio
+
+Reached by **Change its effects**. A profile is a stack of layers, the top one first. Reorder them (also with Shift+Up and Shift+Down), copy,
+hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing) and when it shows:
+always, when idle for 1 to 15 minutes, or when you type.
+
+## Calibration
+
+**Gear → Calibration** makes the lights of different devices agree. It measures how late each one shows a picture (by a tap test, by eye, or
+with a slider), takes the numbers of its light where you know them, and can link a strip to the desk. Each measurement says whether it is still
+good. **The other lights keep to it** makes one device the measure for the others.
+
+## Settings
+
+![The Settings page: sections at the left, the General section open.](images/screenshot-settings.jpg)
+
+| Section | What is in it |
+|---|---|
+| **General** | Start at sign-in, the icon in the notification area, the units of the desk and room, and Quit |
+| **Lights** | When the lights go off (nobody at the computer, a device or the computer on battery), how a change of profile spreads over the desk, and on Windows who controls Razer devices (V4 Lighting or Synapse), the Goliathus through Chroma Link, and SteelSeries GG for the laptop during Aurora |
+| **Apps** | A profile for an app: it shows while that app is in front |
+| **Shortcuts** | The keys that work in every app, which can be switched off on Windows, and those of this window |
+| **Backup** | Export and import all profiles and settings in one file, restore one of the backups the app makes, restore the default settings, and open the data folder |
+| **About** | Version, license and third-party notices, a problem report to copy, and links to the project |
+
+Importing, restoring a backup and restoring defaults ask first, make a backup, and can be undone. Keys of network lights are not in an
+exported file.
+
+## The icon in the notification area
+
+While the service runs, it shows an icon, also with no window open. A click opens the window. Its menu opens the window, chooses a profile
+(favorites first), turns the lights off and on, and quits. It shows no messages. Switch it off in **Settings → General**.
+
+On Linux it needs a desktop that shows such icons: KDE does, and GNOME with the AppIndicator extension, which Ubuntu has switched on. The
+icon has not been tried on a real Linux desktop yet.
+
+## Keyboard shortcuts
+
+In every app (on Windows, or on GNOME after `--install`):
+
+| Keys | |
+|---|---|
+| Ctrl+Alt+Shift+1 to 7 | Synced Rainbow, Per-Key Aurora, Ember, Ice Blue, Traveling Wave, Water Drop, Music Spectrum |
+| Ctrl+Alt+Shift+8 | MSI Aurora, where it is there (Windows) |
+| Ctrl+Menu | The next profile |
+| Ctrl+Alt+Shift+0 | Lights off |
+
+In the window: Ctrl+Z and Ctrl+Y (or your system's keys) undo and redo, Ctrl+Up and Ctrl+Down change the brightness, and Esc goes back.
+
+On Linux, music and key effects and profiles for apps have limits under Wayland; see the [FAQ](FAQ.md#wayland).
