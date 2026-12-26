@@ -15,6 +15,7 @@ from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter
 from ..core.layout import KEY_AT, KEYS, TYPING, USAGES
 from ..core.layout_titan import KEYS as TITAN
 from ..core.scene import TITAN_KEYBOARD
+from . import bodies
 
 NONE = 0xFFFF  # a spot without a light
 COLUMNS = 23   # of the frames of devices/backends/lamparray.py, which keep the keys in the places of core/layout.py
@@ -94,15 +95,29 @@ def _keys_by_place(device):
     tall = min(19.05, steps[len(steps) // 2])
     for row in rows.values():
         row.sort()
-        for i, (x, y, light) in enumerate(row):
-            gaps = [abs(x - row[k][0]) for k in (i - 1, i + 1) if 0 <= k < len(row)] or [19.05]
-            # Usual keys are up to 19 mm wide. One with more room than a gap between blocks is a wide key, and keeps
-            # clear of its nearest neighbor's usual size.
-            half = min(min(gaps) / 2, 9.5) if min(gaps) < 28 else min(min(gaps) - 9.5, 62.)
+        for (x, y, light), half in zip(row, _halves([x for x, _, _ in row])):
             # A laptop of an unknown model says which key each light is, not what is printed on it: a US board is assumed
             label = names.get((x, y)) or (KEY_AT.get(USAGES.get(device.leds[light].column), "") if device.id.startswith(TITAN_KEYBOARD.id) else "")
             printed = _printed().get(USAGES.get(device.leds[light].column), label) if label else label
             yield Spot(light, label or f"Key {light + 1}", x - half, y - tall / 2, 2 * half, tall, True, printed)
+
+
+def _halves(places):
+    """Half the width of each key of a row, from where their middles are."""
+    steps = [b - a for a, b in zip(places, places[1:])]
+    even = len(steps) > 1 and max(steps) - min(steps) < 1  # a grid, as of a keypad: no key in it is a wide one
+    halves = []
+    for i in range(len(places)):
+        gaps = steps[max(0, i - 1):i + 1] or [19.05]
+        # Usual keys are up to 19 mm wide. One with more room than a gap between blocks is a wide key, and keeps
+        # clear of its nearest neighbor's usual size.
+        halves.append(min(min(gaps) / 2, 9.5) if even or min(gaps) < 28 else min(min(gaps) - 9.5, 62.))
+    for i, step in enumerate(steps):  # no two of them lie over each other
+        if halves[i] + halves[i + 1] > step:
+            wide = i if halves[i] > halves[i + 1] else i + 1
+            halves[wide] = max(step / 2, step - halves[2 * i + 1 - wide])
+            halves[2 * i + 1 - wide] = min(halves[2 * i + 1 - wide], step - halves[wide])
+    return halves
 
 
 def spots(device):
@@ -117,7 +132,8 @@ def spots(device):
 
 
 def radius(device):
-    return {"mouse": min(device.width, device.height) * .46, "mousepad": 9., "strip": device.height / 2}.get(device.kind, 7.)
+    """How round the corners of its box are. What is rounder than that has its outline drawn, see bodies.py."""
+    return {"mouse": 6., "mousepad": 9., "headset": 4., "strip": min(device.height / 2, 5.)}.get(device.kind, 7.)
 
 
 def _pixels(picture):
@@ -142,13 +158,17 @@ def image(array):
 def pictures(device, family):
     """`mask`: letters in red, whole caps in green, the tops of the caps in blue. `shade`: how the caps catch the
     light of the room in red, and where the device's own light comes out in green. `lights`: which light every spot
-    belongs to, low byte first."""
+    belongs to, low byte first. `body`: how much of each spot is the device in red, and what is raised or sunk there
+    in green. `shadow`: see bodies.shadow()."""
     found = spots(device)
     caps = [(s, QRectF(s.x + .75, s.y + .75, s.w - 1.5, s.h - 1.5)) for s in found if s.cap]
-    scale = min(6., 3000 / max(device.width, device.height)) if caps else min(2., 1800 / max(device.width, device.height))
+    low = device.inside  # the keys of a laptop are flat ones
+    scale = min(6., 3000 / max(device.width, device.height)) if caps else min(8., 1600 / max(device.width, device.height))
     size = max(2, round(device.width * scale)), max(2, round(device.height * scale))
 
     def top(cap):
+        if low:
+            return cap.adjusted(.7, .5, -.7, -1.1)
         return cap.adjusted(1, .7, -1, -1.5) if cap.height() < 10 else cap.adjusted(2.1, 1.1, -2.1, -3.7)
 
     def filled(p, box, corner, brush):
@@ -158,16 +178,22 @@ def pictures(device, family):
 
     def letters(p, spot, cap):
         middle = top(cap).center()
-        if not spot.letters or spot.letters == "Space":
+        if spot.name == "Space" or spot.letters == "Space":
             half = min(13., cap.width() * .12)
             filled(p, QRectF(middle.x() - half, middle.y() - .45, 2 * half, .9), .45, Qt.white)
             return
+        if not spot.letters:  # nobody knows what is printed on it: a point, so that its light is seen
+            filled(p, QRectF(middle.x() - .9, middle.y() - .9, 1.8, 1.8), .9, Qt.white)
+            return
         font = QFont(family)
-        font.setPixelSize(6 if len(spot.letters) == 1 else 4)
+        long = len(spot.letters) > 1
+        font.setPixelSize(4 if long else 6)
         font.setWeight(QFont.DemiBold)
         p.setPen(Qt.white)
         p.setFont(font)
         p.drawText(top(cap), Qt.AlignCenter, spot.letters)
+        if spot.letters in ("F", "J") and not long:  # the two bumps that the fingers find
+            filled(p, QRectF(middle.x() - 2.2, top(cap).bottom() - 1.7, 4.4, .7), .35, Qt.white)
 
     def shade(p, spot, cap):
         walls = QLinearGradient(cap.topLeft(), cap.bottomLeft())
@@ -177,8 +203,9 @@ def pictures(device, family):
         filled(p, top(cap).adjusted(-.25, -.25, .25, .1), 2.9, QColor(205, 205, 205))  # the rim catches light
         dish = QLinearGradient(top(cap).topLeft(), top(cap).bottomLeft())
         dish.setColorAt(0, QColor(92, 92, 92))
-        dish.setColorAt(1, QColor(138, 138, 138))
-        filled(p, top(cap).adjusted(0, .22, 0, 0), 2.7, dish)
+        dish.setColorAt(.75, QColor(130, 130, 130))
+        dish.setColorAt(1, QColor(150, 150, 150))
+        filled(p, top(cap).adjusted(0, .22 if low else .35, 0, 0), 2.7, dish)
 
     def paint(draw):
         picture = QImage(*size, QImage.Format_RGB32)
@@ -192,20 +219,21 @@ def pictures(device, family):
         return _pixels(picture)
 
     whole = paint(lambda p, spot, cap: filled(p, cap, 2.6, Qt.white))
-    out = np.maximum(_blur(whole.astype(np.float32), round(2.2 * scale)) if caps else 0, _openings(device, found, size, scale))
+    out = np.maximum(_blur(whole.astype(np.float32), round((1.3 if low else 2.2) * scale)) * (.7 if low else 1) if caps else 0,
+                     _openings(device, found, size, scale))
     mask = np.dstack([paint(letters), whole, paint(lambda p, spot, cap: filled(p, top(cap), 2.7, Qt.white))])
     shades = np.dstack([paint(shade), np.clip(out, 0, 255).astype(np.uint8), whole])
-    return {"mask": image(mask), "shade": image(shades), "lights": image(_belongs(device, found))}
+    cover, tone = bodies.body(device, found, size, scale, _blur)
+    return {"mask": image(mask), "shade": image(shades), "lights": image(_belongs(device, found)),
+            "body": image(np.dstack([cover, tone, tone * 0])), "shadow": bodies.shadow(device, found, _blur)}
 
 
 def _openings(device, found, size, scale):
     """Where light comes out beside the caps: 0 to 255."""
     x, y = np.meshgrid((np.arange(size[0]) + .5) / scale, (np.arange(size[1]) + .5) / scale)
-    if device.kind == "mousepad":
-        return 255 * np.exp(-((np.minimum.reduce([x, y, device.width - x, device.height - y]) - 1.9) / 1.1) ** 4)
+    if not any(spot.cap for spot in found):
+        return bodies.openings(device, found, x, y)
     total = np.zeros((size[1], size[0]), np.float32)
-    if device.kind == "strip":
-        return total + 235
     for spot in found:
         if spot.cap:
             continue
@@ -262,7 +290,7 @@ if __name__ == "__main__":  # python3 -m v4.window.keycaps
         for s in found:
             if len(device.leds[s.light].points) == 1:
                 x, y = (min(int(v * scale), n - 1) for v, n in zip((s.x + s.w / 2, s.y + s.h / 2), places.shape[1::-1]))
-                assert places[y, x, 0] + 256 * places[y, x, 1] == s.light, (device.name, s)
+                assert int(places[y, x, 0]) + 256 * int(places[y, x, 1]) == s.light, (device.name, s)
     names = {s.name: s for s in spots(BLACKWIDOW_V4)}
     assert abs(names["Space"].w - 6.25 * 19.05) < .1 and abs(names["LShift"].w - 2.25 * 19.05) < .1, "widths of ANSI keys"
     print("ok:", len(DEVICES), "devices")

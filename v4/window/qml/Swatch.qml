@@ -13,7 +13,10 @@ C.AbstractButton {
     width: 30; height: 30
     Accessible.name: say + ", " + color
     onClicked: { picker.start(color); picker.open() }
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    Tip { text: root.say; hovered: root.hovered && !picker.visible }
     background: Rectangle {
         radius: 7; color: root.color; border.width: root.visualFocus || picker.visible ? 2 : 1; border.color: root.visualFocus || picker.visible ? T.text : "#66ffffff"
         Rectangle { x: 2; y: 1; width: parent.width - 4; height: parent.height / 2; radius: 6; opacity: .22; gradient: Gradient { GradientStop { position: 0; color: "white" } GradientStop { position: 1; color: "transparent" } } }

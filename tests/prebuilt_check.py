@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from v4.engine import native, room_light  # noqa: E402
+from v4.system import windows_hid  # noqa: E402
 
 SOURCES = native.SOURCES, room_light.SOURCES
 
@@ -29,6 +30,7 @@ def functions(sources):
 if sys.argv[1:] == ["--build"]:
     for sources in SOURCES:
         print(f"Built {native.ship(sources).relative_to(ROOT)}")
+    print(f"Built {windows_hid.ship().relative_to(ROOT)}")
 
 bad = []
 for sources in SOURCES:
@@ -42,7 +44,18 @@ for sources in SOURCES:
             bad.append(f"{path.name} lacks {lacking or 'every function'}")
         if native.build(sources=sources) != path:
             bad.append(f"build() does not use {path.name}")
-others = {p.name for p in native.PREBUILT.glob("*.dll")} - {native.prebuilt(sources).name for sources in SOURCES}
+drivers = windows_hid.prebuilt()  # the USB drivers, all in one library
+if not drivers.exists():
+    bad.append(f"{drivers.relative_to(ROOT)} is missing: a USB driver or its header changed")
+elif sys.platform == "win32" and sysconfig.get_platform() == "win-amd64":
+    library = ctypes.CDLL(str(drivers))  # loading it opens no device
+    lacking = [name for name in ("hw_list", "hw_serial", *(f"{one}_hl_{function}" for one in windows_hid.drivers() for function in windows_hid.FUNCTIONS))
+               if not hasattr(library, name)]
+    if lacking:
+        bad.append(f"{drivers.name} lacks {lacking}")
+    if windows_hid.build() != drivers:
+        bad.append(f"build() does not use {drivers.name}")
+others = {p.name for p in native.PREBUILT.glob("*.dll")} - {native.prebuilt(sources).name for sources in SOURCES} - {drivers.name}
 bad += [f"{name} in {native.PREBUILT.relative_to(ROOT)} is of no source" for name in sorted(others)]
 print("\n".join(bad) + "\nBuild them anew: python tests/prebuilt_check.py --build" if bad else "Prebuilt check: PASS")
 sys.exit(bool(bad))

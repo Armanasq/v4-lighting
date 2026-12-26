@@ -21,7 +21,7 @@ C.ScrollView {
             Btn { id: add; anchors.right: again.left; anchors.rightMargin: 8; y: 14; sign: "plus"; text: "Add lights"; hint: "What is connected but not lit"; onClicked: window.go("adding") }
             Btn { id: measure; anchors.right: add.left; anchors.rightMargin: 8; y: 14; sign: "sliders-horizontal"; text: "Calibration"; hint: M.due ? "Something is due" : "What was measured on your devices"; onClicked: window.go("calibration")
                 Rectangle { visible: M.due; x: parent.width - 7; y: -3; width: 12; height: 12; radius: 6; color: T.lamp; border.width: 2; border.color: "#101217" } }
-            Btn { id: more; anchors.right: measure.left; anchors.rightMargin: 8; y: 14; text: "Settings"; hint: "When the lights go off, profiles for apps, start at login"; onClicked: window.go("settings") }
+            Btn { id: more; anchors.right: measure.left; anchors.rightMargin: 8; y: 14; sign: "settings"; text: "Settings"; hint: "When the lights go off, profiles for apps, start at login"; onClicked: window.go("settings") }
             Txt { x: count.x + count.width + 16; width: more.x - 14 - x; horizontalAlignment: Text.AlignRight; y: 14; height: 36; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || D.searchText }
         }
         Item {   // what the app can fix by itself

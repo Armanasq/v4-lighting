@@ -16,7 +16,7 @@ Pass criteria, written before the first run:
             Arch's comes with QtSvg. A cc without the headers of C is not enough for the mouse helper
   qt        PySide6 without QtQuick, without one of the parts of QtQuick, or 6.8 counts as missing. The app's own copy goes before it
   question  a part that is there but can't be used is asked for once. Then the app ends with code 1 and says so
-  folder    from a folder that can't be written, --select ends without a traceback and its last line says why, and the service runs
+  folder    from a folder that can't be written, as a package installs, --select works and saves in the user's folder, and the service runs
   quit      --quit also ends a service that is still building the engine
   updated   the app's files change while the service runs, or it is a version that does not say which one it is: --select and the window each end it in the
             normal way, lights given back, and one of the new version runs. The same version goes on. Two copies in turn: one start for each
@@ -295,10 +295,11 @@ def folder():
     subprocess.run(["mount", "--bind", app, app], check=True)
     subprocess.run(["mount", "-o", "remount,bind,ro", app], check=True)
     result = subprocess.run([sys.executable, app / "v4lighting.py", "--select", "next"], env=env, capture_output=True, text=True, timeout=120)
-    lines = result.stderr.strip().splitlines()
-    check("folder", result.returncode == 1 and "Traceback" not in result.stderr and "can't write there" in lines[-1], f"--select: {len(lines)} lines, the last: {lines[-1:]}")
+    saved = Path(env["HOME"]) / ".config/v4-lighting/looks.json"
+    check("folder", result.returncode == 0 and "Traceback" not in result.stderr and saved.exists(),
+          f"--select: code {result.returncode}, saved in the user's folder: {saved.exists()}, {result.stderr.strip()[-200:]}")
+    subprocess.run([sys.executable, app / "v4lighting.py", "--quit"], env=env)  # the service that --select started
     subprocess.run(["umount", app], check=True)
-    subprocess.run([sys.executable, app / "v4lighting.py", "--quit"], env=env)
     subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(app)!r}); from v4.core.store import Store; Store().choose('sync'); from v4.engine import native; native.build()"], env=env)
     subprocess.run(["mount", "--bind", app, app], check=True)
     subprocess.run(["mount", "-o", "remount,bind,ro", app], check=True)

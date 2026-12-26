@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 // A device as it is lit now, or with a preview: `row` is a row of the colors, 0 the live one and -1 dark.
 Item {
     id: root
@@ -32,7 +31,12 @@ Item {
             fragmentShader: Qt.resolvedUrl("../shaders/glow.frag.qsb")
         }
     }
-    RectangularShadow { visible: root.raised && root.body; anchors.fill: parent; radius: root.shape ? root.shape.radius * root.mm : 0; blur: 26 * root.mm; offset.y: 5 * root.mm; color: "#d0000000" }
+    Image {   // its shadow, in its own shape and 30 mm beside it
+        visible: root.raised && root.body && root.shape !== null
+        source: visible ? "image://v4/shadow" + root.number + "/" + root.shape.width + "x" + root.shape.height + "/" + D.scene_version : ""
+        x: -30 * root.mm; width: root.width + 60 * root.mm
+        y: (5 - 30 * root.taller) * root.mm; height: root.height + 60 * root.taller * root.mm
+    }
     ShaderEffect {
         visible: root.body && root.shape && root.set_
         anchors.fill: parent
@@ -54,6 +58,7 @@ Item {
         property variant mask: root.set_ ? root.set_.mask : textures.colors
         property variant shade: root.set_ ? root.set_.shade : textures.colors
         property variant lights: root.set_ ? root.set_.lights : textures.colors
+        property variant surface: root.set_ ? root.set_.surface : textures.colors
         fragmentShader: Qt.resolvedUrl("../shaders/device.frag.qsb")
     }
 }

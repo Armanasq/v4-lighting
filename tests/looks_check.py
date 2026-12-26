@@ -153,7 +153,7 @@ def convert():
     assert (cycle["colors"], cycle["seconds"], cycle["pattern"], cycle["on"]) == ([0x444444, 0x555555], 4.25, "drift", False)
     assert data["showing"]["look"] == "Zed" and data["showing"]["off"] is False
     assert data["rules"] == {"firefox": {"look": "Zed"}, "doom.exe": {"look": "Water Drop"}, "gone": {"look": "Deleted One"}}
-    assert data["app"] == {"brightness": 64, "idle_minutes": 12, "shortcuts": True, "later": "kept"}
+    assert data["app"] == {"brightness": 64, "idle_minutes": 12, "shortcuts": True, "tray": True, "later": "kept"}
     assert data["something_new"] == {"a": [1, 2]} and data["looks"][7]["note"] == "mine"
     assert not {"profiles", "profile", "apps", "undo", "sync"} & data.keys()
     assert store.undo() and looks.find(store.data, "Ice Blue 2")["layers"][0]["colors"] == [0x123456]

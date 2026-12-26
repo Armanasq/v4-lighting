@@ -4,7 +4,8 @@
  "native": "lenovo_tower",
  "bus": "usb",
  "systems": [
-  "linux"
+  "linux",
+  "win32"
  ],
  "control": "each light",
  "keeps": false,

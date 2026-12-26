@@ -11,6 +11,8 @@ C.AbstractButton {
     implicitHeight: 36
     Accessible.name: say + ": " + value; Accessible.description: "Opens a list"
     onClicked: list.visible ? list.close() : list.open()
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
     background: Rectangle { radius: 8; color: T.well; border.width: root.visualFocus ? 2 : 1; border.color: over.hovered || root.visualFocus || list.visible ? T.lamp : T.line }
     contentItem: Item {

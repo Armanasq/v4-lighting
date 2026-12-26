@@ -8,6 +8,8 @@ Q.AbstractButton {
     property bool flat: false
     property int size: 15
     property string hint
+    property string keys       // the shortcut that does the same
+    property bool tip: true    // false where the hint only says the words on the button again
     property real iconSize: 18
     implicitHeight: 36; implicitWidth: text ? row.implicitWidth + 28 : 36
     opacity: enabled ? 1 : .42
@@ -15,7 +17,10 @@ Q.AbstractButton {
     Accessible.name: text || hint; Accessible.description: text ? hint : ""
     readonly property bool on: checked || primary
     readonly property color ink: on ? T.lampInk : T.text
+    Keys.onReturnPressed: e => { if (!e.isAutoRepeat) clicked() }
+    Keys.onEnterPressed: e => { if (!e.isAutoRepeat) clicked() }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+    Tip { text: root.tip && root.hint !== root.text ? root.hint : ""; keys: root.keys }
     background: Item {
         RectangularShadow { visible: root.on && root.enabled; anchors.fill: plate; radius: 8; blur: 18; color: "#59ffcf7a" }
         Rectangle {
