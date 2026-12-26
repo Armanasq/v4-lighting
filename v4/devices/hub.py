@@ -359,10 +359,15 @@ class Hub:
         with self.changed:
             workers = [worker for worker in self.workers.values() if worker.by == by and not worker.leaving]
         for worker in workers:
-            worker.beside = beside(worker.id)
+            before, worker.beside = worker.beside, beside(worker.id)
             why = worker.light.refused()
-            if why:
-                logging.warning("%s is given back: %s", worker.light.device.name, why)
+            again = getattr(worker.light, "again", None)
+            closed = before and not worker.beside  # the other program: what it left on the light is not ours
+            if closed and again and not why:
+                self.ask(worker.id, lambda light: light.again())
+            elif why or closed:  # a light that can't just send again is given back and found anew
+                if why:
+                    logging.warning("%s is given back: %s", worker.light.device.name, why)
                 with self.changed:
                     worker.leaving = True
                     self.changed.notify_all()
