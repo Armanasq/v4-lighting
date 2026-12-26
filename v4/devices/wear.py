@@ -5,7 +5,10 @@ Whether a light stores each color says "keeps" of its family (devices/products):
 treated as true until its user lets this one light show moving pictures: "lights": {"moving": {"on": [its id]}} in looks.json.
 "still" of its family are the seconds that it rests from one change to the next, whatever it stores. Nobody can switch that off.
 """
+import json
 import math
+import os
+import sys
 import threading
 import time
 from contextlib import contextmanager, suppress
@@ -57,8 +60,37 @@ def _alone():
                 lock.__exit__(None, None, None)
 
 
-def changes(file, more=0, now=None):
-    """When a light was changed in the last day, on time.time(), also by other processes. `more` changes are made now. A file that can't be
+def _everyone(file):
+    """On Windows, the folder where each user of this computer writes down their own changes of `file`, or None: a light that wears out does
+    so for all of them. Each writes one file, which the others can read and can't change."""
+    root = os.environ.get("V4_SHARED")
+    if not root and sys.platform == "win32" and not os.environ.get("V4_INSTANCE") and os.environ.get("PROGRAMDATA"):  # a check counts by itself
+        root = Path(os.environ["PROGRAMDATA"]) / "V4 Lighting"
+    return Path(root) / "changes" / file if root else None
+
+
+def _others(folder, mine, now, period):
+    """When the other users changed it, as far as their files can be read."""
+    found = []
+    for path in folder.glob("*.json"):
+        if path.name.lower() == mine.lower():
+            continue
+        with suppress(OSError, ValueError, TypeError, RecursionError):
+            with open(path, "rb") as text:
+                found += [at for at in json.loads(text.read(100_000)) if type(at) in (int, float) and -DAY < now - at < period]
+    return found
+
+
+def _tell(folder, mine, times):
+    with suppress(OSError):  # without it each user counts alone
+        folder.mkdir(parents=True, exist_ok=True)
+        temp = folder / f"{mine}.tmp"
+        temp.write_text(json.dumps(times), encoding="utf-8")
+        temp.replace(folder / mine)
+
+
+def changes(file, more=0, now=None, *, period=DAY):
+    """When a light was changed in the requested period, on time.time(), also by other processes and users. `more` changes are made now. A file that can't be
     understood counts as a day that is used up, and a change from the future, before the clock was set right, as one made now.
     A change is forgotten only after a day has really passed, see _passed()."""
     with _alone():
@@ -67,14 +99,20 @@ def changes(file, more=0, now=None):
         if known is None and secrets.stamp(file) is None:
             known = []
         if not isinstance(known, list) or any(type(at) not in (int, float) for at in known):
-            known, saved = [now] * MOST, {}
+            known, saved = [now] * (MOST if period == DAY else 1000), {}
         there, passed = saved.get("wall") if type(saved.get("wall")) in (int, float) else now, _passed(saved, now, boot, up)
-        ages = [age for at in known if (age := max(0., there - at) + passed) < DAY] + [0.] * more
+        ages = [age for at in known if (age := max(0., there - at) + passed) < period] + [0.] * more
         wall = max(there, now) if ages else now  # never back, or a clock that jumps to and fro would let time pass each time
         if more or known and (saved.get("boot") != boot or "wall" not in saved):  # the first look after a start: from now on the seconds count
             with suppress(() if more else OSError):
                 secrets.write(file, {"changes": [wall - age for age in ages], "wall": wall, "boot": boot, "up": up})
-        return [now - age for age in ages]
+        times, shared = [now - age for age in ages], _everyone(file)
+        if not shared:
+            return times
+        mine = f"{os.environ.get('USERNAME') or 'user'}.json"
+        if more:
+            _tell(shared, mine, times)
+        return times + _others(shared, mine, now, period)
 
 
 class Still:

@@ -10,3 +10,14 @@ history.json
 # Contains device serial numbers
 *.ChromaEffects
 .claude/
+
+# Tool folders
+.serena/
+# The user's own settings, and what the app writes beside them
+profiles.json
+backups/
+history.broken.json
+service-errors.log
+
+# What the builds make
+dist/

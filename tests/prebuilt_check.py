@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Checks that the libraries which are shipped for Windows (v4/native/prebuilt) are of the C sources as they are now.
+
+    python tests/prebuilt_check.py             fails if a source was changed without building its library anew
+    python tests/prebuilt_check.py --build     builds them anew. Needs ziglang: python -m pip install ziglang
+
+The name of each library holds a hash of its sources and flags, which needs no compiler and is the same on every system. On Windows the
+libraries are loaded too, and have to have every function that the app calls.
+"""
+import ctypes
+import re
+import sys
+import sysconfig
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from v4.engine import native, room_light  # noqa: E402
+
+SOURCES = native.SOURCES, room_light.SOURCES
+
+
+def functions(sources):
+    """The names that the C sources give to the outside."""
+    text = b"".join(p.read_bytes() for p in sources).decode()
+    return re.findall(r"^V4[ER]_API\s[^(]*?\b(v4[er]_\w+)\(", text, re.M)
+
+
+if sys.argv[1:] == ["--build"]:
+    for sources in SOURCES:
+        print(f"Built {native.ship(sources).relative_to(ROOT)}")
+
+bad = []
+for sources in SOURCES:
+    path = native.prebuilt(sources)
+    if not path.exists():
+        bad.append(f"{path.relative_to(ROOT)} is missing: {' or '.join(p.name for p in sources)} changed")
+    elif sys.platform == "win32" and sysconfig.get_platform() == "win-amd64":
+        library, names = ctypes.CDLL(str(path)), functions(sources)
+        lacking = [name for name in names if not hasattr(library, name)]
+        if lacking or not names:
+            bad.append(f"{path.name} lacks {lacking or 'every function'}")
+        if native.build(sources=sources) != path:
+            bad.append(f"build() does not use {path.name}")
+others = {p.name for p in native.PREBUILT.glob("*.dll")} - {native.prebuilt(sources).name for sources in SOURCES}
+bad += [f"{name} in {native.PREBUILT.relative_to(ROOT)} is of no source" for name in sorted(others)]
+print("\n".join(bad) + "\nBuild them anew: python tests/prebuilt_check.py --build" if bad else "Prebuilt check: PASS")
+sys.exit(bool(bad))

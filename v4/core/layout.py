@@ -54,6 +54,9 @@ WIDTH = PAD + 4
 WINDOWS_KEYS = {vk: (row, column) for _, row, column, _, _, vk, _ in KEYS if vk}
 X11_KEYS = {code: (row, column) for _, row, column, _, _, _, code in KEYS if code}
 WINDOWS_KEYS[226] = X11_KEYS[94] = (4, 2)  # the extra key beside left Shift on ISO keyboards
+# The keys that type a character, by the scan code that a keyboard sends for the place, {scan code: (row, column)}. Linux's codes are these, 8
+# higher. Which of them is Q, Z or ";" depends on the layout that the user has chosen.
+TYPING = {code - 8: place for code, place in X11_KEYS.items() if code - 8 in {*range(2, 14), *range(16, 28), *range(30, 42), *range(43, 54), 86}}
 
 
 def key_name(label, column):

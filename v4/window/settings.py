@@ -3,13 +3,15 @@
 Serial numbers and addresses are private: they are shown on the page of facts, and neither logged nor copied."""
 import re
 import sys
+import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
-from ..core import looks, settings
+from .. import __version__
+from ..core import ipc, looks, scene
 from ..devices import detect
-from ..system import battery, desktop, focus
+from ..system import battery, chroma_connect, desktop, focus
 
 UNKNOWN = "not reported"
 PRIVATE = re.compile("serial|address|key$|token", re.IGNORECASE)
@@ -33,7 +35,40 @@ class Settings(QObject):
     def all(self):
         data = self.bridge.store.data
         return {"idle": data["app"]["idle_minutes"], "battery": round(100 * looks.on_battery(data)), "rest": looks.battery_minutes(data), "hasBattery": battery.there(), "spread": data["change"]["spread"], "speed": data["change"]["speed"] / 1000,
-                "folder": str(settings.FOLDER), "login": sys.platform != "win32" and desktop.starts_at_login(), "canLogin": sys.platform != "win32"}
+                "windows": sys.platform == "win32", "chromaProblem": chroma_connect.control_problem(),
+                "chroma": data.get("lights", {}).get("chroma", {}).get("on") is not False,
+                "auroraGG": data.get("lights", {}).get("steelseries", {}).get("prefer_gg") is True,
+                "folder": str(self.bridge.store.folder), "login": desktop.starts_at_login(),
+                "razer": self._has("chroma", "1532:"), "goliathus": scene.GOLIATHUS.id in ((self.bridge.frame or {}).get("lights") or {})
+                or data.get("lights", {}).get("chroma", {}).get("link") is False,
+                "chromaLink": data.get("lights", {}).get("chroma", {}).get("link") is not False, "titan": self._has("steelseries", "1038:"),
+                "noIdle": (self.bridge.frame or {}).get("no_idle", ""),
+                "version": __version__, "shortcuts": data["app"].get("shortcuts", True), "taken": ", ".join((self.bridge.frame or {}).get("shortcuts_taken", ())),
+                "backups": [time.strftime("%d %b %Y, %H:%M:%S", time.localtime(at)) for at, _ in self.bridge.store.backups()]}
+
+    def _has(self, driver, vendor):
+        """Whether this computer has something for a driver, so that only its owner sees its settings."""
+        frame = self.bridge.frame or {}
+        return (any(light["by"] == driver for light in (frame.get("lights") or {}).values())
+                or any(str(id).startswith(vendor) for id in [*(frame.get("why") or {}), *(found.id for found in self.bridge.found)])
+                or driver in self.bridge.store.data.get("lights", {}))  # set once: it can always be set back
+
+    @Slot(bool)
+    def setShortcuts(self, on):
+        self.bridge._edit("Keyboard shortcuts on" if on else "Keyboard shortcuts off", lambda data: data["app"].update(shortcuts=on))
+
+    @Slot(int)
+    def restore(self, index):
+        kept = self.bridge.store.backups()
+        if 0 <= index < len(kept):
+            self.bridge._do(self.bridge.store.restore, kept[index][1])
+            self.changed.emit()
+
+    @Slot()
+    def quit(self):
+        """Close the window and the lights."""
+        ipc.send("quit")
+        self.bridge.closing = True
 
     @Slot(int)
     def setIdle(self, minutes):
@@ -62,6 +97,25 @@ class Settings(QObject):
         except OSError as error:
             self.bridge.say(f"Could not change it: {error.strerror}")
         self.changed.emit()
+
+    @Slot(bool)
+    def setChromaControl(self, on):
+        saved = self.bridge._edit("Ask V4 Lighting to control Razer" if on else "Give the Razer lights back to Synapse",
+                                  lambda data: data.setdefault("lights", {}).setdefault("chroma", {}).update(on=on))
+        if saved and on:
+            if problem := chroma_connect.control_problem():
+                self.bridge.say(problem)
+            self.changed.emit()
+
+    @Slot(bool)
+    def setChromaLink(self, on):
+        self.bridge._edit("Light the Goliathus" if on else "Leave the Goliathus to Razer",
+                          lambda data: data.setdefault("lights", {}).setdefault("chroma", {}).update(link=on))
+
+    @Slot(bool)
+    def setAuroraGG(self, on):
+        self.bridge._edit("Use the active SteelSeries GG profile during Aurora" if on else "Studio renders the Titan's Aurora",
+                          lambda data: data.setdefault("lights", {}).setdefault("steelseries", {}).update(prefer_gg=on))
 
     # The app in front
 

@@ -318,3 +318,11 @@ class Link:
             except OSError:
                 pass
             self.path = None
+
+
+if sys.platform == "win32":
+    # Keep the BanlanX, SP6xx and ELK lighting protocols shared with Linux.
+    try:
+        from .bluetooth_windows import Link, seen  # noqa: F401
+    except ImportError:
+        pass  # The existing backend reports that Bluetooth is unavailable.

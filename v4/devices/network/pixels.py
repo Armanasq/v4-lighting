@@ -13,7 +13,7 @@ import uuid
 from . import net, store
 from ..base import PROGRAM
 from .light import NetworkLight
-from .wled import MILLIMETRES, SIZE, ddp  # SIZE is shown with the length
+from .wled import MILLIMETRES, ddp  # SIZE is shown with the length
 
 NAME, PORT, NEEDS = "Pixel controller", None, ("address", "mode", "count", "rows", "zigzag", "universe", "length")
 HINT = "For controllers that take DDP, E1.31 (sACN) or Art-Net. Enter what is set in the controller: number of LEDs, and the first universe."

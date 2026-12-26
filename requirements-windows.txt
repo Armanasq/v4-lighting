@@ -1,3 +1,6 @@
 numpy==2.2.6
 PyAudioWPatch==0.2.12.9
 PySide6-Essentials==6.12.1
+hidapi==0.16.0
+PySide6-Addons==6.12.1
+bleak==3.1.0

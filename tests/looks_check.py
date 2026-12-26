@@ -153,7 +153,7 @@ def convert():
     assert (cycle["colors"], cycle["seconds"], cycle["pattern"], cycle["on"]) == ([0x444444, 0x555555], 4.25, "drift", False)
     assert data["showing"]["look"] == "Zed" and data["showing"]["off"] is False
     assert data["rules"] == {"firefox": {"look": "Zed"}, "doom.exe": {"look": "Water Drop"}, "gone": {"look": "Deleted One"}}
-    assert data["app"] == {"brightness": 64, "idle_minutes": 12, "later": "kept"}
+    assert data["app"] == {"brightness": 64, "idle_minutes": 12, "shortcuts": True, "later": "kept"}
     assert data["something_new"] == {"a": [1, 2]} and data["looks"][7]["note"] == "mine"
     assert not {"profiles", "profile", "apps", "undo", "sync"} & data.keys()
     assert store.undo() and looks.find(store.data, "Ice Blue 2")["layers"][0]["colors"] == [0x123456]
@@ -296,7 +296,7 @@ def future():
     assert not store.problems, store.problems
     with store.edit("Tempo") as data:
         data["looks"][1]["tempo"] = 2.
-    saved = json.loads(store.path.read_text())
+    saved = json.loads(store.path.read_text(encoding="utf-8"))
 
     def inside(small, large, where=""):
         for key, value in small.items():
@@ -537,7 +537,7 @@ while True:
         worker = child(code, path)
         assert worker.stdout.readline()
         time.sleep(rng.uniform(0, .02))
-        worker.send_signal(signal.SIGKILL)
+        worker.kill()
         reported = [int(line) for line in worker.communicate()[0].splitlines() if line]
         raw, history = json.loads((path / "looks.json").read_text()), json.loads((path / "history.json").read_text())
         between += history["revision"] != raw["revision"]
@@ -715,9 +715,10 @@ def speed():
         while best >= enough and time.monotonic() < end:
             best = min(best, statistics.median(map(once, range(20))))
         return best
-    load, change = cost(lambda _: Store(store.path.parent), 50), cost(save, 5)
+    most = 30 if sys.platform == "win32" else 5  # Windows takes far longer to get a file to the disk: 9 to 16 ms were measured
+    load, change = cost(lambda _: Store(store.path.parent), 50), cost(save, most)
     result = f"load {load:.1f} ms, edit {change:.1f} ms"
-    assert load < 50 and change < 5, result
+    assert load < 50 and change < most, result
     return result
 
 
@@ -769,7 +770,7 @@ def kept():
         Store(path), Store(path)  # the window and the service
     found = [file.read_text() for file in path.glob("looks.broken*")]
     assert len(found) == 3 and all(sum(word in file for file in found) == 1 for word in ("Precious", "fly", "swim")), found
-    if os.geteuid():
+    if hasattr(os, "geteuid") and os.geteuid():  # to take a file away from its owner: not on Windows, and root keeps it
         path = folder("not mine", {"looks.json": simple("Precious", "B")})
         os.chmod(path / "looks.json", 0)
         store = Store(path)
@@ -962,6 +963,9 @@ if __name__ == "__main__":
     failed = 0
     for name, part in PARTS.items():
         if len(sys.argv) > 1 and name.split()[0] not in sys.argv[1:]:
+            continue
+        if part is disk and sys.platform == "win32":
+            print("SKIP  disk: only Linux can give one program a full disk")
             continue
         try:
             print(f"{name:12} PASS  {part()}", flush=True)

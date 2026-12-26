@@ -1,0 +1,32 @@
+name: Something is wrong
+description: The app does something it shouldn't, or lights do not do what the window shows.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Say what you saw on the real lights, not only what the app said.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be made to happen again?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Output of --diagnose
+      description: >
+        Windows, installed: `"%LOCALAPPDATA%\Programs\V4 Lighting\v4lighting-cli.exe" --diagnose`. Linux package: `v4-lighting --diagnose`.
+        From source: `python v4lighting.py --diagnose`. Read it before you paste it.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: others
+    attributes:
+      label: Other lighting programs that were running
+      placeholder: SteelSeries GG, Razer Synapse, OpenRGB, MSI Center, none

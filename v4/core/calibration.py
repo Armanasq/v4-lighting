@@ -58,6 +58,7 @@ import copy
 import json
 import math
 import statistics
+import sys
 import time
 from pathlib import Path
 
@@ -186,12 +187,30 @@ def value(data, id, name):
 def clock(told):
     """`told` is what the light says: {"effect", "since", "number"}, see base.Light.clock. With what else starts its round anew or stops our
     time: another start of the computer, and sleep."""
+    if sys.platform == "win32":
+        boot, slept = _windows()
+    else:
+        try:
+            boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        except OSError:
+            boot = ""
+        slept = time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic() if hasattr(time, "CLOCK_BOOTTIME") else 0.
+    return {**told, "boot": boot, "slept": slept}
+
+
+def _windows():
+    """(which start of the computer this is, seconds that it has slept since)"""
+    import ctypes
+    import winreg
     try:
-        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters") as key:
+            boot = str(winreg.QueryValueEx(key, "BootId")[0])  # counts the starts
     except OSError:
         boot = ""
-    slept = time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic() if hasattr(time, "CLOCK_BOOTTIME") else 0.
-    return {**told, "boot": boot, "slept": slept}
+    kernel, awake = ctypes.WinDLL("kernel32"), ctypes.c_ulonglong()
+    kernel.GetTickCount64.restype = ctypes.c_ulonglong
+    since = kernel.GetTickCount64() / 1000  # with what was slept
+    return boot, since - awake.value / 1e7 if kernel.QueryUnbiasedInterruptTime(ctypes.byref(awake)) else 0.
 
 
 def broken(then, now):

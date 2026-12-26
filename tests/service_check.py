@@ -5,14 +5,12 @@ bad moment. Real service, hub and engine with made-up lights, each part in a pro
     python3 tests/service_check.py [part ...]
 
 What each part must show stands in its docstring, written before its first run."""
-import base64
 import errno
 import fcntl
 import os
 import re
 import select
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -472,7 +470,7 @@ c.loop.run()
     try:
         now, so_far, told = start(), ["lit"], []
         told.append(("first", reached(*so_far)))
-        second, begin = start(), time.monotonic()
+        second = start()
         try:
             second.wait(20)
         except subprocess.TimeoutExpired:

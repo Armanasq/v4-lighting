@@ -28,6 +28,8 @@ class Studio(QObject):
     data = property(lambda self: self.bridge.store.data)
     look = property(lambda self: looks.find(self.data, self.bridge.current))
 
+    resettable = Property(bool, lambda self: bool(self.look) and looks.changed(self.look), notify=changed)
+
     def _covers(self, layer, device):
         """all, some or none of the lights of a device."""
         on = self.bridge.covered(layer, device)

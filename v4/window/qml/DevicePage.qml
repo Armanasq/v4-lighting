@@ -1,11 +1,20 @@
 import QtQuick
+import QtQuick.Controls.Basic as C
 Item {
     id: root
     readonly property var page: D.page
     readonly property bool many: page.lights > 1
     readonly property bool strip: page.kind === "Strip"   // it shows how it lies on the desk too
-    property string tool: "arrow"
     property string shelf: "moving"
+    readonly property real paints: many ? 46 : 0   // height of the colors for single lights
+    readonly property var lit: {   // where its lights are, in mm on the device
+        const all = D.spotsOfPage
+        if (!all.length) return null
+        const left = Math.min(...all.map(k => k.x)), top = Math.min(...all.map(k => k.y))
+        return Qt.rect(left, top, Math.max(...all.map(k => k.x + k.w)) - left, Math.max(...all.map(k => k.y + k.h)) - top)
+    }
+    // A laptop's keys take only a part of its body: then that part is shown as large as it fits, to pick single keys.
+    readonly property bool close: many && !strip && lit !== null && view.shape !== null && lit.height < view.shape.height * .6
     readonly property real before: 292
     readonly property real after: 316
     readonly property real room: width - before - after           // for the device and the effects
@@ -13,30 +22,82 @@ Item {
     readonly property real below: Math.max(250, height * .37)    // height of the effects
     Connections { target: D; function onChanged() { if (D.page.role === "type") root.shelf = "keys"; else if (root.shelf === "keys") root.shelf = "moving" } }
     Rectangle { anchors.fill: parent; color: "#0a0b0e" }
-    DeviceView {   // the light of the device reaches the whole window
-        id: view
-        number: Math.max(0, root.page.number); glow: 1.5
-        mm: shape ? Math.min((root.room - 48) / shape.width, (root.height - 60 - 62 - 56 - root.below - 34) / shape.height, 2.4) : 1
-        x: root.mid - width / 2; y: root.strip ? 134 : 126 + (root.height - 126 - 56 - root.below - 34 - height) / 2
-        KeyArea {
-            anchors.fill: parent; mm: view.mm; covered: root.page.whole ? [] : root.page.selection || []
-            onPressed: (light, more, x, y) => { if (root.many) D.select([light], more ? "toggle" : "only"); D.press(light, x, y) }
+    Item {
+        id: stage
+        clip: root.close; x: root.close ? root.before : 0; y: root.close ? 118 : 0
+        width: root.close ? root.room : root.width; height: root.close ? bar.y - 122 : root.height
+        DeviceView {   // the light of the device reaches the whole window, unless the page is close to its keys
+            id: view
+            number: Math.max(0, root.page.number); glow: 1.5
+            mm: !shape ? 1 : root.close ? Math.min((root.room - 48) / root.lit.width, (stage.height - 24) / root.lit.height, 4)
+                                        : Math.min((root.room - 48) / shape.width, (root.height - 60 - 62 - 56 - root.below - 34 - root.paints) / shape.height, 2.4)
+            x: root.close ? stage.width / 2 - (root.lit.x + root.lit.width / 2) * mm : root.mid - width / 2
+            y: root.close ? stage.height / 2 - (root.lit.y + root.lit.height / 2) * mm
+                          : root.strip ? 134 : 126 + (root.height - 126 - 56 - root.below - 34 - root.paints - height) / 2
+            KeyArea {
+                anchors.fill: parent; mm: view.mm; covered: root.page.whole ? [] : root.page.selection || []; acts: !root.many
+                onPressed: (light, more, x, y) => { if (root.many) D.pick(light, more, false); D.press(light, x, y) }
+            }
         }
     }
     Loader { active: root.strip; x: root.before; y: 160; width: root.room; height: root.height - root.below - 56 - y - 6; sourceComponent: StripMap { which: root.page.id || ""; single: root.page.lights === 1; together: root.page.together === true } }
-    MouseArea {   // a frame around keys selects them
+    MouseArea {   // lights are selected as files are: a click, with Ctrl or Shift, or a frame drawn around them
         id: box
+        objectName: "lightsBox"
         property point from
-        enabled: root.tool === "box" && root.many; visible: enabled; x: root.before; y: 122; width: root.room; height: root.height - root.below - 122 - 40; cursorShape: Qt.CrossCursor
-        onPressed: e => { from = Qt.point(e.x, e.y); frame.x = e.x; frame.y = e.y; frame.width = frame.height = 0; frame.visible = true }
-        onPositionChanged: e => { frame.x = Math.min(e.x, from.x); frame.y = Math.min(e.y, from.y); frame.width = Math.abs(e.x - from.x); frame.height = Math.abs(e.y - from.y) }
-        onReleased: e => {
-            frame.visible = false
-            const a = mapToItem(view, frame.x, frame.y), w = frame.width, h = frame.height, mm = view.mm
-            const hit = D.spotsOfPage.filter(k => { const x = (k.x + k.w / 2) * mm, y = (k.y + k.h / 2) * mm; return x > a.x && x < a.x + w && y > a.y && y < a.y + h })
-            if (hit.length) D.select(hit.map(k => k.light), e.modifiers & Qt.ShiftModifier ? "add" : "only")
+        property bool framing: false
+        enabled: root.many; visible: enabled; x: root.before; y: 122; width: root.room; height: (root.strip ? 160 : bar.y - 4) - y
+        onPressed: e => { from = Qt.point(e.x, e.y); framing = false }
+        onPositionChanged: e => {
+            if (!framing && Math.abs(e.x - from.x) + Math.abs(e.y - from.y) < 6) return
+            framing = true; frame.x = Math.min(e.x, from.x); frame.y = Math.min(e.y, from.y); frame.width = Math.abs(e.x - from.x); frame.height = Math.abs(e.y - from.y)
         }
-        Rectangle { id: frame; visible: false; color: "#26ffdf9e"; border.width: 1; border.color: T.lamp }
+        onReleased: e => {
+            const ctrl = (e.modifiers & Qt.ControlModifier) !== 0, shift = (e.modifiers & Qt.ShiftModifier) !== 0, mm = view.mm
+            if (framing) {
+                framing = false
+                const a = mapToItem(view, frame.x, frame.y), w = frame.width, h = frame.height   // whatever the frame touches
+                const hit = D.spotsOfPage.filter(k => (k.x + k.w) * mm > a.x && k.x * mm < a.x + w && (k.y + k.h) * mm > a.y && k.y * mm < a.y + h)
+                if (hit.length || !ctrl && !shift) D.select(hit.map(k => k.light), ctrl ? "toggle" : shift ? "add" : "only")
+                return
+            }
+            const at = mapToItem(view, e.x, e.y), spot = D.spotsOfPage.find(k => at.x >= k.x * mm && at.x < (k.x + k.w) * mm && at.y >= k.y * mm && at.y < (k.y + k.h) * mm)
+            if (spot) { D.pick(spot.light, ctrl, shift); D.press(spot.light, spot.x + spot.w / 2, spot.y + spot.h / 2) }
+            else if (!ctrl && !shift) D.select([], "only")
+        }
+        onCanceled: framing = false
+        Rectangle { id: frame; visible: box.framing; color: "#26ffdf9e"; border.width: 1; border.color: T.lamp }
+    }
+    Shortcut { sequences: [StandardKey.SelectAll]; enabled: root.many; onActivated: D.selectGroup("all") }
+    component Dot: C.AbstractButton {   // one ready color for the selected lights
+        id: dot
+        required property string shade
+        property string say
+        width: 28; height: 28
+        Accessible.name: say + " on the selected lights"
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        onClicked: D.paint(shade, "")
+        background: Rectangle { radius: 14; color: dot.shade; border.width: dot.hovered || dot.visualFocus || root.page.paint === dot.shade ? 2 : 1; border.color: dot.hovered || dot.visualFocus || root.page.paint === dot.shade ? T.text : "#66ffffff" }
+    }
+    Row {   // a color of their own for the selected lights
+        id: bar
+        objectName: "paintBar"
+        visible: root.many; x: root.mid - width / 2; y: root.height - root.below - 100; spacing: 6
+        readonly property bool ready: (root.page.selection || []).length > 0
+        enabled: ready; opacity: ready ? 1 : .45
+        Txt { text: "Color"; size: 14; color: T.muted; height: 32; width: implicitWidth + 4 }
+        Repeater {
+            model: [{shade: "#FF0000", say: "Red"}, {shade: "#FF7A00", say: "Orange"}, {shade: "#FFFF00", say: "Yellow"}, {shade: "#00FF00", say: "Green"}, {shade: "#00FFFF", say: "Cyan"},
+                    {shade: "#0000FF", say: "Blue"}, {shade: "#FF00FF", say: "Magenta"}, {shade: "#FFFFFF", say: "White"}, {shade: "#000000", say: "Light off"}]
+            Dot { required property var modelData; shade: modelData.shade; say: modelData.say; y: 2 }
+        }
+        Swatch { y: 1; above: true; color: root.page.paint || "#2a2d35"; say: "Any color"; onPicked: (c, drag) => D.paint(c, drag)
+            Icon { anchors.centerIn: parent; visible: !root.page.paint; name: "plus"; size: 16; ink: T.text } }
+        Rectangle { visible: used.count > 0; width: 1; height: 24; y: 4; color: "#40ffffff" }
+        Repeater { id: used; model: (root.page.painted || []).slice(0, 4)
+            Dot { required property string modelData; shade: modelData; say: "Used color " + modelData; y: 2 } }
+        Btn { height: 32; size: 14; text: "Clear"; hint: "Take their own color away, so the effects show again"; enabled: root.page.coloredSelected === true; onClicked: D.paint("", "") }
+        Btn { height: 32; size: 14; text: "Same color"; hint: "Select all lights with the same color as these"; onClicked: D.selectSame() }
     }
     Row {
         x: 16; y: 74; spacing: 12
@@ -49,7 +110,6 @@ Item {
     Btn { x: 252; y: 76; width: 32; height: 32; flat: true; sign: "info"; iconSize: 17; hint: "What is known about " + root.page.name; onClicked: facts.show(root.page.id) }
     Row {
         visible: root.many; y: 76; x: root.mid - width / 2; spacing: 8
-        Segment { height: 38; value: root.tool; pad: 11; options: [{name: "arrow", label: "Pick keys", icon: "mouse-pointer-2", quiet: true}, {name: "box", label: "Select with a frame", icon: "square-dashed", quiet: true}]; onPicked: n => root.tool = n }
         Btn { height: 38; text: "All"; size: 14; hint: "Select all lights"; checked: root.page.whole === true; onClicked: D.selectGroup("all") }
         Repeater { model: root.page.named ? D.selections : []
             Btn { required property var modelData; height: 38; text: modelData.label; size: 14; hint: "Select these keys"; onClicked: D.selectGroup(modelData.name) } }
@@ -58,7 +118,7 @@ Item {
         y: root.height - root.below - 56; x: root.mid - width / 2; width: said.implicitWidth + 30; height: 32; radius: 16; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
         Row { id: said; anchors.centerIn: parent; spacing: 10
             Txt { visible: root.many; text: root.page.selected || ""; strong: true }
-            Txt { text: root.many ? root.tool === "box" ? "Drag a frame around " + (root.page.named ? "keys" : "lights") + ". Shift adds to the selection" : "Click a " + (root.page.named ? "key" : "light") + " to select and press it. Shift adds more" : "Click the device to press it"; size: 14; color: T.muted } }
+            Txt { text: root.many ? "Click or drag to select. Ctrl adds or removes, Shift takes a range" : "Click the device to press it"; size: 14; color: T.muted } }
     }
     Scroll {
         x: 16; y: 130; width: 270; height: root.height - y; contentHeight: cards.height + 16
@@ -127,6 +187,10 @@ Item {
     Item {
         y: root.height - 40; x: root.before; width: root.width - root.before - 16; height: 34
         Txt { height: parent.height; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || (root.page.slow ? "Every change is saved. This light takes it once nothing has changed for a while" : "Every change shows on the device at once and is saved") }
-        Btn { anchors.right: parent.right; height: 32; size: 14; flat: true; sign: "rotate-ccw"; iconSize: 16; visible: root.page.changed === true; text: "Back to how it was"; hint: "Undo everything since this page was opened"; onClicked: D.revert() }
+        Row {
+            anchors.right: parent.right; spacing: 8
+            Btn { height: 32; size: 14; flat: true; sign: "rotate-ccw"; iconSize: 16; visible: root.page.changed === true; text: "Back to how it was"; hint: "Undo everything since this page was opened"; onClicked: D.revert() }
+            Btn { height: 32; size: 14; sign: "rotate-ccw"; iconSize: 16; enabled: root.page.resettable === true; text: "Reset to default"; hint: "The whole profile as before any change: effects, custom colors and tempo. Undo brings your changes back"; onClicked: D.resetLook() }
+        }
     }
 }

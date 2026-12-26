@@ -1,0 +1,38 @@
+# Every package of requirements-windows.txt with what it needs, for 64-bit Python 3.13 on Windows:
+#     py -3.13 -m pip install --require-hashes -r requirements-windows.lock
+# To update, take the versions and SHA-256 from
+#     py -3.13 -m pip install --dry-run --ignore-installed --report report.json -r requirements-windows.txt
+bleak==3.1.0 \
+    --hash=sha256:3cb08e03039f6e477c276252540416b287d4e3de63a86732780ff93a2f6e73ef
+hidapi==0.16.0 \
+    --hash=sha256:085d347725edbadc265db833615ffcddb619f2d702b544e530af3b0df08c770c
+numpy==2.2.6 \
+    --hash=sha256:b0544343a702fa80c95ad5d3d608ea3599dd54d4632df855e4c8d24eb6ecfa1c
+PyAudioWPatch==0.2.12.9 \
+    --hash=sha256:aaa847f5f76e11b42242b51293d872f811ab8925146c34ca79f21c9b18bda551
+PySide6_Addons==6.12.1 \
+    --hash=sha256:14c5264550e47d0a0647cee989bb1568021c37c8cec976c39a492a14e9ca2bb7
+PySide6_Essentials==6.12.1 \
+    --hash=sha256:b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea
+shiboken6==6.12.1 \
+    --hash=sha256:2f1946526681a6b18c5cb9bc3dd40c30d1eb1e074d5ae092ab05ecdd9b50b8ff
+typing_extensions==4.16.0 \
+    --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+winrt-runtime==4.2.1 \
+    --hash=sha256:63c1105fd84c96e5db9757364333645d4f5cfe56907d40538a1bb3b19394c32c
+winrt-Windows.Devices.Bluetooth==4!10.0.28000.3231 \
+    --hash=sha256:3903dd91d28b4ff4de68096d9ed32731eb03a653adb6dfef3e174459fcc0b65d
+winrt-Windows.Devices.Bluetooth.Advertisement==4!10.0.28000.3231 \
+    --hash=sha256:33f04a877af2483a0a1962fba580454360975d640d0126dcc70fe17dd9a0f7c1
+winrt-Windows.Devices.Bluetooth.GenericAttributeProfile==4!10.0.28000.3231 \
+    --hash=sha256:87afd9f1ef6d6b63fc963d8c77cc92e17a7e91140f91be48b176c8266818deb1
+winrt-Windows.Devices.Enumeration==4!10.0.28000.3231 \
+    --hash=sha256:f64dcec9575b5607b3b36ed99298493ef60b8b276c24c0a764c6a4eb76333858
+winrt-Windows.Devices.Radios==4!10.0.28000.3231 \
+    --hash=sha256:012eb523b26530a54b29e105404834dfdae7c85ca0010da3a1e9e6cfd4a98daa
+winrt-Windows.Foundation==4!10.0.28000.3231 \
+    --hash=sha256:6ea26d3eba0a2ca7652f7aabb86d4d6887506a5ea2daad9c5784ee0359d4097d
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231 \
+    --hash=sha256:a4bf6ec4f714c7feb00edb2bb3bd04231828eb81ae7a21ae50c19e3ad703f5a7
+winrt-Windows.Storage.Streams==4!10.0.28000.3231 \
+    --hash=sha256:b6ac387a83520ee3c4f27ee728612c108751fcbeaa1af7cddc75e786ec8fe7c3

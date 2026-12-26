@@ -59,7 +59,6 @@ if "V4_CHECK" in os.environ:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import service_check as base  # noqa: E402  its lights and its folders
 from v4.devices import hub, shapes  # noqa: E402
-from v4.devices.base import Light  # noqa: E402
 from v4.service import loop  # noqa: E402
 
 try:

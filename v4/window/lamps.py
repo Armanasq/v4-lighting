@@ -11,7 +11,7 @@ import threading
 
 from PySide6.QtCore import QObject, Signal
 
-from ..core import settings
+from ..core import ipc, settings
 
 
 class Lamps(QObject):
@@ -93,7 +93,7 @@ class Lamps(QObject):
     def _talk(self, question, answer):
         options = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
         try:
-            with subprocess.Popen([sys.executable, "-m", "v4.devices.network"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            with subprocess.Popen(ipc.helper("v4.devices.network"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                   text=True, cwd=settings.FOLDER, **options) as process:
                 self.process = process
                 try:

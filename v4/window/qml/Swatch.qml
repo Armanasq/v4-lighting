@@ -6,6 +6,7 @@ C.AbstractButton {
     property color color
     property string say: "Color"
     property bool removable: false
+    property bool above: false       // the picker opens upward, for a swatch low on the page
     signal picked(string color, string drag)
     signal settled(string color)     // once the mouse lets go, for what takes a while
     signal removed()
@@ -26,7 +27,7 @@ C.AbstractButton {
         function start(c) { hue = Math.max(0, c.hsvHue); sat = c.hsvSaturation; val = c.hsvValue; grip = T.grip() }
         function done() { root.settled("" + Qt.hsva(hue, sat, val, 1)) }
         function use() { root.picked("" + Qt.hsva(hue, sat, val, 1), "color" + grip) }
-        x: root.width - width; y: root.height + 8; width: 236; padding: 12
+        x: root.width - width; y: root.above ? -height - 8 : root.height + 8; width: 236; padding: 12
         focus: true; onOpened: hex.forceActiveFocus(Qt.TabFocusReason)
         closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: T.quick } }
