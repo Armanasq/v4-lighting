@@ -3,7 +3,8 @@
  "driver": "backends.hid",
  "bus": "usb",
  "systems": [
-  "linux"
+  "linux",
+  "win32"
  ],
  "control": "each light",
  "native": "razer_leds",

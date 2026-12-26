@@ -6,7 +6,8 @@ Item {
     readonly property bool many: page.lights > 1
     readonly property bool strip: page.kind === "Strip"   // it shows how it lies on the desk too
     property string shelf: "moving"
-    readonly property real paints: many ? 46 : 0   // height of the colors for single lights
+    readonly property real paints: many ? bar.height + 14 : 0   // height of the colors for single lights
+    readonly property bool low: strip && bar.two         // no room under the map for both: the colors then take the place of the hint
     readonly property var lit: {   // where its lights are, in mm on the device
         const all = D.spotsOfPage
         if (!all.length) return null
@@ -14,7 +15,7 @@ Item {
         return Qt.rect(left, top, Math.max(...all.map(k => k.x + k.w)) - left, Math.max(...all.map(k => k.y + k.h)) - top)
     }
     // A laptop's keys take only a part of its body: then that part is shown as large as it fits, to pick single keys.
-    readonly property bool close: many && !strip && lit !== null && view.shape !== null && lit.height < view.shape.height * .6
+    readonly property bool close: many && !strip && lit !== null && view.shape !== null && view.shape.keys && lit.height < view.shape.height * .6
     readonly property real before: 292
     readonly property real after: 316
     readonly property real room: width - before - after           // for the device and the effects
@@ -40,7 +41,7 @@ Item {
             }
         }
     }
-    Loader { active: root.strip; x: root.before; y: 160; width: root.room; height: root.height - root.below - 56 - y - 6; sourceComponent: StripMap { which: root.page.id || ""; single: root.page.lights === 1; together: root.page.together === true } }
+    Loader { active: root.strip; x: root.before; y: 160; width: root.room; height: (root.many ? bar.y : root.height - root.below - 56) - y - 6; sourceComponent: StripMap { which: root.page.id || ""; single: root.page.lights === 1; together: root.page.together === true } }
     MouseArea {   // lights are selected as files are: a click, with Ctrl or Shift, or a frame drawn around them
         id: box
         objectName: "lightsBox"
@@ -76,15 +77,23 @@ Item {
         width: 28; height: 28
         Accessible.name: say + " on the selected lights"
         HoverHandler { cursorShape: Qt.PointingHandCursor }
+        Tip { text: dot.say }
         onClicked: D.paint(shade, "")
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
         background: Rectangle { radius: 14; color: dot.shade; border.width: dot.hovered || dot.visualFocus || root.page.paint === dot.shade ? 2 : 1; border.color: dot.hovered || dot.visualFocus || root.page.paint === dot.shade ? T.text : "#66ffffff" }
     }
-    Row {   // a color of their own for the selected lights
+    Grid {   // a color of their own for the selected lights, in two rows where one is too long
         id: bar
         objectName: "paintBar"
-        visible: root.many; x: root.mid - width / 2; y: root.height - root.below - 100; spacing: 6
+        readonly property bool two: ready_.width + rest.width + 6 > root.room - 8
         readonly property bool ready: (root.page.selection || []).length > 0
+        visible: root.many; x: root.mid - width / 2; y: root.height - root.below - (root.low ? 18 : 68) - height
+        columns: two ? 1 : 2; spacing: 6; horizontalItemAlignment: Grid.AlignHCenter
         enabled: ready; opacity: ready ? 1 : .45
+      Row {
+        id: ready_
+        spacing: 6
         Txt { text: "Color"; size: 14; color: T.muted; height: 32; width: implicitWidth + 4 }
         Repeater {
             model: [{shade: "#FF0000", say: "Red"}, {shade: "#FF7A00", say: "Orange"}, {shade: "#FFFF00", say: "Yellow"}, {shade: "#00FF00", say: "Green"}, {shade: "#00FFFF", say: "Cyan"},
@@ -93,29 +102,35 @@ Item {
         }
         Swatch { y: 1; above: true; color: root.page.paint || "#2a2d35"; say: "Any color"; onPicked: (c, drag) => D.paint(c, drag)
             Icon { anchors.centerIn: parent; visible: !root.page.paint; name: "plus"; size: 16; ink: T.text } }
+      }
+      Row {
+        id: rest
+        spacing: 6
+        Txt { visible: root.low; text: root.page.selected || ""; size: 14; strong: true; height: 32; width: implicitWidth + 6 }
         Rectangle { visible: used.count > 0; width: 1; height: 24; y: 4; color: "#40ffffff" }
         Repeater { id: used; model: (root.page.painted || []).slice(0, 4)
             Dot { required property string modelData; shade: modelData; say: "Used color " + modelData; y: 2 } }
         Btn { height: 32; size: 14; text: "Clear"; hint: "Take their own color away, so the effects show again"; enabled: root.page.coloredSelected === true; onClicked: D.paint("", "") }
         Btn { height: 32; size: 14; text: "Same color"; hint: "Select all lights with the same color as these"; onClicked: D.selectSame() }
+      }
     }
     Row {
         x: 16; y: 74; spacing: 12
         Btn { sign: "chevron-left"; hint: window.place === "gear" ? "All gear" : "Back to the " + window.place; onClicked: D.open(""); anchors.verticalCenter: parent.verticalCenter }
         Column {
-            Name { device: root.page; size: 21; height: 27; width: 178 }
+            Name { device: root.page; size: 21; width: 178; wraps: true }
             Txt { text: root.many ? root.page.kind + ", " + root.page.lights + " lights" : root.page.kind + ", one light"; size: 14; color: T.muted; height: 17 }
         }
     }
     Btn { x: 252; y: 76; width: 32; height: 32; flat: true; sign: "info"; iconSize: 17; hint: "What is known about " + root.page.name; onClicked: facts.show(root.page.id) }
     Row {
         visible: root.many; y: 76; x: root.mid - width / 2; spacing: 8
-        Btn { height: 38; text: "All"; size: 14; hint: "Select all lights"; checked: root.page.whole === true; onClicked: D.selectGroup("all") }
+        Btn { height: 38; text: "All"; size: 14; hint: "Select all lights"; tip: false; checked: root.page.whole === true; onClicked: D.selectGroup("all") }
         Repeater { model: root.page.named ? D.selections : []
-            Btn { required property var modelData; height: 38; text: modelData.label; size: 14; hint: "Select these keys"; onClicked: D.selectGroup(modelData.name) } }
+            Btn { required property var modelData; height: 38; text: modelData.label; size: 14; hint: "Select these keys"; tip: false; onClicked: D.selectGroup(modelData.name) } }
     }
     Rectangle {
-        y: root.height - root.below - 56; x: root.mid - width / 2; width: said.implicitWidth + 30; height: 32; radius: 16; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
+        visible: !root.low; y: root.height - root.below - 56; x: root.mid - width / 2; width: said.implicitWidth + 30; height: 32; radius: 16; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
         Row { id: said; anchors.centerIn: parent; spacing: 10
             Txt { visible: root.many; text: root.page.selected || ""; strong: true }
             Txt { text: root.many ? "Click or drag to select. Ctrl adds or removes, Shift takes a range" : "Click the device to press it"; size: 14; color: T.muted } }

@@ -3851,6 +3851,7 @@ def settings():
     def saved():
         return json.loads((smoke.APP / "looks.json").read_text())
     w.click("Settings", seconds=.6)
+    w.click("Lights")
     w.shot("settings")
     w.click("15 min")
     # Added with the setting: without a battery there is none, and with one 50 % is chosen until the user chooses another. The buttons are his choices
@@ -3878,10 +3879,12 @@ def settings():
     w.click("Not sooner")
     check("rest", usual == 10 and "battery_minutes" not in data["app"] and saved()["app"]["battery_minutes"] == 0 == O.property("all")["rest"] and saved()["app"]["idle_minutes"] == 15,
           f"{usual} minutes at first, then {saved()['app']}")
-    w.click("Light everything when I log in")
+    w.click("General")
+    w.click("Light everything when I sign in")
     there = desktop.AUTOSTART.exists() and "--service" in desktop.AUTOSTART.read_text()
-    w.click("Light everything when I log in")
+    w.click("Light everything when I sign in")
     check("login", there and not desktop.AUTOSTART.exists(), f"written {there}, then there {desktop.AUTOSTART.exists()}")
+    w.click("Apps")
     w.click("Add an app that is open: Choose an app that is open")
     w.click("firefox")
     first = saved()["rules"]
@@ -3965,7 +3968,9 @@ def sizes(page=""):
             w.click("All profiles", seconds=.6)
             w.click("Gear")
             w.click("Settings", seconds=.5)
-            look(f"settings {size[0]}")
+            for part in ("General", "Lights", "Apps", "Shortcuts", "Backup", "About"):
+                w.click(part, seconds=.5)
+                look(f"settings {part} {size[0]}")
             w.click("All gear")
             w.click("Open BlackWidow V4", seconds=.5)
             w.click("What is known about BlackWidow V4", seconds=.5)

@@ -23,7 +23,7 @@ from .base import NotReady
 from .products import products
 from .untried import beside
 
-BACKENDS = (("backends.chroma", "backends.steelseries", "backends.msi_mouse", "backends.lamparray_windows") if sys.platform == "win32" else
+BACKENDS = (("backends.chroma", "backends.steelseries", "backends.msi_mouse", "backends.lamparray_windows", "backends.hid") if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
              "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("network",)
 ALONE = {"chroma", "msi_mouse", "steelseries", "hid", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()

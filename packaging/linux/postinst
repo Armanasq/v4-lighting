@@ -1,0 +1,22 @@
+#!/bin/sh
+# Of the package v4-lighting. build.py puts the parts of v4/system/setup-root.sh that this uses in the place of the marked line.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 022
+# @SETUP-ROOT@
+
+case "${1-}" in
+    configure)
+        # The count of how often the mouse was written. It stays when the package goes, so its limit holds after a new install too.
+        mkdir -p "$MOUSE_COUNT"
+        if command -v py3compile >/dev/null; then
+            py3compile -p v4-lighting /usr/lib/v4-lighting || true  # else Python compiles at each start
+        fi
+        # Devices that are plugged in get access at once. Without a running udev, as in a container, there is nothing to tell.
+        if [ -d /run/udev ] && command -v udevadm >/dev/null; then
+            (reload_rules installed) || true
+        fi
+        ;;
+esac
+exit 0

@@ -61,7 +61,7 @@ DEFAULTS = {
     "drop": {"seconds": 1.6, "colors": [0x00DFFF, 0x367AFF, 0x865BFF, 0xA0FFED], "echo": True,
              "water": True, "thickness": 115, "fade_time": 4.0, "edges": 0},
     "music": {"seconds": 1.0, "colors": [0x00C5FF, 0x36FF99, 0xFFDC42, 0xFF4267], "gain": 0, "release": .14},
-    "app": {"brightness": 100, "idle_minutes": 0, "shortcuts": True},
+    "app": {"brightness": 100, "idle_minutes": 0, "shortcuts": True, "tray": True},  # tray: the icon of the service, see service/tray.py
 }
 
 # Each device by its id: whether effects reach it in order of its place on the desk ("flow"), at the same moment as

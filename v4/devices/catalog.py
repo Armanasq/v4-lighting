@@ -98,6 +98,8 @@ def describe(number, port="", name="", maker="", kind="", **facts):
     if facts.get("recognized") and not ours and not danger:
         own = {"name": "", "maker": "", "kind": "keyboard", "family": facts["recognized"][0], "proof": "written"}
     family = own and families()[own["family"]]
+    if own and sys.platform == "win32" and family["driver"] == "backends.hid":
+        own = {**own, "proof": "written"}  # nobody has tried one of these drivers under Windows, see backends/hid.py
     by = {project for *_, projects in entries for project in projects}
     shared = next((projects["shared"] for *_, projects in entries if "shared" in projects), None)
     here = [entry for entry in entries if model in entry[3].get("models", [model])]  # OpenRGB asks for the laptop's model
@@ -108,7 +110,7 @@ def describe(number, port="", name="", maker="", kind="", **facts):
         here, title, by = [], "", set()
     elif sys.platform == "win32":
         if number.startswith("1532:") and kind in ("keyboard", "mouse", "mousepad", "headset", "keypad"):
-            ways.append(CHROMA)
+            ways.insert(0, CHROMA)  # tried, unlike a driver of ours
         if number == "1038:113a":
             ways.append("SteelSeries GameSense")
         if number == "04d9:a31c" and not ways:
@@ -294,8 +296,13 @@ def connected():
         found = _linux()
     else:
         lamps, function = _windows_lamps(), families()["lamparray"]["function"]
-        found = (describe(device.id, device.port, device.name, kind=device.kind.lower().replace("other", ""),
-                          functions=(function,) if device.id in lamps else ()) for device in detect.search())
+        releases = {number: release for number, _, release, _ in setup.interfaces()}
+        knows = {}  # {number: the families that know it by what it declares}
+        for name, match in matching():
+            for number, *_ in setup.declared(**match):
+                knows.setdefault(number, []).append(name)
+        found = (describe(device.id, device.port, device.name, kind=device.kind.lower().replace("other", ""), release=releases.get(device.id, ""),
+                          recognized=tuple(knows.get(device.id, ())), functions=(function,) if device.id in lamps else ()) for device in detect.search())
     return sorted(found, key=lambda device: (device.way == NOT_LIGHTING, device.way == NO_WAY, device.name.lower(), device.port))
 
 

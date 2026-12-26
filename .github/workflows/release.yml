@@ -1,5 +1,5 @@
 # A tag vX.Y.Z builds, checks and installs everything as CI does and puts it into a draft release with its checksums. A person tries it on
-# real hardware and publishes the draft, see docs/RELEASING.md.
+# real hardware and publishes the draft, see docs/dev/RELEASING.md.
 name: Release
 
 on:
@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # to see whether the tag is on main
+      - name: Only what is in main is released
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
       - name: The tag is the version, and the change log says what is in it
         run: python3 packaging/release_notes.py "$GITHUB_REF_NAME" > notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -44,7 +47,7 @@ jobs:
       - name: Checksums of all files
         run: |
           mkdir release
-          find made -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.deb' -o -name '*.tar.gz' \) -exec cp {} release/ \;
+          find made -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.deb' -o -name '*.tar.gz' -o -name '*.cdx.json' \) -exec cp {} release/ \;
           (cd release && sha256sum -- * > SHA256SUMS)
           cat release/SHA256SUMS
       # Says which workflow run built each file. GitHub offers it for public repositories only.
@@ -54,4 +57,7 @@ jobs:
           subject-path: release/*
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "V4 Lighting ${GITHUB_REF_NAME#v}" --notes-file made/notes/notes.md
+        run: |
+          early=; case "$GITHUB_REF_NAME" in *-*) early=--prerelease;; esac
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag $early \
+            --title "V4 Lighting ${GITHUB_REF_NAME#v}" --notes-file made/notes/notes.md

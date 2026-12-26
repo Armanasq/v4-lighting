@@ -1,0 +1,28 @@
+# How editors write the files here. Line ends follow .gitattributes.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.py]
+max_line_length = 160
+
+[*.{yml,yaml}]
+indent_size = 2
+
+# The product lists are written with one space
+[v4/devices/products/**.json]
+indent_size = 1
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
+# Recorded data and license texts stay as they are
+[{LICENSE,**/LICENSE,**/OFL.txt,**/NOTICES,docs/research/**}]
+insert_final_newline = unset
+trim_trailing_whitespace = false

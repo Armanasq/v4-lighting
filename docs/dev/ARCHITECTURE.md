@@ -23,6 +23,7 @@ v4/
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
                      testing.py: the key test, from the presses that this window gets
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
+                     bodies.py: the outline, surface and shadow of each kind of device. models.py: the furniture of the room in detail
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
     shaders/         after a change:  qsb --glsl "300 es,150" --hlsl 50 --msl 12 -o x.frag.qsb x.frag
   system/            installing what is missing, menu entry, shortcuts, login startup, the app in front.

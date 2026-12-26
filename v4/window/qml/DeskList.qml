@@ -19,6 +19,7 @@ Item {
         width: parent.width; height: more ? 46 : 34; activeFocusOnTab: true
         Accessible.role: Accessible.ListItem; Accessible.name: "In the scene: " + text; Accessible.description: [more, hint].filter(t => t).join(". "); Accessible.focusable: true; Accessible.onPressAction: picked()
         Keys.onReturnPressed: picked()
+        Keys.onEnterPressed: picked()
         Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 8; color: lies.hovered ? "#14ffffff" : "transparent"; border.width: part.activeFocus ? 2 : 0; border.color: T.lamp }
         HoverHandler { id: lies; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: part.picked() }
@@ -82,7 +83,7 @@ Item {
             Txt { visible: !G.list.length; x: 8; width: parent.width - 12; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A region is a part of the desk with an effect of its own." }
             Item { width: parent.width; height: 28
                 Txt { x: 8; text: "Devices (" + K.things.length + ")"; size: 14; color: T.muted; height: 28 }
-                Fader { visible: G.tab === "regions" || G.tab === "mesh" || L.on; anchors.right: parent.right; width: 100; from: .1; to: 1; value: G.strength; say: "How clearly devices are drawn"; onChanged: v => G.setStrength(v) }
+                Fader { visible: G.tab === "regions" || G.tab === "mesh" || L.on; anchors.right: parent.right; width: 100; from: .1; to: 1; value: G.strength; say: "How clearly devices are drawn"; tip: say; onChanged: v => G.setStrength(v) }
             }
             Repeater {
                 model: K.things.length

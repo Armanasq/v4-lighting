@@ -26,7 +26,7 @@ from . import adding, keycaps, light, testing
 from .lamps import Lamps
 
 OWN_JOBS = {  # what the window does itself, as (button, what will happen)
-    "gg": ("Start SteelSeries GG", "Windows may ask for your permission. The laptop's lights are drawn through SteelSeries GG."),
+    "gg": ("Start SteelSeries GG", "Windows may ask for your permission."),
     "takeover": ("Use this one", "The other copy stops running the lights, and this one takes over."),
 }
 STARTING = 120  # seconds that the first start of a service may take, as it may have to build the engine
@@ -642,7 +642,7 @@ class Bridge(QObject):
             return {"text": trouble or "Starting the lights", "good": not trouble, "action": "", "about": "", "brief": "", "busy": not trouble}
         lit = sum(light["state"] == "Lit" for light in f["lights"].values())
         text = ("The lights are off" if self.off and not f.get("rule") else f["status"] if not f["ready"] or job and job not in setup.OFFERS
-                else f"{lit} device{'s' * (lit != 1)} lit")
+                else f"{lit} device{'s' * (lit != 1)} lit" if lit else "No device is lit")
         if f["asleep"]:
             text += ". Dark while you are away"
         if f.get("rule"):
@@ -651,7 +651,8 @@ class Bridge(QObject):
             text = f"Another copy of V4 Lighting runs the lights, from {f['folder']}"
         button, about = OWN_JOBS.get(job) or (setup.about(job) if job else ("", ""))
         return {"text": text, "good": bool(f["ready"] or self.off) and job not in OWN_JOBS, "action": button,
-                "about": about, "brief": setup.BRIEF.get(job, ""), "says": f["status"], "offer": job in setup.OFFERS, "busy": False}  # an offer: nothing is wrong, all lights go on
+                "about": about, "brief": setup.BRIEF.get(job, ""), "says": f["status"], "offer": job in setup.OFFERS, "busy": False,  # an offer: nothing is wrong, all lights go on
+                "dark": not lit or self.off and not f.get("rule")}
 
     searchBusy = Property(bool, lambda self: bool(self.searching), notify=gear)
     searchText = Property(str, lambda self: self.search_text, notify=gear)

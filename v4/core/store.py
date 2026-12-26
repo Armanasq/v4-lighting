@@ -72,6 +72,8 @@ class Store:
         self.began = time.time_ns()
         self.steps, self.known = {}, None  # history.json and its stamp. A step is kept as text until it is needed
         if not self.path.exists():
+            with contextlib.suppress(OSError):  # on a new system, the user's folder is not there yet. If it can't be, _convert() says so
+                folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             with ipc.held("Looks"):
                 if not self.path.exists():
                     self._convert()

@@ -116,6 +116,9 @@ def build(target=None, sources=None):
     digest = hashlib.sha256(_source(sources) + " ".join(flags).encode()).hexdigest()[:12]
     cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting"
     path = cache / f"{sources[0].stem}-{target or platform.machine()}-{digest}{'.dll' if windows else '.so'}"
+    shipped = PREBUILT / path.name
+    if not target and shipped.exists() and _loads(shipped):  # a Linux package brings it ready-built, see packaging/linux
+        return shipped
     if path.exists() and (target or path in _built or _loads(path)):
         return path
     compiler = next(([found] for found in map(shutil.which, ("cc", "gcc", "clang")) if found), None)

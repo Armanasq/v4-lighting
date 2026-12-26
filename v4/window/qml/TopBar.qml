@@ -11,8 +11,11 @@ Item {
     Row {
         x: 24; height: parent.height; spacing: 10
         Segment { anchors.verticalCenter: parent.verticalCenter; height: 38; size: 15; value: D.page.id ? "" : window.place; options: [{name: "gear", label: "Gear"}, {name: "desk", label: "Desk"}].concat(R.able ? [{name: "room", label: "Room"}] : []); onPicked: n => window.go(n) }
-        Rectangle { id: lamp; Accessible.role: Accessible.StaticText; Accessible.name: D.status.text; width: 9; height: 9; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: D.status.good ? D.status.busy ? T.muted : T.lamp : T.warn }
-        Txt { visible: lamp.x + 19 + implicitWidth + 24 + 14 < middle.x; height: parent.height; text: D.status.text; color: D.status.good ? T.muted : T.warn; size: 15 }
+        Rectangle { id: lamp; Accessible.role: Accessible.StaticText; Accessible.name: D.status.text; width: 9; height: 9; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: D.status.good ? D.status.busy || D.status.dark === true ? T.muted : T.lamp : T.warn
+            HoverHandler { id: lampOver; margin: 10 }
+            Tip { text: words.visible ? "" : D.status.text; hovered: lampOver.hovered }
+        }
+        Txt { id: words; visible: lamp.x + 19 + implicitWidth + 24 + 14 < middle.x; height: parent.height; text: D.status.text; color: D.status.good ? T.muted : T.warn; size: 15 }
     }
     Row {
         id: middle
@@ -23,6 +26,8 @@ Item {
             width: 300; height: 42; anchors.verticalCenter: parent.verticalCenter
             Accessible.name: "Profile " + D.current; Accessible.description: "Opens the list of profiles"
             onClicked: list.visible ? list.close() : list.open()
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             background: Rectangle { radius: 10; color: T.well; border.width: profile.visualFocus ? 2 : 1; border.color: over.hovered || profile.visualFocus || list.visible ? T.lamp : "#3affffff" }
             contentItem: Item {
@@ -90,6 +95,8 @@ Item {
             x: Math.max(24, Math.min(middle.x + profile.x + (profile.width - width) / 2, root.width - width - 24)); y: 63; height: 24; width: Math.min(said.implicitWidth + 44, root.width - 48)
             Accessible.name: said.text; Accessible.description: first.asks && !several ? "Opens the questions about it" : "Opens the list of profiles"
             onClicked: first.asks && !several ? D.open(first.id) : list.visible ? list.close() : list.open()
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             background: Rectangle { radius: 11; color: "#f0101217"; border.width: tab.visualFocus ? 2 : 1; border.color: tab.first.waits ? T.warn : "#8cffdf9e" }
             contentItem: Item {
@@ -104,11 +111,11 @@ Item {
     Row {
         id: always
         anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-        Btn { flat: true; sign: "undo-2"; hint: D.undoText ? "Undo: " + D.undoText : "Nothing to undo"; enabled: D.undoText !== ""; onClicked: D.undo() }
-        Btn { flat: true; sign: "redo-2"; hint: D.redoText ? "Do again: " + D.redoText : "Nothing to do again"; enabled: D.redoText !== ""; onClicked: D.redo() }
+        Btn { flat: true; sign: "undo-2"; hint: D.undoText ? "Undo: " + D.undoText : "Nothing to undo"; keys: O.ownKeys[0][1]; enabled: D.undoText !== ""; onClicked: D.undo() }
+        Btn { flat: true; sign: "redo-2"; hint: D.redoText ? "Do again: " + D.redoText : "Nothing to do again"; keys: O.ownKeys[1][1]; enabled: D.redoText !== ""; onClicked: D.redo() }
         Item { width: 8; height: 1 }
         Icon { name: "sun"; ink: T.lamp; size: 19; anchors.verticalCenter: parent.verticalCenter }
-        Fader { width: 150; from: 0; to: 100; stepSize: 1; value: D.brightness; say: "Brightness of all lights"; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => D.setBrightness(v, drag) }
+        Fader { width: 150; from: 0; to: 100; stepSize: 1; value: D.brightness; say: "Brightness of all lights"; tip: say; keys: O.ownKeys[3][1]; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => D.setBrightness(v, drag) }
         Txt { text: D.brightness + " %"; width: 42; strong: true; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter }
         Item { width: 8; height: 1 }
         Btn { sign: "power"; hint: D.off ? "Turn the lights on" : "Turn the lights off"; checked: !D.off; onClicked: D.togglePower() }

@@ -4,7 +4,7 @@ How the window (`v4/window`) is meant to work, and why. How the program is put t
 
 The aim: the control that people know from a single keyboard, over everything in the room that has a light.
 
-![All gear, each lit as it is now](images/gear.jpg)
+![All gear, each lit as it is now](../images/screenshot-gear.jpg)
 
 ## Pages
 
@@ -36,7 +36,7 @@ parts that get an effect of their own. **Preview** shows nothing but the lights;
 
 ## The mesh
 
-![A mesh of 10 cm that the effects follow, and the light of its nodes](images/mesh.jpg)
+![A mesh of 10 cm that the effects follow, and the light of its nodes](../images/screenshot-mesh.jpg)
 
 Its distance is typed, chosen from four usual ones, or follows from the number of nodes across: 10 to 500 mm on the desk, 100 to 2000 mm in the room.
 
@@ -51,7 +51,7 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 
 ## Regions and layers
 
-![A region in the room with an effect of its own](images/region.jpg)
+![A region in the room with an effect of its own](../images/region.jpg)
 
 - The order of the layers is their priority. There is no number beside it that could say something else.
 - Effect, strength and mixing belong to the layer, not to the region. So one region can have several, and one effect several regions.

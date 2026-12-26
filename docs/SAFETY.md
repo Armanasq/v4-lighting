@@ -1,0 +1,88 @@
+# Safety, permissions and privacy
+
+What V4 Lighting sends to your devices, what it asks your password for, what it keeps, and how to take all of it off again.
+
+## What goes to a device
+
+- The app's own drivers for USB devices check every byte before it goes out and send only what is on their list. Each list comes from a
+  published source that is named in the driver.
+- Never on a list: new firmware, new meanings for keys and buttons, and settings of a mouse's sensor.
+- A device that the app does not know gets nothing.
+- A USB driver that nobody has seen light a real device stays off until you switch the device on. Close its maker's program first.
+
+This lowers the risk but can't rule it out: no maker has checked this work, and the protocols were worked out by others, without the makers.
+
+### Devices that store what they get
+
+Nothing is meant to stay in a device, but some store what they get, or nobody knows whether they do.
+
+- A device that may store each color gets one still picture, and the app says so on its card.
+- The MSI M99 Pro mouse runs an effect of its own. The app sends a change only after the controls settle, counts the changes and limits them.
+  Switched off, the mouse gets back what it showed before, if it let the app read that.
+- The SP548E strip controller keeps the last steady color.
+
+### Power for light strips
+
+A light strip with a supply of its own stays dim until you say, on its page, what feeds it: the app then dims it to what that supply can
+give. That helps, but it is an estimate from the colors. A supply with a fuse, or one that switches itself off, is still needed.
+
+## What Linux asks your password for
+
+Only for these, and it says which one before:
+
+| What | What it does, and what it opens |
+|---|---|
+| Access to the lights | One system rule for the light controls of the devices the app knows, and of those that follow the open LampArray standard. In some of these the maker's own commands go the same way, so your programs could send them too. Every program on the computer may then also set the color of PlayStation controllers and of the Logitech G13 and G510. It gives no access to what you type. The lights of a Razer mouse share a part with its movement, so with such a mouse other programs of yours can read that too. |
+| A keyboard with QMK, VIA or Vial firmware | One rule for the keyboard you switched on, and every keyboard with the same USB number. The app only sets its light, but the same connection sets up the keyboard: **every program you run can then change what its keys do, for good and on every computer**, read and write its macros, which may hold passwords, and with most of these keyboards see which keys are pressed. With some firmware it can also erase all settings, or make the keyboard wait for new firmware. |
+| The light of the MSI M99 Pro mouse | A small program that can only read this light and set its color and effect. Every program you run can start it, so it makes at most 6 changes in a minute, 50 in a day and 1000 in a year: the mouse may keep them in a memory that wears out. |
+| Faster Bluetooth lights (optional) | A small program that asks for shorter pauses in the Bluetooth connection to a light, so that moving patterns run in smaller steps. Linux lets only the administrator do that. Every program you run can start it, but it leaves paired devices alone and works at most 6 times in a minute. Your lights work without it. |
+| Missing system packages | A C compiler, NumPy, Qt or the PulseAudio tools, from your distribution. |
+
+All that runs as root is in one file that you can read first: [setup-root.sh](../v4/system/setup-root.sh).
+
+On Windows the app needs no administrator rights, and it refuses to run as administrator.
+
+## Privacy
+
+- The app has no account, sends no usage data and does not check for updates.
+- The only download from the internet is on Linux, after you agree: Qt, which draws the window, or packages of your distribution.
+- Searching for network lights stays on your own network. Razer Chroma and SteelSeries GG are talked to on your own computer. A Home
+  Assistant is reached at the address you give.
+- Music effects follow what the computer plays. They never open a microphone.
+- Serial numbers and network keys are never logged or exported.
+- A [problem report](FAQ.md#make-a-problem-report) has no serial numbers, no addresses and not your user name. Read it before you send it.
+
+## Where your things are
+
+| | Profiles, history, backups and log | Keys of network lights |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\V4 Lighting` | the same folder |
+| Linux | beside the app if that folder can be written, else `~/.config/v4-lighting` | `~/.config/v4-lighting` |
+
+**Settings → Backup → Open folder** opens it.
+
+A settings file that you import replaces your profiles, but not what you have agreed to for your own hardware: it can't switch on a driver
+that you have not switched on.
+
+## Remove it
+
+**Windows, installed:** *Settings → Apps → V4 Lighting → Uninstall*. **Portable:** run `v4lighting-cli.exe --uninstall`, then delete the
+folder. **From source:** run `py -3.13 v4lighting.py --uninstall`, then delete the folder of the app.
+
+This closes the app and removes its start at sign-in and its entry in SteelSeries GG. Your profiles stay: delete
+`%LOCALAPPDATA%\V4 Lighting` to remove them too.
+
+**Linux, from source:**
+
+```
+python3 v4lighting.py --quit
+python3 v4lighting.py --uninstall
+```
+
+This removes the menu entry, the shortcuts, the system rule, the programs for the mouse and for Bluetooth, and the app's own copy of Qt.
+Then delete the folder of the app: your looks are in it, in `looks.json`. Keys of network lights are in `~/.config/v4-lighting`. Packages of
+your system stay. For the Linux package, see [Install on Linux](INSTALL_LINUX.md).
+
+## Report a security problem
+
+See [SECURITY.md](../SECURITY.md).

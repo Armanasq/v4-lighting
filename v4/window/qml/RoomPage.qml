@@ -307,7 +307,7 @@ Item {
             visible: L.shown && !root.editing; x: parent.width - width - 8; y: 60; width: fader.width + 24; height: 34; radius: 9; color: "#d90b0c0f"; border.width: 1; border.color: "#40ffffff"
             Row { id: fader; x: 12; height: parent.height; spacing: 10
                 Txt { height: 34; size: 14; color: T.muted; text: "Things" }
-                Fader { width: 100; from: .1; to: 1; value: V.strength; say: "How clearly things are drawn"; onChanged: v => V.setStrength(v) } }
+                Fader { width: 100; from: .1; to: 1; value: V.strength; say: "How clearly things are drawn"; tip: say; onChanged: v => V.setStrength(v) } }
         }
         RoomRegions { id: zones; page: root; anchors.fill: parent; visible: root.editing }
         NetSays { anchors.fill: parent; line: (V.alone.kind && root.editing ? 104 : 60) + root.low; at: n => root.seen(Qt.vector3d(n.x, n.y, n.z)) }

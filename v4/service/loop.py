@@ -20,7 +20,7 @@ from ..engine import inputs, keytest
 from ..engine.native import EngineError
 from ..engine.player import Player
 from ..system import battery, focus, former, setup, steelseries_gg
-from . import keeper, power_windows, sleep
+from . import keeper, power_windows, sleep, tray
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -82,6 +82,7 @@ class Service:
     def __init__(self, code=""):
         self.code = code  # which version of the app this is, see turn()
         self.live, self.engine, self.hotkeys = ipc.Live(), None, Hotkeys()
+        self.tray = None  # the icon in the notification area, made by run(): a check that only steps the service shows none
         self.trouble, self.retry = "", 0.  # why there is no engine, and when to try again
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
         self.away, self.door = None, threading.Lock()  # since when the computer is about to sleep, sleeps or ends; held while a hub is made
@@ -133,6 +134,8 @@ class Service:
         """Pick up edited looks, a new choice and the app in front."""
         self.hotkeys.set(self.data["app"].get("shortcuts", True))
         self.hotkeys.poll()
+        if self.tray:
+            self.tray.follow(self.data)
         if now < self.check:
             return
         self.check = now + .1
@@ -491,11 +494,16 @@ class Service:
         if sleep.ours() or sys.platform == "win32" and not ipc.INSTANCE:  # a check does not listen to the real computer
             power_windows.watch(self.leave, self.back, self.switched, lambda: ENDED.append(True))
             threading.Thread(target=self.charge, daemon=True).start()
+        if not ipc.INSTANCE:  # a check shows no icon on the real desktop
+            self.tray = tray.Tray()
+            self.tray.follow(self.data)  # before the first step, which may take long while the engine is built
         try:
             self.loop()
         finally:
             with contextlib.suppress(OSError):
                 ipc.send("ending")  # see turn()
+            if self.tray:
+                self.tray.close()
             if self.engine:
                 self.engine.close()
             self.release()

@@ -13,8 +13,13 @@ The first release.
 
 - One picture over a keyboard, mousepad, mouse and light strips, placed on a drawn desk or in a 3D room.
 - Effects that can be layered, per-key colors, profiles per app, and keyboard shortcuts.
+- An icon in the notification area to open the window, choose a profile, turn the lights off and on, and quit.
+- Export, import, backups and restoring the default settings, in Settings, which also shows the version, license and notices.
+- Tooltips with shortcuts, keyboard use of every control, and Ctrl+F to search the profiles.
+- Devices drawn with the shape of their kind, and furniture in the room with real forms.
+- The window opens where and as large as it was last.
 - Windows: Razer devices through Synapse, the MSI Titan GT77HX keyboard through SteelSeries GG, the MSI M99 Pro mouse, devices with the HID
-  LampArray standard, network and Bluetooth lights.
+  LampArray standard, network and Bluetooth lights, and the app's own USB drivers, not yet tried there.
 - Linux: USB drivers of its own for many keyboards, mice and controllers, and OpenRazer where it is installed.
 - Ready-built packages: an installer and a portable zip for Windows, a `.deb` and a source archive for Linux.
 - `--version`, `--selftest` and `--diagnose`, the last for problem reports.
@@ -24,4 +29,5 @@ The first release.
 - Most drivers were only tried on simulated devices. The README lists the hardware that was lit for real.
 - The rear light of the MSI Titan stays dark.
 - The window is in English only.
+- No own USB driver under Windows for MSI and Gigabyte mainboards, Alienware and Dell G computers, or the Roccat Horde Aimo.
 - The packages are not signed, so Windows SmartScreen warns before the installer runs.

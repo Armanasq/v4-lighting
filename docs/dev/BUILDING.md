@@ -21,12 +21,24 @@ ruff check .
 The checks run on a copy of the app, with made-up devices, and never touch a real one. A check run by itself needs `V4_INSTANCE` and `V4_DATA`
 set, or it may write into your real settings: use the runner.
 
+Two are worth knowing by name. `python tests/structure_check.py` checks in a second which part uses which. `python tests/window_check.py`
+(Linux) uses the window like a person would, on a screen of its own and with simulated devices; it needs Xvfb, xdotool, `dbus-run-session` and
+a C compiler, and takes several minutes.
+
+## Generated files
+
+| File | Made by |
+|---|---|
+| `docs/DEVICES.md` | `python packaging/device_list.py`, after a change of the lists in `v4/devices`. `tests/device_list_check.py` fails until you do |
+| The screenshots and icons | `python packaging/screenshots.py`, see its first lines |
+
 ## The libraries for Windows
 
-After a change to C sources that Windows loads, build them anew and commit them. `tests/prebuilt_check.py` fails until you do.
+After a change of `v4/native/engine.c`, `engine.h`, `room_light.c` or a USB driver, build the libraries for Windows anew and commit them.
+`tests/prebuilt_check.py` fails until you do.
 
 ```
-pip install ziglang
+python -m pip install --require-hashes -r tests/requirements-windows-checks.lock
 python tests/prebuilt_check.py --build
 ```
 
@@ -39,7 +51,7 @@ python packaging/windows/build.py
 ```
 
 The build runs the built program's self-test and starts it once, so a package with a part missing fails to build. Linux:
-[packaging/linux](../packaging/linux).
+[packaging/linux](../../packaging/linux).
 
 ## Versions
 

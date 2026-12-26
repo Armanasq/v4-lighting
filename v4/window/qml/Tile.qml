@@ -15,7 +15,7 @@ Item {
     Accessible.role: Accessible.Button; Accessible.name: name; Accessible.description: note; Accessible.checked: on; Accessible.focusable: true
     Accessible.onPressAction: picked()
     activeFocusOnTab: true
-    Keys.onReturnPressed: picked(); Keys.onSpacePressed: picked()
+    Keys.onReturnPressed: picked(); Keys.onEnterPressed: picked(); Keys.onSpacePressed: picked()
     RectangularShadow { visible: root.on || root.hot; anchors.fill: glass; radius: 9; blur: root.on ? 20 : 12; color: root.on ? "#55ffcf7a" : "#33ffffff" }
     Rectangle {
         id: glass

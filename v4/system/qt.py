@@ -38,6 +38,7 @@ PACKAGES = {  # machine: (oldest glibc, ((address, SHA-256, bytes), ...))
 UNPACKED = 260_000_000  # bytes, a little more than the real size
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "v4-lighting"
 FOLDER = DATA / f"qt-{VERSION}"  # it gets this name only when it is complete
+BUNDLED = Path(__file__).resolve().parents[2] / "qt"  # a Linux package brings its own here, see packaging/linux
 # What the private copy takes from the system. setup-root.sh installs them.
 LIBRARIES = ("libEGL.so.1", "libGL.so.1", "libX11-xcb.so.1", "libdbus-1.so.3", "libfontconfig.so.1", "libfreetype.so.6",
              "libglib-2.0.so.0", "libgthread-2.0.so.0", "libgssapi_krb5.so.2", "libwayland-client.so.0", "libwayland-cursor.so.0",
@@ -50,8 +51,9 @@ def load():
     """Make PySide6 importable in this process, or raise ModuleNotFoundError with the name PySide6.
 
     The window must call this before it uses Qt: without the X11 libraries Qt would end the program with no message."""
-    if FOLDER.is_dir() and str(FOLDER) not in sys.path:
-        sys.path.insert(0, str(FOLDER))  # first: it is only there if the PySide6 that this Python has could not be used
+    own = BUNDLED if BUNDLED.is_dir() else FOLDER
+    if own.is_dir() and str(own) not in sys.path:
+        sys.path.insert(0, str(own))  # first: it is only there if the PySide6 that this Python has could not be used
     try:
         from PySide6 import QtCore
         if QtCore.__version_info__[:2] < OLDEST:

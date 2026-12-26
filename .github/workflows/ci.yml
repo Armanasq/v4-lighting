@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install --require-hashes -r requirements-windows.lock
+      - run: python -m pip install --require-hashes -r requirements-windows.lock -r tests/requirements-windows-checks.lock
       - run: python tests/run_checks.py
 
   test-linux:
@@ -101,4 +101,73 @@ jobs:
           path: |
             dist/*.exe
             dist/*.zip
+            dist/*.cdx.json
+          if-no-files-found: error
+
+  package-linux:
+    runs-on: ubuntu-22.04  # the system that V4 Lighting is used on: the package is built for it
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools, and the libraries that Qt takes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libc6-dev binutils dpkg-dev python3-pip python3-numpy lintian desktop-file-utils \
+            appstream libegl1 libgl1 libx11-6 libx11-xcb1 libxi6 libdbus-1-3 libfontconfig1 libfreetype6 libglib2.0-0 libgssapi-krb5-2 libbrotli1 \
+            libzstd1 zlib1g libwayland-client0 libwayland-cursor0 libwayland-egl1 libxcb1 libxcb-cursor0 libxcb-glx0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render0 libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-util1 libxcb-xfixes0 \
+            libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0
+      - name: Build the .deb and the source archive, with the self-test of what is in the .deb
+        run: /usr/bin/python3 packaging/linux/build.py
+      - name: The same commit gives the same source archive
+        run: |
+          /usr/bin/python3 packaging/linux/build.py --source-only --out "$RUNNER_TEMP/again"
+          cmp dist/*.tar.gz "$RUNNER_TEMP"/again/*.tar.gz
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP"
+          /usr/bin/python3 -B "$RUNNER_TEMP"/v4-lighting-*/v4lighting.py --version
+      - name: Check the package, the menu entry and the software centre entry
+        run: |
+          lintian --fail-on error --info --tag-display-limit 0 dist/*.deb
+          staged=dist/work-linux/debian/v4-lighting/usr/share
+          desktop-file-validate "$staged"/applications/v4-lighting.desktop
+          appstreamcli validate --no-net "$staged"/metainfo/*.metainfo.xml
+      - name: On a clean system, install, check, install over itself, remove and purge
+        run: |
+          cat > "$RUNNER_TEMP/clean.sh" <<'EOF'
+          set -eux
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          # Without recommended packages: what the package depends on has to be enough.
+          apt-get install -y --no-install-recommends /dist/*.deb
+          v4-lighting --version
+          v4-lighting --selftest
+          apt-get install -y --no-install-recommends --reinstall /dist/*.deb
+          v4-lighting --selftest
+          apt-get remove -y v4-lighting
+          for path in /usr/bin/v4-lighting /usr/lib/v4-lighting /usr/libexec/v4-lighting /usr/lib/udev/rules.d/70-v4-lighting.rules \
+                      /usr/share/polkit-1/actions/v4lighting.package.mouse.policy /usr/share/applications/v4-lighting.desktop; do
+              test ! -e "$path"
+          done
+          apt-get purge -y v4-lighting
+          ! dpkg -s v4-lighting
+          EOF
+          docker run --rm -v "$PWD/dist:/dist:ro" -v "$RUNNER_TEMP/clean.sh:/clean.sh:ro" ubuntu:22.04 bash /clean.sh
+      - name: On this runner, which has a running udev, install, check, remove and purge
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          v4-lighting --selftest
+          test -f /usr/lib/udev/rules.d/70-v4-lighting.rules
+          test -x /usr/libexec/v4-lighting/mouse-light
+          sudo apt-get remove -y v4-lighting
+          test ! -e /usr/bin/v4-lighting
+          test ! -e /usr/lib/v4-lighting
+          sudo apt-get purge -y v4-lighting
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: |
+            dist/*.deb
+            dist/*.tar.gz
           if-no-files-found: error
