@@ -6,6 +6,9 @@ Q.Switch {
     property string say
     implicitWidth: 44; implicitHeight: 24
     Accessible.name: say
+    function turn(e) { if (!e.isAutoRepeat) { toggle(); toggled() } }
+    Keys.onReturnPressed: e => turn(e)
+    Keys.onEnterPressed: e => turn(e)
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     indicator: Item {
         anchors.fill: parent

@@ -9,7 +9,7 @@ hundreds of brands sell devices that talk in only a few ways:
 | Who sells it | `makers/` | one maker, with its products | `msi.json` |
 | What must get no maker's commands | `shared.json` | USB numbers where a wrong one can break the device, mostly because many products share them | |
 | What other programs know | `others.json` | all of OpenRGB's and OpenRazer's devices. Written by `tests/support/make_catalog.py`, not by hand | |
-| Which other programs light devices | `programs.json` | the names of their processes and the USB numbers that each can light, by its own list. Those of Windows are a list only: the app has no drivers of its own there | |
+| Which other programs light devices | `programs.json` | the names of their processes and the USB numbers that each can light, by its own list. Those of Linux and of Windows apart | |
 
 A device that is plugged in gets the first of these that fits. With a number from `shared.json` only 2. is possible, and
 the app says what the danger is:

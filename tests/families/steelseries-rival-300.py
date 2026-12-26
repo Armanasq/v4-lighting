@@ -8,7 +8,7 @@ from families_common import descriptor, family, pad, rgb_at, soft, spoiled
 
 ID, RELEASE, INTERFACE, LIGHTS = "1038:1710", "0100", 0, 2
 OTHERS = [("1038:1146", "0100", 0), ("1038:1710", "0100", 1), ("1038:1710", "0100", 2), ("1038:1711", "0100", 0), ("1532:1710", "0100", 0)]
-DESCRIPTOR = descriptor(0xFFC0, 1, ("o", 9, 0))  # made up
+DESCRIPTOR = descriptor(0xFFC0, 1, ("o", 9, 0), ("i", 9, 0))  # made up. The answer is an input report, which has to be declared
 ANSWERS, OPENING, VERSION = ["o 001000 2101"], [("o", bytes([0, 0x10, 0]))], 0  # its version, asked before anything else: OpenRGB GetFirmwareVersion, rivalcfg firmware_version
 GAP, FPS = 2, 25  # chosen by this project
 MARK = 3  # bytes in front of the first color

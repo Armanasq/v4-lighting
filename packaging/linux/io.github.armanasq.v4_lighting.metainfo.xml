@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.armanasq.v4_lighting</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>V4 Lighting</name>
+  <summary>Lighting effects across your keyboard, mouse and strips</summary>
+  <developer_name>Arman Asgharpoor Golroudbari</developer_name>
+  <description>
+    <p>
+      V4 Lighting treats the keys, the mousepad, the mouse and the light strips of a desk as points of one picture: it knows where each
+      light is, and an effect moves across all of them at its real speed.
+    </p>
+    <ul>
+      <li>Looks in layers: rainbow, waves, embers, rings around the keys you press, or the music that is playing</li>
+      <li>A drawn desk and a 3D room to put each device and strip where it is</li>
+      <li>A look of its own for each program, and keyboard shortcuts</li>
+      <li>USB devices with drivers of its own, HID LampArray, network and Bluetooth lights, and OpenRazer where it is installed</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">v4-lighting.desktop</launchable>
+  <provides>
+    <binary>v4-lighting</binary>
+  </provides>
+  <url type="homepage">https://github.com/Armanasq/v4-lighting</url>
+  <url type="bugtracker">https://github.com/Armanasq/v4-lighting/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

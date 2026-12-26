@@ -32,7 +32,7 @@ Item {
                     required property var modelData
                     width: (area.width - 16) / 2; height: 56
                     activeFocusOnTab: true
-                    Keys.onReturnPressed: R.add(modelData.kind); Keys.onSpacePressed: R.add(modelData.kind)
+                    Keys.onReturnPressed: R.add(modelData.kind); Keys.onEnterPressed: R.add(modelData.kind); Keys.onSpacePressed: R.add(modelData.kind)
                     Accessible.role: Accessible.Button; Accessible.name: "Add: " + modelData.label; Accessible.focusable: true; Accessible.onPressAction: R.add(modelData.kind)
                     Rectangle {
                         anchors.fill: parent; radius: 9; border.width: tile.activeFocus ? 2 : 1; border.color: tile.activeFocus || grab.containsMouse ? T.lamp : "#22ffffff"
@@ -67,7 +67,7 @@ Item {
                     property var thing: R.things[index] || thing
                     width: rows.width; height: 50
                     activeFocusOnTab: true
-                    Keys.onReturnPressed: R.select(thing.id); Keys.onSpacePressed: R.select(thing.id)
+                    Keys.onReturnPressed: R.select(thing.id); Keys.onEnterPressed: R.select(thing.id); Keys.onSpacePressed: R.select(thing.id)
                     Accessible.role: Accessible.ListItem; Accessible.name: "In the list: " + thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen; Accessible.onPressAction: R.select(thing.id)
                     Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 9; color: row.thing.chosen ? "#26ffdf9e" : over.hovered ? "#14ffffff" : "transparent"; border.width: row.activeFocus ? 2 : row.thing.chosen ? 1 : 0; border.color: row.activeFocus ? T.lamp : "#8cffdf9e" }
                     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor; onHoveredChanged: root.page.pointed = hovered ? row.thing.id : "" }

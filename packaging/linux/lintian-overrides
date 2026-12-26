@@ -1,0 +1,4 @@
+# The package carries a copy of Qt that only it uses, as Ubuntu 22.04 has no PySide6. These come from that copy as the Qt project
+# builds it: Qt holds copies of some small libraries, and ICU's data is a library that needs no other one. See packaging/linux/build.py.
+v4-lighting: embedded-library
+v4-lighting: library-not-linked-against-libc

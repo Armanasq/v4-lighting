@@ -4,7 +4,8 @@
  "native": "small_makers",
  "bus": "usb",
  "systems": [
-  "linux"
+  "linux",
+  "win32"
  ],
  "control": "each light",
  "power": "maker",

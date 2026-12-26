@@ -15,6 +15,7 @@ history.json
 .serena/
 # The user's own settings, and what the app writes beside them
 profiles.json
+window.json
 backups/
 history.broken.json
 service-errors.log

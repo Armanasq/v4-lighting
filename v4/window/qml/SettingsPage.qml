@@ -1,133 +1,311 @@
 import QtQuick
-// What is about neither one profile nor one device.
+import QtQuick.Dialogs
+import QtQuick.Controls.Basic as C
+// What is about neither one profile nor one device, in sections: the list at the left, one section at a time beside it.
 Item {
     id: root
     readonly property var all: O.all
     readonly property var apps: O.apps
     readonly property var names: D.profiles.map(p => p.name)
+    readonly property string section: O.section
+    readonly property var sections: [{name: "general", label: "General"}, {name: "lights", label: "Lights"}, {name: "apps", label: "Apps"},
+        {name: "shortcuts", label: "Shortcuts"}, {name: "backup", label: "Backup"}, {name: "about", label: "About"}]
+    onSectionChanged: scroll.contentY = 0
     Component.onCompleted: O.look()
+
+    FileDialog {
+        id: saving; title: "Export all profiles and settings"; fileMode: FileDialog.SaveFile; defaultSuffix: "json"; nameFilters: ["Settings (*.json)"]
+        onAccepted: O.exportTo(selectedFile)
+    }
+    FileDialog {
+        id: loading; title: "Import all profiles and settings"; nameFilters: ["Settings (*.json)", "All files (*)"]
+        onAccepted: { const question = O.readFile(selectedFile); if (question) { replace.text = question; replace.open() } }
+    }
+    Confirm { id: replace; title: "Import these settings?"; action: "Replace"; onAgreed: O.takeFile() }
+    Confirm { id: usual; title: "Restore the default settings?"; action: "Restore"
+        text: "The settings go back to how they were at first. Profiles, desk, room, devices, app rules and starting at sign-in stay. A backup is made first, and Undo brings it back."
+        onAgreed: O.restoreDefaults() }
+    Confirm { id: older; property string when; title: "Restore this backup?"; action: "Restore"
+        text: "All profiles and settings go back to " + when + ". A backup of what you have now is made first, and Undo brings it back."
+        onAgreed: O.restore(root.all.backups.indexOf(when)) }   // looked up now: a new backup may have come meanwhile
+    Reading { id: reading }
+
     Row {
         x: 24; y: 74; spacing: 14; height: 40
         Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
         Txt { height: parent.height; text: "Settings"; size: 25; strong: true }
-        Txt { height: parent.height; size: 14; color: D.messageIsTrouble ? T.warn : T.muted; text: D.message }
+        Txt { height: parent.height; width: Math.min(implicitWidth, root.width - 260); size: 14; color: D.messageIsTrouble ? T.warn : T.muted; text: D.message
+            Accessible.role: Accessible.StaticText; Accessible.name: text; Accessible.ignored: !text }
     }
+
+    Column {
+        id: side
+        x: 24; y: 128; width: 170; spacing: 4
+        Repeater {
+            id: list
+            model: root.sections
+            C.AbstractButton {
+                id: one
+                required property var modelData
+                required property int index
+                readonly property bool on: root.section === modelData.name
+                function go(by) { const next = list.itemAt(index + by); if (next) { next.forceActiveFocus(Qt.TabFocusReason); next.clicked() } }
+                width: side.width; height: 38; focusPolicy: Qt.StrongFocus
+                Accessible.role: Accessible.RadioButton; Accessible.name: modelData.label; Accessible.checked: on
+                onClicked: O.openSection(modelData.name)
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                Keys.onUpPressed: go(-1)
+                Keys.onDownPressed: go(1)
+                HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                background: Rectangle { radius: 8; color: one.on ? "#26ffdf9e" : over.hovered ? "#16ffffff" : "transparent"; border.width: one.visualFocus ? 2 : 0; border.color: T.lamp }
+                contentItem: Txt { leftPadding: 14; text: one.modelData.label; strong: one.on; color: one.on ? T.lamp : T.text }
+            }
+        }
+    }
+
     Scroll {
-        x: 24; y: 128; width: root.width - 38; height: root.height - y - 24; contentHeight: Math.max(left.height, right.height)
+        id: scroll
+        x: side.x + side.width + 14; y: 128; width: Math.min(root.width - x - 10, 774); height: root.height - y - 24
+        contentHeight: page.implicitHeight + 16
         Column {
-            id: left
-            width: (root.width - 64) / 2; spacing: 16
-            Item {
-                width: parent.width; height: lights.height + 32
-                Panel { anchors.fill: parent }
-                Column {
-                    id: lights
-                    x: 18; y: 14; width: parent.width - 36; spacing: 10
-                    Txt { text: "Lights"; size: 19; strong: true; height: 26 }
-                    Column {
-                        visible: root.all.windows && root.all.razer
-                        width: parent.width; spacing: 8
-                        Txt { width: parent.width; text: "Razer lighting control"; size: 15; strong: true }
+            id: page
+            width: scroll.width - 14
+
+            // General
+            Column {
+                visible: root.section === "general"
+                width: parent.width; spacing: 16
+                Group {
+                    Setting {
+                        label: "Light everything when I sign in"
+                        Toggle { say: "Light everything when I sign in"; checked: root.all.login; onToggled: O.setLogin(checked) }
+                    }
+                    Setting {
+                        label: "Show an icon in the notification area"
+                        Toggle { say: "Show an icon in the notification area"; checked: root.all.tray; onToggled: O.setTray(checked) }
+                    }
+                    Setting {
+                        label: "Lengths on the desk and in the room"
+                        Segment { size: 14; value: root.all.unit; onPicked: n => K.setUnit(n); options: [{name: "cm", label: "cm"}, {name: "mm", label: "mm"}, {name: "in", label: "in"}] }
+                    }
+                    Setting {
+                        label: "Close the window and the lights"
+                        about: "Closing only the window leaves the lights on."
+                        Btn { sign: "power"; text: "Quit V4 Lighting"; onClicked: O.quit() }
+                    }
+                }
+            }
+
+            // Lights
+            Column {
+                visible: root.section === "lights"
+                width: parent.width; spacing: 16
+                Group {
+                    title: "When the lights go off"
+                    Setting {
+                        label: "When nobody has used the computer for"
+                        about: root.all.noIdle; trouble: true
+                        Segment { size: 14; pad: 11; value: "" + root.all.idle; onPicked: n => O.setIdle(Number(n)); options: [{name: "0", label: "Never"}, {name: "5", label: "5 min"}, {name: "15", label: "15 min"}, {name: "30", label: "30 min"}, {name: "60", label: "1 hour"}] }
+                    }
+                    Setting {
+                        label: "Devices that run on a battery already after"
+                        Segment { size: 14; pad: 11; value: "" + root.all.rest; onPicked: n => O.setRest(Number(n)); options: [{name: "0", label: "Not sooner"}, {name: "5", label: "5 min"}, {name: "10", label: "10 min"}, {name: "30", label: "30 min"}] }
+                    }
+                }
+                Group {
+                    title: "While this computer runs on its battery"
+                    visible: root.all.hasBattery
+                    Setting {
+                        label: "Brightness"
+                        about: "Strips, monitors and lights on the network stay as they are."
+                        Segment { size: 14; pad: 11; value: "" + root.all.battery; onPicked: n => O.setBattery(Number(n)); options: [{name: "100", label: "Full"}, {name: "75", label: "75 %"}, {name: "50", label: "50 %"}, {name: "25", label: "25 %"}, {name: "0", label: "Off"}] }
+                    }
+                }
+                Group {
+                    title: "Changing the profile"
+                    Setting {
+                        label: "Another profile spreads over the desk from the keyboard"
+                        Toggle { say: "Another profile spreads over the desk"; checked: root.all.spread; onToggled: O.setSpread(checked) }
+                    }
+                    Setting {
+                        visible: root.all.spread
+                        label: "Speed"
+                        Row {
+                            spacing: 10
+                            Fader { width: 260; from: .1; to: 10; stepSize: .1; value: root.all.speed; say: "Speed over the desk"; onChanged: (v, drag) => O.setSpeed(v, drag) }
+                            Txt { width: 60; height: 28; strong: true; size: 14; horizontalAlignment: Text.AlignRight; text: root.all.speed.toFixed(1) + " m/s" }
+                        }
+                    }
+                }
+                Group {
+                    title: "Other lighting software"
+                    visible: root.all.windows && (root.all.razer || root.all.titan)
+                    Setting {
+                        visible: root.all.razer
+                        label: "Razer lighting control"
+                        about: root.all.chroma && root.all.chromaProblem ? root.all.chromaProblem : "With Synapse, the Razer keyboard and mousepad use the effects set in the Razer apps."
+                        trouble: root.all.chroma && !!root.all.chromaProblem
                         Segment {
                             size: 14; value: root.all.chroma ? (root.all.chromaProblem ? "" : "v4") : "razer"
                             options: [{name: "v4", label: "V4 Lighting"}, {name: "razer", label: "Synapse / Chroma Studio"}]
                             onPicked: n => O.setChromaControl(n === "v4")
                         }
-                        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
-                            text: "Synapse / Chroma Studio releases the Razer keyboard and mousepad so they use the effects set in the Razer apps." }
-                        Txt { visible: root.all.chroma && !!root.all.chromaProblem
-                            width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.all.chromaProblem }
-                        Item {
-                            visible: root.all.chroma && root.all.goliathus; width: parent.width; height: 32
-                            Txt { height: parent.height; size: 15; text: "Light the Goliathus through Chroma Link" }
-                            Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.chromaLink
-                                say: "Light the Goliathus through Chroma Link"; onToggled: O.setChromaLink(checked) }
-                        }
-                        Txt { visible: root.all.chroma && root.all.goliathus; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
-                            text: "Other Chroma Link devices show its color too." }
                     }
-                    Column {
-                        visible: root.all.windows && root.all.titan
-                        width: parent.width; spacing: 8
-                        Item {
-                            width: parent.width; height: 34
-                            Txt { width: parent.width - 64; height: parent.height; text: "Use SteelSeries GG for the laptop during Aurora"; size: 15; wrapMode: Text.WordWrap }
-                            Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.auroraGG
-                                say: "Use SteelSeries GG for the laptop during Aurora"; onToggled: O.setAuroraGG(checked) }
-                        }
-                        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
-                            text: "The laptop uses its active GG profiles, including native Aurora. V4 Lighting continues to run the other devices." }
+                    Setting {
+                        visible: root.all.razer && root.all.chroma && root.all.goliathus
+                        label: "Light the Goliathus through Chroma Link"
+                        about: "Other Chroma Link devices show its color too."
+                        Toggle { say: "Light the Goliathus through Chroma Link"; checked: root.all.chromaLink; onToggled: O.setChromaLink(checked) }
                     }
-                    Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Go off when nobody has used the computer for" }
-                    Segment { size: 14; pad: 11; value: "" + root.all.idle; onPicked: n => O.setIdle(Number(n)); options: [{name: "0", label: "Never"}, {name: "5", label: "5 min"}, {name: "15", label: "15 min"}, {name: "30", label: "30 min"}, {name: "60", label: "1 hour"}] }
-                    Txt { visible: root.all.noIdle !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.all.noIdle }
-                    Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Devices that run on a battery already after" }
-                    Segment { size: 14; pad: 11; value: "" + root.all.rest; onPicked: n => O.setRest(Number(n)); options: [{name: "0", label: "Not sooner"}, {name: "5", label: "5 min"}, {name: "10", label: "10 min"}, {name: "30", label: "30 min"}] }
-                    Txt { visible: root.all.hasBattery; width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Brightness while this computer runs on its battery" }
-                    Segment { visible: root.all.hasBattery; size: 14; pad: 11; value: "" + root.all.battery; onPicked: n => O.setBattery(Number(n)); options: [{name: "100", label: "Full"}, {name: "75", label: "75 %"}, {name: "50", label: "50 %"}, {name: "25", label: "25 %"}, {name: "0", label: "Off"}] }
-                    Txt { visible: root.all.hasBattery; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "Only what this computer feeds. Strips, monitors and lights on the network stay as they are" }
-                    Item { width: 1; height: 4 }
-                    Item { width: parent.width; height: 40
-                        Txt { width: parent.width - 60; height: parent.height; wrapMode: Text.WordWrap; size: 15; text: "Another profile spreads over the desk from the keyboard" }
-                        Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.spread; say: "Another profile spreads over the desk"; onToggled: O.setSpread(checked) } }
-                    Item { visible: root.all.spread; width: parent.width; height: 30
-                        Txt { text: "Speed"; size: 14; color: T.muted; height: parent.height }
-                        Fader { x: 64; width: parent.width - 150; from: .1; to: 10; stepSize: .1; value: root.all.speed; say: "Speed over the desk"; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => O.setSpeed(v, drag) }
-                        Txt { anchors.right: parent.right; height: parent.height; strong: true; size: 14; text: root.all.speed.toFixed(1) + " m/s" } }
+                    Setting {
+                        visible: root.all.titan
+                        label: "Use SteelSeries GG for the laptop during Aurora"
+                        about: "The laptop then shows its active GG profile. The other devices go on as usual."
+                        Toggle { say: "Use SteelSeries GG for the laptop during Aurora"; checked: root.all.auroraGG; onToggled: O.setAuroraGG(checked) }
+                    }
                 }
             }
-            Item {
-                width: parent.width; height: computer.height + 32
-                Panel { anchors.fill: parent }
-                Column {
-                    id: computer
-                    x: 18; y: 14; width: parent.width - 36; spacing: 10
-                    Txt { text: "This computer"; size: 19; strong: true; height: 26 }
-                    Item { width: parent.width; height: 32
-                        Txt { height: parent.height; size: 15; text: "Light everything when I sign in" }
-                        Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.login; say: "Light everything when I sign in"; onToggled: O.setLogin(checked) } }
-                    Item { visible: root.all.windows; width: parent.width; height: 32
-                        Txt { height: parent.height; size: 15; text: "Keyboard shortcuts in every app" }
-                        Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.shortcuts; say: "Keyboard shortcuts in every app"; onToggled: O.setShortcuts(checked) } }
-                    Txt { visible: root.all.windows && root.all.shortcuts; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
-                        text: "Ctrl+Alt+Shift with 1 to 8 chooses a profile and with 0 turns the lights off. Ctrl+Menu goes to the next one." }
-                    Txt { visible: root.all.taken !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: "Another app holds the shortcut for: " + root.all.taken }
-                    Txt { width: parent.width; wrapMode: Text.WrapAnywhere; size: 14; color: T.muted; text: "Profiles and settings are in " + root.all.folder }
-                    Choice { visible: root.all.backups.length > 0; width: parent.width; say: "Bring back profiles from a backup"; value: "Bring back profiles from a backup"; options: root.all.backups; onPicked: n => O.restore(root.all.backups.indexOf(n)) }
-                    Btn { sign: "power"; text: "Quit V4 Lighting"; onClicked: O.quit() }
-                    Txt { width: parent.width; size: 13; color: T.muted; text: "V4 Lighting " + root.all.version }
-                }
-            }
-        }
-        Item {
-            id: right
-            x: left.width + 16; width: left.width; height: rules.height + 32
-            Panel { anchors.fill: parent }
+
+            // Apps
             Column {
-                id: rules
-                x: 18; y: 14; width: parent.width - 36; spacing: 10
-                Txt { text: "A profile for an app"; size: 19; strong: true; height: 26 }
-                Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "While the app is in front, its profile shows. After that the one you chose is back." }
-                Repeater {
-                    model: root.apps.rules.length
-                    Item {
-                        id: rule
-                        required property int index
-                        property var one: root.apps.rules[index] || one
-                        width: rules.width; height: 40
-                        Txt { height: 36; width: parent.width * .42 - 10; text: rule.one.app; size: 15; strong: true }
-                        Choice { x: parent.width * .42; width: parent.width * .58 - 46; say: "Profile for " + rule.one.app; options: root.names; value: rule.one.gone ? rule.one.look + ", deleted" : rule.one.look || "Only for some devices"; onPicked: n => O.setRule(rule.one.app, n) }
-                        Btn { anchors.right: parent.right; flat: true; sign: "trash-2"; hint: "No rule for " + rule.one.app; onClicked: O.removeRule(rule.one.app) }
+                visible: root.section === "apps"
+                width: parent.width; spacing: 16
+                Group {
+                    title: "A profile for an app"
+                    Column {
+                        id: rules
+                        width: parent.width; spacing: 10; bottomPadding: 8
+                        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; text: "While the app is in front, its profile shows. After that the one you chose is back." }
+                        Repeater {
+                            model: root.apps.rules.length
+                            Item {
+                                id: rule
+                                required property int index
+                                property var one: root.apps.rules[index] || one
+                                width: rules.width; height: 40
+                                Txt { height: 36; width: parent.width * .42 - 10; text: rule.one.app; size: 15; strong: true }
+                                Choice { x: parent.width * .42; width: parent.width * .58 - 46; say: "Profile for " + rule.one.app; options: root.names; value: rule.one.gone ? rule.one.look + ", deleted" : rule.one.look || "Only for some devices"; onPicked: n => O.setRule(rule.one.app, n) }
+                                Btn { anchors.right: parent.right; flat: true; sign: "trash-2"; hint: "No rule for " + rule.one.app; onClicked: O.removeRule(rule.one.app) }
+                            }
+                        }
+                        Rectangle { width: parent.width; height: 1; color: "#1affffff" }
+                        Txt { visible: root.apps.trouble !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.apps.trouble; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                        Row {
+                            visible: root.apps.trouble === ""; spacing: 8
+                            Choice { width: rules.width - 44; say: "Add an app that is open"; value: root.apps.open.length ? "Choose an app that is open" : "No other app has a window"; enabled: root.apps.open.length > 0; options: root.apps.open; onPicked: n => O.setRule(n, D.current) }
+                            Btn { sign: "refresh-cw"; hint: "Look again which apps are open"; onClicked: O.look() }
+                        }
+                        Txt { visible: root.apps.trouble === ""; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A new rule starts with the profile that shows now, " + D.current + "." }
                     }
                 }
-                Rectangle { width: parent.width; height: 1; color: "#2effffff" }
-                Txt { visible: root.apps.trouble !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.apps.trouble; Accessible.role: Accessible.StaticText; Accessible.name: text }
-                Row {
-                    visible: root.apps.trouble === ""; spacing: 8
-                    Choice { width: rules.width - 44; say: "Add an app that is open"; value: root.apps.open.length ? "Choose an app that is open" : "No other app has a window"; enabled: root.apps.open.length > 0; options: root.apps.open; onPicked: n => O.setRule(n, D.current) }
-                    Btn { sign: "refresh-cw"; hint: "Look again which apps are open"; onClicked: O.look() }
+            }
+
+            // Shortcuts
+            Column {
+                visible: root.section === "shortcuts"
+                width: parent.width; spacing: 16
+                Group {
+                    visible: root.all.windows
+                    Setting {
+                        label: "Keyboard shortcuts in every app"
+                        about: root.all.taken !== "" ? "Another app holds the shortcut for: " + root.all.taken : ""
+                        trouble: true
+                        Toggle { say: "Keyboard shortcuts in every app"; checked: root.all.shortcuts; onToggled: O.setShortcuts(checked) }
+                    }
                 }
-                Txt { visible: root.apps.trouble === ""; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "It starts with the profile that shows now, " + D.current + ". Change it in its row." }
+                Group {
+                    title: "In every app"
+                    Txt { visible: !root.all.windows; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; bottomPadding: 8
+                        text: "On GNOME, “python3 v4lighting.py --install” adds these. On another desktop, give “v4lighting.py --select NAME” a shortcut of its own." }
+                    Repeater {
+                        model: O.shortcuts
+                        Keyed { required property var modelData; what: modelData[0]; keys: modelData[1]; opacity: root.all.windows && !root.all.shortcuts ? .45 : 1 }
+                    }
+                }
+                Group {
+                    title: "In this window"
+                    Repeater {
+                        model: O.ownKeys
+                        Keyed { required property var modelData; what: modelData[0]; keys: modelData[1] }
+                    }
+                }
+            }
+
+            // Backup
+            Column {
+                visible: root.section === "backup"
+                width: parent.width; spacing: 16
+                Group {
+                    Setting {
+                        label: "All profiles and settings in one file"
+                        about: "Keys of network lights are not in it."
+                        Row {
+                            spacing: 8
+                            Btn { sign: "save"; text: "Export"; hint: "Save them to a file"; onClicked: { saving.selectedFile = saving.currentFolder + "/" + O.exportName; saving.open() } }
+                            Btn { sign: "arrow-down"; text: "Import"; hint: "Replace them with those of a file"; onClicked: loading.open() }
+                        }
+                    }
+                    Setting {
+                        visible: root.all.backups.length > 0
+                        label: "Backups made by the app"
+                        Choice { width: 260; say: "Bring back profiles from a backup"; value: "Restore a backup"; options: root.all.backups
+                            onPicked: n => { older.when = n; older.open() } }
+                    }
+                    Setting {
+                        label: "Default settings"
+                        about: "Profiles, desk, room and app rules stay."
+                        Btn { sign: "rotate-ccw"; text: "Restore defaults"; onClicked: usual.open() }
+                    }
+                }
+                Group {
+                    Setting {
+                        label: "Data folder"
+                        Btn { text: "Open folder"; onClicked: O.openFolder() }
+                    }
+                    Txt { width: parent.width; wrapMode: Text.WrapAnywhere; size: 14; color: T.muted; bottomPadding: 10; text: root.all.folder }
+                }
+            }
+
+            // About
+            Column {
+                visible: root.section === "about"
+                width: parent.width; spacing: 16
+                Group {
+                    Item {
+                        width: parent.width; height: 76
+                        Image { id: mark; anchors.verticalCenter: parent.verticalCenter; width: 48; height: 48; sourceSize: Qt.size(96, 96); source: Qt.resolvedUrl("../../assets/icon.png") }
+                        Column {
+                            x: mark.width + 16; anchors.verticalCenter: parent.verticalCenter
+                            Txt { text: "V4 Lighting"; size: 22; strong: true }
+                            Txt { text: "Version " + root.all.version; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text }
+                        }
+                    }
+                    Setting {
+                        label: "License"
+                        about: "GPL-3.0-or-later"
+                        Row {
+                            spacing: 8
+                            Btn { text: "Read the license"; onClicked: reading.show("License", O.document("license")) }
+                            Btn { text: "Third-party notices"; onClicked: reading.show("Third-party notices", O.document("notices")) }
+                        }
+                    }
+                }
+                Group {
+                    title: "Help"
+                    Setting {
+                        label: "Problem report"
+                        about: "Version, system, USB lights and the log, without serial numbers or addresses."
+                        Btn { sign: "copy"; text: "Copy report"; onClicked: O.copyReport() }
+                    }
+                    Flow {
+                        width: parent.width; spacing: 8; topPadding: 10; bottomPadding: 10
+                        Repeater {
+                            model: [["problem", "Report a problem"], ["device", "Report a device"], ["documentation", "Documentation"], ["releases", "Releases"], ["project", "Project page"]]
+                            Btn { required property var modelData; text: modelData[1]; hint: "Opens in the browser"; onClicked: O.visit(modelData[0]) }
+                        }
+                    }
+                }
             }
         }
     }

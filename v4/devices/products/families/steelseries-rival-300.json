@@ -4,7 +4,8 @@
  "native": "steelseries_zones",
  "bus": "usb",
  "systems": [
-  "linux"
+  "linux",
+  "win32"
  ],
  "control": "zones",
  "keeps": false,

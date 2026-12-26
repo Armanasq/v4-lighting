@@ -4,13 +4,15 @@
     python -m pip install --require-hashes -r requirements-windows.lock -r packaging/windows/requirements-build.lock
     python packaging/windows/build.py [--out FOLDER] [--installer]
 
-It makes the program with PyInstaller, runs its self-test, and writes a portable zip, with Inno Setup also the installer, and SHA256SUMS
-into FOLDER (default: dist). --installer: fail if Inno Setup is not there, as a release needs it.
+It makes the program with PyInstaller, runs its self-test, and writes a portable zip, with Inno Setup also the installer, the list of what is
+inside (CycloneDX) and their checksums into FOLDER (default: dist). --installer: fail if Inno Setup is not there, as a release needs it.
 """
 import argparse
 import hashlib
 import importlib.metadata
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,25 +34,34 @@ VERSION_RESOURCE = """VSVersionInfo(
 
 
 def icon(path):
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QGuiApplication, QImage
-    application = QGuiApplication.instance() or QGuiApplication(["build", "-platform", "offscreen"])
-    picture = QImage(str(ROOT / "v4/assets/icon.png"))
-    if picture.isNull() or not picture.scaled(256, 256, Qt.KeepAspectRatio, Qt.SmoothTransformation).save(str(path), "ICO"):
-        sys.exit("The icon could not be made from v4/assets/icon.png")
-    del application
+    """The committed icon with all its sizes, drawn by packaging/screenshots.py."""
+    shutil.copyfile(ROOT / "v4/assets/icon.ico", path)
+
+
+def packed_in():
+    """The packages of others that the program carries."""
+    names = re.findall(r"^([\w.-]+)==", (ROOT / "requirements-windows.lock").read_text(encoding="utf-8"), re.M)  # with what they need
+    for name in [*names, "pyinstaller"]:  # pyinstaller: its start program is the .exe
+        try:
+            yield importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError:
+            sys.exit(f"{name} is not installed, so it can't be packed in")
+
+
+def bill(path):
+    """The list of what is inside, in the CycloneDX format, so that others can check it against known faults."""
+    parts = [{"type": "library", "name": name, "version": version, "purl": f"pkg:{kind}/{name}@{version}"} for kind, name, version in
+             [("generic", "cpython", sys.version.split()[0]), *(("pypi", d.metadata["Name"].lower(), d.version) for d in packed_in())]]
+    path.write_text(json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
+                                "metadata": {"component": {"type": "application", "name": "v4-lighting", "version": __version__,
+                                                           "licenses": [{"license": {"id": "GPL-3.0-or-later"}}]}},
+                                "components": parts}, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
 def licenses(folder):
     """The license texts of everything that is packed in, as their licenses ask for."""
     folder.mkdir(parents=True, exist_ok=True)
-    names = [line.split("==")[0] for line in (ROOT / "requirements-windows.txt").read_text().split() if "==" in line]
-    names += ["shiboken6", "winrt-runtime", "pyinstaller"]
-    for name in names:
-        try:
-            found = importlib.metadata.distribution(name)
-        except importlib.metadata.PackageNotFoundError:
-            sys.exit(f"{name} is not installed, so its license can't be packed in")
+    for found in packed_in():
         texts = [file for file in found.files or () if any(word in file.name.upper() for word in ("LICENSE", "LICENCE", "COPYING", "NOTICE"))]
         said = found.metadata.get("License-Expression") or found.metadata.get("License") or ""
         out = [f"{found.metadata['Name']} {found.version}", said.strip(), found.metadata.get("Home-page") or ""]
@@ -120,7 +131,7 @@ def main():
         shutil.rmtree(old, ignore_errors=True)
     work.mkdir(parents=True)
     icon(work / "icon.ico")
-    numbers = [int(part) for part in __version__.split("-")[0].split(".")] + [0]
+    numbers = ([int(part) for part in __version__.split("-")[0].split(".")] + [0])[:4]
     (work / "version.txt").write_text(VERSION_RESOURCE.format(four=tuple(numbers[:4]), version=__version__), encoding="utf-8")
     environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "V4_BUILD": str(work)}
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", str(out), "--workpath", str(work / "pyinstaller"),
@@ -132,12 +143,14 @@ def main():
     made = [Path(shutil.make_archive(str(out / f"{name}-portable"), "zip", out, "V4 Lighting"))]
     iscc = compiler()
     if iscc:
-        run(iscc, "/Qp", f"/DVersion={__version__}", f"/DDist={packed}", f"/DOut={out}", f"/DIcon={work / 'icon.ico'}", str(HERE / "installer.iss"))
+        run(iscc, "/Qp", f"/DVersion={__version__}", f"/DNumbers={'.'.join(map(str, numbers[:4]))}", f"/DDist={packed}", f"/DOut={out}", f"/DIcon={work / 'icon.ico'}", str(HERE / "installer.iss"))
         made.append(out / f"{name}-setup.exe")
     elif args.installer:
         sys.exit("Inno Setup was not found, so there is no installer. Set ISCC to its ISCC.exe")
     else:
         print("Inno Setup was not found: no installer, only the portable zip")
+    made.append(out / f"{name}.cdx.json")
+    bill(made[-1])
     sums = "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in made)
     (out / "SHA256SUMS-windows.txt").write_text(sums, encoding="utf-8", newline="\n")
     print(sums, end="")

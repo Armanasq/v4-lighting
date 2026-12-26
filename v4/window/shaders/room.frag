@@ -25,6 +25,10 @@ void MAIN()
 {
     vec3 base = paint.rgb;
     if (paint.a > .4 && paint.a < .6) base *= boards(at.xz);
+    else if (paint.a > .7 && paint.a < .8) {   // cloth: a weave of 7 mm, gone where it would be finer than a pixel
+        vec2 weave = vec2(inside.x + .7 * inside.z, inside.y + .7 * inside.z) / 7.;
+        base *= 1. + .22 * (noise(weave) - .5) * clamp(1.5 - length(fwidth(weave)), 0., 1.);
+    }
     else if (paint.a < .4) base *= .88 + .26 * noise(vec2(inside.x / 340., (inside.z + inside.y) / 11.)) + .06 * noise(vec2(inside.x / 40., (inside.z + inside.y) / 3.));
     vec3 n = normalize(side);
     // The work light is only in the picture: as from the sky and a little from the user's side, so that shapes can be told apart.

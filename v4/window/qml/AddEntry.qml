@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Templates as Q
 // One line of the list at the left of the page that adds lights.
 Q.AbstractButton {
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
     id: root
     property string name
     property string line

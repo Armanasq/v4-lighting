@@ -15,14 +15,14 @@ cd v4-lighting
 python v4lighting.py
 ```
 
-[docs/BUILDING.md](docs/BUILDING.md) says what to install on each system, how to run the checks and how to build the packages.
+[docs/dev/BUILDING.md](docs/dev/BUILDING.md) says what to install on each system, how to run the checks and how to build the packages.
 
 ## Before you send a change
 
 - `python tests/run_checks.py` passes. It runs what your system can, on a copy of the app, and names what it left out.
 - `ruff check .` passes.
 - A change of behavior has a check that fails without it, and a line under *Unreleased* in [CHANGELOG.md](CHANGELOG.md).
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md) says which part may use which; `tests/structure_check.py` holds you to it.
+- [ARCHITECTURE.md](docs/dev/ARCHITECTURE.md) says which part may use which; `tests/structure_check.py` holds you to it.
 
 ## Rules that are not negotiable
 

@@ -16,10 +16,12 @@ Item {
             property alias mask: mask
             property alias shade: shade
             property alias lights: lights
+            property alias surface: surface
             Image { id: glow; source: root.around ? "image://v4/glow" + index + "/" + D.frameNumber : ""; cache: false }
             Image { id: mask; source: "image://v4/mask" + index + "/" + D.scene_version; mipmap: true; cache: false }
             Image { id: shade; source: "image://v4/shade" + index + "/" + D.scene_version; mipmap: true; cache: false }
             Image { id: lights; source: "image://v4/lights" + index + "/" + D.scene_version; smooth: false; cache: false }
+            Image { id: surface; source: "image://v4/body" + index + "/" + D.scene_version; mipmap: true; cache: false }
         }
     }
 }

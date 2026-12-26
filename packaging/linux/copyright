@@ -1,0 +1,74 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: V4 Lighting
+Upstream-Contact: https://github.com/Armanasq/v4-lighting/issues
+Source: https://github.com/Armanasq/v4-lighting
+Comment:
+ Paths are those of the source, but for qt/, which is in the package only: /usr/lib/v4-lighting/qt.
+ .
+ The USB drivers in v4/native were written from what other projects found out, above all OpenRGB, OpenRazer, liquidctl and the
+ Linux kernel. Each file names its sources at its top, with their authors and licenses.
+
+Files: *
+Copyright: 2026 Arman Asgharpoor Golroudbari and the V4 Lighting contributors
+License: GPL-3+
+
+Files: v4/window/icons/*
+Copyright: 2013-2022 Cole Bemis (Feather), 2022 Lucide Contributors
+License: ISC-and-Expat-Lucide
+
+Files: v4/window/fonts/*
+Copyright: 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+License: OFL-1.1
+
+Files: v4/devices/network/*
+Copyright: 2026 Arman Asgharpoor Golroudbari and the V4 Lighting contributors
+ 2020 Stephan Traub (pywizlight)
+ 2022 Phil M (UniLED)
+ 2019 elkbledom contributors
+ 2017 Pavol Babinčák (xled)
+License: GPL-3+ and Expat-network
+
+Files: qt/PySide6/* qt/shiboken6/*
+Copyright: The Qt Company Ltd. and other contributors
+License: LGPL-3 or GPL-2 or GPL-3
+Comment:
+ Qt 6 and Qt for Python (PySide6 and Shiboken) as the Qt project builds them for PyPI, without their tools for developers. They are
+ separate library files and may be replaced by other builds of the same version. Their source is at
+ https://download.qt.io/official_releases/. What they are made of is listed in /usr/share/doc/v4-lighting/qt-records/, and the
+ code of others inside Qt at https://doc.qt.io/qt-6/licenses-used-in-qt.html.
+
+Files: qt/PySide6/Qt/lib/libicu*
+Copyright: 1991-2023 Unicode, Inc. and others
+License: Unicode-ICU
+Comment:
+ ICU 73, as the Qt project ships it with Qt.
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as
+ published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ .
+ On Debian systems, the full text of the GNU General Public License version 3 is in /usr/share/common-licenses/GPL-3.
+
+License: GPL-3
+ On Debian systems, the full text of the GNU General Public License version 3 is in /usr/share/common-licenses/GPL-3.
+
+License: LGPL-3
+ On Debian systems, the full text of the GNU Lesser General Public License version 3 is in /usr/share/common-licenses/LGPL-3.
+
+License: GPL-2
+ On Debian systems, the full text of the GNU General Public License version 2 is in /usr/share/common-licenses/GPL-2.
+
+License: ISC-and-Expat-Lucide
+ @ISC@
+
+License: OFL-1.1
+ @OFL@
+
+License: Expat-network
+ @MIT@
+
+License: Unicode-ICU
+ @ICU@

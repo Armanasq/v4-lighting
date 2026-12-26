@@ -4,7 +4,8 @@
  "native": "intel_arc",
  "bus": "usb",
  "systems": [
-  "linux"
+  "linux",
+  "win32"
  ],
  "control": "each light",
  "keeps": "unknown",

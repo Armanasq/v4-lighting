@@ -35,7 +35,7 @@ Item {
         id: over
         anchors.fill: picture; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; activeFocusOnTab: true
         onClicked: D.open(root.device.id)
-        Keys.onReturnPressed: D.open(root.device.id); Keys.onSpacePressed: D.open(root.device.id)
+        Keys.onReturnPressed: D.open(root.device.id); Keys.onEnterPressed: D.open(root.device.id); Keys.onSpacePressed: D.open(root.device.id)
         Accessible.role: Accessible.Button; Accessible.name: "Open " + root.device.name; Accessible.focusable: true; Accessible.onPressAction: D.open(root.device.id)
     }
     Item {

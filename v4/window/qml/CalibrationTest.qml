@@ -13,7 +13,7 @@ Item {
         visible: root.kind === ""; x: 22; y: 20; width: parent.width - 44; spacing: 12
         Txt { width: parent.width; wrapMode: Text.WordWrap; size: 20; strong: true; text: root.next.id ? root.next.title : "Nothing to do" }
         Txt { visible: root.next.id !== undefined; width: parent.width; wrapMode: Text.WordWrap; size: 16; color: T.lamp; text: root.minutes(root.next.minutes) + (root.next.kind === "taps" ? ". Look at " + root.next.name + " all the time, not at this window." : ".") }
-        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; color: T.muted; text: root.next.id ? root.next.does + "." : "Nothing is due. The rest is worth doing if a light looks late or too bright next to the others." }
+        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; color: T.muted; text: root.next.id ? root.next.does + "." : "The rest is worth doing if a light looks late or too bright next to the others." }
         Txt { visible: !!root.next.reason; width: parent.width; wrapMode: Text.WordWrap; size: 15; color: T.warn; text: (root.next.reason || "") + "." }
         Btn { visible: root.next.id !== undefined; primary: true; height: 44; size: 16; text: "Start now"; hint: root.next.title || ""; onClicked: M.start(root.next.id) }
         Txt { visible: !!root.now.trouble; width: parent.width; wrapMode: Text.WordWrap; size: 15; color: T.warn; text: root.now.trouble || ""; Accessible.role: Accessible.StaticText; Accessible.name: text }

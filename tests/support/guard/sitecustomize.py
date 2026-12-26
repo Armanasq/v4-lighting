@@ -1,6 +1,7 @@
 """run_checks.py puts this folder on PYTHONPATH, so every Python process of a check starts with it. A check brings its own made-up lights;
 this is so that one that forgets to reaches no real light, maker's program, registry or other computer."""
 import errno
+import os
 import socket
 import sys
 
@@ -32,6 +33,7 @@ if sys.platform == "win32":
     hid.enumerate, hid.device, hid.Device = lambda *_: [], _no_hid, _no_hid
     sys.modules["hid"] = hid
     sys.modules["bleak"] = None  # importing it fails, as where it is not installed: no real Bluetooth
+    os.environ.setdefault("V4_HIDRAW", os.path.join(os.path.dirname(__file__), "no-devices"))  # with it system/windows_hid.py lists none
 
     def _no_write(*_, **__):
         raise PermissionError("A check must not write to the registry")

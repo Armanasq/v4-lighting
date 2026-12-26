@@ -20,6 +20,17 @@
  */
 #ifndef HID_LIGHT_H
 #define HID_LIGHT_H
+#ifdef _WIN32
+#include "hid_windows.h" /* the same calls, over Windows' HID: see there for what differs */
+struct hl;
+HL_EXPORT struct hl *hl_open(const char *path, int release, int *error, const int *outputs, int count);
+HL_EXPORT int hl_lights(struct hl *h);
+HL_EXPORT int hl_version(struct hl *h);
+HL_EXPORT int hl_place(struct hl *h, int light, int32_t place[3]);
+HL_EXPORT int hl_frame(struct hl *h, const uint8_t *rgb, size_t length);
+HL_EXPORT int hl_release(struct hl *h);
+HL_EXPORT void hl_close(struct hl *h);
+#else
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/hidraw.h>
@@ -35,6 +46,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#endif
 
 enum { HL_LIGHTS = 4096, HL_REPORT = 4096, HL_ANSWER_MS = 400, HL_OUTPUTS = 32, HL_PATIENCE = 25 };
 #define HL_MS 1000000LL /* in ns, for the gaps */
@@ -256,13 +268,20 @@ static inline void hl_drop(struct hl *h)
 /* For start(), if a device may still show our own colors when it is opened, because nobody gave the lights back: after a crash, or
  * a night's sleep. `before` is what has to be given back. If a file has it from then, it is read into `found`, and the result is 1.
  * The family has to see whether the device still shows what this driver set; if not, what the device says now counts.
- * Without XDG_RUNTIME_DIR, as for a service, there is no memory. A restart of the computer empties it. */
+ * Without XDG_RUNTIME_DIR, as for a service, there is no memory. A restart of the computer empties it. On Windows it is in the app's
+ * data folder, and counts only if it was written since the computer started. */
 static inline int hl_recall(struct hl *h, void *before, void *found, size_t size)
 {
     char place[200] = "";
+#ifdef _WIN32
+    const char *folder = hw_memory();
+    if (!folder || ioctl(h->fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0)
+        return 0;
+#else
     const char *folder = getenv("XDG_RUNTIME_DIR");
     if (!folder || *folder != '/' || ioctl(h->fd, HIDIOCGRAWPHYS(sizeof place - 1), place) < 0)
         return 0;
+#endif
     for (char *c = place; *c; c++)
         *c = *c == '/' ? '_' : *c;
     int length = snprintf(h->memory, sizeof h->memory, "%s/v4-lighting/lights-%04x-%04x-%s", folder, h->facts.vendor, h->facts.product, place);

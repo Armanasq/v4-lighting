@@ -9,6 +9,7 @@ Item {
     readonly property bool amount: (info.kind === "number" || info.kind === "whole") && !turn
     function shown() {
         const v = info.value
+        if (pace) return "every " + v.toFixed(v < 10 ? 2 : 1) + " s"
         if (info.kind === "whole") return Math.round(v) + (info.unit ? " " + info.unit : "")
         if (turn) return Math.round(v) + "°"
         if (!info.unit && info.high <= 1) return Math.round(v * 100) + " %"
