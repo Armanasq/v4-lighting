@@ -895,7 +895,7 @@ def still():
         while time.monotonic() - begin < 2.5:
             light.draw(colors(*size))
             time.sleep(.03)
-        same_, before = pictures_of(product, folder), time.monotonic()
+        same_ = pictures_of(product, folder)
         light.draw(colors(*size, 3))
         counts[name] = same_, pictures_of(product, folder) - same_
         light.release()

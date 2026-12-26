@@ -48,7 +48,6 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 from v4.core import convert, desk, ipc, looks, room, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.core.waves import Front  # noqa: E402
-from v4.engine import native  # noqa: E402
 from v4.engine.player import FOLLOWED, Player  # noqa: E402
 
 RATE = 200

@@ -14,7 +14,9 @@ if (sys.platform != "win32" and sys.prefix != sys.base_prefix and os.path.exists
 
 
 def main():
+    from v4 import __version__
     parser = argparse.ArgumentParser(prog="v4lighting.py", description=__doc__)
+    parser.add_argument("--version", action="version", version=f"V4 Lighting {__version__}")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--select", metavar="NAME",
                        help="the name of a look, next, previous-profile, or off to release the lights")
@@ -22,6 +24,9 @@ def main():
     group.add_argument("--import-vendors", action="store_true", help="refresh lighting looks from available vendor profiles")
     group.add_argument("--import-chroma", type=Path, metavar="FILE", help="import a Razer Studio .ChromaEffects export")
     group.add_argument("--service", action="store_true", help="run the lights without a window")
+    group.add_argument("--selftest", action="store_true", help="check that this copy is complete, without touching a device")
+    group.add_argument("--diagnose", action="store_true", help="print what a problem report needs, without serial numbers or addresses")
+    group.add_argument("--helper", choices=["v4.devices.network"], help=argparse.SUPPRESS)  # see ipc.helper()
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)  # the service itself, started by its keeper
     group.add_argument("--quit", action="store_true", help="close V4 Lighting completely, window and lights")
     windows = sys.platform == "win32"
@@ -31,6 +36,13 @@ def main():
     if not windows:
         group.add_argument("--setup", action="store_true", help="install anything that is still missing")
     args = parser.parse_args()
+    if args.selftest:
+        from v4.tools import selftest  # before anything of the app: it keeps to itself, see there
+        sys.exit(selftest.run())
+    if args.helper:
+        import runpy
+        runpy.run_module(args.helper, run_name="__main__")
+        return
 
     from v4.core import ipc
     from v4.core.store import Store
@@ -65,13 +77,15 @@ def main():
             ipc.start_service()
         print(name)
     elif args.quit:
-        ipc.send("quit")
-        ipc.send("close")
+        end(ipc)
+    elif args.diagnose:
+        from v4.tools import diagnose
+        print(diagnose.report())
     elif (args.install or args.uninstall) and sys.platform == "win32":
         from v4.core.settings import data
         from v4.system import desktop
         if args.uninstall:
-            ipc.send("quit"), ipc.send("close")
+            end(ipc)
         try:
             desktop.install() if args.install else desktop.uninstall()
         except (desktop.InstallError, OSError) as error:
@@ -110,6 +124,18 @@ def main():
             qt.load()  # Linux must check its Qt platform libraries before creating a window.
         from v4.window import app
         app.run()
+
+
+def end(ipc):
+    """Close the window and the lights, and wait until they are given back: an installer or uninstaller replaces the files next."""
+    ipc.send("quit")
+    ipc.send("close")
+    for name in "Controller", "Window":
+        try:
+            with ipc.held(name, seconds=20):
+                pass
+        except TimeoutError:
+            sys.exit("V4 Lighting did not end. Close it, then try again.")
 
 
 def stop(message):

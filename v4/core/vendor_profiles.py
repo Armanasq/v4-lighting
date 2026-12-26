@@ -13,7 +13,7 @@ from pathlib import Path
 from . import looks, settings
 from .layout import X11_KEYS
 from .legacy_lighting import CATEGORY as EARLIER, GG, LAPTOP, TITLES, backward, palette, steel_layers
-from .scene import BLACKWIDOW_V4, GOLIATHUS
+from .scene import BLACKWIDOW_V4
 
 # Profiles are named and sorted by what they show and which lights they are for, not by whose program they came from.
 DESK = "Whole desk"

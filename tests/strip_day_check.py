@@ -15,7 +15,7 @@ import sys
 
 import strip_same_check as same
 from v4.devices import network, wear
-from v4.devices.network import banlanx, bluetooth, manage, net
+from v4.devices.network import banlanx, bluetooth, manage
 
 clock, strip, results = same.clock, same.strip, []
 bluetooth._call = same.call

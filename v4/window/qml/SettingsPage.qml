@@ -95,6 +95,7 @@ Item {
                     Txt { width: parent.width; wrapMode: Text.WrapAnywhere; size: 14; color: T.muted; text: "Profiles and settings are in " + root.all.folder }
                     Choice { visible: root.all.backups.length > 0; width: parent.width; say: "Bring back profiles from a backup"; value: "Bring back profiles from a backup"; options: root.all.backups; onPicked: n => O.restore(root.all.backups.indexOf(n)) }
                     Btn { sign: "power"; text: "Quit V4 Lighting"; onClicked: O.quit() }
+                    Txt { width: parent.width; size: 13; color: T.muted; text: "V4 Lighting " + root.all.version }
                 }
             }
         }

@@ -1,0 +1,54 @@
+"""`v4lighting.py --diagnose`: what a problem report needs, as text to read before it is sent anywhere.
+
+It names the version, the system, the connected USB lights by their model numbers and the last lines of the log. Serial numbers, addresses
+of network lights and the name of the user are taken out. It sends nothing and opens no device.
+"""
+import os
+import platform
+import re
+import sys
+from pathlib import Path
+
+from .. import __version__
+from ..core import settings
+
+LINES = 60
+PRIVATE = ((re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b"), "<address>"),     # Bluetooth and network cards
+           (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "<address>"),                      # network lights
+           (re.compile(r"(banlanx|elk|sp6xx|hue|nanoleaf|wled|lifx|kasa|yeelight|twinkly|govee|homeassistant):[\w.-]+"), r"\1:<id>"))
+
+
+def clean(text):
+    """The text without what says whose computer it is."""
+    for found, instead in PRIVATE:
+        text = found.sub(instead, text)
+    home = str(Path.home())
+    for part in {home, home.replace("\\", "/"), home.replace("\\", "\\\\")}:
+        text = re.sub(re.escape(part), "~", text, flags=re.IGNORECASE)
+    user = os.environ.get("USERNAME") or os.environ.get("USER")
+    return re.sub(rf"\b{re.escape(user)}\b", "<user>", text, flags=re.IGNORECASE) if user and len(user) > 2 else text
+
+
+def _usb():
+    try:
+        from ..devices import detect
+        return sorted({f"{found.id}  {found.kind}  {found.name}" for found in detect.search() if found.link == "USB"}) or ["none found"]
+    except Exception as error:  # a report with a gap is better than none
+        return [f"could not be listed: {type(error).__name__}"]
+
+
+def _log(name):
+    try:
+        lines = (settings.data() / name).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ["(none)"]
+    return lines[-LINES:] or ["(empty)"]
+
+
+def report():
+    lines = [f"V4 Lighting {__version__}{' (ready-built)' if getattr(sys, 'frozen', False) else ''}",
+             f"{platform.system()} {platform.release()} {platform.version()}, {platform.machine()}, Python {platform.python_version()}",
+             "", "USB devices:", *(f"  {line}" for line in _usb()),
+             "", "The last lines of the log:", *_log("status.log"),
+             "", "What the service said when it failed:", *_log("service-errors.log")]
+    return clean("\n".join(lines))

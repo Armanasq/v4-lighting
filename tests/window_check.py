@@ -978,7 +978,7 @@ def network():
     w.click("Add lights")
     w.click("Network and Bluetooth", seconds=1)
     before = list(asked)
-    once = last("Search now")
+    last("Search now")
     check("silent", before == [] and asked == [{"do": "search"}] and heard("Shelf") and heard("Old one"), f"{before}, then {asked}")
     w.shot("network-found")
 
@@ -2156,7 +2156,7 @@ def simulate():
     w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
     w.click("Desk", seconds=.6)
     from v4.core import looks, scene
-    at, shift = on_desk(w), w.core.Qt.ShiftModifier
+    at = on_desk(w)
     L = w.view.rootContext().contextProperty("L")
     asked, publish, read = [], L.live.publish, w.bridge.live.read
     L.live.publish = lambda told: asked.append((time.monotonic(), told["on"])) or publish(told)
@@ -2319,7 +2319,6 @@ def simulate():
 
 
 def strip():
-    lights = Bytes()
     display()
     log = smoke.TMP / "strip.log"
     log.touch()
@@ -2655,7 +2654,7 @@ def calibration():
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window((1440, 900))
-    from v4.core import calibration as cal, secrets
+    from v4.core import calibration as cal
     assert str(smoke.TMP) in os.environ["XDG_CONFIG_HOME"]
     mouse, read, clock = "04d9:a31c", w.bridge.live.read, {"now": time.monotonic() - 900}
 

@@ -24,7 +24,6 @@ seller's watts.
   answers   feed() saves them, refuses what can't be, and adding the strip again keeps them. In a file edited by hand a wrong one counts as none and
             its strip stays; an entry that makes no sense at all is not lit, and is still in the file after the next change
 """
-import json
 import os
 import random
 import sys
@@ -37,7 +36,6 @@ for name in ("HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME", "XD
     os.environ[name] = str(Path(TMP.name) / name)
     Path(os.environ[name]).mkdir(mode=0o700)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from v4.core import ipc  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.devices import hub, network, power  # noqa: E402
 from v4.devices.base import Light  # noqa: E402

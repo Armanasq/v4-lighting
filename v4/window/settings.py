@@ -8,6 +8,7 @@ import time
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
+from .. import __version__
 from ..core import ipc, looks, scene
 from ..devices import detect
 from ..system import battery, chroma_connect, desktop, focus
@@ -42,7 +43,7 @@ class Settings(QObject):
                 or data.get("lights", {}).get("chroma", {}).get("link") is False,
                 "chromaLink": data.get("lights", {}).get("chroma", {}).get("link") is not False, "titan": self._has("steelseries", "1038:"),
                 "noIdle": (self.bridge.frame or {}).get("no_idle", ""),
-                "shortcuts": data["app"].get("shortcuts", True), "taken": ", ".join((self.bridge.frame or {}).get("shortcuts_taken", ())),
+                "version": __version__, "shortcuts": data["app"].get("shortcuts", True), "taken": ", ".join((self.bridge.frame or {}).get("shortcuts_taken", ())),
                 "backups": [time.strftime("%d %b %Y, %H:%M:%S", time.localtime(at)) for at, _ in self.bridge.store.backups()]}
 
     def _has(self, driver, vendor):

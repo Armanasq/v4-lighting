@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from ..core.ipc import command
+from ..core.ipc import FROZEN, command, program
 from ..core.settings import FOLDER, STYLES
 
 MEDIA_KEYS = "org.gnome.settings-daemon.plugins.media-keys"
@@ -39,9 +39,11 @@ def _entry(path, *arguments):
 
 def _run_line():
     """The command that Windows runs at sign-in: without a console window, and with the Python that runs now."""
-    program = Path(sys.executable)
-    quiet = program.with_name("pythonw.exe")
-    return subprocess.list2cmdline([str(quiet if quiet.is_file() else program), *command("--service")[1:]])
+    if FROZEN:
+        return subprocess.list2cmdline([str(program()), "--service"])
+    python = Path(sys.executable)
+    quiet = python.with_name("pythonw.exe")
+    return subprocess.list2cmdline([str(quiet if quiet.is_file() else python), *command("--service")[1:]])
 
 
 def _run_entry():
@@ -56,7 +58,7 @@ def _run_entry():
 def starts_at_login():
     """Whether this app does. An older program may have left an entry with the same file name."""
     if WINDOWS:
-        return str(FOLDER / "v4lighting.py").casefold() in _run_entry().casefold()
+        return str(program()).casefold() in _run_entry().casefold()
     try:
         return _quote(FOLDER / "v4lighting.py") in AUTOSTART.read_text(encoding="utf-8")
     except OSError:

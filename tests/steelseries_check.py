@@ -55,7 +55,6 @@ from v4.core import desk, ipc, scene  # noqa: E402
 from v4.core.layout_titan import KEYS  # noqa: E402
 from v4.devices.backends import steelseries  # noqa: E402
 from v4.devices.base import Light, NotReady  # noqa: E402
-from v4.system import setup  # noqa: E402
 
 ROOT = Path(os.environ["V4_HIDRAW"])
 BOARD = ROOT.parent / "board"
