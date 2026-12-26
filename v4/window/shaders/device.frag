@@ -21,12 +21,15 @@ layout(binding = 2) uniform sampler2D glow;
 layout(binding = 3) uniform sampler2D mask;    // letters, whole caps, tops of the caps
 layout(binding = 4) uniform sampler2D shade;   // the light of the room on the caps, where light comes out beside them
 layout(binding = 5) uniform sampler2D lights;  // which light every spot belongs to, low byte first
+layout(binding = 6) uniform sampler2D surface; // how much of each spot is the device, and what is raised or sunk there
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 void main() {
     vec2 at = qt_TexCoord0 * size, q = abs(at - size * .5) - size * .5 + radius;
-    float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - radius, on = clamp(.5 - d / unit, 0., 1.);
+    vec2 shape = texture(surface, qt_TexCoord0).rg;
+    float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - radius, on = clamp(.5 - d / unit, 0., 1.) * shape.r;
+    float raise = shape.g - 128. / 255.;   // 0 where the surface is flat
     vec2 which = floor(texture(lights, qt_TexCoord0).rg * 255. + .5);
     float light = which.x + 256. * which.y;
     vec3 own = vec3(0.);
@@ -40,6 +43,7 @@ void main() {
     float room = lit.x, out_ = lit.y;
     vec3 body = mix(vec3(.0052, .0055, .0065), vec3(.0062, .0062, .0070) * (.85 + .15 * step(.5, fract((at.x + at.y) * .6)) * step(unit, .6)), cloth);
     body += vec3(.030) * smoothstep(-1.6, -.4, d) * (1. - smoothstep(0., size.y * .5, at.y));  // the edge at the back catches light
+    body = max(body + raise * abs(raise) * .14 + raise * .012, vec3(.0006));  // as light, so that the dark stays dark
     body += around * mix(.10, .60, cloth);
     float halo = mix(smoothstep(.12, .95, out_), out_, cloth);
     vec3 k = body + own * halo * 1.15 * (1. - m.g);

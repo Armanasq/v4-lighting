@@ -12,7 +12,7 @@ Item {
     height: 52 + Math.max(1, layers.length) * 50 + 8 + (after && layers.length ? 38 : 0)
     Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
     activeFocusOnTab: true
-    Keys.onReturnPressed: D.chooseRole(role); Keys.onSpacePressed: D.chooseRole(role)
+    Keys.onReturnPressed: D.chooseRole(role); Keys.onEnterPressed: D.chooseRole(role); Keys.onSpacePressed: D.chooseRole(role)
     Accessible.role: Accessible.RadioButton; Accessible.name: title; Accessible.description: about; Accessible.checked: on; Accessible.focusable: true; Accessible.onPressAction: D.chooseRole(role)
     Panel { anchors.fill: parent; lit: root.on }
     Rectangle { anchors.fill: parent; anchors.margins: -3; radius: 15; color: "transparent"; border.width: 2; border.color: T.lamp; visible: root.activeFocus }
@@ -32,7 +32,7 @@ Item {
                 readonly property bool chosen: D.chosen.id === modelData.id
                 width: parent.width; height: 50
                 activeFocusOnTab: true
-                Keys.onReturnPressed: D.chooseLayer(modelData.id); Keys.onDeletePressed: D.removeLayer(modelData.id)
+                Keys.onReturnPressed: D.chooseLayer(modelData.id); Keys.onEnterPressed: D.chooseLayer(modelData.id); Keys.onDeletePressed: D.removeLayer(modelData.id)
                 Accessible.role: Accessible.Button; Accessible.name: modelData.label + ", " + modelData.where; Accessible.checked: chosen; Accessible.focusable: true; Accessible.onPressAction: D.chooseLayer(modelData.id)
                 Rectangle { anchors.fill: parent; anchors.bottomMargin: 3; radius: 8; color: one.chosen ? "#26ffdf9e" : over.hovered ? "#14ffffff" : "transparent"; border.width: one.activeFocus ? 2 : one.chosen ? 1 : 0; border.color: one.activeFocus ? T.lamp : "#8cffdf9e" }
                 Preview { x: 7; y: 7; width: 66; height: 33; what: one.modelData.what; number: D.page.number; opacity: one.modelData.on ? 1 : .35 }

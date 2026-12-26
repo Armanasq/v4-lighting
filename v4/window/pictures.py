@@ -2,7 +2,7 @@
 
     colors        one row per picture, one pixel per light, of all devices after each other. Row 0 is live
     glow<n>       the light around device n
-    mask<n> shade<n> lights<n>    the surface of device n, see keycaps.py
+    mask<n> shade<n> lights<n> body<n> shadow<n>    the surface of device n and its shadow, see keycaps.py
     icon/<file>/<color>           an icon in one color
 """
 from PySide6.QtCore import QByteArray, Qt

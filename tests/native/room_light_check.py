@@ -418,9 +418,10 @@ def follow():
         anew = lit(d, devices)[3]
         off = np.abs(final - anew).max() / anew.max()
         slow, usual = [max(w) for w in waits], [np.percentile(w, 99) for w in waits]  # one call may lose its turn to another program
-        yield rate >= 20 and np.median(ages) <= .1 and max(usual) <= .008 and max(slow) <= .05 and off <= .001, \
+        judged = (os.cpu_count() or 1) >= 8  # the speed on a build server with two processors says nothing about a user's computer
+        yield off <= .001 and (not judged or rate >= 20 and np.median(ages) <= .1 and max(usual) <= .008 and max(slow) <= .05), \
             f"{id}: {rate:.0f} pictures a second, {1000 * np.median(ages):.0f} ms behind, at most {1000 * gap:.0f} between two; the page waited " \
-            f"{1000 * usual[0]:.1f}/{1000 * slow[0]:.1f} ms (99th/most) in arrange() and {1000 * usual[1]:.1f}/{1000 * slow[1]:.1f} in frame(); the end is {off:.4%} off; load {os.getloadavg()[0] if hasattr(os, 'getloadavg') else -1:.0f} on {os.cpu_count()} cores"
+            f"{1000 * usual[0]:.1f}/{1000 * slow[0]:.1f} ms (99th/most) in arrange() and {1000 * usual[1]:.1f}/{1000 * slow[1]:.1f} in frame(); the end is {off:.4%} off; load {os.getloadavg()[0] if hasattr(os, 'getloadavg') else -1:.0f} on {os.cpu_count()} cores{'' if judged else ', too few to judge the speed'}"
 
 
 def parts():

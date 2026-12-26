@@ -51,7 +51,7 @@ def families():
 @lru_cache(maxsize=None)
 def programs():
     """[program, ...] for this system: "name", "processes" as patterns in small letters, "devices" as patterns of vendor:product, "python" if it is a
-    script of Python, "service" if it runs as one. ponytail: those of Windows are a list only, as the app has no drivers of its own there."""
+    script of Python, "service" if it runs as one."""
     return json.loads((HERE / "programs.json").read_text(encoding="utf-8")).get(sys.platform, [])
 
 

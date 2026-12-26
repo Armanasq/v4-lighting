@@ -9,7 +9,9 @@ Item {
     readonly property string filter: P.sources.indexOf(source) >= 0 ? source : ""  // the last profile of a source may be deleted
     property string words
     readonly property var wanted: words.toLowerCase().split(" ").filter(w => w)
-    readonly property var shown: (shelf === "mine" ? P.mine.filter(p => !filter || p.category === filter) : P.ready.filter(p => !shelf || p.category === shelf)).filter(p => wanted.every(w => (p.name + " " + (p.category || "")).toLowerCase().indexOf(w) >= 0))
+    readonly property var shown: matching(shelf === "mine" ? P.mine.filter(p => !filter || p.category === filter) : P.ready.filter(p => !shelf || p.category === shelf))
+    readonly property int elsewhere: shown.length ? 0 : matching(shelf === "mine" ? P.ready : P.mine).length
+    function matching(list) { return list.filter(p => wanted.every(w => (p.name + " " + (p.category || "")).toLowerCase().indexOf(w) >= 0)) }
     readonly property var one: P.one
     FileDialog { id: saving; title: "Save the profile"; fileMode: FileDialog.SaveFile; defaultSuffix: "json"; nameFilters: ["Profiles (*.json)"]; onAccepted: P.save(selectedFile) }
     FileDialog { id: loading; title: "Load profiles"; nameFilters: ["Lighting profiles (*.json *.ChromaEffects)", "All files (*)"]; onAccepted: { root.source = ""; P.load(selectedFile) } }
@@ -25,12 +27,15 @@ Item {
         Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; ink: T.muted }
         C.TextField {
             id: box
-            x: 30; width: parent.width - 32; height: parent.height; font.family: family; font.pixelSize: 15; color: T.text; selectByMouse: true; background: null
+            x: 30; width: parent.width - 32 - (clear.visible ? 28 : 0); height: parent.height; font.family: family; font.pixelSize: 15; color: T.text; selectByMouse: true; background: null
             placeholderText: "Search"; placeholderTextColor: T.muted; Accessible.name: "Search for a profile"
             onTextChanged: root.words = text
+            Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape && text !== ""   // else the page takes it and leaves
             Keys.onEscapePressed: e => { e.accepted = text !== ""; text = "" }
         }
+        Btn { id: clear; visible: box.text !== ""; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; flat: true; iconSize: 15; sign: "x"; hint: "Clear the search"; onClicked: { box.text = ""; box.forceActiveFocus() } }
     }
+    Shortcut { sequences: [StandardKey.Find]; onActivated: { box.forceActiveFocus(Qt.ShortcutFocusReason); box.selectAll() } }
     Flow {
         id: kinds
         visible: root.shelf !== "mine" || P.sources.length > 0
@@ -66,7 +71,12 @@ Item {
                 Icon { visible: cell.profile.favorite === true; name: "star"; size: 14; ink: T.lamp; x: parent.width - 16; y: parent.height - 19 }
             }
         }
-        Txt { visible: !root.shown.length; width: parent.width; height: 120; horizontalAlignment: Text.AlignHCenter; size: 17; color: T.muted; text: "No profile is called that." }
+        Column {
+            visible: !root.shown.length; y: 40; width: parent.width; spacing: 14
+            Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 17; color: T.muted; text: "No profile is called that." }
+            Btn { visible: root.elsewhere > 0; anchors.horizontalCenter: parent.horizontalCenter; size: 14; text: (root.shelf === "mine" ? "Ready-made ones that match: " : "Yours that match: ") + root.elsewhere
+                onClicked: { root.source = ""; root.shelf = root.shelf === "mine" ? "" : "mine" } }
+        }
     }
     Panel { x: side.x - 16; y: side.y - 14; width: side.width + 32; height: side.height + 28 }
     Scroll {
@@ -98,7 +108,7 @@ Item {
             Rectangle { width: parent.width; height: 1; color: "#2effffff" }
             Btn { width: parent.width; sign: "plus"; size: 14; text: "New, with one color"; onClicked: { root.shelf = "mine"; root.source = ""; P.new() } }
             Btn { width: parent.width; sign: "arrow-down"; size: 14; text: "Load from a file"; onClicked: loading.open() }
-            Btn { width: parent.width; sign: "search"; size: 14; text: "Refresh vendor profiles"; onClicked: P.refreshVendors() }
+            Btn { width: parent.width; sign: "refresh-cw"; size: 14; text: "Refresh vendor profiles"; onClicked: P.refreshVendors() }
             Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: D.message && D.messageIsTrouble ? T.warn : T.muted; text: D.message }
         }
     }

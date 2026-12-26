@@ -4,7 +4,8 @@
  "native": "asrock_polychrome",
  "bus": "usb",
  "systems": [
-  "linux"
+  "linux",
+  "win32"
  ],
  "control": "each light",
  "keeps": true,

@@ -8,15 +8,18 @@ An output that can't say its number itself gets no colors before the user has sa
 
 A product that nobody has tried on a real device yet stays dark until the user asks for it, see untried.py. The
 C driver checks the device again by itself, and every byte that it sends.
+
+The same drivers run on Windows, see system/windows_hid.py. Nobody has tried them there, so there every product waits for its user.
 """
 import ctypes
 import errno
 import os
+import sys
 import time
 from functools import partial
 
-from ...core.layout import KEYS, MAIN, USAGES, WIDTH
-from ...system import setup
+from ...core.layout import KEYS, MAIN, USAGES
+from ...system import setup, windows_hid
 from .. import catalog, shapes, untried
 from ..base import AGAIN, TESTED, WRITTEN, Light, NotReady, first, keep_ids
 from ..detect import shown
@@ -31,8 +34,8 @@ _ids = {}  # {(USB number, node): its id}, see keep_ids()
 
 def load(name):
     try:
-        driver = ctypes.CDLL(str(setup.build_driver(name)))
-    except setup.SetupError as error:
+        driver = windows_hid.load(name) if setup.WINDOWS else ctypes.CDLL(str(setup.build_driver(name)))
+    except (setup.SetupError, OSError) as error:
         raise NotReady(str(error), "compiler") from None
     driver.hl_open.restype = ctypes.c_void_p
     driver.hl_open.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.c_int]
@@ -65,6 +68,11 @@ def outputs(options, id):
     return tuple(said) if isinstance(said, list) and all(type(n) is int and 0 <= n < 1 << 16 for n in said) else ()
 
 
+def _failure(code):
+    """The OSError for what a driver says. Windows has no words for this one."""
+    return OSError(code, "timed out" if setup.WINDOWS and code == errno.ETIMEDOUT else os.strerror(code))
+
+
 class HidLight(Light):
     state = None
 
@@ -73,7 +81,7 @@ class HidLight(Light):
         self.driver, error = load(family["native"]), ctypes.c_int()
         self.handle = self.driver.hl_open(str(node).encode(), int(release or "0", 16), ctypes.byref(error), (ctypes.c_int * len(outputs))(*outputs), len(outputs))
         if not self.handle:
-            raise OSError(-error.value, os.strerror(-error.value))
+            raise _failure(-error.value)
         count = self.driver.hl_lights(self.handle)
         rows, columns = product.get("shape") or family.get("shape") or (1, count)
         if rows * columns != count or not count:
@@ -109,7 +117,7 @@ class HidLight(Light):
             frame = b"".join([frame[i:i + 3] for i in self.places])
         error = self.driver.hl_frame(self.handle, frame, len(frame))
         if error:
-            raise OSError(-error, os.strerror(-error))
+            raise _failure(-error)
 
     def release(self):
         if not self.one_color or self.still.sent:  # where nothing was drawn there is nothing to hand back
@@ -128,16 +136,26 @@ def connected():
     for number, interface, release, node in setup.interfaces():
         fitting = [product for product in products().get(number, ()) if fits(product, {**computer, "release": release})]
         if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface \
-                and (not number.startswith("1532:") or setup.free(node)):
+                and sys.platform in families()[fitting[0]["family"]]["systems"] and (setup.WINDOWS or not number.startswith("1532:") or setup.free(node)):
             found.append((number, fitting, node, release))
     for family, match in matching():
-        for number, name, node in setup.declared(**match):
+        for number, name, node in setup.declared(**match) if sys.platform in families()[family]["systems"] else ():
             if number not in products() and number not in dangers():  # a number of shared.json is nobody's: a wrong command can break it
                 itself.setdefault((number, node), []).append({"id": number, "name": shown(name), "kind": "keyboard", "family": family, "proof": "written"})
     for (number, node), fitting in sorted(itself.items()):
         found.append((number, fitting, node, ""))
+    if setup.WINDOWS:  # nobody has tried one of these drivers under Windows, whatever the list says
+        found = [(number, [{**product, "proof": "written"} for product in fitting], node, release) for number, fitting, node, release in found]
     keep_ids(_ids, {(number, node): number for number, _, node, _ in found})
     return [(_ids[number, node], fitting, node, release) for number, fitting, node, release in found]
+
+
+def refusal(product, options):
+    """As untried.refusal. On Windows the app lights Razer's devices through Synapse, see chroma.py, so these also wait while that runs."""
+    why = untried.refusal(product, options)
+    if not why and setup.WINDOWS and product["id"].startswith("1532:") and any(one["name"] == "Razer Synapse" for one in untried.running(untried.BESIDE)):
+        return NotReady(f"The {product['name']} waits: Razer Synapse is running, and two programs must not light one device. Close Razer Synapse first")
+    return why
 
 
 def find(known, options):
@@ -151,16 +169,16 @@ def find(known, options):
         if time.monotonic() < until:
             why[id] = before
             continue
-        refused = untried.refusal(product, options)
+        refused = refusal(product, options)
         if refused:
             why[id] = refused
-        elif not os.access(node, os.R_OK | os.W_OK):
+        elif not setup.WINDOWS and not os.access(node, os.R_OK | os.W_OK):
             why[id] = NotReady("V4 Lighting needs permission to control the lights", f"qmk-access:{product['id']}" if "match" in families()[product["family"]] else "access")
         else:
             for product in fitting:
                 try:
                     lights.append(HidLight(id, product, node, release, said))
-                    lights[-1].refused = partial(untried.refusal, product, options)
+                    lights[-1].refused = partial(refusal, product, options)
                     _later.pop((node, said), None), why.pop(id, None)  # another family may have failed before
                     break
                 except NotReady as error:  # its driver can't be built. The lights opened before still count

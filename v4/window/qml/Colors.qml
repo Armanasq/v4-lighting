@@ -27,7 +27,7 @@ Column {
                 width: (root.width - 14) / 3; height: 24
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button; Accessible.name: modelData.name + " colors"; Accessible.focusable: true; Accessible.onPressAction: D.setColors(modelData.colors, "")
-                Keys.onReturnPressed: D.setColors(modelData.colors, ""); Keys.onSpacePressed: D.setColors(modelData.colors, "")
+                Keys.onReturnPressed: D.setColors(modelData.colors, ""); Keys.onEnterPressed: D.setColors(modelData.colors, ""); Keys.onSpacePressed: D.setColors(modelData.colors, "")
                 Strip { width: parent.width; height: 24; colors: set_.modelData.colors }
                 Rectangle { anchors.fill: parent; color: "transparent"; border.width: over.hovered || set_.activeFocus ? 2 : 1; border.color: over.hovered || set_.activeFocus ? T.text : "#4dffffff" }
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }

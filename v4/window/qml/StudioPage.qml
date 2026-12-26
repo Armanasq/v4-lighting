@@ -39,7 +39,7 @@ Item {
                     color: chosen ? "#2cffdf9e" : over.hovered ? "#1effffff" : "#12ffffff"; border.width: activeFocus ? 2 : 1; border.color: chosen || activeFocus ? T.lamp : "#1effffff"
                     activeFocusOnTab: true
                     Accessible.role: Accessible.ListItem; Accessible.name: entry.label + ", " + entry.where + ", layer " + (index + 1) + " from the top"; Accessible.description: "Shift with Up and Down moves it"; Accessible.focusable: true; Accessible.onPressAction: S.choose(entry.id)
-                    Keys.onReturnPressed: S.choose(entry.id); Keys.onSpacePressed: S.choose(entry.id); Keys.onDeletePressed: S.remove(entry.id)
+                    Keys.onReturnPressed: S.choose(entry.id); Keys.onEnterPressed: S.choose(entry.id); Keys.onSpacePressed: S.choose(entry.id); Keys.onDeletePressed: S.remove(entry.id)
                     Keys.onPressed: e => {
                         const by = e.key === Qt.Key_Down ? 1 : e.key === Qt.Key_Up ? -1 : 0, to = index + by
                         if (!by || !(e.modifiers & Qt.ShiftModifier)) return
@@ -86,14 +86,15 @@ Item {
                 property var one: root.lit[index] || one
                 readonly property var mine: gear.entry ? gear.entry.devices.find(d => d.id === one.id) || null : null
                 readonly property string covers: mine ? mine.covers : "none"
+                readonly property bool slim: width < 170   // the name then gets the whole width, under its switch
                 width: (root.room - 12 * (root.lit.length - 1)) / root.lit.length; height: gear.height
                 Panel { anchors.fill: parent; lit: device.covers === "all" }
                 Item {
-                    x: 10; y: 10; width: parent.width - 20; height: parent.height - 56; clip: true
+                    x: 10; y: 10; width: parent.width - 20; height: parent.height - (device.slim ? 82 : 56); clip: true
                     DeviceView { anchors.centerIn: parent; number: Math.max(0, device.one.number); fill: .62; legend: 0; mm: shape ? Math.min(parent.width / shape.width, parent.height / shape.height) : 1 }
                 }
-                Toggle { id: there; x: 12; y: parent.height - 34; enabled: gear.entry !== null; checked: device.covers !== "none"; say: (gear.entry ? gear.entry.label : "The effect") + " on " + device.one.name; onToggled: S.cover(gear.entry.id, device.one.id, checked) }
-                Txt { x: 20 + there.width; y: parent.height - 43; width: parent.width - x - 8; height: 40; size: 14; wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: .9; color: device.covers === "none" ? T.muted : T.text; text: device.one.name + (device.covers === "some" ? ", some lights" : "") }
+                Toggle { id: there; x: device.slim ? (parent.width - width) / 2 : 12; y: parent.height - (device.slim ? 66 : 34); enabled: gear.entry !== null; checked: device.covers !== "none"; say: (gear.entry ? gear.entry.label : "The effect") + " on " + device.one.name; onToggled: S.cover(gear.entry.id, device.one.id, checked) }
+                Txt { x: device.slim ? 6 : 20 + there.width; y: parent.height - (device.slim ? 40 : 43); width: parent.width - x - (device.slim ? 6 : 8); height: device.slim ? 36 : 40; horizontalAlignment: device.slim ? Text.AlignHCenter : Text.AlignLeft; size: 14; wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: .9; color: device.covers === "none" ? T.muted : T.text; text: device.one.name + (device.covers === "some" ? ", some lights" : "") }
             }
         }
     }

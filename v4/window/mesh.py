@@ -13,15 +13,14 @@ import numpy as np
 from ..core import desk, room, scene
 from ..core.furniture import KINDS, TALL
 from ..engine.room_light import BOX, ROOM, linear, paint
-from . import keycaps
+from . import bodies, keycaps, models
+from .models import FLOOR, PLAIN
 
 TO_QT = [0, 2, 1]    # Qt counts x right, y up, z toward the user
 WIDE = 256           # patches in a row of the picture of the light
 UNKNOWN = .3         # light on what has just appeared, until it is computed
 CORNER = np.dtype([("place", "f4", 3), ("normal", "f4", 3), ("light", "f4", 2), ("own", "f4", 2), ("color", "f4", 4)])
-ROUND = {"sofa": 70., "bed": 45., "chair": 30., "plant": 300., "bulb": 30.}  # mm; everything else has edges of 5
-PLAIN, FLOOR, WOOD = 1., .5, .25      # what is drawn on a surface, in the fourth value of its color
-LIT = {"bulb": (0,), "light panel": (0,), "light bar": (0,), "floor lamp": (2,)}  # the parts that shine if the thing is a light
+LAMPS = {"bulb", "light panel", "light bar", "floor lamp"}  # what shines as a whole if it is a light of one color
 DARK, CAP, BODY = (.012, .012, .014), (.02, .02, .023), (.035, .035, .039)
 
 
@@ -129,6 +128,12 @@ class Shape:
         self.corners.append(found.ravel())
         self.count += rows * columns
 
+    def extend(self, corners, triangles):
+        """Corners that are made already, and the triangles between them."""
+        self.corners.append(corners)
+        self.triangles.append(triangles + self.count)
+        self.count += len(corners)
+
     def block(self, middle, size, edge, color, light, *, angle=0., own=(0., 0.), pattern=PLAIN, round_=False, count=2):
         """A box or drum. `light`: a function of (face, places, u, v) that gives the places in the picture of the light."""
         size = tuple(max(.2, float(v)) for v in size)
@@ -152,8 +157,15 @@ def walls(now, atlas):
     for face, corner, right, down in ROOM:
         corner, right, down = corner * half + (0, 0, half[2]), right * half, down * half
         normal = np.cross(right, down)
-        shape.grid(corner + u[..., None] * right + v[..., None] * down, normal / np.linalg.norm(normal), atlas.at(("", 0, face), u, v),
-                   paint(**now["surfaces"][face]), FLOOR if face == "floor" else PLAIN)
+        normal, color = normal / np.linalg.norm(normal), paint(**now["surfaces"][face])
+        shape.grid(corner + u[..., None] * right + v[..., None] * down, normal, atlas.at(("", 0, face), u, v), color, FLOOR if face == "floor" else PLAIN)
+        if face in ("floor", "ceiling"):
+            continue
+        # a skirting board along its foot: a front and a top, which the wall's own light falls on
+        high, out, foot = min(60., now["height"] * .03), normal * 10, corner + down
+        above, board = 1 - high / now["height"], tuple(min(1., c * 1.18) for c in color)
+        shape.grid(foot + out + u[..., None] * right + (1 - v)[..., None] * (0, 0, high), normal, atlas.at(("", 0, face), u, 1 - (1 - v) * (1 - above)), board)
+        shape.grid(foot + (0, 0, high) + u[..., None] * right + v[..., None] * out, np.array((0., 0., 1.)), atlas.at(("", 0, face), u, np.full_like(v, above)), board)
     return shape
 
 
@@ -162,14 +174,8 @@ def thing(one, atlas, lights=()):
     of the devices on it, or of the one that it is; placed is (shaped device, place on the desk, height above the top) or None."""
     kind, shape = KINDS[one["kind"]], Shape(atlas)
     own = next(((device, points, first) for device, points, first, placed in lights if not placed), None)
-    whole = own and len(own[0].leds) == 1 and one["kind"] in LIT
-    for number, part in enumerate(kind.shape(one["size"], one["details"])):
-        size = [b - a for a, b in zip(part.low, part.high)]
-        wood = one["kind"] in ("desk", "table") and number == 0
-        shape.block([(a + b) / 2 for a, b in zip(part.low, part.high)], size, ROUND.get(one["kind"], 5.),
-                    linear(room.shaded(one["color"], part.shade)), lambda face, _, u, v, number=number: atlas.at((one["id"], number, face), u, v),
-                    own=(own[2], 1.) if whole and number in LIT[one["kind"]] else (0., 0.), pattern=WOOD if wood else PLAIN,
-                    round_=part.shape == "cylinder")
+    whole = own and len(own[0].leds) == 1 and one["kind"] in LAMPS
+    models.furniture(shape, atlas, one, kind.shape(one["size"], one["details"]), (own[2], 1.) if whole else (0., 0.))
     wide, deep, high = one["size"]
 
     def on_top(face, place, u, v):
@@ -220,9 +226,36 @@ def _device(shape, device, points, first, made, place, above, high, light):
         _pieces(shape, points, first, max(8., device.height), light)
         return
     body, low = tall * .5 if device.kind in ("keyboard", "keypad") else max(1., tall - 1), high + above
-    round_ = {"mouse": min(made.width, made.height) * .3, "headset": 40.}.get(device.kind, 2.)
-    shape.block((place.x, place.y, low + body / 2), (made.width, made.height, body), round_, tuple(c * (2 if device.kind == "mouse" else 1) for c in BODY), light, angle=place.angle)
     spots, sx, sy = keycaps.spots(device), made.width / device.width, made.height / device.height
+    form = bodies.form(device, spots)
+
+    def put(grids, color, own=(0., 0.)):
+        """Grids around the middle of the device, z up from what it lies on."""
+        for found, normal in models.turn(grids, place.angle):
+            found, normal = models.outward(found + (place.x, place.y, low), normal)
+            shape.grid(found, normal, light("top", found, None, None), color, PLAIN, own)
+
+    def shaded(parts, color):
+        for grids, shade in parts:
+            put(grids, tuple(c * shade for c in color))
+    if form == "mouse":
+        shaded(models.mouse(made.width, made.height, body), tuple(c * 2 for c in BODY))
+    elif form == "headset":
+        cups = [(c.center().x() * sx - made.width / 2, c.center().y() * sy - made.height / 2, c.width() * sx, c.height() * sy)
+                for c in bodies.cups(device.width, device.height)]
+        shaded(models.headset(cups, made.width, made.height, body), BODY)
+    elif form == "ring":
+        middle, radius, band = bodies.ring(device)
+        shaded(models.ring((middle[0] * sx - made.width / 2, middle[1] * sy - made.height / 2), radius * min(sx, sy), band * min(sx, sy), body), BODY)
+    elif form == "lamp":
+        foot, dome = models.lamp(min(made.width, made.height) * .9, body)
+        put(foot, BODY)
+        put(dome, CAP, (first + spots[0].light, 1.))
+    else:
+        edge = {"mousepad": 1.5, "strip": 1.}.get(form, 5.)
+        put(models.slab((-made.width / 2, -made.height / 2, 0), (made.width / 2, made.height / 2, body), edge), BODY)
+        if form == "keyboard":   # a lip along the back, above the body and below the keys
+            put(models.slab((-made.width / 2 + 3, -made.height / 2 + 1, body - 1), (made.width / 2 - 3, -made.height / 2 + 7, body + 3), 2), tuple(c * 1.6 for c in BODY))
 
     def at(x, y):
         a, b = room.turned(x * sx - made.width / 2, y * sy - made.height / 2, place.angle)
@@ -230,7 +263,8 @@ def _device(shape, device, points, first, made, place, above, high, light):
     rest = []
     for s in spots:
         if not s.cap:
-            rest.append(s.light)
+            if form != "lamp":   # whose diffuser shines as a whole
+                rest.append(s.light)
             continue
         x, y = at(s.x + s.w / 2, s.y + s.h / 2)
         w, h, number = s.w * sx, s.h * sy, first + s.light
@@ -238,8 +272,16 @@ def _device(shape, device, points, first, made, place, above, high, light):
         shape.block((x, y, low + body + 1 + tall * .2), (w - 2.6, h - 2.6, tall * .4), 1.6, CAP, light, angle=place.angle, count=1,
                     own={"top": (number, .38), "bottom": (number, 0.), **dict.fromkeys(("front", "back", "left", "right"), (number, .22))})
     if rest:
-        shown = [[(x, y, low + body + .5) for x, y, _ in points[i]] for i in rest]
-        if len(rest) == 1 and len(shown[0]) == 1:
+        def height(x, y):
+            if form != "mouse":
+                return low + body + .5
+            return low + models.mouse_height(*room.turned(x - place.x, y - place.y, -place.angle), made.width, made.height, body) + .5
+        shown = [[(x, y, height(x, y)) for x, y, _ in points[i]] for i in rest]
+        if form in ("mouse", "headset"):   # dots, as their tops are not flat
+            for i, light_ in zip(rest, shown):
+                for point in light_:
+                    shape.block(point, (9, 9, 2.4), 1, DARK, light, own=(first + i, 1.2), round_=True)
+        elif len(rest) == 1 and len(shown[0]) == 1:
             shape.block(shown[0][0], (*[min(made.width, made.height) * .3] * 2, 3), 1.5, DARK, light, own=(first + rest[0], 1.2), round_=True)
         elif len(rest) == 1:
             _pieces(shape, shown, first + rest[0], 5., light, 3., closed=device.kind == "mousepad")

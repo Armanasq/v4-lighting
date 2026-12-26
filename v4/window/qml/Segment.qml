@@ -22,7 +22,7 @@ Rectangle {
                 Accessible.role: Accessible.RadioButton; Accessible.name: modelData.label; Accessible.checked: on; Accessible.focusable: true
                 Accessible.onPressAction: root.picked(modelData.name)
                 activeFocusOnTab: true
-                Keys.onSpacePressed: root.picked(modelData.name); Keys.onReturnPressed: root.picked(modelData.name)
+                Keys.onSpacePressed: root.picked(modelData.name); Keys.onReturnPressed: root.picked(modelData.name); Keys.onEnterPressed: root.picked(modelData.name)
                 RectangularShadow { visible: parent.on; anchors.fill: parent; radius: 6; blur: 12; color: "#3dffcf7a" }
                 Rectangle {
                     anchors.fill: parent; radius: 6; visible: parent.on || over.hovered
@@ -39,7 +39,8 @@ Rectangle {
                 }
                 Rectangle { anchors.fill: parent; radius: 6; color: "transparent"; border.width: 2; border.color: T.lamp; visible: parent.activeFocus }
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.picked(modelData.name) }
+                TapHandler { id: tap; onTapped: root.picked(modelData.name) }
+                Tip { text: modelData.quiet ? modelData.label : ""; hovered: over.hovered; focused: one.activeFocus; pressed: tap.pressed }
             }
         }
     }

@@ -1,11 +1,13 @@
 """Opens the window and keeps it running."""
+import contextlib
 import gc
+import json
 import os
 import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtCore import QRect, Qt, QTimer, QUrl
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon, QSurfaceFormat
 from PySide6.QtQuick import QQuickView
 
@@ -27,6 +29,8 @@ from .testing import Testing
 
 HERE = Path(__file__).parent
 FAMILY = "Barlow Semi Condensed"
+SMALLEST = 820, 520  # of the window
+BAR = 32  # about the height of the title bar, above what Qt calls the window
 
 
 def application():
@@ -72,7 +76,7 @@ def window(store=None):
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")
-    view.setMinimumSize(view.size().__class__(820, 520))
+    view.setMinimumSize(view.size().__class__(*SMALLEST))
     screen = QGuiApplication.primaryScreen().availableGeometry()
     view.resize(min(1440, screen.width()), min(900, screen.height() - 40))  # 40: the title bar
     view.setSource(QUrl.fromLocalFile(str(HERE / "qml/Main.qml")))
@@ -81,12 +85,77 @@ def window(store=None):
     return view, bridge
 
 
+def placed(saved, screens):
+    """(x, y, width, height) for a window that was at `saved`, {"x", "y", "width", "height"}, on screens that now have these free areas
+    (x, y, width, height); or None where it can't go back: nothing of its title bar would be on a screen, or `saved` makes no sense."""
+    try:
+        x, y, width, height = (saved[key] for key in ("x", "y", "width", "height"))
+    except (KeyError, TypeError):
+        return None
+    if any(type(value) is not int or abs(value) > 100_000 for value in (x, y, width, height)):
+        return None
+    width, height = max(SMALLEST[0], width), max(SMALLEST[1], height)
+    for left, top, wide, high in screens:
+        # enough to take hold of: 120 across, and a bar's height around the top edge. A bar that sticks out above is moved down
+        if min(x + width, left + wide) - max(x, left) >= 120 and min(y + BAR, top + high) - max(y - BAR, top) >= BAR:
+            return x, max(y, top + BAR), max(SMALLEST[0], min(width, wide)), max(SMALLEST[1], min(height, high - BAR))
+    return None
+
+
+class Place:
+    """Where the window was and how large, kept in window.json beside the presets: it says nothing about the lights, so it is no part of them."""
+    def __init__(self, view, folder):
+        self.view, self.path = view, folder / "window.json"
+        try:
+            self.saved = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError):
+            self.saved = None
+        self.saved = self.saved if isinstance(self.saved, dict) else {}
+        self.now = dict(self.saved)
+
+    def show(self):
+        """Show the window where it was, or else as it is."""
+        found = placed(self.saved, [screen.availableGeometry().getRect() for screen in QGuiApplication.screens()])
+        if found:
+            self.view.setGeometry(QRect(*found))
+        if self.saved.get("maximized") is True:
+            self.view.showMaximized()
+        else:
+            self.view.show()
+
+    def note(self):
+        """Called while the window runs, as a maximized one does not say where it would be otherwise."""
+        states = self.view.windowStates()
+        if states & Qt.WindowMinimized or not self.view.isVisible():
+            return
+        self.now["maximized"] = bool(states & Qt.WindowMaximized)
+        if not states & (Qt.WindowMaximized | Qt.WindowFullScreen):
+            self.now.update(zip(("x", "y", "width", "height"), self.view.geometry().getRect()))
+
+    def save(self):
+        if self.now != self.saved:
+            with contextlib.suppress(OSError):
+                settings.write(self.path, json.dumps(self.now))
+
+
+def front(view):
+    """Bring the window before the others, also one that was minimized: the user started the app again."""
+    if view.windowStates() & Qt.WindowMinimized:
+        view.setWindowStates(view.windowStates() & ~Qt.WindowMinimized)
+    view.show()
+    view.raise_()
+    view.requestActivate()
+
+
 def take_over(mine):
     """The lock of the one window, or None if a window with the same code is there, which is raised instead. A window of other code,
     as after an update, is asked to close: the one that was just opened is the one the user means."""
     lock = ipc.single_instance("Window")
     if lock:
         return lock
+    if ipc.WINDOWS:
+        import ctypes
+        ctypes.windll.user32.AllowSetForegroundWindow(0xFFFFFFFF)  # else Windows only lets the other window flash in the taskbar
     ipc.leave("raise", mine)
     for turn in range(50):
         time.sleep(.1)
@@ -110,6 +179,7 @@ def run():
     view, bridge = window()
     ipc.start_service()  # also if one runs: it may be of another version
     bridge.waited = time.monotonic()
+    place = Place(view, bridge.store.folder)
     gc.collect(), gc.freeze()  # else the collector goes through all of this again and stops a drag for 8 to 20 ms every second
 
     def tick():
@@ -118,13 +188,13 @@ def run():
         if bridge.closing or asked and asked != mine:
             app.quit()
         elif asked is not None:
-            view.show()
-            view.raise_()
-            view.requestActivate()
+            front(view)
+        place.note()
     clock = QTimer(interval=33)
     clock.timeout.connect(tick)
     clock.start()
     tick()
-    view.show()
+    place.show()
     app.exec()
+    place.save()
     view.setSource(QUrl())  # before the bridge goes, which every page uses

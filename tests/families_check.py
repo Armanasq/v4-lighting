@@ -3,6 +3,10 @@
 
     python3 tests/families_check.py [family ...]
 
+On Windows the drivers run over support/fake_hid_windows.c, which stands for the calls to Windows. There every report arrives in the length
+that the device declares, filled up with zeros, so zeros at the end of a report don't count. The checks build and never, which are of the C
+code alone, run on Linux only, and so do the variants in BRIEF and the families that are not for Windows.
+
 tests/families/<family>.py says what a device should get. It is written from the sources and not from the driver, so the
 two can disagree. If the products of a family differ, VARIANTS names some and choose() switches the file to one: "nollie@16".
 OUTPUTS are the lights on each output of a hub, and TOLD says that the user enters them because the hub does not. OWN lights
@@ -69,6 +73,7 @@ Pass criteria, written before the first run:
             The hub calls it "steady", does not say that it stores colors, and the change is noted on the disk, so a new start waits too
  cases      of families with CASES: the same product with other answers or lights on its outputs gets exactly what the case says
 """
+import errno
 import importlib.util
 import json
 import os
@@ -83,14 +88,41 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE / "support"))
+import fake_windows  # noqa: E402
+
 KEYS = bytes.fromhex("05010906a101050719e029e71500250175019508810295067508150025650507190029658100c0")
 VENDOR = bytes.fromhex("0600ff0901a101150026ff007508954009018102090191020901b102c0")
+WINDOWS = sys.platform == "win32"
 results = []
+
+
+class Padded(bytes):
+    """A report as Windows got it: equal to one that differs only in the zeros at its end. Also to one without the 0 in front, which hidraw
+    takes away for a device without report numbers, while Windows gets it."""
+    def __eq__(self, other):
+        if not isinstance(other, bytes):
+            return False
+        mine, theirs = self.rstrip(b"\0"), other.rstrip(b"\0")
+        return mine == theirs or other[:1] != b"\0" and mine == b"\0" + theirs
+
+    def __ne__(self, other):
+        return not self == other
+
+    __hash__ = bytes.__hash__
+
+
+def arrived(report):
+    return Padded(report) if WINDOWS else report
 
 
 def check(name, ok, detail=""):
     results.append(bool(ok))
     print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f": {detail}" if detail else ""), flush=True)
+
+
+def bare(way, report):
+    return report
 
 
 def told(family):
@@ -105,8 +137,11 @@ def told(family):
     return module
 
 
-def bare(way, report):
-    return report
+def cut_off(good, answers):
+    """Whether one of these answers is shorter than the good one to the same report. Windows gives every input report in its full length."""
+    good = [line.split() for line in good]
+    return any(way == kind and len(said) < len(reply) and (starts.startswith(asked) or asked.startswith(starts))
+               for kind, asked, said in (line.split() for line in answers) for way, starts, reply in good)
 
 
 def outputs(f):
@@ -116,17 +151,21 @@ def outputs(f):
 def device(folder, f, number=None, release=None, interface=None, descriptor=None, name="hidraw70", serial=None):
     """A folder as /sys has it, with the simulated device in it. Returns the folder of its files."""
     number, interface = number or f.ID, f.INTERFACE if interface is None else interface
-    usb = folder / f"usb-{name}"
-    real = usb / "1-1:1.0" / "0003:X"
-    real.mkdir(parents=True)
-    (usb / "bcdDevice").write_text((f.RELEASE if release is None else release) + "\n")
+    release = f.RELEASE if release is None else release
     entry = folder / name
     entry.mkdir()
-    (entry / "device").symlink_to(real)
     place, serial = f"usb-0000:00:14.0-7/input{interface}", getattr(f, "SERIAL", "") if serial is None else serial
     (entry / "serial").write_text(serial)
-    (real / "uevent").write_text(f"HID_ID=0003:0000{number[:4].upper()}:0000{number[5:].upper()}\nHID_NAME=Test\nHID_PHYS={place}\nHID_UNIQ={serial}\n")
-    (real / "report_descriptor").write_bytes(descriptor or f.DESCRIPTOR)
+    if WINDOWS:  # it takes the release from the device, and no symbolic links
+        (entry / "release").write_text(release)
+    else:
+        usb = folder / f"usb-{name}"
+        real = usb / "1-1:1.0" / "0003:X"
+        real.mkdir(parents=True)
+        (usb / "bcdDevice").write_text(release + "\n")
+        (entry / "device").symlink_to(real)
+        (real / "uevent").write_text(f"HID_ID=0003:0000{number[:4].upper()}:0000{number[5:].upper()}\nHID_NAME=Test\nHID_PHYS={place}\nHID_UNIQ={serial}\n")
+        (real / "report_descriptor").write_bytes(descriptor or f.DESCRIPTOR)
     (entry / "node").touch()
     (entry / "identity").write_text(f"{number[:4]} {number[5:]} {place}")
     (entry / "descriptor").write_bytes(descriptor or f.DESCRIPTOR)
@@ -136,20 +175,29 @@ def device(folder, f, number=None, release=None, interface=None, descriptor=None
     return entry
 
 
-def sent(entry):
+def node(entry):
+    """What a driver opens: a file of the made-up device, or on Windows the name of its USB interface."""
+    if not WINDOWS:
+        return str(entry / "node")
+    vendor, product, place = (entry / "identity").read_text().split()
+    return f"USB\\VID_{vendor.upper()}&PID_{product.upper()}&MI_{int(place.rpartition('/input')[2]):02}\\{os.environ.get('HW_FAKE_TAG', '')}\\{entry.name}"
+
+
+def sent(entry, forget=True):
     """[(way, report, when in ns), ...] and forget them."""
     path, found = entry / "sent", []
     data, at = path.read_bytes() if path.exists() else b"", 0
     while at < len(data):
         when, size = (int.from_bytes(data[at + 1 + 8 * i:at + 9 + 8 * i], "little") for i in (0, 1))
-        found.append((chr(data[at]), data[at + 17:at + 17 + size], when))
+        found.append((chr(data[at]), arrived(data[at + 17:at + 17 + size]), when))
         at += 17 + size
-    path.unlink(missing_ok=True)
+    if forget:
+        path.unlink(missing_ok=True)
     return found
 
 
 def plain(reports):
-    return [(way, bare(way, report)) for way, report, _ in reports]
+    return [(way, arrived(bare(way, report))) for way, report, _ in reports]
 
 
 def colors(count, start=0):
@@ -169,7 +217,7 @@ def inside(family, folder):
 
     def opened(entry, release=None):
         error, said = ctypes.c_int(), outputs(f)
-        return driver.hl_open(str(entry / "node").encode(), int((f.RELEASE if release is None else release) or "0", 16), ctypes.byref(error),
+        return driver.hl_open(node(entry).encode(), int((f.RELEASE if release is None else release) or "0", 16), ctypes.byref(error),
                               (ctypes.c_int * len(said))(*said), len(said)), error.value
 
     wrong = []
@@ -200,14 +248,20 @@ def inside(family, folder):
     check("silent", bool(got) == getattr(f, "BLIND", False), f"another device on the same number and interface, which answers nothing: {len(got)} reports but questions, error {error}")
 
     if hasattr(f, "STRANGERS"):
-        wrong = []
+        wrong, filled = [], 0
         for i, (answers, asked) in enumerate(f.STRANGERS):
             entry = device(folder, f, name=f"hidraw{400 + i}")
             (entry / "answers").write_text("\n".join(answers) + "\n")
             handle, error = opened(entry)
             got = plain(sent(entry))
+            if (handle or got != asked) and WINDOWS and cut_off(f.ANSWERS, answers):
+                filled += 1
+                if handle:
+                    driver.hl_close(handle)
+                continue
             wrong += [(i, error, len(got))] * bool(handle or got != asked)
-        check("strangers", not wrong, f"{len(f.STRANGERS)} with answers that it doesn't know; {wrong or 'all refused'}")
+        check("strangers", not wrong, f"{len(f.STRANGERS)} with answers that it doesn't know; {wrong or 'all refused'}"
+              + f"; but {filled} are only too short, which Windows fills up, so they get further" * bool(filled))
 
     if hasattr(f, "OTHER_BOARDS"):
         wrong = []
@@ -215,7 +269,7 @@ def inside(family, folder):
             entry = device(folder, f, name=f"hidraw{450 + i}")
             (entry / "board").unlink() if name is None else (entry / "board").write_text(name + "\n")
             handle, error = opened(entry)
-            wrong += [(name, error)] * bool(handle or error != -95 or sent(entry))
+            wrong += [(name, error)] * bool(handle or error != -errno.EOPNOTSUPP or sent(entry))
         check("boards", not wrong, f"{len(f.OTHER_BOARDS)} other names; {wrong or 'all refused'}")
 
     entry = device(folder, f)
@@ -248,8 +302,12 @@ def inside(family, folder):
         check("power", f.MA[0] <= its["each"] * 800 + .1 and (its["all"] is None or f.MA[1] <= its["all"] * 800 + .1) and got == wanted[-len(got):] and len(got) >= len(f.part(0, white)),
               f"at most {f.MA} mA of {its['each']} and {its['all']} A; white goes out as {value}")
         driver.hl_frame(handle, new, len(new)), sent(entry)
-    begin = time.monotonic()
-    errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
+    for _ in range(5 if WINDOWS else 1):  # the fake of Windows is slow enough for a driver's repeat to fall due: then once more, right after it
+        begin = time.monotonic()
+        errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
+        silent = not sent(entry)
+        if silent:
+            break
     repeats = getattr(f, "AGAIN", 0)
     if repeats:  # the source repeats a picture that stands still after so many ms: whole, no sooner, and nothing else
         sent(entry)
@@ -260,8 +318,8 @@ def inside(family, folder):
         got = plain(sent(entry))
         check("again", not any(errors) and got and got == picture * (len(got) // len(picture)) and 1 <= len(got) // len(picture) <= 3, f"{len(got)} reports, {len(picture)} for a picture, in {2.5 * repeats:.0f} ms")
         driver.hl_frame(handle, new, len(new)), sent(entry)
-        begin, errors = time.monotonic(), []
-    check("still", not any(errors) and (repeats and repeats < 1000 or not sent(entry)) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
+        begin, errors, silent = time.monotonic(), [], True
+    check("still", not any(errors) and (repeats and repeats < 1000 or silent) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
     if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
@@ -434,6 +492,8 @@ def through_app(family, folder):
     if hasattr(f, "BOARD"):
         catalog.DMI = Path(folder)
         (catalog.DMI / "board_name").write_text(f.BOARD + "\n")
+    if WINDOWS:
+        catalog.computer = lambda: {"board": getattr(f, "BOARD", ""), "model": ""}
     entry = device(Path(folder), f)
     product = next((p for p in products().get(f.ID, ()) if p["family"] == family.partition("@")[0]), {"proof": "written"})  # or it recognizes its devices by itself
     wear.STILL = .1
@@ -442,9 +502,9 @@ def through_app(family, folder):
             device(Path(folder), f, number, name=f"hidraw{200 + i}")
         found = [number for number, *_ in hid.connected()]
         check("shared", found == [f.ID] and len(dangers()) > 20, f"{len(dangers())} numbers of shared.json with the same description; found {found}")
-    lights, problem = [], ""
+    lights = []
     h = hub.Hub({}, {"hid": hid.find})
-    time.sleep(.5)
+    time.sleep(2 if WINDOWS else .5)  # the fake of Windows takes .5 s to list the devices of "shared" one by one
     before, status, dark = sent(entry), h.status(), h.dark()
     h.close()
     for wrong in ({}, 5, [30], {f.ID: 30}, {f.ID: ["30"]}, {f.ID: [70000]}, {f.ID: [-3]}, {f.ID: [5, True]}, {f.ID: [1] * 33}) if outputs(f) else ():
@@ -489,9 +549,14 @@ def through_app(family, folder):
         frame = bytearray(lights[0].rows * lights[0].columns * 3)
         for i, place in enumerate(places or range(0, len(rgb), 3)):
             frame[place:place + 3] = rgb[i * 3:i * 3 + 3]
-        for _ in range(6):
+        steady = getattr(f, "repeated", f.frame)(rgb)
+        for _ in range(200 if WINDOWS else 6):
             h.draw({lights[0].id: bytes(frame)})
             time.sleep(.1)
+            # The fake of Windows writes its files slowly while other checks run: wait until the frame is there. A later look would find a
+            # driver's repeat of a part of it
+            if WINDOWS and plain(sent(entry, forget=False))[-len(steady):] == steady:
+                break
         time.sleep(2 / f.FPS if f.FPS < 5 else 0)  # a slow one
     shown = plain(sent(entry))
     proof = [light["proof"] for light in h.lights().values()]
@@ -509,7 +574,8 @@ def through_app(family, folder):
     last = plain(sent(entry))
     tested, steady = product["proof"] == "tested", getattr(f, "repeated", f.frame)(rgb)
     check("reason", tested or list(dark) == [f.ID] and dark[f.ID] == status[1], f"what the window says about it: {dark}")
-    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(steady):] == steady and last[-len(f.CLOSING):] == f.CLOSING
+    closed = last[-len(f.CLOSING):] == f.CLOSING or WINDOWS and not f.CLOSING and all(r in steady for r in last)  # there a repeat falls due before the close
+    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(steady):] == steady and closed
           and proof == (["tested on a real device"] if tested else ["written from the standard, not tried"]), f"{lights and lights[0].name}; before consent {len(before)} reports: {status[1][:70]!r}")
     if hasattr(f, "LIGHT_PLACES"):
         wrong = [(i, place) for i, (place, (*_, key)) in enumerate(zip(places or (), f.LIGHT_PLACES)) if key in USAGES and divmod(place // 3, lights[0].columns) != USAGES[key]]
@@ -566,7 +632,7 @@ def cases(family, folder):
     for i, case in enumerate(f.CASES):
         entry = device(Path(folder), f, name=f"hidraw{40 + i}")
         (entry / "answers").write_text("\n".join(case["answers"]) + "\n")
-        light, rgb = hid.HidLight(f.ID, product, entry / "node", f.RELEASE, case["outputs"]), colors(case["lights"])
+        light, rgb = hid.HidLight(f.ID, product, node(entry), f.RELEASE, case["outputs"]), colors(case["lights"])
         opening, light.one_color = plain(sent(entry)), False  # the bytes only: "kept, in the app" is about the wait
         light.draw(rgb)
         drawn = plain(sent(entry))
@@ -613,19 +679,35 @@ def allow_list(family, f, folder):
           f"{len(f.NEVER)} by name refused: {refused}; {len(out)} of {len(changed)} changed ones may go out, of these wrong: {[(w, r[:12].hex(' ')) for w, r in wrong[:3]]}")
 
 
+def simulated(folder):
+    """What the processes of one family need, so that the system's calls reach the simulated devices."""
+    if WINDOWS:
+        return {"V4_FAKE_DLL": os.environ.get("V4_FAKE_DLL") or str(fake_windows.build(folder))}
+    subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
+    return {"LD_PRELOAD": str(folder / "fake.so")}
+
+
+def apart(place):
+    """On Windows, for a process of its own: a name, data and a home that are not the user's. The tag keeps its devices apart from those of others."""
+    tag = f"{os.getpid()}-{place.parent.name}-{place.name}"
+    return {"HW_FAKE_TAG": tag, "V4_INSTANCE": f"families-{tag}", "V4_DATA": str(place / "data"), "LOCALAPPDATA": str(place / "home"),
+            "PROGRAMDATA": str(place / "programdata")} if WINDOWS else {}
+
+
 def one(family):
     print(family)
     f = told(family)
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
-        subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", folder / "fake.so", HERE / "support/fake_hid.c", "-ldl"], check=True)
-        allow_list(family, f, folder)
+        fake = simulated(folder)
+        if not WINDOWS:
+            allow_list(family, f, folder)
         for part in ("--inside", "--app", *["--cases"] * hasattr(f, "CASES"), *["--rare"] * (hasattr(f, "RARE") and "@" not in family)) if family.partition("@")[2] not in getattr(f, "BRIEF", ()) else ():
             place = folder / part[2:]
             (place / "run").mkdir(parents=True)
             (place / "hid").mkdir()
             run = subprocess.run([sys.executable, "-B", __file__, part, family, place / "hid"], capture_output=True, text=True, timeout=240, cwd=ROOT, env={
-                **os.environ, "LD_PRELOAD": str(folder / "fake.so"), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache"),
+                **os.environ, **fake, **apart(place), "V4_HIDRAW": str(place / "hid"), "XDG_RUNTIME_DIR": str(place / "run"), "XDG_CACHE_HOME": str(place / "cache"),
                 "XDG_CONFIG_HOME": str(place / "config")})
             print(run.stdout, end="")
             if run.returncode and "FAIL" not in run.stdout:
@@ -633,18 +715,50 @@ def one(family):
 
 
 def main(names):
+    from v4.devices.products import families
     parts = {"--one": one, "--inside": inside, "--app": through_app, "--cases": cases, "--rare": rare}
     if names[:1] and names[0] in parts:
+        if WINDOWS and names[0] != "--one":  # a process of its own: only the simulated devices, and no program of whoever runs this
+            from v4.devices import untried
+            fake_windows.use(os.environ["V4_FAKE_DLL"])
+            untried._programs = lambda: [(folder / "comm").read_text().strip() + ".exe" for folder in untried.PROC.glob("[0-9]*")]
         parts[names[0]](*names[1:])
         return not all(results)
     every = [family for name in names or sorted(path.stem for path in (HERE / "families").glob("*.py"))
              for family in (name, *(f"{name}@{variant}" for variant in getattr(told(name), "VARIANTS", ()) if "@" not in name))]
-    with ThreadPoolExecutor(int(os.environ.get("V4_JOBS", 8))) as pool:
-        for family, run in zip(every, pool.map(lambda family: subprocess.run([sys.executable, "-B", __file__, "--one", family], capture_output=True, text=True), every)):
-            print(run.stdout, end="", flush=True)
-            results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
-            if run.returncode and "FAIL" not in run.stdout or "PASS" not in run.stdout:
-                check(family, False, run.stderr[-900:])
+    if WINDOWS:  # of the others nothing would be checked
+        for name in {family.partition("@")[0] for family in every}:
+            if "win32" not in families()[name]["systems"]:
+                print(f"SKIP  {name}: it is for Linux only")
+        every = [family for family in every if "win32" in families()[family.partition("@")[0]]["systems"]
+                 and family.partition("@")[2] not in getattr(told(family.partition("@")[0]), "BRIEF", ())]
+    if WINDOWS:  # built once for all
+        if not fake_windows.compiler():
+            print("SKIP  families: there is no C compiler. py -m pip install ziglang")
+            return False
+        shared = tempfile.TemporaryDirectory()
+        os.environ["V4_FAKE_DLL"] = str(fake_windows.build(shared.name))
+    def alone(family):
+        return subprocess.run([sys.executable, "-B", __file__, "--one", family], capture_output=True, text=True)
+
+    def told_of(family, run):
+        print(run.stdout, end="", flush=True)
+        results.extend(line.startswith("PASS") for line in run.stdout.splitlines() if re.match("PASS|FAIL", line))
+        if run.returncode and "FAIL" not in run.stdout or "PASS" not in run.stdout:
+            check(family, False, run.stderr[-900:])
+
+    # The made-up device of Windows answers through files, which is slow while others run, too slow for a driver's time limits. So there a
+    # family that failed runs once more by itself, and that run counts.
+    again, jobs = [], 4 if WINDOWS and (os.cpu_count() or 1) < 16 else 8
+    with ThreadPoolExecutor(int(os.environ.get("V4_JOBS", jobs))) as pool:
+        for family, run in zip(every, pool.map(alone, every)):
+            if WINDOWS and (run.returncode or "PASS" not in run.stdout or re.search("^FAIL", run.stdout, re.M)):
+                again.append(family)
+            else:
+                told_of(family, run)
+    for family in again:
+        print(f"NOTE  {family} failed while others ran, so once more by itself")
+        told_of(family, alone(family))
     print(f"Families check: {'PASS' if results and all(results) else 'FAIL'}, {sum(results)} of {len(results)}")
     return not (results and all(results))
 

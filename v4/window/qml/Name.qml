@@ -8,18 +8,21 @@ Item {
     property bool editing: false
     property bool wraps: false       // whether a name too long for one line of the smallest letters takes more lines
     readonly property bool more: wraps && one.advanceWidth > width - 24
-    implicitHeight: more ? text.implicitHeight : size + 9
-    TextMetrics { id: one; text: text.text; font.family: family; font.weight: Font.DemiBold; font.pixelSize: 14 }
+    implicitHeight: more ? shownName.implicitHeight : size + 9
+    TextMetrics { id: one; text: shownName.text; font.family: family; font.weight: Font.DemiBold; font.pixelSize: 14 }
     function end(keep) { if (!editing) return; editing = false; if (keep) D.rename(device.id, box.text) }
     C.AbstractButton {
         id: shown
-        visible: !root.editing; height: parent.height; width: Math.min(parent.width, text.implicitWidth + 24)
+        visible: !root.editing; height: parent.height; width: Math.min(parent.width, shownName.implicitWidth + 24)
         Accessible.name: "Rename " + (root.device.name || "")
         onClicked: { box.text = root.device.name; root.editing = true; box.forceActiveFocus(); box.selectAll() }
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
         HoverHandler { id: over; cursorShape: Qt.IBeamCursor }
+        Tip { text: shownName.truncated ? root.device.name || "" : "" }
         background: Rectangle { x: -6; width: parent.width + 6; radius: 6; color: over.hovered ? "#14ffffff" : "transparent"; border.width: shown.visualFocus ? 2 : 0; border.color: T.lamp }
         contentItem: Item {
-            Txt { id: text; width: parent.width - 24; height: parent.height; text: root.device.name || ""; size: root.more ? 14 : root.size; strong: true; fontSizeMode: root.more ? Text.FixedSize : Text.HorizontalFit; minimumPixelSize: 14; wrapMode: root.more ? Text.WordWrap : Text.NoWrap }
+            Txt { id: shownName; width: parent.width - 24; height: parent.height; text: root.device.name || ""; size: root.more ? 14 : root.size; strong: true; fontSizeMode: root.more ? Text.FixedSize : Text.HorizontalFit; minimumPixelSize: 14; wrapMode: root.more ? Text.WordWrap : Text.NoWrap }
             Icon { visible: over.hovered || shown.visualFocus; name: "pencil"; size: 14; ink: T.muted; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter }
         }
     }

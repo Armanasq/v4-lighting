@@ -6,6 +6,8 @@ Q.Slider {
     id: root
     property bool whole: false
     property string say
+    property string tip        // for a slider with no words beside it
+    property string keys
     property color from_: "#7a5a1e"
     property color to_: T.lamp
     signal changed(real v, string token)
@@ -18,6 +20,7 @@ Q.Slider {
     onMoved: root.changed(value, say + grip_)
     Accessible.name: say
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    Tip { text: root.tip; keys: root.keys; pressed: root.pressed }
     background: Item {
         Rectangle {
             id: groove
