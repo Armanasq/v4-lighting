@@ -450,6 +450,9 @@ if __name__ == "__main__":
             if not asked or part.__name__ in asked:
                 part()
         for name in [part.__name__ for part in SHOWN if not asked or part.__name__ in asked]:
+            if sys.platform == "win32":
+                print(f"SKIP  {name}: needs a private D-Bus and X display, as Linux has them")
+                continue
             with smoke_test.sections(__file__, [name]) as running:  # one after the other, for the times
                 _, process = next(iter(running))
                 print(process.communicate(timeout=100)[0], end="", flush=True)

@@ -42,7 +42,8 @@ from pathlib import Path
 import numpy as np
 
 TMP = Path(tempfile.mkdtemp(prefix="v4follow-"))
-os.environ.update(XDG_RUNTIME_DIR=str(TMP), XDG_CONFIG_HOME=str(TMP / "config"), XDG_CACHE_HOME=str(TMP / "cache"), QT_QPA_PLATFORM="offscreen")
+os.environ.update(XDG_RUNTIME_DIR=str(TMP), XDG_CONFIG_HOME=str(TMP / "config"), XDG_CACHE_HOME=str(TMP / "cache"), QT_QPA_PLATFORM="offscreen",
+                  LOCALAPPDATA=str(TMP / "config"))  # LOCALAPPDATA: the user's own files on Windows
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 from v4.core import calibration as cal, scene, settings  # noqa: E402
@@ -426,6 +427,9 @@ def starting():
 
 try:
     for part in (people, drawing, serving, starting):
+        if part is starting and sys.platform == "win32":
+            print("SKIP  start: it pretends to be the root program that starts the rainbow on Linux")
+            continue
         part()
 finally:
     shutil.rmtree(TMP, ignore_errors=True)

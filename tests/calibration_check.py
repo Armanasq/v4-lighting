@@ -46,7 +46,8 @@ from pathlib import Path
 import numpy as np
 
 TMP = Path(tempfile.mkdtemp(prefix="v4rounds-"))
-os.environ.update(XDG_RUNTIME_DIR=str(TMP), XDG_CONFIG_HOME=str(TMP / "config"), XDG_CACHE_HOME=str(TMP / "cache"), QT_QPA_PLATFORM="offscreen")
+os.environ.update(XDG_RUNTIME_DIR=str(TMP), XDG_CONFIG_HOME=str(TMP / "config"), XDG_CACHE_HOME=str(TMP / "cache"), QT_QPA_PLATFORM="offscreen",
+                  LOCALAPPDATA=str(TMP / "config"))  # LOCALAPPDATA: the user's own files on Windows
 HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE / "tests/hardware")]
 import mouse_rounds  # noqa: E402
@@ -236,14 +237,21 @@ def tapping():
     reasons = {}
     for name, changed in (("unplugged", {"number": "13"}), ("unplugged", {"since": here["since"] + 30}), ("changed", {"effect": "0401ff"}), ("dim", {"effect": "030180"})):
         reasons[name] = item({**here, **changed})
-    read = Path.read_text
-    Path.read_text = lambda path, *more, **options: "another" if path.name == "boot_id" else read(path, *more, **options)
-    reasons["restarted"] = item(here)
-    Path.read_text = read
-    clock = time.clock_gettime
-    time.clock_gettime = lambda which: clock(which) + 60 * (which == time.CLOCK_BOOTTIME)
-    reasons["asleep"] = item(here)
-    time.clock_gettime = clock
+    if sys.platform == "win32":  # which start this is and the time asleep come from Windows, see core/calibration.py
+        real = test._windows
+        for name, later in (("restarted", lambda boot, slept: ("another", slept)), ("asleep", lambda boot, slept: (boot, slept + 60))):
+            test._windows = lambda later=later: later(*real())
+            reasons[name] = item(here)
+        test._windows = real
+    else:
+        read = Path.read_text
+        Path.read_text = lambda path, *more, **options: "another" if path.name == "boot_id" else read(path, *more, **options)
+        reasons["restarted"] = item(here)
+        Path.read_text = read
+        clock = time.clock_gettime
+        time.clock_gettime = lambda which: clock(which) + 60 * (which == time.CLOCK_BOOTTIME)
+        reasons["asleep"] = item(here)
+        time.clock_gettime = clock
     test.disturb("04d9:a31c")
     reasons["written"], before = item(here), test.load()["04d9:a31c"]["constants"]["round"]
     good = (all(reasons[name]["state"] == "invalid" and word in reasons[name]["reason"] for name, word in (("unplugged", "unplugged"), ("dim", "effect"),
@@ -264,6 +272,7 @@ def tapping():
     NOW["effect"] = "0301ff"
     test.reset("round/04d9:a31c")
     old = {"number": "14", "power": time.monotonic() - 5, "effect": "0301ff", "groups": [["red", groups[0][1]]], "round": 11., "red": 1.}
+    ipc.private()  # nothing has made the folder for notes yet
     ipc.write(mouse_rounds.NOTES, json.dumps(old))
     taken = mouse_rounds.begin(False).plan[0], mouse_rounds.NOTES.exists()
     check("replugged", good and new and now_good == "good" and steady == test.RAINBOW and taken == (("red", 6), False) and set(asked) == {("read",)},
@@ -271,7 +280,7 @@ def tapping():
 
 
 def keeping():
-    path = TMP / "config/v4-lighting/calibration.json"
+    path = TMP / "config" / ("V4 Lighting" if os.name == "nt" else "v4-lighting") / "calibration.json"
     test.change("a", lambda entry: entry["constants"].update(round={"value": 5., "when": 1.}, delay={"value": 20, "when": 1.}))
     mode, text = path.stat().st_mode & 0o777, path.read_text()
     whole = json.loads(text)
@@ -289,13 +298,13 @@ def keeping():
         kept = test.load()["a"]["constants"]
         wrong += [(name, bad_value)] if set(kept) != {"round", "delay"} - {name} else []
     path.unlink()
-    check("file", mode == 0o600 and back and not wrong, f"mode {mode:o}, back {back}, wrong {wrong}")
+    check("file", (mode == 0o600 or os.name == "nt") and back and not wrong, f"mode {mode:o}, back {back}, wrong {wrong}")
     lost = []
     for old in (text[:60], "[1]", text.replace('"version": 1', '"version": 2')):  # half a file, another type, a newer version of the app
         path.write_text(old)
         test.change("c", lambda entry: entry["constants"].update(delay={"value": 7, "when": 1.}))
         copies = [p for p in path.parent.glob("calibration.json.broken.*")]
-        lost += [] if [p.read_text() for p in copies] == [old] and copies[0].stat().st_mode & 0o777 == 0o600 and test.value(test.load(), "c", "delay") == 7 else [old[:30]]
+        lost += [] if [p.read_text() for p in copies] == [old] and (os.name == "nt" or copies[0].stat().st_mode & 0o777 == 0o600) and test.value(test.load(), "c", "delay") == 7 else [old[:30]]
         test.change("c", lambda entry: entry["constants"].update(delay={"value": 8, "when": 1.}))
         lost += ["a copy of a good file"] if len(list(path.parent.glob("calibration.json.broken.*"))) > len(copies) else []
         for p in (*copies, path):

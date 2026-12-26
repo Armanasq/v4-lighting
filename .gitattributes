@@ -1,0 +1,12 @@
+# Line ends as in the repository, also on Windows, where Git would otherwise change them. A shell script with CR in it does not
+# run, and setup-root.sh goes to root as its bytes are.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.dll binary
+*.so binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.ttf binary
+*.qsb binary

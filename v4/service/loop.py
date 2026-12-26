@@ -1,5 +1,6 @@
 """The lighting service: one background process that renders and owns the devices."""
 import contextlib
+import faulthandler
 import logging
 import math
 import signal
@@ -8,7 +9,6 @@ import threading
 import time
 from base64 import b64encode
 from dataclasses import asdict
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings, vendor_profiles
@@ -19,8 +19,8 @@ from ..devices.network import bluetooth
 from ..engine import inputs, keytest
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import battery, focus, former, setup
-from . import sleep
+from ..system import battery, focus, former, setup, steelseries_gg
+from . import keeper, power_windows, sleep
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -29,6 +29,10 @@ ENDING = 10  # seconds that another service may need to let its lights go
 ENDED = []  # not empty once the system has asked this one to end
 NOTICED = .002  # seconds that a light must be later than planned: laying the picture out anew holds every light up for a moment
 USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connected
+FAILING = 5   # so many steps that fail one after another, and the lights are opened anew
+HANGING = 60  # seconds without a finished step, and the service ends itself to be started again, see keeper.py
+STILL = 2     # seconds of the same picture after which it is drawn more seldom
+QUIET = 60    # seconds of silence after which an effect that follows sound no longer keeps the lights on
 
 
 def outputs(devices):
@@ -39,7 +43,7 @@ def outputs(devices):
 class Hotkeys:
     """Global shortcuts. On Linux, GNOME runs `v4lighting.py --select` instead."""
     def __init__(self):
-        self.user = None
+        self.user, self.on, self.taken = None, False, []  # taken: what another app holds, for the settings page
         if sys.platform != "win32":
             return
         import ctypes
@@ -47,22 +51,31 @@ class Hotkeys:
         self.user, self.message, self.byref = ctypes.windll.user32, ctypes.wintypes.MSG(), ctypes.byref
         self.actions = {number: (7, 48 + number, style) for style, (number, *_) in settings.STYLES.items()}
         self.actions.update({0: (7, 48, "off"), 8: (7, 56, "msi-aurora"), 9: (2, 0x5D, "next")})
+
+    def set(self, on):
+        """Claim the shortcuts, or give them back to the other programs."""
+        if not self.user or on == self.on:
+            return
+        self.on, self.taken = on, []
         for number, (modifiers, key, style) in self.actions.items():
-            if not self.user.RegisterHotKey(None, 100 + number, modifiers | 0x4000, key):
-                logging.error("The shortcut for %s is used by another app", style)
+            if not on:
+                self.user.UnregisterHotKey(None, 100 + number)
+            elif not self.user.RegisterHotKey(None, 100 + number, modifiers | 0x4000, key):
+                logging.warning("The shortcut for %s is used by another app", style)
+                self.taken.append(style)
 
     def poll(self):
         while self.user and self.user.PeekMessageW(self.byref(self.message), None, 0, 0, 1):
             if self.message.message == 0x312:
                 style = self.actions[self.message.wParam - 100][2]
-                store = Store()
-                if style == "msi-aurora":
-                    originals = {look["original"] for look in store.data["looks"]}
-                    style = next((name for name in ("msi-aurora", "aurora-all", "steel") if name in originals), style)
                 try:
+                    store = Store()
+                    if style == "msi-aurora":
+                        originals = {look["original"] for look in store.data["looks"]}
+                        style = next((name for name in ("msi-aurora", "aurora-all", "steel") if name in originals), style)
                     store.choose(style)
-                except ValueError as error:
-                    logging.info("Shortcut %s: %s", style, error)
+                except (ValueError, OSError) as error:  # OSError: a full disk, or another process that holds the file
+                    logging.warning("Shortcut %s: %s", style, error)
 
 
 class Service:
@@ -73,6 +86,9 @@ class Service:
         self.scene = ipc.Live("scene")  # the connected devices with all their lights, for the window
         self.away, self.door = None, threading.Lock()  # since when the computer is about to sleep, sleeps or ends; held while a hub is made
         self.battery, self.fed = False, set()  # whether the computer runs on its battery, and the lights that live on that
+        self.elsewhere = False  # another user is at the computer: the lights are theirs
+        self.heard = time.monotonic()  # when an effect that follows sound last heard any
+        self.shown_last, self.changed_at = None, 0.  # the colors of the last step, and when they were other ones
         self.hub, self.devices, self.connected = None, None, None  # connected: as the hub has them, devices: with the pieces of strips
         self.change, self.single = Change(), set()  # single: the lights that every change wears out
         self.presses = ipc.Presses()
@@ -115,6 +131,7 @@ class Service:
 
     def refresh(self, now):
         """Pick up edited looks, a new choice and the app in front."""
+        self.hotkeys.set(self.data["app"].get("shortcuts", True))
         self.hotkeys.poll()
         if now < self.check:
             return
@@ -124,6 +141,8 @@ class Service:
             self.data, showing = self.store.data, self.store.data["showing"]
             if showing["at"] != self.chosen:  # choosing the same look again counts too
                 self.chosen, self.manual = showing["at"], True
+                if self.hub:  # it can't say what it shows, so a choice made again is sent to it again
+                    self.hub.ask(setup.MOUSE_ID, lambda light: getattr(light, "again", lambda: None)())
                 logging.info("Selected %s", "off" if showing["off"] else showing["look"])
         self.follow()
         self.app = self.front if self.front and self.front != self.override and looks.rule_for(self.data, self.front) else ""
@@ -303,6 +322,11 @@ class Service:
         if hub:
             hub.rest(False)
 
+    def switched(self, away):
+        """Another user took the screen, or this one came back. On the thread of power_windows.py."""
+        logging.info("Another user is at the computer" if away else "Back at the computer")
+        self.elsewhere = away
+
     def charge(self):
         """Not on the thread that draws: some computers take their time to say it."""
         while True:
@@ -340,10 +364,14 @@ class Service:
         self.refresh(now)
         if not self.engine:
             self.arrange(self.connected)
-        frame = {"stamp": now, "code": self.code, "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
+        frame = {**self.who(now), "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None}
         if not self.engine:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
             return .05
+        if self.elsewhere:
+            self.release()
+            self.live.publish({**frame, "status": "Another user is at the computer"})
+            return .5
         keys, points = self.presses.take()
         for place in keys:
             self.engine.press(place)
@@ -364,15 +392,18 @@ class Service:
         self.show_net(now)
         self.listen(now)
         sound = self.engine.sources.get("sound")
+        if not sound or sound.peak:
+            self.heard = now
+        playing = bool(sound) and now - self.heard < QUIET  # an effect that hears nothing is no reason to stay lit
         idle = self.idle() if self.idle else 0.
         limit = self.data["app"]["idle_minutes"] * 60
-        self.asleep = bool(limit and not sound and idle > limit and not testing)
+        self.asleep = bool(limit and not playing and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
         self.fed = {id for id, light in lights.items() if light["fed"]}
         # ponytail: the use of the computer counts, not that of each device, so a mouse that lies there while the user types stays lit
         limit = looks.battery_minutes(self.data) * 60
-        self.resting = {id for id, light in lights.items() if light["battery"]} if limit and not sound and idle > limit and not testing else set()
+        self.resting = {id for id, light in lights.items() if light["battery"]} if limit and not playing and idle > limit and not testing else set()
         single = {id for id, light in lights.items() if light["steady"]}  # of now: after "off" the same devices come back to a new hub
         if single != self.single:
             self.single = single
@@ -413,6 +444,8 @@ class Service:
         self.hub.draw({**frames, **ones}, self.meant)
         frame.update(points=self.turn, touches=[(point, at) for point, at in self.engine.touches if now - at < 10])
         status, fix = self.status, self.fix or getattr(sound, "fix", None)
+        if not fix and steelseries_gg.stopped():
+            fix, status = "gg", "SteelSeries GG is closed, so the laptop's lights are not drawn"
         old, slow = self.renewal(), bluetooth.hurry()
         if (old or slow) and self.ready and not fix:  # last, as all works without it
             fix = "renew-link" if old and slow else "renew" if old else "link"
@@ -423,11 +456,26 @@ class Service:
                      colors={id: b64encode(colors).decode() for id, colors in frames.items()}, fix=fix)
         if sound:
             frame.update(bands=[round(float(v), 3) for v in sound.bands], peak=sound.peak)
+        if self.hotkeys.taken:
+            frame["shortcuts_taken"] = self.hotkeys.taken
+        if not self.idle:
+            frame["no_idle"] = inputs.NO_IDLE
         self.live.publish(frame)
         if off and self.change.over(now):
             self.release()
             return .05
-        return 1 / self.hub.fps
+        return self.pace(now, frames, bool(keys or points or sound))
+
+    def pace(self, now, frames, awake):
+        """Seconds until the next step. A picture that stands still is drawn more seldom, which saves power; a press or a change
+        is still answered in a twentieth of a second."""
+        if awake or frames != self.shown_last:
+            self.shown_last, self.changed_at = frames, now
+        return max(.05, 1 / self.hub.fps) if now - self.changed_at > STILL else 1 / self.hub.fps
+
+    def who(self, now):
+        """What every frame says about the service that made it, also to a window of another version or copy."""
+        return {"stamp": now, "code": self.code, "folder": str(settings.FOLDER), "release": ipc.RELEASE}
 
     def display_ended(self):
         """From whichever thread noticed, and the process ends after this. The hub stays, closed, so that no new one opens the lights meanwhile."""
@@ -440,17 +488,63 @@ class Service:
         threading.Thread(target=give_back, daemon=True).start()
         if sleep.ours():
             sleep.watch(self.leave, self.back)
+        if sleep.ours() or sys.platform == "win32" and not ipc.INSTANCE:  # a check does not listen to the real computer
+            power_windows.watch(self.leave, self.back, self.switched, lambda: ENDED.append(True))
             threading.Thread(target=self.charge, daemon=True).start()
         try:
-            while not ipc.receive("quit") and not ENDED:
-                start = time.monotonic()
-                time.sleep(max(.001, self.step() - (time.monotonic() - start)))
+            self.loop()
         finally:
             with contextlib.suppress(OSError):
                 ipc.send("ending")  # see turn()
             if self.engine:
                 self.engine.close()
             self.release()
+
+    def loop(self):
+        """Step until the service is asked to end. A step that fails is logged and tried again: a fault in one device or file
+        must not leave all lights off. A step that never ends is ended by the watchdog, and keeper.py starts the service anew."""
+        failures, said, watched, dump = 0, "", 0., None
+        with contextlib.suppress(OSError):
+            dump = open(settings.data() / "service-errors.log", "a", encoding="utf-8")
+        try:
+            while not ipc.receive("quit") and not ENDED:
+                start = time.monotonic()
+                try:
+                    pause = self.step()
+                    failures = 0
+                except Exception as error:
+                    failures += 1
+                    pause = min(.1 * 2 ** min(failures, 9), 10)
+                    if repr(error) != said:
+                        said = repr(error)
+                        logging.exception("A step of the lights failed. Trying again")
+                    if failures >= FAILING:
+                        self.recover(error)
+                        failures = 0
+                        pause = 5
+                if dump and self.ready and start - watched > HANGING / 6:  # not before: the first start may have to build the engine
+                    watched = start
+                    faulthandler.dump_traceback_later(HANGING, exit=True, file=dump)
+                time.sleep(max(.001, pause - (time.monotonic() - start)))
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+            if dump:
+                dump.close()
+
+    def recover(self, error):
+        """Open everything anew after a fault that stays, and tell the window."""
+        with contextlib.suppress(Exception):
+            self.release()
+        self.hub = None
+        with contextlib.suppress(Exception):
+            if self.engine:
+                self.engine.close()
+        self.engine, self.connected = None, None
+        with contextlib.suppress(Exception):
+            self.arrange(USUAL)
+        with contextlib.suppress(Exception):
+            self.live.publish({**self.who(time.monotonic()), "asleep": False, "devices": {}, "lights": {}, "ready": False, "follows": None,
+                               "status": f"The lights stopped with an error and are started again: {error!r}"[:200]})
 
 
 def alone():
@@ -477,8 +571,9 @@ def ask_other():
 
 
 def turn(mine):
-    """The locks that the one running service holds, or None if one with the same files goes on. Any other goes on with its old code or with the
-    settings of another folder: it is asked to end and gives its lights back first. Only once, so two copies of the app never keep taking turns.
+    """The locks that the one running service holds, or None if one with the same files goes on, or one of another copy of the app that is not
+    older than this one: the window then says so and the user chooses. Any other goes on with its old code: it is asked to end and gives its
+    lights back first. Only once, so two copies of the app never keep taking turns.
     One that is about to end keeps the lock until its lights are let go, which takes seconds: this one waits for it, whatever its files are."""
     live, begin, lock = ipc.Live(), time.monotonic(), None
     for wait in range(300):
@@ -493,7 +588,11 @@ def turn(mine):
                 ask_other()
             time.sleep(.1)
             continue
-        same = (live.read() or {}).get("code") == mine
+        other = live.read() or {}
+        same = other.get("code") == mine
+        another = not same and other.get("folder") not in (None, str(settings.FOLDER)) and other.get("release", 0) >= ipc.RELEASE
+        if another and not ending:
+            return None
         if same and (not ending or time.monotonic() > begin + ENDING):
             return None
         if wait == 5 and not same:  # not at once: one that starts at this moment has yet to say what it is
@@ -502,17 +601,18 @@ def turn(mine):
 
 
 def run():
+    keeper.log_to(settings.data())  # first, so whatever fails from here on is written down
+    sys.excepthook = lambda kind, error, trace: logging.critical("The lighting service failed", exc_info=(kind, error, trace))
+    threading.excepthook = lambda said: logging.error("A part of the lighting service failed", exc_info=(said.exc_type, said.exc_value, said.exc_traceback))
+    if ipc.elevated():
+        logging.error("Not started: V4 Lighting was opened as administrator. Open it normally.")
+        return
     mine = ipc.code()
     lock = turn(mine)
     if not lock:
         return
-    ipc.Live().publish({"stamp": 0, "code": mine})  # the first picture can take a minute, if the engine has to be built
+    ipc.Live().publish({"stamp": 0, "code": mine, "folder": str(settings.FOLDER), "release": ipc.RELEASE})  # the first picture can take a minute, if the engine has to be built
     ipc.receive("quit")  # one from before. From now on it counts, also while the first start still builds the engine
-    try:
-        log = RotatingFileHandler(settings.FOLDER / "status.log", maxBytes=100000, backupCount=1, encoding="utf-8")
-    except OSError:  # a folder that can't be written is no reason to stay dark
-        log = logging.NullHandler()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[log])
 
     def end(*_):  # so logging out still releases the lights
         ENDED.append(True)

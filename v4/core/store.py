@@ -12,6 +12,9 @@ Don't put one edit inside another, and use a Store from one thread.
 
 Every edit is written to history.json first and then to looks.json. Whoever gets the lock next completes
 an edit that was cut off in between, so both files always fit together.
+
+Copies of looks.json from before are kept in backups/. A damaged looks.json is put aside as looks.broken.json and
+the newest copy takes its place; restore() brings back any of them, as one undo step.
 """
 import contextlib
 import json
@@ -25,6 +28,8 @@ from contextlib import contextmanager
 from . import changes, convert, ipc, looks, settings
 
 STEPS, SPACE = 200, 1_000_000  # undo steps kept, and the most characters they may take
+COPIES, APART = 20, 3600  # copies of looks.json kept, and the least seconds between two of them
+NEWER = "These presets were saved by a newer V4 Lighting. Update this one to change them."
 
 
 def _short(value):
@@ -49,9 +54,19 @@ def stamp(path):
 
 
 class Store:
-    def __init__(self, folder=settings.FOLDER):
+    def __init__(self, folder=None):
+        if folder is None:
+            folder = settings.data()
+            try:
+                settings.move_in(folder)
+            except OSError as error:
+                logging.warning("The presets beside the program could not be copied to %s: %s", folder, error)
+        self.folder = folder
         self.path, self.history = folder / "looks.json", folder / "history.json"
         self.old, self.selection = folder / "profiles.json", folder / "style.txt"
+        if not self.old.exists() and folder != settings.FOLDER and folder == settings.data():
+            self.old = settings.CONFIG  # of a version that kept it beside the program
+        self.written, self.looked_at = None, -float(APART)  # the history as written last, and when the copies were last counted
         self.data, self.problems, self.stamp = None, [], None
         self.lines, self.rest = {}, ""  # what the file is made of: see _spell()
         self.began = time.time_ns()
@@ -75,7 +90,7 @@ class Store:
         except (OSError, ValueError) as error:
             self.problems = [str(error)]
             if not self.data:
-                self.data = self._converted()[0]
+                self.data = self._copy() or self._converted()[0]
         self.stamp = now
         self._spell(self.data)
         if self.problems:
@@ -97,6 +112,54 @@ class Store:
         except OSError as error:  # no space, or a folder that can't be written to. The lights go on all the same
             temp.unlink(missing_ok=True)
             logging.warning("The damaged looks.json could not be copied: %s", error)
+
+    # Copies
+
+    def backups(self):
+        """[(seconds since 1970, file)] of the copies that are kept, the newest first."""
+        found = []
+        for path in (self.folder / "backups").glob("looks.*.json"):
+            with contextlib.suppress(OSError):
+                found.append((path.stat().st_mtime, path))
+        return sorted(found, reverse=True)
+
+    def _copy(self):
+        """The data of the newest copy that can be used, or None."""
+        for at, path in self.backups():
+            try:
+                data = looks.clean(_read(path))[0]
+            except (OSError, ValueError):
+                continue
+            logging.warning("looks.json can't be used. The copy from %s takes its place", time.strftime("%d %b %H:%M", time.localtime(at)))
+            self.problems.append("restored from a copy")
+            return data
+        return None
+
+    def back_up(self, at_least=APART):
+        """Copy looks.json as it is now, unless the newest copy is younger than `at_least` seconds. A failure is no reason not to save."""
+        try:
+            found = self.backups()
+            if found and time.time() - found[0][0] < at_least:
+                return
+            folder = self.folder / "backups"
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(self.path, folder / f"looks.{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 1000000:06d}.json")
+            for _, old in self.backups()[COPIES:]:
+                old.unlink(missing_ok=True)
+        except FileNotFoundError:
+            pass  # nothing is saved yet
+        except OSError as error:
+            logging.warning("No copy of the presets could be made: %s", error)
+
+    def restore(self, path):
+        """Put a copy back, as one step that can be undone."""
+        found = looks.clean(_read(path))[0]
+        self.back_up(0)  # what is there now
+        with self.edit("Restore presets from a backup", chosen=True) as data:
+            at = data["showing"]["at"]
+            data.clear()
+            data.update(found)
+            data["showing"]["at"] = at
 
     def _converted(self):
         """What profiles.json holds, or the built-in looks without it. It is only read, never changed."""
@@ -159,6 +222,12 @@ class Store:
         The history isn't waited for: if a power cut takes it, only the undo steps are gone. Neither is an edit of a drag (`sync`), as
         many a second would make it jump.
         ponytail: a power cut within seconds after a drag can cost the file on XFS or F2FS, not on ext4 or Btrfs, which wait by themselves."""
+        if data["version"] > looks.VERSION:
+            self.known = None
+            raise ValueError(NEWER)
+        if time.monotonic() - self.looked_at >= 600 and not self.problems:  # not on every write: a drag writes many times a second
+            self.looked_at = time.monotonic()
+            self.back_up()
         steps = self.steps
         while len(steps["done"]) > STEPS or len(steps["done"]) > 1 and sum(map(len, steps["done"])) > SPACE:
             del steps["done"][0]
@@ -171,8 +240,20 @@ class Store:
             except BaseException:
                 new.unlink()
                 raise
+            before = self.written
+            if before is None or stamp(self.history) != self.known:
+                try:
+                    before = self.history.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    before = None
             settings.replace(new, self.history)
-            settings.replace(looks_, self.path)
+            try:
+                settings.replace(looks_, self.path)
+            except BaseException:
+                with contextlib.suppress(OSError):  # else the save that is reported as failed would be completed later
+                    settings.write(self.history, before) if before is not None else self.history.unlink()
+                raise
+            self.written = history
         except BaseException:  # nothing of it may come with the next edit
             self.known = None
             if self.data:
@@ -198,8 +279,8 @@ class Store:
             except (OSError, ValueError, KeyError, TypeError) as error:
                 logging.warning("The undo history can't be used: %r", error)
                 self._forget()
-            self.known = stamp(self.history)
-        if self.steps["revision"] == self.data["revision"] + 1:
+            self.known, self.written = stamp(self.history), None
+        if self.steps["revision"] == self.data["revision"] + 1 and self.data["version"] <= looks.VERSION:
             draft = self._draft()
             try:
                 changes.apply(draft, self.steps["last"])
@@ -212,6 +293,9 @@ class Store:
             self._forget()  # someone put another file in place
 
     def _forget(self):
+        with contextlib.suppress(OSError):  # keep the undo steps that are given up, for whoever wants them back
+            if self.history.stat().st_size > 100:
+                shutil.copyfile(self.history, self.history.with_name("history.broken.json"))
         self.steps = {"done": [], "undone": [], "last": [], "revision": self.data["revision"]}
 
     def _commit(self, draft, last, chosen, sync=True):

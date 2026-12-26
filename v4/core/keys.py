@@ -3,12 +3,13 @@
 Keys come as LED positions, without text and without history. Read them only while something needs them."""
 import ctypes
 import ctypes.util
+import functools
 import os
 import re
 import sys
 import weakref
 
-from .layout import WINDOWS_KEYS, X11_KEYS
+from .layout import TYPING, WINDOWS_KEYS, X11_KEYS
 
 WINDOWS = sys.platform == "win32"
 
@@ -30,11 +31,36 @@ def x11():
     return x, display
 
 
+def _user32():
+    user = ctypes.WinDLL("user32")  # its own, as the types are set on it
+    user.GetAsyncKeyState.restype = ctypes.c_short
+    user.GetForegroundWindow.restype = user.GetKeyboardLayout.restype = ctypes.c_void_p
+    user.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    user.GetKeyboardLayout.argtypes = [ctypes.c_uint32]
+    user.MapVirtualKeyExW.argtypes = [ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p]
+    return user
+
+
+def _windows_reader(user):
+    """key_reader() on Windows, which names a key by what the layout types there: on a French keyboard the key at the place of Q is "A"."""
+    typed = set(TYPING.values())
+    rest = [(vk, place) for vk, place in WINDOWS_KEYS.items() if place not in typed]  # these are the same in every layout
+
+    @functools.lru_cache(maxsize=8)
+    def table(layout):
+        return [(user.MapVirtualKeyExW(scan, 1, layout), place) for scan, place in TYPING.items()] + rest  # 1: scan code to virtual key
+
+    def read():
+        # The layout of the window in front, as each can have its own
+        layout = user.GetKeyboardLayout(user.GetWindowThreadProcessId(user.GetForegroundWindow(), None)) or user.GetKeyboardLayout(0)
+        return {place for vk, place in table(layout) if vk and user.GetAsyncKeyState(vk) & 0x8000}
+    return read
+
+
 def key_reader():
     """Return a function giving the LED positions held down now. No text, no history."""
     if WINDOWS:
-        state = ctypes.windll.user32.GetAsyncKeyState
-        return lambda: {place for vk, place in WINDOWS_KEYS.items() if state(vk) & 0x8000}
+        return _windows_reader(_user32())
     if os.environ.get("XDG_SESSION_TYPE") == "wayland":
         raise RuntimeError("Wayland hides key presses from apps. Log in with 'Ubuntu on Xorg' for this effect.")
     x, display = x11()

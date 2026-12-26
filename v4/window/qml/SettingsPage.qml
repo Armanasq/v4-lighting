@@ -25,7 +25,7 @@ Item {
                     x: 18; y: 14; width: parent.width - 36; spacing: 10
                     Txt { text: "Lights"; size: 19; strong: true; height: 26 }
                     Column {
-                        visible: root.all.windows
+                        visible: root.all.windows && root.all.razer
                         width: parent.width; spacing: 8
                         Txt { width: parent.width; text: "Razer lighting control"; size: 15; strong: true }
                         Segment {
@@ -38,16 +38,29 @@ Item {
                         Txt { visible: root.all.chroma && !!root.all.chromaProblem
                             width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.all.chromaProblem }
                         Item {
+                            visible: root.all.chroma && root.all.goliathus; width: parent.width; height: 32
+                            Txt { height: parent.height; size: 15; text: "Light the Goliathus through Chroma Link" }
+                            Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.chromaLink
+                                say: "Light the Goliathus through Chroma Link"; onToggled: O.setChromaLink(checked) }
+                        }
+                        Txt { visible: root.all.chroma && root.all.goliathus; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
+                            text: "Other Chroma Link devices show its color too." }
+                    }
+                    Column {
+                        visible: root.all.windows && root.all.titan
+                        width: parent.width; spacing: 8
+                        Item {
                             width: parent.width; height: 34
-                            Txt { width: parent.width - 64; height: parent.height; text: "Use SteelSeries GG for the Titan during Aurora"; size: 15; wrapMode: Text.WordWrap }
+                            Txt { width: parent.width - 64; height: parent.height; text: "Use SteelSeries GG for the laptop during Aurora"; size: 15; wrapMode: Text.WordWrap }
                             Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.auroraGG
-                                say: "Use SteelSeries GG for the Titan during Aurora"; onToggled: O.setAuroraGG(checked) }
+                                say: "Use SteelSeries GG for the laptop during Aurora"; onToggled: O.setAuroraGG(checked) }
                         }
                         Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
-                            text: "The Titan uses its active GG profiles, including native Aurora. V4 Lighting continues to run the other devices." }
+                            text: "The laptop uses its active GG profiles, including native Aurora. V4 Lighting continues to run the other devices." }
                     }
                     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Go off when nobody has used the computer for" }
                     Segment { size: 14; pad: 11; value: "" + root.all.idle; onPicked: n => O.setIdle(Number(n)); options: [{name: "0", label: "Never"}, {name: "5", label: "5 min"}, {name: "15", label: "15 min"}, {name: "30", label: "30 min"}, {name: "60", label: "1 hour"}] }
+                    Txt { visible: root.all.noIdle !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.all.noIdle }
                     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Devices that run on a battery already after" }
                     Segment { size: 14; pad: 11; value: "" + root.all.rest; onPicked: n => O.setRest(Number(n)); options: [{name: "0", label: "Not sooner"}, {name: "5", label: "5 min"}, {name: "10", label: "10 min"}, {name: "30", label: "30 min"}] }
                     Txt { visible: root.all.hasBattery; width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Brightness while this computer runs on its battery" }
@@ -70,10 +83,18 @@ Item {
                     id: computer
                     x: 18; y: 14; width: parent.width - 36; spacing: 10
                     Txt { text: "This computer"; size: 19; strong: true; height: 26 }
-                    Item { visible: root.all.canLogin; width: parent.width; height: 32
-                        Txt { height: parent.height; size: 15; text: "Light everything when I log in" }
-                        Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.login; say: "Light everything when I log in"; onToggled: O.setLogin(checked) } }
-                    Txt { width: parent.width; wrapMode: Text.WrapAnywhere; size: 14; color: T.muted; text: "Profiles and settings are in " + root.all.folder + "/looks.json" }
+                    Item { width: parent.width; height: 32
+                        Txt { height: parent.height; size: 15; text: "Light everything when I sign in" }
+                        Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.login; say: "Light everything when I sign in"; onToggled: O.setLogin(checked) } }
+                    Item { visible: root.all.windows; width: parent.width; height: 32
+                        Txt { height: parent.height; size: 15; text: "Keyboard shortcuts in every app" }
+                        Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.shortcuts; say: "Keyboard shortcuts in every app"; onToggled: O.setShortcuts(checked) } }
+                    Txt { visible: root.all.windows && root.all.shortcuts; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
+                        text: "Ctrl+Alt+Shift with 1 to 8 chooses a profile and with 0 turns the lights off. Ctrl+Menu goes to the next one." }
+                    Txt { visible: root.all.taken !== ""; width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: "Another app holds the shortcut for: " + root.all.taken }
+                    Txt { width: parent.width; wrapMode: Text.WrapAnywhere; size: 14; color: T.muted; text: "Profiles and settings are in " + root.all.folder }
+                    Choice { visible: root.all.backups.length > 0; width: parent.width; say: "Bring back profiles from a backup"; value: "Bring back profiles from a backup"; options: root.all.backups; onPicked: n => O.restore(root.all.backups.indexOf(n)) }
+                    Btn { sign: "power"; text: "Quit V4 Lighting"; onClicked: O.quit() }
                 }
             }
         }

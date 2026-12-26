@@ -72,20 +72,40 @@ def window(store=None):
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")
-    view.setMinimumSize(view.size().__class__(1100, 700))
-    view.resize(1440, 900)
+    view.setMinimumSize(view.size().__class__(820, 520))
+    screen = QGuiApplication.primaryScreen().availableGeometry()
+    view.resize(min(1440, screen.width()), min(900, screen.height() - 40))  # 40: the title bar
     view.setSource(QUrl.fromLocalFile(str(HERE / "qml/Main.qml")))
     if view.status() != QQuickView.Ready:
         raise RuntimeError("\n".join(error.toString() for error in view.errors()))
     return view, bridge
 
 
-def run():
+def take_over(mine):
+    """The lock of the one window, or None if a window with the same code is there, which is raised instead. A window of other code,
+    as after an update, is asked to close: the one that was just opened is the one the user means."""
     lock = ipc.single_instance("Window")
-    if not lock:
-        ipc.send("raise")
+    if lock:
+        return lock
+    ipc.leave("raise", mine)
+    for turn in range(50):
+        time.sleep(.1)
+        lock = ipc.single_instance("Window")
+        if lock or not (ipc.RUNTIME / "raise").exists() and turn > 20:  # read and not acted upon: it stays
+            break
+    return lock
+
+
+def run():
+    if ipc.elevated():
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, "Open V4 Lighting normally, not as administrator. It needs no special rights.", "V4 Lighting", 0x30)
         return
-    ipc.receive("raise"), ipc.receive("close")  # drop requests left from an earlier run
+    mine = ipc.code()
+    lock = take_over(mine)
+    if not lock:
+        return
+    ipc.collect("raise"), ipc.receive("close")  # drop requests left from an earlier run
     app = application()
     view, bridge = window()
     ipc.start_service()  # also if one runs: it may be of another version
@@ -94,9 +114,10 @@ def run():
 
     def tick():
         bridge.tick()
-        if bridge.closing:
+        asked = ipc.collect("raise")  # the code of the window that was opened just now
+        if bridge.closing or asked and asked != mine:
             app.quit()
-        elif ipc.receive("raise"):
+        elif asked is not None:
             view.show()
             view.raise_()
             view.requestActivate()

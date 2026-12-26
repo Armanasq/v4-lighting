@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """V4 Lighting. Run without options to open the window."""
 import argparse
+import importlib.util
 import os
 import sys
 from pathlib import Path
 
 SYSTEM_PYTHON = "/usr/bin/python3"
-if sys.platform != "win32" and sys.prefix != sys.base_prefix and os.path.exists(SYSTEM_PYTHON):
+if (sys.platform != "win32" and sys.prefix != sys.base_prefix and os.path.exists(SYSTEM_PYTHON)
+        and not all(map(importlib.util.find_spec, ("PySide6", "openrazer")))):  # an environment that has both is kept
     # Distributions install OpenRazer for the system Python, which a virtual environment can't see.
     os.execv(SYSTEM_PYTHON, [SYSTEM_PYTHON, str(Path(__file__).resolve()), *sys.argv[1:]])
 
@@ -20,11 +22,13 @@ def main():
     group.add_argument("--import-vendors", action="store_true", help="refresh lighting looks from available vendor profiles")
     group.add_argument("--import-chroma", type=Path, metavar="FILE", help="import a Razer Studio .ChromaEffects export")
     group.add_argument("--service", action="store_true", help="run the lights without a window")
+    parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)  # the service itself, started by its keeper
     group.add_argument("--quit", action="store_true", help="close V4 Lighting completely, window and lights")
-    if sys.platform != "win32":
-        group.add_argument("--install", action="store_true",
-                           help="add V4 Lighting to the app menu, GNOME shortcuts and login")
-        group.add_argument("--uninstall", action="store_true", help="undo --install and --setup")
+    windows = sys.platform == "win32"
+    group.add_argument("--install", action="store_true",
+                       help="start the lights at sign-in" if windows else "add V4 Lighting to the app menu, GNOME shortcuts and login")
+    group.add_argument("--uninstall", action="store_true", help="close it and undo --install" if windows else "undo --install and --setup")
+    if not windows:
         group.add_argument("--setup", action="store_true", help="install anything that is still missing")
     args = parser.parse_args()
 
@@ -63,7 +67,18 @@ def main():
     elif args.quit:
         ipc.send("quit")
         ipc.send("close")
-    elif getattr(args, "install", False) or getattr(args, "uninstall", False):
+    elif (args.install or args.uninstall) and sys.platform == "win32":
+        from v4.core.settings import data
+        from v4.system import desktop
+        if args.uninstall:
+            ipc.send("quit"), ipc.send("close")
+        try:
+            desktop.install() if args.install else desktop.uninstall()
+        except (desktop.InstallError, OSError) as error:
+            sys.exit(str(error))
+        print("Installed: the lights start when you sign in." if args.install else
+              f"Removed. Your presets are still in {data()}; delete that folder and this one to remove everything.")
+    elif args.install or args.uninstall:
         from v4.system import desktop, setup
         worked, message = True, ""
         if args.uninstall:
@@ -83,6 +98,9 @@ def main():
         print("Missing: " + (", ".join(jobs) or "nothing"))
         worked, message = setup.run(jobs)
         sys.exit(None if worked and not print(message) else message)
+    elif args.service and sys.platform == "win32" and not args.worker:
+        from v4.service import keeper  # starts it again if it crashes. On Linux the window does that
+        keeper.main()
     elif args.service:
         from v4.service import loop
         loop.run()

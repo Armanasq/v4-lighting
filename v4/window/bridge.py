@@ -16,15 +16,20 @@ from dataclasses import replace
 import numpy as np
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, ipc, looks, regions, room, scene, settings
+from ..core import desk, ipc, looks, regions, room, scene, secrets, settings
 from ..core.layout import KEY_AT
 from ..core.store import Store
 from ..devices import catalog, detect, power
 from ..engine import native, samples
-from ..system import setup
+from ..system import setup, steelseries_gg
 from . import adding, keycaps, light, testing
 from .lamps import Lamps
 
+OWN_JOBS = {  # what the window does itself, as (button, what will happen)
+    "gg": ("Start SteelSeries GG", "Windows may ask for your permission. The laptop's lights are drawn through SteelSeries GG."),
+    "takeover": ("Use this one", "The other copy stops running the lights, and this one takes over."),
+}
+STARTING = 120  # seconds that the first start of a service may take, as it may have to build the engine
 ROWS = 160          # pictures that can be in view at once, the live one included
 AWAY = 10    # seconds until a device that is gone leaves the desk
 PREVIEWS = .008  # seconds that all previews together may take for a picture
@@ -42,8 +47,7 @@ PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "
 SWITCHES = {setup.MOUSE_ID: ("msi_mouse", "on", True, "own"), "1038:113a": ("steelseries", "keyboard", False, "start")}
 if sys.platform == "win32":
     SWITCHES[setup.MOUSE_ID] = ("msi_mouse", "on", True, "kept")  # on Windows nothing gives it its old lighting back
-    SWITCHES.update({id: ("steelseries", switch, True, "start") for id, switch in
-                     ((scene.TITAN_KEYBOARD.id, "keyboard"), (scene.TITAN_REAR.id, "rear"))})
+    SWITCHES[scene.TITAN_KEYBOARD.id] = ("steelseries", "keyboard", True, "start")  # the rear light has none: it can't be lit
 UNKNOWN = {} if sys.platform == "win32" else {
     "1038:1146": "The driver is ready but has not been tried on the real lights yet, so it stays off."}
 
@@ -98,6 +102,7 @@ class Bridge(QObject):
         self.lamps.changed.connect(self.gear)
         self.lamps.changed.connect(self.changed)
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
+        self.code, self.restarts, self.since = ipc.code(), 0, None  # since: when the window began to wait for a service
         self.away = 0  # since when a device is missing
         self.plugged, self.next_look = catalog.places(), 0.  # see _watch()
         self.found, self.known, self.searching, self.search_text, self.held = [], [], None, "", {}  # known: [catalog.Connected], who could light what
@@ -114,7 +119,9 @@ class Bridge(QObject):
         self.rows, self.previews, self.seen = {}, {}, {}  # {what: (row, times in view)}, {what: (source, Preview)}, {what: when it was last drawn}
         self.start = time.monotonic()
         if self.store.problems:
-            self.say("Some saved settings were invalid and were left out. The old file is looks.broken.json.")
+            self.say("The saved settings were damaged, so the newest backup is used. The damaged file is kept as looks.broken.json."
+                     if "restored from a copy" in self.store.problems else
+                     "Some saved settings were invalid and were left out. The old file is looks.broken.json.")
         self.scene_now, self.live_devices = None, [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # until the service says
         self._scene()
         self.search()
@@ -146,7 +153,7 @@ class Bridge(QObject):
             self.ran = ran
             self.lamps.ask(do="lights")
         if frame:
-            self.waited = 0.
+            self.waited, self.restarts, self.since = 0., 0, None
         else:
             self._wake_service(now)
         if before != self._status():
@@ -169,11 +176,22 @@ class Bridge(QObject):
         return away and now - self.away < AWAY
 
     def _wake_service(self, now):
-        if now - self.waited > 5:
-            if self.waited:  # 5 s after a start there is still nothing: an older version may be in the way
-                ipc.send("quit")
+        # A service that fails every time is not started every few seconds for ever
+        if now - self.waited <= (60 if self.restarts > 5 else 5):
+            return
+        if (self.live.version() or 0) > ipc.VERSION:  # an updated app runs the lights: ending it would only start a loop
             self.waited = now
-            ipc.start_service()
+            self.gear.emit()
+            return
+        if self.waited:  # 5 s after a start there is still nothing: an older version may be in the way
+            self.since = self.since or self.waited
+            said = self.live.read() or {}
+            if not (said.get("stamp") == 0 and said.get("code") == self.code and now - self.since < STARTING):  # not one that still starts
+                ipc.send("quit")
+                self.restarts += 1
+                self.gear.emit()
+        self.waited = now
+        ipc.start_service()
 
     def _draw(self, now):
         self.colors[0] = 0
@@ -353,7 +371,7 @@ class Bridge(QObject):
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "controller": controller,
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
-                "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again", "kept": ", it keeps its last setting"}.get(self.after(id, listed), ""),
+                "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again", "kept": ", it gets back the effect it had before"}.get(self.after(id, listed), ""),
                 "note": note, "fix": self._fix() if not lit and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": showing[1] if showing else self._entry(id)["mode"], "unchosen": id in self.unchosen and not lit,
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
@@ -432,6 +450,8 @@ class Bridge(QObject):
 
     def _switched_on(self, id):
         driver, key, usual, _ = SWITCHES.get(id, ("", "", True, ""))
+        if id == setup.MOUSE_ID and sys.platform == "win32":  # on already only where this computer has used it, see msi_windows.py
+            usual = any(secrets.stamp(f"m99-windows-{n}.json") is not None for n in ("effect", "writes", "year"))
         return self.store.data.get("lights", {}).get(driver, {}).get(key, usual) is not False
 
     @Slot(str, bool)
@@ -533,7 +553,10 @@ class Bridge(QObject):
         return ours | {key for key in self.entries if self.trying(key)}
 
     def _fix(self):
-        return (self.frame or {}).get("fix") or ""
+        frame = self.frame or {}
+        if frame.get("folder") not in (None, str(settings.FOLDER)):
+            return "takeover"
+        return frame.get("fix") or ""
 
     def _told(self, id):
         """Why the service does not light a device, in its own words."""
@@ -551,7 +574,7 @@ class Bridge(QObject):
             return UNKNOWN[id]
         if not self._switched_on(id):
             if id in SWITCHES and SWITCHES[id][3] == "kept":
-                return "You switched it off here. It keeps the last setting it was given."
+                return self._told(id) or "You switched it off here. It gets back the effect it had before, if the mouse could tell it."
             return "You switched it off here. It shows its own lighting." if SWITCHES[id][2] else "Off until you switch it on."
         known = self._listed(id)
         if known and id not in SWITCHES and not self.trying(id) and adding.untried(known):
@@ -610,7 +633,13 @@ class Bridge(QObject):
         if self.working:
             return {"text": "Waiting for your password, then setting up. This can take a minute.", "good": True, "action": "", "about": "", "brief": "", "busy": True}
         if not f:
-            return {"text": "Starting the lights", "good": True, "action": "", "about": "", "brief": "", "busy": True}
+            trouble = ""
+            if (self.live.version() or 0) > ipc.VERSION:
+                trouble = "V4 Lighting was updated. Close this window and open it again."
+            elif self.restarts >= 2:
+                why = ipc.last_error()
+                trouble = "The lights don't start" + (f": {why}" if why else ". See status.log beside your presets.")
+            return {"text": trouble or "Starting the lights", "good": not trouble, "action": "", "about": "", "brief": "", "busy": not trouble}
         lit = sum(light["state"] == "Lit" for light in f["lights"].values())
         text = ("The lights are off" if self.off and not f.get("rule") else f["status"] if not f["ready"] or job and job not in setup.OFFERS
                 else f"{lit} device{'s' * (lit != 1)} lit")
@@ -618,8 +647,11 @@ class Bridge(QObject):
             text += ". Dark while you are away"
         if f.get("rule"):
             text += f". Showing the profile for {f['rule']}"
-        return {"text": text, "good": bool(f["ready"] or self.off), "action": setup.about(job)[0] if job else "",
-                "about": setup.about(job)[1] if job else "", "brief": setup.BRIEF.get(job, ""), "says": f["status"], "offer": job in setup.OFFERS, "busy": False}  # an offer: nothing is wrong, all lights go on
+        if job == "takeover":
+            text = f"Another copy of V4 Lighting runs the lights, from {f['folder']}"
+        button, about = OWN_JOBS.get(job) or (setup.about(job) if job else ("", ""))
+        return {"text": text, "good": bool(f["ready"] or self.off) and job not in OWN_JOBS, "action": button,
+                "about": about, "brief": setup.BRIEF.get(job, ""), "says": f["status"], "offer": job in setup.OFFERS, "busy": False}  # an offer: nothing is wrong, all lights go on
 
     searchBusy = Property(bool, lambda self: bool(self.searching), notify=gear)
     searchText = Property(str, lambda self: self.search_text, notify=gear)
@@ -630,6 +662,14 @@ class Bridge(QObject):
         """Run setup beside the window, so it keeps painting while the password dialog is open."""
         job = self._fix()
         if self.working or not job:
+            return
+        if job == "gg":  # the user's own click, so Windows may ask for the administrator's permission
+            if not steelseries_gg.start():
+                self.say("SteelSeries GG could not be started. Open it from the Start menu.")
+            return
+        if job == "takeover":
+            ipc.send("quit")
+            ipc.start_service()  # it waits for the other one to let the lights go
             return
 
         def work():

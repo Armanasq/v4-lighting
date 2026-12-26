@@ -1,0 +1,15 @@
+# Qt and NumPy for Linux on x86_64, Python 3.10 to 3.13, for .github/workflows/checks.yml:
+#     python -m pip install --require-hashes -r requirements-linux.lock
+# The app itself doesn't read this: it takes the system's packages and its own pinned Qt, see v4/system/qt.py.
+# To update, take the SHA-256 of the wheels from https://pypi.org/pypi/<name>/<version>/json
+numpy==2.2.6 \
+    --hash=sha256:1bc23a79bfabc5d056d106f9befb8d50c31ced2fbc70eedb8155aec74a45798f \
+    --hash=sha256:ba10f8411898fc418a521833e014a77d3ca01c15b0c6cdcce6a0d2897e6dbbdf \
+    --hash=sha256:fc7b73d02efb0e18c000e9ad8b83480dfcd5dfd11065997ed4c6747470ae8915 \
+    --hash=sha256:fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249
+PySide6_Addons==6.12.1 \
+    --hash=sha256:c6a0f5f9a0b20ee3e90f0213ad91502d42d7537e462aa4f60b5ea4cd0c71acd3
+PySide6_Essentials==6.12.1 \
+    --hash=sha256:a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2
+shiboken6==6.12.1 \
+    --hash=sha256:d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03

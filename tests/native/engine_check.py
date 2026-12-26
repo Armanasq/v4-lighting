@@ -241,6 +241,8 @@ def sheets(folder):
 
 # ---- the checks: each part yields (passed, what was measured) ----
 
+START = "spawn" if sys.platform == "win32" else "fork"  # Windows can't fork
+LINUX_PARTS = "colors", "water", "fuzz", "broken"  # they compile with GCC and its sanitizers
 ENGINE = Path(os.environ.get("V4_ENGINE") or native.SOURCES[0])  # `broken` points this at a damaged copy
 native.SOURCES = [ENGINE, native.SOURCES[1]]
 GRID = Device("grid", "Grid", "keyboard", 22 * KEY, 6 * KEY, 6, 22, tuple(
@@ -832,7 +834,7 @@ def distinct():
     names = [n for n in native.patterns() if n not in ("map", "zones", "follow")]
     blue, orange = {"colors": [0x001040, 0x0060C0, 0x90E8FF], "background": 0x000408}, {"colors": [0x301000, 0xB04800, 0xFFE8A0], "background": 0x080200}
     kinds = [(blue, 1), (orange, 2), (blue, 3), (orange, 4), (blue, 5), (orange, 6), (blue, 7), (orange, 8)]
-    with multiprocessing.get_context("fork").Pool(12) as pool:
+    with multiprocessing.get_context(START).Pool(12) as pool:
         films = np.array(pool.starmap(structure, [({"pattern": n, **c}, seed) for n in names for c, seed in kinds]))
     films = films.reshape(len(names), 2, 4, -1)
 
@@ -975,7 +977,7 @@ def time_():
     import first_renderer as effects
     ten = [*DEVICES, *(dataclasses.replace(d, id=f"{d.id}-{i}") for i, d in enumerate((BAR, BAR, MOUSE, LAPTOP, PAD)))]
     spots = {**PLACES, **{d.id: Place(-400 + 200 * i, 260) for i, d in enumerate(ten[5:])}}
-    clock = time.thread_time  # not wall time, or other programs would count
+    clock = time.perf_counter if sys.platform == "win32" else time.thread_time  # not wall time, or other programs would count; Windows counts that only in steps of 16 ms
     for devices, places in (([KEYBOARD, PAD], scene.DESK), (ten, spots)):
         cost = {}
         for name in native.patterns():
@@ -1084,7 +1086,7 @@ def job(pipe, work, arguments):
 
 
 def alone(work, arguments):
-    context, begin = multiprocessing.get_context("fork"), time.monotonic()
+    context, begin = multiprocessing.get_context(START), time.monotonic()
     ours, theirs = context.Pipe(False)
     process = context.Process(target=job, args=(theirs, work, arguments))
     process.start()
@@ -1103,4 +1105,8 @@ if __name__ == "__main__":
     elif unknown := set(sys.argv[1:]) - set(PARTS):
         sys.exit(f"There is no part named {', '.join(unknown)}. Parts: {' '.join(PARTS)}")
     else:
-        sys.exit(run(sys.argv[1:] or list(PARTS)))
+        names = sys.argv[1:] or list(PARTS)
+        for name in [name for name in names if name in LINUX_PARTS and sys.platform == "win32"]:
+            names.remove(name)
+            print(f"SKIP  {name}: compiles with GCC and its sanitizers, as Linux has them")
+        sys.exit(run(names))

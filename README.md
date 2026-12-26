@@ -13,7 +13,7 @@ one picture: it knows where each light is, in millimeters, and an effect moves a
 - **Looks**: rainbow, waves, embers, one steady color, rings around the keys you press, or the music that is playing. Change them in
   layers and save your own.
 
-The project is young. It is built and used on one computer, with Linux.
+The project is young. It is built and used on one computer, with Linux and Windows.
 
 ## Start it on Linux
 
@@ -36,7 +36,7 @@ where the system has its own package. It knows the packages of Debian, Ubuntu, F
 The shortcuts are Ctrl+Alt+Shift and 1 to 7 for the first looks, Ctrl+Alt+Shift+0 to release the lights and Ctrl+Menu for the next look.
 
 Music follows what the computer plays, never a microphone. Rings around keys and a look for the app in front need an X11 session: Wayland
-does not tell apps about keys and windows.
+does not tell apps about keys and windows. Going dark when the computer is not used works on X11, and on Wayland with GNOME.
 
 ### When it asks for your password
 
@@ -66,55 +66,71 @@ of the app: your looks are in it, in `looks.json`. Keys of network lights are in
 
 ## Windows
 
-Open the same Qt Studio as on Linux. The Windows requirements include Qt Quick 3D for Room and Bleak for Bluetooth lights.
-Use 64-bit Python 3.13 and a C compiler for the native effects engine.
-Zig is one option when no compiler is on PATH.
+You need Windows 10 or 11 and 64-bit Python 3.13. No compiler is needed: the lighting engine comes ready-built, in
+[v4/native/prebuilt](v4/native/prebuilt). In the folder of the app:
 
 ```powershell
-py -3.13 -m pip install -r requirements-windows.txt ziglang
+py -3.13 -m pip install -r requirements-windows.txt
 py -3.13 v4lighting.py
 ```
 
-Razer Chroma drives the BlackWidow V4 and Goliathus. SteelSeries GG drives the Titan keyboard and rear light through GameSense.
-Keep both vendor services running. The M99 Pro uses its own Windows HID lighting interface. The app batches mouse changes after
-the controls settle and limits writes because the mouse keeps its settings in onboard memory. Disabling it leaves its last effect
-in place and gives MSI Center control.
+To get exactly the versions of all parts that are listed for it, each checked by its hash, install with
+`py -3.13 -m pip install --require-hashes -r requirements-windows.lock` instead.
 
-Use **Gear ? Add lights ? Network and Bluetooth** to discover an SP548E. The app connects directly over Bluetooth LE;
-close any phone app that already has the strip open. Desk placement and room effects use this connection just as they do on Linux.
+| Device | How it is lit | What it needs |
+|---|---|---|
+| Razer keyboard, mousepad and other Razer devices | Razer's Chroma service | Razer Synapse running, and V4 Lighting switched on in Chroma > Connect |
+| Keyboard of the MSI Titan GT77HX | SteelSeries GG (GameSense) | SteelSeries GG running. The lights at the back stay dark: GG accepts colors for them and none arrives |
+| MSI M99 Pro mouse | its own HID interface | Your switching it on, if V4 Lighting never lit it |
+| Devices with the HID LampArray standard | V4 Lighting's own driver | Never tried on a real one. Switch off Windows' Dynamic Lighting for the device |
+| Network and Bluetooth lights, such as the SP548E | directly | **Gear → Add lights → Network and Bluetooth**. Close any phone app that already has the strip open |
 
-The Linux app keeps its native drivers and setup commands. In particular, the Linux Titan rear light still requires its own
-hardware verification. The Windows path uses the 30 GameSense zones exposed by GG and adapts them to the existing desk model.
+The mouse keeps its settings in its own memory, so the app sends a change only after the controls settle and limits how many it makes. Switched
+off, the mouse gets back what it showed before, if it let the app read that.
+
+If another lighting program runs that can reach a lit device, such as SignalRGB or OpenRGB, the card of the device says so.
+
+### Every day
+
+- **Gear → Settings → Light everything when I sign in** starts the lights with Windows (or `py -3.13 v4lighting.py --install`). If the lighting
+  service crashes, it is started again.
+- Closing the window leaves the lights on. **Quit V4 Lighting** in Settings ends both (or `--quit`).
+- Ctrl+Alt+Shift with 1 to 7 shows the first looks, with 8 MSI Aurora and with 0 releases the lights; Ctrl+Menu goes to the next look. Settings
+  can switch these shortcuts off.
+- Your looks, their history and the log are in `%LOCALAPPDATA%\V4 Lighting`. Looks that an earlier version kept beside the program are copied
+  there once.
+
+To remove it, run `py -3.13 v4lighting.py --uninstall`: it closes the app, and removes its start at sign-in and its entry in SteelSeries GG. Then
+delete the folder of the app, and the folder in `%LOCALAPPDATA%` if you don't want to keep your looks.
 
 ### Bring in earlier looks
 
 To bring in a copy of the earlier V4 Lighting settings, pass the folder that contains its `profiles.json` and optional
-`steelseries_profiles.json` to `--import-legacy`. Imported looks appear alongside your existing Studio looks in **Looks**.
-Ctrl+Menu cycles looks. The captured SteelSeries settings are also kept in `v4/assets/steelseries_profiles.json`.
+`steelseries_profiles.json` to `--import-legacy`. Imported looks appear alongside your existing Studio looks in **Profiles**.
 
 ### Vendor lighting profiles
 
-In **Profiles ? Yours**, use the vendor filters or **Refresh vendor profiles**. The command-line equivalent is
+In **Profiles → Yours**, use **Refresh vendor profiles**: it brings in what is found on this computer. The command-line equivalent is
 `py -3.13 v4lighting.py --import-vendors`. Open an exported Razer `.ChromaEffects` file through **Load from a file**
 or `py -3.13 v4lighting.py --import-chroma PATH`. Refreshing a vendor profile preserves Studio layers that you have edited.
 
 | Source | What Studio uses |
 | --- | --- |
-| [SteelSeries Engine](https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/json-handlers-full-keyboard-lighting.md) | The Titan's saved keyboard and rear-light color stops, timing, and assignments. Windows sends a 6 ? 22 RGB bitmap through GameSense for the keyboard and per-zone colors for the rear light. |
+| [SteelSeries Engine](https://github.com/SteelSeries/gamesense-sdk/blob/master/doc/api/json-handlers-full-keyboard-lighting.md) | The saved keyboard and rear-light color stops, timing, and assignments. |
 | SteelSeries Prism | Visible global effects imported as reusable Desk and Room looks. The saved per-device layouts target other models. |
-| [Razer Chroma](https://dl.razerzone.com/master-guides/RazerSynapse3/CHROMASTUDIO-en.pdf#page=6) | Supported layers in exported Chroma Studio files, including the four bundled profiles. Studio uses the saved gradient stops and compatible key assignments, and groups nearby phases if a wave exceeds the layer limit. |
+| [Razer Chroma](https://dl.razerzone.com/master-guides/RazerSynapse3/CHROMASTUDIO-en.pdf#page=6) | Supported layers in exported Chroma Studio files. Studio uses the saved gradient stops and compatible key assignments, and groups nearby phases if a wave exceeds the layer limit. |
 | [MSI Mystic Light](https://us.msi.com/support/technical_details/DT_SW_Mystic_Light) | The M99 Pro's built-in lighting modes through the existing HID backend. Color and brightness updates still use the mouse's write limits. |
 
-Studio approximates vendor wave geometry and resamples gradient stops. The Windows SteelSeries backend uses the supported
-GameSense route. The separate Linux driver describes the volatile USB reports in `v4/native/steelseries.c`.
+Studio approximates vendor wave geometry and resamples gradient stops.
 
-Choose **MSI Aurora - all devices** (Ctrl+Alt+Shift+8 on Windows) to use the Titan keyboard?s radial palette on the BlackWidow and the Titan chassis palette on the mousepad, mouse, and desk strip. A whole-desk look temporarily takes priority over each device's own look and application rules. Choose another
-look to return to those assignments. The M99 Pro uses its built-in Wave with the available Aurora colors.
+**MSI Aurora - all devices** is there on the Titan, and where SteelSeries GG has an Aurora profile. It uses the laptop keyboard's radial palette on the
+BlackWidow and the laptop chassis palette on the mousepad, mouse and desk strip. A whole-desk look takes priority over each device's own look and
+application rules. Choose another look to return to those. The M99 Pro uses its built-in Wave with the available Aurora colors.
 
-Under **Gear ? Settings ? Lights**, **Razer lighting control** switches the keyboard and mousepad between V4 Lighting and
-Synapse / Chroma Studio. The other devices keep running. Enable **Use SteelSeries GG for the Titan during Aurora** to show the
-Titan's active GG profiles while other devices follow Aurora in Studio. Select Aurora for both Titan entries in GG for the
-original keyboard and rear effects. V4 Lighting takes the Titan lights back when you choose a different Studio look.
+Under **Gear → Settings → Lights**, **Razer lighting control** switches the Razer devices between V4 Lighting and Synapse / Chroma Studio. The other
+devices keep running. **Use SteelSeries GG for the laptop during Aurora** shows the laptop's active GG profiles while other devices follow Aurora in
+Studio. Select Aurora for both laptop entries in GG for the original keyboard and rear effects. V4 Lighting takes the laptop's lights back when you
+choose a different look.
 
 ## Devices
 
@@ -159,6 +175,10 @@ This lowers the risk but can't rule it out: no maker has checked this work.
 - [DESIGN.md](docs/DESIGN.md): how the window is meant to work, and why.
 - [HARDWARE.md](docs/HARDWARE.md): what is known about the devices, with sources.
 - [The product list](v4/devices/products/README.md): how to add a device.
+
+`python3 tests/run_checks.py` runs the checks on Linux or Windows, on a copy of the app and without touching a real device, and says which it
+left out and why. After a change of `v4/native/engine.c`, `engine.h` or `room_light.c`, build the libraries for Windows anew with
+`python3 tests/prebuilt_check.py --build` (it needs `pip install ziglang`).
 
 `python3 tests/structure_check.py` checks the rules in a second. `python3 tests/window_check.py` uses the window like a person would, on a
 screen of its own and with simulated devices. It needs Xvfb, xdotool,

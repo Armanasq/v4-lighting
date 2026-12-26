@@ -5,20 +5,48 @@ import ctypes.util
 import logging
 import math
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
+import uuid
 
 import numpy as np
 
 from ..core.keys import presses, x11
 
 WINDOWS = sys.platform == "win32"
+# GNOME says over the session bus how long the computer was not used, on Wayland too
+MUTTER = ["gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path", "/org/gnome/Mutter/IdleMonitor/Core",
+          "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime"]
+NO_IDLE = "This desktop does not tell apps when the computer is not used, so the lights can't go off by themselves."
+
+
+def _mutter_idle():
+    """As idle_reader(), from GNOME, or None. Asked once a second on a thread of its own, as each question starts a program."""
+    def ask():
+        try:
+            said = subprocess.run(MUTTER, capture_output=True, text=True, timeout=2)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        found = None if said.returncode else re.search(r"uint64 (\d+)", said.stdout)
+        return int(found[1]) / 1000 if found else None
+    first = ask()
+    if first is None:
+        return None
+    idle = [first]
+
+    def watch():
+        while True:
+            time.sleep(1)
+            idle[0] = ask() or 0.  # if it can't say any more, the computer counts as in use
+    threading.Thread(target=watch, daemon=True).start()
+    return lambda: idle[0]
 
 
 def idle_reader():
-    """Return a function giving seconds since the last input, or None if the system can't say."""
+    """Return a function giving seconds since the last input, or None if the system can't say: then NO_IDLE tells the user."""
     if WINDOWS:
         class Info(ctypes.Structure):
             _fields_ = [("size", ctypes.c_uint), ("time", ctypes.c_uint)]
@@ -33,12 +61,12 @@ def idle_reader():
         _fields_ = [("window", ctypes.c_ulong), ("state", ctypes.c_int), ("kind", ctypes.c_int),
                     ("until", ctypes.c_ulong), ("idle", ctypes.c_ulong), ("mask", ctypes.c_ulong)]
     name = ctypes.util.find_library("Xss")
-    if not name or os.environ.get("XDG_SESSION_TYPE") == "wayland":
-        return None
+    if not name or os.environ.get("XDG_SESSION_TYPE") == "wayland":  # there X only hears of input to the programs that use it
+        return _mutter_idle()
     try:
         x, display = x11()
     except RuntimeError:
-        return None
+        return _mutter_idle()
     query = ctypes.CDLL(name).XScreenSaverQueryInfo
     query.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(Info)]
     root, info = x.XDefaultRootWindow(display), Info()
@@ -119,6 +147,39 @@ class Analyzer:
         return self.env.copy(), float(top[1]) if top[0] > .0004 else 0.
 
 
+def _default_output():
+    """The id of the device that Windows plays to now, or None. Asked of Windows itself: PortAudio only knows what was there when it started."""
+    ole = ctypes.WinDLL("ole32")
+    ole.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+
+    def guid(text):
+        return (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(text).bytes_le)
+
+    def call(thing, number, types, *arguments):  # of the methods in its table
+        table = ctypes.cast(thing, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *types)(table[number])(thing, *arguments)
+
+    started = ole.CoInitializeEx(None, 0)  # negative if this thread has COM in another way, which works too
+    enumerator, device, name = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    try:
+        if ole.CoCreateInstance(guid("BCDE0395-E52F-467C-8E3D-C4579291692E"), None, 23, guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),
+                                ctypes.byref(enumerator)) < 0:
+            return None
+        # GetDefaultAudioEndpoint, of what plays (0) for multimedia (1) as PortAudio asks, then GetId
+        if call(enumerator, 4, [ctypes.c_int, ctypes.c_int, ctypes.c_void_p], 0, 1, ctypes.byref(device)) < 0:
+            return None
+        if call(device, 5, [ctypes.c_void_p], ctypes.byref(name)) < 0:
+            return None
+        return ctypes.wstring_at(name)
+    finally:
+        ole.CoTaskMemFree(name)
+        for thing in (device, enumerator):
+            if thing:
+                call(thing, 2, [])  # Release
+        if started >= 0:
+            ole.CoUninitialize()
+
+
 class Sound:
     """Analyzes system playback. It never opens a microphone and never stores audio."""
     def __init__(self):
@@ -167,6 +228,7 @@ class Sound:
 
     def _windows(self):
         import pyaudiowpatch as pa
+        playing = _default_output()  # before PortAudio looks, so that a change in between is not missed
         with pa.PyAudio() as audio:
             device = audio.get_default_wasapi_loopback()
             rate, channels = int(device["defaultSampleRate"]), device["maxInputChannels"]
@@ -179,18 +241,23 @@ class Sound:
                                 input_device_index=device["index"], frames_per_buffer=256,
                                 stream_callback=callback)
             try:
-                self._analyze(rate, channels, stream.is_active)
+                self._analyze(rate, channels, stream.is_active, lambda: _default_output() != playing)
             finally:
                 stream.close()
 
-    def _analyze(self, rate, channels, alive):
+    def _analyze(self, rate, channels, alive, moved=None):
+        """Until the stream ends, or moved() says that the sound goes to another device now. It is asked once a second."""
         analyzer = Analyzer(rate)
         buffer = np.zeros((analyzer.size, channels), dtype="float32")
         self.info, self.fix = f"{rate / 1000:g} kHz, {channels} channels", None
-        last = time.monotonic()
+        last = asked = time.monotonic()
         while not self.stop.wait(.012):
             if not alive():
                 raise RuntimeError("the playback device closed")
+            if moved and time.monotonic() - asked >= 1:
+                asked = time.monotonic()
+                if moved():
+                    return  # _run() starts over, on the new one
             if self.chunks:
                 data = b"".join(self.chunks.popleft() for _ in range(len(self.chunks)))
                 part = np.frombuffer(data, dtype=np.float32).reshape(-1, channels)[-analyzer.size:]

@@ -109,7 +109,7 @@ def describe(number, port="", name="", maker="", kind="", **facts):
     elif sys.platform == "win32":
         if number.startswith("1532:") and kind in ("keyboard", "mouse", "mousepad", "headset", "keypad"):
             ways.append(CHROMA)
-        if number in {"1038:113a", "1038:1146"}:
+        if number == "1038:113a":
             ways.append("SteelSeries GameSense")
         if number == "04d9:a31c" and not ways:
             ways.append("MSI lighting HID")
@@ -150,7 +150,8 @@ def tried(found):
 
 def untried(found):
     """Whether our driver waits until the user switches this one on, see untried.py. The open standard was tried over USB only."""
-    return OWN_DRIVER in found.ways and not tried(found) or found.ways[:1] == (LAMPARRAY,) and found.port in APART
+    return (OWN_DRIVER in found.ways and not tried(found)
+            or found.ways[:1] == (LAMPARRAY,) and (found.port in APART or sys.platform == "win32"))
 
 
 def agreed(found):
@@ -276,11 +277,25 @@ def places():
     return [path.name for folder in (USB, HID) for path in sorted(folder.glob("*"))]
 
 
+def _windows_lamps():
+    """The ids of the connected devices that Windows lists as HID LampArray."""
+    try:
+        import hid
+        return {f"{entry['vendor_id']:04x}:{entry['product_id']:04x}" for entry in hid.enumerate()
+                if entry.get("usage_page") == 0x59 and entry.get("usage") == 1}
+    except (ImportError, OSError):
+        return set()
+
+
 def connected():
     """Every USB device but the computer's own root hubs, and every Bluetooth one that is a keyboard, mouse or the like.
-    ponytail: on Windows only keyboards, mice and the like (detect.search), and without HID LampArray."""
-    found = _linux() if sys.platform != "win32" else (
-        describe(device.id, device.port, device.name, kind=device.kind.lower().replace("other", "")) for device in detect.search())
+    ponytail: on Windows only keyboards, mice and the like (detect.search)."""
+    if sys.platform != "win32":
+        found = _linux()
+    else:
+        lamps, function = _windows_lamps(), families()["lamparray"]["function"]
+        found = (describe(device.id, device.port, device.name, kind=device.kind.lower().replace("other", ""),
+                          functions=(function,) if device.id in lamps else ()) for device in detect.search())
     return sorted(found, key=lambda device: (device.way == NOT_LIGHTING, device.way == NO_WAY, device.name.lower(), device.port))
 
 

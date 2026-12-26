@@ -525,10 +525,10 @@ def two_keyboards():
         frames = play.frames(1.1)
         return {id: (max(frames[id][3 * cell:3 * cell + 3]) > 60, max(frames[id])) for id, cell in at.items()}
     seen = {source: lit(source) for source in (keys.INSIDE, KB, "", "1234:5678")}
-    with tempfile.NamedTemporaryFile("w") as file:
-        file.write(LISTED)
-        file.flush()
-        names = keys.boards(file.name)
+    with tempfile.TemporaryDirectory() as folder:  # Windows can't open a NamedTemporaryFile a second time
+        file = Path(folder) / "devices"
+        file.write_text(LISTED)
+        names = keys.boards(str(file))
     check("keyboards", seen[keys.INSIDE][laptop.id][0] and seen[keys.INSIDE][KB] == (False, 0) and all(
         seen[other][KB][0] and seen[other][laptop.id] == (False, 0) for other in (KB, "", "1234:5678"))
         and names == {"AT Translated Set 2 keyboard": keys.INSIDE, "Razer Razer BlackWidow V4": KB} and keys.boards("/nowhere") == {}, f"{seen}")
