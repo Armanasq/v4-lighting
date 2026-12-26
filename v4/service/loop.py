@@ -11,7 +11,7 @@ from dataclasses import asdict
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings
+from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings, vendor_profiles
 from ..core.color import rgb
 from ..core.store import Store
 from ..devices.hub import Hub, give_back
@@ -46,7 +46,7 @@ class Hotkeys:
         import ctypes.wintypes
         self.user, self.message, self.byref = ctypes.windll.user32, ctypes.wintypes.MSG(), ctypes.byref
         self.actions = {number: (7, 48 + number, style) for style, (number, *_) in settings.STYLES.items()}
-        self.actions.update({0: (7, 48, "off"), 8: (2, 0x5D, "next")})
+        self.actions.update({0: (7, 48, "off"), 8: (7, 56, "msi-aurora"), 9: (2, 0x5D, "next")})
         for number, (modifiers, key, style) in self.actions.items():
             if not self.user.RegisterHotKey(None, 100 + number, modifiers | 0x4000, key):
                 logging.error("The shortcut for %s is used by another app", style)
@@ -54,7 +54,15 @@ class Hotkeys:
     def poll(self):
         while self.user and self.user.PeekMessageW(self.byref(self.message), None, 0, 0, 1):
             if self.message.message == 0x312:
-                Store().choose(self.actions[self.message.wParam - 100][2])
+                style = self.actions[self.message.wParam - 100][2]
+                store = Store()
+                if style == "msi-aurora":
+                    originals = {look["original"] for look in store.data["looks"]}
+                    style = next((name for name in ("msi-aurora", "aurora-all", "steel") if name in originals), style)
+                try:
+                    store.choose(style)
+                except ValueError as error:
+                    logging.info("Shortcut %s: %s", style, error)
 
 
 class Service:
@@ -90,6 +98,21 @@ class Service:
             self.override = ""
         self.arrange(USUAL)
 
+    @staticmethod
+    def lighting_options(data, app=""):
+        """What the drivers are told while `app` is in front."""
+        options = data.get("lights", {})
+        if sys.platform != "win32":
+            return options
+        steel = options.get("steelseries", {})
+        selected = (looks.find(data, looks.rule_for(data, app).get("look"))
+                    or (None if data["showing"]["off"] else looks.find(data, data["showing"]["look"])))
+        # GG can only play its own profile: once the user changes something, the laptop's lights are ours to draw.
+        if (steel.get("prefer_gg") is True and selected and selected.get("original") in ("steel", "aurora-all", "msi-aurora")
+                and vendor_profiles.unchanged(selected)):
+            return {**options, "steelseries": {**steel, "native_profile": True}}
+        return options
+
     def refresh(self, now):
         """Pick up edited looks, a new choice and the app in front."""
         self.hotkeys.poll()
@@ -102,8 +125,6 @@ class Service:
             if showing["at"] != self.chosen:  # choosing the same look again counts too
                 self.chosen, self.manual = showing["at"], True
                 logging.info("Selected %s", "off" if showing["off"] else showing["look"])
-            if self.data.get("lights") != before[0].get("lights") and not (self.hub and self.hub.adopt(self.data.get("lights", {}))):
-                self.release()  # a new hub with the new options
         self.follow()
         self.app = self.front if self.front and self.front != self.override and looks.rule_for(self.data, self.front) else ""
         if self.app != before[1]:
@@ -112,6 +133,9 @@ class Service:
         if stamp != self.stamp:
             self.measured, self.stamp = calibration.load(), stamp
         if self.data is not before[0] or self.app != before[1]:
+            options = self.lighting_options(self.data, self.app)
+            if options != self.lighting_options(*before) and not (self.hub and self.hub.adopt(options)):
+                self.release()  # a new hub with the new options
             self.arrange(self.connected)
 
     def listen(self, now):
@@ -228,7 +252,7 @@ class Service:
             self.back()
         if not self.hub:
             with self.door:
-                self.hub = Hub(self.data.get("lights", {}), **({"resting": True} if self.away else {}))
+                self.hub = Hub(self.lighting_options(self.data, self.app), **({"resting": True} if self.away else {}))
         self.ready, status, self.fix = self.hub.status()
         if status != self.status:
             self.status = status

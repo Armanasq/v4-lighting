@@ -23,10 +23,10 @@ from .base import NotReady
 from .products import products
 from .untried import beside
 
-BACKENDS = (("backends.chroma",) if sys.platform == "win32" else
+BACKENDS = (("backends.chroma", "backends.steelseries", "backends.msi_mouse") if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
              "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("network",)
-ALONE = {"msi_mouse", "steelseries", "hid", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()
+ALONE = {"chroma", "msi_mouse", "steelseries", "hid", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()
 CHOSEN = {"razer", "hid", "kernel", "lamparray"}  # these ask which untried products the user has switched on
 # Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
 # their connection is gone, or must not be told again: the mouse stores it.

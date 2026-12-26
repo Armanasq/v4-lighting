@@ -9,7 +9,7 @@ from PySide6.QtGui import QGuiApplication
 
 from ..core import looks, settings
 from ..devices import detect
-from ..system import battery, desktop, focus
+from ..system import battery, chroma_connect, desktop, focus
 
 UNKNOWN = "not reported"
 PRIVATE = re.compile("serial|address|key$|token", re.IGNORECASE)
@@ -33,6 +33,9 @@ class Settings(QObject):
     def all(self):
         data = self.bridge.store.data
         return {"idle": data["app"]["idle_minutes"], "battery": round(100 * looks.on_battery(data)), "rest": looks.battery_minutes(data), "hasBattery": battery.there(), "spread": data["change"]["spread"], "speed": data["change"]["speed"] / 1000,
+                "windows": sys.platform == "win32", "chromaProblem": chroma_connect.control_problem(),
+                "chroma": data.get("lights", {}).get("chroma", {}).get("on") is not False,
+                "auroraGG": data.get("lights", {}).get("steelseries", {}).get("prefer_gg") is True,
                 "folder": str(settings.FOLDER), "login": sys.platform != "win32" and desktop.starts_at_login(), "canLogin": sys.platform != "win32"}
 
     @Slot(int)
@@ -62,6 +65,20 @@ class Settings(QObject):
         except OSError as error:
             self.bridge.say(f"Could not change it: {error.strerror}")
         self.changed.emit()
+
+    @Slot(bool)
+    def setChromaControl(self, on):
+        saved = self.bridge._edit("Ask V4 Lighting to control Razer" if on else "Give the Razer lights back to Synapse",
+                                  lambda data: data.setdefault("lights", {}).setdefault("chroma", {}).update(on=on))
+        if saved and on:
+            if problem := chroma_connect.control_problem(reclaim=True):
+                self.bridge.say(problem)
+            self.changed.emit()
+
+    @Slot(bool)
+    def setAuroraGG(self, on):
+        self.bridge._edit("Use the active SteelSeries GG profile during Aurora" if on else "Studio renders the Titan's Aurora",
+                          lambda data: data.setdefault("lights", {}).setdefault("steelseries", {}).update(prefer_gg=on))
 
     # The app in front
 

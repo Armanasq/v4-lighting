@@ -16,6 +16,7 @@ import json
 import math
 import os
 import subprocess
+import sys
 import time
 
 from ...core import calibration
@@ -150,7 +151,8 @@ class Mouse(Light):
         if not any(frame):
             name = "off"
         elif not name:
-            name, speed = self.look and near(self.look) or ("steady", 3)
+            hint = self.look.get("mouse_effect") if self.look else None
+            name, speed = (hint, self.speed) if hint in EFFECTS else self.look and near(self.look) or ("steady", 3)
             if name in COLORLESS:  # the others are dimmed by their color
                 level = round(self.level * self.look["level"])
         return self.now[0] if name in COLORLESS else color, coded(name, speed, level)
@@ -230,6 +232,10 @@ _given = None   # the mouse that has its old lighting back since it was switched
 def find(known, options):
     """"lights": {"msi_mouse": {"on": false}} switches it off, which gives its old lighting back. Other options: see Mouse."""
     global _rest, _given
+    if sys.platform == "win32":
+        from . import msi_windows
+        return msi_windows.find(known, options)
+
     mice, off, why = setup.mice(), options.get("on") is False, options.get("why", {})
     if not off:
         _given = None

@@ -18,6 +18,7 @@ fast time runs for them. A layer may also have
                (one of core/layout.py's GROUPS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
                no device for all of them
     "from"     for the Follow pattern, one light in the same form
+    "paint"    like "keys" for single lights of one device: [{"device", "cells", "color"}]
 A layer above the bottom one is see-through where its pattern shows nothing, unless it has a "background".
 A look may come from a file that somebody edited: what is unknown in it or not connected is left out.
 """
@@ -358,6 +359,9 @@ class Engine:
             for keys, color in layer.get("keys", {}).items():
                 for light in self._lights({"keys": keys.split()}):
                     overlay[light] = color
+            for part in layer.get("paint", ()):  # single lights with a color each
+                for light in self._lights(part):
+                    overlay[light] = part["color"]
             self._lib.v4e_overlay(self._engine, raw.slot, overlay, len(overlay))
         self._slots, self._given = kept, copy.deepcopy(look)
         for slot, _ in self._together:

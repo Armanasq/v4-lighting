@@ -24,6 +24,28 @@ Item {
                     id: lights
                     x: 18; y: 14; width: parent.width - 36; spacing: 10
                     Txt { text: "Lights"; size: 19; strong: true; height: 26 }
+                    Column {
+                        visible: root.all.windows
+                        width: parent.width; spacing: 8
+                        Txt { width: parent.width; text: "Razer lighting control"; size: 15; strong: true }
+                        Segment {
+                            size: 14; value: root.all.chroma ? (root.all.chromaProblem ? "" : "v4") : "razer"
+                            options: [{name: "v4", label: "V4 Lighting"}, {name: "razer", label: "Synapse / Chroma Studio"}]
+                            onPicked: n => O.setChromaControl(n === "v4")
+                        }
+                        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
+                            text: "Synapse / Chroma Studio releases the Razer keyboard and mousepad so they use the effects set in the Razer apps." }
+                        Txt { visible: root.all.chroma && !!root.all.chromaProblem
+                            width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.warn; text: root.all.chromaProblem }
+                        Item {
+                            width: parent.width; height: 34
+                            Txt { width: parent.width - 64; height: parent.height; text: "Use SteelSeries GG for the Titan during Aurora"; size: 15; wrapMode: Text.WordWrap }
+                            Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: root.all.auroraGG
+                                say: "Use SteelSeries GG for the Titan during Aurora"; onToggled: O.setAuroraGG(checked) }
+                        }
+                        Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted
+                            text: "The Titan uses its active GG profiles, including native Aurora. V4 Lighting continues to run the other devices." }
+                    }
                     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Go off when nobody has used the computer for" }
                     Segment { size: 14; pad: 11; value: "" + root.all.idle; onPicked: n => O.setIdle(Number(n)); options: [{name: "0", label: "Never"}, {name: "5", label: "5 min"}, {name: "15", label: "15 min"}, {name: "30", label: "30 min"}, {name: "60", label: "1 hour"}] }
                     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 15; text: "Devices that run on a battery already after" }

@@ -74,6 +74,15 @@ def _text(path):
 
 def computer():
     """What this computer says that it is."""
+    if sys.platform == "win32":
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS") as key:
+                return {name: str(winreg.QueryValueEx(key, value)[0]).strip()
+                        for name, value in (("board", "BaseBoardProduct"), ("model", "SystemProductName"))}
+        except OSError:
+            return {"board": "", "model": ""}
     return {"board": _text(DMI / "board_name"), "model": _text(DMI / "product_name")}
 
 
@@ -100,6 +109,10 @@ def describe(number, port="", name="", maker="", kind="", **facts):
     elif sys.platform == "win32":
         if number.startswith("1532:") and kind in ("keyboard", "mouse", "mousepad", "headset", "keypad"):
             ways.append(CHROMA)
+        if number in {"1038:113a", "1038:1146"}:
+            ways.append("SteelSeries GameSense")
+        if number == "04d9:a31c" and not ways:
+            ways.append("MSI lighting HID")
     else:
         ways += [OPENRAZER] * ("openrazer" in by)
     lamps = families()["lamparray"]
@@ -254,8 +267,13 @@ def _linux():
 
 
 def places():
-    """What changes when something is plugged in or out, and costs next to nothing to ask. None on Windows."""
-    return None if sys.platform == "win32" else [path.name for folder in (USB, HID) for path in sorted(folder.glob("*"))]
+    """A snapshot for spotting connection changes."""
+    if sys.platform == "win32":
+        try:
+            return frozenset((d.id, d.name, d.link) for d in detect._windows_hid())
+        except (ImportError, OSError):
+            return None
+    return [path.name for folder in (USB, HID) for path in sorted(folder.glob("*"))]
 
 
 def connected():

@@ -235,6 +235,7 @@ class Store:
             draft, problems = looks.clean(draft, self.data)
             if problems:
                 raise ValueError("This can't be saved: " + ", ".join(problems))
+            looks.keep_defaults(self.data, draft)
             draft["showing"]["at"], draft["revision"] = self.data["showing"]["at"], self.data["revision"]
             step = changes.between(self.data, draft)
             if step:

@@ -16,6 +16,9 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--select", metavar="NAME",
                        help="the name of a look, next, previous-profile, or off to release the lights")
+    group.add_argument("--import-legacy", type=Path, metavar="FOLDER", help="add looks from the earlier app")
+    group.add_argument("--import-vendors", action="store_true", help="refresh lighting looks from available vendor profiles")
+    group.add_argument("--import-chroma", type=Path, metavar="FILE", help="import a Razer Studio .ChromaEffects export")
     group.add_argument("--service", action="store_true", help="run the lights without a window")
     group.add_argument("--quit", action="store_true", help="close V4 Lighting completely, window and lights")
     if sys.platform != "win32":
@@ -27,7 +30,29 @@ def main():
 
     from v4.core import ipc
     from v4.core.store import Store
-    if args.select is not None:
+    if args.import_vendors or args.import_chroma is not None:
+        from v4.core import vendor_profiles
+        store = Store()
+        try:
+            (added, updated, kept), notes = (vendor_profiles.import_chroma(store, args.import_chroma)
+                                             if args.import_chroma is not None else vendor_profiles.import_local(store))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.error(str(error))
+        for name in added:
+            print(f"Added {name}")
+        print(f"Added {len(added)}, updated {len(updated)}, kept {len(kept)} edited profiles.")
+        for note in notes:
+            print(note)
+    elif args.import_legacy is not None:
+        from v4.core.legacy_lighting import add_from
+        try:
+            added, problems = add_from(Store(), args.import_legacy)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.error(str(error))
+        print(f"Imported {len(added)} looks.")
+        if problems:
+            print("Settings that needed defaults: " + ", ".join(problems))
+    elif args.select is not None:
         try:
             name = Store().choose(args.select)
         except ValueError as error:
@@ -62,8 +87,9 @@ def main():
         from v4.service import loop
         loop.run()
     else:
-        from v4.system import qt
-        qt.load()  # before anything that imports PySide6
+        if sys.platform != "win32":
+            from v4.system import qt
+            qt.load()  # Linux must check its Qt platform libraries before creating a window.
         from v4.window import app
         app.run()
 
