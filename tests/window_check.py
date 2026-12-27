@@ -332,6 +332,7 @@ from smoke_test import check, wait
 
 SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "tester_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
+MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
 NOISE = re.compile("dbind|freedesktop")  # about the private bus, which has no desktop services
 W, A, S, D, H = (2, 4), (3, 3), (3, 4), (3, 5), (3, 8)
@@ -4206,7 +4207,7 @@ def main(names):
     with smoke.sections(__file__, names or SECTIONS, 2) as running:
         for name, process in running:
             try:
-                said = process.communicate(timeout=100)[0]
+                said = process.communicate(timeout=MOST + 20)[0]
             except subprocess.TimeoutExpired:  # what it started is still there and holds the line
                 os.killpg(process.pid, signal.SIGKILL)
                 said = process.communicate()[0]
@@ -4220,9 +4221,9 @@ def main(names):
 if __name__ == "__main__":
     if not os.environ.get("V4_PRIVATE_BUS"):  # never on the user's own bus
         sys.exit(main(sys.argv[1:]))
-    signal.signal(signal.SIGALRM, lambda *_: sys.exit("FAIL  no result within 80 s"))  # and clean up
-    signal.alarm(80)
-    faulthandler.dump_traceback_later(90, exit=True)  # works too while Python waits for Qt
+    signal.signal(signal.SIGALRM, lambda *_: sys.exit(f"FAIL  no result within {MOST} s"))  # and clean up
+    signal.alarm(MOST)
+    faulthandler.dump_traceback_later(MOST + 10, exit=True)  # works too while Python waits for Qt
     setattr(smoke, sys.argv[1], globals()[sys.argv[1]])
     try:
         smoke.section(sys.argv[1])
