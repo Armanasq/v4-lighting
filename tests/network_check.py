@@ -185,7 +185,7 @@ def main(parts):
     fcntl.flock(alone, fcntl.LOCK_EX)
     clean()
     if not docker("images", "-q", TOOLS):
-        for wait in 0, 10, 60:  # GitHub and PyPI sometimes answer with 503
+        for wait in 0, 10, 60, 180, 300:  # GitHub, PyPI and Docker sometimes answer with 503, once for longer than 70 s
             time.sleep(wait)
             build = subprocess.run(["docker", "build", "-q", "--label", LABEL, "-t", TOOLS, "-f", "-", str(ROOT / "tests/support")],
                                    input=DOCKERFILE, text=True, capture_output=True)
