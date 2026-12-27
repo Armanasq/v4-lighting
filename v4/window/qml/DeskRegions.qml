@@ -4,6 +4,7 @@ import QtQuick.Shapes
 Item {
     id: root
     required property var page
+    readonly property bool pulling: hand.pressed
     readonly property var one: G.one
     readonly property bool drawing: G.tool !== "arrow"
     function px(x) { return page.px(x) }

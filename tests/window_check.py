@@ -141,7 +141,8 @@ simulate  (the button "Simulate" on the Desk page. The desk of `mesh`, so 33 x 1
   why       with the lights off, and with both devices showing something of their own, one sentence says so and no node has a color
   still     with a color that does not change no new picture is made in 1 s
   arrows    in Mesh the first arrow goes to the middle, the next to (50, 0) and (50, -50), and the page says the place and color of each
-  choose    in Mesh the 9 nodes from (-300, 150) to (-200, 250) can still be chosen
+  choose    in Mesh the 9 nodes from (-300, 150) to (-200, 250) can still be chosen, also if the picture has to be fitted anew while the frame is
+           pulled, as after something was plugged in: it waits for the mouse. And when Mesh opens it is fitted already
 strip
   pinned    with the real service and a simulated SP548E that is pinned to its own effect 1, Rainbow flow: it runs that (the
             controller's mode 3), gets no color after that, and the card says so
@@ -382,7 +383,7 @@ class Window:
         QtCore.qInstallMessageHandler(lambda kind, where, text: self.problems.append(text) if not NOISE.search(text) else None)
         from v4.window import app
         from v4.devices import catalog
-        catalog.connected = lambda: []  # never what hangs on this computer
+        catalog.connected = catalog.places = lambda: []  # never what hangs on this computer, and nothing is plugged in there
         QtGui.QAccessible.setActive(True)
         self.app = app.application()
         self.view, self.bridge = app.window()
@@ -2292,9 +2293,31 @@ def simulate():
 
     w.click("Simulate")
     w.click("Mesh", seconds=.5)
+    waiting = [w.view.contentItem()]
+    page = next(i for i in waiting if waiting.extend(i.childItems()) or i.metaObject().className().startswith("DeskPage"))
+
+    def fitted(what=None):
+        """The scale after the picture was asked to fit, as after something was plugged in."""
+        if what:
+            page.setProperty("fitted", what)
+        w.core.QMetaObject.invokeMethod(page, "fit")
+        return round(page.property("s"), 6)
+    scales = [round(page.property("s"), 6), fitted()]
     a, b = at(-310, 140), at(-190, 260)
-    w.drag([(a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8) for i in range(9)])
-    check("choose", any(text.startswith("9 nodes chosen, ") for text, *_ in w.controls()))
+    way = [w.core.QPoint(round(a[0] + (b[0] - a[0]) * i / 8), round(a[1] + (b[1] - a[1]) * i / 8)) for i in range(9)]
+    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, way[0])
+    for i, point in enumerate(way):
+        w.test.mouseMove(w.view, point)
+        w.spin(.03)
+        if i == 4:
+            scales.append(fitted("room"))
+    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, way[-1])
+    w.spin(.2)
+    scales.append(round(page.property("s"), 6))
+    many = [text for text, *_ in w.controls() if "nodes chosen, " in text]
+    check("choose", many and many[0].startswith("9 ") and scales[0] == scales[1] == scales[2] != scales[3],
+          f"{many}, scale when Mesh opens {scales[0]}, fitted again {scales[1]}, while the frame is pulled {scales[2]}, then {scales[3]}")
+    fitted("desk")
     w.shot("simulate-chosen")
     w.test.mouseMove(w.view, w.core.QPoint(700, 20))
     w.key("Escape")

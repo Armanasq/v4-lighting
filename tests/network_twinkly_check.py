@@ -10,7 +10,8 @@ bytes     the parts of a frame for 750 RGB LEDs are 900, 900 and 450 bytes, numb
 search    finds each light with its name; adding it says that Twinkly's app is logged out
 place     the LEDs lie where the light says, the highest y at the top; without places it is a strip whose length is said to be assumed
 color     each LED has exactly the color that was drawn for it, on every generation and with a white LED; brightness is never touched
-pace      a picture that moves 60 times a second gives at least 80% of the rate that the light tells and never more than one frame above it
+pace      a picture that moves 60 times a second gives at least 80% of the rate that the light tells, by the usual time from
+          one to the next (a computer that stands still for a moment may cost some: 70% must come), and never more than one frame above it
           in any second; a still picture comes again before the light goes back by itself
 lost      a silent light is "Off or unreachable" within 25 s and is lit again by itself; a lost frame arrives within 1.5 s
 login     it is renewed before it runs out, without a break
@@ -113,8 +114,9 @@ mark = time.monotonic()
 time.sleep(8)
 for name, each in (("new", 2), ("white", 1)):  # 1200 and 840 bytes
     times = [line[0] for line in lamps[name].lines("got", mark) if line[2] == "frame" and line[0] < mark + 8][::each]
-    most = max(sum(at <= other < at + 1 for other in times) for at in times)
-    check(f"pace: moving, {name}", .8 * 24 * 8 <= len(times) and most <= 25, f"{len(times) / 8:.1f} a second, at most {most}, told 24")
+    most, usual = max(sum(at <= other < at + 1 for other in times) for at in times), sorted(y - x for x, y in zip(times, times[1:]))[len(times) // 2]
+    check(f"pace: moving, {name}", usual <= 1 / (.8 * 24) and .7 * 24 * 8 <= len(times) and most <= 25,
+          f"{1000 * usual:.0f} ms from one to the next, {len(times) / 8:.1f} a second, at most {most}, told 24")
 check("pace: still", lamps["first"].state()["mode"] == "rt" and 8 <= len([line for line in lamps["first"].lines("got", mark) if line[2] == "frame"]) <= 14)
 check("lost: silence is noticed", wait(lambda: lights["old"].state == "Off or unreachable", 25 + mark - time.monotonic()), f"{time.monotonic() - mark:.1f} s")
 lamps["old"].set("silent=0")

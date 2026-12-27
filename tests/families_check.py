@@ -201,6 +201,14 @@ def plain(reports):
     return [(way, arrived(bare(way, report))) for way, report, _ in reports]
 
 
+def shows(reports, steady):
+    """Whether they end with this picture, or with it and then whole repeats of its end: some lights want their colors again twice a second."""
+    many = len(steady)
+    at = next((i for i in range(len(reports) - many, -1, -1) if reports[i:i + many] == steady), None)
+    rest = [] if at is None else reports[at + many:]
+    return at is not None and (not rest or any(rest == steady[-k:] * (len(rest) // k) for k in range(1, many + 1)))
+
+
 def colors(count, start=0):
     """A different color for each light."""
     return bytes(v for i in range(start, start + count) for v in (1 + i % 251, 1 + i * 7 % 241, 1 + (i // 251 * 50 + i * 13) % 239))
@@ -559,7 +567,11 @@ def through_app(family, folder):
             if WINDOWS and plain(sent(entry, forget=False))[-len(steady):] == steady:
                 break
         time.sleep(2 / f.FPS if f.FPS < 5 else 0)  # a slow one
-    shown = plain(sent(entry))
+    shown, until = plain(sent(entry, forget=False)), time.monotonic() + 5
+    while lights and not shows(shown, steady) and time.monotonic() < until:  # it is just sending a repeat: wait for its end
+        time.sleep(.02)
+        shown = plain(sent(entry, forget=False))
+    sent(entry)
     proof = [light["proof"] for light in h.lights().values()]
     if lights and product["proof"] != "tested":
         light, theirs = next(iter(h.workers.values())).light, untried.PROC / "999999"
@@ -576,7 +588,7 @@ def through_app(family, folder):
     tested, steady = product["proof"] == "tested", getattr(f, "repeated", f.frame)(rgb)
     check("reason", tested or list(dark) == [f.ID] and dark[f.ID] == status[1], f"what the window says about it: {dark}")
     closed = last[-len(f.CLOSING):] == f.CLOSING or WINDOWS and not f.CLOSING and all(r in steady for r in last)  # there a repeat falls due before the close
-    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shown[-len(steady):] == steady and closed
+    check("app", (tested or not before and "nobody has tried" in status[1]) and lights and shows(shown, steady) and closed
           and proof == (["tested on a real device"] if tested else ["written from the standard, not tried"]), f"{lights and lights[0].name}; before consent {len(before)} reports: {status[1][:70]!r}")
     if hasattr(f, "LIGHT_PLACES"):
         wrong = [(i, place) for i, (place, (*_, key)) in enumerate(zip(places or (), f.LIGHT_PLACES)) if key in USAGES and divmod(place // 3, lights[0].columns) != USAGES[key]]

@@ -28,8 +28,12 @@ Item {
     function thing(id) { return K.things.find(t => t.id === id) || null }
     function seen(id) { return !editing || G.hidden.indexOf(id) < 0 }
     function beside(t) { return Math.abs(t.x) - t.across > K.space.width / 2 || Math.abs(t.y) - t.down > K.space.depth / 2 }
+    readonly property bool pulling: hand.pressed || over.pulling || nodes.pulling
+    property bool late: false              // to be fitted once the mouse has let go: until then its way must keep its scale
+    onPullingChanged: if (!pulling && late) Qt.callLater(fit)
     function fit() {
-        if (!fitted || !(stage.width > 100 && stage.height > 200)) return
+        late = pulling
+        if (pulling || !fitted || !(stage.width > 100 && stage.height > 200)) return
         const d = K.space, w = d.box
         let box = fitted === "room" ? w.slice() : [-d.width / 2, -d.depth / 2, d.width / 2, d.depth / 2]
         if (fitted === "desk") for (const t of K.things) if (!beside(t))
@@ -61,11 +65,10 @@ Item {
         else return false
         return true
     }
-    onWidthChanged: fit()
-    onHeightChanged: fit()
-    onFootChanged: fit()
+    onStageChanged: fit()
+    onEditingChanged: fit()   // it changes after the tab, and with it the margin
     Component.onCompleted: fit()
-    Connections { target: K; function onChanged() { if (!hand.pressed) root.fit() } }
+    Connections { target: K; function onChanged() { root.fit() } }
     Rectangle { anchors.fill: parent; color: "#08090b" }
     Item {
         id: view

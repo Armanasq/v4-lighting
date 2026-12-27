@@ -157,7 +157,7 @@ class Page:
     def __init__(self, desk):
         from v4.devices import catalog, untried
         untried.PROC = smoke.TMP / "away"  # an OpenRGB of whoever runs this is not looked for in this process
-        catalog.USB, catalog.HID, real, self.errors = desk.usb, smoke.TMP / "none", catalog.connected, []
+        catalog.USB, catalog.HID, real, self.errors = desk.usb, smoke.TMP / "none", (catalog.connected, catalog.places), []
         sys.excepthook = lambda kind, error, trace: self.errors.append(repr(error)) or len(self.errors) < 3 and traceback.print_exception(kind, error, trace)
         self.w, self.desk, self.real, self.catalog = None, desk, real, catalog
         self.begin()
@@ -171,7 +171,7 @@ class Page:
             self.w.spin(1)
         else:
             self.w = wc.Window()
-        self.catalog.connected = self.real
+        self.catalog.connected, self.catalog.places = self.real
         self.look()
 
     def look(self):

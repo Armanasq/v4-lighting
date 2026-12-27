@@ -4,6 +4,7 @@ Item {
     id: root
     required property var page
     property bool painting: false
+    readonly property bool pulling: hand.pressed
     focus: true; activeFocusOnTab: visible
     Accessible.role: Accessible.Grouping; Accessible.focusable: true; Accessible.name: G.nodeSays; Accessible.description: (L.light ? "Its color now is " + L.light + ". " : "") + "Arrow keys go from node to node, Space chooses, Shift with an arrow adds"
     Keys.onPressed: e => {
