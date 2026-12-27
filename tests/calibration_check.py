@@ -27,8 +27,8 @@ Pass criteria, written before the first run. The known answer is the round, the 
  file      mode 600; half a file, other types, negative and huge numbers never raise, and cost only the damaged value; reset() and
            restore() give the same file back
  kept      a file that is damaged or from a newer version is copied, mode 600, before the next measured value replaces it. A good one is not
- blink     while the slider is open, two lights go on and off together, 1 s each; the one with 200 ms changes 160 to 240 ms before the other,
-           which is what its lateness would take up again. The mouse gets nothing
+ blink     while the slider is open, two lights go on and off together, 1 s each; the one with 200 ms changes 200 ms before the other,
+           which is what its lateness would take up again: both exact on the clock of the service, seen three times to within 0.1 s. The mouse gets nothing
  delay     3 to 3.5 s after the last keep() the profile is back; with the position kept, the engine draws that light 0.2 s ahead
  candela   13 lux at 50 cm, 3.25 candela, are 10.2 lumens for a matt light (pi x 3.25) and 40.8 for one that shines all around (4 pi x 3.25),
            by hand; and in an edit they reach the room
@@ -346,9 +346,18 @@ def serving():
                 each()
             time.sleep(max(.001, min(service.step(), .02)))
 
-    def turns(light, since):
-        frames = [f for f in light.frames if f[0] > since]
-        return [at for (at, new), (_, old) in zip(frames[1:], frames) if (new == b"\xff" * 3) != (old == b"\xff" * 3)]
+    steps, match = [], service.match
+
+    def noted(now):
+        found = match(now)
+        steps.append((now, {id: colors[-3:] for id, colors in found.items()}))
+        return found
+    service.match = noted
+
+    def turns(id):
+        """[(after, by)] on the clock of the service, between which two of its steps the color changed: a computer that is late with a step says so here."""
+        flashes = [(now, colors[id]) for now, colors in steps if id in colors]
+        return [(before, now) for (before, old), (now, new) in zip(flashes, flashes[1:]) if old != new]
     try:
         run(1.5)
         lights = service.hub.lights()
@@ -357,13 +366,18 @@ def serving():
         slider.answer(200)
         run(.3)
         since, still = time.monotonic(), len({frame for _, frame in mouse.frames})
-        run(6, slider.keep)
-        a, b = turns(first, since), turns(second, since)
-        ahead = [min(a, key=lambda at: abs(at - .2 - t)) - t for t in b[1:-1]]
-        if (os.cpu_count() or 1) < 8:  # a build server is late with a frame now and then, which says nothing about the delay that was set
-            ahead = [sorted(ahead)[len(ahead) // 2]] * len(ahead)
-        check("blink", len(ahead) >= 3 and all(.16 <= gap <= .24 for gap in ahead) and all(.9 < y - x < 1.1 for x, y in zip(a, a[1:]))
-              and len({frame for _, frame in mouse.frames}) == still and "delay/04d9:a31c" not in listed and listed["round/04d9:a31c"]["reason"], f"ahead by {[round(1000 * gap) for gap in ahead]} ms")
+        for _ in range(12):  # 6 s, and up to 24 s until three were seen to within 0.1 s
+            run(2, slider.keep)
+            a, b = turns(scene.BLACKWIDOW_V4.id), turns(scene.GOLIATHUS.id)
+            ahead = [min(((x[0] - y[1], x[1] - y[0]) for x in a), key=lambda gap: abs(sum(gap) / 2 - .2)) for y in b[1:-1]]
+            if time.monotonic() - since >= 6 and sum(high - low < .1 for low, high in ahead) >= 3:
+                break
+        rounds = [(y[0] - x[1], y[1] - x[0]) for x, y in zip(a, a[1:])]
+        shown = [len({frame for at, frame in light.frames if at > since}) for light in (first, second)]
+        check("blink", sum(high - low < .1 for low, high in ahead) >= 3 and all(low < .2 < high for low, high in ahead) and all(low < 1 < high for low, high in rounds)
+              and shown == [2, 2] and len({frame for _, frame in mouse.frames}) == still and "delay/04d9:a31c" not in listed and listed["round/04d9:a31c"]["reason"],
+              f"ahead by {[f'{1000 * low:.0f} to {1000 * high:.0f}' for low, high in ahead]} ms, on or off for {[f'{1000 * low:.0f} to {1000 * high:.0f}' for low, high in rounds]} ms, "
+              f"{shown} colors, the mouse {len({frame for _, frame in mouse.frames}) - still} more")
         slider.finish()
         ended = time.monotonic()
         run(4.5)
