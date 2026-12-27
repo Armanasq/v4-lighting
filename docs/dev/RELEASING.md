@@ -13,10 +13,11 @@ log's part still headed *unreleased*. It becomes a GitHub pre-release, which is 
 3. In `CHANGELOG.md`, move what is under *Unreleased* into `## [X.Y.Z] - YYYY-MM-DD`.
 4. Commit, then tag and push: `git tag -a vX.Y.Z -m "V4 Lighting X.Y.Z"` and `git push origin main vX.Y.Z`.
 5. The *Release* workflow builds, checks and installs the packages and makes a **draft** release with them, the list of what is inside the
-   Windows program (CycloneDX) and `SHA256SUMS`. Its notes are the change log's part and which file to take (`packaging/release_notes.py`).
+   Windows program (CycloneDX) and `SHA256SUMS`. Its notes are the disclaimer, the change log's part and which file to take (`packaging/release_notes.py`).
 6. Try the draft's packages on real hardware, at least:
    - Windows: install over the earlier version; the lights follow a change of color and of brightness; sign out and in; uninstall.
-   - Linux: install the `.deb`; the devices are lit without a password; remove it.
+   - Linux: install the `.deb`; the devices are lit without a password; remove it. The `.rpm` and the package for Arch have the same files, and
+     CI installs and removes all three on seven systems (`packaging/linux/try_package.sh`), but without devices.
 7. Publish the draft. If something is wrong, delete the draft and the tag, fix it, and tag again.
 
 A version that people may have downloaded is never replaced: release the next number.
