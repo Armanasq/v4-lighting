@@ -69,13 +69,22 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-if os.environ.get("V4_ALONE") != "yes":
-    os.environ["V4_ALONE"] = "yes"
-    os.execvp("unshare", ["unshare", "-rn", sys.executable, *sys.argv])
+PARTS = ("shared", "wiz", "magichome", "models", "sp6xx", "elk", "radio", "kept", "length", "words", "bridges", "yeelight", "kasa", "elgato", "safety")
+if os.environ.get("V4_ALONE") != "yes":  # each part in a network of its own. Most of their time is waiting, so five at once don't disturb each other
+    def part(name):
+        done = subprocess.run(["unshare", "-rn", "--kill-child", sys.executable, __file__, name], env={**os.environ, "V4_ALONE": "yes"},
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        print(done.stdout, end="", flush=True)
+        return done.returncode
+    with ThreadPoolExecutor(5) as pool:
+        bad = [name for name, code in zip(sys.argv[1:] or PARTS, pool.map(part, sys.argv[1:] or PARTS)) if code]
+    print(f"Lamps check: {'FAIL in ' + ', '.join(bad) if bad else 'PASS'}")
+    sys.exit(bool(bad))
 sys.path[:0] = [str(ROOT), str(ROOT / "tests/support")]
 folder = tempfile.TemporaryDirectory()
 os.environ.update(XDG_CONFIG_HOME=folder.name + "/config", XDG_RUNTIME_DIR=folder.name)
@@ -1722,17 +1731,15 @@ def part_safety():
         check(f"{family}: the user reads about closed lamps", "closed lamp" in said and said.endswith("."), said)
 
 
-PARTS = {"shared": part_shared, "wiz": part_wiz, "magichome": part_magichome, "models": part_models, "sp6xx": part_sp6xx, "elk": part_elk, "radio": part_radio,
-         "kept": part_kept, "length": part_length, "words": part_words, "bridges": part_bridges, "yeelight": part_yeelight, "kasa": part_kasa, "elgato": part_elgato, "safety": part_safety}
 if __name__ == "__main__":
     alone()
     logging.basicConfig(stream=log, level=logging.DEBUG)
     light_module.LOOK, light_module.NetworkLight.settle, light_module.PATIENCE = 2, 2, (1, 2)  # so that a lamp is missed within seconds
     fake.selfcheck()
-    for name in sys.argv[1:] or PARTS:
+    for name in sys.argv[1:]:
         print(name)
-        PARTS[name]()
+        globals()["part_" + name]()
         for entry in store.lights():
             manage.remove(entry["id"])
-    print(f"Lamps check: {'PASS' if all(results) else 'FAIL'}, {sum(results)} of {len(results)}")
+    print(f"  {sum(results)} of {len(results)} in {sys.argv[1:]}")
     sys.exit(not all(results))

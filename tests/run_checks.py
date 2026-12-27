@@ -2,8 +2,9 @@
 """Runs the checks, on Linux and Windows, and says which were left out and why.
 
     python tests/run_checks.py                  every check that this system can run
-    python tests/run_checks.py engine looks     only those with one of these in their name
+    python tests/run_checks.py engine looks     only those with one of these in their name, or the one that has it as its whole name
     python tests/run_checks.py --list           what would run, and why the others would not
+    python tests/run_checks.py --part 2/5       the second of five parts that take about as long as each other, for five computers at once
 
 The checks run one after the other on a copy of the app in a temporary folder, with an instance name, a data folder and a home of their own:
 they never meet a V4 Lighting that is running, and never read or change the user's presets. support/guard keeps them from real devices and the
@@ -11,6 +12,7 @@ makers' programs. tests/hardware/ is left out: those are for a person with the d
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,8 +22,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = sys.platform == "win32"
-USERS = "looks*.json", "history.json", "profiles*.json", "style.txt", "lights.json", "*.log*", "*.tmp", "*.ChromaEffects"  # never copied
+USERS = "looks*.json", "history.json", "profiles*.json", "style.txt", "lights.json", "*.log*", "*.tmp", "*.ChromaEffects", "backups"  # never copied
 LIMIT = 1800  # seconds for one check
+# Minutes that the long ones take on a build server with two cores, to share them out: see --part. All others count as one
+MINUTES = {"window_check.py": 18, "window_flows_check.py": 14, "native/mouse_check.sh": 11, "adding_check.py": 9, "families_check.py": 9, "service_check.py": 8,
+           "mouse_check.py": 7, "native/engine_check.py": 7, "razer_check.py": 6, "start_check.py": 6, "network_lamps_check.py": 5, "native/room_light_check.py": 4,
+           "hid_windows_check.py": 3, "tester_check.py": 3, "native/lamparray_check.sh": 2, "native/light_link_check.sh": 2, "native/driver_check.sh": 2, "network_govee_check.py": 2}
 
 
 def each(reason, *names):
@@ -42,7 +48,8 @@ LINUX = {
     "outputs_check.py": "needs OpenRazer's daemon, which is for Linux",
     "smoke_test.py": "needs OpenRazer's daemon, which is for Linux",
 }
-NEEDS = dict.fromkeys(("outputs_check.py", "smoke_test.py"), "OPENRAZER_SRC")  # variables that name a source checkout
+NEEDS = {**dict.fromkeys(("outputs_check.py", "smoke_test.py"), ("OPENRAZER_SRC",)), "razer_check.py": ("OPENRAZER_SRC", "OPENRGB_SRC")}  # variables that name a source checkout
+PARTS = {"native/razer_check.sh": "razer_check.py"}  # needs what the other one writes for it
 BY_HAND = {"space_check.py": "a trial of one computer's screen and graphics card: run it with python"}  # no runner has these
 
 
@@ -54,13 +61,28 @@ def checks():
 
 def left_out(name):
     """Why this system can't run the check, or "" if it can."""
+    if name in PARTS:
+        return f"{PARTS[name]} runs it"
     if name in BY_HAND:
         return BY_HAND[name]
     if WINDOWS and (name in LINUX or name.endswith(".sh")):
         return LINUX.get(name, "a shell script for Linux")
-    if name in NEEDS and not os.environ.get(NEEDS[name]):
-        return f"set {NEEDS[name]} to a source checkout, see the top of the check"
+    if missing := [variable for variable in NEEDS.get(name, ()) if not os.environ.get(variable)]:
+        return f"set {' and '.join(missing)} to a source checkout, see the top of the check"
     return ""
+
+
+def share(names, part):
+    """Those of `names` that belong to this part, "2/5". Each goes to the part that has least to do so far, the longest first."""
+    number, parts = map(int, part.split("/"))
+    if not 1 <= number <= parts:
+        raise ValueError(part)
+    loads = [[0, i, []] for i in range(parts)]
+    for name in sorted(names, key=lambda name: (-MINUTES.get(name, 1), name)):
+        least = min(loads)
+        least[0] += MINUTES.get(name, 1)
+        least[2].append(name)
+    return sorted(loads[number - 1][2])
 
 
 def copy(to):
@@ -81,21 +103,23 @@ def environment(work, name):
     env = dict(os.environ)
     for variable in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS"):
         env.pop(variable, None)
-    env.update(V4_INSTANCE=f"check-{os.getpid()}-{own.name}", V4_DATA=str(own / "data"), XDG_CONFIG_HOME=str(own / "config"),
-               XDG_CACHE_HOME=str(work / "cache"), XDG_RUNTIME_DIR=str(own / "run"), PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8",
+    env.update(XDG_CONFIG_HOME=str(own / "config"), XDG_CACHE_HOME=str(work / "cache"), XDG_RUNTIME_DIR=str(own / "run"), PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8",
                PYTHONPATH=os.pathsep.join(filter(None, (str(work / "app/tests/support/guard"), env.get("PYTHONPATH")))))
+    for variable in ("V4_INSTANCE", "V4_DATA"):  # of whoever started this
+        env.pop(variable, None)
     if WINDOWS:  # secrets.folder(), SteelSeries GG's address and temporary files all come from these
-        env.update(LOCALAPPDATA=str(own / "home"), APPDATA=str(own / "home"), USERPROFILE=str(own / "home"), PROGRAMDATA=str(own / "programdata"),
+        env.update(V4_INSTANCE=f"check-{os.getpid()}-{own.name}", V4_DATA=str(own / "data"), LOCALAPPDATA=str(own / "home"),
+                   APPDATA=str(own / "home"), USERPROFILE=str(own / "home"), PROGRAMDATA=str(own / "programdata"),
                    TEMP=str(own / "temp"), TMP=str(own / "temp"), QT_QPA_PLATFORM="offscreen")  # no window of a check is shown
-    else:
-        env.update(HOME=str(own / "home"))
+    else:  # XDG_RUNTIME_DIR keeps the locks apart, and a check's own copy of the app has its data beside the program
+        env.update(HOME=str(own / "home"), V4_OUTER_NET=os.readlink("/proc/self/ns/net"))  # support/guard keeps every process in it off the network
     return env
 
 
 def run(app, work, name):
     """(whether it passed, what it said)"""
     path = app / "tests" / name
-    command = ["sh", str(path)] if name.endswith(".sh") else [sys.executable, str(path)]
+    command = ["bash", str(path)] if name.endswith(".sh") else [sys.executable, str(path)]
     with open(work / "output", "w+b") as output:  # not a pipe: a process that a check leaves behind would hold it open
         process = subprocess.Popen(command, cwd=app, env=environment(work, name), stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                                    start_new_session=not WINDOWS)
@@ -118,10 +142,18 @@ def run(app, work, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*", help="run only the checks with one of these in their name")
+    parser.add_argument("--part", metavar="N/M", help="run only this one of M parts")
     parser.add_argument("--list", action="store_true", help="only say what would run")
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="replace")  # what a check said may hold what this terminal can't show
-    wanted = [name for name in checks() if not args.names or any(word in name for word in args.names)]
+    every = checks()
+    wanted = [name for name in every if not args.names or any(word == name if word in every else word in name for word in args.names)]
+    if args.part:
+        idle = [name for name in wanted if left_out(name)]
+        try:
+            wanted = share([name for name in wanted if name not in idle], args.part) + idle * args.part.startswith("1/")
+        except ValueError:
+            parser.error("--part wants something like 2/5")
     if not wanted:
         sys.exit("No check has such a name")
     if args.list:
@@ -143,7 +175,11 @@ def main():
             print(f"{'PASS' if passed else 'FAIL'}  {name} ({time.monotonic() - begin:.0f} s)", flush=True)
             lines = said.splitlines()
             bad += [] if passed else [name]
-            for line in [line for line in lines if line.startswith("SKIP")] if passed else lines[-40:]:  # of a check that passed: what it left out
+            if passed:
+                lines = [line for line in lines if line.startswith("SKIP")]  # what it left out
+            elif len(lines) > 40:  # what failed may be far above the end
+                lines = [*[line for line in lines[:-40] if re.match(r"\s*(FAIL|\w*(Error|Exception)\b)", line)][:40], "...", *lines[-40:]]
+            for line in lines:
                 print("      " + line, flush=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)

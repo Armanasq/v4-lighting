@@ -12,7 +12,7 @@ change. Both parts, color and effect, must say the same:
  as first    NOT STORED  it lost what we sent: this memory does not take our changes
  all else    UNCLEAR     nothing changes, we go on as if it were stored
 UNCLEAR too if now and first agree in a part, if the mouse was gone for less than 3 s (it may have kept its power), if a
-write was counted in between, or if the answer came later than a minute after plugging in (SOON), when the app may have written already.
+write was counted in between, or if the answer came later after plugging in than the app waits before it writes (SOON), when the app may have written already.
 What it can't show: a memory that is written only some minutes after a change, or never while colors keep changing.
 Exit codes: 0 STORED, 3 NOT STORED, 4 UNCLEAR, 1 it could not be tried.
 """
