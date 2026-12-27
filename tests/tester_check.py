@@ -17,7 +17,7 @@ faults
   chatter   back 8 ms after release: chatter, with the gap the test itself measured (+-2 ms); after 60 ms: none
   repeats   the repeats of a held key, up and down at the same time, are neither presses nor chatter, and Esc counts as held through them
   stuck     a key held past the limit is named as stuck, not before, and no longer once it is up
-  repeat    a key held for 1 s (the server repeats it) is 1 press, held for 1 s +-50 ms
+  repeat    a key held for 1 s (the server repeats it) is 1 press, held for as long as it really was (1 s) +-50 ms
   words     a screen reader hears "H key, chatters" for the one with chatter and "L key, arrived" for the one without
 ways
   controls  Tab, Space, Enter, Alt, arrows, F10, Ctrl+Z, Ctrl+Up and a short Esc change no page, focus or setting; the page says how to stop
@@ -82,6 +82,15 @@ class Hands:
         for down in (True, False):
             self.key(code, down)
             time.sleep(seconds)
+
+    def held(self, code, w):
+        """Hold a key for a second. Returns the milliseconds as measured here, longer where the computer is slow."""
+        self.key(code, True)
+        start = time.monotonic()
+        w.spin(1)
+        real = (time.monotonic() - start) * 1000
+        self.key(code, False), w.spin(.2)
+        return real
 
     def twice(self, code, gap):
         """Two presses. Returns the milliseconds between them as measured here."""
@@ -230,9 +239,9 @@ def faults():
     check("repeats", (held["presses"], held["chatter"], held["hold"], held["since"]) == (1, 0, 2000, 1.) and one.key((4, 6)).chatter == 1 and since == 10. and E.esc is None,
           f"held once: {held}; Esc down since {since}, then {E.esc}")
 
-    hands.key(56, True), w.spin(1), hands.key(56, False), w.spin(.2)
+    real = hands.held(56, w)
     key = E.monitor.keys[4, 7]
-    check("repeat", key.presses == 1 and abs(key.hold - 1000) <= 50 and says(w, f"Pressed once, held {key.hold:,} ms"), f"{key.presses} press, {key.hold} ms")
+    check("repeat", key.presses == 1 and abs(key.hold - real) <= 50 and says(w, f"Pressed once, held {key.hold:,} ms"), f"{key.presses} press, {key.hold} ms, measured {real:.0f}")
     w.quiet()
 
 
@@ -364,13 +373,13 @@ def boards():
     os.environ["XDG_SESSION_TYPE"], found = "wayland", reader.raw_events
     reader.raw_events = lambda: None
     w.click("Start again"), w.spin(.2)
-    hands.key(43, True), w.spin(1), hands.key(43, False), w.spin(.2)
+    held = hands.held(43, w)
     hands.tap(23), w.spin(.2)
     real = hands.twice(44, .008)
     w.spin(.2)
     h, j = E.monitor.keys.get((3, 7)), E.monitor.keys.get((3, 8))
-    check("wayland", h and h.presses == 1 and abs(h.hold - 1000) <= 50 and (2, 1) in E.monitor.keys and j and j.chatter == 1 and abs(j.gap - real) <= 2
-          and "every keyboard count" in E.now["source"], f"H {h and h.presses} press of {h and h.hold} ms, J chatter {j and j.gap} ms, measured {real:.1f}")
+    check("wayland", h and h.presses == 1 and abs(h.hold - held) <= 50 and (2, 1) in E.monitor.keys and j and j.chatter == 1 and abs(j.gap - real) <= 2
+          and "every keyboard count" in E.now["source"], f"H {h and h.presses} press of {h and h.hold} ms, measured {held:.0f}, J chatter {j and j.gap} ms, measured {real:.1f}")
     os.environ["XDG_SESSION_TYPE"], reader.raw_events = "x11", found
 
     nobody = scene.Device("feed:1", "Test keyboard", "keyboard", 300, 100, 1, 10, tuple(scene.Led(0, i, ((30. * i + 15, 50.),)) for i in range(10)))
@@ -541,10 +550,9 @@ def presses():
     def brightest(act):
         """The brightest key of the first frame with light after this."""
         w.spin(5, dark)
-        act()
-        w.spin(2, lambda: not dark())
-        colors = given.frame("keyboard")
-        return max(((row, column - 1) for row, column in colors if row < 6), key=lambda p: sum(colors[p[0], p[1] + 1]))
+        colors = given.first(act, w.spin)
+        row, column = max((place for place in colors if place[0] < 6), key=lambda place: sum(colors[place]), default=(9, 9))
+        return row, column - 1
     found = {name: testing.NAMES.get(brightest(lambda: w.click(name + " key", seconds=0))) for name in ("H", "F5", "KP5")}
     check("ring", found == {"H": "H", "F5": "F5", "KP5": "Num 5"}, f"clicked and brightest: {found}")
     check("silent", raw() == [], "no key events")

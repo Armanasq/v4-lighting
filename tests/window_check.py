@@ -366,6 +366,28 @@ class Bytes:
     def all(self, name, color):
         return set(self.frame(name).values()) == {color}
 
+    def first(self, act, spin):
+        """{(row, column): color} of the lit keys in the first picture with any that `act` brings, however late this looks."""
+        found = {}
+
+        def lit():
+            rows = {}
+            for r in smoke.reports(self.folders["keyboard"]):
+                if r[6:8] == b"\x0f\3":
+                    rows[r[10]] = r[13:]
+                elif r[6:8] == b"\x0f\2" and any(any(data[:69]) for data in rows.values()):
+                    found.update({(row, c): data[3 * c:3 * c + 3] for row, data in rows.items() for c in range(23) if any(data[3 * c:3 * c + 3])})
+                    return True
+        for _ in range(6):  # a ring that was late with its first picture has left its key already: then a new one is sent
+            found.clear()
+            (self.folders["keyboard"] / "sent").write_bytes(b"")
+            act()
+            spin(2, lit)
+            if len(found) <= 40:
+                break
+            spin(2)
+        return found
+
     def released(self):
         ends = [smoke.reports(folder)[-1] for folder in self.folders.values()]
         return all(r[6:8] == b"\x0f\2" and r[10] == 3 for r in ends)
@@ -1280,25 +1302,7 @@ def keys():
 
     w.click("Profile " + w.bridge.current)
     w.click("Water Drop", seconds=1.5)
-    keyboard, first = lights.folders["keyboard"], {}
-
-    def lit():
-        """The first picture with a lit key since the click, however late this looks."""
-        rows = {}
-        for r in smoke.reports(keyboard):
-            if r[6:8] == b"\x0f\3":
-                rows[r[10]] = r[13:]
-            elif r[6:8] == b"\x0f\2" and any(any(data[:69]) for data in rows.values()):
-                first.update({(row, c): data[3 * c:3 * c + 3] for row, data in rows.items() for c in range(23) if any(data[3 * c:3 * c + 3])})
-                return True
-    for _ in range(6):  # a ring that was late with its first picture has left H already: then a new one is sent
-        first.clear()
-        (keyboard / "sent").write_bytes(b"")
-        w.click("H key", seconds=0)
-        w.spin(2, lit)
-        if len(first) <= 40:
-            break
-        w.spin(2)
+    first = lights.first(lambda: w.click("H key", seconds=0), w.spin)
     best = max(first, key=lambda place: sum(first[place]), default=None)
     check("press", best == H, f"brightest at {best} of {len(first)} lit")
     w.shot("drop")

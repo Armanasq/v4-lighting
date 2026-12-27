@@ -110,23 +110,9 @@ IDS = [product["id"] for product in MODELS.values()]
 ON, OPTIONS = {"untried": IDS}, {"untried": {"on": IDS}}  # what a backend gets, and what the user has set
 
 
-class Running:
-    """/proc with only what this check itself started: not the OpenRGB of whoever runs it, nor that of another check at the same time."""
-    @staticmethod
-    def glob(pattern):
-        def mine(path):
-            try:
-                return (path / "stat").read_text(errors="replace").rpartition(")")[2].split()[1] == str(os.getpid())
-            except OSError:
-                return False
-        return [path for path in Path("/proc").glob(pattern) if mine(path)]
-
-
 failed, skipped, asked = [], [], {}
-untried.PROC = Running
-
-# An OpenRGB of the user, as far as this app looks: a program of that name.
-OPENRGB = [sys.executable, "-c", "import time; open('/proc/self/comm', 'w').write('openrgb'); time.sleep(60)"]
+# Only the OpenRGB that a section starts, as files: a real program of that name would stop lights of the app of whoever runs this, and of other checks.
+THEIRS = untried.PROC = WORK / "theirs"
 
 
 def check(name, passed, detail=""):
@@ -563,7 +549,7 @@ def story(product):
     id = f"1532:{product:04x}"
     unplug()
     folder, _ = plug(product), plug(V4)
-    before, after, lit, user = {}, {"untried": {"on": [id]}}, None, None
+    before, after, lit = {}, {"untried": {"on": [id]}}, None
     shown = drawing(lambda: lit)
 
     def ids():
@@ -596,21 +582,18 @@ def story(product):
         yield "off", gone and back and len(sent(folder)) == many and ids() == {"1532:0287"}, f"handed back {back}, then {len(sent(folder)) - many} reports"
 
         lit.close()
-        user = subprocess.Popen(OPENRGB)
-        until(5, untried.running)
+        process(THEIRS, "openrgb", None, "openrgb")
         lit = hub.Hub(after, {"razer": razer.find})
         shown(lambda: "OpenRGB is running" in str(lit.problems.get("razer")), 5)
         shown(lambda: False, 2)
         problem = str(lit.problems.get("razer"))
-        quiet = len(sent(folder)) == many and user.poll() is None and "OpenRGB is running" in problem and ids() == {"1532:0287"}
-        user.kill()
-        user.wait()
+        quiet = len(sent(folder)) == many and "OpenRGB is running" in problem and ids() == {"1532:0287"}
+        shutil.rmtree(THEIRS)
         yield "theirs", quiet and shown(lambda: ids() == {id, "1532:0287"}), problem
     finally:
         if lit:
             lit.close()
-        if user:
-            user.kill()
+        shutil.rmtree(THEIRS, ignore_errors=True)
 
 
 def untried_():
@@ -637,7 +620,7 @@ def late():
     id = f"1532:{product:04x}"
     unplug()
     folder, _ = plug(product), plug(V4)
-    lit, user, asked_by, refusal = hub.Hub({"untried": {"on": [id]}}, {"razer": razer.find}), None, [], untried.refusal
+    lit, asked_by, refusal = hub.Hub({"untried": {"on": [id]}}, {"razer": razer.find}), [], untried.refusal
     shown = drawing(lambda: lit)
 
     def ids():
@@ -649,28 +632,27 @@ def late():
     untried.refusal = asks
     try:
         on = shown(lambda: ids() == {id, "1532:0287"} and len(sent(folder)) > 9, 10)
-        user, start = subprocess.Popen(OPENRGB), time.monotonic()
+        process(THEIRS, "openrgb", None, "openrgb")
+        start = time.monotonic()
         back = shown(lambda: ids() == {"1532:0287"}, 12)
         took, many, handed = time.monotonic() - start, len(sent(folder)), _handed_back(product, folder, wanted([product])[product])
         shown(lambda: "OpenRGB is running" in str(lit.problems.get("razer")), 5)
         shown(lambda: False, 1)
         check("late", on and back and took < 6 and handed and len(sent(folder)) == many and "OpenRGB is running" in str(lit.problems.get("razer")) and ids() == {"1532:0287"},
               f"lit {on}, given back {back} after {took:.1f} s, by its reports {handed}, then {len(sent(folder)) - many} more; {lit.problems.get('razer')}")
-        user.kill()
-        user.wait()
+        shutil.rmtree(THEIRS)
         check("late", shown(lambda: ids() == {id, "1532:0287"} and len(sent(folder)) > many, 10), "lit again when it has ended")
         times, untried.PROC = [], Path("/proc")
         for _ in range(21):
             start = time.thread_time()
             untried.running()
             times.append(time.thread_time() - start)
-        untried.PROC, many = Running, len(list(Path("/proc").glob("[0-9]*")))
+        untried.PROC, many = THEIRS, len(list(Path("/proc").glob("[0-9]*")))
         check("late", set(asked_by) == {"find razer"} and sorted(times)[10] < .05, f"asked {len(asked_by)} times by {set(asked_by)}, {1000 * sorted(times)[10]:.1f} ms for {many} processes")
     finally:
         untried.refusal = refusal
         lit.close()
-        if user:
-            user.kill()
+        shutil.rmtree(THEIRS, ignore_errors=True)
 
 
 def running():

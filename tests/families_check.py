@@ -339,6 +339,8 @@ def inside(family, folder):
             time.sleep(.2)
         time.sleep(1.1)
         check("repeated", not early and not driver.hl_frame(handle, new, len(new)) and plain(sent(entry)) == getattr(f, "repeated", f.frame)(new), f"whole after {f.LASTS} ms; {early} reports a second before")
+    time.sleep(1 / f.FPS)  # so the first frame doesn't wait, and begins when it is asked for: its first report may be late
+    asked = time.monotonic_ns()
     for i in range(33 if hasattr(f, "bare") else 8):  # past 31, where a number of 5 bits begins again
         driver.hl_frame(handle, colors(count, i), count * 3)
     fast = sent(entry)
@@ -347,7 +349,7 @@ def inside(family, folder):
     mark = getattr(f, "MARK", 4)
     begins = [when for way, report, when in fast if (way, report[:mark]) == (fast[0][0], fast[0][1][:mark])]
     begins = begins[::getattr(f, "SAME", 1)]  # so many reports of one frame begin like its first
-    per = (begins[-1] - begins[0]) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
+    per = (begins[-1] - asked) / 1e6 / (len(begins) - 1) if len(begins) > 1 else 0
     early = [a[1][:3].hex(" ") for a, b in pairs if (b[2] - a[2]) / 1e6 < getattr(f, "after", lambda *_: 0)(*a[:2])]
     check("pace", min(gaps) >= f.GAP and not early and per >= 1000 / f.FPS - .5, f"reports at least {min(gaps):.2f} ms apart, frames {per:.1f} ms{f'; too early after {early[:3]}' if early else ''}")
     if hasattr(f, "bare"):
