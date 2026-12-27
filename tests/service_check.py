@@ -604,7 +604,9 @@ def later():
     edit(lambda saved: saved["change"].update(spread=True))
     run(1.5)
     edit(lambda saved: (saved["change"].update(spread=False), looks.show(saved, "Red")))
-    run(.5)
+    end = time.monotonic() + 5
+    while pad.frames[-1][1] != RED and time.monotonic() < end:  # it fades for 0.4 s, and longer on a slow computer
+        run(.05)
     switch = since(lambda: edit(lambda saved: saved["change"].update(spread=True)))
     edit(lambda saved: (saved["change"].update(spread=False), saved["showing"].update(off=True)))
     run(.3)
