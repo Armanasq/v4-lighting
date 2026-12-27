@@ -158,6 +158,8 @@ click("Lights")
 assert ("Synapse / Chroma Studio" in controls()) == (sys.platform == "win32"), sorted(controls())
 click("About")
 assert "Version " + page.__version__ in controls(), sorted(controls())
+assert any(name.startswith("This app sends messages to your devices") and "without any warranty" in name for name in controls()), sorted(controls())
+shot("settings-about")
 
 # With the keyboard: Tab reaches, Return and Space work
 view.resize(1440, 900)

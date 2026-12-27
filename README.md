@@ -23,9 +23,11 @@ picture. An effect moves across all of them at its real speed: a wave leaves the
 
 It runs on your computer only: no account, no usage data, no update checks.
 
-> [!NOTE]
-> The project is young. It is built and used on one computer, under Linux and Windows, and most of its drivers have only met simulated
-> devices. Read [which hardware was tried](#supported-hardware) before you rely on it.
+> [!WARNING]
+> **Use it at your own risk.** V4 Lighting sends messages to your hardware that its makers have not checked, approved or documented. A wrong
+> message can damage a device for good, and a maker may refuse warranty for it. Most drivers have only met simulated devices: see
+> [which hardware was tried](#supported-hardware). It comes without any warranty. Read the [disclaimer](docs/SAFETY.md#disclaimer) first, also
+> if flashing light is a danger to you or to somebody near you.
 
 ## Features
 
@@ -84,13 +86,19 @@ The full list, per system: **[Supported devices](docs/DEVICES.md)**. If you try 
 |---|---|
 | `v4-lighting-X.Y.Z-windows-x64-setup.exe` | Windows installer: for your user only, no administrator rights |
 | `v4-lighting-X.Y.Z-windows-x64-portable.zip` | Windows without installing: unpack it and start `V4Lighting.exe` |
-| `v4-lighting_X.Y.Z-1_amd64.deb` | Ubuntu 22.04, 64-bit, see [Install on Linux](docs/INSTALL_LINUX.md) |
-| `v4-lighting-X.Y.Z.tar.gz` | The source archive, for other Linux distributions, see the same page |
+| `v4-lighting_X.Y.Z-1_amd64.deb` | Ubuntu 22.04 or newer, Debian 12 or newer |
+| `v4-lighting-X.Y.Z-1.x86_64.rpm` | Fedora, openSUSE Tumbleweed |
+| `v4-lighting-X.Y.Z-1-x86_64.pkg.tar.xz` | Arch Linux |
+| `v4-lighting-X.Y.Z.tar.gz` | The source archive, for other Linux distributions |
 | `v4-lighting-X.Y.Z-windows-x64.cdx.json` | The list of what is packed into the Windows program (CycloneDX); you don't need it to install |
 | `SHA256SUMS` | The checksum of each of these files |
 
 The Windows files need Windows 10 (1809 or newer) or 11, 64-bit, and nothing else. See
 **[Install on Windows](docs/INSTALL_WINDOWS.md)** for what each device needs, updating and removing.
+
+The Linux packages are for 64-bit Intel and AMD computers and bring their own copy of Qt. Each is installed, checked and removed on a clean
+copy of these systems for every change, but only Ubuntu 22.04 was used with real devices. See
+**[Install on Linux](docs/INSTALL_LINUX.md)**.
 
 ### Check your download
 
@@ -166,7 +174,18 @@ A wrong message can damage hardware for good, so the app is strict:
 - A powered light strip stays dim until you say what feeds it. A fused supply is still needed.
 
 This lowers the risk but can't rule it out: no maker has checked this work. Read [safety, permissions and privacy](docs/SAFETY.md), which also
-says how to remove the app completely.
+has the [disclaimer](docs/SAFETY.md#disclaimer) and says how to remove the app completely.
+
+## Is it for you?
+
+V4 Lighting is for a desk whose lights should act as one. Other open projects do other things better:
+
+- **[OpenRGB](https://openrgb.org)** has drivers for far more devices, tried by many people, and lights parts inside the computer.
+- **[OpenRazer](https://openrazer.github.io)** with a program such as Polychromatic also sets what else a Razer device can do, on Linux.
+- **[liquidctl](https://github.com/liquidctl/liquidctl)** controls coolers and power supplies, not only their lights.
+- **[Artemis](https://artemis-rgb.com)** shows what happens in games and apps, on Windows.
+
+Never let two programs light the same device. The app tells you when it sees one that would.
 
 ## Help and contributing
 
@@ -190,4 +209,4 @@ V4 Lighting learned from other open projects, above all [OpenRazer](https://open
 and the product families in `v4/devices/products/families/`. See [third-party notices](THIRD-PARTY-NOTICES.md), also for the licenses of the
 font, the icons and the [notices](v4/devices/network/NOTICES) behind the smart lights.
 
-Product names are trademarks of their owners. This project is not affiliated with or endorsed by any of them.
+Product names are trademarks of their owners and only say which devices are meant. This project is not affiliated with or endorsed by any of them.
