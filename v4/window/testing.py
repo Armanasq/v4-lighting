@@ -64,6 +64,8 @@ class Monitor:
         if down == key.held or (other and (down or key.down is not None)):
             return  # but when the key was down before the test began, take any keyboard's word that it is up
         key.held = down
+        if down and key.up == ms:
+            return  # X11 repeats a held key as up and down at the same time, and on a busy computer Qt doesn't always see that they belong together
         if not down:
             key.up = ms
             if key.down is not None:
@@ -111,7 +113,7 @@ class Testing(QObject):
         self.bridge, self.view, self.request = bridge, view, ipc.Live("test")
         self.id, self.places, self.monitor, self.shown = "", {}, Monitor(), {}
         self.listening = self.active = False  # whether the keys are for the test, and whether they come here now
-        self.queue, self.esc, self.point = [], None, None
+        self.queue, self.esc, self.lifted, self.point = [], None, (None, None), None
         self.raw, self.heard, self.other, self.apart = None, {}, "", False
         self.light = ""
         bridge.ticked.connect(self._tick)
@@ -227,7 +229,10 @@ class Testing(QObject):
         for event in events:
             ms, place, down = event
             if place == ESC:  # from any keyboard, as this one may not have a working one
-                self.esc = now if down else None
+                if not down:
+                    self.lifted, self.esc = (ms, self.esc), None
+                else:  # up and down at the same time is a repeat, see Monitor.event(): it is held since before
+                    self.esc = self.lifted[0] == ms and self.lifted[1] or now
             if place in self.places:
                 source = self.heard.get(event, before.get(event))
                 other = names.get(source, "one that is gone") if ours and source not in ours else ""

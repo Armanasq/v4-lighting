@@ -15,6 +15,7 @@ keys
 faults
   rollover  6 keys held: 6 down now; 3 let go: 3 down now, still 6 at most
   chatter   back 8 ms after release: chatter, with the gap the test itself measured (+-2 ms); after 60 ms: none
+  repeats   the repeats of a held key, up and down at the same time, are neither presses nor chatter, and Esc counts as held through them
   stuck     a key held past the limit is named as stuck, not before, and no longer once it is up
   repeat    a key held for 1 s (the server repeats it) is 1 press, held for 1 s +-50 ms
   words     a screen reader hears "H key, chatters" for the one with chatter and "L key, arrived" for the one without
@@ -214,7 +215,18 @@ def faults():
     hands.key(55, False)
     gone = w.spin(1, lambda: E.now["stuck"] == "No stuck keys" and E.now["marks"][light] == "arrived")
     testing.STUCK = 10
-    check("stuck", not early and found and shown == "stuck" and gone, f"early {early}, found {found}, gone {gone}")
+    check("stuck", not early and found and shown == "stuck" and gone, f"early {early}, found {found}, gone {gone}; {vars(E.monitor.key((4, 6)))}, {E.now['marks'][light]!r}, listening {E.active}")
+
+    one = testing.Monitor()  # held from 1000 to 3000 ms: X11 repeats it as up and down at one time. Up and down 1 ms apart is chatter
+    for ms, down in ((1000, True), (1660, False), (1660, True), (1700, False), (1700, True), (3000, False)):
+        one.event(ms, (4, 6), down, ms / 1000)
+    held = vars(one.key((4, 6))).copy()
+    one.event(3001, (4, 6), True, 3.001)
+    E._take([(1000, testing.ESC, True)], 10.), E._take([(1660, testing.ESC, False), (1660, testing.ESC, True)], 10.66)
+    since = E.esc
+    E._take([(1700, testing.ESC, False)], 10.7)
+    check("repeats", (held["presses"], held["chatter"], held["hold"], held["since"]) == (1, 0, 2000, 1.) and one.key((4, 6)).chatter == 1 and since == 10. and E.esc is None,
+          f"held once: {held}; Esc down since {since}, then {E.esc}")
 
     hands.key(56, True), w.spin(1), hands.key(56, False), w.spin(.2)
     key = E.monitor.keys[4, 7]
