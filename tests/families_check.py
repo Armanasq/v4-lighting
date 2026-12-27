@@ -311,7 +311,7 @@ def inside(family, folder):
         check("power", f.MA[0] <= its["each"] * 800 + .1 and (its["all"] is None or f.MA[1] <= its["all"] * 800 + .1) and got == wanted[-len(got):] and len(got) >= len(f.part(0, white)),
               f"at most {f.MA} mA of {its['each']} and {its['all']} A; white goes out as {value}")
         driver.hl_frame(handle, new, len(new)), sent(entry)
-    for _ in range(5 if WINDOWS else 1):  # the fake of Windows is slow enough for a driver's repeat to fall due: then once more, right after it
+    for _ in range(5):  # on a slow computer a repeat that these lights need may fall due just now: then once more, right after it
         errors, times = [], [time.monotonic()]
         for _ in range(20):
             errors.append(driver.hl_frame(handle, new, len(new)))

@@ -2161,7 +2161,7 @@ def resolution_room():
 
 def rings(w, color, click, *spots):
     """[(seconds since the click, on the clock of the service, how bright each spot is)]. A slow computer shows few pictures of a ring that passes
-    in a tenth of a second: then more rings follow, until no 0.1 s of the way are without a picture."""
+    in a tenth of a second: then more rings follow, until no 0.05 s of the way are without a picture."""
     import numpy as np
     L, levels = w.view.rootContext().contextProperty("L"), []
 
@@ -2172,7 +2172,7 @@ def rings(w, color, click, *spots):
     for _ in range(8):
         click()
         w.spin(2.2, passing)
-        if levels and np.diff(sorted({0., 1.6, *(level[0] for level in levels)})).max() < .1:
+        if levels and np.diff(sorted({0., 1.6, *(level[0] for level in levels)})).max() < .05:
             break
     return np.array(levels or [(0.,) * (1 + len(spots))])
 
@@ -3332,7 +3332,12 @@ def room_simulate():
         looks.show(data, "Test drop")
     w.click("Simulate", seconds=1.5)
     w.spin(2, lambda: L.shown and not any(L.raw))
-    times = rings(w, color, lambda: w.test.mouseClick(w.view, Q.LeftButton, Q.NoModifier, w.core.QPoint(*map(round, seen(0, -1300, 740)))), (0, -1250, 1000), (0, -1250, 1500))
+
+    def drop():
+        w.view.rootContext().contextProperty("R").select("")  # a click chooses the desk, and then the handle for its height is where the next one goes
+        w.spin(.1)
+        w.test.mouseClick(w.view, Q.LeftButton, Q.NoModifier, w.core.QPoint(*map(round, seen(0, -1300, 740))))
+    times = rings(w, color, drop, (0, -1250, 1000), (0, -1250, 1500))
     came = [times[times[:, i].argmax(), 0] for i in (1, 2)]
     check("moves", times[:, 1:].max(0).min() > 25 and abs(came[1] - came[0] - .5) <= .1, f"brightest {times[:, 1:].max(0).tolist()}, {came[1] - came[0]:.2f} s apart")
     with w.bridge.store.edit("test") as data:  # for the pictures: closer nodes and a broad ring
