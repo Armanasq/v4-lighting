@@ -8,8 +8,8 @@ from pathlib import Path
 
 SYSTEM_PYTHON = "/usr/bin/python3"
 if (sys.platform != "win32" and sys.prefix != sys.base_prefix and os.path.exists(SYSTEM_PYTHON)
-        and not all(map(importlib.util.find_spec, ("PySide6", "openrazer")))):  # an environment that has both is kept
-    # Distributions install OpenRazer for the system Python, which a virtual environment can't see.
+        and not all(map(importlib.util.find_spec, ("PySide6", "numpy", "dbus", "gi")))):  # an environment that has them all is kept
+    # Distributions install D-Bus and GTK for the system's Python, which a virtual environment sees only with --system-site-packages.
     os.execv(SYSTEM_PYTHON, [SYSTEM_PYTHON, str(Path(__file__).resolve()), *sys.argv[1:]])
 
 
