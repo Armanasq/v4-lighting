@@ -152,12 +152,12 @@ def edit(change):
 
 
 def writes(during):
-    """How many writes the mouse got, until none came for 1.2 s. An hour and a day have passed for the limit before."""
+    """How many writes the mouse got, until none came for 1.2 s and it says of none that it follows in some seconds. An hour and a day have passed for the limit before."""
     later(90000)
     before = mouse()["writes"]
     during()
     last, since = mouse()["writes"], time.monotonic()
-    while time.monotonic() - since < 1.2:
+    while time.monotonic() - since < (8 if re.match(r"Follows in \d s", str(state())) else 1.2):
         run(.2)
         if mouse()["writes"] != last:
             last, since = mouse()["writes"], time.monotonic()

@@ -219,8 +219,10 @@ def mesh(service, edit, run, keyboard):
 
 def serving():
     from v4.devices import hub, shapes
+    from v4.devices import untried
     from v4.devices.base import Light
     from v4.service import loop
+    untried.PROC = TMP / "proc"  # a program of this computer that lights the same devices doesn't count
     settings.FOLDER = TMP / "app"
     settings.FOLDER.mkdir()
     loop.Store.__init__.__defaults__ = (settings.FOLDER,)

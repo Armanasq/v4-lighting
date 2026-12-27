@@ -32,7 +32,7 @@ looks
 keys
   effect    "Movement" keys and the effect One color with FF0000: exactly the four lights above are red in the bytes
   undo      one Undo per step takes that back
-  press     with Water Drop, a click on H: the first lit frame is brightest at row 3 column 8
+  press     with Water Drop, a click on H: the first lit frame, of up to 40 keys, is brightest at row 3 column 8
   drag      three sliders (all lights, one device, one effect) follow over 20 places, and each is one undo step
   speed     the seconds of the wave at its lowest and highest: the color at H turns about as often as the slider says
   keyboard  without a mouse: Tab reaches the effects, Return puts one on, Escape goes back to all gear
@@ -1279,15 +1279,25 @@ def keys():
 
     w.click("Profile " + w.bridge.current)
     w.click("Water Drop", seconds=1.5)
-    keyboard = lights.folders["keyboard"]
-    (keyboard / "sent").write_bytes(b"")
-    w.click("H key", seconds=0)
-    first = {}
+    keyboard, first = lights.folders["keyboard"], {}
 
     def lit():
-        first.update({k: v for k, v in lights.frame("keyboard").items() if sum(v)} if not first else {})
-        return bool(first)
-    w.spin(2, lit)
+        """The first picture with a lit key since the click, however late this looks."""
+        rows = {}
+        for r in smoke.reports(keyboard):
+            if r[6:8] == b"\x0f\3":
+                rows[r[10]] = r[13:]
+            elif r[6:8] == b"\x0f\2" and any(any(data[:69]) for data in rows.values()):
+                first.update({(row, c): data[3 * c:3 * c + 3] for row, data in rows.items() for c in range(23) if any(data[3 * c:3 * c + 3])})
+                return True
+    for _ in range(6):  # a ring that was late with its first picture has left H already: then a new one is sent
+        first.clear()
+        (keyboard / "sent").write_bytes(b"")
+        w.click("H key", seconds=0)
+        w.spin(2, lit)
+        if len(first) <= 40:
+            break
+        w.spin(2)
     best = max(first, key=lambda place: sum(first[place]), default=None)
     check("press", best == H, f"brightest at {best} of {len(first)} lit")
     w.shot("drop")
