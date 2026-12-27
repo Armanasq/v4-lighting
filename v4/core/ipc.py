@@ -151,13 +151,16 @@ class Live:
             return None
 
     def read(self):
-        """The latest frame, or None if there is none, it is being written, or another version wrote it."""
-        raw = self.memory[:max(0, self.memory.find(b"\0", 0))]
-        if raw != self.raw:  # some messages stay for hours and are long
+        """The latest frame, or None if there is none, it is damaged, or another version wrote it."""
+        for _ in range(5):  # one that is just being written can't be read, and is whole some microseconds later
+            raw = self.memory[:max(0, self.memory.find(b"\0", 0))]
+            if raw == self.raw:  # some messages stay for hours and are long
+                break
             self.raw, self.last = raw, None
             with suppress(ValueError, RecursionError):
                 frame = json.loads(raw)
                 self.last = frame if isinstance(frame, dict) and frame.get("version") == VERSION else None
+                break
         return self.last
 
 

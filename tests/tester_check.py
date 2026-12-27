@@ -46,7 +46,9 @@ presses   (made on screen, without the key test)
   channel   10,000 presses from another process, read while they come and only afterwards: all, in order
   bounded   40,000 unread presses: no wait, no growth, the newest 16,384 arrive
   garbage   random bytes over all of it, 200 times: no error, only real keys and points on the desk, and the next
-            press arrives; a point outside the desk is never sent
+            press arrives; a point outside the desk is never sent. The light test counts also if the window asked for it since the step of
+            the service began (4 ms later)
+  half      a message that is just being written is read again, and is not taken for none
   ring      a click on H, F5 or Num 5: the first lit frame of the real service is brightest at that key
   silent    clicks send no key event to the system
   typed     the same for these three keys pressed on the keyboard itself
@@ -511,8 +513,21 @@ def presses():
             {"device": 7}, {"device": None},
             {"show": {}}, {"show": ""}, {"show": "walk"}, {"stamp": "x"}, {"stamp": float("nan")}, {"stamp": 5}, {"stamp": -1e300}))):
         strange += keytest.testing(junk, 1.)
-    check("garbage", not lost and not strange and keytest.testing({"show": "red", "device": "x", "stamp": 1}, 1.), f"{lost} lost, {strange} strange")
-    del late_reader, late, writer, fresh, test
+    check("garbage", not lost and not strange and all(keytest.testing({"show": "red", "device": "x", "stamp": stamp}, 1.) for stamp in (.1, 1, 1.004)), f"{lost} lost, {strange} strange")
+
+    class Half:
+        """The shared memory as one finds it who first looks while a message is being written."""
+        def __init__(self, memory):
+            self.memory, self.looks, self.find = memory, 0, memory.find
+
+        def __getitem__(self, part):
+            self.looks += 1
+            return self.memory[part][:-9] if self.looks == 1 else self.memory[part]
+    test.publish({"show": "red", "device": "x", "stamp": 1})
+    service = ipc.Live("test")
+    whole, service.memory = service.memory, Half(service.memory)
+    check("half", (service.read() or {}).get("show") == "red" and service.memory.looks == 2, f"read {service.memory.looks} times")
+    del late_reader, late, writer, fresh, test, service, whole
 
     w.bridge.presses = ipc.Presses()  # the junk above counts from elsewhere
     w.click("Profile " + w.bridge.current)

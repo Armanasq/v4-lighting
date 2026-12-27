@@ -255,7 +255,7 @@ class Service:
         """Take in the nodes of the mesh while the window asks for them, and leave them out 3 s after it stopped or crashed."""
         try:
             request = self.mesh.read()
-            net = request["on"] if request["on"] in regions.MESH and 0 <= now - request["stamp"] < 3 else ""
+            net = request["on"] if request["on"] in regions.MESH and abs(now - request["stamp"]) < 3 else ""  # it may have asked since this step began
         except (TypeError, KeyError):
             net = ""
         if net != self.net:

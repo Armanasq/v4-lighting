@@ -6,9 +6,10 @@ COLORS = {"red": 0xFF0000, "green": 0x00FF00, "blue": 0x0000FF, "white": 0xFFFFF
 
 
 def testing(request, now):
-    """True while the window asks for it. A window that closed or crashed stops asking."""
+    """True while the window asks for it. A window that closed or crashed stops asking. `now` is when the step of the service began, and the window
+    may have asked since then."""
     try:
-        return request["show"] in COLORS and isinstance(request["device"], str) and 0 <= now - request["stamp"] < LEASE
+        return request["show"] in COLORS and isinstance(request["device"], str) and abs(now - request["stamp"]) < LEASE
     except (TypeError, KeyError):
         return False  # nothing there, or damaged
 
