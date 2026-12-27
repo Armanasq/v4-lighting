@@ -59,7 +59,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-venv python3-dbus python3-gi python3-pyudev python3-setproctitle python3-daemonize \
-            dbus xvfb xdotool gcc g++ libc6-dev pulseaudio pulseaudio-utils \
+            dbus xvfb xdotool xinput x11-xserver-utils gcc g++ libc6-dev pulseaudio pulseaudio-utils \
             libegl1 libgl1 libfontconfig1 libglib2.0-0 libx11-xcb1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
             libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1
       - name: Qt and NumPy, next to the system's Python, as only that one sees python3-dbus and python3-gi

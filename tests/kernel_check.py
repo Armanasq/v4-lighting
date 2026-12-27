@@ -29,6 +29,7 @@ Pass criteria, written before the first run. All but "rule" once as in Linux 7.2
            four. brightness only for the three parts of the DualShock 4; nothing that a driver stores
  access    without permission: NotReady with the job "access", and that job is not done
 """
+import contextlib
 import os
 import re
 import shutil
@@ -107,6 +108,16 @@ def text(folders, name, file="multi_intensity"):
     return (folders[name] / file).read_text().strip()
 
 
+def wait_for(condition, seconds=3):
+    """Wait for what was drawn once: the thread of a light may start late on a slow computer."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        with contextlib.suppress(ValueError):  # read while it was being written: empty
+            if condition():
+                return
+        time.sleep(.01)
+
+
 for newest in (True, False):
     folders, old = plug(newest), "" if newest else "older Linux: "
     before = contents()
@@ -129,7 +140,8 @@ for newest in (True, False):
     ids, wrong, proofs = {d.id for d in h.devices}, [], {light["proof"] for light in h.lights().values()}
     for color in ((255, 128, 0), (1, 2, 3), (0, 0, 0), (17, 250, 99)):
         h.draw({id: bytes(color) for id in ids})
-        time.sleep(.15)
+        wait_for(lambda color=color: all(near(showing(folders, id), color) for id in ids))
+        time.sleep(.05)  # and it stays so
         wrong += [(id, color, showing(folders, id)) for id in ids if not near(showing(folders, id), color)]
     touched = {name.split("/")[0] for name in changed(before)}
     theirs.mkdir(parents=True)
@@ -233,7 +245,9 @@ for newest in (True, False):
         shows = [h.lights().get("054c:0ce6", {}).get("steady")]
         for color in WHITE, bytes(3):
             h.draw({"054c:0ce6": color})
-            time.sleep(.15)
+            wanted = "0 0 0" if color != WHITE else "63 63 63" if radio else "255 255 255"
+            wait_for(lambda wanted=wanted: text(folders, "input25:rgb:indicator") == wanted)
+            time.sleep(.05)
             shows.append(text(folders, "input25:rgb:indicator"))
         h.close()
         told.append((*shows, text(folders, "input25:rgb:indicator")))

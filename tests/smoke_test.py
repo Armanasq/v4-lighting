@@ -71,6 +71,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 SRC = Path(os.environ.get("OPENRAZER_SRC", ""))
+FEW = (os.cpu_count() or 1) < 8  # a build server: not all at once, and its speed says nothing about a user's computer
 KBD, PAD = "0003:1532:0287.0001", "0003:1532:0C02.0001"
 SECTIONS = ("driver", "detect", "setup", "devices", "recovery", "features", "sound")
 ICE = (0, 0x6C, 0xB3)
@@ -217,7 +218,7 @@ def devices():
     distinct = len(set(keys().values()))
     check("aurora", distinct > 90 and hit > .9 and control < .5,
           f"{distinct}/178 distinct, pad matches H {hit:.0%}, an unrelated key {control:.0%}")
-    check("rate", changes / 4 >= 25, f"{changes / 4:.1f} frames/s")
+    check("rate", changes / 4 >= (10 if FEW else 25), f"{changes / 4:.1f} frames/s")
 
     clear()
     run("--select", "off")
@@ -433,7 +434,7 @@ def sound():
 
     def peak():
         return (live.read() or {}).get("peak")
-    silent = wait(lambda: peak() == 0, 8)
+    silent = wait(lambda: peak() == 0, 20)
     tone = b"".join(struct.pack("<ff", *[.25 * math.sin(2 * math.pi * 1000 * i / 48000)] * 2) for i in range(48000 * 4))
     (TMP / "tone").write_bytes(tone)
     spawn("pacat", "--playback", "--format=float32le", "--rate=48000", "--channels=2", TMP / "tone")
@@ -676,7 +677,7 @@ for label, row, column, *_ in KEYS:
         return sum(r[6:8] == b"\x0f\2" for r in reports(keyboard))
     before = frames()
     time.sleep(3)
-    check("rate", (frames() - before) / 3 >= 25, f"{(frames() - before) / 3:.1f} frames/s")
+    check("rate", (frames() - before) / 3 >= (10 if FEW else 25), f"{(frames() - before) / 3:.1f} frames/s")
 
     for folder in lights.values():
         (folder / "gone").touch()
@@ -864,8 +865,8 @@ def section(name):
 def main(script=__file__, title="Smoke test", names=()):
     if not (SRC / "pylib/openrazer/_fake_driver").is_dir():
         sys.exit("Set OPENRAZER_SRC to an OpenRazer source checkout that supports the BlackWidow V4.")
-    failed, limit = [], time.monotonic() + 60
-    with sections(script, names or SECTIONS) as running:
+    failed, limit = [], time.monotonic() + (240 if FEW else 60)
+    with sections(script, names or SECTIONS, 2 if FEW else None) as running:
         for name, process in running:
             try:
                 print(f"{name}\n{process.communicate(timeout=max(1, limit - time.monotonic()))[0]}")

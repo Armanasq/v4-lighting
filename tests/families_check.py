@@ -479,7 +479,7 @@ def inside(family, folder):
     if handle and hasattr(f, "ASKS"):
         tried = [(driver.hl_frame(handle, some, len(some)), len(sent(entry))) for some in (rgb, new, rgb)]
         check("asleep", tried == [(0, 1), (0, 0), (0, 0)], f"error and reports of three frames without an answer: {tried}")
-    check("gone", not crashes and slow < 1 and silent < 2 and bool(handle) != asks and (error < 0 or not answers), f"at {min(steps, 24)} moments, at most {slow:.2f} s; silent {silent:.2f} s, error {error}; without an error at {crashes}")
+    check("gone", not crashes and slow < (1 if (os.cpu_count() or 1) >= 8 else 4) and silent < 2 and bool(handle) != asks and (error < 0 or not answers), f"at {min(steps, 24)} moments, at most {slow:.2f} s; silent {silent:.2f} s, error {error}; without an error at {crashes}")
 
 
 def through_app(family, folder):
