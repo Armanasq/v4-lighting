@@ -7,7 +7,7 @@
  alone    without OpenRGB nothing of this happens
  each     for every product in the list and every program that can light it: it is refused, or the window is told. The program is named
  running  a hub with the four and one that nobody has tried, and OpenRGB starts: within 15 s the four go on and warn, the other one is given back
-          with the reason. When OpenRGB ends, the warning goes and the other one is lit again
+          with the reason. When OpenRGB ends, the warning goes, and each light is opened once more, as OpenRGB may have left its own colors on it
 
 What the card then shows is in window_check.py, "apart". No device is looked for: the processes are files in a made-up folder, the drivers stubs
 that count how often they are opened."""
@@ -152,8 +152,9 @@ def together():
         check("running, beside", warned is not None and on is not None and Stub.drawn[untried_one] == before[untried_one] and len(Stub.opened) == 5,
               f"after {warned and round(warned, 1)} s; lit and told {told()}; dark {hub.dark()}; opened {len(Stub.opened)}")
         running("editor")
-        back = until(lambda: told().keys() == everyone and not any(told().values()))
-        check("running, ended", back is not None and Stub.opened.count(untried_one) == 2 and len(Stub.opened) == 6, f"after {back and round(back, 1)} s; {told()}; opened {len(Stub.opened)}")
+        back = until(lambda: told().keys() == everyone and not any(told().values()) and len(Stub.opened) >= 10)
+        until(lambda: False, 3)  # and it stays so: none is found a third time
+        check("running, ended", back is not None and all(Stub.opened.count(id) == 2 for id in everyone) and told().keys() == everyone, f"after {back and round(back, 1)} s; {told()}; opened {len(Stub.opened)}")
     finally:
         hub.close()
 

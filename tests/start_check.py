@@ -19,8 +19,8 @@ Pass criteria, written before the first run:
   folder    from a folder that can't be written, as a package installs, --select works and saves in the user's folder, and the service runs
   quit      --quit also ends a service that is still building the engine
   updated   the app's files change while the service runs, or it is a version that does not say which one it is: --select and the window each end it in the
-            normal way, lights given back, and one of the new version runs. The same version goes on. Two copies in turn: one start for each
-            call. While the window of one is open the other may light once, then that window's copy has the lights again, and nothing more in 12 s
+            normal way, lights given back, and one of the new version runs. The same version goes on. Another copy takes the lights only if its
+            RELEASE is higher, and the older one, also with its window open, does not take them back in 12 s
   menu      GLib reads the exact path back from the menu entry, with spaces, umlauts, %, $, quotes, ` and \\ in it. It is installed without GNOME too
   saved     3 processes that add 40 lights each at the same moment: 120 are there
   key       a new key of a bridge ends the running connection
@@ -298,8 +298,11 @@ def folder():
     saved = Path(env["HOME"]) / ".config/v4-lighting/looks.json"
     check("folder", result.returncode == 0 and "Traceback" not in result.stderr and saved.exists(),
           f"--select: code {result.returncode}, saved in the user's folder: {saved.exists()}, {result.stderr.strip()[-200:]}")
+    end, log = time.monotonic() + 30, saved.with_name("status.log")
+    while not (log.exists() and "Service started" in log.read_text()) and time.monotonic() < end:  # it takes no notice of a --quit from before
+        time.sleep(.05)
     subprocess.run([sys.executable, app / "v4lighting.py", "--quit"], env=env)  # the service that --select started
-    subprocess.run(["umount", app], check=True)
+    subprocess.run(["umount", "--lazy", app], check=True)  # that service may still be on its way out
     subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(app)!r}); from v4.core.store import Store; Store().choose('sync'); from v4.engine import native; native.build()"], env=env)
     subprocess.run(["mount", "--bind", app, app], check=True)
     subprocess.run(["mount", "-o", "remount,bind,ro", app], check=True)
@@ -368,18 +371,23 @@ def updated():
     change(one)
     app(one, "--select", "next")
     check("updated", settle((3, 2, 2, 0, 0, 0)), f"--select of a newer version: {counts()[:3]}")
-    app(two, "--select", "next")
-    first = settle((3, 3, 3, 1, 0, 0))
-    app(one, "--select", "next")
-    check("updated", first and settle((4, 3, 3, 1, 1, 1)), f"two copies in turn: {counts()}")
+    ours = (3, 2, 2)
     if QT:
         change(one, "v4/window/qml/Main.qml")
         window = app(one)
-        check("updated", settle((5, 4, 4, 1, 1, 1)) and window.poll() is None, f"the window of a newer version: {counts()[:3]}")
-        app(two, "--select", "next")
-        reached = settle((6, 5, 5, 2, 2, 2))
-        time.sleep(8)
-        check("updated", reached and counts() == (6, 5, 5, 2, 2, 2), f"--select of the other copy while that window is open: {counts()}")
+        ours = (4, 3, 3)
+        check("updated", settle((*ours, 0, 0, 0)) and window.poll() is None, f"the window of a newer version: {counts()[:3]}")
+    app(two, "--select", "next")
+    check("updated", settle((*ours, 0, 0, 0)), f"--select of another copy that is not newer: {counts()}")
+    ipc = two / "v4/core/ipc.py"
+    text, count = re.subn(r"(?m)^RELEASE = (\d+)", lambda found: f"RELEASE = {int(found[1]) + 1}", ipc.read_text())
+    ipc.write_text(text)
+    app(two, "--select", "next")
+    theirs = (ours[0], ours[1] + 1, ours[2] + 1, 1, 0, 0)
+    reached = settle(theirs)
+    app(one, "--select", "next")
+    time.sleep(8)
+    check("updated", count == 1 and reached and counts() == theirs, f"--select of a newer copy, then of the older one, whose window is {'open' if QT else 'not there'}: {counts()}")
     app(one, "--quit")
     if not all([ends(process, 30) for process in started]):
         check("updated", False, "the window or a shortcut did not end")
