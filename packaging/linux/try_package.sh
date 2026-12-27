@@ -8,7 +8,8 @@ case "$ID" in
     ubuntu|debian)
         export DEBIAN_FRONTEND=noninteractive
         apt-get update -qq
-        install="apt-get install -y -qq --no-install-recommends --reinstall $(echo /dist/*.deb)" remove="apt-get remove -y -qq v4-lighting" gone="dpkg -L v4-lighting" ;;
+        install="apt-get install -y -qq --no-install-recommends --reinstall $(echo /dist/*.deb)" remove="apt-get remove -y -qq v4-lighting"
+        purge="apt-get purge -y -qq v4-lighting" gone="dpkg -s v4-lighting" ;;  # dpkg remembers a removed package until it is purged
     fedora)
         install="dnf install -y -q --setopt=install_weak_deps=False $(echo /dist/*.rpm)" again="dnf reinstall -y -q $(echo /dist/*.rpm)"
         remove="dnf remove -y -q v4-lighting" gone="rpm -q v4-lighting" ;;
@@ -35,5 +36,6 @@ for path in /usr/bin/v4-lighting /usr/lib/v4-lighting /usr/libexec/v4-lighting /
             /usr/share/polkit-1/actions/v4lighting.package.mouse.policy /usr/share/applications/v4-lighting.desktop; do
     [ ! -e "$path" ] || { echo "$path is still there"; exit 1; }
 done
+quiet ${purge:-true}
 ! $gone >/dev/null 2>&1 || { echo "It is still installed"; exit 1; }
 echo "PASS  $PRETTY_NAME"
