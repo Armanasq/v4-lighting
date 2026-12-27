@@ -12,6 +12,8 @@ case "${1-}" in
         mkdir -p "$MOUSE_COUNT"
         if command -v py3compile >/dev/null; then
             py3compile -p v4-lighting /usr/lib/v4-lighting || true  # else Python compiles at each start
+        else  # not Debian
+            python3 -m compileall -q /usr/lib/v4-lighting/v4 || true
         fi
         # Devices that are plugged in get access at once. Without a running udev, as in a container, there is nothing to tell.
         if [ -d /run/udev ] && command -v udevadm >/dev/null; then

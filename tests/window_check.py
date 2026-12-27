@@ -618,7 +618,8 @@ def looks():
 
 def apart():
     """A mouse that the service lights, with what it says about itself given here: at its limit, with a profile of its own, switched off.
-    The longest of these notices is there in full below the bar, over no control, on Gear and Desk, 1100 and 1440 wide (`whole`). While another
+    That it is at its limit is on its card and nowhere else (`waits`). The longest of these notices is there in full, over no control of the card,
+    1100 and 1440 wide, and the page Desk is silent about it (`whole`). While another
     program runs that could light it too its card says so instead of "One still picture", though it is lit, and no more after that (`other`)."""
     Bytes()
     display()
@@ -645,24 +646,20 @@ def apart():
 
     def saved():
         return json.loads((smoke.APP / "looks.json").read_text())
-    tab = f"{name}: {says}"
-    shown = tab in words()
     w.shot("apart-waits")
-    w.click(tab)
-    check("waits", shown and words().count(tab) == 1 and "Profile Ice Blue" in words() and "Ember" in words(), f"{shown} under the profile, {words().count(tab)} in the open list")
-    w.key("Escape")
+    check("waits", words().count(says) == 1 and not w.bridge.apart, f"{words().count(says)} on the page, below the bar {w.bridge.apart}")
     said["state"] = "Its changes for today are used up, next at 23:59"
     whole = []
     for width, page in ((1100, "Gear"), (1100, "Desk"), (1440, "Desk"), (1440, "Gear")):
         w.view.resize(width, 900)
         w.click(page, seconds=.6)
         found = w.controls()
-        rect = next(r for t, _, r, _ in found if t == f"{name}: {said['state']}")
-        over = [t for t, role, r, face in found if t and face.state().focusable and r.intersects(rect) and r != rect]
+        rects = [r for t, _, r, _ in found if t == said["state"]]
+        over = [t for t, role, r, face in found if t and face.state().focusable and t != f"Open {name}" and any(r.intersects(rect) and not r.contains(rect) for rect in rects)]
         cut = [item.property("text") for item in texts(w.view.contentItem()) if item.property("truncated") and said["state"] in (item.property("text") or "")]
-        whole.append([rect.y() < 60, rect.x() < 0 or rect.right() > width, over, cut])
+        whole.append([len(rects), any(rect.x() < 0 or rect.right() > width for rect in rects), over, cut])
         w.shot(f"apart-long-{page}-{width}")
-    check("whole", whole == [[False, False, [], []]] * 4, f"on the bar, outside, over what, cut off: {whole}")
+    check("whole", whole == [[page == "Gear", False, [], []] for page in ("Gear", "Desk", "Desk", "Gear")], f"how often, outside, over what, cut off: {whole}")
     said["state"] = "Lit"
     w.spin(.6)
     quiet = not [t for t in words() if says in t]
@@ -901,7 +898,7 @@ def adding():
     links = [w.bridge._link(id) for id in ("govee:0a1b", "elk:0a1b", "serial:0a1b", "1532:0287")]
     w.shot("adding-left")
     check("left", cards == {"Test mainboard": (False, said_), "Shelf light": (False, said_)} and w.bridge.status["text"] == count and words().count("Switch on") == 1
-          and sum(said_ == (i.property("text") or "") for i in texts(w.view.contentItem())) == 2 and {d["name"] for d in w.bridge.apart if d["waits"]} == {*cards}
+          and sum(said_ == (i.property("text") or "") for i in texts(w.view.contentItem())) == 2 and not w.bridge.apart  # its card says it, not every page
           and links == ["Network", "Bluetooth", "Serial port", "Connection not known"], f"{links}, {cards}, {count}, then {w.bridge.status['text']}")
     gone.clear()
     w.bridge.switchOn(board, False)
@@ -2520,6 +2517,7 @@ def start(again=None):
     said, was = next(c for c in w.bridge.children() if type(c).__name__ == "Desk").one["ends"]["trouble"], entry()
     w.shot("start-page")
     seen = any(text == said for text, *_ in w.controls())
+    w.reach("Use 600 mm")  # it is below the edge of its column until the keyboard gets there
     w.click("Use 600 mm")
     check("off", "100 mm further apart" in said and seen and was["length"] == 500 and was["laid"] == 600 and entry()["length"] == 600, f"{said!r}, then {entry()['length']}")
     w.click("Free the end")

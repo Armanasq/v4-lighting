@@ -89,11 +89,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE / "support"))
-import fake_windows  # noqa: E402
 
 KEYS = bytes.fromhex("05010906a101050719e029e71500250175019508810295067508150025650507190029658100c0")
 VENDOR = bytes.fromhex("0600ff0901a101150026ff007508954009018102090191020901b102c0")
 WINDOWS = sys.platform == "win32"
+if WINDOWS:  # elsewhere it would load v4 from this folder before a check that imports this one has made its own copy of the app
+    import fake_windows  # noqa: E402
 results = []
 
 

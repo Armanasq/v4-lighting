@@ -2,6 +2,25 @@
 
 What V4 Lighting sends to your devices, what it asks your password for, what it keeps, and how to take all of it off again.
 
+## Disclaimer
+
+**You use V4 Lighting at your own risk.**
+
+- **Your hardware.** The app sends messages to devices whose makers have not checked, approved or documented them. A wrong message can damage
+  a device for good, and some devices wear out from being written to. A maker may refuse warranty for a device that was used this way.
+- **What was tried.** Five devices, on one computer ([which](../README.md#supported-hardware)). Every other driver was written from published
+  sources and has only met simulated devices. That a device is on the list does not mean that it is safe or that it works.
+- **Flashing light.** The app holds flashes of a larger area to three a second. That was measured on what it sends, not on what every light
+  shows, and it can't rule out a seizure. If you or somebody near you is sensitive to light, use a still color.
+- **Electricity.** The limits for light strips are estimates. They take the place neither of a fuse nor of a supply that is large enough.
+- **No warranty, no liability.** The app is given "as is", as sections 15 and 16 of its [license](../LICENSE) say, as far as the law where you
+  live allows that.
+- **No connection to the makers.** The names of products and makers belong to their owners and only say which devices are meant. None of them
+  made, supports or endorses this app: please don't ask them for help with it.
+
+**Before you switch an untried driver on:** close the maker's program, note how the light was set, try one device at a time, and pull its plug
+if it does something odd. If a device matters to you and nobody has reported it as working, wait.
+
 ## What goes to a device
 
 - The app's own drivers for USB devices check every byte before it goes out and send only what is on their list. Each list comes from a
@@ -10,7 +29,7 @@ What V4 Lighting sends to your devices, what it asks your password for, what it 
 - A device that the app does not know gets nothing.
 - A USB driver that nobody has seen light a real device stays off until you switch the device on. Close its maker's program first.
 
-This lowers the risk but can't rule it out: no maker has checked this work, and the protocols were worked out by others, without the makers.
+This lowers the risk but can't rule it out.
 
 ### Devices that store what they get
 

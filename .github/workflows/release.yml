@@ -47,7 +47,7 @@ jobs:
       - name: Checksums of all files
         run: |
           mkdir release
-          find made -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.deb' -o -name '*.tar.gz' -o -name '*.cdx.json' \) -exec cp {} release/ \;
+          find made -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.xz' -o -name '*.tar.gz' -o -name '*.cdx.json' \) -exec cp {} release/ \;
           (cd release && sha256sum -- * > SHA256SUMS)
           cat release/SHA256SUMS
       # Says which workflow run built each file. GitHub offers it for public repositories only.

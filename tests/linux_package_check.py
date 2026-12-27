@@ -9,6 +9,8 @@
   root      setup-root.sh builds the two programs into a folder of the build, their polkit rules allow the package's copies, and the app
             sees those as installed. The package's scripts run on a made-up system and leave the count of writes to the mouse
   texts     the man page names every option, the menu entry and the software centre entry are complete, the license file has every text
+  others    the .rpm and the package for Arch are made of the same files, without those that only Debian knows, and their scripts run the .deb's
+            with the words that dpkg would say. packaging/linux/try_package.sh installs all three, in CI
   source    the archive holds no file of the user, and the same files give the same bytes
 """
 import importlib.util
@@ -187,6 +189,22 @@ def texts():
           f"depends on {len(depends)} packages")
 
 
+def others():
+    stage = WORK / "others/stage"
+    for name in ("DEBIAN/control", "usr/share/lintian/overrides/x", f"{build.DOC}/changelog.Debian.gz", f"{build.DOC}/copyright", f"{build.APP}/v4/a b.py", "usr/bin/v4-lighting"):
+        build.put(stage, name, "x")
+    folder = build.shared_stage(stage, WORK / "others")
+    left = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+    listed = build.rpm_spec(folder, WORK / "scripts").partition("%files")[2]
+    check("others", left == sorted([f"{build.APP}/v4/a b.py", "usr/bin/v4-lighting", f"{build.DOC}/copyright"]) and all(f'"/{name}"' in listed for name in left)
+          and f'%dir "/{build.APP}/v4"' in listed and '%dir "/usr' not in listed.replace(f'%dir "/{build.APP}', "") and "/usr/bin\"" not in listed, f"{left}")
+    scripts, info = build.arch_scripts(SCRIPT), build.arch_info(5, 7)
+    code = f"{scripts}\nfor one in post_install post_upgrade pre_remove post_remove; do type $one >/dev/null || exit 1; done"
+    fine = sys.platform == "win32" or not subprocess.run(["bash", "-c", code]).returncode
+    check("others", fine and scripts.count("set -- configure\n") == scripts.count("set -- remove\n") == 2 and build.arch_version("1.2.0-rc.1") == "1.2.0rc.1"
+          and "-" not in build.arch_version() and all(" = " in line for line in info.splitlines()) and info.count("depend = ") > 20, info.splitlines()[2])
+
+
 def source():
     made = []
     for name in ("one", "two"):
@@ -210,7 +228,7 @@ def source():
 
 
 try:
-    for part in (version, qt_parts, drivers, root, texts, source):
+    for part in (version, qt_parts, drivers, root, texts, others, source):
         try:
             part()
         except Exception as error:

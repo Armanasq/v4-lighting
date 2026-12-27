@@ -411,6 +411,7 @@ def grips():
     values = [speed()]
     for across in (.3, .8):
         w.click("Settings", seconds=.6)
+        w.click("Lights", seconds=.4)
         w.click("Speed over the desk", across)
         values.append(speed())
         w.click("All gear", seconds=.5)

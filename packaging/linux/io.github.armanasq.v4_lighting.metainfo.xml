@@ -17,6 +17,10 @@
       <li>A look of its own for each program, and keyboard shortcuts</li>
       <li>USB devices with drivers of its own, HID LampArray, network and Bluetooth lights, and OpenRazer where it is installed</li>
     </ul>
+    <p>
+      Use it at your own risk: it sends messages to devices that their makers have not checked, and most of its drivers were only tried on
+      simulated devices. It comes without any warranty and has no connection to the makers.
+    </p>
   </description>
   <launchable type="desktop-id">v4-lighting.desktop</launchable>
   <provides>

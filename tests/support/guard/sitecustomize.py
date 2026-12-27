@@ -5,13 +5,22 @@ import os
 import socket
 import sys
 
+def _network():
+    """Which network this process is in, on Linux: the kernel's number of it."""
+    try:
+        return os.readlink("/proc/self/ns/net")
+    except OSError:
+        return ""
+
+
+OWN = os.environ.get("V4_OUTER_NET", "") not in ("", _network())  # a check started this in an empty network of its own, which has no way out
 CHROMA = 54235  # Razer's service listens on this computer, so being local is not enough
 
 
 def _guarded(method):
     def guard(sock, *arguments):
         address = arguments[-1]  # sendto() takes flags before it
-        if sock.family in (socket.AF_INET, socket.AF_INET6):
+        if sock.family in (socket.AF_INET, socket.AF_INET6) and not OWN:
             host, port = str(address[0]), address[1]
             if not (host.startswith(("127.", "::ffff:127.")) or host in ("", "0.0.0.0", "::", "::1", "localhost")) or port == CHROMA:
                 raise OSError(errno.ENETUNREACH, f"A check must not reach {host}:{port}")
