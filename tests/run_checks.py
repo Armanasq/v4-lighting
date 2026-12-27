@@ -12,7 +12,6 @@ makers' programs. tests/hardware/ is left out: those are for a person with the d
 """
 import argparse
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -177,8 +176,6 @@ def main():
             bad += [] if passed else [name]
             if passed:
                 lines = [line for line in lines if line.startswith("SKIP")]  # what it left out
-            elif len(lines) > 40:  # what failed may be far above the end
-                lines = [*[line for line in lines[:-40] if re.match(r"\s*(FAIL|\w*(Error|Exception)\b)", line)][:40], "...", *lines[-40:]]
             for line in lines:
                 print("      " + line, flush=True)
     finally:

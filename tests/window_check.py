@@ -1417,15 +1417,23 @@ def desk():
     spot = w.core.QPoint(round(middle.x() - 500 * scale), middle.y())
     leds = scene.BLACKWIDOW_V4.leds
     distance = {(led.row, led.column): ((led.points[0][0] - 233 + 500) ** 2 + (led.points[0][1] - 76) ** 2) ** .5 for led in leds}
-    cells, first, drawn, sent = list(distance), w.bridge.first[off], {}, {}
+    cells, first, drawn, sent, file, marks, rows = list(distance), w.bridge.first[off], {}, {}, lights.folders["keyboard"] / "sent", {}, {}
+    begin, clicked = time.monotonic(), time.time()
     w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
-    begin = time.monotonic()
     while time.monotonic() - begin < 2.6:
         w.spin(.01)
-        frame = lights.frame("keyboard")
-        # The keyboard counts its keys from column 1, as W above shows, and the lights of its sides, in row 6, from 0.
-        sent[time.monotonic()] = [max(frame.get((row, column + (row < 6)), (0,))) for row, column in cells]
+        now = file.stat()
+        if now.st_mtime > clicked:
+            marks[now.st_size] = now.st_mtime  # when so much of it was sent, however late this looks
         drawn[w.bridge.frame["stamp"]] = w.bridge.colors[0, first:first + len(cells)].max(1) * 255
+    data = file.read_bytes()
+    for at in range(min(marks), max(marks), 90):  # every picture that was sent, not only those there was time to look at
+        r = data[at:at + 90]
+        if r[6:8] == b"\x0f\3":
+            rows[r[10]] = r[13:]
+        elif r[6:8] == b"\x0f\2":
+            # The keyboard counts its keys from column 1, as W above shows, and the lights of its sides, in row 6, from 0.
+            sent[np.interp(at, list(marks), list(marks.values()))] = [max(rows.get(row, bytes(90))[3 * c:3 * c + 3]) for row, c in ((row, column + (row < 6)) for row, column in cells)]
 
     def speed(seen):
         """From when each light was brightest."""
