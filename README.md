@@ -178,12 +178,12 @@ has the [disclaimer](docs/SAFETY.md#disclaimer) and says how to remove the app c
 
 ## Is it for you?
 
-V4 Lighting is for a desk whose lights should act as one. Other open projects do other things better:
+V4 Lighting is for a desk whose lights should act as one. Other projects do other things better:
 
-- **[OpenRGB](https://openrgb.org)** has drivers for far more devices, tried by many people, and lights parts inside the computer.
+- **[OpenRGB](https://openrgb.org)** has drivers for far more devices, tried by many people, and also lights memory modules and graphics cards.
 - **[OpenRazer](https://openrazer.github.io)** with a program such as Polychromatic also sets what else a Razer device can do, on Linux.
 - **[liquidctl](https://github.com/liquidctl/liquidctl)** controls coolers and power supplies, not only their lights.
-- **[Artemis](https://artemis-rgb.com)** shows what happens in games and apps, on Windows.
+- **[Artemis](https://artemis-rgb.com)** shows what happens in games and apps, through plugins. Its license is for noncommercial use.
 
 Never let two programs light the same device. The app tells you when it sees one that would.
 
