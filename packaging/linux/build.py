@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Builds the Linux release files of V4 Lighting from this checkout into FOLDER (default: dist): a .deb for Ubuntu 22.04 on x86_64, the source
-archive and SHA256SUMS-linux.txt.
+"""Builds the Linux release files of V4 Lighting from this checkout into FOLDER (default: dist): for x86_64 a .deb (Ubuntu from 22.04, Debian
+from 12), an .rpm (Fedora, openSUSE) and a package for Arch, all three with the same files in them, the source archive and SHA256SUMS-linux.txt.
 
     python3 packaging/linux/build.py [--out FOLDER] [--wheels FOLDER]
     python3 packaging/linux/build.py --source-only       only the source archive, on any system
 
-The .deb needs gcc, libc6-dev, binutils, dpkg-dev, python3-pip, python3-numpy and the libraries that Qt takes, see the package-linux job in .github/workflows/ci.yml. Qt is downloaded
+They need gcc, libc6-dev, binutils, dpkg-dev, rpm, python3-pip, python3-numpy and the libraries that Qt takes, see the package-linux job in .github/workflows/ci.yml. Qt is downloaded
 from PyPI and checked against requirements-linux.lock, or taken from --wheels. It fails unless the self-test of what goes into the package
 passes. Every time inside the files is SOURCE_DATE_EPOCH, else that of the last commit.
 
@@ -72,6 +72,16 @@ OPTIONAL_PLUGIN = "libqgtk3.so"
 # Besides what the libraries of the package need, which dpkg-shlibdeps finds. The last three are loaded by the app while it runs.
 DEPENDS = (f"python3 (>= {'.'.join(map(str, qt.PYTHON[0]))})", f"python3 (<< {'.'.join(map(str, qt.PYTHON[1]))})", "python3-numpy", "udev",
            "pkexec | policykit-1", "libx11-6", "libxi6", "libglib2.0-0")
+# The same for the others. rpmbuild finds the libraries by itself, as names of files, which are the same in Fedora and openSUSE.
+RPM_REQUIRES = (f"python3 >= {'.'.join(map(str, qt.PYTHON[0]))}", f"python3 < {'.'.join(map(str, qt.PYTHON[1]))}", "python3-numpy", "udev", "/usr/bin/pkexec",
+                "libX11.so.6()(64bit)", "libXi.so.6()(64bit)", "libglib-2.0.so.0()(64bit)")
+RPM_RECOMMENDS = "/usr/bin/gdbus", "/usr/bin/notify-send", "/usr/bin/parec"
+ARCH_DEPENDS = (f"python>={'.'.join(map(str, qt.PYTHON[0]))}", f"python<{'.'.join(map(str, qt.PYTHON[1]))}", "python-numpy", "polkit", "systemd", "glibc", "gcc-libs",
+                "libx11", "libxi", "glib2", "brotli", "dbus", "libglvnd", "fontconfig", "freetype2", "krb5", "wayland", "libxcb", "xcb-util", "xcb-util-cursor",
+                "xcb-util-image", "xcb-util-keysyms", "xcb-util-renderutil", "xcb-util-wm", "libxkbcommon", "libxkbcommon-x11", "zstd", "zlib")
+ARCH_OPTIONAL = ("libpulse: effects that follow the music", "libnotify: messages when the window is closed", "gtk3: dialogs that look like GNOME's",
+                 "libxss: lights that go off when nobody is there")
+DEBIAN_ONLY = "DEBIAN", "usr/share/lintian", f"{DOC}/changelog.Debian.gz"  # what the others leave out
 RECOMMENDS = "libglib2.0-bin", "libgtk-3-0", "libnotify-bin", "libxss1", "pulseaudio-utils"
 SUGGESTS = "gnome-shell-extension-appindicator", "openrazer-meta"
 DESCRIPTION = """lighting effects for keyboards, mice and other RGB devices
@@ -262,7 +272,7 @@ def filled(text, date):
 def debian_changelog(date):
     when = datetime.fromtimestamp(date, timezone.utc).strftime("%a, %d %b %Y %H:%M:%S +0000")
     return (f"{PACKAGE} ({debian_version()}) jammy; urgency=medium\n\n"
-            f"  * V4 Lighting {__version__}, packaged for Ubuntu 22.04. What changed is in changelog.gz.\n\n"
+            f"  * V4 Lighting {__version__}, built on Ubuntu 22.04. What changed is in changelog.gz.\n\n"
             f" -- {MAINTAINER}  {when}\n")
 
 
@@ -412,6 +422,99 @@ def build_deb(out, work, found, date):
     return deb
 
 
+def build_others(out, work, stage, date):
+    folder, script = shared_stage(stage, work), (ROOT / "v4/system/setup-root.sh").read_text(encoding="utf-8")
+    return build_rpm(out, work, folder, script, date), build_arch(out, folder, script, date)
+
+
+def script_for(name, script, before):
+    """A script of the .deb for another package manager. `before` turns what that one says into what dpkg would."""
+    return maintainer_script(name, script).replace("#!/bin/sh\n", f"#!/bin/sh\n{before}\n", 1)
+
+
+def shared_stage(stage, work):
+    """The files of the .deb without those that are only for Debian."""
+    folder = work / "shared"
+    shutil.copytree(stage, folder, symlinks=True)
+    for name in DEBIAN_ONLY:
+        path = folder / name
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    return folder
+
+
+def rpm_spec(folder, scripts):
+    """Nothing is built here: the files are those of `folder`. What the copy of Qt has inside is neither offered to others nor asked of the system."""
+    own = "lib(Qt6|pyside6|shiboken6|icu).*"
+    lines = [f"Name: {PACKAGE}", f"Version: {debian_version().rsplit('-', 1)[0]}", f"Release: {REVISION}", f"Summary: {DESCRIPTION.splitlines()[0]}",
+             "License: GPL-3.0-or-later", f"URL: {HOMEPAGE}", "AutoReqProv: yes", *(f"Requires: {one}" for one in RPM_REQUIRES),
+             *(f"Recommends: {one}" for one in RPM_RECOMMENDS), "", "%description",
+             *("" if line == " ." else line[1:] for line in DESCRIPTION.splitlines()[1:]), "", "%install",
+             f"cp -a {shlex.quote(str(folder))}/. %{{buildroot}}/", ""]
+    for part, name in (("post", "postinst"), ("preun", "prerm"), ("postun", "postrm")):
+        lines += [f"%{part} -f {scripts / name}", ""]
+    lines += ["%files", f"%dir /{APP}", f"%dir /{LIBEXEC}", f"%dir /{DOC}"]
+    lines += [f'"/{path.relative_to(folder).as_posix()}"' for path in sorted(folder.rglob("*"))
+              if path.is_file() or path.is_symlink() or path.relative_to(folder).as_posix().startswith((f"{APP}/", f"{DOC}/"))]
+    lines = [f"%dir {line}" if line.startswith('"') and (folder / line.strip('"/')).is_dir() else line for line in lines]
+    head = ["%global debug_package %{nil}", "%global __os_install_post %{nil}", "%global _build_id_links none", "%global _binary_payload w6.xzdio",
+            f"%global __provides_exclude_from ^/{APP}/.*$", f"%global __requires_exclude_from ^/{APP}/.*{re.escape(OPTIONAL_PLUGIN)}$",
+            f"%global __requires_exclude ^{own}$", "%global use_source_date_epoch_as_buildtime 1", "%global clamp_mtime_to_source_date_epoch 1"]
+    return "\n".join([*head, *lines]) + "\n"
+
+
+def build_rpm(out, work, folder, script, date):
+    scripts = work / "rpm-scripts"
+    for name, before in (("postinst", "set -- configure"), ("prerm", '[ "$1" = 0 ] || exit 0\nset -- remove'), ("postrm", '[ "$1" = 0 ] || exit 0\nset -- remove')):
+        run("sh", "-n", str(put(scripts, name, script_for(name, script, before))))
+    put(work, "v4-lighting.spec", rpm_spec(folder, scripts))
+    top = work / "rpm"
+    run("rpmbuild", "-bb", "--quiet", "--target", "x86_64", "--define", f"_topdir {top}", "--define", "_buildhost localhost", str(work / "v4-lighting.spec"),
+        env={**os.environ, "SOURCE_DATE_EPOCH": str(date)})
+    made, = top.rglob("*.rpm")
+    return Path(shutil.move(made, out / made.name.replace("~", ".")))
+
+
+def arch_version(version=__version__):
+    return version.replace("-", "")  # pacman sorts 1.0.0rc.1 before 1.0.0, and takes no "-"
+
+
+def arch_info(size, date):
+    """.PKGINFO, which is what makepkg would write."""
+    return "".join(f"{key} = {value}\n" for key, value in (
+        ("pkgname", PACKAGE), ("pkgbase", PACKAGE), ("pkgver", f"{arch_version()}-{REVISION}"), ("pkgdesc", DESCRIPTION.splitlines()[0]), ("url", HOMEPAGE),
+        ("builddate", date), ("packager", MAINTAINER), ("size", size), ("arch", "x86_64"), ("license", "GPL-3.0-or-later"),
+        *(("depend", one) for one in ARCH_DEPENDS), *(("optdepend", one) for one in ARCH_OPTIONAL)))
+
+
+def arch_scripts(script):
+    """.INSTALL: the scripts of the .deb as functions. Each runs in a shell of its own, as they end with exit."""
+    parts = [("post_install", "postinst", "set -- configure"), ("post_upgrade", "postinst", "set -- configure"),
+             ("pre_remove", "prerm", "set -- remove"), ("post_remove", "postrm", "set -- remove")]
+    return "\n".join(f"{function}() (\n{script_for(name, script, before)})\n" for function, name, before in parts)
+
+
+def build_arch(out, folder, script, date):
+    """The package for pacman, written here because makepkg runs on Arch only: a tar archive with .PKGINFO and .INSTALL in front."""
+    install = arch_scripts(script)
+    run("bash", "-n", input=install.encode())
+    size = sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
+    path = out / f"{PACKAGE}-{arch_version()}-{REVISION}-x86_64.pkg.tar.xz"
+
+    def owned(entry):
+        entry.uid = entry.gid = 0
+        entry.uname = entry.gname = "root"
+        entry.mtime = date
+        return entry
+    with tarfile.open(path, "w:xz", format=tarfile.PAX_FORMAT, preset=6) as archive:
+        for name, text in ((".PKGINFO", arch_info(size, date)), (".INSTALL", install)):
+            entry = tarfile.TarInfo(name)
+            entry.size, entry.mode = len(text.encode()), 0o644
+            archive.addfile(owned(entry), io.BytesIO(text.encode()))
+        for file in sorted(folder.rglob("*")):
+            archive.add(file, file.relative_to(folder).as_posix(), recursive=False, filter=owned)
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
@@ -419,7 +522,9 @@ def main():
     parser.add_argument("--source-only", action="store_true")
     args = parser.parse_args()
     if not args.source_only and (sys.platform != "linux" or os.uname().machine != "x86_64" or not shutil.which("dpkg-deb")):
-        sys.exit("The .deb is built on x86_64 Linux with dpkg. --source-only makes the source archive on any system")
+        sys.exit("The packages are built on x86_64 Linux with dpkg. --source-only makes the source archive on any system")
+    if not args.source_only and not shutil.which("rpmbuild"):
+        sys.exit("rpmbuild is missing. On Ubuntu and Debian:  sudo apt install rpm")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     date = epoch()
@@ -429,7 +534,8 @@ def main():
         work = out / "work-linux"
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir()
-        made.insert(0, build_deb(out, work, wheels(args.wheels and args.wheels.resolve(), work), date))
+        deb = build_deb(out, work, wheels(args.wheels and args.wheels.resolve(), work), date)
+        made = [deb, *build_others(out, work, work / "debian" / PACKAGE, date), *made]
     sums = "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in made)
     (out / "SHA256SUMS-linux.txt").write_text(sums, encoding="utf-8", newline="\n")
     print(sums, end="")
