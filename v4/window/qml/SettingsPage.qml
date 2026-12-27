@@ -292,6 +292,14 @@ Item {
                     }
                 }
                 Group {
+                    title: "Use at your own risk"
+                    Txt {
+                        width: parent.width; topPadding: 6; bottomPadding: 10; wrapMode: Text.WordWrap; size: 14; color: T.muted
+                        text: "This app sends messages to your devices that their makers have not checked. A wrong one can damage a device, and a maker may refuse warranty for it. It comes without any warranty and has no connection to the makers. If flashing light is a danger to you or somebody near you, use a still color."
+                        Accessible.role: Accessible.StaticText; Accessible.name: text
+                    }
+                }
+                Group {
                     title: "Help"
                     Setting {
                         label: "Problem report"

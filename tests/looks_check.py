@@ -718,6 +718,8 @@ def speed():
     most = 30 if sys.platform == "win32" else 5  # Windows takes far longer to get a file to the disk: 9 to 16 ms were measured
     load, change = cost(lambda _: Store(store.path.parent), 50), cost(save, most)
     result = f"load {load:.1f} ms, edit {change:.1f} ms"
+    if (os.cpu_count() or 1) < 8:  # as in native/room_light_check.py: the speed on a build server says nothing about a user's computer
+        return f"{result} on {os.cpu_count()} cores, too few to judge the speed"
     assert load < 50 and change < most, result
     return result
 
@@ -756,7 +758,8 @@ def disk():
         assert looks.find(Store(path).data, "Zed")
     finally:
         resource.setrlimit(resource.RLIMIT_FSIZE, before)
-    assert [file.name for file in path.iterdir()] == ["profiles.json"] and looks.find(Store(path).data, "Zed")
+    assert [file.name for file in path.iterdir()] == ["profiles.json"], sorted(path.rglob("*"))
+    assert looks.find(Store(path).data, "Zed")
     return "both files, and at the first start"
 
 

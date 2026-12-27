@@ -36,6 +36,7 @@ assert sent == [1] and asked == ["keeper"] and not workers["keeper"].leaving and
 print("PASS again")
 
 now = 2_000_000_000.
+wear._boot = lambda: (None, 0.)  # here time passes on the clock on the wall alone, as where the system doesn't count the seconds since its start
 assert len(wear.changes("m.json", 2, now)) == 2
 os.environ.update(USERNAME="two", LOCALAPPDATA=str(TMP / "two"), XDG_CONFIG_HOME=str(TMP / "two"))
 assert len(wear.changes("m.json", 0, now + 10)) == 2, "the other user's count"

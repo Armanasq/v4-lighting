@@ -21,12 +21,15 @@ The first release.
 - Windows: Razer devices through Synapse, the MSI Titan GT77HX keyboard through SteelSeries GG, the MSI M99 Pro mouse, devices with the HID
   LampArray standard, network and Bluetooth lights, and the app's own USB drivers, not yet tried there.
 - Linux: USB drivers of its own for many keyboards, mice and controllers, and OpenRazer where it is installed.
-- Ready-built packages: an installer and a portable zip for Windows, a `.deb` and a source archive for Linux.
+- Ready-built packages: an installer and a portable zip for Windows; for Linux a `.deb` (Ubuntu 22.04 and Debian 12, or newer), an `.rpm`
+  (Fedora, openSUSE Tumbleweed), a package for Arch and a source archive.
+- A disclaimer in the README, on the release page, in Settings and in `docs/SAFETY.md`.
 - `--version`, `--selftest` and `--diagnose`, the last for problem reports.
 
 ### Known limits
 
 - Most drivers were only tried on simulated devices. The README lists the hardware that was lit for real.
+- With real devices the Linux packages were only used on Ubuntu 22.04. On the other systems they were installed, checked and removed.
 - The rear light of the MSI Titan stays dark.
 - The window is in English only.
 - No own USB driver under Windows for MSI and Gigabyte mainboards, Alienware and Dell G computers, or the Roccat Horde Aimo.

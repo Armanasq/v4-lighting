@@ -1,26 +1,39 @@
 # Install on Linux
 
-The package is for 64-bit Intel and AMD computers (x86_64) with Ubuntu 22.04. Other distributions can run the app from the source archive.
+There is a package for each of these, all for 64-bit Intel and AMD computers (x86_64). Others can run the app [from the source
+archive](#other-distributions-from-the-source-archive).
 
-**V4 Lighting has only been used on Ubuntu 22.04.** The package is built, installed and removed there by the automatic checks. On newer
-versions of Ubuntu, on Debian and on every other distribution nothing has been tried.
+| System | File | Tried |
+|---|---|---|
+| Ubuntu 22.04 | `v4-lighting_X.Y.Z-1_amd64.deb` | Used with real devices |
+| Ubuntu 24.04, Debian 12 and 13 | the same file | Installed, checked and removed on a clean copy of the system, without devices |
+| Fedora 45, openSUSE Tumbleweed | `v4-lighting-X.Y.Z-1.x86_64.rpm` | the same |
+| Arch Linux | `v4-lighting-X.Y.Z-1-x86_64.pkg.tar.xz` | the same |
+
+Newer versions of these systems should work as long as their Python is older than 3.16. If you use one of those without real devices behind it,
+a [report](https://github.com/Armanasq/v4-lighting/issues/new/choose) helps, also a good one. Read the [disclaimer](SAFETY.md#disclaimer) first.
 
 Version 0.1.0 is not released yet: until it is, [run it from source](#other-distributions-from-the-source-archive).
 
 ## The package
 
-1. From the [releases](https://github.com/Armanasq/v4-lighting/releases) page, download `v4-lighting_X.Y.Z-1_amd64.deb` and `SHA256SUMS`.
+1. From the [releases](https://github.com/Armanasq/v4-lighting/releases) page, download the file for your system and `SHA256SUMS`.
 2. Check that the file is the one that was released, in the folder where you saved both:
 
    ```
    sha256sum -c --ignore-missing SHA256SUMS
    ```
 
-3. Install it, with what it needs from Ubuntu. The `./` is needed:
+3. Install it, with what it needs from your system. The `./` is needed:
 
    ```
-   sudo apt install ./v4-lighting_X.Y.Z-1_amd64.deb
+   sudo apt install ./v4-lighting_X.Y.Z-1_amd64.deb                                  # Ubuntu, Debian
+   sudo dnf install ./v4-lighting-X.Y.Z-1.x86_64.rpm                                 # Fedora
+   sudo zypper install --allow-unsigned-rpm ./v4-lighting-X.Y.Z-1.x86_64.rpm         # openSUSE
+   sudo pacman -U ./v4-lighting-X.Y.Z-1-x86_64.pkg.tar.xz                            # Arch
    ```
+
+   The packages are not signed, which is why `zypper` has to be told to take it. The checksum of step 2 is what you have instead.
 
 4. Open **V4 Lighting** from the menu of your applications, or run `v4-lighting`. A device that was plugged in already may need to be
    unplugged once.
@@ -41,7 +54,8 @@ It asks for no password later for what it already brings. For **every user of th
 [Safety, permissions and privacy](SAFETY.md) says exactly what each of these opens. Keyboards with QMK, VIA or Vial firmware are not part
 of it: for one of those the app still asks, and says first what that allows.
 
-The app itself is in `/usr/lib/v4-lighting`, with its own copy of Qt, as Ubuntu 22.04 has no PySide6. That copy is updated only with V4 Lighting.
+The app itself is in `/usr/lib/v4-lighting`, with its own copy of Qt, as not every one of these systems has a PySide6 that is new enough. That
+copy is updated only with V4 Lighting.
 
 ## Other distributions: from the source archive
 
@@ -59,7 +73,7 @@ anything. It knows the package names of Debian, Ubuntu, Fedora, Arch and openSUS
 at sign-in point into it.
 
 Where the system has no new enough PySide6, the app downloads its own copy of Qt (about 85 MB). That copy has no 3D, so the **Room** page is
-not available with it. The `.deb` package has it.
+not available with it. The packages have it.
 
 ## What each device needs
 
@@ -77,8 +91,8 @@ not available with it. The `.deb` package has it.
 
 ## Update
 
-Download the newer `.deb` and install it the same way, over the old one. Then run `v4-lighting --quit` and open it again. There is no
-package repository, so `apt upgrade` does not find new versions, and the app does not check for them.
+Download the newer package and install it the same way, over the old one. Then run `v4-lighting --quit` and open it again. There is no
+package repository, so an update of your system does not find new versions, and the app does not check for them.
 
 With the source archive, unpack the newer one over the old folder:
 
@@ -113,11 +127,14 @@ v4-lighting --uninstall
 Then remove the package:
 
 ```
-sudo apt remove v4-lighting
+sudo apt remove v4-lighting        # Ubuntu, Debian
+sudo dnf remove v4-lighting        # Fedora
+sudo zypper remove v4-lighting     # openSUSE
+sudo pacman -R v4-lighting         # Arch
 ```
 
 This removes the app, the rule and both programs, also those that a copy run from the source had installed: such a copy would ask again.
-Two things stay, and `apt purge` does not delete them either:
+Two things stay, and `apt purge` or `pacman -Rn` does not delete them either:
 
 - Your profiles in `~/.config/v4-lighting`. Delete the folder to remove them.
 - `/var/lib/v4-lighting`, which counts how often the MSI mouse was written, so that the limit still holds after a new install.

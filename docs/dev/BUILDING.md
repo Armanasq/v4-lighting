@@ -21,6 +21,10 @@ ruff check .
 The checks run on a copy of the app, with made-up devices, and never touch a real one. A check run by itself needs `V4_INSTANCE` and `V4_DATA`
 set, or it may write into your real settings: use the runner.
 
+`--part 2/5` runs the second of five parts that take about as long as each other: that is how CI shares the Linux checks out over five
+computers. Three checks compare with the sources of other projects and are left out unless `OPENRAZER_SRC` and `OPENRGB_SRC` name a checkout of
+them; `.github/workflows/ci.yml` says which commit. Limits of speed are judged only on a computer with eight cores or more.
+
 Two are worth knowing by name. `python tests/structure_check.py` checks in a second which part uses which. `python tests/window_check.py`
 (Linux) uses the window like a person would, on a screen of its own and with simulated devices; it needs Xvfb, xdotool, `dbus-run-session` and
 a C compiler, and takes several minutes.
@@ -50,8 +54,17 @@ python -m pip install --require-hashes -r requirements-windows.lock -r packaging
 python packaging/windows/build.py
 ```
 
-The build runs the built program's self-test and starts it once, so a package with a part missing fails to build. Linux:
-[packaging/linux](../../packaging/linux).
+The build runs the built program's self-test and starts it once, so a package with a part missing fails to build.
+
+```
+# Linux, on Ubuntu 22.04: the .deb, the .rpm, the package for Arch and the source archive, into dist/
+/usr/bin/python3 packaging/linux/build.py
+# Install, check and remove what fits a system, on a clean copy of it
+docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/packaging/linux:/try:ro" fedora:latest sh /try/try_package.sh
+```
+
+All three packages are made from one folder with the same files, so there is one build to look after. It is done on Ubuntu 22.04 because a
+program built there also runs on newer systems, and not the other way round.
 
 ## Versions
 

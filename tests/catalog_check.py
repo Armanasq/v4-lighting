@@ -114,7 +114,7 @@ if sys.platform == "linux":
         skip("lsusb", "not installed")
     output = subprocess.run([sys.executable, "-B", "-m", "v4.devices.catalog"], cwd=ROOT, capture_output=True, text=True).stdout
     bad = [path for path in seen if path.startswith("/dev/") or Path(path).name in ("serial", "uevent")]
-    check("private: opens no device and no serial number", seen and not bad, bad)
+    check("private: opens no device and no serial number", (seen or not here) and not bad, bad)  # a computer without devices has nothing to read
     serials = [text for path in catalog.USB.glob("*/serial") if len(text := path.read_text(errors="replace").strip()) > 3]
     if serials:
         check("private: shows no serial number", len(output) > 100 and not any(s in repr(here) + output for s in serials))
@@ -216,9 +216,10 @@ with tempfile.TemporaryDirectory() as folder:
                          (("1532&PID_0287", "Keyboard", "Razer BlackWidow V4"), ("04D9&PID_A31C", "Mouse", "USB Gaming Mouse"))
                          for number, (bus, more) in enumerate((("USB", ""), ("HID", "&MI_00")))])
     search, detect.search, sys.platform = detect.search, lambda: list(detect._windows(answer)), "win32"
+    asked, catalog.computer = catalog.computer, lambda: {"board": "", "model": ""}  # winreg is on Windows alone
     windows = {device.id: device for device in catalog.connected()}
-    detect.search, sys.platform = search, platform
-    check("windows", windows["1532:0287"].ways == ("Razer Chroma",) and windows["04d9:a31c"].way == catalog.NO_WAY, windows)
+    detect.search, sys.platform, catalog.computer = search, platform, asked
+    check("windows", windows["1532:0287"].ways == ("Razer Chroma",) and windows["04d9:a31c"].ways == ("MSI lighting HID",), windows)
 
 # The lists that are written by hand.
 found = [*products.problems(products._read("families"), products._read("makers"), products._shared())]

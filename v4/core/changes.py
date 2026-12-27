@@ -65,10 +65,11 @@ def reverse(changes):
 
 def merge(first, then):
     """Both one after the other. Repeated changes of the same values, as while dragging a slider, stay one."""
-    if any("cut" in c or "order" in c for c in first + then) or [c["at"] for c in first] != [c["at"] for c in then]:
+    later = {tuple(c["at"]): c for c in then}
+    if any("cut" in c or "order" in c for c in first + then) or not later.keys() <= {tuple(c["at"]) for c in first}:
         return first + then
     result = [{key: value for key, value in (("at", a["at"]), ("old", a.get("old")), ("new", b.get("new")))
-               if key == "at" or key in (a if key == "old" else b)} for a, b in zip(first, then)]
+               if key == "at" or key in (a if key == "old" else b)} for a in first for b in (later.get(tuple(a["at"]), a),)]
     return [c for c in result if len(c) == 2 or c.get("old") != c.get("new")]
 
 

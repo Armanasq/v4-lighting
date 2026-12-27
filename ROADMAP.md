@@ -4,8 +4,8 @@ What is planned, without dates: this is a project of one person. What is done is
 
 ## The first release, 0.1.0
 
-- A Windows installer and portable zip, and a `.deb` and source archive for Linux, each tried on real hardware before it is published
-  ([how](docs/dev/RELEASING.md)).
+- A Windows installer and portable zip, and for Linux a `.deb`, an `.rpm`, a package for Arch and the source archive. The Windows files and the
+  `.deb` are tried on real hardware before they are published ([how](docs/dev/RELEASING.md)).
 
 ## Hardware
 
@@ -24,6 +24,8 @@ What is planned, without dates: this is a project of one person. What is done is
 
 - **Signed Windows packages.** Free signing for open-source projects asks for a public project that has released and is in use, so this
   comes after 1.0. A `winget` manifest can follow then.
+- **Package repositories** for Linux (AUR, COPR, Flathub), so that updates come with those of the system. They ask for a public project that has
+  released. Flathub's sandbox also has to let the app reach USB devices.
 - **ARM computers** are not covered: the ready-built engine for Windows is for 64-bit x86.
 
 ## Want one of these?

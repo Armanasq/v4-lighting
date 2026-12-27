@@ -185,9 +185,13 @@ def main(parts):
     fcntl.flock(alone, fcntl.LOCK_EX)
     clean()
     if not docker("images", "-q", TOOLS):
-        build = subprocess.run(["docker", "build", "-q", "--label", LABEL, "-t", TOOLS, "-f", "-", str(ROOT / "tests/support")],
-                               input=DOCKERFILE, text=True, capture_output=True)
-        if build.returncode:
+        for wait in 0, 10, 60:  # GitHub and PyPI sometimes answer with 503
+            time.sleep(wait)
+            build = subprocess.run(["docker", "build", "-q", "--label", LABEL, "-t", TOOLS, "-f", "-", str(ROOT / "tests/support")],
+                                   input=DOCKERFILE, text=True, capture_output=True)
+            if not build.returncode:
+                break
+        else:
             sys.exit("Could not build the pretended lights:\n" + build.stderr[-2000:])
     start = time.monotonic()
     try:
