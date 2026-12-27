@@ -812,8 +812,8 @@ def twins():
         own = until(3, lambda: all(shows(folder, 40 * (order.index(name) + 1)) for folder, name in ((folders[0], id), (folders[1], id + "#2"), (keyboard[0], "1532:0287"), (keyboard[1], "1532:0287#2")) if name in order))
         opened = lambda: sum(os.readlink(entry).startswith(str(folders[1])) for entry in Path("/proc/self/fd").glob("*") if entry.is_symlink())  # noqa: E731
         shutil.rmtree(folders[0])
-        lit.draw({device: bytes(3 * size) for device, size in shapes_.items()})
-        until(12, lambda: id not in {device.id for device in lit.devices})
+        black = {device: bytes(3 * size) for device, size in shapes_.items()}
+        until(12, lambda: lit.draw(black) or id not in {device.id for device in lit.devices})  # again and again, as the service does: a light may skip one
         time.sleep(4)  # it was looked for again
         after = {device.id for device in lit.devices}, opened()
         folders[0] = plug(product, number=70)
