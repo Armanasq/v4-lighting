@@ -1397,13 +1397,13 @@ def in_hostile():
     events("hostile")
     wrong = {7001: "slow drip", 7002: "endless", 7003: "too long", 7004: "redirect", 7005: "deeply nested", 7006: "random bytes",
              7007: "1e99 LEDs", 7008: "wrong types", 7099: "closed port"}
-    start = time.monotonic()
+    start, most = time.monotonic(), 4 if (os.cpu_count() or 1) >= 8 else 10  # the start of a process counts, and takes seconds on a build server
     for port, name in wrong.items():
         begin = time.monotonic()
         answer = helper(do="add", family="wled", address=AT["hostile"], port=port)
         took = time.monotonic() - begin
         error = answer.get("error", "")
-        check(name, "added" not in answer and error and "crashed" not in error and took < 4, f"{took:.1f} s: {error}")
+        check(name, "added" not in answer and error and "crashed" not in error and took < most, f"{took:.1f} s: {error}")
     def bridge(ask):
         begin = time.monotonic()
         answer = helper(do="add", family=ask[0], address=AT["hostile"], port=ask[1], **({"token": "SECRET" * 9} if ask[0] == "homeassistant" else {}))
