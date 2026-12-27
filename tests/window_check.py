@@ -2144,6 +2144,24 @@ def resolution_room():
     resolution("room")
 
 
+def rings(w, color, click, *spots):
+    """[(seconds since the click, on the clock of the service, how bright each spot is)]. A slow computer shows few pictures of a ring that passes
+    in a tenth of a second: then more rings follow, until no 0.1 s of the way are without a picture."""
+    import numpy as np
+    L, levels = w.view.rootContext().contextProperty("L"), []
+
+    def passing():
+        since = w.bridge.frame["stamp"] - max((at for _, at in w.bridge.frame.get("touches") or ()), default=0)
+        if L.shown and since < 1.6:
+            levels.append((since, *(max(color(*spot)) for spot in spots)))
+    for _ in range(8):
+        click()
+        w.spin(2.2, passing)
+        if levels and np.diff(sorted({0., 1.6, *(level[0] for level in levels)})).max() < .1:
+            break
+    return np.array(levels or [(0.,) * (1 + len(spots))])
+
+
 def simulate():
     import numpy as np
     from base64 import b64encode
@@ -2282,15 +2300,9 @@ def simulate():
         looks.show(data, "Test ripple")
     w.spin(3)
     w.click("Preview", seconds=.6)
-    levels = []
-    def passing():
-        if L.shown:
-            levels.append((w.bridge.frame["stamp"], max(color(200, -300)), max(color(450, -300))))
     nothing, middle = L.shown and not any(L.raw), w.core.QPoint(*map(round, at(0, -300)))
-    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, middle)
-    w.spin(2, passing)
-    times = np.array(levels)
-    came = [times[times[:, i].argmax(), 0] for i in (1, 2)] if levels else [0, 0]
+    times = rings(w, color, lambda: w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, middle), (200, -300), (450, -300))
+    came = [times[times[:, i].argmax(), 0] for i in (1, 2)]
     check("moves", nothing and times[:, 1:].max(0).min() > 25 and abs(came[1] - came[0] - .5) <= .1, f"dark before {nothing}, brightest {times[:, 1:].max(0).tolist()}, {came[1] - came[0]:.2f} s apart")
     w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, middle)
     w.spin(.75)
@@ -3283,13 +3295,7 @@ def room_simulate():
         looks.show(data, "Test drop")
     w.click("Simulate", seconds=1.5)
     w.spin(2, lambda: L.shown and not any(L.raw))
-    levels = []
-    def passing():
-        if L.shown:
-            levels.append((w.bridge.frame["stamp"], max(color(0, -1250, 1000)), max(color(0, -1250, 1500))))
-    w.test.mouseClick(w.view, Q.LeftButton, Q.NoModifier, w.core.QPoint(*map(round, seen(0, -1300, 740))))
-    w.spin(3, passing)
-    times = np.array(levels)
+    times = rings(w, color, lambda: w.test.mouseClick(w.view, Q.LeftButton, Q.NoModifier, w.core.QPoint(*map(round, seen(0, -1300, 740)))), (0, -1250, 1000), (0, -1250, 1500))
     came = [times[times[:, i].argmax(), 0] for i in (1, 2)]
     check("moves", times[:, 1:].max(0).min() > 25 and abs(came[1] - came[0] - .5) <= .1, f"brightest {times[:, 1:].max(0).tolist()}, {came[1] - came[0]:.2f} s apart")
     with w.bridge.store.edit("test") as data:  # for the pictures: closer nodes and a broad ring
