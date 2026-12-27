@@ -92,6 +92,7 @@ def crash(ids, color, lit, reboot):
         seen = lit()
     process.kill()
     process.wait()
+    time.sleep(.5)  # no app is there again before a light has answered the last message of the killed one, but a check would be
     for file in Path(os.environ["XDG_RUNTIME_DIR"]).rglob("*") if reboot else ():
         if not file.is_dir():
             file.unlink()

@@ -213,7 +213,7 @@ def faults():
     other = E.monitor.keys[3, 10]
     check("chatter", inside and said == f"Chatter: H (once, {first.gap} ms)" and says(w, said) and other.presses == 2 and not other.chatter,
           f"{said}; the test measured {real:.1f} ms; L: {other.chatter}")
-    check("words", says(w, "H key, chatters") and says(w, "L key, arrived"), "")
+    check("words", w.spin(2, lambda: says(w, "H key, chatters") and says(w, "L key, arrived")), [name for name, *_ in w.controls() if name.startswith(("H key", "L key"))])
     w.shot("tester-chatter")
 
     testing.STUCK = 1.5

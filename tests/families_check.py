@@ -312,8 +312,10 @@ def inside(family, folder):
               f"at most {f.MA} mA of {its['each']} and {its['all']} A; white goes out as {value}")
         driver.hl_frame(handle, new, len(new)), sent(entry)
     for _ in range(5 if WINDOWS else 1):  # the fake of Windows is slow enough for a driver's repeat to fall due: then once more, right after it
-        begin = time.monotonic()
-        errors = [driver.hl_frame(handle, new, len(new)) for _ in range(20)]
+        errors, times = [], [time.monotonic()]
+        for _ in range(20):
+            errors.append(driver.hl_frame(handle, new, len(new)))
+            times.append(time.monotonic())
         silent = not sent(entry)
         if silent:
             break
@@ -327,8 +329,10 @@ def inside(family, folder):
         got = plain(sent(entry))
         check("again", not any(errors) and got and got == picture * (len(got) // len(picture)) and 1 <= len(got) // len(picture) <= 3, f"{len(got)} reports, {len(picture)} for a picture, in {2.5 * repeats:.0f} ms")
         driver.hl_frame(handle, new, len(new)), sent(entry)
-        begin, errors, silent = time.monotonic(), [], True
-    check("still", not any(errors) and (repeats and repeats < 1000 or silent) and time.monotonic() - begin < 1 and all(e < 0 for e in short), "20 same frames, nothing sent; wrong sizes refused")
+        errors, silent = [], True
+    middle = sorted(b - a for a, b in zip(times, times[1:]))[10]  # not the sum, as the computer may stop for a moment
+    check("still", not any(errors) and (repeats and repeats < 1000 or silent) and middle < .005 and all(e < 0 for e in short),
+          f"20 same frames, nothing sent, {1000 * middle:.3f} ms each; wrong sizes refused" if silent and not any(errors) else f"sent {not silent}, errors {errors}")
     if families()[family.partition("@")[0]]["keeps"] or hasattr(f, "ONCE"):
         time.sleep(1.1)
         check("kept", not driver.hl_frame(handle, new, len(new)) and not sent(entry), "nothing sent a second later")
