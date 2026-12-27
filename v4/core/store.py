@@ -141,15 +141,13 @@ class Store:
         """Copy looks.json as it is now, unless the newest copy is younger than `at_least` seconds. A failure is no reason not to save."""
         try:
             found = self.backups()
-            if found and time.time() - found[0][0] < at_least:
-                return
+            if not self.path.exists() or found and time.time() - found[0][0] < at_least:
+                return  # nothing is saved yet, or it was copied lately
             folder = self.folder / "backups"
             folder.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(self.path, folder / f"looks.{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 1000000:06d}.json")
             for _, old in self.backups()[COPIES:]:
                 old.unlink(missing_ok=True)
-        except FileNotFoundError:
-            pass  # nothing is saved yet
         except OSError as error:
             logging.warning("No copy of the presets could be made: %s", error)
 
@@ -338,7 +336,7 @@ class Store:
             entry["drag"] = drag = f"{drag} {self.began}"  # the window counts its drags from the start again when it is opened again
             if (last.get("drag"), last.get("text")) == (drag, text):
                 entry["changes"] = changes.merge(last["changes"], step)
-                if len(entry["changes"]) > len(step):  # not the same values as before, so it would grow with every move
+                if len(entry["changes"]) > max(len(step), len(last["changes"])):  # not the same values as before, so it would grow with every move
                     first = self._draft()
                     changes.apply(first, changes.reverse(last["changes"]))
                     entry["changes"] = changes.between(first, draft)
