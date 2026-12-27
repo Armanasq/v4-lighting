@@ -169,17 +169,26 @@ def mesh(service, edit, run, keyboard):
     def seen():
         frame = live.read()
         return {**(frame.get("mesh") or {}), "devices": set(frame.get("colors", ()))}
+
+    def whole(color):
+        """The mesh once all of it has this color, or as it is after 3 s more: a slow computer is late."""
+        for _ in range(60):
+            if set(zip(*[iter(base64.b64decode(seen().get("colors", "")))] * 3)) == {color}:
+                break
+            asks.publish({"on": "desk", "stamp": time.monotonic()})
+            run(.05)
+        return seen()
     asks.publish({"on": "desk", "stamp": time.monotonic()})
     run(.1)
     off = "colors" in seen()
     edit(lambda saved: looks.show(saved, "Red"))
     asks.publish({"on": "desk", "stamp": time.monotonic()})
     run(2)
-    red, sent = seen(), len(keyboard.frames)
+    red, sent = whole((255, 0, 0)), len(keyboard.frames)
     edit(lambda saved: saved["app"].update(brightness=50))
     asks.publish({"on": "desk", "stamp": time.monotonic()})
     run(.5)
-    half = seen()
+    half = whole((128, 0, 0))
     edit(lambda saved: saved["app"].update(brightness=100))
     run(3.5)
     left, sent = "colors" in seen(), len(keyboard.frames) - sent
@@ -202,7 +211,8 @@ def mesh(service, edit, run, keyboard):
     check("mesh", not off and red["count"] == 475 and red["apart"] == 50 and len(base64.b64decode(red["colors"])) == 3 * 475 and colors == [
           {b"\xff" * 475, bytes(475)}, {b"\x80" * 475, bytes(475)}] and not left and scene.NET not in red["devices"] and ready and spreads and sent <= 2 and len(keyboard.gone) == gone,
           f"{red['count']} nodes, {red['apart']} mm; red {base64.b64decode(red['colors'])[:3]}, lit at once {ready}, then with the devices {spreads}, at half {base64.b64decode(half['colors'])[:3]}; under off: {off}, after the last word or junk: "
-          f"{left}; new frames for the keyboard {sent} (its brightness went down and up)")
+          f"{left}; new frames for the keyboard {sent} (its brightness went down and up), given back {len(keyboard.gone) - gone} times; "
+          f"other colors in the mesh: {[len(set(zip(*[iter(base64.b64decode(one['colors']))] * 3))) - 1 for one in (red, half)]}")
     edit(lambda saved: looks.show(saved, "White"))
     run(.1)
 
