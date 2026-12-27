@@ -9,18 +9,23 @@ read and nothing is played or recorded; on Windows it also asks the real system 
   idle      on Wayland GNOME says how long nobody used the computer. Where nothing can say it, idle_reader() returns None
   others    on Windows other lighting programs are found, and those that the app lights through are not among them
   setup     on Windows nothing of the setup for Linux runs
+  python    on Linux a virtual environment with all that the app needs is kept, and one without NumPy is left for the system's Python.
+            The window can say why a service did not start
 """
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 import types
+import venv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from v4.core import keys  # noqa: E402
+from v4.core import ipc, keys  # noqa: E402
 from v4.core.layout import NAMES, TYPING, WINDOWS_KEYS  # noqa: E402
 from v4.devices import untried  # noqa: E402
 from v4.engine import inputs  # noqa: E402
@@ -147,6 +152,26 @@ def windows_setup():
         setup.WINDOWS, setup.subprocess.run, setup.former.remove = kept
 
 
-layout(), sound(), idle(), others(), windows_setup()
+def python():
+    if WINDOWS:
+        return
+    found = {}
+    with tempfile.TemporaryDirectory() as folder:
+        venv.create(folder, with_pip=False)
+        packages = next(Path(folder).glob("lib/python*/site-packages"))
+        for name in ("PySide6", "dbus", "gi", "numpy"):
+            code = "import os, runpy, sys; os.execv = lambda program, _: sys.exit(program); runpy.run_path(sys.argv[1], run_name='x'); print('kept')"
+            found[name] = subprocess.run([f"{folder}/bin/python", "-c", code, ROOT / "v4lighting.py"], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": ""})
+            (packages / f"{name}.py").touch()
+        found["all"] = subprocess.run([f"{folder}/bin/python", "-c", code, ROOT / "v4lighting.py"], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": ""})
+        (Path(folder) / "service-errors.log").write_text("Python is missing numpy. Open V4 Lighting to install it.\n")
+        kept, ipc.data = ipc.data, lambda: Path(folder)
+        why, ipc.data = ipc.last_error(), kept
+    said = {name: (run.stdout + run.stderr).strip() for name, run in found.items()}
+    check("python", said == {**dict.fromkeys(said, "/usr/bin/python3"), "all": "kept"}, f"{said}")
+    check("python", why.startswith("Python is missing numpy"), why)
+
+
+layout(), sound(), idle(), others(), windows_setup(), python()
 print(f"FAILED: {', '.join(bad)}" if bad else "Platform check: PASS")
 sys.exit(bool(bad))

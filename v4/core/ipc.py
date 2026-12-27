@@ -283,7 +283,7 @@ def last_error():
     """The last line of what a service wrote that failed, or "". For the user when the lights don't start."""
     for name in ("service-errors.log", "status.log"):
         with suppress(OSError, UnicodeDecodeError):
-            lines = [line.strip() for line in (data() / name).read_text(encoding="utf-8").splitlines() if "Error" in line or "error" in line]
+            lines = [line.strip() for line in (data() / name).read_text(encoding="utf-8").splitlines() if "Error" in line or "error" in line or " is missing " in line]
             if lines:
                 return lines[-1][-200:]
     return ""
