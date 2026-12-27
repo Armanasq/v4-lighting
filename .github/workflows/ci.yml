@@ -75,7 +75,11 @@ jobs:
           }
           get openrazer https://github.com/openrazer/openrazer.git d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd
           get openrgb https://gitlab.com/CalcProgrammer1/OpenRGB.git a4d6ce27d8c031390cefa133e18d0257e3b898f2
-      - run: OPENRAZER_SRC="$RUNNER_TEMP/openrazer" OPENRGB_SRC="$RUNNER_TEMP/openrgb" "$RUNNER_TEMP/venv/bin/python" tests/run_checks.py --part ${{ matrix.part }}
+      - name: The checks. OpenRazer's service wants its user in the group plugdev, which only a new session gets
+        run: |
+          sudo usermod -aG plugdev "$USER"
+          sudo -E -u "$USER" env "PATH=$PATH" OPENRAZER_SRC="$RUNNER_TEMP/openrazer" OPENRGB_SRC="$RUNNER_TEMP/openrgb" \
+            "$RUNNER_TEMP/venv/bin/python" tests/run_checks.py --part ${{ matrix.part }}
 
   package-windows:
     runs-on: windows-latest
