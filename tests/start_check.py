@@ -362,7 +362,11 @@ def updated():
     new = old.read_text()
     old.write_text(new.replace('"code": self.code, ', "").replace('"code": mine', '"stamp": 0'))
     app(one, "--select", "next")
-    begun = settle((1, 0, 0, 0, 0, 0))
+    begun = settle((1, 0, 0, 0, 0, 0)) and py("""import time
+from v4.core import ipc
+live, end = ipc.Live(), time.monotonic() + 120
+while "why" not in (live.read() or {}) and time.monotonic() < end: time.sleep(.1)
+print("why" in (live.read() or {}))""", env=env) == "True"  # it has the lights: one that still builds the engine has none to give back
     old.write_text(new)
     app(one, "--select", "next")
     check("updated", begun and settle((2, 1, 1, 0, 0, 0)), f"--select, after a version that does not say which one it is: started, ended, released {counts()[:3]}")
