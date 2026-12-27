@@ -59,7 +59,7 @@
 #             removing works; without a running udev it says that a restart is needed. udev's own checker
 #             accepts it. Of the devices connected to this computer, real udev opens the light interfaces and
 #             no other interface of the same devices, and no opened one has keys: neither usage page 7 nor usage
-#             1:6 in its report descriptor. As a control, the same reading finds keys in a closed one.
+#             1:6 in its report descriptor. As a control, the same reading finds keys in the keyboard of the HID specification, not in its mouse.
 #             The rule that earlier versions added for OpenRGB goes with the next job, and with removing, but not one of others.
 # outdated    A rule of an older version: offered again if a connected device is not covered, else not.
 #             (The device files are simulated in this case.) "renew" puts this version's in its place, with the password, and once.
@@ -725,6 +725,11 @@ cp $RULE /tmp/first
 $ROOT access; code=$?
 that repeat "exit code $code, same rule, nothing left over" [ "$code $(ls /etc/udev/rules.d | wc -l) $(cat $RULE)" = "0 1 $(cat /tmp/first)" ]
 
+# The keyboard and the mouse of the HID specification (1.11, appendix B.1 and B.2)
+printf '\005\001\011\006\241\001\005\007\031\340\051\347\025\000\045\001\165\001\225\010\201\002\225\001\165\010\201\001\225\005\165\001\005\010\031\001\051\005\221\002\225\001\165\003\221\001\225\006\165\010\025\000\045\145\005\007\031\000\051\145\201\000\300' > /tmp/keyboard
+printf '\005\001\011\002\241\001\011\001\241\000\005\011\031\001\051\003\025\000\045\001\225\003\165\001\201\002\225\001\165\005\201\001\005\001\011\060\011\061\025\201\045\177\165\010\225\002\201\006\300\300' > /tmp/pointer
+found="$(python3 /t/keys.py /tmp/keyboard) $(python3 /t/keys.py /tmp/pointer)"
+that control "$found" [ "$found" = "keys no-keys" ]
 # The devices of this computer, as the container sees them in /sys. Nothing is sent to them or opened.
 out=$(for entry in /sys/class/hidraw/hidraw*; do
     id=$(sed -n 's/^HID_ID=.*:0000\(....\):0000\(....\)$/\1:\2/p' $entry/device/uevent | tr A-F a-f)
@@ -738,7 +743,6 @@ if [ -n "$out" ]; then
     opened=$(echo "$out" | grep open)
     models=$(echo "$out" | cut -d/ -f1 | sort -u)
     that connected "$(echo $opened)" [ "$opened" = "$(echo "$wanted" | grep -F "$models")" ]
-    that control "$(echo $(echo "$out" | grep closed))" sh -c 'echo "$1" | grep -q "closed keys"' - "$out"
 else
     echo "NOTE connected no supported device is connected, so the rule was not tried on one"
 fi
