@@ -30,7 +30,8 @@ v4/
     shaders/         after a change:  qsb --glsl "300 es,150" --hlsl 50 --msl 12 -o x.frag.qsb x.frag
   system/            installing what is missing, menu entry, shortcuts, login startup, the app in front.
                      former.py: takes away what earlier versions installed for OpenRGB. battery.py: whether a laptop runs on its battery.
-                     sensors.py: load, temperatures and the like, read twice a second while an effect that shows follows them
+                     sensors.py: load, temperatures and the like, read twice a second while an effect that shows follows them, and every
+                     temperature, fan and pump of hwmon, also for the page Cooling
   tools/             what looks at the whole program: the self-test of a copy and the report for a problem
   native/            C: device drivers and the rendering engine
   assets/
@@ -42,6 +43,7 @@ tests/
   desk_check.py      where devices stand on the desk, and what is kept of a damaged file
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
+  cooling_check.py   temperatures and speeds of fans and pumps, from folders like those of hwmon to the page and the lights
   wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
   two_programs_check.py  another program that lights a device too: one that nobody has tried waits, a tried one stays lit and warns
   signals_check.py   effects that follow the computer and other programs, from /proc down to the bytes, and programs that misbehave
@@ -94,7 +96,8 @@ says what each device shows. `core/store.py` keeps `looks.json` and the undo his
 ## Signals
 
 A signal is a named number, `core/signals.py`. The service gives all readings to the player with each picture: those of the computer from
-`system/sensors.py`, those of programs from `service/programs.py`. The player turns a layer that follows one into a plain layer for the engine:
+`system/sensors.py` (each temperature and speed of hwmon has a name that begins with `hw.`, made of its chip and where the chip sits, so that
+`looks.json` finds it again after a restart), those of programs from `service/programs.py`. The player turns a layer that follows one into a plain layer for the engine:
 fewer lights, less strength or one color. The engine knows nothing of it, and fades each change over .4 s as it does for another look. During such a
 fade everything it draws comes a little late, so a change waits .5 s after the last one, and 2 s while keys are pressed.
 

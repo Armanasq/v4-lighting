@@ -10,6 +10,7 @@ Without an option, the window opens. Only one of these options can be given at a
 |---|---|
 | `--select NAME` | Show a profile, and start the service if it does not run. `NAME` is described below |
 | `--signal NAME VALUE` | Set a signal that effects can follow, for 10 seconds. See [below](#signals-and-colors-from-your-own-programs) |
+| `--sensors` | Print the temperatures and the speeds of fans and pumps, each with its name as a signal. Linux only. It only reads |
 | `--quit` | Close the window and the lights, and wait until the devices are given back |
 | `--service` | Run the lights without a window |
 | `--install` | Linux: add the app menu entry, start at login and GNOME shortcuts. Windows: start the lights at sign-in |

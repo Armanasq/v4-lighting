@@ -390,8 +390,8 @@ class Service:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
             return .05
         shown = not (self.engine.off or self.elsewhere or self.asleep)
-        self.sensors.want(self.engine.followed & signals.COMPUTER.keys() if shown else ())
-        self.readings = {**self.programs.readings(now), **{name: signals.reading(name, value) for name, value in self.sensors.values.items()}}
+        self.sensors.want(filter(signals.computer, self.engine.followed) if shown else ())
+        self.readings = {**self.programs.readings(now), **{name: signals.reading(name, value, self.sensors.about.get(name)) for name, value in self.sensors.values.items()}}
         frame.update(signals=self.readings, interface=self.programs.trouble)
         if self.elsewhere:
             self.release()

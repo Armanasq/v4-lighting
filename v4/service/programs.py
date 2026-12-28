@@ -126,7 +126,7 @@ class Programs:
         name = message.get("name")
         if not isinstance(name, str) or not NAME.fullmatch(name):
             raise Refused('"name" has to be 1 to 40 of a-z, 0-9, _, - and .')
-        if name in signals.COMPUTER:
+        if signals.computer(name):
             raise Refused(f"{name} is a signal of the computer itself")
         given = {key: one for key, one in self.given.items() if now < one[1]}
         if name not in given and len(given) >= SIGNALS:

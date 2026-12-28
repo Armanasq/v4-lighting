@@ -49,7 +49,7 @@ def spin(seconds, frame=None):
 view.show()
 for size in ((1440, 900), (820, 520)):
     view.resize(*size)
-    for place in ("gear", "desk", "profiles", "studio", "settings", "adding", "calibration"):
+    for place in ("gear", "desk", "profiles", "studio", "settings", "adding", "calibration", "cooling"):
         view.rootObject().setProperty("place", place)
         spin(.4, {})
         assert not problems, (place, size, problems[:3])

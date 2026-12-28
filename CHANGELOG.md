@@ -12,6 +12,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   above or below a value.
 - An interface for other programs on the same computer and of the same user, off until you switch it on in Settings, Apps. They can set signals
   for effects to follow, color lights for a few seconds and choose a profile. `--signal NAME VALUE` uses it from the command line.
+- Linux: a Cooling page with every temperature and every fan or pump speed that the system gives. Effects can follow each of them, and `--sensors`
+  prints them. It only shows them and sets nothing.
 - Linux: settings that a Razer mouse or keyboard keeps itself, on its page: resolution and its stages, polling rate, sleep, low battery warning and the wheel, for 74 models,
   with what each of them has. Off until you allow it for a device. Not yet tried on a real one.
 - Linux: the battery of wireless Razer devices, on their card and page.

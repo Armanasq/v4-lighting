@@ -1,7 +1,8 @@
 """Signals: named numbers that a layer of a look can follow, such as the load of the processor or the progress of a program.
 
 A reading is {name: {"value": 37.5, "low": 0, "high": 100, "label": "Processor load", "unit": "%"}}, and what gives no reading is not in it.
-Those of the computer are in COMPUTER and read by system/sensors.py. Other programs set their own, see service/programs.py.
+Those of the computer are in COMPUTER, and one for each temperature, fan and pump that it has, with a name that begins
+with HARDWARE; system/sensors.py reads them all. Other programs set their own, see service/programs.py.
 
 A layer in looks.json can have, see looks.py:
   "signal": {"name": "cpu", "as": "bar", "low": 0, "high": 100}      low and high: where it is empty and full, if not where the signal says
@@ -17,12 +18,24 @@ COMPUTER = {  # name: label, unit, and what an empty and a full bar mean if the 
     "cpu": ("Processor load", "%", 0, 100), "memory": ("Memory use", "%", 0, 100), "cpu_temperature": ("Processor temperature", "°C", 30, 100),
     "gpu": ("Graphics load", "%", 0, 100), "gpu_temperature": ("Graphics temperature", "°C", 30, 100),
     "network": ("Network rate", "Mbit/s", 0, 100), "battery": ("Battery level", "%", 0, 100)}
+HARDWARE = "hw."
+ENDS = {"°C": (30, 100), "rpm": (0, 3000)}  # what an empty and a full bar mean for those, by unit; 0 and 100 for other units
 WAYS = "bar", "strength", "color"
 STEPS = {"bar": 200, "strength": 20, "color": 20}  # so many that a value that only trembles changes nothing
 
 
-def reading(name, value):
-    label, unit, low, high = COMPUTER[name]
+def hardware(name):
+    return name.startswith(HARDWARE)
+
+
+def computer(name):
+    """Whether the computer itself says this signal, so that no program may."""
+    return name in COMPUTER or hardware(name)
+
+
+def reading(name, value, about=None):
+    """`about`: (label, unit) of a temperature or speed, see system/sensors.py."""
+    label, unit, low, high = COMPUTER[name] if name in COMPUTER else (*about, *ENDS.get(about[1], (0, 100)))
     return {"value": value, "low": low, "high": high, "label": label, "unit": unit}
 
 
