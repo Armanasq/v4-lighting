@@ -33,6 +33,9 @@ Pass criteria, written before the first run. (games_check.py is about games that
             refused. (First the bulb was to change as often: a new block every 1.7 s can't give more than 12 to 24 %.) On the keyboard turned by 180 degrees the picture is the same as before,
             seen from its own front, within 2
   alone     a keyboard shows the same game whether there is a mat, a strip and a bulb too, or not
+  distinct  no game looks like another pattern. engine_check.py wants every film of a pattern to be much like its others, which a game that takes another
+            course each time is not. So here, with its measures and films: each of the 8 films of a game, in two palettes and with 8 seeds, is
+            most like another one of the same game, among those of all patterns
   time      a frame costs at most what one of Water costs on the same desk (median of 5 measurements each), and 2 s of play at the fastest, as after a gap, under 20 ms
 """
 import dataclasses
@@ -189,6 +192,25 @@ def alone():
         yield np.array_equal(a, b), f"{named(name, view)}: the keyboard shows the same with a mat, a strip and a bulb beside it"
 
 
+def distinct():
+    sys.path[:0] = [str(ROOT / "tests/native")]
+    import engine_check
+    names = [n for n in native.patterns() if n not in ("map", "zones", "follow")]
+    palettes = {"colors": [0x001040, 0x0060C0, 0x90E8FF], "background": 0x000408}, {"colors": [0x301000, 0xB04800, 0xFFE8A0], "background": 0x080200}
+    films = np.array([[engine_check.structure({"pattern": n, **palettes[seed % 2]}, seed) for seed in range(8)] for n in names])
+    films /= films.reshape(-1, films.shape[-1]).std(axis=0) + 1e-9
+    everything = films.reshape(-1, films.shape[-1])
+    for name in GAMES:
+        at, right, others = names.index(name), 0, []
+        for seed in range(8):
+            apart = np.linalg.norm(everything - films[at, seed], axis=1)
+            apart[8 * at + seed] = np.inf
+            nearest = names[int(apart.argmin()) // 8]
+            right += nearest == name
+            others += [nearest] if nearest != name else []
+        yield right == 8, f"{name}: {right} of 8 films are most like another of its own{', the others like ' + ', '.join(others) if others else ''}"
+
+
 def time_():
     clock = time.perf_counter if sys.platform == "win32" else time.thread_time
     devices = [KEYBOARD, PAD, STRIP, dataclasses.replace(keys(6, 17, "laptop"), width=370), BULB]
@@ -230,7 +252,7 @@ def ready():
     yield shown == set(VIEWS) and all(40 < len(s["about"]) < 330 for s in mine), f"{len(mine)} ready-made ones show every view, each with a text"
 
 
-PARTS = {"rules": rules, "broken": broken, "same": same, "rate": rate, "loop": loop, "gap": gap, "calm": calm, "places": places, "alone": alone, "ready": ready, "time": time_}
+PARTS = {"rules": rules, "broken": broken, "same": same, "rate": rate, "loop": loop, "gap": gap, "calm": calm, "places": places, "alone": alone, "ready": ready, "distinct": distinct, "time": time_}
 if __name__ == "__main__":
     if unknown := set(sys.argv[1:]) - set(PARTS):
         sys.exit(f"There is no part named {', '.join(unknown)}. Parts: {' '.join(PARTS)}")
