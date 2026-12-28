@@ -108,7 +108,7 @@ def _compile(compiler, flags, source, path, windows):
 
 def build(target=None, sources=None):
     """The engine's library: on Windows the one that is shipped, if it is of this source, else compiled on first use, next to the light
-    driver. The name holds a hash of the source. room_light.py gets its kernel here too.
+    driver. The name holds a hash of the source. music.py and room_light.py get theirs here too.
 
     `target` cross-compiles with zig, for example "x86_64-windows-gnu".
     """
@@ -184,6 +184,14 @@ class _Look(Structure):
                 ("value", c_double * PARAMETERS), ("opacity", c_double), *((n, c_int32) for n in ("blend", "solid", "slot", "from_", "play", "reserved"))]
 
 
+class Music(Structure):
+    """What the sound is made of at one moment, as struct v4e_music in native/engine.h explains. Without arguments it is silence."""
+    _fields_ = [*((n, c_double) for n in ("level", "energy", "bass", "middle", "treble", "kick", "snare", "hat", "tempo", "beat", "bar", "sure",
+                                          "bright", "rough", "side", "wide", "drop")),
+                ("chroma", c_double * 12), ("left", c_double * 24), ("right", c_double * 24), ("wave", c_double * 128),
+                *((n, c_uint32) for n in ("kicks", "snares", "hats", "reserved"))]
+
+
 class _Parameter(Structure):
     _fields_ = [("name", c_char_p), ("label", c_char_p), ("unit", c_char_p), ("kind", c_int64)]
 
@@ -234,7 +242,7 @@ def library():
             ("pattern", POINTER(_Pattern), [c_uint32]), ("parameter", POINTER(_Parameter), [c_uint32]),
             ("layout", c_int, [c_void_p, POINTER(_Layout)]), ("press", None, [c_void_p, c_int32, c_double]),
             ("touch", None, [c_void_p, *[c_double] * 5]),
-            ("bands", None, [c_void_p, POINTER(c_float), c_size_t]),
+            ("bands", None, [c_void_p, POINTER(c_float), c_size_t]), ("music", None, [c_void_p, POINTER(Music)]),
             ("follow", c_int, [c_void_p, c_uint32, POINTER(c_double), c_size_t]),
             ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t, c_int]),
             ("picture", c_int, [c_void_p, c_uint32, POINTER(c_float), c_size_t]),
@@ -389,6 +397,10 @@ class Engine:
     def bands(self, levels):
         """The latest sound levels, 0 to 1, low to high notes. The last ones given stay until the next."""
         self._lib.v4e_bands(self._engine, (c_float * len(levels))(*levels), len(levels))
+
+    def music(self, now):
+        """The latest Music, for all layers. It stays until the next."""
+        self._lib.v4e_music(self._engine, byref(now))
 
     def render(self, look, now, brightness=1., leader=None):
         """One frame: {device id: bytes, rows x columns x 3}. `leader` is the clock of another light, see engine/leader.py: layers that go

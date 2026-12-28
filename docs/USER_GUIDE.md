@@ -65,7 +65,8 @@ Click a card.
 
 - **Keys and lights**: click or drag to select them (Ctrl adds or removes one, Shift a range, Ctrl+A all), then pick a color.
 - **Roles**: what it shows as its **base**, **when you type**, and **when idle** for 1, 5, 15 or 30 minutes.
-- **This device**: whether it follows the desk, mirrors it or runs on its own, and its brightness.
+- **This device**: whether it follows the desk, mirrors it or runs on its own, and its brightness. On its own it can have any profile. It gets a copy, so
+  what you change there changes nothing on the other devices.
 - **What feeds it**, for a strip with a supply of its own: volts, amps, watts per metre and length. The app keeps to what the supply can give.
 - **Its light**: follow the profile, or an effect of its own with its speed and brightness.
 - **Moving pictures**: for a device where nobody knows whether it stores what it gets. Off, it gets still pictures only.
@@ -212,6 +213,12 @@ To bring in the settings of an earlier V4 Lighting, pass the folder with its `pr
 Reached by **Change its effects**. A profile is a stack of layers, the top one first. Reorder them (also with Shift+Up and Shift+Down), copy,
 hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing) and when it shows:
 always, when idle for 1 to 30 minutes, or when you type.
+
+### Scenes and games
+
+**Scenes** are small worlds that go on by themselves: a car trip, a city, a jungle and a street. *Seen from* changes the point of view, and the time of day, the weather, the
+speed and how much goes on can be set or left to change. Every start is another one. The **games** play themselves, by their real rules, and a strip or mousepad beside
+the keyboard keeps the score or cheers.
 
 ### Simulated effects
 

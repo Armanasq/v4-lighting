@@ -5,6 +5,7 @@
  *     v4e_layout(e, &desk);                       where every LED is; call again when something moves
  *     v4e_press(e, led, time);                    for looks that react to keys
  *     v4e_bands(e, levels, count);                for looks that react to sound
+ *     v4e_music(e, &now);                         and to what it is made of: drums, beat, notes, sides
  *     v4e_render(e, &look, 1, tempo, brightness, time, out, leds * 3);
  *
  * Several looks at once are layers, first at the bottom. A layer covers what is below only where
@@ -82,7 +83,8 @@
 #endif
 
 #define V4E_NODE INT32_MIN  /* zone of a place without a light: it shows the picture there and changes nothing for any light */
-enum { V4E_COLORS = 64, V4E_SAMPLE_COLORS = 8, V4E_DEVICES = 32, V4E_POINTS = 4096, V4E_LAYERS = 16 };
+enum { V4E_COLORS = 64, V4E_SAMPLE_COLORS = 8, V4E_DEVICES = 32, V4E_POINTS = 4096, V4E_LAYERS = 16,
+       V4E_NOTES = 12, V4E_RANGES = 24, V4E_WAVE = 128 };
 
 enum v4e_parameter_id {
     V4E_SECONDS, V4E_DIRECTION, V4E_SCALE, V4E_DENSITY, V4E_SOFTNESS, V4E_RANDOMNESS, V4E_ECHO,
@@ -147,6 +149,24 @@ struct v4e_look {
     int32_t reserved;                   /* 0 */
 };
 
+/* What the sound is made of at one moment, see music.c. Everything goes from 0 to 1 unless it says more. */
+struct v4e_music {
+    double level, energy;               /* how loud it is: now, against the last ten seconds; and over three seconds, against the last minutes */
+    double bass, middle, treble;        /* three ranges of notes, each against its own last ten seconds: up to 150 Hz, up to 2 kHz, above */
+    double kick, snare, hat;            /* jump to the strength of a drum when it is struck, and fall */
+    double tempo;                       /* beats a minute, 0 if there is none to be heard */
+    double beat, bar;                   /* the place in this beat, and in four of them: 0 when the beat falls. The first of the four is a guess. 0 without a tempo */
+    double sure;                        /* how certain the tempo is */
+    double bright, rough;               /* where the middle of the sound lies, low to high; noise (1) against notes (0) */
+    double side, wide;                  /* -1 all left to 1 all right; how much the two sides differ */
+    double drop;                        /* jumps to 1 when the bass of a song comes back after more than 3 s without, and falls */
+    double chroma[V4E_NOTES];           /* how strong each note is, whatever its octave: C, C sharp, D ... B. The strongest is near 1 while there are notes */
+    double left[V4E_RANGES], right[V4E_RANGES];  /* levels of each side, low to high notes, as v4e_bands */
+    double wave[V4E_WAVE];              /* -1 to 1: the form of the sound, starting where it rises through zero */
+    uint32_t kicks, snares, hats;       /* how many were struck so far. It wraps around; compare with the last one seen */
+    uint32_t reserved;
+};
+
 struct v4e_parameter {
     const char *name, *label, *unit;    /* a choice lists its options in `unit`, as "First|Second" */
     int64_t kind;
@@ -177,6 +197,9 @@ V4E_API void v4e_touch(struct v4e *e, double x, double y, double z, double stren
 
 /* Levels from 0 to 1, low to high notes, evenly spaced by pitch. Any count. */
 V4E_API void v4e_bands(struct v4e *e, const float *levels, size_t count);
+
+/* The latest of what the sound is made of, for all slots. It stays until the next. NULL is silence. */
+V4E_API void v4e_music(struct v4e *e, const struct v4e_music *now);
 
 /* For one slot, one value per LED: a fixed color, V4E_PATTERN, or V4E_BELOW where the layer is not. NULL clears. `at_once`: 1 for a layer
  * with a `play`, else a change fades in like a new look. */

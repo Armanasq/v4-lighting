@@ -96,13 +96,13 @@ def _pages():
 def _package():
     """A Linux package brings the engine and every driver built, for these very sources: else their first use would need a compiler. Once
     installed, the rule for the devices and the two programs that run as root are there too."""
-    from ..engine import native, room_light
+    from ..engine import music, native, room_light
     from ..system import qt, setup
     installed = Path(__file__).resolve().parents[2] == INSTALLED
     if not installed and not qt.BUNDLED.is_dir():  # a package has its own Qt
         return [], "not a package: the drivers are compiled on first use"
     builds = {name: (lambda name=name: setup.build_driver(name)) for name in setup.drivers()}
-    builds |= {"engine": native.build, "room_light": lambda: native.build(sources=room_light.SOURCES)}
+    builds |= {"engine": native.build, "music": lambda: native.build(sources=music.SOURCES), "room_light": lambda: native.build(sources=room_light.SOURCES)}
     failed = []
     for name, build in builds.items():
         try:

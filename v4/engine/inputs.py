@@ -15,6 +15,8 @@ import uuid
 import numpy as np
 
 from ..core.keys import presses, x11
+from .music import Listener
+from .native import EngineError, Music
 
 WINDOWS = sys.platform == "win32"
 # GNOME says over the session bus how long the computer was not used, on Wayland too
@@ -109,8 +111,6 @@ class Analyzer:
     """Turns samples into 110 log-spaced bands from 30 Hz to 20 kHz, plus the peak frequency."""
     def __init__(self, rate):
         self.rate = rate
-        self.size = 8192 * max(1, round(rate / 48000))
-        self.windows = [np.hanning(self.size // div) for div in (1, 2, 8)]
         self.edges = np.geomspace(30, min(20000, rate * .48), 111)
         self.centers = np.sqrt(self.edges[:-1] * self.edges[1:])
         # Music gets weaker by about 4.5 dB with each octave, so without this what lies on the right of the desk stays nearly dark.
@@ -119,32 +119,20 @@ class Analyzer:
         self.last = time.monotonic()
 
     def analyze(self, samples, gain=0, release=.14):
+        """Of these samples alone."""
+        listener = Listener(self.rate, samples.shape[1])
+        listener.hear(samples)
+        return self.bands(listener, gain, release)
+
+    def bands(self, listener, gain=0, release=.14):
         # Long windows resolve bass, short ones follow treble. Channel powers are
         # combined, so opposite phases do not cancel.
-        peaks = np.zeros(110)
-        top = (0., 0.)
-        for w, lo, hi in zip(self.windows, (0, 180, 1200), (180, 1200, 22000)):
-            n = len(w)
-            size = n * (4 if lo == 0 else 2)
-            z = np.fft.rfft(samples[-n:] * w[:, None], n=size, axis=0)
-            a = np.sqrt(np.mean(np.abs(z) ** 2, axis=1)) * 2 / w.sum()
-            f = np.fft.rfftfreq(size, 1 / self.rate)
-            mask = (self.centers >= lo) & (self.centers < hi)
-            peaks[mask] = np.interp(self.centers[mask], f, a)
-            idx = np.searchsorted(self.edges, f) - 1
-            keep = (f >= max(lo, 30)) & (f < min(hi, self.edges[-1])) & (idx >= 0) & (idx < 110)
-            np.maximum.at(peaks, idx[keep], a[keep])
-            if keep.any():
-                k = np.argmax(np.where(keep, a, 0))
-                if a[k] > top[0] and 0 < k < len(a) - 1:
-                    l, m, r = np.log(a[k - 1:k + 2] + 1e-14)
-                    shift = np.clip(.5 * (l - r) / (l - 2 * m + r + 1e-14), -.5, .5)
-                    top = (a[k], (k + shift) * self.rate / size)
+        peaks, (size, note) = listener.levels()
         now = time.monotonic()
         target = np.clip((20 * np.log10(peaks + 1e-10) + 68 + self.tilt + gain) / 68, 0, 1)
         self.env = np.maximum(target, self.env * math.exp(-(now - self.last) / release))
         self.last = now
-        return self.env.copy(), float(top[1]) if top[0] > .0004 else 0.
+        return self.env.copy(), note if size > .0004 else 0.
 
 
 def _default_output():
@@ -184,11 +172,18 @@ class Sound:
     """Analyzes system playback. It never opens a microphone and never stores audio."""
     def __init__(self):
         self.info, self.fix = "Opening playback...", None
-        self.bands, self.peak = np.zeros(110), None
+        self.bands, self.peak, self.music, self.heard = np.zeros(110), None, Music(), 0.
         self.gain, self.release = 0, .14
-        self.chunks = collections.deque(maxlen=40)
+        self.chunks, self.fresh = collections.deque(maxlen=40), threading.Event()
         self.stop = threading.Event()
         threading.Thread(target=self._run, daemon=True).start()
+
+    def moment(self):
+        """The Music now: the beat goes on between two parts of the sound."""
+        now, passed = Music.from_buffer_copy(self.music), min(.1, time.monotonic() - self.heard)
+        now.beat = (now.beat + passed * now.tempo / 60) % 1
+        now.bar = (now.bar + passed * now.tempo / 240) % 1
+        return now
 
     def _run(self):
         while not self.stop.is_set():
@@ -198,10 +193,12 @@ class Sound:
                 self.info = "Install PyAudioWPatch to use this effect (see README)."
             except FileNotFoundError:
                 self.info, self.fix = "Reading playback needs one more system package", "sound"
+            except EngineError as error:
+                self.info = str(error)
             except Exception as error:
                 self.info = "Playback unavailable. Retrying..."
                 logging.warning("Playback: %s", error)
-            self.bands, self.peak = np.zeros(110), None
+            self.bands, self.peak, self.music = np.zeros(110), None, Music()
             self.stop.wait(2)
 
     def _linux(self):
@@ -219,6 +216,7 @@ class Sound:
                 rest = data[whole:]
                 if whole:
                     self.chunks.append(data[:whole])
+                    self.fresh.set()
         threading.Thread(target=pump, daemon=True).start()
         try:
             self._analyze(rate, channels, lambda: process.poll() is None)
@@ -236,6 +234,7 @@ class Sound:
             def callback(data, count, info, flags):
                 if data:
                     self.chunks.append(data)
+                    self.fresh.set()
                 return None, pa.paContinue
             stream = audio.open(format=pa.paFloat32, channels=channels, rate=rate, input=True,
                                 input_device_index=device["index"], frames_per_buffer=256,
@@ -247,25 +246,29 @@ class Sound:
 
     def _analyze(self, rate, channels, alive, moved=None):
         """Until the stream ends, or moved() says that the sound goes to another device now. It is asked once a second."""
-        analyzer = Analyzer(rate)
-        buffer = np.zeros((analyzer.size, channels), dtype="float32")
+        analyzer, listener = Analyzer(rate), Listener(rate, channels)
         self.info, self.fix = f"{rate / 1000:g} kHz, {channels} channels", None
         last = asked = time.monotonic()
-        while not self.stop.wait(.012):
+        shown, pause = 0., .09  # pause: seconds without samples after which nothing plays
+        while not self.stop.is_set():
+            self.fresh.wait(.012)
+            self.fresh.clear()
             if not alive():
                 raise RuntimeError("the playback device closed")
             if moved and time.monotonic() - asked >= 1:
                 asked = time.monotonic()
                 if moved():
                     return  # _run() starts over, on the new one
+            now = time.monotonic()
             if self.chunks:
-                data = b"".join(self.chunks.popleft() for _ in range(len(self.chunks)))
-                part = np.frombuffer(data, dtype=np.float32).reshape(-1, channels)[-analyzer.size:]
-                buffer = np.roll(buffer, -len(part), axis=0)
-                buffer[-len(part):] = part
-                last = time.monotonic()
-            elif time.monotonic() - last > .09:
-                buffer.fill(0)
+                part = np.frombuffer(b"".join(self.chunks.popleft() for _ in range(len(self.chunks))), dtype=np.float32).reshape(-1, channels)
+                pause = .09
+            elif now - last > pause:
+                part, pause = np.zeros((round(min(.2, now - last) * rate), channels), np.float32), 0
             else:
                 continue
-            self.bands, self.peak = analyzer.analyze(buffer, self.gain, self.release)
+            last = now
+            self.music, self.heard = listener.hear(part), now
+            if now - shown >= .009:  # Windows brings samples each 5 ms, faster than any light shows bands
+                shown = now
+                self.bands, self.peak = analyzer.bands(listener, self.gain, self.release)

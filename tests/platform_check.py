@@ -78,7 +78,7 @@ def sound():
     sys.modules["pyaudiowpatch"] = types.SimpleNamespace(PyAudio=Audio, paFloat32=1, paContinue=0)
     try:
         one = inputs.Sound.__new__(inputs.Sound)
-        one.stop, one.chunks, one.gain, one.release = threading.Event(), [], 0, .14
+        one.stop, one.fresh, one.chunks, one.gain, one.release = threading.Event(), threading.Event(), [], 0, .14
         for turn, change in enumerate(("headphones", None)):
             thread = threading.Thread(target=one._windows, daemon=True)
             thread.start()

@@ -439,7 +439,7 @@ def run_with(part, changes, **environment):
 
 
 BROKEN = (
-    ("the field does not matter", "growth", {"storm.h": ("powf(fmaxf(0, b->field[cell] * b->ease[n]), eta)", "1")}),
+    ("the field does not matter", "growth", {"storm.h": ("powf(fmaxf(0, b->field[cell]), eta)", "1")}),
     ("branches as bright as the channel", "branches", {"storm.h": (".16 + .3 * sqrt((double)mass[n] / most)", "1 + 0. * most")}),
     ("bolts that hardly turn", "straight", {"storm.h": ("#define FORWARD 8 ", "#define FORWARD 80 ")}),
     ("strokes flicker in full", "safe", {"storm.h": ("#define RIPPLE .075 ", "#define RIPPLE .75 ")}),

@@ -68,6 +68,8 @@ struct bolt {
     int bond_from[STORM_BONDS], bond_to[STORM_BONDS];
     float weight[STORM_BONDS], ease[STORM_BONDS], turn[STORM_BONDS];
     float field[STORM_CELLS];
+    float pull[STORM_CELLS];      /* how easily air breaks in this cell, */
+    int pulled[STORM_CELLS];      /* found when the bolt had so many nodes */
     uint8_t state[STORM_CELLS];
     struct cloud { float x, y, size, delay, now; } cloud[STORM_CLOUDS];
     int clouds;
@@ -92,6 +94,7 @@ struct storm_look { double every, branches, thick, softness, decay; int kind, fr
 static void storm_bonds(struct bolt *b, int node)  /* from a new piece of the bolt to the free cells around it */
 {
     const int i = b->at[node] % b->nx, j = b->at[node] / b->nx;
+    const float longer = powf(.70710678f, (float)b->eta);  /* the field is less over a longer bond */
     for (int n = 0; n < 9; n++) {
         const int x = i + n % 3 - 1, y = j + n / 3 - 1, cell = y * b->nx + x;
         if (x < 0 || y < 0 || x >= b->nx || y >= b->ny || (b->state[cell] != STORM_FREE && b->state[cell] != STORM_GOAL) || b->bonds >= STORM_BONDS)
@@ -105,7 +108,7 @@ static void storm_bonds(struct bolt *b, int node)  /* from a new piece of the bo
         if (!(turn > 0))
             continue;
         b->bond_from[b->bonds] = node;
-        b->ease[b->bonds] = n % 2 ? 1 : .70710678f;  /* the field is less over a longer bond */
+        b->ease[b->bonds] = n % 2 ? 1 : longer;
         b->turn[b->bonds] = (float)turn;
         b->bond_to[b->bonds++] = cell;
     }
@@ -160,13 +163,17 @@ static int storm_step(struct bolt *b, int sweeps)
         b->bond_to[kept] = cell;
         b->ease[kept] = b->ease[n];
         b->turn[kept] = b->turn[n];
-        if (late) {  /* the shortest way to the end, but through air that breaks here easily and there hardly, or it would be drawn with a ruler */
+        if (b->pulled[cell] == b->nodes) {
+            /* another bond leads there too: `pull` is known */
+        } else if (late) {  /* the shortest way to the end, but through air that breaks here easily and there hardly, or it would be drawn with a ruler */
             const float dx = (float)(cell % b->nx - b->to % b->nx), dy = (float)(cell / b->nx - b->to / b->nx);
             const float air = (float)chance(b->id, (uint64_t)cell, 203), near = b->to < 0 ? fmaxf(0, b->field[cell]) : 1000 / (1 + dx * dx + dy * dy);
-            sum += sqrtf(sqrtf(b->turn[n])) * powf(near, b->to < 0 ? 12 : 10) * air * air * air * air * air * air;
+            b->pull[cell] = powf(near, b->to < 0 ? 12 : 10) * air * air * air * air * air * air;
         } else {
-            sum += b->turn[n] * powf(fmaxf(0, b->field[cell] * b->ease[n]), eta);
+            b->pull[cell] = powf(fmaxf(0, b->field[cell]), eta);
         }
+        b->pulled[cell] = b->nodes;
+        sum += b->pull[cell] * (late ? sqrtf(sqrtf(b->turn[n])) : b->turn[n] * b->ease[n]);
         b->weight[kept++] = sum;
     }
     b->bonds = kept;
@@ -240,6 +247,7 @@ static void storm_begin(struct bolt *b, const struct storm_look *k, uint64_t id,
     const double wide = k->right - k->left + 1, high = k->bottom - k->top + 1;
     memset(b, 0, offsetof(struct bolt, at));
     memset(b->state, 0, sizeof b->state);
+    memset(b->pulled, 0, sizeof b->pulled);
     b->id = id;
     b->kind = k->kind;
     if (k->kind == STORM_MIX) {

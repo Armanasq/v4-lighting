@@ -277,6 +277,7 @@ class Player:
                 engine.touch(x, y, now, 1., *z)
             if sound:
                 engine.bands([float(v) for v in sound.bands])
+                engine.music(sound.moment())
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
             before, _, since = self.drawn.get(key, ((None,), None, 0.))
             said = passed, self.level[key], painted
