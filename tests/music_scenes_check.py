@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Checks the pictures of music in native/music.h, on made songs whose drums, notes and loudness are known. No sound is opened.
+
+    python3 tests/music_scenes_check.py              all parts
+    python3 tests/music_scenes_check.py tied ...     some parts
+
+Pass criteria, written before the first run:
+drums     hand calculation first: a made song of 4 bars at 120 a minute with a kick on every beat has 16 kicks, half a second apart
+tied      two moments that are far apart in the sound are far apart in the picture. The correlation of the two, for the best of four groups of
+          values (drums, notes, loudness, side and tone), is higher with the right song than with two others by at least .15 on average.
+          Known answers: Spectrum passes too, and the traveling wave, which hears nothing, stays below .05
+flashes   the flash limiter of the engine never has to step in for a ready-made profile: 60 s of a song, and 20 s at 140 a minute with 16 hats a bar. Known answer:
+          it does step in for a strobe
+whole desk  a picture made for a keyboard is on the first one as it is with "Each device", within .02 on average, as the limiter may smooth
+          it there, and the keyboard is lit: at least .1 at its brightest light, on average over 8 s. (The first version asked that of a strip behind
+          the keyboard too, and failed: a strip that lies in the empty sky above grains or flames is dark)
+silence   from 8 s after the last sound, for 10 s: the brightest light is never below .15, the mean light never above .5, and no light
+          changes by more than .2 within a tenth of a second
+no beat   without tempo, beat and bar all values are finite and the picture still follows: `tied` holds without them for three patterns that use the beat
+build     while a song builds up for 8 bars without its kick, Tension closes within 5 s and stays closed: from then on the picture changes by less
+          than .1 on average, and it is at least .1 away from what it was before (added when a review found that it opened after 64 other hits)
+gap       after an hour without a frame the next one takes under 50 ms, and it is a picture
+hostile   NaN, infinite and huge values, and counters that run over: every frame is a picture, and 20 s later it is one that moves again
+samples   each pattern has a ready-made profile that says in "about" what in the music it follows
+preview   the small previews in the window show each of them moving
+"""
+import math
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "tests/support")]
+from made_music import Song  # noqa: E402
+from v4.core import scene  # noqa: E402
+from v4.core.scene import Device, Led, Place  # noqa: E402
+from v4.engine import native, samples  # noqa: E402
+
+BAR = Device("bar", "Strip", "strip", 360, 8, 1, 24, tuple(Led(0, c, ((7.5 + 15 * c, 4),)) for c in range(24)))
+MOUSE = Device("mouse", "Mouse", "mouse", 72, 125, 1, 1, (Led(0, 0, ((36, 105),)),))
+DEVICES, PLACES = [scene.BLACKWIDOW_V4, scene.GOLIATHUS, BAR, MOUSE], {**scene.DESK, "bar": Place(-60, -210), "mouse": Place(250, -20)}
+PICTURES = [name for name, pattern in native.patterns().items() if pattern.reacts == "sound" and "gain" not in pattern.parameters]
+PROFILES = {s["name"]: s["look"] for s in samples.SAMPLES if s["look"].get("pattern") in PICTURES}
+LOOKS = {look["pattern"]: look for look in reversed(PROFILES.values())}  # the first one of each pattern
+PARTS_OF = (("quiet", 1), ("groove", 3), ("build", 1), ("loud", 2), ("silence", 1), ("groove", 2))
+SONGS = [Song(31, parts=PARTS_OF), Song(32, parts=PARTS_OF[2:] + PARTS_OF[:2]), Song(33, parts=PARTS_OF[::-1])]
+
+
+def film(name, song, seconds, fps=30, every=1, begin=0., engine=None, change=lambda music: None, look=None):
+    """moments x lights x 3, from 0 to 1, and for how many frames the limiter was on"""
+    engine, seen, calmed = engine or native.Engine(DEVICES, PLACES), [], 0
+    lights = {d.id: [led.row * d.columns + led.column for led in d.leds] for d in DEVICES}
+    for i in range(round(seconds * fps)):
+        now = begin + i / fps
+        engine.bands(song.at(now)["bands"].tolist())
+        heard = song.moment(now)
+        change(heard)
+        engine.music(heard)
+        frame = engine.render(look or LOOKS.get(name, {"pattern": name}), now)
+        calmed += engine.calming
+        if i % every == 0:
+            seen.append(np.concatenate([np.frombuffer(frame[n], np.uint8).reshape(-1, 3)[at] for n, at in lights.items()]) / 255)
+    return np.array(seen), calmed
+
+
+def apart(values):
+    """How far every two moments are from each other."""
+    square = (values ** 2).sum(axis=1)
+    return np.sqrt(np.maximum(0, square[:, None] + square[None] - 2 * values @ values.T))[np.triu_indices(len(values), 1)]
+
+
+def groups(song, times):
+    at = [song.at(t) for t in times]
+    of = lambda *names: np.array([[one[name] for name in names] for one in at])  # noqa: E731
+    return [apart(g) for g in (of("kick", "snare", "hat"), np.array([one["chroma"] for one in at]) * of("level"),
+                               of("level", "energy", "bass", "middle", "treble"), of("side", "bright") * [2, 1])]
+
+
+def tie(name, change=lambda music: None, times=np.arange(5, 170) / 10):
+    """How much better the picture fits its own song than the other ones."""
+    if not hasattr(tie, "sound"):
+        tie.sound = [[g for lag in (0, .1) for g in groups(song, times - lag)] for song in SONGS]
+    found = np.zeros((len(SONGS), len(SONGS)))
+    for i, song in enumerate(SONGS):
+        picture = film(name, song, 17, every=3, change=change)[0].reshape(170, -1)[5:]
+        views = apart(picture), apart(np.abs(np.diff(picture, axis=0, prepend=picture[:1])))
+        found[i] = [max(np.corrcoef(view, g)[0, 1] for view in views for g in sound) for sound in tie.sound]
+    right = np.eye(len(SONGS), dtype=bool)
+    return found[right].mean() - found[~right].mean()
+
+
+def drums():
+    song = Song(1, bpm=120, parts=(("groove", 4),), drums={"kick": (0, 4, 8, 12), "snare": (4, 12), "hat": ()})
+    assert song.moment(7.99).kicks == 16 and song.moment(7.99).snares == 8 and np.allclose(np.diff(song.hits["kick"]), .5)
+    assert song.moment(.51).kick > .9 * song.moment(.5).kick > 3 * song.moment(.45).kick
+    return "16 kicks and 8 snares in 8 s at 120 a minute"
+
+
+def tied():
+    known = tie("music"), tie("wave")
+    assert known[0] >= .15 and known[1] < .05, f"the measure itself: Spectrum {known[0]:+.2f}, the wave {known[1]:+.2f}"
+    found = {name: tie(name) for name in PICTURES}
+    weak = {name: round(gap, 2) for name, gap in found.items() if gap < .15}
+    assert not weak, f"follow another song nearly as well: {weak}"
+    least = min(found, key=found.get)
+    return f"Spectrum {known[0]:+.2f}, a wave that hears nothing {known[1]:+.2f}; the pictures {found[least]:+.2f} ({least}) to {max(found.values()):+.2f}"
+
+
+def flashes():
+    engine, stepped = native.Engine(DEVICES, PLACES), False
+    for i in range(300):
+        engine.bands([float(i // 4 % 2)] * 110)
+        engine.render({"pattern": "notes", "colors": [0xFFFFFF], "attack": 0, "release": 0}, i / 60)
+        stepped |= bool(engine.calming)
+    assert stepped, "the limiter does not see a strobe"
+    long, fast = Song(5, seconds=60), Song(3, bpm=140, parts=(("groove", 6), ("loud", 6)), drums={"kick": (0, 4, 8, 12), "snare": (4, 12), "hat": range(16)})
+    calmed = {name: found for name, look in PROFILES.items() if (found := (film("", long, 60, 60, look=look)[1], film("", fast, 20, 60, look=look)[1])) != (0, 0)}
+    assert not calmed, f"frames calmed, song and fast one: {calmed}"
+    return f"{len(PROFILES)} profiles, 80 s each, never calmed"
+
+
+def whole_desk():
+    keys, checked = [i for i, led in enumerate(DEVICES[0].leds) if led.row < 6], 0
+    for name, look in LOOKS.items():
+        engines = [native.Engine(DEVICES, PLACES) for _ in "ab"]
+        each, desk = (film(name, SONGS[0], 8, engine=engine, look={**look, "spread": spread})[0] for engine, spread in zip(engines, (1, 0)))
+        assert desk[:, keys].max(axis=(1, 2)).mean() > .1, f"{name}: the keyboard stays dark"
+        if look.get("spread"):
+            far = np.abs(each[:, keys] - desk[:, keys]).max(axis=2).mean()
+            assert far < .02, f"{name}: the keyboard shows something else, {far:.3f} apart"
+            checked += 1
+    return f"{checked} pictures are on the first keyboard as they are on it alone"
+
+
+def silence():
+    song, bad, seen = Song(8, parts=(("groove", 2), ("loud", 2))), {}, []
+    for name in PICTURES:
+        top = film(name, song, song.seconds + 18, 60)[0][-600:].max(axis=2)
+        least, mean, jump = top.max(axis=1).min(), top.mean(axis=1).max(), np.abs(top[6:] - top[:-6]).max()
+        seen.append((least, mean, jump))
+        if least < .15 or mean > .5 or jump > .2:
+            bad[name] = f"brightest {least:.2f}, mean {mean:.2f}, change {jump:.2f}"
+    assert not bad, bad
+    return f"brightest at least {min(s[0] for s in seen):.2f}, mean at most {max(s[1] for s in seen):.2f}, change at most {max(s[2] for s in seen):.2f}"
+
+
+def no_beat():
+    def deaf(music):
+        music.tempo = music.beat = music.bar = music.sure = 0
+    found = {name: round(tie(name, deaf), 2) for name in ("dancers", "boombox", "face")}
+    assert min(found.values()) >= .15, found
+    return f"without a beat {found}"
+
+
+def build():
+    song = Song(12, bpm=120, parts=(("groove", 2), ("build", 8)), drums={"kick": (0, 4, 8, 12), "snare": (4, 12), "hat": range(16)})
+    picture = film("jaws", song, song.seconds, 30)[0][:, :len(DEVICES[0].leds)]
+    moment = lambda t: picture[round(30 * (4 + t)) - 15:round(30 * (4 + t))].mean(axis=0)  # noqa: E731
+    closed = moment(6)
+    stays, moved = max(np.abs(moment(t) - closed).mean() for t in range(7, 16)), np.abs(moment(0) - closed).mean()
+    assert stays < .1 <= moved, f"closed it changes by {stays:.2f}, and it was {moved:.2f} away before"
+    return f"closed it changes by {stays:.2f}, and it was {moved:.2f} away before"
+
+
+def gap():
+    slowest = 0.
+    for name in PICTURES:
+        engine = native.Engine(DEVICES, PLACES)
+        film(name, SONGS[0], 5, engine=engine)
+        begin = time.perf_counter()
+        picture = film(name, SONGS[0], .034, begin=3605., engine=engine)[0]
+        slowest = max(slowest, time.perf_counter() - begin)
+        assert picture.max() > .1, f"{name}: nothing after an hour"
+    assert slowest < .05, f"{1000 * slowest:.0f} ms"
+    return f"the frame after an hour takes at most {1000 * slowest:.1f} ms"
+
+
+def hostile():
+    values = [math.nan, math.inf, -math.inf, 1e300, -1e300, 5e-324, -1.]
+    for name in PICTURES:
+        engine = native.Engine(DEVICES, PLACES)
+
+        def spoil(music, turn=[0]):
+            turn[0] += 1
+            for i, (field, kind) in enumerate(music._fields_):
+                bad = values[(turn[0] + i) % len(values)]
+                if kind is native.c_double:
+                    setattr(music, field, bad)
+                elif kind is native.c_uint32:
+                    setattr(music, field, 2 ** 32 - 3 + turn[0])
+                else:
+                    getattr(music, field)[:] = [bad] * len(getattr(music, field))
+        film(name, SONGS[0], 3, engine=engine, change=spoil)
+        after = film(name, SONGS[0], 12, begin=10., engine=engine)[0]
+        assert after.std(axis=0).max() > .05, f"{name}: stands still after bad values"
+    return f"{len(PICTURES)} patterns get over it"
+
+
+def samples_():
+    named = {s["look"].get("pattern"): s for s in samples.SAMPLES if s["category"] == "Music" and s.get("about")}
+    missing = [name for name in PICTURES if name not in named]
+    assert PICTURES and not missing, f"no profile that explains itself: {missing}"
+    assert len({s["name"] for s in samples.SAMPLES}) == len(samples.SAMPLES), "two profiles have one name"
+    return f"{len(PICTURES)} patterns"
+
+
+def preview():
+    from v4.window import light
+    for name in PICTURES:
+        shown = light.Preview({"groups": {}}, [{"pattern": name}], DEVICES[:2], scene.DESK)
+        seen = np.array([shown.draw(i / 20) for i in range(100)], float)
+        assert seen.std(axis=0).max() > .05 * max(1., seen.max()), f"{name} does not move"
+        kicks = [light.test_music(i / 20).kicks for i in range(800)]
+    assert set(np.diff(kicks)) == {0, 1}, "the drums of the preview jump"
+    return f"{len(PICTURES)} previews move"
+
+
+PARTS = {"drums": drums, "tied": tied, "flashes": flashes, "whole desk": whole_desk, "silence": silence, "no beat": no_beat, "build": build, "gap": gap, "hostile": hostile, "samples": samples_, "preview": preview}
+
+if __name__ == "__main__":
+    failed = 0
+    for name, part in PARTS.items():
+        if len(sys.argv) > 1 and name.split()[0] not in sys.argv[1:]:
+            continue
+        try:
+            print(f"{name:9} PASS  {part()}", flush=True)
+        except Exception:
+            failed += 1
+            print(f"{name:9} FAIL", flush=True)
+            traceback.print_exc()
+    print("Music scenes check:", "FAIL" if failed else "PASS")
+    sys.exit(bool(failed))

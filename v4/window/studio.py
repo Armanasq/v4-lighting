@@ -4,7 +4,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ..core import looks
 from ..engine import native
-from .bridge import STILL, WHITE, swapped, without
+from .bridge import APART, STILL, WHITE, swapped, without
 
 WHEN = {"base": {}, "type": {"when": "typing"}, "idle": {"when": "idle", "after": 300}}
 
@@ -13,7 +13,7 @@ def fresh(effect):
     """(layer, role, name) for an effect that is new in a profile."""
     pattern = native.patterns()["sync" if effect == STILL else effect]
     role = "type" if pattern.reacts == "keys" else "base"
-    layer = {"pattern": pattern.name, **WHEN[role], **({"colors": WHITE} if effect == STILL else {}), **({"blend": "add"} if role == "type" else {})}
+    layer = {"pattern": pattern.name, **WHEN[role], **({"colors": WHITE} if effect == STILL else {}), **({"blend": "add"} if role == "type" else {}), **({"spread": 1} if effect in APART else {})}
     return layer, role, "One color" if effect == STILL else pattern.label
 
 

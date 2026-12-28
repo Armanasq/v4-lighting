@@ -106,6 +106,7 @@ static double unit(uint64_t h);
 static double chance(uint64_t a, uint64_t b, uint64_t c);
 static double noise(double x, double y, double z, uint64_t seed);
 #include "storm.h"
+#include "music.h"  /* struct played: what the patterns for music remember */
 
 /* One slot. An engine is an array of them; the first also holds the finished picture. */
 struct visible { struct v4e_place at; double age, strength; uint64_t id; };  /* a touch as this frame sees it */
@@ -116,6 +117,7 @@ struct v4e {
     int device_count, led_count, point_count;
     struct box all, room;                     /* around every LED's center: on the desk, and everywhere */
     struct box own[V4E_DEVICES];     /* around each device's */
+    struct box tile;                 /* around those of the first keyboard; `all` if there is none */
     double reach;                             /* mm from the desk to the light farthest from it, 0 if there is none */
     double desk[4];                           /* mm */
     double clock, phase, last, previous, tempo;  /* previous: the clock of the last frame */
@@ -134,6 +136,7 @@ struct v4e {
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
     struct v4e_music music;                   /* as last given, and made valid */
+    struct played played;
     struct water water;
     struct marbles marbles;
     struct storm storm;
@@ -1799,6 +1802,8 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
 
 #include "games.h"
 #include "scenes.h"
+#define MUSICAL_PATTERNS
+#include "music.h"
 
 /* ---- the table ---- */
 
@@ -1818,6 +1823,7 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
 #define SOUND(attack, release) R(GAIN, -18, 30, 0), R(ATTACK, 0, 1, attack), R(RELEASE, 0, 3, release), R(FLOOR, 0, .9, .12), PART(AUTO_GAIN, 1)
 #define WORLD(last, first) R(VIEW, 0, last, first), LIFE
 #define LIFE DESK, R(PACE, .25, 3, 1), PART(DENSITY, .5), R(HOUR, 0, NIGHT, ANY_HOUR), R(WEATHER, 0, RAINY, ANY_WEATHER), SEED
+#define HEARD PART(SENSITIVITY, .6), BACKGROUND(0)
 #define COUNT(...) (sizeof (uint32_t[]){__VA_ARGS__} / sizeof(uint32_t))
 #define COLORS(...) COUNT(__VA_ARGS__), {__VA_ARGS__}, 0
 #define RAINBOW COLORS(0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF)
@@ -1877,7 +1883,9 @@ enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they sho
        MOVING = 2,    /* narrow things pass by, so one light over several places shows one of them: their mean would hide it */
        TOUCHED = 4, /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
        PLAYED = 8,  /* a game: it has a course that goes on from frame to frame, see games.h */
-       SCENE = 16 };   /* see scenes.h: SCENE + 32 times which world */
+       MUSICAL = 16,  /* shows what v4e_music() tells, see music.h */
+       TILED = 32,    /* a picture made for a keyboard. Over the whole desk it stands side by side, from the first keyboard on: larger, it would fall between the devices */
+       SCENE = 64 };   /* see scenes.h: SCENE + 128 times which world */
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 11)}}, sync, 0},
@@ -2015,13 +2023,33 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"rally", "Table Tennis", "Two play table tennis, seen from the side, up to eleven points. A strip keeps the score.", 0, V4E_ANY,
       COLORS(0xFF2010, 0xFFC400, 0x28E650, 0xC828FF, 0xFF6400), {DESK, SECONDS(40, 400, 120), SEED}}, rally, PLAYED},
     {{"car", "Car", "A car on its way through town and country, by day and by night. Every trip is a new one.", 0, V4E_ANY,
-      COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(V4E_FROM_BEHIND, V4E_FROM_THE_SIDE), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE + 32 * CAR},
+      COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(V4E_FROM_BEHIND, V4E_FROM_THE_SIDE), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE + 128 * CAR},
     {{"city", "City", "A small city that lives: traffic, lights, people, and evening after day. Every start builds a new one.", 0, V4E_ANY,
-      COLORS(0xFF3C28, 0x2882FF, 0xFAFAF0, 0xFFBE1E, 0x78FFA0), {WORLD(V4E_FROM_THE_SIDE, V4E_FROM_ABOVE)}}, scene, SCENE + 32 * CITY},
+      COLORS(0xFF3C28, 0x2882FF, 0xFAFAF0, 0xFFBE1E, 0x78FFA0), {WORLD(V4E_FROM_THE_SIDE, V4E_FROM_ABOVE)}}, scene, SCENE + 128 * CITY},
     {{"jungle", "Jungle", "Leaves in the wind, a waterfall, and animals with a life of their own. After the rain it goes on dripping.", 0, V4E_ANY,
-      COLORS(0xFF1E0A, 0xFFC800, 0x1E64FF, 0xFF5A00), {WORLD(V4E_FROM_THE_SIDE, V4E_FROM_THE_SIDE)}}, scene, SCENE + 32 * JUNGLE},
+      COLORS(0xFF1E0A, 0xFFC800, 0x1E64FF, 0xFF5A00), {WORLD(V4E_FROM_THE_SIDE, V4E_FROM_THE_SIDE)}}, scene, SCENE + 128 * JUNGLE},
     {{"street", "Street", "Seen from the pavement: people pass lit shops, stop, go in, and put up umbrellas when it rains.", 0, V4E_ANY,
-      COLORS(0xFF2828, 0x3C78FF, 0xFFC828, 0xF0F0F0, 0x1EC882), {LIFE}}, scene, SCENE + 32 * STREET},
+      COLORS(0xFF2828, 0x3C78FF, 0xFFC828, 0xF0F0F0, 0x1EC882), {LIFE}}, scene, SCENE + 128 * STREET},
+    {{"grains", "Dancing Grains", "Grains on a loudspeaker jump with the drums, fall and bounce.", V4E_TO_SOUND, V4E_RAMP,
+      COLORS(0x5A14D2, 0xFF50AA, 0xFFF0C8), {HEARD, SEED, DESK, PART(SOFTNESS, .4)}}, grains, MUSICAL | TILED},
+    {{"fountain", "Fountains", "Five jets, from the bass on the left to the treble on the right, sway with the bars.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0x1450FF, 0x00B4FF, 0x00F0C8, 0x8C50FF, 0xE6F5FF), {HEARD, SEED, DESK}}, fountain, MUSICAL | TILED},
+    {{"drums", "Drum Kit", "Snare, kick and cymbal have their own places.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0xFF3CA0, 0x28C8FF, 0xFFD23C, 0x8C5AFF, 0xFFFFFF), {HEARD, DESK}}, drums, MUSICAL | TILED},
+    {{"roll", "Piano Roll", "Notes come in on the right and move away to the left, high ones at the back.", V4E_TO_SOUND, V4E_LOOP,
+      COLORS(0xFF285A, 0xFF9628, 0xE6E63C, 0x28DC8C, 0x28B4FF, 0x8250FF), {HEARD, DESK, SECONDS(1, 12, 4)}}, piano_roll, MUSICAL | TILED},
+    {{"land", "Song Land", "Hills as high as the song was loud. Quiet is night, loud is day.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0x04082A, 0xC83264, 0x2878DC, 0xFFC850, 0x0A3C28), {PART(SENSITIVITY, .6), SEED, DESK}}, land, MUSICAL | TILED},
+    {{"jaws", "Tension", "Two jaws close while a song builds up. When it comes back, all bursts.", V4E_TO_SOUND, V4E_RAMP,
+      COLORS(0x2800C8, 0xDC1E8C, 0xFF9628, 0xFFF0B4), {HEARD, SEED, DESK}}, jaws, MUSICAL},
+    {{"boombox", "Boombox", "Two loudspeakers, one for each side, and a cassette that turns with the beat.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0xFFAA28, 0x1EC8FF, 0xF0FFFA, 0xFF50B4), {HEARD, DESK}}, boombox, MUSICAL | TILED},
+    {{"face", "Singing Face", "Sings, blinks and nods along. Falls asleep in silence.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0x2814A0, 0xDCF5FF, 0xFF5082, 0xFF8C46), {HEARD, DESK}}, face, MUSICAL | TILED},
+    {{"flames", "Flame Tube", "A row of gas flames shows the wave that stands in the pipe.", V4E_TO_SOUND, V4E_RAMP,
+      COLORS(0x0A28FF, 0xFF3C00, 0xFF9600, 0xFFE682), {HEARD, SEED, DESK}}, flames, MUSICAL | TILED},
+    {{"dancers", "Dancers", "One dances to the kick, one to the snare, one to the tune and one to the cymbals.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0xFF5082, 0x32C8FF, 0xFFC83C, 0x8CFF5A, 0x5A28C8), {HEARD, DESK}}, dancers, MUSICAL | TILED},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -2211,6 +2239,12 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
         e->body[i] = lights[i] > 1 && fmin(d->width, d->height) > 0 && corners_in < 4;
         finish(&e->own[i]);
     }
+    e->tile = e->all;
+    for (int i = l->device_count - 1; i >= 0; i--) {
+        const double w = width_of(&e->own[i]), h = height_of(&e->own[i]);
+        if (w >= 12 && w <= 32 && h >= 3 && h <= 12)
+            e->tile = e->own[i];
+    }
     e->layout_total++;
     if (kept < before || kept < e->led_count) {  /* other LEDs from here on: nothing remembered for those means anything now */
         const int warm = e->hots;
@@ -2301,6 +2335,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
         e->sound.written = e->clock;
         for (int i = 0; i < 3; i++)
             e->sound.last[i] = -1e9;
+        music_forget(&e->played);
     }
 }
 
@@ -2610,6 +2645,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         play_on(e, paint, passed <= PAUSE ? step * info->range[V4E_SECONDS].standard / seconds : 0);
     if (info->reacts == V4E_TO_SOUND)
         hear(e, passed);
+    if (how & MUSICAL)
+        music_run(e, paint, passed);
     if (paint == water) {
         if (info->reacts == V4E_TO_SOUND)
             drop_beats(e, passed);
@@ -2624,7 +2661,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         marbles_run(e);
 
     if (how & SCENE)
-        run_scene(e, how / 32, step);
+        run_scene(e, how / 128, step);
 
     /* What the pattern is drawn on: its own background, what is below, or a color its blend mode leaves out. */
     const int through = !bottom && !e->look.solid, normal = bottom || e->look.blend == V4E_NORMAL;
@@ -2647,6 +2684,10 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         f.oy = f.stage->top + height_of(f.stage) * v[V4E_ORIGIN_Y];
         if (vast)
             f.stage = &room;
+        const int tiled = how & TILED && f.stage == &e->all;
+        struct box tile;
+        if (tiled)
+            f.stage = &tile;
         f.t = e->follows ? e->turn[k->device] : way * (e->phase + clamp(e->device[k->device].early, -10, 10) * e->tempo / seconds);
         if (paint == fireflies && (f.flown != f.stage || (i && k[-1].device != k->device)))
             place_flies(&f);
@@ -2660,6 +2701,10 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
             const struct v4e_point p = held ? hold(e->desk, e->point[k->first + j]) : e->point[k->first + j];
             if (j != k->place && apart(real, place) > beside)
                 continue;
+            if (tiled) {
+                const double w = width_of(&e->tile) + 1, h = height_of(&e->tile) + 1, x = w * floor((p.x / KEY - e->tile.left + .5) / w), y = h * floor((p.y / KEY - e->tile.top + .5) / h);
+                tile = (struct box){e->tile.left + x, e->tile.right + x, e->tile.top + y, e->tile.bottom + y, e->tile.cx + x, e->tile.cy + y};
+            }
             const struct v4e_place at = own || held ? (struct v4e_place){p.x / KEY, p.y / KEY, 0} : (struct v4e_place){real.x / KEY, real.y / KEY, real.z / KEY};
             c = paint(&f, &(struct spot){p.x / KEY / f.zoom, p.y / KEY / f.zoom, at, j, k, node_at(e->offsets_seed, p.x / KEY, p.y / KEY)});
             count++;

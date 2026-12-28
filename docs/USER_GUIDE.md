@@ -76,7 +76,7 @@ Click a card.
   Switched off or on, the lights change none of it. The battery is on the card of the device too, read every five minutes.
   Some Razer mice have settings and no lights that the app can set. Such a mouse says **Settings only**: switch it on under **Add lights**,
   then **Open** its card. It gets no colors and no place on the desk. Some older ones hold the resolution in coarse steps and show the nearest one.
-- **Effects**, on three shelves: those that run *by themselves*, *from sound*, and *from your typing*. Each has its colors and settings, a
+- **Effects**, in groups such as *Movement*, *Nature*, *Scenes*, *From sound* and *Your keys start them*. Each has its colors and settings, a
   strength, and a way to blend with what is under it.
 
 **Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings.
@@ -219,6 +219,11 @@ always, when idle for 1 to 30 minutes, or when you type.
 **Scenes** are small worlds that go on by themselves: a car trip, a city, a jungle and a street. *Seen from* changes the point of view, and the time of day, the weather, the
 speed and how much goes on can be set or left to change. Every start is another one. The **games** play themselves, by their real rules, and a strip or mousepad beside
 the keyboard keeps the score or cheers.
+
+### Music
+
+Some effects show how loud each range of notes is. The **pictures of music** hear more: the drums, the beat, the notes, the two sides and how a song builds up. Each of
+them moves something else, and all rest calmly in silence. Only what the computer plays is heard, never a microphone, and nothing is stored.
 
 ### Simulated effects
 

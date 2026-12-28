@@ -49,7 +49,7 @@ from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
 
 NATIVE = Path(__file__).resolve().parent.parent / "native"
-SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "storm.h", NATIVE / "games.h", NATIVE / "scenes.h"]
+SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "storm.h", NATIVE / "games.h", NATIVE / "scenes.h", NATIVE / "music.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler

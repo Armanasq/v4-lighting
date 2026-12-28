@@ -48,7 +48,9 @@ GROUPS = {
     "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies"),
     "Simulated": ("swell", "chemical", "marbles"),
     "Scenes": ("car", "city", "street", "jungle"),
-    "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally")}
+    "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally"),
+    "Pictures of music": ("flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "roll")}
+APART = {*GROUPS["Games that play themselves"], *GROUPS["Pictures of music"]} - {"jaws"}  # figures: over the whole desk they would fall between the devices
 SHELVES = {"sound": "From sound", "keys": "Your keys start them"}
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
@@ -79,6 +81,8 @@ def swapped(layer, effect):
     for key in set(layer) - KEEP:
         del layer[key]
     layer["pattern"] = "sync" if effect == STILL else effect
+    if effect in APART:
+        layer["spread"] = 1
     if effect == STILL:
         layer["colors"] = colors[:1]
     elif len(colors) > 1 and native.patterns()[effect].palette != "unused":  # with one color most effects would show nothing

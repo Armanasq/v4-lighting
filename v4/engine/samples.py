@@ -10,8 +10,8 @@ from . import scenes
 PALETTES = {name: colors for name, (_, colors) in palettes.PALETTES.items()}
 
 
-def _sample(category, name, pattern, **look):
-    return {"name": name, "category": category, "look": {"pattern": pattern, **look}}
+def _sample(category, name, pattern, about="", **look):
+    return {"name": name, "category": category, "look": {"pattern": pattern, **look}, **({"about": about} if about else {})}
 
 
 def _game(name, pattern, about, **look):
@@ -161,6 +161,37 @@ SAMPLES = [
               "Press a key and it strikes there."},
     {**_sample("Nature", "Behind the Clouds", "storm", kind=5, every=5, colors=[0x1E1464, 0x8C78FF, 0xFFF0E6], decay=1),
      "about": "Lightning that stays inside the clouds and lights them up from within. The clouds are drawn, not computed; the strokes come as far apart as measured in real storms."},
+    _layered("Music", "Drums and Notes",
+             {"pattern": "rings", "colors": [0x1400A0, 0xB400FF, 0xFF3C96], "background": 0x04000C},
+             {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
+              "lights": [{"group": "function"}, {"group": "numpad"}]}),
+    # Pictures of music, see native/music.h
+    _sample("Music", "Flame Tube", "flames", spread=1, about="Each note makes its own row of humps in the flames, and the louder the song, the higher they burn. "
+            "In silence they shrink to small blue ones."),
+    _sample("Music", "Blue Gas", "flames", spread=1, colors=[0x3C00C8, 0x0046FF, 0x00B4FF, 0xDCFAFF]),
+    _sample("Music", "Fountains", "fountain", spread=1, about="Five jets for five parts of the sound, bass on the left, treble on the right: the louder, the higher. "
+            "All sway with the bars."),
+    _sample("Music", "Fountains of Gold", "fountain", spread=1, colors=[0xFF9632, 0xFFB43C, 0xFFD75A, 0xFF7896, 0xFFF5D2]),
+    _sample("Music", "Singing Face", "face", spread=1, about="Its mouth opens with voices and tunes, its head nods with the kick and its eyes look to the side that "
+            "the sound comes from. In silence it sleeps."),
+    _sample("Music", "Pumpkin", "face", spread=1, colors=[0x501900, 0xFFD23C, 0xFF7800, 0xC83C00]),
+    _sample("Music", "Song Land", "land", spread=1, about="The hills are how loud the last 20 seconds were, and their ridge glows where low and high notes play now. "
+            "The sun rises while the song grows and sets when it goes quiet."),
+    _sample("Music", "Red Planet", "land", spread=1, colors=[0x12041E, 0xC8643C, 0xDC9664, 0xDCF0FF, 0x4B1908]),
+    _sample("Music", "Dancers", "dancers", spread=1, about="One dancer each for the kick, the snare, the tune and the hi-hat. All swing with the beat, and each "
+            "jumps when its own part plays."),
+    _sample("Music", "Drum Kit", "drums", spread=1, about="The snare on the left, the big drum in the middle and the cymbal on the right light up when they "
+            "are struck. The line above the big drum is the tune."),
+    _sample("Music", "Dancing Grains", "grains", spread=1, about="Grains lie on a loudspeaker. The kick throws those in the middle, the snare a heap at the side and "
+            "the hi-hat single ones, then they fall and bounce."),
+    _sample("Music", "Gold Dust", "grains", spread=1, colors=[0x6E3C00, 0xDC9628, 0xFFEBC8]),
+    _sample("Music", "Boombox", "boombox", spread=1, about="The loudspeakers beat with the kick, more on the side where the sound is. The small ones follow the "
+            "hi-hat, the reels turn with the beat and the meter shows the loudness."),
+    _sample("Music", "Neon Boombox", "boombox", spread=1, colors=[0xFF46A0, 0x8C50FF, 0x3CF0FF, 0xFFE650]),
+    _sample("Music", "Tension", "jaws", about="Two jaws beat with the kick, and close slowly while a song builds up without it. When it comes back "
+            "loud, all bursts."),
+    _sample("Music", "Piano Roll", "roll", spread=1, about="Each of the 12 notes has its color and its place, C at the front and B at the back. They come in on "
+            "the right and move away to the left, over a line that marks the kicks."),
 ]
 SAMPLES += [{"name": name, "category": category, "about": about, "look": {"layers": make()}} for category, name, about, make in scenes.OTHERS]
 SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"layers": make()}} for name, about, make in scenes.SCENES]

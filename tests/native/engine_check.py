@@ -34,7 +34,8 @@ Python
   first     a touch before the first frame, or together with a new look, shows
   typing    12 presses a second for a minute: brightness of the last 20 s is at most 1.2 times that
             of the 20 s before, and under 2 % of the lights are white
-  silence   sound looks show exactly their background, or black, after silence and for hiss below the floor
+  silence   sound looks show exactly their background, or black, after silence and for hiss below the floor. Not those of
+            native/music.h, which stay lit: tests/music_scenes_check.py says how
   slow      a light that is averaged over s seconds covers 1 - 1/e of a change in s, within 3 %, and
             at 10 updates per second changes less from one to the next than when sampled
   far       lamps 1 to 5 m away change nothing on the desk, in any pattern. In patterns that are laid out on the
@@ -111,6 +112,7 @@ from v4.core import color, scene, settings  # noqa: E402
 from v4.core.layout import KEYS  # noqa: E402
 from v4.core.scene import KEY, Device, Led, Place  # noqa: E402
 from v4.engine import native, samples  # noqa: E402
+from made_music import Song  # noqa: E402
 
 # ---- the desk used here: the owner's devices as docs/HARDWARE.md lists them, positions assumed ----
 
@@ -124,6 +126,7 @@ DEVICES = [KEYBOARD, PAD, MOUSE, LAPTOP, BAR]
 PLACES = {**scene.DESK, "mouse": Place(250, -20, -8), "laptop": Place(-60, -300), "bar": Place(-60, -210)}
 KB = KEYBOARD.id
 HOME = (-500, -400, 500, 200)  # a desk around all of them
+SONG = Song(7, bpm=112, parts=(("groove", 2), ("build", 1), ("loud", 2), ("quiet", 2), ("silence", 1), ("groove", 3), ("loud", 2)))  # 28 s of what struct v4e_music tells
 
 
 def music(t, tempo=128):
@@ -158,7 +161,9 @@ def play(look, seconds, fps=60, rate=0., sound=0, devices=DEVICES, places=PLACES
             at, row, column = presses.pop(0)
             engine.press(KB, row, column, at)
         if sound:
-            engine.bands(music(math.floor(now * sound + 1e-6) / sound))
+            heard = math.floor(now * sound + 1e-6) / sound
+            engine.bands(music(heard))
+            engine.music(SONG.moment(heard))
         yield now, engine.render(look, now)
 
 
@@ -513,8 +518,8 @@ def typing_():
 def silence():
     noise = np.random.default_rng(1)
     for name, pattern in native.patterns().items():
-        if pattern.reacts != "sound":
-            continue
+        if pattern.reacts != "sound" or "gain" not in pattern.parameters:
+            continue  # the pictures of music in native/music.h rest in silence and stay lit, see tests/music_scenes_check.py
         engine, look = native.Engine(DEVICES, PLACES), {"pattern": name}
         before = engine.render(look, 0.)
         for now, _ in play(look, 4, sound=60, engine=engine):
@@ -522,6 +527,7 @@ def silence():
         loud = engine.render(look, now)
         for i in range(1, 1501):  # 20 s without sound, so that water is flat again, then 5 s of hiss under the floor
             engine.bands(np.zeros(110) if i <= 1200 else noise.uniform(0, .1, 110))
+            engine.music(native.Music())
             after = engine.render(look, now + i / 60)
             if i == 1200:
                 quiet = after
@@ -992,6 +998,7 @@ def time_():
                 if i % 8 == 0:
                     engine.press(KB, 3, 1 + i % 11, now)
                 engine.bands(music(now))
+                engine.music(SONG.moment(now))
                 begin = clock()
                 engine.render({"pattern": name}, now)
                 took.append(clock() - begin)

@@ -70,6 +70,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - With a single favorite, *Next* and *Previous* go through all profiles.
 - Eight ready-made profiles are made anew, each with an idea of its own: Arena, Drums and Notes, Code Rain, Amber Terminal, Night Shift, Holiday Lights,
   Pumpkin Glow and Snake. Profiles that you made from the earlier ones stay as they are.
+- Ten new pictures of music, in 16 ready-made profiles: flames, fountains, a landscape, a singing face, a drum kit, dancers, a boombox, jaws that close before the
+  music comes back, dancing grains and a piano roll. Each shows something else in the music, and rests calmly in silence.
 - Music is heard in detail: kick, snare and hi-hat, the beat and its tempo, the notes, left and right. Only what the computer plays is heard; nothing is stored or sent.
   Listening takes a small part of the processor time that it took before.
 - The window opens about three times as fast. The pictures of the devices are drawn with less work and kept in the cache folder for the next start,
