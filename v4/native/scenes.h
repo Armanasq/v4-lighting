@@ -19,13 +19,13 @@ enum { ANY_WEATHER, DRY, RAINY };
 
 struct scene;
 struct shape;
-typedef void fill(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c);
+typedef void filler(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c);
 struct shape {
     enum { BOX, DISC, LINE, GLOW, FILL } kind;
     double left, right, low, high;         /* beyond these it shows nothing to a light of size 0 */
     double x0, v0, x1, v1, w, a;
     struct rgb c;
-    fill *fill;
+    filler *fill;
 };
 
 struct leg { double from; int kind; uint32_t crop; };  /* crop: the color of its fields */
@@ -68,7 +68,7 @@ struct scene {
 
 static double least(double a, double b) { return a < b ? a : b; }  /* fmin() and fmax() are calls, and this is done for every shape and light */
 static double most(double a, double b) { return a > b ? a : b; }
-static double roll(struct scene *s) { return chance(s->seed, ++s->dice, 201); }
+static double toss(struct scene *s) { return chance(s->seed, ++s->dice, 201); }
 static struct rgb hex(uint32_t c) { return unpack(c); }
 static struct rgb fade(struct rgb a, struct rgb b, double t)  /* in the values as sent: for light on things that is close enough, and quick */
 {
@@ -103,7 +103,7 @@ static void gleam(struct scene *s, double x, double v, double wide, double high,
 {
     put(s, (struct shape){GLOW, x - 2.2 * wide, x + 2.2 * wide, v - 2.2 * high, v + 2.2 * high, .x0 = x, .v0 = v, .x1 = wide, .v1 = high, .c = c, .a = a});
 }
-static void every(struct scene *s, fill *f, double x0, double x1, double v0, double v1, double a)  /* a color for each place in here */
+static void every(struct scene *s, filler *f, double x0, double x1, double v0, double v1, double a)  /* a color for each place in here */
 {
     put(s, (struct shape){FILL, x0, x1, v0, v1, .fill = f, .a = a});
 }
@@ -168,7 +168,7 @@ static void weather_tick(struct scene *s, double dt)
     s->turn -= dt;
     if (s->turn < 0) {
         s->raining = !s->raining;
-        s->turn = s->raining ? 25 + 45 * roll(s) : 80 + 140 * roll(s);
+        s->turn = s->raining ? 25 + 45 * toss(s) : 80 + 140 * toss(s);
     }
     const double wanted = weather == ANY_WEATHER ? s->raining : weather == RAINY;
     s->rain += (wanted - s->rain) * least(1, dt / 3);
@@ -268,7 +268,7 @@ static double leg_share(const struct drive *d, double x, double p, unsigned kind
 }
 
 /* The same colors for every place where a layer shows one of these kinds. */
-static void every_leg(struct scene *s, fill *f, double p, unsigned kinds, double soft, double v0, double v1, double a)
+static void every_leg(struct scene *s, filler *f, double p, unsigned kinds, double soft, double v0, double v1, double a)
 {
     const struct drive *d = &s->drive;
     for (int i = 0; i < d->legs; i++)
@@ -285,7 +285,7 @@ static void every_leg(struct scene *s, fill *f, double p, unsigned kinds, double
 static struct leg new_leg(struct scene *s, double from, int kind)
 {
     static const uint32_t crops[] = {0x46961E, 0x46961E, 0xB48C14, 0x6E46B4, 0xA0A028};  /* grass, wheat, lavender, rape */
-    return (struct leg){from, kind, crops[(int)(5 * roll(s))]};
+    return (struct leg){from, kind, crops[(int)(5 * toss(s))]};
 }
 static void more_road(struct scene *s)
 {
@@ -296,29 +296,29 @@ static void more_road(struct scene *s)
     }
     while (d->legs < 8 && d->leg[d->legs - 1].from < d->s + 150) {
         const struct leg last = d->leg[d->legs - 1];
-        int kind = (int)(LEGS * roll(s)), known = 1;
+        int kind = (int)(LEGS * toss(s)), known = 1;
         while (known) {
             known = kind == TUNNEL && last.kind == BRIDGE;
             for (int i = d->legs > 3 ? d->legs - 3 : 0; i < d->legs; i++)
                 known |= d->leg[i].kind == kind;
             kind = known ? (kind + 1) % LEGS : kind;
         }
-        d->leg[d->legs++] = new_leg(s, last.from + (last.kind == TUNNEL ? 70 : last.kind == BRIDGE ? 120 : 190) * (.8 + .6 * roll(s)), kind);
+        d->leg[d->legs++] = new_leg(s, last.from + (last.kind == TUNNEL ? 70 : last.kind == BRIDGE ? 120 : 190) * (.8 + .6 * toss(s)), kind);
     }
 }
 
 static void begin_drive(struct scene *s)
 {
     struct drive *d = &s->drive;
-    *d = (struct drive){.v = 5, .factor = 1, .change = 5, .next = 3, .stop = 50 + 60 * roll(s), .red = 1, .wonder = 40 + 60 * roll(s), .legs = 1};
-    d->leg[0] = new_leg(s, -90 * roll(s), (int)(LEGS * roll(s)));
+    *d = (struct drive){.v = 5, .factor = 1, .change = 5, .next = 3, .stop = 50 + 60 * toss(s), .red = 1, .wonder = 40 + 60 * toss(s), .legs = 1};
+    d->leg[0] = new_leg(s, -90 * toss(s), (int)(LEGS * toss(s)));
     more_road(s);
 }
 
 static struct rgb any_paint(struct scene *s)
 {
     const uint32_t count = s->e->look.count;
-    return s->e->color[(uint32_t)(roll(s) * count) % count];
+    return s->e->color[(uint32_t)(toss(s) * count) % count];
 }
 
 static void pass_by(struct scene *s, double dt)  /* from the side: they come toward the car or overtake it */
@@ -326,10 +326,10 @@ static void pass_by(struct scene *s, double dt)  /* from the side: they come tow
     struct drive *d = &s->drive;
     const double edge = most(-s->left, s->right) + 6, much = s->e->look.value[V4E_DENSITY];
     if ((d->next -= dt) < 0 && much > 0) {
-        d->next = (2 + 9 * roll(s)) / (.2 + 1.3 * much);
-        const int comes = roll(s) < .7;
-        const double speed = roll(s);
-        const struct other one = {comes ? edge : -edge, comes ? -6 - 3 * speed : d->v + 1.6 + 1.6 * speed, any_paint(s), roll(s) < .22};
+        d->next = (2 + 9 * toss(s)) / (.2 + 1.3 * much);
+        const int comes = toss(s) < .7;
+        const double speed = toss(s);
+        const struct other one = {comes ? edge : -edge, comes ? -6 - 3 * speed : d->v + 1.6 + 1.6 * speed, any_paint(s), toss(s) < .22};
         if (d->others < (int)(sizeof d->other / sizeof *d->other))
             d->other[d->others++] = one;
     }
@@ -346,17 +346,17 @@ static void meet(struct scene *s, double dt)  /* from behind: they come on the l
     const double much = s->e->look.value[V4E_DENSITY];
     int slow = 0, comes = 0;
     if ((d->round -= dt) < 0) {
-        d->bends = roll(s) < .75 ? 2.2 * roll(s) - 1.1 : 0;
-        d->round = 3 + 6 * roll(s);
+        d->bends = toss(s) < .75 ? 2.2 * toss(s) - 1.1 : 0;
+        d->round = 3 + 6 * toss(s);
     }
     d->bend += (d->bends * (leg_at(d, d->at, 1) == TUNNEL ? .3 : 1) - d->bend) * least(1, .7 * dt) * least(1, d->v / 4);
     d->look -= .12 * d->bend * d->v * dt;
     for (int i = 0; i < d->others; i++)
         slow += d->other[i].v > 0;
     if ((d->next -= dt) < 0 && much > 0) {
-        d->next = (2 + 8 * roll(s)) / (.2 + 1.3 * much);
-        const int away = roll(s) < .35;
-        const struct other one = {away ? 80 : 95, away ? .5 * d->v + 1 : -7 - 3 * roll(s), any_paint(s), roll(s) < .2};
+        d->next = (2 + 8 * toss(s)) / (.2 + 1.3 * much);
+        const int away = toss(s) < .35;
+        const struct other one = {away ? 80 : 95, away ? .5 * d->v + 1 : -7 - 3 * toss(s), any_paint(s), toss(s) < .2};
         if (d->others < (int)(sizeof d->other / sizeof *d->other) && !(away && slow))
             d->other[d->others++] = one;
     }
@@ -384,15 +384,15 @@ static void drive_tick(struct scene *s, double dt)
     more_road(s);
     d->at = width_of(&s->screen[0].box) / s->screen[0].unit < 16 ? 0 : -3;
     if ((d->change -= dt) < 0) {
-        d->factor = .72 + .5 * roll(s);
-        d->change = 4 + 9 * roll(s);
+        d->factor = .72 + .5 * toss(s);
+        d->change = 4 + 9 * toss(s);
     }
     double want = usual[leg_at(d, d->at, 1)] * d->factor;
     const double far = d->stop - d->s - 6.6;  /* from the nose to the line */
     if (far < -14) {
-        d->stop = d->s + 60 + 140 * roll(s);
-        d->red = roll(s) < .75;
-        d->wait = 2.5 + 3.5 * roll(s);
+        d->stop = d->s + 60 + 140 * toss(s);
+        d->red = toss(s) < .75;
+        d->wait = 2.5 + 3.5 * toss(s);
     }
     const int there = leg_at(d, d->at + d->stop - d->s, 1);
     if (far > 14 && far < 100 && (there == TUNNEL || there == BRIDGE))  /* no traffic lights there */
@@ -418,17 +418,17 @@ static void drive_tick(struct scene *s, double dt)
             d->rare.kind = NOTHING;
     } else if ((d->wonder -= dt) < 0) {  /* something one does not see every minute */
         const int leg = leg_at(d, d->at, 1), dark = s->night > .5, open = s->rain < .3;
-        const double which = roll(s), way = roll(s) < .5 ? -1 : 1;
-        d->wonder = (50 + 130 * roll(s)) / (.4 + 1.2 * much);
+        const double which = toss(s), way = toss(s) < .5 ? -1 : 1;
+        d->wonder = (50 + 130 * toss(s)) / (.4 + 1.2 * much);
         d->rare.age = 0;
-        d->rare.y = roll(s);
+        d->rare.y = toss(s);
         d->rare.v = 0;
         if (which < .45 && leg != TUNNEL && leg != TOWN)
             d->rare.kind = TRAIN, d->rare.v = way > 0 ? 7 : -3, d->rare.x = way > 0 ? -edge - 34 : edge + 34;
         else if (which < .7 && open)
             d->rare.kind = PLANE, d->rare.v = 2.2 * way, d->rare.x = -way * edge;
         else if (open)
-            d->rare.kind = dark ? METEOR : BALLOON, d->rare.v = dark ? 0 : -.35, d->rare.x = dark ? -6 + 14 * roll(s) : s->right * .8;
+            d->rare.kind = dark ? METEOR : BALLOON, d->rare.v = dark ? 0 : -.35, d->rare.x = dark ? -6 + 14 * toss(s) : s->right * .8;
     }
 }
 
@@ -874,9 +874,9 @@ static double angle(double a) { return a - 2 * PI * floor(a / (2 * PI) + .5); } 
 static void new_goal(struct scene *s, struct racer *c)  /* somewhere on a field of lights, mostly the largest, and not too near */
 {
     for (int i = 0; i < 8; i++) {
-        const struct screen *main = &s->screen[0], *there = roll(s) < .75 || s->field < 2 ? main : &s->screen[1 + (int)((s->field - 1) * roll(s))];
-        c->to_x = clamp((there->box.left - main->box.cx + width_of(&there->box) * roll(s)) / main->unit, s->left, s->right);
-        c->to_y = clamp((main->box.cy - there->box.bottom + height_of(&there->box) * roll(s)) / main->unit, -WIDEST, WIDEST);
+        const struct screen *main = &s->screen[0], *there = toss(s) < .75 || s->field < 2 ? main : &s->screen[1 + (int)((s->field - 1) * toss(s))];
+        c->to_x = clamp((there->box.left - main->box.cx + width_of(&there->box) * toss(s)) / main->unit, s->left, s->right);
+        c->to_y = clamp((main->box.cy - there->box.bottom + height_of(&there->box) * toss(s)) / main->unit, -WIDEST, WIDEST);
         if (hypot(c->to_x - c->x, c->to_y - c->y) > 6)
             break;
     }
@@ -889,7 +889,7 @@ static void begin_yard(struct scene *s)
     y->cars = y->cars < RACERS ? y->cars : RACERS;
     for (int i = 0; i < y->cars; i++) {
         struct racer *c = &y->car[i];
-        *c = (struct racer){.x = i ? s->left + (s->right - s->left) * roll(s) : -5, .y = i ? 2 * (i - 2) : 0, .way = i ? 2 * PI * roll(s) : 0, .v = 2,
+        *c = (struct racer){.x = i ? s->left + (s->right - s->left) * toss(s) : -5, .y = i ? 2 * (i - 2) : 0, .way = i ? 2 * PI * toss(s) : 0, .v = 2,
                             .paint = any_paint(s)};
         new_goal(s, c);
     }
@@ -1015,9 +1015,9 @@ static void begin_scene(struct v4e *e, int view)
     s->ticked = -TICK / 2;  /* so a frame rate that divides the steps never meets the edge of one */
     find_screens(s, e);
     s->stamp = e->layout_total;
-    s->hour = 24 * roll(s);
-    s->raining = roll(s) < .15;
-    s->turn = 30 + 90 * roll(s);
+    s->hour = 24 * toss(s);
+    s->raining = toss(s) < .15;
+    s->turn = 30 + 90 * toss(s);
     s->rain = s->wet = e->look.value[V4E_WEATHER] == RAINY || (e->look.value[V4E_WEATHER] == ANY_WEATHER && s->raining);
     view == ABOVE ? begin_yard(s) : begin_drive(s);
 }
