@@ -72,7 +72,9 @@ Python
   strobe    the detector counts known flashes right; a strobe of 7.5 flashes a second is calmed
   distinct  with equal colors, every two patterns lie apart, on at least 3 of about 140 measures of shape and
             movement, by twice as much as either varies over four films in two palettes with four seeds.
-            Two such groups of the same pattern must not (on fewer than any two patterns)
+            Two such groups of the same pattern must not (on fewer than any two patterns).
+            Without the games: each takes another course every time, so its films are not alike, and
+            games_scene_check.py distinct tells them from all other patterns in another way
   samples   at least 40 samples in all categories and 24 palettes, valid, used parameters only, no doubles
   layers    colors mixed by hand come out, within 1 where they are blended; masks, see-through layers,
             Follow, tempo and brightness do what engine.h says; a layer that moves keeps its state
@@ -831,7 +833,7 @@ class FedGrid(native.Engine):
 
 
 def distinct():
-    names = [n for n in native.patterns() if n not in ("map", "zones", "follow")]
+    names = [n for n in native.patterns() if n not in ("map", "zones", "follow", "blocks", "football", "hungry_snake", "wall", "rally")]
     blue, orange = {"colors": [0x001040, 0x0060C0, 0x90E8FF], "background": 0x000408}, {"colors": [0x301000, 0xB04800, 0xFFE8A0], "background": 0x080200}
     kinds = [(blue, 1), (orange, 2), (blue, 3), (orange, 4), (blue, 5), (orange, 6), (blue, 7), (orange, 8)]
     with multiprocessing.get_context(START).Pool(12) as pool:
