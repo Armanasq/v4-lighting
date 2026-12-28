@@ -55,9 +55,11 @@ V4E_API void picture(double moved, double pitch, int columns, int rows, float *o
 {
     static struct storm sky;
     struct storm_look look = {.thick = 24 / KEY, .softness = .3};
-    sky.bolt[0] = one;
-    for (int n = 0; n < one.nodes; n++)
-        sky.bolt[0].now[n] = one.bright[n];
+    struct bolt *b = &sky.bolt[0];
+    *b = one;
+    b->lit = 0;
+    for (int n = 0; n < b->nodes; n++)
+        storm_lit(b, n, fmax(look.thick * b->wide, 1.1 * b->cell) * b->size[n], b->bright[n]);
     for (int n = 0; n < STORM_CLOUDS; n++)
         sky.bolt[0].cloud[n].now = .85f;
     for (int n = 0; n < columns * rows; n++)
