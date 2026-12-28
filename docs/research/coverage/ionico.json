@@ -8,6 +8,6 @@
  "blocked": {},
  "not possible": {},
  "unknown": {
-  "048d:6005": "Missing: the sizes of its reports and what tells it from the laptops that share this number of ITE. OpenRGB also has a message that saves to the BIOS (1A)"
+  "048d:6005": "Missing: the sizes of its reports and what tells it from the laptops that share this number of ITE. OpenRGB also has a message that saves to the BIOS (1A). github.com/linuxhw/LsUSB (3b1ee387): interface 0 keyboard (23 bytes), interface 1 (report descriptor 31 bytes, no keys on it: github.com/linuxhw/Dmesg (3fcac0f4)), \"ITE Device(8291)\". The report sizes and the telling apart are still missing"
  }
 }

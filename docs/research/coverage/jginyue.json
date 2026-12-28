@@ -8,6 +8,6 @@
   "1a86:e30b": "Colors for each light go only through its serial port, and Linux can't open that: its descriptor has the notification endpoint the wrong way round (https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5128, three owners). Its HID interface only has the built-in effects"
  },
  "unknown": {
-  "0416:a125": "Missing: the descriptor, the interface, and whether a color is stored. Only OpenRGB describes it"
+  "0416:a125": "Missing: the descriptor, the interface, and whether a color is stored. Only OpenRGB describes it. Searched linuxhw/LsUSB: no computer with one"
  }
 }

@@ -26,6 +26,9 @@
   "serial: BlinkyTape (1d50:605e)",
   "serial: Skydimo (1a86:7523)"
  ],
+ "not yet": {
+  "048d:8910": "Can be built, only the Clevo ITE 829x variant: product \"ITE Device(829x)\", bcdDevice 0.01, one interface 0 with protocol 0 and no keys, report descriptor 92 or 69 bytes (github.com/linuxhw/LsUSB (3b1ee387), notebooks NH5xAx, X170, PA70; github.com/linuxhw/Dmesg (3fcac0f4): hidraw only), usage FF89:CC. Other devices share the number (bcdDevice 0.03, keyboard interfaces): refuse them. A new family: feature of 6 bytes CC command d0 d1 d2 d3; CC 01 light red green blue with light = row<<5 | column, 6 rows of 20; CC 09 brightness(0..0A) speed (OpenRGB a4d6ce2 ClevoKeyboardController.cpp line 98, .h line 53; github.com/chememjc/kbled it829x.c). Never send CC 20 (.h line 72), which saves to the BIOS; without it nothing is stored (docs/research/usb-whitelabel.json). laptops.json has reports of controllers that fell back to this number when they died"
+ },
  "blocked": {
   "1038:1122": "MSI laptop, controller of SteelSeries. An effect report with a length of 0 kills this class for good, and the same number stands for laptops with different layouts that only the BIOS name tells apart",
   "1038:114b": "MSI laptop, controller of SteelSeries. An effect report with a length of 0 kills this class for good, and the same number stands for laptops with different layouts that only the BIOS name tells apart",
@@ -37,21 +40,20 @@
   "0471:083f": "Philips amBX: OpenRGB unplugs the system's driver and talks to the raw USB device",
   "04d8:00df": "NZXT Hue+: a serial port behind a Microchip MCP2200, a converter that many other things have too. Nothing at the port tells them apart before a command was sent",
   "sysfs: Retroid and AYN handhelds": "Their lights are files of the kernel (/sys/class/leds), not a USB device",
-  "sysfs: Valve Steam Machine": "Its lights are files of the kernel (/sys/class/leds/valve-leds*), not a USB device"
+  "sysfs: Valve Steam Machine": "Its lights are files of the kernel (/sys/class/leds/valve-leds*), not a USB device",
+  "0955:000a": "Nvidia ESA of the Dell XPS 630i and 730: Linux can't read its report descriptor (item 0 1 0 8 parsing failed, probe failed -22), so it has no device file. So in all 26 kernel logs found, kernels 4.15 to 6.2.7 (github.com/linuxhw/Dmesg (3fcac0f4)). Windows was not looked at"
  },
  "unknown": {
   "0416:5020": "ViewSonic XG270QG: OpenRGB sends 32 bytes and says itself that the maker's program sends 64. What is missing: the length that the monitor declares",
   "043e:9a57": "LG 38GL950G: OpenRGB has it switched off because nobody tried it",
-  "044f:0420": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
-  "044f:0421": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
-  "044f:0422": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
-  "044f:0428": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
-  "044f:0429": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
-  "044f:042a": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
-  "048d:7001": "Clevo light bar: OpenRGB names only the usage FF03:02. What is missing: the number of the interface",
-  "048d:8910": "Clevo, ITE 829x: an interface that no source names, and one of its messages stores in the BIOS (20 01). laptops.json has reports of controllers that fell back to this number when they died. What is missing: the interface, and whether it has keys",
+  "044f:0420": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor. Searched linuxhw/LsUSB and linux-hardware.org for 044f:0422: no computer with one. github.com/gort818/solr-led (c4d1641b) confirms interface 1 and OUT endpoint 0x02, for 0422 and 042a only; it states no class and no descriptor",
+  "044f:0421": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor. Searched linuxhw/LsUSB and linux-hardware.org for 044f:0422: no computer with one. github.com/gort818/solr-led (c4d1641b) confirms interface 1 and OUT endpoint 0x02, for 0422 and 042a only; it states no class and no descriptor",
+  "044f:0422": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor. Searched linuxhw/LsUSB and linux-hardware.org for 044f:0422: no computer with one. github.com/gort818/solr-led (c4d1641b) confirms interface 1 and OUT endpoint 0x02, for 0422 and 042a only; it states no class and no descriptor",
+  "044f:0428": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor. Searched linuxhw/LsUSB and linux-hardware.org for 044f:0422: no computer with one. github.com/gort818/solr-led (c4d1641b) confirms interface 1 and OUT endpoint 0x02, for 0422 and 042a only; it states no class and no descriptor",
+  "044f:0429": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor. Searched linuxhw/LsUSB and linux-hardware.org for 044f:0422: no computer with one. github.com/gort818/solr-led (c4d1641b) confirms interface 1 and OUT endpoint 0x02, for 0422 and 042a only; it states no class and no descriptor",
+  "044f:042a": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor. Searched linuxhw/LsUSB and linux-hardware.org for 044f:0422: no computer with one. github.com/gort818/solr-led (c4d1641b) confirms interface 1 and OUT endpoint 0x02, for 0422 and 042a only; it states no class and no descriptor",
+  "048d:7001": "Clevo light bar: OpenRGB names only the usage FF03:02. What is missing: the number of the interface. github.com/Frixlt/UCC (0ca44ce1, docs/hardware/yaoshi-16-ultra/docs/06-hid-lightbar-048d-7001.md) has 9 byte feature reports on usage FF03:02 whose last byte saves (0: not saved). No lsusb log with it was found, so the interface is still missing",
   "0543:a004": "ViewSonic XG271QG: OpenRGB sends 32 bytes and says itself that the maker's program sends 64. What is missing: the length that the monitor declares",
-  "0955:000a": "Nvidia ESA of the Dell XPS 730x: OpenRGB names only the usage FFDE:02 and marks it as saved by the device itself. The bus also has fans and temperatures. What is missing: the number of the interface",
   "18b5:0070": "Klipsch ProMedia Lumina: its brightness and mode outlast a power cut, and what was there can only be read with a kind of request that the drivers here do not have. What is missing: a way to give its own light back",
   "1c4f:ee88": "OKS keyboard: nothing says whether it stores its colors or whether that interface carries keys",
   "1d34:0004": "Dream Cheeky Webmail Notifier: OpenRGB and the kernel's hid-led.c contradict each other in the kind of report, the bytes to wake it up and the greatest brightness",
