@@ -4227,6 +4227,13 @@ def surprises():
     w.click("Switch it on")
     check("dark", dark and count.startswith("1 device lit") and w.spin(4, lambda: w.bridge.property("status")["text"].startswith("2 devices lit")), f"{count!r}, then {w.bridge.property('status')['text']!r}")
 
+    small = w.bridge._preview("effect/cursor")
+    lit = min((small.draw(i / 30).max(axis=1) > .4).sum() for i in range(15, 300))  # the mousepad is one light, so more than that is on the keyboard
+    S.add("cursor")
+    apart = w.bridge._look()["layers"][-1].get("spread")
+    w.bridge.undo()
+    check("cursor", lit >= 4 and apart == 1, f"its preview has at least {lit} lights in every moment of 10 s, and it is laid on {'each device' if apart else 'the whole desk'}")
+
     def focused():
         return next((text for text, _, _, face in w.controls() if face.state().focused), "")
     w.focus("Open BlackWidow V4")

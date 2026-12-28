@@ -6,7 +6,7 @@
 Pass criteria, written before the first run:
 
  trace      the MM700 gets, byte for byte, what Corsair's own program sent to a real one (recorded in ckb-next's issue 842), for all white
- sisters    each product of makers/corsair.json opens at its interface and gets the frame of tests/families/<its family>.py, but for those that families_check.py opens itself (MORE). A keyboard is
+ sisters    each USB product of makers/corsair.json opens at its interface and gets the frame of tests/families/<its family>.py, but for those that families_check.py opens itself (MORE). A keyboard is
             told twice to use its own effect, 30 ms apart
  stranger   an MM700 that says it is another product: refused after that one question
  left open  an MM700 whose lights are still open: closed and opened once more, and an error if that does not help. No colors then
@@ -47,6 +47,7 @@ def inside(folder):
     check("trace", got == [report(line) for line in TRACE], " | ".join(r[1:18].hex(" ") for _, r in got))
 
     wrong, products = [], json.loads((ROOT / "v4/devices/products/makers/corsair.json").read_text())["products"]
+    products = [p for p in products if families()[p["family"]]["driver"] == "backends.hid"]  # memory hangs on another bus: native/bus_light_check.sh
     elsewhere = {one.ID for name in {p["family"] for p in products} if hasattr(told(name), "MORE") for kind in ("", *getattr(told(name), "VARIANTS", ()))
                  for f in [told(f"{name}@{kind}" if kind else name)] for one in (f, *f.MORE)}
     products = [p for p in products if p["id"] not in elsewhere]

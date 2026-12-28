@@ -1422,7 +1422,7 @@ class Bridge(QObject):
     def _preview(self, what):
         kind, _, rest = what.partition("/")
         if kind == "effect":
-            layers = [{"pattern": "sync", "colors": [LAMP]} if rest == STILL else {"pattern": rest}]
+            layers = [{"pattern": "sync", "colors": [LAMP]} if rest == STILL else {"pattern": rest, **({"spread": 1} if rest in APART else {})}]
         elif kind == "sample":
             layers = next(s["look"].get("layers") or [s["look"]] for s in samples.SAMPLES if s["name"] == rest)
         else:
