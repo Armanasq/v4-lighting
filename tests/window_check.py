@@ -353,7 +353,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "desk_choice", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_work", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
+SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "desk_choice", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_work", "room_again", "room_regions", "room_simulate", "room_simulate_ways", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -3511,7 +3511,8 @@ def room_again():
     w.quiet()
 
 
-def room_simulate():
+def room_simulate(ways=False):
+    """`ways`: its second half, in the four tabs, by keyboard, and with waves."""
     import math
     import numpy as np
     from base64 import b64encode
@@ -3539,91 +3540,95 @@ def room_simulate():
     places = [(x, y, z) for z in range(0, 2501, 500) for y in range(-1750, 1751, 500) for x in range(-2000, 2001, 500)]
     assert [number(*place) for place in places] == list(range(432))
 
-    w.click("Simulate", seconds=1)
-    example = not L.shown and says("This is only an example of a room")
-    w.shot("room-simulate-example")
-    w.write("Width of the room in cm", "410"), w.write("Width of the room in cm", "400")
-    real = w.spin(5, lambda: L.shown)
-    check("example", example and real, f"said {example}, with the room saved {real}")
-
     def picture(name):
         w.shot(name)
         image = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888)
         return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width() * 3].reshape(image.height(), -1, 3).astype(int)
-    made = np.array([[60 + 20 * ((x + 2000) // 500), 40 + 28 * ((y + 1750) // 500), 230 - 36 * (z // 500)] for x, y, z in places], np.uint8)
-    given = {"on": "room", "apart": 500, "count": 432, "colors": b64encode(made.tobytes()).decode()}
-    w.bridge.live.read = lambda: {**(read() or {}), "mesh": given}
-    w.test.mouseMove(w.view, w.core.QPoint(700, 20))
-    w.spin(.6)
-    data = picture("room-simulate-hand")
-    spots, free, wrong = [seen(*place) for place in places], 0, []
-    for i, (u, v) in enumerate(spots):
-        if 290 < u < w.view.width() - 330 and 170 < v < w.view.height() - 110 and all(math.dist((u, v), spot) > 20 for j, spot in enumerate(spots) if j != i):
-            free += 1
-            if abs(data[round(v), round(u)] - made[i].astype(int)).max() > 6:
-                wrong.append((places[i], data[round(v), round(u)].tolist(), made[i].tolist()))
-    check("hand", free >= 50 and not wrong, f"{free} nodes seen by themselves, {len(wrong)} wrong {wrong[:4]}")
 
-    alone = np.zeros((432, 3), np.uint8)
-    ends = (-2000, 1250, 1000), (-1500, 1250, 1000)
-    alone[number(*ends[0])], alone[number(*ends[1])] = (255, 0, 0), (0, 255, 0)
-    given["colors"] = b64encode(alone.tobytes()).decode()
-    w.spin(.4)
-    data, (a, b), way = picture("room-simulate-line"), [np.array(seen(*end)) for end in ends], []
-    for part in (.25, .5, .75):
-        u, v = (a + (b - a) * part).round().astype(int)
-        spot = data[v - 1:v + 2, u - 1:u + 2].reshape(-1, 3)
-        way.append(spot[spot[:, :2].sum(1).argmax()].tolist())
-    check("lines", way[0][0] > way[0][1] + 40 and abs(way[1][0] - way[1][1]) < 40 and min(way[1][:2]) > 80 and way[2][1] > way[2][0] + 40, f"{way}, from {a.round().tolist()} to {b.round().tolist()}")
+    if not ways:
+        w.click("Simulate", seconds=1)
+        example = not L.shown and says("This is only an example of a room")
+        w.shot("room-simulate-example")
+        w.write("Width of the room in cm", "410"), w.write("Width of the room in cm", "400")
+        real = w.spin(5, lambda: L.shown)
+        check("example", example and real, f"said {example}, with the room saved {real}")
 
-    w.bridge.live.read = read
-    w.spin(4, lambda: L.raw[:3] == bytes(ICE))
-    even = {tuple(L.raw[i:i + 3]) for i in range(0, len(L.raw), 3)}
-    asked.clear()
-    w.spin(1.2)
-    on = set(asked)
-    w.test.mouseMove(w.view, w.core.QPoint(*map(round, seen(2000, 1750, 0))))
-    w.spin(.3)
-    told = next(([text, face.text(w.gui.QAccessible.Description)] for text, _, _, face in w.controls() if text.startswith("Node ")), ["", ""])
-    w.shot("room-simulate-real")
-    w.test.mouseMove(w.view, w.core.QPoint(700, 20))
-    w.spin(.3)
-    check("leave", told[0] and not says("Node "), f"{[text for text, *_ in w.controls() if text.startswith('Node ')]}")
-    w.click("Desk", seconds=.6)
-    asked.clear()
-    w.spin(1.2)
-    desk = set(asked)
-    w.click("Gear", seconds=.6)
-    asked.clear()
-    w.spin(1.2)
-    gear = set(asked)
-    check("real", len(even) == 1 and max(abs(a - b) for a, b in zip(*even, ICE)) <= 1 and on == {"room"} and desk == {"desk"} and not gear and told[0] == "Node 200, 175, 0 cm, No light here" and told[1].startswith("Its color now is #006"), f"{even}, asked {on}, {desk}, {gear}, {told}")
+        made = np.array([[60 + 20 * ((x + 2000) // 500), 40 + 28 * ((y + 1750) // 500), 230 - 36 * (z // 500)] for x, y, z in places], np.uint8)
+        given = {"on": "room", "apart": 500, "count": 432, "colors": b64encode(made.tobytes()).decode()}
+        w.bridge.live.read = lambda: {**(read() or {}), "mesh": given}
+        w.test.mouseMove(w.view, w.core.QPoint(700, 20))
+        w.spin(.6)
+        data = picture("room-simulate-hand")
+        spots, free, wrong = [seen(*place) for place in places], 0, []
+        for i, (u, v) in enumerate(spots):
+            if 290 < u < w.view.width() - 330 and 170 < v < w.view.height() - 110 and all(math.dist((u, v), spot) > 20 for j, spot in enumerate(spots) if j != i):
+                free += 1
+                if abs(data[round(v), round(u)] - made[i].astype(int)).max() > 6:
+                    wrong.append((places[i], data[round(v), round(u)].tolist(), made[i].tolist()))
+        check("hand", free >= 50 and not wrong, f"{free} nodes seen by themselves, {len(wrong)} wrong {wrong[:4]}")
 
-    w.spin(3)  # so that the service has surely stopped, which it does 3 s after the last time it was asked
-    w.click("Room", seconds=1.2)
-    seen = eye(w, page())
-    w.spin(1, lambda: L.shown)
-    w.spin(1)
-    early = {tuple(L.raw[i:i + 3]) for i in range(0, len(L.raw), 3)} == even
-    before = picture("room-again-1")[150:800, 300:1100]
-    w.click("Gear", seconds=.6)
-    w.click("Room", seconds=1.5)
-    seen = eye(w, page())
-    after = picture("room-again-2")[150:800, 300:1100]
-    check("again", early and L.shown and before.mean() > 10 and abs(before - after).mean() < 1, f"all lit at once {early}; on the average {before.mean():.1f}, then {after.mean():.1f}")
-    w.click("Simulate")
-    def on_now(name):
-        return next(bool(face.state().checked) for text, _, _, face in w.controls() if text == name)
-    reached = w.reach("Simulate")
-    w.key("Space")
-    states = [reached, L.on, on_now("Simulate"), w.spin(1.5, lambda: L.shown)]
-    w.click("Points and waves", seconds=.5)
-    states += [on_now("Points and waves"), not L.on, not on_now("Simulate")]
-    w.click("Simulate", seconds=.5)
-    states += [not on_now("Points and waves"), L.on]
-    w.key("Space")
-    states += [not L.on, not on_now("Simulate")]
-    check("button", all(states), f"{states}")
+        alone = np.zeros((432, 3), np.uint8)
+        ends = (-2000, 1250, 1000), (-1500, 1250, 1000)
+        alone[number(*ends[0])], alone[number(*ends[1])] = (255, 0, 0), (0, 255, 0)
+        given["colors"] = b64encode(alone.tobytes()).decode()
+        w.spin(.4)
+        data, (a, b), way = picture("room-simulate-line"), [np.array(seen(*end)) for end in ends], []
+        for part in (.25, .5, .75):
+            u, v = (a + (b - a) * part).round().astype(int)
+            spot = data[v - 1:v + 2, u - 1:u + 2].reshape(-1, 3)
+            way.append(spot[spot[:, :2].sum(1).argmax()].tolist())
+        check("lines", way[0][0] > way[0][1] + 40 and abs(way[1][0] - way[1][1]) < 40 and min(way[1][:2]) > 80 and way[2][1] > way[2][0] + 40, f"{way}, from {a.round().tolist()} to {b.round().tolist()}")
+
+        w.bridge.live.read = read
+        w.spin(4, lambda: L.raw[:3] == bytes(ICE))
+        even = {tuple(L.raw[i:i + 3]) for i in range(0, len(L.raw), 3)}
+        asked.clear()
+        w.spin(1.2)
+        on = set(asked)
+        w.test.mouseMove(w.view, w.core.QPoint(*map(round, seen(2000, 1750, 0))))
+        w.spin(.3)
+        told = next(([text, face.text(w.gui.QAccessible.Description)] for text, _, _, face in w.controls() if text.startswith("Node ")), ["", ""])
+        w.shot("room-simulate-real")
+        w.test.mouseMove(w.view, w.core.QPoint(700, 20))
+        w.spin(.3)
+        check("leave", told[0] and not says("Node "), f"{[text for text, *_ in w.controls() if text.startswith('Node ')]}")
+        w.click("Desk", seconds=.6)
+        asked.clear()
+        w.spin(1.2)
+        desk = set(asked)
+        w.click("Gear", seconds=.6)
+        asked.clear()
+        w.spin(1.2)
+        gear = set(asked)
+        check("real", len(even) == 1 and max(abs(a - b) for a, b in zip(*even, ICE)) <= 1 and on == {"room"} and desk == {"desk"} and not gear and told[0] == "Node 200, 175, 0 cm, No light here" and told[1].startswith("Its color now is #006"), f"{even}, asked {on}, {desk}, {gear}, {told}")
+
+        w.spin(3)  # so that the service has surely stopped, which it does 3 s after the last time it was asked
+        w.click("Room", seconds=1.2)
+        seen = eye(w, page())
+        w.spin(1, lambda: L.shown)
+        w.spin(1)
+        early = {tuple(L.raw[i:i + 3]) for i in range(0, len(L.raw), 3)} == even
+        before = picture("room-again-1")[150:800, 300:1100]
+        w.click("Gear", seconds=.6)
+        w.click("Room", seconds=1.5)
+        seen = eye(w, page())
+        after = picture("room-again-2")[150:800, 300:1100]
+        check("again", early and L.shown and before.mean() > 10 and abs(before - after).mean() < 1, f"all lit at once {early}; on the average {before.mean():.1f}, then {after.mean():.1f}")
+        w.click("Simulate")
+        def on_now(name):
+            return next(bool(face.state().checked) for text, _, _, face in w.controls() if text == name)
+        reached = w.reach("Simulate")
+        w.key("Space")
+        states = [reached, L.on, on_now("Simulate"), w.spin(1.5, lambda: L.shown)]
+        w.click("Points and waves", seconds=.5)
+        states += [on_now("Points and waves"), not L.on, not on_now("Simulate")]
+        w.click("Simulate", seconds=.5)
+        states += [not on_now("Points and waves"), L.on]
+        w.key("Space")
+        states += [not L.on, not on_now("Simulate")]
+        check("button", all(states), f"{states}")
+        return w.quiet()
+    w.write("Width of the room in cm", "410"), w.write("Width of the room in cm", "400")  # so that it is saved
 
     states = []
     for tab in ("Layout", "Mesh", "Regions", "Preview"):
@@ -3646,13 +3651,13 @@ def room_simulate():
     w.test.mouseMove(w.view, w.core.QPoint(700, 20))
     w.test.mouseClick(w.view, Q.LeftButton, Q.NoModifier, w.core.QPoint(300, 640))  # beside the room, so the keys are for the picture and no node is chosen
     w.test.mouseMove(w.view, w.core.QPoint(700, 20))
-    ways = []
+    told = []
     for key in ("Right", "Right", "PageUp"):
         w.key(key)
         w.spin(.3)
-        ways.append(next(([text, face.text(w.gui.QAccessible.Description)] for text, _, _, face in w.controls() if text.startswith("Node ") and "color now" in face.text(w.gui.QAccessible.Description)), ["", ""]))
+        told.append(next(([text, face.text(w.gui.QAccessible.Description)] for text, _, _, face in w.controls() if text.startswith("Node ") and "color now" in face.text(w.gui.QAccessible.Description)), ["", ""]))
     w.shot("room-simulate-arrows")
-    check("arrows", [way[0].split(" cm")[0] for way in ways] == ["Node 0, 25, 150", "Node 50, 25, 150", "Node 50, 25, 200"] and all("Its color now is #006" in way[1] for way in ways), f"{ways}")
+    check("arrows", [way[0].split(" cm")[0] for way in told] == ["Node 0, 25, 150", "Node 50, 25, 150", "Node 50, 25, 200"] and all("Its color now is #006" in way[1] for way in told), f"{told}")
     w.click("Simulate")
     w.click("Layout", seconds=.5)
 
@@ -3700,6 +3705,10 @@ def room_simulate():
         w.click(view, seconds=1)
         w.shot(f"room-simulate-rainbow-{view.lower()}")
     w.quiet()
+
+
+def room_simulate_ways():
+    room_simulate(ways=True)
 
 
 def room_regions():
