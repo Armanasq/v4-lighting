@@ -29,6 +29,7 @@
 #include <linux/hidraw.h>
 #include <linux/input.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -36,6 +37,7 @@
 #include <string.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -245,6 +247,7 @@ static const struct model *model_of(const struct known *k)
     return NULL;
 }
 
+enum { SHARES = 4 };
 static long tried, passed;
 static void judge(const struct known *k, const struct model *m, const uint8_t *r, const char *what)
 {
@@ -274,11 +277,12 @@ static const uint8_t *report_of(const struct known *k, int number)
     return NULL;
 }
 
-static void gate(void)
+/* Every `of`th model, from `share` on. The random ones are all in the first share. */
+static void gate(int share, int of)
 {
     uint8_t r[90];
     part = "gate";
-    for (int i = 0; i < models; i++) {
+    for (int i = share; i < models; i += of) {
         const struct known *k = &known[i];
         const struct model *m = model_of(k);
         CHECK(m->rows == k->rows && m->columns == k->columns && m->interface == k->interface && m->pause_us == k->pause && !m->effects, "%04x has other values in the driver", k->product);
@@ -305,14 +309,14 @@ static void gate(void)
             }
         }
     }
-    for (int i = 0; i < 1000000; i++) {
+    for (int i = 0; !share && i < 1000000; i++) {
         const struct known *k = &known[rnd((uint32_t)models)];
         memcpy(r, report_of(k, (int)rnd((uint32_t)all_of(k))), 90);
         for (int n = 2 + (int)rnd(5); n; n--)
             r[rnd(3) ? rnd(16) : rnd(90)] = (uint8_t)(rnd(2) ? rnd(256) : rnd(18));
         judge(k, model_of(k), r, "G4");
     }
-    printf("PASS  gate: %ld reports for %d models, %ld of them legal\n", tried, models, passed);
+    printf("PASS  gate %d of %d: %ld reports, %ld of them legal\n", share + 1, of, tried, passed);
 }
 
 /* What the memory of the device says about a setting, in the units of v4_set_gear. Returns how many numbers. */
@@ -506,8 +510,22 @@ int main(int argc, char **argv)
     }
     fclose(f);
     CHECK(models + 2 == (int)(sizeof MODELS / sizeof *MODELS), "%d models here, %d in the driver", models, (int)(sizeof MODELS / sizeof *MODELS) - 2);
-    if (!getenv("SKIP_GATE"))
-        gate();
+    if (!getenv("SKIP_GATE")) { /* a minute or more of computing: shared out */
+        pid_t shares[SHARES];
+        int status;
+        fflush(stdout);
+        for (int share = 0; share < SHARES; share++) {
+            CHECK((shares[share] = fork()) >= 0, "no process for the gate");
+            if (!shares[share])
+                return gate(share, SHARES), 0;
+        }
+        for (int share = 0; share < SHARES; share++)
+            if (wait(&status) < 0 || status) { /* that one has said why */
+                for (int i = 0; i < SHARES; i++)
+                    kill(shares[i], SIGKILL);
+                return 1;
+            }
+    }
     drive(atol(argv[2]));
     return 0;
 }
