@@ -2121,7 +2121,7 @@ static void begin_scene(struct v4e *e, int world, int view)
     s->ticked = -TICK / 2;  /* so a frame rate that divides the steps never meets the edge of one */
     find_screens(s, e);
     s->stamp = e->layout_total;
-    s->hour = 24 * toss(s);
+    s->hour = 6 + 14 * toss(s);  /* never in the dead of night, when little happens */
     s->raining = toss(s) < .15;
     s->turn = 30 + 90 * toss(s);
     s->rain = s->wet = e->look.value[V4E_WEATHER] == RAINY || (e->look.value[V4E_WEATHER] == ANY_WEATHER && s->raining);
