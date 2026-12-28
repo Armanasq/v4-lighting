@@ -4240,6 +4240,8 @@ def sizes(page=""):
             for kind in ("By itself", "From sound", "From the mouse"):
                 w.click(kind, seconds=.5)
                 look(f"studio {kind} {size[0]}")
+                wrong.extend(f"studio {kind} {size[0]}: {name!r} lies below the panel at the right" for name in ("By itself", "From sound", "From the mouse", "From typing")
+                             if w.rect(name).right() > w.view.width() - 316)
             w.click("When idle", seconds=.5)
             look(f"studio idle {size[0]}")
             w.click("Always")
@@ -4259,7 +4261,7 @@ def sizes(page=""):
             for shelf in ("Yours", "Ready-made"):
                 w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
                 look(f"profiles {shelf} {size[0]}")
-        fits("3 sizes, 2 shelves, 3 states of the Studio, settings and facts")
+        fits("3 sizes, 3 shelves, 3 states of the Studio, settings and facts")
         return
     if page == "tester":
         from v4.window import testing
