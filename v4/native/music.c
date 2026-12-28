@@ -61,7 +61,7 @@ struct v4a {
     uint32_t count[DRUMS];
     double best[10][SIZES], most[SIZES], fast[SIZES], power, steady, top;
     double pan[3], bright, rough, wave[V4E_WAVE], loud;
-    double lacking, full, drop;   /* seconds without bass, how strong it was before */
+    double lacking, full, lowest, drop;   /* seconds without bass, how strong it was before */
 
     double rises[RISES], strikes[RISES], other[2],  /* strikes: the same, with more of kick and snare */
          fit[TEMPOS], lag, sure, beats, snares[SNARES], accent[4], chord[V4E_NOTES];
@@ -492,8 +492,11 @@ static void loudness(struct v4a *a)
 {
     static const double SINK[SIZES] = {.08, .1, .08, .05};
     double size[SIZES] = {0};  /* all as it is heard, then three ranges */
+    double lowest = 0;         /* below the body of a snare, so that only a bass or a kick ends a break */
+    const double hertz = a->rate / PIECE;
     for (int k = 0; k <= PIECE / 2; k++) {
         size[0] += a->both[k] * a->heard[k] * a->scale;
+        lowest += k * hertz < 120 ? a->both[k] * a->scale : 0;
         size[k < a->cut[0] ? 1 : k < a->cut[1] ? 2 : 3] += a->both[k] * a->scale;
     }
     const int slot = (int)fmod(a->clock, 10);
@@ -506,12 +509,12 @@ static void loudness(struct v4a *a)
     a->power += (size[0] - a->power) * a->step / .15;
     a->steady += (size[0] - a->steady) * a->step / fmin(3, fmax(a->step, a->clock));
     a->drop *= falls(a->step, .8);
-    const double bass = a->fast[1];
+    const double bass = a->lowest = fmax(a->lowest + .6 * (lowest - a->lowest), a->lowest * falls(a->step, SINK[1]));
     if (a->power < QUIET) {
         a->lacking = a->full = 0;
     } else if (bass < .1 * a->full) {
         a->lacking += a->step;
-    } else if (bass > .35 * a->full) {
+    } else if (bass > .18 * a->full) {
         if (a->lacking > 3 && a->full > QUIET)
             a->drop = 1;
         a->lacking = 0;
