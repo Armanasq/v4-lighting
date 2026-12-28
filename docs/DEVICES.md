@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 820 USB products of 50 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 826 USB products of 51 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -48,7 +48,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ## USB devices by maker
 
-[Alienware](#alienware) · [AMD](#amd) · [AOC](#aoc) · [ASRock](#asrock) · [ASUS](#asus) · [Cooler Master](#cooler-master) · [Corsair](#corsair) · [Cougar](#cougar) · [Creative](#creative) · [Dark Project](#dark-project) · [DeepRGB and others](#deeprgb-and-others) · [Edifier](#edifier) · [EVGA](#evga) · [Fnatic](#fnatic) · [GaiZhongGai](#gaizhonggai) · [GameSir](#gamesir) · [Gigabyte](#gigabyte) · [Glorious](#glorious) · [HP](#hp) · [HyperX](#hyperx) · [HYTE](#hyte) · [Intel](#intel) · [ITE](#ite) · [Lego](#lego) · [Lenovo](#lenovo) · [LG](#lg) · [Lian Li](#lian-li) · [Logitech](#logitech) · [Luxafor](#luxafor) · [Mountain](#mountain) · [MSI](#msi) · [Nollie](#nollie) · [NZXT](#nzxt) · [Obinslab](#obinslab) · [PrismRGB](#prismrgb) · [Razer](#razer) · [Roccat](#roccat) · [Skydimo](#skydimo) · [Sony](#sony) · [SRGBmods](#srgbmods) · [SteelSeries](#steelseries) · [Thermaltake](#thermaltake) · [ThingM](#thingm) · [Trust](#trust) · [Turtle Beach](#turtle-beach) · [ViewSonic](#viewsonic) · [Witmod](#witmod) · [Wooting](#wooting) · [XPG](#xpg) · [ZET GAMING](#zet-gaming)
+[Alienware](#alienware) · [AMD](#amd) · [AOC](#aoc) · [ASRock](#asrock) · [ASUS](#asus) · [Cooler Master](#cooler-master) · [Corsair](#corsair) · [Cougar](#cougar) · [Creative](#creative) · [Dark Project](#dark-project) · [DeepRGB and others](#deeprgb-and-others) · [Edifier](#edifier) · [EVGA](#evga) · [Fnatic](#fnatic) · [GaiZhongGai](#gaizhonggai) · [GameSir](#gamesir) · [Gigabyte](#gigabyte) · [Glorious](#glorious) · [HP](#hp) · [HyperX](#hyperx) · [HYTE](#hyte) · [Intel](#intel) · [ITE](#ite) · [Lego](#lego) · [Lenovo](#lenovo) · [LG](#lg) · [Lian Li](#lian-li) · [Logitech](#logitech) · [Luxafor](#luxafor) · [Mice with the chip of Instant Microelectronics](#mice-with-the-chip-of-instant-microelectronics) · [Mountain](#mountain) · [MSI](#msi) · [Nollie](#nollie) · [NZXT](#nzxt) · [Obinslab](#obinslab) · [PrismRGB](#prismrgb) · [Razer](#razer) · [Roccat](#roccat) · [Skydimo](#skydimo) · [Sony](#sony) · [SRGBmods](#srgbmods) · [SteelSeries](#steelseries) · [Thermaltake](#thermaltake) · [ThingM](#thingm) · [Trust](#trust) · [Turtle Beach](#turtle-beach) · [ViewSonic](#viewsonic) · [Witmod](#witmod) · [Wooting](#wooting) · [XPG](#xpg) · [ZET GAMING](#zet-gaming)
 
 ### Alienware
 
@@ -201,6 +201,8 @@ What the app sees on your computer: **Gear → Add lights**.
 | Cooler Master MM712 | mouse | `2516:0169` | no | yes | yes |
 | Cooler Master MM720 | mouse | `2516:0141` | no | yes | yes |
 | Cooler Master MM730 | mouse | `2516:0165` | no | yes | yes |
+| Cooler Master Radeon RX 6000 | gpu | `2516:014d` | no | yes | yes |
+| Cooler Master Radeon RX 6900 | gpu | `2516:015b` | no | yes | yes |
 | Cooler Master RGB controller | strip | `2516:004f` | no | yes | yes |
 | Cooler Master SK620 Black | keyboard | `2516:0159` | no | yes | yes |
 | Cooler Master SK620 White | keyboard | `2516:0157` | no | yes | yes |
@@ -552,6 +554,15 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Luxafor Flag | light | `04d8:f372` | no | yes | yes |
+
+### Mice with the chip of Instant Microelectronics
+
+| Product | Kind | USB number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| Advanced GTA 250 | mouse | `30fa:1030` | no | yes | yes |
+| Anko KM43243952 | mouse | `30fa:1440` | no | yes | yes |
+| Anko KM43277483 | mouse | `30fa:1540` | no | yes | yes |
+| Ant Esports GM600 | mouse | `30fa:1040` | no | yes | yes |
 
 ### Mountain
 

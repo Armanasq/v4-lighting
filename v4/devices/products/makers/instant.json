@@ -1,0 +1,41 @@
+{
+ "maker": "Mice with the chip of Instant Microelectronics",
+ "products": [
+  {
+   "id": "30fa:1030",
+   "name": "Advanced GTA 250",
+   "kind": "mouse",
+   "family": "instant-mouse",
+   "proof": "written",
+   "interface": 1,
+   "lights": "one color"
+  },
+  {
+   "id": "30fa:1040",
+   "name": "Ant Esports GM600",
+   "kind": "mouse",
+   "family": "instant-mouse",
+   "proof": "written",
+   "interface": 1,
+   "lights": "one color"
+  },
+  {
+   "id": "30fa:1440",
+   "name": "Anko KM43243952",
+   "kind": "mouse",
+   "family": "instant-mouse",
+   "proof": "written",
+   "interface": 1,
+   "lights": "one color"
+  },
+  {
+   "id": "30fa:1540",
+   "name": "Anko KM43277483",
+   "kind": "mouse",
+   "family": "instant-mouse",
+   "proof": "written",
+   "interface": 1,
+   "lights": "one color"
+  }
+ ]
+}

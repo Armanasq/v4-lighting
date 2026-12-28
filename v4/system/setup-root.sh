@@ -487,6 +487,8 @@ LIGHTS='
 2516 0159 01 cm-keys-0159     Cooler Master SK620 Black
 2516 01bb 00 cm-01bb          Cooler Master GM27-FQS ARGB
 2516 01bf 00 cm-01bf          Cooler Master GM34-CWQ ARGB
+2516 014d 01 cm-014d          Cooler Master Radeon RX 6000
+2516 015b 01 cm-015b          Cooler Master Radeon RX 6900
 2516 0169 03 cm-0169          Cooler Master MM712
 145f 0248 01 trust-0248       Trust GXT 180
 0db0 0d11 02 msi-0d11         MSI Clutch GM11
@@ -526,6 +528,10 @@ LIGHTS='
 1e7d 2cf0 00 roccat-2cf0      Roccat Kova Black
 1e7d 2e7c 00 roccat-2e7c      Roccat Nyth Black
 1e7d 2e7d 00 roccat-2e7d      Roccat Nyth White
+30fa 1030 01 instant-1030     Advanced GTA 250
+30fa 1040 01 instant-1040     Ant Esports GM600
+30fa 1440 01 instant-1440     Anko KM43243952
+30fa 1540 01 instant-1540     Anko KM43277483
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

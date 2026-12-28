@@ -387,6 +387,22 @@
     5,
     16
    ]
+  },
+  {
+   "id": "2516:014d",
+   "name": "Cooler Master Radeon RX 6000",
+   "kind": "gpu",
+   "family": "coolermaster-gpu",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "2516:015b",
+   "name": "Cooler Master Radeon RX 6900",
+   "kind": "gpu",
+   "family": "coolermaster-gpu",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

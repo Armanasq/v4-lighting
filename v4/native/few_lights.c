@@ -1,5 +1,5 @@
 /*
- * few_lights: monitors, mice, a mousepad, a keyboard and a case of several makers that take their colors in one to nine reports.
+ * few_lights: monitors, mice, a mousepad, a keyboard, a case and graphics cards of several makers that take their colors in one to nine reports.
  * See hid_light.h for the rules that every driver keeps, and hid_table.h for how the tables are used.
  *
  * Bytes with the report number in front, zeros after them left out. What is sent, and nothing else:
@@ -14,19 +14,22 @@
  *     Glorious Model I           feature a1 0c 00 00 00 01 (the first profile), at 16 01 for steady and the color, at 56 brightness 64, the most that both limits of the source allow
  *     AOC AGON AMM700            feature 20 03 02 00 01 00 color, and the rest as the source sends it, which are colors for other effects
  *     ZET Blade Optical          output 04 ae 01 00 00 1c 02 04 ff, 12 x (key, color), nine times; the last one has 8 and ff behind them
+ *     AMD Radeon RX 6000         output 00 41 80; for the 6900 also 00 51 9c 01 00 color; 00 51 2c 01 00 00 ff 00 ff ff ff color 00 00 00, then ff to the
+ *                                end; 00 51 a0 01 00 00 03 00 00 05 06; 00 51 28 00 00 e0
  *     Gigabyte C300 GLASS        feature 00 01 c8 color 08 01 00; 00 01 c9 01 09 09 01 08 00, steady; 00 01 b6, which the source calls "Ok"
  *
  * Stored or not: OpenRGB marks the modes of the Trust, the MSI, the Glorious, the AOC, the ZET and the case as saved by the device itself, so their families say "keeps": true. The monitors have
  * another command for a picture that stays (10 instead of 07), and the MM712 one that stores (54 81 01). Neither is ever sent, but no source says that the
- * ones here are not stored, so those families say "unknown".
+ * ones here are not stored, so those families say "unknown". So does that of the graphics cards, which OpenRGB marks as not saving.
  *
  * Facts from OpenRGB a4d6ce27 (GPL-2.0-or-later), the code is our own. Controllers/: CoolerMasterController/CMMonitorController/CMMonitorController.cpp
  * SendDirect and SetSoftwareModeEnabled (Morgan Guimard, 18 Sep 2023), CoolerMasterController/CMMM712Controller/CMMM712Controller.cpp (Chris M,
  * 14 Feb 2021), TrustController/TrustGXT180Controller/TrustGXT180Controller.cpp SetMode (Morgan Guimard, 24 Mar 2022), MSIClutchController/
  * MSIClutchGM11Controller/MSIClutchGM11Controller.cpp SetMode (Anatoly U., 20 Sep 2026), LaviewTechnologyController/LaviewTechnologyController/
  * LaviewTechnologyController.cpp SetMode (Kosta A, 27 Oct 2025), AOCMousematController/AOCMousematController.cpp SendPacket (Adam Honse, 15 Apr 2023),
- * ZETKeyboardController/ZETBladeOpticalController.cpp SetLEDDirect and the keys in its RGBController (Moon_darker, 23 Jan 2022),
- * GigabyteAorusPCCaseController/GigabyteAorusPCCaseController.cpp SetMode (Denis Nazarov, 10 Feb 2024), and the detector of each.
+ * ZETKeyboardController/ZETBladeOpticalController.cpp SetLEDDirect and the keys in its RGBController (Moon_darker, 23 Jan 2022), CoolerMasterController/
+ * CMR6000Controller/CMR6000Controller.cpp SendUpdate (Eric Samuelson, 06 Oct 2021), GigabyteAorusPCCaseController/GigabyteAorusPCCaseController.cpp SetMode
+ * (Denis Nazarov, 10 Feb 2024), and the detector of each.
  *
  * Not as there: it never gives the monitors and the MM712 their own light back, here that is the end of every use.
  * Not here: the GD160 desk, which speaks like the monitors but is first sent three commands that nobody explains.
@@ -95,6 +98,12 @@ static const struct message ZET[] = {
     KEYS_12(8, 8, 243, 245, 246, 247, 248, 249, 250, 252, 255, 0, 0, 0),
 };
 
+/* Direct, whose number 0 is the whole tail of the third one. The 6900 has a second color for some effects, here black. */
+#define RADEON_ON PLAIN(HL_OUTPUT, 65, PADDED(65, 0, 0x41, 0x80))
+#define RADEON_SHOW {.way = HL_OUTPUT, .size = 65, .bytes = PADDED(65, 0, 0x51, 0x2C, 1, 0, 0, 255, 0, 255, 255, 255, [17 ... 64] = 255), .spot = in_a_row, .at = 11, .count = 1}, \
+    PLAIN(HL_OUTPUT, 65, PADDED(65, 0, 0x51, 0xA0, 1, 0, 0, 3, 0, 0, 5, 6)), PLAIN(HL_OUTPUT, 65, PADDED(65, 0, 0x51, 0x28, 0, 0, 0xE0))
+static const struct message RADEON_6000[] = {RADEON_ON, RADEON_SHOW};
+static const struct message RADEON_6900[] = {RADEON_ON, {.way = HL_OUTPUT, .size = 65, .bytes = PADDED(65, 0, 0x51, 0x9C, 1), .spot = in_a_row, .at = 5, .count = 1}, RADEON_SHOW};
 static const struct message C300[] = {
     {.way = HL_FEATURE, .size = 9, .bytes = PADDED(9, 0, 1, 0xC8, 0, 0, 0, 8, 1), .spot = in_a_row, .at = 3, .count = 1},
     PLAIN(HL_FEATURE, 9, PADDED(9, 0, 1, 0xC9, 1, 9, 9, 1, 8)), PLAIN(HL_FEATURE, 9, PADDED(9, 0, 1, 0xB6))};
@@ -107,12 +116,14 @@ static const struct table ROWS[] = {
     {IDS{0x39381162, 0}, 1, 0xFF19, 0xFF19, .lights = 1, MESSAGES(AMM700), .sized = 1},
     {IDS{0x22D41503, 0}, 1, 0xFF01, 2, .lights = 1, MESSAGES(MODEL_I), .sized = 1},
     {IDS{0x2EA82125, 0}, 1, 0xFF00, HL_ANY, .lights = 104, .cells = ZET_CELLS, .shown = 132, MESSAGES(ZET), .whole = 1, .slower = 200, .pause = 12, .sized = 1},
+    {IDS{0x2516014D, 0}, 1, 0, HL_ANY, .lights = 1, MESSAGES(RADEON_6000), .before = 1, .whole = 1, .slower = 200, .pause = 20, .sized = 1},
+    {IDS{0x2516015B, 0}, 1, 0, HL_ANY, .lights = 1, MESSAGES(RADEON_6900), .before = 1, .whole = 1, .slower = 200, .pause = 20, .sized = 1},
     {IDS{0x10447A30, 0}, 0, 0xFF01, 1, .lights = 1, MESSAGES(C300), .sized = 1},
 };
 static const struct tables TABLES = {ROWS, sizeof ROWS / sizeof *ROWS};
 
 static const struct hl_family FAMILY = {
     .fits = table_fits, .allowed = table_allowed, .start = table_start, .frame = table_frame, .release = table_release,
-    /* The source waits 5 ms after each report of the Clutch, 12 after one of the ZET, and says nothing for the others. */
+    /* The source waits 5 ms after each report of the Clutch, 12 after one of the ZET, up to 250 for an answer of a Radeon that it does not look at, and says nothing for the others. */
     .report_gap = 5 * HL_MS, .frame_gap = 100 * HL_MS,
 };

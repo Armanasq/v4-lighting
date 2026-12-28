@@ -1,0 +1,23 @@
+{
+ "name": "Mice with the chip of Instant Microelectronics",
+ "driver": "backends.hid",
+ "native": "instant_mouse",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 10,
+ "danger": "Stored: not known. OpenRGB marks the mouse as not saving, and nobody has shown it. So it gets only a color that stands still, until its user allows more.",
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/InstantMouseController/InstantMouseController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/InstantMouseController/RGBController_InstantMouse.cpp"
+ ],
+ "note": "The mouse has 16 steps for each of red, green and blue. The source has no way back to the device's own effect. A soft white stays until it is unplugged, or longer if it stores colors.",
+ "warn": "Nobody knows whether this mouse stores each color in a memory that wears out, so it gets one still picture until you allow more.",
+ "after": "white"
+}

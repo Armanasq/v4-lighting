@@ -82,6 +82,11 @@ ORIGINALS = {
         FnaticStreakController c(dev, &info, "x", FNATIC_STREAK_TYPE_65);
         c.SetLEDsDirect(leds, colors, 100);
         c.SendRGBToDevice();""", as_ours=lambda f, reports: [(way, b"\0" + r) for way, r in reports]),
+    "coolermaster-gpu": Original(["Controllers/CoolerMasterController/CMR6000Controller/CMR6000Controller.cpp"], 'CMR6000Controller(dev, (char *)"x", info.product_id).SetMode(0, 0xFF, colors[0], 0, 0, 0xFF);'),
+    "instant-mouse": Original(["Controllers/InstantMouseController/InstantMouseController.cpp"], """
+        InstantMouseController c(dev, info, "x");
+        c.SetMode(0x0A, 0, 7, 0);
+        c.SendColor(colors[0]);"""),
     # it asks first which effect is shown
     "coolermaster-rgb": Original(["Controllers/CoolerMasterController/CMRGBController/CMRGBController.cpp"], 'CMRGBController(dev, (char *)"x").SetMode(0, 5, 0xFF, colors[0], 0);',
                                  as_ours=lambda f, reports: reports[2:]),
