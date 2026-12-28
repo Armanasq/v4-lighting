@@ -560,17 +560,17 @@ def spoil(how):
         programs.LEASE = 1e6
 
 
-def main():
-    wanted = sys.argv[1:] or list(PARTS)
-    if set(wanted) - set(PARTS):
-        sys.exit(f"Parts: {', '.join(PARTS)}")
+def main(parts=PARTS, script=__file__, title="Signals check"):
+    wanted = sys.argv[1:] or list(parts)
+    if set(wanted) - set(parts):
+        sys.exit(f"Parts: {', '.join(parts)}")
     bad = []
     cache = os.environ.get("XDG_CACHE_HOME") or tempfile.mkdtemp(prefix="v4-signals-cache-")
     for name in wanted:
         folder = Path(tempfile.mkdtemp(prefix="v4s-"))
         (folder / "rt").mkdir(mode=0o700)
         try:
-            done = subprocess.run([sys.executable, __file__, "--part", name], env={**os.environ, "V4_CHECK": str(folder), "XDG_CACHE_HOME": cache},
+            done = subprocess.run([sys.executable, script, "--part", name], env={**os.environ, "V4_CHECK": str(folder), "XDG_CACHE_HOME": cache},
                                   capture_output=True, text=True, timeout=180)
             said = done.stdout.strip() or "FAIL  " + "\n".join(done.stderr.strip().splitlines()[-6:] or ["it said nothing"])
         except subprocess.TimeoutExpired:
@@ -579,7 +579,7 @@ def main():
             shutil.rmtree(folder, ignore_errors=True)
         bad += [] if said.startswith("PASS") else [name]
         print(f"{said[:6]}{name:<9} {said[6:]}", flush=True)
-    print("Signals check:", f"FAIL ({', '.join(bad)})" if bad else "PASS")
+    print(f"{title}:", f"FAIL ({', '.join(bad)})" if bad else "PASS")
     sys.exit(bool(bad))
 
 
