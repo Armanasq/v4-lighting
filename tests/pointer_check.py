@@ -15,7 +15,7 @@ windows   the same with a made-up user32: a screen of 1920 x 1080 to the left of
           and (0, 0) is (1920 / 4479, 0). While the lock screen is in front Windows says nothing: None
 place     cursor of 70 mm on a grid of lights 5 mm apart: the middle of its light is where the hand calculation says, for the middle and points inside
           within 1 mm. In the four corners the brightest light is the one in that corner. The same on the two keyboards of a desk, where the light
-          nearest to the calculated place is the brightest, or within 2 % of it
+          nearest to the calculated place is the brightest, or within 2 % of it. A strip 5 mm outside the edge of the desk shows it where the pointer is at the edge of the screen
 turned    a keyboard turned by 0, 90, 180 and 220 degrees: as the pointer goes right, the middle of the light goes right on the desk at each step, and does
           not go up or down by more than 10 mm; as it goes down, the same downward. With "Each device", the same
 size      30, 70 and 200 mm at softness 0, .6 and 1: the light is brighter than half over that width, within half a key, 9.5 mm
@@ -184,6 +184,13 @@ def place():
             nearest, brightest = min(seen)[1], max(value for _, value in seen)
             fits.append(f"{min(seen)[0]:.0f}")
             wrong += [] if nearest >= .98 * brightest and (brightest > 0 or min(seen)[0] > 200) else [((x, y), nearest, brightest)]
+    rim = [(-600 + 50 * i, y) for y in (-455, 455) for i in range(25)] + [(x, -450 + 50 * i) for x in (-605, 605) for i in range(19)]  # 5 mm outside a desk of 1200 x 900
+    strip = Device("rim", "Rim", "strip", 0, 0, 1, len(rim), tuple(Led(0, i, (point,)) for i, point in enumerate(rim)))
+    around = native.Engine([KEYBOARD, strip], {"rim": Place()}, (-600, -450, 600, 450))
+    for x, y in ((0, 0), (1, 1), (1, .5), (.25, 0), (.5, 1)):
+        at, bright = lights(around, strip, CURSOR, (x, y))
+        want = -600 + 1200 * x, -450 + 900 * y
+        wrong += [] if bright.max() > 200 and math.dist(at[bright.argmax()], want) <= 30 else [("rim", (x, y), bright.max(), at[bright.argmax()])]
     check("place", not wrong, f"mm from the calculated place to the nearest light: {' '.join(fits)}; wrong: {wrong[:3]}")
 
 

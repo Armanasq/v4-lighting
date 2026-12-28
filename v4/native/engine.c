@@ -2037,6 +2037,10 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
     f.zoom = vast ? clamp(height_of(&e->room) / fmax(1, height_of(&e->all)), 1, 10) : 1;
     const struct box room = {e->room.left / f.zoom, e->room.right / f.zoom, e->room.top / f.zoom, e->room.bottom / f.zoom,
                              e->room.cx / f.zoom, e->room.cy / f.zoom};
+    /* The pointer goes as far as there are lights, also those just beyond the edge of the desk, which show what is at the edge. */
+    const struct v4e_point first = hold(e->desk, (struct v4e_point){e->room.left * KEY, e->room.top * KEY}), last = hold(e->desk, (struct v4e_point){e->room.right * KEY, e->room.bottom * KEY});
+    struct box reached = {first.x / KEY, last.x / KEY, first.y / KEY, last.y / KEY, 0, 0};
+    finish(&reached);
     const double beside = how & MOVING ? f.zoom * (v[V4E_THICKNESS] > 0 ? v[V4E_THICKNESS] : v[V4E_SCALE]) / 8 : 1e9;
     if (paint == water && e->water.stamp != e->layout_total) {
         set_water(e);
@@ -2070,7 +2074,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         if (through && normal)
             e->background = below;
         e->followed = source >= 0 ? followed : e->background;
-        f.stage = own && k->zone != V4E_NODE ? &e->own[k->device] : &e->all;
+        f.stage = own && k->zone != V4E_NODE ? &e->own[k->device] : info->reacts == V4E_TO_POINTER ? &reached : &e->all;
         f.ox = f.stage->left + width_of(f.stage) * v[V4E_ORIGIN_X];
         f.oy = f.stage->top + height_of(f.stage) * v[V4E_ORIGIN_Y];
         if (vast)
