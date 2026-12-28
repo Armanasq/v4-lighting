@@ -63,6 +63,9 @@ ORIGINALS = {
     "steelseries-arctis-nova-3": Original([STEEL + "SteelSeriesArctisNova3Controller/SteelSeriesArctisNova3Controller.cpp"],
                                           'SteelSeriesArctisNova3Controller c(dev, info, "x"); c.SetDirect(0, colors[0]); c.SetDirect(1, colors[1]);'),
     "gigabyte-case": Original(["Controllers/GigabyteAorusPCCaseController/GigabyteAorusPCCaseController.cpp"], 'GigabyteAorusPCCaseController(dev, "x", "x").SetMode(1, {colors[0], 9, 9});'),
+    # a yellow or cyan has another number there, see the top of that file
+    "aorus-backlight": Original(["Controllers/GigabyteAorusLaptopController/GigabyteAorusLaptopController.cpp"], 'GigabyteAorusLaptopController(dev, info, "x").SetMode(1, 0, 50, 1, colors[0]);',
+                                picture=lambda f: b"\0\xff\0"),
     # it asks first which effect is shown
     "coolermaster-rgb": Original(["Controllers/CoolerMasterController/CMRGBController/CMRGBController.cpp"], 'CMRGBController(dev, (char *)"x").SetMode(0, 5, 0xFF, colors[0], 0);',
                                  as_ours=lambda f, reports: reports[2:]),

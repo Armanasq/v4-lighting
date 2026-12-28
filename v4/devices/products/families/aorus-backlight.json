@@ -1,0 +1,26 @@
+{
+ "name": "Gigabyte Aorus laptop backlights",
+ "driver": "backends.hid",
+ "native": "aorus_backlight",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": true,
+ "power": "maker",
+ "fps": 10,
+ "danger": "Stored: yes, OpenRGB marks this mode as saved by the device itself. So it gets only a picture that stands still.",
+ "brands": [
+  "Gigabyte"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GigabyteAorusLaptopController/GigabyteAorusLaptopController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/GigabyteAorusLaptopController/RGBController_GigabyteAorusLaptop.cpp"
+ ],
+ "note": "This light knows only seven colors and gets the nearest. Its source has two lists for their numbers, so green, blue and orange may be mixed up. The source has no way back to the device's own effect. A soft white stays until it is unplugged, or longer if it stores colors.",
+ "warn": "This light knows seven colors and shows the nearest one. It may store each picture in a memory that wears out, so it gets one still picture and no moving effects.",
+ "after": "white"
+}

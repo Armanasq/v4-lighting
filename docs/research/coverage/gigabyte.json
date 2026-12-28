@@ -3,19 +3,18 @@
  "total": 15,
  "own": [
   "0414:7a3f",
+  "0414:7a42",
   "0414:7a43",
+  "0414:7a44",
   "0414:8005",
+  "0414:8012",
   "048d:5702",
   "048d:5711",
   "048d:8297",
   "1044:7a30",
   "1044:7a40"
  ],
- "not yet": {
-  "0414:7a42": "OpenRGB marks it as saving by itself, and no second source was found",
-  "0414:7a44": "OpenRGB marks it as saving by itself, and no second source was found",
-  "0414:8012": "OpenRGB marks it as saving by itself, and no second source was found"
- },
+ "not yet": {},
  "blocked": {},
  "unknown": {
   "0414:7a5e": "Waterforce X II cooler with a pump: effects only in OpenRGB, no color for each light, and no source says what the pump does",

@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 716 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 719 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -344,8 +344,11 @@ What the app sees on your computer: **Gear → Add lights**.
 
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
+| Gigabyte Aorus 15BKF backlight | laptop | `0414:7a44` | no | yes | yes |
 | Gigabyte Aorus 15BKF keyboard | laptop | `0414:7a43` | no | yes | yes |
+| Gigabyte Aorus 16X backlight | laptop | `0414:8012` | no | yes | yes |
 | Gigabyte Aorus 16X keyboard | laptop | `0414:8005` | no | yes | yes |
+| Gigabyte Aorus 17X backlight | laptop | `0414:7a42` | no | yes | yes |
 | Gigabyte Aorus 17X keyboard | laptop | `0414:7a3f` | no | yes | yes |
 | Gigabyte AORUS C300 GLASS | case | `1044:7a30` | no | yes | yes |
 | Gigabyte Aorus M2 | mouse | `1044:7a40` | no | yes | yes |

@@ -487,6 +487,9 @@ LIGHTS='
 2516 014b 01 cm-keys-014b     Cooler Master SK622 White
 2516 015d 01 cm-keys-015d     Cooler Master SK652
 2516 01ab 01 cm-keys-01ab     Cooler Master SK653
+0414 7a42 03 gigabyte-7a42    Gigabyte Aorus 17X backlight
+0414 7a44 03 gigabyte-7a44    Gigabyte Aorus 15BKF backlight
+0414 8012 03 gigabyte-8012    Gigabyte Aorus 16X backlight
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.
