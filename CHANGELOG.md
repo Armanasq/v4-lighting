@@ -88,6 +88,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- **Reset to default** works for every profile that came with the app, also for one that was changed with an early version. It was greyed out, or gave
+  back a later state.
 - The keyboard stays on a device's card on the Gear page when the lights hang for a moment.
 - In the room, the arrow keys move the chosen piece again after a number was typed beside it.
 - The pages with the effects and with the ready-made profiles open two to three times as fast.

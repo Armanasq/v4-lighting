@@ -491,15 +491,24 @@ def keep_defaults(before, data):
                     look["default"] = start
 
 
+def _came(look):
+    """What a reset gives: for a look that came with the app how it came, for others what they were before their first change. That is not enough
+    for the former: one may have been changed before looks remembered it, or came with settings of an older version."""
+    from . import convert  # which needs this module
+    if look["category"] == "Classic" and look["original"] in convert.STYLES:  # a copy is in "Mine"
+        return {"layers": convert.original(look["original"]), "tempo": 1.}
+    return look.get("default") or _start(look)
+
+
 def changed(look):
     """Whether reset() would change anything."""
-    return "default" in look and look["default"] != _start(look)
+    return _came(look) != _start(look)
 
 
 def reset(data, name):
-    """Give a look the effects and tempo back that it had before its first change."""
+    """Give a look the effects and tempo back that it came with, see _came()."""
     look = _required(data, name)
-    look.update(copy.deepcopy(look.get("default", {})))
+    look.update(copy.deepcopy(_came(look)))
 
 
 def add(data, name, layers, category="Mine", original="", place=None):

@@ -79,7 +79,8 @@ Click a card.
 - **Effects**, in groups such as *Movement*, *Nature*, *Scenes*, *From sound*, *From the mouse* and *Your keys start them*. Each has its colors and settings, a
   strength, and a way to blend with what is under it.
 
-**Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings.
+**Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings: a profile that came
+with the app is again as it came, and one of your own is as it was before its first change.
 
 ## Test the keys
 

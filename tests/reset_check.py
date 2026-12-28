@@ -1,4 +1,5 @@
-"""A profile can be reset to the effects and tempo it had before its first change.
+"""A profile can be reset to the effects and tempo it had before its first change, and one that came with the app to how it came, whatever is
+remembered of it: one changed before the app remembered that has nothing, or a later state. The colors of Ice Blue and Ember are those of samples.py.
 
     python tests/reset_check.py
 """
@@ -11,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from v4.core import looks, regions  # noqa: E402
 from v4.core.store import Store  # noqa: E402
+from v4.engine import samples  # noqa: E402
 
 with tempfile.TemporaryDirectory() as folder:
     store = Store(Path(folder))
@@ -56,5 +58,23 @@ with tempfile.TemporaryDirectory() as folder:
     with store.edit("rename again") as data:
         regions.rename(data, "New", "Third")
     assert look("In a region")["default"]["layers"][0]["lights"] == [{"region": "Third"}]
+
+    came = {one["name"]: copy.deepcopy(one["layers"]) for one in Store(Path(tempfile.mkdtemp(dir=folder))).data["looks"]}  # a new installation
+    assert len(came) == 7 and all(came[n][0]["colors"] == next(s["look"]["colors"] for s in samples.SAMPLES if s["name"] == n) for n in ("Ice Blue", "Ember"))
+    red = [{"id": 1, "pattern": "wave"}, {"id": 2, "pattern": "sync", "colors": [0xFF0000], "on": False}]
+    for name in came:
+        for kept in ({}, {"default": {"layers": red[1:], "tempo": .5}}):  # nothing is remembered, or something that is not how it came
+            change("before", lambda data, one: (one.pop("default", None), one.update(layers=copy.deepcopy(red), tempo=1.5)))
+            store.data["looks"][:] = [{**{key: value for key, value in one.items() if key != "default"}, **kept} if one["name"] == name else one for one in store.data["looks"]]
+            assert looks.changed(look(name)), f"{name} can't be reset, remembered: {kept}"
+            change("reset", lambda data, one: looks.reset(data, name))
+            assert look(name)["layers"] == came[name] and look(name)["tempo"] == 1. and not looks.changed(look(name)), look(name)
+    with store.edit("copy") as data:  # a copy is the user's own: it goes back to how it was made
+        looks.find(data, "Ice Blue")["layers"] = copy.deepcopy(red)
+        name = looks.duplicate(data, "Ice Blue")
+    assert not looks.changed(look(name))
+    change("own", lambda data, one: one.update(tempo=2.))
+    change("reset", lambda data, one: looks.reset(data, name))
+    assert look(name)["layers"] == red and look(name)["tempo"] == 1.
 
 print("PASS reset")

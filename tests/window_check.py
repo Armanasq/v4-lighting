@@ -4318,6 +4318,17 @@ def surprises():
     check("focus", opened and card == "Open BlackWidow V4" and without != card and again == card and row.startswith("Plasma") and focused(), f"back from a device on {card!r}, while the service hangs on {without!r} and then on {again!r}, after Delete on {row!r}, after the last Undo on {focused()!r}")
     w.quiet()
 
+    # Ice Blue was made a wave before the app remembered how a profile was: there is nothing kept to go back to, but it came with the app
+    looks_ = w.bridge.store.data["looks"]
+    looks_[:] = [{**{key: value for key, value in one.items() if key != "default"}, "layers": [{"id": 1, "pattern": "wave"}]} if one["name"] == "Ice Blue" else one for one in looks_]
+    w.bridge.show("Ice Blue")
+    w.click("Gear", seconds=.6)
+    w.click("Open BlackWidow V4", seconds=.8)
+    w.shot("surprises-reset")
+    w.click("Reset to default", seconds=.5)
+    ice = next(one for one in w.bridge.store.data["looks"] if one["name"] == "Ice Blue")["layers"]
+    check("reset", [(one["pattern"], one.get("colors")) for one in ice] == [("sync", [0x006CB3])] and not w.bridge.page["resettable"], ice)
+
 
 def studio():
     """The Studio. Known answers are the bytes that the simulated devices get: with Ice Blue alone 006CB3, with one white color over it
