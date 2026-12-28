@@ -91,6 +91,8 @@ struct sound {
     float history[HISTORY][BARS + 1];
 };
 
+#include "music.h"  /* struct played: what the patterns for music remember */
+
 /* One slot. An engine is an array of them; the first also holds the finished picture. */
 struct visible { struct v4e_place at; double age, strength; uint64_t id; };  /* a touch as this frame sees it */
 struct v4e {
@@ -98,6 +100,7 @@ struct v4e {
     int device_count, led_count, point_count;
     struct box all, room;                     /* around every LED's center: on the desk, and everywhere */
     struct box own[V4E_DEVICES];     /* around each device's */
+    struct box tile;                 /* around those of the first keyboard; `all` if there is none */
     double reach;                             /* mm from the desk to the light farthest from it, 0 if there is none */
     double desk[4];                           /* mm */
     double clock, phase, last, previous, tempo;  /* previous: the clock of the last frame */
@@ -116,6 +119,7 @@ struct v4e {
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
     struct v4e_music music;                   /* as last given, and made valid */
+    struct played played;
     struct water water;
     struct v4e_device device[V4E_DEVICES];
     struct v4e_point point[V4E_POINTS];       /* mm, in the picture */
@@ -1317,6 +1321,9 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
     return over(f, loop(f, (double)note / BARS), pow(f->e->sound.bar[note], 1.5));
 }
 
+#define MUSICAL_PATTERNS
+#include "music.h"
+
 /* ---- the table ---- */
 
 #define R(id, low, high, standard) [V4E_##id] = {low, high, standard}
@@ -1333,6 +1340,7 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
               R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .03), R(DECAY, .2, 20, 2.5), R(INTENSITY, 0, 2, 1), \
               R(EDGES, 0, 2, V4E_OPEN), R(REFLECTION, 0, 1, .8), R(COLOR_BY, 0, 3, V4E_BY_HEIGHT), ROOM(1)
 #define SOUND(attack, release) R(GAIN, -18, 30, 0), R(ATTACK, 0, 1, attack), R(RELEASE, 0, 3, release), R(FLOOR, 0, .9, .12), PART(AUTO_GAIN, 1)
+#define HEARD PART(SENSITIVITY, .6), BACKGROUND(0)
 #define COUNT(...) (sizeof (uint32_t[]){__VA_ARGS__} / sizeof(uint32_t))
 #define COLORS(...) COUNT(__VA_ARGS__), {__VA_ARGS__}, 0
 #define RAINBOW COLORS(0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF)
@@ -1376,6 +1384,8 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
 /* Order is the pattern's number while running. Save names, not numbers. */
 enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they show at its edge */
        MOVING = 2,    /* narrow things pass by, so one light over several places shows one of them: their mean would hide it */
+       MUSICAL = 8,   /* shows what v4e_music() tells, see music.h */
+       TILED = 16,    /* a picture made for a keyboard. Over the whole desk it stands side by side, from the first keyboard on: larger, it would fall between the devices */
        TOUCHED = 4 }; /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
@@ -1484,6 +1494,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, ENDLESS},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
+    {{"flames", "Flame Tube", "A row of gas flames shows the wave that stands in the pipe.", V4E_TO_SOUND, V4E_RAMP,
+      COLORS(0x0A28FF, 0xFF3C00, 0xFF9600, 0xFFE682), {HEARD, SEED, DESK}}, flames, MUSICAL | TILED},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -1668,8 +1680,13 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     }
     finish(&e->room);
     finish(&e->all);
-    for (int i = 0; i < l->device_count; i++)
+    e->tile = e->all;
+    for (int i = l->device_count - 1; i >= 0; i--) {
         finish(&e->own[i]);
+        const double w = width_of(&e->own[i]), h = height_of(&e->own[i]);
+        if (w >= 12 && w <= 32 && h >= 3 && h <= 12)
+            e->tile = e->own[i];
+    }
     e->layout_total++;
     if (kept < before || kept < e->led_count) {  /* other LEDs from here on: nothing remembered for those means anything now */
         const int warm = e->hots;
@@ -1752,6 +1769,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
         e->sound.written = e->clock;
         for (int i = 0; i < 3; i++)
             e->sound.last[i] = -1e9;
+        music_forget(&e->played);
     }
 }
 
@@ -2027,6 +2045,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
     see_touches(e, &f, before);
     if (info->reacts == V4E_TO_SOUND)
         hear(e, passed);
+    if (how & MUSICAL)
+        music_run(e, paint, passed);
     if (paint == water) {
         if (info->reacts == V4E_TO_SOUND)
             drop_beats(e, passed);
@@ -2057,6 +2077,10 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         f.oy = f.stage->top + height_of(f.stage) * v[V4E_ORIGIN_Y];
         if (vast)
             f.stage = &room;
+        const int tiled = how & TILED && f.stage == &e->all;
+        struct box tile;
+        if (tiled)
+            f.stage = &tile;
         f.t = e->follows ? e->turn[k->device] : way * (e->phase + clamp(e->device[k->device].early, -10, 10) * e->tempo / seconds);
         if (paint == fireflies && (f.flown != f.stage || (i && k[-1].device != k->device)))
             place_flies(&f);
@@ -2070,6 +2094,10 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
             const struct v4e_point p = held ? hold(e->desk, e->point[k->first + j]) : e->point[k->first + j];
             if (j != k->place && apart(real, place) > beside)
                 continue;
+            if (tiled) {
+                const double w = width_of(&e->tile) + 1, h = height_of(&e->tile) + 1, x = w * floor((p.x / KEY - e->tile.left + .5) / w), y = h * floor((p.y / KEY - e->tile.top + .5) / h);
+                tile = (struct box){e->tile.left + x, e->tile.right + x, e->tile.top + y, e->tile.bottom + y, e->tile.cx + x, e->tile.cy + y};
+            }
             const struct v4e_place at = own || held ? (struct v4e_place){p.x / KEY, p.y / KEY, 0} : (struct v4e_place){real.x / KEY, real.y / KEY, real.z / KEY};
             c = paint(&f, &(struct spot){p.x / KEY / f.zoom, p.y / KEY / f.zoom, at, j, k, node_at(e->offsets_seed, p.x / KEY, p.y / KEY)});
             count++;

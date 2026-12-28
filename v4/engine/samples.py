@@ -38,8 +38,8 @@ PALETTES = {
 }
 
 
-def _sample(category, name, pattern, **look):
-    return {"name": name, "category": category, "look": {"pattern": pattern, **look}}
+def _sample(category, name, pattern, about="", **look):
+    return {"name": name, "category": category, "look": {"pattern": pattern, **look}, **({"about": about} if about else {})}
 
 
 def _layered(category, name, *layers):
@@ -194,4 +194,8 @@ SAMPLES = [
              {"pattern": "rings", "colors": [0x1400A0, 0xB400FF, 0xFF3C96], "background": 0x04000C},
              {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
               "lights": [{"group": "function"}, {"group": "numpad"}]}),
+    # Pictures of music, see native/music.h
+    _sample("Music", "Flame Tube", "flames", spread=1, about="Each note makes its own row of humps in the flames, and the louder the song, the higher they burn. "
+            "In silence they shrink to small blue ones."),
+    _sample("Music", "Blue Gas", "flames", spread=1, colors=[0x3C00C8, 0x0046FF, 0x00B4FF, 0xDCFAFF]),
 ]

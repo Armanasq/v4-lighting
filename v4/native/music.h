@@ -1,0 +1,169 @@
+/*
+ * Pictures of music: the patterns that show struct v4e_music. A part of engine.c, which includes this twice: first for what
+ * they remember, then for the patterns, once everything they use is there.
+ *
+ * What moves here is worked out in steps of its own, so that it is the same whatever the frame rate, and it keeps to real seconds.
+ * Lights know only their place. A pattern is drawn on a `view`, which measures from the middle of its stage, in keys, and `one` is the
+ * size of a thing that is one key wide on a keyboard: on a stage as large as the desk all is larger.
+ */
+#ifndef MUSICAL_PATTERNS
+
+enum { HITS = 64, PAST = 512, SIDES = 5, NOTES = V4E_NOTES, LEVEL = NOTES, KICK, SNARE, HAT, RANGE, PARTS = RANGE + SIDES,
+       GRAINS = 56, JET = 30, FAR = 128 };
+#define PAST_RATE 32.0   /* moments kept per second */
+#define FAR_RATE 2.0     /* and for the landscape */
+#define JET_STEP .032     /* seconds from one drop of a fountain to the next */
+#define MUSIC_TICK (1 / 120.)
+
+struct hit { double clock, strength; uint64_t id; int kind; };  /* kind: KICK, SNARE or HAT */
+struct played {
+    struct v4e_music now;               /* what this frame hears */
+    uint32_t counted[3];
+    int listening;
+    double clock, ticked, written, far_written;
+    double beats, pace;                 /* beats so far, in step with the music; how fast they go now, a second */
+    double level, loud, energy, calm, tense;  /* loud: the level without its jumps. calm: 1 in silence. tense: rises while a song builds up without a kick */
+    double tone[NOTES], held[NOTES];    /* the notes, eased; and what sounded last, which stays in silence */
+    double widest;                      /* how far to one side the sound was lately */
+    double broke;                       /* clock of the last drop */
+    struct hit hit[HITS], last[3];      /* and the last one of each kind */
+    uint64_t hits, taken;               /* so many, and as many of them have moved something */
+    int64_t entries, far_entries;
+    double heard, was[PARTS];           /* clock of the frame before, and what it heard */
+    float past[PAST][PARTS], far[FAR];
+};
+
+static void music_forget(struct played *m)
+{
+    memset(m, 0, sizeof *m);
+    m->calm = 1;
+    m->broke = -1e9;
+}
+
+#else
+
+/* ---- what happened in the music ---- */
+
+struct view { double x, y, w, h, u, v, one; };  /* from the middle, in keys; the size of the stage; from 0 to 1; see above */
+static struct view view(const struct frame *f, const struct spot *k)
+{
+    const double w = width_of(f->stage) + 1, h = height_of(f->stage) + 1, x = k->x - f->stage->cx, y = k->y - f->stage->cy;
+    return (struct view){x, y, w, h, x / w + .5, y / h + .5, fmax(.5, fmin(w / 22, h / 6))};
+}
+static double toward(double now, double to, double step, double seconds) { return now + (to - now) * (1 - exp(-step / seconds)); }
+static struct rgb pick(const struct frame *f, int i) { const int n = (int)f->e->look.count; return f->e->color[(i % n + n) % n]; }
+static const struct hit *last_hit(const struct played *m, int kind) { return &m->last[kind - KICK]; }  /* its strength is 0 if there was none */
+static double struck(const struct played *m, int kind, double fall)  /* 1 at a hit, then less */
+{
+    const struct hit *h = last_hit(m, kind);
+    return h->strength > 0 ? h->strength * exp(-(m->clock - h->clock) / fall) : 0;
+}
+static double part_now(const struct played *m, int part)
+{
+    const struct v4e_music *n = &m->now;
+    if (part < NOTES)
+        return m->tone[part];
+    if (part >= RANGE) {
+        double most = 0;
+        for (int i = (part - RANGE) * V4E_RANGES / SIDES; i < (part - RANGE + 1) * V4E_RANGES / SIDES; i++)
+            most = fmax(most, fmax(n->left[i], n->right[i]));
+        return clamp(most * 2 - 1, 0, 1);  /* the upper 34 decibels */
+    }
+    return (const double[]){m->loud, n->kick, n->snare, n->hat}[part - NOTES];
+}
+
+static void listen(struct v4e *e, double step)
+{
+    struct played *m = &e->played;
+    const struct v4e_music *n = &m->now;
+    const double least = .75 * (1 - e->look.value[V4E_SENSITIVITY]);
+    const uint32_t count[3] = {n->kicks, n->snares, n->hats};
+    const double strong[3] = {n->kick, n->snare, n->hat};
+    for (int i = 0; i < 3; i++) {
+        if (m->listening && count[i] != m->counted[i] && strong[i] >= least) {
+            m->last[i] = m->hit[m->hits % HITS] = (struct hit){m->clock, strong[i], hash(m->hits, count[i], (uint64_t)e->look.value[V4E_SEED]), KICK + i};
+            m->hits++;
+        }
+        m->counted[i] = count[i];
+    }
+    m->listening = 1;
+    m->level = toward(m->level, n->level, step, n->level > m->level ? .02 : .15);
+    m->loud = toward(m->loud, n->level, step, n->level > m->loud ? .09 : .5);
+    m->energy = toward(m->energy, n->energy, step, .3);
+    m->calm = toward(m->calm, n->level < .03, step, n->level < .03 ? 1.2 : .25);
+    m->widest = fmax(fabs(n->side), fmax(.05, m->widest * exp(-step / 8)));
+    if (n->drop > .8 && m->clock - m->broke > 3)
+        m->broke = m->clock;
+    const double gone = m->clock - m->last[0].clock, other = m->clock - fmax(m->last[1].clock, m->last[2].clock);
+    const int builds = m->last[0].strength > 0 && gone > 1.2 && gone < 40 && other < .9;  /* without its kick the song goes on */
+    m->tense = builds ? fmin(1, m->tense + step / 4) : m->tense * exp(-step / .15);
+    double loudest = 0;
+    for (int i = 0; i < NOTES; i++) {
+        const double to = n->level < .03 ? 0 : n->chroma[i];
+        m->tone[i] = toward(m->tone[i], to, step, to > m->tone[i] ? .03 : .12);
+        loudest = fmax(loudest, m->tone[i]);
+    }
+    for (int i = 0; i < NOTES && loudest > .15 && m->calm < .5; i++)
+        m->held[i] = toward(m->held[i], pow(m->tone[i] / loudest, 3), step, .15);
+    m->pace = toward(m->pace, n->tempo > 0 && n->sure > .3 ? n->tempo / 60 : .5, step, .5);
+    m->beats += step * m->pace;
+    if (n->tempo > 0 && n->sure > .3) {
+        const double off = 4 * (wrap(n->bar - m->beats / 4 + .5) - .5);  /* in beats */
+        m->beats += fabs(off) > .4 ? off : off * (1 - exp(-step / .08));
+    }
+    if (m->clock - m->written > PAST / PAST_RATE)
+        m->written = m->clock - PAST / PAST_RATE;
+    double now[PARTS];
+    for (int i = 0; i < PARTS; i++)
+        now[i] = part_now(m, i);
+    for (; m->written + 1 / PAST_RATE <= m->clock; m->written += 1 / PAST_RATE, m->entries++)
+        for (int i = 0; i < PARTS; i++)  /* a moment between two frames lies between what they heard */
+            m->past[m->entries % PAST][i] = (float)(now[i] + (m->was[i] - now[i]) * clamp((m->clock - m->written - 1 / PAST_RATE) / fmax(1e-9, m->clock - m->heard), 0, 1));
+    memcpy(m->was, now, sizeof now);
+    m->heard = m->clock;
+    if (m->clock - m->far_written > FAR / FAR_RATE)
+        m->far_written = m->clock - FAR / FAR_RATE;
+    for (; m->far_written + 1 / FAR_RATE <= m->clock; m->far_written += 1 / FAR_RATE, m->far_entries++)
+        m->far[m->far_entries % FAR] = (float)clamp(.75 * m->energy + .35 * m->level * m->level, 0, 1);
+}
+
+/* A mouse or a few keys have no room for a picture, and what passes over them would only flicker. They glow with the song. */
+static int small(const struct frame *f) { return width_of(f->stage) < 5 && height_of(f->stage) < 8; }
+static struct rgb glow_along(const struct frame *f, struct rgb c)
+{
+    const struct played *m = &f->e->played;
+    return over(f, c, .35 + .4 * m->loud + .05 * struck(m, KICK, .3));
+}
+
+/* ---- the patterns ---- */
+
+/* Flames along a pipe with gas in which a tone stands (Rubens, 1905): high where the pressure swings, low at the knots between. */
+static struct rgb flames(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    const double up = (1 - a.v) * a.h / a.one - .5, high = a.h / a.one;
+    if (small(f))
+        return glow_along(f, ramp(f, .6));
+    double form = 0, all = 1e-6;
+    for (int i = 0; i < NOTES; i++) {
+        const double w = pow(m->held[i], 4);
+        form += w * pow(cos(PI * (1 + i % 6 * .5) * (i < 6 ? a.u : 1 - a.u)), 2);
+        all += w;
+    }
+    form = all > .01 ? form / all : .5;
+    const double kick = struck(m, KICK, .15), flicker = noise(a.x / a.one * .7, up * .3 - m->clock * 4, m->clock, f->seed) - .5;
+    const double tall = .5 + form * (.12 + 1.05 * m->loud * (1 - m->calm) + .1 * kick) * high + .7 * flicker * (.3 + form) * (1 - .6 * m->calm), in = up / fmax(.6, tall);
+    return over(f, up < .4 ? pick(f, 0) : ramp(f, clamp(.34 + .6 * in, 0, 1)), smooth((tall - up) / 1.2 + .4) * (.62 + .2 * m->loud));
+}
+
+static void music_run(struct v4e *e, draw *paints, double passed)
+{
+    struct played *m = &e->played;
+    m->now = e->music;
+    m->clock += passed;
+    listen(e, passed);
+    (void)paints;
+}
+
+#endif
