@@ -1,0 +1,29 @@
+{
+ "name": "Corsair mice of the newer protocol",
+ "driver": "backends.hid",
+ "native": "corsair_bragi",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 25,
+ "power": "maker",
+ "danger": "Without a table of all buttons only the left one was left (OpenRGB issues 1951, 3810, 4843, 4955). So the table goes out before the lights are opened, and if the mouse doesn't take it, it gets everything back at once and no colors. Never 08 01 with speed, polling rate or sleep: some of it is stored. Stored: no, the mode lasts until it is unplugged at most (OpenRGB, CorsairPeripheralV2Controller.cpp line 149).",
+ "license": "new code. OpenRGB is GPL-2.0-or-later (Chris M), OpenLinkHub GPL-3.0 or later (Nikola Jurkovic); facts only from ckb-next (GPL-2.0)",
+ "sources": [
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/m55rgbpro/m55rgbpro.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/ironclawWU/ironclawWU.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/m65rgbultra/m65rgbultra.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/scimitar/scimitar.go",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairPeripheralV2Controller/CorsairPeripheralV2Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairPeripheralV2Controller/CorsairPeripheralV2Devices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/1951",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4955",
+  "https://github.com/ckb-next/ckb-next/blob/e22eaf2fba7f93764b4c6d4413bb83eeca75d10a/src/daemon/device_bragi.c"
+ ],
+ "note": "By cable. Clicks, wheel, back and forward go on, as the mouse is told so before its lights change. The buttons for pointer speed, sniper and profiles only report to a program in that time, and this app does nothing with them. Everything is back when the app gives the lights back, or after replugging. No source says whether the pointer speed stays as it was in that time; no owner has reported a change.",
+ "warn": "While V4 Lighting drives its lights, its buttons for pointer speed (DPI), sniper and profiles do nothing, the pointer speed may be another one, and the thumb buttons of a Scimitar may rest too. Clicks, wheel, back and forward go on. Everything is back when you switch it off here or replug it."
+}

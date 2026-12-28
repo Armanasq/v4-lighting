@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 731 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 766 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -206,10 +206,12 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Corsair Carbide SPEC OMEGA RGB | case | `1b1c:1d04` | no | yes | yes |
+| Corsair Dark Core RGB Pro SE | mouse | `1b1c:1b7e` | no | yes | yes |
 | Corsair Glaive RGB | mouse | `1b1c:1b34` | no | yes | yes |
 | Corsair Glaive RGB PRO | mouse | `1b1c:1b74` | no | yes | yes |
 | Corsair Harpoon RGB | mouse | `1b1c:1b3c` | no | yes | yes |
 | Corsair Harpoon RGB PRO | mouse | `1b1c:1b75` | no | yes | yes |
+| Corsair Harpoon RGB Wireless | mouse | `1b1c:1b5e` | no | yes | yes |
 | Corsair Hydro H100i Platinum | cooler | `1b1c:0c18` | no | yes | yes |
 | Corsair Hydro H100i Platinum SE | cooler | `1b1c:0c19` | no | yes | yes |
 | Corsair Hydro H100i PRO XT | cooler | `1b1c:0c20` | no | yes | yes |
@@ -225,28 +227,60 @@ What the app sees on your computer: **Gear → Add lights**.
 | Corsair iCUE H150i Elite RGB White | cooler | `1b1c:0c41` | no | yes | yes |
 | Corsair iCUE LT100 Smart Lighting Towers | strip | `1b1c:0c23` | no | yes | yes |
 | Corsair Ironclaw RGB | mouse | `1b1c:1b5d` | no | yes | yes |
+| Corsair Ironclaw RGB Wireless | mouse | `1b1c:1b4c` | no | yes | yes |
+| Corsair Ironclaw Wireless SE | mouse | `1b1c:2b32` | no | yes | yes |
+| Corsair K100 RGB | keyboard | `1b1c:1b7d` | no | yes | yes |
+| Corsair K100 RGB Optical | keyboard | `1b1c:1b7c` | no | yes | yes |
+| Corsair K100 RGB Optical (1bc5) | keyboard | `1b1c:1bc5` | no | yes | yes |
 | Corsair K55 RGB | keyboard | `1b1c:1b3d` | no | yes | yes |
+| Corsair K55 RGB PRO | keyboard | `1b1c:1ba4` | no | yes | yes |
+| Corsair K55 RGB PRO XT | keyboard | `1b1c:1ba1` | no | yes | yes |
+| Corsair K57 RGB Wireless | keyboard | `1b1c:1b6e` | no | yes | yes |
+| Corsair K60 RGB PRO | keyboard | `1b1c:1ba0` | no | yes | yes |
+| Corsair K60 RGB PRO Low Profile | keyboard | `1b1c:1bad` | no | yes | yes |
+| Corsair K60 RGB PRO SE | keyboard | `1b1c:1b8d` | no | yes | yes |
+| Corsair K60 RGB PRO TKL | keyboard | `1b1c:1bc7` | no | yes | yes |
+| Corsair K60 RGB PRO TKL (white) | keyboard | `1b1c:1bed` | no | yes | yes |
 | Corsair K65 LUX RGB | keyboard | `1b1c:1b37` | no | yes | yes |
 | Corsair K65 RGB | keyboard | `1b1c:1b17` | no | yes | yes |
+| Corsair K65 RGB Mini | keyboard | `1b1c:1baf` | no | yes | yes |
 | Corsair K65 RGB RAPIDFIRE | keyboard | `1b1c:1b39` | no | yes | yes |
 | Corsair K68 RED | keyboard | `1b1c:1b3f` | no | yes | yes |
 | Corsair K68 RED SHADOW | keyboard | `1b1c:1ba5` | no | yes | yes |
 | Corsair K68 RGB | keyboard | `1b1c:1b4f` | no | yes | yes |
+| Corsair K70 CORE RGB | keyboard | `1b1c:1bfd` | no | yes | yes |
+| Corsair K70 CORE RGB TKL | keyboard | `1b1c:2b01` | no | yes | yes |
 | Corsair K70 LUX | keyboard | `1b1c:1b36` | no | yes | yes |
 | Corsair K70 LUX RGB | keyboard | `1b1c:1b33` | no | yes | yes |
+| Corsair K70 PRO Mini Wireless | keyboard | `1b1c:1bb6` | no | yes | yes |
+| Corsair K70 PRO Mini Wireless (white) | keyboard | `1b1c:1bd3` | no | yes | yes |
+| Corsair K70 PRO OPX (white) | keyboard | `1b1c:1bd4` | no | yes | yes |
 | Corsair K70 RGB | keyboard | `1b1c:1b13` | no | yes | yes |
 | Corsair K70 RGB MK.2 | keyboard | `1b1c:1b49` | no | yes | yes |
 | Corsair K70 RGB MK.2 Low Profile | keyboard | `1b1c:1b55` | no | yes | yes |
 | Corsair K70 RGB MK.2 SE | keyboard | `1b1c:1b6b` | no | yes | yes |
+| Corsair K70 RGB PRO | keyboard | `1b1c:1bb3` | no | yes | yes |
+| Corsair K70 RGB PRO (1bc4) | keyboard | `1b1c:1bc4` | no | yes | yes |
+| Corsair K70 RGB PRO Opto | keyboard | `1b1c:1bc6` | no | yes | yes |
 | Corsair K70 RGB RAPIDFIRE | keyboard | `1b1c:1b38` | no | yes | yes |
+| Corsair K70 RGB TKL | keyboard | `1b1c:1b73` | no | yes | yes |
+| Corsair K70 RGB TKL Champion Series | keyboard | `1b1c:1bb9` | no | yes | yes |
 | Corsair K95 RGB | keyboard | `1b1c:1b11` | no | yes | yes |
 | Corsair K95 RGB Platinum | keyboard | `1b1c:1b2d` | no | yes | yes |
+| Corsair K95 RGB Platinum XT | keyboard | `1b1c:1b89` | no | yes | yes |
+| Corsair Katar Pro | mouse | `1b1c:1b93` | no | yes | yes |
+| Corsair Katar Pro XT | mouse | `1b1c:1bac` | no | yes | yes |
 | Corsair Lighting Node CORE | case | `1b1c:0c1a` | no | yes | yes |
 | Corsair Lighting Node PRO | case | `1b1c:0c0b` | no | yes | yes |
 | Corsair LS100 Smart Lighting | strip | `1b1c:0c1e` | no | yes | yes |
+| Corsair M55 RGB PRO | mouse | `1b1c:1b70` | no | yes | yes |
 | Corsair M65 PRO RGB | mouse | `1b1c:1b2e` | no | yes | yes |
 | Corsair M65 RGB | mouse | `1b1c:1b12` | no | yes | yes |
 | Corsair M65 RGB Elite | mouse | `1b1c:1b5a` | no | yes | yes |
+| Corsair M65 RGB Ultra | mouse | `1b1c:1b9e` | no | yes | yes |
+| Corsair M65 RGB Ultra Wireless | mouse | `1b1c:1bb5` | no | yes | yes |
+| Corsair M75 | mouse | `1b1c:1bf0` | no | yes | yes |
+| Corsair M75 Wireless | mouse | `1b1c:1bf1` | no | yes | yes |
 | Corsair MM700 RGB | mousepad | `1b1c:1b9b` | no | yes | yes |
 | Corsair MM700 RGB 3XL | mousepad | `1b1c:1bc9` | no | yes | yes |
 | Corsair MM800 RGB Polaris | mousepad | `1b1c:1b3b` | no | yes | yes |
@@ -256,6 +290,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Corsair Scimitar PRO RGB | mouse | `1b1c:1b3e` | no | yes | yes |
 | Corsair Scimitar RGB | mouse | `1b1c:1b1e` | no | yes | yes |
 | Corsair Scimitar RGB Elite | mouse | `1b1c:1b8b` | no | yes | yes |
+| Corsair Scimitar RGB Elite V2 | mouse | `1b1c:1be3` | no | yes | yes |
 | Corsair ST100 RGB | headset stand | `1b1c:0a34` | no | yes | yes |
 | Corsair Strafe RED | keyboard | `1b1c:1b44` | no | yes | yes |
 | Corsair Strafe RGB | keyboard | `1b1c:1b20` | no | yes | yes |

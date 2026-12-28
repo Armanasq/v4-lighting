@@ -498,6 +498,331 @@
    "family": "corsair-mouse",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "1b1c:1b70",
+   "name": "Corsair M55 RGB PRO",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b93",
+   "name": "Corsair Katar Pro",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bac",
+   "name": "Corsair Katar Pro XT",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b5e",
+   "name": "Corsair Harpoon RGB Wireless",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1,
+   "battery": true
+  },
+  {
+   "id": "1b1c:1b4c",
+   "name": "Corsair Ironclaw RGB Wireless",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1,
+   "battery": true
+  },
+  {
+   "id": "1b1c:2b32",
+   "name": "Corsair Ironclaw Wireless SE",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1,
+   "battery": true
+  },
+  {
+   "id": "1b1c:1b7e",
+   "name": "Corsair Dark Core RGB Pro SE",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1,
+   "battery": true
+  },
+  {
+   "id": "1b1c:1b9e",
+   "name": "Corsair M65 RGB Ultra",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bb5",
+   "name": "Corsair M65 RGB Ultra Wireless",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1,
+   "battery": true
+  },
+  {
+   "id": "1b1c:1bf0",
+   "name": "Corsair M75",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bf1",
+   "name": "Corsair M75 Wireless",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1,
+   "battery": true
+  },
+  {
+   "id": "1b1c:1be3",
+   "name": "Corsair Scimitar RGB Elite V2",
+   "kind": "mouse",
+   "family": "corsair-bragi-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b6e",
+   "name": "Corsair K57 RGB Wireless",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "battery": true
+  },
+  {
+   "id": "1b1c:1ba4",
+   "name": "Corsair K55 RGB PRO",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    1,
+    5
+   ]
+  },
+  {
+   "id": "1b1c:1ba1",
+   "name": "Corsair K55 RGB PRO XT",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1ba0",
+   "name": "Corsair K60 RGB PRO",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b8d",
+   "name": "Corsair K60 RGB PRO SE",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bad",
+   "name": "Corsair K60 RGB PRO Low Profile",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bc7",
+   "name": "Corsair K60 RGB PRO TKL",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    17
+   ]
+  },
+  {
+   "id": "1b1c:1bed",
+   "name": "Corsair K60 RGB PRO TKL (white)",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    17
+   ]
+  },
+  {
+   "id": "1b1c:1b89",
+   "name": "Corsair K95 RGB Platinum XT",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1baf",
+   "name": "Corsair K65 RGB Mini",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    5,
+    14
+   ]
+  },
+  {
+   "id": "1b1c:1bb6",
+   "name": "Corsair K70 PRO Mini Wireless",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    5,
+    14
+   ],
+   "battery": true
+  },
+  {
+   "id": "1b1c:1bd3",
+   "name": "Corsair K70 PRO Mini Wireless (white)",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    5,
+    14
+   ],
+   "battery": true
+  },
+  {
+   "id": "1b1c:1bfd",
+   "name": "Corsair K70 CORE RGB",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:2b01",
+   "name": "Corsair K70 CORE RGB TKL",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    17
+   ]
+  },
+  {
+   "id": "1b1c:1b73",
+   "name": "Corsair K70 RGB TKL",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    17
+   ]
+  },
+  {
+   "id": "1b1c:1bb9",
+   "name": "Corsair K70 RGB TKL Champion Series",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    17
+   ]
+  },
+  {
+   "id": "1b1c:1bb3",
+   "name": "Corsair K70 RGB PRO",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bc4",
+   "name": "Corsair K70 RGB PRO (1bc4)",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bc6",
+   "name": "Corsair K70 RGB PRO Opto",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bd4",
+   "name": "Corsair K70 PRO OPX (white)",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b7c",
+   "name": "Corsair K100 RGB Optical",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1bc5",
+   "name": "Corsair K100 RGB Optical (1bc5)",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b7d",
+   "name": "Corsair K100 RGB",
+   "kind": "keyboard",
+   "family": "corsair-bragi-keyboard",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

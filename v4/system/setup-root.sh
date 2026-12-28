@@ -541,6 +541,41 @@ UNTRIED='
 1b1c 0c1e 00 corsair-1b1c-0c1e  Corsair LS100 Smart Lighting
 1b1c 0c23 00 corsair-1b1c-0c23  Corsair iCUE LT100 Smart Lighting Towers
 1b1c 1d04 00 corsair-1b1c-1d04  Corsair Carbide SPEC OMEGA RGB
+1b1c 1b70 01 corsair-1b70     Corsair M55 RGB PRO
+1b1c 1b93 01 corsair-1b93     Corsair Katar Pro
+1b1c 1bac 01 corsair-1bac     Corsair Katar Pro XT
+1b1c 1b5e 01 corsair-1b5e     Corsair Harpoon RGB Wireless
+1b1c 1b4c 01 corsair-1b4c     Corsair Ironclaw RGB Wireless
+1b1c 2b32 01 corsair-2b32     Corsair Ironclaw Wireless SE
+1b1c 1b7e 01 corsair-1b7e     Corsair Dark Core RGB Pro SE
+1b1c 1b9e 01 corsair-1b9e     Corsair M65 RGB Ultra
+1b1c 1bb5 01 corsair-1bb5     Corsair M65 RGB Ultra Wireless
+1b1c 1bf0 01 corsair-1bf0     Corsair M75
+1b1c 1bf1 01 corsair-1bf1     Corsair M75 Wireless
+1b1c 1be3 01 corsair-1be3     Corsair Scimitar RGB Elite V2
+1b1c 1b6e 01 corsair-1b6e     Corsair K57 RGB Wireless
+1b1c 1ba4 01 corsair-1ba4     Corsair K55 RGB PRO
+1b1c 1ba1 01 corsair-1ba1     Corsair K55 RGB PRO XT
+1b1c 1ba0 01 corsair-1ba0     Corsair K60 RGB PRO
+1b1c 1b8d 01 corsair-1b8d     Corsair K60 RGB PRO SE
+1b1c 1bad 01 corsair-1bad     Corsair K60 RGB PRO Low Profile
+1b1c 1bc7 01 corsair-1bc7     Corsair K60 RGB PRO TKL
+1b1c 1bed 01 corsair-1bed     Corsair K60 RGB PRO TKL (white)
+1b1c 1b89 01 corsair-1b89     Corsair K95 RGB Platinum XT
+1b1c 1baf 01 corsair-1baf     Corsair K65 RGB Mini
+1b1c 1bb6 01 corsair-1bb6     Corsair K70 PRO Mini Wireless
+1b1c 1bd3 01 corsair-1bd3     Corsair K70 PRO Mini Wireless (white)
+1b1c 1bfd 01 corsair-1bfd     Corsair K70 CORE RGB
+1b1c 2b01 01 corsair-2b01     Corsair K70 CORE RGB TKL
+1b1c 1b73 01 corsair-1b73     Corsair K70 RGB TKL
+1b1c 1bb9 01 corsair-1bb9     Corsair K70 RGB TKL Champion Series
+1b1c 1bb3 01 corsair-1bb3     Corsair K70 RGB PRO
+1b1c 1bc4 01 corsair-1bc4     Corsair K70 RGB PRO (1bc4)
+1b1c 1bc6 01 corsair-1bc6     Corsair K70 RGB PRO Opto
+1b1c 1bd4 01 corsair-1bd4     Corsair K70 PRO OPX (white)
+1b1c 1b7c 01 corsair-1b7c     Corsair K100 RGB Optical
+1b1c 1bc5 01 corsair-1bc5     Corsair K100 RGB Optical (1bc5)
+1b1c 1b7d 01 corsair-1b7d     Corsair K100 RGB
 1e71 170e 00 nzxt-1e71-170e  NZXT Kraken X42, X52, X62 or X72
 1e71 1715 00 nzxt-1e71-1715  NZXT Kraken M22
 2516 0051 01 amd-2516-0051  AMD Wraith Prism
