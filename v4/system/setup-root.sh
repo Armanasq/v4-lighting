@@ -490,6 +490,8 @@ LIGHTS='
 0414 7a42 03 gigabyte-7a42    Gigabyte Aorus 17X backlight
 0414 7a44 03 gigabyte-7a44    Gigabyte Aorus 15BKF backlight
 0414 8012 03 gigabyte-8012    Gigabyte Aorus 16X backlight
+3282 0005 02 mountain-0005    Mountain Everest 60 ANSI
+3282 0006 02 mountain-0006    Mountain Everest 60 ISO
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

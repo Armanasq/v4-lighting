@@ -19,6 +19,8 @@
   "3061:4770",
   "3061:4771",
   "3061:4772",
+  "3282:0005",
+  "3282:0006",
   "3311:a297",
   "3402:0300",
   "3938:1162"
@@ -48,8 +50,6 @@
   "30fa:1540": "Number of a chip maker, with colors of 4 bits. Missing: how the mode before is given back, and what tells other mice of this chip apart",
   "31d6:006e": "Its settings message also carries the delay of the keys and a place for a key map. Missing: how to read what was there",
   "3282:0001": "Direct colors are marked as a problem in OpenRGB, and a newer version of it leaves the lights off (issue 5322)",
-  "3282:0005": "Colors often do not change until a message of unknown meaning (03 46 23 ea) was sent (OpenRGB issue 5469)",
-  "3282:0006": "Colors often do not change until a message of unknown meaning (03 46 23 ea) was sent (OpenRGB issue 5469)",
   "3938:1178": "Colors are shown only in its custom mode, and the message that chooses it overwrites the settings of all other effects. Missing: a way to read and give them back. ISO keys have no light in the source (OpenRGB issues 5903, 4462)",
   "3938:1179": "Stored, which one still picture allows. But the block of 60 bytes has values that OpenRGB does not explain (0A 0A 14 08). Missing: what they do",
   "3938:1229": "Colors are shown only in its custom mode, and the message that chooses it overwrites the settings of all other effects. Missing: a way to read and give them back. ISO keys have no light in the source (OpenRGB issues 5903, 4462)",

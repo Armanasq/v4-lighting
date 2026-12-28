@@ -1,0 +1,23 @@
+{
+ "maker": "Mountain",
+ "products": [
+  {
+   "id": "3282:0005",
+   "name": "Mountain Everest 60 ANSI",
+   "kind": "keyboard",
+   "family": "mountain-everest-60",
+   "proof": "written",
+   "interface": 2,
+   "shape": [7, 23]
+  },
+  {
+   "id": "3282:0006",
+   "name": "Mountain Everest 60 ISO",
+   "kind": "keyboard",
+   "family": "mountain-everest-60",
+   "proof": "written",
+   "interface": 2,
+   "shape": [7, 23]
+  }
+ ]
+}

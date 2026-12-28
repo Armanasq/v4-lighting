@@ -66,6 +66,14 @@ ORIGINALS = {
     # a yellow or cyan has another number there, see the top of that file
     "aorus-backlight": Original(["Controllers/GigabyteAorusLaptopController/GigabyteAorusLaptopController.cpp"], 'GigabyteAorusLaptopController(dev, info, "x").SetMode(1, 0, 50, 1, colors[0]);',
                                 picture=lambda f: b"\0\xff\0"),
+    # its window puts the numbers and colors together, and a thread of its own sends 08. The first two are its reset, which is left out
+    "mountain-everest-60": Original(["Controllers/MountainKeyboardController/Mountain60KeyboardController.cpp"], """
+        Mountain60KeyboardController c(dev, "x", "x");
+        std::vector<unsigned char> all;
+        for(size_t i = 0; i < leds.size(); i++)
+            all.insert(all.end(), {(unsigned char)leds[i].value, (unsigned char)RGBGetRValue(colors[i]), (unsigned char)RGBGetGValue(colors[i]), (unsigned char)RGBGetBValue(colors[i])});
+        c.SendDirect(4, all.data(), (unsigned)all.size());
+        c.UpdateData();""", lambda f: sum(f.KEYS, []), lambda f, reports: reports[2:]),
     # it asks first which effect is shown
     "coolermaster-rgb": Original(["Controllers/CoolerMasterController/CMRGBController/CMRGBController.cpp"], 'CMRGBController(dev, (char *)"x").SetMode(0, 5, 0xFF, colors[0], 0);',
                                  as_ours=lambda f, reports: reports[2:]),
