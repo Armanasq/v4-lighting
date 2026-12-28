@@ -5,11 +5,10 @@
  * lightning Kim and Lin, "Physically Based Animation and Rendering of Lightning", 2004). The bolt is a conductor on a square grid over the desk. The potential
  * around it solves Laplace's equation, 0 on the bolt and 1 where it is drawn to, and at each step one of the bonds from the bolt to a cell beside
  * it breaks, by chance, in proportion to potential^eta. Tips feel the strongest field and keep growing, what lies behind them starves: that
- * makes branches, no two alike. One thing is added: a bolt is likelier to go on the way it goes than to turn back, by ((1 + cos) / 2)^4 of the turn in the
- * field it feels. More than half of a leader's steps lie within 30 degrees of its way (Jiang et al., Sci. Rep. 7, 2017, 10.1038/s41598-017-03686-w); the
+ * makes branches, no two alike. One thing is added: a bolt is likelier to go on the way it goes than to turn back, by ((1 + cos) / 2)^8 of the
+ * turn. More than half of a leader's steps lie within 30 degrees of its way (Jiang et al., Sci. Rep. 7, 2017, 10.1038/s41598-017-03686-w); the
  * power was chosen so that branches leave at about the angle measured in nature, 64 degrees (Atmosphere 13, 1217, 2022).
- * A higher eta makes fewer of them: the shape has 1.71 dimensions at eta 1 and 1.43 at eta 2 (Mathiesen, Jensen,
- * Bakke 2008; Hastings 2001).
+ * A higher eta makes fewer of them: the shape has 1.71 dimensions at eta 1 and 1.43 at eta 2 (Mathiesen, Jensen, Bakke 2008; Hastings 2001).
  *
  * Taken from measurements: a leader comes down in steps and branches, then the return stroke lights the channel from the ground up, and a
  * flash of negative lightning strikes again down the same channel without the branches, 3 to 5 times in all, about 69 ms apart (geometric mean,
@@ -36,6 +35,7 @@ enum { STORM_BONDS = 6 * STORM_NODES, STORM_GROUP = 16, STORM_CLOUDS = 5, STORM_
 #define REST .7           /* seconds from one full stroke to that of the next bolt */
 #define AGAIN .42         /* seconds from the first full stroke of the flickering kind to its second */
 #define HALO 12.f         /* the square of how much wider the glow around a bolt is than the bolt */
+#define FORWARD 8         /* bonds break in proportion to ((1 + cos) / 2)^FORWARD of the turn */
 #define SWEEPS 4          /* of the field after each step. With 2 the shape is too full: 1.35 dimensions at eta 3, with 4 it has 1.32, with 20 1.30 */
 #define FORGET 1.         /* seconds: after a longer gap between two frames the sky is empty */
 
@@ -50,6 +50,8 @@ struct bolt {
     double rate, eta, wide, glow; /* nodes per second; `wide`: how thick against the setting; `glow`: how long it glows on, the same */
     int nx, ny, contacts, contact[3], hits;
     double cell, left, top;       /* keys */
+    int forward;                  /* it likes to go on the way it goes, */
+    double head_x, head_y;        /* and begins in this direction */
     int nodes, bonds, done;       /* done: grown, `bright` is known */
     int patient;                  /* after so many nodes it takes the shortest way to the end: */
     int to;                       /* this cell, or -1: a whole side */
@@ -63,8 +65,7 @@ struct bolt {
     float lit_x[STORM_NODES], lit_y[STORM_NODES], lit_size[STORM_NODES], now[STORM_NODES];  /* keys, 1 / size^2, luminance */
     struct { float left, right, top, bottom; } group[STORM_NODES / STORM_GROUP + 1];  /* how far the light of 16 pieces that grew one after the other reaches */
     int bond_from[STORM_BONDS], bond_to[STORM_BONDS];
-    float weight[STORM_BONDS], ease[STORM_BONDS];
-    int forward;                  /* it likes to go on the way it goes */
+    float weight[STORM_BONDS], ease[STORM_BONDS], turn[STORM_BONDS];
     float field[STORM_CELLS];
     uint8_t state[STORM_CELLS];
     struct cloud { float x, y, size, delay, now; } cloud[STORM_CLOUDS];
@@ -93,16 +94,17 @@ static void storm_bonds(struct bolt *b, int node)  /* from a new piece of the bo
         const int x = i + n % 3 - 1, y = j + n / 3 - 1, cell = y * b->nx + x;
         if (x < 0 || y < 0 || x >= b->nx || y >= b->ny || (b->state[cell] != STORM_FREE && b->state[cell] != STORM_GOAL) || b->bonds >= STORM_BONDS)
             continue;
-        double ease = n % 2 ? 1 : .70710678;  /* the field is less over a longer bond */
-        if (b->forward && b->parent[node] >= 0) {
-            const int before = b->at[b->parent[node]], dx = i - before % b->nx, dy = j - before / b->nx;
-            const double on = .5 + .5 * ((x - i) * dx + (y - j) * dy) / hypot(dx, dy) / hypot(x - i, y - j);
-            ease *= on * on * on * on;
+        double turn = 1;
+        if (b->forward) {
+            const int before = node ? b->at[b->parent[node]] : 0;
+            const double dx = node ? i - before % b->nx : b->head_x, dy = node ? j - before / b->nx : b->head_y;
+            turn = pow(.5 + .5 * ((x - i) * dx + (y - j) * dy) / hypot(dx, dy) / hypot(x - i, y - j), FORWARD);
         }
-        if (!(ease > 0))
+        if (!(turn > 0))
             continue;
         b->bond_from[b->bonds] = node;
-        b->ease[b->bonds] = (float)ease;
+        b->ease[b->bonds] = n % 2 ? 1 : .70710678f;  /* the field is less over a longer bond */
+        b->turn[b->bonds] = (float)turn;
         b->bond_to[b->bonds++] = cell;
     }
 }
@@ -155,8 +157,9 @@ static int storm_step(struct bolt *b, int sweeps)
         b->bond_from[kept] = b->bond_from[n];
         b->bond_to[kept] = cell;
         b->ease[kept] = b->ease[n];
+        b->turn[kept] = b->turn[n];
         const float dx = (float)(cell % b->nx - b->to % b->nx), dy = (float)(cell / b->nx - b->to / b->nx);
-        sum += late ? powf(b->to < 0 ? fmaxf(0, b->field[cell]) : 1000 / (1 + dx * dx + dy * dy), b->to < 0 ? 12 : 10) * b->ease[n] : powf(fmaxf(0, b->field[cell] * b->ease[n]), eta);
+        sum += b->turn[n] * (late ? powf(b->to < 0 ? fmaxf(0, b->field[cell]) : 1000 / (1 + dx * dx + dy * dy), b->to < 0 ? 12 : 10) : powf(fmaxf(0, b->field[cell] * b->ease[n]), eta));
         b->weight[kept++] = sum;
     }
     b->bonds = kept;
@@ -199,6 +202,8 @@ static void storm_aim(struct bolt *b, int from, int side, int to)
 {
     const int nx = b->nx, cells = nx * b->ny;
     b->to = to;
+    b->head_x = to >= 0 ? to % nx - from % nx : side == 0 ? -1 : side == 1;
+    b->head_y = to >= 0 ? to / nx - from / nx : side == 2 ? -1 : side == 3;
     if (to >= 0) {  /* two charges in the open: near the answer, so that a few sweeps get there */
         const double fx = from % nx, fy = from / nx, tx = to % nx, ty = to / nx, all = log(1 + 2 * hypot(fx - tx, fy - ty));
         for (int n = 0; n < cells; n++) {
@@ -305,7 +310,7 @@ static void storm_begin(struct bolt *b, const struct storm_look *k, uint64_t id,
     }
     /* Aslant. On a low desk, such as one keyboard of six rows, all of them: upright ones would cross too few keys to look different. */
     if (!aim && (b->kind == STORM_POSITIVE || b->kind == STORM_FLICKERING || (b->kind == STORM_FORKED && high < 12)))
-        to = storm_cell(b, at_x + fmax(1.6 * high, 11) * (2 * chance(id, 9, 210) - 1), k->bottom + 1);
+        to = storm_cell(b, at_x + fmax(.8 * high, 11) * (2 * chance(id, 9, 210) - 1), k->bottom + 1);
     if (to == from)  /* the desk is smaller than the way */
         to = -1;
     const double span = to >= 0 ? hypot(to % b->nx - from % b->nx, to / b->nx - from / b->nx) : side < 2 ? b->nx : b->ny;
@@ -585,7 +590,7 @@ static double storm_light(const struct storm *s, const struct storm_look *k, dou
     for (const struct bolt *b = s->bolt; b < s->bolt + 2; b++) {
         double best = 0;
         if (b->kind == STORM_SHEET) {
-            const double cloudy = .3 + 1.5 * smooth(1.6 * noise(x / 2.4, y / 2.4, 0, b->id) - .3);
+            const double cloudy = .25 + .95 * smooth(1.6 * noise(x / 2.4, y / 2.4, 0, b->id) - .3);
             for (const struct cloud *c = b->cloud; c < b->cloud + b->clouds; c++) {
                 const double near = 1 - (pow(x - c->x, 2) + 2 * pow(y - c->y, 2)) / (2.6 * c->size * c->size);
                 if (near > 0)

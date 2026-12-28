@@ -244,7 +244,7 @@ def sheets(folder):
 START = "spawn" if sys.platform == "win32" else "fork"  # Windows can't fork
 LINUX_PARTS = "colors", "water", "fuzz", "broken"  # they compile with GCC and its sanitizers
 ENGINE = Path(os.environ.get("V4_ENGINE") or native.SOURCES[0])  # `broken` points this at a damaged copy
-native.SOURCES = [ENGINE, native.SOURCES[1]]
+native.SOURCES = [ENGINE, *native.SOURCES[1:]]
 GRID = Device("grid", "Grid", "keyboard", 22 * KEY, 6 * KEY, 6, 22, tuple(
     Led(r, c, ((c * KEY, r * KEY),)) for r in range(6) for c in range(22)))
 TALL = dataclasses.replace(GRID, leds=tuple(Led(k.row, k.column, ((k.points[0][0], 1.1 * k.points[0][1]),)) for k in GRID.leds))
@@ -258,7 +258,7 @@ def array(frame):
 
 def c_program(name, *flags):
     """engine_check.c, built once per engine and set of flags."""
-    text = b"".join(p.read_bytes() for p in (ENGINE, native.SOURCES[1], ROOT / "tests/native/engine_check.c"))
+    text = b"".join(p.read_bytes() for p in (*native.SOURCES, ROOT / "tests/native/engine_check.c"))
     path = Path(tempfile.gettempdir()) / f"v4-engine-{os.getuid()}-{name}-{hashlib.sha256(text).hexdigest()[:12]}"
     if not path.exists():
         temp = path.with_suffix(f".{os.getpid()}")
@@ -1047,7 +1047,8 @@ def broken():
             copy = Path(folder) / str(i) / "engine.c"
             copy.parent.mkdir()
             copy.write_text(text.replace(good, bad))
-            copy.with_name("engine.h").write_bytes(native.SOURCES[1].read_bytes())
+            for header in native.SOURCES[1:]:
+                copy.with_name(header.name).write_bytes(header.read_bytes())
             running.append((name, part, subprocess.Popen([sys.executable, __file__, part], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                                          env={**os.environ, "V4_ENGINE": str(copy), "XDG_CACHE_HOME": folder, "TMPDIR": folder})))
         for name, part, process in running:

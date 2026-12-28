@@ -194,4 +194,12 @@ SAMPLES = [
              {"pattern": "rings", "colors": [0x1400A0, 0xB400FF, 0xFF3C96], "background": 0x04000C},
              {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
               "lights": [{"group": "function"}, {"group": "numpad"}]}),
+
+    {**_sample("Nature", "Lightning", "storm"),
+     "about": "Every bolt is grown anew by the physics of a spark: it breaks its way where the electric field is strongest, so it branches like real lightning and never comes twice. "
+              "Press a key and it strikes there."},
+    {**_sample("Nature", "Behind the Clouds", "storm", kind=5, every=5, colors=[0x1E1464, 0x8C78FF, 0xFFF0E6], decay=1),
+     "about": "Lightning that stays inside the clouds and lights them up from within. The clouds are drawn, not computed; the strokes come as far apart as measured in real storms."},
+    {**_sample("Typing", "Crawling Lightning", "storm", kind=4, strikes=2, branches=.8, colors=[0x0050FF, 0x00D2FF, 0xF0FFFF], decay=.9),
+     "about": "Dark until you press a key. Then lightning crawls to it from a place nearby, on a path that is computed from the electric field and new each time."},
 ]
