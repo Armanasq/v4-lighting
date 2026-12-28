@@ -1,7 +1,8 @@
 """Signals: named numbers that a layer of a look can follow, such as the load of the processor or the progress of a program.
 
 A reading is {name: {"value": 37.5, "low": 0, "high": 100, "label": "Processor load", "unit": "%"}}, and what gives no reading is not in it.
-Those of the computer are in COMPUTER and read by system/sensors.py. Other programs set their own, see service/programs.py.
+Those of the computer are in COMPUTER and read by system/sensors.py, those of games are in GAMES, see service/games.py. Other programs set
+their own, see service/programs.py.
 
 A layer in looks.json can have, see looks.py:
   "signal": {"name": "cpu", "as": "bar", "low": 0, "high": 100}      low and high: where it is empty and full, if not where the signal says
@@ -17,12 +18,18 @@ COMPUTER = {  # name: label, unit, and what an empty and a full bar mean if the 
     "cpu": ("Processor load", "%", 0, 100), "memory": ("Memory use", "%", 0, 100), "cpu_temperature": ("Processor temperature", "°C", 30, 100),
     "gpu": ("Graphics load", "%", 0, 100), "gpu_temperature": ("Graphics temperature", "°C", 30, 100),
     "network": ("Network rate", "Mbit/s", 0, 100), "battery": ("Battery level", "%", 0, 100)}
+GAMES = {  # as COMPUTER. There is a reading only while the game sends it
+    "cs2_health": ("Counter-Strike 2 health", "", 0, 100), "cs2_armor": ("Counter-Strike 2 armor", "", 0, 100),
+    "cs2_ammo": ("Counter-Strike 2 ammunition", "%", 0, 100), "cs2_bomb": ("Counter-Strike 2 bomb planted", "", 0, 1),
+    "cs2_round": ("Counter-Strike 2 round: 1 buy, 2 live, 3 over", "", 1, 3), "cs2_flash": ("Counter-Strike 2 flash", "%", 0, 100),
+    "dota_health": ("Dota 2 health", "%", 0, 100), "dota_mana": ("Dota 2 mana", "%", 0, 100), "dota_alive": ("Dota 2 hero alive", "", 0, 1)}
+KNOWN = {**COMPUTER, **GAMES}  # the signals whose names and ranges the app knows without a reading
 WAYS = "bar", "strength", "color"
 STEPS = {"bar": 200, "strength": 20, "color": 20}  # so many that a value that only trembles changes nothing
 
 
 def reading(name, value):
-    label, unit, low, high = COMPUTER[name]
+    label, unit, low, high = KNOWN[name]
     return {"value": value, "low": low, "high": high, "label": label, "unit": unit}
 
 

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from ..core.ipc import FROZEN, command, program
 from ..core.settings import FOLDER, STYLES
+from . import gamefiles
 
 MEDIA_KEYS = "org.gnome.settings-daemon.plugins.media-keys"
 KEY_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/"
@@ -156,7 +157,8 @@ def install():
 
 
 def uninstall():
-    """Remove what install() added. On Windows also the entry in SteelSeries GG. The presets stay."""
+    """Remove what install() added, and the files that the app wrote into games. On Windows also the entry in SteelSeries GG. The presets stay."""
+    gamefiles.remove_all()
     if WINDOWS:
         start_at_login(False)
         _forget_gg()

@@ -74,11 +74,15 @@ def keys_of(device):
 class Client:
     def __init__(self, link, known):
         self.link, self.known = link, known  # known: it has said the token, or needs none
-        self.waiting, self.heard = b"", time.monotonic()
+        self.waiting, self.since = b"", time.monotonic()
+        self.heard = self.since
 
 
 class Programs:
-    """`look` gives what programs may see: (the devices as in scene.py, the ids of those that take no color from here, the data of looks.json, all readings)."""
+    """`look` gives what programs may see: (the devices as in scene.py, the ids of those that take no color from here, the data of looks.json, all readings).
+    service/games.py serves games with the same thread, and says for itself what a message is."""
+    TROUBLE = "Programs can't connect"
+
     def __init__(self, look):
         self.look, self.trouble = look, ""  # trouble: why there is no interface although it is switched on
         self.thread, self.over, self.token = None, None, ""
@@ -128,6 +132,8 @@ class Programs:
             raise Refused('"name" has to be 1 to 40 of a-z, 0-9, _, - and .')
         if name in signals.COMPUTER:
             raise Refused(f"{name} is a signal of the computer itself")
+        if name in signals.GAMES:
+            raise Refused(f"{name} is a signal of a game")
         given = {key: one for key, one in self.given.items() if now < one[1]}
         if name not in given and len(given) >= SIGNALS:
             raise Refused(f"There are {SIGNALS} signals already")
@@ -206,7 +212,7 @@ class Programs:
         try:
             door = self._open()
         except OSError as error:
-            self.trouble = f"Programs can't connect: {error.strerror or error}"
+            self.trouble = f"{self.TROUBLE}: {error.strerror or error}"
             logging.warning("%s", self.trouble)
             return
         clients = {}
@@ -214,19 +220,31 @@ class Programs:
             ready.register(door, selectors.EVENT_READ)
             while not over.is_set():
                 # whoever has more to say than a round lets him is not asked for more: it stays in his own memory
-                busy = any(b"\n" in client.waiting for client in clients.values())
+                busy = any(self._whole(client) for client in clients.values())
                 for key, _ in ready.select(0 if busy else .5):
                     if key.fileobj is door:
                         self._enter(door, clients, ready)
-                    elif key.fileobj in clients and b"\n" not in clients[key.fileobj].waiting:  # one before it in this round may have taken its place
+                    elif key.fileobj in clients and not self._whole(clients[key.fileobj]):  # one before it in this round may have taken its place
                         self._read(clients, ready, key.fileobj)
                 for client in list(clients.values()):
                     self._serve(client, clients, ready)
                 time.sleep(ROUND)
             for client in list(clients.values()):
                 client.link.close()
+        self._gone()
+
+    def _gone(self):
         with contextlib.suppress(OSError):
             (secrets.folder() / ipc.KEY if ipc.WINDOWS else ipc.RUNTIME / ipc.DOOR).unlink()
+
+    @staticmethod
+    def _whole(client):
+        """Whether a message of this client waits."""
+        return b"\n" in client.waiting
+
+    @staticmethod
+    def _overflow(client):
+        return len(client.waiting) > LINE and b"\n" not in client.waiting[:LINE]
 
     def _enter(self, door, clients, ready):
         with contextlib.suppress(OSError):
@@ -253,7 +271,7 @@ class Programs:
             more = b""
         client.waiting += more
         client.heard = time.monotonic()
-        if not more or len(client.waiting) > LINE and b"\n" not in client.waiting[:LINE]:
+        if not more or self._overflow(client):
             self._leave(client, clients, ready)
 
     def _serve(self, client, clients, ready):
