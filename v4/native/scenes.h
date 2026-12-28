@@ -53,7 +53,8 @@ struct scene {
     double time, ticked, left, right;      /* left, right: how far the picture goes, in units */
     double hour, rain, wet, turn;          /* turn: seconds until the weather changes */
     int raining;
-    struct screen { struct box box; double unit, high, grain, x; int device; } screen[V4E_DEVICES];
+    /* box: its keys, which set the scale. whole: with the lights along its edge, which belong to its picture too */
+    struct screen { struct box box; double unit, high, grain, x; int device; struct box whole; } screen[V4E_DEVICES];
     /* This frame */
     double grain, sun, night, dusk;
     const struct v4e *e;
@@ -973,21 +974,26 @@ static void draw_yard(struct scene *s, double ahead)
 static void find_screens(struct scene *s, const struct v4e *e)
 {
     int lights[V4E_DEVICES] = {0}, inner[V4E_DEVICES] = {0};
+    struct box whole[V4E_DEVICES];
+    for (int i = 0; i < e->device_count; i++)
+        whole[i] = (struct box){INFINITY, -INFINITY, INFINITY, -INFINITY, 0, 0};
     s->field = 0;
     for (int i = 0; i < e->led_count; i++) {
         const struct led *k = &e->led[i];
-        const struct box *b = &e->own[k->device];
-        if (k->zone < 0)
+        const struct box *own = &e->own[k->device];
+        if (k->zone == V4E_NODE)
             continue;
         lights[k->device]++;
-        inner[k->device] += fabs(k->x - b->cx) < .3 * width_of(b) && fabs(k->y - b->cy) < .3 * height_of(b);
+        struct box *b = &whole[k->device];
+        *b = (struct box){least(b->left, k->x), most(b->right, k->x), least(b->top, k->y), most(b->bottom, k->y), 0, 0};
+        inner[k->device] += fabs(k->x - own->cx) < .3 * width_of(own) && fabs(k->y - own->cy) < .3 * height_of(own);
     }
     for (int i = 0; i < e->device_count; i++) {
         const struct box *b = &e->own[i];
         if (lights[i] < 16 || inner[i] * 12 < lights[i] || height_of(b) < 1.5 || width_of(b) < 2)
             continue;
         const double unit = least(height_of(b) / 5, width_of(b) / 7), pitch = sqrt((width_of(b) + 1) * (height_of(b) + 1) / lights[i]);
-        const struct screen one = {*b, unit, height_of(b) / 5, clamp(pitch / unit, .4, 3), 0, i};
+        const struct screen one = {*b, unit, height_of(b) / 5, clamp(pitch / unit, .4, 3), 0, i, whole[i]};
         int at = s->field++;
         if (at && lights[i] > lights[s->screen[0].device]) {
             s->screen[at] = s->screen[0];
@@ -996,7 +1002,7 @@ static void find_screens(struct scene *s, const struct v4e *e)
         s->screen[at] = one;
     }
     if (!s->field)
-        s->screen[0] = (struct screen){e->all, 1, 1, 1, 0, -1};
+        s->screen[0] = (struct screen){e->all, 1, 1, 1, 0, -1, e->all};
     const struct screen *main = &s->screen[0];
     s->left = clamp((e->desk[0] / KEY - main->box.cx) / main->unit, -WIDEST, -7);
     s->right = clamp((e->desk[2] / KEY - main->box.cx) / main->unit, 7, WIDEST);
@@ -1049,7 +1055,7 @@ static struct rgb scene(const struct frame *f, const struct spot *k)
     const struct screen *main = &s->screen[0], *mine = NULL;
     const int own = f->stage != &f->e->all;
     for (int i = 0; i < s->field && !mine; i++) {
-        const struct box *b = &s->screen[i].box;
+        const struct box *b = &s->screen[i].whole;
         if (own ? s->screen[i].device == k->led->device : k->x >= b->left - .75 && k->x <= b->right + .75 && k->y >= b->top - .75 && k->y <= b->bottom + .75)
             mine = &s->screen[i];
     }
