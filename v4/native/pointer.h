@@ -74,7 +74,7 @@ static double streak(const struct frame *f, double x, double y, double radius, d
                     *age = old;
                 }
             }
-            if ((high - low) * length < .06 && (high - low) * gap < .01 * trail)
+            if ((high - low) * length < .03 && (high - low) * gap < .005 * trail)
                 break;
             const int newer = here[1] >= here[0];
             if (newer)
