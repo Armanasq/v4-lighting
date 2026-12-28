@@ -745,9 +745,8 @@ static struct v4e_point home(int n, double push)  /* the place of a man in the f
     static const double PLACE[SIDE][2] = {{.6, 3}, {6.4, 2.1}, {11.2, 4}};
     return (struct v4e_point){PLACE[n][0] + (n ? push : 0), PLACE[n][1]};
 }
-static void kick_off(struct games *g, struct football *m, int team, double now)
+static void kick_off(struct football *m, int team, double now)
 {
-    (void)g;
     m->ball = (struct ball){LONG / 2, BROAD / 2, 0, 0, 0, 0};
     m->stage = KICKOFF;
     m->since = now;
@@ -763,7 +762,7 @@ static void new_match(struct games *g, struct football *m)
         const struct v4e_point p = home(j % SIDE, 0);
         m->man[j] = (struct man){.x = from_goal(j / SIDE, p.x), .y = j / SIDE ? BROAD - p.y : p.y, .fast = between_(g, 3.5, 4.5)};
     }
-    kick_off(g, m, pick(g, 2), now);
+    kick_off(m, pick(g, 2), now);
 }
 static void kick(struct football *m, int who, double x, double y, double speed, double up)
 {
@@ -953,7 +952,7 @@ static void next_beat(struct games *g, struct football *m)
     m->clock += BEAT;
     const double age = m->clock - m->since;
     if (m->stage == SCORED && age > 5)
-        kick_off(g, m, 1 - m->scored, m->clock);
+        kick_off(m, 1 - m->scored, m->clock);
     else if (m->stage == PLAYING && m->clock - m->begin > m->length && fabs(b->x - LONG / 2) < 5 && m->owner >= 0) {
         m->stage = WHISTLE;
         m->since = m->clock;
@@ -986,7 +985,7 @@ static void next_beat(struct games *g, struct football *m)
         p->x = clamp(p->x + p->vx * BEAT, 0, LONG);
         p->y = clamp(p->y + p->vy * BEAT, 0, BROAD);
     }
-    if (m->stage == KICKOFF && age > 1.8) {
+    if (m->stage == KICKOFF && m->clock - m->since > 1.8) {
         m->stage = PLAYING;
         m->owner = m->first * SIDE + 2;
         m->think = m->clock + between_(g, .1, .5);
@@ -995,7 +994,7 @@ static void next_beat(struct games *g, struct football *m)
         b->vy *= .9;
         b->z = fmax(0, b->z - 3 * BEAT);
         b->x = clamp(b->x + b->vx * BEAT, -.6, LONG + .6);
-        b->y += b->vy * BEAT;
+        b->y = clamp(b->y + b->vy * BEAT, BROAD / 2 - MOUTH, BROAD / 2 + MOUTH);
     } else if (m->stage == PLAYING && m->owner < 0) {
         roll(g, m);
     } else if (m->stage == PLAYING) {
@@ -1003,6 +1002,8 @@ static void next_beat(struct games *g, struct football *m)
         const struct man *p = &m->man[j];
         const double speed = fmax(1, hypot(p->vx, p->vy)), near = fmin(1, 14 * BEAT);
         *b = (struct ball){b->x + (p->x + .75 * p->vx / speed - b->x) * near, b->y + (p->y + .75 * p->vy / speed - b->y) * near, .8 * b->z, p->vx, p->vy, 0};
+        b->x = clamp(b->x, 0, LONG);  /* only a shot goes in */
+        b->y = clamp(b->y, 0, BROAD);
         for (int q = (1 - team) * SIDE; q < (2 - team) * SIDE && j % SIDE; q++)
             if (hypot(m->man[q].x - b->x, m->man[q].y - b->y) < .8 && luck(g) < 1.3 * BEAT) {  /* a tackle: the ball jumps off, and may go to either */
                 m->steals++;
@@ -1084,8 +1085,8 @@ static struct rgb pitch_side(const struct frame *f, const struct games *g, doubl
         const double q = (side ? x - LONG : -x) * scale, hit = m->stage == SCORED && side == (m->scored == 0) ? fmax(0, 1 - age / 2.5) : 0;
         const double high = smooth(4 * (row - 1.55)) * smooth(4 * (4.55 - row));
         if (q > -1 && q < 5) {
-            paint_over(&ink, toward((struct rgb){.2, .2, .22}, (struct rgb){1, 1, 1}, hit * wave01(1.4 * age - .2 * q)), high * smooth(2 * q) * smooth(2 * (4.2 - q)));
-            paint_over(&ink, (struct rgb){.8, .8, .76}, fmax(high * dot(q), dot(row - 2) * smooth(2 * (q + .4)) * smooth(2 * (4.2 - q))));
+            paint_over(&ink, toward((struct rgb){.07, .07, .08}, (struct rgb){1, 1, 1}, hit * wave01(1.4 * age - .2 * q)), high * smooth(2 * q) * smooth(2 * (4.2 - q)));
+            paint_over(&ink, (struct rgb){.36, .36, .34}, fmax(high * dot(q), dot(row - 2) * smooth(2 * (q + .4)) * smooth(2 * (4.2 - q))));
         }
     }
     for (int turn = 0; turn < 2; turn++)  /* the one with the ball in front of the others */
@@ -1116,13 +1117,16 @@ static struct rgb football_mood(const struct frame *f, const struct games *g, co
     const double age = g->clock - m->since, end = m->stage == WHISTLE ? smooth((6 - age) / 2) : m->stage == SCORED ? smooth((4.8 - age) / 1.2) : 1;
     const int small = k->led->alone && width_of(f->stage) + height_of(f->stage) < 8, wins = m->stage == SCORED ? m->scored : m->score[1] > m->score[0];
     struct ink ink = {{0, 0, 0}, 0};
-    if (m->stage >= SCORED) {
-        paint_over(&ink, toward(team_color(f, m->color, wins), (struct rgb){1, 1, 1}, .15), end * smooth(4 * age) * (.2 + .8 * wave01(1.6 * u - .75 * age)));
-    } else if (small) {  /* a small light: who has the ball */
-        paint_over(&ink, m->owner < 0 ? (struct rgb){.6, .6, .6} : team_color(f, m->color, m->owner / SIDE), .8);
+    if (small) {  /* a small light: who had the ball last */
+        paint_over(&ink, team_color(f, m->color, (m->owner < 0 ? m->last : m->owner) / SIDE), m->stage == KICKOFF ? .3 + .5 * smooth(age) : .8);
     } else {
         paint_over(&ink, k->led->alone ? (struct rgb){0, .16, .04} : dim(crowd(f, m, 24 * u, g->clock), .55), 1);
         paint_over(&ink, (struct rgb){.9, 1, .92}, k->led->alone ? 0 : .5 * exp(-pow((u - m->ball.x / LONG) / .07, 2)));
+    }
+    if (m->stage >= SCORED) {
+        const double joy = smooth(4 * age);
+        ink.c = dim(ink.c, 1 - joy);
+        paint_over(&ink, dim(toward(team_color(f, m->color, wins), (struct rgb){1, 1, 1}, .15), .2 + .8 * wave01(1.6 * u - .75 * age)), end * joy);
     }
     return dried(f, ink);
 }
@@ -1160,12 +1164,12 @@ static void next_penalty(struct games *g, struct penalties *p)
     p->shot = now + between_(g, 1.9, 3.2);
     p->until = p->shot + between_(g, 3, 3.6);
     p->from = luck(g) < .5 ? -1 : 1;
-    p->aim = (luck(g) < .5 ? -1 : 1) * between_(g, .25, 1.03);  /* 1 is the post */
-    p->height = pow(luck(g), 1.4) * 1.08;                        /* 1 is the bar */
+    p->aim = (luck(g) < .5 ? -1 : 1) * between_(g, .25, 1.02);  /* 1 is the post */
+    p->height = pow(luck(g), 1.4) * 1.05;                        /* 1 is the bar */
     p->dive = luck(g) < .12 ? 0 : luck(g) < .55 ? (p->aim > 0 ? 1 : -1) : (p->aim > 0 ? -1 : 1);
     p->leap = p->dive * between_(g, .45, .8);
     p->bounce = between_(g, -1, 1);
-    p->result = fabs(p->aim) > .98 || p->height > 1 ? WIDE_OF_IT : fabs(p->aim - p->leap) < .24 && luck(g) < .85 ? HELD : IN;
+    p->result = fabs(p->aim) > 1 || p->height > 1 ? WIDE_OF_IT : fabs(p->aim - p->leap) < .2 && luck(g) < .85 ? HELD : IN;
     for (int i = 0; i < 20; i++)
         if (!p->marks[p->team][i]) {
             p->marks[p->team][i] = p->result == IN ? 1 : 2;  /* shown only once it has happened */
@@ -1217,7 +1221,7 @@ static struct rgb penalty_view(const struct frame *f, const struct games *g, dou
         else
             high -= 9 * after_ * (p->height > 1);
         if (p->result == WIDE_OF_IT)
-            at += (p->aim > 0 ? 9 : -9) * after_ * (fabs(p->aim) > .98);
+            at += (p->aim > 0 ? 9 : -9) * after_ * (fabs(p->aim) > 1);
         paint_over(&ink, (struct rgb){1, 1, 1}, dot(hypot(x - at, y - high) * (.75 + .3 * fly)) * smooth(age / .3) * (p->result == IN ? 1 : 1 - smooth((landed - .5) / .4)));
     }
     ink.c = dim(ink.c, p->over ? smooth((7 - age) / 1) : p->kicks == 1 ? smooth(age) : 1);

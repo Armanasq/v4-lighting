@@ -129,6 +129,111 @@ static void blocks_rules(int above, int games)
     judge(half >= 60 && half <= 240 && right * 10 >= games * 7, line);
 }
 
+/* ---- football ---- */
+
+static void football_rules(int games)
+{
+    int lost_ball = 0, not_a_goal = 0, books = 0, faster = 0, jumps = 0, men = 0, nil = 0, wins[2] = {0}, *goals = calloc((size_t)games, sizeof *goals), good = 0;
+    long passes = 0, arrived = 0;
+    double *length = calloc((size_t)games, sizeof *length), *score = calloc((size_t)games, sizeof *score);
+    char text[600];
+    for (int n = 0; n < games; n++) {
+        struct games *g = calloc(1, sizeof *g);
+        struct football *m = &g->football;
+        g->seed = hash((uint64_t)n, 3, 175);
+        new_match(g, m);
+        int mine[2] = {0}, waiting = -1;  /* the score that the referee keeps; which side a pass is on its way to */
+        while (m->stage != WHISTLE && g->clock < 600) {
+            const struct football was = *m;
+            g->clock += BEAT;
+            next_beat(g, m);
+            const struct ball *b = &m->ball;
+            const double mid = fabs(b->y - BROAD / 2);
+            lost_ball += !(b->x >= -.7 && b->x <= LONG + .7 && b->y >= 0 && b->y <= BROAD && b->z >= 0 && b->z < 9) || ((b->x < 0 || b->x > LONG) && m->stage != SCORED);
+            if (m->stage == SCORED && was.stage == PLAYING) {
+                mine[b->x < LONG / 2]++;
+                not_a_goal += (b->x > 0 && b->x < LONG) || mid >= MOUTH || b->z >= 2.2 || was.owner >= 0;
+            }
+            books += m->score[0] != mine[0] || m->score[1] != mine[1];
+            const int kicked = m->shots != was.shots || m->passes != was.passes || m->steals != was.steals;
+            if (m->stage == PLAYING && was.stage == PLAYING && m->owner < 0 && was.owner < 0 && !kicked)
+                faster += hypot(b->vx, b->vy) > hypot(was.ball.vx, was.ball.vy) + 1e-9;
+            if (m->stage != KICKOFF || was.stage == KICKOFF)
+                jumps += hypot(b->x - was.ball.x, b->y - was.ball.y) > .4;
+            for (int j = 0; j < MEN; j++) {
+                const struct man *p = &m->man[j], *q = &was.man[j];
+                men += !(p->x >= 0 && p->x <= LONG && p->y >= 0 && p->y <= BROAD) || (was.stage != SCORED && hypot(p->x - q->x, p->y - q->y) > 9 * BEAT);
+            }
+            if (m->passes > was.passes) {
+                passes++;
+                waiting = m->last / SIDE;
+            } else if (waiting >= 0 && m->owner >= 0) {
+                arrived += m->owner / SIDE == waiting;
+                waiting = -1;
+            }
+        }
+        length[n] = g->clock;
+        good += g->clock >= 90 && g->clock <= 140;
+        score[n] = goals[n] = mine[0] + mine[1];
+        nil += !goals[n];
+        if (mine[0] != mine[1])
+            wins[mine[1] > mine[0]]++;
+        free(g);
+    }
+    qsort(length, (size_t)games, sizeof *length, by_size);
+    qsort(score, (size_t)games, sizeof *score, by_size);
+    snprintf(text, sizeof text, "%d matches: the ball %d times off the pitch, %d times faster by itself, %d jumps; %d times a man off the pitch or too fast", games, lost_ball, faster, jumps, men);
+    judge(!lost_ball && !faster && !jumps && !men, text);
+    snprintf(text, sizeof text, "%d goals that were none, %d moments with a wrong score", not_a_goal, books);
+    judge(!not_a_goal && !books, text);
+    snprintf(text, sizeof text, "%ld passes, %.0f %% came to a man of the same side", passes, 100. * arrived / passes);
+    judge(2 * arrived >= passes, text);
+    snprintf(text, sizeof text, "matches of %.0f to %.0f s, %d %% within 90 to 140; goals: %.0f in the middle one, %.0f at most, %d without; won by the left side %d, by the right %d",
+             length[0], length[games - 1], 100 * good / games, score[games / 2], score[games - 1], nil, wins[0], wins[1]);
+    judge(good >= .9 * games && score[games / 2] >= 3 && score[games / 2] <= 7 && nil <= .05 * games && wins[0] > .4 * (wins[0] + wins[1]) && wins[1] > .4 * (wins[0] + wins[1]), text);
+    free(goals);
+    free(length);
+    free(score);
+}
+
+static void penalty_rules(int games)
+{
+    int wrong_result = 0, wrong_end = 0, wrong_winner = 0, turns = 0, results[3] = {0}, longest = 0, shots = 0;
+    char text[600];
+    for (int n = 0; n < games; n++) {
+        struct games *g = calloc(1, sizeof *g);
+        struct penalties *p = &g->penalties;
+        g->seed = hash((uint64_t)n, 4, 175);
+        int in[2] = {0}, done[2] = {0}, last = -1;
+        for (;;) {
+            next_penalty(g, p);
+            /* The rule: over as soon as one side can't be caught in its first five, after that when a pair of shots is unequal. */
+            const int ahead = in[0] - in[1], rest[2] = {5 - done[0], 5 - done[1]};
+            const int decided = done[0] <= 5 && done[1] <= 5 ? ahead > rest[1] || -ahead > rest[0] : done[0] == done[1] && ahead;
+            wrong_end += decided != p->over;
+            if (p->over || done[0] + done[1] > 38) {
+                wrong_winner += !ahead || p->winner != (ahead < 0);
+                break;
+            }
+            turns += p->team == last;
+            last = p->team;
+            done[p->team]++;
+            results[p->result]++;
+            shots++;
+            const int outside = fabs(p->aim) > 1 || p->height > 1;
+            wrong_result += (p->result == IN && outside) || (p->result == HELD && fabs(p->aim - p->leap) > .25) || !(p->shot > p->since && p->until > p->shot + 1);
+            in[p->team] += p->result == IN;
+        }
+        if (done[0] + done[1] > longest)
+            longest = done[0] + done[1];
+        free(g);
+    }
+    snprintf(text, sizeof text, "%d shoot-outs: %d ended too early or too late, %d with a wrong winner, %d times out of turn, %d results that don't fit where ball and keeper went", games, wrong_end, wrong_winner, turns, wrong_result);
+    judge(!wrong_end && !wrong_winner && !turns && !wrong_result, text);
+    snprintf(text, sizeof text, "%d shots: %.0f %% in, %.0f %% held, %.0f %% wide; the longest had %d", shots, 100. * results[IN] / shots, 100. * results[HELD] / shots, 100. * results[WIDE_OF_IT] / shots, longest);
+    judge(results[IN] >= .68 * shots && results[IN] <= .82 * shots, text);
+}
+
 int main(int argc, char **argv)  /* how many games; 1000 if not said */
 {
     const int games = argc > 1 ? atoi(argv[1]) : 1000;
@@ -136,5 +241,7 @@ int main(int argc, char **argv)  /* how many games; 1000 if not said */
         return 2;
     blocks_rules(0, games);
     blocks_rules(1, games);
+    football_rules(games);
+    penalty_rules(games);
     return failures > 0;
 }

@@ -209,4 +209,10 @@ SAMPLES += [
     _game("Falling Blocks in a Hurry", "blocks", "Seen from the side, in soft colors and fast, with the pile at the right end. A full line lights up and goes. "
           "The pile reaches the left end when the game is lost.",
           colors=[0xFF9EB5, 0xFFD6A0, 0xFFF5A0, 0xB4F0B4, 0xA0D8FF, 0xD2B4FF, 0xFFFFFF], seconds=1, reverse=1, background=0x06030A),
+    _game("Football from Above", "football", "A match on a green pitch, three on each side, with a goal at the left and the right end. The white dot is the ball. A goal "
+          "sends a wave in the color of the side over the pitch and the desk; the whistle goes after about two minutes."),
+    _game("Football from the Side Line", "football", "The same kind of match from the edge of the pitch: the players run past, high balls fly in arcs, the crowd sits in "
+          "the upper rows, and the view follows the ball to the goals.", view=1),
+    _game("Penalties", "football", "You stand behind the shooter and look at the goal. Five shots for each side, then on until one is ahead; the keeper guesses a corner. "
+          "A strip keeps the score, one light for each shot. The winner's color fills the goal.", view=2),
 ]

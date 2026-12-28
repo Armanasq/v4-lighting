@@ -10,6 +10,10 @@ Pass criteria, written before the first run. (games_check.py is about games that
               are full, and the well is the referee's cell by cell; a game is lost only when the next piece has no room to enter, and won only with an
               empty well. Each of the three lost endings comes in at least a fifth of the games, the won one in some, but under a tenth.
               The middle one of all games by length, and at least 70 % of them, last 1 to 4 minutes
+    football  the ball leaves the pitch only into a goal, never gets faster by itself, never jumps; no man leaves the pitch or runs more than 9 lights a second;
+              a goal counts only between the posts and under the bar, for the right side; at least half of the passes come to the own side. 9 of 10 matches
+              last 90 to 140 s; 3 to 7 goals in the middle one, none in under 5 %; neither side wins over 60 % of those that have a winner
+    penalties a shoot-out ends exactly when it is decided, for the right side, in turns; 68 to 82 % go in (in real ones it is about 3 of 4)
   broken    copies of games.h with one deliberate mistake each fail that check, in 150 games
   same      the same calls give the same bytes; another start or another variation gives another game: after 20 s at least 5 % of the keyboard's
             lights, on the mean, differ by more than 40
@@ -43,7 +47,7 @@ KEYBOARD, KB, PAD = scene.BLACKWIDOW_V4, scene.BLACKWIDOW_V4.id, scene.GOLIATHUS
 STRIP = Device("strip", "Strip", "strip", 1000, 10, 1, 13, tuple(Led(0, i, ((38 + 77 * i, 5),)) for i in range(13)))
 BULB = Device("bulb", "Bulb", "light", 60, 60, 1, 1, (Led(0, 0, ((30, 30),)),))
 DESK = {**scene.DESK, "strip": Place(0, -300), "bulb": Place(600, -200)}
-VIEWS = [("blocks", 1), ("blocks", 0)]
+VIEWS = [("blocks", 1), ("blocks", 0), ("football", 0), ("football", 1), ("football", 2)]
 GAMES = list(dict.fromkeys(name for name, _ in VIEWS))
 
 
@@ -76,6 +80,9 @@ BROKEN = (  # name, the text in games.h, its replacement
     ("a line with a gap counts", "gone += b->gone[z] = b->layer[z] == b->full;", "gone += b->gone[z] = ones(b->layer[z]) >= b->a * b->b - 1;"),
     ("lines close up by one too few", "b->layer[z - gone] = b->layer[z];", "b->layer[z - 1] = b->layer[z];"),
     ("lost too early", "        b->next = deal(g, b);\n    } else {", "        b->next = deal(g, b);\n        if (b->count > 60)\n            b->doing = OVER;\n    } else {"),
+    ("goals beside the posts", "if (fabs(b->y - BROAD / 2) < MOUTH && b->z < 2.2)", "if (fabs(b->y - BROAD / 2) < MOUTH + 1 && b->z < 2.2)"),
+    ("the edge makes the ball faster", "b->vy *= -.75;", "b->vy *= -1.25;"),
+    ("the shoot-out goes on too long", "in[0] > in[1] + left[1] ||", "in[0] > in[1] + left[1] + 1 ||"),
 )
 
 
