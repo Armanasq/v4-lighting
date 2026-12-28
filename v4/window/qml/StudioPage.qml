@@ -102,7 +102,7 @@ Item {
     Panel { id: board; x: root.before; y: gear.y + gear.height + 14; width: root.room; height: root.height - y - 20 }
     Item {
         anchors.fill: board; anchors.margins: 14
-        Segment { id: kinds; value: root.shelf; onPicked: n => root.shelf = n; options: [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: "music"}, {name: "keys", label: "From typing", icon: "zap"}] }
+        Segment { id: kinds; readonly property bool tight: board.width < 490; value: root.shelf; onPicked: n => root.shelf = n; options: [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: tight ? "" : "music"}, {name: "pointer", label: "From the mouse", icon: tight ? "" : "mouse-pointer-2"}, {name: "keys", label: "From typing", icon: tight ? "" : "zap"}] }
         Segment { x: parent.width - width; y: kinds.width + width + 12 > parent.width ? 42 : 0; id: does; value: root.adding ? "add" : "change"; onPicked: n => root.adding = n === "add"; options: [{name: "add", label: "Add on top", icon: "plus"}, {name: "change", label: "Change the chosen one"}] }
         EffectShelf { y: does.y + 46; width: parent.width + 10; height: parent.height - y + 10; shelf: root.shelf; wide: true; number: S.number
             chosen: root.adding ? "" : D.chosen.pattern || ""; onPicked: name => root.adding ? S.add(name) : S.become(name) }

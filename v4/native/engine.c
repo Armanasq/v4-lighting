@@ -21,7 +21,7 @@
 #define PI 3.14159265358979323846
 #define KEY 19.05         /* mm between keys */
 enum { TOUCHES = 512, BARS = 22, BLOCK = 32, REVERSALS = 6, HISTORY = 2048, CELLS = 49152, SOURCES = 24, FOOT = 24,
-       DROPS = 512, MARBLES = 384, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
+       DROPS = 512, MARBLES = 384, STEPS = 512, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
 #define BLUR .03
 #define FADE 0.4          /* seconds from one look to the next */
 #define LONGEST 3600.0    /* a longer gap between frames counts as this */
@@ -50,6 +50,7 @@ struct led {
 };
 struct box { double left, right, top, bottom, cx, cy; };  /* around lights, in keys */
 struct spot { double x, y; struct v4e_place at; int index; const struct led *led; uint64_t id; };
+struct step { double clock, x, y, far; };  /* the mouse pointer was here then: 0 to 1 across all screens together. far: how far it had come, in the same measure */
 struct touch { double clock; struct v4e_place at; double strength; uint64_t id; int landed; };
 
 /* Follows one LED from peak to dip and back, to count its flashes. The two channels are luminance and
@@ -132,6 +133,12 @@ struct v4e {
     int unique[V4E_COLORS], uniques;
     uint32_t offsets_seed;
     struct touch touch[TOUCHES];
+    struct step path[STEPS];                  /* of the pointer, newest before path_next; `steps` of them count */
+    struct step laid[STEPS];                  /* the same as this frame sees it, see lay_path() */
+    int path_next, steps;
+    double moved_at;                          /* the clock when it last moved */
+    float mark[V4E_POINTS], tone[V4E_POINTS]; /* what the pointer left at each point: warmth or paint, and its color. For the frost, its grain */
+    uint64_t marked, grained;                 /* for which pattern they count, + 1, or 0; and for which layout the frost's grain was worked out */
     struct visible seen[TOUCHES];             /* those that still show in this frame */
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
@@ -171,6 +178,11 @@ struct frame {
     const struct box *flown;
     int flies;
     struct storm_look bolts;
+    const struct step *path;        /* the pointer's path in keys, with ages in place of clocks, and for which stage it was laid out */
+    const struct box *laid;
+    int places;
+    double since;                   /* seconds from the frame before to this one */
+    float *mark, *tone;
 };
 
 /* ---- small math ---- */
@@ -895,6 +907,10 @@ static struct rgb heat(const struct frame *f, const struct spot *k)
     }
     return ramp(f, 1 - exp(-.22 * sum));
 }
+
+/* ---- patterns: the mouse pointer ---- */
+
+#include "pointer.h"
 
 /* ---- water ----
  *
@@ -1865,6 +1881,8 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_SWELL] = {"swell", "Height of the swell", "", V4E_NUMBER},
     [V4E_GAPS] = {"gaps", "Openings in the wall", "", V4E_WHOLE},
     [V4E_SLOW] = {"slow", "Slower under devices", "", V4E_NUMBER},
+    [V4E_TRAIL] = {"trail", "Trail", "s", V4E_NUMBER},
+    [V4E_REST] = {"rest", "Brightness at rest", "", V4E_NUMBER},
     [V4E_ROOM] = {"room", "Go on through the room", "", V4E_SWITCH},  /* matters only with lights off the desk */
     [V4E_KIND] = {"kind", "Kind of lightning", "A mix|Forked|Flickering|Thick and slow|Crawling along|Inside the cloud|Upward", V4E_CHOICE},
     [V4E_EVERY] = {"every", "Time between bolts", "s", V4E_NUMBER},
@@ -2050,6 +2068,14 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0x0A28FF, 0xFF3C00, 0xFF9600, 0xFFE682), {HEARD, SEED, DESK}}, flames, MUSICAL | TILED},
     {{"dancers", "Dancers", "One dances to the kick, one to the snare, one to the tune and one to the cymbals.", V4E_TO_SOUND, V4E_ANY,
       COLORS(0xFF5082, 0x32C8FF, 0xFFC83C, 0x8CFF5A, 0x5A28C8), {HEARD, DESK}}, dancers, MUSICAL | TILED},
+    {{"cursor", "Cursor", "A soft light that moves over the desk as the pointer moves on the screen.", V4E_TO_POINTER, V4E_RAMP, COLORS(0xFFFFFF, 0x00B4FF, 0x5A1EFF),
+      {DESK, SCALE(30, 600, 70), PART(SOFTNESS, .6), R(TRAIL, 0, 3, .35), PART(REST, 1), PART(MIRROR, 0), BACKGROUND(0)}}, cursor, MOVING | TOUCHED},
+    {{"embers", "Embers", "The pointer glows and throws off embers. The faster the hand, the farther they fly before they cool and fall.", V4E_TO_POINTER, V4E_RAMP,
+      COLORS(0xFFE6A0, 0xFF6400, 0xA01400), {DESK, SCALE(15, 100, 32), R(TRAIL, .3, 4, 1.7), PART(REST, 1), BACKGROUND(0), SEED}}, embers, 0},
+    {{"frost", "Frost", "Ice covers the lights. The pointer melts it, and it slowly grows back.", V4E_TO_POINTER, V4E_RAMP, COLORS(0x0050A0, 0x3CA0F0, 0xE6FAFF),
+      {DESK, SCALE(40, 600, 150), R(DECAY, 1, 120, 11), BACKGROUND(0x00040F), SEED}}, frost, 0},
+    {{"paint", "Paint", "The pointer is a brush. Its color changes along the way, and what it painted slowly fades.", V4E_TO_POINTER, V4E_LOOP,
+      COLORS(0xFF0050, 0xFFB400, 0x00DC78, 0x0064FF, 0xC800FF), {DESK, SCALE(30, 600, 95), PART(SOFTNESS, .6), R(DECAY, 1, 120, 9), BACKGROUND(0)}}, paint_, 0},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -2249,6 +2275,7 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     if (kept < before || kept < e->led_count) {  /* other LEDs from here on: nothing remembered for those means anything now */
         const int warm = e->hots;
         e->hots = 0;
+        e->marked = 0;
         for (int i = 0; i < warm; i++)
             if (e->hot[i] < kept)
                 e->hot[e->hots++] = e->hot[i];
@@ -2394,6 +2421,33 @@ void v4e_press(struct v4e *e, int32_t led, double time)
     if (!e || led < 0 || led >= e->led_count)
         return;
     v4e_touch(e, e->led[led].at.x * KEY, e->led[led].at.y * KEY, e->led[led].at.z * KEY, 1, time);
+}
+
+void v4e_pointer(struct v4e *e, double x, double y, double time)
+{
+    for (struct v4e *one = e; e && one < e + e->slots; one++) {
+        if (!isfinite(x) || !isfinite(y)) {  /* nobody knows where it is */
+            one->steps = 0;
+            continue;
+        }
+        struct step now = {clock_at(one, time), clamp(x, 0, 1), clamp(y, 0, 1), 0};
+        struct step *last = &one->path[(one->path_next + STEPS - 1) % STEPS], *before = &one->path[(one->path_next + STEPS - 2) % STEPS];
+        if (one->steps && now.clock < last->clock)
+            now.clock = last->clock;
+        if (one->steps && now.clock - last->clock > .5)
+            one->steps = 0;  /* nobody looked for a while: how it got here is not known */
+        const int still = one->steps && now.x == last->x && now.y == last->y;
+        now.far = last->far + (one->steps ? hypot(now.x - last->x, now.y - last->y) : 0);
+        if (!still)
+            one->moved_at = now.clock;
+        if (still && one->steps > 1 && before->x == now.x && before->y == now.y) {
+            last->clock = now.clock;  /* it still lies there */
+            continue;
+        }
+        one->path[one->path_next] = now;
+        one->path_next = (one->path_next + 1) % STEPS;
+        one->steps = one->steps < STEPS ? one->steps + 1 : STEPS;
+    }
 }
 
 void v4e_bands(struct v4e *e, const float *levels, size_t count)
@@ -2619,6 +2673,9 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
     f.zoom = vast ? clamp(height_of(&e->room) / fmax(1, height_of(&e->all)), 1, 10) : 1;
     const struct box room = {e->room.left / f.zoom, e->room.right / f.zoom, e->room.top / f.zoom, e->room.bottom / f.zoom,
                              e->room.cx / f.zoom, e->room.cy / f.zoom};
+    /* The screen is the desk, whatever stands on it, so nothing that is moved there or far away changes the way of the pointer. */
+    struct box screen = {e->desk[0] / KEY, e->desk[2] / KEY, e->desk[1] / KEY, e->desk[3] / KEY, 0, 0};
+    finish(&screen);
     const double beside = how & MOVING ? f.zoom * (v[V4E_THICKNESS] > 0 ? v[V4E_THICKNESS] : v[V4E_SCALE]) / 8 : 1e9;
     if ((paint == water || paint == chemical || paint == marbles) && e->water.stamp != e->layout_total) {
         if (paint == water)
@@ -2643,6 +2700,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         storm_close(&e->storm, &f.bolts);
     if (how & PLAYED)  /* what nobody saw doesn't count */
         play_on(e, paint, passed <= PAUSE ? step * info->range[V4E_SECONDS].standard / seconds : 0);
+    if (info->reacts == V4E_TO_POINTER)
+        see_pointer(e, &f, paint, before);
     if (info->reacts == V4E_TO_SOUND)
         hear(e, passed);
     if (how & MUSICAL)
@@ -2679,7 +2738,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         if (through && normal)
             e->background = below;
         e->followed = source >= 0 ? followed : e->background;
-        f.stage = own && k->zone != V4E_NODE ? &e->own[k->device] : &e->all;
+        f.stage = own && k->zone != V4E_NODE ? &e->own[k->device] : info->reacts == V4E_TO_POINTER ? &screen : &e->all;
         f.ox = f.stage->left + width_of(f.stage) * v[V4E_ORIGIN_X];
         f.oy = f.stage->top + height_of(f.stage) * v[V4E_ORIGIN_Y];
         if (vast)
@@ -2691,6 +2750,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         f.t = e->follows ? e->turn[k->device] : way * (e->phase + clamp(e->device[k->device].early, -10, 10) * e->tempo / seconds);
         if (paint == fireflies && (f.flown != f.stage || (i && k[-1].device != k->device)))
             place_flies(&f);
+        if (info->reacts == V4E_TO_POINTER && (f.laid != f.stage || (i && k[-1].device != k->device)))
+            lay_out(e, &f, paint);
         struct rgb c = {0};
         struct lab sum = {0};
         const struct v4e_place place = e->place[k->first + k->place];
@@ -2782,6 +2843,7 @@ int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double
             take_look(one, looks + i);
             one->water.stamp = 0;
         }
+        one->marked *= one->drawing;
         one->drawing = 1;
         draw_layer(one, e->canvas, i == 0, passed);
     }

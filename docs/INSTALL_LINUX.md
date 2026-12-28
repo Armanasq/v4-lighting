@@ -86,7 +86,7 @@ not available with it. The packages have it.
 | Keyboards with QMK, VIA or Vial firmware | Your switching it on, and your password once |
 | Strips on a serial port | Your user in the group that the app names, then sign out and in again |
 | Network and Bluetooth lights | **Gear → Add lights → Network and Bluetooth**. Close any phone app that already has the strip open |
-| Keyboard and app profiles | Rings around the keys you press and a profile for the app in front need an X11 session. Wayland does not tell apps about keys and windows |
+| Keyboard, mouse and app profiles | Rings around the keys you press, a light that follows the mouse and a profile for the app in front need an X11 session. Wayland does not tell apps about these |
 | Music effects | `parec`, from the package `pulseaudio-utils`. It reads what the computer plays, never a microphone |
 | Icon in the notification area | KDE shows it, as does GNOME with the AppIndicator extension, which Ubuntu has switched on. It has not been tried on a real Linux desktop yet |
 

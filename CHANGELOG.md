@@ -70,6 +70,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - With a single favorite, *Next* and *Previous* go through all profiles.
 - Eight ready-made profiles are made anew, each with an idea of its own: Arena, Drums and Notes, Code Rain, Amber Terminal, Night Shift, Holiday Lights,
   Pumpkin Glow and Snake. Profiles that you made from the earlier ones stay as they are.
+- Effects that follow the mouse: a cursor on the lights with its own size, colors, softness and trail, and embers, frost and paint, with six ready-made profiles.
+  They need X11 or Windows. Only the place of the pointer is read, and only while such an effect shows.
 - Ten new pictures of music, in 16 ready-made profiles: flames, fountains, a landscape, a singing face, a drum kit, dancers, a boombox, jaws that close before the
   music comes back, dancing grains and a piano roll. Each shows something else in the music, and rests calmly in silence.
 - Music is heard in detail: kick, snare and hi-hat, the beat and its tempo, the notes, left and right. Only what the computer plays is heard; nothing is stored or sent.

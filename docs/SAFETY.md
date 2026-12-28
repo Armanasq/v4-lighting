@@ -114,6 +114,8 @@ On Windows the app needs no administrator rights, and it refuses to run as admin
 - Music effects follow what the computer plays. They never open a microphone.
 - The app reads which keys are pressed only for effects that react to typing or to a key, for keys that bring a profile, and on the pages that test keys and measure a
   device. It never writes them to a file or a log and never sends them anywhere.
+- Effects that follow the mouse pointer read one thing: its place on the screen. No clicks, no wheel, and not which window is under it. It is read
+  only while such an effect shows, and never kept, logged or sent. A device gets colors, as always.
 - Serial numbers and network keys are never logged or exported.
 - Other programs can set lights and signals only while you allow it in **Settings → Apps**. It is off at first, open to your own user only, and never
   reachable from the network.

@@ -85,8 +85,8 @@ app in front change nothing on it.
 
 ## Wayland
 
-Wayland does not tell apps about keys and windows. So under Wayland there are no rings around the keys you press and no profile for the app in
-front. Going dark when nobody uses the computer works on X11, and on Wayland with GNOME.
+Wayland does not tell apps about keys, windows and where the mouse pointer is. So under Wayland there are no rings around the keys you press, no light that
+follows the mouse and no profile for the app in front. Going dark when nobody uses the computer works on X11, and on Wayland with GNOME.
 
 ## The lights stay on, or go off
 

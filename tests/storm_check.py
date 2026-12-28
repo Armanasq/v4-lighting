@@ -443,7 +443,7 @@ BROKEN = (
     ("branches as bright as the channel", "branches", {"storm.h": (".16 + .3 * sqrt((double)mass[n] / most)", "1 + 0. * most")}),
     ("bolts that hardly turn", "straight", {"storm.h": ("#define FORWARD 8 ", "#define FORWARD 80 ")}),
     ("strokes flicker in full", "safe", {"storm.h": ("#define RIPPLE .075 ", "#define RIPPLE .75 ")}),
-    ("bolts without a rest", "safe", {"storm.h": ("#define REST .7 ", "#define REST .05 ")}),
+    ("bolts without a rest", "safe", {"storm.h": ("#define BETWEEN .7 ", "#define BETWEEN .05 ")}),
     ("every bolt is the same one", "alike", {"storm.h": ("(float)chance(b->id, (uint64_t)b->nodes, 202)", "(float)chance(7, (uint64_t)b->nodes, 202)")}),
     ("growth per frame, not per second", "same", {"storm.h": ("while (!b->done && fmin(b->grown, b->start + b->nodes / b->rate) <= until)", "for (int due = until > 0 ? 9 : 0; due-- && !b->done;)")}),
     ("presses are not aimed at", "pressed", {"storm.h": ("s->aimed ? aim : NULL", "s->aimed > 1 ? aim : NULL")}),

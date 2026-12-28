@@ -1,7 +1,7 @@
 """Ready-made looks and palettes, as plain data.
 
 A look goes to native.Engine.render() as it is. Only what differs from the pattern's defaults is
-listed. The scenes at the end have "about", which says what they show. Positions in "keys" are names from core/layout.py.
+listed. "about", where there is one, says what a look shows. Positions in "keys" are names from core/layout.py.
 """
 
 from ..core import palettes
@@ -21,6 +21,10 @@ def _game(name, pattern, about, **look):
 
 def _layered(category, name, *layers):
     return {"name": name, "category": category, "look": {"layers": list(layers)}}
+
+
+def _told(about, sample):
+    return {**sample, "about": about}
 
 
 SAMPLES = [
@@ -188,6 +192,19 @@ SAMPLES = [
             "loud, all bursts."),
     _sample("Music", "Piano Roll", "roll", spread=1, about="Each of the 12 notes has its color and its place, C at the front and B at the back. They come in on "
             "the right and move away to the left, over a line that marks the kicks."),
+    _told("A soft light on every keyboard that moves as the mouse pointer moves on the screen. Its size, color and trail are yours to set.",
+          _sample("Pointer", "Cursor", "cursor", spread=1)),
+    _told("The screen is laid over the whole desk: one light goes from device to device as the pointer crosses the screen.",
+          _sample("Pointer", "Cursor over the Desk", "cursor", colors=[0xFFF0C8, 0xFF8C1E, 0xB4141E], scale=150, trail=0.9, softness=0.8)),
+    _told("The lights are dark, and the pointer is a torch that uncovers the colors under it.", _layered("Pointer", "Torch",
+          {"pattern": "plasma", "colors": [0x1400FF, 0x00D2FF, 0x00FF96, 0xFFC800, 0xFF3C00, 0xFF0096], "seconds": 24, "scale": 260},
+          {"pattern": "cursor", "colors": [0xFFFFFF, 0xFFFFFF], "spread": 1, "scale": 130, "softness": 0.9, "trail": 0.7, "background": 0, "blend": "multiply"})),
+    _told("The pointer glows and throws off embers. The faster your hand, the farther they fly before they cool and fall.",
+          _sample("Pointer", "Flying Embers", "embers", spread=1)),
+    _told("Ice covers warm colors. Your pointer melts a path through it, and the ice slowly grows back.", _layered("Pointer", "Frosted Glass",
+          {"pattern": "gradient", "colors": [0xFF3C00, 0xFFB400, 0xFF1478]}, {"pattern": "frost", "blend": "normal"})),
+    _told("The pointer is a brush whose color changes along the way. What you painted dries and fades within half a minute.",
+          _sample("Pointer", "Finger Paint", "paint", spread=1)),
 ]
 SAMPLES += [{"name": name, "category": category, "about": about, "look": {"layers": make()}} for category, name, about, make in scenes.OTHERS]
 SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"layers": make()}} for name, about, make in scenes.SCENES]

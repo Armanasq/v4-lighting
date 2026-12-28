@@ -26,7 +26,7 @@ LIMIT = 1800  # seconds for one check
 # Minutes that the long ones take on a build server with two cores, to share them out: see --part. All others count as one
 MINUTES = {"window_check.py": 18, "window_flows_check.py": 14, "native/mouse_check.sh": 11, "adding_check.py": 9, "families_check.py": 9, "service_check.py": 8,
            "mouse_check.py": 7, "native/engine_check.py": 7, "razer_check.py": 6, "games_scene_check.py": 4, "scenes_check.py": 8, "music_check.py": 12, "music_scenes_check.py": 4, "start_check.py": 6, "network_lamps_check.py": 5, "native/room_light_check.py": 4,
-           "hid_windows_check.py": 3, "razer_settings_check.py": 3, "tester_check.py": 3, "native/lamparray_check.sh": 2, "native/light_link_check.sh": 2, "native/bus_light_check.sh": 2, "native/driver_check.sh": 2, "network_govee_check.py": 2}
+           "hid_windows_check.py": 3, "razer_settings_check.py": 3, "tester_check.py": 3, "native/lamparray_check.sh": 2, "native/light_link_check.sh": 2, "native/bus_light_check.sh": 2, "native/driver_check.sh": 2, "network_govee_check.py": 2, "pointer_check.py": 3}
 
 
 def each(reason, *names):

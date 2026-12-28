@@ -467,6 +467,7 @@ static int fuzz(long calls)
         } else if (what < 340) {
             const double far = below(3) ? 1 : 60;
             v4e_touch(e, nasty(-600, 600) * far, nasty(-300, 300) * far, nasty(-3000, 3000) * (far > 1), nasty(0, 3), nasty(0, 100));
+            v4e_pointer(e, nasty(-1, 2), nasty(0, 1), below(3) ? now : nasty(0, 100));
         } else if (what < 400) {
             float bands[300];
             size_t bars = below(300);

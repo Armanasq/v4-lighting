@@ -34,6 +34,7 @@ It runs on your computer only: no account, no usage data, no update checks.
 - **One effect over everything:** rainbow, waves, embers, a steady color, rings around the keys you press, or the music the computer plays.
 - **Pictures:** lay a photo, flag or animated GIF on your desk and the lights show it. Large shapes and colors work well; fine lines and writing do not.
 - **Lightning that is computed, not played back:** every bolt grows anew, branches like a real one, and strikes the key you press.
+- **A cursor on your lights** that moves with your mouse, in the size and color you choose.
 - **Music as pictures:** drums, voice, notes and the build-up of a song each move something of their own.
 - **Scenes:** a car trip, a city, a jungle and a street, most of them from several points of view and new at every start.
 - **Games that play themselves:** no two are alike, and a strip or mousepad beside the keyboard keeps the score or cheers.

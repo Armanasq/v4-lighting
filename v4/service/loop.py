@@ -21,7 +21,7 @@ from ..devices.network import bluetooth
 from ..engine import inputs, keytest
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import battery, focus, former, sensors, setup, steelseries_gg
+from ..system import battery, focus, former, pointer, sensors, setup, steelseries_gg
 from . import games, keeper, power_windows, programs, sleep, tray
 from .change import Change
 
@@ -34,6 +34,7 @@ USUAL = [scene.BLACKWIDOW_V4, scene.GOLIATHUS]  # shown while no light is connec
 FAILING = 5   # so many steps that fail one after another, and the lights are opened anew
 HANGING = 60  # seconds without a finished step, and the service ends itself to be started again, see keeper.py
 STILL = 2     # seconds of the same picture after which it is drawn more seldom
+RESTING = 10  # seconds without a key or the mouse in which a light that follows the pointer is still drawn as often as can be
 QUIET = 60    # seconds of silence after which an effect that follows sound no longer keeps the lights on
 
 
@@ -102,6 +103,7 @@ class Service:
         self.asked = {}, -math.inf  # what the user tries on the calibration page, and when he did, see calibration.Session.keep()
         self.measured, self.stamp = calibration.load(), calibration.stamp()
         self.idle = inputs.idle_reader()
+        self.pointer = pointer.Pointer()
         self.sensors, self.readings, self.lit = sensors.Sensors(), {}, frozenset()  # lit: the ids of the lights that the hub has
         self.programs = programs.Programs(lambda: ([device for device in self.devices if device.id in self.lit], self.single, self.data, self.readings))
         self.games = games.Games()
@@ -351,6 +353,7 @@ class Service:
             setup.notify(f"{self.status}. Open V4 Lighting to fix it.")
 
     def release(self):
+        self.pointer.close()
         if self.hub:
             self.hub.close()
             self.lit = frozenset()
@@ -467,7 +470,11 @@ class Service:
             self.show_points()
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         follows = self.keep_step(now, lights)
-        frames = self.engine.frames(now, idle, self.readings, self.programs.painted(now))
+        frames = self.engine.frames(now, idle, self.readings, self.programs.painted(now), None if self.asleep else lambda: self.pointer.read(now))
+        pointed = bool(self.engine.pointed) and not self.asleep
+        if not pointed:
+            self.pointer.close()
+        frame["pointer"] = self.pointer.trouble
         # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
         frame["follows"] = follows if self.engine.led else None
         net = frames.get(scene.NET)
@@ -521,7 +528,7 @@ class Service:
         if off and self.change.over(now):
             self.release()
             return .05
-        return self.pace(now, frames, bool(keys or points or sound))
+        return self.pace(now, frames, bool(keys or points or sound or pointed and idle < RESTING))
 
     def pace(self, now, frames, awake):
         """Seconds until the next step. A picture that stands still is drawn more seldom, which saves power; a press or a change

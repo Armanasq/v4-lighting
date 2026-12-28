@@ -4783,9 +4783,11 @@ def sizes(page=""):
             w.view.resize(*size)
             w.spin(.4)
             w.click("Change its effects", seconds=.6)
-            for kind in ("By itself", "From sound"):
+            for kind in ("By itself", "From sound", "From the mouse"):
                 w.click(kind, seconds=.5)
                 look(f"studio {kind} {size[0]}")
+                wrong.extend(f"studio {kind} {size[0]}: {name!r} lies below the panel at the right" for name in ("By itself", "From sound", "From the mouse", "From typing")
+                             if w.rect(name).right() > w.view.width() - 316)
             w.click("When idle", seconds=.5)
             look(f"studio idle {size[0]}")
             w.click("Always")
@@ -4805,7 +4807,7 @@ def sizes(page=""):
             for shelf in ("Yours", "Ready-made"):
                 w.click(next(t for t, *_ in w.controls() if t.startswith(shelf + ", ")), seconds=.5)
                 look(f"profiles {shelf} {size[0]}")
-        fits("3 sizes, 2 shelves, 3 states of the Studio, settings and facts")
+        fits("3 sizes, 3 shelves, 3 states of the Studio, settings and facts")
         return
     if page == "tester":
         from v4.window import testing
@@ -5022,11 +5024,14 @@ def sizes(page=""):
         for name in ("BlackWidow V4", "Goliathus Extended Chroma"):
             w.click("Open " + name, seconds=.4)
             look(f"{name.split()[0]} {size[0]}")
-            for tab in ("When you type", "When idle", "Base", "From sound"):
+            for tab in ("When you type", "When idle", "Base", "From sound", "From the mouse"):
                 w.click(tab)
                 look(f"{name.split()[0]} {tab} {size[0]}")
+            if name == "BlackWidow V4":
+                w.click("Cursor")  # its settings and what it says about the place of the pointer
+                look(f"cursor {size[0]}")
             w.click("All gear")
-    fits("3 sizes, 3 pages, 4 tabs")
+    fits("3 sizes, 3 pages, 5 tabs")
 
 
 def main(names):

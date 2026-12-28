@@ -101,6 +101,12 @@ def test_music(now):
                         wave=tuple(wave), kicks=int(beat / 16) * 12 + min(12, int(place) + 1), snares=int(beat), hats=int(beat + .5))
 
 
+def test_pointer(now):
+    """A hand that crosses the screen in curves, faster and slower, and rests now and then."""
+    way = now - .4 * math.sin(2 * now)
+    return .5 + .45 * math.sin(1.1 * way), .5 + .42 * math.sin(1.7 * way + 1)
+
+
 class Preview:
     """Layers playing in small on the user's devices, typed on and fed with sound where they react to that. `stage`: what else
     native.Engine should know of the desk."""
@@ -114,6 +120,8 @@ class Preview:
     def draw(self, now):
         """The color of every light, device after device."""
         key = int(now * 5)
+        if "pointer" in self.reacts:  # not the real one, which only the service reads
+            self.engine.point(test_pointer(now), now)
         if "sound" in self.reacts:
             self.engine.bands(test_sound(now))
             self.engine.music(test_music(now))

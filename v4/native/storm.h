@@ -21,7 +21,7 @@
  *
  * Flashes. Real strokes flicker faster than the three flashes a second that are safe to look at (WCAG 2.3.1). So each light sees one flash per bolt, in which
  * the later strokes are ripples: they lift its luminance by RIPPLE at most, which is too little to count as a flash. Only the flickering kind strikes
- * a second time in full. The next bolt waits until REST after the last full stroke, however fast somebody types. That makes at most two flashes in any second,
+ * a second time in full. The next bolt waits until BETWEEN after the last full stroke, however fast somebody types. That makes at most two flashes in any second,
  * whatever the settings and the tempo, before the limiter of engine.c sees them. It watches these like all others.
  */
 #ifndef V4_STORM_H
@@ -32,7 +32,7 @@ enum { STORM_CELLS = 3600, STORM_NODES = 640, STORM_SIDE = 200 };  /* STORM_SIDE
 #endif
 enum { STORM_BONDS = 6 * STORM_NODES, STORM_GROUP = 16, STORM_CLOUDS = 5, STORM_STROKES = 7 };
 #define RIPPLE .075       /* of full luminance. .09 would count: FLASH in engine.c. Less with colors that make more of it: see calm_ripple() there */
-#define REST .7           /* seconds from one full stroke to that of the next bolt */
+#define BETWEEN .7           /* seconds from one full stroke to that of the next bolt */
 #define AGAIN .42         /* seconds from the first full stroke of the flickering kind to its second */
 #define HALO 12.f         /* the square of how much wider the glow around a bolt is than the bolt */
 #define FORWARD 8         /* bonds break in proportion to ((1 + cos) / 2)^FORWARD of the turn */
@@ -521,10 +521,10 @@ static void storm_advance(struct storm *s, const struct storm_look *k, double t)
         struct bolt *b = &s->bolt[s->newest];
         const struct bolt *old = &s->bolt[!s->newest];
         if (b->kind)
-            storm_grow(b, t, old->kind ? old->last + REST : -1e9);
+            storm_grow(b, t, old->kind ? old->last + BETWEEN : -1e9);
         if (!s->asked || (b->kind && !b->done))
             return;
-        const double start = fmax(s->asked_at, b->kind ? b->last + REST : -1e9);
+        const double start = fmax(s->asked_at, b->kind ? b->last + BETWEEN : -1e9);
         if (start > t)
             return;
         const double aim[2] = {s->aim_x, s->aim_y};

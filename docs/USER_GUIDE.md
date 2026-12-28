@@ -76,7 +76,7 @@ Click a card.
   Switched off or on, the lights change none of it. The battery is on the card of the device too, read every five minutes.
   Some Razer mice have settings and no lights that the app can set. Such a mouse says **Settings only**: switch it on under **Add lights**,
   then **Open** its card. It gets no colors and no place on the desk. Some older ones hold the resolution in coarse steps and show the nearest one.
-- **Effects**, in groups such as *Movement*, *Nature*, *Scenes*, *From sound* and *Your keys start them*. Each has its colors and settings, a
+- **Effects**, in groups such as *Movement*, *Nature*, *Scenes*, *From sound*, *From the mouse* and *Your keys start them*. Each has its colors and settings, a
   strength, and a way to blend with what is under it.
 
 **Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings.
@@ -166,7 +166,7 @@ Drag the empty room to look around; the right button shifts the view. The page n
 ![The Profiles page: profiles with a strip of their colors.](images/screenshot-looks.jpg)
 
 **Yours** are the profiles on this computer, **Ready-made** are more to choose from, with a search and groups such as
-Calm, Nature, Typing and Music.
+Calm, Nature, Typing, Music and Pointer.
 
 For each you can change its effects in the Studio, mark it as a favorite, reorder it, set its tempo (25 to 400 %), copy it, reset or delete
 it, and save it to a `.json` file. **Load from a file** reads such a file, or a Razer `.ChromaEffects` export. **New, with one color** starts
@@ -211,7 +211,7 @@ To bring in the settings of an earlier V4 Lighting, pass the folder with its `pr
 ## Studio
 
 Reached by **Change its effects**. A profile is a stack of layers, the top one first. Reorder them (also with Shift+Up and Shift+Down), copy,
-hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing) and when it shows:
+hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing, from the mouse) and when it shows:
 always, when idle for 1 to 30 minutes, or when you type.
 
 ### Scenes and games
@@ -234,6 +234,19 @@ In **Swell**, *Openings in the wall* sets how many ways in the waves have (0: no
 **Lightning Generator** grows each bolt anew on the way that the electric field gives it. Choose the kind (or a mix), the time between bolts, the branches and
 the thickness, and whether bolts come by themselves, where you press, or both. How bright the branches are and how fast a bolt comes down are
 drawn, much slower than in nature.
+
+### Effects that follow the mouse
+
+**Cursor** is a light that moves as the pointer moves on the screen. All your screens together are the whole desk, or with **Each device** the whole of
+every keyboard. Set its size in millimeters, its colors, how soft its edge is, how long a trail it leaves, and how bright it stays while the mouse rests. Its
+background is black, or what lies under it.
+
+Three more effects follow the pointer. **Embers** fly off it, farther from a fast hand. **Frost** melts where the pointer was and slowly grows back; as a layer over
+another effect it uncovers that. **Paint** leaves a line whose color changes along the way and fades within half a minute.
+
+Keyboards and strips show them best. A mousepad of one light only says that the pointer is there, and lights that can't take moving pictures don't follow it. A
+keyboard can take about 30 pictures a second, so the light is a little behind the pointer. Only the place of the pointer is read, and only while such an effect
+shows: see [Privacy](SAFETY.md#privacy).
 
 ### Effects that follow the computer
 
@@ -354,4 +367,4 @@ In the window: Ctrl+Z and Ctrl+Y (or your system's keys) undo and redo, Ctrl+Up 
 Settings, and Esc goes back. A list of effects or profiles is one stop for Tab: the arrow keys go from one to the next, and in the list of
 effects a letter goes to the next name that begins with it.
 
-On Linux, music and key effects and profiles for apps have limits under Wayland; see the [FAQ](FAQ.md#wayland).
+On Linux, music, key and mouse effects and profiles for apps have limits under Wayland; see the [FAQ](FAQ.md#wayland).
