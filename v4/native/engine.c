@@ -1504,6 +1504,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0x2814A0, 0xDCF5FF, 0xFF5082, 0xFF8C46), {HEARD, DESK}}, face, MUSICAL | TILED},
     {{"flames", "Flame Tube", "A row of gas flames shows the wave that stands in the pipe.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x0A28FF, 0xFF3C00, 0xFF9600, 0xFFE682), {HEARD, SEED, DESK}}, flames, MUSICAL | TILED},
+    {{"dancers", "Dancers", "One dances to the kick, one to the snare, one to the tune and one to the cymbals.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0xFF5082, 0x32C8FF, 0xFFC83C, 0x8CFF5A, 0x5A28C8), {HEARD, DESK}}, dancers, MUSICAL | TILED},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 

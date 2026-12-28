@@ -62,6 +62,11 @@ static double soft(double distance, double width)  /* like bump(), but nothing a
 }
 static struct rgb pick(const struct frame *f, int i) { const int n = (int)f->e->look.count; return f->e->color[(i % n + n) % n]; }
 static struct rgb add(struct rgb a, struct rgb b, double k) { return (struct rgb){fmin(1, a.r + b.r * k), fmin(1, a.g + b.g * k), fmin(1, a.b + b.b * k)}; }
+static double segment(double x, double y, double ax, double ay, double bx, double by)  /* how far a point is from a line */
+{
+    const double dx = bx - ax, dy = by - ay, u = clamp(((x - ax) * dx + (y - ay) * dy) / fmax(1e-9, dx * dx + dy * dy), 0, 1);
+    return hypot(x - ax - u * dx, y - ay - u * dy);
+}
 static const struct hit *last_hit(const struct played *m, int kind) { return &m->last[kind - KICK]; }  /* its strength is 0 if there was none */
 static double struck(const struct played *m, int kind, double fall)  /* 1 at a hit, then less */
 {
@@ -288,6 +293,29 @@ static struct rgb flames(const struct frame *f, const struct spot *k)
     const double kick = struck(m, KICK, .15), flicker = noise(a.x / a.one * .7, up * .3 - m->clock * 4, m->clock, f->seed) - .5;
     const double tall = .5 + form * (.12 + 1.05 * m->loud * (1 - m->calm) + .1 * kick) * high + .7 * flicker * (.3 + form) * (1 - .6 * m->calm), in = up / fmax(.6, tall);
     return over(f, up < .4 ? pick(f, 0) : ramp(f, clamp(.34 + .6 * in, 0, 1)), smooth((tall - up) / 1.2 + .4) * (.62 + .2 * m->loud));
+}
+
+/* Four dancers, one for each part of the band. */
+static struct rgb dancers(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    enum { CREW = 4 };
+    if (small(f))
+        return glow_along(f, pick(f, 0));
+    const double wide = a.w / a.one / CREW, all = a.x / a.one + a.w / a.one / 2;
+    const int who = (int)clamp(all / wide, 0, CREW - 1);
+    const double part[CREW] = {struck(m, KICK, .18), struck(m, SNARE, .16), m->now.middle, struck(m, HAT, .1)};
+    const double swing = sin(PI * m->beats + who * PI * .5 * (double)(whole(m->beats / 8) & 1)), wake = 1 - m->calm, jump = 1.1 * part[who] * wake;
+    const double x = all - (who + .5) * wide - .35 * swing * wake, y = a.y / a.one + jump - 1.6 * m->calm + .2;  /* y down, feet at 2.4 */
+    double d = fmax(0, hypot(x - .3 * swing * wake, y + 2.3) - .55);
+    d = fmin(d, segment(x, y, 0, -1.6, 0, .7));
+    const double lift = wake * (.4 + 1.6 * part[who]);
+    d = fmin(d, segment(x, y, 0, -1, 1.9, -.2 - lift * (1 + .4 * swing)));
+    d = fmin(d, segment(x, y, 0, -1, -1.9, -.2 - lift * (1 - .4 * swing)));
+    d = fmin(d, segment(x, y, 0, .7, 1.1 + .4 * swing, 2.4));
+    d = fmin(d, segment(x, y, 0, .7, -1.1 + .4 * swing, 2.4));
+    return add(over(f, pick(f, who), clamp(soft(d, 1.05) * (.6 + .25 * m->loud + .13 * part[who]) * (1 - .4 * m->calm), 0, 1)), last_color(f), .1 * soft(a.v - 1, .3) * (1 + part[0]));
 }
 
 static void music_run(struct v4e *e, draw *paints, double passed)
