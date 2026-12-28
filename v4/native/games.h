@@ -53,7 +53,7 @@ struct football {
     struct ball ball;
     enum stage stage;
     int owner, last, scored, first, score[2], color[2], shots, passes, steals;
-    double clock, since, begin, length, think, free, look;  /* free: until then `last` can't take the ball again; look: where the side view looks */
+    double clock, since, begin, length, think, free, look, has;  /* free: until then `last` can't take the ball again; look: where the side view looks; has: which side has had the ball lately, 0 to 1 */
 };
 /* A penalty shoot-out, seen from behind the one who shoots. */
 enum result { IN, HELD, WIDE_OF_IT };
@@ -68,7 +68,7 @@ enum { BOARD_WIDE = 28, BOARD_HIGH = 8, BOARD = BOARD_WIDE * BOARD_HIGH, BALLS =
 struct snake {
     int wide, high, length, tail, grow, food, feast, meals, dead, ending, color[2];  /* tail: the cell it is just leaving, or -1; feast: a meal that counts more */
     uint8_t body[BOARD + 1], on[BOARD];  /* on: which part of it lies there, counted from the head and 1; 0 is free */
-    double since, until, begin, eaten, care;
+    double since, until, begin, eaten, lit, care;  /* lit: when the lights beside it flashed; not at every bite if they come close together */
 };
 /* A ball that breaks a wall. */
 struct puff { double at; int x, y, color; };
@@ -77,7 +77,8 @@ struct wall {
     uint8_t brick[BOARD];          /* its color, counted from 1; 100 more if there is a ball in it */
     struct ball ball[BALLS];
     struct puff puff[PUFFS];
-    double clock, since, built, serve, bat, want, slip, speed, first, skill;
+    double clock, since, built, serve, bat, want, slip, speed, first, skill, lit;  /* lit: when the lights beside it flashed, in the color `flash` */
+    int flash;
 };
 /* Table tennis. */
 struct flight { double begin, end, x0, y0, x1, y1; };
@@ -1048,6 +1049,7 @@ static void next_beat(struct games *g, struct football *m)
         if (m->owner == j && m->clock > m->think)
             act(g, m);
     }
+    m->has += ((m->owner < 0 ? m->last : m->owner) / SIDE - m->has) * 2.5 * BEAT;
     m->look += (clamp(b->x + .4 * b->vx, 5, LONG - 5) - m->look) * 2.2 * BEAT;
 }
 
@@ -1151,8 +1153,8 @@ static struct rgb football_mood(const struct frame *f, const struct games *g, co
     const double age = g->clock - m->since, end = m->stage == WHISTLE ? smooth((6 - age) / 2) : m->stage == SCORED ? smooth((4.8 - age) / 1.2) : 1;
     const int small = k->led->alone && width_of(f->stage) + height_of(f->stage) < 8, wins = m->stage == SCORED ? m->scored : m->score[1] > m->score[0];
     struct ink ink = {{0, 0, 0}, 0};
-    if (small) {  /* a small light: who had the ball last */
-        paint_over(&ink, team_color(f, m->color, (m->owner < 0 ? m->last : m->owner) / SIDE), m->stage == KICKOFF ? .3 + .5 * smooth(age) : .8);
+    if (small) {  /* a small light: who has the ball */
+        paint_over(&ink, toward(team_color(f, m->color, 0), team_color(f, m->color, 1), smooth(m->has)), m->stage == KICKOFF ? .3 + .5 * smooth(age) : .8);
     } else {
         paint_over(&ink, k->led->alone ? (struct rgb){0, .16, .04} : dim(crowd(f, m, 24 * u, g->clock), .55), 1);
         paint_over(&ink, (struct rgb){.9, 1, .92}, k->led->alone ? 0 : .5 * exp(-pow((u - m->ball.x / LONG) / .07, 2)));
@@ -1415,6 +1417,8 @@ static void next_snake(const struct v4e *e, struct games *g, struct snake *s)  /
     if (go == s->food) {
         s->grow += s->feast ? 4 : 1;
         s->eaten = s->until;
+        if (s->until > s->lit + .8)
+            s->lit = s->until;
         s->meals++;
         bait(g, s);
     }
@@ -1429,7 +1433,7 @@ static struct rgb hungry_snake(const struct frame *f, const struct spot *k)
 {
     const struct games *g = f->e->games;
     const struct snake *s = &g->snake;
-    const double age = g->clock - s->since, part = s->dead ? 1 : clamp(age / (s->until - s->since), 0, 1), fed = s->meals ? exp(-3 * (g->clock - s->eaten)) : 0;
+    const double age = g->clock - s->since, part = s->dead ? 1 : clamp(age / (s->until - s->since), 0, 1), fed = s->meals ? exp(-3 * (g->clock - s->lit)) : 0;
     double u, v;
     struct ink ink = {{0, 0, 0}, 0};
     if (where(g, f, k, &u, &v) == ASIDE) {  /* a strip fills up as the snake grows; the rest is in its color, and lights up when it eats */
@@ -1535,6 +1539,10 @@ static void hit_brick(struct games *g, struct wall *w, int x, int y)
                 w->ball[i] = (struct ball){x, y, 0, -w->speed * cos(a), w->speed * sin(a), 0};
                 break;
             }
+    if (w->clock > w->lit + .8) {
+        w->lit = w->clock;
+        w->flash = w->brick[cell] % 100;
+    }
     w->brick[cell] = 0;
     w->left--;
 }
@@ -1631,12 +1639,11 @@ static struct rgb wall(const struct frame *f, const struct spot *k)
     const struct games *g = f->e->games;
     const struct wall *w = &g->wall;
     const double age = g->clock - w->since, ahead = w->end || w->serve > 0 ? 0 : clamp(g->clock - w->clock, 0, BEAT);
-    const struct puff *last = w->puffs ? &w->puff[(w->puffs - 1) % PUFFS] : NULL;
-    const double hit = last ? exp(-2.5 * (g->clock - last->at)) : 0;
+    const double hit = w->flash ? exp(-2.5 * (g->clock - w->lit)) : 0;
     double u, v;
     struct ink ink = {{0, 0, 0}, 0};
     if (where(g, f, k, &u, &v) == ASIDE) {  /* beside it: the color of the last brick; a strip shows the balls that are left */
-        const struct rgb c = brick_color(f, last ? last->color : 1);
+        const struct rgb c = brick_color(f, w->flash ? w->flash : 1);
         const double fade = w->end == 1 ? 1 - smooth(age / 2.5) : 1;
         paint_over(&ink, c, fade * (.22 + .6 * hit));
         if (!k->led->alone)

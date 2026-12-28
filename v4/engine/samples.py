@@ -215,4 +215,10 @@ SAMPLES += [
           "the upper rows, and the view follows the ball to the goals.", view=1),
     _game("Penalties", "football", "You stand behind the shooter and look at the goal. Five shots for each side, then on until one is ahead; the keeper guesses a corner. "
           "A strip keeps the score, one light for each shot. The winner's color fills the goal.", view=2),
+    _game("Hungry Snake", "hungry_snake", "Seen from above: a snake winds over the keys to the pulsing light, eats it and grows, until it has shut itself in and falls "
+          "apart. Now and then it fills the whole board and wins. A strip fills up with it."),
+    _game("Ball and Wall", "wall", "Seen from above: a bat at the left end sends a ball against a wall at the right, and every hit takes a brick out. Pale bricks hide another "
+          "ball. Each new wall is faster; with the third lost ball what is left comes down."),
+    _game("Table Tennis", "rally", "Seen from the side: the ball hops over the net in high arcs and flat smashes, until one of the two misses it. Up to eleven points; the "
+          "winner's color fills the room. A strip keeps the score from both ends."),
 ]

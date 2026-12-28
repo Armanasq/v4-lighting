@@ -14,6 +14,13 @@ Pass criteria, written before the first run. (games_check.py is about games that
               a goal counts only between the posts and under the bar, for the right side; at least half of the passes come to the own side. 9 of 10 matches
               last 90 to 140 s; 3 to 7 goals in the middle one, none in under 5 %; neither side wins over 60 % of those that have a winner
     penalties a shoot-out ends exactly when it is decided, for the right side, in turns; 68 to 82 % go in (in real ones it is about 3 of 4)
+    snake     it goes one cell at a time, never leaves the board or runs over itself, grows by what it ate, and dies only with no free cell beside its head;
+              at most 15 % of the games end with a full board
+    wall      a brick goes only when a ball is at it, no ball is in a brick that stands, all stay on the board; lost only with the third ball, a wall is done only
+              when it is empty, at least one in a game on the mean, and never more than 45 s without a brick
+    rally     flights join and fall the same all the time; a good shot passes over the net and comes down once on the other half; points, the end (11, two ahead)
+              and who serves (two each) are the referee's too
+              Of these three the middle game, and at least 70 % of them, last 1 to 4 minutes
   broken    copies of games.h with one deliberate mistake each fail that check, in 150 games
   same      the same calls give the same bytes; another start or another variation gives another game: after 20 s at least 5 % of the keyboard's
             lights, on the mean, differ by more than 40
@@ -47,12 +54,16 @@ KEYBOARD, KB, PAD = scene.BLACKWIDOW_V4, scene.BLACKWIDOW_V4.id, scene.GOLIATHUS
 STRIP = Device("strip", "Strip", "strip", 1000, 10, 1, 13, tuple(Led(0, i, ((38 + 77 * i, 5),)) for i in range(13)))
 BULB = Device("bulb", "Bulb", "light", 60, 60, 1, 1, (Led(0, 0, ((30, 30),)),))
 DESK = {**scene.DESK, "strip": Place(0, -300), "bulb": Place(600, -200)}
-VIEWS = [("blocks", 1), ("blocks", 0), ("football", 0), ("football", 1), ("football", 2)]
+VIEWS = [("blocks", 1), ("blocks", 0), ("football", 0), ("football", 1), ("football", 2), ("hungry_snake", None), ("wall", None), ("rally", None)]  # None: it has only one
 GAMES = list(dict.fromkeys(name for name, _ in VIEWS))
 
 
 def named(name, view):
-    return f"{name} from {('above', 'the side', 'behind')[view]}"
+    return name if view is None else f"{name} from {('above', 'the side', 'behind')[view]}"
+
+
+def looks(name, view, **more):
+    return {"pattern": name, **({} if view is None else {"view": view}), **more}
 
 
 def film(look, seconds, fps=10., start=0., devices=(KEYBOARD,), places=DESK, show=KB, engine=None):
@@ -83,6 +94,9 @@ BROKEN = (  # name, the text in games.h, its replacement
     ("goals beside the posts", "if (fabs(b->y - BROAD / 2) < MOUTH && b->z < 2.2)", "if (fabs(b->y - BROAD / 2) < MOUTH + 1 && b->z < 2.2)"),
     ("the edge makes the ball faster", "b->vy *= -.75;", "b->vy *= -1.25;"),
     ("the shoot-out goes on too long", "in[0] > in[1] + left[1] ||", "in[0] > in[1] + left[1] + 1 ||"),
+    ("the snake goes through its tail", "if (next[i] < 0 || s->on[next[i]])", "if (next[i] < 0 || (s->on[next[i]] && s->on[next[i]] < s->length - 2))"),
+    ("bricks don't stop the ball", "                b->vx = -b->vx;\n            else", "                b->vx = b->vx;\n            else"),
+    ("the ball goes through the net", "if (y < TABLE - NET_HIGH - .35)", "if (y < TABLE + 9)"),
 )
 
 
@@ -106,7 +120,7 @@ def broken():
 
 def same():
     for name, view in VIEWS:
-        look = {"pattern": name, "view": view}
+        look = looks(name, view)
         a, b, late, other = film(look, 30), film(look, 30), film(look, 30, start=7), film({**look, "seed": 3}, 30)
         apart = [float((np.abs(a - x).max(axis=2) > 40)[200:].mean()) for x in (late, other)]
         yield np.array_equal(a, b) and min(apart) >= .05, f"{named(name, view)}: the same twice; started later {apart[0]:.0%} and in another variation {apart[1]:.0%} of the lights differ"
@@ -114,14 +128,14 @@ def same():
 
 def rate():
     for name, view in VIEWS:
-        few, some, many = (film({"pattern": name, "view": view}, 100, fps)[::int(fps / 10)] for fps in (10, 30, 60))
+        few, some, many = (film(looks(name, view), 100, fps)[::int(fps / 10)] for fps in (10, 30, 60))
         off = [int(np.abs(x - many).max()) for x in (few, some)]
         yield max(off) <= 2, f"{named(name, view)}: 10 and 30 frames a second within {off[0]} and {off[1]} of 60"
 
 
 def loop():
     for name, view in VIEWS:
-        seen = film({"pattern": name, "view": view}, 600, 5).mean(axis=2).astype(np.float32)
+        seen = film(looks(name, view), 600, 5).mean(axis=2).astype(np.float32)
         parts = np.array([seen[i:i + 30:2].ravel() for i in range(0, 2970, 5)])
         parts = parts[parts.max(axis=1) > 90]
         nearest = min(float(np.abs(parts[i + 6:] - parts[i]).mean(axis=1).min()) for i in range(len(parts) - 6))
@@ -130,7 +144,7 @@ def loop():
 
 def gap():
     for name, view in VIEWS:
-        look = {"pattern": name, "view": view}
+        look = looks(name, view)
         with_, without = native.Engine([KEYBOARD], DESK), native.Engine([KEYBOARD], DESK)
         for i in range(200):
             with_.render(look, i / 20), without.render(look, i / 20)
@@ -144,7 +158,7 @@ def calm():
     for name, view in VIEWS:
         engine, smoothed = native.Engine([KEYBOARD, PAD, STRIP, BULB], DESK), 0
         for i in range(600 * 30):
-            engine.render({"pattern": name, "view": view}, i / 30)
+            engine.render(looks(name, view), i / 30)
             smoothed += engine.calming
         yield smoothed <= 180, f"{named(name, view)}: {smoothed / 180:.2f} % of the frames smoothed"
 
@@ -161,16 +175,16 @@ def places():
     for name, view in VIEWS:
         moving = {}
         for case, (devices, where, spread) in cases.items():
-            seen = film({"pattern": name, "view": view, "spread": spread}, 40, 5, devices=devices, places=where, show=devices[0].id)
+            seen = film(looks(name, view, spread=spread), 40, 5, devices=devices, places=where, show=devices[0].id)
             moving[case] = float((np.abs(np.diff(seen, axis=0)).max(axis=2) > 12).any(axis=1).mean())
         yield all(v > (.05 if k == "a bulb" else .3) for k, v in moving.items()), f"{named(name, view)}: moments with something new: " + ", ".join(f"{k} {v:.0%}" for k, v in moving.items())
-        a, b = (film({"pattern": name, "view": view}, 40, 5, places={KB: Place(0, 0, angle)}) for angle in (0, 180))
+        a, b = (film(looks(name, view), 40, 5, places={KB: Place(0, 0, angle)}) for angle in (0, 180))
         yield np.abs(a - b).max() <= 2, f"{named(name, view)}: turned around it is the same from its own front, within {np.abs(a - b).max()}"
 
 
 def alone():
     for name, view in VIEWS:
-        look = {"pattern": name, "view": view}
+        look = looks(name, view)
         a, b = film(look, 40), film(look, 40, devices=(KEYBOARD, PAD, STRIP, BULB))
         yield np.array_equal(a, b), f"{named(name, view)}: the keyboard shows the same with a mat, a strip and a bulb beside it"
 
@@ -194,7 +208,7 @@ def time_():
         return float(np.median(medians))
     water = cost({"pattern": "water"})
     for name, view in VIEWS:
-        look = {"pattern": name, "view": view}
+        look = looks(name, view)
         mine = cost(look)
         engine, worst = native.Engine(devices, where), 0.
         fastest = {**look, "tempo": 10, "seconds": native.patterns()[name].parameters["seconds"].low}
@@ -205,9 +219,14 @@ def time_():
         yield mine <= water and worst < 20, f"{named(name, view)}: {mine:.3f} ms a frame, Water {water:.3f}; 2 s at the fastest {worst:.1f} ms at most"
 
 
+def default(parameter, name):
+    here = native.patterns()[name].parameters.get(parameter)
+    return here and int(here.default)
+
+
 def ready():
     mine = [s for s in samples.SAMPLES if s["category"] == "Games"]
-    shown = {(s["look"]["pattern"], int(s["look"].get("view", native.patterns()[s["look"]["pattern"]].parameters["view"].default))) for s in mine}
+    shown = {(s["look"]["pattern"], s["look"].get("view", default("view", s["look"]["pattern"]))) for s in mine}
     yield shown == set(VIEWS) and all(40 < len(s["about"]) < 330 for s in mine), f"{len(mine)} ready-made ones show every view, each with a text"
 
 

@@ -234,6 +234,214 @@ static void penalty_rules(int games)
     judge(results[IN] >= .68 * shots && results[IN] <= .82 * shots, text);
 }
 
+/* ---- the snake, the wall, table tennis ---- */
+
+static struct v4e *a_desk(uint64_t seed)  /* one keyboard, 22 x 6 */
+{
+    struct v4e *e = calloc(1, sizeof *e + sizeof(struct games));
+    e->games = (struct games *)(e + 1);
+    e->look.value[V4E_SPREAD] = 1;
+    e->look.count = 6;
+    e->games->field[0].wide = 21;
+    e->games->field[0].high = 5.25;
+    e->games->seed = seed;
+    return e;
+}
+static void lengths(const char *name, double *all, int games)
+{
+    char text[200];
+    int good = 0;
+    for (int i = 0; i < games; i++)
+        good += all[i] >= 60 && all[i] <= 240;
+    qsort(all, (size_t)games, sizeof *all, by_size);
+    snprintf(text, sizeof text, "%s: a game lasts %.0f s, one in ten under %.0f and one in ten over %.0f; %d %% within 1 to 4 minutes", name, all[games / 2], all[games / 10], all[games * 9 / 10], 100 * good / games);
+    judge(all[games / 2] >= 60 && all[games / 2] <= 240 && good >= .7 * games, text);
+}
+
+static void snake_rules(int games)
+{
+    int jumps = 0, bites = 0, sizes = 0, too_early = 0, won = 0;
+    long steps = 0;
+    double *all = calloc((size_t)games, sizeof *all);
+    char text[300];
+    struct v4e *e = a_desk(hash(1, 5, 175));
+    struct games *g = e->games;
+    struct snake *s = &g->snake;
+    next_snake(e, g, s);
+    for (int n = 0; n < games; n++) {
+        static int mine[4 * BOARD];  /* the cells that the referee has seen the head on, the newest first */
+        const double begin = s->begin;
+        int length = 3, owed = 0;
+        for (int i = 0; i < 3; i++)
+            mine[i] = s->body[i];
+        for (;;) {
+            const int food = s->food, feast = s->feast;
+            next_snake(e, g, s);
+            length += owed > 0;
+            if (s->dead) {
+                int ways = 0;
+                for (int c = 0; c < s->wide * s->high; c++) {
+                    int free_ = abs(c % s->wide - mine[0] % s->wide) + abs(c / s->wide - mine[0] / s->wide) == 1;
+                    for (int i = 0; i < length - 1; i++)
+                        free_ &= mine[i] != c;
+                    ways += free_;
+                }
+                length -= owed > 0;
+                too_early += s->dead == 1 ? ways > 0 : length < .85 * s->wide * s->high;
+                won += s->dead == 2;
+                break;
+            }
+            const int head = s->body[0];
+            owed -= owed > 0;
+            jumps += head >= s->wide * s->high || abs(head % s->wide - mine[0] % s->wide) + abs(head / s->wide - mine[0] / s->wide) != 1;
+            for (int i = 0; i < length - 1; i++)
+                bites += mine[i] == head;
+            memmove(mine + 1, mine, (size_t)length * sizeof *mine);
+            mine[0] = head;
+            sizes += s->length != length;
+            for (int i = 0; i < length && i < s->length; i++)
+                sizes += s->body[i] != mine[i];
+            if (head == food)
+                owed += feast ? 4 : 1;
+            steps++;
+        }
+        all[n] = s->until - begin;
+        next_snake(e, g, s);
+    }
+    snprintf(text, sizeof text, "snake: %d games, %ld steps: %d jumps, %d times over itself, %d times of a wrong length or place", games, steps, jumps, bites, sizes);
+    judge(!jumps && !bites && !sizes, text);
+    snprintf(text, sizeof text, "snake: %d ends without a reason; %d of %d games won", too_early, won, games);
+    judge(!too_early && won > 0 && won <= .15 * games, text);
+    lengths("snake", all, games);
+    free(all);
+    free(e);
+}
+
+static void wall_rules(int games)
+{
+    int ghosts = 0, inside_ = 0, out = 0, wrong_end = 0, cleared = 0, longest = 0;
+    long bricks = 0;
+    double *all = calloc((size_t)games, sizeof *all);
+    char text[300];
+    struct v4e *e = a_desk(hash(1, 6, 175));
+    struct games *g = e->games;
+    struct wall *w = &g->wall;
+    new_wall(e, g, w, 0);
+    for (int n = 0; n < games; n++) {
+        const double begin = w->since;
+        int lost = 0, dry = 0;
+        while (w->end != 1) {
+            static struct wall was;
+            was = *w;
+            next_moment(e, g, w);
+            int left = 0, broke = 0, flying = 0;
+            for (int c = 0; c < w->wide * w->high && w->walls == was.walls; c++) {
+                left += w->brick[c] > 0;
+                if (!was.brick[c] || w->brick[c])
+                    continue;
+                broke++;
+                int near = 0;
+                for (int i = 0; i < BALLS; i++)
+                    near |= was.flying[i] && fabs(w->ball[i].x - c % w->wide) <= .51 && fabs(w->ball[i].y - c / w->wide) <= .81;
+                ghosts += !near;
+            }
+            for (int i = 0; i < BALLS; i++) {
+                const struct ball *b = &w->ball[i];
+                flying += w->flying[i];
+                if (!w->flying[i] || w->walls != was.walls)
+                    continue;
+                out += !(b->x >= -1.6 && b->x <= w->wide - .6 && b->y >= -.4 && b->y <= w->high - .6) || hypot(b->vx, b->vy) > 16.1;
+                const int x = (int)floor(b->x + .5), y = (int)floor(b->y + .5);
+                inside_ += w->serve <= 0 && !w->end && was.flying[i] && x >= 0 && x < w->wide && y >= 0 && y < w->high && w->brick[x + w->wide * y] > 0;
+            }
+            bricks += broke;
+            dry = broke || w->end ? 0 : dry + 1;
+            longest = dry > longest ? dry : longest;
+            lost += !w->end && was.serve <= 0 && w->serve > 0 && w->walls == was.walls;  /* another one is served */
+            if (w->end == 2 && was.end != 2) {
+                cleared++;
+                wrong_end += left > 0;
+            } else if (w->end == 1) {
+                wrong_end += lost != 2 || flying > 0 || left == 0;
+            }
+        }
+        all[n] = w->clock - begin;
+        while (w->end == 1)
+            next_moment(e, g, w);
+    }
+    snprintf(text, sizeof text, "wall: %d games, %ld bricks: %d broke without a ball at them, %d times a ball in a brick that stands, %d times outside or too fast", games, bricks, ghosts, inside_, out);
+    judge(!ghosts && !inside_ && !out, text);
+    snprintf(text, sizeof text, "wall: %d ends without a reason; %.1f walls broken in a game; the longest without a brick %.0f s", wrong_end, (double)cleared / games, longest * BEAT);
+    judge(!wrong_end && cleared >= games && longest * BEAT <= 45, text);
+    lengths("wall", all, games);
+    free(all);
+    free(e);
+}
+
+static void rally_rules(int games)
+{
+    int apart = 0, falls = 0, net = 0, bounces = 0, wrong_point = 0, wrong_end = 0, wrong_side = 0;
+    long shots = 0, points = 0;
+    double *all = calloc((size_t)games, sizeof *all);
+    char text[300];
+    struct v4e *e = a_desk(hash(1, 7, 175));
+    struct games *g = e->games;
+    struct rally *r = &g->rally;
+    r->next = NEW_MATCH;
+    next_flight(g, r);
+    for (int n = 0; n < games; n++) {
+        const double begin = r->since;
+        const int first = r->side;
+        int mine[2] = {0}, played = 0, hitter = r->side, fair = 0, done = 0;
+        while (!done) {
+            const enum after next = r->next;
+            const int before = r->flights, striker = r->side;
+            const double moment = r->until;
+            next_flight(g, r);
+            const struct flight *a = &r->flight[(r->flights + FLIGHTS - 1) % FLIGHTS], *was = &r->flight[(r->flights + FLIGHTS - 2) % FLIGHTS];
+            if (next == STRUCK || next == BOUNCED || next == IN_NET) {
+                double y0, y1, y2, h = (a->end - a->begin) / 8;
+                apart += r->flights != before + 1 || hypot(a->x0 - was->x1, a->y0 - was->y1) > 1e-9 || fabs(a->begin - moment) > 1e-9;
+                arc(a, a->begin + h, &y0);
+                arc(a, a->begin + 2 * h, &y1);
+                arc(a, a->begin + 3 * h, &y2);
+                falls += fabs((y2 - 2 * y1 + y0) / (h * h) - 38) > .01;  /* it falls the same all the time */
+            }
+            if (next == STRUCK) {
+                const int way = striker ? -1 : 1;
+                double y;
+                shots++;
+                hitter = striker;
+                fair = way * (a->x1 - 10) > 0 && way * (a->x1 - 10) <= 8 && fabs(a->y1 - 4) < 1e-9;  /* it comes down on the other half */
+                bounces += (r->next == BOUNCED) != fair;
+                if (fair) {
+                    arc(a, a->begin + (a->end - a->begin) * (10 - a->x0) / (a->x1 - a->x0), &y);
+                    net += y > 4 - 1.1;
+                }
+            } else if (next == POINT) {
+                const int wins = fair ? hitter : 1 - hitter;  /* a fair one that was not hit back, or one that was not fair */
+                mine[wins]++;
+                played++;
+                points++;
+                wrong_point += r->score[0] != mine[0] || r->score[1] != mine[1];
+                const int over_ = (mine[0] >= 11 || mine[1] >= 11) && abs(mine[0] - mine[1]) >= 2;
+                wrong_end += (r->next == NEW_MATCH) != over_;
+                wrong_side += !over_ && r->side != (played / 2 + first) % 2;
+                done = r->next == NEW_MATCH;
+            }
+        }
+        all[n] = r->until - begin;
+        next_flight(g, r);
+    }
+    snprintf(text, sizeof text, "table tennis: %d matches, %ld shots: %d jumps, %d flights that fall wrong, %d good ones through the net, %d wrong bounces", games, shots, apart, falls, net, bounces);
+    judge(!apart && !falls && !net && !bounces, text);
+    snprintf(text, sizeof text, "table tennis: %ld points: %d for the wrong side, %d matches ended wrong, %d served by the wrong one; %.1f shots a point", points, wrong_point, wrong_end, wrong_side, (double)shots / points);
+    judge(!wrong_point && !wrong_end && !wrong_side, text);
+    lengths("table tennis", all, games);
+    free(all);
+    free(e);
+}
+
 int main(int argc, char **argv)  /* how many games; 1000 if not said */
 {
     const int games = argc > 1 ? atoi(argv[1]) : 1000;
@@ -243,5 +451,8 @@ int main(int argc, char **argv)  /* how many games; 1000 if not said */
     blocks_rules(1, games);
     football_rules(games);
     penalty_rules(games);
+    snake_rules(games);
+    wall_rules(games);
+    rally_rules(games);
     return failures > 0;
 }
