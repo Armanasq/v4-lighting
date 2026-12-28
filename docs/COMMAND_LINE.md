@@ -9,6 +9,7 @@ Without an option, the window opens. Only one of these options can be given at a
 | Option | What it does |
 |---|---|
 | `--select NAME` | Show a profile, and start the service if it does not run. `NAME` is described below |
+| `--signal NAME VALUE` | Set a signal that effects can follow, for 10 seconds. See [below](#signals-and-colors-from-your-own-programs) |
 | `--quit` | Close the window and the lights, and wait until the devices are given back |
 | `--service` | Run the lights without a window |
 | `--install` | Linux: add the app menu entry, start at login and GNOME shortcuts. Windows: start the lights at sign-in |
@@ -41,6 +42,49 @@ python3 v4lighting.py --select off
 
 On GNOME, `--install` sets Ctrl+Alt+Shift+1 to 7, Ctrl+Menu and Ctrl+Alt+Shift+0, and stops without a change if one of them is taken. On
 another desktop, give a command such as `python3 /path/to/v4lighting.py --select next` a shortcut in the keyboard settings of your system.
+
+## Signals and colors from your own programs
+
+Switch on **Settings → Apps → Let programs on this computer use the lights**, and keep the service running. Then
+
+```
+python3 v4lighting.py --signal build 40
+```
+
+sets the signal `build` to 40 for 10 seconds. While it is there, the Studio offers it under **Follows**. The command prints nothing and ends with
+code 0, or says what is wrong and ends with another code.
+
+A program that does this often, or needs more, talks to the service directly. It sends JSON objects, one on a line, and gets one line back for each:
+`{"ok": true}`, or `{"ok": false, "why": "..."}`.
+
+| | Where |
+|---|---|
+| Linux | The Unix socket `v4-lighting/interface.sock` in the folder that `$XDG_RUNTIME_DIR` names |
+| Windows | `127.0.0.1`, on the port in `%LOCALAPPDATA%\V4 Lighting\interface.json`. First send `{"token": "..."}` with the token from that file. Both are new after each start |
+
+| Message | What it does |
+|---|---|
+| `{"do": "signal", "name": "build", "value": 40}` | Sets a signal. Names have up to 40 of `a-z`, `0-9`, `_`, `-` and `.`. As you like also `low` and `high` (0 and 100, where a bar is empty and full), `label` and `unit` for the window, and `seconds` until it is forgotten (10, at most 3600) |
+| `{"do": "color", "device": "1532:0287", "keys": {"W": "#FF8000"}}` | Colors keys. `"lights": {"0": "#FF8000"}` does the same by number, for any device, and `"color": "#FF8000"` colors all of it. It lasts `seconds`, 5 and at most 5: send it again before that to keep it |
+| `{"do": "profile", "name": "Ice Blue"}` | Chooses a profile, as `--select` does, at most once a second |
+| `{"do": "list"}` | Gives the devices with their ids and keys, the profiles, and the signals as they are now |
+
+```python
+import json, os, socket
+
+with socket.socket(socket.AF_UNIX) as link:
+    link.connect(os.environ["XDG_RUNTIME_DIR"] + "/v4-lighting/interface.sock")
+    link.sendall(json.dumps({"do": "signal", "name": "build", "value": 40, "unit": "%"}).encode() + b"\n")
+    print(link.recv(1000).decode())
+```
+
+What to expect:
+
+- Colors and signals change the lights at most twice a second, and fade over 0.4 seconds. It is made for showing something, not for films.
+- Brightness, the limits for supplies and the protection against flashing hold for these colors as for any effect. A device that wears out with
+  changes takes none, and one that is switched off stays dark.
+- A message has at most 32768 bytes, there are at most 64 signals, 8 programs at a time, and about 200 messages a second from each.
+- The interface is for your own user only. But every program that you run can use it while it is switched on.
 
 ## What the app sees on your computer
 

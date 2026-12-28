@@ -4,6 +4,7 @@ import json
 import logging
 import mmap
 import os
+import socket
 import struct
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
+from . import secrets
 from .layout import KEYS
 from .settings import FOLDER, data, write
 
@@ -45,7 +47,7 @@ def private(folder=None):
             folder.chmod(0o700)
     return folder
 SIZE = 1 << 20  # of which only the used part takes memory: lights in the thousands still fit
-VERSION = 7  # of the shared frame; raise it when its fields change
+VERSION = 8  # of the shared frame; raise it when its fields change
 RELEASE = 3  # raise it with every version that is handed out: a copy takes the lights over from another only if it is newer
 
 
@@ -211,6 +213,31 @@ class Presses:
                 taken[min(kind, 1)].append(place)
         self.count = total
         return taken
+
+
+DOOR = "interface.sock"  # in RUNTIME, and on Windows
+KEY = "interface.json"   # in secrets.folder(): {"port", "token"}. See service/programs.py
+
+
+def tell(message, seconds=3):
+    """Send one message to the interface for programs, as such a program would, and return the answer. Raises OSError if it is not there."""
+    if WINDOWS:
+        said = secrets.read(KEY)
+        link, first = socket.create_connection(("127.0.0.1", int(said.get("port", 0))), seconds), [{"token": said.get("token")}]
+    else:
+        link, first = socket.socket(socket.AF_UNIX), []
+    with link:
+        link.settimeout(seconds)
+        if not WINDOWS:
+            link.connect(str(RUNTIME / DOOR))
+        with link.makefile("rwb") as file:
+            for one in (*first, message):
+                file.write(json.dumps(one).encode() + b"\n")
+                file.flush()
+                answer = file.readline()
+        if not answer:
+            raise ConnectionError("it hung up")
+        return json.loads(answer)
 
 
 def elevated():

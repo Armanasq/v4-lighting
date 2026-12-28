@@ -20,6 +20,8 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--select", metavar="NAME",
                        help="the name of a look, next, previous-profile, or off to release the lights")
+    group.add_argument("--signal", nargs=2, metavar=("NAME", "VALUE"),
+                       help="set a signal that effects can follow, for 10 seconds. Switch it on in Settings, Apps first")
     group.add_argument("--import-legacy", type=Path, metavar="FOLDER", help="add looks from the earlier app")
     group.add_argument("--import-vendors", action="store_true", help="refresh lighting looks from available vendor profiles")
     group.add_argument("--import-chroma", type=Path, metavar="FILE", help="import a Razer Studio .ChromaEffects export")
@@ -45,6 +47,17 @@ def main():
         return
 
     from v4.core import ipc
+    if args.signal:
+        name, value = args.signal
+        try:
+            value = float(value)
+        except ValueError:
+            parser.error("VALUE has to be a number")
+        try:
+            said = ipc.tell({"do": "signal", "name": name, "value": value})
+        except (OSError, ValueError):  # ValueError: no answer in JSON, so whatever is there is not ours
+            sys.exit("V4 Lighting does not listen to programs: it is not running, or this is switched off in Settings, Apps.")
+        sys.exit(None if said.get("ok") else said.get("why"))
     from v4.core.store import Store
     if args.import_vendors or args.import_chroma is not None:
         from v4.core import vendor_profiles

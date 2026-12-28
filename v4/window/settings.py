@@ -30,7 +30,7 @@ LINKS = {"project": PROJECT, "documentation": PROJECT + "#readme", "releases": P
          "problem": PROJECT + "/issues/new?template=bug_report.yml", "device": PROJECT + "/issues/new?template=device_report.yml"}
 LARGEST = 50_000_000  # bytes of a settings file that is read
 # What this computer's user has agreed to for its own hardware: a file from elsewhere, or an older one, does not change it
-AGREED = ("lights", "untried"), ("lights", "moving"), ("seen",)
+AGREED = ("lights", "untried"), ("lights", "moving"), ("seen",), ("app", "programs")
 
 
 def read_settings(path):
@@ -81,7 +81,7 @@ def _take(data, found):
 def _defaults(data):
     """What the Settings page sets, as on a new installation. Profiles, desk, room and devices stay."""
     data["app"].update(idle_minutes=0, shortcuts=True, tray=True)
-    for key in "battery", "battery_minutes":
+    for key in "battery", "battery_minutes", "programs":
         data["app"].pop(key, None)
     data["change"].update(looks.CHANGE)
     data["desk"].update(unit="cm")
@@ -116,6 +116,7 @@ class Settings(QObject):
                 "chromaLink": data.get("lights", {}).get("chroma", {}).get("link") is not False, "titan": self._has("steelseries", "1038:"),
                 "noIdle": (self.bridge.frame or {}).get("no_idle", ""),
                 "tray": data["app"].get("tray", True) is not False, "unit": data["desk"]["unit"],
+                "programs": data["app"].get("programs") is True, "programsTrouble": (self.bridge.frame or {}).get("interface", ""),
                 "version": __version__, "shortcuts": data["app"].get("shortcuts", True), "taken": ", ".join((self.bridge.frame or {}).get("shortcuts_taken", ())),
                 "backups": [time.strftime("%d %b %Y, %H:%M:%S", time.localtime(at)) for at, _ in self.bridge.store.backups()]}
 
@@ -156,6 +157,10 @@ class Settings(QObject):
     @Slot(bool)
     def setTray(self, on):
         self.bridge._edit("Icon in the notification area on" if on else "Icon in the notification area off", lambda data: data["app"].update(tray=on))
+
+    @Slot(bool)
+    def setPrograms(self, on):
+        self.bridge._edit("Let other programs in" if on else "Keep other programs out", lambda data: data["app"].update(programs=on))
 
     @Property("QVariantList", notify=changed)
     def shortcuts(self):

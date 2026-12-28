@@ -69,6 +69,8 @@ On Windows the app needs no administrator rights, and it refuses to run as admin
   Assistant is reached at the address you give.
 - Music effects follow what the computer plays. They never open a microphone.
 - Serial numbers and network keys are never logged or exported.
+- Other programs can set lights and signals only while you allow it in **Settings → Apps**. It is off at first, open to your own user only, and never
+  reachable from the network.
 - A [problem report](FAQ.md#make-a-problem-report) has no serial numbers, no addresses and not your user name. Read it before you send it.
 
 ## Where your things are

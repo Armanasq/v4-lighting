@@ -11,7 +11,7 @@ from base64 import b64encode
 from dataclasses import asdict
 from pathlib import Path
 
-from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings, vendor_profiles
+from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings, signals, vendor_profiles
 from ..core.color import rgb
 from ..core.store import Store
 from ..devices.hub import Hub, give_back
@@ -19,8 +19,8 @@ from ..devices.network import bluetooth
 from ..engine import inputs, keytest
 from ..engine.native import EngineError
 from ..engine.player import Player
-from ..system import battery, focus, former, setup, steelseries_gg
-from . import keeper, power_windows, sleep, tray
+from ..system import battery, focus, former, sensors, setup, steelseries_gg
+from . import keeper, power_windows, programs, sleep, tray
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -100,6 +100,8 @@ class Service:
         self.asked = {}, -math.inf  # what the user tries on the calibration page, and when he did, see calibration.Session.keep()
         self.measured, self.stamp = calibration.load(), calibration.stamp()
         self.idle = inputs.idle_reader()
+        self.sensors, self.readings, self.lit = sensors.Sensors(), {}, frozenset()  # lit: the ids of the lights that the hub has
+        self.programs = programs.Programs(lambda: ([device for device in self.devices if device.id in self.lit], self.single, self.data, self.readings))
         self.store = Store()
         self.data, self.app = self.store.data, ""  # the app whose rule applies
         self.ready, self.status, self.check = False, "Connecting...", 0
@@ -134,6 +136,7 @@ class Service:
         """Pick up edited looks, a new choice and the app in front."""
         self.hotkeys.set(self.data["app"].get("shortcuts", True))
         self.hotkeys.poll()
+        self.programs.switch(self.data["app"].get("programs") is True)
         if self.tray:
             self.tray.follow(self.data)
         if now < self.check:
@@ -309,6 +312,7 @@ class Service:
     def release(self):
         if self.hub:
             self.hub.close()
+            self.lit = frozenset()
             self.hub, self.change = None, Change()  # when they are lit again, that starts from the dark
             logging.info("Released the lights")
 
@@ -371,6 +375,10 @@ class Service:
         if not self.engine:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
             return .05
+        shown = not (self.engine.off or self.elsewhere or self.asleep)
+        self.sensors.want(self.engine.followed & signals.COMPUTER.keys() if shown else ())
+        self.readings = {**self.programs.readings(now), **{name: signals.reading(name, value) for name, value in self.sensors.values.items()}}
+        frame.update(signals=self.readings, interface=self.programs.trouble)
         if self.elsewhere:
             self.release()
             self.live.publish({**frame, "status": "Another user is at the computer"})
@@ -403,6 +411,7 @@ class Service:
         self.asleep = bool(limit and not playing and idle > limit and not testing)
         # For the Devices page. Serial numbers in "devices" are private: never log them.
         lights = self.hub.lights()
+        self.lit = frozenset(lights)
         self.fed = {id for id, light in lights.items() if light["fed"]}
         # ponytail: the use of the computer counts, not that of each device, so a mouse that lies there while the user types stays lit
         limit = looks.battery_minutes(self.data) * 60
@@ -413,7 +422,7 @@ class Service:
             self.show_points()
         frame.update(asleep=self.asleep, devices=self.hub.facts(), lights=lights, testing=testing)
         follows = self.keep_step(now, lights)
-        frames = self.engine.frames(now, idle)
+        frames = self.engine.frames(now, idle, self.readings, self.programs.painted(now))
         # The light whose rainbow all others keep to, instead of to the seconds of their look: {"device", "name", "seconds", "assumed"} or None
         frame["follows"] = follows if self.engine.led else None
         net = frames.get(scene.NET)

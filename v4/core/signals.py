@@ -1,0 +1,66 @@
+"""Signals: named numbers that a layer of a look can follow, such as the load of the processor or the progress of a program.
+
+A reading is {name: {"value": 37.5, "low": 0, "high": 100, "label": "Processor load", "unit": "%"}}, and what gives no reading is not in it.
+Those of the computer are in COMPUTER and read by system/sensors.py. Other programs set their own, see service/programs.py.
+
+A layer in looks.json can have, see looks.py:
+  "signal": {"name": "cpu", "as": "bar", "low": 0, "high": 100}      low and high: where it is empty and full, if not where the signal says
+     bar       of the lights it is on, only those from the left up to there, by where they lie on the desk
+     strength  that share of its strength
+     color     the one color that lies there between the first of its colors and the last
+  "only": {"name": "cpu_temperature", "above": 80}      or "below": it shows only while that is true
+A layer whose signal gives no reading does not show: nobody knows what it should say. An "as" of a newer version changes nothing.
+"""
+from .color import gradient
+
+COMPUTER = {  # name: label, unit, and what an empty and a full bar mean if the layer does not say
+    "cpu": ("Processor load", "%", 0, 100), "memory": ("Memory use", "%", 0, 100), "cpu_temperature": ("Processor temperature", "°C", 30, 100),
+    "gpu": ("Graphics load", "%", 0, 100), "gpu_temperature": ("Graphics temperature", "°C", 30, 100),
+    "network": ("Network rate", "Mbit/s", 0, 100), "battery": ("Battery level", "%", 0, 100)}
+WAYS = "bar", "strength", "color"
+STEPS = {"bar": 200, "strength": 20, "color": 20}  # so many that a value that only trembles changes nothing
+
+
+def reading(name, value):
+    label, unit, low, high = COMPUTER[name]
+    return {"value": value, "low": low, "high": high, "label": label, "unit": unit}
+
+
+def follows(layer):
+    """Whether a layer depends on a signal at all."""
+    return "signal" in layer or "only" in layer
+
+
+def used(layers):
+    """The names of all signals that these layers need."""
+    return {layer[key]["name"] for layer in layers if layer.get("on", True) for key in ("signal", "only") if key in layer}
+
+
+def level(layer, readings):
+    """None if the layer does not show now, or how full its signal is, 0 to 1. 1 for a layer that follows none."""
+    only, signal = layer.get("only"), layer.get("signal")
+    if only:
+        now = readings.get(only["name"])
+        if not now or not only.get("below", float("inf")) > now["value"] > only.get("above", -float("inf")):
+            return None
+    if not signal or signal["as"] not in WAYS:
+        return 1.
+    now = readings.get(signal["name"])
+    if not now:
+        return None
+    low, high, steps = signal.get("low", now["low"]), signal.get("high", now["high"]), STEPS[signal["as"]]
+    share = (now["value"] - low) / (high - low) if high != low else float(now["value"] >= high)  # high below low: it runs the other way
+    return round(min(max(share, 0.), 1.) * steps) / steps
+
+
+def drawn(layer, share, usual, bar):
+    """What the engine gets of a layer that shows, `share` from level(). `usual`: the colors of its pattern. bar(layer, share): the "lights" of a bar."""
+    way = layer["signal"]["as"] if "signal" in layer else None
+    layer = {key: value for key, value in layer.items() if key not in ("signal", "only")}
+    if way == "strength":
+        layer["opacity"] = layer.get("opacity", 1.) * share
+    elif way == "color":
+        layer["colors"] = [int.from_bytes(bytes(gradient(layer.get("colors") or usual, share)), "big")]
+    elif way == "bar":
+        layer["lights"] = bar(layer, share)
+    return layer

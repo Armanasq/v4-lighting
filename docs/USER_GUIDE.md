@@ -173,7 +173,34 @@ To bring in the settings of an earlier V4 Lighting, pass the folder with its `pr
 
 Reached by **Change its effects**. A profile is a stack of layers, the top one first. Reorder them (also with Shift+Up and Shift+Down), copy,
 hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing) and when it shows:
-always, when idle for 1 to 15 minutes, or when you type.
+always, when idle for 1 to 30 minutes, or when you type.
+
+### Effects that follow the computer
+
+At the end of an effect's settings, **Follows** ties it to a number that changes, a signal:
+
+- **As a bar** lights only part of its lights, from the left end toward the right one, over all devices that the effect is on. So a layer on the F keys
+  alone is a small meter, and one on everything goes over the whole desk.
+- **Strength** makes it stronger as the number grows.
+- **Color** gives it one color between the first of its colors and the last, for example from green to red.
+
+The two fields below say at which number it is empty and at which it is full. **Shows only while** hides an effect until a signal is above or below a
+value: a red layer over everything while the processor is hotter than 90 °C, for example.
+
+| Signal | Linux | Windows |
+|---|---|---|
+| Processor load, memory use, network rate, battery level | yes | yes |
+| Processor temperature | yes | no: Windows has no documented way to ask for it |
+| Graphics load | cards with the `amdgpu` driver | yes |
+| Graphics temperature | cards whose driver tells Linux, such as `amdgpu`; not NVIDIA's own driver | no |
+
+The list holds only what your computer tells. Nothing is read unless an effect that shows needs it. The numbers are read twice a second, and each change
+fades in over 0.4 seconds. During such a fade other effects come a little late too. So while you type, signals change only every 2 seconds. A
+device that wears out with changes shows one steady color and follows nothing.
+
+The Windows part was written from Microsoft's documentation and has not been tried on a real computer yet.
+
+Your own programs can send signals too, see [Command line](COMMAND_LINE.md#signals-and-colors-from-your-own-programs).
 
 ## Calibration
 
@@ -189,7 +216,7 @@ good. **The other lights keep to it** makes one device the measure for the other
 |---|---|
 | **General** | Start at sign-in, the icon in the notification area, the units of the desk and room, and Quit |
 | **Lights** | When the lights go off (nobody at the computer, a device or the computer on battery), how a change of profile spreads over the desk, and on Windows who controls Razer devices (V4 Lighting or Synapse), the Goliathus through Chroma Link, and SteelSeries GG for the laptop during Aurora |
-| **Apps** | A profile for an app: it shows while that app is in front |
+| **Apps** | A profile for an app: it shows while that app is in front. And whether other programs on this computer may use the lights, off at first |
 | **Shortcuts** | The keys that work in every app, which can be switched off on Windows, and those of this window |
 | **Backup** | Export and import all profiles and settings in one file, restore one of the backups the app makes, restore the default settings, and open the data folder |
 | **About** | Version, license and third-party notices, a problem report to copy, and links to the project |

@@ -23,14 +23,27 @@ def _supplies():
 
 
 def _windows():
-    """(whether there is a battery, whether the computer runs on it)"""
+    """(whether there is a battery, whether the computer runs on it, how full it is in percent)"""
     class Status(ctypes.Structure):
         _fields_ = [("line", ctypes.c_ubyte), ("flag", ctypes.c_ubyte), ("percent", ctypes.c_ubyte), ("saver", ctypes.c_ubyte),
                     ("left", ctypes.c_ulong), ("full", ctypes.c_ulong)]
     status = Status()
     if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(status)) or status.flag & 128:  # 128: no battery
-        return False, False
-    return True, status.line == 0
+        return False, False, 255
+    return True, status.line == 0, status.percent
+
+
+def level():
+    """How full the battery is, in percent, or None. Of several the mean."""
+    if sys.platform == "win32":
+        there, _, percent = _windows()
+        return percent if there and percent <= 100 else None  # 255: unknown
+    try:
+        found = [_said(one, "capacity") for one in SUPPLIES.iterdir() if _said(one, "type") == "Battery" and _said(one, "scope") != "Device"]
+    except OSError:
+        return None
+    known = [int(one) for one in found if one.isdigit()]
+    return sum(known) / len(known) if known else None
 
 
 def there():

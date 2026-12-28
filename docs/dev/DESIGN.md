@@ -31,6 +31,7 @@ parts that get an effect of their own. **Preview** shows nothing but the lights;
 | Light | One thing that can have a color of its own: a key, a piece of a strip, or a whole mousepad |
 | Layer | One effect, how strong it is, how it mixes with what is below it, and where it shows |
 | Profile | A stack of layers with a name. In the code it is called a look |
+| Signal | A number with a name that an effect can follow, from the computer or from a program |
 | Region | A part of the desk or of the room. Which lights lie in it follows from where they are, so it stays right when they move |
 | Mesh, node | A net over the desk or through the room, and its crossings |
 
@@ -56,6 +57,13 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - The order of the layers is their priority. There is no number beside it that could say something else.
 - Effect, strength and mixing belong to the layer, not to the region. So one region can have several, and one effect several regions.
 - A device with one light is in a region or not: at least half of its light has to lie there. The window names those that stay out.
+
+## Signals
+
+- An effect follows one signal, as a bar, as its strength or as its color, and another one can decide whether it shows. Both are at the end of its settings.
+- The list holds only what this computer tells now and what programs send now, and the one that is chosen already. Without a reading the effect does not
+  show, and the window says so: a bar that stays where it was would be made up.
+- A bar goes from the left end of the lights that its effect is on to their right end, across all devices.
 
 ## Adding lights
 

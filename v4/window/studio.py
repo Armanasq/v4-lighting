@@ -48,7 +48,7 @@ class Studio(QObject):
             parts = layer.get("lights")
             region = parts[0].get("region") if parts and all(part == parts[0] and part.keys() == {"region"} for part in parts) else None
             found.append({"id": layer["id"], "label": labels[layer["id"]], "on": layer.get("on", True), "role": role, "devices": on,
-                          "where": f"In {region}" if region else where, "limited": region in self.data["regions"],
+                          "where": f"In {region}" if region else where, "follows": self.bridge.signal_label(layer["signal"]["name"]) if "signal" in layer else "", "limited": region in self.data["regions"],
                           "scope": "Everywhere" if parts is None else where if not region else region if region in self.data["regions"] else f"{region} (deleted)",
                           "what": f"layer/{look['name']}/{layer['id']}",
                           "number": next((i for i, d in enumerate(on) if d["covers"] != "none" and (i == self.number or on[self.number]["covers"] == "none")), 0)})
