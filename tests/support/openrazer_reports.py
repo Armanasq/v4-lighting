@@ -4,7 +4,12 @@
 
 For each product: the version query, one frame with these colors, and the effect that hands the lights back, one per name in
 `ways` ("" for the device as a whole). Three things are not theirs: the kernel around them, the device that answers "done" to
-everything, and VARSTORE, which is 0 here because V4 Lighting never stores.
+everything, and VARSTORE, which is 0 here because V4 Lighting never stores a color.
+
+    settings(source, folder)(product, file, "write", what a program writes to it) -> ([90 bytes, ...], None)
+    settings(source, folder)(product, file, "read", the arguments that the device answers with) -> ([90 bytes, ...], what a program reads)
+
+One use of a file of OpenRazer's, such as "dpi", with VARSTORE as it is. None if its driver has nothing for this model.
 """
 import re
 import subprocess
@@ -45,6 +50,7 @@ static struct usb_device usb;
 #define sysfs_emit(buf, ...) sprintf(buf, __VA_ARGS__)
 enum { HID_REQ_SET_REPORT = 9, HID_REQ_GET_REPORT = 1, USB_TYPE_CLASS = 0x20, USB_RECIP_INTERFACE = 1, USB_DIR_OUT = 0, USB_DIR_IN = 0x80, USB_CTRL_SET_TIMEOUT = 5000, GFP_KERNEL };
 static void die(const char *what) { fprintf(stderr, "OpenRazer: %s\n", what); exit(3); }
+static uint8_t answer[80]; static int answering;
 static uint8_t last[90]; static unsigned index_; static int fresh;
 static int usb_control_msg_send(struct usb_device *u, int endpoint, int request, int type, int value, unsigned index, const void *data, int size, int timeout, int flags)
 {
@@ -62,6 +68,7 @@ static void fsleep(unsigned long us)
 static int usb_control_msg_recv(struct usb_device *u, int endpoint, int request, int type, int value, unsigned index, void *data, int size, int timeout, int flags)
 {
     memcpy(data, last, 90), *(uint8_t *)data = 2;
+    if (answering) memcpy((uint8_t *)data + 8, answer, 80);
     return 0;
 }
 """
@@ -83,6 +90,32 @@ int main(int argc, char **argv)
         die("no such way");
     }
 }
+"""
+FILES = ("dpi", "dpi_stages", "poll_rate", "device_idle_time", "charge_low_threshold", "charge_level", "charge_status", "scroll_mode", "scroll_acceleration", "scroll_smart_reel")
+MAIN_SETTINGS = r"""
+void print_erroneous_report(struct hid_device *hdev, struct razer_report *report, const char *message) { die(message); }
+int main(int argc, char **argv)
+{
+    static struct DEVICE device; static struct device interface; static struct hid_device hid; static unsigned char buffer[4096]; static char text[256];
+    hid.dev.data = &device, hid.dev.parent = &interface, device.hdev = &hid;
+    device.usb_pid = usb.descriptor.idProduct = (u16)strtol(argv[1], NULL, 16);
+    size_t size = 0;
+    for (char *c = argv[3]; *c; c += 2) { unsigned byte; sscanf(c, "%2x", &byte); buffer[size++] = (unsigned char)byte; }
+    ssize_t got = -1;
+    if (argv[2][0] == 'r') memcpy(answer, buffer, size), answering = (int)size;
+    CALLS
+    if (got <= 0) die("refused");
+    printf("= ");
+    for (int i = 0; i < got && argv[2][0] == 'r'; i++) printf("%02x", (unsigned char)text[i]);
+}
+"""
+PARSERS = """
+static int kstrtouint(const char *s, int base, unsigned *out) { *out = (unsigned)strtoul(s, NULL, 0); return 0; }
+static int kstrtou16(const char *s, int base, u16 *out) { *out = (u16)strtoul(s, NULL, 0); return 0; }
+static int kstrtou8(const char *s, int base, u8 *out) { *out = (u8)strtoul(s, NULL, 0); return 0; }
+static int kstrtobool(const char *s, bool *out) { *out = *s == '1'; return 0; }
+#define deathadder3_5g_set_dpi(...) die("another kind of message")
+#define deathadder3_5g_set_poll_rate(...) die("another kind of message")
 """
 COMMON = r"razer_send_control_msg", r"razer_send_control_msg_old_device", r"razer_get_usb_response", r"razer_calculate_crc", r"get_razer_report"
 SEND = "razer_get_report_params", "razer_get_report", "razer_send_payload", "razer_send_payload_no_response"
@@ -131,3 +164,30 @@ def reports(source, folder, wanted):
         assert run.returncode == 0, f"{product:04x}: {run.stderr}"
         found[product] = [(int(index), int(pause), bytes.fromhex(report)) for index, pause, report in map(str.split, run.stdout.splitlines())]
     return found
+
+
+def settings(source, folder):
+    """A function that says what OpenRazer sends for one use of a file, see above."""
+    programs = {}
+    for name, device in (("razerkbd", "razer_kbd_device"), ("razermouse", "razer_mouse_device")):
+        read = {file: (source / "driver" / file).read_text() for file in ("razercommon.c", "razercommon.h", "razerchromacommon.c", "razerchromacommon.h", f"{name}_driver.c", f"{name}_driver.h")}
+        text = read[f"{name}_driver.c"]
+        functions = {way + file: function for file in FILES for way in ("read ", "write ") if (function := _function(text, f"razer_attr_{way.strip()}_{file}"))}
+        calls = "\n".join(f'    if (!strcmp(argv[2], "{way}")) got = razer_attr_{way.replace(" ", "_")}(&hid.dev, NULL, {"text" if way[0] == "r" else "(char *)buffer, size"});' for way in functions)
+        code = [STUBS, _bare(read["razercommon.h"]), *(_function(read["razercommon.c"], function) for function in COMMON), _bare(read["razerchromacommon.h"]), _bare(read["razerchromacommon.c"]),
+                _bare(read[f"{name}_driver.h"]), PARSERS, *(_function(text, function) for function in SEND), *functions.values(), MAIN_SETTINGS.replace("CALLS", calls).replace("DEVICE", device)]
+        (folder / f"{name}-settings.c").write_text("\n".join(code))
+        subprocess.run(["cc", "-std=gnu11", "-w", "-o", folder / f"{name}-settings", folder / f"{name}-settings.c"], check=True)
+        listed = text.split("_devices[] = {")[1]
+        for key, number in re.findall(r"#define\s+(USB_DEVICE_ID_RAZER_\w+)\s+(0x\w+)", read[f"{name}_driver.h"]):
+            if re.search(rf"\b{key}\b", listed):
+                programs[int(number, 16)] = folder / f"{name}-settings"
+
+    def ask(product, file, way, data):
+        if product not in programs:
+            return None
+        run = subprocess.run([programs[product], f"{product:x}", f"{way} {file}", bytes(data).hex()], capture_output=True, text=True)
+        assert run.returncode in (0, 3), f"{product:04x} {way} {file}: {run.stderr}"
+        *sent, said = run.stdout.split("\n") if run.returncode == 0 else [None]
+        return said and ([bytes.fromhex(line.split()[2]) for line in sent], bytes.fromhex(said[2:]) if way == "read" else None)
+    return ask

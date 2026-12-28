@@ -12,13 +12,17 @@
  *  3. allowed() is the only way out. It passes the version and serial number queries, light frames,
  *     and what the tables EFFECTS and SETTINGS list. Firmware, device mode and key maps are never sent.
  *     Models without effects in MODELS get even less, see only_colors().
- *  4. Every report that has a storage byte has 0 (STORE_NONE) in it, so the device's flash memory is
- *     not written and unplugging brings back its own settings. It is the first argument, but the
+ *  4. Every report about light that has a storage byte has 0 (STORE_NONE) in it, so the device's flash
+ *     memory is not written and unplugging brings back its own settings. It is the first argument, but the
  *     second of the older command that shows a frame. An effect without that byte is not stored.
  *     Polling rate is the one command where nobody has documented what that argument means.
  *  5. Reports are spaced out, and rows that did not change are not sent again.
  *  6. A setting is read before it is changed; one that can't be read is left alone. v4_release
  *     puts back what was there, unless the caller asked to keep the new value.
+ *  7. What GEAR lists is not about light: resolution, sleep time and so on of mice and keyboards. Its
+ *     writes are the only ones that a device may keep in its memory, as OpenRazer knows no other form
+ *     of them. So they never repeat, go out only if the value is another one, and are never put back:
+ *     that would be one more. v4/devices/controls.py asks the user first and counts them.
  *
  * Report: 90 bytes. status, transaction, remaining(2), protocol, size, class, command,
  * arguments(80), checksum (xor of bytes 2..87), reserved. The protocol was documented by the
@@ -26,7 +30,7 @@
  *
  * The numbers in MODELS come from OpenRazer 3.12.1 (GPL-2.0-or-later), driver/razerkbd_driver.c, razermouse_driver.c,
  * razeraccessory_driver.c and razerchromacommon.c, Copyright (c) 2015 Terri Cain, and razercommon.c, Copyright (c) 2015 Tim Theede,
- * 2015 Terri Cain.
+ * 2015 Terri Cain. So do those in GEAR and the messages in ASKS, with daemon/openrazer_daemon/hardware (the largest resolution of each).
  *
  * Models whose row in makers/razer.json names only OpenRGB come from OpenRGB (https://gitlab.com/CalcProgrammer1/OpenRGB, commit a4d6ce27,
  * GPL-2.0-or-later), Controllers/RazerController: RazerController/RazerController.cpp by Adam Honse (CalcProgrammer1), 22 Jan 2021 (lines
@@ -389,6 +393,43 @@ static const struct setting {
 };
 enum { SETTINGS_ROWS = sizeof SETTINGS / sizeof *SETTINGS };
 
+/* What else mice and keyboards have. The order up to CHARGING is part of the interface. RATE_NEW is RATE in another message. */
+enum gear_name { DPI, STAGES, RATE, SLEEP, LOW_BATTERY, WHEEL_FREE, WHEEL_FASTER, WHEEL_SMART, BATTERY, CHARGING, GEAR_COUNT, RATE_NEW = GEAR_COUNT };
+enum { DPI_LEAST = 100, STAGES_MOST = 5, SLEEP_LEAST = 60, SLEEP_MOST = 900, LOW_LEAST = 0x0C, LOW_MOST = 0x3F, STORE_KEEP = 0x01, GEAR_VALUES = 1 + 2 * STAGES_MOST };
+/* The messages. `store` and `asked` are the first argument of the write and of the read, as OpenRazer sends them: STORE_KEEP is its
+ * VARSTORE. It has no other form of the writes with one, so nobody knows whether a device takes 0 there. RATE, SLEEP and
+ * LOW_BATTERY have no such argument, so nobody knows whether they are kept, and they are treated as if they were. write == 0: only to read. */
+static const struct { uint8_t class, write, read, size, read_size, store, asked; } ASKS[] = {
+    [DPI] = {0x04, 0x05, 0x85, 0x07, 0x07, STORE_KEEP, STORE_NONE},
+    [STAGES] = {0x04, 0x06, 0x86, 0x26, 0x26, STORE_KEEP, STORE_KEEP},
+    [RATE] = {0x00, 0x05, 0x85, 0x01, 0x01, 0, 0},
+    [SLEEP] = {0x07, 0x03, 0x83, 0x02, 0x02, 0, 0},
+    [LOW_BATTERY] = {0x07, 0x01, 0x81, 0x01, 0x01, 0, 0},
+    [WHEEL_FREE] = {0x02, 0x14, 0x94, 0x02, 0x02, STORE_KEEP, STORE_KEEP},
+    [WHEEL_FASTER] = {0x02, 0x16, 0x96, 0x02, 0x02, STORE_KEEP, STORE_KEEP},
+    [WHEEL_SMART] = {0x02, 0x17, 0x97, 0x02, 0x02, STORE_KEEP, STORE_KEEP},
+    [BATTERY] = {0x07, 0, 0x80, 0, 0x02, 0, 0},
+    [CHARGING] = {0x07, 0, 0x84, 0, 0x02, 0, 0},
+    [RATE_NEW] = {0x00, 0x40, 0xC0, 0x02, 0x01, 0, 0},
+};
+/* Which model has what, and the transaction of its write and its read. `again`: this one gets the new polling rate a second time, with 1 as its
+ * first argument and this transaction. `most`: the largest resolution; for a polling rate the codes that it takes, one bit each. */
+static const struct gear { uint16_t product; uint8_t name, write, read, again; uint16_t most; } GEAR[] = {
+    // make_razer.py writes gear from here: from OpenRazer's source. None of these was tried.
+    {0x00AB, DPI, 0x1F, 0x1F, 0, 30000}, /* Basilisk V3 Pro (Wireless) */
+    {0x00AB, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00AB, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00AB, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00AB, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x00AB, WHEEL_FREE, 0x1F, 0x1F, 0, 0},
+    {0x00AB, WHEEL_FASTER, 0x1F, 0x1F, 0, 0},
+    {0x00AB, WHEEL_SMART, 0x1F, 0x1F, 0, 0},
+    {0x00AB, BATTERY, 0, 0x1F, 0, 0},
+    {0x00AB, CHARGING, 0, 0x1F, 0, 0},
+    // gear to here
+};
+enum { GEAR_ROWS = sizeof GEAR / sizeof *GEAR };
+
 struct v4_device {
     int fd, drawn;
     const struct model *model;
@@ -396,7 +437,7 @@ struct v4_device {
     uint8_t shown[MAX_ROWS][MAX_COLUMNS * 3];
     int keep_effect;
     struct { uint8_t saved, before; } settings[SETTINGS_COUNT]; /* to put back on release */
-    struct timespec changed[SETTINGS_COUNT + 1];                /* the last one is for effects */
+    struct timespec changed[SETTINGS_COUNT + 2];                /* the last two are for effects and for gear */
     uint8_t brightness;                                         /* the last one set, for the mousepad */
     struct v4_device *next;
     pthread_mutex_t lock; /* the last member: v4_open fills in all before it */
@@ -522,11 +563,68 @@ static int only_colors(const struct model *model, const uint8_t *report)
     return 1;
 }
 
+static int pair(const uint8_t *a) { return a[0] << 8 | a[1]; }
+
+/* A resolution, across and along: never one with which the pointer stands still or can't be held. */
+static int usable(const uint8_t *a, int most) { return pair(a) >= DPI_LEAST && pair(a) <= most && pair(a + 2) >= DPI_LEAST && pair(a + 2) <= most; }
+
+/* How many arguments a write to GEAR uses, or -1 if one of them is not possible. */
+static int fits(const struct gear *g, const uint8_t *a)
+{
+    switch (g->name) {
+    case DPI:
+        return a[0] == STORE_KEEP && usable(a + 1, g->most) ? 5 : -1;
+    case STAGES:
+        if (a[0] != STORE_KEEP || a[2] < 1 || a[2] > STAGES_MOST || a[1] < 1 || a[1] > a[2])
+            return -1;
+        for (int i = 0; i < a[2]; i++)
+            if (a[3 + 7 * i] != i || !usable(a + 4 + 7 * i, g->most) || a[8 + 7 * i] || a[9 + 7 * i])
+                return -1;
+        return 3 + 7 * a[2];
+    case RATE:
+        return a[0] && !(a[0] & (a[0] - 1)) && (a[0] & g->most) ? 1 : -1;
+    case RATE_NEW:
+        return a[1] && !(a[1] & (a[1] - 1)) && (a[1] & g->most) ? 2 : -1;
+    case SLEEP:
+        return pair(a) >= SLEEP_LEAST && pair(a) <= SLEEP_MOST ? 2 : -1;
+    case LOW_BATTERY:
+        return a[0] >= LOW_LEAST && a[0] <= LOW_MOST ? 1 : -1;
+    case WHEEL_FREE: case WHEEL_FASTER: case WHEEL_SMART:
+        return a[0] == STORE_KEEP && a[1] <= 1 ? 2 : -1;
+    }
+    return -1;
+}
+
+/* The list for what GEAR has for a model. */
+static int only_gear(const struct model *model, const uint8_t *report)
+{
+    const uint8_t transaction = report[1], size = report[5], command = report[7], *a = report + ARGUMENTS;
+    int used = -1;
+    if (report[0] || report[2] || report[3] || report[4] || report[CHECKSUM + 1])
+        return 0;
+    for (int i = 0; i < GEAR_ROWS && used < 0; i++) {
+        const struct gear *g = &GEAR[i];
+        if (g->product != model->product || ASKS[g->name].class != report[6])
+            continue;
+        if (command == ASKS[g->name].read && size == ASKS[g->name].read_size && transaction == g->read && a[0] == ASKS[g->name].asked)
+            used = 1;
+        if (ASKS[g->name].write && command == ASKS[g->name].write && size == ASKS[g->name].size &&
+            (g->name == RATE_NEW && a[0] ? a[0] == 1 && g->again && transaction == g->again : transaction == g->write))
+            used = fits(g, a);
+    }
+    if (used < 0)
+        return 0;
+    for (int i = used; i < CHECKSUM - ARGUMENTS; i++)
+        if (a[i])
+            return 0;
+    return 1;
+}
+
 /* Every byte is checked, apart from the colors and the checksum. */
 static int allowed(const struct model *model, const uint8_t *report)
 {
     if (!model->effects)
-        return only_colors(model, report);
+        return only_colors(model, report) || only_gear(model, report);
     const int used = listed(model, report);
     if (used < 0 || report[ARGUMENTS] != STORE_NONE)
         return 0;
@@ -899,6 +997,155 @@ int v4_set_polling_rate(struct v4_device *d, int hz, int keep)
 {
     const int code = hz >= 125 && hz <= 8000 && 8000 % hz == 0 ? 8000 / hz : -1;
     RETURN_LOCKED(d, set(d, POLLING, code, keep));
+}
+
+static const struct gear *gear_of(int product, int name)
+{
+    for (int i = 0; i < GEAR_ROWS; i++)
+        if (GEAR[i].product == product && name >= 0 && name < GEAR_COUNT && (GEAR[i].name == name || (name == RATE && GEAR[i].name == RATE_NEW)))
+            return &GEAR[i];
+    return NULL;
+}
+
+/* A write as its arguments. Returns how many there are, or -1 if there are too many or too few values, or one that no byte holds. */
+static int packed(const struct gear *g, const int *values, int count, uint8_t *a)
+{
+    int n = 0;
+    if (g->name == STAGES ? count < 3 || count > GEAR_VALUES || count % 2 == 0 : count != 1 + (g->name == DPI))
+        return -1;
+    for (int i = 0; i < count; i++)
+        if (values[i] < 0 || values[i] > 0xFFFF)
+            return -1;
+    if (ASKS[g->name].store)
+        a[n++] = ASKS[g->name].store;
+    switch (g->name) {
+    case STAGES:
+        if (values[0] > STAGES_MOST)
+            return -1;
+        a[n++] = (uint8_t)values[0], a[n++] = (uint8_t)(count / 2);
+        for (int i = 1; i < count; i += 2) {
+            a[n] = (uint8_t)(i / 2); /* OpenRazer counts them from 0 here, and says that the answer counts from 1 */
+            a[n + 1] = (uint8_t)(values[i] >> 8), a[n + 2] = (uint8_t)values[i];
+            a[n + 3] = (uint8_t)(values[i + 1] >> 8), a[n + 4] = (uint8_t)values[i + 1];
+            n += 7;
+        }
+        return n;
+    case DPI: case SLEEP:
+        for (int i = 0; i < count; i++)
+            a[n++] = (uint8_t)(values[i] >> 8), a[n++] = (uint8_t)values[i];
+        return n;
+    case RATE: case RATE_NEW: { /* a part of 1000 or of 8000 Hz */
+        const int all = g->name == RATE ? 1000 : 8000;
+        if (values[0] < 125 || values[0] > all || all % values[0])
+            return -1;
+        n = g->name == RATE_NEW;
+        a[n++] = (uint8_t)(all / values[0]);
+        return n;
+    }
+    case LOW_BATTERY: /* percent */
+        a[n++] = (uint8_t)(values[0] > 100 ? 0 : values[0] * 255 / 100);
+        return n;
+    }
+    a[n++] = (uint8_t)(values[0] > 1 ? 0xFF : values[0]);
+    return n;
+}
+
+/* Values: DPI across and along; STAGES the number of the active one, from 1, and then each across and along; RATE in Hz; SLEEP in
+ * seconds; BATTERY and LOW_BATTERY in percent; the others 0 or 1. Returns how many, or an error. */
+static int read_gear(struct v4_device *d, const struct gear *g, int *values)
+{
+    uint8_t in[REPORT + 1];
+    const int error = query(d, g->read, ASKS[g->name].class, ASKS[g->name].read, ASKS[g->name].read_size, &ASKS[g->name].asked, 1, in);
+    const uint8_t *a = in + 1 + ARGUMENTS;
+    int n = 0;
+    if (error)
+        return error;
+    switch (g->name) {
+    case DPI:
+        values[n++] = pair(a + 1), values[n++] = pair(a + 3);
+        return values[0] && values[1] ? n : ODD_ANSWER;
+    case STAGES:
+        if (a[2] < 1 || a[2] > STAGES_MOST || a[1] < 1 || a[1] > a[2])
+            return ODD_ANSWER;
+        values[n++] = a[1];
+        for (int i = 0; i < a[2]; i++) {
+            values[n++] = pair(a + 4 + 7 * i), values[n++] = pair(a + 6 + 7 * i);
+            if (!values[n - 1] || !values[n - 2])
+                return ODD_ANSWER;
+        }
+        return n;
+    case RATE: case RATE_NEW: {
+        const int code = a[g->name == RATE_NEW];
+        if (!code || code & (code - 1) || !(code & g->most))
+            return ODD_ANSWER;
+        values[0] = (g->name == RATE ? 1000 : 8000) / code;
+        return 1;
+    }
+    case SLEEP:
+        values[0] = pair(a);
+        return 1;
+    case BATTERY: case LOW_BATTERY:
+        values[0] = (a[g->name == BATTERY] * 100 + 127) / 255;
+        return g->name == BATTERY && !a[1] ? ODD_ANSWER : 1; /* OpenRazer's service takes a charge of 0 for no answer */
+    }
+    values[0] = a[1];
+    return a[1] <= 1 ? 1 : ODD_ANSWER;
+}
+
+/* Read it, and if it is another value, write it once and read it back. */
+static int write_gear(struct v4_device *d, const struct gear *g, const int *values, int count)
+{
+    int now[GEAR_VALUES];
+    uint8_t arguments[CHECKSUM - ARGUMENTS] = {0}, in[REPORT + 1];
+    if (!ASKS[g->name].write)
+        return UNSUPPORTED;
+    const int n = !values ? -1 : packed(g, values, count, arguments);
+    if (n < 0 || fits(g, arguments) != n)
+        return -EINVAL;
+    if (too_soon(d, SETTINGS_COUNT + 1, POLLING_GAP_NS))
+        return TOO_SOON;
+    int got = read_gear(d, g, now);
+    if (got < 0)
+        return got;
+    if (got == count && !memcmp(now, values, (size_t)count * sizeof *now))
+        return 0;
+    int error = query(d, g->write, ASKS[g->name].class, ASKS[g->name].write, ASKS[g->name].size, arguments, (size_t)n, in);
+    if (!error && g->again) {
+        arguments[0] = 1;
+        error = query(d, g->again, ASKS[g->name].class, ASKS[g->name].write, ASKS[g->name].size, arguments, (size_t)n, in);
+    }
+    if (error && error != NO_ANSWER) /* one that is slow to answer may have done it */
+        return error;
+    got = read_gear(d, g, now);
+    return got < 0 ? got : got == count && !memcmp(now, values, (size_t)count * sizeof *now) ? 0 : NO_EFFECT;
+}
+
+static int gear(struct v4_device *d, int name, int *values, const int *set, int count)
+{
+    const struct gear *g = gear_of(d->model->product, name);
+    return !g ? UNSUPPORTED : values ? read_gear(d, g, values) : write_gear(d, g, set, count);
+}
+
+/* What GEAR has: a number from gear_name. Reads into values[11] and returns how many, or a negative error. */
+int v4_gear(struct v4_device *d, int name, int *values)
+{
+    if (!values)
+        return -EINVAL;
+    RETURN_LOCKED(d, gear(d, name, values, NULL, 0));
+}
+
+/* Changes it. The device may keep it for good, so this is only for what the user did on purpose. Returns 0 or a negative error. */
+int v4_set_gear(struct v4_device *d, int name, const int *values, int count)
+{
+    RETURN_LOCKED(d, gear(d, name, NULL, values, count));
+}
+
+/* Whether a model has it, without an open device: 0, or for DPI and STAGES the largest resolution, for RATE one bit for each
+ * eighth of 1000 Hz (new: of 8000 Hz, and 0x100 more), and 1 for all others. */
+int v4_has_gear(int product, int name)
+{
+    const struct gear *g = gear_of(product, name);
+    return !g ? 0 : g->name == RATE_NEW ? g->most | 0x100 : g->most ? g->most : 1;
 }
 
 /* What a model has, for the window to show. Needs no open device. Returns 0 or -ENODEV. */

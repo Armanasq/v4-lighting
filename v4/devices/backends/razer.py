@@ -1,7 +1,7 @@
 """The app's own driver (native/v4hid.c), straight to Razer devices. Needs no other software.
 
 The BlackWidow V4 and Goliathus were tried on real ones. The others come from OpenRazer's source (see
-tests/support/make_razer.py), get only colors, and stay dark until the user asks for them (untried.py). Where OpenRazer has such a device, it keeps it: see setup.light_nodes().
+tests/support/make_razer.py), get only colors and what controls.KEPT names, and stay dark until the user asks for them (untried.py). Where OpenRazer has such a device, it keeps it: see setup.light_nodes().
 The driver checks each device and every byte it sends, with a list of its own.
 """
 import ctypes
@@ -13,13 +13,14 @@ from functools import partial
 
 from ...core.scene import BLACKWIDOW_V4, GOLIATHUS
 from ...system import setup
-from .. import products, shapes, untried
+from .. import products, shapes, untried, wear
 from ..base import AGAIN, TESTED, WRITTEN, Light, NotReady, first
-from ..controls import Controls
+from ..controls import KEPT, ControlError, Controls
 
 UNTRIED = {setup.UNTRIED + id[5:]: product for id, found in products.products().items() for product in found if "protocol" in product}
 
 PAUSE = .25, 5.  # seconds until the next frame after an answer that is not "done", twice as many each time, up to the second
+BATTERY = 10, 300  # seconds until a battery is asked for its charge: after it was opened, and from one time to the next
 # REPLY_* in native/v4hid.c. 0 only says that there is no answer yet. "Asleep or busy" also stands for no answer at all.
 ANSWERS = {0: None, 2: None, 3: "Refuses the colors", 5: "Does not know these commands"}
 _ids = {}  # {node: id}: of two of one model the second keeps its own when the first is unplugged
@@ -58,9 +59,12 @@ def load():
 
 
 class RazerColors(Light):
-    """A model that gets only colors. Only a missing device ends it. What it said to a frame is read each time, as OpenRazer does: that sends
+    """A model whose lights get only colors. Only a missing device ends it. What it said to a frame is read each time, as OpenRazer does: that sends
     nothing. One that is busy, asleep or says no gets fewer and fewer frames until it takes one: questions of others got lost in the frames of
-    another program (OpenRazer issue 2290). The two models that were tried don't do this."""
+    another program (OpenRazer issue 2290). The two models that were tried don't do this.
+
+    `controls` has what the device keeps itself, such as the resolution of a mouse. Nothing of it is read or changed before the window asks, see
+    adjust(), but for the battery: seldom, one question after a frame that the device took, so not while it sleeps."""
 
     def __init__(self, driver, node, device, product, options):
         error = ctypes.c_int()
@@ -72,15 +76,60 @@ class RazerColors(Light):
         if not self.handle:
             raise NotReady(f"{device.name} did not answer ({os.strerror(-error.value)})")
         version = driver.v4_version(self.handle)
-        self._facts = {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "", "serial": ""}
+        self.controls = Controls(driver, self.handle, int(device.id[5:9], 16), self._spend)
+        self._facts = {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "", "serial": "", **self._own({})}
+        self.asks, self.charge = [], time.monotonic() + BATTERY[0]
         self.state, self.battery, self.shown, self.sent, self.pause = None, product.get("battery", False), None, 0., 0.
         self.refused = partial(untried.refusal, product, options)
 
     def facts(self):
         return self._facts
 
+    def _own(self, settings):
+        """For the window: the values that are known, what each can be, and the last answer to a change."""
+        return {"settings": settings, "can": self.controls.can, "told": None}
+
+    def _spend(self):
+        """Count one change of the device's own memory before it is sent, or refuse it."""
+        file = f"settings-{self.device.id.replace(':', '-')}.json"
+        try:
+            if len(wear.changes(file)) >= wear.MOST:
+                raise ControlError("used up", f"Its settings were changed {wear.MOST} times today. That is the limit, as its memory wears. Go on tomorrow")
+            wear.changes(file, 1)
+        except OSError as error:
+            raise ControlError("uncounted", f"Not changed, as the change could not be counted ({error.strerror or error})") from None
+
+    def adjust(self, message, may):
+        """What the window asks for, on this light's own thread, see Hub.ask(). `may`: the user was told what a change means and wants it."""
+        if message.get("read") is True:
+            self._answer(self.controls.request({"read": True}))
+        elif may and message.get("set") in KEPT:
+            self._answer(self.controls.request({"id": message["set"], "set": message["set"], "value": message.get("value"), "keep": True}))
+
+    def _answer(self, answers):
+        for answer in answers:
+            if "values" in answer:
+                self._facts["settings"] = answer["values"]
+                continue
+            if answer["error"] != "replaced":  # the newer one gets an answer too
+                name, before = answer["id"], self._facts["told"]
+                self._know(*("dpi", "dpi_stages") if name.startswith("dpi") else (name,))  # the resolution may be that of a stage
+                self._facts["told"] = {"set": name, "error": answer["error"], "message": answer.get("message", ""), "count": before["count"] + 1 if before else 1}
+
+    def _know(self, *names):
+        """Read these again."""
+        for name in names:
+            if name in self.controls.can:
+                try:
+                    value = self.controls.get(name)
+                except ControlError:
+                    value = None
+                self._facts["settings"] = {**self._facts["settings"], name: value}  # another one, as the service writes the old one down on its own thread
+
     def draw(self, frame):
         now = time.monotonic()
+        if self.controls.waiting:
+            self._answer(self.controls.step())
         if now < self.sent + self.pause:
             return False
         if self.battery and frame == self.shown and (now < self.sent + AGAIN or not any(frame)):
@@ -90,6 +139,12 @@ class RazerColors(Light):
         self.state = ANSWERS.get(self.driver.v4_status(self.handle), "Asleep or busy")
         self.pause = min(max(2 * self.pause, PAUSE[0]), PAUSE[1]) if self.state else 0.
         self.shown = None if self.state else frame
+        if self.state:
+            return
+        if now >= self.charge:
+            self.asks, self.charge = ["battery", "charging"], now + BATTERY[1]
+        if self.asks:
+            self._know(self.asks.pop(0))
 
     def _frame(self, frame):
         error = self.driver.v4_frame(self.handle, frame, len(frame))
@@ -103,7 +158,7 @@ class RazerColors(Light):
 
 
 class RazerLight(RazerColors):
-    """`controls` has the device's own features: brightness, Game Mode and so on. Reach it with Hub.ask()."""
+    """One of the two that were tried. Its `controls` have more: brightness, Game Mode and so on."""
     map = "published"
     proof = TESTED  # both of its models, see docs/HARDWARE.md
 
@@ -114,7 +169,7 @@ class RazerLight(RazerColors):
         self.handle = driver.v4_open(str(node).encode(), ctypes.byref(error))
         if not self.handle:
             raise NotReady(f"The device did not answer ({os.strerror(-error.value)})")
-        self.controls = Controls(driver, self.handle, int(device.id[5:9], 16))
+        self.controls = Controls(driver, self.handle, int(device.id[5:9], 16), self._spend)
         try:
             self._facts = self._ask()
         except OSError as error:
@@ -127,9 +182,11 @@ class RazerLight(RazerColors):
         return {"firmware": f"{version >> 8}.{version & 255}" if version > 0 else "",
                 "serial": serial.value.decode("ascii", "replace") if known else "",
                 "layout": self.driver.v4_layout(self.handle),  # negative: it doesn't tell
-                "settings": self.controls.read(), "read": time.strftime("%H:%M")}
+                **self._own(self.controls.read()), "read": time.strftime("%H:%M")}
 
     def draw(self, frame):
+        if self.controls.waiting:
+            self._answer(self.controls.step())
         self._frame(device_rows(frame) if self.device.id.startswith(BLACKWIDOW_V4.id) else frame)
 
 

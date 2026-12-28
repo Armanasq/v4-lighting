@@ -36,7 +36,7 @@ def each(reason, *names):
 # Why a check does not run on Windows. What is not here runs there.
 LINUX = {
     **each("its made-up device is a library that Linux loads in front of the system's (cc, LD_PRELOAD)", "asus_mouse", "corsair", "lamparray",
-           "mouse", "mouse_storage", "native/controls", "native/logitech", "qmk", "razer", "start", "steelseries"),
+           "mouse", "mouse_storage", "native/controls", "native/logitech", "qmk", "razer", "razer_settings", "start", "steelseries"),
     **each("drives the window on a virtual X display, with made-up devices on a private D-Bus (the resource module)", "adding", "tester", "window", "window_flows"),
     **each("runs in an empty network of its own (unshare, fcntl)", "network", "network_govee", "network_lamps", "network_lifx", "network_nanoleaf", "network_twinkly"),
     **each("a logind of its own on a private D-Bus (fcntl, python3-gi)", "service", "sleep"),
@@ -47,7 +47,7 @@ LINUX = {
     "outputs_check.py": "needs OpenRazer's daemon, which is for Linux",
     "smoke_test.py": "needs OpenRazer's daemon, which is for Linux",
 }
-NEEDS = {**dict.fromkeys(("outputs_check.py", "smoke_test.py"), ("OPENRAZER_SRC",)), "razer_check.py": ("OPENRAZER_SRC", "OPENRGB_SRC")}  # variables that name a source checkout
+NEEDS = {**dict.fromkeys(("outputs_check.py", "smoke_test.py"), ("OPENRAZER_SRC",)), "razer_check.py": ("OPENRAZER_SRC", "OPENRGB_SRC"), "razer_settings_check.py": ("OPENRAZER_SRC",)}  # variables that name a source checkout
 PARTS = {"native/razer_check.sh": "razer_check.py"}  # needs what the other one writes for it
 BY_HAND = {"space_check.py": "a trial of one computer's screen and graphics card: run it with python"}  # no runner has these
 
