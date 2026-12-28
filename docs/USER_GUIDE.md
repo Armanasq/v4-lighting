@@ -69,6 +69,10 @@ Click a card.
 - **What feeds it**, for a strip with a supply of its own: volts, amps, watts per metre and length. The app keeps to what the supply can give.
 - **Its light**: follow the profile, or an effect of its own with its speed and brightness.
 - **Moving pictures**: for a device where nobody knows whether it stores what it gets. Off, it gets still pictures only.
+- **Kept in the device** (on Linux), for many Razer mice and some keyboards, at the end of the left column: resolution (DPI) and its stages, how often the
+  device reports, when it sleeps, when it warns of a low battery, and how the wheel turns. A device shows only what it has. **Allow changes** first: the
+  device may store them for good. Type a resolution as `800`, or `800 x 600` for across and along, and press Enter. At most 40 changes a day.
+  Switched off or on, the lights change none of it. The battery is on the card of the device too, read every five minutes.
 - **Effects**, on three shelves: those that run *by themselves*, *from sound*, and *from your typing*. Each has its colors and settings, a
   strength, and a way to blend with what is under it.
 

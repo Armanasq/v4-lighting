@@ -4,7 +4,9 @@
  * deaf makes it accept settings without changing them. With one named leaves, the keyboard is gone
  * right after its polling rate was changed. Settings last as long as this process. With one named busy it always
  * says so, and with one named asleep it answers as a receiver does whose mouse is not there. One named ends has a
- * number: the device is unplugged once it got that many reports. */
+ * number: the device is unplugged once it got that many reports.
+ * A file named has-0405 holds the 80 arguments of the setting that class 04, command 05 writes and command 85 reads.
+ * What has no such file is not known to the device, and one that is deaf does not change them. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -28,6 +30,16 @@ static unsigned char *setting(const unsigned char *report)
     case 0x0040: return &settings[4];
     }
     return NULL;
+}
+
+/* The file of a setting that is not about light, or 0 if the report is about something else. */
+static int gear(const char *folder, const unsigned char *report, char *path, size_t size)
+{
+    const int class = report[6], command = report[7] & 0x7F;
+    if (class != 2 && class != 4 && class != 7 && !(class == 0 && (command == 5 || command == 0x40)))
+        return 0;
+    snprintf(path, size, "%s/has-%02x%02x", folder, class, command);
+    return 1;
 }
 
 int ioctl(int fd, unsigned long request, ...)
@@ -69,6 +81,12 @@ int ioctl(int fd, unsigned long request, ...)
         snprintf(path, sizeof path, "%s/deaf", folder);
         if (product == 0x0287 && last[fd][7] < 0x80 && setting(last[fd]) && access(path, F_OK))
             *setting(last[fd]) = last[fd][last[fd][6] ? 10 : 9];
+        char kept[4200];
+        if (product != 0x0287 && last[fd][7] < 0x80 && gear(folder, last[fd], kept, sizeof kept) && access(path, F_OK) && !access(kept, F_OK)) {
+            f = fopen(kept, "wb");
+            fwrite(last[fd] + 8, 1, 80, f);
+            fclose(f);
+        }
         snprintf(path, sizeof path, "%s/leaves", folder);
         if (last[fd][6] == 0 && last[fd][7] == 0x40 && !access(path, F_OK)) {
             snprintf(path, sizeof path, "%s/gone", folder);
@@ -103,6 +121,16 @@ int ioctl(int fd, unsigned long request, ...)
             ((unsigned char *)data)[last[fd][6] ? 11 : 10] = *setting(last[fd]);
         else if (last[fd][6] == 0 && last[fd][7] == 0x81)
             ((unsigned char *)data)[9] = 1, ((unsigned char *)data)[10] = 4;
+        if (product != 0x0287 && ((unsigned char *)data)[1] == 2 && gear(folder, last[fd], path, sizeof path)) {
+            f = fopen(path, "rb");
+            if (!f)
+                ((unsigned char *)data)[1] = 5;
+            else {
+                if (last[fd][7] >= 0x80 && fread((char *)data + 9, 1, 80, f) != 80)
+                    ((unsigned char *)data)[1] = 3;
+                fclose(f);
+            }
+        }
         if (last[fd][6] == 0 && last[fd][7] == 0x86)
             ((unsigned char *)data)[9] = 6;
         if (last[fd][6] == 0 && last[fd][7] == 0x82)

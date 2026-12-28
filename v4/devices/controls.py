@@ -1,11 +1,13 @@
 """The features inside the Razer devices themselves: brightness, Game Mode, the macro light, polling
-rate and the effects that run without this computer. Thin wrappers around native/v4hid.c.
+rate, the effects that run without this computer, and what mice and keyboards have besides lights, such
+as their resolution (GEAR). Thin wrappers around native/v4hid.c.
 
 The window may not use this module. It sends the service plain messages, which request() takes:
 
     {"id": 7, "set": "brightness", "value": 128, "keep": true}
     {"id": 8, "effect": "wave", "option": 1, "colors": [], "keep": false}
     {"id": 9, "read": true}
+    {"id": 10, "set": "dpi", "value": [800, 800]}
 
 and gets one plain answer for each, from request() or a later step():
 
@@ -16,9 +18,13 @@ and gets one plain answer for each, from request() or a later step():
 abilities() says what a model has, also as plain data and without opening the device. An effect runs
 until the next frame, so stop drawing on a device while its own effect should be seen. With "keep" a
 value survives the release of the device, until it is unplugged; otherwise release puts the old one back.
+
+What KEPT names may stay in the device's own memory for good, and that wears a little with each change. So
+it is sent only if it is another value, `spend` is called before, and nothing puts it back by itself.
 """
 import ctypes
 import errno
+import time
 
 # In the order of `enum effect_name` and `enum setting_name` in v4hid.c.
 EFFECTS = ("none", "static", "spectrum", "breathing_random", "breathing_one", "breathing_two", "wave", "wheel",
@@ -26,6 +32,11 @@ EFFECTS = ("none", "static", "spectrum", "breathing_random", "breathing_one", "b
 DIRECTIONS = ("wave", "wheel")  # their option is a direction; the option of all others is a speed
 VALUES = {"brightness": list(range(256)), "game_mode": [0, 1], "macro_light": [0, 1], "macro_blink": [0, 1],
           "polling_rate": [125, 250, 500, 1000, 2000, 4000, 8000]}
+# In the order of `enum gear_name`. "dpi": [across, along], "dpi_stages": [the active one, from 1, across, along, across, ...], "sleep": seconds,
+# "low_battery" and "battery": percent, "wheel_free", "wheel_faster", "wheel_smart" and "charging": 0 or 1.
+GEAR = ("dpi", "dpi_stages", "polling_rate", "sleep", "low_battery", "wheel_free", "wheel_faster", "wheel_smart", "battery", "charging")
+KEPT = GEAR[:8]
+KEPT_PAUSE = 1.1  # seconds, a little more than POLLING_GAP_NS
 ERRORS = {
     errno.EOPNOTSUPP: ("unsupported", "The device does not have this"),
     errno.EREMOTEIO: ("refused", "The device refused this"),
@@ -63,6 +74,33 @@ def _checked(result):
     raise OSError(-result, errno.errorcode.get(-result, "unknown error"))
 
 
+def gear(driver, product):
+    """{name: what it can be} of what GEAR names and a model has: [least, most], or for the polling rate each that it takes. [] if it can only be read."""
+    found = {}
+    for i, name in enumerate(GEAR):
+        most = driver.v4_has_gear(product, i)
+        if most and name == "polling_rate":
+            top = 8000 if most & 0x100 else 1000
+            found[name] = sorted(top >> i for i in range(8) if most & 0xFF & 1 << i)
+        elif most:
+            found[name] = {"dpi": [100, most], "dpi_stages": [100, most], "sleep": [60, 900], "low_battery": [5, 25], "battery": [], "charging": []}.get(name, [0, 1])
+    return found
+
+
+def _whole(value):
+    return type(value) is int
+
+
+def possible(name, value, can):
+    """Whether a value of what KEPT names makes sense. `can`: from gear(). It comes from another process, so nothing is taken for granted."""
+    if name not in ("dpi", "dpi_stages"):
+        return bool(can) and _whole(value) and (value in can if name == "polling_rate" else can[0] <= value <= can[1])
+    if not isinstance(value, list) or not all(map(_whole, value)):
+        return False
+    first = name == "dpi_stages"
+    return all(can[0] <= dpi <= can[1] for dpi in value[first:]) and (len(value) in range(3, 12, 2) and 1 <= value[0] <= len(value) // 2 if first else len(value) == 2)
+
+
 def abilities(driver, product):
     """{"settings": {name: {"values", "readable"}}, "effects": {name: {"options", "option", "colors"}}}"""
     found = _Abilities()
@@ -80,19 +118,45 @@ def abilities(driver, product):
 
 class Controls:
     """The features of one open device. `driver` is the loaded library, `device` the handle from v4_open.
-    Use it from one thread, the one that draws on the device."""
-    def __init__(self, driver, device, product):
-        self.driver, self.device, self.abilities = driver, device, abilities(driver, product)
+    Use it from one thread, the one that draws on the device. `spend` is called before each change of what KEPT names
+    and counts it, or raises a ControlError. Without it nothing is counted, as for the checks on real devices."""
+    def __init__(self, driver, device, product, spend=None):
+        self.driver, self.device, self.abilities, self.spend = driver, device, abilities(driver, product), spend
+        self.gear = gear(driver, product)  # of the models that have it; the polling rate of the BlackWidow V4 is one of the settings above
+        driver.v4_gear.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+        driver.v4_set_gear.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.c_int]
         self.waiting = {}  # {what: newest message}, so a dragged slider sends only where it is now
+        self.next = 0.     # when what KEPT names may be changed again. The driver has the same pause, but it would say so after the change was counted
         for name in VALUES:
             getattr(driver, f"v4_{name}").argtypes = [ctypes.c_void_p]
             getattr(driver, f"v4_set_{name}").argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
         driver.v4_effect.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int]
 
+    @property
+    def can(self):
+        """{name: what it can be} of all that KEPT names, and [] for what can only be read. For the window."""
+        rate = self.abilities["settings"].get("polling_rate")
+        return {**({"polling_rate": rate["values"]} if rate else {}), **self.gear}
+
     def get(self, name):
+        if name in self.gear:
+            values = (ctypes.c_int * 11)()
+            count = _checked(self.driver.v4_gear(self.device, GEAR.index(name), values))
+            return values[:count] if name in ("dpi", "dpi_stages") else values[0]
         return _checked(getattr(self.driver, f"v4_{name}")(self.device))
 
     def set(self, name, value, keep=False):
+        if name in KEPT and self.spend:
+            if time.monotonic() < self.next:
+                raise TooSoon
+            if self.get(name) == value:
+                return value
+            self.spend()
+            self.next = time.monotonic() + KEPT_PAUSE
+        if name in self.gear:
+            values = value if isinstance(value, list) else [value]
+            _checked(self.driver.v4_set_gear(self.device, GEAR.index(name), (ctypes.c_int * len(values))(*values), len(values)))
+            return value
         _checked(getattr(self.driver, f"v4_set_{name}")(self.device, value, keep))
         return value
 
@@ -103,9 +167,9 @@ class Controls:
     def read(self):
         """{name: value}, with None for what the device can't tell."""
         values = {}
-        for name, about in self.abilities["settings"].items():
+        for name, readable in {**{name: about["readable"] for name, about in self.abilities["settings"].items()}, **dict.fromkeys(self.gear, True)}.items():
             try:
-                values[name] = self.get(name) if about["readable"] else None
+                values[name] = self.get(name) if readable else None
             except ControlError:
                 values[name] = None
         return values
@@ -148,8 +212,6 @@ class Controls:
 
     def _understand(self, message):
         """What a message is about, or ValueError. It comes from another process, so nothing is taken for granted."""
-        def whole(value):
-            return type(value) is int
         if type(message.get("keep", False)) is not bool:
             raise ValueError
         if message.get("read") is True:
@@ -157,11 +219,15 @@ class Controls:
         if "effect" in message:
             about = self.abilities["effects"][message["effect"]]
             option, colors = message.get("option", 0), message.get("colors", ())
-            if not whole(option) or not (1 <= option <= about["options"] if about["options"] else option == 0):
+            if not _whole(option) or not (1 <= option <= about["options"] if about["options"] else option == 0):
                 raise ValueError
-            if len(colors) != about["colors"] or not all(len(c) == 3 and all(whole(v) and 0 <= v <= 255 for v in c) for c in colors):
+            if len(colors) != about["colors"] or not all(len(c) == 3 and all(_whole(v) and 0 <= v <= 255 for v in c) for c in colors):
                 raise ValueError
             return "effect"
-        if not whole(message["value"]) or message["value"] not in self.abilities["settings"][message["set"]]["values"]:
+        if message["set"] in self.gear:
+            if message["set"] not in KEPT or not possible(message["set"], message["value"], self.gear[message["set"]]):
+                raise ValueError
+            return message["set"]
+        if not _whole(message["value"]) or message["value"] not in self.abilities["settings"][message["set"]]["values"]:
             raise ValueError
         return message["set"]

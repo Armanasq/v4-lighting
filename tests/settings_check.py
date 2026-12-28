@@ -208,7 +208,7 @@ with store.edit("Change much") as data:
     data["rules"]["blender"] = {"look": data["looks"][1]["name"]}
     data["looks"][0]["tempo"] = 2.
     data["looks"].append({**data["looks"][0], "name": "Only here"})
-    data.setdefault("lights", {})["untried"] = {"on": ["1234:5678"]}
+    data.setdefault("lights", {}).update(untried={"on": ["1234:5678"]}, stores={"on": ["1234:5678"]})
     data["seen"] = ["1234:5678"]
 bridge._apply()
 there = saved()
@@ -220,7 +220,7 @@ now = saved()
 assert bridge.note == "Imported" and now["app"] == exported["app"] and now["rules"] == exported["rules"], (bridge.note, now["app"])
 assert [look["name"] for look in now["looks"]] == [look["name"] for look in exported["looks"]]
 assert now["looks"][0]["tempo"] == exported["looks"][0]["tempo"] and now["looks"][0]["default"]["tempo"] == now["looks"][0]["tempo"], now["looks"][0]
-assert now["lights"]["untried"] == {"on": ["1234:5678"]} and now["seen"] == ["1234:5678"], (now["lights"], now.get("seen"))
+assert now["lights"]["untried"] == now["lights"]["stores"] == {"on": ["1234:5678"]} and now["seen"] == ["1234:5678"], (now["lights"], now.get("seen"))
 assert any(meant(one) == meant(there) for one in copies()), "no copy of what was there"
 bridge.undo()
 assert meant(saved()) == meant(there), "Undo does not bring it all back"

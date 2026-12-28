@@ -17,6 +17,7 @@ from .bridge import Bridge
 from .calibrating import Calibrating
 from .desk import Desk
 from .following import Following
+from .inside import Inside
 from .nodes import Nodes
 from .pictures import Pictures
 from .profiles import Profiles
@@ -73,6 +74,7 @@ def window(store=None):
     context.setContextProperty("O", Settings(bridge))
     context.setContextProperty("F", Following(bridge))
     context.setContextProperty("A", Adding(bridge))
+    context.setContextProperty("I", Inside(bridge))
     context.setContextProperty("N", nodes)
     context.setContextProperty("E", Testing(bridge, view))
     context.setContextProperty("family", FAMILY)

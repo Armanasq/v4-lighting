@@ -9,6 +9,10 @@ for letter. Otherwise it is left out, and the reason is printed. Nothing is gues
 OpenRazer sends to its older keyboards over interface 1, which reports keys too, and this app opens nothing that does. OpenRGB
 reaches many of them over interface 2. Where OpenRGB's reports are the same as OpenRazer's, byte for byte, both are the source.
 
+What a mouse or keyboard keeps itself, such as its resolution, comes from the same source: gear(), below. Three statements must agree: the driver
+makes a file for it, each function behind that file has a case for the model, and the service lists it. docs/research/coverage/razer.json says under
+"settings" which models have what, and why the others that OpenRazer knows are left without.
+
 The rest of what OpenRGB lights with the same two kinds of frames comes from OpenRGB alone (alone(), below): keyboards and laptops where the
 two differ in the transaction or in a size, and models for which OpenRazer has no frame. They get exactly what OpenRGB sends.
 """
@@ -22,8 +26,8 @@ from pathlib import Path
 from make_catalog import hardware
 
 V4 = Path(__file__).resolve().parents[2] / "v4"
-JSON, DRIVER, RULES = (V4 / name for name in (
-    "devices/products/makers/razer.json", "native/v4hid.c", "system/setup-root.sh"))
+JSON, DRIVER, RULES, COVERAGE = (V4 / name for name in (
+    "devices/products/makers/razer.json", "native/v4hid.c", "system/setup-root.sh", "../docs/research/coverage/razer.json"))
 CALL = r"request = razer_%s; request\.transaction_id\.id = (0x\w\w); (want_response = false; )?break;"
 ROW = r"\(%sstart_col, stop_col, \(unsigned char\*\)&buf\[offset\]%s\)"
 FRAMES = {"extended": "chroma_extended_matrix_set_custom_frame" + ROW % ("row_id, ", ""),
@@ -75,12 +79,13 @@ class Source:
         return self.text[start:self.text.index("\n}", start)], start
 
     @lru_cache(maxsize=None)
-    def switch(self, name):
-        """{case: (its statements, up to the break or return, and its line)} of the one switch in a function."""
+    def switch(self, name, number=None):
+        """{case: (its statements, up to the break or return, and its line)} of the one switch in a function, or of that number among those about the model."""
         body, offset = self.function(name)
-        if len(re.findall(r"\bswitch\b", body)) != 1:
+        if number is None and len(re.findall(r"\bswitch\b", body)) != 1:
             raise SystemExit(f"{self.name}: {name} has not one switch")
-        at = last = body.index("{", body.index("switch")) + 1
+        begins = [hit.end() for hit in re.finditer(r"\bswitch ?\((?:device->usb_pid|dev->usb_pid|usb_dev->descriptor\.idProduct)\) \{" if number is not None else r"\bswitch\b[^{]*\{", body)]
+        at = last = begins[number or 0]
         depth, labels, statements, found, ended = 0, [], [], {}, False
         while depth or body[at] != "}":
             sign = body[at]
@@ -103,9 +108,9 @@ class Source:
             at += 1
         return {label: (" ".join(statements[first:]), line) for label, (statements, first, line) in found.items()}
 
-    def case(self, name, id):
+    def case(self, name, id, number=None):
         """What a function does for one model: (statements, line), or that of its default."""
-        cases = self.switch(name)
+        cases = self.switch(name, number)
         return cases.get(self.ids[id]) or cases["default"]
 
 
@@ -297,15 +302,116 @@ def c_row(product):
             f"{p['rows']}, {p['columns']}, 0}}, /* {product['name'].removeprefix('Razer ')} */")
 
 
-def between(text, lines, comment):
+# {our name: (OpenRazer's file, what its service calls to read it, and to change it)}, in the order of `enum gear_name` in v4hid.c
+SETTINGS = {"dpi": ("dpi", "get_dpi_xy", "set_dpi_xy"), "stages": ("dpi_stages", "get_dpi_stages", "set_dpi_stages"), "rate": ("poll_rate", "get_poll_rate", "set_poll_rate"),
+            "sleep": ("device_idle_time", "get_idle_time", "set_idle_time"), "low battery": ("charge_low_threshold", "get_low_battery_threshold", "set_low_battery_threshold"),
+            "wheel free": ("scroll_mode", "get_scroll_mode", "set_scroll_mode"), "wheel faster": ("scroll_acceleration", "get_scroll_acceleration", "set_scroll_acceleration"),
+            "wheel smart": ("scroll_smart_reel", "get_scroll_smart_reel", "set_scroll_smart_reel"), "battery": ("charge_level", "get_battery", None), "charging": ("charge_status", "is_charging", None)}
+ID = r"request\.transaction_id\.id = (0x\w\w);"
+RATES = 125, 500, 1000  # that its service offers for a model that lists none
+NO_CHARGING = 'return sysfs_emit(buf, "0\\n"); break;'  # "Wireless mice that don't support is_charging. Use AA batteries"
+
+
+def gear(source, id, attribute, interface):
+    """({name: (transaction of the write or 0, of the read, of a second write or 0, the largest resolution or the codes of its rates, whether they
+    are the newer ones)}, {name: why not}) of what one model has besides lights. `interface`: where this driver talks to it."""
+    key, methods, mouse, rows, without = source.ids[id], attribute("METHODS"), source.name.endswith("mouse_driver.c"), {}, {}
+    probe = source.switch("razer_mouse_probe", 1) if mouse else source.switch("razer_kbd_probe", 0)
+    made = re.findall(r"&dev_attr_(\w+)\)", probe.get(key, ("",))[0])
+    place = source.case("razer_get_report" if mouse else "razer_get_report_params", id)[0]
+    place = next(filter(None, (re.fullmatch(pattern, place) for pattern in PLACES)), None)
+
+    def one(way, file, call="", number=0):
+        """The transaction in what a function does for this model, which has to be the message `call`, if one is given, and nothing else."""
+        name = f"razer_attr_{way}_{file}"
+        if "switch" in (body := source.function(name)[0]):
+            words = source.switch(name, number).get(key, ("",))[0]
+            hit = re.fullmatch(rf"(?:fallthrough; )*{call}{ID} (?:break;|err = .*)", words)
+        else:
+            hit = re.search(ID, body) if body.count("transaction_id.id") == 1 and not call else None
+            words = "one for all models"
+        if not hit:
+            raise Left(f"OpenRazer's driver has no case for it, or another one: {words[:80]}" if words != NO_CHARGING else "it runs on batteries that are not charged in it")
+        return hit[1].lower()
+
+    for name, (file, get, set_) in SETTINGS.items():
+        there = get in methods and (not set_ or set_ in methods)
+        if not there and file not in made:
+            continue
+        try:
+            if not there:
+                raise Left("OpenRazer's driver makes a file for it, and its service does not list it" + " (one byte for each direction)" * ("get_dpi_xy_byte" in methods and name == "dpi"))
+            if file not in made:
+                raise Left("OpenRazer's service lists it, and its driver makes no file for it")
+            if not place or int(place.groupdict().get("index") or place[1] or "0", 0) != interface:
+                raise Left("OpenRazer reaches it over another interface than this driver")
+            write, again, most, newer = 0, 0, 0, False
+            if name == "rate":
+                rates, old = attribute("POLL_RATES") or RATES, r"request = razer_chroma_misc_%s_polling_rate\(%s\); "
+                newer = "polling_rate2" in source.switch(f"razer_attr_write_{file}", 0).get(key, ("",))[0]
+                new = r"request = razer_chroma_misc_%s_polling_rate2\(%s\); "
+                write = one("write", file, new % ("set", "polling_rate, 0x00") if newer else old % ("set", "polling_rate"))
+                read = one("read", file, new % ("get", "") if newer else old % ("get", ""))
+                if mouse and key in source.switch(f"razer_attr_write_{file}", 1):
+                    again = one("write", file, new % ("set", "polling_rate, 0x01"), 1)
+                if not {*rates} <= {8000 >> i for i in range(7)} or not newer and not {*rates} <= {*RATES}:
+                    raise Left(f"rates that its message does not have: {rates}")
+                most = sum((8000 if newer else 1000) // rate for rate in rates)
+            else:
+                # The first switch there chooses a storage byte, which razer_chroma_misc_set_dpi_xy() then does not use: it always sends VARSTORE
+                if name == "dpi" and not re.fullmatch(r"(?:fallthrough; )*varstore = (?:NO|VAR)STORE; break;", source.case(f"razer_attr_write_{file}", id, 0)[0]):
+                    raise Left("its resolution goes there in another way")
+                read = one("read", file, r"request = razer_chroma_misc_get_dpi_xy\(NOSTORE\); " if name == "dpi" else "")
+                write = one("write", file, number=int(name == "dpi")) if set_ else 0
+                if name in ("dpi", "stages"):
+                    most = attribute("DPI_MAX")
+                    if type(most) is not int or not 100 < most <= 50000:
+                        raise Left(f"its largest resolution is not known: {most}")
+            rows[name] = write, read, again, most, newer
+        except Left as reason:
+            without[name] = str(reason)
+    return rows, without
+
+
+def all_gear(folder, products, left):
+    """({id: rows of gear()}, {reason: {id: [names]}}) of all mice and keyboards that OpenRazer knows."""
+    sources = [Source(folder, f"razer{name}_driver") for name in ("kbd", "mouse")]
+    interfaces = {int(product["id"][5:], 16): product["protocol"]["interface"] for product in products}
+    more = {int(product["id"][5:], 16) for product in json.loads((V4 / "devices/products/makers/razer_more.json").read_text(encoding="utf-8"))["products"]}
+    found, without = {}, {}
+    for *_, attribute in hardware(folder):
+        id = attribute("USB_PID")
+        source = next((s for s in sources if id in s.ids), None)
+        names = [name for name, (_, get, _) in SETTINGS.items() if get in attribute("METHODS")] + ["dpi"] * ("get_dpi_xy_byte" in attribute("METHODS"))
+        if not names or not source:
+            continue
+        if id in interfaces:
+            rows, reasons = gear(source, id, attribute, interfaces[id])
+            found.update({id: rows} if rows else {})
+        else:
+            reasons = dict.fromkeys(names, "another driver of this app lights it, over other messages" if id in more else
+                                    "this app does not light it: " + left.get(f"1532:{id:04x}", "OpenRazer has no frame of colors for it"))
+        for name, reason in reasons.items():
+            without.setdefault(reason, {}).setdefault(f"1532:{id:04x}", []).append(name)
+    return found, without
+
+
+def gear_rows(id, rows, name):
+    """The lines for GEAR in v4hid.c."""
+    lines = [f"    {{0x{id:04X}, {'RATE_NEW' if newer else one.upper().replace(' ', '_')}, {', '.join('0x' + str(t)[2:].upper() if t else '0' for t in (write, read, again))}, {f'0x{most:02X}' if one == 'rate' else most}}},"
+             for one, (write, read, again, most, newer) in rows.items()]
+    return [lines[0] + f" /* {name.removeprefix('Razer ')} */", *lines[1:]]
+
+
+def between(text, lines, comment, what=""):
     """The text with these lines between its two marks."""
-    first, last = f"{comment}make_razer.py writes from here", f"{comment}to here"
+    first, last = f"{comment}make_razer.py writes {what}from here", f"{comment}{what}to here"
     head, rest = text.split(first)
     note, rest = rest.split("\n", 1)
     return f"{head}{first}{note}\n" + "".join(line + "\n" for line in lines) + last + rest.split(last)[1]
 
 
-def files(products):
+def files(products, found, without):
     """{path: what has to be in it}"""
     before = json.loads(JSON.read_text(encoding="utf-8"))
     tested = [product for product in before["products"] if product["proof"] == "tested"]
@@ -315,21 +421,27 @@ def files(products):
         raise SystemExit(f"these names could end the text around them: {unusual}")
     text = json.dumps({**before, "products": tested}, indent=1, ensure_ascii=False).removesuffix("\n ]\n}")
     text += "".join(",\n  " + json.dumps(product, ensure_ascii=False) for product in written) + "\n ]\n}\n"
-    return {JSON: text, DRIVER: between(DRIVER.read_text(), map(c_row, written), "    // "),
+    names = {int(product["id"][5:], 16): product["name"] for product in written}
+    rows = [line for id in sorted(names.keys() & found.keys()) for line in gear_rows(id, found[id], names[id])]
+    lists = {"with": {name: sorted(f"1532:{id:04x}" for id, rows in found.items() if name in rows) for name in SETTINGS}, "without": dict(sorted(without.items()))}
+    coverage = json.dumps({**json.loads(COVERAGE.read_text(encoding="utf-8")), "settings": lists}, indent=1, ensure_ascii=False) + "\n"
+    return {JSON: text, DRIVER: between(between(DRIVER.read_text(), map(c_row, written), "    // "), rows, "    // ", "gear "), COVERAGE: coverage,
             RULES: between(RULES.read_text(), (f"1532 {p['id'][5:]} 0{p['protocol']['interface']} razer-{p['id'][5:]:<11} {p['name']}" for p in written), "# ")}, written
 
 
 def main(folder, rgb, *options):
     products, left, without, only = read(folder, rgb)
-    texts, written = files(products)
-    old = [str(path.relative_to(V4)) for path, text in texts.items() if path.read_text(encoding="utf-8") != text]
+    found, without_gear = all_gear(folder, products, left)
+    texts, written = files(products, found, without_gear)
+    old = ["/".join(path.parts[-2:]) for path, text in texts.items() if path.read_text(encoding="utf-8") != text]
     print(len(written), "models,", dict(Counter(product["protocol"]["frame"] for product in written)), "and", without, "without frames in OpenRazer")
+    print("settings:", dict(Counter(name for rows in found.values() for name in rows)))
     for number, reason in sorted(left.items()):
         print("left out", number, reason)
     for number, reason in sorted(only.items()):
         print("only in OpenRGB, and not taken", number, reason)
     if options == ("--check",):
-        print("not up to date: " + ", ".join(old) if old else "all three files are up to date")
+        print("not up to date: " + ", ".join(old) if old else "all four files are up to date")
         return bool(old)
     for path, text in texts.items():
         path.write_text(text, encoding="utf-8")

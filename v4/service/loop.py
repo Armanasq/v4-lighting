@@ -1,6 +1,7 @@
 """The lighting service: one background process that renders and owns the devices."""
 import contextlib
 import faulthandler
+import json
 import logging
 import math
 import signal
@@ -14,7 +15,7 @@ from pathlib import Path
 from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings, signals, vendor_profiles
 from ..core.color import rgb
 from ..core.store import Store
-from ..devices.hub import Hub, give_back
+from ..devices.hub import Hub, chosen, give_back
 from ..devices.network import bluetooth
 from ..engine import inputs, keytest
 from ..engine.native import EngineError
@@ -171,6 +172,19 @@ class Service:
         if self.asked[0].get("start"):
             self.hub.ask(self.asked[0]["device"], lambda light: light.start())
             self.asked = {}, -math.inf
+
+    def adjust(self):
+        """Pass on what the page of a device asks for about the settings that it keeps itself, {"device": id, "read": true} or {"device", "set", "value"},
+        see devices/controls.py. A change only if the user agreed for this device: "lights": {"stores": {"on": [its id]}} in looks.json."""
+        text = ipc.collect("adjust")
+        try:
+            message = json.loads(text) if text else None
+        except (ValueError, RecursionError):
+            message = None
+        id = message.get("device") if isinstance(message, dict) else None
+        if isinstance(id, str):
+            may = id in chosen(self.data.get("lights", {}), "stores")
+            self.hub.ask(id, lambda light: getattr(light, "adjust", lambda *_: None)(message, may))
 
     def trying(self, kind, now):
         """What the user tries now for {"device": id, kind: a number}, or {}."""
@@ -396,12 +410,13 @@ class Service:
         off, spreads = self.engine.off and not testing, self.data["change"]["spread"]
         if off and not (self.hub and spreads):
             self.release()
-            ipc.collect("identify"), ipc.collect(calibration.REQUEST)  # nothing lights up now, and later it would come as a surprise
+            ipc.collect("identify"), ipc.collect(calibration.REQUEST), ipc.collect("adjust")  # nothing lights up now, and later it would come as a surprise
             self.live.publish({**frame, "status": "Released"})
             return .05
         self.connect()
         self.show_net(now)
         self.listen(now)
+        self.adjust()
         sound = self.engine.sources.get("sound")
         if not sound or sound.peak:
             self.heard = now

@@ -23,6 +23,7 @@ v4/
                      programs.py: the interface for other programs
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
                      testing.py: the key test, from the presses that this window gets
+                     inside.py: what a mouse keeps itself, `I` in QML
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
                      bodies.py: the outline, surface and shadow of each kind of device. models.py: the furniture of the room in detail
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
@@ -37,6 +38,7 @@ tests/
   smoke_test.py      the drivers, the service, setup and the command line against simulated devices, down to the bytes. No window
   window_check.py    the window, clicked, down to the bytes that simulated devices get
   tester_check.py    the key test and the presses made on screen, with real key events on a screen of its own
+  razer_settings_check.py  resolution, polling rate, sleep and so on, byte for byte as OpenRazer's own code builds them
   desk_check.py      where devices stand on the desk, and what is kept of a damaged file
   looks_check.py     looks: conversion, layers, undo, several processes at once, being killed while saving
   outputs_check.py   the hub and its backends against simulated devices and servers
@@ -114,7 +116,7 @@ have a new version, then `catalog_check.py`.
 
 ## Safety of devices
 
-1. No firmware commands and no writes to a device's permanent memory.
+1. No firmware commands and no writes to a device's permanent memory, with one exception, rule 9.
 2. A driver sends only reports on its allow-list, which checks every byte. The list comes from a published source
    that is named in the code.
 3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
@@ -132,3 +134,13 @@ have a new version, then `catalog_check.py`.
    `Light.give()`, from what its user says about the supply. Until they do it stays dark enough for the smallest one. Nobody else calls `Light.draw()`.
 8. A light that may store each color (`keeps` of its family is true, or "unknown" as nobody has data) gets one still picture, once it has stood still, and at most 40
    changes a day (`devices/wear.py`, through `Light.give()`). Where it is unknown its user can let one light show moving pictures.
+9. What a mouse or keyboard keeps itself (`KEPT` in `devices/controls.py`: resolution and its stages, polling rate, sleep, low battery warning, wheel) may be stored
+   for good. The source sends resolution, stages and wheel with the byte that says "store" and never without, although its function takes that byte as an
+   argument and drops it; the other three have no such byte. Nobody has shown that another form works, so all count as stored:
+   - nothing is sent before the user has read that and agreed for this one device: `"lights": {"stores": {"on": [its id]}}`, checked by the service, not only by the window;
+   - only after a finished change: Enter, a choice from a list or a click. Never while something is dragged, and the arrow keys do not step;
+   - the driver reads the old value first and sends nothing if it is the same. Afterwards it reads again, and another value is an error that the window says;
+   - at most 40 changes a day for each device, counted before they are sent (`devices/wear.py`), and at least a second from one to the next;
+   - the driver refuses what the model can't take, by a table that `tests/support/make_razer.py` writes from the source. A resolution is never below 100. What is left out
+     stands with its reason under `settings` in `docs/research/coverage/razer.json`;
+   - nothing is put back when the lights go off, as it belongs to the device and not to a profile. The battery is asked every five minutes, between two pictures.

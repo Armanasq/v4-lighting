@@ -41,7 +41,7 @@ Item {
     Item {
         x: 20; y: picture.height + 12; width: parent.width - 40; height: 132
         Name { device: root.device; size: 22; height: 28; width: parent.width * .52 }
-        Txt { id: facts; y: 28; text: [root.device.kind, root.device.link].join("  ·  "); size: 14; color: T.muted; height: 20 }
+        Txt { id: facts; y: 28; text: [root.device.kind, root.device.link, root.device.charge].filter(t => t).join("  ·  "); size: 14; color: T.muted; height: 20 }
         Txt { x: facts.width; y: 28; visible: root.device.state === "Connecting"; text: "  ·  " + root.device.state; size: 14; color: T.muted; height: 20; Accessible.role: Accessible.StaticText; Accessible.name: root.device.state }
         Column {
             anchors.right: parent.right; spacing: 2
