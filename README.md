@@ -168,7 +168,8 @@ All options: [command line](docs/COMMAND_LINE.md).
 
 A wrong message can damage hardware for good, so the app is strict:
 
-- Its USB drivers check every byte and send only what is on a list from a published source. Never firmware, key meanings or sensor settings.
+- Its USB drivers check every byte and send only what is on a list from a published source. Never firmware or key meanings. A mouse's resolution and
+  polling rate change only when you change them.
 - A device the app does not know gets nothing, and an untried one waits for you.
 - Devices that may wear out from being written to get still pictures or counted, limited changes.
 - A powered light strip stays dim until you say what feeds it. A fused supply is still needed.

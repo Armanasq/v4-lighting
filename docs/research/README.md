@@ -19,7 +19,8 @@ project; what is inferred is marked so in the files. Each entry has its sources,
 - **Not yet**: in `coverage/`, one file per maker, `not yet` lists what OpenRGB knows and the app has no driver for, with the reason.
   Where the reasons were gone through again without OpenRGB, each number stands in one of three groups instead: `blocked` (it can do harm: wear
   its memory, change what keys do, disturb a pump), `not possible` (an interface that also reports keys, or one without a device file) and
-  `unknown` (with what is missing). `peripherals.json` has the makers with only a few mice and keyboards.
+  `unknown` (with what is missing). `settings` in `razer.json`: which models can be told a resolution, a polling rate and so on, and why the others can't.
+  `peripherals.json` has the makers with only a few mice and keyboards.
 - **Only a name, and no command**, where products can't be told apart or have been damaged: see `never` and `shared_numbers`.
 
 ## Results against our first expectation

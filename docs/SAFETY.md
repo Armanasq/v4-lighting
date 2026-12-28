@@ -25,7 +25,8 @@ if it does something odd. If a device matters to you and nobody has reported it 
 
 - The app's own drivers for USB devices check every byte before it goes out and send only what is on their list. Each list comes from a
   published source that is named in the driver.
-- Never on a list: new firmware, new meanings for keys and buttons, and settings of a mouse's sensor.
+- Never on a list: new firmware, pairing of receivers, and new meanings for keys and buttons.
+- Of a mouse's sensor only the resolution and the polling rate can be set, only by you, and only to values that a published source gives for that model.
 - A device that the app does not know gets nothing.
 - A USB driver that nobody has seen light a real device stays off until you switch the device on. Close its maker's program first.
 
@@ -38,6 +39,9 @@ Nothing is meant to stay in a device, but some store what they get, or nobody kn
 - A device that may store each color gets one still picture, and the app says so on its card.
 - The MSI M99 Pro mouse runs an effect of its own. The app sends a change only after the controls settle, counts the changes and limits them.
   Switched off, the mouse gets back what it showed before, if it let the app read that.
+- What you change under **Kept in the device** (resolution, polling rate, sleep and so on) is probably stored for good, also without this app, and that memory
+  wears a little each time. So the app asks you first, for each device, sends only finished changes, and at most 40 a day. Nobody has tried this on a
+  real mouse yet. Note the old values before you change them.
 - The SP548E strip controller keeps the last steady color.
 
 ### Power for light strips
