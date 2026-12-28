@@ -591,6 +591,8 @@ def through_app(family, folder):
     while not h.devices and time.monotonic() < until:
         time.sleep(.05)
     lights = h.devices
+    if not lights:
+        print(f"      after 8 s it is not lit: {h.status()} {h.dark()}", flush=True)
     rgb = colors(f.LIGHTS)
     places = lights and next(iter(h.workers.values())).light.places
     if lights and (families()[family.partition("@")[0]]["keeps"] or hasattr(f, "KEEPS")):
