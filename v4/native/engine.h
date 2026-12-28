@@ -49,7 +49,13 @@
  * Pictures depend on time, not on how often they are asked for. The water runs in fixed steps of
  * its own. Exceptions, all within about a frame: the 0.4 s fade after new looks starts from the last
  * frame shown, and sound tracking and calming (below) work on the frames they see. If more than
- * 0.25 s passes between two frames, the water only fades for the rest of the gap.
+ * 0.25 s passes between two frames, the water only fades for the rest of the gap, and the chemical waves and the
+ * marbles stand still for it.
+ *
+ * What is simulated and what is drawn. `water`, `pond`, `splash` and `swell` solve the wave equation of shallow water,
+ * `chemical` an excitable medium, and `marbles` the impacts of round bodies; the source of each model stands above it
+ * in engine.c. The heights, the state and the places are computed; their colors, glow and shine are drawn. All other
+ * patterns are drawn. Swell, chemical waves and marbles live on the desk: lights beyond it show what its edge shows.
  *
  * Blending. Colors mix in Oklab, so a mix keeps its brightness instead of dipping through dark mud,
  * and equal steps look equal. Mixes also keep most of the saturation of what is mixed, so opposite
@@ -149,7 +155,7 @@ struct v4e_pattern {
 V4E_API const struct v4e_pattern *v4e_pattern(uint32_t id);
 V4E_API const struct v4e_parameter *v4e_parameter(uint32_t id);
 
-/* Slots for 1 to V4E_LAYERS layers. Each reserves 3 MB and uses about 1 of them. */
+/* Slots for 1 to V4E_LAYERS layers. Each reserves 4 MB and uses about 1 of them. */
 V4E_API struct v4e *v4e_create(uint32_t slots);
 V4E_API void v4e_destroy(struct v4e *e);
 

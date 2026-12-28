@@ -53,6 +53,7 @@ tests/
   structure_check.py the rules below
   steelseries_check.py  the laptop's keyboard and rear lights, against simulated ones
   mouse_check.py     the M99 Pro mouse from the look down to the bytes, against a simulated one
+  fields_check.py    the simulated swell, chemical waves and marbles against published results and conservation laws
   calibration_check.py  what was measured on a device: the tapping, the file, the delay and the brightness
   following_check.py    all lights keep to the rainbow that the mouse runs by itself, over an hour and after a restart
   lamparray_check.py LampArray, against Microsoft's own example of such a device
