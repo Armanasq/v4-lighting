@@ -32,6 +32,9 @@ Known answers, by hand from the rules of the scene:
     jungle    from the side the water falls: what a key of the waterfall shows, the key below it shows later, at 5.2 rows a second (2.6 / 0.5 in the source), so after
               0.18 s: that fits better than the other way round. By night eyes look out of the dark at least 5 times in ten minutes: two keys of one row, 1.5 to 3 apart,
               yellow for 3 s or more. From above the river is never cut: on a panel of 6 x 22 lights, of every 2 columns next to each other one at least has a blue light, in 8 of 8 starts
+    pavement  people go by in both directions at the pace of one: with red the only color of coats, by day, what is red on the row of the coats moves from key to key at
+              0.8 to 2 units a second, at least 10 times each way in ten minutes. In the rain there are umbrellas over them: at least twice as much of the row above the
+              heads has a strong color as on a dry day
 Damaged copies of scenes.h must fail: the world stands still, the scene goes on by frames and not by time, a red light is ignored, the course comes back after 100 s, cars that wait for each other wait for ever.
 """
 import dataclasses
@@ -53,7 +56,7 @@ from v4.engine import native  # noqa: E402
 if "V4_SCENES" in os.environ:  # a damaged copy, see broken()
     native.SOURCES = [Path(os.environ["V4_SCENES"]) / p.name for p in native.SOURCES]
 KEYS, DESK, AT = scene.BLACKWIDOW_V4, (-600, -300, 600, 300), {scene.BLACKWIDOW_V4.id: Place(-148, 95), scene.TITAN_KEYBOARD.id: Place(290, -120)}
-VIEWS = {"car": ("side", "above", "behind"), "city": ("side", "above"), "jungle": ("side", "above")}
+VIEWS = {"car": ("side", "above", "behind"), "city": ("side", "above"), "jungle": ("side", "above"), "street": ("the pavement",)}
 EVERY = [(name, n) for name, views in VIEWS.items() for n in range(len(views))]
 LISTED = [led.row * KEYS.columns + led.column for led in KEYS.leds if led.row < 6]
 PLACE = {led.row * KEYS.columns + led.column: led.points[0] for led in KEYS.leds}
@@ -324,6 +327,37 @@ def jungle():
     check("jungle", whole == 8, f"the river runs from edge to edge in {whole} of 8 starts")
 
 
+def pavement():
+    unit, width = 5.25 / 5 * scene.KEY, 44
+    panel = grid("panel", 6, width, unit)
+    # The device's own unit is a fifth of its height, so a column is one unit wide. The row of coats is at 1.9 units, that is row 3 from the top; umbrellas are on row 1
+    look = {"pattern": "street", "hour": 2, "colors": [0xFF0000], "density": .4}
+    shown = film({**look, "weather": 1}, 600, 10, devices=(panel,), places={}).reshape(-1, 6, width, 3)
+    red = (shown[:, 3, :, 0] > 170) & (shown[:, 3, :, 1:].max(axis=2) < 110)
+    paths, done = [], []
+    for i, now in enumerate(red):
+        spots = [float(np.mean(k)) for k in np.split(np.flatnonzero(now), np.flatnonzero(np.diff(np.flatnonzero(now)) > 1) + 1) if len(k) in (1, 2)]
+        for path in paths[:]:
+            near = [a for a in spots if abs(a - path[-1][1]) <= 1]
+            if near:
+                path.append((i, near[0]))
+                spots.remove(near[0])
+            elif i - path[-1][0] > 10:
+                paths.remove(path)
+                done.append(path)
+        paths += [[(i, a)] for a in spots]
+    speeds = [(p[-1][1] - p[0][1]) / (p[-1][0] - p[0][0]) * 10 for p in done if abs(p[-1][1] - p[0][1]) >= 10]
+    walk = [v for v in speeds if .8 <= abs(v) <= 2]
+    check("pavement", sum(v > 0 for v in walk) >= 10 and sum(v < 0 for v in walk) >= 10 and len(walk) > .8 * len(speeds),
+          f"{sum(v > 0 for v in walk)} walk to the right and {sum(v < 0 for v in walk)} to the left at {min(map(abs, walk), default=0):.2f} to {max(map(abs, walk), default=0):.2f} units a second, {len(speeds) - len(walk)} at another pace")
+    # Umbrellas have colors of their own; rain itself is pale blue and as frequent on row 2 (faces) as on row 1, so only strong colors count
+    def colored(weather):
+        row = film({**look, "weather": weather, "density": 1}, 120, 10, start=100., devices=(panel,), places={}).reshape(-1, 6, width, 3)[300:, 1]
+        return float((np.ptp(row, axis=2) > 110).mean())
+    dry, wet = colored(1), colored(2)
+    check("pavement", wet >= 2 * dry and wet > .02, f"umbrellas and balloons cover {dry:.1%} of the row above the heads on a dry day, {wet:.1%} in the rain")
+
+
 BROKEN = (("the world stands still", "side", "d->s += d->v * dt;", ""),
           ("the scene goes on by frames", "rate", "s->time += least(SKIP, passed * e->look.value[V4E_PACE]);", "s->time += (passed > 0) / 60.;"),
           ("a red light is ignored", "side", "if (d->red && far > -1.5) {", "if (0) {"),
@@ -346,7 +380,7 @@ def broken():
         check("broken", run.returncode == 1 and bool(lines), f"{name}: {part} says {(lines or [run.stderr[-200:]])[0][:120]!r}")
 
 
-PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, town, skyline, jungle, broken)}
+PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, town, skyline, jungle, pavement, broken)}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

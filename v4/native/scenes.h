@@ -11,8 +11,8 @@
  * of the height of the largest screen, so a key on a keyboard. From above, the picture lies on the desk as it is. Lights that are
  * no part of a field, such as a strip, a mouse or a mousepad, show the light that the scene throws on them.
  */
-enum { SIDE, ABOVE, BEHIND, SHAPES = 900, WIDEST = 60, MARKS = 64, RACERS = 4, STREETS = 24, CARS = 76, WALKERS = 40 };
-enum { CAR, CITY, JUNGLE, WORLDS };
+enum { SIDE, ABOVE, BEHIND, SHAPES = 900, WIDEST = 60, MARKS = 64, RACERS = 4, FOLK = 20, STREETS = 24, CARS = 76, WALKERS = 40 };
+enum { CAR, CITY, JUNGLE, STREET, WORLDS };
 enum { ANY_HOUR, MORNING, NOON, EVENING, NIGHT };
 enum { ANY_WEATHER, DRY, RAINY };
 #define DAY 480.0        /* seconds from one midnight to the next */
@@ -80,6 +80,12 @@ struct canopy {                            /* the jungle from above, with a rive
     struct { double x, side, up; int away; } egret[5];    /* they stand on the bank, and rise when the canoe comes */
 };
 
+struct pavement {                          /* a street, seen from the other side of it */
+    struct passerby { int kind, enters; double x, way, pace, step, stop, stay, door, patience; struct rgb coat, shade; } folk[FOLK];
+    double next, soon, bus, bus_v, lost, lost_x;      /* lost: a balloon that got away, since when */
+    int folks;
+};
+
 struct scene {
     int world, began, view, shapes, field;        /* field: this many screens. The first one is the largest */
     uint64_t seed, dice, stamp;
@@ -95,7 +101,7 @@ struct scene {
     struct shape shape[SHAPES];
     struct { double x, power; struct rgb c; } lamp[24];
     int lamps;
-    union { struct drive drive; struct yard yard; struct town town; struct skyline skyline; struct jungle jungle; struct canopy canopy; };
+    union { struct drive drive; struct yard yard; struct town town; struct skyline skyline; struct jungle jungle; struct canopy canopy; struct pavement pavement; };
 };
 
 /* ---- the painter ---- */
@@ -1868,6 +1874,184 @@ static struct rgb cast_canopy(const struct scene *s, double x, double v, int fla
     return plus(c, hex(0xC85A0A), .6 * s->night * bump(x - k->village, 2.5) * (.7 + .3 * hill(5 * s->time, s->seed + 6)));
 }
 
+/* ---- a street, seen from the pavement ---- */
+
+enum { WALKER, DOG, CHILD, CYCLIST };
+#define SHOP 6.2  /* wide */
+
+static double shop_x(const struct scene *s, double n) { return n * SHOP - SHOP * chance(s->seed, 0, 280); }
+static struct rgb sign_of(const struct scene *s, double n)
+{
+    static const uint32_t signs[] = {0xFF1E3C, 0x00C8FF, 0xFF00C8, 0x3CFF50, 0xFFA000, 0x7850FF};
+    return hex(signs[(int)(6 * chance(s->seed, whole(n), 281))]);
+}
+static double open_at(const struct scene *s, double n)  /* 0 to 1: whether a shop has its lights on. Some close early, bars late */
+{
+    const double h = s->hour < 5 ? s->hour + 24 : s->hour, till = 20 + 8 * chance(s->seed, whole(n), 282), from = 7 + 2 * chance(s->seed, whole(n), 283);
+    return smooth((h - from) * 6) * smooth((till - h) * 6);
+}
+
+static void somebody(struct scene *s, int anywhere)
+{
+    static const uint32_t shades[] = {0xFF3CA0, 0x28DCC8, 0xFFE63C, 0x5078FF, 0xF0F0F0, 0xFF5A1E};
+    struct pavement *k = &s->pavement;
+    const double kind = toss(s), door = toss(s), place = toss(s);
+    struct passerby p = {.kind = kind < .62 ? WALKER : kind < .74 ? DOG : kind < .86 ? CHILD : CYCLIST, .way = toss(s) < .5 ? -1 : 1, .pace = .9 + .9 * toss(s), .patience = toss(s)};
+    p.coat = any_paint(s);
+    p.shade = hex(shades[(int)(6 * toss(s))]);
+    p.x = anywhere ? -15 + 30 * place : p.way > 0 ? most(s->left, -20) - 2 : least(s->right, 20) + 2;
+    if (p.kind == CYCLIST)
+        p.pace = 4 + 2 * toss(s);
+    else if (p.kind == WALKER && door < .55) {  /* looks at a window, or goes into a shop that is open */
+        const double n = floor((-8 + 16 * toss(s)) / SHOP), x = shop_x(s, n) + (door < .3 ? 2.4 : 4.85);
+        if ((x - p.x) * p.way > 1) {
+            if (door < .3)
+                p.stop = x, p.stay = 2.5 + 5 * toss(s);
+            else if (open_at(s, n) > .5)
+                p.door = x, p.enters = 1;
+        }
+    }
+    if (k->folks < FOLK)
+        k->folk[k->folks++] = p;
+}
+static void begin_street(struct scene *s)
+{
+    struct pavement *k = &s->pavement;
+    *k = (struct pavement){0};
+    for (int i = 0; i < 14 * s->e->look.value[V4E_DENSITY]; i++)
+        somebody(s, 1);
+    k->soon = 15 + 30 * toss(s);
+    k->lost = 99;
+}
+static void street_tick(struct scene *s, double dt)
+{
+    struct pavement *k = &s->pavement;
+    const double h = s->hour, busy = (h < 5.5 ? .15 : h < 10 ? .9 : h < 16.5 ? .7 : h < 20.5 ? 1 : .6) * (1 - .35 * s->rain) * s->e->look.value[V4E_DENSITY] * 2;
+    k->next -= dt * busy;
+    if (k->next < 0) {
+        k->next = .8 + 3.6 * toss(s);
+        somebody(s, 0);
+    }
+    for (int i = 0; i < k->folks; i++) {
+        struct passerby *p = &k->folk[i];
+        const double pace = p->pace * (p->kind == CYCLIST ? 1 : 1 + .5 * s->rain);  /* in the rain everybody hurries */
+        if (p->stay > 0 && (p->x - p->stop) * p->way >= 0)
+            p->stay -= dt * (1 + 2 * s->rain);
+        else {
+            p->x += p->way * pace * dt;
+            p->step += pace * dt;
+        }
+        if (p->kind == CHILD && k->lost > 60 && p->patience < .3 && fabs(p->x) < 6 && toss(s) < dt / 12) {
+            k->lost = 0;
+            k->lost_x = p->x + .8;
+            p->patience = 2;  /* the balloon is gone */
+        }
+        if (p->x < most(s->left, -20) - 3 || p->x > least(s->right, 20) + 3 || (p->enters && (p->x - p->door) * p->way > 0))
+            *p-- = k->folk[--k->folks], i--;
+    }
+    k->lost += dt;
+    k->bus += k->bus_v * dt;
+    if (k->bus_v && fabs(k->bus) > 40)
+        k->bus_v = 0;
+    k->soon -= dt * !k->bus_v;
+    if (k->soon < 0) {
+        k->bus_v = (toss(s) < .5 ? -1 : 1) * (8 + 3 * toss(s));
+        k->bus = k->bus_v > 0 ? -36 : 36;
+        k->soon = 45 + 60 * toss(s);
+    }
+}
+static void paint_front_row(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const double dark = s->night, n = floor((x - shop_x(s, 0)) / SHOP), x0 = shop_x(s, n), on = open_at(s, n), wet = s->wet * (.45 + .55 * dark);
+    const struct rgb sign = sign_of(s, n), pane = fade(day(s, 0x5C6884, 1), dim(hex(0x5E380E), .25 + .5 * on), dark);
+    const double front = part(v, .6, 4, s->grain) * part(x, x0 + .2, x0 + 5.9, s->grain), glass = chance(s->seed, whole(n), 284) < .16 && on > .5 ? .55 + .45 * hill(3 * s->time, s->seed + whole(n)) : 1;
+    struct rgb ground = fade(day(s, 0x545864, 1), hex(0x0C0E20), dark);
+    (void)p;
+    *c = fade(day(s, 0x3C425C, 1), hex(0x0A0A1C), dark);
+    *c = fade(*c, pane, front * part(x, x0 + .2, x0 + 4.2, s->grain));
+    *c = fade(*c, fade(day(s, 0x28304A, 1), dim(hex(0x3C2408), .3 + .4 * on), dark), front * part(x, x0 + 4.3, x0 + 5.4, s->grain));
+    const double lit = (.3 + .7 * on) * glass * part(v, 4.4, 5.7, s->grain) * part(x, x0 + .6, x0 + 4.8, s->grain);  /* the lights over the shop */
+    *c = fade(*c, dim(fade(under(sign, s->tint), sign, on), .5 + .5 * on), (.75 + .25 * dark) * lit);
+    if (wet > .01)  /* they shiver on the wet ground */
+        for (int i = -1; i < 2; i++)
+            ground = plus(ground, sign_of(s, n + i), .75 * wet * open_at(s, n + i) * bump(x - x0 - i * SHOP - 2.7 + .35 * sin(2 * s->time + 1.3 * x), 1.7));
+    *c = fade(*c, ground, part(v, -9, .6, s->grain));
+}
+static void draw_street(struct scene *s, double ahead)
+{
+    const struct pavement *k = &s->pavement;
+    const double dark = s->night, light = 1 - .22 * dark;
+    const struct rgb skin = dim(hex(0xF0B482), light);
+    s->grain = s->screen[0].grain;
+    every(s, paint_front_row, ALL, ALL, 1);
+    for (int i = 0; i < k->folks; i++) {
+        const struct passerby *p = &k->folk[i];
+        const int stands_still = p->stay > 0 && (p->x - p->stop) * p->way >= 0;
+        const double small = p->kind == CHILD ? .66 : 1, x = p->x + (stands_still ? 0 : p->way * p->pace * ahead), stride = stands_still ? .1 : .5 * sin(2.6 * p->step / small);
+        const double here = p->enters ? clamp(2 * fabs(p->x - p->door), 0, 1) : 1, shade = clamp(6 * (s->rain - .2 - .4 * fmod(p->patience, 1)), 0, 1) * (p->kind != CHILD);
+        const struct rgb coat = dim(p->coat, light), legs = dim(p->coat, .4);
+        if (s->wet > .1)
+            box(s, x - .6, -.6, x + .6, .5, dim(p->coat, .55), .75 * s->wet * here);
+        if (p->kind == CYCLIST) {
+            const double turn = .06 * sin(3 * p->step);
+            for (int side = -1; side < 2; side += 2)
+                disc(s, x + 1.15 * side, .95, .55, day(s, 0xC8D2DC, 1 - .3 * dark), 1, 1);
+            line(s, x - 1, 1.2, x + .9 * p->way, 1.6 + turn, .5, coat, 1);
+            box(s, x - .6, 1.6, x + .6, 2.5, dim(p->shade, light), 1);
+            disc(s, x + .35 * p->way, 2.9, .5, skin, 1, 1);
+            disc(s, x + 1.7 * p->way, 1.6, .35, hex(0xFFFADC), dark, 1);
+            gleam(s, x + 3 * p->way, 1.2, 1.4, .7, hex(0xFFF0C8), .6 * dark);
+            disc(s, x - 1.8 * p->way, 1.5, .35, hex(0xFF0A00), dark, 1);
+            continue;
+        }
+        line(s, x, 1.5 * small, x + stride, .7, .6, legs, here);
+        line(s, x, 1.5 * small, x - stride, .7, .6, dim(legs, .6), here);
+        box(s, x - .75 * small, 1.45 * small, x + .75 * small, 2.45 * small, coat, here);
+        disc(s, x, 2.88 * small + .05 * fabs(stride), .5, skin, here, 1);
+        if (shade > 0)
+            box(s, x - 1.4 * shade, 3.35, x + 1.4 * shade, 4.25, dim(p->shade, light), here * shade);
+        if (p->kind == DOG) {
+            const double at = x + p->way * (2.1 + .3 * sin(.8 * p->step));
+            box(s, at - .7, .6, at + .7, 1.35, dim(hex(0xAA6428), light), 1);
+            disc(s, at + .8 * p->way, 1.5, .36, dim(hex(0xC87832), light), 1, 1);
+        }
+        if (p->kind == CHILD && p->patience < 1.5) {
+            line(s, x + .4, 1.6, x + .8 + .2 * sin(1.7 * s->time), 3.4, .25, hex(0xC8C8C8), .5);
+            disc(s, x + .8 + .2 * sin(1.7 * s->time), 3.8, .6, dim(p->shade, light), 1, 1);
+        }
+    }
+    if (k->lost < 12)
+        disc(s, k->lost_x + .5 * sin(1.3 * k->lost), 3.8 + .28 * k->lost, .6, hex(0xFF1E1E), 1, 1);
+    if (k->bus_v) {  /* close by, so large, and gone in a moment */
+        const double x = k->bus + k->bus_v * ahead, way = k->bus_v > 0 ? 1 : -1;
+        const struct rgb paint = dim(s->e->color[whole(fabs(k->bus_v) * 1000) % s->e->look.count], .85 - .4 * dark);
+        box(s, x - 7, -.5, x + 7, 4.5, paint, 1);
+        for (int i = 0; i < 5; i++)
+            box(s, x - 6.4 + 2.65 * i, 2.3, x - 4.3 + 2.65 * i, 4, fade(day(s, 0x32405A, 1), hex(0xFFE6AA), most(dark, .5 * s->dusk)), 1);
+        for (int side = -1; side < 2; side += 2)
+            disc(s, x + 4.6 * side, .1, 1.1, hex(0x08080A), 1, 1);
+        gleam(s, x + 8 * way, .9, 1.8, 1.1, hex(0xFFF5DC), .8 * dark);
+        disc(s, x - 7 * way, .95, .5, hex(0xFF0A00), 1, 1);
+    }
+    if (s->rain > .02)
+        every(s, paint_rain, ALL, ALL, .8 * s->rain);
+    s->mood = fade(day(s, 0x5C6684, 1), hex(0x120E20), dark);
+}
+static struct rgb cast_street(const struct scene *s, double x, double v, int flat)  /* the lights of the shop above it, and who passes */
+{
+    const struct pavement *k = &s->pavement;
+    const double n = floor((x - shop_x(s, 0)) / SHOP), dark = .25 + .75 * s->night;
+    struct rgb c = dim(s->mood, .8);
+    (void)v, (void)flat;
+    for (int i = -1; i < 2; i++)
+        c = plus(c, sign_of(s, n + i), .6 * dark * open_at(s, n + i) * bump(x - shop_x(s, n + i) - 2.7, 1.8));
+    for (int i = 0; i < k->folks; i++)
+        c = fade(c, dim(k->folk[i].coat, .8), .55 * bump(x - k->folk[i].x, .9));
+    if (k->bus_v)
+        c = fade(c, fade(dim(s->mood, .5), hex(0xFFE6AA), .6 * s->night), .9 * smooth(7.5 - fabs(x - k->bus)));
+    return c;
+}
+
 /* ---- where the lights are in the picture ---- */
 
 /* A field is a device with at least 16 lights of which some are inside and not only around its edge. */
@@ -1920,6 +2104,7 @@ static const struct view {
     [CAR] = {{begin_drive, drive_tick, draw_side, cast_side}, {begin_yard, yard_tick, draw_yard, cast_yard}, {begin_drive, drive_tick, draw_behind, cast_side}},
     [CITY] = {{begin_skyline, skyline_tick, draw_skyline, cast_skyline}, {begin_town, town_tick, draw_town, cast_town}},
     [JUNGLE] = {{begin_jungle, jungle_tick, draw_jungle, cast_jungle}, {begin_canopy, canopy_tick, draw_canopy, cast_canopy}},
+    [STREET] = {{begin_street, street_tick, draw_street, cast_street}},
 };
 
 static void begin_scene(struct v4e *e, int world, int view)

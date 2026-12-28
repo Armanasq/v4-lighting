@@ -215,4 +215,6 @@ SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"patte
     ("Eyes in the Dark", "Seen from the side at night: fireflies over the water, until two eyes look out of the dark. Thunderstorms come and go.", "jungle", {"hour": 4, "density": .8}),
     ("Over the Treetops", "Seen from above: a river winds through the forest, clouds throw their shadows, birds cross in a V, a canoe goes by.", "jungle", {"view": 1}),
     ("Village by the River", "Seen from above at night: a fire between huts, the river in the moonlight, a canoe with a lantern.", "jungle", {"view": 1, "hour": 4, "weather": 1}),
+    ("Shop Windows", "Seen from the pavement on a wet evening: people with umbrellas pass lit shops, stop, go in, and the signs mirror on the ground.", "street", {"hour": 3, "weather": 2}),
+    ("Passers-by", "Seen from the pavement through the day: walkers, dogs, children with balloons and bicycles in both directions, now and then a bus close by.", "street", {}),
 )]

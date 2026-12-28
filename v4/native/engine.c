@@ -1335,7 +1335,8 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
               R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .03), R(DECAY, .2, 20, 2.5), R(INTENSITY, 0, 2, 1), \
               R(EDGES, 0, 2, V4E_OPEN), R(REFLECTION, 0, 1, .8), R(COLOR_BY, 0, 3, V4E_BY_HEIGHT), ROOM(1)
 #define SOUND(attack, release) R(GAIN, -18, 30, 0), R(ATTACK, 0, 1, attack), R(RELEASE, 0, 3, release), R(FLOOR, 0, .9, .12), PART(AUTO_GAIN, 1)
-#define WORLD(last, first) DESK, R(VIEW, 0, last, first), R(PACE, .25, 3, 1), PART(DENSITY, .5), R(HOUR, 0, NIGHT, ANY_HOUR), R(WEATHER, 0, RAINY, ANY_WEATHER), SEED
+#define WORLD(last, first) R(VIEW, 0, last, first), LIFE
+#define LIFE DESK, R(PACE, .25, 3, 1), PART(DENSITY, .5), R(HOUR, 0, NIGHT, ANY_HOUR), R(WEATHER, 0, RAINY, ANY_WEATHER), SEED
 #define COUNT(...) (sizeof (uint32_t[]){__VA_ARGS__} / sizeof(uint32_t))
 #define COLORS(...) COUNT(__VA_ARGS__), {__VA_ARGS__}, 0
 #define RAINBOW COLORS(0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF)
@@ -1499,6 +1500,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0xFF3C28, 0x2882FF, 0xFAFAF0, 0xFFBE1E, 0x78FFA0), {WORLD(ABOVE, ABOVE)}}, scene, SCENE + 16 * CITY},
     {{"jungle", "Jungle", "Leaves in the wind, a waterfall, and animals with a life of their own. After the rain it goes on dripping.", 0, V4E_ANY,
       COLORS(0xFF1E0A, 0xFFC800, 0x1E64FF, 0xFF5A00), {WORLD(ABOVE, SIDE)}}, scene, SCENE + 16 * JUNGLE},
+    {{"street", "Street", "Seen from the pavement: people pass lit shops, stop, go in, and put up umbrellas when it rains.", 0, V4E_ANY,
+      COLORS(0xFF2828, 0x3C78FF, 0xFFC828, 0xF0F0F0, 0x1EC882), {LIFE}}, scene, SCENE + 16 * STREET},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
