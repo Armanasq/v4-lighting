@@ -159,8 +159,13 @@ static int storm_step(struct bolt *b, int sweeps)
         b->bond_to[kept] = cell;
         b->ease[kept] = b->ease[n];
         b->turn[kept] = b->turn[n];
-        const float dx = (float)(cell % b->nx - b->to % b->nx), dy = (float)(cell / b->nx - b->to / b->nx);
-        sum += b->turn[n] * (late ? powf(b->to < 0 ? fmaxf(0, b->field[cell]) : 1000 / (1 + dx * dx + dy * dy), b->to < 0 ? 12 : 10) : powf(fmaxf(0, b->field[cell] * b->ease[n]), eta));
+        if (late) {  /* the shortest way to the end, but through air that breaks here easily and there hardly, or it would be drawn with a ruler */
+            const float dx = (float)(cell % b->nx - b->to % b->nx), dy = (float)(cell / b->nx - b->to / b->nx);
+            const float air = (float)chance(b->id, (uint64_t)cell, 203), near = b->to < 0 ? fmaxf(0, b->field[cell]) : 1000 / (1 + dx * dx + dy * dy);
+            sum += sqrtf(sqrtf(b->turn[n])) * powf(near, b->to < 0 ? 12 : 10) * air * air * air * air * air * air;
+        } else {
+            sum += b->turn[n] * powf(fmaxf(0, b->field[cell] * b->ease[n]), eta);
+        }
         b->weight[kept++] = sum;
     }
     b->bonds = kept;
@@ -230,7 +235,7 @@ static void storm_begin(struct bolt *b, const struct storm_look *k, uint64_t id,
 {
     static const struct { double often, eta, wide, glow, seconds, nodes; } KINDS[] = {
         [STORM_FORKED] = {.34, 0, 1, 1, .25, 3.6}, [STORM_FLICKERING] = {.2, .5, .85, .8, .22, 3.7}, [STORM_POSITIVE] = {.13, 1.5, 1.7, 2.6, .45, 3.2},
-        [STORM_CRAWLER] = {.13, .5, .9, .9, 1, 2.2}, [STORM_SHEET] = {.1, 0, 1, 1.1, 0, 0}, [STORM_UPWARD] = {.1, -.6, 1, 1.5, .8, 6.5}};
+        [STORM_CRAWLER] = {.13, .5, .9, .9, 1, 2.2}, [STORM_SHEET] = {.1, 0, 1, 1.1, 0, 0}, [STORM_UPWARD] = {.1, -.6, 1, 1.5, .8, 9}};
     const double wide = k->right - k->left + 1, high = k->bottom - k->top + 1;
     memset(b, 0, offsetof(struct bolt, at));
     memset(b->state, 0, sizeof b->state);

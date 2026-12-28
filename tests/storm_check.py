@@ -19,6 +19,8 @@ Pass criteria, written before the first run of this file. Known answers are from
   angles    main channel against branch over 6 cells after each fork, on a desk of 50 x 26 keys: mean within 10 degrees of 63.6 [A]
   branches  200 bolts: each branch is dimmer than what it comes from, without exception, and thinner than the main channel; the main channel is one
             unbroken way from end to end. More "branches" makes more light in branches
+  straight  at most one bolt in ten has a piece of 25 steps, about 15 keys, that stays within half a key of a straight line. (Added after the pictures had shown such
+            pieces and no part had; the limit was set before it ran)
   strokes   3 to 6 of them (the flickering kind has one more), geometric mean of the time between within 10 % of 69 ms [S]; thick ones and crawlers have 1
   alike     200 bolts of the mix in a row, every pair compared, on 22 x 6 keys and on a grid four times as fine. Distance: 1 - the best cosine between the
             two pictures over all shifts to the side, so that a bolt that only stands somewhere else is no new one: distance 0. What the lights make of one and the same
@@ -181,6 +183,27 @@ def branches():
     yield not wrong and not broken, f"600 bolts: {wrong} pieces of a branch as bright as what they come from, {broken} gaps in a main channel"
     yield max(sizes) <= 1 and np.mean(sizes) < .9, f"branches are {np.mean(sizes):.2f} as thick as the main channel"
     yield share[.1] < share[.6] < share[1.], "light in branches at .1, .6 and 1: " + ", ".join(f"{s:.0%}" for s in share.values())
+
+
+def straight():
+    lib, share = inside(), {}
+    for kind in (1, 2, 3, 4, 6):
+        ruled = 0
+        for seed in range(150):
+            lib.grow_bolt(kind, .6, seed + 1, 50, 26)
+            n, _ = nodes(lib)
+            spots, most = np.stack([n["x"], n["y"]], axis=1).astype(float), 0
+            for end in range(len(spots)):
+                way = [end]
+                while len(way) < 25 and n["parent"][way[-1]] >= 0:
+                    way.append(int(n["parent"][way[-1]]))
+                if len(way) == 25:
+                    line = spots[way] - spots[end]
+                    along = line[-1] / np.linalg.norm(line[-1])
+                    most += np.abs(line @ [-along[1], along[0]]).max() < .5
+            ruled += most > 0
+        share[KINDS[kind - 1]] = ruled / 150
+    yield max(share.values()) <= .1, "bolts with 15 keys drawn as with a ruler: " + ", ".join(f"{k} {v:.0%}" for k, v in share.items())
 
 
 def strokes():
@@ -418,6 +441,7 @@ def run_with(part, changes, **environment):
 BROKEN = (
     ("the field does not matter", "growth", {"storm.h": ("powf(fmaxf(0, b->field[cell] * b->ease[n]), eta)", "1")}),
     ("branches as bright as the channel", "branches", {"storm.h": (".16 + .3 * sqrt((double)mass[n] / most)", "1 + 0. * most")}),
+    ("the last piece as with a ruler", "straight", {"storm.h": (" * air * air * air * air * air * air", "")}),
     ("strokes flicker in full", "safe", {"storm.h": ("#define RIPPLE .075 ", "#define RIPPLE .75 ")}),
     ("bolts without a rest", "safe", {"storm.h": ("#define REST .7 ", "#define REST .05 ")}),
     ("every bolt is the same one", "alike", {"storm.h": ("(float)chance(b->id, (uint64_t)b->nodes, 202)", "(float)chance(7, (uint64_t)b->nodes, 202)")}),
@@ -433,7 +457,7 @@ def broken():
         yield result.returncode == 1 and bool(failed), f"{name}: {part} says {(failed or [(result.stdout + result.stderr)[-300:]])[0][:170]!r}"
 
 
-PARTS = {f.__name__: f for f in (growth, angles, branches, strokes, alike, kinds, safe, pressed, upward, same, hostile, cost, broken)}
+PARTS = {f.__name__: f for f in (growth, angles, branches, straight, strokes, alike, kinds, safe, pressed, upward, same, hostile, cost, broken)}
 
 if __name__ == "__main__":
     failures = 0
