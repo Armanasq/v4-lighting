@@ -1,0 +1,27 @@
+{
+ "name": "Corsair mice of the older protocol",
+ "driver": "backends.hid",
+ "native": "corsair_mouse",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "fps": 25,
+ "power": "maker",
+ "danger": "07 13 sets pointer speed and stores it: never sent. All buttons are listed with what they do by themselves, or none: a list that leaves some out may stop those. Stored: no, other messages do that (ckb-next, savergb_mouse).",
+ "license": "new code. OpenLinkHub is GPL-3.0 or later (Nikola Jurkovic), OpenRGB GPL-2.0-or-later (Adam Honse); facts only from ckb-next (GPL-2.0)",
+ "sources": [
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/scimitarrgb/scimitarrgb.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/m65rgbelite/m65rgbelite.go",
+  "https://github.com/jurkovic-nikola/OpenLinkHub/blob/4bf0a064de6a4540d3480e85c2b7d1e39951d601/src/devices/nightswordrgb/nightswordrgb.go",
+  "https://github.com/ckb-next/ckb-next/blob/e22eaf2fba7f93764b4c6d4413bb83eeca75d10a/src/daemon/led_mouse.c",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CorsairPeripheralController/CorsairPeripheralController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/580",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5262"
+ ],
+ "note": "Clicks, wheel, back and forward go on. The buttons for pointer speed, sniper and profiles only report to a program while the lights are driven, and this app does nothing with them. Everything is back when the app gives the lights back, or after replugging. No source says whether the pointer speed stays as it was in that time; no owner has reported a change.",
+ "warn": "While V4 Lighting drives its lights, its buttons for pointer speed (DPI), sniper and profiles do nothing, and the thumb buttons of a Scimitar may rest too. Clicks, wheel, back and forward go on. Everything is back when you switch it off here or replug it."
+}

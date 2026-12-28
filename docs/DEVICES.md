@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 717 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 731 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -206,6 +206,10 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Corsair Carbide SPEC OMEGA RGB | case | `1b1c:1d04` | no | yes | yes |
+| Corsair Glaive RGB | mouse | `1b1c:1b34` | no | yes | yes |
+| Corsair Glaive RGB PRO | mouse | `1b1c:1b74` | no | yes | yes |
+| Corsair Harpoon RGB | mouse | `1b1c:1b3c` | no | yes | yes |
+| Corsair Harpoon RGB PRO | mouse | `1b1c:1b75` | no | yes | yes |
 | Corsair Hydro H100i Platinum | cooler | `1b1c:0c18` | no | yes | yes |
 | Corsair Hydro H100i Platinum SE | cooler | `1b1c:0c19` | no | yes | yes |
 | Corsair Hydro H100i PRO XT | cooler | `1b1c:0c20` | no | yes | yes |
@@ -220,6 +224,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Corsair iCUE H150i Elite RGB | cooler | `1b1c:0c37` | no | yes | yes |
 | Corsair iCUE H150i Elite RGB White | cooler | `1b1c:0c41` | no | yes | yes |
 | Corsair iCUE LT100 Smart Lighting Towers | strip | `1b1c:0c23` | no | yes | yes |
+| Corsair Ironclaw RGB | mouse | `1b1c:1b5d` | no | yes | yes |
 | Corsair K55 RGB | keyboard | `1b1c:1b3d` | no | yes | yes |
 | Corsair K65 LUX RGB | keyboard | `1b1c:1b37` | no | yes | yes |
 | Corsair K65 RGB | keyboard | `1b1c:1b17` | no | yes | yes |
@@ -239,9 +244,18 @@ What the app sees on your computer: **Gear → Add lights**.
 | Corsair Lighting Node CORE | case | `1b1c:0c1a` | no | yes | yes |
 | Corsair Lighting Node PRO | case | `1b1c:0c0b` | no | yes | yes |
 | Corsair LS100 Smart Lighting | strip | `1b1c:0c1e` | no | yes | yes |
+| Corsair M65 PRO RGB | mouse | `1b1c:1b2e` | no | yes | yes |
+| Corsair M65 RGB | mouse | `1b1c:1b12` | no | yes | yes |
+| Corsair M65 RGB Elite | mouse | `1b1c:1b5a` | no | yes | yes |
 | Corsair MM700 RGB | mousepad | `1b1c:1b9b` | no | yes | yes |
 | Corsair MM700 RGB 3XL | mousepad | `1b1c:1bc9` | no | yes | yes |
 | Corsair MM800 RGB Polaris | mousepad | `1b1c:1b3b` | no | yes | yes |
+| Corsair Nightsword RGB | mouse | `1b1c:1b5c` | no | yes | yes |
+| Corsair Sabre RGB | mouse | `1b1c:1b2f` | no | yes | yes |
+| Corsair Sabre RGB Optical | mouse | `1b1c:1b32` | no | yes | yes |
+| Corsair Scimitar PRO RGB | mouse | `1b1c:1b3e` | no | yes | yes |
+| Corsair Scimitar RGB | mouse | `1b1c:1b1e` | no | yes | yes |
+| Corsair Scimitar RGB Elite | mouse | `1b1c:1b8b` | no | yes | yes |
 | Corsair ST100 RGB | headset stand | `1b1c:0a34` | no | yes | yes |
 | Corsair Strafe RED | keyboard | `1b1c:1b44` | no | yes | yes |
 | Corsair Strafe RGB | keyboard | `1b1c:1b20` | no | yes | yes |

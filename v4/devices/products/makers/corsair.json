@@ -386,6 +386,118 @@
     1,
     3
    ]
+  },
+  {
+   "id": "1b1c:1b12",
+   "name": "Corsair M65 RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b2e",
+   "name": "Corsair M65 PRO RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b5a",
+   "name": "Corsair M65 RGB Elite",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b1e",
+   "name": "Corsair Scimitar RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b3e",
+   "name": "Corsair Scimitar PRO RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b8b",
+   "name": "Corsair Scimitar RGB Elite",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b2f",
+   "name": "Corsair Sabre RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b32",
+   "name": "Corsair Sabre RGB Optical",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b34",
+   "name": "Corsair Glaive RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b74",
+   "name": "Corsair Glaive RGB PRO",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b3c",
+   "name": "Corsair Harpoon RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b75",
+   "name": "Corsair Harpoon RGB PRO",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b5d",
+   "name": "Corsair Ironclaw RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b5c",
+   "name": "Corsair Nightsword RGB",
+   "kind": "mouse",
+   "family": "corsair-mouse",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

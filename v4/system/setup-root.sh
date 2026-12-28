@@ -178,6 +178,20 @@ LIGHTS='
 1b1c 1b13 01 corsair-1b13     Corsair K70 RGB
 1b1c 1b17 01 corsair-1b17     Corsair K65 RGB
 1b1c 1b3d 01 corsair-1b3d     Corsair K55 RGB
+1b1c 1b12 01 corsair-1b12     Corsair M65 RGB
+1b1c 1b2e 01 corsair-1b2e     Corsair M65 PRO RGB
+1b1c 1b5a 01 corsair-1b5a     Corsair M65 RGB Elite
+1b1c 1b1e 01 corsair-1b1e     Corsair Scimitar RGB
+1b1c 1b3e 01 corsair-1b3e     Corsair Scimitar PRO RGB
+1b1c 1b8b 01 corsair-1b8b     Corsair Scimitar RGB Elite
+1b1c 1b2f 01 corsair-1b2f     Corsair Sabre RGB
+1b1c 1b32 01 corsair-1b32     Corsair Sabre RGB Optical
+1b1c 1b34 01 corsair-1b34     Corsair Glaive RGB
+1b1c 1b74 01 corsair-1b74     Corsair Glaive RGB PRO
+1b1c 1b3c 01 corsair-1b3c     Corsair Harpoon RGB
+1b1c 1b75 01 corsair-1b75     Corsair Harpoon RGB PRO
+1b1c 1b5d 01 corsair-1b5d     Corsair Ironclaw RGB
+1b1c 1b5c 01 corsair-1b5c     Corsair Nightsword RGB
 1b1c 0a34 00 corsair-0a34     Corsair ST100 RGB
 1b1c 1b3b 00 corsair-1b3b     Corsair MM800 RGB Polaris
 1b1c 1b9b 01 corsair-1b9b     Corsair MM700 RGB
