@@ -181,7 +181,7 @@ has the [disclaimer](docs/SAFETY.md#disclaimer) and says how to remove the app c
 
 Never let two programs light the same device. The app tells you when it sees one that would.
 
-What comes next, such as memory modules, graphics cards, fans and pumps, mouse settings, and lights that follow games, is in the
+What comes next, such as more memory modules and graphics cards, and the speeds of fans and pumps, is in the
 [roadmap](ROADMAP.md).
 
 ## Help and contributing

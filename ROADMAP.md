@@ -17,7 +17,8 @@ Each part is built into the app itself, with its own code, in this order. The fi
 3. **Coolers, fans, pumps and power supplies.** First only their temperatures and speeds, then speeds by temperature. A pump never gets less
    than its safe minimum, and everything goes back to the device's own control when the app ends or fails.
 4. **Memory modules and graphics cards.** They hang on a bus that also holds the settings of the memory and of the board, so a wrong message
-   can do lasting harm. Only addresses and answers that are known for sure get a message, and nothing that is stored.
+   can do lasting harm. Only addresses and answers that are known for sure get a message, and nothing that is stored on purpose. The first cards
+   and one kind of memory are in, on Linux and untried. Next: the newer ASUS cards, then EVGA, MSI and Kingston Fury.
 
 What nobody has tried on a real device stays off until its owner switches it on.
 

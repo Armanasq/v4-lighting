@@ -86,6 +86,8 @@ def without(layer, device, others):
 
 ONCE = ("Each change may wear the mouse a little, so yours is sent when it has stood still for some seconds. "
         "The picture shows the profile, not this effect. The names are those of a similar mouse.")
+CARD_ONCE = ("Nobody knows whether the card stores this and wears a little with each change, so it is sent when it has stood still for some seconds, a few times a day. "
+             "The picture shows the profile, not this effect.")
 
 
 class Bridge(QObject):
@@ -405,7 +407,7 @@ class Bridge(QObject):
             return None
         paced, dimmed = known[set_["effect"]]
         numbers = {key: min(max(int(set_[key]), 0), most) if type(set_.get(key)) in (int, float) and set_[key] == set_[key] else usual for key, most, usual in (("speed", 4, 3), ("brightness", 100, 100))}
-        return {"name": set_["effect"].capitalize(), "fastest": 5, "about": ONCE,
+        return {"name": set_["effect"].capitalize(), "fastest": 5, "about": CARD_ONCE if self._lit()[id]["by"] == "bus" else ONCE,
                 "speed": 1 + numbers["speed"] if paced else 0, "brightness": numbers["brightness"] if dimmed else -1}
 
     @property
@@ -550,6 +552,8 @@ class Bridge(QObject):
         job, _, number = self._fix().partition(":")
         if job == "mouse":
             return {setup.MOUSE_ID}
+        if job == "bus":
+            return {key for key, one in self.entries.items() if one.port in (catalog.CARD, catalog.MEMORY) and self.trying(key)}
         if job in setup.OFFERS:  # all goes on as it is
             return set()
         if job == "keys":  # only for lights that need the program for it, as the service said
@@ -594,7 +598,7 @@ class Bridge(QObject):
             return "The lights are starting."
         if self.off:
             return "The lights are released."
-        if id not in self._left() and self._fix().partition(":")[0] in ("access", "qmk-access", "mouse", "keys") and id in self._fixable():
+        if id not in self._left() and self._fix().partition(":")[0] in ("access", "qmk-access", "mouse", "keys", "bus") and id in self._fixable():
             return "Needs your permission once."
         if self._told(id):
             return self._told(id)

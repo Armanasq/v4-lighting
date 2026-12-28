@@ -37,7 +37,8 @@ LINK_SOURCES = "native/light_link.c",
 # The drivers that only native/key_light.c has, as root: their devices take colors on a part that also reports keys, or on one without a device file
 HELPED = re.findall(r"X\((\w+)\)", re.search(r"^#define FAMILIES\(X\) (.+)$", (PACKAGE / "native/key_light.c").read_text(), re.M)[1])
 KEY_SOURCES = tuple(f"native/{name}" for name in ("hid_light.h", "hid_keys.h", "hid_table.h", *(f"{driver}.c" for driver in HELPED), "key_light.c"))
-FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", *MOUSE_SOURCES, *LINK_SOURCES, *KEY_SOURCES)}
+BUS_SOURCES = "native/bus_cards.h", "native/bus_light.c"
+FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", *MOUSE_SOURCES, *LINK_SOURCES, *KEY_SOURCES, *BUS_SOURCES)}
 _SCRIPT = FILES["system/setup-root.sh"].decode()
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
@@ -53,6 +54,7 @@ OWN_MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "
 MOUSE_ID = "04d9:a31c"
 OWN_LINK = Path(re.search(r"^LINK=(\S+)", _SCRIPT, re.M)[1])  # what "link" installs
 OWN_KEY_LIGHT = Path(re.search(r"^KEY_LIGHT=(\S+)", _SCRIPT, re.M)[1])  # what "keys" installs
+BUS = Path(re.search(r"^BUS=(\S+)", _SCRIPT, re.M)[1])  # what "bus" installs. The Linux package doesn't bring this one: it is a choice
 
 
 def _built_from(program, sources):
@@ -76,7 +78,7 @@ KEY_LIGHT = _program(OWN_KEY_LIGHT, KEY_SOURCES)
 
 def _rooted():
     """{job: (the program for root that it installs, what that is built from)}"""
-    return {"mouse": (MOUSE, MOUSE_SOURCES), "link": (LINK, LINK_SOURCES), "keys": (KEY_LIGHT, KEY_SOURCES)}
+    return {"mouse": (MOUSE, MOUSE_SOURCES), "link": (LINK, LINK_SOURCES), "keys": (KEY_LIGHT, KEY_SOURCES), "bus": (BUS, BUS_SOURCES)}
 
 
 QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
@@ -108,6 +110,14 @@ JOBS = {
                              "no program the right to read what you type, and can't read it itself: it takes colors, and sends them only to the devices that "
                              "V4 Lighting knows. Every program that you run can then start it too and change these colors. If this system has no C compiler to build "
                              "it, that is installed as well."),
+    "bus": ("Allow access", "This installs a small program that can only set the color of the graphics cards and memory modules on its list, and starts the part "
+                            "of Linux that it needs for that. Such lights hang on a wire that has other chips too. The program finds the card by its exact model "
+                            "and reads the sign of the light chip before each change, and stops if it isn't there. It never writes to the chips that your "
+                            "computer needs to start. Every program that you run can then start it too, but not send anything else. Nobody here has such a "
+                            "card or module. What can happen: the light stays wrong or goes out until the computer was without power, and with some newer graphics "
+                            "cards, which are not on the list, another program's look for lights has made the whole computer stop, so save your work first. The light may keep "
+                            "each change in a memory that wears out, so the program makes at most 6 in a minute, 50 in a day and 1000 in a year. If this "
+                            "system has no C compiler to build it, that is installed as well."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
@@ -122,6 +132,7 @@ BRIEF = {  # what comes first. The whole of it is one click away. Not for a keyb
     "mouse": "Installs a small program that sets the light of your MSI mouse, and nothing else.",
     "link": "Makes moving patterns smoother.",
     "keys": "Installs a small program that sets the colors of these lights, and can't read what you type.",
+    "bus": "Installs a small program that sets the light of the graphics cards and memory modules on its list. Nobody here has tried it with a real one.",
     "renew": "Updates the access that you allowed before.",
     "renew-link": "Updates the access that you allowed before, and makes moving patterns smoother.",
 }
@@ -434,7 +445,7 @@ def outdated():
         # without the first line, which only says who put the rule there: the Linux package says something else
         if new and new.returncode == 0 and new.stdout.partition("\n")[2] != path.read_text().partition("\n")[2]:
             found.append(job)
-    return found + [job for job in ("link", "keys") if _rooted()[job][0].exists() and not done(job)]
+    return found + [job for job in ("link", "keys", "bus") if _rooted()[job][0].exists() and not done(job)]
 
 
 def done(job, untried=True):
@@ -452,7 +463,7 @@ def done(job, untried=True):
         return not outdated()
     if job == "renew-link":
         return done("link") and not outdated()
-    if job in ("mouse", "link", "keys"):
+    if job in ("mouse", "link", "keys", "bus"):
         return job == "mouse" and not mice() or _built_from(*_rooted()[job])
     if job == "compiler":
         try:  # what was built before is not enough: the next device may need another driver. A package brings all of them
@@ -469,9 +480,9 @@ def done(job, untried=True):
 
 def missing():
     """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
-    may start it. Access to QMK keyboards and faster Bluetooth lights are choices, never something that is missing, and so is a device that nobody tried,
+    may start it. Access to QMK keyboards and faster Bluetooth lights and lights on a graphics card are choices, never something that is missing, and so is a device that nobody tried,
     as all are that need the job "keys"."""
-    return [] if WINDOWS else [job for job in JOBS if job not in ("qt", "qmk-access", "link", "keys", "renew-link") and not done(job, untried=False)]
+    return [] if WINDOWS else [job for job in JOBS if job not in ("qt", "qmk-access", "link", "keys", "renew-link", "bus") and not done(job, untried=False)]
 
 
 def _last_line(text):
@@ -650,7 +661,8 @@ def uninstall():
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
     # only what this app installed with a password: what a Linux package brought goes away with the package
     jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or former.rule()),
-                                   ("remove-mouse", OWN_MOUSE.exists()), ("remove-link", OWN_LINK.exists()), ("remove-keys", OWN_KEY_LIGHT.exists())) if there]
+                                   ("remove-mouse", OWN_MOUSE.exists()), ("remove-link", OWN_LINK.exists()), ("remove-keys", OWN_KEY_LIGHT.exists()),
+                                   ("remove-bus", BUS.exists())) if there]
     worked, message = as_root(jobs) if jobs else (True, "Done")
     return worked, message.replace(" Nothing was changed.", "")  # what needs no password is gone by now
 

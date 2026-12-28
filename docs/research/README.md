@@ -9,7 +9,7 @@ project; what is inferred is marked so in the files. Each entry has its sources,
 | `usb-whitelabel.json` | 28 USB numbers that many products share, 13 families of Chinese and no-brand devices, 10 that must never get anything |
 | `network.json` | 26 families of network and Bluetooth lights, 30 projects |
 | `cooling-control.md` | how 25 families of coolers, fans, pumps and power supplies are read and set, a verdict for each, and the rules for a safe controller |
-| `memory-bus.md` | lights on memory modules, mainboards and graphics cards on the SMBus: what is proven, what has broken devices, and the smallest safe first driver |
+| `memory-bus.md` | lights on memory modules, mainboards and graphics cards on the SMBus: what is proven, what has broken devices, what was built, and a decision for each group that was refused |
 
 ## What follows from it
 

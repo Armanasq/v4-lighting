@@ -823,6 +823,16 @@
    "family": "corsair-bragi-keyboard",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "029e:0058",
+   "name": "Corsair Vengeance RGB memory (DDR4, CMR)",
+   "kind": "memory",
+   "family": "corsair-memory",
+   "proof": "written",
+   "when": {
+    "part": "CMR"
+   }
   }
  ]
 }

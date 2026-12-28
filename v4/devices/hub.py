@@ -25,12 +25,12 @@ from .untried import beside
 
 BACKENDS = (("backends.chroma", "backends.steelseries", "backends.msi_mouse", "backends.lamparray_windows", "backends.hid") if sys.platform == "win32" else
             ("backends.razer", "backends.steelseries", "backends.msi_mouse", "backends.openrazer",
-             "backends.lamparray", "backends.hid", "backends.kernel", "backends.serial")) + ("network",)
-ALONE = {"chroma", "msi_mouse", "steelseries", "hid", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()
-CHOSEN = {"razer", "hid", "kernel", "lamparray", "lamparray_windows"}  # these ask which untried products the user has switched on
+             "backends.lamparray", "backends.hid", "backends.kernel", "backends.bus", "backends.serial")) + ("network",)
+ALONE = {"chroma", "msi_mouse", "steelseries", "hid", "bus", "serial", "untried", "moving"}  # what the user sets for these can start them again without the others, see adopt()
+CHOSEN = {"razer", "hid", "kernel", "bus", "lamparray", "lamparray_windows"}  # these ask which untried products the user has switched on
 # Their devices may forget in the computer's sleep what they were told, and nothing repeats it. The others repeat it each second, or notice that
 # their connection is gone, or must not be told again: the mouse stores it.
-FORGET = {"hid", "kernel"}
+FORGET = {"hid", "kernel", "bus"}
 LOOK = 3        # seconds between looking for devices
 FIRST = 5       # seconds that a backend waits for the ones before it, the first time
 TRIES = 3       # so often a light that wears out with every change may fail, one time after another; then it is left alone

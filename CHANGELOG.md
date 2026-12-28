@@ -25,7 +25,6 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Linux: settings that a Razer mouse or keyboard keeps itself, on its page: resolution and its stages, polling rate, sleep, low battery warning and the wheel, for 74 models,
   with what each of them has. Off until you allow it for a device. Not yet tried on a real one.
 - Linux: the battery of wireless Razer devices, on their card and page.
-
 - 60 more Corsair keyboards and mice and 5 Roccat mice. They stay off until you switch them on, and the window says which special keys rest meanwhile.
   Nobody has tried them on a real one yet.
 - Linux: 18 HyperX and 15 Razer devices whose lights share a part with the keys, or have no device file in Linux. A small program that you install once with your password
@@ -33,6 +32,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Effects can follow Counter-Strike 2 and Dota 2 through Valve's Game State Integration: health, armor, ammunition, the bomb, the round and flashes; health,
   mana and whether the hero is alive. Switch it on in Settings, Apps; the app shows the file that the game needs and writes it when you click. Not
   yet tried with the real games.
+- Linux: lights on 83 graphics cards of ASUS, Palit, GALAX and KFA2, and on Corsair Vengeance RGB memory (DDR4, CMR). They stay off until you switch them on
+  and install a small program that takes only these. Nobody has tried them on a real one yet. AMD's Vega and RX 5000 cards are left out on purpose, as
+  computers have stopped when a program looked for lights on that kind of card. `--diagnose` lists the memory modules.
 
 ### Changed
 

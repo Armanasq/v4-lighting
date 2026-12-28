@@ -1,7 +1,7 @@
 #!/bin/sh
 # Of the package v4-lighting. build.py puts the parts of v4/system/setup-root.sh that this uses in the place of the marked line.
 # Removing the package takes away all that V4 Lighting may do as root, also what the app installed itself with a password. Looks and
-# settings in the users' folders stay, and so does the count of writes to the mouse in /var/lib/v4-lighting.
+# settings in the users' folders stay, and so do the counts of writes in /var/lib/v4-lighting.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
@@ -14,6 +14,7 @@ case "${1-}" in
         remove_mouse
         remove_link
         remove_keys
+        remove_bus
         if [ -d /run/udev ] && command -v udevadm >/dev/null; then
             # The rules in /etc, and the devices that the rule of the package had opened, which is gone by now, are closed.
             (remove_access) || true

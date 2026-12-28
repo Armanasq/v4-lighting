@@ -109,7 +109,7 @@ if sys.platform == "linux":
         check("here: the laptop's keyboard is noted as off", "off until you switch it on" in by_id["1038:113a"].note)
     if shutil.which("lsusb"):
         listed = re.findall(r"ID (\w{4}:\w{4})", subprocess.run(["lsusb"], capture_output=True, text=True).stdout)
-        check("lsusb", sorted(d.id for d in here if d.port != "Bluetooth") == sorted(n for n in listed if not n.startswith("1d6b:")), listed)
+        check("lsusb", sorted(d.id for d in here if d.port not in ("Bluetooth", catalog.CARD, catalog.MEMORY)) == sorted(n for n in listed if not n.startswith("1d6b:")), listed)
     else:
         skip("lsusb", "not installed")
     output = subprocess.run([sys.executable, "-B", "-m", "v4.devices.catalog"], cwd=ROOT, capture_output=True, text=True).stdout
@@ -266,7 +266,8 @@ check("after", not unlike, unlike)
 UNKNOWN = {"wooting", "hyperx-eve", "hyperx-origins-2", "hyperx-pulsefire", "hyperx-surge", "roccat-kone-aimo", "steelseries-qck", "steelseries-apex-wireless",
            "vialrgb", "govee", "lifx", "wiz", "elk", "sp6xx", "razer-kraken-v4", "nzxt-lift", "gigabyte-aorus-m2", "roccat-elo", "alienware-keyboards", "creative-g6", "steelseries-apex-m750", "roccat-horde",
            "aorus-laptop", "dark-project", "elgato", "gamesir-nova2", "hp-omen", "intel-arc-a770", "kasa", "lego-toypad", "poseidon-z", "xpg-summoner",
-           "corsair-hydro", "lianli-uni", "skydimo", "coolermaster-mm712", "coolermaster-monitor", "coolermaster-gpu", "instant-mouse"}
+           "corsair-hydro", "lianli-uni", "skydimo", "coolermaster-mm712", "coolermaster-monitor", "coolermaster-gpu", "instant-mouse",
+           "asus-aura-gpu", "galax-gpu", "palit-gpu", "corsair-memory"}
 unlike = {name: family["keeps"] for name, family in products.families().items() if [*re.findall(r"Stored: (no|yes|not known)[,.] [\w\"]", family["danger"])] !=
           [{True: "yes", False: "no"}.get(family["keeps"], "not known")] or (family["keeps"] == "unknown") != (name in UNKNOWN)}
 check("stored", not unlike, unlike)
@@ -285,7 +286,10 @@ hids = {(*own["id"].split(":"), f"{own['interface']:x}") for found in products.p
 drivers |= {f"{vendor}:{product}" for vendor, product, _ in hids}
 helped = {id for id, found in products.products().items() for own in found if products.families()[own["family"]].get("helper")}  # only native/key_light.c opens these: no rule names them
 linux = {"054c:05c4", "054c:09cc", "054c:0ba0", "054c:0ce6", "054c:0df2", "046d:c21c", "046d:c22d", "046d:c22e"}
-check("drivers", hids <= set(setup.LIGHTS) and drivers | linux | helped == set(products.products()) and not drivers & linux and helped and not helped & (drivers | linux)
+# graphics cards and memory: what the program that runs as root takes, see bus_check.py
+inside = {f"{maker}:{model}" for maker, model in re.findall(r"^CARD\(\w+, \w+, 0x(\w{4}), 0x(\w{4}),", (ROOT / "v4/native/bus_cards.h").read_text(), re.M)} | {"029e:0058"}
+check("drivers", hids <= set(setup.LIGHTS) and drivers | linux | helped | inside == set(products.products()) and not drivers & linux and helped and not helped & (drivers | linux)
+      and not inside & (drivers | linux | helped)
       and {id for id, found in products.products().items() for own in found if own["family"] == "kernel"} == linux and {f"{vendor}:{product}" for vendor, product, _ in setup.LIGHTS} | {setup.MOUSE_ID} == drivers
       and steelseries.BOARDS == {own["when"]["board"] for found in products.products().values() for own in found if own["family"] == "steelseries-laptop"}, drivers)
 

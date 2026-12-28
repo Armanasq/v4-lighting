@@ -1,0 +1,35 @@
+{
+ "maker": "GALAX",
+ "products": [
+  {
+   "id": "10de:139f",
+   "name": "GALAX GeForce RTX 2070 SUPER EX Gamer Black",
+   "kind": "gpu",
+   "family": "galax-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:1e84"
+   }
+  },
+  {
+   "id": "10de:146b",
+   "name": "GALAX GeForce RTX 3070 1-Click OC",
+   "kind": "gpu",
+   "family": "galax-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:2484"
+   }
+  },
+  {
+   "id": "10de:1455",
+   "name": "GALAX GeForce RTX 3080 SG",
+   "kind": "gpu",
+   "family": "galax-gpu",
+   "proof": "written",
+   "when": {
+    "pci": "10de:2206"
+   }
+  }
+ ]
+}

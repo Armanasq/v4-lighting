@@ -6,14 +6,15 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 826 USB products of 51 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 910 products of 54 makers have a driver: 826 on USB, and 84 graphics cards and memory modules. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
 
 | Column | Meaning |
 |---|---|
-| Tried | **yes**: someone saw the right colors on a real one. **no**: only simulated. Such a USB device stays dark until you switch it on, unless a maker's program lights it |
+| Tried | **yes**: someone saw the right colors on a real one. **no**: only simulated. Such a device stays dark until you switch it on, unless a maker's program lights it |
+| Number | On USB: maker and product. Of a graphics card: the maker and model of the card on the PCI bus, and it has to be the listed chip too |
 | Linux, Windows | **yes**: the app has a way to light it there. **-**: it has none. A program's name: that program has to run, and lights it for the app |
 
 Under Windows, the app's own USB drivers are new and none of them has been tried on a real device there. On Linux, a Razer device without a
@@ -46,13 +47,13 @@ What the app sees on your computer: **Gear → Add lights**.
 | Keyboards with Vial firmware | USB | no | yes | yes |
 | Keychron keyboards with per-key colors | USB | no | yes | yes |
 
-## USB devices by maker
+## Devices by maker
 
-[Alienware](#alienware) · [AMD](#amd) · [AOC](#aoc) · [ASRock](#asrock) · [ASUS](#asus) · [Cooler Master](#cooler-master) · [Corsair](#corsair) · [Cougar](#cougar) · [Creative](#creative) · [Dark Project](#dark-project) · [DeepRGB and others](#deeprgb-and-others) · [Edifier](#edifier) · [EVGA](#evga) · [Fnatic](#fnatic) · [GaiZhongGai](#gaizhonggai) · [GameSir](#gamesir) · [Gigabyte](#gigabyte) · [Glorious](#glorious) · [HP](#hp) · [HyperX](#hyperx) · [HYTE](#hyte) · [Intel](#intel) · [ITE](#ite) · [Lego](#lego) · [Lenovo](#lenovo) · [LG](#lg) · [Lian Li](#lian-li) · [Logitech](#logitech) · [Luxafor](#luxafor) · [Mice with the chip of Instant Microelectronics](#mice-with-the-chip-of-instant-microelectronics) · [Mountain](#mountain) · [MSI](#msi) · [Nollie](#nollie) · [NZXT](#nzxt) · [Obinslab](#obinslab) · [PrismRGB](#prismrgb) · [Razer](#razer) · [Roccat](#roccat) · [Skydimo](#skydimo) · [Sony](#sony) · [SRGBmods](#srgbmods) · [SteelSeries](#steelseries) · [Thermaltake](#thermaltake) · [ThingM](#thingm) · [Trust](#trust) · [Turtle Beach](#turtle-beach) · [ViewSonic](#viewsonic) · [Witmod](#witmod) · [Wooting](#wooting) · [XPG](#xpg) · [ZET GAMING](#zet-gaming)
+[Alienware](#alienware) · [AMD](#amd) · [AOC](#aoc) · [ASRock](#asrock) · [ASUS](#asus) · [Cooler Master](#cooler-master) · [Corsair](#corsair) · [Cougar](#cougar) · [Creative](#creative) · [Dark Project](#dark-project) · [DeepRGB and others](#deeprgb-and-others) · [Edifier](#edifier) · [EVGA](#evga) · [Fnatic](#fnatic) · [GaiZhongGai](#gaizhonggai) · [GALAX](#galax) · [GameSir](#gamesir) · [Gigabyte](#gigabyte) · [Glorious](#glorious) · [HP](#hp) · [HyperX](#hyperx) · [HYTE](#hyte) · [Intel](#intel) · [ITE](#ite) · [KFA2](#kfa2) · [Lego](#lego) · [Lenovo](#lenovo) · [LG](#lg) · [Lian Li](#lian-li) · [Logitech](#logitech) · [Luxafor](#luxafor) · [Mice with the chip of Instant Microelectronics](#mice-with-the-chip-of-instant-microelectronics) · [Mountain](#mountain) · [MSI](#msi) · [Nollie](#nollie) · [NZXT](#nzxt) · [Obinslab](#obinslab) · [Palit](#palit) · [PrismRGB](#prismrgb) · [Razer](#razer) · [Roccat](#roccat) · [Skydimo](#skydimo) · [Sony](#sony) · [SRGBmods](#srgbmods) · [SteelSeries](#steelseries) · [Thermaltake](#thermaltake) · [ThingM](#thingm) · [Trust](#trust) · [Turtle Beach](#turtle-beach) · [ViewSonic](#viewsonic) · [Witmod](#witmod) · [Wooting](#wooting) · [XPG](#xpg) · [ZET GAMING](#zet-gaming)
 
 ### Alienware
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Alienware AW410K | keyboard | `04f2:1968` | no | yes | yes |
 | Alienware AW510K | keyboard | `04f2:1830` | no | yes | yes |
@@ -61,26 +62,26 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### AMD
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | AMD Wraith Prism | cooler | `2516:0051` | no | yes | yes |
 
 ### AOC
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | AOC AGON AMM700 | mousepad | `3938:1162` | no | yes | yes |
 
 ### ASRock
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | ASRock DeskMini, addressable strip | strip | `26ce:01a6` | no | yes | yes |
 | ASRock Polychrome mainboard | motherboard | `26ce:01a2` | no | yes | yes |
 
 ### ASUS
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | ASUS Aura addressable headers | motherboard | `0b05:1872` | no | yes | yes |
 | ASUS Aura addressable headers | motherboard | `0b05:18a3` | no | yes | yes |
@@ -117,6 +118,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | ASUS ROG Keris Wireless AimPoint USB | mouse | `0b05:1a66` | no | yes | yes |
 | ASUS ROG Keris Wireless USB | mouse | `0b05:195e` | no | yes | yes |
 | ASUS ROG PG32UQ | monitor | `0b05:19b9` | no | yes | yes |
+| ASUS ROG Poseidon GeForce GTX 1080 Ti | gpu | `1043:85ec` | no | yes | - |
 | ASUS ROG Pugio | mouse | `0b05:1846` | no | yes | yes |
 | ASUS ROG Pugio II (Wired) | mouse | `0b05:1906` | no | yes | yes |
 | ASUS ROG Pugio II (Wireless) | mouse | `0b05:1908` | no | yes | yes |
@@ -127,6 +129,64 @@ What the app sees on your computer: **Gear → Add lights**.
 | ASUS ROG Strix Flare II | keyboard | `0b05:19fe` | no | yes | yes |
 | ASUS ROG Strix Flare II Animate | keyboard | `0b05:19fc` | no | yes | yes |
 | ASUS ROG Strix Flare PNK LTD | keyboard | `0b05:18cf` | no | yes | yes |
+| ASUS ROG STRIX GeForce GTX 1050 Gaming OC | gpu | `1043:85d8` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1050 Ti Gaming | gpu | `1043:8611` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1050 Ti Gaming OC | gpu | `1043:85cd` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1050 Ti Gaming OC | gpu | `1043:85d1` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1060 Gaming | gpu | `1043:85a4` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1060 Gaming | gpu | `1043:85ac` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1060 Gaming | gpu | `1043:865b` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1070 A8G Ti Gaming | gpu | `1043:861e` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1070 Gaming | gpu | `1043:8598` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1070 Gaming OC | gpu | `1043:8599` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1070 OC | gpu | `1043:85a2` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1070 Ti Gaming | gpu | `1043:861d` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1080 A8G Gaming | gpu | `1043:85aa` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1080 Gaming OC | gpu | `1043:8592` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1080 Gaming OC | gpu | `1043:85f9` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1080 Gaming OC 11Gbps | gpu | `1043:85e8` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1080 Ti Gaming | gpu | `1043:85eb` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1080 Ti Gaming | gpu | `1043:85f1` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1080 Ti Gaming OC | gpu | `1043:85e4` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1080 Ti Gaming OC | gpu | `1043:85ea` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1650 SUPER A4G Gaming | gpu | `1043:8750` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1650 SUPER Gaming OC | gpu | `1043:874f` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1660 SUPER Gaming | gpu | `1043:8754` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1660 SUPER Gaming OC | gpu | `1043:8752` | no | yes | - |
+| ASUS ROG STRIX GeForce GTX 1660 Ti Gaming OC | gpu | `1043:86a5` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 A6G Gaming | gpu | `1043:868f` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 EVO Gaming | gpu | `1043:86d3` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 EVO Gaming OC | gpu | `1043:8775` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 EVO V2 Gaming | gpu | `1043:880b` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 Gaming | gpu | `1043:8690` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 Gaming OC | gpu | `1043:868e` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 Gaming OC | gpu | `1043:86d2` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 SUPER A8G EVO Gaming | gpu | `1043:8703` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 SUPER A8G Gaming | gpu | `1043:86fc` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 SUPER A8G Gaming | gpu | `1043:86fd` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 SUPER Gaming | gpu | `1043:8702` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 SUPER Gaming | gpu | `1043:8730` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2060 SUPER Gaming OC | gpu | `1043:86fb` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 A8G Gaming | gpu | `1043:8671` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 Gaming | gpu | `1043:8796` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 Gaming OC | gpu | `1043:8670` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 SUPER A8G Gaming | gpu | `1043:86ff` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 SUPER A8G Gaming | gpu | `1043:8706` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 SUPER A8G Gaming | gpu | `1043:8728` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 SUPER Gaming | gpu | `1043:8707` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 SUPER Gaming OC | gpu | `1043:8727` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2070 SUPER Gaming OC | gpu | `1043:8729` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 A8G Gaming | gpu | `1043:8660` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 Gaming | gpu | `1043:867f` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 Gaming OC | gpu | `1043:865f` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 SUPER A8G Gaming | gpu | `1043:8712` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 SUPER Gaming OC | gpu | `1043:8711` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 SUPER White OC | gpu | `1043:876b` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 Ti A11G Gaming | gpu | `1043:866b` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 Ti Gaming | gpu | `1043:866c` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 Ti Gaming | gpu | `1043:8687` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 Ti Gaming OC | gpu | `1043:866a` | no | yes | - |
+| ASUS ROG STRIX GeForce RTX 2080 V2 Gaming OC | gpu | `1043:8661` | no | yes | - |
 | ASUS ROG Strix Impact | mouse | `0b05:1847` | no | yes | yes |
 | ASUS ROG Strix Impact II | mouse | `0b05:18e1` | no | yes | yes |
 | ASUS ROG Strix Impact II Electro Punk | mouse | `0b05:1956` | no | yes | yes |
@@ -134,6 +194,16 @@ What the app sees on your computer: **Gear → Add lights**.
 | ASUS ROG Strix Impact II Wireless 2.4 Ghz | mouse | `0b05:1949` | no | yes | yes |
 | ASUS ROG Strix Impact II Wireless USB | mouse | `0b05:1947` | no | yes | yes |
 | ASUS ROG Strix Impact III | mouse | `0b05:1a88` | no | yes | yes |
+| ASUS ROG STRIX Radeon RX 470 Gaming OC | gpu | `1043:04b0` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 480 Gaming | gpu | `1043:04fd` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 480 Gaming OC | gpu | `1043:04fb` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 560 Gaming | gpu | `1043:04bc` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 560 Gaming | gpu | `1043:04be` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 570 Gaming OC | gpu | `1043:04c2` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 570 Gaming OC | gpu | `1043:0588` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 580 Gaming OC | gpu | `1043:0517` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 580 Gaming TOP | gpu | `1043:0519` | no | yes | - |
+| ASUS ROG STRIX Radeon RX 590 Gaming | gpu | `1043:056a` | no | yes | - |
 | ASUS ROG Strix Scope | keyboard | `0b05:18f8` | no | yes | yes |
 | ASUS ROG Strix Scope II | keyboard | `0b05:1ab3` | no | yes | yes |
 | ASUS ROG Strix Scope II 96 RX Wireless USB | keyboard | `0b05:1b78` | no | yes | yes |
@@ -171,10 +241,11 @@ What the app sees on your computer: **Gear → Add lights**.
 | ASUS TUF Gaming M3 | mouse | `0b05:1910` | no | yes | yes |
 | ASUS TUF Gaming M3 Gen II | mouse | `0b05:1a9b` | no | yes | yes |
 | ASUS TUF Gaming M5 | mouse | `0b05:1898` | no | yes | yes |
+| ASUS TUF GeForce RTX 3060 Ti Gaming OC | gpu | `1043:87c6` | no | yes | - |
 
 ### Cooler Master
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Cooler Master CK351 | keyboard | `2516:014f` | no | yes | yes |
 | Cooler Master CK530 | keyboard | `2516:009f` | no | yes | yes |
@@ -215,7 +286,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Corsair
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Corsair Carbide SPEC OMEGA RGB | case | `1b1c:1d04` | no | yes | yes |
 | Corsair Dark Core RGB Pro SE | mouse | `1b1c:1b7e` | no | yes | yes |
@@ -307,6 +378,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Corsair Strafe RED | keyboard | `1b1c:1b44` | no | yes | yes |
 | Corsair Strafe RGB | keyboard | `1b1c:1b20` | no | yes | yes |
 | Corsair Strafe RGB MK.2 | keyboard | `1b1c:1b48` | no | yes | yes |
+| Corsair Vengeance RGB memory (DDR4, CMR) | memory | `029e:0058` | no | yes | - |
 | Corsair Void Pro USB | headset | `1b1c:0a17` | no | yes | yes |
 | Corsair Void Pro USB | headset | `1b1c:0a1d` | no | yes | yes |
 | Corsair Void Pro Wireless | headset | `1b1c:0a14` | no | yes | yes |
@@ -314,25 +386,25 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Cougar
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Cougar 700K EVO | keyboard | `060b:7010` | no | yes | yes |
 
 ### Creative
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Creative Sound BlasterX G6 | headset | `041e:3256` | no | yes | yes |
 
 ### Dark Project
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Dark Project KD3B V2 | keyboard | `195d:2061` | no | yes | yes |
 
 ### DeepRGB and others
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Airgoo AG-DRGB04 | strip | `2486:3204` | no | yes | yes |
 | Airgoo AG-DRGB08 | strip | `2486:3f08` | no | yes | yes |
@@ -361,13 +433,13 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Edifier
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Edifier Halo PixelBar | speaker | `2d99:a106` | no | yes | yes |
 
 ### EVGA
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | EVGA X12 | mouse | `3842:2422` | no | yes | yes |
 | EVGA X20 | mouse | `3842:2420` | no | yes | yes |
@@ -379,7 +451,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Fnatic
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Fnatic miniStreak | keyboard | `2f0e:0102` | no | yes | yes |
 | Fnatic Streak | keyboard | `2f0e:0101` | no | yes | yes |
@@ -387,7 +459,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### GaiZhongGai
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | GaiZhongGai 17 PRO | keyboard | `3061:4771` | no | yes | yes |
 | GaiZhongGai 17+4+Touch PRO | keyboard | `3061:4770` | no | yes | yes |
@@ -396,16 +468,24 @@ What the app sees on your computer: **Gear → Add lights**.
 | GaiZhongGai 68+4 PRO | keyboard | `3061:4700` | no | yes | yes |
 | GaiZhongGai Dial | keyboard | `3061:4720` | no | yes | yes |
 
+### GALAX
+
+| Product | Kind | Number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| GALAX GeForce RTX 2070 SUPER EX Gamer Black | gpu | `10de:139f` | no | yes | - |
+| GALAX GeForce RTX 3070 1-Click OC | gpu | `10de:146b` | no | yes | - |
+| GALAX GeForce RTX 3080 SG | gpu | `10de:1455` | no | yes | - |
+
 ### GameSir
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | GameSir Nova 2 Lite | gamepad | `3537:100f` | no | yes | yes |
 | GameSir Nova 2 Lite (wireless) | gamepad | `3537:1098` | no | yes | yes |
 
 ### Gigabyte
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Gigabyte Aorus 15BKF backlight | laptop | `0414:7a44` | no | yes | yes |
 | Gigabyte Aorus 15BKF keyboard | laptop | `0414:7a43` | no | yes | yes |
@@ -421,19 +501,19 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Glorious
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Glorious Model I | mouse | `22d4:1503` | no | yes | yes |
 
 ### HP
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | HP Omen 25L, 30L, 40L or 45L | case | `103c:84fd` | no | yes | yes |
 
 ### HyperX
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | HyperX Alloy Elite 2 | keyboard | `0951:1711` | no | yes | - |
 | HyperX Alloy Elite 2 (HP) | keyboard | `03f0:058f` | no | yes | - |
@@ -473,34 +553,44 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### HYTE
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | HYTE Keeb TKL | keyboard | `3402:0300` | no | yes | yes |
 
 ### Intel
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Intel Arc A770 Limited Edition | gpu | `2516:01b5` | no | yes | yes |
 
 ### ITE
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Laptop keyboard (ITE 8291) | keyboard | `048d:6004` | no | yes | yes |
 | Laptop keyboard (ITE 8291) | keyboard | `048d:6006` | no | yes | yes |
 | Laptop keyboard (ITE 8291) | keyboard | `048d:600b` | no | yes | yes |
 | Laptop keyboard (ITE 8291) | keyboard | `048d:ce00` | no | yes | yes |
 
+### KFA2
+
+| Product | Kind | Number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| KFA2 GeForce RTX 2070 EX | gpu | `10de:12fe` | no | yes | - |
+| KFA2 GeForce RTX 2070 OC | gpu | `10de:12ff` | no | yes | - |
+| KFA2 GeForce RTX 2080 EX OC | gpu | `10de:12b0` | no | yes | - |
+| KFA2 GeForce RTX 2080 SUPER EX OC | gpu | `10de:13a1` | no | yes | - |
+| KFA2 GeForce RTX 2080 Ti EX OC | gpu | `10de:1323` | no | yes | - |
+
 ### Lego
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Lego Dimensions Toy Pad | accessory | `0e6f:0241` | no | yes | yes |
 
 ### Lenovo
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Lenovo Legion K500 | keyboard | `17ef:60d5` | no | yes | yes |
 | Lenovo Legion K510 Mini Pro | keyboard | `17ef:619a` | no | yes | yes |
@@ -509,13 +599,13 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### LG
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | LG 27GN950-B | monitor | `043e:9a8a` | no | yes | yes |
 
 ### Lian Li
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Lian Li Strimer Plus L-Connect 3 | accessory | `0cf2:a200` | no | yes | yes |
 | Lian Li UNI HUB AL V2 | fan | `0cf2:a104` | no | yes | yes |
@@ -525,7 +615,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Logitech
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Logitech G Pro Wireless (on its cable) | mouse | `046d:c088` | no | yes | yes |
 | Logitech G13 | keypad | `046d:c21c` | no | yes | - |
@@ -551,13 +641,13 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Luxafor
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Luxafor Flag | light | `04d8:f372` | no | yes | yes |
 
 ### Mice with the chip of Instant Microelectronics
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Advanced GTA 250 | mouse | `30fa:1030` | no | yes | yes |
 | Anko KM43243952 | mouse | `30fa:1440` | no | yes | yes |
@@ -566,14 +656,14 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Mountain
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Mountain Everest 60 ANSI | keyboard | `3282:0005` | no | yes | yes |
 | Mountain Everest 60 ISO | keyboard | `3282:0006` | no | yes | yes |
 
 ### MSI
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | MSI A520M PRO | motherboard | `1462:7d14` | no | yes | - |
 | MSI B450M BAZOOKA MAX WIFI | motherboard | `1462:7c87` | no | yes | - |
@@ -636,7 +726,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Nollie
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Nollie 1 (firmware 2) | strip | `16d5:1f11` | no | yes | yes |
 | Nollie 1 (firmware 2.1) | strip | `16d5:2a01` | no | yes | yes |
@@ -654,7 +744,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### NZXT
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | NZXT 2023 RGB Controller | strip | `1e71:2012` | no | yes | yes |
 | NZXT 2023 RGB Controller (1e71:2021) | strip | `1e71:2021` | no | yes | yes |
@@ -675,22 +765,32 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Obinslab
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Anne Pro 2 | keyboard | `04d9:a292` | no | yes | yes |
 | Anne Pro 2 (C18) | keyboard | `04d9:a293` | no | yes | yes |
 | Anne Pro 2 (Hexcore) | keyboard | `3311:a297` | no | yes | yes |
 
+### Palit
+
+| Product | Kind | Number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| Palit GeForce GTX 1060 | gpu | `10de:1c03` | no | yes | - |
+| Palit GeForce GTX 1070 | gpu | `10de:1b81` | no | yes | - |
+| Palit GeForce GTX 1070 Ti | gpu | `10de:1b82` | no | yes | - |
+| Palit GeForce GTX 1080 | gpu | `10de:1b80` | no | yes | - |
+| Palit GeForce GTX 1080 Ti | gpu | `10de:1b06` | no | yes | - |
+
 ### PrismRGB
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | PrismRGB Prism 8 (firmware 2.1) | strip | `16d5:2c08` | no | yes | yes |
 | PrismRGB Prism 8 or Nollie 8 (firmware 2) | strip | `16d5:1f01` | no | yes | yes |
 
 ### Razer
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Lian Li O11 Dynamic - Razer Edition | strip | `1532:0f13` | no | yes | - |
 | Razer Abyssus Elite (D.Va Edition) | mouse | `1532:006a` | no | yes | Razer Synapse |
@@ -912,7 +1012,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Roccat
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Roccat Burst Core | mouse | `1e7d:2de6` | no | yes | yes |
 | Roccat Burst Pro | mouse | `1e7d:2de1` | no | yes | yes |
@@ -935,13 +1035,13 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Skydimo
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Skydimo SK0902 | headset stand | `1a86:e316` | no | yes | yes |
 
 ### Sony
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Sony DualSense | gamepad | `054c:0ce6` | no | yes | - |
 | Sony DualSense Edge | gamepad | `054c:0df2` | no | yes | - |
@@ -951,13 +1051,13 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### SRGBmods
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | SRGBmods Pico LED Controller | strip | `16d0:1123` | no | yes | yes |
 
 ### SteelSeries
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Acer Predator Gaming Mouse (Rival 300) | mouse | `1038:1714` | no | yes | yes |
 | SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless | mouse | `1038:1878` | no | yes | yes |
@@ -1027,7 +1127,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### Thermaltake
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Thermaltake Poseidon Z RGB | keyboard | `264a:3006` | no | yes | yes |
 | Thermaltake Riing Plus hub | fan | `264a:1fa5` | no | yes | yes |
@@ -1050,37 +1150,37 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### ThingM
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | ThingM blink(1) | light | `27b8:01ed` | no | yes | yes |
 
 ### Trust
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Trust GXT 180 | mouse | `145f:0248` | no | yes | yes |
 
 ### Turtle Beach
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Turtle Beach Command Series KP7 | keypad | `10f5:503a` | no | yes | yes |
 
 ### ViewSonic
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | ViewSonic XG270QC | monitor | `0543:a002` | no | yes | yes |
 
 ### Witmod
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Witmod GK8110 / GK8120 (Dark Project KD87A, KD104A and others) | keyboard | `0416:c345` | no | yes | yes |
 
 ### Wooting
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Wooting 60HE | keyboard | `31e3:1300` | no | yes | yes |
 | Wooting 60HE | keyboard | `31e3:1301` | no | yes | yes |
@@ -1121,12 +1221,12 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ### XPG
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | XPG Summoner | keyboard | `125f:9418` | no | yes | yes |
 
 ### ZET GAMING
 
-| Product | Kind | USB number | Tried | Linux | Windows |
+| Product | Kind | Number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | ZET Blade Optical | keyboard | `2ea8:2125` | no | yes | yes |

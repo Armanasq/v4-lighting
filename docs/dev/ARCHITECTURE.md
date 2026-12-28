@@ -135,15 +135,14 @@ have a new version, then `catalog_check.py`.
 
 ## Safety of devices
 
-1. No firmware commands and no writes to a device's permanent memory, with one exception, rule 9.
+1. No firmware commands and no writes to a device's permanent memory, with one exception, rule 9. Lights that may store what they show: rules 8 and 10.
 2. A driver sends only reports on its allow-list, which checks every byte. The list comes from a published source
    that is named in the code.
 3. A model is supported only if a source documents exactly that model. Nothing is guessed on real hardware.
    One that nobody has tried gets nothing until the user switches it on, and then never from two programs.
 4. The app has nothing to do with OpenRGB: it never gets, starts or connects to it. Nor with the other programs that light
    devices (`products/programs.json`): it only looks whether one runs. While one does, the products that it can light and that nobody has
-   tried stay dark or are given back, and the window says why. Those that were tried stay lit, and their cards warn. Nothing here
-   opens the memory bus, so lights on memory and most graphics cards have no driver.
+   tried stay dark or are given back, and the window says why. Those that were tried stay lit, and their cards warn.
 5. The interface that lights a QMK keyboard also sets it up, and can tell which keys are pressed. So it has its own job, `qmk-access`, that
    says so, opens only the keyboards that the user switched on, by USB number, and is never part of `access`.
 6. Serial numbers and network keys are private. A family may look for a fixed mark in one (`match`), inside one function. They are never logged, exported or put in `looks.json`.
@@ -163,3 +162,9 @@ have a new version, then `catalog_check.py`.
    - the driver refuses what the model can't take, by a table that `tests/support/make_razer.py` writes from the source. A resolution is never below 100. What is left out
      stands with its reason under `settings` in `docs/research/coverage/razer.json`;
    - nothing is put back when the lights go off, as it belongs to the device and not to a profile. The battery is asked every five minutes, between two pictures.
+10. Chips on a memory bus or on a graphics card's own bus say nothing of who they are, and next to them hang chips that the computer needs to start. So no
+   rule ever opens `/dev/i2c-*`, and only `native/bus_light.c` does, a small program that runs as root and is installed by its own job, `bus`, when the user
+   has switched such a light on. Nobody can give it a bus, an address or a register. It takes only the cards in `native/bus_cards.h`, by all four PCI numbers,
+   on that card's own bus, and DDR4 modules that Linux itself says are Corsair's "CMR". It stops where a driver has the address, never forces one, never looks
+   around, and writes nothing before it has read the chip's sign in the same run. Every transfer is one byte on its list; what stores is not in the program.
+   It notes on disk that it asks a light, so a computer that stops on that does not stop at every start. It reads back what it wrote, and counts at most 6 changes a minute, 50 a day and 1000 a year in a file that only root can change.

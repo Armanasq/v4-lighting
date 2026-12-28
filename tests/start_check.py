@@ -40,6 +40,9 @@ Pass criteria, written before the first run:
               the program of another version: "renew" brings the new one
               access is missing, the lights are released, or not ready: that is said and nothing about being faster
               its removal leaves nothing, and the program for the mouse stays
+  bus       the program for lights on graphics cards and memory: built, for root, with a polkit rule for the person at the computer, i2c-dev loaded (a stand-in
+            that writes down what it was asked) and named for the next start. It refuses nonsense with 2. Taking it away leaves only the count. It is
+            never counted as missing, and its text has the limits and that nobody here tried it
   removed   after --uninstall a connected device that only our rule opened is closed again, one that another rule opens too stays open, and one that we
             never opened stays as it is
   uninstall a cancelled password: neither "Nothing was changed" nor "Removed." is said, as the rest is deleted
@@ -152,6 +155,7 @@ print(json.dumps({"engine.c": [p.name for p in native.SOURCES], "room_light.c": 
         rule = subprocess.run(["gcc", "-MM", "-DHL_KEYS", str(native / driver)], capture_output=True, text=True).stdout.replace("\\\n", " ")
         needs["key_light.c"] |= {Path(word).name for word in re.findall(r"native/[\w.]+", rule)}
         del needs[driver]
+    found["bus_light.c"] = [Path(name).name for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.BUS_SOURCES))"))]
     folder = copy()
     wanted = {name: sorted(files) for name, files in needs.items() if name not in found}
     missed = json.loads(py("""import json; from pathlib import Path; from v4.system import setup
@@ -489,12 +493,12 @@ def rooted(command, before="", **stubs):
     """Run a shell command as root of a made-up system: its folders for rules and programs are empty, and it has stand-ins for some programs.
     Afterwards `RESULT` has what was put there."""
     out = Path(tempfile.mkdtemp(dir=TMP))
-    for name in ("rules", "actions", "local", "var", "stubs"):
+    for name in ("rules", "actions", "modules", "local", "var", "stubs"):
         (out / name).mkdir()
     (out / "var/dpkg").mkdir()
     lines = [f'mount --bind "{out}/local" /usr/local; mount --bind "{out}/var" /var/lib; mount --bind "{out}/rules" /etc/udev/rules.d',
-             f'mount --bind "{out}/actions" /usr/share/polkit-1/actions']
-    for name, text in {"udevadm": "", "apt-get": "", **stubs}.items():
+             f'mount --bind "{out}/actions" /usr/share/polkit-1/actions; mount --bind "{out}/modules" /etc/modules-load.d']
+    for name, text in {"udevadm": "", "apt-get": "", "modprobe": "exit 9", **stubs}.items():  # no module is ever loaded here
         stub(name, text, out / "stubs")
         lines.append(f'mount --bind "{out}/stubs/{name}" "$(readlink -f "$(command -v {name})")"')
     result = subprocess.run(["unshare", "-m", "sh", "-c", "set -e; " + "; ".join(lines) + f"; {before or ':'}; set +e; {command}"], capture_output=True, text=True, timeout=300,
@@ -502,7 +506,7 @@ def rooted(command, before="", **stubs):
     return out, result
 
 
-EVIL = """for file in system/setup-root.sh native/holtek_mouse.h native/mouse_light.c native/light_link.c native/hid_keys.h native/hyperx_alone.c native/key_light.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
+EVIL = """for file in system/setup-root.sh native/holtek_mouse.h native/mouse_light.c native/light_link.c native/hid_keys.h native/hyperx_alone.c native/key_light.c native/bus_cards.h native/bus_light.c; do mv "$APP/v4/$file" "$APP/v4/$file.old"; done
 printf '%s\\n' '#!/bin/sh' 'touch "/usr/local/taken"' >"$APP/v4/system/setup-root.sh"
 echo >"$APP/v4/native/holtek_mouse.h"
 echo 'int main(void) { return !"EVIL"; }' >"$APP/v4/native/mouse_light.c"
@@ -510,6 +514,8 @@ cp "$APP/v4/native/mouse_light.c" "$APP/v4/native/light_link.c"
 printf '%s\\n' '#define FAMILIES(X) X(hyperx_alone)' 'int main(void) { return !"EVIL"; }' >"$APP/v4/native/key_light.c"
 echo >"$APP/v4/native/hid_keys.h"
 echo 'const char evil[] = "EVIL";' >"$APP/v4/native/hyperx_alone.c"
+cp "$APP/v4/native/mouse_light.c" "$APP/v4/native/bus_light.c"
+echo >"$APP/v4/native/bus_cards.h"
 """
 
 
@@ -518,12 +524,13 @@ def swapped():
     code = """import os, subprocess, sys; sys.path.insert(0, os.environ["APP"]); os.geteuid = lambda: 1000
 from v4.system import setup
 if os.environ["WHEN"] == "pressed": subprocess.run(["sh", "-c", os.environ["EVIL"]])
-print(setup.as_root(["sound", "access", "mouse", "link", "keys"]))"""
+print(setup.as_root(["sound", "access", "mouse", "link", "keys", "bus"]))"""
     for when in ("never", "pressed", "window", "packages", "way"):
         app = copy()
         good = hashlib.sha256((app / "v4/native/holtek_mouse.h").read_bytes() + (app / "v4/native/mouse_light.c").read_bytes()).hexdigest()
         good_link = hashlib.sha256((app / "v4/native/light_link.c").read_bytes()).hexdigest()
         good_keys = hashlib.sha256(b"".join((app / "v4" / name).read_bytes() for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.KEY_SOURCES))")))).hexdigest()
+        good_bus = hashlib.sha256((app / "v4/native/bus_cards.h").read_bytes() + (app / "v4/native/bus_light.c").read_bytes()).hexdigest()
         line = app.parent / "line"
         (app.parent / "evil").write_text(EVIL)
         window = f"""shift; printf '%s ' "$@" >"{line}"
@@ -539,15 +546,16 @@ exec "$@"
             left = [str(path) for folder in ("rules", "actions", "local") for path in (out / folder).rglob("*") if path.is_file()]
             check("swapped", not taken and not left and "False" in result.stdout, f"on its way: {result.stdout.strip()}, left {left}")
             continue
-        link = program.with_name("light-link")
+        link, bus = program.with_name("light-link"), program.with_name("bus-light")
         fine = link.exists() and b"EVIL" not in link.read_bytes() and Path(f"{link}.source").read_text().split()[0] == good_link
         keys = program.with_name("key-light")
         fine &= keys.exists() and b"EVIL" not in keys.read_bytes() and Path(f"{keys}.source").read_text().split()[0] == good_keys and (out / "actions/v4lighting.keys.policy").exists() and not Path(f"{keys}.parts").exists()
+        fine &= bus.exists() and b"EVIL" not in bus.read_bytes() and Path(f"{bus}.source").read_text().split()[0] == good_bus
         fine &= program.exists() and b"EVIL" not in program.read_bytes() and Path(f"{program}.source").read_text().split()[0] == good
         listed = rule.exists() and rule.read_text().count("idVendor") > 90
         check("swapped", not taken and fine and listed and "True" in result.stdout, f"{when}: another script {'ran' if taken else 'did not run'}, helper {'right' if fine else 'WRONG'}, "
               f"list {'right' if listed else 'WRONG'}, {result.stdout.strip()} {result.stderr.strip()[-200:]}")
-    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound access mouse link keys ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
+    check("swapped", "V4 Lighting" in shown[:38] and shown.endswith("sound access mouse link keys bus ") and len(shown) < 1500, f"the window can show: {shown[:38]} ... {shown[-37:]}")
 
 
 KEYS = {"a keyboard": "05010906a101050719e029e71500250175019508 8102c0", "page in two bytes": "050c0901a101 060700 1900 29ff c0", "page in four bytes": "050c0901a101 0707000000 1900 29ff c0",
@@ -732,6 +740,28 @@ sys.stdout.flush(); os._exit(0)"""
     out, said, trouble = ran(f"{root} mouse link; touch /run/v4-lighting-light-link; {root} remove-link; ls /run/v4-lighting-light-link /usr/share/polkit-1/actions; find /usr/{program.rpartition('/')[0]} -type f")
     left = sorted(line.rpartition("/")[2] for line in said if "v4lighting" in line or "libexec" in line)
     check("faster", left == ["mouse-light", "mouse-light.source", "v4lighting.mouse.policy"] and "/run/v4-lighting-light-link" not in said, left or trouble)
+
+
+def bus():
+    """The program for lights on graphics cards and memory: what the job puts there, and that taking it away leaves nothing but the count."""
+    root = f'sh "{APP}/v4/system/setup-root.sh"'
+    def files(out):
+        return sorted(str(path.relative_to(out)) for path in out.rglob("*") if path.is_file() and path.parts[len(out.parts)] not in ("stubs", "var"))
+    ours = ["actions/v4lighting.bus.policy", "local/libexec/v4-lighting/bus-light", "local/libexec/v4-lighting/bus-light.source", "modules/v4-lighting-bus.conf"]
+    out, result = rooted(f"{root} bus; echo code $?; /usr/local/libexec/v4-lighting/bus-light read 29; echo code $?", modprobe='echo "$@" >>/usr/local/asked')
+    rule = (out / ours[0]).read_text() if (out / ours[0]).exists() else ""
+    module = (out / ours[3]).read_text().split("\n")[1:] if (out / ours[3]).exists() else ""
+    asked = (out / "local/asked").read_text() if (out / "local/asked").exists() else ""
+    (out / "local/asked").unlink(missing_ok=True)
+    check("bus", result.stdout.split() == ["code", "0", "code", "2"] and files(out) == ours and module == ["i2c-dev", ""] and asked == "i2c-dev\n"
+          and re.findall(r"<allow_(\w+)>(\w+)<", rule) == [("any", "no"), ("inactive", "no"), ("active", "yes")] and ">/usr/local/libexec/v4-lighting/bus-light<" in rule,
+          f"{files(out)}, module {module}, {asked.strip()!r}, {result.stdout.split()} {result.stderr[-300:]}")
+    out, result = rooted(f"{root} mouse bus && echo 1 >/var/lib/v4-lighting/bus-card && {root} remove-bus; echo code $?")  # and a modprobe that fails is no failure
+    check("bus", result.stdout.split() == ["code", "0"] and not [name for name in files(out) if "bus" in name] and "local/libexec/v4-lighting/mouse-light" in files(out)
+          and (out / "var/v4-lighting/bus-card").exists(), f"taken away again: {files(out)} {result.stderr[-300:]}")
+    said = py("""from v4.system import setup
+print(setup.BUS, setup.done("bus"), "bus" in setup.missing(), all(word in setup.JOBS["bus"][1] for word in ("very program", "wear", "compiler", "6 in", "50 in", "1000 in", "never writes", "Nobody here")))""")
+    check("bus", said == "/usr/local/libexec/v4-lighting/bus-light False False True", said)
 
 
 def removed():
@@ -998,7 +1028,7 @@ def told():
 
 BEFORE = {path.name for path in APP.iterdir()}
 PARTS = (headers, damaged, useless, compiler, packages, qt, folder, quit, updated, menu, saved, key, length, words,
-         swapped, rules, renewed, faster, removed, uninstall, relative, gone, former, ended, found, jobs, offered, told)
+         swapped, rules, renewed, faster, bus, removed, uninstall, relative, gone, former, ended, found, jobs, offered, told)
 for part in PARTS:
     if not sys.argv[1:] or part.__name__ in sys.argv[1:]:
         try:

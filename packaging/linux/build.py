@@ -94,8 +94,8 @@ DESCRIPTION = """lighting effects for keyboards, mice and other RGB devices
  where that is installed. A list of looks can be changed in layers, with a look
  of its own for each program."""
 # The parts of setup-root.sh that the scripts of the package take over, so that what gets removed is not written down twice
-ROOT_VARIABLES = "RULES", "MOUSE", "MOUSE_RULE", "MOUSE_COUNT", "LINK", "LINK_RULE", "LINK_COUNT", "KEY_LIGHT", "KEY_LIGHT_RULE", "QMK_RULES", "OPENRGB_RULES", "LEDS"
-ROOT_FUNCTIONS = "fail", "reload_rules", "given", "remove_openrgb", "remove_access", "remove_mouse", "remove_link", "remove_keys"
+ROOT_VARIABLES = "RULES", "MOUSE", "MOUSE_RULE", "MOUSE_COUNT", "LINK", "LINK_RULE", "LINK_COUNT", "KEY_LIGHT", "KEY_LIGHT_RULE", "BUS", "BUS_RULE", "BUS_MODULE", "QMK_RULES", "OPENRGB_RULES", "LEDS"
+ROOT_FUNCTIONS = "fail", "reload_rules", "given", "remove_openrgb", "remove_access", "remove_mouse", "remove_link", "remove_keys", "remove_bus"
 
 
 def run(*command, **options):
