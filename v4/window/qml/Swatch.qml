@@ -61,7 +61,7 @@ C.AbstractButton {
                 spacing: 8
                 C.TextField {
                     id: hex
-                    width: root.removable ? 104 : 212; height: 34; text: ("" + root.color).toUpperCase(); font.family: family; font.pixelSize: 15; font.weight: Font.Medium; color: T.text; selectByMouse: true
+                    width: 212; height: 34; text: ("" + root.color).toUpperCase(); font.family: family; font.pixelSize: 15; font.weight: Font.Medium; color: T.text; selectByMouse: true
                     Accessible.name: "Color as a number"
                     validator: RegularExpressionValidator { regularExpression: /#?[0-9A-Fa-f]{6}/ }
                     background: Rectangle { radius: 8; color: T.well; border.width: hex.activeFocus ? 2 : 1; border.color: hex.activeFocus ? T.lamp : T.line }
@@ -75,6 +75,11 @@ C.AbstractButton {
                     onActiveFocusChanged: if (!activeFocus) done()
                     Keys.onShortcutOverride: e => { if (e.key === Qt.Key_Escape) back() }   // Escape also closes the picker, and then nothing typed counts
                 }
+            }
+            Row {
+                spacing: 8
+                Btn { width: root.removable ? 104 : 212; height: 34; size: 14; text: root.removable ? "Take" : "Take from the window"; sign: "pipette"; iconSize: 15; hint: "Take a color that the window shows"
+                    onClicked: { const to = root; picker.close(); window.takeColor(to, c => { to.picked(c, ""); to.settled(c) }) } }
                 Btn { visible: root.removable; width: 100; height: 34; size: 14; text: "Remove"; sign: "trash-2"; iconSize: 15; onClicked: { picker.close(); root.removed() } }
             }
         }

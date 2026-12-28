@@ -8,6 +8,7 @@ newest frame in memory, and small request files. How the window is meant to work
 v4lighting.py        launcher and command line
 v4/
   core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow. timelines.py: effects that change by themselves or when something happens. switching.py: profiles that come by themselves
+                     pictures.py: a picture on the desk, its file and what each light sees of it
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
@@ -23,6 +24,7 @@ v4/
                      programs.py: the interface for other programs
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
                      testing.py: the key test, from the presses that this window gets
+                     laying.py: the pictures on the desk, `W` in QML. decoding.py: reads a file that the user chose, in a process of its own
                      inside.py: what a mouse keeps itself, `I` in QML
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
                      bodies.py: the outline, surface and shadow of each kind of device. models.py: the furniture of the room in detail
@@ -70,6 +72,7 @@ tests/
   start_check.py     from a fresh download to working lights: setup, building, first start, saving, in namespaces without network or devices
   network_*_check.py lights on the network, against pretended ones; searches/ holds every question that a search may send
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from
+  pictures_check.py  pictures from the file to the lights, with numbers worked out by hand, damaged and hostile files, and the page in the window
   capture_check.py   the reader of USB recordings, against recordings built by hand
   native/            attacks the C code with sanitizers and random input
   hardware/          checks on the real devices, run by hand
@@ -95,6 +98,13 @@ What the lights show is data: a **look** is a stack of layers. `core/looks.py` d
 says what each device shows. `core/store.py` keeps `looks.json` and the undo history, for all processes.
 `core/changes.py` finds and reverses the difference between two versions. `core/convert.py` makes looks from
 `profiles.json`, the file of the first versions, once, and leaves it alone. `core/settings.py` reads that file.
+
+## Pictures
+
+A layer with the pattern `picture` names a file in `pictures/` beside `looks.json`, by the hash of what is in it. That file holds the picture reduced to at most
+160 pixels, 96 for an animation, in sRGB. `looks.json` is written at every step of a drag and kept 200 steps back, so it only holds the name. An exported
+profile carries the files as text under `pictures`, which earlier versions leave out. They keep a picture layer as it is and show nothing for it.
+`engine/native.py` gives the C engine one color and one share of cover for each light and picture, `v4e_picture()`, and all else is as for any effect: mixing, fades and the limit for flashing.
 
 ## Signals
 

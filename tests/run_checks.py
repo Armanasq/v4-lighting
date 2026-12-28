@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = sys.platform == "win32"
-USERS = "looks*.json", "history.json", "profiles*.json", "style.txt", "lights.json", "*.log*", "*.tmp", "*.ChromaEffects", "backups"  # never copied
+USERS = "looks*.json", "history.json", "profiles*.json", "style.txt", "lights.json", "*.log*", "*.tmp", "*.ChromaEffects", "backups", "pictures"  # never copied
 LIMIT = 1800  # seconds for one check
 # Minutes that the long ones take on a build server with two cores, to share them out: see --part. All others count as one
 MINUTES = {"window_check.py": 18, "window_flows_check.py": 14, "native/mouse_check.sh": 11, "adding_check.py": 9, "families_check.py": 9, "service_check.py": 8,

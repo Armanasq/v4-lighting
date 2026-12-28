@@ -17,6 +17,11 @@ Item {
             width: how.width; spacing: 9
             Txt { visible: how.shown.usesColors; text: "Colors"; size: 14; color: T.muted; height: 20 }
             Colors { visible: how.shown.usesColors; width: parent.width; colors: how.shown.colors }
+            Row {
+                visible: how.shown.pattern === "picture"; spacing: 8
+                Btn { height: 34; size: 14; primary: J.one.sample || J.one.missing || false; sign: "image"; iconSize: 15; enabled: !J.busy; text: J.busy ? "Reading" : "Choose a picture"; hint: "PNG, JPEG, SVG or an animated GIF"; onClicked: window.choosePicture("other") }
+                Btn { visible: J.onDesk; height: 34; size: 14; sign: "move"; iconSize: 15; text: "Place it"; hint: "Move, size and turn it on the desk"; onClicked: { window.go("desk"); G.setTab("pictures") } }
+            }
             Item { width: 1; height: 2 }
             Repeater { model: how.shown.parameters.length; Param { required property int index; info: how.shown.parameters[index] || info; width: settings.width } }
             Item { width: parent.width; height: 50

@@ -115,6 +115,7 @@ in that folder, install the package, and before you open it copy what is there o
 ```
 mkdir -p ~/.config/v4-lighting
 cp -n looks.json history.json style.txt profiles.json ~/.config/v4-lighting/
+cp -rn pictures ~/.config/v4-lighting/
 ```
 
 ## Remove it

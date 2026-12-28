@@ -16,7 +16,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence
 
 from .. import __version__
-from ..core import ipc, looks, scene, settings
+from ..core import ipc, looks, pictures, scene, settings
 from ..devices import detect
 from ..system import battery, chroma_connect, desktop, focus, gamefiles
 from .inside import WHEEL, minutes, resolution
@@ -52,9 +52,11 @@ def read_settings(path):
         raise ValueError("This file holds profiles only. Load it on the Profiles page.")
     if type(raw.get("version")) is int and raw["version"] > looks.VERSION:
         raise ValueError("This file is from a newer V4 Lighting. Update this one first.")
+    carried = {"pictures": raw.pop("pictures", None), "looks": raw["looks"]}  # files of their own, see core/pictures.py
     data, problems = looks.clean(raw)
     if problems:
         raise ValueError("The file is damaged: " + ", ".join(problems[:3]))
+    pictures.bring(carried)
     return data
 
 
@@ -259,7 +261,7 @@ class Settings(QObject):
         try:
             if path.name.casefold() in ("looks.json", "history.json") and path.parent.resolve() == store.folder.resolve():
                 raise ValueError("this file is in use by the app. Choose another name")
-            settings.write(path, json.dumps(store.data, indent=1, ensure_ascii=False))
+            settings.write(path, json.dumps({**store.data, **pictures.carried(store.data["looks"])}, indent=1, ensure_ascii=False))
         except (OSError, ValueError) as error:
             self.bridge.say(f"Could not save: {getattr(error, 'strerror', None) or error}")
             return

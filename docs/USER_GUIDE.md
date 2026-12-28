@@ -111,11 +111,27 @@ on the whole surface. A click on an empty place starts a wave there.
   ![The mesh: a grid of points over the desk, each in the color of the effect at its place.](images/screenshot-mesh.jpg)
 
 - **Regions** are rectangles, ellipses or shapes of your own that get effects of their own.
+- **Pictures** lays a PNG, JPEG, SVG or GIF under the lights, see below.
 - **Preview** shows the result alone.
 
 The side panel holds the **arrangements** (keep one for each way your desk is set up: copy, rename, delete), the size of the desk, the
 distances of lights to the walls, the units (cm, mm or inches), snapping, and groups of devices. **With the walls** takes the walls behind the
 desk into the picture.
+
+### Pictures on the lights
+
+**Desk → Pictures** asks for a picture and lays it on the keyboard. **The whole desk** spreads it over all lights. Drag it to move it, a side or corner to
+size it, and the round handle to turn it. **Fill** covers the frame and cuts off what is too much, **Whole** shows all of the picture, and **Stretch** pulls it to the
+frame. It can lie still, sway, zoom or scroll, and an animated GIF plays on the lights.
+
+A keyboard has only about six rows of lights. A heart, a simple flag or a sunset can be recognized; writing, thin lines and detailed photos can't. A device
+with one light shows the mean color of its part.
+
+The app keeps a small copy, so you may move or delete the file. Version 0.1.0 keeps a profile with a picture, but shows nothing for it.
+
+**From a picture** under the colors of any effect gives it the main colors of one. To take a single color, open a color and choose **Take from the window**.
+
+### Keys on the Desk page
 
 | Keys | |
 |---|---|

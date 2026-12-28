@@ -27,6 +27,7 @@ A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777
   timeline  how it changes by itself or when something happens: see timelines.py
   "follow"  is the pattern that shows one light of the layers below: "from": {"device", "keys"} or
             {"device", "cells"}
+  picture   of the pattern "picture": which one and how it lies, see pictures.py
   Everything else is a parameter of the pattern. What is missing is the pattern's default: never fill it in.
 
 A device's mode: "flow" is reached by effects as it stands on the desk, "mirror" shows what the keyboard

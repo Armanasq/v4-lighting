@@ -18,6 +18,7 @@ fast time runs for them. A layer may also have
                (one of core/layout.py's GROUPS, or of core/scene.py's KINDS) or "cells" ([[row, column], ...]) in place of "keys", or the device alone, or
                no device for all of them
     "from"     for the Follow pattern, one light in the same form
+    "picture"  for the Picture pattern, which one and how it lies, see core/pictures.py
     "paint"    like "keys" for single lights of one device: [{"device", "cells", "color"}]
     "play"     for a layer that a timeline moves, see core/timelines.py: a number, another one for each time that it starts. What changes
                in it shows at once, where everything else fades in for .4 s
@@ -43,7 +44,7 @@ from ctypes import POINTER, Structure, byref, c_char_p, c_double, c_float, c_int
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..core import scene
+from ..core import pictures, scene
 from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
 
@@ -231,6 +232,7 @@ def library():
             ("bands", None, [c_void_p, POINTER(c_float), c_size_t]),
             ("follow", c_int, [c_void_p, c_uint32, POINTER(c_double), c_size_t]),
             ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t, c_int]),
+            ("picture", c_int, [c_void_p, c_uint32, POINTER(c_float), c_size_t]),
             ("render", c_int, [c_void_p, POINTER(_Look), c_size_t, *[c_double] * 3, c_char_p, c_size_t])):
         function = getattr(lib, "v4e_" + name)
         function.restype, function.argtypes = result, arguments
@@ -288,6 +290,7 @@ class Engine:
     """
     def __init__(self, devices, places=None, desk=None, early=None, smooth=None, brightness=None, room=None, around=None, at=None, layers=LAYERS):
         self._lib, self.devices, self._slots, self._together, self.led = library(), [], [None] * layers, [], False
+        self._pictures, self._played, self._moment = {}, {}, None  # {slot: (the layer's name in _slots, its "picture")}, {that name: [seconds, turns]}
         self._engine = self._lib.v4e_create(layers)
         if not self._engine:
             raise MemoryError("There is not enough memory for the lighting engine")
@@ -314,6 +317,9 @@ class Engine:
         places, early, smooth, brightness, room, around = places or {}, early or {}, smooth or {}, brightness or {}, room or {}, around or {}
         self._early = [early.get(device.id, 0.) for device in devices]
         boxes, leds, points, real = [], [], [], []
+        left, top, right, bottom = desk or (0, 0, 0, 0)
+        self._desk = {"x": (left + right) / 2, "y": (top + bottom) / 2, "width": right - left, "height": bottom - top} if right > left else {}
+        self._areas, self._lying = [], None  # for pictures: each device's (kind, size and place if it is one light on the desk, points of its lights), and {slot: Lying}
         numbers = {device.id: number for number, device in enumerate(devices)}
 
         def near(values, most=FARTHEST):
@@ -330,6 +336,8 @@ class Engine:
             if at and device.id in at:
                 lights = list(zip(device.leds, at[device.id]))
             self.points[device.id] = [[(*point[:2], point[2] if len(point) > 2 else 0.) for point in where] for _, where in lights]
+            alone = len(lights) == 1 and device.kind != "strip" and device.id not in room and (*size, place)
+            self._areas.append(("node" if device.id == scene.NET or at and device.id in at else device.kind, alone, [[tuple(point[-2:]) for point in where] for _, where in lights]))
             if len(lights) == 1:
                 self.ways[device.id] = [(*point, 0.) for point in around.get(device.id, ())] or self.points[device.id][0]
             boxes.append(_Device(*near((place.x, place.y, *size)), place.angle,
@@ -384,6 +392,8 @@ class Engine:
             follows = bool(turns) and None not in turns
             self._lib.v4e_follow(self._engine, slot, (c_double * len(turns))(*turns) if follows else None, len(self._early))
             self.led |= follows
+        if self._pictures:
+            self._show(now, _number(look.get("tempo"), 1.))
         level = brightness * _number(look.get("brightness"), 1.)
         if self._lib.v4e_render(self._engine, self._looks, len(self._looks), _number(look.get("tempo"), 1.), level, now,
                                 self._out, len(self._out)):
@@ -428,10 +438,43 @@ class Engine:
             if runs:
                 self._masks[raw.slot] = mask
         self._slots, self._given, before = kept, None if runs else copy.deepcopy(look), self._together
+        shown = {raw.slot: (name, layer["picture"] if isinstance(layer.get("picture"), dict) else {})
+                 for raw, name, layer in zip(self._looks, names, copy.deepcopy(layers)) if layer["pattern"] == "picture"}
+        self._played = {name: played for name, played in self._played.items() if name in names}
+        if shown != self._pictures:
+            self._pictures, self._lying = shown, None
         self._together = [(raw.slot, tuple(layer.get("colors") or known["sync"].colors)) for raw, layer in zip(self._looks, layers) if layer["pattern"] == "sync"]
         for slot, _ in before:
             if not runs or slot not in dict(self._together):  # that it follows anew is a change, which fades
                 self._lib.v4e_follow(self._engine, slot, None, 0)
+
+    def _show(self, now, tempo):
+        """Give each layer with a picture what the lights show of it at this moment."""
+        if self._lying is None:
+            boxes = self._boxes()
+            self._lying = {slot: pictures.Lying(picture, {**self._desk, **said} if "width" not in said else said, boxes, len(self._index))
+                           for slot, (_, said) in self._pictures.items() if (picture := pictures.load(said.get("file", pictures.SAMPLE)))}
+        step, self._moment = min(max(now - (self._moment if self._moment is not None else now), 0.), 3600.) * tempo, now
+        for slot, (name, _) in self._pictures.items():
+            lying, played = self._lying.get(slot), self._played.setdefault(name, [0., 0.])
+            if lying:  # its own time goes on from where it is, whatever is changed meanwhile
+                played[0], played[1] = played[0] + step, played[1] + step / lying.said["seconds"]
+                colors = lying.at(*played)
+            self._lib.v4e_picture(self._engine, slot, colors.ctypes.data_as(POINTER(c_float)) if lying else None, len(self._index))
+
+    def _boxes(self):
+        """The area of each light, as pictures.Lying wants them. A node of the mesh, and a light that shows one, has that of a key there, however wide the mesh is."""
+        found, light = [], 0
+        for kind, alone, lights in self._areas:
+            size = 0 if alone else pictures.KEY if kind == "node" else pictures.grain([points[0] for points in lights] if len(lights) > 1 else [point for points in lights for point in points])
+            for points in lights:
+                if alone:
+                    width, height, place = alone
+                    found.append((light, place.x, place.y, max(width, 1.), max(height, 1.), place.angle, 0))
+                else:
+                    found += [(light, *point, size, size, 0., kind == "strip") for point in points]
+                light += 1
+        return found
 
     def _lights(self, part):
         """The numbers of the lights that {"device": ..., "keys" or "group" or "cells": ...} means."""

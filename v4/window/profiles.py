@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from ..core import looks, settings, vendor_profiles
+from ..core import looks, pictures, settings, vendor_profiles
 from ..core.store import read_looks
 from ..engine import native, samples
 
@@ -150,7 +150,8 @@ class Profiles(QObject):
     def save(self, url):
         name = self.bridge.current
         try:
-            settings.write(url.toLocalFile(), json.dumps(looks.exported(self.data, [name]), indent=1, ensure_ascii=False))
+            file = looks.exported(self.data, [name])
+            settings.write(url.toLocalFile(), json.dumps({**file, **pictures.carried(file["looks"])}, indent=1, ensure_ascii=False))
         except (OSError, ValueError) as error:
             self.bridge.say(f"Could not save: {getattr(error, 'strerror', None) or error}")
             return
@@ -186,10 +187,13 @@ class Profiles(QObject):
             return
         try:
             found, problems = read_looks(path)
+            missing = pictures.bring(json.loads(path.read_text(encoding="utf-8-sig")))
         except (OSError, ValueError) as error:
             self.bridge.say(f"Could not load: {getattr(error, 'strerror', None) or error}".replace("looks", "profiles"))
             return
         if found and self.bridge._edit(f"Load {len(found)} profile{'s' * (len(found) != 1)}", lambda data: looks.show(data, looks.bring_in(data, found)[0])) and not problems:
             self.bridge.say(f"Loaded {', '.join(l['name'] for l in found[:3])}" + (f" and {len(found) - 3} more" if len(found) > 3 else ""), trouble=False)
+            if missing:
+                self.bridge.say("A picture of this profile is not in the file. Choose it again on the Desk page.")
         elif problems or not found:
             self.bridge.say("Damaged and left out: " + ", ".join(problems) if problems else "There are no profiles in this file.")

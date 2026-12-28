@@ -21,6 +21,7 @@ from .cooling import Cooling
 from .desk import Desk
 from .following import Following
 from .inside import Inside
+from .laying import Laying
 from .nodes import Nodes
 from .pictures import Pictures
 from .profiles import Profiles
@@ -83,6 +84,7 @@ def window(store=None, code=None):
     context.setContextProperty("I", Inside(bridge))
     context.setContextProperty("N", nodes)
     context.setContextProperty("E", Testing(bridge, view))
+    context.setContextProperty("J", Laying(bridge, desk, view))
     context.setContextProperty("family", FAMILY)
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.setTitle("V4 Lighting")

@@ -121,6 +121,8 @@ struct v4e {
     struct v4e_place place[V4E_POINTS];       /* mm, where they are */
     struct led led[V4E_POINTS];
     int32_t overlay[V4E_POINTS];
+    float picture[V4E_POINTS][4];             /* see v4e_picture() */
+    int pictured;
     /* The finished picture */
     int drawn, still, calming;                /* layers in the last frame, and those of them without a `play`; whether it was smoothed */
     double now, fade, calm[V4E_DEVICES];      /* now: seconds that went by, whatever the tempo */
@@ -692,6 +694,19 @@ static struct rgb zones(const struct frame *f, const struct spot *k)
 }
 static struct rgb map(const struct frame *f, const struct spot *k) { (void)k; return f->e->background; }
 static struct rgb follow(const struct frame *f, const struct spot *k) { (void)k; return f->e->followed; }
+
+/* What is worked out outside. Where it covers a light in part, amounts of light are mixed, as the picture's own pixels are. */
+static double through_light(double below, double c, double t) { return pow(pow(below, 2.2) * (1 - t) + pow(c, 2.2) * t, 1 / 2.2); }
+static struct rgb picture(const struct frame *f, const struct spot *k)
+{
+    const float *c = f->e->picture[k->led - f->e->led];
+    const struct rgb b = f->e->background;
+    if (!f->e->pictured || c[3] <= 0)
+        return b;
+    if (c[3] >= 1)
+        return (struct rgb){c[0], c[1], c[2]};
+    return (struct rgb){through_light(b.r, c[0], c[3]), through_light(b.g, c[1], c[3]), through_light(b.b, c[2], c[3])};
+}
 
 /* ---- patterns: typing ---- */
 
@@ -1483,6 +1498,9 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, ENDLESS},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
+
+    {{"picture", "Picture", "A picture of yours lies on the desk, and each light shows its part of it.", V4E_TO_NOTHING, V4E_UNUSED, COLORS(0xFFFFFF),
+      {BACKGROUND(0)}}, picture, ENDLESS},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -1573,6 +1591,7 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     e->reach = 0;
     e->device_count = l->device_count;
     e->led_count = l->led_count;
+    e->pictured = 0;  /* it was worked out for the lights where they were */
     e->point_count = l->point_count;
     memcpy(e->point, l->points, (size_t)l->point_count * sizeof *e->point);
     for (int i = 0; i < l->point_count; i++)
@@ -1860,6 +1879,16 @@ int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t coun
     }
     if (changed && !at_once)
         start_fade(e);
+    return 0;
+}
+
+int v4e_picture(struct v4e *e, uint32_t slot, const float *colors, size_t count)
+{
+    if (!e || slot >= (uint32_t)e->slots || (colors && count != (size_t)e->led_count))
+        return -1;
+    e[slot].pictured = colors != NULL;
+    for (size_t i = 0; colors && i < count * 4; i++)
+        e[slot].picture[i / 4][i % 4] = isfinite(colors[i]) ? (float)clamp(colors[i], 0, 1) : 0;
     return 0;
 }
 

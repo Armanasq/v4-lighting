@@ -7,6 +7,9 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Added
 
+- Pictures on the lights: choose a PNG, JPEG, SVG or animated GIF, lay it on the desk, and each light shows the part that lies under it. It can be moved, sized
+  and turned, and can sway, zoom or scroll. The profile keeps a small copy, also when it is exported.
+- Any effect can take its colors from a picture, and the color picker can take a color from anywhere in the window.
 - Effects can change by themselves: a beginning, a part that repeats and an end, with values and colors at moments that you set. They run over and
   over, once, while a signal holds, when a key is pressed or when a program says so (`--event NAME`).
 - Any value of an effect can follow a signal.

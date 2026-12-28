@@ -30,7 +30,7 @@ def main():
     group.add_argument("--sensors", action="store_true", help="print the temperatures and the speeds of fans and pumps, with their names as signals")
     group.add_argument("--selftest", action="store_true", help="check that this copy is complete, without touching a device")
     group.add_argument("--diagnose", action="store_true", help="print what a problem report needs, without serial numbers or addresses")
-    group.add_argument("--helper", choices=["v4.devices.network"], help=argparse.SUPPRESS)  # see ipc.helper()
+    group.add_argument("--helper", choices=["v4.devices.network", "v4.window.decoding"], help=argparse.SUPPRESS)  # see ipc.helper()
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)  # the service itself, started by its keeper
     group.add_argument("--quit", action="store_true", help="close V4 Lighting completely, window and lights")
     windows = sys.platform == "win32"

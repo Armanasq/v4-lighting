@@ -175,6 +175,10 @@ V4E_API int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, siz
  * follow the clock of another one. Give it before every frame. NULL: it goes on by itself again, from where it is. */
 V4E_API int v4e_follow(struct v4e *e, uint32_t slot, const double *turns, size_t count);
 
+/* For one slot, what its Picture pattern shows on each LED: red, green and blue as sent to the device, and how much of the LED the
+ * picture covers, all 0 to 1. The caller works out both (core/pictures.py). It stays until the next one or a new layout. NULL: no picture. */
+V4E_API int v4e_picture(struct v4e *e, uint32_t slot, const float *colors, size_t count);
+
 /* Writes 3 bytes per LED in the layout's order. Returns 0, or -1 if anything is missing, a slot is wrong or
  * used twice, or `size` is wrong. `tempo` is how fast time runs for the patterns, 1 as it is; sound and
  * calming keep to real seconds. New tempo and brightness apply at once and without a jump, new looks fade in. */
