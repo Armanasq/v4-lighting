@@ -44,12 +44,12 @@ from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
 
 NATIVE = Path(__file__).resolve().parent.parent / "native"
-SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
+SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "games.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
 SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
-COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 33, 16, 32, 4096
+COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 34, 16, 32, 4096
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
@@ -242,7 +242,7 @@ def patterns():
             if r.low < r.high:
                 name, label, unit = info.name.decode(), info.label.decode(), info.unit.decode()
                 kind = ("number", "switch", "choice", "color", "whole")[info.kind]
-                choices = tuple(unit.split("|")) if kind == "choice" else ()
+                choices = tuple(unit.split("|"))[:int(r.high) + 1] if kind == "choice" else ()  # a pattern may have only the first of them
                 parameters[name] = Parameter(name, label, "" if choices else unit, kind, choices, r.low, r.high, r.standard)
         name = p.name.decode()
         found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), ("", "keys", "sound")[p.reacts],

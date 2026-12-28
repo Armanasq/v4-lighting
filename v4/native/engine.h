@@ -84,7 +84,7 @@ enum v4e_parameter_id {
     V4E_SPEED, V4E_THICKNESS, V4E_CRESTS, V4E_SHARPNESS, V4E_STRENGTH, V4E_DAMPING, V4E_DECAY,
     V4E_INTENSITY, V4E_EDGES, V4E_REFLECTION, V4E_COLOR_BY,
     V4E_GAIN, V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
-    V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_PARAMETERS
+    V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_VIEW, V4E_PARAMETERS
 };
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
 enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND };
@@ -93,6 +93,8 @@ enum v4e_edges { V4E_OPEN, V4E_DESK_EDGE, V4E_DEVICE_EDGES };
 enum v4e_blend { V4E_NORMAL, V4E_ADD, V4E_LIGHTEN, V4E_MULTIPLY, V4E_SCREEN, V4E_BLENDS };
 enum v4e_overlay_as { V4E_PATTERN = -1, V4E_BELOW = -2 };
 enum v4e_color_by { V4E_BY_HEIGHT, V4E_BY_AGE, V4E_BY_POSITION, V4E_BY_PRESS };
+
+enum v4e_view { V4E_FROM_ABOVE, V4E_FROM_THE_SIDE, V4E_FROM_BEHIND };  /* a pattern may have only the first ones */
 
 struct v4e_point { double x, y; };
 struct v4e_place { double x, y, z; };  /* z: above the top of the desk */
