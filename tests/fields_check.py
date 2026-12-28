@@ -239,6 +239,8 @@ def steady():
             films.append(np.array([film[k] for k in sorted(film)], int))
         apart = max(np.abs(films[0] - other).max() for other in films[1:])
         yield apart <= 1 and films[0].max() > 100, f"{name}: 30, 60 and 144 pictures a second within {apart}, brightest {films[0].max()}"
+    told = {name: (native.patterns()[name].reacts, native.patterns()[name].hears) for name in NEW}
+    yield set(told.values()) == {("", ("keys",))}, f"they show by themselves, and the app listens to keys for them: {told}"
     rng, worst, high = random.Random(7), 0, 0
     for n in range(150):
         name = NEW[n % 3]
