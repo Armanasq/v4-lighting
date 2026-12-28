@@ -177,7 +177,10 @@ class Desk:
         self.data = {"lights": {"untried": {"on": list(ids)}, "stores": {"on": list(ids) if agreed else []}}}
         self.hub = hub.Hub(self.data["lights"], {"razer": razer.find})
         self.ids = set(ids)
-        until(5, lambda: {device.id for device in self.hub.devices} | {id for id, light in self.hub.lights().items() if light.get("unlit")} == self.ids)
+        there = lambda: {device.id for device in self.hub.devices} | {id for id, light in self.hub.lights().items() if light.get("unlit")}  # noqa: E731
+        if not until(30, lambda: there() == self.ids):  # the first one waits for the compiler too. Asked before it is there, it would seem to have no settings
+            self.hub.close()
+            raise SystemExit(f"FAIL  the hub has {sorted(there())} after 30 s, not {sorted(self.ids)}")
 
     def draw(self, step=1):
         self.hub.draw({device.id: bytes([step % 256]) * (3 * device.rows * device.columns) for device in self.hub.devices})
