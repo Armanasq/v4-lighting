@@ -74,7 +74,7 @@ STEADY = bytes.fromhex(
 # onboard zone no longer leads the headers (c1426, c36). In this order their colors go out too (c811 to c824).
 OWN_REPORT = {"jrainbow1": ({31: 0x25, 41: 200}, 4, 0), "jrainbow2": ({42: 0x25, 52: 240}, 4, 1), "jrainbow3": ({53: 0x25, 63: 240}, 5, 0),
               "jcorsair": ({53: 0x25, 63: 240}, 5, 0)}  # then hdr1 and hdr2: c471 to c476
-ALONE = {82: 0xB1}
+SINGLE = {82: 0xB1}
 
 
 def but(message, changes):
@@ -132,7 +132,7 @@ def build(counts, zones, lengths, info):
             slots.update({first + SYNC * (int(name[-1]) - 1) + i: begin + i for i in range(count)})
         where[6, 0] = slots
     else:
-        enable = but(enable, ALONE)
+        enable = but(enable, SINGLE)
         used = {name: {i: begin + i for i in range(count)} for name, begin, count in zip(names, begins, lengths)}
         for name, (changes, *head) in OWN_REPORT.items():
             if name in zones:
@@ -249,7 +249,7 @@ def never():
     wrong += [but(enable, changes) for changes in ({74: 1}, {82: 0xBF ^ 0xB1 ^ enable[82]}, {53: 0x25, 63: 0xFF}, {41: 255}, {1: 0x25}, {183: 1})]
     wrong += [OTHER, b"\x52" + bytes(184), but(given, {1: given[1] ^ 1})]
     if max(OUTPUTS) <= SYNC:  # the other form, though no header is long
-        wrong.append(but(STEADY, {**ALONE, **OWN_REPORT["jrainbow1"][0]}))
+        wrong.append(but(STEADY, {**SINGLE, **OWN_REPORT["jrainbow1"][0]}))
     else:
         wrong += [STEADY, but(enable, {82: 0xBF})]
         wrong += [but(enable, changes) for changes, *head in OWN_REPORT.values() if tuple(head) not in WHERE]  # per LED for a header that the board doesn't have

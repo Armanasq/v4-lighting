@@ -562,6 +562,9 @@ def through_app(family, folder):
     lights = []
     h = hub.Hub({}, {"hid": hid.find})
     time.sleep(2 if WINDOWS else .5)  # the fake of Windows takes .5 s to list the devices of "shared" one by one
+    until = time.monotonic() + 8
+    while not h.dark() and not h.devices and time.monotonic() < until:  # the first look takes longer while other checks run
+        time.sleep(.05)
     before, status, dark = sent(entry), h.status(), h.dark()
     h.close()
     for wrong in ({}, 5, [30], {f.ID: 30}, {f.ID: ["30"]}, {f.ID: [70000]}, {f.ID: [-3]}, {f.ID: [5, True]}, {f.ID: [1] * 33}) if outputs(f) else ():
