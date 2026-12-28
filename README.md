@@ -176,16 +176,12 @@ A wrong message can damage hardware for good, so the app is strict:
 This lowers the risk but can't rule it out: no maker has checked this work. Read [safety, permissions and privacy](docs/SAFETY.md), which also
 has the [disclaimer](docs/SAFETY.md#disclaimer) and says how to remove the app completely.
 
-## Is it for you?
-
-V4 Lighting is for a desk whose lights should act as one. Other projects do other things better:
-
-- **[OpenRGB](https://openrgb.org)** has drivers for far more devices, tried by many people, and also lights memory modules and graphics cards.
-- **[OpenRazer](https://openrazer.github.io)** with a program such as Polychromatic also sets what else a Razer device can do, on Linux.
-- **[liquidctl](https://github.com/liquidctl/liquidctl)** controls coolers and power supplies, not only their lights.
-- **[Artemis](https://artemis-rgb.com)** shows what happens in games and apps, through plugins. Its license is for noncommercial use.
+## One program for one light
 
 Never let two programs light the same device. The app tells you when it sees one that would.
+
+What comes next, such as memory modules, graphics cards, fans and pumps, mouse settings, and lights that follow games, is in the
+[roadmap](ROADMAP.md).
 
 ## Help and contributing
 
@@ -204,9 +200,7 @@ as published by the Free Software Foundation, either version 3 of the License, o
 
 ## Credits
 
-V4 Lighting learned from other open projects, above all [OpenRazer](https://openrazer.github.io), [OpenRGB](https://openrgb.org) and
-[liquidctl](https://github.com/liquidctl/liquidctl). The sources are named in the files that owe them something: the drivers in `v4/native/`
-and the product families in `v4/devices/products/families/`. See [third-party notices](THIRD-PARTY-NOTICES.md), also for the licenses of the
-font, the icons and the [notices](v4/devices/network/NOTICES) behind the smart lights.
+Work of others that is in the app or that its drivers were written from is named, with its license, in the
+[third-party notices](THIRD-PARTY-NOTICES.md).
 
 Product names are trademarks of their owners and only say which devices are meant. This project is not affiliated with or endorsed by any of them.

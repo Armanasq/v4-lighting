@@ -36,7 +36,7 @@ See [the list](DEVICES.md). It says which devices someone has tried on real hard
 Two programs that light one device undo each other's colors.
 
 - A device that nobody has tried waits while its maker's program or another lighting program runs, and its card says which to close.
-- A tried device stays lit, and its card warns you if a program such as SignalRGB or OpenRGB runs that can reach it.
+- A tried device stays lit, and its card warns you if another lighting program runs that can reach it.
 - **Another copy of V4 Lighting runs the lights:** choose **Use this one** to take over.
 
 ## Razer on Windows

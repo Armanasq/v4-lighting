@@ -7,6 +7,20 @@ What is planned, without dates: this is a project of one person. What is done is
 - A Windows installer and portable zip, and for Linux a `.deb`, an `.rpm`, a package for Arch and the source archive. The Windows files and the
   `.deb` are tried on real hardware before they are published ([how](docs/dev/RELEASING.md)).
 
+## Everything for the desk in one program
+
+Each part is built into the app itself, with its own code, in this order. The first ones send nothing new to any device.
+
+1. **Lights that follow the computer, programs and games.** Load and temperature as an effect, a local interface through which any program can
+   light keys or change a profile, and the games that report their state by themselves.
+2. **Settings of mice and keyboards.** Resolution, polling rate, battery and sleep time, for the devices whose messages are known.
+3. **Coolers, fans, pumps and power supplies.** First only their temperatures and speeds, then speeds by temperature. A pump never gets less
+   than its safe minimum, and everything goes back to the device's own control when the app ends or fails.
+4. **Memory modules and graphics cards.** They hang on a bus that also holds the settings of the memory and of the board, so a wrong message
+   can do lasting harm. Only addresses and answers that are known for sure get a message, and nothing that is stored.
+
+What nobody has tried on a real device stays off until its owner switches it on.
+
 ## Hardware
 
 - **Real-hardware testing of the drivers.** Most have only met simulated devices, and the app's own USB drivers have never lit a real device

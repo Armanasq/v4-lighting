@@ -41,7 +41,7 @@ To get exactly the versions of all parts that are listed for it, each checked by
 | Other USB lights with a driver in the [device list](DEVICES.md) | V4 Lighting's own drivers, the same as on Linux | Never tried under Windows, so each stays dark until you switch it on. Close its maker's program first. Not on Windows: MSI and Gigabyte mainboards, Alienware and Dell G computers, the Roccat Horde Aimo |
 | Network and Bluetooth lights, such as the SP548E | Directly | **Gear → Add lights → Network and Bluetooth**. Close any phone app that already has the strip open |
 
-If another lighting program runs that can reach a lit device, such as SignalRGB or OpenRGB, the card of the device says so.
+If another lighting program runs that can reach a lit device, the card of the device says so.
 
 ## Update
 
