@@ -140,6 +140,10 @@ def _made(path, flags, sources, target, windows):
                               "fresh copy of V4 Lighting and use 64-bit Python, or run: py -m pip install ziglang" if windows else
                               "The lighting engine needs a C compiler to be built")
         compiler = [sys.executable, "-m", "ziglang", "cc"]
+    elif not windows:
+        with contextlib.suppress(EngineError):  # gcc can work on four parts at once, 8 seconds in place of 20. Other compilers refuse this at once
+            _compile(compiler, [*flags, "-flto=4"], sources[0], path, windows)
+            return path
     _compile(compiler, flags, sources[0], path, windows)
     return path
 

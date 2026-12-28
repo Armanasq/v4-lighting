@@ -60,7 +60,7 @@ from v4.engine import native  # noqa: E402
 
 KINDS = "forked", "flickering", "thick", "crawler", "sheet", "upward"
 NATIVE = Path(os.environ.get("V4_ENGINE") or native.NATIVE / "engine.c")  # `broken` points this at a damaged copy
-native.SOURCES = [NATIVE, NATIVE.with_name("engine.h"), NATIVE.with_name("storm.h")]
+native.SOURCES = [NATIVE.with_name(path.name) for path in native.SOURCES]
 TWO = [desk.KEYBOARD, desk.PAD, desk.LAPTOP]
 WHOLE = [*TWO, desk.MOUSE, desk.BAR]
 FOLDER = tempfile.TemporaryDirectory()

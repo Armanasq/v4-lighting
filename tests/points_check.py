@@ -48,6 +48,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 from v4.core import convert, desk, ipc, looks, room, scene, settings  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.core.waves import Front  # noqa: E402
+from v4.engine import native  # noqa: E402
 from v4.engine.player import FOLLOWED, Player  # noqa: E402
 
 RATE = 200
@@ -264,6 +265,7 @@ def opened(which, layers, size=(1440, 900)):
             data["desk"]["arrangements"]["My desk"]["devices"] = [{"id": strip.id, "on": True, **desk.around({"width": 1200, "depth": 900}, strip, 4350)}]
     (smoke.APP / "looks.json").write_text(json.dumps(data))
     window_check.display()
+    native.build()  # the service would else compile it first, which is not what is timed here
     smoke.spawn(sys.executable, smoke.APP / "tests/points_check.py", "serve", which)
     live = ipc.Live()
     assert smoke.wait(live.read, 10), "the service shows nothing"

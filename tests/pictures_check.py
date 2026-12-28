@@ -433,6 +433,7 @@ def real():
 
     w.click("Open the Studio", seconds=.6)
     w.shot("pictures_studio")
+    w.focus("Ocean")  # which scrolls to it
     w.click("Ocean", last=True)
     choose("From a picture", file)
     three = saved()
