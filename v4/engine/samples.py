@@ -211,6 +211,9 @@ SAMPLES = [
             "jumps when its own part plays."),
     _sample("Music", "Drum Kit", "drums", spread=1, about="The snare on the left, the big drum in the middle and the cymbal on the right light up when they "
             "are struck. The line above the big drum is the tune."),
+    _sample("Music", "Dancing Grains", "grains", spread=1, about="Grains lie on a loudspeaker. The kick throws those in the middle, the snare a heap at the side and "
+            "the hi-hat single ones, then they fall and bounce."),
+    _sample("Music", "Gold Dust", "grains", spread=1, colors=[0x6E3C00, 0xDC9628, 0xFFEBC8]),
     _sample("Music", "Boombox", "boombox", spread=1, about="The loudspeakers beat with the kick, more on the side where the sound is. The small ones follow the "
             "hi-hat, the reels turn with the beat and the meter shows the loudness."),
     _sample("Music", "Neon Boombox", "boombox", spread=1, colors=[0xFF46A0, 0x8C50FF, 0x3CF0FF, 0xFFE650]),

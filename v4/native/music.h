@@ -16,6 +16,7 @@ enum { HITS = 64, PAST = 512, SIDES = 5, NOTES = V4E_NOTES, LEVEL = NOTES, KICK,
 #define MUSIC_TICK (1 / 120.)
 
 struct hit { double clock, strength; uint64_t id; int kind; };  /* kind: KICK, SNARE or HAT */
+struct grain { double x, up, vx, vup, rest; };
 struct played {
     struct v4e_music now;               /* what this frame hears */
     uint32_t counted[3];
@@ -32,6 +33,7 @@ struct played {
     double heard, was[PARTS];           /* clock of the frame before, and what it heard */
     float past[PAST][PARTS], far[FAR];
     union {
+        struct { struct grain grain[GRAINS]; } grains;
         struct { double lean; } boombox;
         struct { double push[SIDES][JET], off[JET]; } fountain;  /* how hard each drop was thrown, and where to */
         struct { double voice, look, nod, awake, sway; } face;
@@ -86,6 +88,11 @@ static double part_now(const struct played *m, int part)
         return clamp(most * 2 - 1, 0, 1);  /* the upper 34 decibels */
     }
     return (const double[]){m->loud, n->kick, n->snare, n->hat}[part - NOTES];
+}
+static const struct hit *next_hit(const struct played *m, double step)  /* that has moved nothing yet. It does so in the step it falls into, not in the first one of a slow frame */
+{
+    const struct hit *h = &m->hit[m->taken % HITS];
+    return m->taken < m->hits && h->clock < m->ticked + 2 * step ? h : NULL;
 }
 static double past(const struct played *m, int part, double ago)
 {
@@ -162,6 +169,62 @@ static struct rgb glow_along(const struct frame *f, struct rgb c)
 }
 
 /* ---- the patterns ---- */
+
+/* Grains on a loudspeaker that lies on its back, seen from the side. They fly, fall and bounce as things do. */
+static void throw_grains(struct played *m, double step, double softness)
+{
+    struct grain *g = m->own.grains.grain;
+    for (int i = 0; i < GRAINS && !(g[i].rest > 0); i++)
+        g[i] = (struct grain){(i + .5) / GRAINS, 0, 0, 0, 1};
+    for (const struct hit *h; (h = next_hit(m, step)); m->taken++) {
+        for (int i = 0; i < GRAINS; i++) {
+            const double luck = chance(h->id, (uint64_t)i, 230), side = chance(h->id, (uint64_t)i, 231) - .5;
+            const double far = h->kind == KICK ? fabs(g[i].x - .5) : h->kind == SNARE ? fabs(g[i].x - (chance(h->id, 9, 232) < .5 ? .2 : .8)) : 0;
+            const double push = h->kind == KICK ? 6.6 * exp(-far * far * 4) * (.35 + .65 * luck) : h->kind == SNARE ? 5 * exp(-far * far * 40) * (.5 + .5 * luck) : luck > .9 ? 3 : 0;
+            if (push * h->strength < .4 || g[i].up > .35)
+                continue;
+            g[i].vup = push * h->strength;
+            g[i].vx = side * .5 + (g[i].x - .5) * .5;
+        }
+    }
+    for (int i = 0; i < GRAINS; i++) {
+        g[i].vup -= 17 * step;
+        g[i].up += g[i].vup * step;
+        g[i].x += g[i].vx * step;
+        if (g[i].x < 0 || g[i].x > 1) {
+            g[i].x = clamp(g[i].x, 0, 1);
+            g[i].vx = -g[i].vx;
+        }
+        if (g[i].up <= 0) {
+            g[i].up = 0;
+            g[i].vup = g[i].vup < -.9 ? -g[i].vup * (.25 + .4 * softness) : 0;
+            g[i].vx *= g[i].vup > 0 ? .6 : exp(-step / .1);
+            g[i].x += ((i + .5) / GRAINS - g[i].x) * (1 - exp(-step / .5));  /* the cone is a funnel */
+        }
+    }
+}
+static struct rgb grains(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    const double up = 1 - a.v, floor_ = .5 / a.h;
+    const int row = height_of(f->stage) < .5;  /* seen from above: what flies has another color */
+    struct light sum = {0};
+    if (small(f))
+        return glow_along(f, ramp(f, .5));
+    for (int i = 0; i < GRAINS; i++) {
+        const struct grain *g = &m->own.grains.grain[i];
+        const double x = (g->x - a.u) * a.w / a.one;
+        if (fabs(x) > 1.25)
+            continue;
+        const double y = row ? 0 : (g->up * (1 - floor_) + floor_ - up) * a.h / a.one, near = soft(x, 1.25) * soft(y, 1.25);
+        if (near > 0)
+            shine(&sum, ramp(f, .15 + g->up * (row ? .4 : .85)), near * (row ? .15 + .07 * fmin(1, g->up * 5) : g->up > .02 ? .9 : .16 + .1 * wave01(m->clock / 5 + i * .37)));
+    }
+    const double air = .3 * m->loud * exp(-(up * a.h / a.one) / (.8 + 3 * m->loud));  /* above a loud one it glows */
+    const double cone = air + .5 * hit_on(f, KICK, .1) * soft(up * a.h / a.one - .5, 1.2) * soft((a.u - .5) * 2, 1.1);
+    return add(lit(f, sum), pick(f, 0), cone);
+}
 
 /* Fountains. A drop flies for a while, so what is high in the air left the jet when the note was struck. */
 static struct rgb fountain(const struct frame *f, const struct spot *k)
@@ -367,6 +430,8 @@ static void music_run(struct v4e *e, draw *paints, double passed)
     struct played *m = &e->played;
     m->now = e->music;
     m->clock += passed;
+    if (passed > .25)  /* what moved in such a gap is not worth working out */
+        m->ticked = m->clock - .25;
     listen(e, passed);
     if (paints == face)
         feel(m, passed);
@@ -375,6 +440,8 @@ static void music_run(struct v4e *e, draw *paints, double passed)
     if (paints == fountain)
         for (int i = 0; i < SIDES * JET; i++)
             m->own.fountain.push[i / JET][i % JET] = .14 + (.35 + .55 * past(m, LEVEL, i % JET * JET_STEP)) * past(m, RANGE + i / JET, i % JET * JET_STEP), m->own.fountain.off[i % JET] = 1.1 * sin(i % JET * 2.4);
+    for (; paints == grains && m->ticked + MUSIC_TICK <= m->clock; m->ticked += MUSIC_TICK)
+        throw_grains(m, MUSIC_TICK, e->look.value[V4E_SOFTNESS]);
 }
 
 #endif
