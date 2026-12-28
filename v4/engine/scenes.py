@@ -292,6 +292,94 @@ def moire():
         layer("water", [0x8C78DC, 0xFFFFFF], thickness=90, decay=1.5, room=0, blend="screen", opacity=.6)]
 
 
+def snow():
+    return [
+        layer("rain", [0xDCE6FF, 0xFFFFFF, 0xA0B4DC], seconds=8, scale=12, density=.8, background=0x0A143C),
+        layer("wave", [0xA0B4E6, 0xD2DCFF, 0xB4C8F5, 0xE6EBFF], seconds=55, scale=900, direction=15, lights=LAYOUT),
+        layer("glow", [0x0F1E50, 0x0A1440], seconds=10, scale=17, background=WHITE, blend="multiply", lights=LAYOUT),
+        layer("glow", [0xE6EBFF], seconds=6, scale=14, blend="lighten", lights=KEYBOARDS),
+        layer("sync", [0x7887B4], lights=MATS), layer("drift", [0xFF9628, 0xFFB450, 0xE67814], seconds=1.4, lights=MICE)]
+
+
+def watercolor():
+    pigments = [0x2D6EDC, 0xE64678, 0xFAB91E, 0x32A582, 0x8250C8]
+    return [
+        layer("wave", [0xF0E6D2, 0xFAF0DC, 0xE6DCC3], seconds=60, scale=1200, direction=30),
+        layer("glow", pigments, seconds=10, scale=48, background=WHITE, blend="multiply"),
+        layer("wave", [*pigments, 0xF0E6D2], seconds=48, scale=1900, direction=20, lights=STRIPS), layer("sync", pigments, seconds=40, lights=MICE)]
+
+
+def pane():
+    return [
+        layer("fireflies", [0xFF9632, 0xFF3C28, 0x28B4A0, 0xFFC878, 0x5A78FF], seconds=50, scale=105, density=.6, background=0x050A18),
+        layer("rain", [0xB4D2F0, 0x7896BE, 0xDCEBFF], seconds=5, scale=34, density=.4, blend="add", opacity=.75, lights=KEYBOARDS),
+        layer("wave", [0x0A0A14, 0x780F08, 0xC81E0F, 0x320A0A, 0x0A0A14, 0x8C7850, 0xFFE6B4, 0x3C3220], seconds=16, scale=1300, direction=180, lights=STRIPS),
+        layer("sync", [0xFFA046], lights=MICE), layer("sync", [0x28190A], lights=MATS),
+        layer("ripple", [0xF0F8FF, 0x78A0C8], scale=70, speed=60, crests=2, decay=1.6, blend="add", opacity=.8)]
+
+
+def lake():
+    sky_ = dict(seconds=26, scale=150)
+    green = PALETTES["Northern Sky"][1]
+    return [
+        layer("borealis", green, background=0x02040F, spread=1, **sky_),
+        layer("stars", [WHITE, 0xC8DCFF], density=.12, seconds=7, blend="lighten", lights=KEYBOARDS),
+        layer("borealis", [scaled(color, .45) for color in green], background=0x00060C, spread=1, lights=LAYOUT, **sky_),
+        layer("water", [0x1EA078, 0xB4FFE6, WHITE], thickness=75, speed=200, crests=3, decay=2.4, room=0, blend="add", lights=LAYOUT),
+        layer("wave", [0x0A3C32, 0x149664, 0x1E4678, 0x46288C, 0x0F3246], seconds=34, scale=1500, direction=15, lights=STRIPS),
+        layer("sync", [0x0A3C28], lights=MATS), layer("drift", [0xFF7814, 0xFFA032, 0xC84B0A], seconds=.8, lights=MICE)]
+
+
+def skyline():
+    windows_ = layer("cycle", [WHITE] * 9 + [0x0A0A0A] * 4, seconds=50, blend="multiply", lights=KEYBOARDS)
+    return [
+        layer("music", [0xFFB45A, 0xFFDCA0, 0xFF6E3C], background=0x060A1E, spread=1, release=.6),
+        windows_,
+        layer("gradient", [0x140A32, 0x3C1446, 0x0A0A28], direction=90, blend="add", opacity=.5, lights=KEYBOARDS),
+        layer("rings", [0x0A1450, 0x3C50DC, 0xFF6EB4, 0xFFDCA0], background=0x0A0A28, scale=1600, speed=900, lights=STRIPS + MATS),
+        layer("pulse", [0x500A0A, 0xFF1E0A], background=0x280400, lights=MICE),
+        layer("glow", [0xB4DCFF], seconds=2.5, scale=9, blend="lighten")]
+
+
+def embers():
+    coals = [0x0C0402, *(glowing(kelvin, light) for kelvin, light in ((800, .24), (900, .4), (1050, .52), (1250, .66)))]
+    return [
+        layer("plasma", [*coals, *coals[::-1]], seconds=34, scale=130),
+        layer("cycle", [0x787878, WHITE, 0x505050, 0xC8C8C8], seconds=13, randomness=1, blend="multiply"),
+        layer("ripple", [glowing(1300, .62), glowing(1000, .42)], scale=170, speed=120, crests=1, thickness=130, decay=2.2, blend="screen"),
+        layer("comets", [0xFFB43C, 0xFF7814], seconds=4, direction=270, scale=22, density=.3, blend="add", lights=KEYBOARDS),
+        sky([(0, 0x5A1C04), (7, 0x7D2A06), (13, 0x4B1603), (22, 0x8C340A), (31, 0x5A1C04), (38, 0x6E2405), (47, 0x3C1002), (60, 0x5A1C04)], lights=STRIPS),
+        layer("drift", [0x8C2C06, 0xC8460A, 0x6E1E04], seconds=1.2, lights=MICE)]
+
+
+def clouds():
+    return [
+        layer("plasma", [0x466EB4, 0xF0BEBE, 0xFFF0E1, 0xFFD7B4, 0xDCB4C8, 0x5A82C3], seconds=75, scale=520),
+        layer("plasma", [WHITE, 0xC0C0D0, 0xF0F0F0, 0x9090A8], seconds=40, scale=170, blend="multiply"),
+        layer("spiral", [0x2850A0] * 9 + [0xFF9650, 0xFFE6B4, 0xFF9650] + [0x3C64AF] * 6, seconds=60, scale=2000, lights=STRIPS), layer("sync", [0xFFDCA0], lights=MICE),
+        layer("shockwave", [0xFFFFFF, 0xFFDCB4], scale=220, thickness=70, speed=160, sharpness=.1, decay=1.4, blend="screen", opacity=.6)]
+
+
+def sonar():
+    return [
+        layer("wave", [0x000A08, 0x001410, 0x000C14], seconds=40, scale=1100, direction=60),
+        layer("water", [0x00C864, 0xB4FFC8, WHITE], crests=1, thickness=130, speed=300, decay=1, edges=1, reflection=.95, damping=0, sharpness=.1, strength=1.4, intensity=1.1, room=0, blend="add"),
+        layer("radar", [0x3CFF8C, 0x00783C], seconds=6, softness=.7, density=.35, spread=1, background=0x000A06, lights=KEYBOARDS),
+        layer("map", background=0x000C08, lights=LAYOUT),
+        layer("water", [0x00C864, 0xB4FFC8, WHITE], crests=1, thickness=130, speed=300, decay=1, edges=1, reflection=.95, damping=0, sharpness=.1, strength=1.4, intensity=1.1, room=0, blend="add", lights=LAYOUT),
+        layer("wave", [0x001428, 0x003C5A, 0x000F1E, 0x00283C], seconds=26, scale=1000, direction=75, blend="add", lights=STRIPS), layer("sync", dots(8, {0: 0xFF1E0A}, 0x280400), seconds=6, lights=MICE)]
+
+
+def surf():
+    return [
+        layer("stars", [0xDCF0FF, 0xB4C8FF], density=.3, seconds=8, background=0x02041A),
+        layer("wave", [0x00061E] * 9 + [0x001E46, 0x0078B4, 0x5AF0FF, 0x00A0D2, 0x003C6E, 0x001432], seconds=9, scale=620, direction=78, lights=LAYOUT),
+        layer("cycle", [WHITE, 0x606060, 0xD0D0D0, 0x383838, 0xA0A0A0], seconds=2.4, randomness=1, blend="multiply", lights=LAYOUT),
+        layer("glow", [0x28DCFF, 0x00A0E6], seconds=4.5, scale=23, blend="lighten", lights=LAYOUT),
+        layer("wave", [0x000A1E, 0x005078, 0x3CDCF0, 0x001E3C, 0x000A1E, 0x000A1E], seconds=9, scale=1300, direction=78, lights=STRIPS),
+        layer("sync", [0x281E0F], lights=MATS), layer("breathe", [0x3CDCF0], seconds=9, background=0x001E32, lights=MICE)]
+
+
 # (name, what it is and does, for the window, and the function that makes it). "simulated" and "computed" stand only where that is true, see the top
 SCENES = [
     ("Total Eclipse", "The moon's shadow crosses the desk from left to right in a minute. In the dark the stars come out, the corona stands on the keyboard and the strip shows sunset "
@@ -315,4 +403,13 @@ SCENES = [
     ("Forge", "Your typing heats the keys, in the colors that glowing iron has by physics. The strip glows with the temperature of the processor, and the mouse is a piece that cools down.", forge),
     ("Weather Front", "A blue day clouds over, rain and distant lightning come, and then a rainbow stands on the strip in the evening light. It takes a minute.", front),
     ("Pendulum Waves", "Twelve pendulums on the keyboard, each a little faster than the one to its left. Waves, zigzags and disorder come of it, and after a minute they all swing together again.", pendulums),
-    ("Watered Silk", "Two sets of fine stripes lie over each other and move slowly. Where they meet, broad folds appear and wander.", moire)]
+    ("Watered Silk", "Two sets of fine stripes lie over each other and move slowly. Where they meet, broad folds appear and wander.", moire),
+    ("Fresh Snow", "Snow lies on the keyboard and falls on the laptop and the strip. Each key you press leaves a footprint, which fills with snow again in ten seconds. The mouse is a lantern.", snow),
+    ("Watercolor", "White paper. Each key puts down a drop of paint that runs and mixes as real paint does, darker where two meet, and dries away. The strip and the mouse show the paint box.", watercolor),
+    ("Rain on the Window", "Lamps of a town, out of focus behind a wet pane, with drops that run down. A key makes one more drop, and head and tail lights go by on the strip.", pane),
+    ("Aurora over a Lake", "Northern lights stand over the laptop, and the keyboard is the lake that mirrors them. Your keys make waves on it, which are simulated. The mouse is the campfire on the shore.", lake),
+    ("Dancing Skyline", "The windows of a town at night light up as high as the music plays, and the strip is the sky above it, with rings of color on each beat.", skyline),
+    ("Glowing Coals", "A bed of coals, in the colors that they have by physics between 800 and 1250 kelvin. Each key blows on them, and sparks fly up.", embers),
+    ("Above the Clouds", "Morning, seen from an airplane: clouds in white and rose, with the blue between them. The sun goes around the strip in a minute.", clouds),
+    ("Sonar", "Each key sends out a ping, a simulated wave that comes back from the edges of the desk. On the laptop the sweep goes around, and the strip is the deep sea.", sonar),
+    ("Glowing Surf", "A warm night at the sea, with plankton that glows where the water moves: in each wave that rolls in, and around the keys you press. Stars stand over it on the laptop.", surf)]

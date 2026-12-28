@@ -90,7 +90,7 @@ def main():
     gray = [{**layer, "colors": [color >> 8 & 0xFFFF | (color & 0xFF) << 16 for color in layer["colors"]]} if layer.get("blend") != "multiply" and "colors" in layer else layer
             for layer in MADE["Two Tides"]]
     jobs = [([{"pattern": "wave"}], {}), ([{"pattern": "splash"}], {}), (gray, {}), *((layers, {}) for layers in [*MADE.values(), *others.values()])]
-    with multiprocessing.get_context("spawn").Pool(2) as pool:
+    with multiprocessing.get_context("spawn").Pool(4) as pool:
         seen, numbers = pool.map_async(colored, names, chunksize=1), pool.map(variety._measured, jobs, chunksize=1)
         seen = dict(zip(names, seen.get()))
     wave, splash, recolored, *numbers = numbers
