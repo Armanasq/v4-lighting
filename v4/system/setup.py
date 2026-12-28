@@ -76,7 +76,7 @@ JOBS = {
                                "those that follow the open LampArray standard. In some of these the maker's own commands go the "
                                "same way, so your programs could send them too. Every program on this computer may then also set the "
                                "color of PlayStation controllers and of the Logitech G13 and G510. It does not give access to what you type. "
-                               "The lights of a Razer mouse share a part with its movement, so with such a mouse programs can read that too."),
+                               "The lights and settings of a Razer mouse share a part with its movement, so with such a mouse programs can read that too."),
     "qmk-access": ("Allow access", "This adds one system rule for the keyboard that you switched on, which has QMK, VIA or Vial firmware. V4 Lighting only "
                                    "sets its light. But the same connection sets up the keyboard, so every program that you run can then change what "
                                    "its keys do, and that stays for good, on every computer. It can read and write its macros, which may hold "
