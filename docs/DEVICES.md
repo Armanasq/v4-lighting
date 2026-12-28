@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 706 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 717 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -220,12 +220,22 @@ What the app sees on your computer: **Gear → Add lights**.
 | Corsair iCUE H150i Elite RGB | cooler | `1b1c:0c37` | no | yes | yes |
 | Corsair iCUE H150i Elite RGB White | cooler | `1b1c:0c41` | no | yes | yes |
 | Corsair iCUE LT100 Smart Lighting Towers | strip | `1b1c:0c23` | no | yes | yes |
+| Corsair K55 RGB | keyboard | `1b1c:1b3d` | no | yes | yes |
 | Corsair K65 LUX RGB | keyboard | `1b1c:1b37` | no | yes | yes |
+| Corsair K65 RGB | keyboard | `1b1c:1b17` | no | yes | yes |
 | Corsair K65 RGB RAPIDFIRE | keyboard | `1b1c:1b39` | no | yes | yes |
 | Corsair K68 RED | keyboard | `1b1c:1b3f` | no | yes | yes |
 | Corsair K68 RED SHADOW | keyboard | `1b1c:1ba5` | no | yes | yes |
+| Corsair K68 RGB | keyboard | `1b1c:1b4f` | no | yes | yes |
 | Corsair K70 LUX | keyboard | `1b1c:1b36` | no | yes | yes |
 | Corsair K70 LUX RGB | keyboard | `1b1c:1b33` | no | yes | yes |
+| Corsair K70 RGB | keyboard | `1b1c:1b13` | no | yes | yes |
+| Corsair K70 RGB MK.2 | keyboard | `1b1c:1b49` | no | yes | yes |
+| Corsair K70 RGB MK.2 Low Profile | keyboard | `1b1c:1b55` | no | yes | yes |
+| Corsair K70 RGB MK.2 SE | keyboard | `1b1c:1b6b` | no | yes | yes |
+| Corsair K70 RGB RAPIDFIRE | keyboard | `1b1c:1b38` | no | yes | yes |
+| Corsair K95 RGB | keyboard | `1b1c:1b11` | no | yes | yes |
+| Corsair K95 RGB Platinum | keyboard | `1b1c:1b2d` | no | yes | yes |
 | Corsair Lighting Node CORE | case | `1b1c:0c1a` | no | yes | yes |
 | Corsair Lighting Node PRO | case | `1b1c:0c0b` | no | yes | yes |
 | Corsair LS100 Smart Lighting | strip | `1b1c:0c1e` | no | yes | yes |
@@ -235,6 +245,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Corsair ST100 RGB | headset stand | `1b1c:0a34` | no | yes | yes |
 | Corsair Strafe RED | keyboard | `1b1c:1b44` | no | yes | yes |
 | Corsair Strafe RGB | keyboard | `1b1c:1b20` | no | yes | yes |
+| Corsair Strafe RGB MK.2 | keyboard | `1b1c:1b48` | no | yes | yes |
 | Corsair Void Pro USB | headset | `1b1c:0a17` | no | yes | yes |
 | Corsair Void Pro USB | headset | `1b1c:0a1d` | no | yes | yes |
 | Corsair Void Pro Wireless | headset | `1b1c:0a14` | no | yes | yes |

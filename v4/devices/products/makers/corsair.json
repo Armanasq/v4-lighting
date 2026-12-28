@@ -294,6 +294,98 @@
     2,
     204
    ]
+  },
+  {
+   "id": "1b1c:1b2d",
+   "name": "Corsair K95 RGB Platinum",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b38",
+   "name": "Corsair K70 RGB RAPIDFIRE",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b48",
+   "name": "Corsair Strafe RGB MK.2",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b49",
+   "name": "Corsair K70 RGB MK.2",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b4f",
+   "name": "Corsair K68 RGB",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b55",
+   "name": "Corsair K70 RGB MK.2 Low Profile",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b6b",
+   "name": "Corsair K70 RGB MK.2 SE",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b11",
+   "name": "Corsair K95 RGB",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b13",
+   "name": "Corsair K70 RGB",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b17",
+   "name": "Corsair K65 RGB",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1
+  },
+  {
+   "id": "1b1c:1b3d",
+   "name": "Corsair K55 RGB",
+   "kind": "keyboard",
+   "family": "corsair-keyboard-map",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    1,
+    3
+   ]
   }
  ]
 }
