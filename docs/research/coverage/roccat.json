@@ -6,6 +6,8 @@
   "1e7d:2c8b",
   "1e7d:2c8e",
   "1e7d:2c92",
+  "1e7d:2cee",
+  "1e7d:2cef",
   "1e7d:2de1",
   "1e7d:2de6",
   "1e7d:2e22",
@@ -19,8 +21,6 @@
  "not yet": {},
  "blocked": {
   "10f5:5023": "OpenRGB sends it the first protocol (15 00 01, 436 bytes). The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it",
-  "1e7d:2cee": "The only way to a color rewrites the whole profile of the mouse (feature 06, 28 bytes, read back first) and stores it. OpenRGB and Eruption do the same",
-  "1e7d:2cef": "The only way to a color rewrites the whole profile of the mouse (feature 06, 28 bytes, read back first) and stores it. OpenRGB and Eruption do the same",
   "1e7d:2fee": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it",
   "1e7d:307a": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it",
   "1e7d:3098": "The Windows key of a Vulcan 120 hung until it was unplugged after OpenRGB had lit it (OpenRGB issue 4095). The cause is not known. All that speak the first protocol are left out for it"

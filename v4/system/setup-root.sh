@@ -502,6 +502,11 @@ LIGHTS='
 2ea8 2125 01 zet-2125         ZET Blade Optical
 1044 7a30 00 gigabyte-7a30    Gigabyte AORUS C300 GLASS
 2516 004f 01 coolermaster-004fCooler Master RGB controller
+1e7d 2cee 00 roccat-2cee      Roccat Kova
+1e7d 2cef 00 roccat-2cef      Roccat Kova White
+1e7d 2cf0 00 roccat-2cf0      Roccat Kova Black
+1e7d 2e7c 00 roccat-2e7c      Roccat Nyth Black
+1e7d 2e7d 00 roccat-2e7d      Roccat Nyth White
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

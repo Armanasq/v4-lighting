@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 766 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 771 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -860,6 +860,11 @@ What the app sees on your computer: **Gear → Add lights**.
 | Roccat Kone Pro Air (Wired) | mouse | `1e7d:2c92` | no | yes | yes |
 | Roccat Kone XP | mouse | `1e7d:2c8b` | no | yes | yes |
 | Roccat Kone XTD | mouse | `1e7d:2e22` | no | yes | yes |
+| Roccat Kova | mouse | `1e7d:2cee` | no | yes | yes |
+| Roccat Kova Black | mouse | `1e7d:2cf0` | no | yes | yes |
+| Roccat Kova White | mouse | `1e7d:2cef` | no | yes | yes |
+| Roccat Nyth Black | mouse | `1e7d:2e7c` | no | yes | yes |
+| Roccat Nyth White | mouse | `1e7d:2e7d` | no | yes | yes |
 | Roccat Sense Aimo Mid | mousepad | `1e7d:343a` | no | yes | yes |
 | Roccat Sense Aimo XXL | mousepad | `1e7d:343b` | no | yes | yes |
 
