@@ -243,6 +243,10 @@ static void see_pointer(struct v4e *e, struct frame *f, draw *paint, double befo
         memset(e->tone, 0, sizeof e->tone);
         e->marked = mark;
     }
+    if (paint == frost && e->grained != e->layout_total) {  /* a light that was moved shows the ice of its new place */
+        memset(e->tone, 0, sizeof e->tone);
+        e->grained = e->layout_total;
+    }
 }
 
 static void lay_out(struct v4e *e, struct frame *f, draw *paint)

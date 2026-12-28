@@ -118,7 +118,7 @@ struct v4e {
     int path_next, steps;
     double moved_at;                          /* the clock when it last moved */
     float mark[V4E_POINTS], tone[V4E_POINTS]; /* what the pointer left at each point: warmth or paint, and its color. For the frost, its grain */
-    uint64_t marked;                          /* for which pattern they count, + 1, or 0 */
+    uint64_t marked, grained;                 /* for which pattern they count, + 1, or 0; and for which layout the frost's grain was worked out */
     struct visible seen[TOUCHES];             /* those that still show in this frame */
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
