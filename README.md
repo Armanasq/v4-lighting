@@ -7,7 +7,7 @@
 **One picture of light across your keyboard, mouse, mousepad and light strips.**
 
 [![CI](https://github.com/Armanasq/v4-lighting/actions/workflows/ci.yml/badge.svg)](https://github.com/Armanasq/v4-lighting/actions/workflows/ci.yml)
-![Status: before the first release](https://img.shields.io/badge/status-before%20the%20first%20release-orange)
+![Status: early version](https://img.shields.io/badge/status-early%20version-orange)
 ![Windows and Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)
 ![Python 3.10 or newer](https://img.shields.io/badge/python-3.10%2B-blue)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-green)](LICENSE)
@@ -77,7 +77,7 @@ The full list, per system: **[Supported devices](docs/DEVICES.md)**. If you try 
 ## Install
 
 > [!IMPORTANT]
-> Version 0.1.0 is not published yet. Until it is on the [releases page](https://github.com/Armanasq/v4-lighting/releases),
+> The files are on the [releases page](https://github.com/Armanasq/v4-lighting/releases). While no version is published there,
 > [run the app from source](#from-source).
 
 ### Release files

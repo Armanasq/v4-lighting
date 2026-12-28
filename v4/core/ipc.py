@@ -46,7 +46,7 @@ def private(folder=None):
     return folder
 SIZE = 1 << 20  # of which only the used part takes memory: lights in the thousands still fit
 VERSION = 7  # of the shared frame; raise it when its fields change
-RELEASE = 2  # raise it with every version that is handed out: a copy takes the lights over from another only if it is newer
+RELEASE = 3  # raise it with every version that is handed out: a copy takes the lights over from another only if it is newer
 
 
 def single_instance(name, folder=None):

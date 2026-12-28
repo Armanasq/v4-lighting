@@ -13,7 +13,7 @@ archive](#other-distributions-from-the-source-archive).
 Newer versions of these systems should work as long as their Python is older than 3.16. If you use one of those without real devices behind it,
 a [report](https://github.com/Armanasq/v4-lighting/issues/new/choose) helps, also a good one. Read the [disclaimer](SAFETY.md#disclaimer) first.
 
-Version 0.1.0 is not released yet: until it is, [run it from source](#other-distributions-from-the-source-archive).
+While no version is on the [releases](https://github.com/Armanasq/v4-lighting/releases) page, [run it from source](#other-distributions-from-the-source-archive).
 
 ## The package
 

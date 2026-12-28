@@ -2,7 +2,7 @@
 
 For Windows 10 (1809 or newer) or 11, 64-bit. Nothing else needs to be installed first, and it asks for no administrator rights.
 
-Version 0.1.0 is not released yet: until it is, [run it from source](#from-source).
+While no version is on the [releases](https://github.com/Armanasq/v4-lighting/releases) page, [run it from source](#from-source).
 
 ## Installer
 
