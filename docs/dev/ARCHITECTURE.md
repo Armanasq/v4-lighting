@@ -32,8 +32,9 @@ v4/
                      former.py: takes away what earlier versions installed for OpenRGB. battery.py: whether a laptop runs on its battery.
                      sensors.py: load, temperatures and the like, read twice a second while an effect that shows follows them, and every
                      temperature, fan and pump of hwmon, also for the page Cooling
+                     pointer.py: where the mouse pointer is, and nothing else, read before each picture while an effect that shows follows it
   tools/             what looks at the whole program: the self-test of a copy and the report for a problem
-  native/            C: device drivers and the rendering engine
+  native/            C: device drivers and the rendering engine: engine.c, with pointer.h for what follows the mouse
   assets/
 tests/
   smoke_test.py      the drivers, the service, setup and the command line against simulated devices, down to the bytes. No window
@@ -47,6 +48,7 @@ tests/
   wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
   two_programs_check.py  another program that lights a device too: one that nobody has tried waits, a tried one stays lit and warns
   signals_check.py   effects that follow the computer and other programs, from /proc down to the bytes, and programs that misbehave
+  pointer_check.py   effects that follow the mouse, from a screen of their own to the bytes, their delay, and that nothing is read without need
   power_check.py     no strip gets more than its supply can give, with numbers worked out by hand
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   sleep_check.py     sleep, shutdown and battery, with a bus and a logind of its own

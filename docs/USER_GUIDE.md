@@ -73,7 +73,7 @@ Click a card.
   device reports, when it sleeps, when it warns of a low battery, and how the wheel turns. A device shows only what it has. **Allow changes** first: the
   device may store them for good. Type a resolution as `800`, or `800 x 600` for across and along, and press Enter. At most 40 changes a day.
   Switched off or on, the lights change none of it. The battery is on the card of the device too, read every five minutes.
-- **Effects**, on three shelves: those that run *by themselves*, *from sound*, and *from your typing*. Each has its colors and settings, a
+- **Effects**, on four shelves: those that run *by themselves*, *from sound*, *from your typing*, and *from the mouse*. Each has its colors and settings, a
   strength, and a way to blend with what is under it.
 
 **Back to how it was** undoes what you changed on this page, and **Reset to default** returns to the first settings.
@@ -147,7 +147,7 @@ Drag the empty room to look around; the right button shifts the view. The page n
 ![The Profiles page: profiles with a strip of their colors.](images/screenshot-looks.jpg)
 
 **Yours** are the profiles on this computer, **Ready-made** are more to choose from, with a search and groups such as
-Calm, Nature, Typing and Music.
+Calm, Nature, Typing, Music and Pointer.
 
 For each you can change its effects in the Studio, mark it as a favorite, reorder it, set its tempo (25 to 400 %), copy it, reset or delete
 it, and save it to a `.json` file. **Load from a file** reads such a file, or a Razer `.ChromaEffects` export. **New, with one color** starts
@@ -176,8 +176,18 @@ To bring in the settings of an earlier V4 Lighting, pass the folder with its `pr
 ## Studio
 
 Reached by **Change its effects**. A profile is a stack of layers, the top one first. Reorder them (also with Shift+Up and Shift+Down), copy,
-hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing) and when it shows:
+hide or remove them, and say for each which devices it is for, what kind it is (by itself, from sound, from your typing, from the mouse) and when it shows:
 always, when idle for 1 to 30 minutes, or when you type.
+
+### Effects that follow the mouse
+
+**Cursor** is a light that moves as the pointer moves on the screen. All your screens together are the whole desk, or with **Each device** the whole of
+every keyboard. Set its size in millimeters, its colors, how soft its edge is, how long a trail it leaves, and how bright it stays while the mouse rests. Its
+background is black, or what lies under it.
+
+Keyboards and strips show it. A mousepad of one light only says that the pointer is there, and lights that can't take moving pictures don't follow it. A
+keyboard can take about 30 pictures a second, so the light is a little behind the pointer. Only the place of the pointer is read, and only while such an effect
+shows: see [Privacy](SAFETY.md#privacy).
 
 ### Effects that follow the computer
 
@@ -277,4 +287,4 @@ In every app (on Windows, or on GNOME after `--install`):
 
 In the window: Ctrl+Z and Ctrl+Y (or your system's keys) undo and redo, Ctrl+Up and Ctrl+Down change the brightness, and Esc goes back.
 
-On Linux, music and key effects and profiles for apps have limits under Wayland; see the [FAQ](FAQ.md#wayland).
+On Linux, music, key and mouse effects and profiles for apps have limits under Wayland; see the [FAQ](FAQ.md#wayland).
