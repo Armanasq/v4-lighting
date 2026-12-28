@@ -38,6 +38,7 @@ sys.path.insert(0, str(ROOT))
 from v4.core import desk, layout, looks, scene, signals  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.engine import native, player, samples  # noqa: E402
+from v4.window import light  # noqa: E402
 
 SECONDS, FPS, TYPED, PIECES = 64, 10, 30, 13
 THRESHOLD = 14.7  # by the rule in known(): between 13.6 (Northern Lights with another seed) and 15.8 (Spectrum against Sound on Water)
@@ -128,10 +129,10 @@ def play(layers, seconds=SECONDS, fps=FPS, tempo=1., presses=None):
     """(time, {device id: colors, lights x 3 bytes}, whether flashing is being calmed) of each picture, as the service would draw it."""
     data = {**desk_data(), "looks": looks.clean({"looks": [{"name": "Shown", "tempo": tempo, "layers": layers}]})[0]["looks"]}
     show = player.Player()
-    show.listen = lambda wanted: show.sources.update(sound=SimpleNamespace(bands=())) if "sound" in wanted else None  # never the user's own keys
+    show.listen = lambda wanted: show.sources.update(sound=SimpleNamespace(bands=(), moment=lambda: light.test_music(now))) if "sound" in wanted else None  # never the user's own keys
     show.arrange(data, DEVICES, {})
     waiting, cells = list(typing() if presses is None else presses), {d.id: [led.row * d.columns + led.column for led in d.leds] for d in DEVICES}
-    typed, start, readings = 0., 1000., {}
+    typed, start, readings, now = 0., 1000., {}, 0.
     for i in range(round(seconds * fps)):
         now = i / fps
         while waiting and waiting[0][0] <= now:

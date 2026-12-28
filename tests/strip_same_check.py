@@ -5,7 +5,7 @@ Someone lights a real one with this code, so work on other Bluetooth lights must
 The whole way is recorded: banlanx.py, light.py and bluetooth.py down to the calls to BlueZ, which is simulated here, as is the clock. So
 two runs of the same code are equal to the last digit. No Bluetooth is touched.
 
-Pass criterion: every call, with its bytes and its time, is the one of commit c5890f7. support/strip_recording.txt has the number of
+Pass criterion: every call, with its bytes and its time, is the one of commit c5890f7, but for one question to BlueZ before each connection since 53d2e5f, which moves what follows by 1 ms. support/strip_recording.txt has the number of
 calls and a hash of them for each part. To see what differs, print them for both versions, each a copy of the app:
     V4_APP=<folder> python3 tests/strip_same_check.py --print
 After a change that is meant to change them:  python3 tests/strip_same_check.py --record
