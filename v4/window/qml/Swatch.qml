@@ -79,7 +79,7 @@ C.AbstractButton {
             Row {
                 spacing: 8
                 Btn { width: root.removable ? 104 : 212; height: 34; size: 14; text: root.removable ? "Take" : "Take from the window"; sign: "pipette"; iconSize: 15; hint: "Take a color that the window shows"
-                    onClicked: { const to = root; picker.close(); window.takeColor(c => { to.picked(c, ""); to.settled(c) }) } }
+                    onClicked: { const to = root; picker.close(); window.takeColor(to, c => { to.picked(c, ""); to.settled(c) }) } }
                 Btn { visible: root.removable; width: 100; height: 34; size: 14; text: "Remove"; sign: "trash-2"; iconSize: 15; onClicked: { picker.close(); root.removed() } }
             }
         }

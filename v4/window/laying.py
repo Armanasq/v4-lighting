@@ -35,7 +35,7 @@ class Laying(QObject):
         bridge.ticked.connect(self._tick)
 
     data = property(lambda self: self.bridge.store.data)
-    look = property(lambda self: looks.find(self.data, self.bridge.current))
+    look = property(lambda self: self.bridge._look())  # the profile, or on the page of a device that has its own, that one
 
     # What is there
 
@@ -91,6 +91,7 @@ class Laying(QObject):
                 "fitName": FITS[said["fit"]], "moveName": MOVES[said["move"]], "texts": {**texts, "angle": plain(said["angle"], 1), "seconds": plain(said["seconds"], 1)},
                 "says": f"{name}, {texts['width']} by {texts['height']} {unit}, its middle at {texts['x']}, {texts['y']}, turned {plain(said['angle'], 1)} degrees"}
 
+    onDesk = Property(bool, lambda self: bool(self.look) and self.look["name"] == self.bridge.current, notify=changed)  # whether the Desk page shows this profile
     busy = Property(bool, lambda self: self.reading is not None, notify=changed)
     fits = Property("QVariantList", lambda self: [{"name": name, "label": label} for name, label in FITS.items()], constant=True)
     moves = Property("QVariantList", lambda self: [*MOVES.values()], constant=True)
@@ -102,7 +103,7 @@ class Laying(QObject):
     @Slot(QUrl, str)
     def open(self, url, what):
         """what: new, other for the chosen one, or colors for the effect whose settings are shown."""
-        if self.reading or not url.toLocalFile():
+        if self.reading or not self.look or not url.toLocalFile():
             return
         path, found = url.toLocalFile(), []
 
@@ -118,7 +119,7 @@ class Laying(QObject):
                 found.append(Refused(f"The picture could not be read: {type(error).__name__}"))
         layer = self._layer() if what == "other" else None
         number = layer["id"] if layer else self.bridge.layer
-        self.reading = threading.Thread(target=work, daemon=True), what, number, self.bridge.current, found
+        self.reading = threading.Thread(target=work, daemon=True), what, number, self.look["name"], found
         self.reading[0].start()
         self.changed.emit()
 
@@ -160,9 +161,10 @@ class Laying(QObject):
         self.bridge.changed.emit()
 
     def _save(self, text, change, drag=None):
-        layer, look = self._layer(), self.bridge.current
+        layer = self._layer()
         if not layer:
             return False
+        look = self.look["name"]
         name, number, said = self.bridge.labels(self.look)[layer["id"]], layer["id"], self._said(layer)
         fresh = pictures.checked({**said, **change})
         fresh = {key: round(value, 3) if isinstance(value, float) else value for key, value in fresh.items()}
@@ -198,9 +200,9 @@ class Laying(QObject):
 
     @Slot()
     def remove(self):
-        layer, look = self._layer(), self.bridge.current
+        layer = self._layer()
         if layer:
-            name = self.bridge.labels(self.look)[layer["id"]]
+            look, name = self.look["name"], self.bridge.labels(self.look)[layer["id"]]
             self.bridge._edit(f"Remove {name}", lambda data: looks.find(data, look)["layers"].remove(looks.layer(looks.find(data, look), layer["id"])))
 
     @staticmethod

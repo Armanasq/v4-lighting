@@ -6,7 +6,7 @@ Rectangle {
     property string place: "gear"      // where Escape leads from a device: gear, desk, room, calibration, cooling, profiles, studio, settings or adding
     function go(where) { D.open(""); place = where }
     function choosePicture(what) { files.what = what; files.active = true; files.item.open() }   // see W.open()
-    function takeColor(then) { taker.x_ = width / 2; taker.y_ = height / 2; taker.then = then; taker.forceActiveFocus() }   // then(color) gets the one that is clicked anywhere in the window
+    function takeColor(from, then) { taker.from = from; taker.x_ = width / 2; taker.y_ = height / 2; taker.then = then; taker.forceActiveFocus() }   // then(color) gets the one that is clicked anywhere in the window, and `from` the keyboard again
     Item {   // Pages are laid out for 1100 x 700 and larger. In a smaller window, as on a small or enlarged screen, all of it is drawn smaller
         id: stage
         scale: Math.min(1, window.width / 1100, window.height / 700)
@@ -40,6 +40,8 @@ Rectangle {
     MouseArea {   // picks a color from what the window shows
         id: taker
         property var then: null
+        property Item from: null
+        onThenChanged: if (!then && from) { from.forceActiveFocus(Qt.TabFocusReason); from = null }
         property real x_
         property real y_
         function take(x, y) { const got = W.pixel(x, y), to = then; then = null; if (got) to(got) }

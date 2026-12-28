@@ -320,7 +320,7 @@ class Engine:
                 lights = list(zip(device.leds, at[device.id]))
             self.points[device.id] = [[(*point[:2], point[2] if len(point) > 2 else 0.) for point in where] for _, where in lights]
             alone = len(lights) == 1 and device.kind != "strip" and device.id not in room and (*size, place)
-            self._areas.append((device.kind, alone, [[tuple(point[-2:]) for point in where] for _, where in lights]))
+            self._areas.append(("node" if device.id == scene.NET or at and device.id in at else device.kind, alone, [[tuple(point[-2:]) for point in where] for _, where in lights]))
             if len(lights) == 1:
                 self.ways[device.id] = [(*point, 0.) for point in around.get(device.id, ())] or self.points[device.id][0]
             boxes.append(_Device(*near((place.x, place.y, *size)), place.angle,
@@ -436,10 +436,10 @@ class Engine:
             self._lib.v4e_picture(self._engine, slot, colors.ctypes.data_as(POINTER(c_float)) if lying else None, len(self._index))
 
     def _boxes(self):
-        """The area of each light, as pictures.Lying wants them."""
+        """The area of each light, as pictures.Lying wants them. A node of the mesh, and a light that shows one, has that of a key there, however wide the mesh is."""
         found, light = [], 0
         for kind, alone, lights in self._areas:
-            size = 0 if alone else pictures.grain([points[0] for points in lights] if len(lights) > 1 else [point for points in lights for point in points])
+            size = 0 if alone else pictures.KEY if kind == "node" else pictures.grain([points[0] for points in lights] if len(lights) > 1 else [point for points in lights for point in points])
             for points in lights:
                 if alone:
                     width, height, place = alone
