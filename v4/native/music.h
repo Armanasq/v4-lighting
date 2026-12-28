@@ -696,18 +696,26 @@ static struct rgb dancer(struct rgb c, const double (*j)[2], double x, double y,
 {
     static const int BONES[][2] = {{NECK, L_SHOULDER}, {NECK, R_SHOULDER}, {L_SHOULDER, L_ELBOW}, {L_ELBOW, L_HAND}, {R_SHOULDER, R_ELBOW}, {R_ELBOW, R_HAND},
                                    {L_HIP, L_KNEE}, {L_KNEE, L_FOOT}, {R_HIP, R_KNEE}, {R_KNEE, R_FOOT}};
-    double d = 9;
+    double d = 9, left = 9, right = -9, top = 9, bottom = -9;
     if (fabs(x - j[NECK][0]) > 6)
+        return c;
+    for (int n = 0; n < JOINTS; n++) {
+        left = j[n][0] < left ? j[n][0] : left, right = j[n][0] > right ? j[n][0] : right;
+        top = j[n][1] < top ? j[n][1] : top, bottom = j[n][1] > bottom ? j[n][1] : bottom;
+    }
+    if (x < left - 1.4 || x > right + 1.4 || y < top - 1.4 || y > bottom + 1.4)  /* nothing of them reaches so far */
         return c;
     for (size_t n = 0; n < sizeof BONES / sizeof *BONES; n++)
         d = fmin(d, segment(x, y, j[BONES[n][0]][0], j[BONES[n][0]][1], j[BONES[n][1]][0], j[BONES[n][1]][1]));
     const double body = segment(x, y, j[NECK][0], j[NECK][1], (j[L_HIP][0] + j[R_HIP][0]) / 2, j[L_HIP][1]), head = fmax(0, hypot(x - j[HEAD][0], y - j[HEAD][1]) - .3);
     const double hands = fmin(hypot(x - j[L_HAND][0], y - j[L_HAND][1]), hypot(x - j[R_HAND][0], y - j[R_HAND][1]));
-    const struct rgb pale = blend(color, (struct rgb){1, 1, 1}, .5);
+    const double face = soft(head, 1) * light, hand = soft(hands, 1.05) * light * (.45 + .55 * sparkle);
     c = blend(c, color, soft(d, 1.05) * light);
     c = blend(c, dim(color, .55), soft(body, 1.1) * light);  /* darker, so that arms before it are seen */
-    c = blend(c, pale, soft(head, 1) * light);
-    return blend(c, pale, soft(hands, 1.05) * light * (.45 + .55 * sparkle));
+    if (face <= 0 && hand <= 0)
+        return c;
+    const struct rgb pale = blend(color, (struct rgb){1, 1, 1}, .5);
+    return blend(blend(c, pale, face), pale, hand);
 }
 static struct rgb dancers(const struct frame *f, const struct spot *k)
 {
@@ -727,7 +735,8 @@ static struct rgb dancers(const struct frame *f, const struct spot *k)
             c = blend(c, tint(f, who), soft(fmin(fabs(x - m->joint[who][HEAD][0]), .4 + fmin(fabs(x - m->joint[who][L_HAND][0]), fabs(x - m->joint[who][R_HAND][0]))), 1.3) * light);
             continue;
         }
-        c = blend(dancer(c, m->joint[who], x, y, tint(f, who), light, m->part[3]), dancer(c, m->trail[who], x, y, tint(f, who), light, m->part[3]), .5);
+        const struct rgb now = dancer(c, m->joint[who], x, y, tint(f, who), light, m->part[3]), was = dancer(c, m->trail[who], x, y, tint(f, who), light, m->part[3]);
+        c = now.r == was.r && now.g == was.g && now.b == was.b ? now : blend(now, was, .5);
     }
     return over(f, c, 1);
 }

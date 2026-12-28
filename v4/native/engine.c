@@ -119,7 +119,6 @@ struct v4e {
     struct box all, room;                     /* around every LED's center: on the desk, and everywhere */
     struct box own[V4E_DEVICES];     /* around each device's */
     struct box tile;                 /* around those of the first keyboard; `all` if there is none */
-    int tile_of;                     /* which device that is, or -1 */
     double reach;                             /* mm from the desk to the light farthest from it, 0 if there is none */
     double desk[4];                           /* mm */
     double clock, phase, last, previous, tempo;  /* previous: the clock of the last frame */
@@ -2271,11 +2270,10 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
         finish(&e->own[i]);
     }
     e->tile = e->all;
-    e->tile_of = -1;
     for (int i = l->device_count - 1; i >= 0; i--) {
         const double w = width_of(&e->own[i]), h = height_of(&e->own[i]);
         if (w >= 12 && w <= 32 && h >= 3 && h <= 12)
-            e->tile = e->own[i], e->tile_of = i;
+            e->tile = e->own[i];
     }
     e->layout_total++;
     if (kept < before || kept < e->led_count) {  /* other LEDs from here on: nothing remembered for those means anything now */
@@ -2770,8 +2768,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
             const struct v4e_point p = held ? hold(e->desk, e->point[k->first + j]) : e->point[k->first + j];
             if (j != k->place && apart(real, place) > beside)
                 continue;
-            if (tiled) {  /* lights at the edges of the keyboard, outside its keys, still belong to its picture */
-                const double w = width_of(&e->tile) + 1, h = height_of(&e->tile) + 1, on = k->device != e->tile_of || k->zone == V4E_NODE;
+            if (tiled) {  /* light strips around the keyboard, up to a key beside its own keys, still belong to its picture */
+                const double w = width_of(&e->tile) + 1, h = height_of(&e->tile) + 1, on = fmax(fabs(p.x / KEY - e->tile.cx) - width_of(&e->tile) / 2, fabs(p.y / KEY - e->tile.cy) - height_of(&e->tile) / 2) > 1;
                 const double x = on * w * floor((p.x / KEY - e->tile.left + .5) / w), y = on * h * floor((p.y / KEY - e->tile.top + .5) / h);
                 tile = (struct box){e->tile.left + x, e->tile.right + x, e->tile.top + y, e->tile.bottom + y, e->tile.cx + x, e->tile.cy + y};
             }
