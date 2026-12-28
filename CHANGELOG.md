@@ -30,6 +30,11 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   mana and whether the hero is alive. Switch it on in Settings, Apps; the app shows the file that the game needs and writes it when you click. Not
   yet tried with the real games.
 
+### Changed
+
+- The window opens about three times as fast. The pictures of the devices are drawn with less work and kept in the cache folder for the next start,
+  and after an update the engine is compiled while the rest of the window loads.
+
 ### Fixed
 
 - With the keyboard, closing a list of choices could send you back to a button that you had left.

@@ -91,7 +91,7 @@ ONCE = ("Each change may wear the mouse a little, so yours is sent when it has s
 class Bridge(QObject):
     changed, ticked, framed, gear, said = Signal(), Signal(), Signal(), Signal(), Signal()  # framed: other colors than before
 
-    def __init__(self, pictures, family, store=None):
+    def __init__(self, pictures, family, store=None, code=None):
         super().__init__()
         self.pictures, self.family = pictures, family
         self.store = store or Store()
@@ -103,7 +103,7 @@ class Bridge(QObject):
         self.lamps.changed.connect(self.gear)
         self.lamps.changed.connect(self.changed)
         self.frame, self.count, self.stamp, self.waited = None, 0, None, 0.
-        self.code, self.restarts, self.since = ipc.code(), 0, None  # since: when the window began to wait for a service
+        self.code, self.restarts, self.since = code or ipc.code(), 0, None  # since: when the window began to wait for a service
         self.away = 0  # since when a device is missing
         self.plugged, self.next_look = catalog.places(), 0.  # see _watch()
         self.found, self.known, self.searching, self.search_text, self.held = [], [], None, "", {}  # known: [catalog.Connected], who could light what

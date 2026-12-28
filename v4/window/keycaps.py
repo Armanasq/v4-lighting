@@ -3,13 +3,19 @@
 Everything comes from the device's own list of lights, so a device the app has never seen gets a picture too.
 Sizes are millimetres from the device's back left corner.
 """
+import contextlib
 import ctypes
 import functools
+import hashlib
+import json
+import os
 import sys
+import zlib
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt, qVersion
 from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter
 
 from ..core.layout import KEY_AT, KEYS, TYPING, USAGES
@@ -18,6 +24,7 @@ from ..core.scene import TITAN_KEYBOARD
 from . import bodies
 
 NONE = 0xFFFF  # a spot without a light
+KEPT = 16      # devices whose pictures stay on the disk, about 1 MB each
 COLUMNS = 23   # of the frames of devices/backends/lamparray.py, which keep the keys in the places of core/layout.py
 _WIDTHS = {(row, column): (label, x, width) for label, row, column, x, width, *_ in KEYS}
 
@@ -144,8 +151,8 @@ def _blur(picture, reach):
     for axis in (0, 1) * 3:
         padded = np.pad(picture, [(reach, reach) if a == axis else (0, 0) for a in (0, 1)], mode="edge")
         total = np.cumsum(padded, axis, dtype=np.float64)
-        length = total.shape[axis]
-        picture = (np.take(total, range(2 * reach, length), axis) - np.take(total, range(length - 2 * reach), axis)) / (2 * reach)
+        total = total.swapaxes(0, axis)
+        picture = ((total[2 * reach:] - total[:-2 * reach]) / (2 * reach)).swapaxes(0, axis)
     return picture
 
 
@@ -154,8 +161,59 @@ def image(array):
     return QImage(array.tobytes(), array.shape[1], array.shape[0], array.shape[1] * 3, QImage.Format_RGB888).copy()
 
 
+def _file(device, family):
+    """Where the pictures of this device are kept. Its name changes with all that they are made of."""
+    here = Path(__file__).parent
+    made = [path.read_bytes() for path in (here / "keycaps.py", here / "bodies.py", *sorted((here / "fonts").glob("*.ttf")))]
+    digest = hashlib.sha256(b"".join(made) + repr((device, spots(device), family, qVersion(), sys.byteorder)).encode()).hexdigest()[:24]
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "v4-lighting" / f"pictures-{digest}"
+
+
+def _load(path):
+    """The pictures in this file, or None if it is not there or damaged."""
+    try:
+        data = path.read_bytes()
+        if hashlib.sha256(data[32:]).digest() != data[:32]:  # Qt would believe any sizes and crash
+            return None
+        head, _, body = data[32:].partition(b"\n")
+        body, found, at = zlib.decompress(body), {}, 0
+        for name, width, height, line, form in json.loads(head):
+            found[name] = QImage(body[at:at + line * height], width, height, line, QImage.Format(form)).copy()
+            at += line * height
+        return found
+    except (OSError, ValueError, TypeError, zlib.error):
+        return None
+
+
+def _keep(path, found):
+    head = [(name, p.width(), p.height(), p.width() * p.depth() // 8, p.format().value) for name, p in found.items()]
+    # without what Qt fills up each line with, which is whatever was in the memory
+    body = b"".join(np.frombuffer(found[name].constBits(), np.uint8).reshape(height, -1)[:, :line].tobytes() for name, _, height, line, _ in head)
+    temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    with contextlib.suppress(OSError):  # no space, or a folder that can't be written to: then they are drawn each time
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            data = json.dumps(head).encode() + b"\n" + zlib.compress(body, 1)
+            temp.write_bytes(hashlib.sha256(data).digest() + data)
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+        for old in sorted(path.parent.glob("pictures-*"), key=lambda p: p.stat().st_mtime, reverse=True)[KEPT:]:
+            old.unlink(missing_ok=True)
+
+
 @functools.lru_cache(32)  # a device that comes or goes must not cost the time to draw all of them again
 def pictures(device, family):
+    """What drawn() makes. It takes up to a second for a keyboard, so it is kept for the next start."""
+    path = _file(device, family)
+    found = _load(path)
+    if not found:
+        found = drawn(device, family)
+        _keep(path, found)
+    return found
+
+
+def drawn(device, family):
     """`mask`: letters in red, whole caps in green, the tops of the caps in blue. `shade`: how the caps catch the
     light of the room in red, and where the device's own light comes out in green. `lights`: which light every spot
     belongs to, low byte first. `body`: how much of each spot is the device in red, and what is raised or sunk there
@@ -228,21 +286,31 @@ def pictures(device, family):
             "body": image(np.dstack([cover, tone, tone * 0])), "shadow": bodies.shadow(device, found, _blur)}
 
 
+def _near(places, low, high):
+    """The part of `places`, which rise, that lies from low to high. Ask for a little more than is needed: rounding decides about its ends."""
+    return slice(*np.searchsorted(places, (low, high)))
+
+
 def _openings(device, found, size, scale):
     """Where light comes out beside the caps: 0 to 255."""
-    x, y = np.meshgrid((np.arange(size[0]) + .5) / scale, (np.arange(size[1]) + .5) / scale)
+    x, y = (np.arange(size[0]) + .5) / scale, (np.arange(size[1]) + .5) / scale
     if not any(spot.cap for spot in found):
-        return bodies.openings(device, found, x, y)
-    total = np.zeros((size[1], size[0]), np.float32)
+        return bodies.openings(device, found, *np.meshgrid(x, y))
+    total = np.zeros((size[1], size[0]))
     for spot in found:
         if spot.cap:
             continue
-        for px, py in device.leds[spot.light].points:
-            if _on_edge(device, px, py):  # a bar along the side
-                across, along = (x - px, y - py) if min(px, device.width - px) < 1 else (y - py, x - px)
-                total = np.maximum(total, 255 * (np.abs(across) < 4.4) * (np.abs(along) < 9))
+        for px, py in device.leds[spot.light].points:  # only the part that it reaches: the whole surface for each took seconds at every start
+            edge = _on_edge(device, px, py)
+            reach = 10 if edge else 15  # mm. At 15 what comes next is below 1 of 255
+            part = _near(y, py - reach, py + reach), _near(x, px - reach, px + reach)
+            dx, dy = x[part[1]] - px, y[part[0], None] - py
+            if edge:  # a bar along the side
+                across, along = (dx, dy) if min(px, device.width - px) < 1 else (dy, dx)
+                light = 255 * (np.abs(across) < 4.4) * (np.abs(along) < 9)
             else:
-                total = np.maximum(total, 255 * np.exp(-((x - px) ** 2 + (y - py) ** 2) / (2 * 4.5 ** 2)))
+                light = 255 * np.exp(-(dx ** 2 + dy ** 2) / (2 * 4.5 ** 2))
+            total[part] = np.maximum(total[part], light)
     return total
 
 
@@ -254,20 +322,24 @@ def _belongs(device, found):
     """The number of the light that each spot of the surface shows, 2 spots to the millimetre at most."""
     scale = min(2., 1000 / max(device.width, device.height))
     size = max(1, round(device.width * scale)), max(1, round(device.height * scale))
-    x, y = np.meshgrid((np.arange(size[0]) + .5) / scale, (np.arange(size[1]) + .5) / scale)
+    x, y = (np.arange(size[0]) + .5) / scale, (np.arange(size[1]) + .5) / scale
     places, nearest = np.full((size[1], size[0]), NONE, np.uint16), np.full((size[1], size[0]), 1e8, np.float32)
     caps = any(spot.cap for spot in found)
     for spot in found:
-        points = device.leds[spot.light].points
+        points, part = device.leds[spot.light].points, (slice(None), slice(None))
         if spot.cap:  # and up to 4 mm around it, where no other key is closer
-            distance = np.maximum(np.maximum(spot.x - x, x - spot.x - spot.w), np.maximum(spot.y - y, y - spot.y - spot.h))
+            part = _near(y, spot.y - 5, spot.y + spot.h + 5), _near(x, spot.x - 5, spot.x + spot.w + 5)
+            dx, dy = x[part[1]], y[part[0], None]
+            distance = np.maximum(np.maximum(spot.x - dx, dx - spot.x - spot.w), np.maximum(spot.y - dy, dy - spot.y - spot.h))
             distance = np.where(distance < 4, distance, 1e9)
+        elif caps and _on_edge(device, *points[0]):  # the bars at the sides of a keyboard come before its keys
+            part = slice(None), _near(x, points[0][0] - 6, points[0][0] + 6)
+            distance = np.min([np.hypot(x[part[1]] - px, y[:, None] - py) for px, py in points], 0) - 100
+            distance = np.where(np.abs(x[part[1]] - points[0][0]) < 5.5, distance, 1e9)
         else:
-            distance = np.min([np.hypot(x - px, y - py) for px, py in points], 0)
-            if caps and _on_edge(device, *points[0]):  # the bars at the sides of a keyboard come before its keys
-                distance = np.where(np.abs(x - points[0][0]) < 5.5, distance - 100, 1e9)
-        closer = distance < nearest
-        places[closer], nearest[closer] = spot.light, distance[closer]
+            distance = np.min([np.hypot(x - px, y[:, None] - py) for px, py in points], 0)
+        closer = distance < nearest[part]
+        places[part][closer], nearest[part][closer] = spot.light, distance[closer]
     return np.dstack([places & 255, places >> 8, places * 0]).astype(np.uint8)
 
 

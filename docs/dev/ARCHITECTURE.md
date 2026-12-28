@@ -38,6 +38,7 @@ v4/
 tests/
   smoke_test.py      the drivers, the service, setup and the command line against simulated devices, down to the bytes. No window
   window_check.py    the window, clicked, down to the bytes that simulated devices get
+  surface_check.py   the pictures of the devices: the quick way draws the same as the plain one, and damaged files in the cache are drawn anew
   tester_check.py    the key test and the presses made on screen, with real key events on a screen of its own
   razer_settings_check.py  resolution, polling rate, sleep and so on, byte for byte as OpenRazer's own code builds them
   desk_check.py      where devices stand on the desk, and what is kept of a damaged file

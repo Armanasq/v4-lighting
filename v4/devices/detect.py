@@ -4,6 +4,7 @@ It only reads what the system already knows about them and never sends anything 
 so it is safe with hardware the app does not support. What a device says about itself is kept
 apart from what lists say about its model: see `facts` and published().
 """
+import functools
 import json
 import re
 import subprocess
@@ -75,21 +76,26 @@ def functions(descriptor):
     return found, buttons
 
 
+@functools.lru_cache(64)  # the list has 25,000 lines, and the page of a device asks at every change
+def _owner(vendor):
+    """Whose USB number this is by the public list, or None."""
+    for path in USB_IDS:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as file:
+                return next((line[4:].strip() for line in file if line.lower().startswith(vendor + " ")), None)
+        except OSError:
+            continue
+    return None
+
+
 def published(number):
     """((name, value, source), ...) about a model, from lists. Nothing of this was read from the device."""
     if number in MODELS:
         yield "Model number", MODELS[number][1], "a list in this app"
         yield "Lights", MODELS[number][2], "OpenRazer and OpenRGB"
-    vendor = number[:4]
-    for path in USB_IDS:
-        try:
-            with open(path, encoding="utf-8", errors="replace") as file:
-                name = next((line[4:].strip() for line in file if line.lower().startswith(vendor + " ")), None)
-        except OSError:
-            continue
-        if name:
-            yield "USB number belongs to", name, "the public USB id list"
-        return
+    name = _owner(number[:4])
+    if name:
+        yield "USB number belongs to", name, "the public USB id list"
 
 
 def shown(name):

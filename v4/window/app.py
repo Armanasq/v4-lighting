@@ -4,6 +4,7 @@ import gc
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon, QSurfaceFormat
 from PySide6.QtQuick import QQuickView
 
 from ..core import ipc, settings
+from ..engine import native
 from .adding import Adding
 from .bridge import Bridge
 from .calibrating import Calibrating
@@ -52,10 +54,10 @@ def application():
     return app
 
 
-def window(store=None):
-    """The window and its bridge. Call `bridge.tick()` about 30 times a second."""
+def window(store=None, code=None):
+    """The window and its bridge. `code`: ipc.code(), if it is known already. Call `bridge.tick()` about 30 times a second."""
     pictures = Pictures(HERE / "icons")
-    bridge = Bridge(pictures, FAMILY, store)
+    bridge = Bridge(pictures, FAMILY, store, code)
     view, desk = QQuickView(), Desk(bridge)
     room = Room(bridge, desk)
     nodes = Nodes(bridge, desk, room)
@@ -181,8 +183,9 @@ def run():
     if not lock:
         return
     ipc.collect("raise"), ipc.receive("close")  # drop requests left from an earlier run
+    threading.Thread(target=native.warm, daemon=True).start()  # after an update it is compiled, which takes seconds: beside what comes next
     app = application()
-    view, bridge = window()
+    view, bridge = window(code=mine)
     ipc.start_service()  # also if one runs: it may be of another version
     bridge.waited = time.monotonic()
     place = Place(view, bridge.store.folder)

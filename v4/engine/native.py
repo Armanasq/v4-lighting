@@ -22,6 +22,7 @@ fast time runs for them. A layer may also have
 A layer above the bottom one is see-through where its pattern shows nothing, unless it has a "background".
 A look may come from a file that somebody edited: what is unknown in it or not connected is left out.
 """
+import contextlib
 import copy
 import ctypes
 import functools
@@ -35,6 +36,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import threading
 from ctypes import POINTER, Structure, byref, c_char_p, c_double, c_float, c_int, c_int32, c_int64, c_size_t, c_uint32, c_void_p
 from dataclasses import dataclass
 from pathlib import Path
@@ -60,6 +62,7 @@ class EngineError(Exception):
 
 
 _built = set()  # by this process: these are not built again, whatever is wrong with them
+_building = threading.Lock()
 
 
 def _loads(path):
@@ -119,6 +122,12 @@ def build(target=None, sources=None):
     shipped = PREBUILT / path.name
     if not target and shipped.exists() and _loads(shipped):  # a Linux package brings it ready-built, see packaging/linux
         return shipped
+    with _building:  # two threads at once would compile it twice
+        return _made(path, flags, sources, target, windows)
+
+
+def _made(path, flags, sources, target, windows):
+    """The library at `path`, compiled if it is not there."""
     if path.exists() and (target or path in _built or _loads(path)):
         return path
     compiler = next(([found] for found in map(shutil.which, ("cc", "gcc", "clang")) if found), None)
@@ -130,6 +139,12 @@ def build(target=None, sources=None):
         compiler = [sys.executable, "-m", "ziglang", "cc"]
     _compile(compiler, flags, sources[0], path, windows)
     return path
+
+
+def warm():
+    """Have the engine ready before it is asked for. Who asks for it is told if that fails."""
+    with contextlib.suppress(EngineError):
+        library()
 
 
 def ship(sources=None):
