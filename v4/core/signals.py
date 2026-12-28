@@ -11,8 +11,13 @@ A layer in looks.json can have, see looks.py:
      strength  that share of its strength
      color     the one color that lies there between the first of its colors and the last
   "only": {"name": "cpu_temperature", "above": 80}      or "below": it shows only while that is true
+  "follow": {"scale": {"name": "cpu", "low": 0, "high": 100, "from": 50, "to": 400}, "color 1": {...}}      what goes from one value to another with a
+             signal: "opacity", any parameter of the pattern, or a color, as core/timelines.py names them. Without a reading the layer keeps its own
 A layer whose signal gives no reading does not show: nobody knows what it should say. An "as" of a newer version changes nothing.
 """
+import re
+
+from . import timelines
 from .color import gradient
 
 COMPUTER = {  # name: label, unit, and what an empty and a full bar mean if the layer does not say
@@ -27,8 +32,9 @@ GAMES = {  # as COMPUTER. There is a reading only while the game sends it
     "cs2_round": ("Counter-Strike 2 round: 1 buy, 2 live, 3 over", "", 1, 3), "cs2_flash": ("Counter-Strike 2 flash", "%", 0, 100),
     "dota_health": ("Dota 2 health", "%", 0, 100), "dota_mana": ("Dota 2 mana", "%", 0, 100), "dota_alive": ("Dota 2 hero alive", "", 0, 1)}
 KNOWN = {**COMPUTER, **GAMES}  # the signals whose names and ranges the app knows without a reading
+NAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,39}")  # of a signal or an event of a program
 WAYS = "bar", "strength", "color"
-STEPS = {"bar": 200, "strength": 20, "color": 20}  # so many that a value that only trembles changes nothing
+STEPS = {"bar": 200, "strength": 20, "color": 20, "value": 100}  # so many that a value that only trembles changes nothing
 
 
 def hardware(name):
@@ -47,36 +53,51 @@ def reading(name, value, about=None):
 
 
 def follows(layer):
-    """Whether a layer depends on a signal at all."""
-    return "signal" in layer or "only" in layer
+    """Whether a layer depends on a signal, an event or the time since it began: nothing for a light that wears out."""
+    return any(key in layer for key in ("signal", "only", "follow", "timeline"))
 
 
 def used(layers):
     """The names of all signals that these layers need."""
-    return {layer[key]["name"] for layer in layers if layer.get("on", True) for key in ("signal", "only") if key in layer}
+    on = [layer for layer in layers if layer.get("on", True)]
+    return {layer[key]["name"] for layer in on for key in ("signal", "only") if key in layer} | {
+        one["name"] for layer in on for one in layer.get("follow", {}).values()}
+
+
+def holds(only, readings):
+    """Whether {"name", "above" or "below"} is true now."""
+    now = readings.get(only["name"])
+    return bool(now) and only.get("below", float("inf")) > now["value"] > only.get("above", -float("inf"))
+
+
+def share_of(signal, now, steps):
+    """How full a signal is, 0 to 1, with its reading `now`."""
+    low, high = signal.get("low", now["low"]), signal.get("high", now["high"])
+    share = (now["value"] - low) / (high - low) if high != low else float(now["value"] >= high)  # high below low: it runs the other way
+    return round(min(max(share, 0.), 1.) * steps) / steps
+
+
+def values(layer, readings):
+    """{name: value} of what "follow" of a layer says now."""
+    return {name: timelines.between(one["from"], one["to"], share_of(one, readings[one["name"]], STEPS["value"]), timelines.is_color(name))
+            for name, one in layer.get("follow", {}).items() if readings.get(one["name"])}
 
 
 def level(layer, readings):
     """None if the layer does not show now, or how full its signal is, 0 to 1. 1 for a layer that follows none."""
     only, signal = layer.get("only"), layer.get("signal")
-    if only:
-        now = readings.get(only["name"])
-        if not now or not only.get("below", float("inf")) > now["value"] > only.get("above", -float("inf")):
-            return None
+    if only and not holds(only, readings):
+        return None
     if not signal or signal["as"] not in WAYS:
         return 1.
     now = readings.get(signal["name"])
-    if not now:
-        return None
-    low, high, steps = signal.get("low", now["low"]), signal.get("high", now["high"]), STEPS[signal["as"]]
-    share = (now["value"] - low) / (high - low) if high != low else float(now["value"] >= high)  # high below low: it runs the other way
-    return round(min(max(share, 0.), 1.) * steps) / steps
+    return share_of(signal, now, STEPS[signal["as"]]) if now else None
 
 
 def drawn(layer, share, usual, bar):
     """What the engine gets of a layer that shows, `share` from level(). `usual`: the colors of its pattern. bar(layer, share): the "lights" of a bar."""
     way = layer["signal"]["as"] if "signal" in layer else None
-    layer = {key: value for key, value in layer.items() if key not in ("signal", "only")}
+    layer = {key: value for key, value in layer.items() if key not in ("signal", "only", "follow", "timeline")}
     if way == "strength":
         layer["opacity"] = layer.get("opacity", 1.) * share
     elif way == "color":

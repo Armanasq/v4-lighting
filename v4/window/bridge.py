@@ -34,7 +34,7 @@ ROWS = 160          # pictures that can be in view at once, the live one include
 AWAY = 10    # seconds until a device that is gone leaves the desk
 PREVIEWS = .008  # seconds that all previews together may take for a picture
 FRESH = 2.          # seconds after which a frame of the service is too old to show
-KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only"}  # of a layer, when it gets another effect
+KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only", "follow", "timeline"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
 BLENDS = {"normal": "Cover", "lighten": "Brighter wins", "add": "Add light", "screen": "Soft add", "multiply": "Tint"}
 SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows", ["↑", "←", "↓", "→"]),
@@ -311,7 +311,7 @@ class Bridge(QObject):
 
     def _status(self):
         f = self.frame
-        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
+        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f.get("by"), f.get("deaf"), f["asleep"], f.get("shown"), f.get("why"),
                       [(id, d["state"], d.get("effect"), d.get("steady"), d.get("beside"), d.get("power"), self._charge(id)) for id, d in f["lights"].items()])
 
     def _charge(self, id):
@@ -647,13 +647,15 @@ class Bridge(QObject):
                 why = ipc.last_error()
                 trouble = "The lights don't start" + (f": {why}" if why else ". See status.log beside your presets.")
             return {"text": trouble or "Starting the lights", "good": not trouble, "action": "", "about": "", "brief": "", "busy": not trouble}
-        lit = sum(light["state"] == "Lit" for light in f["lights"].values())
-        text = ("The lights are off" if self.off and not f.get("rule") else f["status"] if not f["ready"] or job and job not in setup.OFFERS
+        lit, off = sum(light["state"] == "Lit" for light in f["lights"].values()), self.off and not f.get("rule") and not f.get("by")
+        text = ("The lights are off" if off else f["status"] if not f["ready"] or job and job not in setup.OFFERS
                 else f"{lit} device{'s' * (lit != 1)} lit" if lit else "No device is lit")
         if f["asleep"]:
             text += ". Dark while you are away"
         if f.get("rule"):
             text += f". Showing the profile for {f['rule']}"
+        elif f.get("by"):
+            text += f". Showing {f['by']}, which came by itself"
         dark = [light["name"] for light in f["lights"].values() if light["state"] == setup.BLUETOOTH_OFF]
         if dark and not self.off:
             text += f". {setup.BLUETOOTH_OFF}. Switch it on to light " + ", ".join(dict.fromkeys(dark))
@@ -662,7 +664,7 @@ class Bridge(QObject):
         button, about = OWN_JOBS.get(job) or (setup.about(job) if job else ("", ""))
         return {"text": text, "good": bool(f["ready"] or self.off) and job not in OWN_JOBS and (self.off or not dark), "action": button,
                 "about": about, "brief": setup.BRIEF.get(job, ""), "says": f["status"], "offer": job in setup.OFFERS, "busy": False,  # an offer: nothing is wrong, all lights go on
-                "dark": not lit or self.off and not f.get("rule")}
+                "dark": not lit or off}
 
     searchBusy = Property(bool, lambda self: bool(self.searching), notify=gear)
     searchText = Property(str, lambda self: self.search_text, notify=gear)
@@ -698,9 +700,9 @@ class Bridge(QObject):
     # The profile, and what is always in reach
 
     def _shown(self, on=False):
-        """{device id: (look, mode, brightness)}, with the rule for the app in front. `on`: as if the lights were on."""
-        data = self.store.data
-        return looks.shown({**data, "showing": {**data["showing"], "off": False}} if on else data, list(self.devices), (self.frame or {}).get("rule", ""), self._main())
+        """{device id: (look, mode, brightness)}, with the rule for the app in front and the profile that came by itself. `on`: as if the lights were on."""
+        data, frame = self.store.data, self.frame or {}
+        return looks.shown({**data, "showing": {**data["showing"], "off": False}} if on else data, list(self.devices), frame.get("rule", ""), self._main(), frame.get("by", ""))
 
     def _look(self):
         """The look that the page now open is about."""
@@ -1194,6 +1196,12 @@ class Bridge(QObject):
     def _role(layer):
         pattern = native.patterns().get(layer["pattern"])
         return "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
+
+    @property
+    def open_layer(self):
+        """The layer whose settings are shown, or None."""
+        look = self._look()
+        return looks.layer(look, self.layer) if look and self.layer is not None else None
 
     @Property("QVariantMap", notify=changed)
     def chosen(self):

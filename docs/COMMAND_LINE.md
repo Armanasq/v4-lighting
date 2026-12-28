@@ -11,6 +11,7 @@ Without an option, the window opens. Only one of these options can be given at a
 | `--select NAME` | Show a profile, and start the service if it does not run. `NAME` is described below |
 | `--signal NAME VALUE` | Set a signal that effects can follow, for 10 seconds. See [below](#signals-and-colors-from-your-own-programs) |
 | `--sensors` | Print the temperatures and the speeds of fans and pumps, each with its name as a signal. Linux only. It only reads |
+| `--event NAME` | Say that something happened, for effects that change when a program says so. See [below](#signals-and-colors-from-your-own-programs) |
 | `--quit` | Close the window and the lights, and wait until the devices are given back |
 | `--service` | Run the lights without a window |
 | `--install` | Linux: add the app menu entry, start at login and GNOME shortcuts. Windows: start the lights at sign-in |
@@ -66,6 +67,7 @@ A program that does this often, or needs more, talks to the service directly. It
 | Message | What it does |
 |---|---|
 | `{"do": "signal", "name": "build", "value": 40}` | Sets a signal. Names have up to 40 of `a-z`, `0-9`, `_`, `-` and `.`. As you like also `low` and `high` (0 and 100, where a bar is empty and full), `label` and `unit` for the window, and `seconds` until it is forgotten (10, at most 3600) |
+| `{"do": "event", "name": "goal"}` | Says that something happened. An effect of the profile that shows can wait for it, in the Studio under **Changes by itself** |
 | `{"do": "color", "device": "1532:0287", "keys": {"W": "#FF8000"}}` | Colors keys. `"lights": {"0": "#FF8000"}` does the same by number, for any device, and `"color": "#FF8000"` colors all of it. It lasts `seconds`, 5 and at most 5: send it again before that to keep it |
 | `{"do": "profile", "name": "Ice Blue"}` | Chooses a profile, as `--select` does, at most once a second |
 | `{"do": "list"}` | Gives the devices with their ids and keys, the profiles, and the signals as they are now |
@@ -81,7 +83,8 @@ with socket.socket(socket.AF_UNIX) as link:
 
 What to expect:
 
-- Colors and signals change the lights at most twice a second, and fade over 0.4 seconds. It is made for showing something, not for films.
+- Colors and signals change the lights at most twice a second, and fade over 0.4 seconds. It is made for showing something, not for films. An event
+  starts its effect at once.
 - Brightness, the limits for supplies and the protection against flashing hold for these colors as for any effect. A device that wears out with
   changes takes none, and one that is switched off stays dark.
 - A message has at most 32768 bytes, there are at most 64 signals, 8 programs at a time, and about 200 messages a second from each.

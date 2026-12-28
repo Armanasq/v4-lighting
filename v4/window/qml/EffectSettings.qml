@@ -1,5 +1,5 @@
 import QtQuick
-// The settings of the chosen effect: its colors, what it can be told, how strong it is, how it mixes with what is below and what it follows.
+// The settings of the chosen effect: its colors, what it can be told, how strong it is, how it mixes with what is below, what it follows and how it changes by itself.
 Item {
     id: how
     readonly property var shown: D.chosen
@@ -28,6 +28,7 @@ Item {
                 Repeater { model: ["normal", "lighten", "add", "screen", "multiply"]
                     Btn { required property string modelData; height: 32; size: 14; text: D.blends[modelData]; checked: how.shown.blend === modelData; onClicked: D.setBlend(modelData) } } }
             Following { width: parent.width; bottomPadding: 8 }
+            Timing { width: parent.width; bottomPadding: 8 }
         }
     }
 }

@@ -453,6 +453,7 @@ static int fuzz(long calls)
             l->opacity = nasty(0, 1);
             l->blend = below(9) ? (int)below(V4E_BLENDS) : (int)roll();
             l->solid = (int)below(3);
+            l->play = below(3) ? 0 : (int32_t)roll();
             l->from = below(9) ? (int)below((uint32_t)(size / 3)) : (int)roll();
             const uint32_t other = below(SLOTS);  /* layers change places and keep their slots */
             const struct v4e_look swap = looks[other];
@@ -476,7 +477,7 @@ static int fuzz(long calls)
             static int32_t over_[V4E_POINTS];
             for (size_t i = 0; i < size / 3; i++)
                 over_[i] = below(3) ? -1 - (int32_t)below(3) : (int32_t)roll();
-            v4e_overlay(e, below(SLOTS + 1), below(3) ? over_ : NULL, below(9) ? size / 3 : roll());
+            v4e_overlay(e, below(SLOTS + 1), below(3) ? over_ : NULL, below(9) ? size / 3 : roll(), below(2));
         } else {
             now += below(200) ? below(40) * .001 : 0;
             if (v4e_render(e, looks, layers, tempo, brightness, below(300) ? now : nasty(-1e6, 1e6), out, size) || (v4e_calming(e) & ~1)) {

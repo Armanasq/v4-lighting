@@ -64,6 +64,8 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - The list holds only what this computer tells now and what programs send now, and the one that is chosen already. Without a reading the effect does not
   show, and the window says so: a bar that stays where it was would be made up.
 - A bar goes from the left end of the lights that its effect is on to their right end, across all devices.
+- How an effect changes by itself is a list of moments for one value at a time, not a graph to draw in. A new one gets what the value is there anyway, so adding it changes nothing.
+- When a profile comes by itself is set on the profile, and the panel says that another one has to be chosen for the rest of the time. The state of the lights says which one came.
 
 ## Adding lights
 

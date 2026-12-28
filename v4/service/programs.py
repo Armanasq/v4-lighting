@@ -1,4 +1,4 @@
-"""The interface for other programs on this computer: they set signals, color lights for a moment and choose a profile. docs/COMMAND_LINE.md has the
+"""The interface for other programs on this computer: they set signals, say that something happened, color lights for a moment and choose a profile. docs/COMMAND_LINE.md has the
 messages. It is there only while the user has it switched on: "programs" in "app" of looks.json.
 
 One JSON object a line, and one line of answer. On Linux over a Unix socket in the runtime folder, which only its user may enter, with mode 0600.
@@ -10,6 +10,7 @@ Whoever connects is not trusted to be sane. One thread serves all, never waits f
 that the thread that draws, which shares Python's lock with it, does not notice. What is given here is replaced as a whole and never changed
 in place, so the thread that draws just reads it.
 """
+import collections
 import contextlib
 import json
 import logging
@@ -30,11 +31,11 @@ CLIENTS = 8      # with one more, the one that was silent for longest has to go
 ROUND = .02      # seconds between two looks at what came
 MESSAGES = 4     # of one client in a round, so 200 a second
 SIGNALS = 64     # of all programs together
+EVENTS = 32      # between two pictures. Older ones are forgotten
 LONGEST = 3600   # seconds that a signal lasts at most, and USUAL if its program does not say
 USUAL = 10
 LEASE = 5        # the same for a color: a program that ended or hangs must not hold the lights
 CHOICE = 1       # seconds between two choices of a profile, as each is a step to undo and written to the disk
-NAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,39}")
 COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 
 
@@ -88,6 +89,7 @@ class Programs:
         self.thread, self.over, self.token = None, None, ""
         self.given, self.colors = {}, {}  # {name: (reading, until)} and {device id: {(row, column): (color, until)}}
         self.made, self.chosen = (None, 0., {}), -math.inf
+        self.happened = collections.deque(maxlen=EVENTS)  # the names of events, for the timelines of core/timelines.py
 
     # For the thread that draws
 
@@ -101,9 +103,14 @@ class Programs:
         else:
             self.over.set()
             self.over, self.given, self.colors, self.trouble = None, {}, {}, ""
+            self.happened.clear()
 
     def readings(self, now):
         return {name: reading for name, (reading, until) in self.given.items() if now < until}
+
+    def events(self):
+        """The names of what happened since the last call."""
+        return [self.happened.popleft() for _ in range(len(self.happened))]
 
     def painted(self, now):
         """{device id: {(row, column): color}} of what programs color now. The same object as long as nothing changes."""
@@ -121,15 +128,23 @@ class Programs:
     def answer(self, message):
         """What a message brings. Raises Refused with the reason."""
         now, what = time.monotonic(), message.get("do")
-        work = {"signal": self._signal, "color": self._color, "profile": self._profile, "list": self._list}.get(what if isinstance(what, str) else None)
+        work = {"signal": self._signal, "event": self._event, "color": self._color, "profile": self._profile, "list": self._list}.get(what if isinstance(what, str) else None)
         if not work:
-            raise Refused('"do" has to be signal, color, profile or list')
+            raise Refused('"do" has to be signal, event, color, profile or list')
         return {"ok": True, **(work(message, now) or {})}
 
-    def _signal(self, message, now):
+    @staticmethod
+    def _name(message):
         name = message.get("name")
-        if not isinstance(name, str) or not NAME.fullmatch(name):
+        if not isinstance(name, str) or not signals.NAME.fullmatch(name):
             raise Refused('"name" has to be 1 to 40 of a-z, 0-9, _, - and .')
+        return name
+
+    def _event(self, message, now):
+        self.happened.append(self._name(message))
+
+    def _signal(self, message, now):
+        name = self._name(message)
         if signals.computer(name):
             raise Refused(f"{name} is a signal of the computer itself")
         if name in signals.GAMES:

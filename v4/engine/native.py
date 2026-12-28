@@ -19,6 +19,8 @@ fast time runs for them. A layer may also have
                no device for all of them
     "from"     for the Follow pattern, one light in the same form
     "paint"    like "keys" for single lights of one device: [{"device", "cells", "color"}]
+    "play"     for a layer that a timeline moves, see core/timelines.py: a number, another one for each time that it starts. What changes
+               in it shows at once, where everything else fades in for .4 s
 A layer above the bottom one is see-through where its pattern shows nothing, unless it has a "background".
 A look may come from a file that somebody edited: what is unknown in it or not connected is left out.
 """
@@ -174,7 +176,7 @@ class _Layout(Structure):
 
 class _Look(Structure):
     _fields_ = [("pattern", c_uint32), ("count", c_uint32), ("colors", c_uint32 * COLORS),
-                ("value", c_double * PARAMETERS), ("opacity", c_double), *((n, c_int32) for n in ("blend", "solid", "slot", "from_"))]
+                ("value", c_double * PARAMETERS), ("opacity", c_double), *((n, c_int32) for n in ("blend", "solid", "slot", "from_", "play", "reserved"))]
 
 
 class _Parameter(Structure):
@@ -228,7 +230,7 @@ def library():
             ("touch", None, [c_void_p, *[c_double] * 5]),
             ("bands", None, [c_void_p, POINTER(c_float), c_size_t]),
             ("follow", c_int, [c_void_p, c_uint32, POINTER(c_double), c_size_t]),
-            ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t]),
+            ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t, c_int]),
             ("render", c_int, [c_void_p, POINTER(_Look), c_size_t, *[c_double] * 3, c_char_p, c_size_t])):
         function = getattr(lib, "v4e_" + name)
         function.restype, function.argtypes = result, arguments
@@ -355,7 +357,7 @@ class Engine:
             self._cells = {device.id: [self._index.get((device.id, r, c), len(leds))  # one past the end is black
                                        for r in range(device.rows) for c in range(device.columns)] for device in devices}
             self._ours = [device.id for device in devices if _has_our_keys(device)]
-            self.devices, self._given = list(devices), None
+            self.devices, self._given, self._masks = list(devices), None, {}  # masks: {slot: what overlay it has}, while timelines run
 
     def press(self, device, row, column, now):
         """A key went down."""
@@ -396,6 +398,8 @@ class Engine:
         layers = layers or [{"pattern": "map", "background": 0}]
         names = [("id", layer["id"]) if "id" in layer else ("place", i) for i, layer in enumerate(layers)]
         kept = [name if name in names else None for name in self._slots]
+        runs = any(layer.get("play") for layer in layers)  # then this comes with every picture, so what stays the same is not done again
+        self._masks = self._masks if runs else {}
         self._looks = (_Look * len(layers))()
         for raw, name, layer in zip(self._looks, names, layers):
             if name not in kept:
@@ -406,6 +410,10 @@ class Engine:
             raw.opacity, raw.solid, raw.slot = _number(layer.get("opacity"), 1.), "background" in layer, kept.index(name)
             raw.blend = BLENDS.index(layer["blend"]) if layer.get("blend") in BLENDS else 0
             raw.from_ = next(iter(self._lights(layer["from"])), -1) if "from" in layer else -1
+            raw.play = layer.get("play", 0)
+            mask = [layer.get(key) for key in ("lights", "keys", "paint")]
+            if self._masks.get(raw.slot) == mask:
+                continue
             overlay = (c_int32 * len(self._index))(*[BELOW if "lights" in layer else SHOWN] * len(self._index))
             for part in layer.get("lights", ()):
                 for light in self._lights(part):
@@ -416,11 +424,14 @@ class Engine:
             for part in layer.get("paint", ()):  # single lights with a color each
                 for light in self._lights(part):
                     overlay[light] = part["color"]
-            self._lib.v4e_overlay(self._engine, raw.slot, overlay, len(overlay))
-        self._slots, self._given = kept, copy.deepcopy(look)
-        for slot, _ in self._together:
-            self._lib.v4e_follow(self._engine, slot, None, 0)
+            self._lib.v4e_overlay(self._engine, raw.slot, overlay, len(overlay), bool(raw.play))
+            if runs:
+                self._masks[raw.slot] = mask
+        self._slots, self._given, before = kept, None if runs else copy.deepcopy(look), self._together
         self._together = [(raw.slot, tuple(layer.get("colors") or known["sync"].colors)) for raw, layer in zip(self._looks, layers) if layer["pattern"] == "sync"]
+        for slot, _ in before:
+            if not runs or slot not in dict(self._together):  # that it follows anew is a change, which fades
+                self._lib.v4e_follow(self._engine, slot, None, 0)
 
     def _lights(self, part):
         """The numbers of the lights that {"device": ..., "keys" or "group" or "cells": ...} means."""

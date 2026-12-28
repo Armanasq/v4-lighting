@@ -7,6 +7,10 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Added
 
+- Effects can change by themselves: a beginning, a part that repeats and an end, with values and colors at moments that you set. They run over and
+  over, once, while a signal holds, when a key is pressed or when a program says so (`--event NAME`).
+- Any value of an effect can follow a signal.
+- Profiles can come by themselves while a signal is above or below a value, or by keys that switch or hold them.
 - An effect can follow a number of the computer: processor load and temperature, memory, graphics load and temperature, network rate or battery
   level, as far as the system tells them. It shows it as a bar over the desk, as its strength or as its color, or it shows only while the number is
   above or below a value.
