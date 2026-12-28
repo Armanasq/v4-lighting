@@ -21,8 +21,8 @@ ruff check .
 The checks run on a copy of the app, with made-up devices, and never touch a real one. A check run by itself needs `V4_INSTANCE` and `V4_DATA`
 set, or it may write into your real settings: use the runner.
 
-`--part 2/5` runs the second of five parts that take about as long as each other: that is how CI shares the Linux checks out over five
-computers. Three checks compare with the sources of other projects and are left out unless `OPENRAZER_SRC` and `OPENRGB_SRC` name a checkout of
+`--part 2/14` runs the second of 14 parts that take about as long as each other: that is how CI shares the checks out over many computers. It
+takes the longest checks apart, and `python tests/run_checks.py window_check.py:3/6` runs one such piece. Three checks compare with the sources of other projects and are left out unless `OPENRAZER_SRC` and `OPENRGB_SRC` name a checkout of
 them; `.github/workflows/ci.yml` says which commit. Limits of speed are judged only on a computer with eight cores or more.
 
 Two are worth knowing by name. `python tests/structure_check.py` checks in a second which part uses which. `python tests/window_check.py`

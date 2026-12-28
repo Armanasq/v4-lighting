@@ -12,6 +12,8 @@ import re
 import sys
 from pathlib import Path
 
+import run_checks
+
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWED = {
     "core": set(),
@@ -82,6 +84,16 @@ for path in modules:
                 wrong.append(f"{path.relative_to(ROOT)}: use give(), which dims it, in {line.strip()}")
     if parts[0] == "devices" and re.search(r"^class \w+\((base\.)?Light\)", text, re.M) and not re.search(r"belongs\(|^    feed\b|self\.feed", text, re.M):
         wrong.append(f"{path.relative_to(ROOT)}: nothing says what feeds its lights, see feed in devices/base.py")
+# CI shares the checks out over computers: no part may be missing there, and together they are every check, with all of its pieces, once
+shares = re.findall(r"^ +part: \[(.*)\]$", (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"), re.M)
+for listed in (one.split(", ") for one in shares):
+    if listed != [f"{i}/{len(listed)}" for i in range(1, len(listed) + 1)]:
+        wrong.append(f".github/workflows/ci.yml: these are not all parts: {', '.join(listed)}")
+    every, shared = run_checks.checks(), sorted(run_checks.arguments(one)[0] + " " + word for part in listed for one in run_checks.share(run_checks.checks(), part) for word in run_checks.arguments(one)[1] or [""])
+    if shared != sorted(f"{name} {word}" for name in every for word in (run_checks.pieces(name) if name in run_checks.PIECES else [""])):
+        wrong.append(f"tests/run_checks.py: {len(listed)} parts are not every check once")
+if len(shares) != 2:
+    wrong.append(".github/workflows/ci.yml: the checks of Linux and Windows are shared out by lines such as part: [1/2, 2/2]")
 given = re.findall(r'setContextProperty\("(\w+)"', (ROOT / "v4/window/app.py").read_text(encoding="utf-8"))
 wrong += [f"v4/window/app.py: two parts of the window are called {name}, so pages get the wrong one" for name in sorted(set(given)) if given.count(name) > 1]
 print("\n".join(wrong) or f"Structure check: PASS, {len(modules)} modules")

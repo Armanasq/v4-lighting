@@ -4,13 +4,15 @@
     python tests/run_checks.py                  every check that this system can run
     python tests/run_checks.py engine looks     only those with one of these in their name, or the one that has it as its whole name
     python tests/run_checks.py --list           what would run, and why the others would not
-    python tests/run_checks.py --part 2/5       the second of five parts that take about as long as each other, for five computers at once
+    python tests/run_checks.py --part 2/14      the second of 14 parts that take about as long as each other, for 14 computers at once. The longest
+                                                checks are taken apart for that, and "window_check.py:3/6" is the third piece of one
 
 The checks run one after the other on a copy of the app in a temporary folder, with an instance name, a data folder and a home of their own:
 they never meet a V4 Lighting that is running, and never read or change the user's presets. support/guard keeps them from real devices and the
 makers' programs. tests/hardware/ is left out: those are for a person with the device.
 """
 import argparse
+import ast
 import os
 import shutil
 import subprocess
@@ -23,10 +25,22 @@ ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = sys.platform == "win32"
 USERS = "looks*.json", "history.json", "profiles*.json", "style.txt", "lights.json", "*.log*", "*.tmp", "*.ChromaEffects", "backups", "pictures"  # never copied
 LIMIT = 1800  # seconds for one check
-# Minutes that the long ones take on a build server with two cores, to share them out: see --part. All others count as one
-MINUTES = {"window_check.py": 18, "window_flows_check.py": 14, "native/mouse_check.sh": 11, "adding_check.py": 9, "families_check.py": 9, "service_check.py": 8,
-           "mouse_check.py": 7, "native/engine_check.py": 7, "razer_check.py": 6, "games_scene_check.py": 4, "scenes_check.py": 8, "music_check.py": 12, "music_scenes_check.py": 4, "start_check.py": 6, "network_lamps_check.py": 5, "native/room_light_check.py": 4,
-           "hid_windows_check.py": 3, "razer_settings_check.py": 3, "tester_check.py": 3, "native/lamparray_check.sh": 2, "native/light_link_check.sh": 2, "native/bus_light_check.sh": 2, "native/driver_check.sh": 2, "network_govee_check.py": 2, "pointer_check.py": 3}
+# Seconds that they took on GitHub's computers on 28 Dec 2026, to share them out: see --part. All others count as USUAL
+USUAL = 12
+SECONDS = {
+    "families_check.py": 588, "music_check.py": 263, "native/engine_check.py": 224, "native/room_light_check.py": 149, "hid_windows_check.py": 134, "looks_check.py": 111,
+    "games_scene_check.py": 101, "music_scenes_check.py": 84, "games_check.py": 83, "scenes_check.py": 82, "timeline_check.py": 65, "pointer_check.py": 48,
+    "following_check.py": 47, "signals_check.py": 37, "change_check.py": 32, "power_check.py": 25, "variety_check.py": 24, "player_check.py": 24, "settings_check.py": 21,
+    "calibration_check.py": 20} if WINDOWS else {
+    "window_check.py": 1283, "window_flows_check.py": 542, "families_check.py": 409, "native/engine_check.py": 390, "service_check.py": 309, "native/mouse_check.sh": 309,
+    "adding_check.py": 305, "storm_check.py": 288, "network_lamps_check.py": 287, "razer_check.py": 218, "start_check.py": 177, "games_scene_check.py": 167,
+    "native/room_light_check.py": 161, "razer_settings_check.py": 156, "music_check.py": 155, "bus_check.py": 147, "mouse_check.py": 143, "tester_check.py": 140,
+    "original_check.py": 132, "scenes_check.py": 101, "games_check.py": 89, "network_govee_check.py": 86, "music_scenes_check.py": 80, "native/light_link_check.sh": 75,
+    "network_twinkly_check.py": 74, "native/lamparray_check.sh": 70, "network_check.py": 64, "network_lifx_check.py": 62, "network_nanoleaf_check.py": 62,
+    "native/driver_check.sh": 60, "smoke_test.py": 59, "points_check.py": 59, "pointer_check.py": 58, "timeline_check.py": 53, "outputs_check.py": 51, "following_check.py": 49,
+    "looks_check.py": 45, "signals_check.py": 43, "pictures_check.py": 39, "mouse_storage_check.py": 38, "change_check.py": 36, "sleep_check.py": 32,
+    "steelseries_check.py": 30, "serial_check.py": 29}
+PIECES = {"window_check.py": 6, "window_flows_check.py": 3, "families_check.py": 4}  # those that --part may take apart, and into how many
 
 
 def each(reason, *names):
@@ -74,15 +88,34 @@ def left_out(name):
     return ""
 
 
+def pieces(name):
+    """What a check of PIECES is made of, as it takes it as arguments: its sections, or the families of drivers."""
+    path = ROOT / "tests" / name
+    if name == "families_check.py":
+        return sorted(one.stem for one in (path.parent / "families").glob("*.py"))
+    return next(ast.literal_eval(line.value) for line in ast.parse(path.read_text(encoding="utf-8")).body if isinstance(line, ast.Assign) and line.targets[0].id == "SECTIONS")
+
+
+def arguments(name):
+    """(the check, its arguments) of "window_check.py:3/6" or of a whole one."""
+    name, _, piece = name.partition(":")
+    number, of = map(int, piece.split("/")) if piece else (1, 1)
+    return name, pieces(name)[number - 1::of] if piece else []
+
+
 def share(names, part):
-    """Those of `names` that belong to this part, "2/5". Each goes to the part that has least to do so far, the longest first."""
+    """Those of `names`, or pieces of them, that belong to this part, "2/5". Each goes to the part that has least to do so far, the longest first."""
     number, parts = map(int, part.split("/"))
     if not 1 <= number <= parts:
         raise ValueError(part)
+    lasts = {}
+    for name in names:
+        of = PIECES.get(name, 1)
+        lasts.update({f"{name}:{i}/{of}" if of > 1 else name: SECONDS.get(name, USUAL) / of for i in range(1, of + 1)})
     loads = [[0, i, []] for i in range(parts)]
-    for name in sorted(names, key=lambda name: (-MINUTES.get(name, 1), name)):
+    for name in sorted(lasts, key=lambda name: (-lasts[name], name)):
         least = min(loads)
-        least[0] += MINUTES.get(name, 1)
+        least[0] += lasts[name]
         least[2].append(name)
     return sorted(loads[number - 1][2])
 
@@ -99,7 +132,7 @@ def copy(to):
 
 def environment(work, name):
     """For one check: nothing in it leads to the user's app or files."""
-    own = work / name.replace("/", "-")
+    own = work / name.replace("/", "-").replace(":", "-")
     for folder in ("data", "home", "config", "run", "temp", "programdata"):
         (own / folder).mkdir(mode=0o700, parents=True)
     env = dict(os.environ)
@@ -121,8 +154,9 @@ def environment(work, name):
 
 def run(app, work, name):
     """(whether it passed, what it said)"""
-    path = app / "tests" / name
-    command = ["bash", str(path)] if name.endswith(".sh") else [sys.executable, str(path)]
+    file, words = arguments(name)
+    path = app / "tests" / file
+    command = [*(["bash"] if file.endswith(".sh") else [sys.executable]), str(path), *words]
     with open(work / "output", "w+b") as output:  # not a pipe: a process that a check leaves behind would hold it open
         process = subprocess.Popen(command, cwd=app, env=environment(work, name), stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                                    start_new_session=not WINDOWS)
@@ -151,12 +185,13 @@ def main():
     sys.stdout.reconfigure(errors="replace")  # what a check said may hold what this terminal can't show
     every = checks()
     wanted = [name for name in every if not args.names or any(word == name if word in every else word in name for word in args.names)]
+    wanted += [word for word in args.names if word.partition(":")[0] in PIECES and ":" in word]  # a piece, as --part names it
     if args.part:
         idle = [name for name in wanted if left_out(name)]
         try:
             wanted = share([name for name in wanted if name not in idle], args.part) + idle * args.part.startswith("1/")
         except ValueError:
-            parser.error("--part wants something like 2/5")
+            parser.error("--part wants something like 2/14")
     if not wanted:
         sys.exit("No check has such a name")
     if args.list:
