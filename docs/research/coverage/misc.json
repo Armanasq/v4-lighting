@@ -1,6 +1,6 @@
 {
  "brand": "Monitors, lamps, laptops of small makers, serial ports and network",
- "total": 51,
+ "total": 53,
  "own": [
   "043e:9a8a",
   "048d:600b",
@@ -28,36 +28,38 @@
  ],
  "blocked": {
   "1038:1122": "MSI laptop, controller of SteelSeries. An effect report with a length of 0 kills this class for good, and the same number stands for laptops with different layouts that only the BIOS name tells apart",
-  "1038:1161": "MSI laptop, controller of SteelSeries. An effect report with a length of 0 kills this class for good, and the same number stands for laptops with different layouts that only the BIOS name tells apart",
   "1038:114b": "MSI laptop, controller of SteelSeries. An effect report with a length of 0 kills this class for good, and the same number stands for laptops with different layouts that only the BIOS name tells apart",
+  "1038:1161": "MSI laptop, controller of SteelSeries. An effect report with a length of 0 kills this class for good, and the same number stands for laptops with different layouts that only the BIOS name tells apart",
   "3402:0400": "HYTE THICC Q60, a cooler with two pumps: its colors stay only while a status is asked for every 5 s, and the maker says that this request is also the flag that software has taken over the pumps and fans (hackmd.io/7qUhUQfIQReQYNhdGLqO6g, 1)",
   "3402:0901": "HYTE Nexus Portal NP50, a fan hub: the same flag for colors and cooling. Without it both go back to their default after 5 s (hackmd.io/3X_ojT77Sr-sLt5Fo2CYMQ, 1)"
  },
  "impossible": {
   "0471:083f": "Philips amBX: OpenRGB unplugs the system's driver and talks to the raw USB device",
-  "sysfs: Valve Steam Machine": "Its lights are files of the kernel (/sys/class/leds/valve-leds*), not a USB device",
-  "sysfs: Retroid and AYN handhelds": "Their lights are files of the kernel (/sys/class/leds), not a USB device"
+  "04d8:00df": "NZXT Hue+: a serial port behind a Microchip MCP2200, a converter that many other things have too. Nothing at the port tells them apart before a command was sent",
+  "sysfs: Retroid and AYN handhelds": "Their lights are files of the kernel (/sys/class/leds), not a USB device",
+  "sysfs: Valve Steam Machine": "Its lights are files of the kernel (/sys/class/leds/valve-leds*), not a USB device"
  },
  "unknown": {
-  "048d:8910": "Clevo, ITE 829x: an interface that no source names, and one of its messages stores in the BIOS (20 01). laptops.json has reports of controllers that fell back to this number when they died. What is missing: the interface, and whether it has keys",
-  "048d:7001": "Clevo light bar: OpenRGB names only the usage FF03:02. What is missing: the number of the interface",
   "0416:5020": "ViewSonic XG270QG: OpenRGB sends 32 bytes and says itself that the maker's program sends 64. What is missing: the length that the monitor declares",
-  "0543:a004": "ViewSonic XG271QG: OpenRGB sends 32 bytes and says itself that the maker's program sends 64. What is missing: the length that the monitor declares",
   "043e:9a57": "LG 38GL950G: OpenRGB has it switched off because nobody tried it",
-  "18b5:0070": "Klipsch ProMedia Lumina: its brightness and mode outlast a power cut, and what was there can only be read with a kind of request that the drivers here do not have. What is missing: a way to give its own light back",
-  "1d34:0004": "Dream Cheeky Webmail Notifier: OpenRGB and the kernel's hid-led.c contradict each other in the kind of report, the bytes to wake it up and the greatest brightness",
-  "0955:000a": "Nvidia ESA of the Dell XPS 730x: OpenRGB names only the usage FFDE:02 and marks it as saved by the device itself. The bus also has fans and temperatures. What is missing: the number of the interface",
-  "1c4f:ee88": "OKS keyboard: nothing says whether it stores its colors or whether that interface carries keys",
   "044f:0420": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
   "044f:0421": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
   "044f:0422": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
   "044f:0428": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
   "044f:0429": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
   "044f:042a": "Thrustmaster Sol stick: OpenRGB takes interface 1 as raw USB. What is missing: whether that is a HID interface, and its report descriptor",
-  "serial: NZXT Hue+ (04d8:00df)": "Its messages are known, but not whether each one is stored, nor how much current an output allows. Its number is that of Microchip's MCP2200, which is in many other devices",
+  "048d:7001": "Clevo light bar: OpenRGB names only the usage FF03:02. What is missing: the number of the interface",
+  "048d:8910": "Clevo, ITE 829x: an interface that no source names, and one of its messages stores in the BIOS (20 01). laptops.json has reports of controllers that fell back to this number when they died. What is missing: the interface, and whether it has keys",
+  "0543:a004": "ViewSonic XG271QG: OpenRGB sends 32 bytes and says itself that the maker's program sends 64. What is missing: the length that the monitor declares",
+  "0955:000a": "Nvidia ESA of the Dell XPS 730x: OpenRGB names only the usage FFDE:02 and marks it as saved by the device itself. The bus also has fans and temperatures. What is missing: the number of the interface",
+  "18b5:0070": "Klipsch ProMedia Lumina: its brightness and mode outlast a power cut, and what was there can only be read with a kind of request that the drivers here do not have. What is missing: a way to give its own light back",
+  "1c4f:ee88": "OKS keyboard: nothing says whether it stores its colors or whether that interface carries keys",
+  "1d34:0004": "Dream Cheeky Webmail Notifier: OpenRGB and the kernel's hid-led.c contradict each other in the kind of report, the bytes to wake it up and the greatest brightness",
+  "1d50:605e": "BlinkyTape: a serial port that never answers, so nothing shows that it is one before colors were sent. Its number of lights has to be told by the user",
   "3402:0b00": "HYTE CNVS mouse mat: OpenRGB unplugs the system's serial driver on Linux and does not say why. What is missing: whether it works through the serial port",
   "3402:0b01": "HYTE CNVS mouse mat: OpenRGB unplugs the system's serial driver on Linux and does not say why. What is missing: whether it works through the serial port",
-  "serial: TPM2": "WLED, the receiver in use, counts one light too few from 86 lights on if their bytes do not divide well, and takes what is left over as commands (wled_serial.cpp lines 159 to 167). It takes Adalight too, which is here",
-  "network: Espurna": "The only source sends a color to a web address with the user's key in it. What is missing: how to read what the light showed, and whether it stores each color"
+  "network: Espurna": "The only source sends a color to a web address with the user's key in it. What is missing: how to read what the light showed, and whether it stores each color",
+  "serial: NZXT Hue+ (04d8:00df)": "Its messages are known, but not whether each one is stored, nor how much current an output allows. Its number is that of Microchip's MCP2200, which is in many other devices",
+  "serial: TPM2": "WLED, the receiver in use, counts one light too few from 86 lights on if their bytes do not divide well, and takes what is left over as commands (wled_serial.cpp lines 159 to 167). It takes Adalight too, which is here"
  }
 }
