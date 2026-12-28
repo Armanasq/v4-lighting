@@ -16,7 +16,9 @@ A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777
           "label": "Sky", "on": true, "blend": "add", "opacity": 0.8, "lights": [{"group": "numpad"}]}
   id        stays with the layer when it moves or changes, so the engine can keep its waves going
   lights    where it shows. Missing: everywhere. []: nowhere. Otherwise any of {"device"}, {"group"}, {"region"},
-            {"device", "keys"} and {"device", "cells": [[row, column]]} together. It masks, it doesn't squeeze
+            {"device", "keys"} and {"device", "cells": [[row, column]]} together. It masks, it doesn't squeeze. A group is a
+            block of keys, one of the user's, or all devices of a kind, scene.KINDS: version 0.1.0 does not know these and
+            shows such a layer nowhere
   blend     normal, add, lighten, multiply or screen
   when      "typing" marks a layer that reacts to keys, for the window to list it so: its pattern does the reacting.
             "idle" shows the layer only after "after" seconds (60) without a key or the mouse. Missing: always
@@ -34,7 +36,7 @@ version does not know is kept as it is. Tempo is .25 to 4 and names are unique, 
 import copy
 import sys
 
-from . import desk, regions, room
+from . import desk, regions, room, scene
 from .layout import GROUPS
 from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 
@@ -415,7 +417,7 @@ def wakes(look):
 
 def _spelled(data, part, found):
     """An entry of "lights" without the user's groups and regions. Such a group or region on one device is its part there."""
-    if "region" not in part and part.get("group", "main") in GROUPS:
+    if "region" not in part and (part.get("group", "main") in GROUPS or part["group"] in scene.KINDS and part["group"] not in data["groups"]):
         return [part]
     lights = found.get(part["region"], []) if "region" in part else data["groups"].get(part["group"], [])
     if "device" not in part:
