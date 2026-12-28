@@ -49,12 +49,12 @@ from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
 
 NATIVE = Path(__file__).resolve().parent.parent / "native"
-SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "storm.h", NATIVE / "games.h"]
+SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "storm.h", NATIVE / "games.h", NATIVE / "scenes.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
 SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
-COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 43, 16, 32, 4096
+COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 47, 16, 32, 4096
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below

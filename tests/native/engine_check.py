@@ -833,7 +833,7 @@ class FedGrid(native.Engine):
 
 
 def distinct():
-    names = [n for n in native.patterns() if n not in ("map", "zones", "follow", "blocks", "football", "hungry_snake", "wall", "rally")]
+    names = [n for n in native.patterns() if n not in ("map", "zones", "follow", "blocks", "football", "hungry_snake", "wall", "rally", "car", "city", "jungle", "street")]
     blue, orange = {"colors": [0x001040, 0x0060C0, 0x90E8FF], "background": 0x000408}, {"colors": [0x301000, 0xB04800, 0xFFE8A0], "background": 0x080200}
     kinds = [(blue, 1), (orange, 2), (blue, 3), (orange, 4), (blue, 5), (orange, 6), (blue, 7), (orange, 8)]
     with multiprocessing.get_context(START).Pool(12) as pool:

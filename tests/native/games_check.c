@@ -10,7 +10,7 @@
 #include <stdio.h>
 
 static int failures;
-static void judge(int ok, const char *what)
+static void rule(int ok, const char *what)
 {
     printf("%s  %s\n", ok ? "PASS" : "FAIL", what);
     failures += !ok;
@@ -119,14 +119,14 @@ static void blocks_rules(int above, int games)
         right += lasted[i] >= 60 && lasted[i] <= 240;
     snprintf(line, sizeof line, "blocks %s: %d games, %d pieces: %d overlaps, %d on nothing, %d times through others on the way", above ? "from above" : "from the side",
              games, pieces, overlaps, floats, through);
-    judge(!overlaps && !floats && !through, line);
+    rule(!overlaps && !floats && !through, line);
     snprintf(line, sizeof line, "blocks %s: %d lines, %d miscounted, %d cells other than the referee's", above ? "from above" : "from the side", lines, wrong_lines, wrong_wells);
-    judge(!wrong_lines && !wrong_wells && lines > games, line);
+    rule(!wrong_lines && !wrong_wells && lines > games, line);
     snprintf(line, sizeof line, "blocks %s: %d ends without a reason; endings %d %d %d, won %d", above ? "from above" : "from the side", wrong_ends, endings[0], endings[1], endings[2], cleared);
-    judge(!wrong_ends && endings[0] > games / 5 && endings[1] > games / 5 && endings[2] > games / 5 && cleared > 0 && cleared < games / 10, line);
+    rule(!wrong_ends && endings[0] > games / 5 && endings[1] > games / 5 && endings[2] > games / 5 && cleared > 0 && cleared < games / 10, line);
     snprintf(line, sizeof line, "blocks %s: a game lasts %.0f s, one in ten under %.0f and one in ten over %.0f; %.0f %% within 1 to 4 minutes", above ? "from above" : "from the side",
              half, low, high, 100. * right / games);
-    judge(half >= 60 && half <= 240 && right * 10 >= games * 7, line);
+    rule(half >= 60 && half <= 240 && right * 10 >= games * 7, line);
 }
 
 /* ---- football ---- */
@@ -183,14 +183,14 @@ static void football_rules(int games)
     qsort(length, (size_t)games, sizeof *length, by_size);
     qsort(score, (size_t)games, sizeof *score, by_size);
     snprintf(text, sizeof text, "%d matches: the ball %d times off the pitch, %d times faster by itself, %d jumps; %d times a man off the pitch or too fast", games, lost_ball, faster, jumps, men);
-    judge(!lost_ball && !faster && !jumps && !men, text);
+    rule(!lost_ball && !faster && !jumps && !men, text);
     snprintf(text, sizeof text, "%d goals that were none, %d moments with a wrong score", not_a_goal, books);
-    judge(!not_a_goal && !books, text);
+    rule(!not_a_goal && !books, text);
     snprintf(text, sizeof text, "%ld passes, %.0f %% came to a man of the same side", passes, 100. * arrived / passes);
-    judge(2 * arrived >= passes, text);
+    rule(2 * arrived >= passes, text);
     snprintf(text, sizeof text, "matches of %.0f to %.0f s, %d %% within 90 to 140; goals: %.0f in the middle one, %.0f at most, %d without; won by the left side %d, by the right %d",
              length[0], length[games - 1], 100 * good / games, score[games / 2], score[games - 1], nil, wins[0], wins[1]);
-    judge(good >= .9 * games && score[games / 2] >= 3 && score[games / 2] <= 7 && nil <= .05 * games && wins[0] > .4 * (wins[0] + wins[1]) && wins[1] > .4 * (wins[0] + wins[1]), text);
+    rule(good >= .9 * games && score[games / 2] >= 3 && score[games / 2] <= 7 && nil <= .05 * games && wins[0] > .4 * (wins[0] + wins[1]) && wins[1] > .4 * (wins[0] + wins[1]), text);
     free(goals);
     free(length);
     free(score);
@@ -229,9 +229,9 @@ static void penalty_rules(int games)
         free(g);
     }
     snprintf(text, sizeof text, "%d shoot-outs: %d ended too early or too late, %d with a wrong winner, %d times out of turn, %d results that don't fit where ball and keeper went", games, wrong_end, wrong_winner, turns, wrong_result);
-    judge(!wrong_end && !wrong_winner && !turns && !wrong_result, text);
+    rule(!wrong_end && !wrong_winner && !turns && !wrong_result, text);
     snprintf(text, sizeof text, "%d shots: %.0f %% in, %.0f %% held, %.0f %% wide; the longest had %d", shots, 100. * results[IN] / shots, 100. * results[HELD] / shots, 100. * results[WIDE_OF_IT] / shots, longest);
-    judge(results[IN] >= .68 * shots && results[IN] <= .82 * shots, text);
+    rule(results[IN] >= .68 * shots && results[IN] <= .82 * shots, text);
 }
 
 /* ---- the snake, the wall, table tennis ---- */
@@ -255,7 +255,7 @@ static void lengths(const char *name, double *all, int games)
         good += all[i] >= 60 && all[i] <= 240;
     qsort(all, (size_t)games, sizeof *all, by_size);
     snprintf(text, sizeof text, "%s: a game lasts %.0f s, one in ten under %.0f and one in ten over %.0f; %d %% within 1 to 4 minutes", name, all[games / 2], all[games / 10], all[games * 9 / 10], 100 * good / games);
-    judge(all[games / 2] >= 60 && all[games / 2] <= 240 && good >= .7 * games, text);
+    rule(all[games / 2] >= 60 && all[games / 2] <= 240 && good >= .7 * games, text);
 }
 
 static void snake_rules(int games)
@@ -309,9 +309,9 @@ static void snake_rules(int games)
         next_snake(e, g, s);
     }
     snprintf(text, sizeof text, "snake: %d games, %ld steps: %d jumps, %d times over itself, %d times of a wrong length or place", games, steps, jumps, bites, sizes);
-    judge(!jumps && !bites && !sizes, text);
+    rule(!jumps && !bites && !sizes, text);
     snprintf(text, sizeof text, "snake: %d ends without a reason; %d of %d games won", too_early, won, games);
-    judge(!too_early && won > 0 && won <= .15 * games, text);
+    rule(!too_early && won > 0 && won <= .15 * games, text);
     lengths("snake", all, games);
     free(all);
     free(e);
@@ -374,9 +374,9 @@ static void wall_rules(int games)
             next_moment(e, g, w);
     }
     snprintf(text, sizeof text, "wall: %d games, %ld bricks: %d broke without a ball at them, %d didn't turn it back, %d times a ball in a brick that stands, %d times outside or too fast", games, bricks, ghosts, through, inside_, out);
-    judge(!ghosts && !through && !inside_ && !out, text);
+    rule(!ghosts && !through && !inside_ && !out, text);
     snprintf(text, sizeof text, "wall: %d ends without a reason; %.1f walls broken in a game; the longest without a brick %.0f s", wrong_end, (double)cleared / games, longest * BEAT);
-    judge(!wrong_end && cleared >= games && longest * BEAT <= 45, text);
+    rule(!wrong_end && cleared >= games && longest * BEAT <= 45, text);
     lengths("wall", all, games);
     free(all);
     free(e);
@@ -438,9 +438,9 @@ static void rally_rules(int games)
         next_flight(g, r);
     }
     snprintf(text, sizeof text, "table tennis: %d matches, %ld shots: %d jumps, %d flights that fall wrong, %d good ones through the net, %d wrong bounces", games, shots, apart, falls, net, bounces);
-    judge(!apart && !falls && !net && !bounces, text);
+    rule(!apart && !falls && !net && !bounces, text);
     snprintf(text, sizeof text, "table tennis: %ld points: %d for the wrong side, %d matches ended wrong, %d served by the wrong one; %.1f shots a point", points, wrong_point, wrong_end, wrong_side, (double)shots / points);
-    judge(!wrong_point && !wrong_end && !wrong_side, text);
+    rule(!wrong_point && !wrong_end && !wrong_side, text);
     lengths("table tennis", all, games);
     free(all);
     free(e);

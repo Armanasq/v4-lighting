@@ -48,6 +48,11 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Three simulated effects. **Swell**: waves roll in through openings in a wall, spread out, add up and cancel, and can slow down and bend at your devices.
   **Chemical Waves**: glowing fronts that never fade, put each other out where they meet, and wind up into spirals. **Marbles**: beads that your key
   presses throw, and that knock into each other and into the edges. Four ready-made profiles under *Simulated* show them.
+- **Scenes**: small worlds that live on your lights. A car trip seen from the side, from behind or from above; a city from above, or its skyline from a ferry; a jungle with a
+  waterfall and animals; a rainy street with people passing lit shops. Every start is different, and the time of day, the weather, the pace, how much goes on and the car's
+  color can be set. 13 ready-made profiles show them.
+- **Games that play themselves**: Falling Blocks from the side and from above, Football from above, from the side line and as penalties, Hungry Snake, Ball and Wall, and Table
+  Tennis. Every game takes another course and has a real ending.
 - An effect can be for one kind of device: keyboards, mousepads, mice, headsets or strips.
 
 ### Changed

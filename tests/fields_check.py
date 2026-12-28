@@ -48,9 +48,9 @@ OUT double in_height(struct v4e *e, double x, double y) { return sample(&e->wate
 OUT double in_medium(struct v4e *e, double x, double y) { return sample(&e->water, e->water.flip ? e->water.push : e->water.height, x, y); }
 OUT double in_clock(struct v4e *e) { return e->water.clock; }
 OUT int in_alight(struct v4e *e) { int n = 0; const float *u = e->water.flip ? e->water.push : e->water.height; for (int i = 0; i < e->water.nx * e->water.ny; i++) n += u[i] > .5f; return n; }
-OUT int in_marbles(struct v4e *e, double *to) { for (int i = 0; i < e->marbles.count; i++) { const struct ball *b = &e->marbles.ball[i];
+OUT int in_marbles(struct v4e *e, double *to) { for (int i = 0; i < e->marbles.count; i++) { const struct marble *b = &e->marbles.ball[i];
     memcpy(to + 8 * i, (double[8]){b->x, b->y, b->right, b->down, b->r, b->home_x, b->home_y, (double)(b->id >> 12)}, 64); } return e->marbles.count; }
-OUT void in_collide(double *a, double *b, double bounce) { struct ball p = {a[0], a[1], a[2], a[3], a[4], 0, 0, 0}, q = {b[0], b[1], b[2], b[3], b[4], 0, 0, 0};
+OUT void in_collide(double *a, double *b, double bounce) { struct marble p = {a[0], a[1], a[2], a[3], a[4], 0, 0, 0}, q = {b[0], b[1], b[2], b[3], b[4], 0, 0, 0};
     collide(&p, &q, bounce); memcpy(a, &p, 32); memcpy(b, &q, 32); }
 OUT double in_worst(struct v4e *e) { double most = 0; const float *f[] = {e->water.height, e->water.rate, e->water.push};
     for (int n = 0; n < 3; n++) for (int i = 0; i < e->water.nx * e->water.ny; i++) if (!isfinite(f[n][i])) return INFINITY; else if (n == 0) most = fmax(most, fabs(f[n][i]));

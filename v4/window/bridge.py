@@ -46,7 +46,9 @@ GROUPS = {
     "Colors": (STILL, "sync", "gradient", "picture", "drift", "cycle", "steps", "fixed", "zones", "map"),
     "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "snake", "radar", "helix", "traffic", "matrix"),
     "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies"),
-    "Simulated": ("swell", "chemical", "marbles")}
+    "Simulated": ("swell", "chemical", "marbles"),
+    "Scenes": ("car", "city", "street", "jungle"),
+    "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally")}
 SHELVES = {"sound": "From sound", "keys": "Your keys start them"}
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".

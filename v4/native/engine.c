@@ -21,7 +21,7 @@
 #define PI 3.14159265358979323846
 #define KEY 19.05         /* mm between keys */
 enum { TOUCHES = 512, BARS = 22, BLOCK = 32, REVERSALS = 6, HISTORY = 2048, CELLS = 49152, SOURCES = 24, FOOT = 24,
-       DROPS = 512, BALLS = 384, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
+       DROPS = 512, MARBLES = 384, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
 #define BLUR .03
 #define FADE 0.4          /* seconds from one look to the next */
 #define LONGEST 3600.0    /* a longer gap between frames counts as this */
@@ -86,8 +86,8 @@ struct water {
     double profile[BLURS][PROFILE + 1];
 };
 
-struct ball { double x, y, right, down, r, home_x, home_y; uint64_t id; };  /* mm, mm/s */
-struct marbles { int count; double clock, spacing, desk[4]; uint64_t seed; struct ball ball[BALLS]; };  /* from left to right. The others: what they were laid out for */
+struct marble { double x, y, right, down, r, home_x, home_y; uint64_t id; };  /* mm, mm/s */
+struct marbles { int count; double clock, spacing, desk[4]; uint64_t seed; struct marble ball[MARBLES]; };  /* from left to right. The others: what they were laid out for */
 
 struct sound {
     double raw[BARS], raw_bass;      /* as given */
@@ -144,6 +144,7 @@ struct v4e {
     int32_t overlay[V4E_POINTS];
     float picture[V4E_POINTS][4];             /* see v4e_picture() */
     int pictured;
+    struct scene *scene;                      /* see scenes.h */
     /* The finished picture */
     int drawn, still, calming;                /* layers in the last frame, and those of them without a `play`; whether it was smoothed */
     double now, fade, calm[V4E_DEVICES];      /* now: seconds that went by, whatever the tempo */
@@ -1522,7 +1523,7 @@ static struct rgb chemical(const struct frame *f, const struct spot *k)
 #define SPRING 15.0      /* 1/s^2: there and back in 1.6 s */
 #define MARBLE_TICK (1 / 240.)
 
-static void collide(struct ball *a, struct ball *b, double bounce)
+static void collide(struct marble *a, struct marble *b, double bounce)
 {
     const double x = b->x - a->x, y = b->y - a->y, far = hypot(x, y), deep = a->r + b->r - far;
     if (!(deep > 0) || far < 1e-6)
@@ -1540,7 +1541,7 @@ static void collide(struct ball *a, struct ball *b, double bounce)
 }
 
 /* From a surface whose normal is (nx, ny), `deep` mm inside it. */
-static void bounce_off(struct ball *b, double nx, double ny, double deep)
+static void bounce_off(struct marble *b, double nx, double ny, double deep)
 {
     const double meet = -(b->right * nx + b->down * ny);
     if (!(deep > 0))
@@ -1553,7 +1554,7 @@ static void bounce_off(struct ball *b, double nx, double ny, double deep)
     }
 }
 
-static void meet_device(struct ball *b, const struct v4e_device *d)  /* its outline is a wall for those inside and those outside */
+static void meet_device(struct marble *b, const struct v4e_device *d)  /* its outline is a wall for those inside and those outside */
 {
     const double c = cos(d->angle * PI / 180), s = sin(d->angle * PI / 180), x = b->x - d->x, y = b->y - d->y;
     const double p = x * c + y * s, q = y * c - x * s, w = d->width / 2, h = d->height / 2;
@@ -1575,7 +1576,7 @@ static void set_marbles(struct v4e *e)
     struct marbles *m = &e->marbles;
     const double *v = e->look.value, *t = e->desk, r = v[V4E_SCALE] / 2;
     const uint64_t seed = (uint64_t)v[V4E_SEED];
-    const double spacing = fmax(r * sqrt(PI / (.05 + .35 * v[V4E_DENSITY])), sqrt(1.1 * (t[2] - t[0] + 2 * r) * (t[3] - t[1] + 2 * r) / BALLS));
+    const double spacing = fmax(r * sqrt(PI / (.05 + .35 * v[V4E_DENSITY])), sqrt(1.1 * (t[2] - t[0] + 2 * r) * (t[3] - t[1] + 2 * r) / MARBLES));
     if (!m->count)
         m->clock = floor(e->clock / MARBLE_TICK) * MARBLE_TICK;
     if (seed != m->seed || spacing < m->spacing || spacing > m->spacing)
@@ -1583,7 +1584,7 @@ static void set_marbles(struct v4e *e)
     if (!m->count || memcmp(t, m->desk, sizeof m->desk)) {  /* their places belong to the desk, so on a larger one those that are there stay */
         int count = 0;
         for (int i = 0; i < m->count; i++) {
-            const struct ball b = m->ball[i];
+            const struct marble b = m->ball[i];
             if (b.home_x >= t[0] && b.home_x < t[2] && b.home_y >= t[1] && b.home_y < t[3])
                 m->ball[count++] = b;
         }
@@ -1592,11 +1593,11 @@ static void set_marbles(struct v4e *e)
             for (double i = floor(t[0] / spacing); i * spacing < t[2]; i++) {
                 const uint64_t id = hash(hash(seed, whole(i), 171), whole(j), 172);
                 const double x = (i + .2 + .6 * chance(id, 1, 0)) * spacing, y = (j + .2 + .6 * chance(id, 2, 0)) * spacing;
-                int known = x < t[0] || x >= t[2] || y < t[1] || y >= t[3] || count == BALLS;
+                int known = x < t[0] || x >= t[2] || y < t[1] || y >= t[3] || count == MARBLES;
                 for (int n = 0; n < kept && !known; n++)
                     known = m->ball[n].id == id;
                 if (!known)
-                    m->ball[count++] = (struct ball){.x = x, .y = y, .home_x = x, .home_y = y, .id = id};
+                    m->ball[count++] = (struct marble){.x = x, .y = y, .home_x = x, .home_y = y, .id = id};
             }
         m->count = count;
         m->seed = seed;
@@ -1615,14 +1616,14 @@ static void marbles_tick(struct v4e *e)
     const int walls = (int)v[V4E_EDGES];
     struct distant *d;
     while ((d = next_touch(&e->water, m->clock))) {
-        for (struct ball *b = m->ball; b < m->ball + m->count; b++) {
+        for (struct marble *b = m->ball; b < m->ball + m->count; b++) {
             const double x = b->x - d->at.x, y = b->y - d->at.y, far = hypot(x, y) + 1, speed = THROW * d->height * exp(-far / 70);
             b->right += speed * x / far;
             b->down += speed * y / far;
         }
         d->height = 0;
     }
-    for (struct ball *b = m->ball; b < m->ball + m->count; b++) {
+    for (struct marble *b = m->ball; b < m->ball + m->count; b++) {
         const double most = .5 * b->r / MARBLE_TICK, speed = hypot(b->right, b->down), k = speed > most ? most / speed * slower : slower;
         b->right = b->right * k + spring * (b->home_x - b->x) * MARBLE_TICK;
         b->down = b->down * k + (PULL * v[V4E_WEIGHT] + spring * (b->home_y - b->y)) * MARBLE_TICK;
@@ -1633,7 +1634,7 @@ static void marbles_tick(struct v4e *e)
                 meet_device(b, &e->device[n]);
     }
     for (int i = 1; i < m->count; i++) {  /* from left to right: hardly any change from one step to the next */
-        const struct ball b = m->ball[i];
+        const struct marble b = m->ball[i];
         int j = i;
         for (; j > 0 && m->ball[j - 1].x > b.x; j--)
             m->ball[j] = m->ball[j - 1];
@@ -1642,7 +1643,7 @@ static void marbles_tick(struct v4e *e)
     for (int i = 0; i < m->count; i++)
         for (int j = i + 1; j < m->count && m->ball[j].x - m->ball[i].x < wide; j++)
             collide(m->ball + i, m->ball + j, BOUNCE);
-    for (struct ball *b = m->ball; b < m->ball + m->count; b++)
+    for (struct marble *b = m->ball; b < m->ball + m->count; b++)
         if (walls == V4E_OPEN) {  /* out on one side and in again on the other */
             const double wide = t[2] - t[0] + 6 * b->r, high = t[3] - t[1] + 6 * b->r;
             b->x = t[0] - 3 * b->r + wide * wrap((b->x - t[0] + 3 * b->r) / wide);
@@ -1678,7 +1679,7 @@ static struct rgb marbles(const struct frame *f, const struct spot *k)
         else
             to = half;
     }
-    for (const struct ball *b = m->ball + from; b < m->ball + m->count && b->x < x + wide; b++) {
+    for (const struct marble *b = m->ball + from; b < m->ball + m->count && b->x < x + wide; b++) {
         const double dx = x - b->x - since_ * b->right, dy = y - b->y - since_ * b->down;
         if (dx * dx + dy * dy < 14 * b->r * b->r)
             shine(&l, any(f, b->id), 1.1 * bump(hypot(dx, dy), b->r));
@@ -1796,6 +1797,7 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
 }
 
 #include "games.h"
+#include "scenes.h"
 
 /* ---- the table ---- */
 
@@ -1813,6 +1815,8 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
               R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .03), R(DECAY, .2, 20, 2.5), R(INTENSITY, 0, 2, 1), \
               R(EDGES, 0, 2, V4E_OPEN), R(REFLECTION, 0, 1, .8), R(COLOR_BY, 0, 3, V4E_BY_HEIGHT), ROOM(1)
 #define SOUND(attack, release) R(GAIN, -18, 30, 0), R(ATTACK, 0, 1, attack), R(RELEASE, 0, 3, release), R(FLOOR, 0, .9, .12), PART(AUTO_GAIN, 1)
+#define WORLD(last, first) R(VIEW, 0, last, first), LIFE
+#define LIFE DESK, R(PACE, .25, 3, 1), PART(DENSITY, .5), R(HOUR, 0, NIGHT, ANY_HOUR), R(WEATHER, 0, RAINY, ANY_WEATHER), SEED
 #define COUNT(...) (sizeof (uint32_t[]){__VA_ARGS__} / sizeof(uint32_t))
 #define COLORS(...) COUNT(__VA_ARGS__), {__VA_ARGS__}, 0
 #define RAINBOW COLORS(0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF)
@@ -1861,13 +1865,18 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_BOLT] = {"bolt", "Thickness of a bolt", "mm", V4E_NUMBER},
     [V4E_STRIKES] = {"strikes", "Bolts come", "By themselves and where you press|By themselves|Only where you press", V4E_CHOICE},
     [V4E_VIEW] = {"view", "Seen from", "Above|The side|Behind", V4E_CHOICE},
+    [V4E_PACE] = {"pace", "Speed", "times", V4E_NUMBER},
+    [V4E_HOUR] = {"hour", "Time of day", "It passes|Morning|Day|Evening|Night", V4E_CHOICE},
+    [V4E_WEATHER] = {"weather", "Weather", "It changes|Dry|Rain", V4E_CHOICE},
+    [V4E_PAINT] = {"car_color", "Color of the car", "", V4E_COLOR},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
 enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they show at its edge */
        MOVING = 2,    /* narrow things pass by, so one light over several places shows one of them: their mean would hide it */
        TOUCHED = 4, /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
-       PLAYED = 8 };  /* a game: it has a course that goes on from frame to frame, see games.h */
+       PLAYED = 8,  /* a game: it has a course that goes on from frame to frame, see games.h */
+       SCENE = 16 };   /* see scenes.h: SCENE + 32 times which world */
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 11)}}, sync, 0},
@@ -2004,6 +2013,14 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0xFF1E14, 0xFF7800, 0xFFD200, 0x28E632, 0x008CFF, 0x961EFF), {DESK, SECONDS(40, 400, 120), SEED}}, wall, PLAYED},
     {{"rally", "Table Tennis", "Two play table tennis, seen from the side, up to eleven points. A strip keeps the score.", 0, V4E_ANY,
       COLORS(0xFF2010, 0xFFC400, 0x28E650, 0xC828FF, 0xFF6400), {DESK, SECONDS(40, 400, 120), SEED}}, rally, PLAYED},
+    {{"car", "Car", "A car on its way through town and country, by day and by night. Every trip is a new one.", 0, V4E_ANY,
+      COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(V4E_FROM_BEHIND, V4E_FROM_THE_SIDE), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE + 32 * CAR},
+    {{"city", "City", "A small city that lives: traffic, lights, people, and evening after day. Every start builds a new one.", 0, V4E_ANY,
+      COLORS(0xFF3C28, 0x2882FF, 0xFAFAF0, 0xFFBE1E, 0x78FFA0), {WORLD(V4E_FROM_THE_SIDE, V4E_FROM_ABOVE)}}, scene, SCENE + 32 * CITY},
+    {{"jungle", "Jungle", "Leaves in the wind, a waterfall, and animals with a life of their own. After the rain it goes on dripping.", 0, V4E_ANY,
+      COLORS(0xFF1E0A, 0xFFC800, 0x1E64FF, 0xFF5A00), {WORLD(V4E_FROM_THE_SIDE, V4E_FROM_THE_SIDE)}}, scene, SCENE + 32 * JUNGLE},
+    {{"street", "Street", "Seen from the pavement: people pass lit shops, stop, go in, and put up umbrellas when it rains.", 0, V4E_ANY,
+      COLORS(0xFF2828, 0x3C78FF, 0xFFC828, 0xF0F0F0, 0x1EC882), {LIFE}}, scene, SCENE + 32 * STREET},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -2014,7 +2031,7 @@ const struct v4e_parameter *v4e_parameter(uint32_t id) { return id < V4E_PARAMET
 
 struct v4e *v4e_create(uint32_t slots)
 {
-    struct v4e *e = slots > 0 && slots <= V4E_LAYERS ? calloc(slots, sizeof *e + sizeof(struct games)) : NULL;  /* the only allocation */
+    struct v4e *e = slots > 0 && slots <= V4E_LAYERS ? calloc(slots, sizeof *e + sizeof(struct games)) : NULL;
     for (struct v4e *one = e; e && one < e + slots; one++) {
         one->games = (struct games *)(e + slots) + (one - e);
         one->offsets_seed = UINT32_MAX;
@@ -2022,11 +2039,22 @@ struct v4e *v4e_create(uint32_t slots)
         for (int i = 0; i < 3; i++)
             one->sound.last[i] = -1e9;
     }
-    if (e)
-        e->slots = (int)slots;
+    struct scene *scenes = e ? calloc(slots, sizeof *scenes) : NULL;
+    if (!scenes) {
+        free(e);
+        return NULL;
+    }
+    for (uint32_t i = 0; i < slots; i++)
+        e[i].scene = scenes + i;
+    e->slots = (int)slots;
     return e;
 }
-void v4e_destroy(struct v4e *e) { free(e); }
+void v4e_destroy(struct v4e *e)
+{
+    if (e)
+        free(e->scene);
+    free(e);
+}
 
 static void place_nodes(struct v4e *e, uint32_t seed)
 {
@@ -2247,10 +2275,13 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
             e->unique[e->uniques++] = (int)i;
     }
     const uint32_t seed = (uint32_t)look->value[V4E_SEED];
-    if (seed != e->offsets_seed)
+    if (seed != e->offsets_seed) {
         place_nodes(e, seed);
+        e->scene->began = 0;
+    }
     if (look->pattern != before || (asked->play && asked->play != run)) {
         e->phase = 0;
+        e->scene->began = 0;
         for (int i = 0; i < TOUCHES; i++)
             if (e->touch[i].landed)  /* a press that came with the new look counts for it */
                 e->touch[i] = (struct touch){0};
@@ -2566,6 +2597,9 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         medium_run(e);
     if (paint == marbles)
         marbles_run(e);
+
+    if (how & SCENE)
+        run_scene(e, how / 32, step);
 
     /* What the pattern is drawn on: its own background, what is below, or a color its blend mode leaves out. */
     const int through = !bottom && !e->look.solid, normal = bottom || e->look.blend == V4E_NORMAL;
