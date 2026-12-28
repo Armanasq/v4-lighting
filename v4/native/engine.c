@@ -1378,7 +1378,7 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_PACE] = {"pace", "Speed", "times", V4E_NUMBER},
     [V4E_HOUR] = {"hour", "Time of day", "It passes|Morning|Day|Evening|Night", V4E_CHOICE},
     [V4E_WEATHER] = {"weather", "Weather", "It changes|Dry|Rain", V4E_CHOICE},
-    [V4E_PAINT] = {"paint", "Color of the car", "", V4E_COLOR},
+    [V4E_PAINT] = {"car_color", "Color of the car", "", V4E_COLOR},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -1494,7 +1494,7 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
     {{"car", "Car", "A car on its way through town and country, by day and by night. Every trip is a new one.", 0, V4E_ANY,
-      COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(SIDE), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE},
+      COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(BEHIND), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 

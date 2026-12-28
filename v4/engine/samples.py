@@ -195,3 +195,14 @@ SAMPLES = [
              {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
               "lights": [{"group": "function"}, {"group": "numpad"}]}),
 ]
+
+# Small worlds that go on by themselves, see native/scenes.h. "about" says what one sees, and from where.
+SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"pattern": pattern, **look}} for name, about, pattern, look in (
+    ("Road Trip", "Seen from the side: your car stays in place while town, coast, forest, bridges and tunnels go by, at any hour and in any weather. It stops at red lights.",
+     "car", {}),
+    ("Night Drive", "Seen from behind your car: the road runs to the horizon, lamps come nearer, others come toward you or are overtaken.", "car",
+     {"view": 2, "hour": 4, "car_color": 0x1E50FF}),
+    ("Country Road", "Seen from behind your car by day: curves, hills and trees, a village now and then.", "car", {"view": 2, "hour": 2, "car_color": 0xFFB400}),
+    ("Headlights", "Seen from above at night: a car drives across the lights where it likes, turns, brakes for others and leaves its tracks.", "car",
+     {"view": 1, "hour": 4, "pace": .8}),
+)]
