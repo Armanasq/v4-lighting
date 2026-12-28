@@ -445,6 +445,13 @@ LIGHTS='
 2d99 a106 04 edifier-a106     Edifier Halo PixelBar
 1462 3fa4 00 msi-3fa4         MSI monitor with Mystic Light
 043e 9a8a 01 lg-9a8a          LG 27GN950-B
+2516 014f 03 cm-keys-014f     Cooler Master CK351
+2516 016d 03 cm-keys-016d     Cooler Master CK721
+2516 016f 03 cm-keys-016f     Cooler Master MK721
+2516 0183 03 cm-keys-0183     Cooler Master CK721 (receiver)
+2516 01c3 03 cm-keys-01c3     Cooler Master MK721 (receiver)
+2516 01ee 03 cm-keys-01ee     Cooler Master CK721 LINE
+2516 01f2 03 cm-keys-01f2     Cooler Master CK721 LINE (receiver)
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

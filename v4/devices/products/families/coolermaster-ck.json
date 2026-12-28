@@ -1,0 +1,22 @@
+{
+ "name": "Cooler Master CK351, CK721 and MK721",
+ "driver": "backends.hid",
+ "native": "coolermaster_ck",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": true,
+ "power": "maker",
+ "fps": 2,
+ "danger": "The same command writes every register of the keyboard, so only four places in it are ever written. Stored: yes, the effect is kept in the profile.",
+ "license": "adapted from OpenRGB (Tam D; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardV3Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardDevices.cpp"
+ ],
+ "note": "At the end the keyboard shows the effect that it had. A picture of your own in its effect Custom is overwritten.",
+ "warn": "This keyboard stores each picture in a memory that wears out, so it gets one still picture and no moving effects."
+}

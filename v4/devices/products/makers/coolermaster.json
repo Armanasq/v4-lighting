@@ -44,6 +44,18 @@
    "lights": "2: wheel, logo"
   },
   {
+   "id": "2516:014f",
+   "name": "Cooler Master CK351",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "shape": [
+    6,
+    22
+   ]
+  },
+  {
    "id": "2516:0165",
    "name": "Cooler Master MM730",
    "kind": "mouse",
@@ -51,6 +63,30 @@
    "proof": "written",
    "interface": 1,
    "lights": "2: wheel, logo"
+  },
+  {
+   "id": "2516:016d",
+   "name": "Cooler Master CK721",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "shape": [
+    5,
+    16
+   ]
+  },
+  {
+   "id": "2516:016f",
+   "name": "Cooler Master MK721",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "shape": [
+    5,
+    16
+   ]
   },
   {
    "id": "2516:0173",
@@ -62,6 +98,32 @@
    "outputs": [
     3,
     60
+   ]
+  },
+  {
+   "id": "2516:0183",
+   "name": "Cooler Master CK721 (receiver)",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "battery": true,
+   "shape": [
+    5,
+    16
+   ]
+  },
+  {
+   "id": "2516:01c3",
+   "name": "Cooler Master MK721 (receiver)",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "battery": true,
+   "shape": [
+    5,
+    16
    ]
   },
   {
@@ -86,6 +148,31 @@
    "outputs": [
     1,
     60
+   ]
+  },
+  {
+   "id": "2516:01ee",
+   "name": "Cooler Master CK721 LINE",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "shape": [
+    5,
+    16
+   ]
+  },
+  {
+   "id": "2516:01f2",
+   "name": "Cooler Master CK721 LINE (receiver)",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "battery": true,
+   "shape": [
+    5,
+    16
    ]
   }
  ]
