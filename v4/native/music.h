@@ -33,6 +33,7 @@ struct played {
     float past[PAST][PARTS], far[FAR];
     union {
         struct { double push[SIDES][JET], off[JET]; } fountain;  /* how hard each drop was thrown, and where to */
+        struct { double voice, look, nod, awake, sway; } face;
     } own;
 };
 
@@ -213,6 +214,40 @@ static struct rgb land(const struct frame *f, const struct spot *k)
     return blend(blend(sky, dim(ground, .35 + .5 * day), smooth((hill - up) / .8 + .5)), sun, clamp((height_of(f->stage) < .5 ? .3 : .8) * ridge, 0, 1));
 }
 
+/* A face that sings: the mouth opens with the voice, the eyes look to where the sound is and blink, the head nods with the kick. In silence it sleeps. */
+static void feel(struct played *m, double step)
+{
+    m->own.face.voice = toward(m->own.face.voice, clamp((m->now.middle - .55 * m->now.snare) * 1.5, 0, 1), step, .05);
+    m->own.face.look = toward(m->own.face.look, clamp(m->now.side / m->widest, -1, 1), step, .18);
+    m->own.face.nod = struck(m, KICK, .13);
+    m->own.face.awake = toward(m->own.face.awake, m->calm < .5, step, .25);
+    m->own.face.sway = toward(m->own.face.sway, m->calm < .5 && m->now.tempo > 0 ? 1.4 * m->now.sure : 0, step, .5);
+}
+static struct rgb face(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    const double awake = m->own.face.awake, sleep = sin(2 * PI * m->clock / 5), nod = .7 * m->own.face.nod * awake + .15 * sleep * (1 - awake);
+    const double x = a.x / a.one - m->own.face.sway * sin(PI * m->beats / 2), y = a.y / a.one - nod, bar = wrap(m->beats / 8), open = awake * (bar > .47 && bar < .5 ? 0 : 1);
+    const struct rgb skin = pick(f, 0), eye = pick(f, 1), lip = pick(f, 2), cheek = pick(f, 3);
+    if (small(f) || k->led->alone)  /* a mat of one light would blink with every look of the eyes */
+        return glow_along(f, blend(skin, eye, .4));
+    struct rgb c = over(f, skin, clamp((.4 + .4 * m->loud + .1 * sleep * (1 - awake)) * smooth((1.15 - hypot(x / 10, y / 3.6)) / .4), 0, 1));
+    for (int side = -1; side <= 1; side += 2) {
+        const double ex = x - side * 4.4, ey = y + .9, wide = 1 - .35 * m->now.bright;
+        const double white = smooth((1.15 - hypot(ex / 2.3, ey / (.35 + 1.15 * open))) / .35), dark = smooth((1.1 - hypot((ex - 1.1 * m->own.face.look) / (1.05 * wide), (ey - .15) / 1.05)) / .4);
+        c = blend(c, eye, white * (.35 + .65 * awake));
+        c = blend(c, dim(skin, .12), white * dark * open);
+        c = blend(c, cheek, .75 * soft(hypot((x - side * 8) / 2.3, (y - 1.2) / 1.4), 1) * (.25 + .75 * m->now.bass) * awake);
+        c = blend(c, eye, .5 * struck(m, HAT, .12) * soft(ey + 2.2, .9) * soft(ex, 2.6));
+    }
+    const double rx = a.x / a.one, ry = a.y / a.one, out = hypot(rx / 11.5, ry / 4.2), ray = smooth(2 * sin(9 * atan2(ry, rx) + m->beats * PI / 4) - .4);
+    c = blend(c, blend(cheek, lip, ray), smooth((out - 1) * 5) * (.2 + .8 * ray) * (.25 + .6 * m->loud) * (.3 + .7 * awake));  /* rays around it, where there is room */
+    const double voice = m->own.face.voice, mx = x / (2.2 + .9 * voice), my = (y - 1.55) / (.55 + 1.15 * voice), r = hypot(mx, my);
+    c = blend(c, lip, smooth((1.2 - r) / .4) * (.45 + .55 * awake));
+    return blend(c, dim(lip, .12), smooth((.62 - r) / .3) * smooth(voice * 2.5));
+}
+
 /* Flames along a pipe with gas in which a tone stands (Rubens, 1905): high where the pressure swings, low at the knots between. */
 static struct rgb flames(const struct frame *f, const struct spot *k)
 {
@@ -239,6 +274,8 @@ static void music_run(struct v4e *e, draw *paints, double passed)
     m->now = e->music;
     m->clock += passed;
     listen(e, passed);
+    if (paints == face)
+        feel(m, passed);
     if (paints == fountain)
         for (int i = 0; i < SIDES * JET; i++)
             m->own.fountain.push[i / JET][i % JET] = .14 + (.35 + .55 * past(m, LEVEL, i % JET * JET_STEP)) * past(m, RANGE + i / JET, i % JET * JET_STEP), m->own.fountain.off[i % JET] = 1.1 * sin(i % JET * 2.4);
