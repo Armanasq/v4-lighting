@@ -109,7 +109,9 @@ static double noise(double x, double y, double z, uint64_t seed);
 
 /* One slot. An engine is an array of them; the first also holds the finished picture. */
 struct visible { struct v4e_place at; double age, strength; uint64_t id; };  /* a touch as this frame sees it */
+struct games;  /* see games.h */
 struct v4e {
+    struct games *games;
     int slots;                                /* how many there are, in the first */
     int device_count, led_count, point_count;
     struct box all, room;                     /* around every LED's center: on the desk, and everywhere */
@@ -353,6 +355,23 @@ static struct rgb step(const struct frame *f, uint64_t who, int64_t n, double t)
 
 /* ---- where things are ---- */
 
+static struct box empty_box(void) { return (struct box){1e9, -1e9, 1e9, -1e9, 0, 0}; }
+static void grow(struct box *b, double x, double y)
+{
+    b->left = fmin(b->left, x);
+    b->right = fmax(b->right, x);
+    b->top = fmin(b->top, y);
+    b->bottom = fmax(b->bottom, y);
+}
+static void finish(struct box *b)
+{
+    if (b->left > b->right)
+        *b = (struct box){0};  /* no lights */
+    b->right = fmax(b->right, b->left + 1e-3);  /* a single light or row still has a size to divide by */
+    b->bottom = fmax(b->bottom, b->top + 1e-3);
+    b->cx = (b->left + b->right) / 2;
+    b->cy = (b->top + b->bottom) / 2;
+}
 static double width_of(const struct box *b) { return b->right - b->left; }
 static double height_of(const struct box *b) { return b->bottom - b->top; }
 static double from_origin(const struct frame *f, const struct spot *k) { return apart(k->at, (struct v4e_place){f->ox, f->oy, 0}) / f->zoom; }
@@ -1776,6 +1795,8 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
     return over(f, loop(f, (double)note / BARS), pow(f->e->sound.bar[note], 1.5));
 }
 
+#include "games.h"
+
 /* ---- the table ---- */
 
 #define R(id, low, high, standard) [V4E_##id] = {low, high, standard}
@@ -1839,12 +1860,14 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_BRANCHES] = {"branches", "Branches", "", V4E_NUMBER},
     [V4E_BOLT] = {"bolt", "Thickness of a bolt", "mm", V4E_NUMBER},
     [V4E_STRIKES] = {"strikes", "Bolts come", "By themselves and where you press|By themselves|Only where you press", V4E_CHOICE},
+    [V4E_VIEW] = {"view", "Seen from", "Above|The side|Behind", V4E_CHOICE},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
 enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they show at its edge */
        MOVING = 2,    /* narrow things pass by, so one light over several places shows one of them: their mean would hide it */
-       TOUCHED = 4 }; /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
+       TOUCHED = 4, /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
+       PLAYED = 8 };  /* a game: it has a course that goes on from frame to frame, see games.h */
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 11)}}, sync, 0},
@@ -1969,6 +1992,18 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"marbles", "Marbles", "Simulated: each press throws the marbles near it, and they bounce off each other and roll back.", V4E_AND_KEYS, V4E_ANY,
       COLORS(0xFF3C28, 0xFFC81E, 0x28C8FF, 0xF0F0FF), {SCALE(20, 90, 30), PART(DENSITY, .4), R(STRENGTH, .1, 3, 1), R(DECAY, .3, 20, 2), PART(WEIGHT, 0),
       R(EDGES, 0, 2, V4E_DESK_EDGE), BACKGROUND(0), SEED}}, marbles, 0},
+    {{"blocks", "Falling Blocks", "A game that plays itself: blocks fall, full lines go, until the well is full.", 0, V4E_ANY,
+      COLORS(0x00D2FF, 0xFFD000, 0xB43CFF, 0x28E650, 0xFF2832, 0x2850FF, 0xFF7800),
+      {R(VIEW, 0, V4E_FROM_THE_SIDE, V4E_FROM_THE_SIDE), DESK, SECONDS(.5, 8, 1.6), PART(REVERSE, 0), BACKGROUND(0x02040C), SEED}}, blocks, PLAYED},
+    {{"football", "Football", "A match that plays itself: passes, tackles, shots, goals and a crowd. From behind it is penalties.", 0, V4E_ANY,
+      COLORS(0xFF2010, 0x1E5AFF, 0xFFC400, 0xC828FF, 0x00D2FF, 0xFF6400),
+      {R(VIEW, 0, V4E_FROM_BEHIND, V4E_FROM_ABOVE), DESK, SECONDS(40, 400, 120), SEED}}, football, PLAYED},
+    {{"hungry_snake", "Hungry Snake", "A snake hunts for food, grows with every bite, and in the end has no way out.", 0, V4E_ANY,
+      COLORS(0x32F03C, 0x0050FF, 0xFF2814, 0xFFC800, 0xBE28FF, 0x00D2D2), {DESK, SECONDS(40, 400, 120), BACKGROUND(0x000205), SEED}}, hungry_snake, PLAYED},
+    {{"wall", "Ball and Wall", "A ball breaks a wall, brick by brick, and a bat keeps it in play. Each wall is another one.", 0, V4E_ANY,
+      COLORS(0xFF1E14, 0xFF7800, 0xFFD200, 0x28E632, 0x008CFF, 0x961EFF), {DESK, SECONDS(40, 400, 120), SEED}}, wall, PLAYED},
+    {{"rally", "Table Tennis", "Two play table tennis, seen from the side, up to eleven points. A strip keeps the score.", 0, V4E_ANY,
+      COLORS(0xFF2010, 0xFFC400, 0x28E650, 0xC828FF, 0xFF6400), {DESK, SECONDS(40, 400, 120), SEED}}, rally, PLAYED},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -1979,8 +2014,9 @@ const struct v4e_parameter *v4e_parameter(uint32_t id) { return id < V4E_PARAMET
 
 struct v4e *v4e_create(uint32_t slots)
 {
-    struct v4e *e = slots > 0 && slots <= V4E_LAYERS ? calloc(slots, sizeof *e) : NULL;  /* the only allocation */
+    struct v4e *e = slots > 0 && slots <= V4E_LAYERS ? calloc(slots, sizeof *e + sizeof(struct games)) : NULL;  /* the only allocation */
     for (struct v4e *one = e; e && one < e + slots; one++) {
+        one->games = (struct games *)(e + slots) + (one - e);
         one->offsets_seed = UINT32_MAX;
         one->look.pattern = UINT32_MAX;
         for (int i = 0; i < 3; i++)
@@ -2024,24 +2060,6 @@ static int valid_layout(const struct v4e_layout *l)
             return 0;
     }
     return 1;
-}
-
-static struct box empty_box(void) { return (struct box){1e9, -1e9, 1e9, -1e9, 0, 0}; }
-static void grow(struct box *b, double x, double y)
-{
-    b->left = fmin(b->left, x);
-    b->right = fmax(b->right, x);
-    b->top = fmin(b->top, y);
-    b->bottom = fmax(b->bottom, y);
-}
-static void finish(struct box *b)
-{
-    if (b->left > b->right)
-        *b = (struct box){0};  /* no lights */
-    b->right = fmax(b->right, b->left + 1e-3);  /* a single light or row still has a size to divide by */
-    b->bottom = fmax(b->bottom, b->top + 1e-3);
-    b->cx = (b->left + b->right) / 2;
-    b->cy = (b->top + b->bottom) / 2;
 }
 
 static struct v4e_point hold(const double *desk, struct v4e_point p)  /* the nearest point of the desk */
@@ -2243,6 +2261,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
         memset(e->water.push, 0, sizeof e->water.push);
         e->marbles.count = 0;
         e->storm.started = 0;
+        e->games->running = 0;
         for (int i = 0; i < e->hots; i++)
             if (e->led[e->hot[i]].heated < e->previous)
                 e->led[e->hot[i]].heat = 0;
@@ -2531,6 +2550,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
     see_touches(e, &f, before);
     if (paint == storm)
         storm_close(&e->storm, &f.bolts);
+    if (how & PLAYED)  /* what nobody saw doesn't count */
+        play_on(e, paint, passed <= PAUSE ? step * info->range[V4E_SECONDS].standard / seconds : 0);
     if (info->reacts == V4E_TO_SOUND)
         hear(e, passed);
     if (paint == water) {
