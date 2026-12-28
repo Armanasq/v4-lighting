@@ -30,7 +30,7 @@ LINKS = {"project": PROJECT, "documentation": PROJECT + "#readme", "releases": P
          "problem": PROJECT + "/issues/new?template=bug_report.yml", "device": PROJECT + "/issues/new?template=device_report.yml"}
 LARGEST = 50_000_000  # bytes of a settings file that is read
 # What this computer's user has agreed to for its own hardware: a file from elsewhere, or an older one, does not change it
-AGREED = ("lights", "untried"), ("lights", "moving"), ("seen",)
+AGREED = ("lights", "untried"), ("lights", "moving"), ("seen",), ("app", "programs")
 
 
 def read_settings(path):
@@ -81,7 +81,7 @@ def _take(data, found):
 def _defaults(data):
     """What the Settings page sets, as on a new installation. Profiles, desk, room and devices stay."""
     data["app"].update(idle_minutes=0, shortcuts=True, tray=True)
-    for key in "battery", "battery_minutes":
+    for key in "battery", "battery_minutes", "programs":
         data["app"].pop(key, None)
     data["change"].update(looks.CHANGE)
     data["desk"].update(unit="cm")

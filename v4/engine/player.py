@@ -7,7 +7,7 @@ shows at the same moment, and "own" has a look of its own.
 import collections
 from dataclasses import replace
 
-from ..core import desk, looks, regions, room, scene
+from ..core import desk, looks, regions, room, scene, signals
 from ..core.color import rgb
 from ..core.keys import INSIDE
 from ..core.layout import USAGES
@@ -17,6 +17,9 @@ from .leader import Leader
 
 RAZER_GRIDS = (8, 23), (6, 22)  # frames in which every key has the row and column of core/layout.py
 CORNERS = "/corners"  # no light, see fitting()
+TAKEN = 0  # the id of the layer that holds what programs color. Those of a look start at 1
+PAUSE = .5  # seconds at least between two changes that signals or programs make: the engine fades each in for .4 s, and one in the middle of that starts anew
+BUSY = 2.   # the same while keys are pressed: what they light would come late during such a fade
 FOLLOWED = 3, 7  # H, in the middle of the keyboard: what a mirroring device shows
 
 
@@ -82,6 +85,7 @@ class Player:
         self.inside = next((device.id for device in devices if device.inside and device.kind == "keyboard"), "")
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
         self.drawn, self.meant = {}, {}
+        self.followed = signals.used([layer for look in self.looks.values() for layer in look["layers"]])
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
                      if layer.get("on", True) and layer["pattern"] in self.patterns})
 
@@ -102,17 +106,18 @@ class Player:
 
     def lasting(self, name):
         """(one color, what `meant` would hold) of a device by the user's own choice alone, for a light that every change wears
-        out: of the lowest layer that is on, rather one that doesn't wait for keys or sound. Only the settings change it, not
+        out: of the lowest layer that is on, rather one that doesn't wait for keys, sound or a signal. Only the settings change it, not
         the app in front, an idle computer or turning all lights off."""
         data = {**self.data, "showing": {**self.data["showing"], "off": False}}
         look, _, level = looks.shown(data, list(self.places), "", self.main.id)[name]
         layers = [(self.patterns[layer["pattern"]], layer) for layer in looks.drawable(data, look, 0., self.regions)["layers"]
                   if layer["pattern"] in self.patterns and any(
                       part.get("device", name) == name and not {"keys", "group"} & part.keys() for part in layer.get("lights", [{}]))]
-        pattern, layer = min(layers, key=lambda both: bool(both[0].reacts), default=(None, None))
+        reacts = lambda both: bool(both[0].reacts) or signals.follows(both[1])  # noqa: E731
+        pattern, layer = min(layers, key=reacts, default=(None, None))
         if not pattern:
             return 0, None
-        own = [both for both in layers if not both[0].reacts]  # that move by themselves: waves from clicks change nothing here
+        own = [both for both in layers if not reacts(both)]  # that move by themselves: waves from clicks change nothing here
         colors = layer.get("colors") or pattern.colors
         strong = [color for color in colors if max(rgb(color)) >= 128] or [color for color in colors if color] or [0]
         return (int.from_bytes(bytes(round(part * level) for part in rgb(strong[0])), "big"),
@@ -185,8 +190,25 @@ class Player:
         """The same anywhere, (x, y) or (x, y, z) in mm from the middle of the desk's top."""
         self.waiting.append(self.pixel(point) if self.pixel else point)
 
-    def frames(self, now, idle=0.):
-        """{device id: its colors, row by row}. A strip that is lit as one has its pieces there, and the one color under the id of scene.one(). `idle` is the time in seconds without a key or the mouse."""
+    def bar(self, group, layer, share):
+        """The "lights" of a layer that is a bar: of those it is on, in all engines that draw its look, the ones from the left up to this share of the way."""
+        places = [(name, engine, cell, light) for key, engine in self.engines.items() if key.rstrip("+") == group
+                  for (name, *cell), light in engine.reached(layer) if name != CORNERS and not name.endswith(scene.ONE)]  # such a strip shows the bar as soon as one of its pieces does
+        ends = [point[0] for name, engine, _, light in places if name != scene.NET for point in engine.spots[light]]
+        if not ends or not share:
+            return []
+        edge, found = min(ends) + share * (max(ends) - min(ends)), {}
+        for name, engine, cell, light in places:
+            across = [point[0] for point in engine.spots[light]]
+            if sum(across) / len(across) <= edge + .01:  # its middle, and a hundredth of a millimetre for the sums of floats
+                found.setdefault(name, []).append(cell)
+        return [{"device": name, "cells": cells} for name, cells in found.items()]
+
+    def frames(self, now, idle=0., readings=None, painted=None):
+        """{device id: its colors, row by row}. A strip that is lit as one has its pieces there, and the one color under the id of scene.one(). `idle` is the time in seconds without a key or the mouse,
+        `readings` what the signals say, see core/signals.py, and `painted` {device id: {(row, column): color}} what other programs color."""
+        painted = painted or {}
+        pause = BUSY if self.touches and now - self.touches[-1][1] < 1 else PAUSE
         keys, sound = self.sources.get("keys"), self.sources.get("sound")
         while keys and keys.pressed:
             self.press(*keys.pressed.popleft())
@@ -200,9 +222,15 @@ class Player:
             if sound:
                 engine.bands([float(v) for v in sound.bands])
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
-            if self.drawn.get(key, (None,))[0] != passed:
-                self.drawn[key] = passed, looks.drawable(self.data, self.looks[key], idle, self.regions)
-                self.meant.update({name: self.meaning(name, engine, self.drawn[key][1]) for name in self.stage[key][1] if name in self.places})
+            before, _, since = self.drawn.get(key, ((None,), None, 0.))
+            said = passed, [signals.level(layer, readings or {}) for layer in self.looks[key]["layers"]], painted
+            if before != said and (before[0] != passed or not 0 <= now - since < pause):
+                look, alone = self.shape(key, idle, said[1])
+                if painted:  # a look with as many layers as there can be does without its top one meanwhile
+                    look["layers"] = look["layers"][:looks.LAYERS - 1] + [taken(painted)]
+                self.drawn[key] = said, look, now
+                self.meant.update({name: self.meaning(name, engine, alone) for name in self.stage[key][1] if name in self.places})
+                self.meant.update({name: {**self.meant[name], "pattern": ""} for name in painted if name in self.meant})
             found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
         self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)
         self.waiting = []
@@ -216,10 +244,28 @@ class Player:
         at = 3 * (row * self.main.columns + column) if row < self.main.rows and column < self.main.columns else 0
         for name, (_, mode, _) in self.shown.items():
             if mode == "mirror":
-                found[name] = found[self.main.id][at:at + 3] * (len(found[name]) // 3)
-                if name in self.ones:
+                own, columns = found[name], self.places[name][0].columns
+                frame = bytearray(found[self.main.id][at:at + 3] * (len(own) // 3))
+                for row, column in painted.get(name, ()):  # what programs color shows there too
+                    cell = 3 * (row * columns + column)
+                    frame[cell:cell + 3] = own[cell:cell + 3]
+                found[name] = bytes(frame)
+                if name in self.ones and name not in painted:
                     found[self.ones[name].id] = found[name][:3]
         return found
+
+    def shape(self, key, idle, levels):
+        """What the engine gets of a look, as looks.drawable() has it, with each layer as its signal leaves it; and the same with only those that follow none."""
+        look, every, alone = self.looks[key], [], []
+        for layer, level in zip(look["layers"], levels):
+            for found in looks.drawable(self.data, {**look, "layers": [layer]}, idle, self.regions)["layers"] if level is not None else ():
+                if signals.follows(layer):
+                    usual = getattr(self.patterns.get(layer["pattern"]), "colors", (0,))
+                    found = signals.drawn(found, level, usual, lambda layer, share: self.bar(key.rstrip("+"), layer, share))
+                else:
+                    alone.append(found)
+                every.append(found)
+        return {"tempo": look["tempo"], "layers": every}, {"tempo": look["tempo"], "layers": alone}
 
     def meaning(self, name, engine, look):
         """What a device shows, for a light that has effects of its own: {"pattern", "colors", "seconds", "level"} of the layer
@@ -278,6 +324,17 @@ def fitting(where):
     rest = scene.Device(CORNERS, "Corners", "other", 0., 0., 1, len(corners), tuple(scene.Led(0, i, (point,)) for i, point in enumerate(corners)))
     return [([*part, rest] if sum(counts[d.id] for d in part) <= native.POINTS - 4 else part, {**places, rest.id: scene.Place()}, *where[2:])
             for part in parts]
+
+
+def taken(painted):
+    """The layer over all others that shows what programs color: as one of the engine, so that it can't flash faster than an effect may."""
+    paint = []
+    for name, cells in painted.items():
+        colors = {}
+        for cell, color in cells.items():
+            colors.setdefault(color, []).append(cell)
+        paint += [{"device": name, "cells": found, "color": color} for color, found in colors.items()]
+    return {"id": TAKEN, "pattern": "map", "paint": paint, "lights": [{"device": name, "cells": list(cells)} for name, cells in painted.items()]}
 
 
 def neighbors(device):

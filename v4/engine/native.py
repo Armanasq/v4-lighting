@@ -332,6 +332,7 @@ class Engine:
         if self._lib.v4e_layout(self._engine, byref(layout)):
             raise ValueError(f"The engine takes 1 to {DEVICES} devices with up to {POINTS} light points")
         count = iter(range(len(leds)))
+        self.spots = [light for device in devices for light in self.points[device.id]]  # the same, by the number of the light
         self.middles = {device.id: [self._lib.v4e_middle(self._engine, next(count)) for _ in device.leds] for device in devices}
         if list(devices) != self.devices:
             self._index = {(devices[k.device].id, k.row, k.column): i for i, k in enumerate(leds)}
@@ -417,6 +418,11 @@ class Engine:
         cells = None if "cells" not in part else {tuple(cell) for cell in part["cells"]}
         return [i for (name, *cell), i in self._index.items() if device in (None, name.removesuffix(scene.ONE))
                 and (cells is None or tuple(cell) in cells or device and name.endswith(scene.ONE))]
+
+    def reached(self, layer):
+        """[((device id, row, column), number of the light)] of all lights that a layer is on."""
+        on = {light for part in layer["lights"] for light in self._lights(part)} if "lights" in layer else set(self._index.values())
+        return [(where, light) for where, light in self._index.items() if light in on]
 
     def reaches(self, layer, device):
         """Whether a layer shows on any light of this device."""

@@ -20,6 +20,7 @@ A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777
   blend     normal, add, lighten, multiply or screen
   when      "typing" marks a layer that reacts to keys, for the window to list it so: its pattern does the reacting.
             "idle" shows the layer only after "after" seconds (60) without a key or the mouse. Missing: always
+  signal    a number that it follows, and "only" one that decides whether it shows: see signals.py
   "follow"  is the pattern that shows one light of the layers below: "from": {"device", "keys"} or
             {"device", "cells"}
   Everything else is a parameter of the pattern. What is missing is the pattern's default: never fill it in.
@@ -67,6 +68,12 @@ def _number(value):
     return type(value) in (int, float) and -LARGEST <= value <= LARGEST  # false for NaN too
 
 
+def _follows(value):
+    """"signal" and "only" of a layer. Which names and ways there are is not checked: others may come later."""
+    return (isinstance(value, dict) and _finite(value) and isinstance(value.get("name"), str) and isinstance(value.get("as", ""), str)
+            and all(_number(value[key]) for key in ("low", "high", "above", "below") if key in value))
+
+
 def _colors(value):
     return isinstance(value, list) and bool(value) and all(map(_color, value))
 
@@ -96,7 +103,7 @@ def _painted(value):
 
 _WINDOW = {"on", "label", "when", "after"}  # what the engine doesn't get
 _LAYER = {"pattern": lambda v: isinstance(v, str) and bool(v), "colors": _colors, "keys": _overlay, "lights": _lights,
-          "from": _part, "opacity": _number, "seconds": _number, "on": lambda v: type(v) is bool,
+          "from": _part, "signal": lambda v: _follows(v) and "as" in v, "only": _follows, "opacity": _number, "seconds": _number, "on": lambda v: type(v) is bool,
           "paint": _painted,
           "when": lambda v: isinstance(v, str), "after": lambda v: _number(v) and v >= 0,
           "label": lambda v: isinstance(v, str), "blend": lambda v: isinstance(v, str)}
