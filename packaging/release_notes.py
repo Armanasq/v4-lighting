@@ -3,7 +3,7 @@
 
     python packaging/release_notes.py v1.2.3
 
-Before it stands the disclaimer, and after it which file to take and how to check it. It fails if the tag is not the version in
+Before it stand the disclaimer and which file to take, and after it how to check that file. It fails if the tag is not the version in
 v4/__init__.py, or if the change log has no dated part for it with something in it. A pre-release (1.2.0-rc.1) takes the part of 1.2.0, which need not be dated yet.
 """
 import re
@@ -36,38 +36,60 @@ def unwrapped(text):
 
 def warning(version):
     """What every release page says first, and what the app looks like."""
-    return f"""> [!WARNING]
-> **Use it at your own risk.** V4 Lighting sends messages to your hardware that its makers have not checked or approved. A wrong message can
-> damage a device for good. Most drivers have only met simulated devices: see [which hardware was
-> tried]({REPOSITORY}/blob/v{version}/README.md#supported-hardware). It comes without any warranty. Read the
-> [disclaimer]({REPOSITORY}/blob/v{version}/docs/SAFETY.md#disclaimer) first, also if flashing light is a danger to you or to somebody near you.
+    at = f"{REPOSITORY}/blob/v{version}"
+    pictures = [f"![The {name} page]({REPOSITORY}/raw/v{version}/docs/images/screenshot-{file}.jpg)" for name, file in (("Desk", "desk"), ("Room", "room"), ("Profiles", "looks"))]
+    return f"""**One picture of light over your keyboard, mousepad, mouse and light strips, on Windows and Linux.**
 
-![The Desk page of the app]({REPOSITORY}/raw/v{version}/docs/images/screenshot-desk.jpg)
+> [!WARNING]
+> **Use it at your own risk.** The makers of your hardware have not checked or approved this app, and a wrong message can damage a device for
+> good. Most drivers have only met simulated devices: see [which hardware was tried]({at}/README.md#supported-hardware). It comes without any
+> warranty. Flashing light can be a danger to some people. Read the [disclaimer]({at}/docs/SAFETY.md#disclaimer) first.
+
+| Desk | Room | Profiles |
+|---|---|---|
+| {" | ".join(pictures)} |
 
 """
 
 
 def downloads(version):
-    """What every release page says under the changes."""
-    guide = f"{REPOSITORY}/blob/v{version}/docs"
+    """What every release page says before the changes."""
+    guide, files = f"{REPOSITORY}/blob/v{version}/docs", f"{REPOSITORY}/releases/download/v{version}"
+
+    def link(file):
+        return f"[`{file}`]({files}/{file})"
+    rows = [("**Windows** 10 and 11", f"v4-lighting-{version}-windows-x64-setup.exe", "WINDOWS"),
+            ("Windows, without installing", f"v4-lighting-{version}-windows-x64-portable.zip", "WINDOWS"),
+            ("**Ubuntu** 22.04, **Debian** 12, or newer", f"v4-lighting_{version.replace('-', '.')}-1_amd64.deb", "LINUX"),
+            ("**Fedora**, **openSUSE** Tumbleweed", f"v4-lighting-{version.replace('-', '.')}-1.x86_64.rpm", "LINUX"),
+            ("**Arch Linux**", f"v4-lighting-{version.replace('-', '')}-1-x86_64.pkg.tar.xz", "LINUX"),
+            ("Other Linux, from source", f"v4-lighting-{version}.tar.gz", "LINUX")]
+    table = "\n".join(f"| {system} | {link(file)} | [How to install]({guide}/INSTALL_{kind}.md) |" for system, file, kind in rows)
+    return f"""## Downloads
+
+| System | File | Guide |
+|---|---|---|
+{table}
+
+All are for 64-bit Intel and AMD computers. The Windows files are not signed yet, so SmartScreen may warn: check the file as shown at the end of
+this page, then choose **More info** and **Run anyway**.
+
+## What is new
+
+"""
+
+
+def ending(version):
+    """What every release page says last."""
     return f"""
-## Downloads
+## Check your download
 
-| System | File |
-|---|---|
-| Windows 10 and 11, 64-bit | `v4-lighting-{version}-windows-x64-setup.exe`, or `...-portable.zip` without installing. [How]({guide}/INSTALL_WINDOWS.md) |
-| Ubuntu 22.04 or newer, Debian 12 or newer | `v4-lighting_{version.replace('-', '.')}-1_amd64.deb`. [How]({guide}/INSTALL_LINUX.md) |
-| Fedora, openSUSE Tumbleweed | `v4-lighting-{version.replace('-', '.')}-1.x86_64.rpm`. [How]({guide}/INSTALL_LINUX.md) |
-| Arch Linux | `v4-lighting-{version.replace('-', '')}-1-x86_64.pkg.tar.xz`. [How]({guide}/INSTALL_LINUX.md) |
-| Other Linux | `v4-lighting-{version}.tar.gz`, the source. [How]({guide}/INSTALL_LINUX.md) |
+The SHA-256 of each file is in [`SHA256SUMS`]({REPOSITORY}/releases/download/v{version}/SHA256SUMS).
 
-All are for 64-bit Intel and AMD computers. The Linux packages were installed and removed on clean copies of these systems; with real devices,
-only Ubuntu 22.04 was used.
+- Linux: `sha256sum -c SHA256SUMS --ignore-missing`
+- Windows PowerShell: `Get-FileHash <file>`
 
-**Check a download:** each file's SHA-256 is in `SHA256SUMS`. Linux: `sha256sum -c SHA256SUMS --ignore-missing`. Windows PowerShell:
-`Get-FileHash <file>` shows it.
-
-The Windows files are not signed yet, so SmartScreen may warn: **More info**, then **Run anyway**, after you have checked the file.
+**Something does not work?** [Report a problem]({REPOSITORY}/issues/new/choose). All versions are in the [changelog]({REPOSITORY}/blob/main/CHANGELOG.md).
 """
 
 
@@ -77,6 +99,6 @@ if __name__ == "__main__":
     try:
         sys.stdout.reconfigure(encoding="utf-8")
         changes = notes(sys.argv[1], __version__, (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        print(unwrapped(warning(__version__) + changes + downloads(__version__)), end="")
+        print(unwrapped(warning(__version__) + downloads(__version__) + changes + ending(__version__)), end="")
     except ValueError as error:
         sys.exit(str(error))
