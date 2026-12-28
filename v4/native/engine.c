@@ -282,6 +282,14 @@ static struct rgb any(const struct frame *f, uint64_t h)
 static struct rgb last_color(const struct frame *f) { return f->e->color[f->e->look.count - 1]; }
 static struct rgb over(const struct frame *f, struct rgb c, double level) { return blend(f->e->background, c, level); }
 
+/* As WCAG 2.3.1 judges flashes. */
+struct judged { double value[2]; };  /* luminance, and how red */
+static struct judged judge(struct rgb c)
+{
+    const double r = pow(c.r, 2.2), g = pow(c.g, 2.2), b = pow(c.b, 2.2);
+    return (struct judged){{.2126 * r + .7152 * g + .0722 * b, r >= .8 * (r + g + b) ? fmax(0, r - g - b) : 0}};
+}
+
 /* Light from several sources adds up. */
 struct light { struct rgb sum; double level; };
 static void shine(struct light *l, struct rgb c, double level)
@@ -598,6 +606,22 @@ static struct rgb storm(const struct frame *f, const struct spot *k)  /* see sto
 {
     const double level = storm_light(&f->e->storm, &f->bolts, k->x, k->y);
     return over(f, ramp(f, level), level);
+}
+
+/* How far the light of a bolt may ripple, so that what is shown in these colors never changes by as much as counts as a flash. */
+static double calm_ripple(const struct frame *f)
+{
+    enum { STEPS = 32 };
+    double before[2] = {0}, steep = 1;
+    for (int i = 0; i <= STEPS; i++) {
+        const double level = pow((double)i / STEPS, 1 / 2.2);
+        const struct judged now = judge(over(f, ramp(f, level), level));
+        for (int n = 0; n < 2; n++) {
+            steep = i ? fmax(steep, STEPS * fabs(now.value[n] - before[n]) * (n ? FLASH / RED : 1)) : steep;
+            before[n] = now.value[n];
+        }
+    }
+    return RIPPLE / steep;
 }
 
 /* ---- patterns: things that travel ---- */
@@ -1893,11 +1917,11 @@ int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t coun
  * or down in luminance and has now flashed three times within a second. Bits 2 and 3: the same in red. */
 static int watch(struct watch *w, struct rgb c, double clock)
 {
-    const double r = pow(c.r, 2.2), g = pow(c.g, 2.2), b = pow(c.b, 2.2);
-    const double value[2] = {.2126 * r + .7152 * g + .0722 * b, r >= .8 * (r + g + b) ? fmax(0, r - g - b) : 0}, least[2] = {FLASH, RED};
+    const struct judged seen = judge(c);
+    const double least[2] = {FLASH, RED};
     int fast = 0;
     for (int n = 0; n < 2; n++) {
-        const double v = value[n];
+        const double v = seen.value[n];
         w->low[n] = fmin(w->low[n], v);
         w->high[n] = fmax(w->high[n], v);
         const int up = w->way[n] <= 0 && v - w->low[n] >= least[n] && (n || w->low[n] < .8);
@@ -2033,8 +2057,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         f.bolts = (struct storm_look){.every = v[V4E_EVERY], .branches = v[V4E_BRANCHES], .thick = v[V4E_BOLT] / KEY, .softness = f.softness, .decay = f.decay,
                                       .kind = (int)v[V4E_KIND], .from = (int)v[V4E_STRIKES], .seed = f.seed, .passed = passed, .faster = e->tempo,
                                       .led = e->led, .leds = e->led_count, .zoom = f.zoom, .left = b->left, .right = b->right, .top = b->top, .bottom = b->bottom};
-        for (uint32_t i = 0; i < e->look.count; i++)  /* as watch() below tells red */
-            f.bolts.red |= pow(e->color[i].r, 2.2) >= .6 * (pow(e->color[i].r, 2.2) + pow(e->color[i].g, 2.2) + pow(e->color[i].b, 2.2));
+        e->background = unpack((uint32_t)v[V4E_BACKGROUND]);
+        f.bolts.ripple = calm_ripple(&f);
         storm_open(&e->storm, &f.bolts, e->last);
     }
     see_touches(e, &f, before);

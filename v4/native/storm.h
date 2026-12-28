@@ -30,8 +30,7 @@
 enum { STORM_CELLS = 3600, STORM_NODES = 640, STORM_SIDE = 200 };  /* STORM_SIDE: cells from one side to the other */
 #endif
 enum { STORM_BONDS = 6 * STORM_NODES, STORM_GROUP = 16, STORM_CLOUDS = 5, STORM_STROKES = 7 };
-#define RIPPLE .075       /* of full luminance. .09 would count: FLASH in engine.c */
-#define RED_RIPPLE .045   /* the same for saturated red, where .056 counts */
+#define RIPPLE .075       /* of full luminance. .09 would count: FLASH in engine.c. Less with colors that make more of it: see calm_ripple() there */
 #define REST .7           /* seconds from one full stroke to that of the next bolt */
 #define AGAIN .42         /* seconds from the first full stroke of the flickering kind to its second */
 #define HALO 12.f         /* the square of how much wider the glow around a bolt is than the bolt */
@@ -47,6 +46,7 @@ struct bolt {
     int kind;                     /* 0: none */
     uint64_t id;
     double start, first, last;    /* seconds: growth begins, and the first and last moment at which a light is at its brightest */
+    double grown;                 /* when it has grown, whatever way it takes: so the next bolts don't depend on this one's way */
     double rate, eta, wide, glow; /* nodes per second; `wide`: how thick against the setting; `glow`: how long it glows on, the same */
     int nx, ny, contacts, contact[3], hits;
     double cell, left, top;       /* keys */
@@ -81,7 +81,8 @@ struct storm {
 };
 
 /* The settings of one frame, and the box in keys that the picture is laid out on. */
-struct storm_look { double every, branches, thick, softness, decay; int kind, from, red; uint64_t seed; double left, right, top, bottom;
+struct storm_look { double every, branches, thick, softness, decay; int kind, from; uint64_t seed; double left, right, top, bottom;
+                    double ripple;          /* at most RIPPLE */
                     double passed, faster;  /* seconds since the last frame, and the tempo */
                     const struct led *led; int leds; double zoom; };
 
@@ -228,8 +229,8 @@ static void storm_aim(struct bolt *b, int from, int side, int to)
 static void storm_begin(struct bolt *b, const struct storm_look *k, uint64_t id, double start, const double *aim)
 {
     static const struct { double often, eta, wide, glow, seconds, nodes; } KINDS[] = {
-        [STORM_FORKED] = {.34, 0, 1, 1, .22, 5}, [STORM_FLICKERING] = {.2, .5, .85, .8, .16, 3.5}, [STORM_POSITIVE] = {.13, 1.5, 1.7, 2.6, .28, 2},
-        [STORM_CRAWLER] = {.13, .5, .9, .9, 1.1, 2.6}, [STORM_SHEET] = {.1, 0, 1, 1.1, 0, 0}, [STORM_UPWARD] = {.1, -.6, 1, 1.5, .6, 6}};
+        [STORM_FORKED] = {.34, 0, 1, 1, .25, 3.6}, [STORM_FLICKERING] = {.2, .5, .85, .8, .22, 3.7}, [STORM_POSITIVE] = {.13, 1.5, 1.7, 2.6, .45, 3.2},
+        [STORM_CRAWLER] = {.13, .5, .9, .9, 1, 2.2}, [STORM_SHEET] = {.1, 0, 1, 1.1, 0, 0}, [STORM_UPWARD] = {.1, -.6, 1, 1.5, .8, 6.5}};
     const double wide = k->right - k->left + 1, high = k->bottom - k->top + 1;
     memset(b, 0, offsetof(struct bolt, at));
     memset(b->state, 0, sizeof b->state);
@@ -314,8 +315,9 @@ static void storm_begin(struct bolt *b, const struct storm_look *k, uint64_t id,
     if (to == from)  /* the desk is smaller than the way */
         to = -1;
     const double span = to >= 0 ? hypot(to % b->nx - from % b->nx, to / b->nx - from / b->nx) : side < 2 ? b->nx : b->ny;
-    b->rate = fmax(60, KINDS[b->kind].nodes * span / KINDS[b->kind].seconds * (aim && b->kind == STORM_CRAWLER ? 1.5 : 1));
-    b->patient = aim && b->kind == STORM_CRAWLER ? (int)fmin(.9 * b->rate, STORM_NODES * 3 / 4) : STORM_NODES * 3 / 4;  /* a pressed key is not kept waiting */
+    b->grown = start + KINDS[b->kind].seconds;
+    b->rate = fmax(60, KINDS[b->kind].nodes * span) / KINDS[b->kind].seconds;
+    b->patient = (int)fmin(.7 * b->rate * KINDS[b->kind].seconds, STORM_NODES * 3 / 4);
     storm_aim(b, from, side, to);
 }
 
@@ -392,7 +394,7 @@ static void storm_finish(struct bolt *b)
 
 static void storm_grow(struct bolt *b, double until, double not_before)
 {
-    while (!b->done && b->start + b->nodes / b->rate <= until) {
+    while (!b->done && fmin(b->grown, b->start + b->nodes / b->rate) <= until) {
         int hit = storm_step(b, SWEEPS);
         if (hit < 0 && b->nodes >= STORM_NODES)
             hit = b->nodes - 1;  /* it ends in the air, as some do */
@@ -404,9 +406,9 @@ static void storm_grow(struct bolt *b, double until, double not_before)
             continue;
         }
         b->done = 1;
-        const double end = b->start + b->nodes / b->rate;
-        b->first = b->kind == STORM_CRAWLER ? b->start : fmax(end, not_before);
-        b->last = b->kind == STORM_CRAWLER ? end : b->first + b->again * AGAIN;
+        b->rate = fmax(b->rate, b->nodes / (b->grown - b->start));
+        b->first = b->kind == STORM_CRAWLER ? b->start : fmax(b->grown, not_before);
+        b->last = b->kind == STORM_CRAWLER ? b->grown : b->first + b->again * AGAIN;
         storm_finish(b);
     }
 }
@@ -452,7 +454,7 @@ static void storm_lit(struct bolt *b, int node, double wide, double luminance)
 static void storm_shine(struct bolt *b, const struct storm_look *k, double now, double left)
 {   /* `left`: how much of its light is left, as the next one has begun */
     /* `decay` is about the light as it is sent, which is the 2.2th root of luminance */
-    const double glow = fmax(.04, k->decay * b->glow / 2.2), most = k->red ? RED_RIPPLE : RIPPLE, age = now - b->first;
+    const double glow = fmax(.04, k->decay * b->glow / 2.2), most = k->ripple, age = now - b->first;
     b->lit = 0;
     if (b->kind == STORM_SHEET) {
         const double dip = storm_dip(b, age);
@@ -590,7 +592,7 @@ static double storm_light(const struct storm *s, const struct storm_look *k, dou
     for (const struct bolt *b = s->bolt; b < s->bolt + 2; b++) {
         double best = 0;
         if (b->kind == STORM_SHEET) {
-            const double cloudy = .25 + .95 * smooth(1.6 * noise(x / 2.4, y / 2.4, 0, b->id) - .3);
+            const double cloudy = .25 + .75 * smooth(1.6 * noise(x / 2.4, y / 2.4, 0, b->id) - .3);
             for (const struct cloud *c = b->cloud; c < b->cloud + b->clouds; c++) {
                 const double near = 1 - (pow(x - c->x, 2) + 2 * pow(y - c->y, 2)) / (2.6 * c->size * c->size);
                 if (near > 0)
