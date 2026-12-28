@@ -116,7 +116,7 @@ class Adding(QObject):
             own, (warn, keeps) = untried(c), catalog.risk(c.family)
             result[id] = {
                 "id": id, "name": b.name(id) + f" ({place})" * (place > 1), "called": b.name(id), "twins": twins if own or b.trying(id) else 1, "sign": SIGNS.get(c.kind, "usb"),
-                "about": " · ".join(filter(None, ("" if c.kind == catalog.UNKNOWN else c.kind.capitalize(), c.port if c.port in catalog.APART else "USB"))),
+                "about": " · ".join(filter(None, ("" if c.kind == catalog.UNKNOWN or c.port in (catalog.CARD, catalog.MEMORY) else c.kind.capitalize(), c.port if c.port in catalog.APART else "USB"))),
                 "line": "Lit" + ". You are trying it" * b.trying(id) if lit else "You are trying it" if b.trying(id) else "Its driver was never tried" if own
                         else "Switched off" if b.switchable(id) and not b._switched_on(id) else "Stays off" if blocked(c) else "Not lit" if c.ways else "Can't be lit yet",
                 "why": "" if lit or own and not b.trying(id) else b._why_not(id), "lit": lit, "try": own, "trying": b.trying(id), "switch": b.switchable(id), "on": b._switched_on(id),

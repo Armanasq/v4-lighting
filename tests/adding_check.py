@@ -56,6 +56,9 @@ rear  (1038:1146, so that its silence in the other sections says something)
 left  (a mouse and a keyboard with QMK's usage and Vial's mark whose numbers are in products/shared.json: owners lost control of such ones)
   alone     both are listed, and "untried" by hand with their numbers and names: nothing is sent, and there is no switch to try them
   says      the page and the devices page say in one sentence that V4 Lighting leaves it alone and why, not that there is no driver yet
+inside  (a listed graphics card in made-up files, on a computer without the program for its light)
+  listed    the page names the card, says that it is no USB device and that its driver was never tried, and what can happen
+  asks      after "Try": "Needs your permission once.", and the button that installs the program, which nobody presses here
 """
 import contextlib
 import faulthandler
@@ -73,7 +76,7 @@ import smoke_test as smoke
 import window_check as wc
 from smoke_test import check
 
-SECTIONS = "tried", "pairs", "hub", "nonsense", "network", "rear", "left"
+SECTIONS = "tried", "pairs", "hub", "nonsense", "network", "rear", "left", "inside"
 MAT, PAD, ALC, KLC, MADE = "1b1c:1b9b", "1b1c:1b3b", "1038:1146", "1038:113a", "feed:0001"  # MADE: a keyboard of a small series, with VIA
 HUB = "16d5:1f11"  # one output, and it can't say how many lights hang on it
 QUESTION = "Do you see the colors?"
@@ -648,6 +651,31 @@ def left():
     check("alone", not any(desk.got(name) for name in boards) and not switches, f"{[len(desk.got(name)) for name in boards]} reports, switches {switches}")
     check("says", all(why.startswith("V4 Lighting leaves it alone: ") and why == again and why.count(". ") == 0 and line == "Stays off" and shown and not yet
                       for why, line, shown, yet, again in said), said)
+    desk.judge()
+    p.quiet()
+
+
+def inside():
+    cards = smoke.TMP / "cards"
+    card = cards / "0000:01:00.0"
+    card.mkdir(parents=True)
+    for name, number in {"vendor": "10de", "device": "1c81", "subsystem_vendor": "1043", "subsystem_device": "85d8"}.items():
+        (card / name).write_text(f"0x{number}\n")
+    os.environ["V4_PCI"] = str(cards)  # for this process and the service
+    desk, id = Desk(), "1043:85d8"
+    wc.display()
+    p = Page(desk)
+    p.w.click("Add lights")
+    p.w.click(p.one(id)["name"])
+    p.w.spin(1)
+    p.w.shot("inside")
+    one = p.one(id)
+    check("listed", one["about"] == "Graphics card" and one["line"] == "Its driver was never tried" and p.heard("Nobody here has this card") and not one["fix"], one)
+    p.w.click(next(text for text, *_ in p.w.controls() if text.startswith("Try ")))
+    p.w.spin(12, lambda: p.one(id)["fix"])
+    p.w.shot("inside-asks")
+    one = p.one(id)
+    check("asks", one["fix"] == "bus" and one["why"] == "Needs your permission once." and p.heard("Allow access"), one)
     desk.judge()
     p.quiet()
 

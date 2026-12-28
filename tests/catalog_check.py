@@ -266,7 +266,7 @@ check("after", not unlike, unlike)
 UNKNOWN = {"wooting", "hyperx-eve", "hyperx-origins-2", "hyperx-pulsefire", "hyperx-surge", "roccat-kone-aimo", "steelseries-qck", "steelseries-apex-wireless",
            "vialrgb", "govee", "lifx", "wiz", "elk", "sp6xx", "razer-kraken-v4", "nzxt-lift", "gigabyte-aorus-m2", "roccat-elo", "alienware-keyboards", "creative-g6", "steelseries-apex-m750", "roccat-horde",
            "aorus-laptop", "dark-project", "elgato", "gamesir-nova2", "hp-omen", "intel-arc-a770", "kasa", "lego-toypad", "poseidon-z", "xpg-summoner",
-           "corsair-hydro", "lianli-uni", "skydimo"}
+           "corsair-hydro", "lianli-uni", "skydimo", "asus-aura-gpu", "galax-gpu", "palit-gpu", "corsair-memory"}
 unlike = {name: family["keeps"] for name, family in products.families().items() if [*re.findall(r"Stored: (no|yes|not known)[,.] [\w\"]", family["danger"])] !=
           [{True: "yes", False: "no"}.get(family["keeps"], "not known")] or (family["keeps"] == "unknown") != (name in UNKNOWN)}
 check("stored", not unlike, unlike)
@@ -284,7 +284,9 @@ hids = {(*own["id"].split(":"), f"{own['interface']:x}") for found in products.p
         if products.families()[own["family"]]["driver"] == "backends.hid"}  # this backend takes what the list says, and the root script the interface
 drivers |= {f"{vendor}:{product}" for vendor, product, _ in hids}
 linux = {"054c:05c4", "054c:09cc", "054c:0ba0", "054c:0ce6", "054c:0df2", "046d:c21c", "046d:c22d", "046d:c22e"}
-check("drivers", hids <= set(setup.LIGHTS) and drivers | linux == set(products.products()) and not drivers & linux
+# graphics cards and memory: what the program that runs as root takes, see bus_check.py
+inside = {f"{maker}:{model}" for maker, model in re.findall(r"^CARD\(\w+, \w+, 0x(\w{4}), 0x(\w{4}),", (ROOT / "v4/native/bus_cards.h").read_text(), re.M)} | {"029e:0058"}
+check("drivers", hids <= set(setup.LIGHTS) and drivers | linux | inside == set(products.products()) and not drivers & linux and not inside & (drivers | linux)
       and {id for id, found in products.products().items() for own in found if own["family"] == "kernel"} == linux and {f"{vendor}:{product}" for vendor, product, _ in setup.LIGHTS} | {setup.MOUSE_ID} == drivers
       and steelseries.BOARDS == {own["when"]["board"] for found in products.products().values() for own in found if own["family"] == "steelseries-laptop"}, drivers)
 
