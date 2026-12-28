@@ -25,6 +25,15 @@ trail     .5 s: a pointer that jumps 200 mm to the right leaves light behind it 
           At 30 and at 60 pictures a second the same picture, within 1
 rest      "Brightness at rest" 20 %: after 4 s without moving the brightest light has .2 of before, within 2 %, and all of it again in the first picture
           in which the pointer has moved
+swing     the comet hangs on a spring: after a jump it flies past the pointer by exp(-pi z / sqrt(1 - z^2)) of the way, 37 % for a damping z of .3, within 3 %;
+          for a hand that moves in curves its head is within 7.5 mm of where the equation of the spring, solved here in small steps, has it
+embers    the same way of 200 mm made in .1 s throws light at least twice as far beyond its end as in .6 s. After 3 s of rest only the glow is left
+river     black within 3/4 of the stone's radius. Beside the stone, at 1.2 radii from its middle, the picture drifts 1 + 1 / 1.2^2 = 1.69 times as fast as far
+          away, within 10 %: the speed there in the textbooks' flow around a cylinder
+frost     half a second at one place melts it there and nothing 200 mm away; after 60 s the ice is as it was without a pointer, within 2
+paint     white paint on black is there along the whole stroke, 240 or more after half a second; 9 s after the stroke, has exp(-1) of its values, as the engine dims all light (engine_check.py, C2): 94 of 255, within 3; and after three widths
+          of the screen the same color comes again, within 8
+steady    all of them: the same way at 30, 60 and 120 pictures a second gives the same picture, within 3, and after an hour without a picture they go on
 nobody    no place known: black, or what lies below for a layer over another one
 reads     in the service: another effect, an idle layer that waits, all lights off and lights gone dark for idleness bring 0 reads of the pointer; the cursor
           one for each picture. Nothing about where it is goes to the window
@@ -279,6 +288,127 @@ def rest():
     check("rest", abs(seen[-1] - .2 * seen[0]) <= .02 * 255 and after >= .99 * seen[0] and seen[0] > 250, f"{seen[0]:.0f}, at rest {seen[-1]:.0f}, moved again {after:.0f}")
 
 
+def drawn(engine, look, place, now):
+    """How bright each light of FINE is, as lights() says it."""
+    engine.point(place, now)
+    return np.frombuffer(engine.render(look, now)["fine"], np.uint8).reshape(-1, 3).max(axis=1).astype(float)
+
+
+def head(engine, look, place, now):
+    at, bright = lights(engine, FINE, look, place, now)
+    return at[bright.argmax()]
+
+
+def swing():
+    look, corner = {"pattern": "swing", "colors": [0xFFFFFF], "trail": .1, "scale": 40}, np.array([-2.5, -2.5])
+    engine, jump = native.Engine([FINE]), []
+    corner = np.array([lights(engine, FINE, CURSOR, (0, 0), 0.)[0].min(axis=0), lights(engine, FINE, CURSOR, (0, 0), 0.)[0].max(axis=0)])
+    engine = native.Engine([FINE])
+    for i in range(181):
+        jump.append((head(engine, look, (.2 if i < 60 else .6, .5), i / 60)[0] - corner[0][0]) / (corner[1][0] - corner[0][0]))
+    past, want = (max(jump) - .6) / .4, math.exp(-math.pi * .3 / math.sqrt(1 - .09))
+    way = lambda t: np.array([.5 + .3 * math.sin(2.1 * t), .5 + .25 * math.sin(3.3 * t)])  # noqa: E731
+    engine, x, u, off, parts = native.Engine([FINE]), way(0), np.zeros(2), 0., 200
+    for i in range(1, 241):
+        a, b = way((i - 1) / 60), way(i / 60)
+        for n in range(parts):
+            u = u + (36 * (a + (b - a) * (n + .5) / parts - x) - 2 * .3 * 6 * u) / 60 / parts
+            x = x + u / 60 / parts
+        if i == 1:
+            head(engine, look, tuple(way(0)), 0.)  # its time begins with the first picture
+        found = head(engine, look, tuple(b), i / 60)
+        off = max(off, math.dist(found, corner[0] + x * (corner[1] - corner[0])))
+    check("swing", abs(past - want) <= .03 and off <= 7.5, f"past the pointer by {past:.3f}, by the formula {want:.3f}; at most {off:.1f} mm from the solved spring")
+
+
+def embers():
+    def beyond(seconds):
+        engine, far = native.Engine([FINE]), 0
+        for i in range(260):
+            now = i / 60
+            at, bright = lights(engine, FINE, {"pattern": "embers"}, (.1 + .4 * min(1, now / seconds), .3), now)
+            seen = at[bright > 25][:, 0].max() - at[:, 0].min() - .5 * 490
+            far = max(far, seen if now > seconds else 0)
+        return far, bright
+    (fast, end), (slow, _) = beyond(.1), beyond(.6)
+    at, glow = lights(native.Engine([FINE]), FINE, {"pattern": "embers"}, (.5, .3), 0.)
+    check("embers", fast >= 2 * slow and abs(end - glow).max() <= 1, f"{fast:.0f} mm beyond the end of a fast way, {slow:.0f} of a slow one; at rest {abs(end - glow).max():.0f} from the glow alone")
+
+
+def river():
+    look, radius = {"pattern": "river", "spread": 0}, 125.
+    spots = [(x, y) for y in (150., 1500.) for x in (-3., 0., 3.)] + [(0., 0.), (90., 0.), (0., -90.), (-1000., -1500.), (1000., 1500.)]
+    device = Device("line", "Line", "other", 1, 1, 1, len(spots), tuple(Led(0, i, (p,)) for i, p in enumerate(spots)))
+    engine, seen = native.Engine([device], {"line": Place()}, (-2000, -2000, 2000, 2000)), []
+    at = np.array([np.mean(light, axis=0)[:2] for light in engine.points["line"]])
+    low, high = at.min(axis=0), at.max(axis=0)
+    place = tuple((at[6] - low) / (high - low))
+    for i in range(18000):
+        engine.point(place, i / 60)
+        seen.append(np.frombuffer(engine.render(look, i / 60)["line"], np.uint8).reshape(-1, 3).astype(float)[:, 1])
+    seen = np.array(seen)
+    speed = []
+    for n in (1, 4):
+        change, slope = (seen[2:, n] - seen[:-2, n]) * 30, (seen[1:-1, n + 1] - seen[1:-1, n - 1]) / 6
+        speed.append(-(change * slope).sum() / (slope ** 2).sum())
+    want = 1 + (radius / 150) ** 2
+    check("river", seen[:, 6:9].max() == 0 and abs(speed[0] / speed[1] / want - 1) <= .1, f"{speed[0]:.0f} mm/s beside the stone, {speed[1]:.0f} far away: {speed[0] / speed[1]:.2f} times, by the formula {want:.2f}")
+
+
+def frost():
+    look, engine, calm = {"pattern": "frost", "background": 0}, native.Engine([FINE]), native.Engine([FINE])
+    at, _ = lights(engine, FINE, look, (.25, .5), 0.)
+    for i in range(31):
+        warm, cold = drawn(engine, look, (.25, .5), i / 60), drawn(calm, look, None, i / 60)
+    middle_ = at.min(axis=0) + (at.max(axis=0) - at.min(axis=0)) * (.25, .5)
+    away = np.hypot(*(at - middle_).T)
+    for i in range(31, 1831):
+        back, ever = drawn(engine, look, None, i / 30), drawn(calm, look, None, i / 30)
+    check("frost", warm[away < 20].max() <= 5 and abs(warm - cold)[away > 200].max() <= 1 and cold.min() > 30 and abs(back - ever).max() <= 2,
+          f"at the pointer {warm[away < 20].max():.0f} of {cold[away < 20].max():.0f}, far away {abs(warm - cold)[away > 200].max():.0f} apart, after a minute {abs(back - ever).max():.0f}")
+
+
+def paint():
+    look, engine = {"pattern": "paint", "colors": [0xFFFFFF], "background": 0}, native.Engine([FINE])
+    for i in range(31):
+        drawn(engine, look, (i / 30, .5), i / 60)
+    at, fresh = lights(engine, FINE, look, None, .5)
+    for i in range(1, 541):
+        dry = drawn(engine, look, None, .5 + i / 60)
+    line = abs(at[:, 1] - at[:, 1].mean()) < 3
+    want, last = 255 * math.exp(-1), dry[line & (at[:, 0] > at[:, 0].max() - 20)].max()
+    engine, frames = native.Engine([FINE]), []
+    for i in range(361):  # three times to the right side and back
+        place = abs((i / 60 + 1) % 2 - 1), .5
+        engine.point(place, i / 60)
+        frames.append(np.frombuffer(engine.render({"pattern": "paint"}, i / 60)["fine"], np.uint8).reshape(-1, 3).astype(int)[20 * 99 + round(98 * place[0])])
+    again = max(abs(a - b).max() for a, b in zip(frames[10:170], frames[190:350]))  # 180 pictures are three widths; at 180 the hand is on the other side
+    check("paint", abs(last - want) <= 3 and fresh[line].min() >= 240 and again <= 8, f"after 9 s {last:.0f}, by the formula {want:.0f}; after three widths the color is {again} apart")
+
+
+def steady():
+    import engine_check
+    apart, dead = {}, []
+    for name in FOLLOWERS:
+        films = []
+        for fps in (30, 60, 120):
+            engine, film = native.Engine([FINE]), []
+            for i in range(3 * fps + 1):
+                n, part = divmod(i / fps * 30 + 1e-9, 1)
+                a, b = engine_check.hand(n / 30), engine_check.hand((n + 1) / 30)
+                engine.point(tuple(p + (q - p) * part for p, q in zip(a, b)), i / fps)
+                frame = engine.render({"pattern": name}, i / fps)["fine"]
+                if i * 3 % fps == 0:
+                    film.append(np.frombuffer(frame, np.uint8).astype(int))
+            films.append(np.array(film))
+        apart[name] = max(int(abs(films[0] - film).max()) for film in films[1:])
+        engine.point((.5, .5), 3603.)
+        engine.render({"pattern": name}, 3603.)
+        engine.point((.5, .52), 3603.02)
+        dead += [] if any(engine.render({"pattern": name}, 3603.02)["fine"]) else [name]
+    check("steady", max(apart.values()) <= 3 and not dead, f"most apart: {apart}; dark after an hour: {dead}")
+
+
 def nobody():
     engine = native.Engine([KEYBOARD])
     alone = engine.render(CURSOR, 0.)[KEYBOARD.id]
@@ -474,6 +604,7 @@ def cost():
 
 FOLLOWERS = [name for name, pattern in native.patterns().items() if pattern.reacts == "pointer"]
 PARTS = {"screen": screen, "refused": refused, "windows": windows, "place": place, "turned": turned, "size": size, "smooth": smooth, "trail": trail, "rest": rest,
+         "swing": swing, "embers": embers, "river": river, "frost": frost, "paint": paint, "steady": steady,
          "nobody": nobody, "reads": reads, "delay": delay, "flash": flash, "time": cost}
 NEEDS = {"screen": ("Xvfb", "xdotool", "xrandr"), "delay": ("Xvfb", "cc"), "reads": ()}
 

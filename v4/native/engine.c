@@ -21,7 +21,7 @@
 #define PI 3.14159265358979323846
 #define KEY 19.05         /* mm between keys */
 enum { TOUCHES = 512, BARS = 22, BLOCK = 32, REVERSALS = 6, HISTORY = 2048, CELLS = 49152, SOURCES = 24, FOOT = 24,
-       DROPS = 512, STEPS = 512, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
+       DROPS = 512, STEPS = 512, SWUNG = 25, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
 #define BLUR .03
 #define FADE 0.4          /* seconds from one look to the next */
 #define LONGEST 3600.0    /* a longer gap between frames counts as this */
@@ -50,7 +50,7 @@ struct led {
 };
 struct box { double left, right, top, bottom, cx, cy; };  /* around lights, in keys */
 struct spot { double x, y; struct v4e_place at; int index; const struct led *led; uint64_t id; };
-struct step { double clock, x, y; };  /* the mouse pointer was here then: 0 to 1 across all screens together */
+struct step { double clock, x, y, far; };  /* the mouse pointer was here then: 0 to 1 across all screens together. far: how far it had come, in the same measure */
 struct touch { double clock; struct v4e_place at; double strength; uint64_t id; int landed; };
 
 /* Follows one LED from peak to dip and back, to count its flashes. The two channels are luminance and
@@ -116,7 +116,10 @@ struct v4e {
     struct step path[STEPS];                  /* of the pointer, newest before path_next; `steps` of them count */
     struct step laid[STEPS];                  /* the same as this frame sees it, see lay_path() */
     int path_next, steps;
+    struct step swung[SWUNG];                 /* the path of what follows the pointer on a spring, newest first, see swing() */
     double moved_at;                          /* the clock when it last moved */
+    float mark[V4E_POINTS], tone[V4E_POINTS]; /* what the pointer left at each point: warmth or paint, and its color. For the frost, its grain */
+    uint64_t marked;                          /* for which pattern and layout they count */
     struct visible seen[TOUCHES];             /* those that still show in this frame */
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
@@ -150,6 +153,8 @@ struct frame {
     const struct step *path;        /* the pointer's path in keys, with ages in place of clocks, and for which stage it was laid out */
     const struct box *laid;
     int places;
+    double since;                   /* seconds from the frame before to this one */
+    float *mark, *tone;
 };
 
 /* ---- small math ---- */
@@ -1500,6 +1505,16 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
 
     {{"cursor", "Cursor", "A soft light that moves over the desk as the pointer moves on the screen.", V4E_TO_POINTER, V4E_RAMP, COLORS(0xFFFFFF, 0x00B4FF, 0x5A1EFF),
       {DESK, SCALE(30, 600, 70), PART(SOFTNESS, .6), R(TRAIL, 0, 3, .35), PART(REST, 1), PART(MIRROR, 0), BACKGROUND(0)}}, cursor, MOVING | TOUCHED},
+    {{"swing", "Comet", "A comet on a spring: it chases the pointer, flies past it and swings back.", V4E_TO_POINTER, V4E_RAMP, COLORS(0xFFFFFF, 0x00B4FF, 0x3C14B4),
+      {DESK, SCALE(30, 600, 80), PART(SOFTNESS, .9), R(TRAIL, .1, 3, 1.1), PART(REST, 1), PART(MIRROR, 0), BACKGROUND(0)}}, swing, MOVING | TOUCHED},
+    {{"embers", "Embers", "The pointer glows and throws off embers. The faster the hand, the farther they fly before they cool and fall.", V4E_TO_POINTER, V4E_RAMP,
+      COLORS(0xFFE6A0, 0xFF6400, 0xA01400), {DESK, SCALE(15, 100, 32), R(TRAIL, .3, 4, 1.7), PART(REST, 1), BACKGROUND(0), SEED}}, embers, 0},
+    {{"river", "River", "Light flows over the desk and around the pointer, as a stream flows around a stone.", V4E_TO_POINTER, V4E_RAMP,
+      COLORS(0x00146E, 0x00A0FF, 0xDCFFFF), {DESK, SECONDS(2, 60, 6), DIRECTION(0), SCALE(50, 800, 250), BACKGROUND(0), SEED}}, river, 0},
+    {{"frost", "Frost", "Ice covers the lights. The pointer melts it, and it slowly grows back.", V4E_TO_POINTER, V4E_RAMP, COLORS(0x0050A0, 0x3CA0F0, 0xE6FAFF),
+      {DESK, SCALE(40, 600, 150), R(DECAY, 1, 120, 11), BACKGROUND(0x00040F), SEED}}, frost, 0},
+    {{"paint", "Paint", "The pointer is a brush. Its color changes along the way, and what it painted slowly fades.", V4E_TO_POINTER, V4E_LOOP,
+      COLORS(0xFF0050, 0xFFB400, 0x00DC78, 0x0064FF, 0xC800FF), {DESK, SCALE(30, 600, 95), PART(SOFTNESS, .6), R(DECAY, 1, 120, 9), BACKGROUND(0)}}, paint_, 0},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -1835,13 +1850,14 @@ void v4e_pointer(struct v4e *e, double x, double y, double time)
             one->steps = 0;
             continue;
         }
-        struct step now = {clock_at(one, time), clamp(x, 0, 1), clamp(y, 0, 1)};
+        struct step now = {clock_at(one, time), clamp(x, 0, 1), clamp(y, 0, 1), 0};
         struct step *last = &one->path[(one->path_next + STEPS - 1) % STEPS], *before = &one->path[(one->path_next + STEPS - 2) % STEPS];
         if (one->steps && now.clock < last->clock)
             now.clock = last->clock;
         if (one->steps && now.clock - last->clock > .5)
             one->steps = 0;  /* nobody looked for a while: how it got here is not known */
         const int still = one->steps && now.x == last->x && now.y == last->y;
+        now.far = last->far + (one->steps ? hypot(now.x - last->x, now.y - last->y) : 0);
         if (!still)
             one->moved_at = now.clock;
         if (still && one->steps > 1 && before->x == now.x && before->y == now.y) {
@@ -2047,6 +2063,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         e->water.stamp = e->layout_total;
     }
     see_touches(e, &f, before);
+    if (info->reacts == V4E_TO_POINTER)
+        see_pointer(e, &f, paint, before);
     if (info->reacts == V4E_TO_SOUND)
         hear(e, passed);
     if (paint == water) {
@@ -2083,7 +2101,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         if (paint == fireflies && (f.flown != f.stage || (i && k[-1].device != k->device)))
             place_flies(&f);
         if (info->reacts == V4E_TO_POINTER && (f.laid != f.stage || (i && k[-1].device != k->device)))
-            lay_path(e, &f, v[V4E_TRAIL]);
+            lay_out(e, &f, paint);
         struct rgb c = {0};
         struct lab sum = {0};
         const struct v4e_place place = e->place[k->first + k->place];
@@ -2168,6 +2186,7 @@ int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double
             take_look(one, looks + i);
             one->water.stamp = 0;
         }
+        one->marked *= one->drawing;
         one->drawing = 1;
         draw_layer(one, e->canvas, i == 0, passed);
     }
