@@ -178,7 +178,9 @@ def places():
     for name, view in VIEWS:
         moving = {}
         for case, (devices, where, spread) in cases.items():
-            seen = film(looks(name, view, spread=spread), 40, 5, devices=devices, places=where, show=devices[0].id)
+            engine, look = native.Engine(list(devices), where), looks(name, view, spread=spread)
+            frames = [engine.render(look, i / 5) for i in range(201)]
+            seen = np.array([np.frombuffer(b"".join(f[d.id] for d in devices), np.uint8).reshape(-1, 3) for f in frames]).astype(int)  # all lights of the case
             moving[case] = float((np.abs(np.diff(seen, axis=0)).max(axis=2) > 12).any(axis=1).mean())
         yield all(v > (.05 if k == "a bulb" else .3) for k, v in moving.items()), f"{named(name, view)}: moments with something new: " + ", ".join(f"{k} {v:.0%}" for k, v in moving.items())
         a, b = (film(looks(name, view), 40, 5, places={KB: Place(0, 0, angle)}) for angle in (0, 180))
