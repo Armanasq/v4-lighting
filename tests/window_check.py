@@ -46,6 +46,10 @@ inside    (a third light, a simulated Basilisk V3 Pro that is switched on. It ha
   stages    one added is the same as the last one, and removed again it is as before
   end       "Only show them" takes the controls away, and only this device was in looks.json before
   fits      the page at 1100x700, 1440x900 and 1920x1080, with and without the controls, cuts off no text
+unlit     (a mouse with settings and no lights: a simulated Naga Epic, 1532:001f, one byte for each direction of its resolution) before it is switched on
+          on the Add page nothing is sent; switched on, it is not asked about colors, and "Open its page" shows what it keeps, 794 DPI for the byte 30.
+          Allowed, 1650 DPI is written as 3e 3e (1650 * 255 / 6750) and shown as 1641, and 100 is refused. The Devices page says "Settings only",
+          does not count it as lit, and opens its page; unplugged, the page closes. No text is cut off at 1100x700
 desk      (the desk is 1600 mm wide, the mousepad 920 x 294 mm, the keyboard 466 mm wide; numbers by hand from that)
   scale     the picture of the mousepad is 920 / 466 times as wide as the one of the keyboard, and the desk with what is on
             it fills the page in one direction. Both are new and say so until they are placed
@@ -341,7 +345,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "inside", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "tester_sizes")
+SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "tester_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -766,6 +770,95 @@ def connected():
             made("1038:1146", "SteelSeries ALC", "strip", own, "steelseries-laptop", never, tried=False),
             made("1038:113a", "SteelSeries KLC", "keyboard", own, "steelseries-laptop", "", tried=True),
             made("258a:1007", "Test mouse", "mouse", (), "", "", blocked=True, about="Many mice have this number, and a wrong message has broken some.")]
+
+
+def unlit():
+    lights, id = Bytes(), "1532:001f"
+    folder, place = smoke.TMP / "hid/hidraw11", "usb-0000:00:14.0-9/input0"
+    (folder / "device").mkdir(parents=True)
+    (folder / "device/uevent").write_text(f"HID_ID=0003:00001532:0000001F\nHID_NAME=Razer Naga Epic\nHID_PHYS={place}\n")
+    (folder / "identity").write_text(f"1532 001f {place}")
+    (folder / "device/report_descriptor").write_bytes(bytes.fromhex("05010902a1010901a100050919012905150025017501950581029501750381010501093009311581257f750895028106093895018106c0c0"))
+    (folder / "device/driver").symlink_to("/sys/bus/hid/drivers/hid-generic")
+    (folder / "node").touch(), (folder / "sent").touch()
+    for name, data in {"0401": "1e1e", "0005": "01", "0703": "012c", "0701": "26", "0700": "0080", "0704": "0001"}.items():
+        (folder / f"has-{name}").write_bytes(bytes.fromhex(data).ljust(80, b"\0"))
+    display()
+    w = Window()
+    from v4.devices import catalog
+    w.spin(8, lambda: lights.frame("keyboard"))
+    w.bridge.known = [catalog.describe(id, port="1-1")]
+    w.bridge.gear.emit()
+    w.bridge.changed.emit()
+    w.spin(1)
+
+    def sent(writes=True):
+        """What was asked or written about anything but the version, as (class, command, arguments)."""
+        return [(r[6], r[7], r[8:]) for r in smoke.reports(folder) if r[6:8] != b"\0\x81" and (r[7] < 0x80) == writes]
+
+    def words():
+        return [text for text, *_ in w.controls() if text] + [str(i.property("text")) for i in texts(w.view.contentItem()) if i.property("visible")]
+
+    def heard(text):
+        return any(text in one for one in words())
+    wrong = []
+
+    def look(where):
+        w.view.resize(*WIDE[0])  # the smallest window, where text is cut off first; one size, as the section has MOST seconds
+        w.spin(.4)
+        w.shot(f"unlit-{where}")
+        wrong.extend(f"{where}: {item.property('text')!r}" for item in texts(w.view.contentItem()) if item.property("truncated"))
+        w.view.resize(1440, 900)
+        w.spin(.4)
+    untouched = not smoke.reports(folder)
+    w.click("Try it", seconds=.6)
+    offered = heard("Who can reach it") and heard("It sets no lights of it") and not heard("Who can light it")
+    look("asks")
+    check("off", untouched and offered and not smoke.reports(folder), f"nothing sent before {untouched}, the page says it {offered}")
+
+    w.click("Try Razer Naga Epic", seconds=.6)
+    found = w.spin(12, lambda: w.bridge._kept(id))
+    w.spin(4.5)  # longer than it takes until a lit one is asked about, adding.WAIT
+    asked = heard("Do you see the colors?")
+    w.click("Open its page", seconds=.6)
+    shown = ["Resolution: 794 DPI", "Reports: 1000 a second", "Sleeps after: 5 minutes", "Battery low at: 15 %", "Battery 50 %, charging", "settings only"]
+    w.spin(8, lambda: all(heard(text) for text in shown))
+    missing = [text for text in shown if not heard(text)]
+    check("page", found and not asked and not missing and not sent() and id not in w.bridge.devices and w.bridge.page.get("unlit") is True,
+          f"found {bool(found)}, asked about colors {asked}, not shown {missing}, writes {sent()}")
+
+    look("page")
+    w.reach("Allow changes")
+    w.key("Space")
+    w.spin(.5)
+    w.reach("Resolution in DPI")
+    w.write("Resolution in DPI", "1650")
+    there = w.spin(4, lambda: next(i for i in w.bridge.children() if type(i).__name__ == "Inside").now["dpi"] == "1641")
+    w.spin(1.6)
+    came = [(kind, command, data[:2].hex()) for kind, command, data in sent()]
+    w.bridge.say("")
+    w.write("Resolution in DPI", "100")
+    said = w.bridge.message
+    w.spin(1.6)
+    check("change", came == [(4, 1, "3e3e")] and there and "from 106 to 5600" in said and len(sent()) == 1, f"{came}, shown 1641 {there}, said {said!r}")
+
+    w.bridge.say("")  # the refusal above stays in the bar of every page until then
+    w.click("Back to Add lights", seconds=.6)
+    w.click("All gear", seconds=.6)
+    look("gear")
+    card = heard("Settings only") and heard("Open") and not heard("Not lit")
+    lit = sum(light["state"] == "Lit" and not light.get("unlit") for light in w.bridge.frame["lights"].values())
+    counted = w.bridge.status["text"]
+    check("card", card and lit and counted == f"{lit} devices lit", f"the card {card}, {counted!r} for {lit} lit and the mouse")
+
+    w.click("Open", seconds=.6)
+    again = w.bridge.page.get("unlit") is True
+    shutil.rmtree(folder)
+    gone = w.spin(10, lambda: not w.bridge.page and id not in w.bridge._lit())
+    w.spin(.6)
+    check("gone", again and gone and not heard("Kept in the device"), f"opened again {again}, closed when unplugged {gone}")
+    check("fits", not wrong, f"cut off: {wrong}")
+    w.quiet()
 
 
 def adding():
