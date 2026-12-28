@@ -6,6 +6,7 @@ Item {
     readonly property real after: 316
     readonly property real room: width - before - after
     readonly property var lit: D.devicesFound.filter(d => d.lit && d.number >= 0)
+    function remove(id, at) { S.remove(id); Qt.callLater(() => { const row = rows.itemAt(Math.min(at, rows.count - 1)); if (row) row.forceActiveFocus(Qt.TabFocusReason) }) }   // the next one gets the keyboard
     property bool adding: true          // what a click on an effect does: a new layer, or another effect for the chosen one
     property string shelf: "moving"
     readonly property var layers: S.layers
@@ -39,7 +40,7 @@ Item {
                     color: chosen ? "#2cffdf9e" : over.hovered ? "#1effffff" : "#12ffffff"; border.width: activeFocus ? 2 : 1; border.color: chosen || activeFocus ? T.lamp : "#1effffff"
                     activeFocusOnTab: true
                     Accessible.role: Accessible.ListItem; Accessible.name: entry.label + ", " + (entry.follows ? "follows " + entry.follows + ", " : "") + (entry.timed ? "changes by itself, " : "") + entry.where + ", layer " + (index + 1) + " from the top"; Accessible.description: "Shift with Up and Down moves it"; Accessible.focusable: true; Accessible.onPressAction: S.choose(entry.id)
-                    Keys.onReturnPressed: S.choose(entry.id); Keys.onEnterPressed: S.choose(entry.id); Keys.onSpacePressed: S.choose(entry.id); Keys.onDeletePressed: S.remove(entry.id)
+                    Keys.onReturnPressed: S.choose(entry.id); Keys.onEnterPressed: S.choose(entry.id); Keys.onSpacePressed: S.choose(entry.id); Keys.onDeletePressed: root.remove(entry.id, index)
                     Keys.onPressed: e => {
                         const by = e.key === Qt.Key_Down ? 1 : e.key === Qt.Key_Up ? -1 : 0, to = index + by
                         if (!by || !(e.modifiers & Qt.ShiftModifier)) return
@@ -66,7 +67,7 @@ Item {
                     property var entry: root.layers[index] || entry
                     x: stack.width - width - 4; y: index * root.step + 3
                     Btn { width: 30; height: 30; flat: true; iconSize: 16; sign: "copy"; hint: "Copy " + entry.label; onClicked: S.copy(entry.id) }
-                    Btn { width: 30; height: 30; flat: true; iconSize: 16; sign: "trash-2"; hint: "Remove " + entry.label; onClicked: S.remove(entry.id) }
+                    Btn { width: 30; height: 30; flat: true; iconSize: 16; sign: "trash-2"; hint: "Remove " + entry.label; onClicked: root.remove(entry.id, index) }
                     Btn { width: 30; height: 30; flat: true; iconSize: 17; sign: entry.on ? "eye" : "eye-off"; hint: (entry.on ? "Hide " : "Show ") + entry.label; onClicked: D.toggleLayer(entry.id) }
                 }
             }

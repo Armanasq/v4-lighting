@@ -14,6 +14,7 @@ Q.AbstractButton {
     implicitHeight: 36; implicitWidth: text ? row.implicitWidth + 28 : 36
     opacity: enabled ? 1 : .42
     focusPolicy: Qt.StrongFocus
+    onActiveFocusChanged: if (!activeFocus && !enabled) Qt.callLater(() => { const next = root.nextItemInFocusChain(); if (next) next.forceActiveFocus(Qt.TabFocusReason) })   // such as Undo, once nothing is left to undo
     Accessible.name: text || hint; Accessible.description: text ? hint : ""
     readonly property bool on: checked || primary
     readonly property color ink: on ? T.lampInk : T.text

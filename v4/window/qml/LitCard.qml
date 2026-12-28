@@ -35,7 +35,9 @@ Item {
         id: over
         anchors.fill: picture; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; activeFocusOnTab: true
         onClicked: D.open(root.device.id)
-        Keys.onReturnPressed: D.open(root.device.id); Keys.onEnterPressed: D.open(root.device.id); Keys.onSpacePressed: D.open(root.device.id)
+        function go() { window.last = root.device.id; D.open(root.device.id) }
+        Keys.onReturnPressed: go(); Keys.onEnterPressed: go(); Keys.onSpacePressed: go()
+        Component.onCompleted: if (window.last && window.last === root.device.id) { window.last = ""; Qt.callLater(() => over.forceActiveFocus(Qt.TabFocusReason)) }
         Accessible.role: Accessible.Button; Accessible.name: "Open " + root.device.name; Accessible.focusable: true; Accessible.onPressAction: D.open(root.device.id)
     }
     Item {

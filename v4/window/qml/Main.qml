@@ -5,6 +5,7 @@ Rectangle {
     focus: true
     property string place: "gear"      // where Escape leads from a device: gear, desk, room, calibration, cooling, profiles, studio, settings or adding
     property var before: ["gear", ""]  // where the settings were opened from: the page, and the device on it
+    property string last              // the card that the keyboard opened a device from: it gets the keyboard back
     property string opener: "profiles"  // where the Studio was opened from
     function go(where) {
         if (where === "settings" && place !== where) before = [place, D.page.id || ""]

@@ -4158,6 +4158,31 @@ def surprises():
     w.shot("surprises-dark")
     w.click("Switch it on")
     check("dark", dark and count.startswith("1 device lit") and w.spin(4, lambda: w.bridge.property("status")["text"].startswith("2 devices lit")), f"{count!r}, then {w.bridge.property('status')['text']!r}")
+
+    def focused():
+        return next((text for text, _, _, face in w.controls() if face.state().focused), "")
+    w.focus("Open BlackWidow V4")
+    w.key("Return")
+    w.spin(.4)
+    opened = w.bridge.page["id"] == board
+    w.key("Escape")
+    w.spin(.4)
+    card = focused()
+    w.click("All profiles, and ready-made ones", seconds=.6)
+    w.click("Change its effects", seconds=.6)
+    S.add("plasma")
+    S.add("spiral")
+    w.spin(.3)
+    w.focus("Spiral")
+    w.key("Delete")
+    w.spin(.3)
+    row = focused()
+    while w.bridge.undoText:  # to the first step
+        w.focus(f"Undo: {w.bridge.undoText}")
+        w.key("Return")
+        w.spin(.05)
+    w.spin(.3)
+    check("focus", opened and card == "Open BlackWidow V4" and row.startswith("Plasma") and focused(), f"back from a device on {card!r}, after Delete on {row!r}, after the last Undo on {focused()!r}")
     w.quiet()
 
 
