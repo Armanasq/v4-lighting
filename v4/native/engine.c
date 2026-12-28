@@ -1494,6 +1494,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, ENDLESS},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
+    {{"fountain", "Fountains", "Five jets, from the bass on the left to the treble on the right, sway with the bars.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0x1450FF, 0x00B4FF, 0x00F0C8, 0x8C50FF, 0xE6F5FF), {HEARD, SEED, DESK}}, fountain, MUSICAL | TILED},
     {{"flames", "Flame Tube", "A row of gas flames shows the wave that stands in the pipe.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x0A28FF, 0xFF3C00, 0xFF9600, 0xFFE682), {HEARD, SEED, DESK}}, flames, MUSICAL | TILED},
 };

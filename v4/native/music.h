@@ -31,6 +31,9 @@ struct played {
     int64_t entries, far_entries;
     double heard, was[PARTS];           /* clock of the frame before, and what it heard */
     float past[PAST][PARTS], far[FAR];
+    union {
+        struct { double push[SIDES][JET], off[JET]; } fountain;  /* how hard each drop was thrown, and where to */
+    } own;
 };
 
 static void music_forget(struct played *m)
@@ -51,7 +54,13 @@ static struct view view(const struct frame *f, const struct spot *k)
     return (struct view){x, y, w, h, x / w + .5, y / h + .5, fmax(.5, fmin(w / 22, h / 6))};
 }
 static double toward(double now, double to, double step, double seconds) { return now + (to - now) * (1 - exp(-step / seconds)); }
+static double soft(double distance, double width)  /* like bump(), but nothing at all beyond `width`, and quick */
+{
+    const double d = distance / width, left = 1 - d * d;
+    return left > 0 ? left * left : 0;
+}
 static struct rgb pick(const struct frame *f, int i) { const int n = (int)f->e->look.count; return f->e->color[(i % n + n) % n]; }
+static struct rgb add(struct rgb a, struct rgb b, double k) { return (struct rgb){fmin(1, a.r + b.r * k), fmin(1, a.g + b.g * k), fmin(1, a.b + b.b * k)}; }
 static const struct hit *last_hit(const struct played *m, int kind) { return &m->last[kind - KICK]; }  /* its strength is 0 if there was none */
 static double struck(const struct played *m, int kind, double fall)  /* 1 at a hit, then less */
 {
@@ -70,6 +79,14 @@ static double part_now(const struct played *m, int part)
         return clamp(most * 2 - 1, 0, 1);  /* the upper 34 decibels */
     }
     return (const double[]){m->loud, n->kick, n->snare, n->hat}[part - NOTES];
+}
+static double past(const struct played *m, int part, double ago)
+{
+    const double back = (clamp(ago, 0, PAST / PAST_RATE - .2) - (m->clock - m->written)) * PAST_RATE;
+    if (back <= 0)
+        return part_now(m, part);
+    const int64_t n = m->entries - 1 - (int64_t)floor(back);
+    return n < 1 ? 0 : m->past[n % PAST][part] * (1 - wrap(back)) + m->past[(n - 1) % PAST][part] * wrap(back);
 }
 
 static void listen(struct v4e *e, double step)
@@ -137,6 +154,38 @@ static struct rgb glow_along(const struct frame *f, struct rgb c)
 
 /* ---- the patterns ---- */
 
+/* Fountains. A drop flies for a while, so what is high in the air left the jet when the note was struck. */
+static struct rgb fountain(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    const double up = (1 - a.v) * a.h / a.one, high = a.h / a.one, x = a.x / a.one, wide = a.w / a.one, fast = sqrt(2 * 22 * 1.05 * high);
+    if (small(f))
+        return glow_along(f, pick(f, 1));
+    const double sway = sin(PI * m->beats / 4) * (.25 + .75 * m->energy);
+    struct light sum = {0};
+    for (int jet = 0; jet < SIDES; jet++) {
+        const double from = ((jet + .5) / SIDES - .5) * wide, turn = (jet % 2 ? 1 : -1) * sway * 3.2;
+        if (fabs(x - from) > 7)
+            continue;
+        const struct rgb c = pick(f, jet);
+        for (int n = 1; n < JET; n++) {
+            const double age = n * JET_STEP, push = m->own.fountain.push[jet][n];
+            const double v0 = push * fast, y = v0 * age - 11 * age * age;
+            if (y < 0)
+                break;
+            if (fabs(up - .5 - y) > 1.3)
+                continue;
+            const double side = (turn * (.6 + push) + m->own.fountain.off[n]) * age;
+            const double near = soft(x - from - side, 1.3) * soft(up - .5 - y, 1.3);
+            if (near > 0)
+                shine(&sum, v0 > 22 * age ? c : blend(c, last_color(f), .5), .55 * near * (1 - .5 * age));
+        }
+    }
+    const double pool = soft(up - .3, 1.3) * (.3 + .3 * m->level + .25 * noise(x / 2 + m->clock, 1, m->clock * 2, f->seed));
+    return add(lit(f, sum), pick(f, 0), pool);
+}
+
 /* Flames along a pipe with gas in which a tone stands (Rubens, 1905): high where the pressure swings, low at the knots between. */
 static struct rgb flames(const struct frame *f, const struct spot *k)
 {
@@ -163,7 +212,9 @@ static void music_run(struct v4e *e, draw *paints, double passed)
     m->now = e->music;
     m->clock += passed;
     listen(e, passed);
-    (void)paints;
+    if (paints == fountain)
+        for (int i = 0; i < SIDES * JET; i++)
+            m->own.fountain.push[i / JET][i % JET] = .14 + (.35 + .55 * past(m, LEVEL, i % JET * JET_STEP)) * past(m, RANGE + i / JET, i % JET * JET_STEP), m->own.fountain.off[i % JET] = 1.1 * sin(i % JET * 2.4);
 }
 
 #endif

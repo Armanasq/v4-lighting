@@ -198,4 +198,7 @@ SAMPLES = [
     _sample("Music", "Flame Tube", "flames", spread=1, about="Each note makes its own row of humps in the flames, and the louder the song, the higher they burn. "
             "In silence they shrink to small blue ones."),
     _sample("Music", "Blue Gas", "flames", spread=1, colors=[0x3C00C8, 0x0046FF, 0x00B4FF, 0xDCFAFF]),
+    _sample("Music", "Fountains", "fountain", spread=1, about="Five jets for five parts of the sound, bass on the left, treble on the right: the louder, the higher. "
+            "All sway with the bars."),
+    _sample("Music", "Fountains of Gold", "fountain", spread=1, colors=[0xFF9632, 0xFFB43C, 0xFFD75A, 0xFF7896, 0xFFF5D2]),
 ]
