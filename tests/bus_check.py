@@ -190,7 +190,7 @@ for fault, words, writes in ("lost", "did not take the color", 4), ("busy", "Lin
         h.draw({CARD: RED})
         time.sleep(.5)
     why = " ".join(map(str, (h.why, h.problems, h.lights())))
-    check("failed", words in why and "until V4 Lighting starts again" in why and len(said("sent").split()) == writes and 1 <= runs() <= 2 and runs("set") <= 1, f"{fault}: {runs()} starts, sent {said('sent')!r}, {why[:230]}")
+    check("failed", words in why and ("for good" if fault == "stopped" else "until V4 Lighting starts again") in why and len(said("sent").split()) == writes and 1 <= runs() <= 2 and runs("set") <= 1, f"{fault}: {runs()} starts, sent {said('sent')!r}, {why[:230]}")
     h.close()
 
 computer(0)

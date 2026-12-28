@@ -353,7 +353,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
+SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "desk_choice", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -1583,12 +1583,14 @@ def inside():
     w.quiet()
 
 
-def desk():
+def desk(choice=False):
+    """`choice`: the second half, from several devices chosen at once on."""
     import numpy as np
     lights = Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
+    from v4.core import desk, looks, scene
     w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
     w.click("Desk", seconds=.6)
     w.shot("room")
@@ -1606,90 +1608,94 @@ def desk():
     def pull(name, dx):
         x, y = body(name).x() + 30, body(name).center().y() + 55 * (name == pad)
         w.drag([(x + dx * i / 10, y) for i in range(11)])
-    big, small, width = body(pad), body(keyboard), 1440 - 276 - 316
-    scale = big.width() / 920
-    new = saved(on) is None and "not placed yet" in next(text for text, *_ in w.controls() if text.startswith(pad))
-    check("scale", abs(big.width() / small.width() - 920 / 466) < .01 and 1600 * scale > .9 * width and new, f"{big.width()} and {small.width()} pixels, {1000 * scale:.0f} pixels a metre, new {new}")
+    scale = body(pad).width() / 920
+    if not choice:
+        big, small, width = body(pad), body(keyboard), 1440 - 276 - 316
+        scale = big.width() / 920
+        new = saved(on) is None and "not placed yet" in next(text for text, *_ in w.controls() if text.startswith(pad))
+        check("scale", abs(big.width() / small.width() - 920 / 466) < .01 and 1600 * scale > .9 * width and new, f"{big.width()} and {small.width()} pixels, {1000 * scale:.0f} pixels a metre, new {new}")
 
-    w.click("Snap")
-    before = w.bridge.store.data["revision"]
-    pull(keyboard, 100)
-    moved, steps = saved(off), w.bridge.store.data["revision"] - before
-    w.click(f"Undo: {w.bridge.undoText}")
-    check("drag", abs(moved["x"] + 140 - 100 / scale) < 1.5 / scale and steps > 3 and saved(off) is None, f"from -140 to {moved['x']}, {-140 + 100 / scale:.1f} expected, {steps} edits, after undo {saved(off)}")
-    w.click(f"Undo: {w.bridge.undoText}")
-    pull(pad, 340 * scale - 4)
-    check("snap", saved(on)["x"] == 340, f"x = {saved(on)['x']}")
-    start = saved(on)
-    w.key("Right")
-    w.test.keyClick(w.view, w.core.Qt.Key_Down, w.core.Qt.ShiftModifier)
-    w.spin(.2)
-    end = saved(on)
-    check("keys", (end["x"], end["y"]) == (341, start["y"] + 10) and saved(off) is None, f"from {start['x']}, {start['y']} to {end['x']}, {end['y']}")
+        w.click("Snap")
+        before = w.bridge.store.data["revision"]
+        pull(keyboard, 100)
+        moved, steps = saved(off), w.bridge.store.data["revision"] - before
+        w.click(f"Undo: {w.bridge.undoText}")
+        check("drag", abs(moved["x"] + 140 - 100 / scale) < 1.5 / scale and steps > 3 and saved(off) is None, f"from -140 to {moved['x']}, {-140 + 100 / scale:.1f} expected, {steps} edits, after undo {saved(off)}")
+        w.click(f"Undo: {w.bridge.undoText}")
+        pull(pad, 340 * scale - 4)
+        check("snap", saved(on)["x"] == 340, f"x = {saved(on)['x']}")
+        start = saved(on)
+        w.key("Right")
+        w.test.keyClick(w.view, w.core.Qt.Key_Down, w.core.Qt.ShiftModifier)
+        w.spin(.2)
+        end = saved(on)
+        check("keys", (end["x"], end["y"]) == (341, start["y"] + 10) and saved(off) is None, f"from {start['x']}, {start['y']} to {end['x']}, {end['y']}")
 
-    write("Turned in degrees", "90")
-    turned, tall = saved(on)["angle"], body(pad)
-    write("Width of the device in cm", "90")
-    write("Depth of the device in cm", "30")
-    size, seen = saved(on).get("size"), body(pad).height() / tall.height()
-    w.reach("Standard size")
-    w.key("Space")
-    w.spin(.3)
-    w.shot("desk-size")
-    check("size", size == [900, 300] and abs(seen - 900 / 920) < .004 and "size" not in saved(on), f"{size}, {seen:.3f} of the picture before, then {saved(on).get('size')}")
-    w.click("Choose nothing")
+        write("Turned in degrees", "90")
+        turned, tall = saved(on)["angle"], body(pad)
+        write("Width of the device in cm", "90")
+        write("Depth of the device in cm", "30")
+        size, seen = saved(on).get("size"), body(pad).height() / tall.height()
+        w.reach("Standard size")
+        w.key("Space")
+        w.spin(.3)
+        w.shot("desk-size")
+        check("size", size == [900, 300] and abs(seen - 900 / 920) < .004 and "size" not in saved(on), f"{size}, {seen:.3f} of the picture before, then {saved(on).get('size')}")
+        w.click("Choose nothing")
+        w.reach("mm")
+        w.key("Space")
+        w.click("In the list: " + pad)
+        write("Turned in degrees", "0")
+        write("To the right in mm", "99999")
+        far = saved(on)["x"]
+        write("To the right in mm", "words")
+        w.shot("room-numbers")
+        same, note = saved(on)["x"], w.bridge.message
+        write("To the right in mm", "0")
+        check("numbers", turned == 90 and tall.height() > 3 * tall.width() and far == 800 + 1000 - 460 and same == far and note and saved(on)["x"] == 0,
+              f"angle {turned}, {tall.width()}x{tall.height()} pixels, right end {far}, then {same}: {note}")
+
+        with w.bridge.store.edit("test") as data:
+            looks.add(data, "Test ripple", [{"pattern": "ripple", "speed": 500., "scale": 600., "decay": 10., "background": 0, "crests": 1., "thickness": 200.}])
+            looks.show(data, "Test ripple")
+        w.key("Escape")
+        w.spin(3)
+        middle, scale = body(keyboard).center(), body(pad).width() / 920
+        spot = w.core.QPoint(round(middle.x() - 500 * scale), middle.y())
+        leds = scene.BLACKWIDOW_V4.leds
+        distance = {(led.row, led.column): ((led.points[0][0] - 233 + 500) ** 2 + (led.points[0][1] - 76) ** 2) ** .5 for led in leds}
+        cells, first, drawn, sent, file, marks, rows = list(distance), w.bridge.first[off], {}, {}, lights.folders["keyboard"] / "sent", {}, {}
+        begin, clicked = time.monotonic(), time.time()
+        w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
+        while time.monotonic() - begin < 2.6:
+            w.spin(.01)
+            now = file.stat()
+            if now.st_mtime > clicked:
+                marks[now.st_size] = now.st_mtime  # when so much of it was sent, however late this looks
+            drawn[w.bridge.frame["stamp"]] = w.bridge.colors[0, first:first + len(cells)].max(1) * 255
+        data = file.read_bytes()
+        for at in range(min(marks), max(marks), 90):  # every picture that was sent, not only those there was time to look at
+            r = data[at:at + 90]
+            if r[6:8] == b"\x0f\3":
+                rows[r[10]] = r[13:]
+            elif r[6:8] == b"\x0f\2":
+                # The keyboard counts its keys from column 1, as W above shows, and the lights of its sides, in row 6, from 0.
+                sent[np.interp(at, list(marks), list(marks.values()))] = [max(rows.get(row, bytes(90))[3 * c:3 * c + 3]) for row, c in ((row, column + (row < 6)) for row, column in cells)]
+
+        def speed(seen):
+            """From when each light was brightest."""
+            times, levels, far = np.array(list(seen)), np.array(list(seen.values())), np.array(list(distance.values()))
+            lit = levels.max(0) > 20
+            return (1 / np.polyfit(far[lit], times[levels.argmax(0)][lit], 1)[0], int(lit.sum())) if lit.sum() > 60 else (0, int(lit.sum()))
+        found = speed(sent), speed(drawn)
+        check("wave", all(abs(v / 500 - 1) < .1 for v, _ in found), "; ".join(f"{v:.0f} mm/s in the {name} of {n} lights" for (v, n), name in zip(found, ("bytes", "picture"))))
+        w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
+        w.spin(.9)
+        w.shot("room-wave")
+        return w.quiet()
+
     w.reach("mm")
     w.key("Space")
-    w.click("In the list: " + pad)
-    write("Turned in degrees", "0")
-    write("To the right in mm", "99999")
-    far = saved(on)["x"]
-    write("To the right in mm", "words")
-    w.shot("room-numbers")
-    same, note = saved(on)["x"], w.bridge.message
-    write("To the right in mm", "0")
-    check("numbers", turned == 90 and tall.height() > 3 * tall.width() and far == 800 + 1000 - 460 and same == far and note and saved(on)["x"] == 0,
-          f"angle {turned}, {tall.width()}x{tall.height()} pixels, right end {far}, then {same}: {note}")
-
-    from v4.core import desk, looks, scene
-    with w.bridge.store.edit("test") as data:
-        looks.add(data, "Test ripple", [{"pattern": "ripple", "speed": 500., "scale": 600., "decay": 10., "background": 0, "crests": 1., "thickness": 200.}])
-        looks.show(data, "Test ripple")
-    w.key("Escape")
-    w.spin(3)
-    middle, scale = body(keyboard).center(), body(pad).width() / 920
-    spot = w.core.QPoint(round(middle.x() - 500 * scale), middle.y())
-    leds = scene.BLACKWIDOW_V4.leds
-    distance = {(led.row, led.column): ((led.points[0][0] - 233 + 500) ** 2 + (led.points[0][1] - 76) ** 2) ** .5 for led in leds}
-    cells, first, drawn, sent, file, marks, rows = list(distance), w.bridge.first[off], {}, {}, lights.folders["keyboard"] / "sent", {}, {}
-    begin, clicked = time.monotonic(), time.time()
-    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
-    while time.monotonic() - begin < 2.6:
-        w.spin(.01)
-        now = file.stat()
-        if now.st_mtime > clicked:
-            marks[now.st_size] = now.st_mtime  # when so much of it was sent, however late this looks
-        drawn[w.bridge.frame["stamp"]] = w.bridge.colors[0, first:first + len(cells)].max(1) * 255
-    data = file.read_bytes()
-    for at in range(min(marks), max(marks), 90):  # every picture that was sent, not only those there was time to look at
-        r = data[at:at + 90]
-        if r[6:8] == b"\x0f\3":
-            rows[r[10]] = r[13:]
-        elif r[6:8] == b"\x0f\2":
-            # The keyboard counts its keys from column 1, as W above shows, and the lights of its sides, in row 6, from 0.
-            sent[np.interp(at, list(marks), list(marks.values()))] = [max(rows.get(row, bytes(90))[3 * c:3 * c + 3]) for row, c in ((row, column + (row < 6)) for row, column in cells)]
-
-    def speed(seen):
-        """From when each light was brightest."""
-        times, levels, far = np.array(list(seen)), np.array(list(seen.values())), np.array(list(distance.values()))
-        lit = levels.max(0) > 20
-        return (1 / np.polyfit(far[lit], times[levels.argmax(0)][lit], 1)[0], int(lit.sum())) if lit.sum() > 60 else (0, int(lit.sum()))
-    found = speed(sent), speed(drawn)
-    check("wave", all(abs(v / 500 - 1) < .1 for v, _ in found), "; ".join(f"{v:.0f} mm/s in the {name} of {n} lights" for (v, n), name in zip(found, ("bytes", "picture"))))
-    w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, spot)
-    w.spin(.9)
-    w.shot("room-wave")
-
     w.bridge.show("Ice Blue")
     w.spin(1)
     w.click(keyboard, .1)
@@ -1799,6 +1805,10 @@ def desk():
           f"a new one moved the start by {moved:.2f} mm; dragged by 100, 50: bend at {bent['bends']}, start by {new[0] - old[0]:.1f}, {new[1] - old[1]:.1f}")
     w.shot("room-corner")
     w.quiet()
+
+
+def desk_choice():
+    desk(choice=True)
 
 
 def on_desk(w):
