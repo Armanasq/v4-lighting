@@ -163,7 +163,7 @@ Item {
         RoleCard { width: 260; role: "type"; title: "When you type"; about: "On top, from the keys you press"; icon: "zap" }
         RoleCard { width: 260; role: "idle"; title: "When idle"; about: "On top while you are away"; icon: "moon"; after: true }
         Item {   // how it goes together with the others
-            width: 260; height: 128
+            width: 260; height: root.page.mode === "own" ? 176 : 128
             Panel { anchors.fill: parent }
             Txt { x: 14; y: 8; height: 22; text: "This device"; size: 15; strong: true }
             Segment { x: 10; y: 36; size: 13; pad: root.page.main ? 24 : 9; value: root.page.mode
@@ -171,6 +171,7 @@ Item {
             Icon { x: 14; y: 89; name: "sun"; ink: T.muted }
             Fader { x: 38; y: 84; width: 160; from: 0; to: 100; stepSize: 1; value: root.page.brightness || 0; say: "Brightness of " + root.page.name; onChanged: (v, drag) => D.setDeviceBrightness(root.page.id, v, drag) }
             Txt { anchors.right: parent.right; anchors.rightMargin: 14; y: 84; height: 28; text: (root.page.brightness || 0) + " %"; strong: true }
+            Choice { visible: root.page.mode === "own"; x: 10; y: 126; width: 240; say: "Profile of " + root.page.name; value: root.page.look || ""; options: D.profiles.map(p => p.name); onPicked: n => D.setProfileOf(root.page.id, n) }
         }
         Item {   // last, as it has nothing to do with light
             visible: I.now.has !== undefined; width: 260; height: visible ? kept.height : 0
@@ -195,7 +196,7 @@ Item {
     EffectSettings { anchors.fill: side; anchors.margins: 18 }
     Item {
         y: root.height - 40; x: root.before; width: root.width - root.before - 16; height: 34
-        Txt { height: parent.height; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; text: D.message || (root.page.slow ? "Every change is saved. This light takes it once nothing has changed for a while" : "Every change shows on the device at once and is saved") }
+        Txt { height: parent.height; size: 14; color: D.messageIsTrouble && D.message ? T.warn : T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text; text: D.message || (root.page.dark ? "Switched off on the Desk. Its card on the Gear page switches it on" : D.chosen.others ? "Changes here also show on " + D.chosen.others + ", as it has the same effect" : root.page.slow ? "Every change is saved. This light takes it once nothing has changed for a while" : "Every change shows on the device at once and is saved") }
         Row {
             anchors.right: parent.right; spacing: 8
             Btn { height: 32; size: 14; flat: true; sign: "rotate-ccw"; iconSize: 16; visible: root.page.changed === true; text: "Back to how it was"; hint: "Undo everything since this page was opened"; onClicked: D.revert() }

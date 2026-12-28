@@ -4,7 +4,8 @@ import QtQuick.Controls.Basic as C
 Item {
     id: root
     height: 60; z: 10
-    readonly property real notice: D.apart.length ? 30 : 0    // the room that the notice needs below the bar
+    readonly property real notice: D.apart.length || D.instead ? 30 : 0    // the room that the notice needs below the bar
+    readonly property string among: D.profiles.filter(p => p.favorite).length > 1 ? ", among your favorites" : ""
     function pick(name) { list.close(); D.show(name) }      // not in the entry itself, which is gone once the list is closed
     Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0; color: "#f01a1d23" } GradientStop { position: 1; color: "#e60d0f13" } } }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#2effffff" }
@@ -20,7 +21,7 @@ Item {
     Row {
         id: middle
         x: Math.min((root.width - width) / 2, always.x - width - 14); height: parent.height; spacing: 6
-        Btn { flat: true; sign: "chevron-left"; hint: "Previous profile"; anchors.verticalCenter: parent.verticalCenter; onClicked: D.step(-1) }
+        Btn { flat: true; sign: "chevron-left"; hint: "Previous profile" + root.among; anchors.verticalCenter: parent.verticalCenter; onClicked: D.step(-1) }
         C.AbstractButton {
             id: profile
             width: root.width < 1200 ? 256 : 300; height: 42; anchors.verticalCenter: parent.verticalCenter
@@ -91,10 +92,10 @@ Item {
             id: tab
             readonly property var first: D.apart[0] || {name: "", text: "", waits: false}
             readonly property bool several: D.apart.length > 1 && !D.apart[1].waits === !first.waits
-            parent: root; visible: D.apart.length > 0 && !list.visible; z: 1
+            parent: root; visible: (D.apart.length > 0 || D.instead !== "") && !list.visible; z: 1
             x: Math.max(24, Math.min(middle.x + profile.x + (profile.width - width) / 2, root.width - width - 24)); y: 63; height: 24; width: Math.min(said.implicitWidth + 44, root.width - 48)
-            Accessible.name: said.text; Accessible.description: first.asks && !several ? "Opens the questions about it" : "Opens the list of profiles"
-            onClicked: first.asks && !several ? D.open(first.id) : list.visible ? list.close() : list.open()
+            Accessible.name: said.text; Accessible.description: first.asks && !several && !D.instead ? "Opens the questions about it" : "Opens the list of profiles"
+            onClicked: first.asks && !several && !D.instead ? D.open(first.id) : list.visible ? list.close() : list.open()
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -103,10 +104,10 @@ Item {
             contentItem: Item {
                 Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 13; name: tab.first.waits ? "triangle-alert" : "unlink"; ink: tab.first.waits ? T.warn : T.lamp }
                 Txt { id: said; x: 29; height: parent.height; width: parent.width - 39; size: 13; color: tab.first.waits ? T.warn : T.text
-                    text: tab.several ? D.apart.length + (tab.first.waits ? " devices wait" : " devices have a profile of their own") : tab.first.name + (tab.first.waits ? ": " + tab.first.text : " has a profile of its own") }
+                    text: D.instead ? D.instead : tab.several ? D.apart.length + (tab.first.waits ? " devices wait" : " devices have a profile of their own") : tab.first.name + (tab.first.waits ? ": " + tab.first.text : " has a profile of its own") }
             }
         }
-        Btn { flat: true; sign: "chevron-right"; hint: "Next profile"; anchors.verticalCenter: parent.verticalCenter; onClicked: D.step(1) }
+        Btn { flat: true; sign: "chevron-right"; hint: "Next profile" + root.among; anchors.verticalCenter: parent.verticalCenter; onClicked: D.step(1) }
         Btn { flat: true; sign: "layout-grid"; hint: "All profiles, and ready-made ones"; checked: (window.place === "profiles" || window.place === "studio") && !D.page.id; anchors.verticalCenter: parent.verticalCenter; onClicked: window.go("profiles") }
     }
     Row {

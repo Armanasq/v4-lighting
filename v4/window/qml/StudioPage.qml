@@ -14,7 +14,7 @@ Item {
     onLayersChanged: Qt.callLater(S.keep)
     Row {
         x: 16; y: 74; spacing: 12
-        Btn { sign: "chevron-left"; hint: "All profiles"; anchors.verticalCenter: parent.verticalCenter; onClicked: window.go("profiles") }
+        Btn { sign: "chevron-left"; hint: window.opener === "profiles" ? "All profiles" : "Back to the " + window.opener; anchors.verticalCenter: parent.verticalCenter; onClicked: window.go(window.opener) }
         Column {
             Txt { text: D.current; size: 21; strong: true; height: 27; width: root.before - 130 }
             Txt { text: root.layers.length === 1 ? "One effect" : root.layers.length + " effects, the top one first"; size: 14; color: T.muted; height: 17; width: root.before - 130 }
@@ -93,8 +93,8 @@ Item {
                     x: 10; y: 10; width: parent.width - 20; height: parent.height - (device.slim ? 82 : 56); clip: true
                     DeviceView { anchors.centerIn: parent; number: Math.max(0, device.one.number); fill: .62; legend: 0; mm: shape ? Math.min(parent.width / shape.width, parent.height / shape.height) : 1 }
                 }
-                Toggle { id: there; x: device.slim ? (parent.width - width) / 2 : 12; y: parent.height - (device.slim ? 66 : 34); enabled: gear.entry !== null; checked: device.covers !== "none"; say: (gear.entry ? gear.entry.label : "The effect") + " on " + device.one.name; onToggled: S.cover(gear.entry.id, device.one.id, checked) }
-                Txt { x: device.slim ? 6 : 20 + there.width; y: parent.height - (device.slim ? 40 : 43); width: parent.width - x - (device.slim ? 6 : 8); height: device.slim ? 36 : 40; horizontalAlignment: device.slim ? Text.AlignHCenter : Text.AlignLeft; size: 14; wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: .9; color: device.covers === "none" ? T.muted : T.text; text: device.one.name + (device.covers === "some" ? ", some lights" : "") }
+                Toggle { id: there; x: device.slim ? (parent.width - width) / 2 : 12; y: parent.height - (device.slim ? 66 : 34); enabled: gear.entry !== null && !(device.mine && device.mine.own); checked: enabled && device.covers !== "none"; say: (gear.entry ? gear.entry.label : "The effect") + " on " + device.one.name; onToggled: S.cover(gear.entry.id, device.one.id, checked) }
+                Txt { x: device.slim ? 6 : 20 + there.width; y: parent.height - (device.slim ? 40 : 43); width: parent.width - x - (device.slim ? 6 : 8); height: device.slim ? 36 : 40; horizontalAlignment: device.slim ? Text.AlignHCenter : Text.AlignLeft; size: 14; wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: .9; color: device.covers === "none" ? T.muted : T.text; text: device.one.name + (device.mine && device.mine.own ? ", on its own" : device.covers === "some" ? ", some lights" : "") }
             }
         }
     }

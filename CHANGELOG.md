@@ -61,6 +61,13 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   profiles also reads what they are about.
 - All 34 palettes can be picked, not only nine.
 - Settings open from every page, with the button at the top or Ctrl+comma, and going back leads to where you came from.
+- A profile that you give to one device is a copy for that device, so changing it there changes nothing elsewhere. The page of a device has the choice of profile too, and
+  says when a change also shows on other devices.
+- Another effect keeps the colors that you chose.
+- When a profile came by itself or for an app, the bar at the top says which one shows and which one is chosen.
+- Looking through the ready-made profiles adds only the last one to yours, unless you changed one or use it. Deleting says what was deleted and that Undo brings it back.
+- A device that was switched off on the Desk page says so on its card, and can be switched on there.
+- With a single favorite, *Next* and *Previous* go through all profiles.
 - Eight ready-made profiles are made anew, each with an idea of its own: Arena, Drums and Notes, Code Rain, Amber Terminal, Night Shift, Holiday Lights,
   Pumpkin Glow and Snake. Profiles that you made from the earlier ones stay as they are.
 - The window opens about three times as fast. The pictures of the devices are drawn with less work and kept in the cache folder for the next start,

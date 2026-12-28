@@ -101,7 +101,13 @@ class Profiles(QObject):
         if known:
             self.bridge.show(known["name"])
             return
-        self.bridge._edit(f"Take {name}", lambda data: looks.show(data, looks.add(data, name, layers_of(sample), sample["category"])))
+
+        def change(data):
+            before, new = data["showing"]["look"], looks.add(data, name, layers_of(sample), sample["category"])
+            looks.find(data, new)["tried"] = True  # another one that was only looked at makes room for it
+            looks.show(data, new)
+            looks.tidy(data, before)
+        self.bridge._edit(f"Take {name}", change)
 
     @Slot()
     def new(self):
@@ -130,7 +136,10 @@ class Profiles(QObject):
 
     @Slot()
     def remove(self):
-        self._change(f"Delete {self.bridge.current}", lambda data, look: looks.delete(data, look["name"]))
+        name = self.bridge.current
+        alone = [self.bridge.name(id) for id, entry in self.data["devices"].items() if entry["mode"] == "own" and entry["look"].casefold() == name.casefold() and id in self.bridge.devices]
+        if self._change(f"Delete {name}", lambda data, look: looks.delete(data, look["name"])):
+            self.bridge.say(f"{name} is deleted. Undo brings it back." + (f" {', '.join(alone)} now with the desk again." if alone else ""), False)
 
     @Slot(int)
     def move(self, by):

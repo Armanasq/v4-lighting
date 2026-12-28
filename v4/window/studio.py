@@ -39,10 +39,10 @@ class Studio(QObject):
     def layers(self):
         """The top one first."""
         look, found = self.look, []
-        labels = self.bridge.labels(look) if look else {}
+        labels, shown = self.bridge.labels(look) if look else {}, self.bridge._shown(on=True)
         for layer in reversed(look["layers"]) if look else ():
             role = self.bridge._role(layer)
-            on = [{"id": id, "name": self.bridge.name(id), "covers": self._covers(layer, device)} for id, device in self.bridge.devices.items()]
+            on = [{"id": id, "name": self.bridge.name(id), "covers": self._covers(layer, device), "own": shown.get(id, (None, ""))[1] == "own"} for id, device in self.bridge.devices.items()]
             names = [d["name"] for d in on if d["covers"] != "none"]
             where = "On all devices" if len(names) == len(on) else "On nothing here" if not names else names[0] if len(names) == 1 else f"On {len(names)} devices"
             parts = layer.get("lights")
@@ -92,6 +92,8 @@ class Studio(QObject):
     def become(self, effect):
         """The chosen layer gets another effect and keeps its place and its devices."""
         number = self.bridge.layer
+        if not looks.layer(self.look, number):  # nothing to change, so the click adds one
+            return self.add(effect)
         self._edit(f"Another effect for {self._name(number)}", lambda _, look: swapped(looks.layer(look, number), effect))
 
     @Slot(int, int)
