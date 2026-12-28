@@ -647,7 +647,7 @@ def cases(family, folder):
     from v4.devices.backends import hid
     from v4.devices.products import products
     f = told(family)
-    product, wrong = next(p for p in products()[f.ID] if p["family"] == family), []
+    product, wrong = next(p for p in products()[f.ID] if p["family"] == family.partition("@")[0]), []
     for i, case in enumerate(f.CASES):
         entry = device(Path(folder), f, name=f"hidraw{40 + i}")
         (entry / "answers").write_text("\n".join(case["answers"]) + "\n")

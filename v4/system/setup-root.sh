@@ -445,6 +445,54 @@ LIGHTS='
 2d99 a106 04 edifier-a106     Edifier Halo PixelBar
 1462 3fa4 00 msi-3fa4         MSI monitor with Mystic Light
 043e 9a8a 01 lg-9a8a          LG 27GN950-B
+2516 014f 03 cm-keys-014f     Cooler Master CK351
+2516 016d 03 cm-keys-016d     Cooler Master CK721
+2516 016f 03 cm-keys-016f     Cooler Master MK721
+2516 0183 03 cm-keys-0183     Cooler Master CK721 (receiver)
+2516 01c3 03 cm-keys-01c3     Cooler Master MK721 (receiver)
+2516 01ee 03 cm-keys-01ee     Cooler Master CK721 LINE
+2516 01f2 03 cm-keys-01f2     Cooler Master CK721 LINE (receiver)
+2516 0067 01 cm-keys-0067     Cooler Master MK750
+2516 0069 01 cm-keys-0069     Cooler Master MK850
+2516 007f 01 cm-keys-007f     Cooler Master CK550 V1 / CK552
+2516 0157 01 cm-keys-0157     Cooler Master SK620 White
+2516 0159 01 cm-keys-0159     Cooler Master SK620 Black
+2516 01bb 00 cm-01bb          Cooler Master GM27-FQS ARGB
+2516 01bf 00 cm-01bf          Cooler Master GM34-CWQ ARGB
+2516 0169 03 cm-0169          Cooler Master MM712
+145f 0248 01 trust-0248       Trust GXT 180
+0db0 0d11 02 msi-0d11         MSI Clutch GM11
+0db0 0b30 01 msi-0b30         MSI Vigor GK30
+1038 183c 00 steelseries-183c SteelSeries Rival 5
+1038 12ec 04 steelseries-12ec SteelSeries Arctis Nova 3
+1038 183e 00 steelseries-183e SteelSeries Rival 5 Destiny Edition
+0416 c345 02 witmod-c345      Witmod GK8110 / GK8120 (Dark Project KD87A, KD104A and others)
+3842 2420 02 evga-2420        EVGA X20
+3842 2402 02 evga-2402        EVGA X20 (wireless)
+0b05 1835 01 asus-1835        ASUS Sagaris GK1100
+1e7d 343a 00 roccat-343a      Roccat Sense Aimo Mid
+1e7d 343b 00 roccat-343b      Roccat Sense Aimo XXL
+3938 1162 01 aoc-1162         AOC AGON AMM700
+22d4 1503 01 glorious-1503    Glorious Model I
+2ea8 2125 01 zet-2125         ZET Blade Optical
+1044 7a30 00 gigabyte-7a30    Gigabyte AORUS C300 GLASS
+2516 004f 01 cm-004f          Cooler Master RGB controller
+2516 0089 01 cm-keys-0089     Cooler Master SK630
+2516 008d 01 cm-keys-008d     Cooler Master SK650
+2516 008f 01 cm-keys-008f     Cooler Master MK730
+2516 009f 01 cm-keys-009f     Cooler Master CK530
+2516 0145 01 cm-keys-0145     Cooler Master CK550 V2
+2516 0147 01 cm-keys-0147     Cooler Master CK530 V2
+2516 0149 01 cm-keys-0149     Cooler Master SK622 Black
+2516 014b 01 cm-keys-014b     Cooler Master SK622 White
+2516 015d 01 cm-keys-015d     Cooler Master SK652
+2516 01ab 01 cm-keys-01ab     Cooler Master SK653
+0414 7a42 03 gigabyte-7a42    Gigabyte Aorus 17X backlight
+0414 7a44 03 gigabyte-7a44    Gigabyte Aorus 15BKF backlight
+0414 8012 03 gigabyte-8012    Gigabyte Aorus 16X backlight
+3282 0005 02 mountain-0005    Mountain Everest 60 ANSI
+3282 0006 02 mountain-0006    Mountain Everest 60 ISO
+2f0e 0105 01 fnatic-0105      Fnatic Streak65
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

@@ -1,0 +1,26 @@
+{
+ "name": "Mountain Everest 60",
+ "driver": "backends.hid",
+ "native": "everest60",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "power": "maker",
+ "fps": 5,
+ "danger": "1a stores and 03 is called reset. Neither is ever sent. Stored: no, saving takes a message of its own (1a), and the source sends it only for that.",
+ "brands": [
+  "Mountain"
+ ],
+ "license": "facts only: OpenRGB's files for this keyboard are GPL-2.0-only",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MountainKeyboardController/Mountain60KeyboardController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MountainKeyboardController/RGBController_Mountain60Keyboard.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5469"
+ ],
+ "note": "For one owner the colors changed only after a message that this app does not send, so the keyboard may keep its own light. The key beside the left Shift and the one beside Enter of other layouts have no known light. The source has no way back to the device's own effect. A soft white stays until it is unplugged.",
+ "after": "white"
+}

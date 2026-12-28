@@ -508,6 +508,22 @@
    "proof": "written",
    "interface": 0,
    "outputs": [3, 75]
+  },
+  {
+   "id": "0db0:0d11",
+   "name": "MSI Clutch GM11",
+   "kind": "mouse",
+   "family": "msi-clutch-gm11",
+   "proof": "written",
+   "interface": 2
+  },
+  {
+   "id": "0db0:0b30",
+   "name": "MSI Vigor GK30",
+   "kind": "keyboard",
+   "family": "msi-vigor-gk30",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

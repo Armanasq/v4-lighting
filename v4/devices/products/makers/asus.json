@@ -844,6 +844,14 @@
    "family": "asus-aura",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "0b05:1835",
+   "name": "ASUS Sagaris GK1100",
+   "kind": "keyboard",
+   "family": "asus-sagaris",
+   "proof": "written",
+   "interface": 1
   }
  ]
 }

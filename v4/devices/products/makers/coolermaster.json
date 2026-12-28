@@ -26,6 +26,14 @@
    ]
   },
   {
+   "id": "2516:004f",
+   "name": "Cooler Master RGB controller",
+   "kind": "strip",
+   "family": "coolermaster-rgb",
+   "proof": "written",
+   "interface": 1
+  },
+  {
    "id": "2516:0065",
    "name": "Cooler Master MM530",
    "kind": "mouse",
@@ -33,6 +41,90 @@
    "proof": "written",
    "interface": 1,
    "lights": "3: wheel, buttons, logo"
+  },
+  {
+   "id": "2516:0067",
+   "name": "Cooler Master MK750",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    23
+   ]
+  },
+  {
+   "id": "2516:0069",
+   "name": "Cooler Master MK850",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    22
+   ]
+  },
+  {
+   "id": "2516:007f",
+   "name": "Cooler Master CK550 V1 / CK552",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    22
+   ]
+  },
+  {
+   "id": "2516:0089",
+   "name": "Cooler Master SK630",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    18
+   ]
+  },
+  {
+   "id": "2516:008d",
+   "name": "Cooler Master SK650",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    22
+   ]
+  },
+  {
+   "id": "2516:008f",
+   "name": "Cooler Master MK730",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    19
+   ]
+  },
+  {
+   "id": "2516:009f",
+   "name": "Cooler Master CK530",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    18
+   ]
   },
   {
    "id": "2516:0141",
@@ -44,6 +136,102 @@
    "lights": "2: wheel, logo"
   },
   {
+   "id": "2516:0145",
+   "name": "Cooler Master CK550 V2",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    22
+   ]
+  },
+  {
+   "id": "2516:0147",
+   "name": "Cooler Master CK530 V2",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    18
+   ]
+  },
+  {
+   "id": "2516:0149",
+   "name": "Cooler Master SK622 Black",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    17
+   ]
+  },
+  {
+   "id": "2516:014b",
+   "name": "Cooler Master SK622 White",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    17
+   ]
+  },
+  {
+   "id": "2516:014f",
+   "name": "Cooler Master CK351",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "shape": [
+    6,
+    22
+   ]
+  },
+  {
+   "id": "2516:0157",
+   "name": "Cooler Master SK620 White",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    17
+   ]
+  },
+  {
+   "id": "2516:0159",
+   "name": "Cooler Master SK620 Black",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    7,
+    17
+   ]
+  },
+  {
+   "id": "2516:015d",
+   "name": "Cooler Master SK652",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    22
+   ]
+  },
+  {
    "id": "2516:0165",
    "name": "Cooler Master MM730",
    "kind": "mouse",
@@ -51,6 +239,39 @@
    "proof": "written",
    "interface": 1,
    "lights": "2: wheel, logo"
+  },
+  {
+   "id": "2516:0169",
+   "name": "Cooler Master MM712",
+   "kind": "mouse",
+   "family": "coolermaster-mm712",
+   "proof": "written",
+   "interface": 3,
+   "battery": true
+  },
+  {
+   "id": "2516:016d",
+   "name": "Cooler Master CK721",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "shape": [
+    5,
+    16
+   ]
+  },
+  {
+   "id": "2516:016f",
+   "name": "Cooler Master MK721",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "shape": [
+    5,
+    16
+   ]
   },
   {
    "id": "2516:0173",
@@ -62,6 +283,60 @@
    "outputs": [
     3,
     60
+   ]
+  },
+  {
+   "id": "2516:0183",
+   "name": "Cooler Master CK721 (receiver)",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "battery": true,
+   "shape": [
+    5,
+    16
+   ]
+  },
+  {
+   "id": "2516:01ab",
+   "name": "Cooler Master SK653",
+   "kind": "keyboard",
+   "family": "coolermaster-mk",
+   "proof": "written",
+   "interface": 1,
+   "shape": [
+    6,
+    22
+   ]
+  },
+  {
+   "id": "2516:01bb",
+   "name": "Cooler Master GM27-FQS ARGB",
+   "kind": "monitor",
+   "family": "coolermaster-monitor",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "2516:01bf",
+   "name": "Cooler Master GM34-CWQ ARGB",
+   "kind": "monitor",
+   "family": "coolermaster-monitor",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "2516:01c3",
+   "name": "Cooler Master MK721 (receiver)",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "battery": true,
+   "shape": [
+    5,
+    16
    ]
   },
   {
@@ -86,6 +361,31 @@
    "outputs": [
     1,
     60
+   ]
+  },
+  {
+   "id": "2516:01ee",
+   "name": "Cooler Master CK721 LINE",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "shape": [
+    5,
+    16
+   ]
+  },
+  {
+   "id": "2516:01f2",
+   "name": "Cooler Master CK721 LINE (receiver)",
+   "kind": "keyboard",
+   "family": "coolermaster-ck",
+   "proof": "written",
+   "interface": 3,
+   "battery": true,
+   "shape": [
+    5,
+    16
    ]
   }
  ]

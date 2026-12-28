@@ -1,0 +1,13 @@
+{
+ "maker": "Glorious",
+ "products": [
+  {
+   "id": "22d4:1503",
+   "name": "Glorious Model I",
+   "kind": "mouse",
+   "family": "glorious-model-i",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}

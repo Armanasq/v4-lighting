@@ -42,7 +42,7 @@ struct table {
     uint8_t count, before;    /* messages; the first `before` go out before a whole frame only */
     const struct message *messages, *back; /* back: to the device's own effect. NULL: the source has none, a soft white stays */
     uint8_t backs;            /* how many reports `back` is. 0 means one */
-    uint8_t whole, fades;     /* any change sends everything; the device goes back by itself when nothing comes any more */
+    uint8_t whole, fades;     /* any change sends everything, or with 2 everything but the `before` ones; the device goes back by itself when nothing comes any more */
     uint8_t answers;          /* each report gets an answer, which must be read. Without one the device sleeps */
     uint8_t once;             /* never repeated: it has a battery, or may store each color, or no source repeats */
     uint8_t slower;           /* ms between two frames at least, if more than the family leaves */
@@ -205,13 +205,13 @@ static int table_frame(struct hl *h, const uint8_t *rgb, const uint8_t *old)
     int error = 0, changed = 0;
     if (h->own.asleep && hl_since(&h->own.when) < QUIET)
         return 0; /* ponytail: a picture that stands still from here on is not shown when it wakes, only the next change */
-    if (t->whole || h->own.asleep)
+    if (t->whole == 1 || h->own.asleep)
         old = NULL;
     h->own.asleep = 0;
     for (int i = 0; i < t->count && !error && !h->own.asleep; i++) {
         const struct message *m = &t->messages[i];
         fill(t, m, rgb, report);
-        if (m->spot && old) {
+        if (m->spot && old && !t->whole) {
             fill(t, m, old, before);
             if (!memcmp(report, before, m->size))
                 continue;

@@ -1,0 +1,26 @@
+{
+ "name": "MSI Vigor GK30",
+ "driver": "backends.hid",
+ "native": "msi_vigor",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "zones",
+ "keeps": true,
+ "power": "maker",
+ "fps": 10,
+ "danger": "Stored: yes, OpenRGB marks this mode as saved by the device itself. So it gets only a picture that stands still.",
+ "brands": [
+  "MSI"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIVigorController/MSIVigorGK30Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/MSIVigorController/RGBController_MSIVigorGK30.cpp"
+ ],
+ "note": "The keyboard knows only red, yellow, green, cyan, blue, magenta and white, each zone gets the nearest. The source has no way back to the device's own effect. A soft white stays until it is unplugged, or longer if it stores colors.",
+ "warn": "This keyboard knows seven colors, so each zone shows the nearest one. It may store each picture in a memory that wears out, so it gets one still picture and no moving effects.",
+ "after": "white"
+}

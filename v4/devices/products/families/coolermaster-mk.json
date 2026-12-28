@@ -1,0 +1,23 @@
+{
+ "name": "Cooler Master MK730, MK750, MK850, CK530, CK550 / CK552 and SK620 to SK653",
+ "driver": "backends.hid",
+ "native": "coolermaster_mk",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": true,
+ "power": "maker",
+ "fps": 2,
+ "danger": "51 00 chooses another profile, and with it perhaps other keys, 50 55 stores, and nobody knows what 42 and 43 do. None is ever sent, though the source sends 51 00 to the CK530, CK550 V2, MK730, SK630 and SK650, and 42 and 43 to the SK622, SK652 and SK653. Stored: yes, OpenRGB marks all its keyboards of this maker as saving by themselves.",
+ "license": "adapted from OpenRGB (Tam D; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardV2Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardDevices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6204"
+ ],
+ "note": "At the end the keyboard shows its own light again. If the app crashes, it keeps the last picture until the app starts again or it is plugged in again. The CK530, CK550 V2, MK730, SK622, SK630, SK650, SK652 and SK653 may stay dark: this app leaves out a message that may change more than the light.",
+ "warn": "This keyboard may store each picture in a memory that wears out, so it gets one still picture and no moving effects."
+}

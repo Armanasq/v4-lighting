@@ -63,6 +63,41 @@
    "family": "gigabyte-aorus-m2",
    "proof": "written",
    "interface": 3
+  },
+  {
+   "id": "1044:7a30",
+   "name": "Gigabyte AORUS C300 GLASS",
+   "kind": "case",
+   "family": "gigabyte-case",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "0414:7a42",
+   "name": "Gigabyte Aorus 17X backlight",
+   "kind": "laptop",
+   "family": "aorus-backlight",
+   "proof": "written",
+   "interface": 3,
+   "lights": "one color"
+  },
+  {
+   "id": "0414:7a44",
+   "name": "Gigabyte Aorus 15BKF backlight",
+   "kind": "laptop",
+   "family": "aorus-backlight",
+   "proof": "written",
+   "interface": 3,
+   "lights": "one color"
+  },
+  {
+   "id": "0414:8012",
+   "name": "Gigabyte Aorus 16X backlight",
+   "kind": "laptop",
+   "family": "aorus-backlight",
+   "proof": "written",
+   "interface": 3,
+   "lights": "one color"
   }
  ]
 }

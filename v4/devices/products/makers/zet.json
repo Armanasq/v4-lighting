@@ -1,0 +1,14 @@
+{
+ "maker": "ZET GAMING",
+ "products": [
+  {
+   "id": "2ea8:2125",
+   "name": "ZET Blade Optical",
+   "kind": "keyboard",
+   "family": "zet-blade",
+   "proof": "written",
+   "interface": 1,
+   "shape": [6, 22]
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "name": "Cooler Master RGB controller for four 12 V outputs",
+ "driver": "backends.hid",
+ "native": "coolermaster_rgb",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "keeps": true,
+ "power": "maker",
+ "fps": 5,
+ "danger": "Stored: yes, a color takes 50 55, which stores, and the maker's program does the same. So it gets only a picture that stands still.",
+ "brands": [
+  "Cooler Master"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMRGBController/CMRGBController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMRGBController/RGBController_CMRGBController.cpp"
+ ],
+ "note": "At the end the lights show their own effect again.",
+ "warn": "This controller stores each color in a memory that wears out, so it gets one still picture and no moving effects."
+}

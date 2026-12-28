@@ -1,5 +1,5 @@
 /*
- * small_makers: eight keyboards and pads of smaller makers, each with a few fixed reports for its colors.
+ * small_makers: nine keyboards and pads of smaller makers, each with a few fixed reports for its colors.
  * See hid_light.h for the rules that every driver keeps, and hid_table.h for how the tables are used.
  *
  * Bytes with the report number in front. What is sent, and nothing else:
@@ -8,6 +8,7 @@
  *     Thermaltake Poseidon Z   feature 07 0e 01 01, red at the key's number, green 128 later; feature 07 0e 01 02, blue
  *     XPG Summoner             07 ea before the first frame; 07 a3 08 00 half 00, then 64 lights of 4 bytes: 64, color
  *     Fnatic Streak, mini      00 0f length(3) offset(3), 57 of the bytes 0f 03 and then the colors of all lights
+ *     Fnatic Streak65          00 0f 15 and five 0, 0f 03, sixteen ff, one color for all keys: the same with a length of 21
  *     Anne Pro 2               00 7b 10 41 5number length 00 00 7d 20 03 ff 02, 51 of 210 bytes with the colors
  *                              at the opening 00 7b 12 31 00 02 00 00 7d 01 03, a question for its versions
  *     GaiZhongGai              00 10 to 13, 21 lights in the order green, red, blue; 00 ff gives it back its own effect
@@ -151,6 +152,8 @@ static uint16_t in_pieces(const struct message *m, int light, int color)
                        PIECE(3, length, 0), PIECE(4, length, 0), PIECE(5, length, 0)
 static const struct message STREAK_ALL[] = {PIECES(2 + 124 * 3), PIECE(6, 2 + 124 * 3, 0)};
 static const struct message MINISTREAK_ALL[] = {PIECES(2 + 106 * 3)};
+static const struct message STREAK_65[] = {{.way = HL_OUTPUT, .size = 65, .spot = in_a_row, .at = 26, .step = 3, .count = 1,
+    .bytes = PADDED(65, 0, 0x0F, 0x15, 0, 0, 0, 0, 0, 0x0F, 3, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255)}};
 
 /* One byte shorter than the interface declares, as OpenRGB and Annemone send it. The length is in the report. */
 #define ANNE_17(number, lights_) {.way = HL_OUTPUT, .size = 64, .spot = in_a_row, .at = 13, .step = 3, .first = number * 17, .count = lights_, \
@@ -199,6 +202,7 @@ static const struct table ROWS[] = {
     {IDS{0x125F9418, 0}, 2, 0xFF01, 1, 126, SUMMONER, .shown = 132, MESSAGES(XPG), .before = 1, .once = 1},
     {IDS{0x2F0E0101, 0}, 1, 0, 0, 124, STREAK, GRID, MESSAGES(STREAK_ALL), .fades = 1},
     {IDS{0x2F0E0102, 0}, 1, 0, 0, 106, MINISTREAK, GRID, MESSAGES(MINISTREAK_ALL), .fades = 1},
+    {IDS{0x2F0E0105, 0}, 1, 0, 0, .lights = 1, MESSAGES(STREAK_65), .whole = 1, .fades = 1},
     {IDS{0x04D9A292, 0x04D9A293, 0x3311A297, 0}, 1, 0, 0, 70, ANNE, GRID, MESSAGES(ANNE_PRO), .once = 1, .pause = 50, .hello = &ANNE_VERSION},
     {IDS{0x30614700, 0}, 3, 0, 0, 68, SIXTYEIGHT, GRID, MESSAGES(KEYS_68), .back = &OFFLINE, .once = 1, .hello = &GET_COLOR},
     {IDS{0x30614701, 0}, 3, 0, 0, 42, FORTYTWO, GRID, MESSAGES(KEYS_42), .back = &OFFLINE, .once = 1, .hello = &GET_COLOR},

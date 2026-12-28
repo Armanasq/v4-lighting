@@ -16,6 +16,15 @@
    "family": "fnatic-streak",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "2f0e:0105",
+   "name": "Fnatic Streak65",
+   "kind": "keyboard",
+   "family": "fnatic-streak65",
+   "proof": "written",
+   "interface": 1,
+   "lights": "one color for all keys"
   }
  ]
 }

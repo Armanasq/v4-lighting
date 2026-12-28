@@ -36,5 +36,16 @@ project; what is inferred is marked so in the files. Each entry has its sources,
 Left out of the ASUS Aura boards on purpose: 1867 and 18a5, as no report shows how they describe themselves; 1889, the ROG Aura Terminal, a
 box of its own that nobody has looked at yet; 1aa6 and 1bed, which OpenRGB lights only after a message that may be stored; 1b29, which is a pump.
 
+Counting: `v4/devices/products/others.json` is the list to count from. A plain search for `REGISTER_HID_DETECTOR` in OpenRGB finds other
+numbers, as two files use one name for two makers, a usage page stands where a product would, or the line is commented out. These are no
+products: 0059:0001, 0416:0002, 046d:ff00, 046d:ff43, 046d:ffa0, 0db0:3fa4 (is 1462:3fa4), 1044:a070, 1044:a1e8 and 1044:a1fa (are 04d9),
+187c:1830 and 187c:1968 (are 04f2), 2516:0097 (MM531, commented out there), 258a:0016 (the same, and in `shared.json`), 258a:ff00,
+258a:ffff and 3434:ff60 (every Keychron, which the family keychron lights).
+
+OpenRGB after a4d6ce2, up to 04aeccb (27 December 2026), has three new things on USB. The Turtle Beach Magma (10f5:5024) is the Magma of
+Roccat, whose interface for the lights also declares keys. The MSI board MS-7E62 is one more behind 0db0:0076, see `msi_mainboards.json`. The
+laptops MSI Alpha 17 C7VF and C7VG have the controller 1038:113a with other keys; no source names their board (MS-...), by which this app
+tells such laptops apart, and a mistake there can't be unplugged.
+
 A family is built only after its messages were read again in the source, and its simulated device is described by someone who
 has not seen the driver. What failed on the way stands in the commit messages and in `docs/HARDWARE.md`.

@@ -90,6 +90,22 @@
    "family": "roccat-horde",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "1e7d:343a",
+   "name": "Roccat Sense Aimo Mid",
+   "kind": "mousepad",
+   "family": "roccat-sense",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1e7d:343b",
+   "name": "Roccat Sense Aimo XXL",
+   "kind": "mousepad",
+   "family": "roccat-sense",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }

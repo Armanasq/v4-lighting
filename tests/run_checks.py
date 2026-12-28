@@ -47,7 +47,8 @@ LINUX = {
     "outputs_check.py": "needs OpenRazer's daemon, which is for Linux",
     "smoke_test.py": "needs OpenRazer's daemon, which is for Linux",
 }
-NEEDS = {**dict.fromkeys(("outputs_check.py", "smoke_test.py"), ("OPENRAZER_SRC",)), "razer_check.py": ("OPENRAZER_SRC", "OPENRGB_SRC"), "razer_settings_check.py": ("OPENRAZER_SRC",)}  # variables that name a source checkout
+NEEDS = {**dict.fromkeys(("outputs_check.py", "smoke_test.py"), ("OPENRAZER_SRC",)), "razer_check.py": ("OPENRAZER_SRC", "OPENRGB_SRC"),
+         "razer_settings_check.py": ("OPENRAZER_SRC",), "original_check.py": ("OPENRGB_SRC",)}  # variables that name a source checkout
 PARTS = {"native/razer_check.sh": "razer_check.py"}  # needs what the other one writes for it
 BY_HAND = {"space_check.py": "a trial of one computer's screen and graphics card: run it with python"}  # no runner has these
 

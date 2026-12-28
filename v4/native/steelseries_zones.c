@@ -15,6 +15,9 @@
  *     Aerox             output 64   21 (1 << light), its color at 3 * light               back: 22 07, rainbow
  *     Aerox Wireless    output 63   21 01 light color, on the cable                       back: 22 ff, rainbow
  *                       the same with 40 added to the first byte through the receiver, which answers each
+ *     Rival 5           output 64   21 ff 03, 10 colors                                   back: 22 ff 03, rainbow
+ * With the report number 6 in front, for each light:
+ *     Arctis Nova 3     output 521  06 aa, 01 for the right ear or 00, fixed bytes, the color at 2d; output 64: 06 a5, 02 or 01, 0a; 06 09 or 06 a3
  *
  * Most are live. The sources store colors with another report, which is never sent: 09 (Rival, with 06 before it on the Apex 3), 59
  * (Sensei). An Aerox does not keep colors at all: "the color settings are not saved in the onboard memory anymore" (rivalcfg,
@@ -22,6 +25,9 @@
  * something else, and is never sent either. For the Apex 3 TKL OpenRGB says "does not appear to have persistent memory".
  * Whether the QcK stores its colors is not known: OpenRGB marks it as without saving, but also the Apex 3, for which it has a report
  * that saves. So it gets only a color that stands still ("keeps" in its family file).
+ *
+ * The Rival 5 may store each color: OpenRGB says that it "saves the current state automatically", rivalcfg that colors are "not saved in the onboard memory
+ * anymore" (doc/devices/rival5.rst line 61). The last report of the Arctis Nova 3 is also what OpenRGB sends to save. So both count as storing.
  *
  * Asked first, and answered with two bytes by every one of them (10 00, or 90 00 for a Sensei or Rival 310): the version. See VERSION below.
  *
@@ -34,16 +40,18 @@
  * SteelSeriesQCKMatController.cpp lines 51 to 100 (Edbgon, 22 May 2021), SteelSeriesRivalController.cpp lines 97 to 323 (B Horn, 13 May
  * 2020), SteelSeriesRival3Controller.cpp lines 46 to 77 (B Horn, 29 Aug 2021), SteelSeriesAerox3Controller.cpp lines 85 to 128 (Chris M,
  * 9 Jun 2022), SteelSeriesAerox5Controller.cpp SetColor (Bobby Quantum, 19 May 2024), SteelSeriesAeroxWirelessController.cpp lines 176 to 267 (Ensar S, 9 Sep 2024, Clari and JAO1988, 2 Oct 2026),
- * SteelSeriesControllerDetect.cpp lines 474 to 544.
+ * SteelSeriesRival5Controller.cpp UpdateLEDs (A Ingram, 20 Jul 2026), SteelSeriesArctisNova3Controller.cpp SetDirect, SelectZone and ApplyZone (Tomasz
+ * Gorczyca, 18 Jul 2026), SteelSeriesControllerDetect.cpp lines 474 to 544.
  * rivalcfg 189ff05f (WTFPL, Fabien LOISON and others), rivalcfg/devices: rival100.py, rival110.py, rival300.py, rival310.py, rival3.py,
- * rival600.py, sensei310.py, sensei_ten.py, aerox*.py, and handlers/rgbgradient.py process_value.
+ * rival600.py, rival5.py, sensei310.py, sensei_ten.py, aerox*.py, and handlers/rgbgradient.py process_value.
  *
  * Where they differ: OpenRGB sends the Sensei's bytes as an output report and the Rival 600 another report (1c 27). Used here is what
  * rivalcfg sends. OpenRGB starts an Aerox with 2d, which sets its sensitivity: rivalcfg does without, and so does this. The fourth
  * light of an Aerox 5 or 9 in OpenRGB (26) is the color of a click for rivalcfg. That and the report for the brightness (23) are left out.
  * OpenRGB sends the Rival 106 and 110 (1816, 1729) 9 bytes, as here. rivalcfg sends 32 and says why (rival110.py line 4): the mouse needs
  * at least 9, and the maker's own program sends 32.
- * Not here: Rival 5 (OpenRGB: every color is stored; rivalcfg: none is, doc/devices/rival5.rst line 61), Rival 650, 700 and 710 (the sources disagree), Rival 3 Wireless (only OpenRGB
+ * OpenRGB sends the Rival 5 its colors as a feature report, rivalcfg the same bytes as an output report, like to all other mice; so does this.
+ * Not here: Rival 650, 700 and 710 (the sources disagree), Rival 3 Wireless (only OpenRGB
  * knows a color for it and does not say if it is stored). Never tried by this project on a real one.
  */
 #include "hid_table.h"
@@ -94,6 +102,15 @@ static const struct message ON_CABLE[] = {PART(0x21, 0), PART(0x21, 1), PART(0x2
 static const struct message THROUGH_AIR[] = {PART(0x61, 0), PART(0x61, 1), PART(0x61, 2)};
 static const struct message ON_CABLE_BACK = PLAIN(HL_OUTPUT, 64, PADDED(64, 0, 0x22, 0xFF)), THROUGH_AIR_BACK = PLAIN(HL_OUTPUT, 64, PADDED(64, 0, 0x62, 0xFF));
 
+static const struct message RIVAL_5[] = {ROW(HL_OUTPUT, 65, PADDED(65, 0, 0x21, 0xFF, 3), 4, 0, 10)};
+static const struct message RIVAL_5_BACK = PLAIN(HL_OUTPUT, 65, PADDED(65, 0, 0x22, 0xFF, 3));
+
+/* What the bytes between are is not said. 98 3a and 96 look like times: 15000 and 150 ms. */
+#define EAR(light, color, chosen, apply) \
+    ROW(HL_OUTPUT, 521, PADDED(521, 6, 0xAA, color, [0x0D] = 0x98, 0x3A, [0x15] = 0x55, [0x17] = 0x96, [0x1D] = 1, [0x25] = 2, [0x30] = 0xFF), 0x2D, light, 1), \
+    PLAIN(HL_OUTPUT, 64, PADDED(64, 6, 0xA5, chosen, 0x0A)), PLAIN(HL_OUTPUT, 64, PADDED(64, 6, apply))
+static const struct message NOVA_3[] = {EAR(0, 1, 2, 9), EAR(1, 0, 1, 0xA3)};
+
 /* The version of the firmware. OpenRGB and rivalcfg ask a Rival 3 and a Rival 300 for it, rivalcfg and libratbag (f77322f9) the Rival 100 and the
  * Sensei, only libratbag the Rival 600. Nobody has a question for the Rival 106 and 110, the QcK and the Apex 3. */
 static const struct message VERSION = PLAIN(HL_OUTPUT, 3, REPORT(0, 0x10, 0)), VERSION_90 = PLAIN(HL_OUTPUT, 3, REPORT(0, 0x90, 0));
@@ -113,6 +130,8 @@ static const struct table ROWS[] = {
     {IDS{0x1038183A, 0x10381854, 0x1038185A, 0x1038185E, 0x10381862, 0x1038187A, 0}, 3, VENDOR_PAGE, .lights = 3, MESSAGES(ON_CABLE), .back = &ON_CABLE_BACK},
     {IDS{0x10381838, 0x10381852, 0x10381858, 0x1038185C, 0x10381860, 0x10381878, 0x10381890, 0}, 3, VENDOR_PAGE, .lights = 3, MESSAGES(THROUGH_AIR),
      .back = &THROUGH_AIR_BACK, .answers = 1},
+    {IDS{0x1038183C, 0x1038183E, 0}, 0, VENDOR_PAGE, .lights = 10, MESSAGES(RIVAL_5), .back = &RIVAL_5_BACK},
+    {IDS{0x103812EC, 0}, 4, VENDOR_PAGE, .lights = 2, MESSAGES(NOVA_3), .whole = 1, .slower = 100},
 };
 static const struct tables TABLES = {ROWS, sizeof ROWS / sizeof *ROWS};
 
