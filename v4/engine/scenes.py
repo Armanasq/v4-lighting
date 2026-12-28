@@ -380,6 +380,99 @@ def surf():
         layer("sync", [0x281E0F], lights=MATS), layer("breathe", [0x3CDCF0], seconds=9, background=0x001E32, lights=MICE)]
 
 
+def arena():
+    """A glow of black that multiplies is a key that goes out and comes back slowly: an ability that was used."""
+    skills = {"Q W E R": 0xFF1E50, "D F": 0xFFD200, "1 2 3 4 5 6": 0x00C8FF, "B": 0xFFFFFF, "Tab Space": 0x8C3CFF}
+    return [
+        layer("gradient", [0x0A3CFF, 0x0A1450, 0x140A1E, 0x500A14, 0xFF1E28]),
+        layer("gradient", [0x1E50FF, 0x1E1450, 0x50143C, 0xFF2832], spread=1, lights=KEYBOARDS),
+        layer("map", background=0x0C0618, lights=LAYOUT), layer("comets", [0x5078FF, 0xFF505A], seconds=5, density=.35, scale=110, blend="add", lights=STRIPS),
+        *(layer("sync", [color], lights=keys(names)) for names, color in skills.items()),
+        layer("glow", [BLACK], seconds=8, scale=6, background=WHITE, blend="multiply", lights=keys(" ".join(skills))),
+        layer("shockwave", [0x3C1EA0, 0xB4A0FF], scale=260, speed=420, thickness=40, blend="add", opacity=.35),
+        layer("sync", [0x3214A0], lights=MATS), layer("heartbeat", [0xFF1E32], seconds=2.4, background=0x46060C, lights=MICE)]
+
+
+def drums():
+    return [
+        layer("rings", [0x3C00FF, 0xC800FF, 0xFF3C96], gain=6, background=0x0A0018), layer("pulse", [0xFF3C96, 0xC83CFF], gain=8, background=0x3C0064, lights=[*MATS, *MICE]),
+        layer("map", background=0x020208, lights=KEYBOARDS), layer("notes", [0x001E3C, 0x0096FF, 0x00FFD2, WHITE], gain=9, floor=.05, release=.45, blend="add", lights=KEYBOARDS),
+        layer("glow", [0xFF3C96], seconds=1.2, scale=15, blend="lighten")]
+
+
+def code():
+    """Far columns that are slow and dim, near ones that are fast. Twice a minute the far ones fill the screen and go out."""
+    return [
+        layer("matrix", [0x001E08, 0x006E28, 0x00A03C], seconds=11, scale=110, density=1, background=0x000A02),
+        shade([(0, .3), (14, 1), (19, 1), (21, .06), (24, .15), (30, .3)], 30, 45),
+        layer("matrix", [0x002808, 0x00C83C, 0xDCFFDC], seconds=2.6, scale=34, density=.55, seed=5, blend="lighten", lights=KEYBOARDS),
+        layer("spiral", dots(12, {0: 0xDCFFDC, 1: 0x00C83C, 2: 0x00641E, 6: 0x50FF78, 7: 0x00641E}, 0x001E08), seconds=14, scale=2000, reverse=1, lights=STRIPS),
+        layer("steps", [0x00C83C, 0x003210, 0x50FF78, 0x006E1E], seconds=3, softness=.1, lights=[*MATS, *MICE]),
+        layer("glow", [0xF0FFF0, 0x50FF78], seconds=3.5, scale=8, blend="lighten")]
+
+
+def terminal():
+    """Each "wipe" is a line of text. In nine turns it changes its color once, from left to right, when it is printed, and once when the screen clears."""
+    lit, dim, spaces = 0xFF9600, 0x1E0A00, {"4", "8", "-", "W", "Y", "P", "D", "K", "V", "M", "RAlt"}
+    lines = [[name for label, r, c, x, *_ in KEYS if r == row and 1 <= x < 16 and (name := key_name(label, c)) not in spaces] for row in range(1, 6)]
+    return [
+        layer("scanner", [0x8C4600], seconds=8, direction=90, scale=60, softness=.8, background=dim),
+        *(layer("wipe", [dim] * (row + 1) + [lit] * (7 - row) + [dim], seconds=5, direction=0, softness=0, spread=1, lights=keys(" ".join(names)))
+          for row, names in enumerate(lines)),
+        layer("sync", [0xFFC850, 0xFFC850, dim, dim], seconds=1.6, lights=keys("KPEnt")),
+        layer("spiral", dots(16, {0: 0xFFAA1E, 1: 0x783C00}, 0x3C1900), seconds=16, scale=2000, lights=STRIPS),
+        layer("sync", [0x783700], lights=MATS), layer("breathe", [0xFF9600], seconds=4, background=0x3C1900, lights=MICE),
+        layer("glow", [0xFFE6A0], seconds=2.2, scale=9, blend="lighten")]
+
+
+def night():
+    """Red of long waves disturbs the eye least that is used to the dark. Bright is only what you touch, and after two minutes alone nearly all goes out."""
+    return [
+        layer("gradient", [0x2D0000, 0x460500, 0x2D0000], direction=90, mirror=1),
+        layer("sync", [0x780A00], lights=keys("F J Esc Enter Space")),
+        layer("wave", [0x3C0200, 0x280000, 0x640A00, 0x280000], seconds=40, scale=2000, lights=STRIPS), layer("sync", [0x500500], lights=[*MATS, *MICE]),
+        layer("heat", [BLACK, 0x5A0A00, 0xA02800, 0xC84600], seconds=6, scale=34, blend="add", opacity=.35, lights=KEYBOARDS),
+        {**layer("sync", [0x505050], blend="multiply"), "when": "idle", "after": 120}]
+
+
+def fir():
+    """A tree on the keys, and strings of bulbs, which go in two groups that take turns."""
+    red, green, gold, blue = 0xFF1414, 0x00C832, 0xFFB41E, 0x2850FF
+    return [
+        layer("rain", [0xDCF0FF, 0x8CB4E6], seconds=9, scale=9, density=.45, background=0x020A20),
+        layer("map", background=0x030A1C, lights=LAYOUT), layer("stars", [0x5A78AA], density=.1, seconds=8, background=BLACK, blend="add", lights=LAYOUT),
+        layer("cycle", [0x006E1E, 0x004B14, 0x008C28], seconds=9, randomness=1, lights=keys("7 Y U G H J V B N M")),
+        layer("sync", [0xFFE678, 0xFFFFDC, 0xFFC83C], seconds=4, lights=keys("F6")), layer("sync", [0x5A2800], lights=keys("Space")),
+        layer("steps", [red, 0x004B14, gold, 0x004B14, blue, 0x004B14], seconds=2.2, softness=.6, lights=keys("G J V M")),
+        layer("steps", [0x004B14, blue, 0x004B14, red, 0x004B14, gold], seconds=2.2, softness=.6, seed=3, lights=keys("Y N")),
+        layer("spiral", [red, red, 0x140A00, green, green, 0x140A00, gold, gold, 0x140A00, blue, blue, 0x140A00], seconds=60, scale=2000, lights=STRIPS),
+        shade([(0, 1), (2, .65), (4, 1)], 4, 12, lights=STRIPS), layer("sync", [0xB4781E], lights=MATS), layer("steps", [red, green, gold, blue], seconds=2.2, softness=.6, lights=MICE),
+        layer("glow", [0xFFF0B4], seconds=2.5, scale=9, blend="lighten")]
+
+
+def pumpkin():
+    """The face is cut out: the candle, a fire over the whole desk, shows only through it."""
+    face = "3 4 E 9 0 O H X C B N , ."
+    return [
+        layer("plasma", [0x14002D, 0x6400B4, 0x14002D, 0x328200], seconds=24, scale=420), layer("fireflies", [0xC8FF28, 0xFFB400], density=.35, seconds=30, background=BLACK, blend="add"),
+        layer("sync", [0x3C0F00], lights=LAYOUT), layer("sync", [0x005A14], lights=keys("F5 F6")),
+        layer("sync", [0xFFB432], lights=keys(face)),
+        layer("cycle", [WHITE, 0xB4B4B4, 0xF0F0F0, 0xC8C8C8, 0xE6E6E6, 0xA0A0A0], seconds=2.5, blend="multiply", lights=keys(face)),
+        shade([(0, 1), (17, 1), (17.8, .12), (18.4, .12), (19.2, 1), (60, 1)], 60, 60, lights=keys("3 4 E 9 0 O")),
+        layer("cycle", [0xFF7800, 0x963200, 0xF06E00, 0xB44600, 0xDC5A00], seconds=2.5, lights=[*MATS, *MICE]),
+        layer("glow", [0xFF6400], seconds=2, scale=7, blend="lighten")]
+
+
+def snakes():
+    """One on each device, and apples on the keys."""
+    return [
+        layer("snake", [0xB4FF50, 0x28DC28, 0x008C3C], seconds=16, scale=330, spread=1, background=0x00140A),
+        layer("stars", [0xFF1E1E], density=.05, seconds=9, background=BLACK, blend="lighten", lights=KEYBOARDS),
+        layer("spiral", dots(16, {0: 0xB4FF50, 1: 0x50E63C, 2: 0x28C828, 3: 0x008C3C, 8: 0xFF1E1E}, 0x00140A), seconds=12, scale=2000, lights=STRIPS),
+        layer("sync", [0x005A1E], lights=MATS), layer("breathe", [0xFF1E1E], seconds=3, background=0x3C0505, lights=MICE),
+        layer("glow", [0xFFDC3C], seconds=1.5, scale=9, blend="lighten")]
+
+
 # (name, what it is and does, for the window, and the function that makes it). "simulated" and "computed" stand only where that is true, see the top
 SCENES = [
     ("Total Eclipse", "The moon's shadow crosses the desk from left to right in a minute. In the dark the stars come out, the corona stands on the keyboard and the strip shows sunset "
@@ -413,3 +506,14 @@ SCENES = [
     ("Above the Clouds", "Morning, seen from an airplane: clouds in white and rose, with the blue between them. The sun goes around the strip in a minute.", clouds),
     ("Sonar", "Each key sends out a ping, a simulated wave that comes back from the edges of the desk. On the laptop the sweep goes around, and the strip is the deep sea.", sonar),
     ("Glowing Surf", "A warm night at the sea, with plankton that glows where the water moves: in each wave that rolls in, and around the keys you press. Stars stand over it on the laptop.", surf)]
+
+# The same for other shelves than "Scenes": (category, name, what it is and does, function)
+OTHERS = [
+    ("Gaming", "Arena", "For games with abilities on Q W E R. One that you used goes dark and fills again in eight seconds, whatever the game says. Blue has its base on the left of the desk, red on the right.", arena),
+    ("Music", "Drums and Notes", "The strip, the mousepad and the mouse beat with the drums, and the keys play the notes.", drums),
+    ("Retro", "Code Rain", "Fast columns of code in front of slow ones. The far ones fill the screen twice a minute, then it clears. Keys that you press stay bright for some seconds.", code),
+    ("Retro", "Amber Terminal", "An old amber screen prints five lines of text on the keyboard, one after the other, then clears it and starts again. The cursor blinks on the number pad.", terminal),
+    ("Focus", "Night Shift", "Very dim red, for a dark room. F, J, Esc, Enter and Space stand out a little, it gets warmer only where you type, and after two minutes alone nearly all goes out.", night),
+    ("Seasonal", "Holiday Lights", "A fir tree with a star and colored bulbs stands on the keyboard. Snow falls on the laptop, and a string of bulbs goes around the desk.", fir),
+    ("Seasonal", "Pumpkin Glow", "A carved face on the keyboard with a candle behind it. Now and then it closes its eyes. Fog and small lights drift over the rest of the desk.", pumpkin),
+    ("Retro", "Snake", "A snake winds through the keys of each keyboard, with apples on its way, and another one goes around the strip.", snakes)]

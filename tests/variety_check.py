@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the ready-made scenes, engine/scenes.py: that each is a valid profile, uses every kind of device, is calm enough for everybody, and is unlike every other one.
 
-    python3 tests/variety_check.py        the scenes, in under a minute
+    python3 tests/variety_check.py        the scenes, in one to three minutes
     python3 tests/variety_check.py all    also against all other ready-made profiles, which takes a few minutes
 
 Written before the first run:
@@ -31,7 +31,7 @@ import variety  # noqa: E402
 from v4.core import looks  # noqa: E402
 from v4.engine import native, samples, scenes  # noqa: E402
 
-MADE = {name: make() for name, _, make in scenes.SCENES}
+MADE = {name: make() for name, _, make in [*scenes.SCENES, *(one[1:] for one in scenes.OTHERS)]}
 FPS = 20  # enough for flashes of up to 10 a second
 
 
@@ -71,7 +71,7 @@ def main():
         failed.extend([] if good else [name])
 
     wrong = []
-    for name, about, _ in scenes.SCENES:
+    for name, about, _ in [*scenes.SCENES, *(one[1:] for one in scenes.OTHERS)]:
         layers, (data, problems) = MADE[name], looks.clean({"looks": [{"name": name, "layers": MADE[name]}]})
         kept = [{key: value for key, value in layer.items() if key != "id"} for layer in data["looks"][0]["layers"]]
         lost = [key for ours, theirs in zip(layers, kept) for key in ours if key not in theirs or key not in ("lights", "keys") and theirs[key] != ours[key]]
