@@ -23,7 +23,7 @@ BYTES, SVG_BYTES = 40_000_000, 5_000_000
 PIXELS = 40_000_000       # of one picture. JPEG comes in smaller at once, so it may have
 JPEG_PIXELS = 250_000_000
 MEMORY = 2_000_000_000    # bytes of addresses for this process, where the system can limit it
-TIME = 12                 # seconds
+TIME, WAIT = 12, 40       # seconds of work, where the system can limit it, and until it is stopped in any case: a busy computer needs some to begin at all
 ELEMENTS, DEPTH = 50_000, 200   # of an SVG
 ODD = 50                  # times as long as it is wide, at most
 KINDS = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpeg", b"GIF87a": "gif", b"GIF89a": "gif"}
@@ -46,15 +46,17 @@ def kind_of(data):
 # In the window
 
 def ask(path):
-    """What pack() made of this file. Raises Refused. Takes up to TIME seconds, so not in the thread that draws."""
+    """What pack() made of this file. Raises Refused. Takes up to WAIT seconds, so not in the thread that draws."""
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
     try:
         done = subprocess.run(ipc.helper("v4.window.decoding"), input=json.dumps({"file": str(path)}).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                              cwd=settings.FOLDER, timeout=TIME, **options)
+                              cwd=settings.FOLDER, timeout=WAIT, **options)
     except subprocess.TimeoutExpired:
         raise Refused(SLOW) from None
     except OSError:
         raise Refused("The picture could not be read. Try again.") from None
+    if done.returncode in (-9, -24):  # SIGKILL or SIGXCPU: it was at work for TIME
+        raise Refused(SLOW)
     if done.stdout.startswith(b"{"):
         raise Refused(json.loads(done.stdout)["error"])
     try:

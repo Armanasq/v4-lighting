@@ -206,12 +206,13 @@ def hostile():
     said = {}
     for name, data in files.items():
         (TEMP / name).write_bytes(data)
-        start, decoding.TIME = time.monotonic(), 4 if name == "again.svg" else 12
+        start, decoding.WAIT = time.monotonic(), 4 if name == "again.svg" else 40
         try:
             decoding.ask(TEMP / name)
             said[name] = "opened"
         except decoding.Refused as error:
-            said[name] = f"{error}" if time.monotonic() - start < 14 else "too late"
+            said[name] = f"{error}" if time.monotonic() - start < 42 else "too late"
+    decoding.WAIT = 40
     try:
         decoding.ask(TEMP)
         said["folder"] = "opened"
