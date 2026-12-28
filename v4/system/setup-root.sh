@@ -457,6 +457,15 @@ LIGHTS='
 2516 007f 01 cm-keys-007f     Cooler Master CK550 V1 / CK552
 2516 0157 01 cm-keys-0157     Cooler Master SK620 White
 2516 0159 01 cm-keys-0159     Cooler Master SK620 Black
+2516 01bb 00 cm-01bb          Cooler Master GM27-FQS ARGB
+2516 01bf 00 cm-01bf          Cooler Master GM34-CWQ ARGB
+2516 0169 03 cm-0169          Cooler Master MM712
+145f 0248 01 trust-0248       Trust GXT 180
+0db0 0d11 02 msi-0d11         MSI Clutch GM11
+0db0 0b30 01 msi-0b30         MSI Vigor GK30
+1038 183c 00 steelseries-183c SteelSeries Rival 5
+1038 12ec 04 steelseries-12ec SteelSeries Arctis Nova 3
+1038 183e 00 steelseries-183e SteelSeries Rival 5 Destiny Edition
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

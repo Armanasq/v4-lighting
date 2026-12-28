@@ -1,14 +1,14 @@
 {
  "brand": "Creative, Elgato, MSI, NZXT and Turtle Beach: mice, keyboards and other peripherals",
- "total": 11,
+ "total": 13,
  "own": [
   "041e:3256",
+  "0db0:0b30",
+  "0db0:0d11",
   "10f5:503a",
   "1e71:2100"
  ],
  "blocked": {
-  "0db0:0b30": "MSI Vigor GK30. OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
-  "0db0:0d11": "MSI Clutch GM11. OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
   "1462:1562": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
   "1462:1563": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",
   "1462:1564": "MSI laptop with one light (64 bytes). OpenRGB marks it as saving by itself, and it has no live mode: each color would wear its memory",

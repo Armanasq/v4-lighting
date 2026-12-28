@@ -513,6 +513,30 @@
    "family": "steelseries-apex-m750",
    "proof": "written",
    "interface": 2
+  },
+  {
+   "id": "1038:183c",
+   "name": "SteelSeries Rival 5",
+   "kind": "mouse",
+   "family": "steelseries-rival-5",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "1038:12ec",
+   "name": "SteelSeries Arctis Nova 3",
+   "kind": "headset",
+   "family": "steelseries-arctis-nova-3",
+   "proof": "written",
+   "interface": 4
+  },
+  {
+   "id": "1038:183e",
+   "name": "SteelSeries Rival 5 Destiny Edition",
+   "kind": "mouse",
+   "family": "steelseries-rival-5",
+   "proof": "written",
+   "interface": 0
   }
  ]
 }

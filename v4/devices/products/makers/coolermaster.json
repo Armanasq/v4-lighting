@@ -125,6 +125,15 @@
    "lights": "2: wheel, logo"
   },
   {
+   "id": "2516:0169",
+   "name": "Cooler Master MM712",
+   "kind": "mouse",
+   "family": "coolermaster-mm712",
+   "proof": "written",
+   "interface": 3,
+   "battery": true
+  },
+  {
    "id": "2516:016d",
    "name": "Cooler Master CK721",
    "kind": "keyboard",
@@ -172,6 +181,22 @@
     5,
     16
    ]
+  },
+  {
+   "id": "2516:01bb",
+   "name": "Cooler Master GM27-FQS ARGB",
+   "kind": "monitor",
+   "family": "coolermaster-monitor",
+   "proof": "written",
+   "interface": 0
+  },
+  {
+   "id": "2516:01bf",
+   "name": "Cooler Master GM34-CWQ ARGB",
+   "kind": "monitor",
+   "family": "coolermaster-monitor",
+   "proof": "written",
+   "interface": 0
   },
   {
    "id": "2516:01c3",

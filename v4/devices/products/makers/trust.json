@@ -1,0 +1,13 @@
+{
+ "maker": "Trust",
+ "products": [
+  {
+   "id": "145f:0248",
+   "name": "Trust GXT 180",
+   "kind": "mouse",
+   "family": "trust-gxt180",
+   "proof": "written",
+   "interface": 1
+  }
+ ]
+}

@@ -19,7 +19,8 @@ from families_check import check, colors, results, told
 
 SOURCE = Path(os.environ.get("OPENRGB_SRC", "")).resolve()
 CM = "Controllers/CoolerMasterController/CMKeyboardController/"
-CM_KEYS = [CM + "CMKeyboardAbstractController.cpp", CM + "CMKeyboardDevices.cpp", "StringUtils.cpp", "KeyboardLayoutManager/KeyboardLayoutManager.cpp",
+STEEL = "Controllers/SteelSeriesController/"
+CM_KEYS = [CM + "CMKeyboardAbstractController.cpp", CM + "CMKeyboardDevices.cpp", "KeyboardLayoutManager/KeyboardLayoutManager.cpp",
            "RGBController/RGBControllerKeyNames.cpp"]
 
 
@@ -28,6 +29,7 @@ class Original(NamedTuple):
     code: str           # sends one picture, with `dev`, `info`, `leds` (value: the number of a light) and `colors`
     numbers: object = lambda f: range(f.LIGHTS)  # of the lights, by their place in the frame. -1: there is none
     as_ours: object = lambda f, reports: reports  # without those that are left out on purpose
+    picture: object = lambda f: colors(f.LIGHTS)
 
 
 ORIGINALS = {
@@ -43,6 +45,21 @@ ORIGINALS = {
         CMKeyboardV2Controller c(dev, &info, "x");
         c.SetLeds(leds, colors);""", lambda f: sum(f.KEYS, []), lambda f, reports: [
         (way, r[:9] + bytes([10]) + r[10:] if f.DIRECT and r[1:3] == b"\x56\x81" else r) for way, r in reports[2:] if r[1:3] != b"\x56\x83" or r[3] < f.COUNT]),
+    "coolermaster-monitor": Original(["Controllers/CoolerMasterController/CMMonitorController/CMMonitorController.cpp"], 'CMMonitorController(dev, info, "x").SendDirect(colors);'),
+    # it asks for the mode, sets it again, asks for its color, and leaves and enters the direct mode by what it hears; here it hears that it is static
+    "coolermaster-mm712": Original(["Controllers/CoolerMasterController/CMMM712Controller/CMMM712Controller.cpp"], 'CMMM712Controller(dev, (char *)"x").SetLedsDirect(colors[0]);',
+                                   as_ours=lambda f, reports: [one for one in reports if one[1][1] != 0x4C]),
+    "trust-gxt180": Original(["Controllers/TrustController/TrustGXT180Controller/TrustGXT180Controller.cpp"], 'TrustGXT180Controller(dev, info, "x").SetMode(colors[0], 5, 0, 1);'),
+    "msi-clutch-gm11": Original(["Controllers/MSIClutchController/MSIClutchGM11Controller/MSIClutchGM11Controller.cpp"],
+                                'MSIClutchGM11Controller(dev, info, "x").SetMode(colors[0], 2, 255, 0, 0, MODE_COLORS_MODE_SPECIFIC);'),
+    # strong colors only: with the others it takes another one of its seven, see the top of that file
+    "msi-vigor-gk30": Original(["Controllers/MSIVigorController/MSIVigorGK30Controller.cpp"], 'MSIVigorGK30Controller(dev, info, "x").SetMode(colors, 3, 0, 0x70, MODE_FLAG_HAS_BRIGHTNESS, MODE_COLORS_PER_LED, 0);',
+                               picture=lambda f: f.PURE),
+    # as a feature report without the last byte, see there
+    "steelseries-rival-5": Original([STEEL + "SteelSeriesRival5Controller/SteelSeriesRival5Controller.cpp", STEEL + "SteelSeriesMouseController/SteelSeriesMouseController.cpp"],
+                                    'SteelSeriesRival5Controller c(dev, RIVAL_5, "x", "x"); c.UpdateLEDs(colors);', as_ours=lambda f, reports: [("o", r + bytes(65 - len(r))) for _, r in reports]),
+    "steelseries-arctis-nova-3": Original([STEEL + "SteelSeriesArctisNova3Controller/SteelSeriesArctisNova3Controller.cpp"],
+                                          'SteelSeriesArctisNova3Controller c(dev, info, "x"); c.SetDirect(0, colors[0]); c.SetDirect(1, colors[1]);'),
 }
 MAIN = """
 #include <cstdio>
@@ -125,9 +142,9 @@ def build(family, folder):
     """(the program, why it could not be built)"""
     own, main, program = ORIGINALS[family], folder / f"{family}.cpp", folder / family
     main.write_text(MAIN.replace("HEADER", Path(own.files[0]).with_suffix(".h").name).replace("CODE", own.code), encoding="utf-8")
-    where = [folder, *{(SOURCE / name).parent for name in own.files}, *(SOURCE / name for name in (
+    where = [folder, *{path for name in own.files for path in list((SOURCE / name).parents)[:2]}, *(SOURCE / name for name in (
         "", "RGBController", "KeyboardLayoutManager", "hidapi_wrapper", "dependencies/hidapi-win/include", "dependencies/json"))]
-    run = subprocess.run(["g++", "-std=c++17", "-w", *(f"-I{path}" for path in where), "-o", program, main, *(SOURCE / name for name in own.files), "-pthread"], capture_output=True, text=True)
+    run = subprocess.run(["g++", "-std=c++17", "-w", *(f"-I{path}" for path in where), "-o", program, main, *(SOURCE / name for name in own.files), SOURCE / "StringUtils.cpp", "-pthread"], capture_output=True, text=True)
     return program, "\n".join(line for line in run.stderr.splitlines() if "error" in line or "undefined" in line)[:900] if run.returncode else ""
 
 
@@ -142,7 +159,7 @@ def main(names):
                 continue
             for variant in ("", *getattr(told(family), "VARIANTS", ())):
                 f = told(f"{family}@{variant}")
-                rgb = colors(f.LIGHTS)
+                rgb = own.picture(f)
                 lights = [f"light {number} {rgb[i * 3]} {rgb[i * 3 + 1]} {rgb[i * 3 + 2]}" for i, number in enumerate(own.numbers(f)) if number >= 0]
                 run = subprocess.run([program, f.ID[5:]], input="\n".join(lights + f.ANSWERS) + "\n", capture_output=True, text=True)
                 theirs = [(line[0], bytes.fromhex(line[2:])) for line in run.stdout.splitlines()]

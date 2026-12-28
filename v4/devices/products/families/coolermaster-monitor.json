@@ -1,0 +1,25 @@
+{
+ "name": "Cooler Master GM27-FQS and GM34-CWQ monitors",
+ "driver": "backends.hid",
+ "native": "few_lights",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": "unknown",
+ "power": "maker",
+ "fps": 20,
+ "danger": "Stored: not known. OpenRGB has another command for a picture that stays (10 02 02 80), which is never sent, and only calls this one direct.",
+ "brands": [
+  "Cooler Master"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMMonitorController/CMMonitorController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMMonitorController/RGBController_CMMonitorController.cpp"
+ ],
+ "note": "At the end the monitor shows its own light again. Its picture and its settings stay as they are.",
+ "warn": "This monitor may store each color in a memory that wears out, so it gets one still picture and no moving effects."
+}

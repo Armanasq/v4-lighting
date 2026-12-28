@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 686 USB products of 44 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 695 USB products of 45 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -48,7 +48,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ## USB devices by maker
 
-[Alienware](#alienware) · [AMD](#amd) · [ASRock](#asrock) · [ASUS](#asus) · [Cooler Master](#cooler-master) · [Corsair](#corsair) · [Cougar](#cougar) · [Creative](#creative) · [Dark Project](#dark-project) · [DeepRGB and others](#deeprgb-and-others) · [Edifier](#edifier) · [EVGA](#evga) · [Fnatic](#fnatic) · [GaiZhongGai](#gaizhonggai) · [GameSir](#gamesir) · [Gigabyte](#gigabyte) · [HP](#hp) · [HyperX](#hyperx) · [HYTE](#hyte) · [Intel](#intel) · [ITE](#ite) · [Lego](#lego) · [Lenovo](#lenovo) · [LG](#lg) · [Lian Li](#lian-li) · [Logitech](#logitech) · [Luxafor](#luxafor) · [MSI](#msi) · [Nollie](#nollie) · [NZXT](#nzxt) · [Obinslab](#obinslab) · [PrismRGB](#prismrgb) · [Razer](#razer) · [Roccat](#roccat) · [Skydimo](#skydimo) · [Sony](#sony) · [SRGBmods](#srgbmods) · [SteelSeries](#steelseries) · [Thermaltake](#thermaltake) · [ThingM](#thingm) · [Turtle Beach](#turtle-beach) · [ViewSonic](#viewsonic) · [Wooting](#wooting) · [XPG](#xpg)
+[Alienware](#alienware) · [AMD](#amd) · [ASRock](#asrock) · [ASUS](#asus) · [Cooler Master](#cooler-master) · [Corsair](#corsair) · [Cougar](#cougar) · [Creative](#creative) · [Dark Project](#dark-project) · [DeepRGB and others](#deeprgb-and-others) · [Edifier](#edifier) · [EVGA](#evga) · [Fnatic](#fnatic) · [GaiZhongGai](#gaizhonggai) · [GameSir](#gamesir) · [Gigabyte](#gigabyte) · [HP](#hp) · [HyperX](#hyperx) · [HYTE](#hyte) · [Intel](#intel) · [ITE](#ite) · [Lego](#lego) · [Lenovo](#lenovo) · [LG](#lg) · [Lian Li](#lian-li) · [Logitech](#logitech) · [Luxafor](#luxafor) · [MSI](#msi) · [Nollie](#nollie) · [NZXT](#nzxt) · [Obinslab](#obinslab) · [PrismRGB](#prismrgb) · [Razer](#razer) · [Roccat](#roccat) · [Skydimo](#skydimo) · [Sony](#sony) · [SRGBmods](#srgbmods) · [SteelSeries](#steelseries) · [Thermaltake](#thermaltake) · [ThingM](#thingm) · [Trust](#trust) · [Turtle Beach](#turtle-beach) · [ViewSonic](#viewsonic) · [Wooting](#wooting) · [XPG](#xpg)
 
 ### Alienware
 
@@ -175,6 +175,8 @@ What the app sees on your computer: **Gear → Add lights**.
 | Cooler Master CK721 (receiver) | keyboard | `2516:0183` | no | yes | yes |
 | Cooler Master CK721 LINE | keyboard | `2516:01ee` | no | yes | yes |
 | Cooler Master CK721 LINE (receiver) | keyboard | `2516:01f2` | no | yes | yes |
+| Cooler Master GM27-FQS ARGB | monitor | `2516:01bb` | no | yes | yes |
+| Cooler Master GM34-CWQ ARGB | monitor | `2516:01bf` | no | yes | yes |
 | Cooler Master LED Controller A1 | strip | `2516:0173` | no | yes | yes |
 | Cooler Master LED Controller A1 Mini | strip | `2516:01cb` | no | yes | yes |
 | Cooler Master LED Controller A1 V2 | strip | `2516:01c9` | no | yes | yes |
@@ -185,6 +187,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Cooler Master MK750 | keyboard | `2516:0067` | no | yes | yes |
 | Cooler Master MK850 | keyboard | `2516:0069` | no | yes | yes |
 | Cooler Master MM530 | mouse | `2516:0065` | no | yes | yes |
+| Cooler Master MM712 | mouse | `2516:0169` | no | yes | yes |
 | Cooler Master MM720 | mouse | `2516:0141` | no | yes | yes |
 | Cooler Master MM730 | mouse | `2516:0165` | no | yes | yes |
 | Cooler Master SK620 Black | keyboard | `2516:0159` | no | yes | yes |
@@ -448,6 +451,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | MSI A520M PRO | motherboard | `1462:7d14` | no | yes | - |
 | MSI B450M BAZOOKA MAX WIFI | motherboard | `1462:7c87` | no | yes | - |
 | MSI B550M PRO-VDH WIFI | motherboard | `1462:7c95` | no | yes | - |
+| MSI Clutch GM11 | mouse | `0db0:0d11` | no | yes | yes |
 | MSI M99 Pro | mouse | `04d9:a31c` | **yes** | yes | yes |
 | MSI MAG B460 TOMAHAWK | motherboard | `1462:7c81` | no | yes | - |
 | MSI MAG B460M MORTAR WIFI | motherboard | `1462:7c82` | no | yes | - |
@@ -499,6 +503,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | MSI PRO Z790-P WIFI DDR4 | motherboard | `1462:7e06` | no | yes | - |
 | MSI Titan GT77HX keyboard | keyboard | `1038:113a` | **yes** | yes | SteelSeries GG |
 | MSI Titan GT77HX rear lights | strip | `1038:1146` | no | - | - |
+| MSI Vigor GK30 | keyboard | `0db0:0b30` | no | yes | yes |
 | MSI Z490 PLUS | motherboard | `1462:7c98` | no | yes | - |
 | MSI Z590-A PRO WIFI | motherboard | `1462:7d09` | no | yes | - |
 
@@ -837,6 +842,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | SteelSeries Apex Pro TKL Gen 3 Wired | keyboard | `1038:1642` | no | yes | yes |
 | SteelSeries Apex Pro TKL Gen 3 Wireless | keyboard | `1038:1644` | no | yes | yes |
 | SteelSeries Apex Pro TKL Gen 3 Wireless | keyboard | `1038:1646` | no | yes | yes |
+| SteelSeries Arctis Nova 3 | headset | `1038:12ec` | no | yes | yes |
 | SteelSeries QCK Prism Cloth 3XL | mousepad | `1038:1516` | no | yes | yes |
 | SteelSeries QCK Prism Cloth 4XL | mousepad | `1038:1518` | no | yes | yes |
 | SteelSeries QCK Prism Cloth 5XL | mousepad | `1038:151a` | no | yes | yes |
@@ -862,6 +868,8 @@ What the app sees on your computer: **Gear → Add lights**.
 | SteelSeries Rival 310 | mouse | `1038:1720` | no | yes | yes |
 | SteelSeries Rival 310 CS:GO Howl Edition | mouse | `1038:171e` | no | yes | yes |
 | SteelSeries Rival 310 PUBG Edition | mouse | `1038:1736` | no | yes | yes |
+| SteelSeries Rival 5 | mouse | `1038:183c` | no | yes | yes |
+| SteelSeries Rival 5 Destiny Edition | mouse | `1038:183e` | no | yes | yes |
 | SteelSeries Rival 600 | mouse | `1038:1724` | no | yes | yes |
 | SteelSeries Rival 600 Dota 2 Edition | mouse | `1038:172e` | no | yes | yes |
 | SteelSeries Sensei 310 | mouse | `1038:1722` | no | yes | yes |
@@ -896,6 +904,12 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | ThingM blink(1) | light | `27b8:01ed` | no | yes | yes |
+
+### Trust
+
+| Product | Kind | USB number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| Trust GXT 180 | mouse | `145f:0248` | no | yes | yes |
 
 ### Turtle Beach
 

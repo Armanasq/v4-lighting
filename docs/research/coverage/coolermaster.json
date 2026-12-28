@@ -13,10 +13,13 @@
   "2516:0157",
   "2516:0159",
   "2516:0165",
+  "2516:0169",
   "2516:016d",
   "2516:016f",
   "2516:0173",
   "2516:0183",
+  "2516:01bb",
+  "2516:01bf",
   "2516:01c3",
   "2516:01c9",
   "2516:01cb",
@@ -34,11 +37,8 @@
   "2516:014d": "Graphics card. Only OpenRGB describes it, and how the lights are given back is not shown",
   "2516:015b": "Graphics card. Only OpenRGB describes it, and how the lights are given back is not shown",
   "2516:015d": "Second generation, like the MK750 that this app lights. But OpenRGB, the only source, first sends it 42 and 43, of which it says \"No idea what it does\". Missing: what they do, or that its lights work without them",
-  "2516:0169": "OpenRGB marks it as saving by itself, and no second source was found",
   "2516:01a9": "OpenRGB marks it as saving by itself, and no second source was found",
-  "2516:01ab": "Second generation, like the MK750 that this app lights. But OpenRGB, the only source, first sends it 42 and 43, of which it says \"No idea what it does\". Missing: what they do, or that its lights work without them",
-  "2516:01bb": "OpenRGB marks it as saving by itself, and no second source was found",
-  "2516:01bf": "OpenRGB marks it as saving by itself, and no second source was found"
+  "2516:01ab": "Second generation, like the MK750 that this app lights. But OpenRGB, the only source, first sends it 42 and 43, of which it says \"No idea what it does\". Missing: what they do, or that its lights work without them"
  },
  "blocked": {
   "2516:0089": "Second generation, like the MK750 that this app lights. But OpenRGB, the only source, first sends it 51 00 with a number, which chooses another profile of the keyboard, and with it other keys. Whether its lights work without that is in no source",
