@@ -1125,8 +1125,8 @@ class Bridge(QObject):
 
     def signal_label(self, name):
         """As the lists have it. A program chooses its own words, so its signal has its name behind them."""
-        if name in signals.COMPUTER:
-            return signals.COMPUTER[name][0]
+        if name in signals.KNOWN:
+            return signals.KNOWN[name][0]
         if name in self.hardware:
             return self.hardware[name][0]
         said = ((self.frame or {}).get("signals") or {}).get(name, {}).get("label", name)

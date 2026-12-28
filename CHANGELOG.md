@@ -20,6 +20,12 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
   with what each of them has. Off until you allow it for a device. Not yet tried on a real one.
 - Linux: the battery of wireless Razer devices, on their card and page.
 
+- 60 more Corsair keyboards and mice and 5 Roccat mice. They stay off until you switch them on, and the window says which special keys rest meanwhile.
+  Nobody has tried them on a real one yet.
+- Effects can follow Counter-Strike 2 and Dota 2 through Valve's Game State Integration: health, armor, ammunition, the bomb, the round and flashes; health,
+  mana and whether the hero is alive. Switch it on in Settings, Apps; the app shows the file that the game needs and writes it when you click. Not
+  yet tried with the real games.
+
 ### Fixed
 
 - With the keyboard, closing a list of choices could send you back to a button that you had left.

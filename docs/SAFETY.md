@@ -80,6 +80,9 @@ On Windows the app needs no administrator rights, and it refuses to run as admin
 - Serial numbers and network keys are never logged or exported.
 - Other programs can set lights and signals only while you allow it in **Settings → Apps**. It is off at first, open to your own user only, and never
   reachable from the network.
+- Counter-Strike 2 and Dota 2 send their numbers only while you allow it in **Settings → Apps**, off at first. The app then listens on this computer
+  alone (`127.0.0.1`) and takes only messages that carry its key. It writes one file into a game's folder, after you press the button and have seen
+  the path and the text, never over a file that is not its own. Nothing is read from the game.
 - A [problem report](FAQ.md#make-a-problem-report) has no serial numbers, no addresses and not your user name. Read it before you send it.
 
 ## Where your things are

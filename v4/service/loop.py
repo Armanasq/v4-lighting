@@ -21,7 +21,7 @@ from ..engine import inputs, keytest
 from ..engine.native import EngineError
 from ..engine.player import Player
 from ..system import battery, focus, former, sensors, setup, steelseries_gg
-from . import keeper, power_windows, programs, sleep, tray
+from . import games, keeper, power_windows, programs, sleep, tray
 from .change import Change
 
 OVERRIDE = ipc.RUNTIME / "override"
@@ -103,6 +103,7 @@ class Service:
         self.idle = inputs.idle_reader()
         self.sensors, self.readings, self.lit = sensors.Sensors(), {}, frozenset()  # lit: the ids of the lights that the hub has
         self.programs = programs.Programs(lambda: ([device for device in self.devices if device.id in self.lit], self.single, self.data, self.readings))
+        self.games = games.Games()
         self.store = Store()
         self.data, self.app = self.store.data, ""  # the app whose rule applies
         self.ready, self.status, self.check = False, "Connecting...", 0
@@ -138,6 +139,7 @@ class Service:
         self.hotkeys.set(self.data["app"].get("shortcuts", True))
         self.hotkeys.poll()
         self.programs.switch(self.data["app"].get("programs") is True)
+        self.games.switch(self.data["app"].get("games") is True)
         if self.tray:
             self.tray.follow(self.data)
         if now < self.check:
@@ -394,8 +396,8 @@ class Service:
             return .05
         shown = not (self.engine.off or self.elsewhere or self.asleep)
         self.sensors.want(filter(signals.computer, self.engine.followed) if shown else ())
-        self.readings = {**self.programs.readings(now), **{name: signals.reading(name, value, self.sensors.about.get(name)) for name, value in self.sensors.values.items()}}
-        frame.update(signals=self.readings, interface=self.programs.trouble)
+        self.readings = {**self.programs.readings(now), **self.games.readings(now), **{name: signals.reading(name, value, self.sensors.about.get(name)) for name, value in self.sensors.values.items()}}
+        frame.update(signals=self.readings, interface=self.programs.trouble, games=self.games.trouble)
         if self.elsewhere:
             self.release()
             self.live.publish({**frame, "status": "Another user is at the computer"})

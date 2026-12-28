@@ -214,6 +214,26 @@ the page is open. The names are those of the driver. A sensor that is gone, that
 **no reading**. Speeds are only read, never set. An effect can follow each of these values, under **Follows**. `python3 v4lighting.py --sensors`
 prints them. Coolers that Linux has no driver for are not listed. On Windows this isn't available yet.
 
+### Effects that follow a game
+
+Counter-Strike 2 and Dota 2 can send their own numbers, through Valve's Game State Integration. Nothing is read from the game, and nothing in it
+is changed: the game only needs a small file in its folder that says where to send.
+
+1. Switch on **Settings → Apps → Effects can follow Counter-Strike 2 and Dota 2**.
+2. For each game you play, look at the path and the text that the app shows, then press **Write the file**. If the game is not found, save the text
+   yourself in the game's folder, under the name that the app gives.
+3. Start the game again, and pick one of these under **Follows**:
+
+| Game | Signals |
+|---|---|
+| Counter-Strike 2 | health, armor, share of the ammunition left in the weapon you hold, bomb planted (0 or 1), round (1 buy time, 2 live, 3 over), flash |
+| Dota 2 | health and mana in percent, hero alive (0 or 1) |
+
+A red layer over everything that **shows only while** the bomb planted signal is above 0.5 turns the desk red while the bomb is planted. A signal is
+there only while the game sends it. While you are dead and watch another player, his health is not shown as yours. The game talks to this computer only, and
+each of its messages has to carry the key that is in the file. **Remove the file** takes it away again, as does removing the app with
+`--uninstall`. No real game has been tried with this yet.
+
 ## Calibration
 
 **Gear → Calibration** makes the lights of different devices agree. It measures how late each one shows a picture (by a tap test, by eye, or
@@ -228,7 +248,7 @@ good. **The other lights keep to it** makes one device the measure for the other
 |---|---|
 | **General** | Start at sign-in, the icon in the notification area, the units of the desk and room, and Quit |
 | **Lights** | When the lights go off (nobody at the computer, a device or the computer on battery), how a change of profile spreads over the desk, and on Windows who controls Razer devices (V4 Lighting or Synapse), the Goliathus through Chroma Link, and SteelSeries GG for the laptop during Aurora |
-| **Apps** | A profile for an app: it shows while that app is in front. And whether other programs on this computer may use the lights, off at first |
+| **Apps** | A profile for an app: it shows while that app is in front. And whether other programs on this computer may use the lights, and whether Counter-Strike 2 and Dota 2 send their numbers, both off at first |
 | **Shortcuts** | The keys that work in every app, which can be switched off on Windows, and those of this window |
 | **Backup** | Export and import all profiles and settings in one file, restore one of the backups the app makes, restore the default settings, and open the data folder |
 | **About** | Version, license and third-party notices, a problem report to copy, and links to the project |

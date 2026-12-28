@@ -9,6 +9,7 @@ V4 Lighting is GPL-3.0-or-later, see [LICENSE](LICENSE). It contains or is shipp
 | Icons in `v4/window/icons` | [Lucide](https://lucide.dev), in parts Feather | ISC and MIT, [text](v4/window/icons/LICENSE) |
 | Font in `v4/window/fonts` | [Barlow](https://github.com/jpt/barlow), Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1, [text](v4/window/fonts/OFL.txt) |
 | Messages and tables of some network lights | pywizlight, UniLED, elkbledom, xled | MIT, [notices](v4/devices/network/NOTICES) |
+| Parts of recorded game messages in `tests/games_check.py` | [Gegenschlag](https://github.com/k0valik/Gegenschlag), Copyright (c) 2026 k0valik, and [dota2-gsi](https://github.com/MrBean355/dota2-gsi), Michael Johnston | MIT and [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
 The USB drivers in `v4/native` were written from what other projects found out, above all [OpenRGB](https://openrgb.org),
 [OpenRazer](https://openrazer.github.io), [liquidctl](https://github.com/liquidctl/liquidctl) and the Linux kernel. Each file names its
