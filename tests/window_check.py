@@ -331,7 +331,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "following", "timing", "timing_events", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "timing_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "timing_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -489,6 +489,11 @@ class Window:
                 return True
             self.key("Backtab" if back else "Tab")
         return False
+
+    def focus(self, name):
+        """As reach(), but at once: all the way round a page can be a hundred controls."""
+        next(face for text, _, _, face in self.controls() if text == name or text.startswith(name + ", ")).object().forceActiveFocus(self.core.Qt.TabFocusReason)
+        self.spin(.1)
 
     def shot(self, name):
         if os.environ.get("V4_SHOTS"):
@@ -3996,13 +4001,8 @@ def timing(events=False):
     line = lambda: layer().get("timeline")  # noqa: E731
     everything = lambda color, seconds=4: w.spin(seconds, lambda: lights.all("keyboard", color) and lights.all("pad", color))  # noqa: E731
 
-    def reach(name):
-        """As with the keyboard, which "following" does, but at once: all the way round are a hundred controls."""
-        next(face for text, _, _, face in w.controls() if text == name or text.startswith(name + ", ")).object().forceActiveFocus(w.core.Qt.TabFocusReason)
-        w.spin(.1)
-
     def pick(name, option):
-        reach(next(text for text, *_ in w.controls() if text.startswith(name + ": ")))
+        w.focus(next(text for text, *_ in w.controls() if text.startswith(name + ": ")))
         w.key("Return")
         w.spin(.3)
         at = next(rect for text, _, rect, _ in reversed(w.controls()) if text == option).center()  # not what is called the same and more, as "Color 1, #006cb3"
@@ -4010,7 +4010,7 @@ def timing(events=False):
         w.spin(.5)
 
     def type_(field, text):
-        reach(field)
+        w.focus(field)
         w.write(field, text)
     began, steps = saved()["looks"], len(w.bridge.store.steps["done"])
     w.click("All profiles, and ready-made ones", seconds=1)
@@ -4020,7 +4020,7 @@ def timing(events=False):
         type_("Event called", "done")
         type_("Middle in s", "60")
         pick("Value that changes", "Strength")
-        reach("Remove this moment")
+        w.focus("Remove this moment")
         w.key("Return")  # what is left is one moment
         type_("Strength at that moment in %", "100")
         dark = everything((0, 0, 0))
@@ -4046,7 +4046,7 @@ def timing(events=False):
         lit = everything(ICE)
         press()
         off = everything((0, 0, 0))
-        reach("End at once")
+        w.focus("End at once")
         w.key("Space")
         check("key", unknown and dark and lit and off and (line()["event"], line()["toggle"], line()["leave"]) == ({"key": "W"}, True, "end"), f"unknown refused {unknown}, dark {dark}, pressed {lit}, again {off}, {line()}")
         return w.quiet()
@@ -4055,9 +4055,9 @@ def timing(events=False):
     w.spin(4.2, lambda: seen.append(max(max(color) for color in lights.frame("pad").values())))
     row = [text for text, role, *_ in w.controls() if role == w.gui.QAccessible.ListItem and "from the top" in text]
     check("breath", min(seen) <= 2 and max(seen) >= 177 and "changes by itself" in row[0] and line()["middle"] == 2, f"blue from {min(seen)} to {max(seen)}, {row}")
-    reach("Remove this moment")
+    w.focus("Remove this moment")
     w.shot("timing-over")
-    reach("Add a moment")
+    w.focus("Add a moment")
     w.key("Return")
     w.spin(.3)
     found = line()["frames"]["opacity"]
@@ -4068,17 +4068,17 @@ def timing(events=False):
     moved = line()["frames"]["opacity"][1]
     check("moments", [one["at"] for one in found] == [0, .5, 1, 2] and abs(found[1]["value"] - .5) < 1e-3 and same and (moved["at"], moved["value"]) == (.25, .8), f"{found}, too late refused {same}, then {moved}")
     pick("Value that changes", "Color 1")
-    reach("Add a moment")
+    w.focus("Add a moment")
     w.key("Return")
     w.spin(.3)
-    reach("Color 1 at that moment, #006cb3")
+    w.focus("Color 1 at that moment, #006cb3")
     w.shot("timing-color")
     colored = line()["frames"].get("color 1")
     pick("When it changes by itself", "No")
     check("color", colored == [{"at": 0, "value": 0x6CB3}] and "timeline" not in layer(), f"{colored}, then none: {layer()}")
     everything(ICE)
     pick("Signal that it follows", "Processor load")
-    reach("A value")
+    w.focus("A value")
     w.key("Space")
     follow = layer().get("follow")
     type_("Strength at the first number in %", "60")
@@ -4095,6 +4095,88 @@ def timing(events=False):
 
 def timing_events():
     timing(True)
+
+
+def itself():
+    """Profiles that come by themselves, from the side of the Profiles page to the bytes. Ice Blue is set to come while a signal "build" is above 60 and by Ctrl+Alt+P; then another
+    one is chosen, and Ice Blue is on all lights 1 s after the signal says 90 and gone after it says 0, then from one press of the keys to the next, and the state
+    of the lights says so. The same keys for a second profile, and one letter alone, are refused. While held it is there as long as they are down. An empty field and Never leave no "when"."""
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    file = smoke.APP / "looks.json"
+    data = json.loads(file.read_text())
+    data["app"]["programs"] = True
+    file.write_text(json.dumps(data))
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and lights.all("pad", ICE))
+    from v4.core import ipc
+    when = lambda name="Ice Blue": next(l for l in json.loads(file.read_text())["looks"] if l["name"] == name).get("when")  # noqa: E731
+    blue = lambda: lights.all("keyboard", ICE) and lights.all("pad", ICE)  # noqa: E731
+
+    def say(value):
+        ipc.tell({"do": "signal", "name": "build", "value": value, "seconds": 60})
+
+    def pick(option):
+        w.focus(next(text for text, *_ in w.controls() if text.startswith("Signal that brings the profile: ")))
+        w.key("Return")
+        w.spin(.3)
+        w.click(option, last=True, seconds=.2)
+
+    def press(*names, up=True, down=True):
+        for what, order in [("keydown", names)] * down + [("keyup", names[::-1])] * up:
+            for name in order:
+                subprocess.run(["xdotool", what, name], check=True)
+            w.spin(.2)
+    chord = "Control_L", "Alt_L", "p"
+    say(0)
+    w.click("All profiles, and ready-made ones", seconds=1)
+    pick("build")
+    w.focus("Limit that brings the profile")
+    w.write("Limit that brings the profile", "60")
+    w.focus("Keys that bring the profile")
+    w.write("Keys that bring the profile", "p")
+    alone = "keys" in when()
+    w.write("Keys that bring the profile", "ctrl+alt+p")
+    w.shot("itself")
+    first = when()
+    other = "Synced Rainbow"
+    w.bridge.show(other)
+    w.spin(1)
+    away = not blue()
+    w.focus("Keys that bring the profile")
+    w.write("Keys that bring the profile", "alt+p+ctrl")
+    twice, reason = when(other), w.bridge.message
+    check("set", not alone and first == {"only": {"name": "build", "above": 60}, "keys": ["Ctrl", "Alt", "P"]} and away and twice is None and "Ice Blue already" in reason, f"{first}, P alone {alone}, the same keys again {twice}: {reason!r}")
+    say(90)
+    came = w.spin(5, blue)
+    told = w.bridge.property("status")["text"]
+    say(0)
+    went = w.spin(5, lambda: not blue())
+    check("condition", came and "Ice Blue, which came by itself" in told and went, f"came {came}, {told!r}, went {went}")
+    press(*chord)
+    on = w.spin(3, blue)
+    press(*chord)
+    off = w.spin(3, lambda: not blue())
+    w.bridge.show("Ice Blue")
+    w.spin(.5)
+    w.focus("While held")
+    w.key("Space")
+    w.bridge.show(other)
+    w.spin(1, lambda: not blue())
+    press(*chord, up=False)
+    held = w.spin(3, blue)
+    press(*chord, down=False)
+    let = w.spin(3, lambda: not blue())
+    check("keys", on and off and held and let and when()["hold"] is True, f"on {on}, off {off}, held {held}, let go {let}, {when()}")
+    w.bridge.show("Ice Blue")
+    w.spin(.5)
+    pick("Never")
+    w.focus("Keys that bring the profile")  # which marks all of it
+    w.key("Backspace")
+    w.key("Return")
+    check("none", when() is None, f"{when()}")
+    w.quiet()
 
 
 def settings():
@@ -4237,11 +4319,17 @@ def sizes(page=""):
         w.click("Change its effects", seconds=.6)
         for size in WIDE:
             w.view.resize(*size)
-            w.reach("Second number in Mbit/s", back=True)
+            w.focus("Second number in Mbit/s")
             look(f"studio timing top {size[0]}")
-            w.reach("Remove this moment")
+            w.focus("Remove this moment")
             look(f"studio timing {size[0]}")
-        return fits("3 sizes")
+        w.bridge._edit("test", lambda data: looks_.find(data, w.bridge.current).update(when={"only": {"name": "cpu_temperature", "above": 80}, "keys": ["Ctrl", "Shift", "Alt", "PgD"]}))
+        w.click("All profiles", seconds=.6)
+        for size in WIDE:
+            w.view.resize(*size)
+            w.focus("While held")
+            look(f"profiles itself {size[0]}")
+        return fits("3 sizes, 2 pages")
     if page == "profiles":
         w.click("All profiles, and ready-made ones", seconds=.6)
         for size in WIDE:

@@ -19,6 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import signals_check as base  # noqa: E402  the made-up lights, desks and services of that check. It sets the folders up
 from signals_check import KB, NAMES, at, looks, loop, playing, rows  # noqa: E402
 
+from v4.core import signals, switching, timelines  # noqa: E402
+
 ROW = rows("a:row")
 WHITE = {"pattern": "sync", "colors": [0xFFFFFF]}
 FPS = 50
@@ -319,6 +321,166 @@ def service():
     return good, f"mA and brightest byte {got}, before the event {answers[0]}, the light that wears out {steady}, {said}, {refused}"
 
 
+@part
+def switches():
+    """Profiles that come by themselves, ten steps a second. "Hot" is for a processor above 80, "Mild" for one above 40, "Game" for Ctrl+Alt+P, "Long" for the same with Shift, "Now" while F9 is
+    down. A condition counts once it has been true, or false, for 1 s: 90 from 1 s on brings Hot at 2 s, 50 from 3 s on keeps Mild (true since 1 s) and ends Hot at 4 s, 0 from 5 s on
+    ends that at 6 s, and 90 and 0 by turns every half second bring nothing. Keys come before conditions: from a press to the next, right Ctrl as well as left; with Shift it is Long alone, and
+    letting go of Shift first brings nothing new. F9 counts while it is down. A choice by hand ends both, and Hot comes back only after the heat was gone for 1 s and is there again for 1 s. With the
+    lights off a condition does nothing and keys do."""
+    profile = lambda name, **when: {"name": name, "layers": [WHITE], "when": when}  # noqa: E731
+    hot = {"only": {"name": "cpu", "above": 80}}
+    data = looks.clean({"looks": [{"name": "Usual", "layers": [WHITE]}, profile("Hot", **hot), profile("Mild", only={"name": "cpu", "above": 40}), profile("Game", keys=["Ctrl", "Alt", "P"]),
+                                  profile("Long", keys=["Ctrl", "Alt", "Shift", "P"]), profile("Now", keys=["F9"], hold=True)]})[0]
+
+    def play(until, cpu, held=None, chosen=(), showing=data):
+        """[(second, name)] of every change. `cpu` and `held`: {second: what is so from then on}"""
+        it, said, last = switching.Switching(), [], ""
+        for i in range(round(until * 10) + 1):
+            now = i / 10
+            if now in chosen:
+                it.choose()
+            it.take(showing)
+            value, keys = (next((one for when, one in reversed(list((of or {}).items())) if when <= now), None) for of in (cpu, held))
+            name, _ = it.step(at(value) if value is not None else {}, {NAMES[key] for key in (keys or "").split()}, 100 + now)
+            if name != last:
+                said.append((now, name))
+            last = name
+        return said
+    one = {1: "LCtrl LAlt P", 1.2: "", 3: "RCtrl LAlt P", 3.2: ""}
+    off = {**data, "showing": {**data["showing"], "off": True}}
+    got = {
+        "conditions": (play(8, {0: 0, 1: 90, 3: 50, 5: 0}), [(2, "Hot"), (4, "Mild"), (6, "")]),
+        "trembles": (play(6, {i / 2: 90 * (i % 2) for i in range(12)}), []),
+        "press": (play(5, {0: 90}, one), [(1, "Game"), (3, "Hot")]),
+        "long": (play(3, {}, {1: "LCtrl LShift LAlt P", 1.2: "LCtrl LAlt P", 1.4: ""}), [(1, "Long")]),
+        "held": (play(3, {}, {1: "F9 W", 2: "W"}), [(1, "Now"), (2, "")]),
+        "other keys": (play(3, {}, {1: "LCtrl P", 1.5: "LAlt P"}), []),
+        "chosen": (play(9, {0: 90, 4: 0, 6: 90}, {2: "LCtrl LAlt P", 2.1: ""}, (3,)), [(1, "Hot"), (2, "Game"), (3, ""), (7, "Hot")]),
+        "chosen first": (play(4, {1: 90}, None, (0,)), []),
+        "off": (play(5, {0: 90}, one, showing=off), [(1, "Game"), (3, "")])}
+    bad = {name: both for name, both in got.items() if both[0] != both[1]}
+    texts = [(switching.keys("ctrl + alt+p"), ["Ctrl", "Alt", "P"]), (switching.keys("f9"), ["F9"]), (switching.keys(" "), None)]
+    refused = 0
+    for text in ("P", "Ctrl+Alt+Hyper", "Ctrl+", "P+P", "A+B+C+D+E", "Space", "Ctrl"):
+        try:
+            switching.keys(text)
+        except ValueError:
+            refused += 1
+    return not bad and all(a == b for a, b in texts) and refused == 7, f"{len(got)} courses, wrong: {bad}, texts {texts}, refused {refused} of 7"
+
+
+@part
+def profiles():
+    """The same through the running service, with the limits. The usual profile leaves the strip dark and has green for the light that wears out; all others are white everywhere. By a
+    condition and by keys white is 28 on the strip, at most 680 mA, and it is dark again after both; the other light keeps its one green. The rule for the app in front comes before the condition and after
+    the keys. A profile whose "when" makes no sense is named, loses only that, and the next one still comes. Without the right to read keys the service says why and the condition still works. A copy
+    and a saved file have no "when"."""
+    strip, slow = Fed(rows("b:strip", 87)), base.Seen(rows("c:slow", 1))
+    slow.belongs({"keeps": True, "power": "maker", "fps": 30})
+    held, front = set(), [""]
+    loop.key_reader = lambda: lambda: held
+    green = {"pattern": "sync", "colors": [0x00FF00], "lights": [{"device": slow.device.id}]}
+    service, run = base.serving([green], strip, slow)
+    base.switched(True)
+    loop.focus.watch = lambda: (lambda: front[0], None)
+    condition = {"only": {"name": "build", "above": 50}}
+    with loop.Store().edit("Bright") as data:
+        data["app"]["brightness"] = 100
+        for name, when in (("Hot", condition), ("Game", {"keys": ["Ctrl", "Alt", "P"]}), ("Ruled", None)):
+            looks.add(data, name, [WHITE])
+            if when:
+                looks.find(data, name)["when"] = when
+        data["rules"]["doom"] = {"look": "Ruled"}
+    run(1.)
+    signal = lambda value: base.told(run, {"do": "signal", "name": "build", "value": value, "seconds": 60})  # noqa: E731
+
+    def tap():
+        held.update((NAMES["LCtrl"], NAMES["LAlt"], NAMES["P"]))
+        run(.1)
+        held.clear()
+        run(.6)
+    seen = [service.by]
+    dark = [max(strip.frames[-1][1])]
+
+    def hot():
+        signal(100)
+        run(1.2)
+        seen.append(service.by)
+
+    def game():
+        signal(0)
+        run(1.8)
+        dark.append(max(strip.frames[-1][1]))
+        tap()
+        seen.append(service.by)
+    got, steady = limits(service, run, strip, slow, {"condition": hot, "keys": game})
+    signal(100)
+    front[0] = "doom"
+    run(1.3)
+    order = [service.engine.shown[strip.device.id][0]["name"]]
+    tap()  # switches it off
+    order.append(service.engine.shown[strip.device.id][0]["name"])
+    front[0] = "desk"
+    run(.4)
+    order.append(service.engine.shown[strip.device.id][0]["name"])
+    raw = json.loads(json.dumps(loop.Store().data))
+    clean = looks.clean(raw)[1]
+    looks.find(raw, "Game")["when"] = {"keys": ["Hyper"]}
+    spoiled, problems = looks.clean(raw)
+    wrong = [5, {}, {"only": {}}, {"only": {"name": "cpu"}}, {"only": {"name": "cpu", "above": "1"}}, {"only": {"name": "cpu", "above": float("nan")}}, {"keys": []}, {"keys": "Ctrl"}, {"keys": ["P"]}, {"keys": ["Ctrl", 5]}, {"keys": [["P"], "Ctrl"]},
+             {"keys": ["Ctrl", "Ctrl"]}, {"keys": ["Ctrl", "P"], "hold": 1}, {"hold": True}]
+    named = [looks.clean({"looks": [{"name": "Bad", "layers": [WHITE], "when": when}]}) for when in wrong]
+    good = looks.clean({"looks": [{"name": "Good", "layers": [WHITE], "when": {**condition, "later": [1]}}]})
+    exact = (not clean and problems == ["look 'Game': when"] and looks.find(spoiled, "Hot")["when"] == condition and "when" not in looks.find(spoiled, "Game")
+             and all(found == ["look 'Bad': when"] and "when" not in data["looks"][0] for data, found in named) and not good[1] and good[0]["looks"][0]["when"]["later"] == [1])
+    looks.duplicate(spoiled, "Hot")
+    alone = "when" not in looks.find(spoiled, "Hot 2") and "when" not in looks.exported(spoiled, ["Hot"])["looks"][0]
+
+    def silent():
+        raise RuntimeError("not here")
+    loop.key_reader = silent
+    service.held = None
+    run(.3)
+    still = service.deaf, service.by
+    ok = (seen == ["", "Hot", "Game"] and dark == [0, 0] and all(most <= 680 and top == 28 for most, top in got.values()) and steady == [(0, 255, 0)] and order == ["Game", "Ruled", "Hot"]
+          and exact and alone and still == ("not here", "Hot"))
+    return ok, f"by itself {seen}, dark {dark}, mA and brightest byte {got}, the light that wears out {steady}, with the app {order}, damaged ones named {exact}, a copy without {alone}, without keys {still}"
+
+
+@part
+def broken():
+    """These checks can fail: with changes that fade in, a second copy that starts over, a condition that ends nothing, conditions that count at once, a value that nothing
+    follows, and a light that wears out that sees what comes by itself, the parts for them must fail."""
+    wrong = {"smoke": "fades", "copies": "one", "holds": "stays", "switches": "hasty", "follow": "deaf", "profiles": "worn"}
+    failed = []
+    for name, how in wrong.items():
+        folder = Path(tempfile.mkdtemp(dir=base.TMP, prefix="b"))
+        (folder / "rt").mkdir(mode=0o700)
+        done = subprocess.run([sys.executable, __file__, "--part", name], env={**os.environ, "V4_CHECK": str(folder), "V4_BROKEN": how}, capture_output=True, text=True, timeout=100)
+        failed += [name] if done.stdout.startswith("FAIL") else []
+    return failed == list(wrong), f"broken on purpose: {', '.join(wrong)}; noticed: {', '.join(failed)}"
+
+
+def spoil(how):
+    """One fault, for broken()."""
+    if how == "fades":
+        whole = loop.Player.played
+        loop.Player.played = lambda *args: (lambda look: {**look, "layers": [{key: value for key, value in layer.items() if key != "play"} for layer in look["layers"]]})(whole(*args))
+    elif how == "one":
+        timelines.COPIES = 1
+    elif how == "stays":
+        whole = timelines.Run.step
+        timelines.Run.step = lambda self, line, passed, holds, events: whole(self, line, passed, True, events)
+    elif how == "hasty":
+        switching.STEADY = 0.
+    elif how == "deaf":
+        signals.values = lambda layer, readings: {}
+    elif how == "worn":
+        whole = looks.shown
+        looks.shown = lambda data, devices, app="", main=None, by="": whole(data, devices, app, main, by or "Hot")
+
+
 def main():
     wanted = sys.argv[1:] or list(PARTS)
     if set(wanted) - set(PARTS):
@@ -344,6 +506,7 @@ def main():
 if __name__ == "__main__":
     if sys.argv[1:2] != ["--part"]:
         main()
+    spoil(os.environ.get("V4_BROKEN"))
     ok, detail = PARTS[sys.argv[2]]()
     print(f"{'PASS' if ok else 'FAIL'}  {detail}", flush=True)
     os._exit(0)

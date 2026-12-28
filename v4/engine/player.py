@@ -35,7 +35,7 @@ class Player:
         self.runs, self.happened, self.last = {}, [], math.inf  # runs: {(name of a look, id of a layer): timelines.Run}. happened: events since the last frame
         self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
 
-    def arrange(self, data, devices, leads, app="", net=""):
+    def arrange(self, data, devices, leads, app="", net="", by=""):
         """Take over what to show, which devices there are, where they stand and how late each responds. `net`, "desk" or "room": frames()
         has the color at each node of that mesh too, under scene.NET, if a device shares the look of the desk and the engine has room."""
         self.data, self.places, self.lifted = data, desk.places(data["desk"], devices, everything=True), room.lifted(data, devices)
@@ -48,7 +48,7 @@ class Player:
             where[scene.NET] = [(0, i, [point]) for i, point in enumerate(self.net[2])]
         self.regions, self.pixel = regions.lights(data, where), regions.followed(data)
         self.main = min(devices, key=lambda d: (d.kind != "keyboard", (d.rows, d.columns) not in RAZER_GRIDS))
-        self.shown = looks.shown(data, list(self.places), app, self.main.id)
+        self.shown = looks.shown(data, list(self.places), app, self.main.id, by)
         self.off = all(look is None for look, _, _ in self.shown.values())
         width, depth = desk.size(data["desk"])
         area = -width / 2, -depth / 2, width / 2, depth / 2
@@ -116,7 +116,7 @@ class Player:
     def lasting(self, name):
         """(one color, what `meant` would hold) of a device by the user's own choice alone, for a light that every change wears
         out: of the lowest layer that is on, rather one that doesn't wait for keys, sound or a signal. Only the settings change it, not
-        the app in front, an idle computer or turning all lights off."""
+        the app in front, a profile that comes by itself, an idle computer or turning all lights off."""
         data = {**self.data, "showing": {**self.data["showing"], "off": False}}
         look, _, level = looks.shown(data, list(self.places), "", self.main.id)[name]
         layers = [(self.patterns[layer["pattern"]], layer) for layer in looks.drawable(data, look, 0., self.regions)["layers"]

@@ -42,7 +42,7 @@ class Profiles(QObject):
     def mine(self):
         return [{"name": l["name"], "what": f"look/{l['name']}", "category": l["category"],
                  "favorite": l["favorite"], "on": l["name"] == self.bridge.current,
-                 "note": l.get("vendor_note") or ("One of your favorites" if l["favorite"] else "")}
+                 "note": l.get("vendor_note") or ("One of your favorites" if l["favorite"] else "Comes by itself" if "when" in l else "")}
                 for l in looks.in_order(self.data)]
 
     @Property("QVariantList", notify=changed)

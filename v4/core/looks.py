@@ -2,7 +2,8 @@
 
 {"version": 1, "revision": 12,
  "looks": [{"name": "Ember", "category": "Classic", "favorite": false, "tempo": 1.0, "original": "ember",
-            "layers": [layer, ...]}],                              from the bottom to the top
+            "layers": [layer, ...],                                from the bottom to the top
+            "when": {...}}],                                       may be missing: when it comes by itself, see switching.py
  "groups": {"Movement": [{"device": "1532:0287", "keys": ["W", "A", "S", "D"]}]},
  "regions": {"Keyboard zone": {...}}, "mesh": {"desk": 50, "room": 500},     see regions.py, with "effects": ["desk", "room"] where effects follow it
  "showing": {"look": "Ember", "off": false, "at": 1766570000.0},   "at" marks every choice made by hand
@@ -35,7 +36,7 @@ version does not know is kept as it is. Tempo is .25 to 4 and names are unique, 
 import copy
 import sys
 
-from . import desk, regions, room, timelines
+from . import desk, regions, room, switching, timelines
 from .layout import GROUPS
 from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 
@@ -179,6 +180,9 @@ def _look(entry, name, problems):
     if "default" in look and not _default(look["default"]):
         problems.append(f"look {name!r}: default")
         del look["default"]
+    if "when" in look and not (_finite(look["when"]) and switching.valid(look["when"])):
+        problems.append(f"look {name!r}: when")
+        del look["when"]
     for key in look.keys() - {"name", "layers", "category", "favorite", "tempo", "original", "default"}:
         if not _finite(look[key]):
             problems.append(f"look {name!r}: {key}")
@@ -356,8 +360,9 @@ def rule_for(data, app):
     return next((rule for name, rule in data["rules"].items() if name.casefold() == app.casefold()), {}) if app else {}
 
 
-def shown(data, devices, app="", main=None):
+def shown(data, devices, app="", main=None, by=""):
     """What each of `devices` (ids) shows while `app` is in front: {id: (look or None, mode, brightness 0 to 1)}.
+    `by`: the look that comes by itself, see switching.py. It stands in for the one the user chose, also when the lights are off.
 
     A rule for a device comes first, then the device's own look, then the rule for the desk, then the look the
     user chose. One that is gone counts as not set. None is a released device. `main` is the keyboard that
@@ -367,7 +372,7 @@ def shown(data, devices, app="", main=None):
     on their own or mirroring while it showed: "apart" in "showing".
     """
     rule = rule_for(data, app)
-    now = find(data, rule.get("look")) or (None if data["showing"]["off"] else find(data, data["showing"]["look"]))
+    now = find(data, rule.get("look")) or find(data, by) or (None if data["showing"]["off"] else find(data, data["showing"]["look"]))
     whole, apart = bool(now) and now.get("whole_desk") is True, _apart(data)
     result = {}
     for device in sorted(devices, key=lambda d: d != main):  # the main one first, as others may show the same
@@ -506,7 +511,7 @@ def _own_copy(look):
     copied = copy.deepcopy(look)
     if "vendor_key" in copied:
         copied["original"] = ""
-    for key in (*_IMPORTED, "default"):  # a copy is reset to how it was when it was made
+    for key in (*_IMPORTED, "default", "when"):  # a copy is reset to how it was when it was made, and one that came in a file never shows by itself
         copied.pop(key, None)
     return copied
 
@@ -615,7 +620,7 @@ def exported(data, names):
     or room, so what shows only in some shows everywhere in the file."""
     looks = copy.deepcopy([_required(data, name) for name in names])
     for look in looks:
-        look.pop("default", None)
+        look.pop("default", None), look.pop("when", None)
         for entry in look["layers"]:
             if "lights" in entry:
                 rest = [part for part in entry["lights"] if "region" not in part]

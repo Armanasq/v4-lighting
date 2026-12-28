@@ -1,15 +1,16 @@
-"""What the chosen effect follows, under the name `F`: a signal of the computer or of a program, see core/signals.py. On the Studio page and on that of a device."""
+"""What the chosen effect follows, under the name `F`: a signal of the computer or of a program, see core/signals.py. On the Studio page and on that of a device. And
+on the page of the profiles when one comes by itself, see core/switching.py."""
 import math
 import threading
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import signals, timelines
+from ..core import looks, signals, switching, timelines
 from ..engine import native
 from ..system import sensors
 from .timing import Values
 
-NOTHING, ALWAYS = "Nothing", "Always"  # in the lists, which otherwise hold signals
+NOTHING, ALWAYS, NEVER = "Nothing", "Always", "Never"  # in the lists, which otherwise hold signals
 
 
 class Following(QObject):
@@ -37,9 +38,9 @@ class Following(QObject):
         return self.bridge.open_layer
 
     def _names(self):
-        """{label: name} of all signals there are now, and of those that the chosen effect follows."""
-        layer = self._layer() or {}
-        mine = sorted(signals.used([{**layer, "on": True}]))
+        """{label: name} of all signals there are now, and of those that the chosen effect and the profile follow."""
+        layer, when = self._layer() or {}, self._when()
+        mine = sorted(signals.used([{**layer, "on": True}]) | ({when["only"]["name"]} if "only" in when else set()))
         return {self.bridge.signal_label(name): name for name in dict.fromkeys([*self.offered, *sorted(self.readings.keys() - signals.COMPUTER.keys()), *mine])}
 
     def _range(self, name):
@@ -74,10 +75,13 @@ class Following(QObject):
             values, name, one = value
             found.update({"value": values.label(name), "values": list(values.names), "color": timelines.is_color(name), "valueUnit": values.unit(name),
                           "from": values.text(name, one["from"]), "to": values.text(name, one["to"])})
-        if only := layer.get("only"):
-            side = "below" if "below" in only else "above"
-            found.update({"only": self.bridge.signal_label(only["name"]), "side": side, "limit": f"{only.get(side, 0):g}", "limitUnit": self._range(only["name"])[0], "limitNow": self._now(only["name"])})
-        return found
+        return {**found, **self._limit(layer.get("only"))}
+
+    def _limit(self, only, silent="so this effect does not show"):
+        if not only:
+            return {}
+        side = "below" if "below" in only else "above"
+        return {"only": self.bridge.signal_label(only["name"]), "side": side, "limit": f"{only.get(side, 0):g}", "limitUnit": self._range(only["name"])[0], "limitNow": self._now(only["name"], silent)}
 
     @Slot(str)
     def follow(self, label):
@@ -176,9 +180,12 @@ class Following(QObject):
         def change(layer):
             layer.pop("only", None)
             if name:
-                _, low, high = self._range(name)
-                layer["only"] = {"name": name, "above": round((low + high) / 2, 3)}
+                layer["only"] = self._begin(name)
         self.bridge._change_layer("Condition", change)
+
+    def _begin(self, name):
+        _, low, high = self._range(name)
+        return {"name": name, "above": round((low + high) / 2, 3)}
 
     @Slot(str, str)
     def setLimit(self, side, text):
@@ -186,8 +193,58 @@ class Following(QObject):
         if value is None or side not in ("above", "below"):
             return
 
-        def change(layer):
-            for key in ("above", "below"):
-                layer["only"].pop(key, None)
-            layer["only"][side] = value
-        self.bridge._change_layer("Condition", change)
+        self.bridge._change_layer("Condition", lambda layer: layer.update(only={**{key: one for key, one in layer["only"].items() if key not in ("above", "below")}, side: value}))
+
+    # The profile
+
+    def _when(self):
+        return (looks.find(self.bridge.store.data, self.bridge.current) or {}).get("when", {})
+
+    def _come(self, text, change):
+        """`change` gets "when" of the profile, which goes away with the last that is in it."""
+        name = self.bridge.current
+
+        def edit(data):
+            look = looks.find(data, name)
+            when = dict(look.pop("when", {}))
+            change(when)
+            if when.keys() & {"only", "keys"}:
+                look["when"] = when
+        self.bridge._edit(f"{text} of {name}", edit)
+
+    @Property("QVariantMap", notify=changed)
+    def itself(self):
+        """When the profile that is chosen now comes by itself."""
+        when = self._when()
+        return {"signals": list(self._names()), "only": NEVER, "side": "", "limitNow": "", "keys": "+".join(when.get("keys", [])), "hold": when.get("hold") is True,
+                "deaf": (self.bridge.frame or {}).get("deaf") or "", **self._limit(when.get("only"), "so it does not come")}
+
+    @Slot(str)
+    def comeWhile(self, label):
+        name = self._names().get(label)
+        self._come("Condition", lambda when: when.update(only=self._begin(name)) if name else when.pop("only", None))
+
+    @Slot(str, str)
+    def setComeLimit(self, side, text):
+        value = self._number(text)
+        if value is not None and side in ("above", "below") and "only" in self._when():
+            self._come("Condition", lambda when: when.update(only={"name": when["only"]["name"], side: value}))
+
+    @Slot(str)
+    def setKeys(self, text):
+        """"Ctrl+Alt+P", or nothing for none."""
+        try:
+            keys = switching.keys(text)
+        except ValueError as error:
+            self.bridge.say(str(error))
+            return
+        other = next((look["name"] for look in self.bridge.store.data["looks"] if keys and look["name"] != self.bridge.current and set(look.get("when", {}).get("keys", [])) == set(keys)), None)
+        if other:
+            self.bridge.say(f"These keys bring {other} already.")
+        else:
+            self._come("Keys", lambda when: when.update(keys=keys) if keys else [when.pop(key, None) for key in ("keys", "hold")])
+
+    @Slot(bool)
+    def setHold(self, on):
+        if "keys" in self._when():
+            self._come("Keys", lambda when: when.update(hold=on))

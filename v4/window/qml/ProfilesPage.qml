@@ -109,6 +109,8 @@ Item {
             Btn { width: parent.width; sign: "plus"; size: 14; text: "New, with one color"; onClicked: { root.shelf = "mine"; root.source = ""; P.new() } }
             Btn { width: parent.width; sign: "arrow-down"; size: 14; text: "Load from a file"; onClicked: loading.open() }
             Btn { width: parent.width; sign: "refresh-cw"; size: 14; text: "Refresh vendor profiles"; onClicked: P.refreshVendors() }
+            Rectangle { width: parent.width; height: 1; color: "#2effffff" }
+            ByItself { width: parent.width }
             Txt { width: parent.width; wrapMode: Text.WordWrap; size: 13; color: D.message && D.messageIsTrouble ? T.warn : T.muted; text: D.message }
         }
     }

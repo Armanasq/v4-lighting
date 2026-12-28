@@ -11,8 +11,9 @@ from base64 import b64encode
 from dataclasses import asdict
 from pathlib import Path
 
-from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings, signals, vendor_profiles
+from ..core import calibration, desk, ipc, looks, regions, room, scene, secrets, settings, signals, switching, vendor_profiles
 from ..core.color import rgb
+from ..core.keys import key_reader
 from ..core.store import Store
 from ..devices.hub import Hub, give_back
 from ..devices.network import bluetooth
@@ -103,7 +104,8 @@ class Service:
         self.sensors, self.readings, self.lit = sensors.Sensors(), {}, frozenset()  # lit: the ids of the lights that the hub has
         self.programs = programs.Programs(lambda: ([device for device in self.devices if device.id in self.lit], self.single, self.data, self.readings))
         self.store = Store()
-        self.data, self.app = self.store.data, ""  # the app whose rule applies
+        self.data, self.app, self.by = self.store.data, "", ""  # the app whose rule applies, and the profile that comes by itself
+        self.switching, self.held, self.deaf = switching.Switching(), None, ""  # held: gives the keys that are down. deaf: why it can't
         self.ready, self.status, self.check = False, "Connecting...", 0
         self.asleep, self.fix, self.notified = False, None, False
         self.resting = set()  # the lights on a battery that are dark, as nobody uses the computer
@@ -111,6 +113,8 @@ class Service:
         self.focus = self.seen = self.front = None
         self.chosen = self.data["showing"]["at"]
         self.manual = time.time() - self.chosen < 5  # a choice that just started this service
+        if self.manual:
+            self.switching.choose()
         try:
             self.override = OVERRIDE.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
@@ -118,13 +122,13 @@ class Service:
         self.arrange(USUAL)
 
     @staticmethod
-    def lighting_options(data, app=""):
-        """What the drivers are told while `app` is in front."""
+    def lighting_options(data, app="", by=""):
+        """What the drivers are told while `app` is in front and the profile `by` came by itself."""
         options = data.get("lights", {})
         if sys.platform != "win32":
             return options
         steel = options.get("steelseries", {})
-        selected = (looks.find(data, looks.rule_for(data, app).get("look"))
+        selected = (looks.find(data, looks.rule_for(data, app).get("look")) or looks.find(data, by)
                     or (None if data["showing"]["off"] else looks.find(data, data["showing"]["look"])))
         # GG can only play its own profile: once the user changes something, the laptop's lights are ours to draw.
         if (steel.get("prefer_gg") is True and selected and selected.get("original") in ("steel", "aurora-all", "msi-aurora")
@@ -139,29 +143,47 @@ class Service:
         self.programs.switch(self.data["app"].get("programs") is True)
         if self.tray:
             self.tray.follow(self.data)
-        if now < self.check:
+        by, strong = self.come(now)
+        if now < self.check and by == self.by:
             return
         self.check = now + .1
-        before = self.data, self.app
+        before = self.data, self.app, self.by
+        self.by = by
         if self.store.refresh():
             self.data, showing = self.store.data, self.store.data["showing"]
             if showing["at"] != self.chosen:  # choosing the same look again counts too
                 self.chosen, self.manual = showing["at"], True
+                self.switching.choose()
                 if self.hub:  # it can't say what it shows, so a choice made again is sent to it again
                     self.hub.ask(setup.MOUSE_ID, lambda light: getattr(light, "again", lambda: None)())
                 logging.info("Selected %s", "off" if showing["off"] else showing["look"])
         self.follow()
-        self.app = self.front if self.front and self.front != self.override and looks.rule_for(self.data, self.front) else ""
+        self.app = self.front if self.front and self.front != self.override and not strong and looks.rule_for(self.data, self.front) else ""
+        if self.by != before[2]:
+            logging.info("%s", f"Showing {self.by}, which came by itself" if self.by else "The profile that came by itself goes")
         if self.app != before[1]:
             logging.info("%s", f"Showing the rule for {self.app}" if self.app else "Showing the user's choice again")
         stamp = calibration.stamp()
         if stamp != self.stamp:
             self.measured, self.stamp = calibration.load(), stamp
-        if self.data is not before[0] or self.app != before[1]:
-            options = self.lighting_options(self.data, self.app)
+        if self.data is not before[0] or (self.app, self.by) != before[1:]:
+            options = self.lighting_options(self.data, self.app, self.by)
             if options != self.lighting_options(*before) and not (self.hub and self.hub.adopt(options)):
                 self.release()  # a new hub with the new options
             self.arrange(self.connected)
+
+    def come(self, now):
+        """What switching.py says now. The keys that are down are read only while a profile has a shortcut and this user is at the computer."""
+        self.switching.take(self.data)
+        if not self.switching.listens() or self.elsewhere:
+            self.held, self.deaf = None, ""
+        elif not self.held and not self.deaf:
+            try:
+                self.held = key_reader()
+            except RuntimeError as error:
+                self.deaf = str(error)
+                logging.warning("Shortcuts of profiles are off. %s", error)
+        return self.switching.step(self.readings, self.held() if self.held else (), now)
 
     def listen(self, now):
         """What the calibration page asks for."""
@@ -244,7 +266,7 @@ class Service:
                 logging.warning("%s", error)
         if self.engine:
             self.engine.afresh = self.data["change"]["spread"]
-            self.engine.arrange(self.data, devices, self.leads, self.app, self.net)
+            self.engine.arrange(self.data, devices, self.leads, self.app, self.net, self.by)
             self.show_points()
 
     def show_points(self):
@@ -277,7 +299,7 @@ class Service:
             self.back()
         if not self.hub:
             with self.door:
-                self.hub = Hub(self.lighting_options(self.data, self.app), **({"resting": True} if self.away else {}))
+                self.hub = Hub(self.lighting_options(self.data, self.app, self.by), **({"resting": True} if self.away else {}))
         self.ready, status, self.fix = self.hub.status()
         if status != self.status:
             self.status = status
@@ -376,7 +398,7 @@ class Service:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
             return .05
         shown, happened = not (self.engine.off or self.elsewhere or self.asleep), self.programs.events()
-        self.sensors.want(self.engine.followed & signals.COMPUTER.keys() if shown else ())
+        self.sensors.want(((self.engine.followed if shown else set()) | (set() if self.elsewhere or self.data["showing"]["off"] else self.switching.signals())) & signals.COMPUTER.keys())
         self.readings = {**self.programs.readings(now), **{name: signals.reading(name, value) for name, value in self.sensors.values.items()}}
         frame.update(signals=self.readings, interface=self.programs.trouble)
         if self.elsewhere:
@@ -392,7 +414,7 @@ class Service:
             self.engine.event(name)
         # What each device shows, for the window: {id: [name of the look, mode]}. "rule" is the app it is for.
         frame["shown"] = {name: [look["name"] if look else "", mode] for name, (look, mode, _) in self.engine.shown.items()}
-        frame["rule"] = self.app
+        frame["rule"], frame["by"], frame["deaf"] = self.app, self.by, self.deaf
         request = self.test.read()
         testing = keytest.testing(request, now)
         off, spreads = self.engine.off and not testing, self.data["change"]["spread"]
