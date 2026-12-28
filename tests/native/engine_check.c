@@ -477,6 +477,10 @@ static int fuzz(long calls)
             for (size_t i = 0; i < size / 3; i++)
                 over_[i] = below(3) ? -1 - (int32_t)below(3) : (int32_t)roll();
             v4e_overlay(e, below(SLOTS + 1), below(3) ? over_ : NULL, below(9) ? size / 3 : roll());
+            static float seen_[V4E_POINTS * 4];
+            for (size_t i = 0; i < size / 3 * 4; i++)
+                seen_[i] = (float)nasty(0, 1);
+            v4e_picture(e, below(SLOTS + 1), below(3) ? seen_ : NULL, below(9) ? size / 3 : roll());
         } else {
             now += below(200) ? below(40) * .001 : 0;
             if (v4e_render(e, looks, layers, tempo, brightness, below(300) ? now : nasty(-1e6, 1e6), out, size) || (v4e_calming(e) & ~1)) {

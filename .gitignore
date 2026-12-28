@@ -17,6 +17,7 @@ history.json
 profiles.json
 window.json
 backups/
+/pictures/
 history.broken.json
 service-errors.log
 
