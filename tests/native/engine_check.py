@@ -557,7 +557,7 @@ def far():
         three, edge = (native.Engine([KEYBOARD, PAD, LAMP], {**scene.DESK, "lamp": p}, desk) for p in (Place(3000, 40), Place(302, 40)))
         for (_, a), (_, b) in zip(*(play(look, 2, fps=20, engine=e, **inputs(name)) for e in (three, edge))):
             if name not in ("wave", "radial", "spiral", "plasma", "radar", "rings", "water", "pond", "splash",
-                            "drift", "cycle", "steps", "fixed", "stars", "notes") and a["lamp"] != b["lamp"]:
+                            "drift", "cycle", "steps", "fixed", "stars", "notes", "picture") and a["lamp"] != b["lamp"]:
                 differ.append(name)
         near, alone = (native.Engine([KEYBOARD, PAD, *lamps], {**scene.DESK, **FAR}, HOME) for lamps in (LAMPS, []))
         for (_, c), (_, d) in zip(*(play({"pattern": name}, 6, engine=e, **inputs(name)) for e in (near, alone))):

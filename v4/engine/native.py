@@ -336,7 +336,10 @@ class Engine:
             if at and device.id in at:
                 lights = list(zip(device.leds, at[device.id]))
             self.points[device.id] = [[(*point[:2], point[2] if len(point) > 2 else 0.) for point in where] for _, where in lights]
-            alone = len(lights) == 1 and device.kind != "strip" and device.id not in room and (*size, place)
+            alone = len(lights) == 1 and device.kind != "strip" and (*size, place)
+            if alone and device.id in room:  # standing up it covers what its outline covers in the picture, and one point is no outline
+                across, along = ([point[i] for point in lights[0][1]] for i in (-2, -1))
+                alone = len(across) > 1 and (max(across) - min(across), max(along) - min(along), scene.Place((max(across) + min(across)) / 2, (max(along) + min(along)) / 2))
             self._areas.append(("node" if device.id == scene.NET or at and device.id in at else device.kind, alone, [[tuple(point[-2:]) for point in where] for _, where in lights]))
             if len(lights) == 1:
                 self.ways[device.id] = [(*point, 0.) for point in around.get(device.id, ())] or self.points[device.id][0]

@@ -12,6 +12,7 @@ fits      the same picture in a frame of 200 x 200. contain: it is 200 x 100, so
           (-90, 80) is red. stretch: (50, 80) is blue. In a frame of 400 x 200 a light half beside the picture has g = .5 of red over nothing, 186 to 188
 one       a mousepad of 300 x 200 with one light, its middle at x 0: the mean of its area, BC00BC. With its middle at x 50 two thirds are blue: g = 1/3 and
           2/3 are 156 and 213
+standing  the same pad up in the room, over the same part of the picture: the same color
 strip     five lights 50 mm apart on a strip 6 mm behind the back edge of the picture show the edge, FF0000 twice and 0000FF twice, and the middle one 188
 moves     to the right, after a quarter of a round: at x -50 is what was at -150, red, and at -150 what was at 150, blue. A GIF of red for .1 s and blue for .3 s is
           red at .05, blue at .15 and .35 and red again at .45 s
@@ -145,6 +146,9 @@ def places_():
     pad = scene.Device("pad", "Pad", "mousepad", 300, 200, 1, 1, (scene.Led(0, 0, scene.edge(300, 200, 20)),))
     a, b = shown(pad, [layer(HALF)])[0], shown(pad, [layer(HALF)], place=scene.Place(50, 0))[0]
     check("one", close(a, (188, 0, 188)) and close(b, (156, 0, 213)), (a, b))
+    engine = native.Engine([pad], {}, room={"pad": (tuple((x, y, 500., x, y) for x, y in scene.on_desk(pad, scene.Place(50, 0))[0][1]),)})
+    got = tuple(engine.render({"layers": [layer(HALF)]}, 0.)["pad"])
+    check("standing", close(got, (156, 0, 213)), got)
     tape = scene.Device("tape", "Tape", "strip", 250, 8, 1, 5, tuple(scene.Led(0, i, ((25 + 50 * i, 4),)) for i in range(5)))
     got = shown(tape, [layer(HALF)], place=scene.Place(0, -106))
     check("strip", got[:2] == [RED] * 2 and got[3:] == [BLUE] * 2 and close(got[2], (188, 0, 188)), got)
