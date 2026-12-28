@@ -185,7 +185,10 @@ always, when idle for 1 to 30 minutes, or when you type.
 every keyboard. Set its size in millimeters, its colors, how soft its edge is, how long a trail it leaves, and how bright it stays while the mouse rests. Its
 background is black, or what lies under it.
 
-Keyboards and strips show it. A mousepad of one light only says that the pointer is there, and lights that can't take moving pictures don't follow it. A
+Three more effects follow the pointer. **Embers** fly off it, farther from a fast hand. **Frost** melts where the pointer was and slowly grows back; as a layer over
+another effect it uncovers that. **Paint** leaves a line whose color changes along the way and fades within half a minute.
+
+Keyboards and strips show them best. A mousepad of one light only says that the pointer is there, and lights that can't take moving pictures don't follow it. A
 keyboard can take about 30 pictures a second, so the light is a little behind the pointer. Only the place of the pointer is read, and only while such an effect
 shows: see [Privacy](SAFETY.md#privacy).
 

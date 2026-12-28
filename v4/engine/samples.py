@@ -206,4 +206,10 @@ SAMPLES = [
     _told("The lights are dark, and the pointer is a torch that uncovers the colors under it.", _layered("Pointer", "Torch",
           {"pattern": "plasma", "colors": [0x1400FF, 0x00D2FF, 0x00FF96, 0xFFC800, 0xFF3C00, 0xFF0096], "seconds": 24, "scale": 260},
           {"pattern": "cursor", "colors": [0xFFFFFF, 0xFFFFFF], "spread": 1, "scale": 130, "softness": 0.9, "trail": 0.7, "background": 0, "blend": "multiply"})),
+    _told("The pointer glows and throws off embers. The faster your hand, the farther they fly before they cool and fall.",
+          _sample("Pointer", "Flying Embers", "embers", spread=1)),
+    _told("Ice covers warm colors. Your pointer melts a path through it, and the ice slowly grows back.", _layered("Pointer", "Frosted Glass",
+          {"pattern": "gradient", "colors": [0xFF3C00, 0xFFB400, 0xFF1478]}, {"pattern": "frost", "blend": "normal"})),
+    _told("The pointer is a brush whose color changes along the way. What you painted dries and fades within half a minute.",
+          _sample("Pointer", "Finger Paint", "paint", spread=1)),
 ]

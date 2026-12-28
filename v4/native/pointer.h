@@ -135,40 +135,6 @@ static struct rgb cursor(const struct frame *f, const struct spot *k)
     return over(f, ramp(f, age), level * awake(f));
 }
 
-/* What hangs on the pointer by a spring, over the last `trail` seconds: where a mass is that swings `turns` radians a second, with this damping (1 swings
- * no more). Between two places the pointer moves evenly, and for that the answer is exact, so it does not matter how often the pointer was asked. */
-static void hang(struct v4e *e, double clock, double trail, double turns, double damping)
-{
-    const double fade = damping * turns, swing = turns * sqrt(1 - damping * damping), all = turns * turns;
-    for (int n = 0; n < SWUNG; n++) {
-        const double age = trail * n / (SWUNG - 1);
-        struct step at = {clock - age, 0, 0, 0}, newer = {0};
-        double before = 0;
-        for (int back = 0; back < e->steps; back++) {
-            const struct step p = e->path[(e->path_next - 1 - back + STEPS) % STEPS];
-            /* The sum of how far a spring has followed a step, from the moment of the step until now. */
-            const double lag = fmax(0, clock - age - p.clock), left = exp(-fade * lag);
-            const double sum = lag - (2 * fade - left * (2 * fade * cos(swing * lag) + (fade * fade - swing * swing) / swing * sin(swing * lag))) / all;
-            if (back) {
-                const double gap = fmax(1e-6, newer.clock - p.clock);
-                at.x += (newer.x - p.x) / gap * (sum - before);
-                at.y += (newer.y - p.y) / gap * (sum - before);
-            }
-            newer = p;
-            before = sum;
-            if (fade * lag > 5)
-                break;
-        }
-        at.x += newer.x;
-        at.y += newer.y;
-        e->swung[n] = at;
-        if (trail <= 0)
-            break;
-    }
-}
-
-static struct rgb swing(const struct frame *f, const struct spot *k) { return cursor(f, k); }
-
 /* Embers leave the pointer at even distances of its way, so the same movement throws as many, with part of its speed. Air slows them and they fall
  * toward the user. All of that has a formula, so nothing has to be kept but the path. */
 static void throw_embers(struct frame *f)
@@ -207,24 +173,6 @@ static struct rgb embers(const struct frame *f, const struct spot *k)
             shine(&l, ramp(f, f->fly[i].age), f->fly[i].strength * exp(-.5 * far / (wide * wide)));
     }
     return lit(f, l);
-}
-
-/* An even stream around a round stone, as the textbooks have it (potential flow around a cylinder): `across` is the same all along a line of the stream,
- * and a picture that drifts along `along` goes past the sides of the stone as fast as the water would, at its rim twice as fast as elsewhere. In front of
- * the stone and behind it real water is slower than this. */
-static struct rgb river(const struct frame *f, const struct spot *k)
-{
-    const double radius = .5 * f->scale, x = f->places ? k->x - f->path[0].x : 1e6, y = f->places ? k->y - f->path[0].y : 1e6;
-    const double u = x * f->c + y * f->s, w = y * f->c - x * f->s, square = fmax(u * u + w * w, 1e-6), near = radius * radius / square;
-    const double inside = smooth((1 / sqrt(near) - .82) / .23), fall = f->t * 60;
-    if (inside <= 0)
-        return f->e->background;
-    const double off = f->places ? f->path[0].x * f->c + f->path[0].y * f->s : k->x * f->c + k->y * f->s - u, side = f->places ? f->path[0].y * f->c - f->path[0].x * f->s : k->y * f->c - k->x * f->s - w;
-    const double along = u / (1 + near) + off, across = w * (1 - near) + side;
-    const double light = .65 * noise((along - fall) / 9, across / 1.8, 0, f->seed) + .35 * noise((along - 1.37 * fall) / 4.2, across / 1.05, 0, ~f->seed);
-    const double level = smooth((light - .38) / .34) * inside;
-    const double quick = .5 * hypot(1 - near * (u * u - w * w) / square, 2 * near * u * w / square);  /* 1 at the sides of the stone */
-    return over(f, ramp(f, .2 + .9 * quick * level), level);
 }
 
 /* How long the pointer was near this place since the frame before, where a second at a distance counts as a bell curve of this width. */
@@ -295,22 +243,10 @@ static void see_pointer(struct v4e *e, struct frame *f, draw *paint, double befo
         memset(e->tone, 0, sizeof e->tone);
         e->marked = mark;
     }
-    if (paint == swing)
-        hang(e, f->clock, e->look.value[V4E_TRAIL], 6, .3);
-    else if (paint == river)
-        hang(e, f->clock, 0, 30, .9);  /* a stone has weight */
 }
 
 static void lay_out(struct v4e *e, struct frame *f, draw *paint)
 {
-    if (paint == swing || paint == river) {
-        f->laid = f->stage;
-        f->path = e->laid;
-        f->places = !e->steps ? 0 : paint == river ? 1 : SWUNG;
-        for (int n = 0; n < f->places; n++)
-            e->laid[n] = (struct step){f->clock - e->swung[n].clock, f->stage->left + e->swung[n].x * width_of(f->stage), f->stage->top + e->swung[n].y * height_of(f->stage), 0};
-        return;
-    }
     lay_path(e, f, paint == frost || paint == paint_ ? f->since : e->look.value[V4E_TRAIL], paint == cursor ? .02 : 0);
     if (paint == embers)
         throw_embers(f);
