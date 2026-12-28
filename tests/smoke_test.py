@@ -837,7 +837,7 @@ def section(name):
     TMP = Path(tempfile.mkdtemp(prefix=f"v4smoke-{name}-"))
     APP = TMP / "app"
     shutil.copytree(HERE, APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.log*", "style.txt", "profiles.json",
-                                                                "looks*.json", "history*.json", "backups"))  # the app's defaults, not the user's
+                                                                "looks*.json", "history*.json", "backups", "pictures"))  # the app's defaults, not the user's
     for folder in ("rt", "cfg"):
         (TMP / folder).mkdir(mode=0o700)
     os.environ.update(XDG_RUNTIME_DIR=str(TMP / "rt"), XDG_CONFIG_HOME=str(TMP / "cfg"), PYTHONDONTWRITEBYTECODE="1",
