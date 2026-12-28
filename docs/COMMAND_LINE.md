@@ -50,4 +50,5 @@ These send nothing to any device.
 |---|---|
 | `python3 -m v4.devices.catalog` | Every device that is plugged in, and how it could be lit |
 | `python3 -m v4.devices.catalog --report 1234:5678` | Linux: what a developer needs to add the device with that USB number, without serial numbers |
+| `python3 -m v4.devices.inside` | Linux: the memory modules, by maker and part number. Linux reads them, and serial numbers are left out |
 | `python3 -m v4.devices.products` | Checks the lists of supported products |
