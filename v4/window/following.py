@@ -39,12 +39,16 @@ class Following(QObject):
         """{label: name} of all signals there are now, and of those that the chosen effect follows."""
         layer = self._layer() or {}
         mine = [layer[key]["name"] for key in ("signal", "only") if key in layer]
-        return {self.bridge.signal_label(name): name for name in dict.fromkeys([*self.offered, *sorted(self.readings.keys() - signals.COMPUTER.keys()), *mine])}
+        programs = sorted(name for name in self.readings if not signals.computer(name))
+        return {self.bridge.signal_label(name): name for name in dict.fromkeys([*self.offered, *programs, *self.bridge.hardware, *mine])}
 
     def _range(self, name):
         """(unit, low, high) as the signal itself has it."""
         if name in signals.COMPUTER:
             return signals.COMPUTER[name][1:]
+        if name in self.bridge.hardware:
+            unit = self.bridge.hardware[name][1]
+            return (unit, *signals.ENDS.get(unit, (0, 100)))
         said = self.readings.get(name, {})
         return said.get("unit", ""), said.get("low", 0), said.get("high", 100)
 

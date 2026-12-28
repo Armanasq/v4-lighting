@@ -98,6 +98,7 @@ class Bridge(QObject):
         self.live, self.rooms, self.presses = ipc.Live(), ipc.Live("scene"), ipc.Presses()
         self.devices, self.placed, self.spots, self.glows, self.cells, self.first = {}, {}, {}, {}, {}, {}
         self.lamps, self.ran = Lamps(), {}
+        self.hardware = {}  # {name: (label, unit)} of the signals that are temperatures and speeds of this computer, see cooling.py
         self.lamps.failed.connect(self._refused)
         self.lamps.changed.connect(self.gear)
         self.lamps.changed.connect(self.changed)
@@ -1119,6 +1120,8 @@ class Bridge(QObject):
         """As the lists have it. A program chooses its own words, so its signal has its name behind them."""
         if name in signals.COMPUTER:
             return signals.COMPUTER[name][0]
+        if name in self.hardware:
+            return self.hardware[name][0]
         said = ((self.frame or {}).get("signals") or {}).get(name, {}).get("label", name)
         return name if said == name else f"{said} ({name})"
 

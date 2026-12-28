@@ -43,7 +43,7 @@ LINUX = {
     **each("Bluetooth through BlueZ, stood in for by Unix sockets", "light_link", "strip_day", "strip_same"),
     **each("reads the Linux Razer backend, which needs Linux's error numbers", "catalog", "two_programs"),
     **each("strips on a serial port are Linux-only (fcntl)", "serial"),
-    **each("the made-up /sys has names that Windows can't give a file", "kernel"),
+    **each("the made-up /sys has names that Windows can't give a file", "cooling", "kernel"),
     "outputs_check.py": "needs OpenRazer's daemon, which is for Linux",
     "smoke_test.py": "needs OpenRazer's daemon, which is for Linux",
 }

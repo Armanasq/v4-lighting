@@ -15,6 +15,7 @@ from ..core import ipc, settings
 from .adding import Adding
 from .bridge import Bridge
 from .calibrating import Calibrating
+from .cooling import Cooling
 from .desk import Desk
 from .following import Following
 from .nodes import Nodes
@@ -71,6 +72,7 @@ def window(store=None):
     context.setContextProperty("P", Profiles(bridge))
     context.setContextProperty("S", Studio(bridge))
     context.setContextProperty("O", Settings(bridge))
+    context.setContextProperty("H", Cooling(bridge))
     context.setContextProperty("F", Following(bridge))
     context.setContextProperty("A", Adding(bridge))
     context.setContextProperty("N", nodes)

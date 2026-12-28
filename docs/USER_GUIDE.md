@@ -193,6 +193,7 @@ value: a red layer over everything while the processor is hotter than 90 °C, fo
 | Processor temperature | yes | no: Windows has no documented way to ask for it |
 | Graphics load | cards with the `amdgpu` driver | yes |
 | Graphics temperature | cards whose driver tells Linux, such as `amdgpu`; not NVIDIA's own driver | no |
+| Each temperature, fan and pump on the [Cooling](#cooling) page | yes | no |
 
 The list holds only what your computer tells. Nothing is read unless an effect that shows needs it. The numbers are read twice a second, and each change
 fades in over 0.4 seconds. During such a fade other effects come a little late too. So while you type, signals change only every 2 seconds. A
@@ -201,6 +202,13 @@ device that wears out with changes shows one steady color and follows nothing.
 The Windows part was written from Microsoft's documentation and has not been tried on a real computer yet.
 
 Your own programs can send signals too, see [Command line](COMMAND_LINE.md#signals-and-colors-from-your-own-programs).
+
+## Cooling
+
+**Cooling** on the Gear page lists every temperature and every speed of a fan or pump that Linux tells, by device, and reads them once a second while
+the page is open. The names are those of the driver. A sensor that is gone, that says it is at fault or that gives a number that can't be true shows
+**no reading**. Speeds are only read, never set. An effect can follow each of these values, under **Follows**. `python3 v4lighting.py --sensors`
+prints them. Coolers that Linux has no driver for are not listed. On Windows this isn't available yet.
 
 ## Calibration
 
