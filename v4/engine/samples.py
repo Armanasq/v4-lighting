@@ -210,4 +210,9 @@ SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"patte
     ("City of Lamps", "Seen from above at night: streets in lamplight, white and red car lights, a few windows, now and then a helicopter or fireworks.", "city",
      {"view": 1, "hour": 4}),
     ("River Skyline", "Seen from a ferry: houses against the sky, a train on its bridge, planes and boats. In the evening the windows light up one by one.", "city", {"view": 0}),
+    ("Waterfall", "Seen from the side: leaves in the wind, a waterfall and shafts of light. Birds, a monkey, a snake; when a tiger or an elephant comes, the others flee.", "jungle",
+     {"weather": 1}),
+    ("Eyes in the Dark", "Seen from the side at night: fireflies over the water, until two eyes look out of the dark. Thunderstorms come and go.", "jungle", {"hour": 4, "density": .8}),
+    ("Over the Treetops", "Seen from above: a river winds through the forest, clouds throw their shadows, birds cross in a V, a canoe goes by.", "jungle", {"view": 1}),
+    ("Village by the River", "Seen from above at night: a fire between huts, the river in the moonlight, a canoe with a lantern.", "jungle", {"view": 1, "hour": 4, "weather": 1}),
 )]

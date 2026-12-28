@@ -29,6 +29,9 @@ Known answers, by hand from the rules of the scene:
     skyline   from the side the windows light up by night: in the third and fourth row at least 8 keys on average show the color of one at night and less than 1 by day,
               and they change one by one: of those lit half are still lit 10 s later, 3 units further left, as the near houses pass by 0.3 units a second. A train's light runs along a strip at 5 to 9 units a second,
               at least 8 times in ten minutes, in both directions
+    jungle    from the side the water falls: what a key of the waterfall shows, the key below it shows later, at 5.2 rows a second (2.6 / 0.5 in the source), so after
+              0.18 s: that fits better than the other way round. By night eyes look out of the dark at least 5 times in ten minutes: two keys of one row, 1.5 to 3 apart,
+              yellow for 3 s or more. From above the river is never cut: on a panel of 6 x 22 lights, of every 2 columns next to each other one at least has a blue light, in 8 of 8 starts
 Damaged copies of scenes.h must fail: the world stands still, the scene goes on by frames and not by time, a red light is ignored, the course comes back after 100 s, cars that wait for each other wait for ever.
 """
 import dataclasses
@@ -50,7 +53,7 @@ from v4.engine import native  # noqa: E402
 if "V4_SCENES" in os.environ:  # a damaged copy, see broken()
     native.SOURCES = [Path(os.environ["V4_SCENES"]) / p.name for p in native.SOURCES]
 KEYS, DESK, AT = scene.BLACKWIDOW_V4, (-600, -300, 600, 300), {scene.BLACKWIDOW_V4.id: Place(-148, 95), scene.TITAN_KEYBOARD.id: Place(290, -120)}
-VIEWS = {"car": ("side", "above", "behind"), "city": ("side", "above")}
+VIEWS = {"car": ("side", "above", "behind"), "city": ("side", "above"), "jungle": ("side", "above")}
 EVERY = [(name, n) for name, views in VIEWS.items() for n in range(len(views))]
 LISTED = [led.row * KEYS.columns + led.column for led in KEYS.leds if led.row < 6]
 PLACE = {led.row * KEYS.columns + led.column: led.points[0] for led in KEYS.leds}
@@ -139,7 +142,8 @@ def flash():
     from engine_check import flashes
     for name, view in EVERY:
         calm = []
-        shown = film({"pattern": name, "view": view, "density": 1}, 180, 60, watch=calm)
+        shown = film({"pattern": name, "view": view, "density": 1, "hour": 4, "weather": 2} if name == "jungle" and not view else  # a storm by night, with lightning
+                     {"pattern": name, "view": view, "density": 1}, 180, 60, watch=calm)
         general, red = np.max([flashes(shown[i:i + 660], 60) for i in range(0, len(shown), 600)], axis=0)
         check("flash", max(general, red) <= 3 and np.mean(calm) < .02, f"{title(name, view)}: {general} flashes in a second, {red} red ones, smoothed in {np.mean(calm):.1%}")
 
@@ -163,9 +167,11 @@ def cost():
     check("cost", max(middle.values()) <= middle["water"], ", ".join(f"{name} {value:.2f} ms" for name, value in middle.items()))
 
 
+def grid(name, rows, columns, apart=19.05):
+    return Device(name, name, "other", columns * apart, rows * apart, rows, columns, tuple(Led(r, c, (((c + .5) * apart, (r + .5) * apart),)) for r in range(rows) for c in range(columns)))
+
+
 def fits():
-    def grid(name, rows, columns, apart=19.05):
-        return Device(name, name, "other", columns * apart, rows * apart, rows, columns, tuple(Led(r, c, (((c + .5) * apart, (r + .5) * apart),)) for r in range(rows) for c in range(columns)))
     many = [KEYS, scene.TITAN_KEYBOARD, *(dataclasses.replace(grid(f"n{i}", 1 + i % 3, 5 + i), id=f"n{i}") for i in range(8))]
     desks = {"a number pad": [grid("pad", 5, 4)], "a panel": [grid("panel", 8, 32, 10)], "a strip": [grid("strip", 1, 60)], "a lamp": [grid("lamp", 1, 1)], "a keyboard on its side": [KEYS], "ten devices": many}
     for name, view in EVERY:
@@ -290,6 +296,34 @@ def skyline():
           f"{len(speeds)} trains, units a second along the strip: " + ", ".join(f"{v:.1f}" for v in speeds))
 
 
+def jungle():
+    x, y = (np.array([PLACE[c][n] for c in LISTED]) for n in (0, 1))
+    unit, rows = 5.25 / 5 * scene.KEY, sorted(set(y.round(1)))
+    shown = film({"pattern": "jungle", "hour": 2, "weather": 1}, 40, 50)
+    middle = (y > rows[1]) & (y < rows[5])
+    falls = max(x[middle & (x < 300)], key=lambda a: shown[:, middle & (np.abs(x - a) < .6 * unit), 2].mean())
+    column = [int(np.argmin(np.hypot(x - falls, y - row))) for row in rows[1:5]]
+    light = shown[:, column].sum(axis=2)
+    light = (light - light.mean(axis=0)) / light.std(axis=0)
+
+    def alike(late):  # how well the row above, `late` pictures ago, tells what a row shows
+        return float(np.mean([np.mean(light[60:-60, i] * light[60 + late:len(light) - 60 + late, i + 1]) for i in range(3)]))
+    fits_best = max(range(-25, 26), key=alike)
+    check("jungle", 6 <= fits_best <= 13, f"the water reaches the next row after {fits_best / 50:.2f} s (by hand 0.18 to 0.19), alike {alike(fits_best):.2f}, the other way round {alike(-fits_best):.2f}")
+    shown = film({"pattern": "jungle", "hour": 4, "weather": 1}, 600, 10, every=5)
+    yellow = (shown[..., 0] > 150) & (shown[..., 1] > .6 * shown[..., 0]) & (shown[..., 1] < .92 * shown[..., 0]) & (shown[..., 2] < 60)
+    pair = (np.abs(y[:, None] - y) < 1) & (np.abs(x[:, None] - x) > 1.5 * unit) & (np.abs(x[:, None] - x) < 3 * unit)
+    open_ = np.array([bool(pair[np.ix_(k, k)].any()) for k in yellow])
+    looks = [len(part) for part in "".join(".x"[int(o)] for o in open_).replace("x.x", "xxx").split(".") if len(part) >= 6]
+    check("jungle", len(looks) >= 5, f"eyes look out of the dark {len(looks)} times in ten minutes, for {', '.join(f'{n / 2:.0f}' for n in looks)} s")
+    whole, panel = 0, grid("panel", 6, 22)  # without the gaps of a keyboard: the river of one start runs through the one above the arrow keys
+    for seed in range(8):
+        frame = film({"pattern": "jungle", "view": 1, "hour": 2, "weather": 1, "density": 0, "seed": seed}, 3, 30, devices=(panel,), places={}).mean(axis=0)
+        blue = (frame[:, 2] > 1.05 * frame[:, 1]).reshape(6, 22).any(axis=0)
+        whole += (blue[:-1] | blue[1:]).all()
+    check("jungle", whole == 8, f"the river runs from edge to edge in {whole} of 8 starts")
+
+
 BROKEN = (("the world stands still", "side", "d->s += d->v * dt;", ""),
           ("the scene goes on by frames", "rate", "s->time += least(SKIP, passed * e->look.value[V4E_PACE]);", "s->time += (passed > 0) / 60.;"),
           ("a red light is ignored", "side", "if (d->red && far > -1.5) {", "if (0) {"),
@@ -312,7 +346,7 @@ def broken():
         check("broken", run.returncode == 1 and bool(lines), f"{name}: {part} says {(lines or [run.stderr[-200:]])[0][:120]!r}")
 
 
-PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, town, skyline, broken)}
+PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, town, skyline, jungle, broken)}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

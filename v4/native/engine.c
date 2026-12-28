@@ -1497,6 +1497,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(BEHIND, SIDE), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE + 16 * CAR},
     {{"city", "City", "A small city that lives: traffic, lights, people, and evening after day. Every start builds a new one.", 0, V4E_ANY,
       COLORS(0xFF3C28, 0x2882FF, 0xFAFAF0, 0xFFBE1E, 0x78FFA0), {WORLD(ABOVE, ABOVE)}}, scene, SCENE + 16 * CITY},
+    {{"jungle", "Jungle", "Leaves in the wind, a waterfall, and animals with a life of their own. After the rain it goes on dripping.", 0, V4E_ANY,
+      COLORS(0xFF1E0A, 0xFFC800, 0x1E64FF, 0xFF5A00), {WORLD(ABOVE, SIDE)}}, scene, SCENE + 16 * JUNGLE},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 

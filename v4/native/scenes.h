@@ -12,7 +12,7 @@
  * no part of a field, such as a strip, a mouse or a mousepad, show the light that the scene throws on them.
  */
 enum { SIDE, ABOVE, BEHIND, SHAPES = 900, WIDEST = 60, MARKS = 64, RACERS = 4, STREETS = 24, CARS = 76, WALKERS = 40 };
-enum { CAR, CITY, WORLDS };
+enum { CAR, CITY, JUNGLE, WORLDS };
 enum { ANY_HOUR, MORNING, NOON, EVENING, NIGHT };
 enum { ANY_WEATHER, DRY, RAINY };
 #define DAY 480.0        /* seconds from one midnight to the next */
@@ -64,6 +64,22 @@ struct skyline {                           /* the city from the side, as from a 
     struct { int kind; double x, age; } rare;
 };
 
+struct jungle {
+    double fall;                           /* where the water falls */
+    struct { double from, to, age, next, dip; int flies, count; } flock;      /* they sit at `to`, or fly there */
+    struct { int kind; double x, v, way, age, stay, next; } beast;
+    struct { double x, way, next; } ape, snake;
+    double fear, fright;                   /* something big is there: all others keep away from it */
+    double strike, flash, chorus;          /* seconds until lightning, since it; how long the fireflies blink in time */
+};
+
+struct canopy {                            /* the jungle from above, with a river from left to right */
+    double phase, village, next, soon;
+    struct { double x, y, way, age; int count; } flight;  /* birds that cross in a V */
+    struct { double x, way; } canoe;
+    struct { double x, side, up; int away; } egret[5];    /* they stand on the bank, and rise when the canoe comes */
+};
+
 struct scene {
     int world, began, view, shapes, field;        /* field: this many screens. The first one is the largest */
     uint64_t seed, dice, stamp;
@@ -79,7 +95,7 @@ struct scene {
     struct shape shape[SHAPES];
     struct { double x, power; struct rgb c; } lamp[24];
     int lamps;
-    union { struct drive drive; struct yard yard; struct town town; struct skyline skyline; };
+    union { struct drive drive; struct yard yard; struct town town; struct skyline skyline; struct jungle jungle; struct canopy canopy; };
 };
 
 /* ---- the painter ---- */
@@ -236,6 +252,13 @@ static void paint_rain(const struct scene *s, const struct shape *p, double x, d
     const double column = floor(x - .4 * v), fall = s->time * 1.5 + v / 5 + chance(s->seed, whole(column), 203), at = wrap(fall);
     if (chance(s->seed ^ whole(column), whole(fall), 204) < .55)
         *c = fade(*c, hex(0x9AC0E6), .5 * p->a * smooth(1 - fabs(at - .5) * 6));
+}
+static void paint_splashes(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)  /* rain, seen from above */
+{
+    const uint64_t cell = hash(s->seed, whole(x), whole(v + 100));
+    const double beat = s->time * (.5 + .5 * chance(cell, 0, 0)) + chance(cell, 1, 0);
+    if (chance(cell, whole(beat), 2) < .6)
+        *c = fade(*c, hex(0xAAC8EB), .6 * p->a * smooth(1 - fabs(wrap(beat) - .3) * 5));
 }
 
 /* Stars, moon, sun and clouds. `s->time` moves the clouds, `way` what one passes. */
@@ -991,7 +1014,7 @@ static void draw_yard(struct scene *s, double ahead)
         }
     }
     if (s->rain > .02)
-        every(s, paint_rain, ALL, ALL, .6 * s->rain);
+        every(s, paint_splashes, ALL, ALL, s->rain);
     s->mood = fade(hex(0x32383E), hex(0x0A1024), dark);
 }
 static struct rgb cast_yard(const struct scene *s, double x, double v, int flat)
@@ -1278,7 +1301,7 @@ static void draw_town(struct scene *s, double ahead)
             disc(s, t->rare.way * (3.4 * age - 26 - 4 * chance(s->seed, i, 230)) + sin(age + (double)i), t->rare.v + 3 * (chance(s->seed, i, 231) - .5) + sin(1.3 * age + 2 * chance(s->seed, i, 232)),
                  .4, hex(0xFFFFFF), .55 + .4 * sin(9 * age + 3 * (double)i), 1);
     if (s->rain > .02)
-        every(s, paint_rain, ALL, ALL, .5 * s->rain);
+        every(s, paint_splashes, ALL, ALL, s->rain);
     s->mood = fade(fade(day(s, 0x5A6E8C, .8), hex(0x05070F), .3), hex(0x24130A), s->night);
 }
 static struct rgb cast_town(const struct scene *s, double x, double v, int flat)  /* the traffic that passes near it */
@@ -1472,6 +1495,379 @@ static struct rgb cast_skyline(const struct scene *s, double x, double v, int fl
     return c;
 }
 
+/* ---- a jungle, seen from the side ---- */
+
+enum { TIGER = 1, ELEPHANT, EYES };
+#define PERCH 3.81  /* rows of a keyboard with six lie at 0, .95, 1.9, 2.86, 3.81 and 5 */
+
+static double somewhere(struct scene *s, double from, double least_far)  /* a place in the middle of the picture, away from another */
+{
+    double x = 0;
+    for (int i = 0; i < 6; i++) {
+        x = most(s->left + 1, -10) + (least(s->right - 1, 10) - most(s->left + 1, -10)) * toss(s);
+        if (fabs(x - from) > least_far)
+            break;
+    }
+    return x;
+}
+static void begin_jungle(struct scene *s)
+{
+    struct jungle *j = &s->jungle;
+    *j = (struct jungle){0};
+    j->fall = -7 + 9 * toss(s);
+    j->flock.to = j->flock.from = somewhere(s, j->fall, 4);
+    j->flock.count = 4 + (int)(4 * toss(s));
+    j->flock.next = 5 + 10 * toss(s);
+    j->beast.next = 12 + 20 * toss(s);
+    j->ape.next = 8 + 25 * toss(s);
+    j->snake.next = 20 + 50 * toss(s);
+    j->strike = 6 + 10 * toss(s);
+    j->flash = 99;
+}
+static void take_off(struct scene *s)
+{
+    struct jungle *j = &s->jungle;
+    j->flock.from = j->flock.to;
+    j->flock.to = somewhere(s, j->fright > .3 ? j->fear : j->flock.from, 7);
+    j->flock.dip = toss(s) < .7 ? -1.2 - 1.2 * toss(s) : .9;
+    j->flock.age = 0;
+    j->flock.flies = 1;
+}
+static double flight(const struct scene *s) { return 1 + fabs(s->jungle.flock.to - s->jungle.flock.from) / 4.5; }  /* s for one bird */
+
+static void jungle_tick(struct scene *s, double dt)
+{
+    struct jungle *j = &s->jungle;
+    const int night = s->night > .6;
+    const double life = .4 + 1.2 * s->e->look.value[V4E_DENSITY];
+    j->fright *= 1 - least(1, dt / 4);
+    j->chorus -= dt;
+
+    j->beast.age += dt;
+    if (!j->beast.kind) {
+        j->beast.next -= dt * life;
+        if (j->beast.next < 0) {
+            const double which = toss(s);
+            j->beast.kind = night ? EYES : which < .25 ? ELEPHANT : TIGER;
+            j->beast.age = 0;
+            j->beast.way = toss(s) < .5 ? -1 : 1;
+            if (j->beast.kind == EYES) {
+                j->beast.x = somewhere(s, j->fall, 3);
+                j->beast.v = toss(s) < .5 ? 1.9 : 2.86;
+                j->beast.stay = 5 + 6 * toss(s);
+            } else
+                j->beast.x = j->beast.way > 0 ? most(s->left, -16) - 4 : least(s->right, 16) + 4;
+        }
+    } else {
+        if (j->beast.kind != EYES)  /* it walks, stands and listens, and goes on */
+            j->beast.x += j->beast.way * dt * (j->beast.kind == TIGER ? 1.7 : 1.3) * smooth(3 * hill(j->beast.age / 3.5, s->seed + 9) - .4);
+        j->fear = j->beast.x;
+        j->fright = 1;
+        if (j->beast.kind == EYES ? j->beast.age > j->beast.stay : fabs(j->beast.x) > 17 && j->beast.x * j->beast.way > 0) {
+            j->beast.kind = 0;
+            j->beast.next = (night ? 10 : 30) + 25 * toss(s);
+        }
+    }
+
+    j->flock.age += dt;
+    if (j->flock.flies) {
+        if (j->flock.age > flight(s) + .2 * j->flock.count) {
+            j->flock.flies = 0;
+            j->flock.next = 14 + 30 * toss(s);
+        }
+    } else {
+        j->flock.next -= dt * life * !night;
+        if (j->flock.next < 0 || (j->fright > .5 && fabs(j->fear - j->flock.to) < 5 && (j->beast.kind != EYES || j->beast.age < 1)))
+            take_off(s);
+    }
+
+    j->ape.next -= dt * life * !night * (j->fright < .3);
+    if (!j->ape.way && j->ape.next < 0) {
+        j->ape.way = toss(s) < .5 ? -1 : 1;
+        j->ape.x = j->ape.way > 0 ? most(s->left, -16) - 2 : least(s->right, 16) + 2;
+    }
+    if (j->ape.way) {
+        if (j->fright > .5 && fabs(j->fear - j->ape.x) < 7 && (j->fear - j->ape.x) * j->ape.way > 0)
+            j->ape.way = -j->ape.way;  /* back again, and quickly */
+        j->ape.x += j->ape.way * dt * (j->fright > .5 ? 5 : 2.6);
+        if (fabs(j->ape.x) > 19) {
+            j->ape.way = 0;
+            j->ape.next = 25 + 40 * toss(s);
+        }
+    }
+    j->snake.next -= dt * life * (j->fright < .3);
+    if (!j->snake.way && j->snake.next < 0) {
+        j->snake.way = toss(s) < .5 ? -1 : 1;
+        j->snake.x = j->snake.way > 0 ? most(s->left, -14) - 1 : least(s->right, 14) + 1;
+    }
+    if (j->snake.way) {
+        j->snake.x += j->snake.way * dt * 1.1;
+        if (fabs(j->snake.x) > 22) {
+            j->snake.way = 0;
+            j->snake.next = 50 + 70 * toss(s);
+        }
+    }
+    if (night && j->chorus < -90 && toss(s) < dt / 60)  /* seldom all fireflies of a wood blink in time */
+        j->chorus = 14;
+    j->flash += dt;
+    j->strike -= dt * (s->rain > .7);
+    if (j->strike < 0) {
+        j->strike = 7 + 16 * toss(s);
+        j->flash = 0;
+    }
+}
+
+static double gust(const struct scene *s, double x, double k)  /* 0 to 1: a wind that runs through the leaves, stronger in a storm */
+{
+    return clamp((.45 + .55 * hill(s->time / 9, s->seed + 21) + .5 * s->rain) * hill(.22 * x - (1 + s->rain) * .9 * s->time + 40 * k, s->seed + 22), 0, 1);
+}
+static void paint_wood(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    const struct jungle *j = &s->jungle;
+    const double dark = s->night, bright = 1 - .35 * s->rain, wind = gust(s, x, 0);
+    (void)p;
+    *c = dim(fade(fade(hex(0x3C8232), hex(0x96D278), (v - 1) / 4.5), fade(hex(0x04161C), hex(0x0C2C40), (v - 1) / 4.5), dark), bright);  /* mist far behind */
+    *c = fade(*c, hex(0xFF9646), .35 * s->dusk);
+    *c = fade(*c, dim(fade(hex(0x1E6919), hex(0x04261A), dark), bright), .85 * clamp(6 * (noise(.55 * x + .5 * wind, .8 * v, 0, s->seed) - .42), 0, 1));
+    for (double n = floor(x / 5.3) - 1; n <= floor(x / 5.3) + 1; n++) {  /* trunks */
+        const double at = 5.3 * n + 2.5 * chance(s->seed, whole(n), 260) + (chance(s->seed, whole(n), 261) - .5) * .2 * v, wide = .4 + .35 * chance(s->seed, whole(n), 262);
+        *c = fade(*c, dim(fade(hex(0x4E3018), hex(0x0E0C10), dark), bright), part(x, at - wide, at + wide, s->grain));
+    }
+    const double on = clamp(1.6 - fabs(x - j->fall - .2 * sin(v)), 0, 1);  /* the waterfall */
+    if (on > 0)
+        *c = fade(*c, fade(fade(hex(0x2878BE), hex(0x0C2C5E), dark), fade(hex(0xF0FCFF), hex(0x7AA8DC), dark), smooth(1.7 * noise(1.7 * x, .5 * v + 2.6 * s->time, .5 * s->time, s->seed + 7) - .35)), on);
+    if (s->sun > .3 && s->rain < .9)  /* shafts of light, slanting as the sun stands */
+        for (int i = 0; i < 4; i++) {
+            const double at = s->left + (s->right - s->left) * wrap(chance(s->seed, (uint64_t)i, 263) + .02 * sin(.05 * s->time + i)) + .12 * (s->hour - 12) * (v - 3), d = (x - at) / .8;
+            if (d * d < 5)
+                *c = plus(*c, hex(0x7C6A18), exp(-d * d) * clamp((v + 1) / 5, .15, 1) * (.65 + .35 * sin(.23 * s->time + 2 * i)) * (1 - s->rain) * (s->sun - .3) * 1.4);
+        }
+}
+static void paint_front(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)  /* the river, and what hangs and grows in front */
+{
+    const struct jungle *j = &s->jungle;
+    const double dark = s->night, bright = 1 - .35 * s->rain, high = gust(s, x, 0), low = gust(s, x, 1), wave = noise(.9 * x - 1.5 * s->time, .3 * v, .3 * s->time, s->seed + 3);
+    const double water = part(v, -9, .6, s->grain), foam = bump(x - j->fall, 1.6);
+    (void)p;
+    *c = fade(*c, plus(fade(hex(0x106482), hex(0x06243E), dark), fade(hex(0x5A8278), hex(0x20405E), dark), clamp(2 * wave - .9, 0, 1) + foam), water);
+    const double hang = clamp(v - (4.3 + .35 * sin(.9 * x + (double)(s->seed % 7)) + .25 * sin(2.3 * x) - .7 * high) + .5, 0, 1);
+    *c = fade(*c, dim(fade(hex(0x147810), hex(0x05341A), dark), bright * (.5 + .9 * high)), hang);
+    const double fern = clamp(1.35 + .55 * sin(1.3 * x + (double)(s->seed % 11)) + .6 * low - v + .5, 0, 1) * clamp(v, 0, 1) * clamp(fabs(x - j->fall) - 1.3, 0, 1);
+    *c = fade(*c, dim(fade(hex(0x4CB41A), hex(0x073E1C), dark), bright * (.5 + .9 * low)), fern);
+    if (s->hour > 4.5 && s->hour < 9)  /* the mist of the morning */
+        *c = fade(*c, hex(0xAAB4AA), .55 * bump(s->hour - 6.6, 1) * clamp(1.4 * noise(.25 * x + .15 * s->time, .5 * v, .1 * s->time, s->seed + 4) + .4 - .15 * v, 0, 1));
+}
+static void paint_drops(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)  /* after the rain it drips from leaf to leaf */
+{
+    const double n = floor(x), beat = s->time / (1.6 + 2 * chance(s->seed, whole(n), 264)) + chance(s->seed, whole(n), 265), t = wrap(beat) * 3, at = 4.4 - 5 * t * t;
+    if (t < 1 && chance(s->seed ^ whole(n), whole(beat), 266) < .7)
+        *c = fade(*c, hex(0xC8F0FF), p->a * clamp(1 - fabs(v - at), 0, 1));
+}
+static void draw_jungle(struct scene *s, double ahead)
+{
+    static const uint32_t blooms[] = {0xFF1E78, 0xFF7800, 0xFFDC28};
+    const struct jungle *j = &s->jungle;
+    const double dark = s->night, light = 1 - .55 * dark - .2 * s->rain, t = s->time;
+    s->grain = s->screen[0].grain;
+    every(s, paint_wood, ALL, ALL, 1);
+    if (j->snake.way)  /* along a branch */
+        for (int i = 9; i >= 0; i--) {
+            const double x = j->snake.x + j->snake.way * (1.1 * ahead - .62 * i);
+            disc(s, x, 2.9 + .6 * sin(1.5 * x), i ? .5 : .62, dim(hex(i % 3 == 1 ? 0x3A2400 : i ? 0xFFC800 : 0xFF6E00), light), 1, 1);
+        }
+    if (j->beast.kind == TIGER || j->beast.kind == ELEPHANT) {
+        const double way = j->beast.way, x = j->beast.x, step = sin(4 * x);
+        const int big = j->beast.kind == ELEPHANT;
+        const struct rgb skin = dim(hex(big ? 0x8C8C9B : 0xFF7800), light), shade = dim(hex(big ? 0x50505A : 0x281000), light);
+        for (int i = 0; i < 4; i++)
+            box(s, x + (i - 1.5) * (big ? 1.3 : .95) - .35 + .3 * step * (i % 2 ? 1 : -1), .3, x + (i - 1.5) * (big ? 1.3 : .95) + .35 + .3 * step * (i % 2 ? 1 : -1), 1.6, i % 2 ? skin : shade, 1);
+        disc(s, x, big ? 2.7 : 1.95, big ? 2.6 : 1.8, skin, 1, big ? .55 : .42);
+        if (!big)
+            for (int i = 0; i < 3; i++)
+                line(s, x - 1.1 + i, 1.4, x - .9 + i, 2.7, .5, shade, .9);
+        disc(s, x + way * (big ? 3.1 : 2.1), big ? 3 : 2.3, big ? 1.1 : .75, skin, 1, 1);
+        if (big) {
+            line(s, x + way * 4, 2.8, x + way * (4.5 + .4 * sin(t)), .9, .8, shade, 1);
+            line(s, x + way * 3.7, 2.2, x + way * 4.6, 1.9, .5, hex(0xFFFFF0), light);
+        } else
+            line(s, x - way * 1.7, 2.1, x - way * 3, 2.7 + .4 * sin(1.7 * t), .5, skin, 1);
+    }
+    if (j->ape.way) {  /* from branch to branch */
+        const double x = j->ape.x + j->ape.way * 2.6 * ahead * (j->fright <= .5), n = floor(x / 3.2), grip = (n + .5) * 3.2, v = 4.4 - 1.7 * (1 - pow(fabs(x - grip) / 1.6, 2));
+        line(s, grip, 5.4, x, v, .5, dim(hex(0x5A3414), light), 1);
+        disc(s, x, v, .85, dim(hex(0xA0642D), light), 1, 1);
+        disc(s, x + .5 * j->ape.way, v + .55, .4, dim(hex(0xF0BE8C), light), 1, 1);
+    }
+    for (int i = 0; i < j->flock.count; i++) {
+        const double at = j->flock.flies ? clamp((j->flock.age + ahead - .2 * i) / flight(s), 0, 1) : 1, sit = 1.05 * (i - .5 * j->flock.count), air = at > 0 && at < 1;
+        disc(s, j->flock.from + (j->flock.to - j->flock.from) * at + sit, PERCH + 4 * j->flock.dip * at * (1 - at) * (1 + .15 * (i % 3)) + (air ? .3 * sin(13 * t + 2 * i) : 0),
+             air ? .55 : .4, s->e->color[(uint32_t)i % s->e->look.count], (air ? 1 : .8) * (1 - .85 * dark * !air) * (1 - .3 * dark), 1);
+    }
+    every(s, paint_front, ALL, ALL, 1);
+    for (uint64_t i = 0; i < 24; i++) {  /* flowers, which close for the night */
+        const double x = s->left + (s->right - s->left) * chance(s->seed, i, 267);
+        if (fabs(x - j->fall) > 2)
+            disc(s, x, .95 + (i % 3 == 0) * .95 * (chance(s->seed, i, 268) < .5), .34, hex(blooms[i % 3]), .15 + .8 * s->sun, 1);
+    }
+    if (s->sun > .5)
+        for (uint64_t i = 0; i < 3; i++)  /* blue butterflies */
+            disc(s, 9 * sin(.09 * t + 2.1 * (double)i) + 1.5 * sin(.9 * t + (double)i), 2.6 + 1.2 * sin(.33 * t + (double)i) + .4 * sin(3.1 * t + (double)i), .45, hex(0x28A0FF),
+                 (.45 + .45 * sin(7 * t + (double)i)) * (1 - s->rain) * (1 - j->fright), 1);
+    const double open = j->beast.kind == EYES ? clamp(2 * j->beast.age - 1, 0, 1) * clamp(4 * (j->beast.stay - j->beast.age), 0, 1) * (fabs(wrap(j->beast.age / 3.1) - .6) > .03) : 0;
+    if (open > 0) {
+        const double x = j->beast.x + .5 * sin(.8 * j->beast.age);
+        for (int side = -1; side < 2; side += 2) {
+            disc(s, x + 1.1 * side, j->beast.v, .55, hex(0xFFC800), open, 1);
+            gleam(s, x + 1.1 * side, j->beast.v, .7, .5, hex(0x785000), .6 * open);
+        }
+    }
+    if (dark > .3)
+        for (uint64_t i = 0; i < 22; i++) {  /* fireflies: each with a beat of its own, dark while something big is near */
+            const double x = s->left + (s->right - s->left) * chance(s->seed, i, 269) + 1.5 * sin(.21 * t + (double)i), v = 1.5 + 2.7 * chance(s->seed, i, 270) + .5 * sin(.5 * t + 2 * (double)i);
+            const double beat = j->chorus > 0 ? sin(PI * t) : sin(t * (.9 + .6 * chance(s->seed, i, 271)) + 7 * (double)i);
+            gleam(s, x, v, .55, .5, hex(0xBEFF28), dark * (1 - s->rain) * pow(most(0, beat), 3) * (j->fright > .3 && fabs(x - j->fear) < 6 ? 1 - j->fright : 1));
+        }
+    if (s->rain > .02)
+        every(s, paint_rain, ALL, ALL, s->rain);
+    if (s->wet > .08 && s->rain < .5)
+        every(s, paint_drops, ALL, ALL, least(1, 2 * s->wet) * (1 - 2 * s->rain));
+    const double flash = exp(-3 * j->flash) * (1 + .15 * sin(20 * j->flash));  /* one strike that dies away: several would be too many flashes in a second */
+    if (flash > .01)
+        gleam(s, 0, 4, 60, 9, hex(0xB4C8FF), .7 * flash);
+    s->mood = fade(dim(fade(hex(0x28822A), hex(0x06281E), dark), 1 - .4 * s->rain), hex(0xFF9646), .3 * s->dusk);
+    s->mood = plus(s->mood, hex(0xB4C8FF), .7 * flash);
+}
+static struct rgb cast_jungle(const struct scene *s, double x, double v, int flat)
+{
+    const struct jungle *j = &s->jungle;
+    struct rgb c = dim(s->mood, .65 + .7 * gust(s, x, 1));
+    (void)v, (void)flat;
+    c = plus(c, fade(hex(0x5AC8FF), hex(0x1E4682), s->night), .6 * bump(x - j->fall, 2));
+    if (j->flock.flies)
+        c = plus(c, hex(0xFF5A0A), .4 * (1 - s->night) * bump(x - j->flock.from - (j->flock.to - j->flock.from) * clamp(j->flock.age / flight(s), 0, 1), 1.5));
+    return c;
+}
+
+/* ---- the jungle, seen from above ---- */
+
+static double river(const struct scene *s, double x) { return 1.5 * sin(.28 * x + s->canopy.phase) + .9 * sin(.61 * x + 2 * s->canopy.phase); }
+
+static void begin_canopy(struct scene *s)
+{
+    struct canopy *k = &s->canopy;
+    *k = (struct canopy){0};
+    k->phase = 2 * PI * toss(s);
+    k->village = -8 + 16 * toss(s);
+    k->next = 3 + 12 * toss(s);
+    k->soon = 5 + 20 * toss(s);
+    for (int i = 0; i < 5; i++) {
+        k->egret[i].x = -10 + 4.4 * i + 3 * toss(s);
+        k->egret[i].side = toss(s) < .5 ? -1 : 1;
+    }
+}
+static void canopy_tick(struct scene *s, double dt)
+{
+    struct canopy *k = &s->canopy;
+    const double life = .4 + 1.2 * s->e->look.value[V4E_DENSITY];
+    k->flight.age += dt;
+    k->next -= dt * life;
+    if (k->next < 0) {
+        const double way = toss(s) < .5 ? 0 : PI;
+        k->flight.way = way + .5 * (toss(s) - .5);
+        k->flight.x = way > 0 ? least(s->right, 16) + 2 : most(s->left, -16) - 2;
+        k->flight.y = -1.5 + 3 * toss(s) - tan(k->flight.way) * k->flight.x;  /* over the middle of the picture */
+        k->flight.count = 5 + 2 * (int)(4 * toss(s));
+        k->flight.age = 0;
+        k->next = 28 + 35 * toss(s);
+    }
+    k->soon -= dt * life;
+    if (!k->canoe.way && k->soon < 0) {
+        k->canoe.way = toss(s) < .5 ? -1 : 1;
+        k->canoe.x = k->canoe.way > 0 ? most(s->left, -16) - 2 : least(s->right, 16) + 2;
+    }
+    if (k->canoe.way) {
+        k->canoe.x += k->canoe.way * .95 * dt;
+        if (fabs(k->canoe.x) > 19) {
+            k->canoe.way = 0;
+            k->soon = 25 + 45 * toss(s);
+        }
+    }
+    for (int i = 0; i < 5; i++) {
+        const int danger = k->canoe.way && fabs(k->canoe.x - k->egret[i].x) < 3.2;
+        if (danger)
+            k->egret[i].away = 1;
+        else if (k->egret[i].away && toss(s) < dt / 12)
+            k->egret[i].away = 0;
+        k->egret[i].up = clamp(k->egret[i].up + (k->egret[i].away ? dt / 2.5 : -dt / 4), 0, 1);
+    }
+}
+static void paint_canopy(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    static const uint32_t leaf[] = {0x228A1C, 0x3CB428, 0x8CC81E, 0x1A7846, 0xBEAA28};
+    const double gx = floor(x / 2.3), gy = floor(v / 2.1), dark = s->night, bend = river(s, x), slope = river(s, x + .5) - river(s, x - .5);
+    double best = 99, side = 0;
+    uint64_t tree = 0;
+    (void)p;
+    for (int a = -1; a < 2; a++)  /* the nearest crown */
+        for (int b = -1; b < 2; b++) {
+            const uint64_t id = hash(s->seed, whole(gx + a), whole(gy + b));
+            const double dx = x - (gx + a + .2 + .6 * chance(id, 0, 1)) * 2.3, dv = v - (gy + b + .2 + .6 * chance(id, 1, 1)) * 2.1, d = dx * dx + dv * dv;
+            if (d < best)
+                best = d, tree = id, side = dx + dv;
+        }
+    const double pick = chance(tree, 2, 1), sway = .22 * (gust(s, x + .4 * v, 0) - .4);
+    const struct rgb crown = hex(leaf[pick < .3 ? 0 : pick < .55 ? 1 : pick < .72 ? 2 : pick < .95 ? 3 : 4]);
+    *c = dim(fade(under(crown, s->tint), dim((struct rgb){.1 + .3 * crown.r, .1 + .55 * crown.g, .3 + .2 * crown.b}, .42), dark), clamp(1.2 - .45 * sqrt(best) + .16 * side + sway, .3, 1.3));
+    const double water = clamp(1.2 - fabs(v - bend) / sqrt(1 + slope * slope), 0, 1), wave = noise(.8 * x - 1.1 * s->time, .8 * v, .4 * s->time, s->seed + 3);
+    *c = fade(*c, plus(fade(day(s, 0x0E6EB4, 1), hex(0x0C2E78), dark), fade(hex(0x6E9688), hex(0x50609A), dark), clamp(2.2 * wave - 1.1, 0, 1)), water);
+    *c = dim(*c, 1 - (.6 - .25 * dark) * clamp(5 * (noise(.16 * x - .35 * s->time, .22 * v + .1 * s->time, 0, s->seed + 5) - .54 + .12 * s->rain), 0, 1));  /* shadows of clouds */
+}
+static void draw_canopy(struct scene *s, double ahead)
+{
+    const struct canopy *k = &s->canopy;
+    const double dark = s->night, t = s->time, home = river(s, k->village) + (river(s, k->village) > 0 ? -2.1 : 2.1);
+    const struct rgb white = fade(hex(0xFFFFFF), hex(0x8C96BE), dark);
+    s->grain = s->screen[0].grain;
+    every(s, paint_canopy, ALL, ALL, 1);
+    for (int i = 0; i < 3; i++)  /* huts around a fire */
+        disc(s, k->village + 1.4 * (i - 1), home + (i == 1 ? .8 : -.2), .5, day(s, 0xC88C46, 1), .9 - .4 * dark, 1);
+    if (dark > .2) {
+        const double fire = .7 + .3 * hill(5 * t, s->seed + 6);
+        gleam(s, k->village, home - .1, 1.8, 1.6, hex(0xC85A0A), dark * fire * (1 - .7 * s->rain));
+        disc(s, k->village, home - .1, .45, hex(0xFFAA28), dark * fire * (1 - .7 * s->rain), 1);
+    }
+    if (k->canoe.way) {
+        const double x = k->canoe.x + .95 * k->canoe.way * ahead, a = x - .8 * k->canoe.way, b = x + .8 * k->canoe.way;
+        line(s, a, river(s, a), x - 3 * k->canoe.way, river(s, x - 3 * k->canoe.way), .5, white, .4);
+        line(s, a, river(s, a), b, river(s, b), .8, fade(day(s, 0xFF7814, 1), hex(0x8C4614), dark), 1);
+        disc(s, b, river(s, b), .4, hex(0xFFD26E), dark, 1);
+        gleam(s, b, river(s, b), 1.1, 1.1, hex(0xC88228), .8 * dark);
+    }
+    for (int i = 0; i < 5; i++) {  /* the shadow falls below and to the right, the farther the higher */
+        const double up = k->egret[i].up, x = k->egret[i].x + 6 * up * up * (i % 2 ? 1 : -1), v = river(s, k->egret[i].x) + k->egret[i].side * (1.35 + 5 * up);
+        disc(s, x + up, v - up, .35, hex(0), .5 * smooth(4 * up) * (1 - up), 1);
+        disc(s, x, v, .36, white, (up > .02 ? .7 + .3 * sin(8 * t + i) : .85) * smooth(4 * (1 - up)), 1);
+    }
+    for (int i = 0; i < k->flight.count && k->flight.age < 20; i++) {
+        const double q = i - k->flight.count / 2, far = 2.7 * (k->flight.age + ahead) - .95 * fabs(q), c = cos(k->flight.way), n = sin(k->flight.way);
+        const double x = k->flight.x + far * c - .8 * q * n, v = k->flight.y + (k->flight.x + far * c) * tan(k->flight.way) + .8 * q * c;
+        disc(s, x + 1.3, v - 1.3, .4, hex(0), .45 * (1 - dark), 1);
+        disc(s, x, v, .43, white, .72 + .28 * sin(7 * t + i), 1);
+    }
+    if (s->rain > .02)
+        every(s, paint_splashes, ALL, ALL, s->rain);
+    s->mood = fade(day(s, 0x288A2E, .9), hex(0x082A3A), dark);
+}
+static struct rgb cast_canopy(const struct scene *s, double x, double v, int flat)
+{
+    const struct canopy *k = &s->canopy;
+    struct rgb c = dim(s->mood, .65 + .6 * gust(s, x, 1));
+    (void)flat, (void)v;
+    if (k->canoe.way)
+        c = plus(c, fade(hex(0x1450A0), hex(0xC88228), s->night), .5 * bump(x - k->canoe.x, 2.5));
+    return plus(c, hex(0xC85A0A), .6 * s->night * bump(x - k->village, 2.5) * (.7 + .3 * hill(5 * s->time, s->seed + 6)));
+}
+
 /* ---- where the lights are in the picture ---- */
 
 /* A field is a device with at least 16 lights of which some are inside and not only around its edge. */
@@ -1523,6 +1919,7 @@ static const struct view {
 } VIEWS[WORLDS][3] = {
     [CAR] = {{begin_drive, drive_tick, draw_side, cast_side}, {begin_yard, yard_tick, draw_yard, cast_yard}, {begin_drive, drive_tick, draw_behind, cast_side}},
     [CITY] = {{begin_skyline, skyline_tick, draw_skyline, cast_skyline}, {begin_town, town_tick, draw_town, cast_town}},
+    [JUNGLE] = {{begin_jungle, jungle_tick, draw_jungle, cast_jungle}, {begin_canopy, canopy_tick, draw_canopy, cast_canopy}},
 };
 
 static void begin_scene(struct v4e *e, int world, int view)
