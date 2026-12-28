@@ -91,7 +91,7 @@ BROKEN = (  # name, the text in games.h, its replacement
     ("a line with a gap counts", "gone += b->gone[z] = b->layer[z] == b->full;", "gone += b->gone[z] = ones(b->layer[z]) >= b->a * b->b - 1;"),
     ("lines close up by one too few", "b->layer[z - gone] = b->layer[z];", "b->layer[z - 1] = b->layer[z];"),
     ("lost too early", "        b->next = deal(g, b);\n    } else {", "        b->next = deal(g, b);\n        if (b->count > 60)\n            b->doing = OVER;\n    } else {"),
-    ("goals beside the posts", "if (fabs(b->y - BROAD / 2) < MOUTH && b->z < 2.2)", "if (fabs(b->y - BROAD / 2) < MOUTH + 1 && b->z < 2.2)"),
+    ("goals beside the posts", "if (fabs(b->y - PITCH_WIDE / 2) < MOUTH && b->z < 2.2)", "if (fabs(b->y - PITCH_WIDE / 2) < MOUTH + 1 && b->z < 2.2)"),
     ("the edge makes the ball faster", "b->vy *= -.75;", "b->vy *= -1.25;"),
     ("the shoot-out goes on too long", "in[0] > in[1] + left[1] ||", "in[0] > in[1] + left[1] + 1 ||"),
     ("the snake goes through its tail", "if (next[i] < 0 || s->on[next[i]])", "if (next[i] < 0 || (s->on[next[i]] && s->on[next[i]] < s->length - 2))"),

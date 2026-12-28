@@ -148,11 +148,11 @@ static void football_rules(int games)
             g->clock += BEAT;
             next_beat(g, m);
             const struct ball *b = &m->ball;
-            const double mid = fabs(b->y - BROAD / 2);
-            lost_ball += !(b->x >= -.7 && b->x <= LONG + .7 && b->y >= 0 && b->y <= BROAD && b->z >= 0 && b->z < 9) || ((b->x < 0 || b->x > LONG) && m->stage != SCORED);
+            const double mid = fabs(b->y - PITCH_WIDE / 2);
+            lost_ball += !(b->x >= -.7 && b->x <= PITCH_LONG + .7 && b->y >= 0 && b->y <= PITCH_WIDE && b->z >= 0 && b->z < 9) || ((b->x < 0 || b->x > PITCH_LONG) && m->stage != SCORED);
             if (m->stage == SCORED && was.stage == PLAYING) {
-                mine[b->x < LONG / 2]++;
-                not_a_goal += (b->x > 0 && b->x < LONG) || mid >= MOUTH || b->z >= 2.2 || was.owner >= 0;
+                mine[b->x < PITCH_LONG / 2]++;
+                not_a_goal += (b->x > 0 && b->x < PITCH_LONG) || mid >= MOUTH || b->z >= 2.2 || was.owner >= 0;
             }
             books += m->score[0] != mine[0] || m->score[1] != mine[1];
             const int kicked = m->shots != was.shots || m->passes != was.passes || m->steals != was.steals;
@@ -162,7 +162,7 @@ static void football_rules(int games)
                 jumps += hypot(b->x - was.ball.x, b->y - was.ball.y) > .4;
             for (int j = 0; j < MEN; j++) {
                 const struct man *p = &m->man[j], *q = &was.man[j];
-                men += !(p->x >= 0 && p->x <= LONG && p->y >= 0 && p->y <= BROAD) || (was.stage != SCORED && hypot(p->x - q->x, p->y - q->y) > 9 * BEAT);
+                men += !(p->x >= 0 && p->x <= PITCH_LONG && p->y >= 0 && p->y <= PITCH_WIDE) || (was.stage != SCORED && hypot(p->x - q->x, p->y - q->y) > 9 * BEAT);
             }
             if (m->passes > was.passes) {
                 passes++;

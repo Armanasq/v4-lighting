@@ -39,9 +39,9 @@ struct blocks {
     double since, until, skill;
 };
 
-/* Football. A pitch is LONG by BROAD cells, and one side plays to the right. The side view is of the same match. */
-#define LONG 22.0
-#define BROAD 6.0
+/* Football. A pitch is PITCH_LONG by PITCH_WIDE cells, and one side plays to the right. The side view is of the same match. */
+#define PITCH_LONG 22.0
+#define PITCH_WIDE 6.0
 #define MOUTH 1.15             /* half as wide as the goal */
 #define BEAT (1 / 60.)         /* the match goes on in steps of this many seconds */
 enum { SIDE = 3, MEN = 2 * SIDE };  /* with four or five on each side six rows are full of players, and the ball gets lost */
@@ -755,7 +755,7 @@ static struct rgb blocks(const struct frame *f, const struct spot *k)
 /* ---- football ---- */
 
 static double front_of(int team) { return team ? -1 : 1; }             /* the way it plays */
-static double from_goal(int team, double x) { return team ? LONG - x : x; }  /* a place told from its own goal, or back */
+static double from_goal(int team, double x) { return team ? PITCH_LONG - x : x; }  /* a place told from its own goal, or back */
 static void two_colors(struct games *g, int *color) { color[0] = pick(g, V4E_COLORS); color[1] = pick(g, V4E_COLORS); }
 static double unlike(struct lab a, struct lab b) { return hypot(a.l - b.l, hypot(a.a - b.a, a.b - b.b)); }
 static struct rgb team_color(const struct frame *f, const int *color, int team)  /* two of those that the user chose that can be told apart well */
@@ -782,7 +782,7 @@ static struct v4e_point home(int n, double push)  /* the place of a man in the f
 }
 static void kick_off(struct football *m, int team, double now)
 {
-    m->ball = (struct ball){LONG / 2, BROAD / 2, 0, 0, 0, 0};
+    m->ball = (struct ball){PITCH_LONG / 2, PITCH_WIDE / 2, 0, 0, 0, 0};
     m->stage = KICKOFF;
     m->since = now;
     m->first = team;
@@ -791,11 +791,11 @@ static void kick_off(struct football *m, int team, double now)
 static void new_match(struct games *g, struct football *m)
 {
     const double now = g->clock;
-    *m = (struct football){.clock = now - .0071, .begin = now, .length = between_(g, 90, 130), .look = LONG / 2};  /* a little off, so that no frame falls on a step */
+    *m = (struct football){.clock = now - .0071, .begin = now, .length = between_(g, 90, 130), .look = PITCH_LONG / 2};  /* a little off, so that no frame falls on a step */
     two_colors(g, m->color);
     for (int j = 0; j < MEN; j++) {
         const struct v4e_point p = home(j % SIDE, 0);
-        m->man[j] = (struct man){.x = from_goal(j / SIDE, p.x), .y = j / SIDE ? BROAD - p.y : p.y, .fast = between_(g, 3.5, 4.5)};
+        m->man[j] = (struct man){.x = from_goal(j / SIDE, p.x), .y = j / SIDE ? PITCH_WIDE - p.y : p.y, .fast = between_(g, 3.5, 4.5)};
     }
     kick_off(m, pick(g, 2), now);
 }
@@ -837,29 +837,29 @@ static void think(struct games *g, struct football *m, int j, int chases)
     const int team = j / SIDE, n = j % SIDE, has = m->owner >= 0 ? m->owner / SIDE : -1;
     const double front = front_of(team), t = m->clock, age = t - m->since;
     const struct v4e_point at = home(n, 0);
-    double x = from_goal(team, at.x), y = team ? BROAD - at.y : at.y;
+    double x = from_goal(team, at.x), y = team ? PITCH_WIDE - at.y : at.y;
     if (m->stage == KICKOFF) {
         if (n == 2 && team == m->first) {
-            x = LONG / 2 - .7 * front;
-            y = BROAD / 2;
+            x = PITCH_LONG / 2 - .7 * front;
+            y = PITCH_WIDE / 2;
         } else if (n == 2) {
-            x = LONG / 2 + -3 * front;
+            x = PITCH_LONG / 2 + -3 * front;
         }
     } else if (m->stage == SCORED && age < 3.4) {
         if (team == m->scored && n) {  /* they run to the corner and jump about */
-            x = from_goal(team, LONG - 2.6) + 1.1 * cos(2.6 * t + 3 * n);
+            x = from_goal(team, PITCH_LONG - 2.6) + 1.1 * cos(2.6 * t + 3 * n);
             y = 1.1 + .8 * sin(2.6 * t + 3 * n);
         }
     } else if (m->stage == WHISTLE) {
         const int won = m->score[team] >= m->score[1 - team];
-        x = LONG / 2 - front * (won ? 1.6 : 5) + (won ? 1.2 * cos(2.2 * t + 2 * n) : 0);
-        y = BROAD / 2 + (won ? 1.5 * sin(2.2 * t + 2 * n) : 1.6 * (n - 1));
+        x = PITCH_LONG / 2 - front * (won ? 1.6 : 5) + (won ? 1.2 * cos(2.2 * t + 2 * n) : 0);
+        y = PITCH_WIDE / 2 + (won ? 1.5 * sin(2.2 * t + 2 * n) : 1.6 * (n - 1));
     } else if (m->stage == PLAYING && !n) {  /* the keeper stands in the way of the ball, or runs to where it will come */
         const double line = from_goal(team, .6);
         x = line;
-        y = BROAD / 2 + clamp(.6 * (b->y - BROAD / 2), -MOUTH, MOUTH);
+        y = PITCH_WIDE / 2 + clamp(.6 * (b->y - PITCH_WIDE / 2), -MOUTH, MOUTH);
         if (-front * b->vx > 2 && has < 0)
-            y = clamp(b->y + b->vy * fabs((line - b->x) / b->vx), BROAD / 2 - 1.6, BROAD / 2 + 1.6);
+            y = clamp(b->y + b->vy * fabs((line - b->x) / b->vx), PITCH_WIDE / 2 - 1.6, PITCH_WIDE / 2 + 1.6);
         if (m->owner == j) {
             x = p->x;
             y = p->y;
@@ -867,7 +867,7 @@ static void think(struct games *g, struct football *m, int j, int chases)
     } else if (m->stage == PLAYING) {
         if (m->owner == j) {  /* on to the goal, and around whoever stands in the way */
             x = p->x + 3 * front;
-            y = p->y + .35 * (BROAD / 2 - p->y);
+            y = p->y + .35 * (PITCH_WIDE / 2 - p->y);
             for (int q = (1 - team) * SIDE; q < (2 - team) * SIDE; q++) {
                 const double away_ = hypot(m->man[q].x - p->x, m->man[q].y - p->y);
                 if (away_ < 2.4)
@@ -881,8 +881,8 @@ static void think(struct games *g, struct football *m, int j, int chases)
                 double best = -99;
                 p->until = t + between_(g, .4, .9);
                 for (int i = 0; i < 10; i++) {
-                    const double u = b->x + front * (4 + 1.6 * (i / 2)), v = (i & 1 ? 1.1 : BROAD - 1.1) + between_(g, -.5, .5);
-                    const double worth_ = u < 2 || u > LONG - 1.6 ? -98 : 1.3 * fmin(4, closest(m, 1 - team, u, v)) + clear(m, team, u, v) - .2 * hypot(u - p->x, v - p->y);
+                    const double u = b->x + front * (4 + 1.6 * (i / 2)), v = (i & 1 ? 1.1 : PITCH_WIDE - 1.1) + between_(g, -.5, .5);
+                    const double worth_ = u < 2 || u > PITCH_LONG - 1.6 ? -98 : 1.3 * fmin(4, closest(m, 1 - team, u, v)) + clear(m, team, u, v) - .2 * hypot(u - p->x, v - p->y);
                     if (worth_ > best) {
                         best = worth_;
                         p->tx = u;
@@ -894,11 +894,11 @@ static void think(struct games *g, struct football *m, int j, int chases)
             y = p->ty;
         } else {  /* between the other attacker and the goal, or back into the formation */
             const struct man *foe = &m->man[(1 - team) * SIDE + (m->owner % SIDE == 1 ? 2 : 1)];
-            x = has < 0 ? x + .5 * (b->x - LONG / 2) : foe->x + (from_goal(team, 0) - foe->x) * .55;
-            y = has < 0 ? y + .3 * (b->y - BROAD / 2) : foe->y + (BROAD / 2 - foe->y) * .55;
+            x = has < 0 ? x + .5 * (b->x - PITCH_LONG / 2) : foe->x + (from_goal(team, 0) - foe->x) * .55;
+            y = has < 0 ? y + .3 * (b->y - PITCH_WIDE / 2) : foe->y + (PITCH_WIDE / 2 - foe->y) * .55;
         }
     }
-    const double a = clamp(x, .3, LONG - .3) - p->x, c = clamp(y, .3, BROAD - .3) - p->y, far = fmax(1e-6, hypot(a, c));
+    const double a = clamp(x, .3, PITCH_LONG - .3) - p->x, c = clamp(y, .3, PITCH_WIDE - .3) - p->y, far = fmax(1e-6, hypot(a, c));
     const double run = fmin(p->fast * (m->owner == j ? .9 : chases && has >= 0 ? .8 : 1) * (m->stage == PLAYING ? 1 : .7), 3.5 * far);
     const double u = a / far * run - p->vx, v = c / far * run - p->vy, change = fmin(1, 14 * BEAT / fmax(1e-6, hypot(u, v)));
     p->vx += u * change;
@@ -910,10 +910,10 @@ static void act(struct games *g, struct football *m)
 {
     const int j = m->owner, team = j / SIDE, keeper = j % SIDE == 0;
     const struct man *p = &m->man[j];
-    const double goal = from_goal(team, LONG), left = fabs(goal - p->x), pressed = closest(m, 1 - team, p->x, p->y);
+    const double goal = from_goal(team, PITCH_LONG), left = fabs(goal - p->x), pressed = closest(m, 1 - team, p->x, p->y);
     if (!keeper && left < 8 && luck(g) < .95 - .08 * left + (left < 4 ? .3 : 0)) {
         m->shots++;
-        kick(m, j, goal, BROAD / 2 + (luck(g) < .5 ? -1 : 1) * between_(g, .3, 1.55), between_(g, 12, 16), between_(g, 0, 4.5));
+        kick(m, j, goal, PITCH_WIDE / 2 + (luck(g) < .5 ? -1 : 1) * between_(g, .3, 1.55), between_(g, 12, 16), between_(g, 0, 4.5));
         return;
     }
     double best = -99, x = 0, y = 0;
@@ -922,7 +922,7 @@ static void act(struct games *g, struct football *m)
         const double way = hypot(to->x - p->x, to->y - p->y), fly = way / 9;
         if (q == j || way < 2)
             continue;
-        const double u = clamp(to->x + to->vx * fly, .8, LONG - .8), v = clamp(to->y + to->vy * fly, .4, BROAD - .4);
+        const double u = clamp(to->x + to->vx * fly, .8, PITCH_LONG - .8), v = clamp(to->y + to->vy * fly, .4, PITCH_WIDE - .4);
         const double worth_ = 1.4 * clear(m, team, u, v) + .22 * front_of(team) * (u - p->x) + luck(g);
         if (worth_ > best) {
             best = worth_;
@@ -939,7 +939,7 @@ static void act(struct games *g, struct football *m)
     m->think = m->clock + between_(g, .3, .7);
 }
 
-static void roll(struct games *g, struct football *m)  /* a loose ball: it flies, bounces, slows down, and somebody gets it */
+static void roll_on(struct games *g, struct football *m)  /* a loose ball: it flies, bounces, slows down, and somebody gets it */
 {
     struct ball *b = &m->ball;
     b->vz -= 14 * BEAT;
@@ -953,20 +953,20 @@ static void roll(struct games *g, struct football *m)  /* a loose ball: it flies
     b->vy *= slow;
     b->x += b->vx * BEAT;
     b->y += b->vy * BEAT;
-    if (b->y < 0 || b->y > BROAD) {
+    if (b->y < 0 || b->y > PITCH_WIDE) {
         b->vy *= -.75;
-        b->y = clamp(b->y, 0, BROAD);
+        b->y = clamp(b->y, 0, PITCH_WIDE);
     }
-    if (b->x < 0 || b->x > LONG) {
-        if (fabs(b->y - BROAD / 2) < MOUTH && b->z < 2.2) {
-            m->scored = b->x > LONG ? 0 : 1;
+    if (b->x < 0 || b->x > PITCH_LONG) {
+        if (fabs(b->y - PITCH_WIDE / 2) < MOUTH && b->z < 2.2) {
+            m->scored = b->x > PITCH_LONG ? 0 : 1;
             m->score[m->scored]++;
             m->stage = SCORED;
             m->since = m->clock;
             return;
         }
         b->vx *= -.6;
-        b->x = clamp(b->x, 0, LONG);
+        b->x = clamp(b->x, 0, PITCH_LONG);
     }
     for (int j = 0; j < MEN && m->clock > m->free - .15; j++) {  /* nobody reacts at once */
         const struct man *p = &m->man[j];
@@ -988,7 +988,7 @@ static void next_beat(struct games *g, struct football *m)
     const double age = m->clock - m->since;
     if (m->stage == SCORED && age > 5)
         kick_off(m, 1 - m->scored, m->clock);
-    else if (m->stage == PLAYING && m->clock - m->begin > m->length && fabs(b->x - LONG / 2) < 5 && m->owner >= 0) {
+    else if (m->stage == PLAYING && m->clock - m->begin > m->length && fabs(b->x - PITCH_LONG / 2) < 5 && m->owner >= 0) {
         m->stage = WHISTLE;
         m->since = m->clock;
         m->owner = -1;
@@ -1017,8 +1017,8 @@ static void next_beat(struct games *g, struct football *m)
                 p->y += c / far * (room_ - far) * 3 * BEAT;
             }
         }
-        p->x = clamp(p->x + p->vx * BEAT, 0, LONG);
-        p->y = clamp(p->y + p->vy * BEAT, 0, BROAD);
+        p->x = clamp(p->x + p->vx * BEAT, 0, PITCH_LONG);
+        p->y = clamp(p->y + p->vy * BEAT, 0, PITCH_WIDE);
     }
     if (m->stage == KICKOFF && m->clock - m->since > 1.8) {
         m->stage = PLAYING;
@@ -1028,17 +1028,17 @@ static void next_beat(struct games *g, struct football *m)
         b->vx *= .9;
         b->vy *= .9;
         b->z = fmax(0, b->z - 3 * BEAT);
-        b->x = clamp(b->x + b->vx * BEAT, -.6, LONG + .6);
-        b->y = clamp(b->y + b->vy * BEAT, BROAD / 2 - MOUTH, BROAD / 2 + MOUTH);
+        b->x = clamp(b->x + b->vx * BEAT, -.6, PITCH_LONG + .6);
+        b->y = clamp(b->y + b->vy * BEAT, PITCH_WIDE / 2 - MOUTH, PITCH_WIDE / 2 + MOUTH);
     } else if (m->stage == PLAYING && m->owner < 0) {
-        roll(g, m);
+        roll_on(g, m);
     } else if (m->stage == PLAYING) {
         const int j = m->owner, team = j / SIDE;
         const struct man *p = &m->man[j];
         const double speed = fmax(1, hypot(p->vx, p->vy)), near = fmin(1, 14 * BEAT);
         *b = (struct ball){b->x + (p->x + .75 * p->vx / speed - b->x) * near, b->y + (p->y + .75 * p->vy / speed - b->y) * near, .8 * b->z, p->vx, p->vy, 0};
-        b->x = clamp(b->x, 0, LONG);  /* only a shot goes in */
-        b->y = clamp(b->y, 0, BROAD);
+        b->x = clamp(b->x, 0, PITCH_LONG);  /* only a shot goes in */
+        b->y = clamp(b->y, 0, PITCH_WIDE);
         for (int q = (1 - team) * SIDE; q < (2 - team) * SIDE && j % SIDE; q++)
             if (hypot(m->man[q].x - b->x, m->man[q].y - b->y) < .8 && luck(g) < 1.3 * BEAT) {  /* a tackle: the ball jumps off, and may go to either */
                 m->steals++;
@@ -1050,14 +1050,14 @@ static void next_beat(struct games *g, struct football *m)
             act(g, m);
     }
     m->has += ((m->owner < 0 ? m->last : m->owner) / SIDE - m->has) * 2.5 * BEAT;
-    m->look += (clamp(b->x + .4 * b->vx, 5, LONG - 5) - m->look) * 2.2 * BEAT;
+    m->look += (clamp(b->x + .4 * b->vx, 5, PITCH_LONG - 5) - m->look) * 2.2 * BEAT;
 }
 
 static double dot(double d) { return clamp(1.55 - 1.25 * fabs(d), 0, 1); }  /* a thing about one light wide */
 static double after(const struct games *g, const struct football *m) { return clamp(g->clock - m->clock, 0, BEAT); }  /* time since the last step */
 static double excited(const struct football *m)  /* how loud the crowd is, 0 to 1 */
 {
-    const double near = fabs(m->ball.x - LONG / 2) / (LONG / 2);
+    const double near = fabs(m->ball.x - PITCH_LONG / 2) / (PITCH_LONG / 2);
     return m->stage == SCORED ? 1 : m->stage == WHISTLE ? .8 : .22 + .5 * near * near;
 }
 static struct rgb crowd(const struct frame *f, const struct football *m, double at, double clock)
@@ -1072,23 +1072,23 @@ static struct rgb pitch_above(const struct frame *f, const struct games *g, doub
 {
     const struct football *m = &g->football;
     const struct ball *b = &m->ball;
-    const double x = u * LONG, y = v * BROAD, ahead = after(g, m), age = g->clock - m->since, night = m->stage == WHISTLE ? 1 - .85 * smooth((age - 4.5) / 2) : 1;
+    const double x = u * PITCH_LONG, y = v * PITCH_WIDE, ahead = after(g, m), age = g->clock - m->since, night = m->stage == WHISTLE ? 1 - .85 * smooth((age - 4.5) / 2) : 1;
     struct ink ink = {{0, 0, 0}, 0};
     struct rgb grass = dim((struct rgb){0, .2, .05}, .75 + .35 * smooth(4 * wave01(x / 5.5) - 1.5));
-    grass = toward(grass, (struct rgb){.25, .42, .3}, .35 * dot((x - LONG / 2) / thin));
+    grass = toward(grass, (struct rgb){.25, .42, .3}, .35 * dot((x - PITCH_LONG / 2) / thin));
     paint_over(&ink, grass, 1);
     for (int side = 0; side < 2; side++) {
         const double hit = m->stage == SCORED && side == (m->scored == 0) ? fmax(0, 1 - age / 2.5) : 0;
-        const double in = dot((x - side * LONG) / thin) * smooth(2.5 * (MOUTH + .6 - fabs(y - BROAD / 2)));
+        const double in = dot((x - side * PITCH_LONG) / thin) * smooth(2.5 * (MOUTH + .6 - fabs(y - PITCH_WIDE / 2)));
         paint_over(&ink, toward((struct rgb){.32, .32, .29}, (struct rgb){1, 1, 1}, hit * (.6 + .4 * cos(9 * age))), in);
     }
     if (m->stage == SCORED) {  /* the joy spreads from the goal over the pitch, twice */
-        const double far = hypot(x - (m->scored ? 0 : LONG), 1.2 * (y - BROAD / 2));
+        const double far = hypot(x - (m->scored ? 0 : PITCH_LONG), 1.2 * (y - PITCH_WIDE / 2));
         for (int i = 0; i < 2; i++)
             paint_over(&ink, toward(team_color(f, m->color, m->scored), (struct rgb){1, 1, 1}, .25), .8 * bump(far - 10 * (age - .15 - .7 * i), 1.8) * exp(-.5 * fmax(0, age - .7 * i)));
     } else if (m->stage == WHISTLE) {
         const struct rgb c = team_color(f, m->color, m->score[1] > m->score[0]);
-        paint_over(&ink, m->score[0] == m->score[1] && y > BROAD / 2 ? team_color(f, m->color, 1) : c, .55 * wave01(x / 11 - .5 * age) * smooth(age) * smooth((5 - age) / 1.5));
+        paint_over(&ink, m->score[0] == m->score[1] && y > PITCH_WIDE / 2 ? team_color(f, m->color, 1) : c, .55 * wave01(x / 11 - .5 * age) * smooth(age) * smooth((5 - age) / 1.5));
     }
     for (int j = 0; j < MEN; j++) {
         const struct man *p = &m->man[j];
@@ -1118,7 +1118,7 @@ static struct rgb pitch_side(const struct frame *f, const struct games *g, doubl
     paint_over(&ink, dim(crowd(f, m, 1.7 * x + 50, g->clock), row < .6 ? .8 : .4), smooth(3 * (1.8 - row)));
     paint_over(&ink, dim((struct rgb){0, .34, .08}, .5 + .5 * smooth(4 * wave01(x / 3.6) - 1.5)), smooth(3 * (row - 4.3)));
     for (int side = 0; side < 2; side++) {
-        const double q = (side ? x - LONG : -x) * scale, hit = m->stage == SCORED && side == (m->scored == 0) ? fmax(0, 1 - age / 2.5) : 0;
+        const double q = (side ? x - PITCH_LONG : -x) * scale, hit = m->stage == SCORED && side == (m->scored == 0) ? fmax(0, 1 - age / 2.5) : 0;
         const double high = smooth(4 * (row - 1.55)) * smooth(4 * (4.55 - row));
         if (q > -1 && q < 5) {
             paint_over(&ink, toward((struct rgb){.07, .07, .08}, (struct rgb){1, 1, 1}, hit * wave01(1.4 * age - .2 * q)), high * smooth(2 * q) * smooth(2 * (4.2 - q)));
@@ -1133,7 +1133,7 @@ static struct rgb pitch_side(const struct frame *f, const struct games *g, doubl
                 continue;
             const double run = fmin(1, hypot(p->vx, p->vy) / 2.5), step_ = 1.15 * run * sin(2.3 * (p->x + p->vx * ahead) + j), lean = .25 * p->vx / 4;
             const double hop = m->stage >= SCORED && (m->stage == WHISTLE ? m->score[j / SIDE] >= m->score[1 - j / SIDE] : j / SIDE == m->scored) ? .7 * fabs(sin(4 * g->clock + 2 * j)) : 0;
-            const double near = .65 + .35 * p->y / BROAD, y = row + hop;
+            const double near = .65 + .35 * p->y / PITCH_WIDE, y = row + hop;
             const struct rgb c = toward(team_color(f, m->color, j / SIDE), (struct rgb){1, 1, 1}, j % SIDE ? 0 : .35);
             paint_over(&ink, dim((struct rgb){.26, .16, .1}, near), near_(y - 4) * fmax(dot(1.25 * (q - step_)), dot(1.25 * (q + step_))));
             paint_over(&ink, dim(c, near), dot(.9 * (y - 3)) * dot(.85 * (q - lean)));
@@ -1157,7 +1157,7 @@ static struct rgb football_mood(const struct frame *f, const struct games *g, co
         paint_over(&ink, toward(team_color(f, m->color, 0), team_color(f, m->color, 1), smooth(m->has)), m->stage == KICKOFF ? .3 + .5 * smooth(age) : .8);
     } else {
         paint_over(&ink, k->led->alone ? (struct rgb){0, .16, .04} : dim(crowd(f, m, 24 * u, g->clock), .55), 1);
-        paint_over(&ink, (struct rgb){.9, 1, .92}, k->led->alone ? 0 : .5 * exp(-pow((u - m->ball.x / LONG) / .07, 2)));
+        paint_over(&ink, (struct rgb){.9, 1, .92}, k->led->alone ? 0 : .5 * exp(-pow((u - m->ball.x / PITCH_LONG) / .07, 2)));
     }
     if (m->stage >= SCORED) {
         const double joy = smooth(4 * age);
@@ -1298,7 +1298,7 @@ static struct rgb football(const struct frame *f, const struct spot *k)
     const struct games *g = f->e->games;
     const int view = (int)f->e->look.value[V4E_VIEW], main = f->stage != &f->e->all ? k->led->device : V4E_DEVICES;
     const struct field *q = &g->field[main];
-    const double thin = fmax(1, (LONG - 1) / fmax(1, fmax(q->wide, q->high)));  /* a thing is never narrower than a light */
+    const double thin = fmax(1, (PITCH_LONG - 1) / fmax(1, fmax(q->wide, q->high)));  /* a thing is never narrower than a light */
     double u, v;
     if (where(g, f, k, &u, &v) == ASIDE)
         return view == V4E_FROM_BEHIND ? penalty_mood(f, g, k, u) : football_mood(f, g, k, u);
@@ -1648,7 +1648,9 @@ static struct rgb wall(const struct frame *f, const struct spot *k)
         paint_over(&ink, c, fade * (.22 + .6 * hit));
         if (!k->led->alone)
             for (int i = 0; i < 3; i++)
-                paint_over(&ink, (struct rgb){1, 1, 1}, .8 * bump(u - .1 - .13 * i, .055) * (i < w->balls));
+                paint_over(&ink, (struct rgb){1, 1, 1}, .45 * bump(u - .1 - .13 * i, .055) * (i < w->balls));
+        for (int i = 0; i < BALLS && !k->led->alone && !w->end; i++)  /* and how far a ball is */
+            paint_over(&ink, (struct rgb){1, 1, 1}, w->flying[i] * near_((u * (w->wide - 1) - w->ball[i].x) / 2.2));
         if (w->end == 2)
             paint_over(&ink, palette_at(f, 6 * u - 2 * age), .9 * smooth(3 * age) * (1 - smooth((age - 2) / .8)));
         return dried(f, ink);
@@ -1797,15 +1799,18 @@ static struct rgb rally(const struct frame *f, const struct spot *k)
     const double joy = waits || since < 1 ? smooth(since / .15) * (1 - smooth((since - .5) / .7)) : 0;
     const struct field *q = &g->field[f->stage != &f->e->all ? k->led->device : V4E_DEVICES];
     const double thin = fmax(1, 20 / fmax(1, fmax(q->wide, q->high))), party = r->over ? smooth(since / .5) * (1 - smooth((since - 4.5) / 1.3)) : 0;
-    double u, v;
+    double u, v, ball_y;
+    const double ball_x = arc(&r->flight[(r->flights + FLIGHTS - 1) % FLIGHTS], now, &ball_y);
     struct ink ink = {{0, 0, 0}, 0};
-    if (where(g, f, k, &u, &v) == ASIDE) {  /* a strip keeps the score from both ends; the rest is in the color of the one who scored last */
+    if (where(g, f, k, &u, &v) == ASIDE) {  /* a strip keeps the score from both ends, and the ball runs along it; the rest is in the color of the one who scored last */
         const int half = u >= .5, small = k->led->alone;
         const double full = r->score[half] / 11., at = (half ? 1 - u : u) * 2;
         if (small)
             paint_over(&ink, team_color(f, r->color, r->points ? r->wins : r->first), .25 + .6 * joy + .15 * wave01(.4 * now));
         else
             paint_over(&ink, team_color(f, r->color, half), .06 + .85 * smooth(1 + (full - at) * 10) * (full > 0) + .3 * joy * (half == r->wins));
+        if (!small && !waits)
+            paint_over(&ink, (struct rgb){1, 1, 1}, near_((20 * u - ball_x) / 2.2));
         paint_over(&ink, team_color(f, r->color, winner), party * (.3 + .7 * wave01(1.6 * u - .75 * now)));
         return dried(f, ink);
     }
