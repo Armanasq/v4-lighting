@@ -158,7 +158,7 @@ def main():
 
 def end(ipc):
     """Close the window and the lights, and wait until they are given back: an installer or uninstaller replaces the files next."""
-    ipc.send("quit")
+    ipc.send("quit", "an installer or the command to end asked for it")
     ipc.send("close")
     for name in "Controller", "Window":
         try:

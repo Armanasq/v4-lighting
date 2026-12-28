@@ -2734,7 +2734,7 @@ def strip():
     w.spin(.3)  # the window stood still while that ran: its own last picture may be too old by now
     ipc, sent, live = sys.modules["v4.core.ipc"], [], w.bridge.live.read
     kept, turns, w.bridge.waited = (ipc.send, ipc.start_service), iter(range(10 ** 9)), 1.
-    ipc.send, ipc.start_service, w.bridge.live.read = sent.append, lambda: sent.append("start"), lambda: live() if next(turns) % 2 else None
+    ipc.send, ipc.start_service, w.bridge.live.read = lambda name, why="": sent.append(name), lambda: sent.append("start"), lambda: live() if next(turns) % 2 else None
     dark, ages = [], []
     poll = w.bridge.lamps.poll
     for turn in range(20):
@@ -3196,7 +3196,8 @@ def program():
     gone = wait(lambda: first.poll() is not None, 5)
     sys.path.insert(0, str(smoke.APP))
     from v4.core import ipc
-    check("quit", gone and wait(lambda: ipc.single_instance("Controller"), 5) and wait(lights.released, 2), f"window ended with {first.poll()}")
+    check("quit", gone and wait(lambda: ipc.single_instance("Controller"), 5) and wait(lights.released, 2)
+          and "Asked to end: an installer or the command to end" in (smoke.APP / "status.log").read_text(), f"window ended with {first.poll()}, and the log says who asked")
     errors = [line for line in (smoke.TMP / "errors.txt").read_text().splitlines() if not NOISE.search(line)]
     check("messages", not errors, "; ".join(errors)[:600] or "nothing printed")
     w = Window()

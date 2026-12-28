@@ -96,8 +96,12 @@ def held(name, seconds=5, folder=None):
             lock.close()
 
 
-def send(name):
-    (private() / name).touch()
+def send(name, why=""):
+    """`why`: for the log of the other process, if it collects the note instead of only receiving it."""
+    if why:
+        leave(name, why)
+    else:
+        (private() / name).touch()
 
 
 def receive(name):

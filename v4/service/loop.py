@@ -576,7 +576,7 @@ class Service:
         with contextlib.suppress(OSError):
             dump = open(settings.data() / "service-errors.log", "a", encoding="utf-8")
         try:
-            while not ipc.receive("quit") and not ENDED:
+            while (why := ipc.collect("quit")) is None and not ENDED:
                 start = time.monotonic()
                 try:
                     pause = self.step()
@@ -595,6 +595,7 @@ class Service:
                     watched = start
                     faulthandler.dump_traceback_later(HANGING, exit=True, file=dump)
                 time.sleep(max(.001, pause - (time.monotonic() - start)))
+            logging.info("Asked to end: %s", why or ("by the system" if ENDED else "no reason given"))
         finally:
             faulthandler.cancel_dump_traceback_later()
             if dump:
@@ -665,7 +666,7 @@ def turn(mine):
         if same and (not ending or time.monotonic() > begin + ENDING):
             return None
         if wait == 5 and not same:  # not at once: one that starts at this moment has yet to say what it is
-            ipc.send("quit")
+            ipc.send("quit", "a service with other files, as after an update, takes over")
         time.sleep(.1)
 
 

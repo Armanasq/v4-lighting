@@ -152,7 +152,7 @@ class Settings(QObject):
     @Slot()
     def quit(self):
         """Close the window and the lights."""
-        ipc.send("quit")
+        ipc.send("quit", "Quit was chosen in the window")
         self.bridge.closing = True
 
     @Property(str, notify=changed)

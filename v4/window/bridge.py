@@ -206,7 +206,7 @@ class Bridge(QObject):
             self.since = self.since or self.waited
             said = self.live.read() or {}
             if not (said.get("stamp") == 0 and said.get("code") == self.code and now - self.since < STARTING):  # not one that still starts
-                ipc.send("quit")
+                ipc.send("quit", f"the window got no new picture for {now - self.since + FRESH:.0f} s and starts the service again")
                 self.restarts += 1
                 self.gear.emit()
         self.waited = now
@@ -712,7 +712,7 @@ class Bridge(QObject):
                 self.say("SteelSeries GG could not be started. Open it from the Start menu.")
             return
         if job == "takeover":
-            ipc.send("quit")
+            ipc.send("quit", "the window was told to take over from another copy of the app")
             ipc.start_service()  # it waits for the other one to let the lights go
             return
 

@@ -33,6 +33,10 @@ What nobody has tried on a real device stays off until its owner switches it on.
 ## The app
 
 - **Translations.** The window is in English only.
+- **Games** that you play yourself with the keys. So far they play by themselves.
+- **Scenes** that answer to key presses.
+- **Effects that follow the mouse** do not work under Wayland, which tells no program where the pointer is. Under Windows they still have to be
+  tried on a real computer.
 - **The tray icon on Linux** still has to be tried on real desktops.
 
 ## Distribution

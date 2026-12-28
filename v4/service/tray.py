@@ -69,7 +69,7 @@ def run(command, open_window):
             open_window()
         elif command == "quit":
             ipc.send("close")  # the window first, else it starts the service again
-            ipc.send("quit")
+            ipc.send("quit", "Quit was chosen in the menu of the icon")
         elif command == "off":
             Store().choose("off")
         elif command == "on":
