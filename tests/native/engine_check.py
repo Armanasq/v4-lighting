@@ -70,6 +70,7 @@ Python
   flicker   no sample, with typing and music, flashes more than 3 times in any second on more than a
             quarter of the keyboard at once (WCAG 2.3.1, general and red flash, own detector)
   strobe    the detector counts known flashes right; a strobe of 7.5 flashes a second is calmed
+  pointer   on a grid the light is brightest where the pointer is, at five places by hand
   distinct  with equal colors, every two patterns lie apart, on at least 3 of about 140 measures of shape and
             movement, by twice as much as either varies over four films in two palettes with four seeds.
             Two such groups of the same pattern must not (on fewer than any two patterns)
@@ -146,6 +147,12 @@ def typing(rate, seconds, seed=1):
     return out
 
 
+def hand(t):
+    """Where a made-up mouse pointer is, 0 to 1: curves over the whole screen, now slow, now fast."""
+    way = t - .4 * math.sin(2 * t)
+    return .5 + .45 * math.sin(1.1 * way), .5 + .42 * math.sin(1.7 * way + 1)
+
+
 def play(look, seconds, fps=60, rate=0., sound=0, devices=DEVICES, places=PLACES, engine=None, seed=1):
     """Render a look with typing and music. Yields (time, frames)."""
     engine = engine or native.Engine(devices, places)
@@ -157,6 +164,7 @@ def play(look, seconds, fps=60, rate=0., sound=0, devices=DEVICES, places=PLACES
             engine.press(KB, row, column, at)
         if sound:
             engine.bands(music(math.floor(now * sound + 1e-6) / sound))
+        engine.point(hand(now), now)
         yield now, engine.render(look, now)
 
 
@@ -244,7 +252,7 @@ def sheets(folder):
 START = "spawn" if sys.platform == "win32" else "fork"  # Windows can't fork
 LINUX_PARTS = "colors", "water", "fuzz", "broken"  # they compile with GCC and its sanitizers
 ENGINE = Path(os.environ.get("V4_ENGINE") or native.SOURCES[0])  # `broken` points this at a damaged copy
-native.SOURCES = [ENGINE, native.SOURCES[1]]
+native.SOURCES = [ENGINE, *native.SOURCES[1:]]
 GRID = Device("grid", "Grid", "keyboard", 22 * KEY, 6 * KEY, 6, 22, tuple(
     Led(r, c, ((c * KEY, r * KEY),)) for r in range(6) for c in range(22)))
 TALL = dataclasses.replace(GRID, leds=tuple(Led(k.row, k.column, ((k.points[0][0], 1.1 * k.points[0][1]),)) for k in GRID.leds))
@@ -258,7 +266,7 @@ def array(frame):
 
 def c_program(name, *flags):
     """engine_check.c, built once per engine and set of flags."""
-    text = b"".join(p.read_bytes() for p in (ENGINE, native.SOURCES[1], ROOT / "tests/native/engine_check.c"))
+    text = b"".join(p.read_bytes() for p in (*native.SOURCES, ROOT / "tests/native/engine_check.c"))
     path = Path(tempfile.gettempdir()) / f"v4-engine-{os.getuid()}-{name}-{hashlib.sha256(text).hexdigest()[:12]}"
     if not path.exists():
         temp = path.with_suffix(f".{os.getpid()}")
@@ -830,6 +838,15 @@ class FedGrid(native.Engine):
         super().press("grid", row, column, now)
 
 
+def pointer():
+    engine, wrong = native.Engine([GRID]), []
+    for i, (row, column) in enumerate(((0, 0), (0, 21), (5, 0), (5, 21), (2, 7))):
+        engine.point((column / 21, row / 5), i)
+        light = array(engine.render({"pattern": "cursor", "colors": [0xFFFFFF], "trail": 0, "scale": 30}, i)["grid"]).max(axis=1)
+        wrong += [] if light.argmax() == 22 * row + column and light.max() == 255 else [(row, column, divmod(int(light.argmax()), 22))]
+    yield not wrong, f"the cursor is where the pointer is; wrong: {wrong}"
+
+
 def distinct():
     names = [n for n in native.patterns() if n not in ("map", "zones", "follow")]
     blue, orange = {"colors": [0x001040, 0x0060C0, 0x90E8FF], "background": 0x000408}, {"colors": [0x301000, 0xB04800, 0xFFE8A0], "background": 0x080200}
@@ -1032,6 +1049,7 @@ BROKEN = (  # name, part that must notice, text in engine.c, its replacement
     ("typing takes far rings away", "room", "enum { TOUCHES = 512,", "enum { TOUCHES = 64,"),
     ("height does not count", "height", "fabs(a.z - b.z) > 0 ?", "0 ?"),
     ("water above the desk shows what is below it", "height", " && fabs(p.z) <= .25 * e->water.length;", ";"),
+    ("left on the screen is right on the lights", "pointer", "clamp(x, 0, 1), clamp(y, 0, 1)}", "1 - clamp(x, 0, 1), clamp(y, 0, 1)}"),
     ("one light too many", "fuzz", "led < 0 || led >= e->led_count", "led < 0"),
 )
 
@@ -1047,7 +1065,8 @@ def broken():
             copy = Path(folder) / str(i) / "engine.c"
             copy.parent.mkdir()
             copy.write_text(text.replace(good, bad))
-            copy.with_name("engine.h").write_bytes(native.SOURCES[1].read_bytes())
+            for header in native.SOURCES[1:]:
+                copy.with_name(header.name).write_bytes(header.read_bytes())
             running.append((name, part, subprocess.Popen([sys.executable, __file__, part], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                                          env={**os.environ, "V4_ENGINE": str(copy), "XDG_CACHE_HOME": folder, "TMPDIR": folder})))
         for name, part, process in running:
@@ -1059,7 +1078,7 @@ def broken():
 PARTS = {
     "colors": [(c_part, "colors")], "water": [(c_part, "water"), (c_part, "energy")], "fuzz": [(fuzz, seed) for seed in range(1, 13)],
     "ported": [(ported,)], "same": [(same,)], "rate": [(rate,)], "travel": [(travel,)], "crossing": [(crossing,)], "first": [(first,)], "typing": [(typing_,)], "silence": [(silence,)],
-    "slow": [(slow,)], "far": [(far,)], "room": [(room,)], "height": [(height,)], "layers": [(layers,)], "move": [(move, i, 12) for i in range(12)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "distinct": [(distinct,)],
+    "slow": [(slow,)], "far": [(far,)], "room": [(room,)], "height": [(height,)], "layers": [(layers,)], "move": [(move, i, 12) for i in range(12)], "flicker": [(flicker, i, 6) for i in range(6)], "strobe": [(strobe,)], "pointer": [(pointer,)], "distinct": [(distinct,)],
     "samples": [(samples_,)], "limits": [(limits,)], "windows": [(windows,)], "broken": [(broken,)], "time": [(time_,)],
 }
 
