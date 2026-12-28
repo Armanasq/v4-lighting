@@ -102,6 +102,10 @@ layers    (the effect layers under the desk, with the region and the 31 keys of 
   switch    its switch off: all Ice Blue; on again: the keys white
   order     dragged below the other one: all Ice Blue; Shift and Up brings it back
   gone      with the region deleted the row says so and the keys are Ice Blue. As many Undos as steps bring back the file as it was
+  history   200 typed as the width of the desk and entered, Ctrl+Z gives 160 in the field and 1600 mm in the file, and leaving the field keeps that.
+            Ctrl+Y, as the user guide names it, does it again, and Ctrl+Z takes it back
+  arrangement  "Rename" takes the keyboard: "Study" and Enter name it so, close the field and leave the keyboard on the button, where Ctrl+Z works.
+            Escape closes it with nothing changed, and the page stays
 mesh      (a desk of 1600 x 800 mm; the keyboard as above, and the mousepad of 920 x 294 around (0, 230))
   nodes     at 50 mm 33 x 17 = 561; the page counts as many with a light as there are places nearest to a light, worked out here. 10 cm
             typed: 17 x 9 = 153. 99999 ends at 500 mm: 4 x 3 = 12. One Undo each
@@ -2065,6 +2069,45 @@ def layers():
     w.spin(.3)
     same = all(w.bridge.store.data[key] == began[key] for key in ("looks", "regions"))
     check("gone", gone and names[0].startswith("One color 2, Left keys (deleted)") and same and shows(set()), f"{names}, all undone {same}")
+
+    w.click("Layout")
+    field = "Width of the desk in cm"
+
+    def wide():
+        return json.loads(file.read_text())["desk"]["arrangements"]["My desk"]["width"]
+
+    def typed():
+        return next(face.text(w.gui.QAccessible.Value) for text, _, _, face in w.controls() if text == field)
+
+    def ctrl(key):
+        w.test.keyClick(w.view, getattr(w.core.Qt, "Key_" + key), w.core.Qt.ControlModifier)
+        w.spin(.2)
+    w.write(field, "200")
+    ctrl("Z")
+    undone = typed(), wide()
+    w.view.rootObject().forceActiveFocus()  # leaving the field
+    w.spin(.2)
+    left = wide()
+    ctrl("Y")
+    again = wide()
+    ctrl("Z")
+    check("history", undone == ("160", 1600) and left == 1600 and again == 2000 and wide() == 1600, f"field and file after Ctrl+Z {undone}, left {left}, Ctrl+Y {again}, then {wide()}")
+    def named():
+        current = w.bridge.store.data["desk"]["current"]
+        return current, any(text == "Name of the arrangement" for text, *_ in w.controls()), [text for text, _, _, face in w.controls() if face.state().focused]
+    w.click("Rename")
+    for letter in "Study":
+        w.test.keyClick(w.view, letter)
+    w.key("Return")
+    w.spin(.2)
+    kept = named()
+    ctrl("Z")
+    w.click("Rename")
+    w.test.keyClick(w.view, "X")
+    w.key("Escape")
+    w.spin(.2)
+    dropped, place = named(), w.view.rootObject().property("place")
+    check("arrangement", kept == ("Study", False, ["Rename"]) and dropped == ("My desk", False, ["Rename"]) and place == "desk", f"Enter {kept}, undone and Escape {dropped}, page {place}")
     w.quiet()
 
 

@@ -35,7 +35,7 @@ Rectangle {
     }
     Facts { id: facts }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: D.undo() }
-    Shortcut { sequences: [StandardKey.Redo]; onActivated: D.redo() }
+    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Y"]; onActivated: D.redo(); onActivatedAmbiguously: D.redo() }   // Windows has Ctrl+Y in both
     Shortcut { sequence: "Ctrl+,"; onActivated: window.go("settings") }
     Shortcut { sequence: "Ctrl+Up"; onActivated: D.setBrightness(Math.min(100, D.brightness + 10), "keys") }
     Shortcut { sequence: "Ctrl+Down"; onActivated: D.setBrightness(Math.max(0, D.brightness - 10), "keys") }
