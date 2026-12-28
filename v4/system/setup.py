@@ -33,7 +33,8 @@ QMK_RULES = Path("/etc/udev/rules.d/70-v4-qmk.rules")
 # What root runs and reads. Kept from the start of the app, so that nobody can exchange it between the user's "yes" and the end of setup.
 MOUSE_SOURCES = "native/holtek_mouse.h", "native/mouse_light.c"
 LINK_SOURCES = "native/light_link.c",
-FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", *MOUSE_SOURCES, *LINK_SOURCES)}
+BUS_SOURCES = "native/bus_cards.h", "native/bus_light.c"
+FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", *MOUSE_SOURCES, *LINK_SOURCES, *BUS_SOURCES)}
 _SCRIPT = FILES["system/setup-root.sh"].decode()
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
@@ -48,6 +49,7 @@ KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", _SCRIPT, re.M)  # dr
 OWN_MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
 OWN_LINK = Path(re.search(r"^LINK=(\S+)", _SCRIPT, re.M)[1])  # what "link" installs
+BUS = Path(re.search(r"^BUS=(\S+)", _SCRIPT, re.M)[1])  # what "bus" installs. The Linux package doesn't bring this one: it is a choice
 
 
 def _built_from(program, sources):
@@ -91,6 +93,14 @@ JOBS = {
                                  "patterns then run in smaller steps. Linux lets no ordinary program do that. Every program that you run can then start it "
                                  "too. It leaves devices alone that are paired, such as keyboards, mice and headsets, and works at most 6 times in a minute. Your lights "
                                  "work without it too. If this system has no C compiler to build it, that is installed as well."),
+    "bus": ("Allow access", "This installs a small program that can only set the color of the graphics cards and memory modules on its list, and starts the part "
+                            "of Linux that it needs for that. Such lights hang on a wire that has other chips too. The program finds the card by its exact model "
+                            "and reads the sign of the light chip before each change, and stops if it isn't there. It never writes to the chips that your "
+                            "computer needs to start. Every program that you run can then start it too, but not send anything else. Nobody here has such a "
+                            "card or module. What can happen: the light stays wrong or goes out until the computer was without power, and with some graphics cards "
+                            "of AMD another program's look for lights has made the whole computer stop, so save your work first. The light may keep "
+                            "each change in a memory that wears out, so the program makes at most 6 in a minute, 50 in a day and 1000 in a year. If this "
+                            "system has no C compiler to build it, that is installed as well."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
@@ -104,6 +114,7 @@ BRIEF = {  # what comes first. The whole of it is one click away. Not for a keyb
     "access": "Lets the programs on this computer set the colors of these lights.",
     "mouse": "Installs a small program that sets the light of your MSI mouse, and nothing else.",
     "link": "Makes moving patterns smoother.",
+    "bus": "Installs a small program that sets the light of the graphics cards and memory modules on its list. Nobody here has tried it with a real one.",
     "renew": "Updates the access that you allowed before.",
     "renew-link": "Updates the access that you allowed before, and makes moving patterns smoother.",
 }
@@ -339,7 +350,7 @@ def _loads(path):
 
 
 def drivers():
-    """The names of the C files that build_driver() builds: all but the engine's two, that of Windows and the two programs for root."""
+    """The names of the C files that build_driver() builds: all but the engine's two, that of Windows and the three programs for root."""
     return sorted(path.stem for path in (PACKAGE / "native").glob("*.c")
                   if path.stem not in ("engine", "room_light", "hid_windows") and not re.search(rb"^int main\(", path.read_bytes(), re.M))
 
@@ -419,6 +430,8 @@ def done(job, untried=True):
     if job in ("mouse", "link"):
         program, sources = (MOUSE, MOUSE_SOURCES) if job == "mouse" else (LINK, LINK_SOURCES)
         return job == "mouse" and not mice() or _built_from(program, sources)
+    if job == "bus":
+        return _built_from(BUS, BUS_SOURCES)
     if job == "compiler":
         try:  # what was built before is not enough: the next device may need another driver. A package brings all of them
             return build_driver().parent == PACKAGE / "native/prebuilt" or bool(_compiler())
@@ -434,8 +447,8 @@ def done(job, untried=True):
 
 def missing():
     """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
-    may start it. Access to QMK keyboards and faster Bluetooth lights are choices, never something that is missing, and so is a device that nobody tried."""
-    return [] if WINDOWS else [job for job in JOBS if job not in ("qt", "qmk-access", "link", "renew-link") and not done(job, untried=False)]
+    may start it. Access to QMK keyboards, faster Bluetooth lights and lights on a graphics card are choices, never something that is missing, and so is a device that nobody tried."""
+    return [] if WINDOWS else [job for job in JOBS if job not in ("qt", "qmk-access", "link", "renew-link", "bus") and not done(job, untried=False)]
 
 
 def _last_line(text):
@@ -614,7 +627,7 @@ def uninstall():
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
     # only what this app installed with a password: what a Linux package brought goes away with the package
     jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or former.rule()),
-                                   ("remove-mouse", OWN_MOUSE.exists()), ("remove-link", OWN_LINK.exists())) if there]
+                                   ("remove-mouse", OWN_MOUSE.exists()), ("remove-link", OWN_LINK.exists()), ("remove-bus", BUS.exists())) if there]
     worked, message = as_root(jobs) if jobs else (True, "Done")
     return worked, message.replace(" Nothing was changed.", "")  # what needs no password is gone by now
 

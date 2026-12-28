@@ -15,7 +15,8 @@
  *  - at most 6 changes in any minute, 50 in any day, 1000 in any 365 days, counted in a file that only root can change, before they are sent. Nobody
  *    has measured whether these chips keep a color in memory that wears out
  *
- * The messages are from OpenRGB a4d6ce2 (GPL-2.0-or-later; Jan Rettig, Niels Westphal, TheRogueZeta, Adam Honse) and from liquidctl 292dc561
+ * The messages are from OpenRGB a4d6ce2 (GPL-2.0-or-later; Jan Rettig, Niels Westphal, TheRogueZeta, Manatsawin
+ * Hanmongkolchai, Adam Honse) and from liquidctl 292dc561
  * (GPL-3.0-or-later; Marshall Asch, Jonas Malaco), which agree where both know a family. docs/research/memory-bus.md says what is known about each.
  *
  * Prints one line of JSON. Exit codes: 0 done; 1 failed; 2 wrong use; 3 the limit, nothing was changed; 4 no such card or module.

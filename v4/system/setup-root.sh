@@ -9,7 +9,7 @@
 # whole file before it does anything. Updating the app meanwhile can't change what root runs.
 # The app hands this file over by content, together with the other files that it needs: see as_root() in setup.py. Whoever starts it
 # by hand from the app's folder has to trust that folder.
-# Only the jobs "mouse" and "link" take more: they compile native/mouse_light.c and native/light_link.c, and install the result for root.
+# Only the jobs "mouse", "link" and "bus" take more: they compile native/mouse_light.c, native/light_link.c and native/bus_light.c, and install the result for root.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 DEBIAN_FRONTEND=noninteractive
@@ -26,6 +26,9 @@ MOUSE_COUNT=/var/lib/v4-lighting
 LINK=/usr/local/libexec/v4-lighting/light-link              # this one too
 LINK_RULE=/usr/share/polkit-1/actions/v4lighting.link.policy
 LINK_COUNT=/run/v4-lighting-light-link
+BUS=/usr/local/libexec/v4-lighting/bus-light                # and this one
+BUS_RULE=/usr/share/polkit-1/actions/v4lighting.bus.policy
+BUS_MODULE=/etc/modules-load.d/v4-lighting-bus.conf
 QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules  # of earlier versions
 # What no rule here ever opens: an interface whose description has something about keys. That is usage page 7, in each way to write it, a
@@ -751,7 +754,7 @@ packages() {  # job -> package names here
         "pacman compiler") echo gcc ;;
         "dnf compiler"|"zypper compiler") echo gcc glibc-devel ;;
         *" compiler") echo gcc libc6-dev ;;
-        *" mouse"|*" link") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
+        *" mouse"|*" link"|*" bus") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
         "pacman sound") echo libpulse ;;
         *" sound") echo pulseaudio-utils ;;
         "pacman numpy") echo python-numpy ;;
@@ -787,8 +790,8 @@ check() {
     names=
     for job; do
         case $job in
-            access|remove-access|remove-mouse|remove-link|remove-openrgb) ;;
-            mouse|link) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which this needs. Install it (polkit) and try again"
+            access|remove-access|remove-mouse|remove-link|remove-bus|remove-openrgb) ;;
+            mouse|link|bus) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which this needs. Install it (polkit) and try again"
                 names="$names $(echo $(packages "$job"))" ;;
             qmk-access) ;;  # without a number only this question can be asked, see main
             qmk-access:*) usb_number "${job#*:}" ;;
@@ -936,6 +939,17 @@ allow_link() {
         "$1/../native/light_link.c"
 }
 
+# The lights of some graphics cards and memory modules hang on a bus that has other chips too, some of which the computer needs to start. No rule
+# opens it to anybody. Root gets a small program that finds the listed ones by itself and takes a color, never an address (native/bus_light.c). It needs
+# the kernel's i2c-dev, whose device files are only for root.
+allow_bus() {
+    mkdir -p "$MOUSE_COUNT" "${BUS_MODULE%/*}"
+    allow_program "$BUS" "$BUS_RULE" v4lighting.bus "Set the light of a graphics card or of memory modules" "V4 Lighting wants to set the light of the graphics card or of the memory" \
+        "$1/../native/bus_cards.h" "$1/../native/bus_light.c"
+    printf '%s\n' "# Installed by V4 Lighting. Remove it with: v4lighting.py --uninstall" i2c-dev > "$BUS_MODULE"
+    modprobe i2c-dev || true  # it is loaded with the next start then
+}
+
 # Builds a program that the person at the computer can start as root without a password. Its source comes last, after the headers.
 allow_program() {
     program=$1 rule=$2 action=$3 about=$4 asks=$5
@@ -977,6 +991,12 @@ remove_mouse() {
 remove_link() {
     rm -f "$LINK_RULE" "$LINK" "$LINK.source" "$LINK_RULE.new" "$LINK.new" "$LINK_COUNT"
     rmdir "${LINK%/*}" 2>/dev/null || true
+}
+
+# The counts stay, as with the mouse. i2c-dev stays loaded until the next start: another program may use it.
+remove_bus() {
+    rm -f "$BUS_RULE" "$BUS" "$BUS.source" "$BUS_RULE.new" "$BUS.new" "$BUS_MODULE"
+    rmdir "${BUS%/*}" 2>/dev/null || true
 }
 
 # The rule that earlier versions added for OpenRGB. Only if its first line says that it is ours.
@@ -1062,23 +1082,25 @@ main() {
     case " $* " in *" qmk-access "*) fail 2 "qmk-access needs the number of the keyboard" ;; esac
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
     own=
-    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new" "$LINK.new" "$LINK_RULE.new"' EXIT
+    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new" "$LINK.new" "$LINK_RULE.new" "$BUS.new" "$BUS_RULE.new"' EXIT
     trap 'exit 1' HUP INT TERM  # without this the line above would not count for them
-    case " $* " in *" mouse "*|*" link "*)  # now, and not after packages were installed: until then others could have changed it
+    case " $* " in *" mouse "*|*" link "*|*" bus "*)  # now, and not after packages were installed: until then others could have changed it
         own=$(mktemp -d /tmp/v4-lighting.XXXXXX)
         mkdir "$own/system" "$own/native"
-        cp "$(dirname "$0")/../native/holtek_mouse.h" "$(dirname "$0")/../native/mouse_light.c" "$(dirname "$0")/../native/light_link.c" "$own/native" ;;
+        cp "$(dirname "$0")/../native/holtek_mouse.h" "$(dirname "$0")/../native/mouse_light.c" "$(dirname "$0")/../native/light_link.c" \
+            "$(dirname "$0")/../native/bus_cards.h" "$(dirname "$0")/../native/bus_light.c" "$own/native" ;;
     esac
     cd /
     exec </dev/null  # nothing may stop and wait for an answer
     for job; do
         case $job in
             access) allow_access ;;
-            mouse|link)
+            mouse|link|bus)
                 names=$(packages "$job"); [ -z "$names" ] || install $names
                 "allow_$job" "$own/system" ;;
             remove-mouse) remove_mouse ;;
             remove-link) remove_link ;;
+            remove-bus) remove_bus ;;
             qmk-access:*) allow_qmk_access "${job#*:}" ;;
             remove-openrgb) remove_openrgb; reload_rules removed ;;
             remove-access) remove_access ;;

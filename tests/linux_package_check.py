@@ -130,7 +130,7 @@ def root():
     # the package's scripts, on a made-up system: nothing of this computer is named in what runs
     system = WORK / "system"
     places = {"RULES": "etc/rules", "MOUSE": "local/mouse-light", "MOUSE_RULE": "polkit/mouse", "MOUSE_COUNT": "count", "LINK": "local/light-link",
-              "LINK_RULE": "polkit/link", "LINK_COUNT": "run/link", "QMK_RULES": "etc/qmk", "OPENRGB_RULES": "etc/openrgb"}
+              "LINK_RULE": "polkit/link", "LINK_COUNT": "run/link", "BUS": "local/bus-light", "BUS_RULE": "polkit/bus", "BUS_MODULE": "etc/bus-module", "QMK_RULES": "etc/qmk", "OPENRGB_RULES": "etc/openrgb"}
     results = {}
     for name, argument, udev in (("postinst", "configure", False), ("postinst", "configure", True), ("prerm", "upgrade", False),
                                  ("postrm", "upgrade", False), ("postrm", "remove", True), ("postrm", "purge", False)):
@@ -143,14 +143,14 @@ def root():
             text = re.sub(r"(?m)^PATH=.*$", lambda _: path, text, count=1)
         else:
             text = text.replace("/usr/lib/v4-lighting", (system / "lib").as_posix()).replace("py3clean", "py3clean-not-here")
-        for place in ("etc/rules", "etc/qmk", "local/mouse-light", "local/light-link", "polkit/mouse", "polkit/link", "run/link", "lib/a/__pycache__/x"):
+        for place in ("etc/rules", "etc/qmk", "local/mouse-light", "local/light-link", "local/bus-light", "etc/bus-module", "polkit/mouse", "polkit/link", "polkit/bus", "run/link", "lib/a/__pycache__/x"):
             (system / place).parent.mkdir(parents=True, exist_ok=True)
             (system / place).write_bytes(b"x")
         result = run_shell(sh, text, name, argument)
-        left = sorted(place for place in ("etc/rules", "etc/qmk", "local/mouse-light", "local/light-link", "lib/a/__pycache__/x")
+        left = sorted(place for place in ("etc/rules", "etc/qmk", "etc/bus-module", "local/mouse-light", "local/light-link", "local/bus-light", "lib/a/__pycache__/x")
                       if (system / place).exists())
         results[name, argument, udev] = syntax.returncode, result.returncode, left, result.stderr.strip()[-300:]
-    every = ["etc/qmk", "etc/rules", "lib/a/__pycache__/x", "local/light-link", "local/mouse-light"]
+    every = ["etc/bus-module", "etc/qmk", "etc/rules", "lib/a/__pycache__/x", "local/bus-light", "local/light-link", "local/mouse-light"]
     for (name, argument, udev), (syntax, code, left, said) in results.items():
         wanted = [] if (name, argument) in (("postrm", "remove"), ("postrm", "purge")) else every
         if name == "prerm":
