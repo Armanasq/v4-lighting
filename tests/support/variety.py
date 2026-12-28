@@ -35,7 +35,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from v4.core import desk, layout, looks, regions, scene, signals  # noqa: E402
+from v4.core import desk, layout, looks, scene, signals  # noqa: E402
 from v4.core.scene import Device, Led  # noqa: E402
 from v4.engine import native, player, samples  # noqa: E402
 
@@ -131,7 +131,7 @@ def play(layers, seconds=SECONDS, fps=FPS, tempo=1., presses=None):
     show.listen = lambda wanted: show.sources.update(sound=SimpleNamespace(bands=())) if "sound" in wanted else None  # never the user's own keys
     show.arrange(data, DEVICES, {})
     waiting, cells = list(typing() if presses is None else presses), {d.id: [led.row * d.columns + led.column for led in d.leds] for d in DEVICES}
-    typed, start = 0., 1000.
+    typed, start, readings = 0., 1000., {}
     for i in range(round(seconds * fps)):
         now = i / fps
         while waiting and waiting[0][0] <= now:
