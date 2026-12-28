@@ -4291,12 +4291,24 @@ def surprises():
 
     def focused():
         return next((text for text, _, _, face in w.controls() if face.state().focused), "")
+    trail = []  # said if it fails
+
+    def note(step):
+        item = w.view.activeFocusItem()
+        trail.append((step, focused(), w.bridge.page.get("id"), "active" if w.view.isActive() else "not active", item and (item.metaObject().className(), round(item.width()), round(item.height())),
+                      [(one["name"], one["lit"], one["state"]) for one in w.bridge.devicesFound], w.view.rootObject().property("place"), w.view.rootObject().property("last")))
+    note("before")
     w.focus("Open BlackWidow V4")
+    note("focus")
     w.key("Return")
+    note("Return")
     w.spin(.4)
     opened = w.bridge.page["id"] == board
+    note("then")
     w.key("Escape")
+    note("Escape")
     w.spin(.4)
+    note("then")
     card = focused()
     without = w.hanging(focused)  # no lights are known then, so their cards go
     w.spin(3, lambda: focused() == card)
@@ -4315,7 +4327,8 @@ def surprises():
         w.key("Return")
         w.spin(.05)
     w.spin(.3)
-    check("focus", opened and card == "Open BlackWidow V4" and without != card and again == card and row.startswith("Plasma") and focused(), f"back from a device on {card!r}, while the service hangs on {without!r} and then on {again!r}, after Delete on {row!r}, after the last Undo on {focused()!r}")
+    good = bool(opened and card == "Open BlackWidow V4" and without != card and again == card and row.startswith("Plasma") and focused())
+    check("focus", good, f"back from a device on {card!r}, while the service hangs on {without!r} and then on {again!r}, after Delete on {row!r}, after the last Undo on {focused()!r}" + ("" if good else f"; {trail}"))
     w.quiet()
 
     # Ice Blue was made a wave before the app remembered how a profile was: there is nothing kept to go back to, but it came with the app
