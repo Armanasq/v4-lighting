@@ -94,6 +94,7 @@ enum v4e_parameter_id {
 };
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
 enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND };
+enum { V4E_AND_KEYS = 16 };  /* in `reacts`: it shows something by itself, and answers presses too. What is V4E_TO_KEYS shows nothing until a press */
 enum v4e_palette { V4E_UNUSED, V4E_LOOP, V4E_RAMP, V4E_ANY };
 enum v4e_edges { V4E_OPEN, V4E_DESK_EDGE, V4E_DEVICE_EDGES };
 enum v4e_blend { V4E_NORMAL, V4E_ADD, V4E_LIGHTEN, V4E_MULTIPLY, V4E_SCREEN, V4E_BLENDS };

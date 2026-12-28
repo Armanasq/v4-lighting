@@ -86,8 +86,8 @@ class Player:
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
         self.drawn, self.meant = {}, {}
         self.followed = signals.used([layer for look in self.looks.values() for layer in look["layers"]])
-        self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
-                     if layer.get("on", True) and layer["pattern"] in self.patterns})
+        self.listen({kind for look in self.looks.values() for layer in look["layers"] if layer.get("on", True) and layer["pattern"] in self.patterns
+                     for kind in self.patterns[layer["pattern"]].hears})
 
     @staticmethod
     def nodes(data, on, used):

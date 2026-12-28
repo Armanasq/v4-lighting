@@ -1892,13 +1892,13 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, ENDLESS},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
-    {{"swell", "Swell", "Simulated: waves roll in through openings in a wall, spread out and cross. Each press adds a ring.", V4E_TO_KEYS, V4E_RAMP,
+    {{"swell", "Swell", "Simulated: waves roll in through openings in a wall, spread out and cross. Each press adds a ring.", V4E_AND_KEYS, V4E_RAMP,
       COLORS(0x0050C8, 0x00C8E6, 0xF0FFFF), {DIRECTION(0), SCALE(120, 1000, 380), R(SPEED, 60, 1000, 170), R(THICKNESS, 60, 400, 100), R(CRESTS, 1, 6, 2),
       R(SHARPNESS, 0, 1, .15), R(STRENGTH, 0, 3, 1), R(DAMPING, 0, 1, 0), R(DECAY, .5, 20, 8), R(INTENSITY, 0, 2, 1), R(SWELL, .2, 2, 1), R(GAPS, 0, 6, 2),
       PART(SLOW, 0), BACKGROUND(0)}}, water, MOVING},
     {{"chemical", "Chemical Waves", "Simulated: glowing fronts that never fade. Where two meet both go out, and broken ones turn in spirals. Each press starts a ring.",
-      V4E_TO_KEYS, V4E_RAMP, COLORS(0x3C0014, 0xE61E00, 0xFFC850), {R(SPEED, 60, 500, 120), R(THICKNESS, 40, 150, 62), PART(DENSITY, .3), BACKGROUND(0x080004), SEED}}, chemical, 0},
-    {{"marbles", "Marbles", "Simulated: each press throws the marbles near it, and they bounce off each other and roll back.", V4E_TO_KEYS, V4E_ANY,
+      V4E_AND_KEYS, V4E_RAMP, COLORS(0x3C0014, 0xE61E00, 0xFFC850), {R(SPEED, 60, 500, 120), R(THICKNESS, 40, 150, 62), PART(DENSITY, .3), BACKGROUND(0x080004), SEED}}, chemical, 0},
+    {{"marbles", "Marbles", "Simulated: each press throws the marbles near it, and they bounce off each other and roll back.", V4E_AND_KEYS, V4E_ANY,
       COLORS(0xFF3C28, 0xFFC81E, 0x28C8FF, 0xF0F0FF), {SCALE(20, 90, 30), PART(DENSITY, .4), R(STRENGTH, .1, 3, 1), R(DECAY, .3, 20, 2), PART(WEIGHT, 0),
       R(EDGES, 0, 2, V4E_DESK_EDGE), BACKGROUND(0), SEED}}, marbles, 0},
 };
@@ -2320,7 +2320,7 @@ static void see_touches(struct v4e *e, struct frame *f, double before)
 {
     const double *v = e->look.value;
     const double life = (v[V4E_SECONDS] > 0 ? v[V4E_SECONDS] : 6 * v[V4E_DECAY]) + (f->room > 0 ? 2 * f->room / f->speed : 0);
-    const int keys = PATTERNS[e->look.pattern].info.reacts == V4E_TO_KEYS, wet = is_water(e) && keys;
+    const int reacts = PATTERNS[e->look.pattern].info.reacts, keys = reacts == V4E_TO_KEYS || reacts == V4E_AND_KEYS, wet = is_water(e) && keys;
     const int kept = keys && (PATTERNS[e->look.pattern].draw == chemical || PATTERNS[e->look.pattern].draw == marbles);
     for (int i = 0; i < TOUCHES; i++) {
         struct touch *p = &e->touch[(e->touch_next + i) % TOUCHES];  /* oldest first */

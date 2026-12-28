@@ -193,10 +193,11 @@ class Pattern:
     name: str
     label: str
     about: str
-    reacts: str     # "", "keys" or "sound"
+    reacts: str     # "", "keys" or "sound": what it waits for, and shows nothing without
     palette: str    # unused, loop (back to the first), ramp (first to last) or any
     colors: tuple
     parameters: dict
+    hears: tuple    # what it answers, () or some of "keys" and "sound". One that moves by itself can answer keys too, which `reacts` doesn't say
 
 
 @functools.lru_cache(maxsize=1)
@@ -245,8 +246,9 @@ def patterns():
                 choices = tuple(unit.split("|")) if kind == "choice" else ()
                 parameters[name] = Parameter(name, label, "" if choices else unit, kind, choices, r.low, r.high, r.standard)
         name = p.name.decode()
-        found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), ("", "keys", "sound")[p.reacts],
-                              ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters)
+        reacts = ("", "keys", "sound")[p.reacts & 15]
+        found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), reacts,
+                              ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters, ("keys",) if p.reacts & 16 else (reacts,) if reacts else ())
     return found
 
 
