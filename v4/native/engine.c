@@ -99,6 +99,14 @@ struct sound {
     float history[HISTORY][BARS + 1];
 };
 
+static double clamp(double v, double low, double high);
+static double smooth(double t);
+static uint64_t hash(uint64_t a, uint64_t b, uint64_t c);
+static double unit(uint64_t h);
+static double chance(uint64_t a, uint64_t b, uint64_t c);
+static double noise(double x, double y, double z, uint64_t seed);
+#include "storm.h"
+
 /* One slot. An engine is an array of them; the first also holds the finished picture. */
 struct visible { struct v4e_place at; double age, strength; uint64_t id; };  /* a touch as this frame sees it */
 struct v4e {
@@ -125,6 +133,7 @@ struct v4e {
     struct sound sound;
     struct water water;
     struct marbles marbles;
+    struct storm storm;
     struct v4e_device device[V4E_DEVICES];
     int body[V4E_DEVICES];                    /* it stands on the desk with lights of its own: see set_layout() */
     struct v4e_point point[V4E_POINTS];       /* mm, in the picture */
@@ -154,6 +163,7 @@ struct frame {
     struct visible fly[64];         /* for the fireflies, and for which stage they were placed */
     const struct box *flown;
     int flies;
+    struct storm_look bolts;
 };
 
 /* ---- small math ---- */
@@ -283,6 +293,14 @@ static struct rgb any(const struct frame *f, uint64_t h)
 }
 static struct rgb last_color(const struct frame *f) { return f->e->color[f->e->look.count - 1]; }
 static struct rgb over(const struct frame *f, struct rgb c, double level) { return blend(f->e->background, c, level); }
+
+/* As WCAG 2.3.1 judges flashes. */
+struct judged { double value[2]; };  /* luminance, and how red */
+static struct judged judge(struct rgb c)
+{
+    const double r = pow(c.r, 2.2), g = pow(c.g, 2.2), b = pow(c.b, 2.2);
+    return (struct judged){{.2126 * r + .7152 * g + .0722 * b, r >= .8 * (r + g + b) ? fmax(0, r - g - b) : 0}};
+}
 
 /* Light from several sources adds up. */
 struct light { struct rgb sum; double level; };
@@ -594,6 +612,28 @@ static struct rgb lightning(const struct frame *f, const struct spot *k)
         level += (bump(k->x - path, .55) + .38 * bump(k->x - at, 3.2)) * smooth(age / .07) * exp(-3.2 * clamp(age - .1, 0, 9));
     }
     return blend(ramp(f, 1.15 * (cloud - .25)), unpack(0xEAF0FF), clamp(level, 0, 1));
+}
+
+static struct rgb storm(const struct frame *f, const struct spot *k)  /* see storm.h */
+{
+    const double level = storm_light(&f->e->storm, &f->bolts, k->x, k->y);
+    return over(f, ramp(f, level), level);
+}
+
+/* How far the light of a bolt may ripple, so that what is shown in these colors never changes by as much as counts as a flash. */
+static double calm_ripple(const struct frame *f)
+{
+    enum { STEPS = 32 };
+    double before[2] = {0}, steep = 1;
+    for (int i = 0; i <= STEPS; i++) {
+        const double level = pow((double)i / STEPS, 1 / 2.2);
+        const struct judged now = judge(over(f, ramp(f, level), level));
+        for (int n = 0; n < 2; n++) {
+            steep = i ? fmax(steep, STEPS * fabs(now.value[n] - before[n]) * (n ? FLASH / RED : 1)) : steep;
+            before[n] = now.value[n];
+        }
+    }
+    return RIPPLE / steep;
 }
 
 /* ---- patterns: things that travel ---- */
@@ -1794,6 +1834,11 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_GAPS] = {"gaps", "Openings in the wall", "", V4E_WHOLE},
     [V4E_SLOW] = {"slow", "Slower under devices", "", V4E_NUMBER},
     [V4E_ROOM] = {"room", "Go on through the room", "", V4E_SWITCH},  /* matters only with lights off the desk */
+    [V4E_KIND] = {"kind", "Kind of lightning", "A mix|Forked|Flickering|Thick and slow|Crawling along|Inside the cloud|Upward", V4E_CHOICE},
+    [V4E_EVERY] = {"every", "Time between bolts", "s", V4E_NUMBER},
+    [V4E_BRANCHES] = {"branches", "Branches", "", V4E_NUMBER},
+    [V4E_BOLT] = {"bolt", "Thickness of a bolt", "mm", V4E_NUMBER},
+    [V4E_STRIKES] = {"strikes", "Bolts come", "By themselves and where you press|By themselves|Only where you press", V4E_CHOICE},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -1846,6 +1891,11 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {ROOM(0), DESK, SECONDS(4, 120, 24), SCALE(20, 120, 36), PART(DENSITY, .4), BACKGROUND(0x000801), SEED}}, fireflies, 0},
     {{"lightning", "Thunderstorm", "Dark clouds and now and then a bolt.", 0, V4E_RAMP, COLORS(0x02030C, 0x10204A, 0x3A3C8C),
       {ROOM(0), DESK, SECONDS(1, 30, 3), SCALE(50, 400, 115), PART(DENSITY, .6), SEED}}, lightning, 0},
+
+    {{"storm", "Lightning Generator", "Every bolt is grown anew by the physics of a spark, so no two are alike. The strokes flicker less than real ones, to stay safe to look at.",
+      V4E_AND_KEYS, V4E_RAMP, COLORS(0x3A1EFF, 0x8C96FF, 0xF4F6FF),
+      {ROOM(0), R(KIND, 0, 6, STORM_MIX), R(EVERY, 1, 60, 4), PART(BRANCHES, .6), R(BOLT, 16, 80, 24), PART(SOFTNESS, .3), R(DECAY, .1, 4, .6),
+       R(STRIKES, 0, 2, STORM_BOTH), BACKGROUND(0), SEED}}, storm, MOVING | TOUCHED},
 
     {{"scanner", "Scanner", "A light sweeps back and forth with a tail.", 0, V4E_ANY, COLORS(0xFF0000),
       {DESK, ROOM(0), SECONDS(1, 30, 2.6), DIRECTION(0), SCALE(20, 200, 48), PART(SOFTNESS, .5), PART(RANDOMNESS, 0), PART(MIRROR, 0),
@@ -2192,6 +2242,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
         memset(e->water.rate, 0, sizeof e->water.rate);
         memset(e->water.push, 0, sizeof e->water.push);
         e->marbles.count = 0;
+        e->storm.started = 0;
         for (int i = 0; i < e->hots; i++)
             if (e->led[e->hot[i]].heated < e->previous)
                 e->led[e->hot[i]].heat = 0;
@@ -2324,11 +2375,11 @@ int v4e_picture(struct v4e *e, uint32_t slot, const float *colors, size_t count)
  * or down in luminance and has now flashed three times within a second. Bits 2 and 3: the same in red. */
 static int watch(struct watch *w, struct rgb c, double clock)
 {
-    const double r = pow(c.r, 2.2), g = pow(c.g, 2.2), b = pow(c.b, 2.2);
-    const double value[2] = {.2126 * r + .7152 * g + .0722 * b, r >= .8 * (r + g + b) ? fmax(0, r - g - b) : 0}, least[2] = {FLASH, RED};
+    const struct judged seen = judge(c);
+    const double least[2] = {FLASH, RED};
     int fast = 0;
     for (int n = 0; n < 2; n++) {
-        const double v = value[n];
+        const double v = seen.value[n];
         w->low[n] = fmin(w->low[n], v);
         w->high[n] = fmax(w->high[n], v);
         const int up = w->way[n] <= 0 && v - w->low[n] >= least[n] && (n || w->low[n] < .8);
@@ -2352,6 +2403,7 @@ static void see_touches(struct v4e *e, struct frame *f, double before)
     const double life = (v[V4E_SECONDS] > 0 ? v[V4E_SECONDS] : 6 * v[V4E_DECAY]) + (f->room > 0 ? 2 * f->room / f->speed : 0);
     const int reacts = PATTERNS[e->look.pattern].info.reacts, keys = reacts == V4E_TO_KEYS || reacts == V4E_AND_KEYS, wet = is_water(e) && keys;
     const int kept = keys && (PATTERNS[e->look.pattern].draw == chemical || PATTERNS[e->look.pattern].draw == marbles);
+    const int stormy = PATTERNS[e->look.pattern].draw == storm;
     for (int i = 0; i < TOUCHES; i++) {
         struct touch *p = &e->touch[(e->touch_next + i) % TOUCHES];  /* oldest first */
         if (!p->id)
@@ -2363,6 +2415,8 @@ static void see_touches(struct v4e *e, struct frame *f, double before)
             splash(e, (struct v4e_place){p->at.x * KEY, p->at.y * KEY, p->at.z * KEY}, p->strength, fmax(p->clock, before));
         if (kept && !p->landed)
             keep_touch(&e->water, (struct v4e_place){p->at.x * KEY, p->at.y * KEY, 0}, p->strength * fmax(.1, v[V4E_STRENGTH]), fmax(p->clock, before));
+        if (stormy && !p->landed)
+            storm_press(&e->storm, &f->bolts, p->at.x / f->zoom, p->at.y / f->zoom, fmax(0, f->bolts.passed - age / e->tempo));
         p->landed = 1;
         if (age < life)
             f->touch[f->touches++] = (struct visible){p->at, age, p->strength, p->id};
@@ -2465,7 +2519,18 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
             set_marbles(e);
         e->water.stamp = e->layout_total;
     }
+    if (paint == storm) {
+        const struct box *b = vast ? &room : &e->all;
+        f.bolts = (struct storm_look){.every = v[V4E_EVERY], .branches = v[V4E_BRANCHES], .thick = v[V4E_BOLT] / KEY, .softness = f.softness, .decay = f.decay,
+                                      .kind = (int)v[V4E_KIND], .from = (int)v[V4E_STRIKES], .seed = f.seed, .passed = passed, .faster = e->tempo,
+                                      .led = e->led, .leds = e->led_count, .zoom = f.zoom, .left = b->left, .right = b->right, .top = b->top, .bottom = b->bottom};
+        e->background = unpack((uint32_t)v[V4E_BACKGROUND]);
+        f.bolts.ripple = calm_ripple(&f);
+        storm_open(&e->storm, &f.bolts, e->last);
+    }
     see_touches(e, &f, before);
+    if (paint == storm)
+        storm_close(&e->storm, &f.bolts);
     if (info->reacts == V4E_TO_SOUND)
         hear(e, passed);
     if (paint == water) {

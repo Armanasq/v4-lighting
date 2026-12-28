@@ -219,6 +219,10 @@ Some effects are simulated: the computer works out how water, a glowing chemical
 In **Swell**, *Openings in the wall* sets how many ways in the waves have (0: no wall), and *Slower under devices* makes them bend at your keyboards. In
 **Chemical Waves**, *Amount* 0 leaves only the rings from your typing. In **Marbles**, *Weight* lets them roll to the front of the desk.
 
+**Lightning Generator** grows each bolt anew on the way that the electric field gives it. Choose the kind (or a mix), the time between bolts, the branches and
+the thickness, and whether bolts come by themselves, where you press, or both. How bright the branches are and how fast a bolt comes down are
+drawn, much slower than in nature.
+
 ### Effects that follow the computer
 
 At the end of an effect's settings, **Follows** ties it to a number that changes, a signal:

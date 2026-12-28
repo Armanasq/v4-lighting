@@ -150,6 +150,12 @@ SAMPLES = [
     _sample("Music", "Waterfall", "waterfall"),
     _sample("Music", "Beats on Water", "splash", intensity=1.5),
     _sample("Music", "Sound Mosaic", "notes"),
+
+    {**_sample("Nature", "Lightning", "storm"),
+     "about": "Every bolt is grown anew by the physics of a spark: it breaks its way where the electric field is strongest, so it branches like real lightning and never comes twice. "
+              "Press a key and it strikes there."},
+    {**_sample("Nature", "Behind the Clouds", "storm", kind=5, every=5, colors=[0x1E1464, 0x8C78FF, 0xFFF0E6], decay=1),
+     "about": "Lightning that stays inside the clouds and lights them up from within. The clouds are drawn, not computed; the strokes come as far apart as measured in real storms."},
 ]
 SAMPLES += [{"name": name, "category": category, "about": about, "look": {"layers": make()}} for category, name, about, make in scenes.OTHERS]
 SAMPLES += [{"name": name, "category": "Scenes", "about": about, "look": {"layers": make()}} for name, about, make in scenes.SCENES]

@@ -43,6 +43,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 - 27 ready-made scenes, such as Two Tides, Final Approach and Aurora over a Lake, in which the keyboard, laptop, mouse, mousepad and strip each play
   their own part, and which answer to your keys. Rest the pointer on one to read what it shows.
+- **Lightning Generator**: every bolt is grown anew by the physics of a spark, so no two are alike. It comes in six kinds, such as forked, thick and slow, or
+  inside the cloud, and strikes the key you press. Two ready-made profiles use it. Its strokes flicker less than real ones, to stay safe to look at.
 - Three simulated effects. **Swell**: waves roll in through openings in a wall, spread out, add up and cancel, and can slow down and bend at your devices.
   **Chemical Waves**: glowing fronts that never fade, put each other out where they meet, and wind up into spirals. **Marbles**: beads that your key
   presses throw, and that knock into each other and into the edges. Four ready-made profiles under *Simulated* show them.
