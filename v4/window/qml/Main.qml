@@ -5,7 +5,12 @@ Rectangle {
     focus: true
     property string place: "gear"      // where Escape leads from a device: gear, desk, room, calibration, cooling, profiles, studio, settings or adding
     property var before: ["gear", ""]  // where the settings were opened from: the page, and the device on it
-    function go(where) { if (where === "settings" && place !== where) before = [place, D.page.id || ""]; D.open(""); place = where }
+    property string opener: "profiles"  // where the Studio was opened from
+    function go(where) {
+        if (where === "settings" && place !== where) before = [place, D.page.id || ""]
+        if (where === "studio" && ["desk", "room", "profiles"].includes(place)) opener = place
+        D.quiet(); D.open(""); place = where
+    }
     function back() { const [where, device] = before; go(where); if (device) D.open(device) }
     function choosePicture(what) { files.what = what; files.active = true; files.item.open() }   // see J.open()
     function takeColor(from, then) { taker.from = from; taker.x_ = width / 2; taker.y_ = height / 2; taker.then = then; taker.forceActiveFocus() }   // then(color) gets the one that is clicked anywhere in the window, and `from` the keyboard again
@@ -61,5 +66,5 @@ Rectangle {
         Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 66; width: words.implicitWidth + 28; height: 34; radius: 17; color: "#f0101217"; border.width: 1; border.color: T.lamp
             Txt { id: words; anchors.centerIn: parent; size: 14; text: "Click the color to take. By keyboard: arrows, then Enter. Escape stops" } }
     }
-    Shortcut { sequence: "Escape"; onActivated: if (taker.then) taker.then = null; else if (K.cancel() || J.cancel()); else if (E.on) E.close(); else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && window.place === "settings") window.back(); else if (!D.page.id && (window.place === "profiles" || window.place === "adding" || window.place === "cooling")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
+    Shortcut { sequence: "Escape"; onActivated: if (taker.then) taker.then = null; else if (K.cancel() || J.cancel()); else if (E.on) E.close(); else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && window.place === "settings") window.back(); else if (!D.page.id && (window.place === "profiles" || window.place === "adding" || window.place === "cooling")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go(window.opener); else D.open("") }
 }

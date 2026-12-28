@@ -611,7 +611,7 @@ def rules():
     with store.edit("Delete B") as data:
         looks.delete(data, "B")
     data = store.data
-    assert sorted(looks.dangling(data)) == [("device", PAD, "B"), ("rule", "x", "B"), ("rule", "y", "B")]
+    assert sorted(looks.dangling(data)) == [("rule", "x", "B"), ("rule", "y", "B")] and (data["devices"][PAD]["mode"], data["devices"][PAD]["look"]) == ("flow", "")
     assert data["showing"]["look"] == "C" and looks.shown(data, [PAD], "x")[PAD][0]["name"] == "C"
     assert Store(store.path.parent).problems == []
     assert store.undo() and core(store.data) == first

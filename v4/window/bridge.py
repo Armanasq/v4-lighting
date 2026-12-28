@@ -73,11 +73,13 @@ def revealed(layer):
 def swapped(layer, effect):
     """Give a layer another effect. Its place, its lights and how it mixes stay."""
     revealed(layer)
-    colors = layer.get("colors", WHITE)[:1]
+    colors = layer.get("colors", WHITE)
     for key in set(layer) - KEEP:
         del layer[key]
     layer["pattern"] = "sync" if effect == STILL else effect
     if effect == STILL:
+        layer["colors"] = colors[:1]
+    elif len(colors) > 1 and native.patterns()[effect].palette != "unused":  # with one color most effects would show nothing
         layer["colors"] = colors
 
 
@@ -384,18 +386,18 @@ class Bridge(QObject):
             kind = "Strip"
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
         own = self.own(id)
-        dark = any(e["id"] == id and not e["on"] for e in desk_["arrangements"][desk_["current"]]["devices"])
+        dark = id in self._dark()
         follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others
         link = catalog.BUILT_IN if builtin else found.link if found else listed.port if listed and listed.port in catalog.APART else "USB" if listed else self._link(id)
         note = (lit.get("beside") or "") if lit else self._why_not(id)
         controller = {"Playing the active SteelSeries GG profile": "SteelSeries GG",
                       "Controlled by Razer Synapse and Chroma Studio": "Razer Chroma"}.get(note, "")
         return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "unlit": bool(kept), "controller": controller, "charge": self._charge(id) if lit or kept else "",
-                "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
+                "state": "" if not lit else self.state(id, dark), "dark": bool(lit) and dark, "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again", "kept": ", it gets back the effect it had before"}.get(self.after(id, listed), ""),
                 "note": note, "fix": self._fix() if not lit and not kept and id in self._fixable() else "",
-                "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": showing[1] if showing else self._entry(id)["mode"], "unchosen": id in self.unchosen and not lit,
+                "look": showing[0]["name"] if showing and showing[0] else "Off", "mode": showing[1] if showing else self._entry(id)["mode"], "unchosen": id in self.unchosen and not lit,
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
                 "leads": f"The others follow it, {follows['seconds']:.1f} s" if follows.get("device") == id else "",
                 "brightness": round(self._entry(id)["brightness"]), "main": id == self._main(),
@@ -404,7 +406,7 @@ class Bridge(QObject):
     def state(self, id, dark=False):
         """How a light is doing, in words. "Lit" only if it shows what the picture shows."""
         said, own = (self._lit().get(id) or {}).get("state", ""), self.own(id)
-        return said if said != "Lit" else "Switched off in the room" if dark else f"Runs its own effect, {own['name']}" if own else said
+        return said if said != "Lit" else "Switched off on the Desk" if dark else f"Runs its own effect, {own['name']}" if own else said
 
     def own_effects(self, id):
         """The names of the effects of its own that the user can let a light run."""
@@ -668,7 +670,7 @@ class Bridge(QObject):
                 why = ipc.last_error()
                 trouble = "The lights don't start" + (f": {why}" if why else ". See status.log beside your presets.")
             return {"text": trouble or "Starting the lights", "good": not trouble, "action": "", "about": "", "brief": "", "busy": not trouble}
-        lit, off = sum(light["state"] == "Lit" and not light.get("unlit") for light in f["lights"].values()), self.off and not f.get("rule") and not f.get("by")
+        lit, off = sum(light["state"] == "Lit" and not light.get("unlit") and id not in self._dark() for id, light in f["lights"].items()), self.off and not f.get("rule") and not f.get("by")
         text = ("The lights are off" if off else f["status"] if not f["ready"] or job and job not in setup.OFFERS
                 else f"{lit} device{'s' * (lit != 1)} lit" if lit else "No device is lit")
         if f["asleep"]:
@@ -719,6 +721,48 @@ class Bridge(QObject):
         self.gear.emit()
 
     # The profile, and what is always in reach
+
+    def _dark(self):
+        """The devices that are switched off on the Desk page."""
+        desk_ = self.store.data["desk"]
+        return {e["id"] for e in desk_["arrangements"][desk_["current"]]["devices"] if not e["on"]}
+
+    @Slot(str)
+    def lightOnDesk(self, id):
+        """What the Desk page switched off."""
+        self._edit(f"{self.name(id)} on", lambda data: [e.update(on=True) for e in data["desk"]["arrangements"][data["desk"]["current"]]["devices"] if e["id"] == id])
+
+    @Property(str, notify=changed)
+    def instead(self):
+        """Which profile shows now in place of the chosen one, and why, or ""."""
+        frame = self.frame or {}
+        if frame.get("by"):
+            return f"{frame['by']} shows now, as it came by itself. {self.current} is chosen"
+        return f"The profile for {frame['rule']} shows now. {self.current} is chosen" if frame.get("rule") else ""
+
+    @Slot(str, str)
+    def setProfileOf(self, id, name):
+        """This profile for one device, whatever the others show."""
+        self.give_profile([id], name)
+
+    def give_profile(self, ids, name):
+        """The devices get a copy, so that what is changed there changes nothing elsewhere, or the profile itself if it is such a copy."""
+        kinds = {self._described(id)["kind"].lower() for id in ids}
+
+        def change(data):
+            before = [data["devices"].get(id, looks.SHOWN)["look"] for id in ids]
+            own = name if re.search(r" \([a-z ]+\)( \d+)?$", name) else looks.for_devices(data, name, kinds.pop() if len(kinds) == 1 else "several")
+            for id in ids:
+                looks.set_device(data, id, mode="own", look=own)
+            for old in before:
+                looks.tidy(data, old)
+        self._edit(f"{name} on {self.together(ids)}", change)
+
+    @Slot()
+    def quiet(self):
+        """Another page: what was said was about the one before."""
+        if self.note:
+            self.say("")
 
     def _shown(self, on=False):
         """{device id: (look, mode, brightness)}, with the rule for the app in front and the profile that came by itself. `on`: as if the lights were on."""
@@ -854,7 +898,7 @@ class Bridge(QObject):
 
     @Slot(int)
     def step(self, by):
-        """The next or the previous profile, among the favorites if there are any."""
+        """The next or the previous profile, among the favorites if there are several."""
         self._do(self.store.choose, "next" if by > 0 else "previous-profile")
         self.open(self.device)
 
@@ -888,15 +932,10 @@ class Bridge(QObject):
             for id, kind in kinds.items():
                 entry = {**looks.SHOWN, **data["devices"].get(id, {})}
                 if mode == "own" and not looks.find(data, entry["look"]):
-                    source = (shown[id][0] or looks.find(data, data["showing"]["look"]))["name"]
-                    copied = looks.duplicate(data, source)
-                    base = re.sub(r" \([a-z ]+\)$", "", source)
-                    suffix = f" ({kind})"  # what it shows and what kind of light it is for
-                    name = looks.free_name([l["name"] for l in data["looks"] if l["name"] != copied],
-                                           base[:looks.NAME_LENGTH - len(suffix)].rstrip() + suffix)
-                    entry["look"] = looks.rename(data, copied, name)
-                    looks.find(data, entry["look"]).pop("whole_desk", None)  # it is for this device only
+                    entry["look"] = looks.for_devices(data, (shown[id][0] or looks.find(data, data["showing"]["look"]))["name"], kind)
                 looks.set_device(data, id, mode=mode, look=entry["look"])
+                if mode != "own":
+                    looks.tidy(data, entry["look"])
         self._edit(self.together(ids) + {"flow": " with the desk", "mirror": " mirroring the keyboard", "own": " on its own"}[mode], change)
 
     def together(self, ids):
@@ -936,7 +975,8 @@ class Bridge(QObject):
 
     def _layers(self, id):
         """The layers that reach a device, top first. The same while the lights are off."""
-        shown, device = self._shown(on=True).get(id, (None,))[0], self.devices.get(id)
+        all_, device = self._shown(on=True), self.devices.get(id)
+        shown = all_.get(id, (None,))[0]
         if not shown or not device:
             return []
         result, names = [], self.labels(shown)
@@ -946,10 +986,10 @@ class Bridge(QObject):
                 continue
             pattern = native.patterns().get(layer["pattern"])
             role = "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
-            others = [other for other, d in self.devices.items() if other != id and other in self._lit() and self.covered(layer, d).any()]
+            others = [other for other, d in self.devices.items() if other != id and other in self._lit() and all_[other][0] is shown and self.covered(layer, d).any()]
             result.append({"id": layer["id"], "role": role, "on": layer.get("on", True), "covered": [int(n) for n in covered],
                            "label": names[layer["id"]],
-                           "where": self._where(device, covered) + (f" + {len(others)} more" if others else ""),
+                           "where": self._where(device, covered) + (f" + {len(others)} more" if others else ""), "others": ", ".join(self.name(other) for other in others),
                            "what": f"layer/{shown['name']}/{layer['id']}"})
         return result
 
@@ -1236,7 +1276,8 @@ class Bridge(QObject):
         if not pattern:
             return {"id": -1, "label": "", "about": "", "colors": [], "parameters": [], "pattern": "", "usesColors": False, "opacity": 1., "blend": "normal", "after": 0}
         colors, still = layer.get("colors") or pattern.colors, self._still(layer)
-        return {"id": layer["id"], "label": self.labels(look)[layer["id"]], "about": STILL_ABOUT if still else pattern.about, "pattern": STILL if still else pattern.name, "reacts": pattern.reacts,
+        return {"id": layer["id"], "others": next((l["others"] for l in self._layers(self.device) if l["id"] == layer["id"]), "") if self.device else "",
+                "label": self.labels(look)[layer["id"]], "about": STILL_ABOUT if still else pattern.about, "pattern": STILL if still else pattern.name, "reacts": pattern.reacts,
                 "colors": [hexed(c) for c in colors], "usesColors": pattern.palette != "unused", "opacity": layer.get("opacity", 1.),
                 "blend": layer.get("blend", "normal"), "after": round(layer.get("after", looks.IDLE) / 60),
                 "parameters": [{"name": p.name, "label": "Speed" if self._pace(pattern, p) else p.label, "pace": self._pace(pattern, p), "unit": p.unit, "kind": p.kind, "low": p.low, "high": p.high, "usual": p.default,

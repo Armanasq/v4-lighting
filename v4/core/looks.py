@@ -37,6 +37,7 @@ core does not know the patterns, so names and types are checked here and ranges 
 version does not know is kept as it is. Tempo is .25 to 4 and names are unique, ignoring case.
 """
 import copy
+import re
 import sys
 
 from . import desk, regions, room, scene, switching, timelines
@@ -339,8 +340,9 @@ def in_order(data):
 
 
 def neighbor(data, step):
-    """The look after (1) or before (-1) the one showing, among the favorites if there are any."""
-    ring = [look for look in data["looks"] if look["favorite"]] or data["looks"]
+    """The look after (1) or before (-1) the one showing, among the favorites if there are several."""
+    ring = [look for look in data["looks"] if look["favorite"]]
+    ring = ring if len(ring) > 1 else data["looks"]
     place = next((i for i, look in enumerate(ring) if look["name"] == data["showing"]["look"]), -1 if step > 0 else 0)
     return ring[(place + step) % len(ring)]["name"]
 
@@ -540,11 +542,12 @@ def rename(data, name, new):
         if user.get(key, "").casefold() == old.casefold():
             user[key] = new
     look["name"] = new
+    look.pop("tried", None)
     return new
 
 
 def delete(data, name):
-    """Remove a look. Rules and devices that name it keep doing so, and dangling() lists them."""
+    """Remove a look. Devices that showed it go with the desk again. Rules that name it keep doing so, and dangling() lists them."""
     look = _required(data, name)
     if len(data["looks"]) == 1:
         raise ValueError("The last look can't be deleted.")
@@ -553,6 +556,32 @@ def delete(data, name):
     if data["showing"]["look"] == look["name"]:
         data["showing"]["look"] = data["looks"][min(place, len(data["looks"]) - 1)]["name"]
         data["showing"].pop("apart", None)
+    for entry in data["devices"].values():
+        if entry["look"].casefold() == look["name"].casefold():
+            entry.update(look="", mode="flow" if entry["mode"] == "own" else entry["mode"])
+
+
+def for_devices(data, name, kind):
+    """A copy of a look for some devices only, so that what is changed there changes nothing elsewhere. `kind`: what they are. Returns its name."""
+    look = _required(data, name)
+    copied, end = duplicate(data, name), f" ({kind})"
+    base = re.sub(r" \([a-z ]+\)( \d+)?$", "", look["name"])[:NAME_LENGTH - len(end)].rstrip()
+    new = rename(data, copied, free_name([entry["name"] for entry in data["looks"] if entry["name"] != copied], base + end))
+    find(data, new).pop("whole_desk", None)
+    find(data, new)["tried"] = True
+    return new
+
+
+def tidy(data, name):
+    """Remove a look that only came because somebody looked at it ("tried"), if it was never changed and nothing uses it."""
+    look = find(data, name)
+    if not look or not look.get("tried") or look["favorite"] or "default" in look or "when" in look or len(data["looks"]) == 1:
+        return
+    used = [data["showing"]["look"], *(entry["look"] for entry in data["devices"].values() if entry["mode"] == "own")]
+    for rule in data["rules"].values():
+        used += [rule.get("look"), *rule.get("devices", {}).values()]
+    if look["name"].casefold() not in {str(one).casefold() for one in used}:
+        delete(data, look["name"])
 
 
 def add_layer(look, entry, place=None):

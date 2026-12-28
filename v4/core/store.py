@@ -379,7 +379,8 @@ class Store:
 
     def show(self, name):
         """Show a look on the desk. Returns its name."""
-        with self.edit(_showing, chosen=True) as data:
+        same = looks.find(self.data, name) is looks.find(self.data, self.data["showing"]["look"])
+        with self.edit("Turn the lights on" if same and self.data["showing"]["off"] else _showing, chosen=True) as data:
             looks.show(data, name)
         return self.data["showing"]["look"]
 

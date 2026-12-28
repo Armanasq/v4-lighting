@@ -345,7 +345,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "timing_sizes")
+SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "timing_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -594,7 +594,7 @@ def looks():
     undone = w.spin(3, lambda: lights.all("pad", ICE) and lights.all("keyboard", ICE))
     check("one", good and undone, f"pad {lights.frame('pad')}, keyboard {set(lights.frame('keyboard').values())}, undone {undone}")
 
-    syncs = "Razer Goliathus Extended Chroma in sync with the desk"
+    syncs = "Razer Goliathus Extended Chroma with the desk"
     w.click(syncs)
     alone = w.bridge.store.data["devices"].get("1532:0c02", {}).get("mode") == "own"
     w.click("Open Razer BlackWidow V4", seconds=1)
@@ -715,7 +715,7 @@ def apart():
     said["state"] = "Lit"
     w.spin(.6)
     quiet = not [t for t in words() if says in t]
-    w.click(f"{name} in sync with the desk")
+    w.click(f"{name} with the desk")
     w.spin(.4)
     alone = saved()["devices"][mouse]["mode"], f"{name} has a profile of its own" in words(), "Profile of its own" in words()
     w.shot("apart-own")
@@ -4046,6 +4046,121 @@ def profiles():
     w.quiet()
 
 
+def surprises():
+    """What a new user stumbled over: a change stays where it was made, nothing is lost by trying things, and the window names what shows."""
+    lights = Bytes()
+    display()
+    w = Window()
+    w.spin(8, lambda: lights.frame("pad"))
+    file, P, S = smoke.APP / "looks.json", w.view.rootContext().contextProperty("P"), w.view.rootContext().contextProperty("S")
+    pad, board = (next(id for id in w.bridge.devices if part in w.bridge.name(id)) for part in ("Goliathus", "BlackWidow"))
+
+    def data():
+        return json.loads(file.read_text())
+
+    def names():
+        return [l["name"] for l in data()["looks"]]
+
+    def look(name):
+        return next((l for l in data()["looks"] if l["name"] == name), None)
+
+    def said(part):
+        return any(part in text for text, *_ in w.controls())
+    first, ember = names(), look("Ember")
+    w.bridge.open(pad)
+    w.bridge.setMode(pad, "own")
+    w.spin(.4)
+    w.click(next(t for t, *_ in w.controls() if t.startswith("Profile of ")))
+    w.click("Ember", last=True)
+    given = data()["devices"][pad]["look"]
+    w.click("Ice colors")
+    w.shot("surprises-own")
+    mine = look(given)["layers"][0].get("colors")
+    alone = not said("also show on")
+    check("copy", alone and given.startswith("Ember (") and mine and look("Ember") == ember, f"the mat got {given!r} with {mine}; Ember itself {'stayed' if look('Ember') == ember else 'changed'}")
+    w.bridge.setMode(pad, "flow")
+    kept = look(given) is not None
+    w.bridge.setMode(board, "own")
+    trial = data()["devices"][board]["look"]
+    w.bridge.setMode(board, "flow")
+    check("tidy", kept and trial and look(trial) is None and [n for n in names() if n != given] == first, f"the changed copy stays {kept}; {trial!r} was never changed and goes")
+
+    w.bridge.show("Synced Rainbow")
+    w.bridge.open(board)
+    w.spin(.4)
+    shared = said("Changes here also show on")
+    w.shot("surprises-shared")
+    w.bridge.open("")
+    check("shared", shared, "the page of a device says which others change too")
+
+    w.click("All profiles, and ready-made ones", seconds=.6)
+    before = len(names())
+    for name in ("Total Eclipse", "Lighthouse", "Two Tides"):
+        P.take(name)
+    check("taken", len(names()) == before + 1 and names()[-1] == "Two Tides", f"three were looked at, {len(names()) - before} more")
+    P.setTempo(150, "")
+    P.take("Lighthouse")
+    check("changed", {"Two Tides", "Lighthouse"} <= set(names()), "one that was changed stays")
+
+    w.bridge.setProfileOf(pad, "Lighthouse")
+    w.bridge.show(data()["devices"][pad]["look"])
+    w.spin(.5)
+    there, gone = names(), w.bridge.current
+    w.click("Delete it", seconds=.05)
+    w.click("Delete it")
+    told = said(f"{gone} is deleted. Undo brings it back")
+    w.shot("surprises-deleted")
+    check("delete", len(names()) == len(there) - 1 and told and data()["devices"][pad]["mode"] == "flow", f"two quick clicks took {len(there) - len(names())}, said so {told}, the mat is {data()['devices'][pad]['mode']}")
+    w.bridge.quiet()
+    w.spin(.3)
+    still = w.rect("Delete it")
+    P.rename("Ember")
+    w.spin(.3)
+    where = [r for t, _, r, _ in w.controls() if "already" in t]
+    delete = w.rect("Delete it")
+    w.click("Gear", seconds=.6)
+    check("refused", where and where[0].bottom() < w.view.height() and delete == still and not said("already"), f"the reason stands at {where}, moves no button, and is gone on the next page")
+
+    P.star(True)
+    shown = w.bridge.current
+    w.bridge.step(1)
+    check("favorite", w.bridge.current != shown, "with a single favorite Next goes through all profiles")
+
+    w.bridge.show("Synced Rainbow")
+    w.click("All profiles, and ready-made ones", seconds=.6)
+    w.click("Change its effects", seconds=.6)
+    w.bridge.setColors(["#FF0000", "#00FF00", "#0000FF"], "")
+    w.click("Change the chosen one")
+    w.focus("Drift")
+    w.click("Drift")
+    layer = look("Synced Rainbow")["layers"][0]
+    check("colors", layer["pattern"] == "drift" and layer.get("colors") == [0xFF0000, 0x00FF00, 0x0000FF], f"{layer}")
+    S.remove(layer["id"])
+    w.spin(.3)
+    w.focus("Wave")
+    w.click("Wave")
+    check("empty", [l["pattern"] for l in look("Synced Rainbow")["layers"]] == ["wave"], "with nothing to change a click adds the effect")
+    w.bridge.setMode(pad, "own")
+    w.spin(.3)
+    own = [(t, face.state().disabled) for t, role, _, face in w.controls() if t.startswith("Wave on Goliathus")]
+    w.shot("surprises-studio")
+    check("own", own and own[0][1], f"{own}: the switch of a device on its own is off limits in the Studio")
+    w.bridge.setMode(pad, "flow")
+
+    w.click("Desk", seconds=.6)
+    w.bridge.gear.emit()
+    K = w.view.rootContext().contextProperty("K")
+    K.select([pad], "only")
+    K.setOn(False)
+    w.click("Gear", seconds=.6)
+    w.spin(3, lambda: said("Switched off on the Desk"))
+    dark, count = said("Switched off on the Desk"), w.bridge.property("status")["text"]
+    w.shot("surprises-dark")
+    w.click("Switch it on")
+    check("dark", dark and count.startswith("1 device lit") and w.spin(4, lambda: w.bridge.property("status")["text"].startswith("2 devices lit")), f"{count!r}, then {w.bridge.property('status')['text']!r}")
+    w.quiet()
+
+
 def studio():
     """The Studio. Known answers are the bytes that the simulated devices get: with Ice Blue alone 006CB3, with one white color over it
     another color on each device that it is on, and 006CB3 wherever that layer is not on, is hidden, is below or only shows when idle.
@@ -4390,10 +4505,10 @@ def itself():
     check("set", not alone and first == {"only": {"name": "build", "above": 60}, "keys": ["Ctrl", "Alt", "P"]} and away and twice is None and "Ice Blue already" in reason, f"{first}, P alone {alone}, the same keys again {twice}: {reason!r}")
     say(90)
     came = w.spin(5, blue)
-    told = w.bridge.property("status")["text"]
+    told, named = w.bridge.property("status")["text"], [t for t, *_ in w.controls() if "Ice Blue shows now, as it came by itself" in t]
     say(0)
     went = w.spin(5, lambda: not blue())
-    check("condition", came and "Ice Blue, which came by itself" in told and went, f"came {came}, {told!r}, went {went}")
+    check("condition", came and "Ice Blue, which came by itself" in told and named and went, f"came {came}, {told!r}, {named} under the top bar, went {went}")
     press(*chord)
     on = w.spin(3, blue)
     press(*chord)
@@ -4799,7 +4914,7 @@ def sizes(page=""):
     w.spin(.3)
     look("gear leads 1100")
     w.bridge.live.read = read
-    w.click("Goliathus Extended Chroma in sync with the desk")
+    w.click("Goliathus Extended Chroma with the desk")
     look("gear alone 1100")
     look_of = w.bridge._lit
     w.bridge._lit = lambda: {id: {**light, "effect": "neon"} if id == "1532:0287" else light for id, light in look_of().items()}

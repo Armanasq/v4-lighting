@@ -49,12 +49,13 @@ Item {
             Txt { anchors.right: parent.right; text: root.device.own ? "Its own effect" : root.device.effects; size: 14; color: T.muted; height: 20; width: Math.min(implicitWidth, root.width * .42) }
         }
         Rectangle { y: 60; width: parent.width; height: 1; color: "#1effffff" }
-        Btn { visible: !!root.device.own; y: 78; height: 34; size: 14; sign: "undo-2"; iconSize: 16; text: "Follow the profile"; hint: root.device.name + " runs an effect of its own and ignores the profile"; onClicked: D.setOwn(root.device.id, "") }
-        Btn { visible: root.alone; y: 78; height: 34; size: 14; sign: "link"; iconSize: 16; text: "With the others again"; hint: root.device.name + " shows the chosen profile again"; onClicked: D.setMode(root.device.id, "flow") }
+        Btn { visible: !!root.device.own && !root.device.dark; y: 78; height: 34; size: 14; sign: "undo-2"; iconSize: 16; text: "Follow the profile"; hint: root.device.name + " runs an effect of its own and ignores the profile"; onClicked: D.setOwn(root.device.id, "") }
+        Btn { visible: root.device.dark === true; y: 78; height: 34; size: 14; sign: "power"; iconSize: 16; text: "Switch it on"; hint: root.device.name + " was switched off on the Desk page"; onClicked: D.lightOnDesk(root.device.id) }
+        Btn { visible: root.alone && !root.device.dark; y: 78; height: 34; size: 14; sign: "link"; iconSize: 16; text: "With the others again"; hint: root.device.name + " shows the chosen profile again"; onClicked: D.setMode(root.device.id, "flow") }
         Row {
-            visible: !root.device.own && !root.alone; y: 78; spacing: 10; height: 34
-            Toggle { id: sync; checked: root.device.mode !== "own"; say: root.device.name + " in sync with the desk"; anchors.verticalCenter: parent.verticalCenter; onToggled: { D.setMode(root.device.id, checked ? "flow" : "own") } }
-            Txt { text: root.device.leads ? root.device.leads : root.device.mode === "own" ? "On its own, not in sync" : root.device.runs ? "With the desk, own pace" : root.device.mode === "mirror" ? "Mirrors the keyboard" : "In sync with the desk"; size: 15; height: 34; width: Math.min(implicitWidth, root.width - 350) }
+            visible: !root.device.own && !root.alone && !root.device.dark; y: 78; spacing: 10; height: 34
+            Toggle { id: sync; checked: root.device.mode !== "own"; say: root.device.name + " with the desk"; anchors.verticalCenter: parent.verticalCenter; onToggled: { D.setMode(root.device.id, checked ? "flow" : "own") } }
+            Txt { text: root.device.leads ? root.device.leads : root.device.mode === "own" ? "On its own, not in sync" : root.device.runs ? "With the desk, own pace" : root.device.mode === "mirror" ? "Mirrors the keyboard" : "With the desk"; size: 15; height: 34; width: Math.min(implicitWidth, root.width - 350) }
         }
         Row {
             y: 78; anchors.right: parent.right; spacing: 8; height: 34

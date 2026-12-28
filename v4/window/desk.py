@@ -858,7 +858,7 @@ class Desk(QObject):
     @Slot(str)
     def setProfile(self, name):
         """This profile for the chosen devices, whatever the others show."""
-        self.bridge._edit(f"{name} on {self._name()}", lambda data: [looks.set_device(data, id, mode="own", look=name) for id in self.chosen])
+        self.bridge.give_profile(list(self.chosen), name)
 
     def _painted(self, look, ids):
         """The layer that gives exactly these devices one color, if the look has one."""
