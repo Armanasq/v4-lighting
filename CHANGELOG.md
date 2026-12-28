@@ -5,6 +5,14 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ## [Unreleased]
 
+### Added
+
+- An effect can follow a number of the computer: processor load and temperature, memory, graphics load and temperature, network rate or battery
+  level, as far as the system tells them. It shows it as a bar over the desk, as its strength or as its color, or it shows only while the number is
+  above or below a value.
+- An interface for other programs on the same computer and of the same user, off until you switch it on in Settings, Apps. They can set signals
+  for effects to follow, color lights for a few seconds and choose a profile. `--signal NAME VALUE` uses it from the command line.
+
 ## [0.1.0] - 2026-12-28
 
 The first release.

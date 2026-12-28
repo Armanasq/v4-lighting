@@ -514,7 +514,7 @@ def token():
 @part
 def command():
     """`v4lighting.py --signal build 40` sets the signal and says nothing, code 0. With the interface off, with no number, or for a signal of the computer it ends with
-    another code and says why."""
+    another code and says why. The example in docs/COMMAND_LINE.md is answered with ok."""
     keys = Seen(KB)
     service, run = serving([WHITE], keys)
 
@@ -527,8 +527,10 @@ def command():
     switched(True)
     run(1.)
     on, value = call("build", "40"), service.programs.readings(time.monotonic())["build"]["value"]
+    example = (ROOT / "docs/COMMAND_LINE.md").read_text(encoding="utf-8").partition("```python\n")[2].partition("```")[0].replace("/v4-lighting/", f"/{ipc.RUNTIME.name}/")
+    said = subprocess.run([sys.executable, "-c", example], capture_output=True, text=True, timeout=10).stdout
     wrong, own = call("build", "much"), call("cpu", "40")
-    return on == (0, "") and value == 40 and off[0] and "Settings" in off[1] and wrong[0] and "number" in wrong[1] and own[0] and "computer itself" in own[1], f"{off}, {on}, {value}, {wrong[0]}, {own}"
+    return said == '{"ok": true}\n\n' and on == (0, "") and value == 40 and off[0] and "Settings" in off[1] and wrong[0] and "number" in wrong[1] and own[0] and "computer itself" in own[1], f"{off}, {on}, {value}, {wrong[0]}, {own}, the example: {said!r}"
 
 
 @part

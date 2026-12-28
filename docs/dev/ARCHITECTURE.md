@@ -7,7 +7,7 @@ newest frame in memory, and small request files. How the window is meant to work
 ```
 v4lighting.py        launcher and command line
 v4/
-  core/              settings, colors, key and desk geometry, messages between processes
+  core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
@@ -20,6 +20,7 @@ v4/
                      HID LampArray standard. serial.py: strips that the user has named on a serial port. kernel.py: lights that Linux drives itself
     network/         lights on the local network and over Bluetooth: one module per family
   service/           the background process. loop.py: what it does all the time. sleep.py: the lights are given back before the computer sleeps
+                     programs.py: the interface for other programs
   window/            app.py: opens the window. bridge.py: the only part that knows the data, `D` in QML
                      testing.py: the key test, from the presses that this window gets
                      keycaps.py: devices as pictures, from their list of lights. light.py: glow and previews
@@ -27,7 +28,8 @@ v4/
     qml/             what is seen, one file per part. T.qml: colors. textures and shaders draw the devices
     shaders/         after a change:  qsb --glsl "300 es,150" --hlsl 50 --msl 12 -o x.frag.qsb x.frag
   system/            installing what is missing, menu entry, shortcuts, login startup, the app in front.
-                     former.py: takes away what earlier versions installed for OpenRGB. battery.py: whether a laptop runs on its battery
+                     former.py: takes away what earlier versions installed for OpenRGB. battery.py: whether a laptop runs on its battery.
+                     sensors.py: load, temperatures and the like, read twice a second while an effect that shows follows them
   tools/             what looks at the whole program: the self-test of a copy and the report for a problem
   native/            C: device drivers and the rendering engine
   assets/
@@ -40,6 +42,7 @@ tests/
   outputs_check.py   the hub and its backends against simulated devices and servers
   wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
   two_programs_check.py  another program that lights a device too: one that nobody has tried waits, a tried one stays lit and warns
+  signals_check.py   effects that follow the computer and other programs, from /proc down to the bytes, and programs that misbehave
   power_check.py     no strip gets more than its supply can give, with numbers worked out by hand
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   sleep_check.py     sleep, shutdown and battery, with a bus and a logind of its own
@@ -85,6 +88,16 @@ What the lights show is data: a **look** is a stack of layers. `core/looks.py` d
 says what each device shows. `core/store.py` keeps `looks.json` and the undo history, for all processes.
 `core/changes.py` finds and reverses the difference between two versions. `core/convert.py` makes looks from
 `profiles.json`, the file of the first versions, once, and leaves it alone. `core/settings.py` reads that file.
+
+## Signals
+
+A signal is a named number, `core/signals.py`. The service gives all readings to the player with each picture: those of the computer from
+`system/sensors.py`, those of programs from `service/programs.py`. The player turns a layer that follows one into a plain layer for the engine:
+fewer lights, less strength or one color. The engine knows nothing of it, and fades each change over .4 s as it does for another look. During such a
+fade everything it draws comes a little late, so a change waits .5 s after the last one, and 2 s while keys are pressed.
+
+What programs color is a layer over all others for the engine, so all that holds for effects holds for it: flashing, brightness, supplies, untried devices.
+`lasting()` never sees it, so a light that wears out does not either.
 
 ## How sure a light is
 
