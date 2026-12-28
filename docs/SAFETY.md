@@ -27,6 +27,8 @@ if it does something odd. If a device matters to you and nobody has reported it 
   published source that is named in the driver.
 - Never on a list: new firmware, new meanings for keys and buttons, and settings of a mouse's sensor.
 - A device that the app does not know gets nothing.
+- Lights on graphics cards and memory modules get one still color, or an effect of the card's own, and only on Linux after you switched them on. The color
+  stays when the app ends. A card gets back what it showed before when you switch it off; memory can't say what it showed, so it keeps the last color.
 - A USB driver that nobody has seen light a real device stays off until you switch the device on. Close its maker's program first.
 
 This lowers the risk but can't rule it out.
@@ -55,6 +57,7 @@ Only for these, and it says which one before:
 | A keyboard with QMK, VIA or Vial firmware | One rule for the keyboard you switched on, and every keyboard with the same USB number. The app only sets its light, but the same connection sets up the keyboard: **every program you run can then change what its keys do, for good and on every computer**, read and write its macros, which may hold passwords, and with most of these keyboards see which keys are pressed. With some firmware it can also erase all settings, or make the keyboard wait for new firmware. |
 | The light of the MSI M99 Pro mouse | A small program that can only read this light and set its color and effect. Every program you run can start it, so it makes at most 6 changes in a minute, 50 in a day and 1000 in a year: the mouse may keep them in a memory that wears out. |
 | Faster Bluetooth lights (optional) | A small program that asks for shorter pauses in the Bluetooth connection to a light, so that moving patterns run in smaller steps. Linux lets only the administrator do that. Every program you run can start it, but it leaves paired devices alone and works at most 6 times in a minute. Your lights work without it. |
+| Lights on a graphics card or on Corsair memory (optional) | A small program that sets the color of such a light, and Linux' module for that bus (`i2c-dev`). The bus itself stays closed to your programs, as other chips on it hold what the computer needs to start. The program takes only the cards and modules on its list, reads a sign of the light first and writes nothing if it differs. Every program you run can start it, so it makes at most 6 changes in a minute, 50 in a day and 1000 in a year: nobody knows whether these lights keep a color in a memory that wears out. **Nobody here has tried it on a real card or module.** |
 | Missing system packages | A C compiler, NumPy, Qt or the PulseAudio tools, from your distribution. |
 
 All that runs as root is in one file that you can read first: [setup-root.sh](../v4/system/setup-root.sh).
