@@ -48,9 +48,14 @@ static double faded(double distance, double radius, double softness, double old)
 /* How strongly a light at x, y shows the path, and in `age` how old the part of it is that shows there most, 0 to 1. */
 static double streak(const struct frame *f, double x, double y, double radius, double trail, double *age)
 {
+    const double most = radius + .5 * edge_of(radius, f->softness);  /* nothing farther off is lit, and most lights are */
     double level = 0;
     for (int n = 1; n < f->places && level < 1; n++) {
         const struct step a = f->path[n], b = f->path[n - 1];
+        if (b.clock >= trail)
+            break;
+        if (x < fmin(a.x, b.x) - most || x > fmax(a.x, b.x) + most || y < fmin(a.y, b.y) - most || y > fmax(a.y, b.y) + most)
+            continue;
         const double u = b.x - a.x, v = b.y - a.y, p = x - a.x, q = y - a.y, square = u * u + v * v, newest = b.clock / trail;
         const double part = square > 1e-12 ? clamp((p * u + q * v) / square, 0, 1) : 1, away = sqrt((p - part * u) * (p - part * u) + (q - part * v) * (q - part * v));
         if (newest >= 1)

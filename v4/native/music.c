@@ -514,7 +514,7 @@ static void loudness(struct v4a *a)
         a->lacking = a->full = 0;
     } else if (bass < .1 * a->full) {
         a->lacking += a->step;
-    } else if (bass > .18 * a->full) {
+    } else if (bass > .15 * a->full) {
         if (a->lacking > 3 && a->full > QUIET)
             a->drop = 1;
         a->lacking = 0;
