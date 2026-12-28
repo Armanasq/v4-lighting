@@ -20,7 +20,8 @@ A layer: {"id": 1, "pattern": "wave", "colors": [255], "keys": {"W A S D": 16777
   blend     normal, add, lighten, multiply or screen
   when      "typing" marks a layer that reacts to keys, for the window to list it so: its pattern does the reacting.
             "idle" shows the layer only after "after" seconds (60) without a key or the mouse. Missing: always
-  signal    a number that it follows, and "only" one that decides whether it shows: see signals.py
+  signal    a number that it follows, "follow" those that single values of it follow, and "only" one that decides whether it shows: see signals.py
+  timeline  how it changes by itself or when something happens: see timelines.py
   "follow"  is the pattern that shows one light of the layers below: "from": {"device", "keys"} or
             {"device", "cells"}
   Everything else is a parameter of the pattern. What is missing is the pattern's default: never fill it in.
@@ -34,7 +35,7 @@ version does not know is kept as it is. Tempo is .25 to 4 and names are unique, 
 import copy
 import sys
 
-from . import desk, regions, room
+from . import desk, regions, room, timelines
 from .layout import GROUPS
 from .settings import DEFAULTS, NAME_LENGTH, STEPS, _merge
 
@@ -74,6 +75,11 @@ def _follows(value):
             and all(_number(value[key]) for key in ("low", "high", "above", "below") if key in value))
 
 
+def _follow(value):
+    """"follow" of a layer: {name of a value: a signal with "from" and "to"}."""
+    return isinstance(value, dict) and all(_follows(one) and timelines.fits(name, one.get("from")) and timelines.fits(name, one.get("to")) for name, one in value.items())
+
+
 def _colors(value):
     return isinstance(value, list) and bool(value) and all(map(_color, value))
 
@@ -103,7 +109,8 @@ def _painted(value):
 
 _WINDOW = {"on", "label", "when", "after"}  # what the engine doesn't get
 _LAYER = {"pattern": lambda v: isinstance(v, str) and bool(v), "colors": _colors, "keys": _overlay, "lights": _lights,
-          "from": _part, "signal": lambda v: _follows(v) and "as" in v, "only": _follows, "opacity": _number, "seconds": _number, "on": lambda v: type(v) is bool,
+          "from": _part, "signal": lambda v: _follows(v) and "as" in v, "only": _follows, "follow": _follow,
+          "timeline": lambda v: _finite(v) and timelines.valid(v), "opacity": _number, "seconds": _number, "on": lambda v: type(v) is bool,
           "paint": _painted,
           "when": lambda v: isinstance(v, str), "after": lambda v: _number(v) and v >= 0,
           "label": lambda v: isinstance(v, str), "blend": lambda v: isinstance(v, str)}

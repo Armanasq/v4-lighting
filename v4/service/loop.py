@@ -375,7 +375,7 @@ class Service:
         if not self.engine:
             self.live.publish({**frame, "status": self.trouble, "fix": "compiler"})
             return .05
-        shown = not (self.engine.off or self.elsewhere or self.asleep)
+        shown, happened = not (self.engine.off or self.elsewhere or self.asleep), self.programs.events()
         self.sensors.want(self.engine.followed & signals.COMPUTER.keys() if shown else ())
         self.readings = {**self.programs.readings(now), **{name: signals.reading(name, value) for name, value in self.sensors.values.items()}}
         frame.update(signals=self.readings, interface=self.programs.trouble)
@@ -388,6 +388,8 @@ class Service:
             self.engine.press(place)
         for point in points:
             self.engine.touch(point)
+        for name in happened:
+            self.engine.event(name)
         # What each device shows, for the window: {id: [name of the look, mode]}. "rule" is the app it is for.
         frame["shown"] = {name: [look["name"] if look else "", mode] for name, (look, mode, _) in self.engine.shown.items()}
         frame["rule"] = self.app

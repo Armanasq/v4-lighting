@@ -7,7 +7,7 @@ newest frame in memory, and small request files. How the window is meant to work
 ```
 v4lighting.py        launcher and command line
 v4/
-  core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow
+  core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow. timelines.py: effects that change by themselves or when something happens
   engine/            settings + time + keys + sound -> colors for every light
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
@@ -43,6 +43,7 @@ tests/
   wear_check.py      the count of changes a day, with a clock that jumps and with two programs that count at once
   two_programs_check.py  another program that lights a device too: one that nobody has tried waits, a tried one stays lit and warns
   signals_check.py   effects that follow the computer and other programs, from /proc down to the bytes, and programs that misbehave
+  timeline_check.py  timelines, conditions, events and profiles that switch on by themselves, with colors at moments worked out by hand, down to the bytes
   power_check.py     no strip gets more than its supply can give, with numbers worked out by hand
   service_check.py   the running service: lights that come, go, hang or are two alike; start, stop and being killed
   sleep_check.py     sleep, shutdown and battery, with a bus and a logind of its own
@@ -98,6 +99,15 @@ fade everything it draws comes a little late, so a change waits .5 s after the l
 
 What programs color is a layer over all others for the engine, so all that holds for effects holds for it: flashing, brightness, supplies, untried devices.
 `lasting()` never sees it, so a light that wears out does not either.
+
+## Timelines
+
+`core/timelines.py` has the format and what plays when, without a clock. The player calls it with each picture and gives the engine a plain layer for each play,
+with a `play` number: such a layer changes, comes and goes at once, where everything else fades in for .4 s. The engine's protection against flashing
+sees the finished picture, so it holds for these too. A look without a timeline takes the same way as before. At most 4 plays of a layer are there at the same time, and
+never more layers than the engine has: the oldest copies go first. Lights that respond late are drawn ahead by the engine only for its patterns, not for what a timeline changes.
+
+`lasting()` leaves out every layer with a timeline as long as there is another one, and then takes only what the settings say, so events and conditions never reach a light that wears out.
 
 ## How sure a light is
 

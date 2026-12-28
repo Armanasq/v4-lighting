@@ -5,18 +5,20 @@ gets there. In a room (core/room.py) that holds for the lamps on the walls too, 
 shows at the same moment, and "own" has a look of its own.
 """
 import collections
+import math
 from dataclasses import replace
 
-from ..core import desk, looks, regions, room, scene, signals
+from ..core import desk, looks, regions, room, scene, signals, timelines
 from ..core.color import rgb
 from ..core.keys import INSIDE
-from ..core.layout import USAGES
+from ..core.layout import NAMES, USAGES
 from . import native
 from .inputs import Keys, Sound
 from .leader import Leader
 
 RAZER_GRIDS = (8, 23), (6, 22)  # frames in which every key has the row and column of core/layout.py
 CORNERS = "/corners"  # no light, see fitting()
+NOTHING = {"pattern": "map", "background": 0, "play": 1}  # what a look shows while none of its timelines runs
 TAKEN = 0  # the id of the layer that holds what programs color. Those of a look start at 1
 PAUSE = .5  # seconds at least between two changes that signals or programs make: the engine fades each in for .4 s, and one in the middle of that starts anew
 BUSY = 2.   # the same while keys are pressed: what they light would come late during such a fade
@@ -30,6 +32,7 @@ class Player:
         self.engines, self.sources, self.waiting = {}, {}, []  # engines: {"desk" or a device id: Engine}
         self.leader = None
         self.touches = collections.deque(maxlen=8)  # the latest: ((x, y, z) in mm from the middle of the desk's top, when)
+        self.runs, self.happened, self.last = {}, [], math.inf  # runs: {(name of a look, id of a layer): timelines.Run}. happened: events since the last frame
         self.afresh = False  # another look starts without the engine's own fade, as service/change.py moves it over the desk
 
     def arrange(self, data, devices, leads, app="", net=""):
@@ -86,8 +89,14 @@ class Player:
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
         self.drawn, self.meant = {}, {}
         self.followed = signals.used([layer for look in self.looks.values() for layer in look["layers"]])
-        self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
-                     if layer.get("on", True) and layer["pattern"] in self.patterns})
+        self.plain = {key: [(1., {})] * len(look["layers"]) for key, look in self.looks.items() if not any(map(signals.follows, look["layers"]))}
+        on = [(look, layer) for look in self.looks.values() for layer in look["layers"] if layer.get("on", True) and layer["pattern"] in self.patterns]
+        self.timed = {(look["name"], layer["id"]): (look, layer) for look, layer in on if "timeline" in layer}
+        self.runs = {key: self.runs.get(key) or timelines.Run() for key in self.timed}
+        for run in self.runs.values():
+            run.bars = {}  # as something may have moved
+        self.listen({self.patterns[layer["pattern"]].reacts for _, layer in on}
+                    | {"keys" for _, layer in self.timed.values() if "key" in layer["timeline"].get("event", {})})
 
     @staticmethod
     def nodes(data, on, used):
@@ -181,6 +190,7 @@ class Player:
     def press(self, place, board=""):
         """A key went down, on the keyboard `board` as keys.boards() names it. Without one, as for a key clicked on screen, or
         if that keyboard has no lights we know, it counts for the main one."""
+        self.happened.append(("key", place))
         name = self.inside if board == INSIDE else next((name for name in self.keys if board and name.startswith(board)), "")
         point = self.keys.get(name, {}).get(place) or self.keys[self.main.id].get(place)
         if point:
@@ -189,6 +199,43 @@ class Player:
     def touch(self, point):
         """The same anywhere, (x, y) or (x, y, z) in mm from the middle of the desk's top."""
         self.waiting.append(self.pixel(point) if self.pixel else point)
+
+    def event(self, name):
+        """A program says that something happened."""
+        self.happened.append(("name", name))
+
+    def play(self, passed, idle, readings):
+        """Let the timelines go on."""
+        for key, (look, layer) in self.timed.items():
+            run, line, share = self.runs[key], layer["timeline"], signals.level(layer, readings)
+            run.share = run.share if share is None else share
+            event = line.get("event", {})
+            came = sum(kind == "name" and what == event.get("name") or kind == "key" and "key" in event and (not event["key"] or what == NAMES.get(event["key"]))
+                       for kind, what in self.happened)
+            run.step(line, passed * look["tempo"], share is not None and not (layer.get("when") == "idle" and idle < layer.get("after", looks.IDLE)), came)
+
+    def levels(self, look, readings):
+        """[(what signals.level() says, signals.values())] of each layer, or ("timeline",) for one that played() sees to."""
+        return [("timeline",) if "timeline" in layer and (look["name"], layer["id"]) in self.timed else
+                (signals.level(layer, readings), signals.values(layer, readings) if "follow" in layer else {}) for layer in look["layers"]]
+
+    def played(self, key, look, readings):
+        """A look from shape() with its timelines as they are now: a layer for each play, without the oldest copies if the engine has no room for all."""
+        if not any("timeline" in layer for layer in look["layers"]):
+            return look
+        layers, spare, group = [], looks.LAYERS - len(look["layers"]), key.rstrip("+")
+        for layer in look["layers"]:
+            run = self.runs.get((self.looks[key]["name"], layer["id"])) if "timeline" in layer else None
+            if not run:
+                layers.append(layer)
+                continue
+            pattern, plays = self.patterns[layer["pattern"]], run.plays[-1 - spare:]
+            spare -= max(len(plays) - 1, 0)
+            for number, at, _ in plays:
+                found = timelines.put(layer, {**timelines.moment(layer["timeline"], at), **signals.values(layer, readings)}, pattern)
+                found = signals.drawn(found, run.share, pattern.colors, lambda layer, share: run.bars.get((group, share)) or run.bars.setdefault((group, share), self.bar(group, layer, share)))
+                layers.append({**found, "id": (layer["id"], number), "play": number})
+        return {**look, "layers": layers or [NOTHING]}
 
     def bar(self, group, layer, share):
         """The "lights" of a layer that is a bar: of those it is on, in all engines that draw its look, the ones from the left up to this share of the way."""
@@ -216,6 +263,10 @@ class Player:
         found.update({one.id: bytes(3) for one in self.ones.values()})
         if self.leader:
             self.leader.tick(now)
+        readings = readings or {}
+        if self.timed:
+            self.play(max(now - self.last, 0.), idle, readings)
+        self.happened, self.last = [], now
         for key, engine in self.engines.items():
             for x, y, *z in self.waiting:
                 engine.touch(x, y, now, 1., *z)
@@ -223,7 +274,7 @@ class Player:
                 engine.bands([float(v) for v in sound.bands])
             passed = sum(idle >= after for after in looks.wakes(self.looks[key]))
             before, _, since = self.drawn.get(key, ((None,), None, 0.))
-            said = passed, [signals.level(layer, readings or {}) for layer in self.looks[key]["layers"]], painted
+            said = passed, self.plain.get(key) or self.levels(self.looks[key], readings), painted
             if before != said and (before[0] != passed or not 0 <= now - since < pause):
                 look, alone = self.shape(key, idle, said[1])
                 if painted:  # a look with as many layers as there can be does without its top one meanwhile
@@ -231,7 +282,10 @@ class Player:
                 self.drawn[key] = said, look, now
                 self.meant.update({name: self.meaning(name, engine, alone) for name in self.stage[key][1] if name in self.places})
                 self.meant.update({name: {**self.meant[name], "pattern": ""} for name in painted if name in self.meant})
-            found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
+            look = self.drawn[key][1]
+            if self.timed and key not in self.plain:
+                look = self.played(key, look, readings)
+            found.update(engine.render(look, now, leader=self.leader))
         self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)
         self.waiting = []
         found.pop(CORNERS, None)
@@ -257,12 +311,12 @@ class Player:
     def shape(self, key, idle, levels):
         """What the engine gets of a look, as looks.drawable() has it, with each layer as its signal leaves it; and the same with only those that follow none."""
         look, every, alone = self.looks[key], [], []
-        for layer, level in zip(look["layers"], levels):
-            for found in looks.drawable(self.data, {**look, "layers": [layer]}, idle, self.regions)["layers"] if level is not None else ():
-                if signals.follows(layer):
-                    usual = getattr(self.patterns.get(layer["pattern"]), "colors", (0,))
-                    found = signals.drawn(found, level, usual, lambda layer, share: self.bar(key.rstrip("+"), layer, share))
-                else:
+        for layer, (level, *values) in zip(look["layers"], levels):
+            timed = level == "timeline"  # played() does the rest, with every picture
+            for found in looks.drawable(self.data, {**look, "layers": [layer]}, math.inf if timed else idle, self.regions)["layers"] if level is not None else ():
+                if signals.follows(layer) and not timed and (pattern := self.patterns.get(layer["pattern"])):
+                    found = signals.drawn(timelines.put(found, values[0], pattern), level, pattern.colors, lambda layer, share: self.bar(key.rstrip("+"), layer, share))
+                elif not timed:
                     alone.append(found)
                 every.append(found)
         return {"tempo": look["tempo"], "layers": every}, {"tempo": look["tempo"], "layers": alone}
