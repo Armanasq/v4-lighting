@@ -9,9 +9,10 @@ Criteria, written before the first run, for every scene from every point of view
     rate      30, 60 and 120 pictures a second show the same at the same moments for 60 s, within 1 of 255
     gap       after an hour without a frame the next one is there within 20 ms, is not dark, and is like the one before: at most as far from it as two
               pictures 2 s apart ever are
-    loop      no stretch of 8 s comes back within ten minutes: with the hour and the weather held still, what moves in one, 5 pictures a second, is nowhere nearer to
-              a later one than half of what two stretches lie apart on average. (The first version compared the pictures themselves: two rides along a beach
-              in the same light, with other curves and other traffic, counted as a loop)
+    loop      no stretch of 8 s comes back within ten minutes: with the hour and the weather held still, what moves in one, 5 pictures a second, is nowhere much nearer to
+              a later one than the nearest stretches of two courses with different seeds are, which can't be a loop: at least 3/4 of that, the median of three pairs. (The first
+              version compared the pictures themselves, and two rides along a beach in the same light counted as a loop. The second asked for half of what two
+              stretches lie apart on average: that turned out not to be so between two seeds either, 0.32 to 0.47. A copy that does loop must fail, see broken)
     flash     over three minutes no second with more than 3 flashes on a quarter of the keyboard (WCAG 2.3.1, the detector of
               tests/native/engine_check.py), and the engine has to smooth the picture in less than 2 % of the frames
     cost      a frame costs at most what "water" costs on the same desk, median of 5 rounds, taken in turn
@@ -22,7 +23,10 @@ Known answers, by hand from the rules of the scene:
               more at least twice in ten minutes, each time with a red light in the picture, and goes on after it
     behind    at noon the road narrows from row to row: the lower the row, the more of its keys are road
     above     the car never jumps: where its color is brightest moves by at most 2 keys in 1/15 s
-Damaged copies of scenes.h must fail: the world stands still, the scene goes on by frames and not by time, a red light is ignored.
+    town      from above a city has a plan of its own at every start: over 8 seeds at least 6 different sets of columns are street. Its lights go by the rule, once
+              round in 11.5 to 14.5 s: on a road without cars the keys that are ever red or green say so in turn, and go through it 4.1 to 5.3 times a minute. The traffic never locks up:
+              over 30 minutes at the highest density no minute passes in which fewer than a third of the street keys change
+Damaged copies of scenes.h must fail: the world stands still, the scene goes on by frames and not by time, a red light is ignored, the course comes back after 100 s, cars that wait for each other wait for ever.
 """
 import dataclasses
 import os
@@ -43,8 +47,8 @@ from v4.engine import native  # noqa: E402
 if "V4_SCENES" in os.environ:  # a damaged copy, see broken()
     native.SOURCES = [Path(os.environ["V4_SCENES"]) / p.name for p in native.SOURCES]
 KEYS, DESK, AT = scene.BLACKWIDOW_V4, (-600, -300, 600, 300), {scene.BLACKWIDOW_V4.id: Place(-148, 95), scene.TITAN_KEYBOARD.id: Place(290, -120)}
-VIEWS = {"car": ("side", "above", "behind")}
-EVERY = [(name, n) for name, views in VIEWS.items() for n in range(len(views))]
+VIEWS = {"car": ("side", "above", "behind"), "city": ("side", "above")}
+EVERY = [(name, n) for name, views in VIEWS.items() for n in range(len(views)) if (name, n) != ("city", 0)]
 LISTED = [led.row * KEYS.columns + led.column for led in KEYS.leds if led.row < 6]
 PLACE = {led.row * KEYS.columns + led.column: led.points[0] for led in KEYS.leds}
 STILL = {"hour": 2, "weather": 1}
@@ -55,6 +59,8 @@ def check(name, good, text):
     print(f"{'PASS' if good else 'FAIL'}  {name}: {text}", flush=True)
     if not good:
         failed.append(name)
+        if "V4_SCENES" in os.environ:  # a damaged copy has shown what it had to
+            sys.exit(1)
 
 
 def title(name, view):
@@ -106,19 +112,24 @@ def gap():
 
 
 def loop():
-    for name, view in EVERY:
-        found = np.diff(film({"pattern": name, "view": view, **STILL}, 600, 15, every=3).astype(np.float32), axis=0)
-        flat = found.reshape(len(found), -1)
-        pieces = np.lib.stride_tricks.sliding_window_view(flat, 40, axis=0)[::2]  # begins every 0.4 s, x lights x moments
-        apart, near = [], (1e9, 0, 0)
-        size = (flat ** 2).sum(axis=1)
-        size = np.convolve(size, np.ones(40), "valid")[::2]
-        for i in range(0, len(pieces) - 20, 20):
-            far = np.sqrt(np.maximum(0, size[i + 20:] + size[i] - 2 * np.einsum("nij,ij->n", pieces[i + 20:], pieces[i])) / pieces[0].size)
+    def pieces(look):
+        found = np.diff(film({**look, **STILL}, 600, 15, every=3).astype(np.float32), axis=0)
+        found = found.reshape(len(found), -1)
+        size = np.convolve((found ** 2).sum(axis=1), np.ones(40), "valid")[::2]
+        return np.lib.stride_tricks.sliding_window_view(found, 40, axis=0)[::2], size  # begins every 0.4 s, x lights x moments
+
+    def nearest(one, two):
+        (a, size), (b, other), best = one, two, (1e9, 0, 0)
+        for i in range(0, len(a) - 20, 20):
+            first = i + 20 if a is b else 0
+            far = np.sqrt(np.maximum(0, other[first:] + size[i] - 2 * np.einsum("nij,ij->n", b[first:], a[i])) / a[0].size)
             if size[i] > .1 * size.mean():  # not while it stands at a red light
-                apart.append(far.mean())
-                near = min(near, (float(far.min()), .4 * i, .4 * (i + 20 + int(far.argmin()))))
-        check("loop", near[0] >= .5 * np.mean(apart), f"{title(name, view)}: stretches lie {np.mean(apart):.1f} apart, the nearest two {near[0]:.1f}, at {near[1]:.0f} s and {near[2]:.0f} s")
+                best = min(best, (float(far.min()), .4 * i, .4 * (first + int(far.argmin()))))
+        return best
+    for name, view in EVERY:
+        course = [pieces({"pattern": name, "view": view, "seed": seed}) for seed in range(3)]
+        within, between = nearest(course[0], course[0]), float(np.median([nearest(course[i], course[j])[0] for i, j in ((0, 1), (0, 2), (1, 2))]))
+        check("loop", within[0] >= .75 * between, f"{title(name, view)}: the nearest two stretches lie {within[0]:.1f} apart, at {within[1]:.0f} s and {within[2]:.0f} s, those of two seeds {between:.1f}")
 
 
 def flash():
@@ -218,9 +229,32 @@ def above():
     check("above", steps.max() <= 2 and there.mean() > .5, f"moves by at most {steps.max():.2f} keys from frame to frame, on the keys {there.mean():.0%} of the time")
 
 
+def town():
+    look = {"pattern": "city", "view": 1, "hour": 2, "weather": 1}
+    x, y = (np.array([PLACE[c][n] for c in LISTED]) for n in (0, 1))
+    third = [i for i in np.argsort(x) if y[i].round(1) == sorted(set(y.round(1)))[2]]  # a row between two streets
+    plans = set()
+    for seed in range(8):
+        shown = film({**look, "seed": seed, "density": 0}, .1, 30)[0][third]
+        plans.add(tuple(np.ptp(shown, axis=1) < 24))  # a road is gray, a roof or a park is not
+    check("town", len(plans) >= 6, f"{len(plans)} street plans over 8 starts")
+    shown = film({**look, "density": 0}, 300, 15, every=3)
+    told = shown[..., 1] - shown[..., 0]  # over 0 is green, under 0 is red
+    lights = [i for i in range(len(LISTED)) if np.quantile(told[:, i], .2) < -15 and np.quantile(told[:, i], .7) > 15]
+    turns = [float(((told[1:, i] > 0) & (told[:-1, i] <= 0)).sum() / 5) for i in lights]
+    check("town", len(lights) >= 4 and 4.1 <= np.median(turns) <= 5.3, f"{len(lights)} keys show a light, which turns green {np.median(turns):.1f} times a minute (by hand 60 / 14.5 to 60 / 11.5: 4.1 to 5.2)")
+    street = np.isin(y.round(1), [sorted(set(y.round(1)))[n] for n in (1, 4)])
+    for seed in (8, 15):  # starts at which cars do lock up without the rule against it
+        shown = film({**look, "density": 1, "seed": seed}, 1800, 4)
+        moved = [float((np.ptp(shown[i:i + 240, street], axis=0).max(axis=1) > 60).mean()) for i in range(0, 7200, 240)]
+        check("town", min(moved) > 1 / 3, f"variation {seed}: in every minute of 30 at least {min(moved):.0%} of the keys on a street change")
+
+
 BROKEN = (("the world stands still", "side", "d->s += d->v * dt;", ""),
           ("the scene goes on by frames", "rate", "s->time += least(SKIP, passed * e->look.value[V4E_PACE]);", "s->time += (passed > 0) / 60.;"),
-          ("a red light is ignored", "side", "if (d->red && far > -1.5) {", "if (0) {"))
+          ("a red light is ignored", "side", "if (d->red && far > -1.5) {", "if (0) {"),
+          ("the course comes back", "loop", "    s->time += least(SKIP,", "    if (s->time > 100) { const uint64_t seed = s->seed; begin_scene(e, world, view); s->seed = seed; VIEWS[world][view].begin(s); }\n    s->time += least(SKIP,"),
+          ("cars that wait for each other wait for ever", "town", "if (c->stood > 26 ||", "if ("))
 
 
 def broken():
@@ -238,7 +272,7 @@ def broken():
         check("broken", run.returncode == 1 and bool(lines), f"{name}: {part} says {(lines or [run.stderr[-200:]])[0][:120]!r}")
 
 
-PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, broken)}
+PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, town, broken)}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         PARTS[part]()

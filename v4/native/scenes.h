@@ -11,7 +11,8 @@
  * of the height of the largest screen, so a key on a keyboard. From above, the picture lies on the desk as it is. Lights that are
  * no part of a field, such as a strip, a mouse or a mousepad, show the light that the scene throws on them.
  */
-enum { SIDE, ABOVE, BEHIND, SHAPES = 900, WIDEST = 60, MARKS = 64, RACERS = 4 };
+enum { SIDE, ABOVE, BEHIND, SHAPES = 900, WIDEST = 60, MARKS = 64, RACERS = 4, STREETS = 24, CARS = 76, WALKERS = 40 };
+enum { CAR, CITY, WORLDS };
 enum { ANY_HOUR, MORNING, NOON, EVENING, NIGHT };
 enum { ANY_WEATHER, DRY, RAINY };
 #define DAY 480.0        /* seconds from one midnight to the next */
@@ -28,7 +29,7 @@ struct shape {
     filler *fill;
 };
 
-struct leg { double from; int kind; uint32_t crop; };  /* crop: the color of its fields */
+struct leg { double from; int kind; uint32_t crop; };  /* crop: the color of its fields, or of the lamps in a tunnel */
 struct other { double x, v; struct rgb paint; int lorry; };
 struct drive {
     double s, v, a, pitch, sway, brake;    /* the way it has come, speed, acceleration; how far the nose is up; how bright the brake lights are */
@@ -47,10 +48,19 @@ struct yard {                              /* from above: cars that drive where 
     double last_x, last_y;
 };
 
+struct town {                              /* a city from above: one-way streets, along x (axis 0) and along y (axis 1) */
+    struct street { double at; int way; } street[2][STREETS];
+    int streets[2], cars, walkers;
+    double end[2][2], beat[STREETS][STREETS], cycle[STREETS][STREETS], enter, wonder;  /* end: where the streets along an axis begin and end */
+    struct auto_ { int axis, street, kind, stops; double s, v, brake, length, plan, halt, wait, stood; struct rgb paint; } car[CARS];
+    struct walker { int axis, street, side, way; double s, pace; uint32_t coat; } walker[WALKERS];
+    struct { int kind; double x, v, way, age; } rare;
+};
+
 struct scene {
-    int began, view, shapes, field;        /* field: this many screens. The first one is the largest */
+    int world, began, view, shapes, field;        /* field: this many screens. The first one is the largest */
     uint64_t seed, dice, stamp;
-    double time, ticked, left, right;      /* left, right: how far the picture goes, in units */
+    double time, ticked, left, right, under, over;  /* how far the picture goes, in units */
     double hour, rain, wet, turn;          /* turn: seconds until the weather changes */
     int raining;
     /* box: its keys, which set the scale. whole: with the lights along its edge, which belong to its picture too */
@@ -62,7 +72,7 @@ struct scene {
     struct shape shape[SHAPES];
     struct { double x, power; struct rgb c; } lamp[24];
     int lamps;
-    union { struct drive drive; struct yard yard; };
+    union { struct drive drive; struct yard yard; struct town town; };
 };
 
 /* ---- the painter ---- */
@@ -84,7 +94,13 @@ static double part(double p, double a, double b, double grain) { return clamp((l
 
 static void put(struct scene *s, struct shape p)
 {
-    if (s->shapes < SHAPES && p.a > .004 && p.right > s->left && p.left < s->right)
+    int seen = s->view != ABOVE;  /* from above only what lies on a screen is worth a look at every light */
+    for (int i = 0; i < s->field && !seen; i++) {
+        const struct screen *k = &s->screen[i];
+        const double x = (k->whole.left - s->screen[0].box.cx) / s->screen[0].unit, v = (s->screen[0].box.cy - k->whole.bottom) / s->screen[0].unit;
+        seen = p.right > x - 3 && p.left < x + width_of(&k->whole) / s->screen[0].unit + 3 && p.high > v - 3 && p.low < v + height_of(&k->whole) / s->screen[0].unit + 3;
+    }
+    if (s->shapes < SHAPES && p.a > .004 && p.right > s->left && p.left < s->right && (seen || !s->field))
         s->shape[s->shapes++] = p;
 }
 static void box(struct scene *s, double x0, double v0, double x1, double v1, struct rgb c, double a)
@@ -286,7 +302,8 @@ static void every_leg(struct scene *s, filler *f, double p, unsigned kinds, doub
 static struct leg new_leg(struct scene *s, double from, int kind)
 {
     static const uint32_t crops[] = {0x46961E, 0x46961E, 0xB48C14, 0x6E46B4, 0xA0A028};  /* grass, wheat, lavender, rape */
-    return (struct leg){from, kind, crops[(int)(5 * toss(s))]};
+    static const uint32_t lamps[] = {0xFF8C1E, 0xFF8C1E, 0xDCE6FF, 0xFFD246, 0x6EE6BE};  /* every tunnel has its own light */
+    return (struct leg){from, kind, (kind == TUNNEL ? lamps : crops)[(int)(5 * toss(s))]};
 }
 static void more_road(struct scene *s)
 {
@@ -499,8 +516,9 @@ static void paint_tunnel(const struct scene *s, const struct shape *p, double x,
     (void)p;
     if (k <= 0)
         return;
-    *c = fade(*c, hex(0x1A110C), k * clamp(v - 1.2, 0, 1));
-    *c = fade(*c, hex(0x342214), k * part(v, 2.4, 3.2, 1));
+    const struct rgb lamp = hex(leg_of(&s->drive, x, 1)->crop);
+    *c = fade(*c, dim(lamp, .1), k * clamp(v - 1.2, 0, 1));
+    *c = fade(*c, dim(lamp, .21), k * part(v, 2.4, 3.2, 1));
     *c = fade(*c, hex(0x16110F), .7 * k * clamp(1.5 - v, 0, 1));
 }
 
@@ -652,8 +670,8 @@ static void draw_side(struct scene *s, double ahead)
         }
     EACH_SLOT(n, x, s, 1, 7.5, 5)
         if (leg_at(d, x - 2, 1) == TUNNEL && leg_at(d, x + 2, 1) == TUNNEL) {
-            box(s, x - .8, 4.4, x + .8, 5.5, hex(0xFF8C1E), 1);
-            add_lamp(s, x, 1, hex(0xFF8C32));
+            box(s, x - .8, 4.4, x + .8, 5.5, hex(leg_of(d, x, 1)->crop), 1);
+            add_lamp(s, x, 1, hex(leg_of(d, x, 1)->crop));
         }
     double light = 0;
     for (int i = 0; i < s->lamps; i++) {
@@ -689,13 +707,10 @@ static void draw_side(struct scene *s, double ahead)
 }
 
 /* What the scene throws on lights that show no picture. `flat`: such a light lies near, so it also sees the car itself. */
-static struct rgb cast(const struct scene *s, double x, double v, int flat)
+static struct rgb cast_side(const struct scene *s, double x, double v, int flat)
 {
     const struct drive *d = &s->drive;
-    if (s->view == ABOVE) {
-        const struct racer *o = &s->yard.car[0];
-        return plus(s->mood, unpack((uint32_t)s->e->look.value[V4E_PAINT]), .7 * exp(-(pow((x - o->x) / 6, 2) + pow((v - o->y) / 6, 2))));
-    }
+    (void)v;
     const double dark = most(s->night, leg_share(d, d->at, 1, 1u << TUNNEL, 2));
     struct rgb c = dim(s->mood, .75);
     for (int i = 0; i < s->lamps; i++)
@@ -754,8 +769,8 @@ static void paint_country(const struct scene *s, const struct shape *p, double x
 static void paint_tube(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
 {
     const double deep = HORIZON - v, z = DEEP / most(deep, .3), side = fabs(x - bend_at(&s->drive, z)) * z;
-    *c = fade(*c, hex(0x180F09), p->a * clamp(.9 - deep, 0, 1));
-    *c = fade(*c, hex(0x342012), p->a * clamp(side * .53 - 4, 0, 1) * clamp(deep + .5, 0, 1));
+    *c = fade(*c, dim(p->c, .1), p->a * clamp(.9 - deep, 0, 1));
+    *c = fade(*c, dim(p->c, .21), p->a * clamp(side * .53 - 4, 0, 1) * clamp(deep + .5, 0, 1));
 }
 
 static void draw_behind(struct scene *s, double ahead)
@@ -778,8 +793,13 @@ static void draw_behind(struct scene *s, double ahead)
         box(s, x - .3, v - .3, x + .3, v + .3, hex(0xB4BEDC), s->night * (1 - s->rain) * (.4 + .4 * chance(s->seed, i, 207)));
     }
     every(s, paint_country, ALL, ALL, 1);
-    if (inside > .02)
-        every(s, paint_tube, ALL, ALL, inside);
+    if (inside > .02) {
+        uint32_t lamps = 0;
+        for (int i = 0; i < d->legs; i++)
+            if (d->leg[i].kind == TUNNEL && (!lamps || d->leg[i].from < d->s + 2))
+                lamps = d->leg[i].crop;
+        put(s, (struct shape){FILL, ALL, ALL, .fill = paint_tube, .c = hex(lamps), .a = inside});
+    }
     for (double n = floor((d->s + 70) / 13); n * 13 - d->s > -5; n--) {  /* what stands beside the road, the farthest first */
         const double far = n * 13 - d->s;
         const int leg = leg_at(d, d->at + far, 1);
@@ -790,9 +810,9 @@ static void draw_behind(struct scene *s, double ahead)
             const double near = clamp(3.2 / z - .35, 0, 1);
             if (leg == TUNNEL) {
                 stands(d, far, side * 3.5, &x, &v, &z);
-                disc(s, x, v + 6.6 / z, .4 + .8 / z, hex(0xFF8C1E), clamp(near + .2, 0, 1), 1);
+                disc(s, x, v + 6.6 / z, .4 + .8 / z, hex(leg_of(d, d->at + far, 1)->crop), clamp(near + .2, 0, 1), 1);
                 if (side > 0 && far < 14)
-                    add_lamp(s, d->at, 1.2 / z, hex(0xFF8C32));
+                    add_lamp(s, d->at, 1.2 / z, hex(leg_of(d, d->at + far, 1)->crop));
             } else if (leg == TOWN) {
                 const double house = (6 + 3 * luck) / z, high = (7 + 6 * chance(id, 1, 0)) / z, x0 = side > 0 ? x + 3 / z : x - 3 / z - house;
                 box(s, x0, v, x0 + house, v + high, day(s, walls[(int)(5 * chance(id, 2, 0))], .8), near);
@@ -967,6 +987,306 @@ static void draw_yard(struct scene *s, double ahead)
         every(s, paint_rain, ALL, ALL, .6 * s->rain);
     s->mood = fade(hex(0x32383E), hex(0x0A1024), dark);
 }
+static struct rgb cast_yard(const struct scene *s, double x, double v, int flat)
+{
+    const struct racer *o = &s->yard.car[0];
+    (void)flat;
+    return plus(s->mood, unpack((uint32_t)s->e->look.value[V4E_PAINT]), .7 * exp(-(pow((x - o->x) / 6, 2) + pow((v - o->y) / 6, 2))));
+}
+
+/* ---- a city, seen from above ---- */
+
+enum { PRIVATE, BUS, SIREN };
+enum { HELICOPTER = 1, FIREWORKS, FLOCK };
+
+static int green(const struct scene *s, int along, int across)  /* the axis that may go at the crossing of two streets, or -1 */
+{
+    const struct town *t = &s->town;
+    for (int i = 0; i < t->cars; i++) {  /* the lights let an ambulance pass */
+        const struct auto_ *o = &t->car[i];
+        const int mine = o->axis ? across : along, other = o->axis ? along : across;
+        if (o->kind == SIREN && o->street == mine) {
+            const double far = (t->street[!o->axis][other].at - o->s) * t->street[o->axis][mine].way;
+            if (far > -1.5 && far < 9)
+                return o->axis;
+        }
+    }
+    const double at = wrap(s->ticked / t->cycle[along][across] + t->beat[along][across]);
+    return at < .42 ? 0 : at >= .5 && at < .92 ? 1 : -1;
+}
+static int taken(const struct town *t, int axis, int street, double s, double room, const struct auto_ *but)
+{
+    for (int i = 0; i < t->cars; i++)
+        if (&t->car[i] != but && t->car[i].axis == axis && t->car[i].street == street && fabs(t->car[i].s - s) < room + t->car[i].length / 2)
+            return 1;
+    return 0;
+}
+static void enter(struct scene *s, int anywhere)  /* one more car: at the beginning of a street, or anywhere */
+{
+    struct town *t = &s->town;
+    const double kind = toss(s), pick = toss(s) * (t->streets[0] + 1.3 * t->streets[1]), place = toss(s), plan = toss(s);
+    const struct rgb paint = any_paint(s);
+    const int axis = pick >= t->streets[0], street = axis ? (int)((pick - t->streets[0]) / 1.3) : (int)pick, way = t->street[axis][street].way;
+    struct auto_ c = {.axis = axis, .street = street, .kind = kind < .07 ? BUS : PRIVATE, .plan = plan, .v = 2, .length = 1.3, .paint = paint};
+    if (c.kind == BUS) {
+        c.length = 2.7;
+        c.paint = hex(0xFFB400);
+    }
+    c.s = anywhere ? t->end[axis][0] + (t->end[axis][1] - t->end[axis][0]) * place : t->end[axis][way < 0];
+    if (t->cars < CARS && !taken(t, axis, street, c.s, 1 + c.length / 2, NULL))
+        t->car[t->cars++] = c;
+}
+static void begin_town(struct scene *s)
+{
+    struct town *t = &s->town;
+    *t = (struct town){0};
+    t->end[0][0] = s->left - 2, t->end[0][1] = s->right + 2;
+    t->end[1][0] = s->under - 2, t->end[1][1] = s->over + 2;
+    /* Two streets run along rows of the largest keyboard, the second and the fifth. Beyond it, and across, each city has its own plan. */
+    int way = toss(s) < .5 ? 1 : -1;
+    double at = 1.35;
+    for (int side = 0; side < 2; side++) {
+        for (double v = side ? -1.55 : at; v > t->end[1][0] + 1.5 && v < t->end[1][1] - 1.5 && t->streets[0] < STREETS; v += (side ? -1 : 1) * (3.2 + 1.8 * toss(s))) {
+            t->street[0][t->streets[0]++] = (struct street){v, way};
+            way = -way;
+        }
+        way = -t->street[0][0].way;
+    }
+    for (double x = t->end[0][0] + 2 + 3 * toss(s); x < t->end[0][1] - 1 && t->streets[1] < STREETS; x += 4.6 + 3.4 * toss(s)) {
+        t->street[1][t->streets[1]++] = (struct street){x, way};
+        way = toss(s) < .85 ? -way : way;
+    }
+    for (int i = 0; i < t->streets[0]; i++)
+        for (int j = 0; j < t->streets[1]; j++) {
+            t->beat[i][j] = toss(s);
+            t->cycle[i][j] = 11.5 + 3 * toss(s);  /* s; not all the same, or the whole city would beat in time */
+        }
+    for (int i = 0; i < CARS * least(1, 1.5 * s->e->look.value[V4E_DENSITY]) * (.7 + .3 * s->sun); i++)
+        enter(s, 1);
+    t->walkers = (int)(WALKERS * least(1, 1.4 * s->e->look.value[V4E_DENSITY]));
+    for (int i = 0; i < t->walkers; i++) {
+        struct walker *w = &t->walker[i];
+        static const uint32_t coats[] = {0xFFE6C8, 0xFF9682, 0xAADCFF, 0xFFF0A0};
+        w->axis = toss(s) < .3;
+        w->street = (int)(toss(s) * t->streets[w->axis]);
+        w->side = toss(s) < .5 ? -1 : 1;
+        w->way = toss(s) < .5 ? -1 : 1;
+        w->pace = .5 + .4 * toss(s);
+        w->coat = coats[(int)(4 * toss(s))];
+        w->s = t->end[w->axis][0] + (t->end[w->axis][1] - t->end[w->axis][0]) * toss(s);
+    }
+    t->wonder = 25 + 50 * toss(s);
+}
+
+/* What a car does about the crossings and the cars ahead of it: how far it may drive. */
+static double room_for(const struct scene *s, const struct auto_ *c)
+{
+    const struct town *t = &s->town;
+    const int way = t->street[c->axis][c->street].way, across = !c->axis;
+    double room = 1e9, tail = 1e9, slow = 0;
+    for (int i = 0; i < t->cars; i++) {
+        const struct auto_ *o = &t->car[i];
+        const double far = (o->s - c->s) * way;
+        if (o != c && o->axis == c->axis && o->street == c->street && (far > 0 || (far == 0 && o < c)) && far - o->length / 2 < tail) {
+            tail = far - o->length / 2;
+            slow = o->v;
+        }
+    }
+    room = tail - c->length / 2 - .45;
+    for (int j = 0; j < t->streets[across]; j++) {
+        const double far = (t->street[across][j].at - c->s) * way, line = far - .75 - c->length / 2;
+        if (line < -.25 || line > 7)
+            continue;
+        int shut = green(s, c->axis ? j : c->street, c->axis ? c->street : j) != c->axis;
+        shut |= slow < .8 && tail < far + .6 + c->length + .3;  /* never stop on a crossing */
+        for (int i = 0; i < t->cars && !shut; i++) {            /* nor drive into who is still on it */
+            const struct auto_ *o = &t->car[i];
+            shut = line < 1.5 && o->axis == across && o->street == j && fabs(o->s - t->street[c->axis][c->street].at) < .5 + o->length / 2 && c->kind != SIREN;
+        }
+        if (shut)
+            room = least(room, line);
+    }
+    return c->stops ? least(room, (c->halt - c->s) * way) : room;
+}
+static void town_tick(struct scene *s, double dt)
+{
+    struct town *t = &s->town;
+    const double busy = .7 + .3 * s->sun, full = CARS * least(1, 1.5 * s->e->look.value[V4E_DENSITY]) * busy;
+    t->enter -= dt;
+    if (t->enter < 0) {
+        t->enter = .15 + .3 * toss(s);
+        if (t->cars < full)
+            enter(s, 0);
+    }
+    for (int i = 0; i < t->cars; i++) {
+        struct auto_ *c = &t->car[i];
+        const int way = t->street[c->axis][c->street].way, across = !c->axis;
+        const double room = room_for(s, c), top = c->kind == SIREN ? 5 : c->kind == BUS ? 2.4 : 2.6 + 1.2 * c->plan;
+        double want = room > .04 ? least(top, sqrt(5 * most(0, room))) : 0;
+        c->wait -= dt;
+        if (c->stops && c->v < .05 && (c->halt - c->s) * way < .15) {  /* the bus is at its stop */
+            c->stops = 0;
+            c->wait = 3 + 2 * toss(s);
+        }
+        if (c->wait > 0)
+            want = 0;
+        const double push = clamp(5 * (want - c->v), -9, 2.4), before = c->s;
+        c->v = most(0, c->v + push * dt);
+        if (want == 0 && c->v < .05)
+            c->v = 0;
+        c->brake += ((push < -.5 || c->v < .3) - c->brake) * least(1, 8 * dt);
+        c->s += way * c->v * dt;
+        for (int j = 0; j < t->streets[across]; j++) {  /* in the middle of a crossing: on, or round the corner */
+            const double at = t->street[across][j].at;
+            if ((at - before) * way <= 0 || (at - c->s) * way > 0)
+                continue;
+            const double here = t->street[c->axis][c->street].at;
+            if (c->kind == PRIVATE && chance(hash(s->seed, whole(1e6 * c->plan), 220), (uint64_t)j, 221) < .3 && !taken(t, across, j, here, 1.2 + c->length / 2, c)) {
+                c->axis = across;
+                c->street = j;
+                c->s = here;
+                c->v *= .6;
+                c->plan = toss(s);
+                break;
+            }
+            if (c->kind == BUS && toss(s) < .5) {  /* right behind the crossing, so never on the next one */
+                c->halt = at + way * (.8 + c->length / 2);
+                c->stops = 1;
+            }
+        }
+        /* A ring of cars that wait for each other would stand for ever. No light is red that long, so who stood for 25 s parks: it fades and is gone. */
+        c->stood = c->v > .05 ? 0 : c->stood + dt;
+        if (c->stood > 26 || c->s < t->end[c->axis][0] - .1 || c->s > t->end[c->axis][1] + .1)
+            *c-- = t->car[--t->cars], i--;
+    }
+    for (int i = 0; i < t->walkers; i++) {  /* they wait at the kerb while cars may cross */
+        struct walker *w = &t->walker[i];
+        int go = 1;
+        for (int j = 0; j < t->streets[!w->axis] && go; j++) {
+            const double far = (t->street[!w->axis][j].at - w->s) * w->way;
+            go = far < .6 || far > .8 || green(s, w->axis ? j : w->street, w->axis ? w->street : j) == w->axis;
+        }
+        w->s += go * w->way * w->pace * dt;
+        if (w->s < t->end[w->axis][0] || w->s > t->end[w->axis][1])
+            w->way = -w->way, w->s = clamp(w->s, t->end[w->axis][0], t->end[w->axis][1]);
+    }
+    t->wonder -= dt;
+    t->rare.age += dt;
+    if (t->wonder < 0) {
+        const double kind = toss(s);
+        const int street = t->streets[0] > 1 && toss(s) < .5 ? (t->street[0][1].at < 3 && t->street[0][1].at > -3 ? 1 : 0) : 0, way = t->street[0][street].way;
+        t->wonder = 45 + 70 * toss(s);
+        t->rare.kind = 0;
+        if (kind < .4 && t->cars < CARS)  /* it comes along a street that is in sight for sure */
+            t->car[t->cars++] = (struct auto_){.axis = 0, .street = street, .kind = SIREN, .plan = .5, .v = 4, .length = 1.6, .s = t->end[0][way < 0], .paint = {1, 1, 1}};
+        else {
+            t->rare.kind = kind < .75 ? HELICOPTER : s->night > .5 ? FIREWORKS : FLOCK;
+            t->rare.age = 0;
+            t->rare.way = toss(s) < .5 ? -1 : 1;
+            t->rare.x = -8 + 16 * toss(s);
+            t->rare.v = -1.5 + 3 * toss(s);
+        }
+    }
+}
+
+static int block_of(const struct town *t, int axis, double at)  /* the number of streets below: the same everywhere in one block */
+{
+    int n = 0;
+    for (int i = 0; i < t->streets[axis]; i++)
+        n += t->street[axis][i].at < at;
+    return n;
+}
+static void paint_town(const struct scene *s, const struct shape *p, double x, double v, struct rgb *c)
+{
+    static const uint32_t roof[] = {0x963A22, 0x3C4664, 0x8C6028, 0x2E5464, 0x6E3246};
+    const struct town *t = &s->town;
+    const uint64_t block = hash(s->seed + (uint64_t)block_of(t, 1, x), (uint64_t)block_of(t, 0, v), 222), cell = hash(block, whole(floor(x / 1.05)) * 4096 + whole(floor(v + 100)), 223);
+    (void)p;
+    if (chance(block, 1, 224) < .2) {  /* a park, or a lake in it */
+        const double water = smooth(6 * (noise(.5 * x, .7 * v, 0, s->seed + 5) - .62));
+        *c = fade(day(s, 0x1E821A, .55 + .4 * chance(cell, 0, 224)), day(s, 0x1478C8, .8), water);
+        *c = dim(*c, 1 - .5 * s->night);
+    } else {
+        const double lit = .24 * s->night * (s->hour > 1 && s->hour < 5.5 ? .4 : 1), change = s->time / 40 + chance(cell, 1, 224);
+        *c = fade(day(s, roof[(int)(5 * chance(block, 2, 224))], .5 + .35 * chance(cell, 2, 224)), dim(hex(0x0A0E30), .5 + .6 * chance(block, 3, 224)), s->night);
+        if (chance(cell, whole(change), 225) < lit)
+            *c = fade(*c, hex(chance(cell, 4, 224) < .85 ? 0xFFA032 : 0x78AAFF), .42);
+    }
+    const struct rgb road = fade(day(s, 0x6E7076, .95 - .25 * s->wet), dim(hex(0x623410), .85 + .15 * cos(2.1 * x) + .15 * cos(2.1 * v) + .25 * s->wet), s->night);
+    for (int axis = 0; axis < 2; axis++)
+        for (int i = 0; i < t->streets[axis]; i++) {
+            const double at = t->street[axis][i].at, on = part(axis ? x : v, at - .5, at + .5, s->grain);
+            if (on > 0)
+                *c = fade(*c, road, on);
+        }
+}
+static void draw_town(struct scene *s, double ahead)
+{
+    const struct town *t = &s->town;
+    const double dark = most(s->night, .4 * s->rain);
+    s->grain = s->screen[0].grain;
+    every(s, paint_town, ALL, ALL, 1);
+    for (int i = 0; i < t->streets[0]; i++)
+        for (int j = 0; j < t->streets[1]; j++) {
+            const struct street *a = &t->street[0][i], *b = &t->street[1][j];
+            const int go = green(s, i, j);
+            disc(s, b->at - a->way, a->at, .3, hex(go == 0 ? 0x14FF3C : 0xFF1400), .5 - .15 * dark, 1);
+            disc(s, b->at, a->at - b->way, .3, hex(go == 1 ? 0x14FF3C : 0xFF1400), .5 - .15 * dark, 1);
+        }
+    for (int i = 0; i < t->walkers; i++) {
+        const struct walker *w = &t->walker[i];
+        const double beside = t->street[w->axis][w->street].at + .85 * w->side;
+        disc(s, w->axis ? beside : w->s, w->axis ? w->s : beside, .24, hex(w->coat), (.9 - .5 * dark) * (1 - .6 * s->rain), 1);
+    }
+    for (int i = 0; i < t->cars; i++) {
+        const struct auto_ *o = &t->car[i];
+        const struct street *on = &t->street[o->axis][o->street];
+        const double at = o->s + on->way * o->v * ahead, dx = o->axis ? 0 : on->way, dv = o->axis ? on->way : 0, x = o->axis ? on->at : at, v = o->axis ? at : on->at, h = o->length / 2, here = clamp(26 - o->stood, 0, 1);
+        gleam(s, x + (h + .9) * dx, v + (h + .9) * dv, .8, .8, hex(0xFFEBBE), .22 * dark);
+        gleam(s, x + (h + 1.8) * dx, v + (h + 1.8) * dv, .8, .8, hex(0xFFEBBE), .1 * dark);
+        line(s, x - (h - .45) * dx, v - (h - .45) * dv, x + (h - .45) * dx, v + (h - .45) * dv, 1, dim(o->paint, 1 - .5 * dark), here);
+        disc(s, x + (h - .1) * dx, v + (h - .1) * dv, .4, hex(0xFFF5D7), dark * here, 1);
+        disc(s, x - (h - .05) * dx, v - (h - .05) * dv, .4, fade(hex(0x8C0000), hex(0xFF0600), o->brake), most(dark, .8 * o->brake) * here, 1);
+        if (o->kind == SIREN)
+            for (int k = -1; k < 2; k += 2)  /* one and a half flashes a second */
+                gleam(s, x + .6 * k * (o->axis ? 1 : 0), v + .6 * k * (o->axis ? 0 : 1), 1.3, 1.1, hex(0x0A3CFF), .1 + .9 * pow(.5 + .5 * sin(3 * PI * s->time + (k < 0 ? PI : 0)), 2));
+    }
+    const double age = t->rare.age;
+    if (t->rare.kind == HELICOPTER && age < 24) {
+        const double x = t->rare.way * (2.4 * age - 28) + 2.5 * sin(.5 * age), v = t->rare.v + 1.6 * sin(.7 * age), k = .5 + .5 * sin(3 * PI * s->time);
+        gleam(s, x + 3 * t->rare.way + 1.5 * sin(1.1 * age), v + 1.2 * cos(1.3 * age), 1.5, 1.3, hex(0xBED2FF), .8 * dark);
+        disc(s, x, v, 1.1, fade(day(s, 0x282A30, 1), hex(0x9AA0B4), .4 + .2 * dark), .55, 1);
+        line(s, x, v, x - 1.8 * t->rare.way, v, .5, hex(0x282A32), .9);
+        disc(s, x, v, .4, fade(hex(0x500000), hex(0xFF1414), k), 1, 1);
+    }
+    if (t->rare.kind == FIREWORKS && age < 16)
+        for (uint64_t i = 0; i < 8; i++) {  /* seen from above, a ring that opens and fades */
+            const double since = (age - 1.8 * (double)i - .8 * chance(s->seed + t->cars, i, 226)) / 2.2, x = t->rare.x + 9 * (chance(s->seed, i, 227) - .5), v = t->rare.v + 3 * (chance(s->seed, i, 228) - .5);
+            const struct rgb c = hex((uint32_t[]){0xFF5A14, 0x28C8FF, 0xFFD23C, 0xF03CFF, 0x50FF64}[(int)(5 * chance(s->seed, i, 229))]);
+            for (int k = 0; since > 0 && since < 1 && k < 10; k++)
+                disc(s, x + 3.6 * pow(since, .45) * cos(k * PI / 5), v + 3.6 * pow(since, .45) * sin(k * PI / 5), .5, c, 1 - since, 1);
+        }
+    if (t->rare.kind == FLOCK && age < 16)
+        for (uint64_t i = 0; i < 12; i++)
+            disc(s, t->rare.way * (3.4 * age - 26 - 4 * chance(s->seed, i, 230)) + sin(age + (double)i), t->rare.v + 3 * (chance(s->seed, i, 231) - .5) + sin(1.3 * age + 2 * chance(s->seed, i, 232)),
+                 .4, hex(0xFFFFFF), .55 + .4 * sin(9 * age + 3 * (double)i), 1);
+    if (s->rain > .02)
+        every(s, paint_rain, ALL, ALL, .5 * s->rain);
+    s->mood = fade(fade(day(s, 0x5A6E8C, .8), hex(0x05070F), .3), hex(0x24130A), s->night);
+}
+static struct rgb cast_town(const struct scene *s, double x, double v, int flat)  /* the traffic that passes near it */
+{
+    const struct town *t = &s->town;
+    struct rgb c = s->mood;
+    (void)flat;
+    for (int i = 0; i < t->cars; i++) {
+        const struct auto_ *o = &t->car[i];
+        const double at = t->street[o->axis][o->street].at, dx = x - (o->axis ? at : o->s), dv = v - (o->axis ? o->s : at), d = dx * dx + dv * dv;
+        if (d < 30)
+            c = plus(c, o->kind == SIREN ? dim(hex(0x0A3CFF), .5 + .5 * sin(3 * PI * s->time)) : fade(dim(o->paint, .8), hex(0xFFE1AA), s->night), .55 * exp(-d / 7));
+    }
+    return c;
+}
 
 /* ---- where the lights are in the picture ---- */
 
@@ -1006,9 +1326,22 @@ static void find_screens(struct scene *s, const struct v4e *e)
     const struct screen *main = &s->screen[0];
     s->left = clamp((e->desk[0] / KEY - main->box.cx) / main->unit, -WIDEST, -7);
     s->right = clamp((e->desk[2] / KEY - main->box.cx) / main->unit, 7, WIDEST);
+    s->under = clamp((main->box.cy - e->desk[3] / KEY) / main->unit, -14, -4);
+    s->over = clamp((main->box.cy - e->desk[1] / KEY) / main->unit, 4, 14);
 }
 
-static void begin_scene(struct v4e *e, int view)
+/* Every point of view is a design of its own. `cast`: what the scene throws on a light that shows no picture; `flat`: one of several, along a strip. */
+static const struct view {
+    void (*begin)(struct scene *s);
+    void (*tick)(struct scene *s, double dt);
+    void (*draw)(struct scene *s, double ahead);
+    struct rgb (*cast)(const struct scene *s, double x, double v, int flat);
+} VIEWS[WORLDS][3] = {
+    [CAR] = {{begin_drive, drive_tick, draw_side, cast_side}, {begin_yard, yard_tick, draw_yard, cast_yard}, {begin_drive, drive_tick, draw_behind, cast_side}},
+    [CITY] = {{begin_town, town_tick, draw_town, cast_town}, {begin_town, town_tick, draw_town, cast_town}},
+};
+
+static void begin_scene(struct v4e *e, int world, int view)
 {
     struct scene *s = e->scene;
     uint64_t moment;
@@ -1017,6 +1350,7 @@ static void begin_scene(struct v4e *e, int view)
     s->e = e;
     s->seed = hash((uint64_t)e->look.value[V4E_SEED], moment, 200);
     s->began = 1;
+    s->world = world;
     s->view = view;
     s->ticked = -TICK / 2;  /* so a frame rate that divides the steps never meets the edge of one */
     find_screens(s, e);
@@ -1025,15 +1359,16 @@ static void begin_scene(struct v4e *e, int view)
     s->raining = toss(s) < .15;
     s->turn = 30 + 90 * toss(s);
     s->rain = s->wet = e->look.value[V4E_WEATHER] == RAINY || (e->look.value[V4E_WEATHER] == ANY_WEATHER && s->raining);
-    view == ABOVE ? begin_yard(s) : begin_drive(s);
+    VIEWS[world][view].begin(s);
 }
 
-static void run_scene(struct v4e *e, double passed)
+static void run_scene(struct v4e *e, int world, double passed)
 {
     struct scene *s = e->scene;
     const int view = (int)e->look.value[V4E_VIEW];
+    const struct view *way = &VIEWS[world][view];
     if (!s->began || s->view != view)
-        begin_scene(e, view);
+        begin_scene(e, world, view);
     if (s->stamp != e->layout_total) {
         find_screens(s, e);
         s->stamp = e->layout_total;
@@ -1042,11 +1377,11 @@ static void run_scene(struct v4e *e, double passed)
     for (; s->ticked + TICK <= s->time; s->ticked += TICK) {
         weather_tick(s, TICK);
         set_sky(s);
-        view == ABOVE ? yard_tick(s, TICK) : drive_tick(s, TICK);
+        way->tick(s, TICK);
     }
     set_sky(s);
     s->shapes = 0;
-    (view == SIDE ? draw_side : view == ABOVE ? draw_yard : draw_behind)(s, s->time - s->ticked);
+    way->draw(s, s->time - s->ticked);
 }
 
 static struct rgb scene(const struct frame *f, const struct spot *k)
@@ -1061,7 +1396,7 @@ static struct rgb scene(const struct frame *f, const struct spot *k)
     }
     if (!mine || k->led->alone) {
         const double x = (k->led->x - (own ? f->stage->cx : main->box.cx)) / main->unit, v = ((own ? f->stage->cy : main->box.cy) - k->led->y) / main->unit;
-        return cast(s, clamp(x, s->left, s->right), v, !k->led->alone);
+        return VIEWS[s->world][s->view].cast(s, clamp(x, s->left, s->right), v, !k->led->alone);
     }
     const double x = own ? (k->x - mine->box.cx) / mine->unit : (k->x - main->box.cx) / main->unit;
     const double v = s->view == ABOVE ? ((own ? mine : main)->box.cy - k->y) / (own ? mine : main)->unit : (mine->box.bottom - k->y) / mine->high;

@@ -1335,7 +1335,7 @@ static struct rgb notes(const struct frame *f, const struct spot *k)
               R(STRENGTH, .1, 3, 1), R(DAMPING, 0, 1, .03), R(DECAY, .2, 20, 2.5), R(INTENSITY, 0, 2, 1), \
               R(EDGES, 0, 2, V4E_OPEN), R(REFLECTION, 0, 1, .8), R(COLOR_BY, 0, 3, V4E_BY_HEIGHT), ROOM(1)
 #define SOUND(attack, release) R(GAIN, -18, 30, 0), R(ATTACK, 0, 1, attack), R(RELEASE, 0, 3, release), R(FLOOR, 0, .9, .12), PART(AUTO_GAIN, 1)
-#define WORLD(last) DESK, R(VIEW, 0, last, 0), R(PACE, .25, 3, 1), PART(DENSITY, .5), R(HOUR, 0, NIGHT, ANY_HOUR), R(WEATHER, 0, RAINY, ANY_WEATHER), SEED
+#define WORLD(last, first) DESK, R(VIEW, 0, last, first), R(PACE, .25, 3, 1), PART(DENSITY, .5), R(HOUR, 0, NIGHT, ANY_HOUR), R(WEATHER, 0, RAINY, ANY_WEATHER), SEED
 #define COUNT(...) (sizeof (uint32_t[]){__VA_ARGS__} / sizeof(uint32_t))
 #define COLORS(...) COUNT(__VA_ARGS__), {__VA_ARGS__}, 0
 #define RAINBOW COLORS(0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF)
@@ -1385,7 +1385,7 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
 enum { ENDLESS = 1,  /* goes on beyond the desk; others show there what they show at its edge */
        MOVING = 2,    /* narrow things pass by, so one light over several places shows one of them: their mean would hide it */
        TOUCHED = 4,  /* what passes comes from a press, a beat or a drop, so such a light shows it wherever it touches it first */
-       SCENE = 8 };   /* see scenes.h */
+       SCENE = 8 };   /* see scenes.h: SCENE + 16 times which world */
 static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATTERNS[] = {
     {{"sync", "Together", "Every light moves through the colors together.", 0, V4E_LOOP, RAINBOW,
       {SECONDS(.5, 60, 11)}}, sync, 0},
@@ -1494,7 +1494,9 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
     {{"car", "Car", "A car on its way through town and country, by day and by night. Every trip is a new one.", 0, V4E_ANY,
-      COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(BEHIND), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE},
+      COLORS(0x1E64FF, 0xF0F0E6, 0xFFA000, 0x14BE78, 0x9628DC), {WORLD(BEHIND, SIDE), R(PAINT, 0, 0xFFFFFF, 0xFF1E0A)}}, scene, SCENE + 16 * CAR},
+    {{"city", "City", "A small city that lives: traffic, lights, people, and evening after day. Every start builds a new one.", 0, V4E_ANY,
+      COLORS(0xFF3C28, 0x2882FF, 0xFAFAF0, 0xFFBE1E, 0x78FFA0), {WORLD(ABOVE, ABOVE)}}, scene, SCENE + 16 * CITY},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -2038,7 +2040,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
     }
 
     if (how & SCENE)
-        run_scene(e, step);
+        run_scene(e, how / 16, step);
 
     /* What the pattern is drawn on: its own background, what is below, or a color its blend mode leaves out. */
     const int through = !bottom && !e->look.solid, normal = bottom || e->look.blend == V4E_NORMAL;
