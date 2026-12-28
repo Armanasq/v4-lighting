@@ -11,7 +11,7 @@
  "keeps": true,
  "power": "maker",
  "fps": 25,
- "danger": "Stored: the sources disagree. OpenRGB says that the mouse \"saves the current state automatically\", rivalcfg that colors are \"not saved in the onboard memory anymore\" (doc/devices/rival5.rst). So it counts as storing.",
+ "danger": "Stored: yes, OpenRGB says that the mouse \"saves the current state automatically\". rivalcfg disagrees: colors are \"not saved in the onboard memory anymore\" (doc/devices/rival5.rst).",
  "brands": [
   "SteelSeries"
  ],

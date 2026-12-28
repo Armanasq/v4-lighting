@@ -40,6 +40,24 @@
    "family": "evga-z20",
    "proof": "written",
    "interface": 1
+  },
+  {
+   "id": "3842:2420",
+   "name": "EVGA X20",
+   "kind": "mouse",
+   "family": "evga-x20",
+   "proof": "written",
+   "interface": 2,
+   "battery": true
+  },
+  {
+   "id": "3842:2402",
+   "name": "EVGA X20 (wireless)",
+   "kind": "mouse",
+   "family": "evga-x20",
+   "proof": "written",
+   "interface": 2,
+   "battery": true
   }
  ]
 }

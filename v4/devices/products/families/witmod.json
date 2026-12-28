@@ -1,0 +1,27 @@
+{
+ "name": "Witmod GK8110 and GK8120 (Dark Project KD87A and KD104A, Red Square Keyrox and others)",
+ "driver": "backends.hid",
+ "native": "witmod",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": true,
+ "power": "maker",
+ "fps": 10,
+ "danger": "The number is that of a chip maker, and other products may have it. Nothing but a question is sent until the board has named itself GK8110 or GK8120. Stored: yes, OpenRGB marks the whole keyboard as saved by the device itself. So it gets only a picture that stands still.",
+ "brands": [
+  "Dark Project",
+  "Red Square"
+ ],
+ "license": "adapted from OpenRGB (vlack; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/WitmodKeyboardController/WitmodKeyboardController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/WitmodKeyboardController/RGBController_WitmodKeyboard.cpp"
+ ],
+ "note": "The source has no way back to the device's own effect. A soft white stays until it is unplugged, or longer if it stores colors.",
+ "warn": "This keyboard may store each picture in a memory that wears out, so it gets one still picture and no moving effects.",
+ "after": "white"
+}

@@ -2,6 +2,7 @@
  "brand": "ASUS",
  "total": 115,
  "own": [
+  "0b05:1835",
   "0b05:1845",
   "0b05:1846",
   "0b05:1847",
@@ -93,7 +94,6 @@
  ],
  "not yet": {},
  "blocked": {
-  "0b05:1835": "Every setting is stored at once: OpenRGB marks all its modes as automatic save",
   "195d:1016": "Every setting is stored at once: OpenRGB marks all its modes as automatic save",
   "195d:2047": "Every setting is stored at once: OpenRGB marks all its modes as automatic save"
  },
@@ -101,19 +101,19 @@
   "0b05:184d": "Missing: whether the switch to colors from the computer (41 03) is stored. Its lights also depend on where the number pad hangs",
   "0b05:185b": "Missing: which of two sources is right. OpenRGB and g-helper contradict each other on its lights",
   "0b05:1867": "Missing: a descriptor, the name of its firmware and an owner who lit it. OpenRGB drives it like 0b05:1872, no more",
-  "0b05:18a5": "Missing: a descriptor, the name of its firmware and an owner who lit it. OpenRGB drives it like 0b05:18a3, no more",
-  "0b05:1889": "Missing: how many outputs it names, whether its logo is one of them, and an owner who says that colors arrive. It answers on interface 0 with FF72:A1 and OpenRGB finds it (https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4529), no more is written down",
   "0b05:1887": "A cooler with a pump and a screen. Missing: whether its firmware stores the mode or colors (OpenRGB marks the controller as saving), and what the pump does meanwhile. OpenRGB guesses 12 lights ('manually adding device info for now')",
-  "0b05:18ae": "A cooler with a pump and a screen. Missing: whether its firmware stores the mode or colors (OpenRGB marks the controller as saving), and what the pump does meanwhile. OpenRGB guesses 5 lights ('manually adding device info for now')",
-  "0b05:879e": "A cooler with a pump. Missing: what three bytes behind the colors do (OpenRGB: 'might be timing bytes'), whether anything is stored, and what the pump does meanwhile",
-  "0b05:1b29": "A cooler with a pump. Missing: the name of a firmware that an owner lit without EC 52 53, which OpenRGB sends to it and of which nobody says whether it is stored, and what the pump does meanwhile",
+  "0b05:1889": "Missing: how many outputs it names, whether its logo is one of them, and an owner who says that colors arrive. It answers on interface 0 with FF72:A1 and OpenRGB finds it (https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4529), no more is written down",
   "0b05:189e": "Missing: what tells the two mice with this number apart, Gladius II Wireless and Strix Impact II Gundam. They have different lights",
+  "0b05:18a5": "Missing: a descriptor, the name of its firmware and an owner who lit it. OpenRGB drives it like 0b05:18a3, no more",
+  "0b05:18ae": "A cooler with a pump and a screen. Missing: whether its firmware stores the mode or colors (OpenRGB marks the controller as saving), and what the pump does meanwhile. OpenRGB guesses 5 lights ('manually adding device info for now')",
   "0b05:18cd": "Missing: where its answer has the colors from before. g-helper contradicts itself",
   "0b05:19bb": "Missing: the interface with its lights. No source and no Linux log names it",
   "0b05:1aa6": "Missing: the name of a firmware that an owner lit without EC 52 53, which OpenRGB now sends to every mainboard and of which nobody says whether it is stored. The table of AULA3-AR60-0111 is known (https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4441), a lit one has no firmware name (https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4383)",
   "0b05:1abe": "Missing: whether report 5a can be sent next to hid-asus, which uses the same device, and whether it is stored",
+  "0b05:1ace": "Missing: whether the message with which OpenRGB unlocks its HID LampArray is stored. A receiver that is unlocked already belongs to the driver for the standard",
+  "0b05:1b29": "A cooler with a pump. Missing: the name of a firmware that an owner lit without EC 52 53, which OpenRGB sends to it and of which nobody says whether it is stored, and what the pump does meanwhile",
   "0b05:1b4c": "Missing: whether report 5a can be sent next to hid-asus, which uses the same device, and whether it is stored",
-  "0b05:1ace": "Missing: whether the message with which OpenRGB unlocks its HID LampArray is stored. A receiver that is unlocked already belongs to the driver for the standard"
+  "0b05:879e": "A cooler with a pump. Missing: what three bytes behind the colors do (OpenRGB: 'might be timing bytes'), whether anything is stored, and what the pump does meanwhile"
  },
  "not possible": {
   "0b05:181c": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. Seen in Linux logs",
@@ -121,8 +121,8 @@
   "0b05:1854": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. As 0b05:1866; no log of this one was found. Linux (hid-asus, asus-wmi) lights its keyboard through the kernel",
   "0b05:1866": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. Seen in Linux logs. Linux (hid-asus, asus-wmi) lights its keyboard through the kernel",
   "0b05:1869": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. As 0b05:1866; no log of this one was found. Linux (hid-asus, asus-wmi) lights its keyboard through the kernel",
-  "0b05:19b6": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. Seen in Linux logs. Linux (hid-asus, asus-wmi) lights its keyboard through the kernel",
   "0b05:1962": "Bluetooth, not USB",
-  "0b05:1981": "Bluetooth, not USB"
+  "0b05:1981": "Bluetooth, not USB",
+  "0b05:19b6": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. Seen in Linux logs. Linux (hid-asus, asus-wmi) lights its keyboard through the kernel"
  }
 }

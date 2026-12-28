@@ -20,6 +20,7 @@ from families_check import check, colors, results, told
 SOURCE = Path(os.environ.get("OPENRGB_SRC", "")).resolve()
 CM = "Controllers/CoolerMasterController/CMKeyboardController/"
 STEEL = "Controllers/SteelSeriesController/"
+ROCCAT = "Controllers/RoccatController/"
 CM_KEYS = [CM + "CMKeyboardAbstractController.cpp", CM + "CMKeyboardDevices.cpp", "KeyboardLayoutManager/KeyboardLayoutManager.cpp",
            "RGBController/RGBControllerKeyNames.cpp"]
 
@@ -60,6 +61,26 @@ ORIGINALS = {
                                     'SteelSeriesRival5Controller c(dev, RIVAL_5, "x", "x"); c.UpdateLEDs(colors);', as_ours=lambda f, reports: [("o", r + bytes(65 - len(r))) for _, r in reports]),
     "steelseries-arctis-nova-3": Original([STEEL + "SteelSeriesArctisNova3Controller/SteelSeriesArctisNova3Controller.cpp"],
                                           'SteelSeriesArctisNova3Controller c(dev, info, "x"); c.SetDirect(0, colors[0]); c.SetDirect(1, colors[1]);'),
+    # its brightness of 100 gets past its own limit of 64, see few_lights.c
+    "glorious-model-i": Original(["Controllers/LaviewTechnologyController/LaviewTechnologyController/LaviewTechnologyController.cpp"], 'LaviewTechnologyController(dev, &info, "x").SetMode(1, 64, 0, colors.data());'),
+    "aoc-amm700": Original(["Controllers/AOCMousematController/AOCMousematController.cpp"], 'AOCMousematController(dev, "x", "x").SendDirect(colors.data());'),
+    "zet-blade": Original(["Controllers/ZETKeyboardController/ZETBladeOpticalController.cpp"], 'ZETBladeOpticalController(dev, "x", "x").SetLEDDirect(colors, 4);',
+                          lambda f: [place if place in f.PLACES else -1 for place in range(f.LIGHTS)]),
+    "witmod": Original(["Controllers/WitmodKeyboardController/WitmodKeyboardController.cpp"], """
+        WitmodKeyboardController c(dev, info, "x");
+        mode direct;
+        direct.value = 0x0A, direct.brightness = 4, direct.speed = 0, direct.direction = 0, direct.colors_max = 0;
+        c.SetMode(direct);
+        c.SetLEDsData(colors, leds);""", lambda f: [number or -1 for row in f.KEYS for number in row], lambda f, reports: reports[1:]),  # without the question
+    "evga-x20": Original(["Controllers/EVGAUSBController/EVGAMouseController/EVGAMouseController.cpp"], """
+        EVGAMouseController c(dev, (char *)"x", info.product_id == 0x2402 ? 2 : 0, "x");
+        c.SetMode(1);
+        for(int i = 0; i < 3; i++)
+            c.SetLed(i, 100, 0, colors[i]);""", as_ours=lambda f, reports: [(way, r if way == "f" else bytes(65)) for way, r in reports]),  # what is in the buffer that an answer goes into
+    "asus-sagaris": Original(["Controllers/AsusLegacyUSBController/AsusSagarisKeyboardController/AsusSagarisKeyboardController.cpp"], '''AsusSagarisKeyboardController c(dev, "x", 0, "x");
+        c.SetColor(0, RGBGetRValue(colors[0]) >> 4, RGBGetGValue(colors[0]) >> 4, RGBGetBValue(colors[0]) >> 4); c.SetMode(1, 3, 0, 0);'''),
+    "roccat-sense": Original([ROCCAT + "RoccatSenseAimoController/RoccatSenseAimoController.cpp"], 'RoccatSenseAimoController c(dev, (char *)"x", "x"); c.SetMode(c.GetMode().profile, 0x0B, 0, 0, colors); c.SendDirect(colors);',
+                             as_ours=lambda f, reports: [(way, r[:18] + f.BEFORE[18:] if len(r) == 19 else r) for way, r in reports if way == "f"]),  # it sets the last byte to 0
 }
 MAIN = """
 #include <cstdio>
@@ -108,6 +129,7 @@ int hid_read_timeout(hid_device *, unsigned char *data, size_t size, int ms) { r
 int hid_get_manufacturer_string(hid_device *, wchar_t *text, size_t) { *text = 0; return 0; }
 int hid_get_product_string(hid_device *, wchar_t *text, size_t) { *text = 0; return 0; }
 int hid_get_serial_number_string(hid_device *, wchar_t *text, size_t) { *text = 0; return 0; }
+int hid_get_indexed_string(hid_device *, int, wchar_t *text, size_t) { *text = 0; return 0; }
 int hid_set_nonblocking(hid_device *, int) { return 0; }
 const wchar_t *hid_error(hid_device *) { return L""; }
 void hid_close(hid_device *) {}
@@ -121,6 +143,7 @@ int main(int, char **arg)
     std::vector<RGBColor> colors;
     unsigned value, r, g, b;
     info.path = (char *)"x";
+    info.manufacturer_string = info.product_string = info.serial_number = (wchar_t *)L"";
     info.product_id = (unsigned short)strtol(arg[1], nullptr, 16);
     for(std::string line; std::getline(std::cin, line);) {
         if(sscanf(line.c_str(), "light %u %u %u %u", &value, &r, &g, &b) == 4) {

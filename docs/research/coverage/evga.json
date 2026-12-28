@@ -2,6 +2,8 @@
  "brand": "EVGA",
  "total": 7,
  "own": [
+  "3842:2402",
+  "3842:2420",
   "3842:2422",
   "3842:2608",
   "3842:260a",
@@ -9,10 +11,7 @@
   "3842:2610"
  ],
  "not yet": {},
- "blocked": {
-  "3842:2402": "OpenRGB, the only source, marks its modes as saving by themselves, and it has no live mode: each color would wear its memory",
-  "3842:2420": "OpenRGB, the only source, marks its modes as saving by themselves, and it has no live mode: each color would wear its memory"
- },
+ "blocked": {},
  "not possible": {},
  "unknown": {}
 }

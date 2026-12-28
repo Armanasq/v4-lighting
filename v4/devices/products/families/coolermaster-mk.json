@@ -11,7 +11,7 @@
  "keeps": true,
  "power": "maker",
  "fps": 2,
- "danger": "51 00 chooses another profile, and with it other keys, and 50 55 stores. Neither is ever sent. Stored: maybe, OpenRGB marks all its keyboards of this maker as saving by themselves.",
+ "danger": "51 00 chooses another profile, and with it other keys, and 50 55 stores. Neither is ever sent. Stored: yes, OpenRGB marks all its keyboards of this maker as saving by themselves.",
  "license": "adapted from OpenRGB (Tam D; GPL-2.0-or-later)",
  "sources": [
   "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardV2Controller.cpp",

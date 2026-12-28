@@ -12,6 +12,8 @@
   "1e7d:2e27",
   "1e7d:2e2c",
   "1e7d:303e",
+  "1e7d:343a",
+  "1e7d:343b",
   "1e7d:3a34"
  ],
  "not yet": {},
@@ -37,8 +39,6 @@
   "1e7d:2f4e": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
   "1e7d:311a": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
   "1e7d:314c": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing",
-  "1e7d:343a": "Eruption and OpenRGB agree on the live colors (feature 03, two times red, green, blue, alpha). But both first write a report with settings (02; Eruption also 06, 04 and 01, unexplained), which OpenRGB marks as saving. Missing: whether the live colors show without it",
-  "1e7d:343b": "Eruption and OpenRGB agree on the live colors (feature 03, two times red, green, blue, alpha). But both first write a report with settings (02; Eruption also 06, 04 and 01, unexplained), which OpenRGB marks as saving. Missing: whether the live colors show without it",
   "1e7d:69a0": "OpenRGB and Eruption both write a report with settings (0D or 11) besides the switch 0E 05 01 or 15 00 01, over a second interface. Missing: whether the switch alone is enough and whether the settings are stored. OpenRGB issue 5997: on a Vulcan Pro its live colors do nothing"
  }
 }

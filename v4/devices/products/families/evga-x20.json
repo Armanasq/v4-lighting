@@ -1,0 +1,25 @@
+{
+ "name": "EVGA X20",
+ "driver": "backends.hid",
+ "native": "evga_x20",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": true,
+ "power": "maker",
+ "fps": 5,
+ "danger": "Stored: yes, OpenRGB marks all effects as saved by the device itself. So it gets only a picture that stands still.",
+ "brands": [
+  "EVGA"
+ ],
+ "license": "adapted from OpenRGB (Cooper Knaak; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVGAUSBController/EVGAMouseController/EVGAMouseController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/EVGAUSBController/EVGAMouseController/RGBController_EVGAMouse.cpp"
+ ],
+ "note": "At the end the mouse shows its own light again.",
+ "warn": "This mouse may store each picture in a memory that wears out, so it gets one still picture and no moving effects."
+}

@@ -466,6 +466,15 @@ LIGHTS='
 1038 183c 00 steelseries-183c SteelSeries Rival 5
 1038 12ec 04 steelseries-12ec SteelSeries Arctis Nova 3
 1038 183e 00 steelseries-183e SteelSeries Rival 5 Destiny Edition
+0416 c345 02 witmod-c345      Witmod GK8110 / GK8120 (Dark Project KD87A, KD104A and others)
+3842 2420 02 evga-2420        EVGA X20
+3842 2402 02 evga-2402        EVGA X20 (wireless)
+0b05 1835 01 asus-1835        ASUS Sagaris GK1100
+1e7d 343a 00 roccat-343a      Roccat Sense Aimo Mid
+1e7d 343b 00 roccat-343b      Roccat Sense Aimo XXL
+3938 1162 01 aoc-1162         AOC AGON AMM700
+22d4 1503 01 glorious-1503    Glorious Model I
+2ea8 2125 01 zet-2125         ZET Blade Optical
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

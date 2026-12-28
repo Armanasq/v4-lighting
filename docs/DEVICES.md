@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 695 USB products of 45 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 704 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -48,7 +48,7 @@ What the app sees on your computer: **Gear → Add lights**.
 
 ## USB devices by maker
 
-[Alienware](#alienware) · [AMD](#amd) · [ASRock](#asrock) · [ASUS](#asus) · [Cooler Master](#cooler-master) · [Corsair](#corsair) · [Cougar](#cougar) · [Creative](#creative) · [Dark Project](#dark-project) · [DeepRGB and others](#deeprgb-and-others) · [Edifier](#edifier) · [EVGA](#evga) · [Fnatic](#fnatic) · [GaiZhongGai](#gaizhonggai) · [GameSir](#gamesir) · [Gigabyte](#gigabyte) · [HP](#hp) · [HyperX](#hyperx) · [HYTE](#hyte) · [Intel](#intel) · [ITE](#ite) · [Lego](#lego) · [Lenovo](#lenovo) · [LG](#lg) · [Lian Li](#lian-li) · [Logitech](#logitech) · [Luxafor](#luxafor) · [MSI](#msi) · [Nollie](#nollie) · [NZXT](#nzxt) · [Obinslab](#obinslab) · [PrismRGB](#prismrgb) · [Razer](#razer) · [Roccat](#roccat) · [Skydimo](#skydimo) · [Sony](#sony) · [SRGBmods](#srgbmods) · [SteelSeries](#steelseries) · [Thermaltake](#thermaltake) · [ThingM](#thingm) · [Trust](#trust) · [Turtle Beach](#turtle-beach) · [ViewSonic](#viewsonic) · [Wooting](#wooting) · [XPG](#xpg)
+[Alienware](#alienware) · [AMD](#amd) · [AOC](#aoc) · [ASRock](#asrock) · [ASUS](#asus) · [Cooler Master](#cooler-master) · [Corsair](#corsair) · [Cougar](#cougar) · [Creative](#creative) · [Dark Project](#dark-project) · [DeepRGB and others](#deeprgb-and-others) · [Edifier](#edifier) · [EVGA](#evga) · [Fnatic](#fnatic) · [GaiZhongGai](#gaizhonggai) · [GameSir](#gamesir) · [Gigabyte](#gigabyte) · [Glorious](#glorious) · [HP](#hp) · [HyperX](#hyperx) · [HYTE](#hyte) · [Intel](#intel) · [ITE](#ite) · [Lego](#lego) · [Lenovo](#lenovo) · [LG](#lg) · [Lian Li](#lian-li) · [Logitech](#logitech) · [Luxafor](#luxafor) · [MSI](#msi) · [Nollie](#nollie) · [NZXT](#nzxt) · [Obinslab](#obinslab) · [PrismRGB](#prismrgb) · [Razer](#razer) · [Roccat](#roccat) · [Skydimo](#skydimo) · [Sony](#sony) · [SRGBmods](#srgbmods) · [SteelSeries](#steelseries) · [Thermaltake](#thermaltake) · [ThingM](#thingm) · [Trust](#trust) · [Turtle Beach](#turtle-beach) · [ViewSonic](#viewsonic) · [Witmod](#witmod) · [Wooting](#wooting) · [XPG](#xpg) · [ZET GAMING](#zet-gaming)
 
 ### Alienware
 
@@ -64,6 +64,12 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | AMD Wraith Prism | cooler | `2516:0051` | no | yes | yes |
+
+### AOC
+
+| Product | Kind | USB number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| AOC AGON AMM700 | mousepad | `3938:1162` | no | yes | yes |
 
 ### ASRock
 
@@ -155,6 +161,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | ASUS ROG Throne | headset stand | `0b05:18d9` | no | yes | yes |
 | ASUS ROG Throne QI | headset stand | `0b05:18c5` | no | yes | yes |
 | ASUS ROG Throne QI GUNDAM | headset stand | `0b05:1994` | no | yes | yes |
+| ASUS Sagaris GK1100 | keyboard | `0b05:1835` | no | yes | yes |
 | ASUS TUF Gaming K1 | keyboard | `0b05:1945` | no | yes | yes |
 | ASUS TUF Gaming K3 | keyboard | `0b05:194b` | no | yes | yes |
 | ASUS TUF Gaming K3 GEN II | keyboard | `0b05:1b30` | no | yes | yes |
@@ -290,6 +297,8 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | EVGA X12 | mouse | `3842:2422` | no | yes | yes |
+| EVGA X20 | mouse | `3842:2420` | no | yes | yes |
+| EVGA X20 (wireless) | mouse | `3842:2402` | no | yes | yes |
 | EVGA Z15 | keyboard | `3842:2608` | no | yes | yes |
 | EVGA Z15 | keyboard | `3842:260e` | no | yes | yes |
 | EVGA Z20 | keyboard | `3842:260a` | no | yes | yes |
@@ -331,6 +340,12 @@ What the app sees on your computer: **Gear → Add lights**.
 | Gigabyte mainboard, addressable headers | motherboard | `048d:5702` | no | yes | - |
 | Gigabyte mainboard, addressable headers | motherboard | `048d:5711` | no | yes | - |
 | Gigabyte mainboard, addressable headers | motherboard | `048d:8297` | no | yes | - |
+
+### Glorious
+
+| Product | Kind | USB number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| Glorious Model I | mouse | `22d4:1503` | no | yes | yes |
 
 ### HP
 
@@ -783,6 +798,8 @@ What the app sees on your computer: **Gear → Add lights**.
 | Roccat Kone Pro Air (Wired) | mouse | `1e7d:2c92` | no | yes | yes |
 | Roccat Kone XP | mouse | `1e7d:2c8b` | no | yes | yes |
 | Roccat Kone XTD | mouse | `1e7d:2e22` | no | yes | yes |
+| Roccat Sense Aimo Mid | mousepad | `1e7d:343a` | no | yes | yes |
+| Roccat Sense Aimo XXL | mousepad | `1e7d:343b` | no | yes | yes |
 
 ### Skydimo
 
@@ -923,6 +940,12 @@ What the app sees on your computer: **Gear → Add lights**.
 |---|---|---|---|---|---|
 | ViewSonic XG270QC | monitor | `0543:a002` | no | yes | yes |
 
+### Witmod
+
+| Product | Kind | USB number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| Witmod GK8110 / GK8120 (Dark Project KD87A, KD104A and others) | keyboard | `0416:c345` | no | yes | yes |
+
 ### Wooting
 
 | Product | Kind | USB number | Tried | Linux | Windows |
@@ -969,3 +992,9 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | XPG Summoner | keyboard | `125f:9418` | no | yes | yes |
+
+### ZET GAMING
+
+| Product | Kind | USB number | Tried | Linux | Windows |
+|---|---|---|---|---|---|
+| ZET Blade Optical | keyboard | `2ea8:2125` | no | yes | yes |

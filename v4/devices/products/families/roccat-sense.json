@@ -1,0 +1,25 @@
+{
+ "name": "Roccat Sense Aimo",
+ "driver": "backends.hid",
+ "native": "roccat_sense",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": true,
+ "power": "maker",
+ "fps": 25,
+ "danger": "06, 04 and 01, which one source sends too, are not explained and never sent. Stored: yes, OpenRGB says so of the settings (02), which are written once at the beginning and once at the end. The live colors (03) it calls not saved, but nobody has shown it.",
+ "brands": [
+  "Roccat"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later, eruption GPL-3.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/RoccatController/RoccatSenseAimoController/RoccatSenseAimoController.cpp",
+  "https://github.com/eruption-project/eruption/blob/00edb6b9/eruption/src/hwdevices/roccat_aimo_pad.rs"
+ ],
+ "note": "At the end the mousepad shows its own light again.",
+ "warn": "This mousepad may store each picture in a memory that wears out, so it gets one still picture and no moving effects."
+}

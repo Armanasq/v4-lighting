@@ -1,0 +1,14 @@
+{
+ "maker": "Witmod",
+ "products": [
+  {
+   "id": "0416:c345",
+   "name": "Witmod GK8110 / GK8120 (Dark Project KD87A, KD104A and others)",
+   "kind": "keyboard",
+   "family": "witmod",
+   "proof": "written",
+   "interface": 2,
+   "shape": [6, 22]
+  }
+ ]
+}
