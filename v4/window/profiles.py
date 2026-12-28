@@ -56,7 +56,7 @@ class Profiles(QObject):
         for sample in samples.SAMPLES:
             look = self._taken(sample, mine)
             found.append({"name": sample["name"], "what": f"sample/{sample['name']}", "category": sample["category"], "on": bool(look) and look["name"] == self.bridge.current,
-                          "note": sample["category"] + (", already one of yours" if look else "")})
+                          "note": sample["category"] + (", already one of yours" if look else ""), "about": sample.get("about", "")})
         return found
 
     categories = Property("QVariantList", lambda self: list(dict.fromkeys(s["category"] for s in samples.SAMPLES)), constant=True)

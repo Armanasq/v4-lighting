@@ -1,0 +1,318 @@
+"""Ready-made scenes: looks with an idea behind them, in which every kind of device has a role of its own. samples.py has them with the others.
+
+A scene is layers from bottom to top, like any look. What makes it develop is a trick: "sync" shows one color everywhere, so a long palette of grays
+that multiplies is a hand on the dimmer for all layers below it, and a long palette of colors is a sky that changes. curve() and shade() write them.
+Nothing here is simulated but what says so: the water is a wave equation (engine.c), glowing metal and daylight are Planck's law, all else is drawn.
+
+Layers for a kind of device show nowhere if there is none, and those for named keys only on a keyboard with that layout, so each scene has something
+for every light at the bottom.
+"""
+from ..core.layout import KEYS, key_name
+from ..core.palettes import PALETTES, glowing, lch
+
+KEYBOARDS, MATS, MICE, STRIPS = ([{"group": name}] for name in ("keyboards", "mousepads", "mice", "strips"))
+LAYOUT = [{"group": name} for name in ("main", "function", "navigation", "numpad", "side")]  # only keyboards whose keys have names: covers there what the others show
+BLACK, WHITE, MOST = 0, 0xFFFFFF, 60  # MOST: so many moments of a minute, which is a second each. The engine takes 64 colors
+
+
+def layer(pattern, colors=None, **more):
+    return {"pattern": pattern, **({"colors": list(colors)} if colors else {}), **more}
+
+
+def scaled(color, share):
+    return sum(round((color >> n & 255) * share) << n for n in (16, 8, 0))
+
+
+def curve(points, end=60, count=MOST):
+    """`count` levels, 0 to 1, along straight lines between (time, level)."""
+    levels = []
+    for n in range(count):
+        now = n * end / count
+        (a, low), (b, high) = next(((p, q) for p, q in zip(points, points[1:]) if p[0] <= now <= q[0]))
+        levels.append(low + (high - low) * (now - a) / ((b - a) or 1))
+    return levels
+
+
+def shade(points, end=60, count=MOST, **more):
+    """A layer that dims all below it, over so many seconds: (time, level)."""
+    return layer("sync", [round(255 * level) * 0x10101 for level in curve(points, end, count)], seconds=end, blend="multiply", **more)
+
+
+def sky(points, end=60, count=MOST, **more):
+    """A layer of one color that changes: (time, color)."""
+    parts = [curve([(at, (color >> n & 255) / 255) for at, color in points], end, count) for n in (16, 8, 0)]
+    return layer("sync", [round(r * 255) << 16 | round(g * 255) << 8 | round(b * 255) for r, g, b in zip(*parts)], seconds=end, **more)
+
+
+def dots(count, marks, ground=BLACK):
+    """A palette of `count` places, dark but for {place: color}."""
+    return [marks.get(n, ground) for n in range(count)]
+
+
+def keys(names):
+    return [{"keys": names.split()}]
+
+
+def column(number, count):
+    """The keys in one of `count` equal strips of the keyboard, from left to right."""
+    return " ".join(key_name(label, c) for label, _, c, x, wide, *_ in KEYS if int((x + wide / 2) / 23.75 * count) == number)
+
+
+def eclipse():
+    """The shadow runs over the desk as it runs over the land. 60 places are 60 s and 2000 mm, so 1 is 33 mm. Where the front
+    keyboard lies by default it is all dark from 9 s to 25 s, and the light comes back from the left."""
+    day, dusk, night = 0x3C8CE6, 0x2A4678, 0x04040E
+    shadow = [day] * 4 + [0x3478C8, 0x3064A8, 0x2C5490, dusk, 0x1E2C5A, 0x10142D] + [night] * 24 + [0x10142D, 0x1E2C5A, dusk, 0x2C5490, 0x3064A8, 0x3478C8] + [day] * 20
+    ring = "R T Y U 5 6 7 8 F J G V B N"
+    return [
+        layer("stars", [0xFFFFFF, 0xC8D8FF], density=.45, seconds=6, background=BLACK),
+        layer("wave", [WHITE if color == night else BLACK for color in shadow], seconds=60, scale=2000, blend="multiply"),
+        layer("wave", shadow, seconds=60, scale=2000, blend="add"),
+        layer("wave", [0xFF5A14 if color == night else 0xC8643C if color in (0x10142D, 0x1E2C5A) else color for color in shadow], seconds=60, scale=2000, lights=STRIPS),
+        sky([(0, BLACK), (8, BLACK), (10, 0xDCE6FF), (17, 0xAABEFF), (24, 0xDCE6FF), (26, BLACK), (60, BLACK)], blend="add", lights=keys(ring)),
+        sky([(0, BLACK), (23.5, BLACK), (24.5, WHITE), (26, 0xFFF0C8), (28, BLACK), (60, BLACK)], blend="add", lights=keys("R 5 4 E")),
+        layer("glow", [0xFFB450], seconds=2.5, scale=15, blend="lighten")]
+
+
+def lighthouse():
+    return [
+        layer("wave", [0x000A1E, 0x001E3C, 0x003250, 0x001428, 0x002846], seconds=11, scale=330, direction=70),
+        layer("radar", [0xFFF0C8, 0xFFC878], seconds=10, softness=.35, density=0, origin_x=.95, origin_y=.04, blend="screen"),
+        layer("map", background=0x02060C, lights=MICE), layer("sync", dots(16, {0: 0xFF1E0A, 1: 0xFF1E0A, 2: 0xFF1E0A}, 0x280400), seconds=4, lights=MICE, blend="add"),
+        layer("glow", [0xFFA03C, 0xFFC878], seconds=7, scale=9, blend="lighten")]
+
+
+LEVEL = [(0, .1), (15, 1.), (30, .05), (45, .72), (60, .1)]  # two tides a day, and the second is lower
+
+
+def tide():
+    def beach(height):
+        """What one height of the beach shows through the day: deep water, foam, wet sand that dries."""
+        found, dry = [], 9.
+        for level in curve([(0, .1), (4, .28), (11, .92), (15, 1.), (19, .9), (26, .2), (30, .05), (34, .16), (41, .64), (45, .72), (49, .66), (56, .2), (60, .1)]):
+            deep = level - height
+            dry = 0 if deep > 0 else dry + 1
+            found.append(0xE6FFFF if abs(deep) < .06 else lch(.62 - .32 * min(1, deep * 1.6), .13, 215) if deep > 0 else lch(min(.8, .46 + .045 * dry), .075, 74))
+        return found
+    rows = [[] for _ in range(6)]
+    for label, row, c, *_ in KEYS:
+        rows[row].append(key_name(label, c))
+    return [
+        layer("wave", [*[0x0A5A82] * 3, 0x1E8CAA, 0xC8F0F0, 0x8C7850, *[0xB49664] * 3, 0xDCF5F5, 0x1E8CAA, 0x0A5A82], seconds=60, scale=2000, direction=270),
+        *(layer("sync", beach((5.4 - row) / 6), seconds=60, lights=keys(" ".join(names))) for row, names in enumerate(rows)),
+        layer("spiral", dots(24, {0: 0xFFFAE6, 1: 0xB4C8F0, 23: 0xB4C8F0}, 0x04081E), seconds=60, scale=2000, lights=STRIPS),
+        sky([(0, 0xFFB450), (6, 0xFF8C28), (12, 0xFFB450), (18, 0xFF8C28), (24, 0xFFB450), (30, 0x8C460A), (45, 0xFFB450), (60, 0xFFB450)], lights=MICE),
+        layer("water", [0x3CAAC8, 0xFFFFFF], thickness=80, speed=220, decay=1.6, room=0, blend="add", opacity=.6, lights=KEYBOARDS)]
+
+
+def glass():
+    window = PALETTES["Cathedral"][1]
+    return [
+        layer("fixed", window),
+        layer("wave", [0x2C2C2C, 0x383838, 0x606060, 0xE0E0E0, 0xFFFFFF, 0xC0C0C0, 0x585858, 0x343434], seconds=48, scale=1300, direction=20, blend="multiply"),
+        layer("wave", [scaled(color, share) for color in window for share in (.75, .75, .25)], seconds=60, scale=1900, direction=20, lights=STRIPS),
+        layer("sync", [scaled(color, .5) for color in window], seconds=50, lights=MATS),
+        layer("drift", [0xFF9628, 0xFFB450, 0xE67814, 0xFFC864], seconds=.9, lights=MICE),
+        layer("glow", [0xFFF5DC], seconds=2.2, scale=11, blend="screen")]
+
+
+def windows():
+    lamp, screen = 0xFFB45A, 0x5A96FF
+    return [
+        layer("cycle", [lamp] * 13 + [BLACK] * 12 + [0xFFDCA0] * 8 + [BLACK] * 9 + [screen] * 6 + [BLACK] * 12, seconds=60),
+        layer("cycle", [WHITE] * 14 + [0x101010] * 16, seconds=47, seed=3, blend="multiply"),
+        layer("spiral", dots(40, {0: 0xFFF5DC, 1: 0xFFF5DC, 9: 0xFFF5DC, 21: 0xFFF5DC, 22: 0xFFF5DC, 30: 0xFFF5DC}, 0x0A0602), seconds=22, scale=2000, lights=STRIPS),
+        layer("spiral", dots(40, {4: 0xFF1E0A, 5: 0xFF1E0A, 17: 0xFF1E0A, 33: 0xFF1E0A}), seconds=29, scale=2000, reverse=1, blend="add", lights=STRIPS),
+        layer("sync", [0x78460F], lights=MATS),
+        layer("sync", [0x00D26E] * 24 + [0xFFA000] * 5 + [0xFF1E0A] * 26 + [0xFF6400] * 2, seconds=28.5, lights=MICE),
+        layer("glow", [0xFFE6B4], seconds=9, scale=7, blend="lighten")]
+
+
+def fireflies():
+    burst = [n % 2 == 0 and n < 12 for n in range(48)]
+    return [
+        layer("fireflies", [0xE6FF3C, 0xC8FF28, 0xFFF05A], seconds=60, density=1, scale=30, background=BLACK),
+        layer("sync", [WHITE if on else BLACK for on in burst], seconds=12, blend="multiply"),
+        layer("wave", [0x00140F, 0x001E1E, 0x000C14, 0x001912], seconds=40, scale=900, direction=30, blend="add"),
+        layer("wave", [0x0A2832, 0x1E4B50, 0x0A1E32, 0x143C46], seconds=30, scale=1400, direction=10, lights=STRIPS),
+        layer("sync", dots(48, {23: 0xC8FF50, 24: 0xE6FF78, 25: 0x64821E}, 0x000A05), seconds=12, lights=MICE),
+        layer("glow", [0xF0FF50], seconds=1.6, scale=9, blend="lighten")]
+
+
+def bells():
+    rows, order = [], [1, 2, 3, 4, 5]
+    for n in range(10):  # plain hunt: every second change leaves the last bell in its place, the others the first
+        rows.append(order)
+        at = n % 2
+        order = [*order[:at], order[at + 1], order[at], order[at + 3], order[at + 2], *order[at + 4:]]
+    blows = [bell for n, row in enumerate(rows) for bell in (*row, *([0] if n % 2 else []))]  # a rest after each second row
+    metal = [0xFFE6A0, 0xFFC350, 0xFF9B1E, 0xE66E0A, 0xB43C05]
+
+    def rung(bell):
+        found = [BLACK] * len(blows)
+        for at in (n for n, one in enumerate(blows) if one == bell):
+            for later, share in enumerate((1., .42, .16)):
+                found[(at + later) % len(blows)] = max(found[(at + later) % len(blows)], scaled(metal[bell - 1], share))
+        return found
+    seconds = .32 * len(blows)
+    return [
+        layer("radial", [0xC86E1E, 0x5A280A, 0x1E0F14, 0x0A0A1E, 0x05050F, 0x05050F, 0x0A0A1E, 0x1E0F14], seconds=.32 * 11, scale=900, origin_x=.33, origin_y=.75),
+        layer("map", background=0x05050F, lights=LAYOUT),
+        *(layer("sync", rung(bell), seconds=seconds, blend="add", lights=keys(column(bell - 1, 5))) for bell in range(1, 6)),
+        layer("sync", rung(5), seconds=seconds, lights=MICE), layer("sync", rung(1), seconds=seconds, opacity=.5, lights=MATS),
+        layer("ripple", [0xFFC350, 0xE66E0A], scale=90, blend="add", opacity=.5)]
+
+
+def train():
+    return [
+        layer("wave", dots(36, {0: 0xFFF0C8, 1: 0x8C6E3C, 11: 0xFFB45A, 13: 0xFFB45A, 26: 0xFFF0C8}), seconds=3.2, scale=1700, direction=180),
+        layer("gradient", [BLACK, BLACK, 0x606060, WHITE], direction=90, blend="multiply"),
+        layer("wave", dots(48, {3: 0xFFC878, 4: 0x3C2814, 9: 0xFFDCA0, 17: 0xFFAA50, 18: 0xFFC878, 30: 0xC8DCFF, 41: 0xFFC878}), seconds=14, scale=1500, direction=180, opacity=.55, blend="add"),
+        layer("wave", [0x05061A, 0x0A1034, 0x14163C, 0x080C28, 0x0C0A22], seconds=45, scale=1000, direction=180, blend="add"),
+        layer("sync", [0x5A3210, 0x5A3210, 0x5A3210, 0x5A3210, 0x5A3210, 0x5A3210, 0xA06428, 0x5A3210, 0xA06428, 0x5A3210], seconds=1.9, lights=STRIPS + MATS),
+        layer("sync", [0xFF8C28], lights=MICE),
+        layer("rain", [0x8CB4DC, 0x5078A0], seconds=5, scale=18, density=.25, blend="add", opacity=.5, lights=KEYBOARDS),
+        layer("glow", [0xC8DCFF], seconds=1.8, scale=12, blend="lighten")]
+
+
+def kintsugi():
+    crack = "` 2 W 3 E D F C V T 6 Y H N M , F6 F7 U K L 0 P [ ' Enter ↑ Del KP7 KP5 KP6 KP2 KP1 KPNum KP* LAlt"
+    gold = [0xC87800, 0xDC8C00, 0xC87800, 0xE69B14, 0xC87800, 0xFFDC78, 0xFFF5D2, 0xFFC83C]
+    bowl = layer("plasma", [0x0A2822, 0x123C32, 0x1E5046, 0x0F342E], seconds=60, scale=700)
+    return [
+        bowl,
+        layer("gradient", dots(24, {5: 0xDC8C00, 15: 0xFFC83C}), direction=62, spread=1, blend="lighten", lights=KEYBOARDS),
+        layer("gradient", dots(24, {11: 0xE69B14}), direction=115, spread=1, blend="lighten", lights=KEYBOARDS),
+        {**bowl, "lights": LAYOUT},
+        layer("wave", gold, seconds=9, scale=620, direction=25, lights=keys(crack)),
+        layer("spiral", [0x5A3200] * 14 + [0xDC8C00, 0xFFF0BE, 0xDC8C00] + [0x5A3200] * 7, seconds=18, scale=2000, lights=STRIPS),
+        layer("sync", [0x14463C, 0x1E5A4E], seconds=20, lights=MATS), layer("sync", gold, seconds=9, lights=MICE),
+        layer("cross", [0xFFC83C, 0xFFE696], seconds=3, scale=70, blend="lighten")]
+
+
+def approach():
+    middle, left, right = "Space B H Y 6", "LAlt X D R 5", "RAlt . K I 8"
+    return [
+        layer("stars", [0xFFB464, 0xFFDCAA, 0xFF8C3C], seconds=25, density=.3, background=0x02030A),
+        layer("gradient", [WHITE, 0x808080, BLACK, BLACK], direction=90, blend="multiply"),
+        layer("spiral", [0x0028FF, 0x0028FF, BLACK, BLACK, BLACK, BLACK] * 4, seconds=60, scale=2000, lights=STRIPS), layer("sync", [0x00143C], lights=MATS),
+        layer("map", background=BLACK, keys={left: 0xFFF0D2, right: 0xFFF0D2, "F9 F10": 0xFFFFFF, "F11 F12": 0xFF1400, "F4 F5 F6": 0xFF1400, "Z C V N M ,": 0x00DC50}, lights=[]),
+        layer("wave", dots(10, {0: WHITE, 1: 0x788CB4}), seconds=1.2, scale=200, direction=270, lights=keys(middle)),
+        layer("wave", dots(40, {0: 0xFFFFFF, 1: 0xFFFFFF, 2: 0x646E82}), seconds=20, scale=1900, direction=270, blend="add", opacity=.8),
+        layer("sync", dots(12, {0: 0xFF1400, 6: WHITE}), seconds=2.4, lights=MICE),
+        layer("glow", [0x3C6EFF], seconds=2.5, scale=10, blend="lighten")]
+
+
+def orrery():
+    planets = [(3.85, 0xC8B4A0), (9.83, 0xFFDC96), (15.97, 0x3C8CFF), (30, 0xFF4614)]  # their years stand to each other as .241, .615, 1 and 1.88
+    return [
+        layer("spiral", [0x060618, 0x0E0A2A, 0x140E34, 0x080820, 0x0A0A1E], seconds=60, scale=900, reverse=1),
+        layer("stars", [0xC8D2FF, 0xFFF0D2], density=.2, seconds=9, blend="add", lights=KEYBOARDS),
+        *(layer("spiral", dots(24, {0: color, 1: scaled(color, .25)}), seconds=year, scale=2000, reverse=1, blend="add", lights=STRIPS) for year, color in planets),
+        layer("breathe", [0xFFB428], seconds=16, background=0x8C4600, lights=MATS), layer("sync", [0xFFE696, 0xFFC850], seconds=16, lights=MICE),
+        layer("shockwave", [0xFFFFFF, 0x8CA0FF, 0x28146E], scale=500, speed=260, thickness=14, sharpness=1, decay=.8, blend="lighten", opacity=.35)]
+
+
+def breath():
+    lungs = [(0, .06), (4, 1.), (8, 1.), (12, .06), (16, .06)]
+    return [
+        layer("radial", [0x0A6E78, 0x148C8C, 0x0A5A78], seconds=32, scale=900),
+        shade(lungs, 16, 64),
+        layer("map", background=0x00080C, lights=STRIPS), layer("radar", [0xB4FFF0, 0x28A0A0], seconds=16, softness=.55, density=0, lights=STRIPS, blend="add"),
+        layer("glow", [0xB4FFF0], seconds=1.5, scale=9, blend="lighten")]
+
+
+def morse():
+    text, message = {"C": "-.-.", "Q": "--.-", "V": "...-", "4": "....-"}, ""
+    for word in ("CQ", "V4"):
+        message += "000".join("0".join("111" if sign == "-" else "1" for sign in text[letter]) for letter in word) + "0" * 7
+    sent = lambda color, ground=BLACK: [color if on == "1" else ground for on in message]  # noqa: E731
+    return [
+        layer("radial", sent(0x64E6FF, 0x00080F), seconds=20, scale=2000, origin_x=.74, origin_y=.79),
+        layer("sync", sent(0xFFB43C, 0x1E0F00), seconds=20, lights=MICE), layer("sync", [0x321900], lights=MATS),
+        layer("scanner", [0xFF9614], seconds=24, scale=40, softness=.1, blend="add", spread=1, lights=[{"group": "function"}]),
+        layer("sparks", [0xFFFFFF, 0x78C8FF, 0x3C5AFF], seconds=.8, scale=70, blend="add")]
+
+
+def reef():
+    return [
+        layer("pond", [0x0A8C96, 0x50DCD2, 0xF0FFE6], thickness=60, speed=110, density=1, crests=2, decay=1.6, strength=1.5, intensity=1.5, sharpness=.35, background=0x003240),
+        layer("wave", [0x0A4678, 0x28A0B4, 0x083C64, 0x64DCE6], seconds=13, scale=900, direction=35, lights=STRIPS), layer("sync", [0x6E5A32, 0x8C7846], seconds=14, lights=MATS),
+        layer("sync", [0x3C0A3C], lights=MICE),
+        layer("comets", [0xFF5A3C, 0xFFB41E, 0xFF78A0], seconds=11, scale=30, density=.5, direction=8, when="idle", after=5, lights=KEYBOARDS),
+        layer("fireflies", [0xFF6E50, 0xC850DC, 0xFFC83C], seconds=50, scale=24, density=.35, when="idle", after=12, lights=KEYBOARDS),
+        layer("breathe", [0xFF5078, 0xC83CDC], seconds=6, background=0x500A3C, when="idle", after=8, lights=MICE),
+        layer("shockwave", [0xFFFFFF, 0x78E6E6, 0x0A6478], scale=90, thickness=40, speed=300, decay=.6, blend="lighten")]
+
+
+def forge():
+    iron = [glowing(kelvin, light) for kelvin, light in ((800, .3), (950, .46), (1150, .6), (1500, .76), (2100, .95))]
+    cooling = [glowing(max(780, 700 + 1300 * .93 ** n), max(.26, .95 * .955 ** n)) for n in range(40)]
+    return [
+        layer("plasma", [0x120302, 0x2A0600, 0x4A0C00, 0x1E0400], seconds=16, scale=220),
+        layer("heat", [BLACK, *iron], seconds=9, scale=20, blend="lighten", lights=KEYBOARDS),
+        layer("breathe", [0xC83200], seconds=5.5, background=0x3C0800, lights=STRIPS),
+        layer("sync", iron[:4], seconds=40, lights=STRIPS, signal={"name": "cpu_temperature", "as": "color", "low": 45, "high": 95}, opacity=.75),
+        layer("sync", [0x1E0800, 0x2C0C00], seconds=9, lights=MATS), layer("sync", cooling, seconds=30, lights=MICE),
+        layer("sparks", [0xFFF5DC, 0xFFC83C, 0xFF7814], seconds=.9, scale=150, blend="add")]
+
+
+def front():
+    day = [(0, 0x2882E6), (8, 0x2882E6), (17, 0x465A78), (25, 0x0C121E), (39, 0x0A0F19), (43, 0x4A3C50)]
+    return [
+        layer("lightning", [BLACK, 0x0A0A14], seconds=3.4, density=1, scale=150),
+        shade([(0, 0), (25, 0), (28, 1), (38, 1), (41, 0), (60, 0)]),
+        layer("rain", [0x78B4FF, 0xB4DCFF, 0x3C78DC], seconds=1.7, density=.95, scale=26, blend="add"),
+        layer("gradient", [0xFF1E1E, 0xFF8C1E, 0xFFE61E, 0x28DC46, 0x1E96FF, 0x783CFF], direction=0, lights=STRIPS),
+        shade([(0, 0), (17, 0), (24, 1), (40, 1), (47, 0), (60, 0)], lights=KEYBOARDS + MATS + MICE),
+        shade([(0, 0), (42, 0), (46, 1), (54, 1), (59, 0), (60, 0)], lights=STRIPS),
+        sky([*day, (50, 0xDC7828), (55, 0x6496C8), (60, 0x2882E6)], blend="add", lights=KEYBOARDS + MATS + MICE),
+        sky([*day[:-1], (43, 0x14141E), (54, 0x14141E), (60, 0x2882E6)], lights=STRIPS, blend="lighten"),
+        layer("wave", [WHITE, WHITE, 0x909090, 0x505050, 0x787878, 0xD0D0D0], seconds=19, scale=1200, direction=12, blend="multiply", lights=KEYBOARDS + MATS + MICE),
+        layer("water", [0x3C78C8, 0xC8E6FF], thickness=70, speed=200, decay=1.2, room=0, blend="add", opacity=.5, lights=KEYBOARDS)]
+
+
+def pendulums():
+    many = 12
+    return [
+        layer("scanner", [lch(.78, .17, 20 + 300 * n / 6) for n in range(6)], seconds=60 / 22, scale=60, softness=.5, spread=1, background=0x05050C),
+        layer("map", background=0x05050C, lights=LAYOUT),
+        *(layer("scanner", [lch(.78, .17, 20 + 300 * n / many)], seconds=60 / (22 + n), direction=90, scale=44, softness=0, spread=1, background=BLACK, blend="add",
+                lights=keys(column(n, many))) for n in range(many)),
+        layer("spiral", [lch(.6, .17, 20 + 300 * n / 12) for n in range(12)], seconds=60, scale=2000, lights=STRIPS + MATS + MICE),
+        layer("glow", [WHITE], seconds=1, scale=9, blend="lighten")]
+
+
+def moire():
+    return [
+        layer("wave", [0x000000, 0xFFFFFF], seconds=9, scale=104, direction=8),
+        layer("wave", [0x181818, 0xFFFFFF], seconds=11, scale=122, direction=352, blend="multiply"),
+        layer("gradient", [0xE6D2FF, 0x8C78DC, 0x3CA0A0, 0xF0E6C8], direction=20, blend="multiply"),
+        layer("wave", [0x3C2878, 0x8C78DC, 0x1E6464, 0xDCD2B4], seconds=40, scale=1300, lights=STRIPS + MATS + MICE),
+        layer("water", [0x8C78DC, 0xFFFFFF], thickness=90, decay=1.5, room=0, blend="screen", opacity=.6)]
+
+
+# (name, what it is and does, for the window, and the function that makes it). "simulated" and "computed" stand only where that is true, see the top
+SCENES = [
+    ("Total Eclipse", "The moon's shadow crosses the desk from left to right in a minute. In the dark the stars come out, the corona stands on the keyboard and the strip shows sunset "
+     "all around, then the light breaks out on the left.", eclipse),
+    ("Lighthouse", "A slow sea at night. The beam comes round every ten seconds, over the strip, the laptop and the keyboard. The mouse is the buoy with its red light.", lighthouse),
+    ("Two Tides", "A day in a minute: the sea comes up the keyboard row by row, with foam at its edge, and goes again, twice. The sand it leaves is wet, then dries. "
+     "Meanwhile the moon goes once around the strip. The waves that your keys make are simulated.", tide),
+    ("Stained Glass", "A window of colored glass, a pane for each key. The sun wanders behind it, and the strip shows the colors it throws on the walls. The mouse is a candle.", glass),
+    ("Night Windows", "A town at night from above. Each key is a window: lamps go on and off, some have a blue screen. White and red cars drive around the strip, and the mouse is the traffic light.", windows),
+    ("Synchronous Fireflies", "Six flashes together, then nine dark seconds, as some kinds of firefly do it. Mist drifts along the strip, and the mouse is one that answers in the dark.", fireflies),
+    ("Five Bells", "Five bells of the keyboard ring the changes: in each round neighbors swap places, until after ten rounds they stand in order again. No two rounds are the same. "
+     "Their sound spreads over the laptop and the strip.", bells),
+    ("Night Train", "From the window of a night train: lamps rush by up close, the lights of towns drift by far away, both from right to left, and rain runs down the glass. The strip is the lamp in the carriage.", train),
+    ("Kintsugi", "A green bowl that broke and was mended with gold. Light runs along its cracks, and each key you press is another one.", kintsugi),
+    ("Final Approach", "Landing at night. The runway lies on the keyboard with its green threshold and red end, a light runs up its middle, and the town lies on the laptop. Blue lights pass on the strip. "
+     "Two white and two red on F9 to F12 mean: the height is right.", approach),
+    ("Orrery", "Mercury, Venus, Earth and Mars go around the strip, with their years in true proportion. The mousepad and the mouse are the sun, and stars are on the keys.", orrery),
+    ("Box Breathing", "Four seconds in, four hold, four out, four hold. The keys fill and empty, and a light goes around the strip once in each breath.", breath),
+    ("Calling in Morse", "CQ V4, a call to anyone who hears it, goes out from the mouse as rings of light, long and short, over the keyboard, the laptop and the strip.", morse),
+    ("Shy Reef", "Shallow water, with simulated waves. Fish and corals hide while you type. Leave the keyboard alone for some seconds and they come out.", reef),
+    ("Forge", "Your typing heats the keys, in the colors that glowing iron has by physics. The strip glows with the temperature of the processor, and the mouse is a piece that cools down.", forge),
+    ("Weather Front", "A blue day clouds over, rain and distant lightning come, and then a rainbow stands on the strip in the evening light. It takes a minute.", front),
+    ("Pendulum Waves", "Twelve pendulums on the keyboard, each a little faster than the one to its left. Waves, zigzags and disorder come of it, and after a minute they all swing together again.", pendulums),
+    ("Watered Silk", "Two sets of fine stripes lie over each other and move slowly. Where they meet, broad folds appear and wander.", moire)]

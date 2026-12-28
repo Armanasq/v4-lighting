@@ -3861,6 +3861,7 @@ def profiles():
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
     w = Window()
     w.spin(8, lambda: lights.all("keyboard", ICE) and w.bridge.scene_now)
+    from v4.engine import samples
     P, file = next(c for c in w.bridge.children() if type(c).__name__ == "Profiles"), smoke.APP / "looks.json"
 
     def saved():
@@ -3873,7 +3874,7 @@ def profiles():
     found = hues(w, w.rect("Ice Blue"))
     check("small", len(found) and abs(statistics.median(found) - 220.2) < 2, f"hue {statistics.median(found) if len(found) else None} of Ice Blue in its tile")
     before = saved()
-    w.click("Ready-made, 80", seconds=1)
+    w.click(f"Ready-made, {len(samples.SAMPLES)}", seconds=1)
     w.shot("profiles-ready")
     w.click("Nature", seconds=1)
     took, tick = [], w.bridge.tick

@@ -65,7 +65,7 @@ Item {
             Tile {
                 id: tile
                 x: 4; y: 2; width: parent.width - 14; height: parent.height - 12; number: P.number; quiet: false
-                what: cell.profile.what; name: cell.profile.name; note: cell.profile.note; on: cell.profile.on
+                what: cell.profile.what; name: cell.profile.name; note: cell.profile.note; about: cell.profile.about || ""; on: cell.profile.on
                 onPicked: root.shelf === "mine" ? D.show(cell.profile.name) : P.take(cell.profile.name)
                 onActiveFocusChanged: if (activeFocus) grid.positionViewAtIndex(cell.index, GridView.Contain)
                 Icon { visible: cell.profile.favorite === true; name: "star"; size: 14; ink: T.lamp; x: parent.width - 16; y: parent.height - 19 }
