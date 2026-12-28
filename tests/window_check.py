@@ -3877,7 +3877,8 @@ def profiles():
     found = hues(w, w.rect("Ice Blue"))
     check("small", len(found) and abs(statistics.median(found) - 220.2) < 2, f"hue {statistics.median(found) if len(found) else None} of Ice Blue in its tile")
     before = saved()
-    w.click("Ready-made, 80", seconds=1)
+    from v4.engine.samples import SAMPLES
+    w.click(f"Ready-made, {len(SAMPLES)}", seconds=1)
     w.shot("profiles-ready")
     w.click("Nature", seconds=1)
     took, tick = [], w.bridge.tick
