@@ -43,7 +43,7 @@ Item {
                 }
             }
             Head { text: "Effect only here" }
-            Choice { width: parent.width; say: "Effect only here"; value: root.one.effect || ""; readonly property var all: D.effects; options: all.map(e => e.label); onPicked: n => root.regions.putEffect(D.effects.find(e => e.label === n).name) }
+            Choice { width: parent.width; say: "Effect only here"; value: root.one.effect || ""; readonly property var known: D.effects; options: known.map(e => e.label); onPicked: n => root.regions.putEffect(D.effects.find(e => e.label === n).name) }
             Note { text: root.one.layers.length ? "In the profile " + D.current + ":" : "The profile " + D.current + " goes on through it as before." }
             Repeater {
                 model: root.one.layers.length

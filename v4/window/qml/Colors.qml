@@ -22,7 +22,7 @@ Column {
     Grid {
         columns: 3; spacing: 7
         Repeater {
-            readonly property var all: D.palettes; model: root.more ? all : all.slice(0, 9)
+            readonly property var known: D.palettes; model: root.more ? known : known.slice(0, 9)
             Item {
                 id: set_
                 required property var modelData
