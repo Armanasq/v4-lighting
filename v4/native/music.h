@@ -280,6 +280,30 @@ static struct rgb drums(const struct frame *f, const struct spot *k)
     return lit(f, sum);
 }
 
+/* A roll of paper for a piano: high notes at the back, and what was played moves away to the left. */
+static struct rgb piano_roll(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    const double ago = (1 - a.u) * f->seconds, place = (1 - a.v) * NOTES - .5;
+    double level = 0;
+    int note = 0;
+    if (small(f)) {
+        for (int i = 1; i < NOTES; i++)
+            note = m->held[i] > m->held[note] ? i : note;
+        return glow_along(f, loop(f, (double)note / NOTES));
+    }
+    for (int i = 0; i < NOTES; i++) {
+        const double near = soft(place - i, fmax(1.05, 1.1 * NOTES / a.h)), here = near > 0 ? pow(past(m, i, ago), 2.5) * near : 0;
+        if (here > level)
+            level = here, note = i;
+    }
+    level *= .5 + .5 * past(m, LEVEL, ago);
+    const double head = soft((1 - a.u) * a.w / a.one, 1.6), kick = past(m, KICK, ago);
+    const struct rgb c = over(f, loop(f, (double)note / NOTES), clamp(1.3 * level * (.75 + .25 * head) + .05 + .16 * m->calm * wave01(m->clock / 7 + a.u), 0, 1));
+    return add(add(c, (struct rgb){1, 1, 1}, .45 * head * level), loop(f, 0), .3 * kick * soft(a.v - 1, .22));
+}
+
 /* A land whose hills are the loudness of the song so far. It is night while the song is quiet, and day while it is loud.
  * The ridge glows where something plays now, low notes on the left and high ones on the right. */
 static struct rgb land(const struct frame *f, const struct spot *k)
