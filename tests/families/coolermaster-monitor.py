@@ -37,7 +37,7 @@ COLORS, at = [], 0
 for start in STARTS:
     COLORS.append(("o", pad(65, start), {i: at + i - len(start) for i in range(len(start), 65) if at + i - len(start) < LIGHTS * 3}))
     at += 65 - len(start)
-frame, part, valid = family(COLORS, HOST, also=CLOSING)
+frame, _, valid = family(COLORS, HOST, also=CLOSING)
 
 
 def part(light, rgb):

@@ -63,7 +63,8 @@ def choose(variant=""):
                      valid=lambda way, r: way == "a" and len(r) == 91 and not r[0] or known(way, r),
                      OTHERS=[*((number, RELEASE, n) for n in (0, 2, 3)), *((some, RELEASE, 1) for some in others)],
                      NEVER=[*(one for report in good for one in broken(report) if one != report and (one[0] != "a" or one[1][0]) and (
-                         report not in rows or one != sealed((one[0], report[1][:60] + b"\1" + report[1][61:])))),  # but another color, and what is only a question *(one for one in commands(t) if one != ASKS), *(out(t, *one) for one in wrong),
+                         report not in rows or one != sealed((one[0], report[1][:60] + b"\1" + report[1][61:])))),  # but another color
+                            *(one for one in commands(t) if one != ASKS and one not in good), *(out(t, *one) for one in wrong),  # ASKS is only a question, and two of them are what shows the Cynosa's picture and ends it
                             ("a", b"\1" + bytes(90)), ("a", bytes(90)), ("a", bytes(92))])
     # a wrong checksum, size, number or way; modes, brightness, other effects, what is stored; the other kind of frame; rows and columns that it has not; other questions
 

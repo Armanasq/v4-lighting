@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "support"))
-from families_common import descriptor, pad, soft, spoiled
+from families_common import descriptor, soft, spoiled
 
 ID, RELEASE, INTERFACE, LIGHTS = "0db0:0b30", "0100", 1, 6
 OTHERS = [*(("0db0:0b30", "0100", i) for i in (0, 2, 3)), ("0db0:0b31", "0100", 1), ("0db0:0d11", "0100", 1), ("1532:0b30", "0100", 1)]
