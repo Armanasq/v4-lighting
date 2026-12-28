@@ -129,9 +129,12 @@ static void blocks_rules(int above, int games)
     judge(half >= 60 && half <= 240 && right * 10 >= games * 7, line);
 }
 
-int main(void)
+int main(int argc, char **argv)  /* how many games; 1000 if not said */
 {
-    blocks_rules(0, 1000);
-    blocks_rules(1, 1000);
+    const int games = argc > 1 ? atoi(argv[1]) : 1000;
+    if (games < 1 || games > 4000)
+        return 2;
+    blocks_rules(0, games);
+    blocks_rules(1, games);
     return failures > 0;
 }

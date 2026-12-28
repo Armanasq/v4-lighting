@@ -42,6 +42,11 @@ def _sample(category, name, pattern, **look):
     return {"name": name, "category": category, "look": {"pattern": pattern, **look}}
 
 
+def _game(name, pattern, about, **look):
+    """A game that plays itself. `about` says what one sees and how it ends."""
+    return {"name": name, "category": "Games", "about": about, "look": {"pattern": pattern, **look}}
+
+
 def _layered(category, name, *layers):
     return {"name": name, "category": category, "look": {"layers": list(layers)}}
 
@@ -194,4 +199,14 @@ SAMPLES = [
              {"pattern": "rings", "colors": [0x1400A0, 0xB400FF, 0xFF3C96], "background": 0x04000C},
              {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
               "lights": [{"group": "function"}, {"group": "numpad"}]}),
+]
+
+SAMPLES += [
+    _game("Falling Blocks", "blocks", "Blocks fall along the keyboard and pile up at its left end; a full line lights up and goes. A game is lost when the "
+          "pile reaches the right end, after a minute or two, and very rarely it is won with an empty well."),
+    _game("Falling Blocks from Above", "blocks", "You look down into the well: a bright block is moved over the floor and dropped, and the deeper a floor lies "
+          "the darker it is. A full floor flashes and all sinks by one. It is lost when the pile gets up to you.", view=0),
+    _game("Falling Blocks in a Hurry", "blocks", "Seen from the side, in soft colors and fast, with the pile at the right end. A full line lights up and goes. "
+          "The pile reaches the left end when the game is lost.",
+          colors=[0xFF9EB5, 0xFFD6A0, 0xFFF5A0, 0xB4F0B4, 0xA0D8FF, 0xD2B4FF, 0xFFFFFF], seconds=1, reverse=1, background=0x06030A),
 ]

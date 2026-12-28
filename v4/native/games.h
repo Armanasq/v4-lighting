@@ -412,7 +412,7 @@ static void enter(struct games *g, struct blocks *b, double now)
     } else {
         b->doing = OVER;
         b->ending = (enum ending)pick(g, 3);
-        b->until = now + 5;
+        b->until = now + (b->ending == CRUMBLES ? 5 : b->above ? 3.7 : 4.3);
     }
 }
 
