@@ -17,6 +17,17 @@ enum { HITS = 64, PAST = 512, SIDES = 5, NOTES = V4E_NOTES, LEVEL = NOTES, KICK,
 
 struct hit { double clock, strength; uint64_t id; int kind; };  /* kind: KICK, SNARE or HAT */
 struct grain { double x, up, vx, vup, rest; };
+/* A dancer, seen from the front: where the parts are when a beat comes, in keys. x of `l...` and `r...` counts away from the body, y down. */
+enum { CREW = 8, POSE = 14, L_HAND = 0, R_HAND, L_ELBOW, R_ELBOW, L_SHOULDER, R_SHOULDER, L_HIP, R_HIP, L_KNEE, R_KNEE, L_FOOT, R_FOOT, HEAD, NECK, JOINTS };
+struct pose { double hip, crouch, lean, tilt, l_x, l_y, r_x, r_y, l_foot, r_foot, l_lift, r_lift, air, turn; };  /* air: a jump on the way there; turn: so many turns on the way */
+struct crew {
+    double beat, awake, size, part[4];  /* their own count of the beats, which never jumps; how large they move; the parts of the band, which rise softly */
+    int slow, going;
+    int64_t at;                         /* the beat up to which they know their poses */
+    struct { int move, form; } phrase[4];
+    struct pose was[CREW], from[CREW], to[CREW];
+    double joint[CREW][JOINTS][2], trail[CREW][JOINTS][2], turned[CREW], steps, kicked;  /* trail: where the joints were a moment ago. steps: beats to go, when only drums are heard */
+};
 struct played {
     struct v4e_music now;               /* what this frame hears */
     uint32_t counted[3];
@@ -37,6 +48,7 @@ struct played {
         struct { double lean; } boombox;
         struct { double push[SIDES][JET], off[JET]; } fountain;  /* how hard each drop was thrown, and where to */
         struct { double voice, look, nod, awake, sway; } face;
+        struct crew dancers;
     } own;
 };
 
@@ -426,27 +438,172 @@ static struct rgb flames(const struct frame *f, const struct spot *k)
     return over(f, up < .4 ? tint(f, 0) : ramp(f, clamp(.34 + .6 * in, 0, 1)), smooth((tall - up) / 1.2 + .4) * (.62 + .2 * m->loud));
 }
 
-/* Four dancers, one for each part of the band. */
+/* Dancers. What moves how follows what was measured on people: they bounce once a beat and turn from down to up on it, swing their arms over two
+ * and sway over four (Toiviainen and others 2010; Burger and others 2014). A move is four poses, one for each beat of a bar, and the next bar has them the other
+ * way round. A pose is reached when its beat comes, not after. After eight beats another move follows, chosen by how much goes on in the music. */
+static const struct pose REST = {0, 0, 0, 0, .5, 1.75, .5, 1.75, .75, .75, 0, 0, 0, 0}, MOVES[][4] = {
+    /* calm: a step to the side and back, with a clap; then arms in the air that sway from side to side */
+    {{-.8, 0, -.2, -.2, .9, 1.3, .3, 1.4, 1.5, .2, 0, 0, 0, 0}, {-.9, .3, 0, 0, -.35, .3, -.35, .3, 1.5, -.5, 0, 0, 0, 0},
+     {.8, 0, .2, .2, .3, 1.4, .9, 1.3, .2, 1.5, 0, 0, 0, 0}, {.9, .3, 0, 0, -.35, .3, -.35, .3, -.5, 1.5, 0, 0, 0, 0}},
+    {{-.6, 0, -.5, -.3, 1.2, -1.5, -.6, -1.8, 1, .8, 0, 0, 0, 0}, {0, .4, 0, 0, .5, -1.6, .5, -1.6, 1, .8, 0, 0, 0, 0},
+     {.6, 0, .5, .3, -.6, -1.8, 1.2, -1.5, .8, 1, 0, 0, 0, 0}, {0, .4, 0, 0, .5, -1.6, .5, -1.6, .8, 1, 0, 0, 0, 0}},
+    /* a good groove: a finger to the sky and down across; punches out of a lunge; a turn with open arms; the arms as a wave */
+    {{-.4, 0, .3, .2, .7, .8, 1.5, -1.5, 1, 1.2, 0, 0, 0, 0}, {.4, .4, -.3, -.2, .7, .8, -.8, 1.1, 1, 1.2, 0, 0, 0, 0},
+     {-.4, 0, .3, .2, .7, .8, 1.5, -1.5, 1, 1.2, 0, 0, 0, 0}, {.4, .4, -.3, -.2, .7, .8, -.8, 1.1, 1, 1.2, 0, 0, 0, 0}},
+    {{-.7, .5, -.4, -.2, 2, -.1, 0, .5, 1.9, .8, 0, 0, 0, 0}, {0, 0, 0, 0, .1, .5, .1, .5, .9, .9, 0, 0, 0, 0},
+     {.7, .5, .4, .2, 0, .5, 2, -.1, .8, 1.9, 0, 0, 0, 0}, {0, 0, 0, 0, .1, .5, .1, .5, .9, .9, 0, 0, 0, 0}},
+    {{0, .3, 0, 0, 1.9, -.2, 1.9, -.2, .9, .9, 0, 0, 0, 0}, {0, 0, 0, 0, 1.9, -.5, 1.9, -.5, .5, .5, 0, 0, 0, .25},
+     {0, 0, 0, 0, 1.9, -.2, 1.9, -.2, .5, .5, 0, 0, 0, .25}, {0, .5, 0, 0, .5, -1.7, .5, -1.7, 1.1, 1.1, 0, 0, 0, 0}},
+    {{-.3, .2, 0, -.2, 1.7, -1, 1.7, .8, 1, 1, 0, 0, 0, 0}, {.3, .2, 0, .2, 1.7, .8, 1.7, -1, 1, 1, 0, 0, 0, 0},
+     {-.3, .2, 0, -.2, 1.7, -1, 1.7, .8, 1, 1, 0, 0, 0, 0}, {.3, .2, 0, .2, 1.7, .8, 1.7, -1, 1, 1, 0, 0, 0, 0}},
+    /* loud: pushing the roof up; star jumps; kicks to the side */
+    {{0, .8, 0, 0, .9, -.3, .9, -.3, 1.3, 1.3, 0, 0, 0, 0}, {0, 0, 0, 0, .7, -1.8, .7, -1.8, 1.3, 1.3, 0, 0, 0, 0},
+     {0, .8, 0, 0, .9, -.3, .9, -.3, 1.3, 1.3, 0, 0, 0, 0}, {0, 0, 0, 0, .7, -1.8, .7, -1.8, 1.3, 1.3, 0, 0, .3, 0}},
+    {{0, .3, 0, 0, 1.2, -1.5, 1.2, -1.5, 1.9, 1.9, 0, 0, .7, 0}, {0, .4, 0, 0, .8, 1.6, .8, 1.6, .4, .4, 0, 0, .5, 0},
+     {0, .3, 0, 0, 1.2, -1.5, 1.2, -1.5, 1.9, 1.9, 0, 0, .7, 0}, {0, .4, 0, 0, .8, 1.6, .8, 1.6, .4, .4, 0, 0, .5, 0}},
+    {{-.6, 0, -.4, -.2, 1.3, -1.4, 1.6, .3, .5, 2.2, 0, 1.1, 0, 0}, {0, .5, 0, 0, .4, .7, .4, .7, .6, .6, 0, 0, 0, 0},
+     {.6, 0, .4, .2, 1.6, .3, 1.3, -1.4, 2.2, .5, 1.1, 0, 0, 0}, {0, .5, 0, 0, .4, .7, .4, .7, .6, .6, 0, 0, 0, 0}}};
+enum { AS_ONE, MIRRORED, ONE_AFTER_THE_OTHER, FORMS };
+
+static struct pose turned_round(struct pose p)
+{
+    return (struct pose){-p.hip, p.crouch, -p.lean, -p.tilt, p.r_x, p.r_y, p.l_x, p.l_y, p.r_foot, p.l_foot, p.r_lift, p.l_lift, p.air, -p.turn};
+}
+static struct pose midway(struct pose a, struct pose b, double u)
+{
+    _Static_assert(sizeof a == POSE * sizeof(double), "a pose is numbers only");
+    double *to = (double *)&a, *with = (double *)&b;
+    for (int i = 0; i < POSE; i++)
+        to[i] += (with[i] - to[i]) * u;
+    return a;
+}
+static void bend(double joint[2], const double a[2], const double b[2], double length, double out, double down)  /* the elbow or knee between a and b. It always
+    points the same way, as it would jump if it changed sides */
+{
+    const double far = hypot(b[0] - a[0], b[1] - a[1]), off = sqrt(fmax(0, length * length - far * far / 4)) / hypot(out, down);
+    joint[0] = (a[0] + b[0]) / 2 + out * off;
+    joint[1] = (a[1] + b[1]) / 2 + down * off;
+}
+
+static void dance(struct played *m, double step)
+{
+    struct crew *c = &m->own.dancers;
+    const double pace = m->pace * (c->slow ? .5 : 1);
+    /* The beat that is heard may jump, and dancers may not: they hurry or wait until they are in step again. */
+    const double off = 4 * (wrap((m->beats * (c->slow ? .5 : 1) - c->beat) / 4 + .5) - .5);
+    if (m->now.tempo > 0 && m->now.sure > .3) {
+        c->beat += step * pace * clamp(1 + 1.5 * off, .5, 1.5);
+        c->steps = 0;
+    } else {  /* without a tempo each big drum is a step */
+        c->steps = fmin(2, c->steps + (last_hit(m, KICK)->clock > c->kicked));
+        const double go = fmin(c->steps, step * (.2 + 5 * fmin(1, c->steps)));
+        c->steps -= go;
+        c->beat += fmax(go, step * .2);
+    }
+    c->kicked = last_hit(m, KICK)->clock;
+    const double part[4] = {struck(m, KICK, .22), struck(m, SNARE, .2), m->now.middle, struck(m, HAT, .12)};
+    for (int i = 0; i < 4; i++)
+        c->part[i] = nearing(c->part[i], part[i], step, part[i] > c->part[i] ? .035 : .06);
+    c->awake = nearing(c->awake, m->calm < .5, step, .4);
+    c->size = nearing(c->size, .3 + .8 * m->loud, step, .3);
+    int64_t now = (int64_t)floor(c->beat);
+    const int slow = m->pace > (c->slow ? 2.25 : 2.4);  /* every second beat, as people do with fast music */
+    if (slow != c->slow && now > c->at && (c->slow || !(now & 1))) {  /* as a beat comes, when they stand still */
+        c->beat = wrap(c->beat) + (double)(slow ? now / 2 : now * 2);
+        c->slow = slow;
+        now = (int64_t)floor(c->beat);
+        c->at = now - 1;
+    }
+    if (!c->going || now - c->at > 4) {
+        c->at = now - 1;
+        for (int i = 0; i < CREW && !c->going; i++)
+            if (c->to[i].l_foot <= 0)
+                c->was[i] = c->from[i] = c->to[i] = REST;
+        c->going = 1;
+    }
+    for (; c->at < now; c->at++) {
+        const int64_t next = c->at + 2, phrase = next >> 3;  /* the beat they move to now */
+        if (!(next & 7) || !c->phrase[phrase & 3].move) {
+            const int first[4] = {0, 2, 6, 9}, mood = m->energy < .35 ? 0 : m->energy < .7 ? 1 : 2, many = first[mood + 1] - first[mood];
+            const int old = c->phrase[(phrase - 1) & 3].move - 1, move = first[mood] + (int)(hash((uint64_t)phrase, m->hits, 240) % (uint64_t)many);
+            c->phrase[phrase & 3].move = 1 + (move != old ? move : first[mood] + (move - first[mood] + 1) % many);
+            c->phrase[phrase & 3].form = (int)(hash((uint64_t)phrase, m->hits, 241) % FORMS);
+        }
+        for (int i = 0; i < CREW; i++) {
+            const int late = c->phrase[phrase & 3].form == ONE_AFTER_THE_OTHER ? i : 0, bar = (int)((next - late) >> 2) & 1;
+            const struct pose p = MOVES[c->phrase[phrase & 3].move - 1][(next - late) & 3];
+            c->turned[i] = wrap(c->turned[i] + c->to[i].turn);
+            c->was[i] = c->from[i];
+            c->from[i] = c->to[i];
+            c->to[i] = (bar ^ (c->phrase[phrase & 3].form == MIRRORED && (i & 1))) ? turned_round(p) : p;
+        }
+    }
+    const double into = wrap(c->beat), way = smooth((into - .12) / .88), settle = .1 * pow(sin(PI * fmin(1, into / .5)), 2);
+    const double size = c->size * c->awake, asleep = 1 - c->awake, breath = sin(2 * PI * m->clock / 5);
+    const double bounce = pow(.5 + .5 * cos(2 * PI * c->beat), 1.5) * (.25 + .3 * m->energy + .3 * c->part[0]) * c->awake;
+    for (int i = 0; i < CREW; i++) {
+        const struct pose was = c->was[i], from = c->from[i], to = c->to[i], p = midway(REST, midway(from, to, way), size);
+        double (*j)[2] = c->joint[i];
+        const double up = 1.6 * to.air * size * 4 * way * (1 - way), spin = cos(2 * PI * (c->turned[i] + to.turn * way)), hip = p.hip, down = fmin(1.5, p.crouch + bounce + .5 * asleep) - up + .06 * breath * asleep;
+        const double chest = hip + p.lean, tall = -1.05 + down;
+        j[NECK][0] = chest, j[NECK][1] = tall;
+        j[HEAD][0] = chest + p.tilt, j[HEAD][1] = tall - .95 + .35 * asleep;
+        for (int side = 0; side < 2; side++) {
+            const double out = side ? 1 : -1, foot = side ? p.r_foot : p.l_foot, step_up = fmin(.5, .8 * fabs(side ? to.r_foot - from.r_foot : to.l_foot - from.l_foot)) * 4 * way * (1 - way) * size;
+            const double hand[2] = {(side ? p.r_x : p.l_x) + settle * size * (side ? from.r_x - was.r_x : from.l_x - was.l_x), (side ? p.r_y : p.l_y) + settle * size * (side ? from.r_y - was.r_y : from.l_y - was.l_y)};
+            j[L_SHOULDER + side][0] = chest + .3 * out, j[L_SHOULDER + side][1] = tall + .1;
+            j[L_HAND + side][0] = chest + (.3 + 1.25 * hand[0]) * out, j[L_HAND + side][1] = tall + .1 + hand[1];
+            j[L_HIP + side][0] = hip + .2 * out, j[L_HIP + side][1] = .75 + down;
+            j[L_FOOT + side][0] = foot * out, j[L_FOOT + side][1] = 2.55 - (side ? p.r_lift : p.l_lift) - step_up - up;
+            bend(j[L_ELBOW + side], j[L_SHOULDER + side], j[L_HAND + side], 1.25, .8 * out, .6);
+            bend(j[L_KNEE + side], j[L_HIP + side], j[L_FOOT + side], 1.05, out, 0);
+        }
+        for (int n = 0; n < JOINTS; n++)  /* seen from the front, who turns gets narrow and wide again. Wider than people are: six rows of keys are low */
+            j[n][0] = hip + (j[n][0] - hip) * 1.45 * spin;
+        for (int n = 0; n < 2 * JOINTS; n++)
+            c->trail[i][n / 2][n % 2] = nearing(c->trail[i][n / 2][n % 2], j[n / 2][n % 2], step, .05);
+    }
+}
+
+/* One of them over what is behind it: x from the middle of its place, y from the middle of the stage. */
+static struct rgb dancer(struct rgb c, const double (*j)[2], double x, double y, struct rgb color, double light, double sparkle)
+{
+    static const int BONES[][2] = {{NECK, L_SHOULDER}, {NECK, R_SHOULDER}, {L_SHOULDER, L_ELBOW}, {L_ELBOW, L_HAND}, {R_SHOULDER, R_ELBOW}, {R_ELBOW, R_HAND},
+                                   {L_HIP, L_KNEE}, {L_KNEE, L_FOOT}, {R_HIP, R_KNEE}, {R_KNEE, R_FOOT}};
+    double d = 9;
+    if (fabs(x - j[NECK][0]) > 6)
+        return c;
+    for (size_t n = 0; n < sizeof BONES / sizeof *BONES; n++)
+        d = fmin(d, segment(x, y, j[BONES[n][0]][0], j[BONES[n][0]][1], j[BONES[n][1]][0], j[BONES[n][1]][1]));
+    const double body = segment(x, y, j[NECK][0], j[NECK][1], (j[L_HIP][0] + j[R_HIP][0]) / 2, j[L_HIP][1]), head = fmax(0, hypot(x - j[HEAD][0], y - j[HEAD][1]) - .3);
+    const double hands = fmin(hypot(x - j[L_HAND][0], y - j[L_HAND][1]), hypot(x - j[R_HAND][0], y - j[R_HAND][1]));
+    const struct rgb pale = blend(color, (struct rgb){1, 1, 1}, .5);
+    c = blend(c, color, soft(d, 1.05) * light);
+    c = blend(c, dim(color, .55), soft(body, 1.1) * light);  /* darker, so that arms before it are seen */
+    c = blend(c, pale, soft(head, 1) * light);
+    return blend(c, pale, soft(hands, 1.05) * light * (.45 + .55 * sparkle));
+}
 static struct rgb dancers(const struct frame *f, const struct spot *k)
 {
-    const struct played *m = &f->e->played;
+    const struct crew *m = &f->e->played.own.dancers;
     const struct seen_at a = view(f, k);
-    enum { CREW = 4 };
     if (small(f))
         return glow_along(f, tint(f, 0));
-    const double wide = a.w / a.one / CREW, all = a.x / a.one + a.w / a.one / 2;
-    const int who = (int)clamp(all / wide, 0, CREW - 1);
-    const double part[CREW] = {struck(m, KICK, .18), struck(m, SNARE, .16), m->now.middle, struck(m, HAT, .1)};
-    const double swing = sin(PI * m->beats + who * PI * .5 * (double)(whole(m->beats / 8) & 1)), wake = 1 - m->calm, jump = 1.1 * part[who] * wake;
-    const double x = all - (who + .5) * wide - .35 * swing * wake, y = a.y / a.one + jump - 1.6 * m->calm + .2;  /* y down, feet at 2.4 */
-    double d = fmax(0, hypot(x - .3 * swing * wake, y + 2.3) - .55);
-    d = fmin(d, segment(x, y, 0, -1.6, 0, .7));
-    const double lift = wake * (.4 + 1.6 * part[who]);
-    d = fmin(d, segment(x, y, 0, -1, 1.9, -.2 - lift * (1 + .4 * swing)));
-    d = fmin(d, segment(x, y, 0, -1, -1.9, -.2 - lift * (1 - .4 * swing)));
-    d = fmin(d, segment(x, y, 0, .7, 1.1 + .4 * swing, 2.4));
-    d = fmin(d, segment(x, y, 0, .7, -1.1 + .4 * swing, 2.4));
-    return add(over(f, tint(f, who), clamp(soft(d, 1.05) * (.6 + .25 * m->loud + .13 * part[who]) * (1 - .4 * m->calm), 0, 1)), last_color(f), .1 * soft(a.v - 1, .3) * (1 + part[0]));
+    const int row = height_of(f->stage) < .5, crew = (int)clamp(floor(a.w / a.one / 7 + .5), 1, CREW);
+    const double wide = a.w / a.one / crew, all = a.x / a.one + a.w / a.one / 2, y = a.y / a.one, high = (1 - a.v) * a.h / a.one;
+    /* the stage: a floor that the drum lights, and behind each dancer a beam from above that sways with the bars */
+    struct rgb c = dim(last_color(f), row ? .12 + .2 * m->part[0] : .1 + .3 * m->part[0] * soft(a.v - 1, .3));
+    for (int who = 0; who < crew && !row; who++)
+        c = blend(c, tint(f, who + 1), soft(all - (who + .5) * wide - (high - 1) * .35 * sin(PI * m->beat / 4 + who * 2), 2.6) * (.05 + .2 * m->part[(who + 1) % 4]) * m->awake);
+    for (int who = (int)clamp(all / wide - .5, 0, crew - 1), last = who; who <= last + 1 && who < crew; who++) {
+        const double x = all - (who + .5) * wide, light = (.3 + .35 * f->e->played.loud + .3 * m->part[who % 4]) * (.6 + .4 * m->awake);
+        if (row) {  /* a single row of lights shows where they are, and their arms */
+            c = blend(c, tint(f, who), soft(fmin(fabs(x - m->joint[who][HEAD][0]), .4 + fmin(fabs(x - m->joint[who][L_HAND][0]), fabs(x - m->joint[who][R_HAND][0]))), 1.3) * light);
+            continue;
+        }
+        c = blend(dancer(c, m->joint[who], x, y, tint(f, who), light, m->part[3]), dancer(c, m->trail[who], x, y, tint(f, who), light, m->part[3]), .5);
+    }
+    return over(f, c, 1);
 }
 
 static void music_run(struct v4e *e, draw *paints, double passed)
@@ -459,6 +616,8 @@ static void music_run(struct v4e *e, draw *paints, double passed)
     listen(e, passed);
     if (paints == face)
         feel(m, passed);
+    if (paints == dancers)
+        dance(m, passed);
     if (paints == boombox)
         m->own.boombox.lean = nearing(m->own.boombox.lean, clamp(m->now.side / m->widest, -1, 1), passed, .25);
     if (paints == fountain)

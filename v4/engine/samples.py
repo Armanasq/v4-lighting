@@ -178,8 +178,8 @@ SAMPLES = [
     _sample("Music", "Song Land", "land", spread=1, about="The hills are how loud the last 20 seconds were, and their ridge glows where low and high notes play now. "
             "The sun rises while the song grows and sets when it goes quiet."),
     _sample("Music", "Red Planet", "land", spread=1, colors=[0x12041E, 0xC8643C, 0xDC9664, 0xDCF0FF, 0x4B1908]),
-    _sample("Music", "Dancers", "dancers", spread=1, about="One dancer each for the kick, the snare, the tune and the hi-hat. All swing with the beat, and each "
-            "jumps when its own part plays."),
+    _sample("Music", "Dancers", "dancers", spread=1, about="They reach each pose on the beat, bounce with it and change to another move every eight beats: steps "
+            "and swaying arms in quiet music, jumps and kicks in loud music. One is brighter with the kick, one with the snare and one with the tune."),
     _sample("Music", "Drum Kit", "drums", spread=1, about="The snare on the left, the big drum in the middle and the cymbal on the right light up when they "
             "are struck. The line above the big drum is the tune."),
     _sample("Music", "Dancing Grains", "grains", spread=1, about="Grains lie on a loudspeaker. The kick throws those in the middle, the snare a heap at the side and "

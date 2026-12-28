@@ -17,6 +17,11 @@ whole desk  a picture made for a keyboard is on the first one as it is with "Eac
 silence   from 8 s after the last sound, for 10 s: the brightest light is never below .15, the mean light never above .5, and no light
           changes by more than .2 within a tenth of a second
 no beat   without tempo, beat and bar all values are finite and the picture still follows: `tied` holds without them for three patterns that use the beat
+dance     the dancers arrive on the beat and don't jerk. Songs without drums and as loud all the time, at 96, 120 and 138 a minute, so that only the dance moves them; their beats are known.
+          How much the keyboard changes is taken for each twentieth of a beat, over 14 s. The stillest is within .15 of a beat, as a dancer arrives there
+          (Burger and others 2014: people turn from down to up at the beat), and moves less than half as much as the liveliest. No key changes
+          by more than .25 in a sixtieth of a second. At 180 a minute they take every second beat. A tempo that jumps does not make them jump: the same .25.
+          Known answer: the dancers of before, sin(pi * beat), were stillest between two beats, .5 away
 build     while a song builds up for 8 bars without its kick, Tension closes within 5 s and stays closed: from then on the picture changes by less
           than .1 on average, and it is at least .1 away from what it was before (added when a review found that it opened after 64 other hits)
 gap       after an hour without a frame the next one takes under 50 ms, and it is a picture
@@ -155,6 +160,34 @@ def no_beat():
     return f"without a beat {found}"
 
 
+def dance():
+    keys, no_drums, found = len(DEVICES[0].leds), {"kick": (), "snare": (), "hat": ()}, []
+
+    def steady(music):
+        music.level, music.middle = .8, .4
+
+    def moved(bpm, change=steady, every=1):
+        song = Song(7, bpm=bpm, parts=(("groove", 4), ("loud", 8)), drums=no_drums)
+        steps = np.abs(np.diff(film("dancers", song, 16, 60, change=change)[0][:, :keys], axis=0))[120:]
+        at = ((np.arange(len(steps)) + 120.5) / 60 * bpm / 60 / every) % 1
+        by = np.array([steps[(at * 20).astype(int) == i].mean() for i in range(20)])
+        by = (np.roll(by, 1) + by + np.roll(by, -1)) / 3
+        still = (by.argmin() + .5) / 20
+        return min(still, 1 - still), by.min() / by.max(), steps.max()
+    for bpm, every in ((96, 1), (120, 1), (138, 1), (180, 2)):
+        off, still, most = moved(bpm, every=every)
+        found.append(f"{bpm}: {off:.3f} of a beat off, {still:.2f}, {most:.2f}")
+
+    def jumpy(music, turn=[0]):
+        steady(music)
+        turn[0] += 1
+        music.bar = (music.bar + .37 * (turn[0] // 150)) % 1
+    most = moved(120, jumpy)[2]
+    values = [[float(v) for v in f.split(": ")[1].replace(" of a beat off", "").split(", ")] for f in found]
+    assert all(off <= .15 and still < .5 and high <= .25 for off, still, high in values) and most <= .25, f"{found}, with a jumping bar {most:.2f}"
+    return f"{'; '.join(found)}; with a jumping bar {most:.2f}"
+
+
 def build():
     song = Song(12, bpm=120, parts=(("groove", 2), ("build", 8)), drums={"kick": (0, 4, 8, 12), "snare": (4, 12), "hat": range(16)})
     picture = film("jaws", song, song.seconds, 30)[0][:, :len(DEVICES[0].leds)]
@@ -218,7 +251,7 @@ def preview():
     return f"{len(PICTURES)} previews move"
 
 
-PARTS = {"drums": drums, "tied": tied, "flashes": flashes, "whole desk": whole_desk, "silence": silence, "no beat": no_beat, "build": build, "gap": gap, "hostile": hostile, "samples": samples_, "preview": preview}
+PARTS = {"drums": drums, "tied": tied, "flashes": flashes, "whole desk": whole_desk, "silence": silence, "no beat": no_beat, "dance": dance, "build": build, "gap": gap, "hostile": hostile, "samples": samples_, "preview": preview}
 
 if __name__ == "__main__":
     failed = 0

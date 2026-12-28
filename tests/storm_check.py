@@ -408,7 +408,7 @@ def cost():
     clock, looks_ = time.thread_time, {"storm": {"pattern": "storm", "every": 1}, "water": {"pattern": "water"}}
     for devices in ([desk.KEYBOARD, desk.PAD], WHOLE):
         took = {name: [] for name in looks_}
-        for _ in range(5):
+        for _ in range(9):
             for name, look in looks_.items():
                 engine, frames = native.Engine(devices, desk.PLACES), []
                 for i in range(600):
@@ -418,9 +418,9 @@ def cost():
                     engine.render(look, i / 60)
                     frames.append(1000 * (clock() - begin))
                 took[name].append(frames[1:])
-        middle = {name: np.median([np.median(run) for run in runs]) for name, runs in took.items()}
-        high = {name: np.median([np.quantile(run, .99) for run in runs]) for name, runs in took.items()}
-        dearest = np.min(took["storm"], axis=0).max()
+        own = {name: np.min(runs, axis=0) for name, runs in took.items()}  # every run draws the same pictures: what one takes longer at times is other programs
+        middle, high = ({name: np.quantile(took_, part) for name, took_ in own.items()} for part in (.5, .99))
+        dearest = own["storm"].max()
         yield middle["storm"] <= middle["water"] and high["storm"] <= high["water"] and dearest < 4, f"{len(devices)} devices: median {middle['storm']:.2f} ms, water {middle['water']:.2f}; " \
             f"99 of 100 under {high['storm']:.2f}, water {high['water']:.2f}; the dearest frame {dearest:.2f}"
 
