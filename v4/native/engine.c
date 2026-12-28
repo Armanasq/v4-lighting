@@ -91,6 +91,14 @@ struct sound {
     float history[HISTORY][BARS + 1];
 };
 
+static double clamp(double v, double low, double high);
+static double smooth(double t);
+static uint64_t hash(uint64_t a, uint64_t b, uint64_t c);
+static double unit(uint64_t h);
+static double chance(uint64_t a, uint64_t b, uint64_t c);
+static double noise(double x, double y, double z, uint64_t seed);
+#include "storm.h"
+
 /* One slot. An engine is an array of them; the first also holds the finished picture. */
 struct visible { struct v4e_place at; double age, strength; uint64_t id; };  /* a touch as this frame sees it */
 struct v4e {
@@ -116,6 +124,7 @@ struct v4e {
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
     struct water water;
+    struct storm storm;
     struct v4e_device device[V4E_DEVICES];
     struct v4e_point point[V4E_POINTS];       /* mm, in the picture */
     struct v4e_place place[V4E_POINTS];       /* mm, where they are */
@@ -142,6 +151,7 @@ struct frame {
     struct visible fly[64];         /* for the fireflies, and for which stage they were placed */
     const struct box *flown;
     int flies;
+    struct storm_look bolts;
 };
 
 /* ---- small math ---- */
@@ -582,6 +592,12 @@ static struct rgb lightning(const struct frame *f, const struct spot *k)
         level += (bump(k->x - path, .55) + .38 * bump(k->x - at, 3.2)) * smooth(age / .07) * exp(-3.2 * clamp(age - .1, 0, 9));
     }
     return blend(ramp(f, 1.15 * (cloud - .25)), unpack(0xEAF0FF), clamp(level, 0, 1));
+}
+
+static struct rgb storm(const struct frame *f, const struct spot *k)  /* see storm.h */
+{
+    const double level = storm_light(&f->e->storm, &f->bolts, k->x, k->y);
+    return over(f, ramp(f, level), level);
 }
 
 /* ---- patterns: things that travel ---- */
@@ -1370,6 +1386,11 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_BACKGROUND] = {"background", "Background", "", V4E_COLOR},
     [V4E_SEED] = {"seed", "Variation", "", V4E_WHOLE},
     [V4E_ROOM] = {"room", "Go on through the room", "", V4E_SWITCH},  /* matters only with lights off the desk */
+    [V4E_KIND] = {"kind", "Kind of lightning", "A mix|Forked|Flickering|Thick and slow|Crawling along|Inside the cloud|Upward", V4E_CHOICE},
+    [V4E_EVERY] = {"every", "Time between bolts", "s", V4E_NUMBER},
+    [V4E_BRANCHES] = {"branches", "Branches", "", V4E_NUMBER},
+    [V4E_BOLT] = {"bolt", "Thickness of a bolt", "mm", V4E_NUMBER},
+    [V4E_STRIKES] = {"strikes", "Bolts come", "By themselves and where you press|By themselves|Only where you press", V4E_CHOICE},
 };
 
 /* Order is the pattern's number while running. Save names, not numbers. */
@@ -1422,6 +1443,11 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {ROOM(0), DESK, SECONDS(4, 120, 24), SCALE(20, 120, 36), PART(DENSITY, .4), BACKGROUND(0x000801), SEED}}, fireflies, 0},
     {{"lightning", "Thunderstorm", "Dark clouds and now and then a bolt.", 0, V4E_RAMP, COLORS(0x02030C, 0x10204A, 0x3A3C8C),
       {ROOM(0), DESK, SECONDS(1, 30, 3), SCALE(50, 400, 115), PART(DENSITY, .6), SEED}}, lightning, 0},
+
+    {{"storm", "Lightning Generator", "Every bolt is grown anew by the physics of a spark, so no two are alike. The strokes flicker less than real ones, to stay safe to look at.",
+      V4E_TO_KEYS, V4E_RAMP, COLORS(0x3A1EFF, 0x8C96FF, 0xF4F6FF),
+      {ROOM(0), R(KIND, 0, 6, STORM_MIX), R(EVERY, 1, 60, 4), PART(BRANCHES, .6), R(BOLT, 16, 80, 24), PART(SOFTNESS, .3), R(DECAY, .1, 4, .6),
+       R(STRIKES, 0, 2, STORM_BOTH), BACKGROUND(0), SEED}}, storm, MOVING | TOUCHED},
 
     {{"scanner", "Scanner", "A light sweeps back and forth with a tail.", 0, V4E_ANY, COLORS(0xFF0000),
       {DESK, ROOM(0), SECONDS(1, 30, 2.6), DIRECTION(0), SCALE(20, 200, 48), PART(SOFTNESS, .5), PART(RANDOMNESS, 0), PART(MIRROR, 0),
@@ -1744,6 +1770,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
         memset(e->water.source, 0, sizeof e->water.source);
         memset(e->water.height, 0, sizeof e->water.height);
         memset(e->water.rate, 0, sizeof e->water.rate);
+        e->storm.started = 0;
         for (int i = 0; i < e->hots; i++)
             if (e->led[e->hot[i]].heated < e->previous)
                 e->led[e->hot[i]].heat = 0;
@@ -1892,7 +1919,7 @@ static void see_touches(struct v4e *e, struct frame *f, double before)
 {
     const double *v = e->look.value;
     const double life = (v[V4E_SECONDS] > 0 ? v[V4E_SECONDS] : 6 * v[V4E_DECAY]) + (f->room > 0 ? 2 * f->room / f->speed : 0);
-    const int wet = is_water(e) && PATTERNS[e->look.pattern].info.reacts == V4E_TO_KEYS;
+    const int wet = is_water(e) && PATTERNS[e->look.pattern].info.reacts == V4E_TO_KEYS, stormy = PATTERNS[e->look.pattern].draw == storm;
     for (int i = 0; i < TOUCHES; i++) {
         struct touch *p = &e->touch[(e->touch_next + i) % TOUCHES];  /* oldest first */
         if (!p->id)
@@ -1902,6 +1929,8 @@ static void see_touches(struct v4e *e, struct frame *f, double before)
         const double age = e->clock - p->clock;
         if (wet && !p->landed)
             splash(e, (struct v4e_place){p->at.x * KEY, p->at.y * KEY, p->at.z * KEY}, p->strength, fmax(p->clock, before));
+        if (stormy && !p->landed)
+            storm_press(&e->storm, &f->bolts, p->at.x / f->zoom, p->at.y / f->zoom, fmax(0, f->bolts.passed - age / e->tempo));
         p->landed = 1;
         if (age < life)
             f->touch[f->touches++] = (struct visible){p->at, age, p->strength, p->id};
@@ -1999,7 +2028,19 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         set_water(e);
         e->water.stamp = e->layout_total;
     }
+    if (paint == storm) {
+        const struct box *b = vast ? &room : &e->all;
+        f.bolts = (struct storm_look){.every = v[V4E_EVERY], .branches = v[V4E_BRANCHES], .thick = v[V4E_BOLT] / KEY, .softness = f.softness, .decay = f.decay,
+                                      .kind = (int)v[V4E_KIND], .from = (int)v[V4E_STRIKES], .seed = f.seed, .passed = passed, .faster = e->tempo,
+                                      
+                                      .led = e->led, .leds = e->led_count, .zoom = f.zoom, .left = b->left, .right = b->right, .top = b->top, .bottom = b->bottom};
+        for (uint32_t i = 0; i < e->look.count; i++)  /* as watch() below tells red */
+            f.bolts.red |= pow(e->color[i].r, 2.2) >= .6 * (pow(e->color[i].r, 2.2) + pow(e->color[i].g, 2.2) + pow(e->color[i].b, 2.2));
+        storm_open(&e->storm, &f.bolts, e->last);
+    }
     see_touches(e, &f, before);
+    if (paint == storm)
+        storm_close(&e->storm, &f.bolts);
     if (info->reacts == V4E_TO_SOUND)
         hear(e, passed);
     if (paint == water) {
