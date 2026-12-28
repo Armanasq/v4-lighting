@@ -1,9 +1,8 @@
 import QtQuick
-// The settings of the chosen effect: its colors, what it can be told, how strong it is and how it mixes with what is below.
+// The settings of the chosen effect: its colors, what it can be told, how strong it is, how it mixes with what is below and what it follows.
 Item {
     id: how
     readonly property var shown: D.chosen
-    clip: true
     Column {
         visible: how.shown.id < 0; width: parent.width; spacing: 8
         Txt { text: "Nothing here yet"; size: 21; strong: true }
@@ -11,8 +10,8 @@ Item {
     }
     Txt { text: how.shown.label; size: 23; strong: true; height: 28; width: parent.width }
     Txt { y: 30; width: parent.width; height: 38; wrapMode: Text.WordWrap; maximumLineCount: 2; verticalAlignment: Text.AlignTop; text: how.shown.about; size: 14; color: T.muted }
-    Flickable {
-        visible: how.shown.id >= 0; y: 76; width: parent.width; height: parent.height - y; contentHeight: settings.height; clip: true; boundsBehavior: Flickable.StopAtBounds
+    Scroll {
+        visible: how.shown.id >= 0; y: 76; width: parent.width + 12; height: parent.height - y; contentHeight: settings.height   // 12: for its bar
         Column {
             id: settings
             width: how.width; spacing: 9
@@ -28,6 +27,7 @@ Item {
             Flow { width: parent.width; spacing: 6; bottomPadding: 8
                 Repeater { model: ["normal", "lighten", "add", "screen", "multiply"]
                     Btn { required property string modelData; height: 32; size: 14; text: D.blends[modelData]; checked: how.shown.blend === modelData; onClicked: D.setBlend(modelData) } } }
+            Following { width: parent.width; bottomPadding: 8 }
         }
     }
 }

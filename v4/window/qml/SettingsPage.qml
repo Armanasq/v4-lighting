@@ -199,6 +199,15 @@ Item {
                         Txt { visible: root.apps.trouble === ""; width: parent.width; wrapMode: Text.WordWrap; size: 13; color: T.muted; text: "A new rule starts with the profile that shows now, " + D.current + "." }
                     }
                 }
+                Group {
+                    title: "Other programs"
+                    Setting {
+                        label: "Let programs on this computer use the lights"
+                        about: root.all.programsTrouble || "Those that you run yourself. They can set signals for effects to follow, color lights for some seconds and choose a profile. Nobody on the network can."
+                        trouble: root.all.programsTrouble !== ""
+                        Toggle { say: "Let programs on this computer use the lights"; checked: root.all.programs; onToggled: O.setPrograms(checked) }
+                    }
+                }
             }
 
             // Shortcuts

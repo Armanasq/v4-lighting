@@ -38,7 +38,7 @@ Item {
                     y: index * root.step; width: stack.width; height: root.step - 6; radius: 9; opacity: drag.row === index ? .5 : 1
                     color: chosen ? "#2cffdf9e" : over.hovered ? "#1effffff" : "#12ffffff"; border.width: activeFocus ? 2 : 1; border.color: chosen || activeFocus ? T.lamp : "#1effffff"
                     activeFocusOnTab: true
-                    Accessible.role: Accessible.ListItem; Accessible.name: entry.label + ", " + entry.where + ", layer " + (index + 1) + " from the top"; Accessible.description: "Shift with Up and Down moves it"; Accessible.focusable: true; Accessible.onPressAction: S.choose(entry.id)
+                    Accessible.role: Accessible.ListItem; Accessible.name: entry.label + ", " + (entry.follows ? "follows " + entry.follows + ", " : "") + entry.where + ", layer " + (index + 1) + " from the top"; Accessible.description: "Shift with Up and Down moves it"; Accessible.focusable: true; Accessible.onPressAction: S.choose(entry.id)
                     Keys.onReturnPressed: S.choose(entry.id); Keys.onEnterPressed: S.choose(entry.id); Keys.onSpacePressed: S.choose(entry.id); Keys.onDeletePressed: S.remove(entry.id)
                     Keys.onPressed: e => {
                         const by = e.key === Qt.Key_Down ? 1 : e.key === Qt.Key_Up ? -1 : 0, to = index + by
@@ -50,7 +50,7 @@ Item {
                     Icon { x: 3; anchors.verticalCenter: parent.verticalCenter; name: "grip-vertical"; size: 18; ink: T.muted }
                     Preview { x: 24; y: 11; width: 72; height: 36; what: one.entry.what; number: one.entry.number; opacity: one.entry.on ? 1 : .3 }
                     Txt { x: 106; y: 8; height: 22; width: parent.width - 106 - 104; text: one.entry.label; size: 15; strong: true; color: one.chosen ? T.lamp : T.text }
-                    Txt { x: 106; y: 34; height: 16; width: parent.width - 106 - 6; size: 13; color: T.muted; text: (one.entry.role === "type" ? "Typing. " : one.entry.role === "idle" ? "Idle. " : "") + one.entry.where }
+                    Txt { x: 106; y: 34; height: 16; width: parent.width - 106 - 6; size: 13; color: T.muted; text: (one.entry.role === "type" ? "Typing. " : one.entry.role === "idle" ? "Idle. " : "") + (one.entry.follows ? one.entry.follows + ". " : "") + one.entry.where }
                 }
             }
             Reorder {

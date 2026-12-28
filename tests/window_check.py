@@ -331,7 +331,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "tester_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "following", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -3700,6 +3700,10 @@ def profile_sizes():
     sizes("profiles")
 
 
+def following_sizes():
+    sizes("following")
+
+
 def desk_sizes():
     sizes("desk")
 
@@ -3888,6 +3892,85 @@ def studio():
     w.quiet()
 
 
+def following():
+    """An effect that follows a signal, from the switch in Settings to the bytes. Known answers: Ice Blue is 006CB3, and at 60 % of its strength 41 6B (64.8 and
+    107.4; at half its blue would be 89.5, which is 89 on one device and 90 on another); a bar shows nothing at 0 and all at 100 (what lies between is in signals_check.py). Other
+    programs are kept out until the switch is on, and then a signal that one sends is in the list, under its own words and its name. With a range typed
+    from 0 to 200 the 120 is that too. Shown only above 80 it is dark at 50 and lit at 100, and with the 80 changed to 40 lit at 50. The lists open with the
+    keyboard. As many Undos as steps bring back the file as it was."""
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and lights.all("pad", ICE))
+    from v4.core import ipc
+    file = smoke.APP / "looks.json"
+    saved = lambda: json.loads(file.read_text())  # noqa: E731
+    layer = lambda: next(l for l in saved()["looks"] if l["name"] == "Ice Blue")["layers"][0]  # noqa: E731
+    everything = lambda color: w.spin(4, lambda: lights.all("keyboard", color) and lights.all("pad", color))  # noqa: E731
+
+    def send(value):
+        return ipc.tell({"do": "signal", "name": "build", "value": value, "label": "The build", "unit": "%", "seconds": 60})
+
+    def pick(name, option):
+        found = w.reach(next(text for text, *_ in w.controls() if text.startswith(name + ": ")))
+        w.key("Return")
+        w.spin(.3)
+        w.click(option, last=True)
+        return found
+    try:
+        before = send(0)
+    except OSError:
+        before = None
+    w.click("Settings", seconds=.6)
+    w.click("Apps")
+    w.shot("following-settings")
+    w.click("Let programs on this computer use the lights")
+    w.spin(3, (ipc.RUNTIME / ipc.DOOR).exists)
+    check("switch", before is None and saved()["app"]["programs"] is True and send(0) == {"ok": True}, f"before: {before}, then {saved()['app']}")
+    w.click("All gear")
+    began, steps = saved()["looks"], len(w.bridge.store.steps["done"])
+    w.click("All profiles, and ready-made ones", seconds=1)
+    w.click("Change its effects", seconds=1)
+    reached = pick("Signal that it follows", "The build (build)")
+    dark = everything((0, 0, 0))
+    send(100)
+    full = everything(ICE)
+    w.shot("following-bar")
+    row = [text for text, role, *_ in w.controls() if role == w.gui.QAccessible.ListItem and "from the top" in text]
+    check("bar", reached and dark and full and layer().get("signal") == {"name": "build", "as": "bar"} and "follows The build (build)" in row[0], f"with the keyboard {reached}, at 0 dark {dark}, at 100 full {full}, {layer()}, {row}")
+    w.click("Strength", last=True)
+    send(60)
+    part = everything((0, 0x41, 0x6B))
+    got = {name: sorted(set(lights.frame(name).values())) for name in ("keyboard", "pad")}
+    told = any(text == "Now 60 %" for text, *_ in w.controls())
+    w.reach("Full at in %")
+    w.write("Full at in %", "200")
+    send(120)
+    ranged = w.spin(3, lambda: any(text == "Now 120 %" for text, *_ in w.controls())) and everything((0, 0x41, 0x6B))
+    check("strength", part and told and ranged and layer()["signal"] == {"name": "build", "as": "strength", "high": 200}, f"at 60 {part} with {got}, said {told}, of 200 {ranged}, {layer()['signal']}")
+    pick("Signal that it follows", "Nothing")
+    pick("Signal that decides whether it shows", "The build (build)")
+    w.reach("Limit in %")
+    w.write("Limit in %", "80")
+    above = everything(ICE)
+    send(50)
+    under = everything((0, 0, 0))
+    w.shot("following-only")
+    w.reach("Limit in %")
+    w.write("Limit in %", "40")
+    lower = everything(ICE)
+    w.reach("Below")
+    w.key("Space")
+    turned = everything((0, 0, 0))
+    check("only", above and under and lower and turned and layer().get("only") == {"name": "build", "below": 40} and "signal" not in layer(), f"100 above 80 {above}, 50 dark {under}, above 40 {lower}, below 40 dark {turned}, {layer()}")
+    while len(w.bridge.store.steps["done"]) > steps:
+        w.bridge.undo()
+    w.spin(.3)
+    check("undo", saved()["looks"] == began and everything(ICE), f"as at first {saved()['looks'] == began}")
+    w.quiet()
+
+
 def settings():
     """The settings, and what is known about a device. Known answers: the values in looks.json, the file that starts the app at login, and
     what the simulated keyboard answers: serial number TESTKEYBOARD01 and firmware 1.4. The copied text has the firmware and
@@ -4008,6 +4091,16 @@ def sizes(page=""):
     def fits(seen):
         check("fits", not wrong, "\n      ".join([f"{len(set(wrong))} problems", *list(dict.fromkeys(wrong))[:40]]) if wrong else seen)
         w.quiet()
+    if page == "following":
+        from v4.core import looks as looks_
+        w.bridge._edit("test", lambda data: looks_.find(data, w.bridge.current)["layers"][-1].update({"signal": {"name": "network", "as": "bar"}, "only": {"name": "cpu_temperature", "above": 80}}))
+        w.click("All profiles, and ready-made ones", seconds=.6)
+        w.click("Change its effects", seconds=.6)
+        w.reach("Limit in °C")
+        for size in WIDE:
+            w.view.resize(*size)
+            look(f"studio following {size[0]}")
+        return fits("3 sizes")
     if page == "profiles":
         w.click("All profiles, and ready-made ones", seconds=.6)
         for size in WIDE:

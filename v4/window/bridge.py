@@ -16,7 +16,7 @@ from dataclasses import replace
 import numpy as np
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from ..core import desk, ipc, looks, regions, room, scene, secrets, settings
+from ..core import desk, ipc, looks, regions, room, scene, secrets, settings, signals
 from ..core.layout import KEY_AT
 from ..core.store import Store
 from ..devices import catalog, detect, power
@@ -34,7 +34,7 @@ ROWS = 160          # pictures that can be in view at once, the live one include
 AWAY = 10    # seconds until a device that is gone leaves the desk
 PREVIEWS = .008  # seconds that all previews together may take for a picture
 FRESH = 2.          # seconds after which a frame of the service is too old to show
-KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after"}  # of a layer, when it gets another effect
+KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
 BLENDS = {"normal": "Cover", "lighten": "Brighter wins", "add": "Add light", "screen": "Soft add", "multiply": "Tint"}
 SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows", ["↑", "←", "↓", "→"]),
@@ -1114,6 +1114,13 @@ class Bridge(QObject):
         names = {l["id"]: l.get("label") or self._label(l) for l in look["layers"]}
         same = {name: sorted(id for id in names if names[id] == name) for name in names.values()}
         return {id: f"{name} {same[name].index(id) + 1}" if len(same[name]) > 1 else name for id, name in names.items()}
+
+    def signal_label(self, name):
+        """As the lists have it. A program chooses its own words, so its signal has its name behind them."""
+        if name in signals.COMPUTER:
+            return signals.COMPUTER[name][0]
+        said = ((self.frame or {}).get("signals") or {}).get(name, {}).get("label", name)
+        return name if said == name else f"{said} ({name})"
 
     def _label(self, layer):
         pattern = native.patterns().get(layer["pattern"])
