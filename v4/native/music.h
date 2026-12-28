@@ -146,6 +146,8 @@ static void listen(struct v4e *e, double step)
 
 /* A mouse or a few keys have no room for a picture, and what passes over them would only flicker. They glow with the song. */
 static int small(const struct frame *f) { return width_of(f->stage) < 5 && height_of(f->stage) < 8; }
+/* All that a hit does to a single row of lights it does to much of it at once, so less of it. */
+static double hit_on(const struct frame *f, int kind, double fall) { return struck(&f->e->played, kind, fall) * (height_of(f->stage) < .5 ? .4 : 1); }
 static struct rgb glow_along(const struct frame *f, struct rgb c)
 {
     const struct played *m = &f->e->played;
@@ -184,6 +186,31 @@ static struct rgb fountain(const struct frame *f, const struct spot *k)
     }
     const double pool = soft(up - .3, 1.3) * (.3 + .3 * m->level + .25 * noise(x / 2 + m->clock, 1, m->clock * 2, f->seed));
     return add(lit(f, sum), pick(f, 0), pool);
+}
+
+/* A land whose hills are the loudness of the song so far. It is night while the song is quiet, and day while it is loud.
+ * The ridge glows where something plays now, low notes on the left and high ones on the right. */
+static struct rgb land(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    const double up = (1 - a.v) * 6, day = smooth((m->energy - .25) / .5), kick = hit_on(f, KICK, .2);
+    const double n = clamp((1 - a.u) * 40 - (m->clock - m->far_written) * FAR_RATE, 0, FAR - 2);
+    const int64_t at = m->far_entries - 1 - (int64_t)n;  /* before the song began the land goes on as it was then */
+    const double loud = m->far_entries > 1 ? m->far[(at > 0 ? at : 0) % FAR] * (1 - wrap(n)) + m->far[(at > 1 ? at - 1 : 0) % FAR] * wrap(n) : m->energy;
+    const double hill = .7 + 3.1 * loud + .8 * (noise(a.u * 9 + m->clock / 20 * 9, 0, 0, f->seed) - .4);
+    const struct rgb night = pick(f, 0), dawn = pick(f, 1), noon = pick(f, 2), sun = pick(f, 3), ground = pick(f, 4);
+    struct rgb sky = blend(blend(night, dawn, clamp(2 * day, 0, 1)), noon, clamp(2 * day - 1, 0, 1) * .8);
+    sky = blend(sky, dawn, .5 * soft(up - .5, 3.5) * wave01(day * .5 + .1));
+    if (small(f))
+        return glow_along(f, blend(sky, sun, .5 * day));
+    sky = dim(sky, .6 + .4 * m->loud);
+    const double sx = (a.u - .72) * a.w / a.one, sy = up - (.2 + 4.4 * day), r = hypot(sx, sy * 1.1);
+    sky = blend(sky, sun, clamp(soft(r, 1.7 + .7 * kick) + .4 * soft(r, 5 + 2 * kick) * (.4 + .6 * kick), 0, 1));
+    if (chance(k->id, 1, 260) < .22)
+        sky = add(sky, (struct rgb){.8, .85, 1}, pow(1 - day, 3) * (.25 + .3 * wave01(m->clock / 3 + chance(k->id, 2, 260)) + .3 * struck(m, HAT, .2)));
+    const double near = soft(up - hill + .4, 1.1), ridge = near > 0 ? near * part_now(m, RANGE + (int)clamp(a.u * SIDES, 0, SIDES - 1)) : 0;
+    return blend(blend(sky, dim(ground, .35 + .5 * day), smooth((hill - up) / .8 + .5)), sun, clamp((height_of(f->stage) < .5 ? .3 : .8) * ridge, 0, 1));
 }
 
 /* Flames along a pipe with gas in which a tone stands (Rubens, 1905): high where the pressure swings, low at the knots between. */
