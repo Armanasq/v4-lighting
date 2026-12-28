@@ -115,6 +115,7 @@ struct v4e {
     struct visible seen[TOUCHES];             /* those that still show in this frame */
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
+    struct v4e_music music;                   /* as last given, and made valid */
     struct water water;
     struct v4e_device device[V4E_DEVICES];
     struct v4e_point point[V4E_POINTS];       /* mm, in the picture */
@@ -1829,6 +1830,30 @@ void v4e_bands(struct v4e *e, const float *levels, size_t count)
         memcpy(e[i].sound.raw, s->raw, sizeof s->raw);
         e[i].sound.raw_bass = s->raw_bass;
     }
+}
+
+void v4e_music(struct v4e *e, const struct v4e_music *now)
+{
+    if (!e)
+        return;
+    struct v4e_music m = now ? *now : (struct v4e_music){0};
+    m.side = isfinite(m.side) ? clamp(m.side, -1, 1) : 0;
+    m.tempo = clamp(m.tempo, 0, 1000);
+    m.beat = isfinite(m.beat) ? wrap(m.beat) : 0;
+    m.bar = isfinite(m.bar) ? wrap(m.bar) : 0;
+    double *plain[] = {&m.level, &m.energy, &m.bass, &m.middle, &m.treble, &m.kick, &m.snare, &m.hat, &m.sure, &m.bright, &m.rough, &m.wide, &m.drop};
+    for (size_t i = 0; i < sizeof plain / sizeof *plain; i++)
+        *plain[i] = clamp(*plain[i], 0, 1);
+    for (int i = 0; i < V4E_NOTES; i++)
+        m.chroma[i] = clamp(m.chroma[i], 0, 1);
+    for (int i = 0; i < V4E_RANGES; i++) {
+        m.left[i] = clamp(m.left[i], 0, 1);
+        m.right[i] = clamp(m.right[i], 0, 1);
+    }
+    for (int i = 0; i < V4E_WAVE; i++)
+        m.wave[i] = isfinite(m.wave[i]) ? clamp(m.wave[i], -1, 1) : 0;
+    for (int i = 0; i < e->slots; i++)
+        e[i].music = m;
 }
 
 int v4e_follow(struct v4e *e, uint32_t slot, const double *turns, size_t count)

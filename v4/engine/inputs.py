@@ -15,6 +15,8 @@ import uuid
 import numpy as np
 
 from ..core.keys import presses, x11
+from .music import Listener
+from .native import Music
 
 WINDOWS = sys.platform == "win32"
 # GNOME says over the session bus how long the computer was not used, on Wayland too
@@ -184,7 +186,7 @@ class Sound:
     """Analyzes system playback. It never opens a microphone and never stores audio."""
     def __init__(self):
         self.info, self.fix = "Opening playback...", None
-        self.bands, self.peak = np.zeros(110), None
+        self.bands, self.peak, self.music = np.zeros(110), None, Music()
         self.gain, self.release = 0, .14
         self.chunks = collections.deque(maxlen=40)
         self.stop = threading.Event()
@@ -201,7 +203,7 @@ class Sound:
             except Exception as error:
                 self.info = "Playback unavailable. Retrying..."
                 logging.warning("Playback: %s", error)
-            self.bands, self.peak = np.zeros(110), None
+            self.bands, self.peak, self.music = np.zeros(110), None, Music()
             self.stop.wait(2)
 
     def _linux(self):
@@ -247,7 +249,7 @@ class Sound:
 
     def _analyze(self, rate, channels, alive, moved=None):
         """Until the stream ends, or moved() says that the sound goes to another device now. It is asked once a second."""
-        analyzer = Analyzer(rate)
+        analyzer, listener = Analyzer(rate), Listener(rate, channels)
         buffer = np.zeros((analyzer.size, channels), dtype="float32")
         self.info, self.fix = f"{rate / 1000:g} kHz, {channels} channels", None
         last = asked = time.monotonic()
@@ -264,8 +266,10 @@ class Sound:
                 buffer = np.roll(buffer, -len(part), axis=0)
                 buffer[-len(part):] = part
                 last = time.monotonic()
+                self.music = listener.hear(part)
             elif time.monotonic() - last > .09:
                 buffer.fill(0)
+                self.music = listener.hear(np.zeros((round(.012 * rate), channels)))
             else:
                 continue
             self.bands, self.peak = analyzer.analyze(buffer, self.gain, self.release)
