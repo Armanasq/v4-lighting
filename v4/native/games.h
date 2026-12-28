@@ -63,6 +63,32 @@ struct penalties {
     double since, until, shot, aim, height, leap, from, bounce;
 };
 
+/* The snake. A cell of the board is x + wide * y. */
+enum { BOARD_WIDE = 28, BOARD_HIGH = 8, BOARD = BOARD_WIDE * BOARD_HIGH, BALLS = 3, PUFFS = 6, FLIGHTS = 5 };
+struct snake {
+    int wide, high, length, tail, grow, food, feast, meals, dead, ending, color[2];  /* tail: the cell it is just leaving, or -1; feast: a meal that counts more */
+    uint8_t body[BOARD + 1], on[BOARD];  /* on: which part of it lies there, counted from the head and 1; 0 is free */
+    double since, until, begin, eaten, care;
+};
+/* A ball that breaks a wall. */
+struct puff { double at; int x, y, color; };
+struct wall {
+    int wide, high, left, walls, balls, hits, puffs, end, flying[BALLS];  /* balls: how many may still be lost; end: 1 lost, 2 the wall is gone */
+    uint8_t brick[BOARD];          /* its color, counted from 1; 100 more if there is a ball in it */
+    struct ball ball[BALLS];
+    struct puff puff[PUFFS];
+    double clock, since, built, serve, bat, want, slip, speed, first, skill;
+};
+/* Table tennis. */
+struct flight { double begin, end, x0, y0, x1, y1; };
+enum after { NEW_MATCH, SERVE, STRUCK, BOUNCED, IN_NET, POINT };  /* what comes at `until` */
+struct rally {
+    struct flight flight[FLIGHTS];
+    int flights, side, first, score[2], points, wins, shots, fast, over, color[2];
+    enum after next;
+    double until, since, pointed, struck[2], hit[2][2], skill[2];
+};
+
 struct games {
     double clock;                  /* seconds played, at the usual speed */
     uint64_t seed, draws, stamp;   /* stamp: which layout the fields are for */
@@ -72,6 +98,9 @@ struct games {
     struct blocks blocks;
     struct football football;
     struct penalties penalties;
+    struct snake snake;
+    struct wall wall;
+    struct rally rally;
 };
 
 /* ---- shared by all games ---- */
@@ -105,6 +134,11 @@ static struct rgb dried(const struct frame *f, struct ink i)
     if (i.a <= 0)
         return f->e->background;
     return over(f, (struct rgb){clamp(i.c.r / i.a, 0, 1), clamp(i.c.g / i.a, 0, 1), clamp(i.c.b / i.a, 0, 1)}, i.a);
+}
+static struct rgb palette_at(const struct frame *f, double u)  /* round the colors that the user chose, one after the other */
+{
+    const int n = (int)f->e->look.count, i = (int)(wrap(u / n) * n) % n;
+    return toward(f->e->color[i], f->e->color[(i + 1) % n], smooth(4 * wrap(u) - 3));
 }
 static double near_(double d) { d = fabs(d); return d < 1 ? 1 - d : 0; }                     /* slides evenly from cell to cell */
 static double inside(double d) { return clamp(1.5 * (1 - fabs(d)) - .25, 0, 1); }            /* the same, with sharper edges */
@@ -1237,8 +1271,10 @@ static struct rgb penalty_mood(const struct frame *f, const struct games *g, con
     if (p->over) {
         paint_over(&ink, team_color(f, p->color, p->winner), smooth(3 * age) * smooth((6.5 - age) / 1.5) * (.2 + .8 * wave_));
     } else if (k->led->alone) {
-        paint_over(&ink, team_color(f, p->color, p->team), small ? .8 : .2 + .1 * wave01(g->clock));  /* whose turn it is */
-        if (!small && t > 0 && p->result == IN)
+        paint_over(&ink, team_color(f, p->color, p->team), small ? .45 + .15 * wave01(g->clock) : .2 + .1 * wave01(g->clock));  /* whose turn it is */
+        if (small && t > 0 && p->result != IN)
+            paint_over(&ink, (struct rgb){0, 0, 0}, .85 * smooth(5 * t));
+        if (t > 0 && p->result == IN)
             paint_over(&ink, toward(team_color(f, p->color, p->team), (struct rgb){1, 1, 1}, .2), smooth(6 * t) * smooth((2.4 - t) / 1.2));
     } else {  /* a strip counts: five places for each side, from the ends to the middle */
         const double place_ = (half ? 1 - u : u) * 2 * 6;
@@ -1267,6 +1303,545 @@ static struct rgb football(const struct frame *f, const struct spot *k)
     return view == V4E_FROM_BEHIND ? penalty_view(f, g, u, v, thin) : view == V4E_FROM_ABOVE ? pitch_above(f, g, u, v, thin) : pitch_side(f, g, u, v, thin);
 }
 
+/* ---- games on a board of cells: the snake, and the ball that breaks a wall ---- */
+
+static void board(const struct v4e *e, const struct games *g, int *wide, int *high)  /* as many cells as the field has lights, about */
+{
+    const int main = e->look.value[V4E_SPREAD] > 0 ? g->main : V4E_DEVICES;
+    const struct field *q = &g->field[main < 0 ? V4E_DEVICES : main];
+    const double w = main < 0 ? 21 : fmax(q->wide, q->high), h = main < 0 ? 5 : fmin(q->wide, q->high), k = fmax(1, w / (BOARD_WIDE - 1));
+    *wide = (int)clamp(floor(w / k + .5) + 1, 10, BOARD_WIDE);
+    *high = (int)clamp(floor(h / k / 1.04 + .5) + 1, 4, BOARD_HIGH);  /* most keyboards have a gap below the first row */
+}
+static struct rgb odd_color(const struct frame *f, const int *color)  /* the one that is least like the two of team_color() */
+{
+    const struct v4e *e = f->e;
+    const struct lab a = to_lab(team_color(f, color, 0)), b = to_lab(team_color(f, color, 1));
+    double most = .12;
+    struct rgb c = {1, .95, .85};
+    for (int i = 0; i < e->uniques; i++) {
+        const double d = fmin(unlike(a, e->lab[e->unique[i]]), unlike(b, e->lab[e->unique[i]]));
+        if (d > most) {
+            most = d;
+            c = e->color[e->unique[i]];
+        }
+    }
+    return c;
+}
+static double tile_(double x, double y, int cell, int wide) { return inside(x - cell % wide) * inside(y - cell / wide); }
+
+static int flood(const struct snake *s, int from, uint8_t *far)  /* how far every free cell is, 255 if there is no way; how many there are */
+{
+    uint8_t queue[BOARD];
+    int first = 0, last = 0;
+    memset(far, 255, BOARD);
+    far[from] = 0;
+    queue[last++] = (uint8_t)from;
+    while (first < last) {
+        const int at = queue[first++], x = at % s->wide, y = at / s->wide;
+        const int next[4] = {x > 0 ? at - 1 : -1, x < s->wide - 1 ? at + 1 : -1, y > 0 ? at - s->wide : -1, y < s->high - 1 ? at + s->wide : -1};
+        for (int i = 0; i < 4; i++)
+            if (next[i] >= 0 && far[next[i]] == 255 && !s->on[next[i]]) {
+                far[next[i]] = (uint8_t)(far[at] < 254 ? far[at] + 1 : 254);
+                queue[last++] = (uint8_t)next[i];
+            }
+    }
+    return last;
+}
+static void bait(struct games *g, struct snake *s)  /* something to eat, on a free cell */
+{
+    int left = pick(g, s->wide * s->high - s->length);
+    for (int i = 0; i < s->wide * s->high; i++)
+        if (!s->on[i] && !left--)
+            s->food = i;
+    s->feast = luck(g) < .06;
+}
+static void new_snake(const struct v4e *e, struct games *g, struct snake *s)
+{
+    const double now = s->until;
+    *s = (struct snake){.length = 3, .tail = -1, .since = now, .until = now + 1.2, .begin = now, .care = between_(g, .8, 1), .eaten = now, .ending = pick(g, 3)};
+    board(e, g, &s->wide, &s->high);
+    two_colors(g, s->color);
+    const int y = pick(g, s->high), back = luck(g) < .5;
+    for (int i = 0; i < 3; i++) {
+        s->body[i] = (uint8_t)(s->wide * y + (back ? s->wide - 4 + i : 3 - i));
+        s->on[s->body[i]] = (uint8_t)(i + 1);
+    }
+    bait(g, s);
+}
+static void next_snake(const struct v4e *e, struct games *g, struct snake *s)  /* one cell further */
+{
+    if (s->dead || !s->wide) {
+        new_snake(e, g, s);
+        return;
+    }
+    const int head = s->body[0], tail = s->body[s->length - 1], x = head % s->wide, y = head / s->wide, on = s->on[tail];
+    const int next[4] = {x > 0 ? head - 1 : -1, x < s->wide - 1 ? head + 1 : -1, y > 0 ? head - s->wide : -1, y < s->high - 1 ? head + s->wide : -1};
+    const int careful = luck(g) < s->care - .06 * fmax(0, s->until - s->eaten - 5);  /* hunger makes it reckless */
+    uint8_t far[BOARD], room_[BOARD];
+    double best = -1e9;
+    int go = -1;
+    s->on[tail] = s->grow ? s->on[tail] : 0;  /* the end of the tail makes room */
+    flood(s, s->food, far);
+    for (int i = 0; i < 4; i++) {
+        if (next[i] < 0 || s->on[next[i]])
+            continue;
+        const int space = flood(s, next[i], room_), straight = next[i] == 2 * head - s->body[1];
+        /* A careful one looks whether it could still get to its own tail from there: that always is a way out. */
+        const int tx = tail % s->wide, ty = tail / s->wide;
+        const int out = room_[tail] < 255 || (tx > 0 && room_[tail - 1] < 255) || (tx < s->wide - 1 && room_[tail + 1] < 255) ||
+                        (ty > 0 && room_[tail - s->wide] < 255) || (ty < s->high - 1 && room_[tail + s->wide] < 255);
+        const double worth_ = -(far[next[i]] == 255 ? 60 - .3 * space : far[next[i]]) + (straight ? .6 : 0) + .4 * luck(g) - (careful && !out ? 200 - space : 0);
+        if (worth_ > best) {
+            best = worth_;
+            go = next[i];
+        }
+    }
+    s->since = s->until;
+    if (go < 0 || s->length > .88 * s->wide * s->high) {
+        s->on[tail] = (uint8_t)on;
+        s->dead = go < 0 ? 1 : 2;  /* 2: it has filled the board, and that is a victory */
+        s->until += 4.2;
+        s->tail = -1;
+        return;
+    }
+    s->tail = s->grow ? -1 : tail;
+    s->length += s->grow > 0;
+    s->grow -= s->grow > 0;
+    memmove(s->body + 1, s->body, (size_t)s->length - 1);
+    s->body[0] = (uint8_t)go;
+    for (int i = 0; i < s->length; i++)
+        s->on[s->body[i]] = (uint8_t)(i + 1);
+    if (go == s->food) {
+        s->grow += s->feast ? 4 : 1;
+        s->eaten = s->until;
+        s->meals++;
+        bait(g, s);
+    }
+    s->until += .165 - .06 * fmin(1, s->meals / 50.);
+}
+static struct rgb snake_color(const struct frame *f, const struct snake *s, double i)  /* a wave of scales goes along with it, so that windings side by side stay apart */
+{
+    const struct rgb c = toward(team_color(f, s->color, 0), team_color(f, s->color, 1), i / s->length);
+    return dim(c, (.95 - .5 * i / s->length) * (.8 + .2 * cos(2 * PI * i / 6)));
+}
+static struct rgb hungry_snake(const struct frame *f, const struct spot *k)
+{
+    const struct games *g = f->e->games;
+    const struct snake *s = &g->snake;
+    const double age = g->clock - s->since, part = s->dead ? 1 : clamp(age / (s->until - s->since), 0, 1), fed = s->meals ? exp(-3 * (g->clock - s->eaten)) : 0;
+    double u, v;
+    struct ink ink = {{0, 0, 0}, 0};
+    if (where(g, f, k, &u, &v) == ASIDE) {  /* a strip fills up as the snake grows; the rest is in its color, and lights up when it eats */
+        const double full = (double)s->length / (.88 * s->wide * s->high), end = s->dead ? 1 - smooth((age - 2.5) / 1.2) : 1;
+        const struct rgb c = k->led->alone ? team_color(f, s->color, 0) : snake_color(f, s, (1 - u) * (s->length - 1));
+        paint_over(&ink, toward(c, odd_color(f, s->color), fed), end * (k->led->alone ? .35 + .5 * fed : fmax(.8 * smooth(1 + (full - u) * 14), .7 * fed)));
+        if (s->dead == 1)
+            paint_over(&ink, (struct rgb){.65, .025, .015}, end * smooth(3 * age) * .7);
+        return dried(f, ink);
+    }
+    const double x = u * (s->wide - 1), y = v * (s->high - 1), born = smooth((g->clock - s->begin) / .8);
+    if (!s->dead) {
+        const double beat = .5 + .5 * cos(2 * PI * 1.1 * (g->clock - s->begin)), d = hypot(x - s->food % s->wide, y - s->food / s->wide);
+        const struct rgb c = s->feast ? toward(odd_color(f, s->color), (struct rgb){1, 1, 1}, .6) : odd_color(f, s->color);
+        paint_over(&ink, c, born * (dot(d) * (.55 + .45 * beat) + (s->feast ? .45 : .15) * beat * near_(d / 2.4)));
+    }
+    for (int i = 0; i < 4; i++) {
+        const int cx = (int)x + (i & 1), cy = (int)y + (i >> 1), cell = cx + s->wide * cy, n = cx < s->wide && cy < s->high ? s->on[cell] : 0;
+        if (n < 2 && !(n && s->dead))
+            continue;
+        const double at = (n - 1.) / s->length;
+        struct rgb c = snake_color(f, s, n - 1 + part);
+        double here = tile_(x, y, cell, s->wide);
+        if (s->dead == 1) {  /* it falls apart: from the head on, from the tail on, or everywhere */
+            const double turn = s->ending == 0 ? at : s->ending == 1 ? 1 - at : unit(hash(cell, s->meals, 181)), late = age - .9 - 1.8 * turn;
+            c = toward(c, (struct rgb){1, .12, .04}, .65 * bump(age - .35, .35));
+            c = toward(c, (struct rgb){1, .85, .6}, .8 * bump(late, .25));
+            here *= 1 - smooth(late / .4);
+        } else if (s->dead) {
+            c = toward(c, (struct rgb){1, .9, .6}, .8 * wave01(at * 3 - .8 * age) * smooth(2 * age));
+            here *= 1 - smooth((age - 2.8) / 1.1);
+        }
+        paint_over(&ink, c, here * born);
+    }
+    if (!s->dead) {
+        const int head = s->body[0], neck = s->body[1], end = s->body[s->length - 1];
+        const double hx = neck % s->wide + (head % s->wide - neck % s->wide) * part, hy = neck / s->wide + (head / s->wide - neck / s->wide) * part;
+        if (s->tail >= 0) {
+            const double tx = s->tail % s->wide + (end % s->wide - s->tail % s->wide) * part, ty = s->tail / s->wide + (end / s->wide - s->tail / s->wide) * part;
+            paint_over(&ink, snake_color(f, s, s->length), inside(x - tx) * inside(y - ty));
+        }
+        paint_over(&ink, toward(team_color(f, s->color, 0), (struct rgb){1, 1, 1}, .72), born * inside(x - hx) * inside(y - hy));
+    }
+    return dried(f, ink);
+}
+
+/* ---- the wall ---- */
+
+static int brick_at(const struct wall *w, int x, int y)  /* its color, counted from 1, or 0 */
+{
+    return x >= 0 && x < w->wide && y >= 0 && y < w->high ? w->brick[x + w->wide * y] : 0;
+}
+static void serve(struct games *g, struct wall *w)
+{
+    memset(w->flying, 0, sizeof w->flying);
+    w->flying[0] = 1;
+    w->ball[0] = (struct ball){1, w->bat, 0, 0, 0, 0};
+    w->serve = w->clock + between_(g, .7, 1.2);
+}
+static void build(struct games *g, struct wall *w)  /* a wall, each time of another make */
+{
+    const int deep = (int)fmin(w->wide * .32, 5 + pick(g, 3)), make = pick(g, 5), by = pick(g, 3), shift = pick(g, V4E_COLORS), special = pick(g, 3) ? 2 : 3;
+    int count = 0;
+    memset(w->brick, 0, sizeof w->brick);
+    w->left = 0;
+    for (int x = w->wide - deep; x < w->wide; x++)
+        for (int y = 0; y < w->high; y++) {
+            const int far = w->wide - 1 - x, half = y < w->high - 1 - y ? y : w->high - 1 - y;  /* the same from both sides */
+            const int there = make == 0 || (make == 1 && (far & 1 || (x + y) & 1)) || (make == 2 && far % 3 != 1) || (make == 3 && far <= half + deep - 3) || (make == 4 && unit(hash(g->seed, 64 * w->walls + 8 * far + half, 182)) < .72);
+            if (there) {
+                w->brick[x + w->wide * y] = (uint8_t)(1 + (shift + (by == 0 ? far : by == 1 ? half : (far + half) / 2)) % V4E_COLORS);
+                w->left++;
+            }
+        }
+    for (int i = 0; i < 40 && count < special - 1; i++) {  /* behind one or two of them another ball is hidden */
+        const int cell = w->wide - 1 - pick(g, deep) + w->wide * pick(g, w->high);
+        if (w->brick[cell] && w->brick[cell] < 100) {
+            w->brick[cell] = (uint8_t)(w->brick[cell] + 100);
+            count++;
+        }
+    }
+    w->built = w->clock;
+    w->walls++;
+    serve(g, w);
+    w->serve += 1;
+}
+static void new_wall(const struct v4e *e, struct games *g, struct wall *w, double now)
+{
+    *w = (struct wall){.clock = now, .since = now, .balls = 3, .skill = between_(g, .8, 1.2), .first = between_(g, 8, 10)};
+    board(e, g, &w->wide, &w->high);
+    w->bat = (w->high - 1) / 2.;
+    build(g, w);
+}
+static void hit_brick(struct games *g, struct wall *w, int x, int y)
+{
+    const int cell = x + w->wide * y;
+    w->puff[w->puffs++ % PUFFS] = (struct puff){w->clock, x, y, w->brick[cell] % 100};
+    if (w->brick[cell] > 100)
+        for (int i = 0; i < BALLS; i++)
+            if (!w->flying[i]) {
+                const double a = between_(g, -.7, .7);
+                w->flying[i] = 1;
+                w->ball[i] = (struct ball){x, y, 0, -w->speed * cos(a), w->speed * sin(a), 0};
+                break;
+            }
+    w->brick[cell] = 0;
+    w->left--;
+}
+static void next_moment(const struct v4e *e, struct games *g, struct wall *w)
+{
+    w->clock += BEAT;
+    const double low = w->high - 1, age = w->clock - w->since;
+    if (w->end) {
+        if (age > (w->end == 1 ? 3.6 : 2.8)) {
+            if (w->end == 1) {
+                new_wall(e, g, w, w->clock);
+            } else {
+                w->end = 0;
+                build(g, w);
+            }
+        }
+        return;
+    }
+    w->speed = fmin(16, w->first * (1 + .2 * (w->walls - 1)) + .06 * (w->clock - w->built));
+    if (w->serve > 0) {
+        w->ball[0].y = w->bat;
+        if (w->clock < w->serve)
+            return;
+        const double a = between_(g, .2, .55) * (luck(g) < .5 ? -1 : 1);
+        w->serve = 0;
+        w->ball[0].vx = w->speed * cos(a);
+        w->ball[0].vy = w->speed * sin(a);
+    }
+    double soon = 1e9, want = w->want;
+    int flying = 0;
+    for (int i = 0; i < BALLS; i++) {
+        struct ball *b = &w->ball[i];
+        if (!w->flying[i])
+            continue;
+        b->x += b->vx * BEAT;
+        b->y += b->vy * BEAT;
+        if ((b->y < 0 && b->vy < 0) || (b->y > low && b->vy > 0))
+            b->vy = -b->vy;
+        if (b->x > w->wide - 1 && b->vx > 0)
+            b->vx = -b->vx;
+        const int x = (int)floor(b->x + .5), y = (int)clamp(floor(b->y + .5), 0, low);
+        if (brick_at(w, x, y)) {
+            /* The side that it came through is the one it bounces off, unless another brick covers that side. */
+            const int sx = b->vx > 0 ? 1 : -1, sy = b->vy > 0 ? 1 : -1;
+            const double in_x = (b->x - (x - .5 * sx)) / b->vx, in_y = (b->y - (y - .5 * sy)) / (fabs(b->vy) > 1e-6 ? b->vy : 1e-6);
+            if ((in_x <= in_y || brick_at(w, x, y - sy)) && !brick_at(w, x - sx, y))
+                b->vx = -b->vx;
+            else
+                b->vy = -b->vy;
+            hit_brick(g, w, x, y);
+        }
+        if (b->vx < 0) {  /* where it will come down, with all the times it bounces on the way */
+            const double when = (b->x - 1) / -b->vx, there = wrap((b->y + b->vy * when) / (2 * low)) * 2 * low;
+            if (when > 0 && when < soon) {
+                soon = when;
+                want = (there > low ? 2 * low - there : there) + w->slip;
+            }
+            if (b->x < 1 && b->x > .3 && fabs(b->y - w->bat) < 1.25) {  /* back, and toward a brick if the player gets it right */
+                int left = pick(g, w->left), tx = w->wide - 1, ty = 0;
+                for (int c = 0; c < w->wide * w->high; c++)
+                    if (w->brick[c] && !left--) {
+                        tx = c % w->wide;
+                        ty = c / w->wide;
+                    }
+                const double a = clamp(atan2((luck(g) < .5 ? ty : luck(g) < .5 ? -ty : 2 * low - ty) - b->y, tx - 1) + .06 * slip(g), -.95, .95);
+                b->vx = w->speed * cos(a);
+                b->vy = w->speed * sin(a);
+                w->hits++;
+                w->slip = .58 * w->skill * slip(g) * (w->speed / 10);
+            }
+        }
+        if (b->x < -1.2)
+            w->flying[i] = 0;
+        flying += w->flying[i];
+    }
+    w->want = want;
+    w->bat = clamp(w->bat + clamp(6 * (w->want - w->bat), -9, 9) * BEAT, .5, low - .5);
+    if (!w->left) {
+        w->end = 2;  /* the wall is gone */
+        w->since = w->clock;
+    } else if (!flying) {
+        w->balls--;
+        if (w->balls > 0) {
+            serve(g, w);
+        } else {
+            w->end = 1;
+            w->since = w->clock;
+        }
+    }
+}
+static struct rgb brick_color(const struct frame *f, int n) { return f->e->color[(n - 1) % f->e->look.count]; }
+static struct rgb wall(const struct frame *f, const struct spot *k)
+{
+    const struct games *g = f->e->games;
+    const struct wall *w = &g->wall;
+    const double age = g->clock - w->since, ahead = w->end || w->serve > 0 ? 0 : clamp(g->clock - w->clock, 0, BEAT);
+    const struct puff *last = w->puffs ? &w->puff[(w->puffs - 1) % PUFFS] : NULL;
+    const double hit = last ? exp(-2.5 * (g->clock - last->at)) : 0;
+    double u, v;
+    struct ink ink = {{0, 0, 0}, 0};
+    if (where(g, f, k, &u, &v) == ASIDE) {  /* beside it: the color of the last brick; a strip shows the balls that are left */
+        const struct rgb c = brick_color(f, last ? last->color : 1);
+        const double fade = w->end == 1 ? 1 - smooth(age / 2.5) : 1;
+        paint_over(&ink, c, fade * (.22 + .6 * hit));
+        if (!k->led->alone)
+            for (int i = 0; i < 3; i++)
+                paint_over(&ink, (struct rgb){1, 1, 1}, .8 * bump(u - .1 - .13 * i, .055) * (i < w->balls));
+        if (w->end == 2)
+            paint_over(&ink, palette_at(f, 6 * u - 2 * age), .9 * smooth(3 * age) * (1 - smooth((age - 2) / .8)));
+        return dried(f, ink);
+    }
+    const double x = u * (w->wide - 1), y = v * (w->high - 1), born = g->clock - w->built;
+    paint_over(&ink, (struct rgb){.004, .006, .02}, 1);
+    for (int row = (int)y; row <= (int)y + 1 && row < w->high; row++) {
+        const double fall = w->end == 1 ? (5 + 6 * unit(hash(row, w->hits, 183))) * pow(fmax(0, age - .5), 2) : 0, sx = x + fall;  /* lost: what is left comes down, row by row */
+        for (int col = (int)sx; col <= (int)sx + 1; col++) {
+            const int brick = brick_at(w, col, row);
+            if (!brick)
+                continue;
+            struct rgb c = dim(brick_color(f, brick % 100), (col + row) & 1 ? .62 : .48);
+            if (brick > 100)
+                c = toward(c, (struct rgb){1, 1, 1}, .35 + .3 * cos(5 * g->clock));
+            paint_over(&ink, c, tile_(sx, y, col + w->wide * row, w->wide) * smooth(4 * (born - .06 * (w->wide - col) - .05 * row)) * (w->end == 1 ? 1 - smooth((age - 1.2) / 1.6) : 1));
+        }
+    }
+    for (int i = 0; i < PUFFS && i < w->puffs; i++) {
+        const struct puff *p = &w->puff[i];
+        const double old = g->clock - p->at;
+        if (old < .7)
+            paint_over(&ink, toward(brick_color(f, p->color), (struct rgb){1, 1, 1}, .3), .85 * near_(hypot(x - p->x, y - p->y) - 4.5 * old) * (1 - old / .7));
+    }
+    if (w->end == 2)
+        paint_over(&ink, palette_at(f, hypot(x - w->wide + 1, y - w->high / 2.) / 3 - 2 * age), .85 * smooth(3 * age) * (1 - smooth((age - 1.9) / .8)));
+    const double there = w->end == 1 ? 1 - smooth((age - .4) / 1.2) : 1;
+    paint_over(&ink, (struct rgb){.75, .82, 1}, .9 * there * dot(x) * clamp(1.85 - 1.15 * fabs(y - w->bat), 0, 1));
+    for (int i = 0; i < BALLS && !w->end; i++) {
+        const struct ball *b = &w->ball[i];
+        if (!w->flying[i])
+            continue;
+        const double dx = x - b->x - b->vx * ahead, dy = y - b->y - b->vy * ahead, speed = hypot(b->vx, b->vy);
+        if (speed > 0) {
+            const double behind = -(dx * b->vx + dy * b->vy) / speed, beside = (dx * b->vy - dy * b->vx) / speed;
+            if (behind > 0)
+                paint_over(&ink, (struct rgb){.6, .75, 1}, .4 * fmax(0, 1 - behind / (.2 * speed)) * near_(beside));
+        }
+        paint_over(&ink, (struct rgb){1, 1, 1}, dot(hypot(dx, dy)));
+    }
+    return dried(f, ink);
+}
+
+/* ---- table tennis, from the side ---- */
+
+/* One flight of the ball after the other is worked out as it begins. Cells are 17 cm, so that the table, 16 cells of
+ * them, has its real 2.74 m, and the ball falls as fast as it really does, in time that runs a little slower. */
+#define FALLS_BY 38.0          /* cells per second, each second */
+#define TABLE 4.0              /* the row in which the ball touches the table; the net reaches NET_HIGH above it */
+#define NET_HIGH 1.1
+static double arc(const struct flight *a, double t, double *y)  /* where the ball is on this flight */
+{
+    const double long_ = a->end - a->begin, p = clamp((t - a->begin) / long_, 0, 1.6);
+    *y = a->y0 + (a->y1 - a->y0) * p - FALLS_BY / 2 * long_ * long_ * p * (1 - p);
+    return a->x0 + (a->x1 - a->x0) * p;
+}
+static void fly(struct rally *r, double lasts, double x1, double y1)
+{
+    const struct flight was = r->flight[(r->flights + FLIGHTS - 1) % FLIGHTS];
+    r->flight[r->flights++ % FLIGHTS] = (struct flight){was.end, was.end + lasts, was.x1, was.y1, x1, y1};
+    r->until = was.end + lasts;
+}
+static void ready_to_serve(struct games *g, struct rally *r)
+{
+    const double now = r->until, x = r->side ? 18.6 : 1.4, y = between_(g, 2, 3), up = between_(g, .55, .75);
+    r->flight[r->flights++ % FLIGHTS] = (struct flight){now, now + .6, x, y, x, y};  /* thrown up, and hit as it comes down */
+    r->until = now + .6;
+    fly(r, up, x, y);
+    r->next = STRUCK;
+    r->shots = 0;
+}
+static void next_flight(struct games *g, struct rally *r)
+{
+    const int side = r->side, way = side ? -1 : 1;
+    const struct flight *was = &r->flight[(r->flights + FLIGHTS - 1) % FLIGHTS];
+    if (r->next == NEW_MATCH) {
+        const double now = r->until;
+        *r = (struct rally){.until = now, .since = now, .side = pick(g, 2), .skill = {between_(g, .85, 1.1), between_(g, .85, 1.1)}};
+        r->first = r->side;
+        two_colors(g, r->color);
+        ready_to_serve(g, r);
+    } else if (r->next == STRUCK) {  /* the one on this side hits it, over the net and onto the table, mostly */
+        const double hurry = r->fast ? 1.9 : 1, bad = luck(g) / r->skill[side] * (r->shots ? 1 : 3);
+        const int smash = r->shots > 1 && was->y1 < 1.9 && luck(g) < .75;
+        double x = 10 + way * between_(g, 2.6, 7), y, lasts = smash ? between_(g, .24, .3) : luck(g) < .1 ? between_(g, .75, .85) : between_(g, .42, .62);
+        r->shots++;
+        r->fast = smash;
+        r->struck[side] = r->until;
+        r->hit[side][0] = was->x1;
+        r->hit[side][1] = was->y1;
+        if (bad < .03 * hurry) {  /* into the net */
+            fly(r, .3, 10 - way * .6, TABLE - .6);
+            r->next = IN_NET;
+            return;
+        }
+        struct flight try = {0, lasts, was->x1, was->y1, x, TABLE};
+        for (; lasts < .9; lasts += .02) {  /* as flat as wanted, but over the net */
+            try.end = lasts;
+            arc(&try, lasts * (10 - was->x1) / (x - was->x1), &y);
+            if (y < TABLE - NET_HIGH - .35)
+                break;
+        }
+        if (bad < .065 * hurry) {  /* over the end of the table */
+            fly(r, lasts * 1.25, 10 + way * 11.5, TABLE + 1.3);
+            r->next = POINT;
+            r->wins = 1 - side;
+            return;
+        }
+        fly(r, lasts, x, TABLE);
+        r->next = BOUNCED;
+    } else if (r->next == IN_NET) {
+        fly(r, .35, 10 - way * 1.5, TABLE);
+        r->next = POINT;
+        r->wins = 1 - side;
+    } else if (r->next == BOUNCED) {  /* up from the table to the other one */
+        const double lasts = r->fast ? between_(g, .24, .3) : between_(g, .32, .46), x = 10 + way * between_(g, 8.2, 9.2);
+        const double y = clamp(was->y1 - between_(g, .9, 2.6), 1.3, 3.2);
+        if (luck(g) * r->skill[1 - side] < (r->fast ? .3 : .045)) {  /* too fast or too far away */
+            fly(r, 1.5 * lasts, x + way * 4, y + 1);
+            r->next = POINT;
+            r->wins = side;
+        } else {
+            fly(r, lasts, x, y);
+            r->side = 1 - side;
+            r->next = STRUCK;
+        }
+    } else if (r->next == POINT) {
+        r->score[r->wins]++;
+        r->pointed = r->until;
+        const int high = r->score[0] > r->score[1] ? 0 : 1, over_ = r->score[high] >= 11 && r->score[high] - r->score[1 - high] >= 2;
+        r->points++;
+        r->side = (r->points / 2 + r->first) & 1;
+        r->next = over_ ? NEW_MATCH : SERVE;
+        r->over = over_;
+        r->until += over_ ? 6 : between_(g, .9, 1.3);
+    } else {
+        ready_to_serve(g, r);
+    }
+}
+static struct rgb rally(const struct frame *f, const struct spot *k)
+{
+    const struct games *g = f->e->games;
+    const struct rally *r = &g->rally;
+    const double now = g->clock, since = now - r->pointed;
+    const int waits = r->next == SERVE || r->next == NEW_MATCH, winner = r->score[1] > r->score[0];
+    const double joy = waits || since < 1 ? smooth(since / .15) * (1 - smooth((since - .5) / .7)) : 0;
+    const struct field *q = &g->field[f->stage != &f->e->all ? k->led->device : V4E_DEVICES];
+    const double thin = fmax(1, 20 / fmax(1, fmax(q->wide, q->high))), party = r->over ? smooth(since / .5) * (1 - smooth((since - 4.5) / 1.3)) : 0;
+    double u, v;
+    struct ink ink = {{0, 0, 0}, 0};
+    if (where(g, f, k, &u, &v) == ASIDE) {  /* a strip keeps the score from both ends; the rest is in the color of the one who scored last */
+        const int half = u >= .5, small = k->led->alone;
+        const double full = r->score[half] / 11., at = (half ? 1 - u : u) * 2;
+        if (small)
+            paint_over(&ink, team_color(f, r->color, r->points ? r->wins : r->first), .25 + .6 * joy + .15 * wave01(.4 * now));
+        else
+            paint_over(&ink, team_color(f, r->color, half), .06 + .85 * smooth(1 + (full - at) * 10) * (full > 0) + .3 * joy * (half == r->wins));
+        paint_over(&ink, team_color(f, r->color, winner), party * (.3 + .7 * wave01(1.6 * u - .75 * now)));
+        return dried(f, ink);
+    }
+    const double x = 20 * u, y = 5 * v, dark = r->over ? 1 - smooth((since - 4.5) / 1.3) : smooth((now - r->since) / .8);
+    paint_over(&ink, (struct rgb){.003, .005, .018}, 1);
+    for (int side = 0; side < 2; side++)  /* the light of the side that scored */
+        paint_over(&ink, team_color(f, r->color, side), .3 * joy * (side == r->wins) * near_((x - 20 * side) / 9) * (y < 4.4));
+    paint_over(&ink, team_color(f, r->color, winner), .55 * party * wave01(hypot(x - 20 * winner, 2 * y - 5) / 9 - .9 * since) * (y < 4.4));
+    const double edge = fabs(x - 10);
+    paint_over(&ink, toward((struct rgb){.0, .13, .42}, (struct rgb){.5, .6, .7}, .8 * dot((edge - 8) / thin)), smooth(3 * (y - 4.35)) * smooth(2 * (8.7 - edge)));
+    paint_over(&ink, (struct rgb){.3, .33, .33}, dot((x - 10) / thin) * smooth(2.5 * (y - TABLE + NET_HIGH + .5)));
+    for (int side = 0; side < 2; side++) {  /* the bats are where the ball gets hit, in time */
+        double bx = side ? 18.6 : 1.4, by = 2.6, most = 0;
+        const double ago = now - r->struck[side], swing = ago >= 0 && ago < .3 ? sin(PI * ago / .3) : 0;
+        for (int i = 0; i < FLIGHTS; i++) {
+            const struct flight *a = &r->flight[i];
+            const int mine = side ? a->x1 > 16.5 : a->x1 < 3.5, theirs = r->next == POINT && i == (r->flights + FLIGHTS - 1) % FLIGHTS;
+            const double t = now < a->end ? smooth(1 - (a->end - now) / .34) : 1 - smooth((now - a->end) / .4);
+            if (a->end > 0 && mine && t > most) {
+                most = t;
+                bx = (side ? 18.6 : 1.4) + (a->x1 - (side ? 18.6 : 1.4)) * t * (theirs ? .3 : 1);
+                by = 2.6 + (a->y1 - 2.6) * t * (theirs ? .4 : 1);  /* too late */
+            }
+        }
+        bx += (side ? 1 : -1) * (.95 - 1.1 * swing);
+        paint_over(&ink, team_color(f, r->color, side), dot((x - bx) / thin) * clamp(1.75 - 1.15 * fabs(y - by), 0, 1));
+    }
+    if (!r->over && !(waits && since > .2)) {
+        const int last = (r->flights + FLIGHTS - 1) % FLIGHTS;
+        for (int i = 3; i >= 0; i--) {  /* the ball, and where it just was */
+            const double t = now - .028 * i;
+            int n = last;
+            while (n != (last + 1) % FLIGHTS && r->flight[n].begin > t && r->flight[(n + FLIGHTS - 1) % FLIGHTS].end > 0)
+                n = (n + FLIGHTS - 1) % FLIGHTS;
+            double by;
+            const double bx = arc(&r->flight[n], t, &by);
+            paint_over(&ink, (struct rgb){1, 1, 1}, dot(hypot((x - bx) / thin, y - by)) * (i ? .42 - .1 * i : 1) * (waits ? 1 - since / .2 : 1));
+        }
+    }
+    ink.c = dim(ink.c, dark);
+    return dried(f, ink);
+}
+
 /* ---- */
 
 /* Goes on with the game that this pattern shows, by `step` seconds of it. */
@@ -1286,8 +1861,12 @@ static void play_on(struct v4e *e, draw *paint, double step)
         g->variation = variation;
         g->penalties.kicks = 0;
         g->penalties.until = 0;
+        g->snake = (struct snake){.wide = 0};
+        g->rally = (struct rally){.next = NEW_MATCH};
         if (paint == football)
             new_match(g, &g->football);
+        else if (paint == wall)
+            new_wall(e, g, &g->wall, .0071);
     }
     g->clock += step;
     if (paint == blocks) {
@@ -1295,6 +1874,15 @@ static void play_on(struct v4e *e, draw *paint, double step)
             g->blocks = (struct blocks){.above = view == V4E_FROM_ABOVE, .doing = OVER, .since = g->clock, .until = g->clock};
         while (g->blocks.until <= g->clock)
             next_blocks(g, &g->blocks, shape_of(e, g, 4.3));
+    } else if (paint == hungry_snake) {
+        while (g->snake.until <= g->clock)
+            next_snake(e, g, &g->snake);
+    } else if (paint == wall) {
+        while (g->wall.clock + BEAT <= g->clock)
+            next_moment(e, g, &g->wall);
+    } else if (paint == rally) {
+        while (g->rally.until <= g->clock)
+            next_flight(g, &g->rally);
     } else if (view == V4E_FROM_BEHIND) {
         while (g->penalties.until <= g->clock)
             next_penalty(g, &g->penalties);

@@ -1513,6 +1513,12 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"football", "Football", "A match that plays itself: passes, tackles, shots, goals and a crowd. From behind it is penalties.", 0, V4E_ANY,
       COLORS(0xFF2010, 0x1E5AFF, 0xFFC400, 0xC828FF, 0x00D2FF, 0xFF6400),
       {R(VIEW, 0, V4E_FROM_BEHIND, V4E_FROM_ABOVE), PART(SPREAD, 1), SECONDS(40, 400, 120), SEED}}, football, PLAYED},
+    {{"hungry_snake", "Hungry Snake", "A snake hunts for food, grows with every bite, and in the end has no way out.", 0, V4E_ANY,
+      COLORS(0x32F03C, 0x0050FF, 0xFF2814, 0xFFC800, 0xBE28FF, 0x00D2D2), {PART(SPREAD, 1), SECONDS(40, 400, 120), BACKGROUND(0x000205), SEED}}, hungry_snake, PLAYED},
+    {{"wall", "Ball and Wall", "A ball breaks a wall, brick by brick, and a bat keeps it in play. Each wall is another one.", 0, V4E_ANY,
+      COLORS(0xFF1E14, 0xFF7800, 0xFFD200, 0x28E632, 0x008CFF, 0x961EFF), {PART(SPREAD, 1), SECONDS(40, 400, 120), SEED}}, wall, PLAYED},
+    {{"rally", "Table Tennis", "Two play table tennis, seen from the side, up to eleven points. A strip keeps the score.", 0, V4E_ANY,
+      COLORS(0xFF2010, 0xFFC400, 0x28E650, 0xC828FF, 0xFF6400), {PART(SPREAD, 1), SECONDS(40, 400, 120), SEED}}, rally, PLAYED},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
