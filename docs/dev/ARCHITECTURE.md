@@ -8,7 +8,8 @@ newest frame in memory, and small request files. How the window is meant to work
 v4lighting.py        launcher and command line
 v4/
   core/              settings, colors, key and desk geometry, messages between processes. signals.py: numbers that effects follow
-  engine/            settings + time + keys + sound -> colors for every light
+  engine/            settings + time + keys + sound -> colors for every light. inputs.py: keys and what the computer plays.
+                     music.py: the drums, beat, notes and sides in it, found by native/music.c
   devices/           base.py: the interface of every light. detect.py: finds hardware, sends nothing
                      products/: the list of lights and their drivers. catalog.py: names whatever is plugged in with it
                      untried.py: which of them stay dark until the user asks, or
@@ -61,6 +62,7 @@ tests/
   families_check.py  every driver on native/hid_light.h, against simulated devices that families/ describes from the sources
   qmk_check.py       the drivers for QMK keyboards against the keyboards' own firmware, compiled into the test
   network_lamps_check.py  WiZ, Magic Home, BanlanX SP63xE and ELK-BLEDOM: lamps that get few colors, simulated in a network of their own
+  music_check.py     drums, tempo, notes and sides in sounds made by the check, how late and at what cost
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
   strip_day_check.py   and stores at most 40 colors, effects and hand-backs a day
   light_link_check.py  the Bluetooth connection to a light that is made faster: once for each connection, and never again if it broke off

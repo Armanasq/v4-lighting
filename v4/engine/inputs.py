@@ -16,7 +16,7 @@ import numpy as np
 
 from ..core.keys import presses, x11
 from .music import Listener
-from .native import Music
+from .native import EngineError, Music
 
 WINDOWS = sys.platform == "win32"
 # GNOME says over the session bus how long the computer was not used, on Wayland too
@@ -172,11 +172,18 @@ class Sound:
     """Analyzes system playback. It never opens a microphone and never stores audio."""
     def __init__(self):
         self.info, self.fix = "Opening playback...", None
-        self.bands, self.peak, self.music = np.zeros(110), None, Music()
+        self.bands, self.peak, self.music, self.heard = np.zeros(110), None, Music(), 0.
         self.gain, self.release = 0, .14
-        self.chunks = collections.deque(maxlen=40)
+        self.chunks, self.fresh = collections.deque(maxlen=40), threading.Event()
         self.stop = threading.Event()
         threading.Thread(target=self._run, daemon=True).start()
+
+    def moment(self):
+        """The Music now: the beat goes on between two parts of the sound."""
+        now, passed = Music.from_buffer_copy(self.music), min(.1, time.monotonic() - self.heard)
+        now.beat = (now.beat + passed * now.tempo / 60) % 1
+        now.bar = (now.bar + passed * now.tempo / 240) % 1
+        return now
 
     def _run(self):
         while not self.stop.is_set():
@@ -186,6 +193,8 @@ class Sound:
                 self.info = "Install PyAudioWPatch to use this effect (see README)."
             except FileNotFoundError:
                 self.info, self.fix = "Reading playback needs one more system package", "sound"
+            except EngineError as error:
+                self.info = str(error)
             except Exception as error:
                 self.info = "Playback unavailable. Retrying..."
                 logging.warning("Playback: %s", error)
@@ -207,6 +216,7 @@ class Sound:
                 rest = data[whole:]
                 if whole:
                     self.chunks.append(data[:whole])
+                    self.fresh.set()
         threading.Thread(target=pump, daemon=True).start()
         try:
             self._analyze(rate, channels, lambda: process.poll() is None)
@@ -224,6 +234,7 @@ class Sound:
             def callback(data, count, info, flags):
                 if data:
                     self.chunks.append(data)
+                    self.fresh.set()
                 return None, pa.paContinue
             stream = audio.open(format=pa.paFloat32, channels=channels, rate=rate, input=True,
                                 input_device_index=device["index"], frames_per_buffer=256,
@@ -238,8 +249,10 @@ class Sound:
         analyzer, listener = Analyzer(rate), Listener(rate, channels)
         self.info, self.fix = f"{rate / 1000:g} kHz, {channels} channels", None
         last = asked = time.monotonic()
-        pause = .09  # seconds without samples after which nothing plays
-        while not self.stop.wait(.012):
+        shown, pause = 0., .09  # pause: seconds without samples after which nothing plays
+        while not self.stop.is_set():
+            self.fresh.wait(.012)
+            self.fresh.clear()
             if not alive():
                 raise RuntimeError("the playback device closed")
             if moved and time.monotonic() - asked >= 1:
@@ -255,5 +268,7 @@ class Sound:
             else:
                 continue
             last = now
-            self.music = listener.hear(part)
-            self.bands, self.peak = analyzer.bands(listener, self.gain, self.release)
+            self.music, self.heard = listener.hear(part), now
+            if now - shown >= .009:  # Windows brings samples each 5 ms, faster than any light shows bands
+                shown = now
+                self.bands, self.peak = analyzer.bands(listener, self.gain, self.release)

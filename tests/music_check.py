@@ -13,6 +13,7 @@ What must hold, written down before the first run:
   loudness  a sine of 997 Hz at full scale on one side is -3.01 LKFS, as ITU-R BS.1770 says, within .1
   drop      once, within .3 s, when bass and drums come back after 8 s without; never in a song that goes on, nor when one starts
   any       every value finite and in its range for silence, full scale, samples that are no numbers, 1 to 8 channels, 44.1 to 192 kHz
+  memory    the C code with sanitizers, at every rate and number of channels it takes, with nasty samples: nothing out of bounds or undefined
   delay     from the first sample of a drum to its count, sound coming in parts of 10 ms: 20 ms in the middle, 40 ms at worst
   bands     the 110 levels of inputs.Analyzer are what they were in version 0.1.0, within a hundredth
   cost      all analysis takes less than 3 % of one core at 48 kHz
@@ -21,7 +22,10 @@ What must hold, written down before the first run:
 """
 import math
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -33,7 +37,7 @@ from v4.engine import music  # noqa: E402
 
 RATE, PART = 48000, 480
 CHORDS = {"C": (0, 4, 7), "Am": (9, 0, 4), "F": (5, 9, 0), "G": (7, 11, 2)}
-SEEDS = range(1, 7)
+SEEDS = range(41, 47)  # the numbers in music.c were tried out on songs 11 to 36, and seen to hold or not on 1 to 6. These are new to it
 failed = []
 
 
@@ -74,16 +78,16 @@ def note(pitch, seconds, bright, attack=.004):
     return tone * np.minimum(1, t / attack) * np.minimum(1, (t[-1] - t) / .02)
 
 
-def song(tempo, seconds, seed, hats=2, swing=.5, style=None, quiet=None):
-    """(samples of two channels, {"kick", "snare", "hat", "beat": when each falls}). `tempo` a number, or (one, another, when it changes). In `quiet`,
+def song(tempo, seconds, seed, hats=2, swing=.5, style=None, quiet=None, bass=1.):
+    """(samples of two channels, {"kick", "snare", "hat", "bass", "beat": when each falls}). `tempo` a number, or (one, another, when it changes). In `quiet`,
     (from, to) in seconds, there are only chords and hats. `swing`: where the second half of a beat starts."""
     dice = np.random.default_rng(seed)
     sounds, out = kit(dice), np.zeros((round((seconds + 1) * RATE), 2))
     style = style or ("house", "rock", "broken")[seed % 3]
-    level = {"kick": .8, "snare": dice.uniform(.45, .8), "hat": dice.uniform(.15, .4), "bass": dice.uniform(.1, .22), "chord": dice.uniform(.03, .07)}
+    level = {"kick": .8, "snare": dice.uniform(.45, .8), "hat": dice.uniform(.15, .4), "bass": dice.uniform(.1, .22) * bass, "chord": dice.uniform(.03, .07)}
     kicks = {"house": (0, 1, 2, 3), "rock": (0, 1.5, 2), "broken": (0, 2.5)}[style]
     pan = {"kick": 0, "snare": dice.uniform(-.2, .2), "hat": dice.uniform(-.5, .5), "bass": 0}
-    true, longer = {"kick": [], "snare": [], "hat": [], "beat": []}, dice.random() < .5
+    true, longer = {"kick": [], "snare": [], "hat": [], "bass": [], "beat": []}, dice.random() < .5
 
     def put(sound, when, loud, side=0.):
         at = round(when * RATE)
@@ -109,6 +113,7 @@ def song(tempo, seconds, seed, hats=2, swing=.5, style=None, quiet=None):
         if not inside:
             for place in (0, .5) if longer else (.5,):
                 put(note(roots[0] % 12 - 9 - 36 + 12 * (roots[0] < 4), .45 * long, 500), now + bent(place) * long, level["bass"])
+                true["bass"].append(now + bent(place) * long)
         if beat % 4 == 0:
             for i, one in enumerate(roots):
                 put(note(one - 9 - (12 if one > 6 else 0), 4 * long, 2500, attack=.03), now, level["chord"], (i - 1) * .6)
@@ -185,10 +190,10 @@ def scores(rows):
     return hits / max(1, hits + missed), hits / max(1, hits + wrong), twice / max(1, hits)
 
 
-def songs(seeds, seconds=20):
+def songs(seeds, seconds=20, **more):
     for seed in seeds:
         for tempo, hats, swing in ((95, 2, .64), (124, 2, .5), (140, 4, .5), (174, 2, .5)):
-            yield song(tempo, seconds, 100 * seed + tempo, hats, swing)
+            yield song(tempo, seconds, 100 * seed + tempo, hats, swing, **more)
 
 
 def drums(seeds=SEEDS):
@@ -210,19 +215,23 @@ def drums(seeds=SEEDS):
               f"(plain threshold: found {simple[0]:.1%}, right {simple[1]:.1%}, twice {simple[2]:.1%})")
         delays = [delay for row in rows[name, "ours"] for delay in row[4]]
         print(f"      {name}: {np.median(delays) * 1000:.0f} ms in the middle, {np.quantile(delays, .95) * 1000:.0f} for 95 of 100, {max(delays) * 1000:.0f} at worst")
+    hard = scores([matched(true["kick"][true["kick"] >= 2], (times := struck(listen(samples)[0], "kick"))[times >= 2]) for samples, true in songs(list(seeds)[:3], bass=3.)])
+    print(f"      with a bass about as loud as the kick: kick found {hard[0]:.1%}, right {hard[1]:.1%}")
     check("delay", np.median(late) <= .02 and max(late) <= .04, f"{np.median(late) * 1000:.0f} ms in the middle, {max(late) * 1000:.0f} ms at worst")
 
 
 # ---- beat ----
 
 def tempos(seeds=SEEDS):
-    errors = []
+    errors, simple, many, bars = [], 0, 0, []
     for title, hats, swing in (("straight", 2, .5), ("swing", 2, .64), ("fast hats", 4, .5)):
         for tempo in (70, 95, 120, 128, 140, 174):
             said, good, first, sure = [], 0, [], []
             for seed in seeds:
                 samples, true = song(tempo, 24, 1000 * seed + tempo, hats, swing)
                 found, _ = listen(samples)
+                kicks = plain(samples, "kick")
+                simple, many = simple + (abs(60 / np.median(np.diff(kicks[kicks > 8])) / tempo - 1) <= .02), many + 1
                 late = [now.tempo for when, now in found if when >= 8]
                 right = [abs(value / tempo - 1) <= .02 for value in late]
                 good += all(right)
@@ -232,8 +241,12 @@ def tempos(seeds=SEEDS):
                 sure.append(float(np.median([now.sure for when, now in found if when >= 8])))
                 if np.mean(right) > .9:
                     errors += off(found, true["beat"], tempo)
+                    places = [((when - .05) * tempo / 240, now.bar) for when, now in found if when >= 12]
+                    bars.append(np.mean([abs((a - b + .5) % 1 - .5) < .1 for a, b in places]))
             check("tempo", good == len(seeds) and min(sure) > .6, f"{tempo} {title}: {good} of {len(seeds)} songs right all the time from 8 s on, said {[round(v, 1) for v in said]}, "
                   f"first right after {max(first):.1f} s at worst, sure {min(sure):.2f} at least")
+    print(f"      the first of the four beats is the right one in {np.mean(np.array(bars) > .9):.0%} of the songs after 12 s; a guess would be right in 25 %")
+    print(f"      the simple way, the median time between the kicks of a plain threshold: {simple} of {many} songs right")
     check("beat", np.median(errors) <= .02 and np.quantile(errors, .95) <= .045,
           f"{np.median(errors) * 1000:.0f} ms off in the middle, {np.quantile(errors, .95) * 1000:.0f} ms for 95 of 100, where the tempo is right")
     for one, other in ((100, 130), (128, 90), (140, 125)):
@@ -316,7 +329,7 @@ def drops():
     good, false, late = 0, 0, []
     for seed in SEEDS:
         samples, true = song(126, 40, 4000 + seed, quiet=(16, 24))
-        back = true["kick"][true["kick"] >= 23.9][0]
+        back = min(true[name][true[name] >= 23.9][0] for name in ("kick", "bass"))
         found, _ = listen(samples)
         jumps = [when for (when, now), (_, before) in zip(found[1:], found) if now.drop > before.drop + .3]
         hit = [when for when in jumps if 0 <= when - back <= .3]
@@ -367,6 +380,57 @@ def anything():
         check("any", missed <= 1 and abs(found[-1][1].tempo / 120 - 1) < .02, f"{rate} Hz: {hits} kicks found, {missed} missed, tempo {found[-1][1].tempo:.1f}")
 
 
+NASTY = '''
+#include MUSIC
+#include <stdio.h>
+static uint64_t dice = 7;
+static uint32_t roll(void) { dice ^= dice << 13; dice ^= dice >> 7; dice ^= dice << 17; return (uint32_t)(dice >> 16); }
+int main(void)
+{
+    static float samples[3000 * CHANNELS];
+    static const double RATES[] = {8000, 11025, 16000, 22050, 32000, 44100, 48000, 64000, 68000, 69000, 88200, 96000, 176400, 192000, 384000, 768000};
+    double levels[LEVELS], note[2];
+    struct v4e_music music;
+    if (v4a_create(7999, 2) || v4a_create(48000, 0) || v4a_create(48000, 33) || v4a_create(NAN, 2) || v4a_create(1e9, 2))
+        return 1;
+    for (size_t r = 0; r < sizeof RATES / sizeof *RATES; r++)
+        for (int channels = 1; channels <= CHANNELS; channels += 1 + channels / 3) {
+            struct v4a *a = v4a_create(RATES[r], channels);
+            for (int turn = 0; turn < 20; turn++) {
+                const size_t count = roll() % 3000;
+                const uint32_t kind = roll() % 6;
+                for (size_t i = 0; i < count * (size_t)channels; i++) {
+                    const uint32_t bits = roll();
+                    memcpy(&samples[i], &bits, sizeof bits);
+                    samples[i] = kind == 0 ? samples[i] : kind == 1 ? 0 : kind == 2 ? 1 : (float)roll() / 4e9f - .5f;
+                }
+                if (v4a_hear(a, samples, count, &music) && !(music.sure >= 0 && music.sure <= 1 && music.beat >= 0 && music.beat < 1 && isfinite(music.tempo)))
+                    return 2;
+                v4a_levels(a, levels, note);
+                for (int i = 0; i < LEVELS; i++)
+                    if (!isfinite(levels[i]))
+                        return 3;
+            }
+            v4a_destroy(a);
+        }
+    v4a_destroy(NULL);
+    return v4a_hear(NULL, samples, 1, &music);
+}
+'''
+
+
+def memory():
+    if not shutil.which("gcc"):
+        print("      memory: left out, there is no gcc")
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        program = Path(folder) / "nasty"
+        subprocess.run(["gcc", "-std=gnu11", "-g", "-O1", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f'-DMUSIC="{music.SOURCES[0]}"',
+                        "-x", "c", "-", "-o", program, "-lm"], input=NASTY, text=True, check=True)
+        done = subprocess.run([program], capture_output=True, text=True)
+    check("memory", not done.returncode, "16 rates, 1 to 32 channels" if not done.returncode else f"stopped with {done.returncode}: {done.stderr[:1500]}")
+
+
 def bands():
     from v4.engine.inputs import Analyzer
     dice, worst, notes_off = np.random.default_rng(8), 0, 0
@@ -410,26 +474,35 @@ def first_bands(rate, samples):
 
 def cost():
     from v4.engine.inputs import Analyzer
-    samples, _ = song(128, 20, 31)
-    shares = {"music": [], "bands": []}
-    for _ in range(3):
-        listener, analyzer = music.Listener(RATE, 2), Analyzer(RATE)
-        spent = {"music": 0., "bands": 0.}
+    seconds, spent = 10, []
+    samples, _ = song(128, seconds, 31)
+    for _ in range(7):
+        listener, analyzer, runs = music.Listener(RATE, 2), Analyzer(RATE), np.zeros((seconds, 2))
         for at in range(0, len(samples), PART):
-            part = samples[at:at + PART]
-            start = time.process_time()
-            listener.hear(part)
-            middle = time.process_time()
+            start = time.thread_time()
+            listener.hear(samples[at:at + PART])
+            middle = time.thread_time()
             analyzer.bands(listener)
-            spent["music"] += middle - start
-            spent["bands"] += time.process_time() - middle
-        for name in shares:
-            shares[name].append(spent[name] / 20)
-    total = min(a + b for a, b in zip(*shares.values()))
-    check("cost", total < .03, f"{total:.1%} of one core, of it {min(shares['music']):.1%} for music and {min(shares['bands']):.1%} for the 110 bands")
+            runs[at // RATE] += middle - start, time.thread_time() - middle
+        spent.append(runs)
+    ours, levels = np.min(spent, axis=0).mean(axis=0)  # the quickest of each second: other programs on this computer slow it down
+    check("cost", ours + levels < .03, f"{ours + levels:.1%} of one core, of it {ours:.1%} for music and {levels:.1%} for the 110 bands. In the middle {np.median(spent, axis=0).mean(axis=0).sum():.1%}")
 
 
-PARTS = {"drums": drums, "tempo": tempos, "sure": certain, "notes": notes, "sides": sides, "loudness": loudness, "drop": drops, "any": anything, "bands": bands, "cost": cost}
+def windows():
+    """How late a bass note is in the bands of long pieces and in those of short ones. Nothing to pass, for docs."""
+    from v4.engine.inputs import Analyzer
+    t = np.arange(4 * RATE) / RATE
+    tone = (np.sin(2 * np.pi * 60 * t) * ((t < 1) | (t >= 3)) * .5).astype(np.float32)  # once before, as each is measured by the loudest of late
+    listener, analyzer, rows = music.Listener(RATE, 2), Analyzer(RATE), []
+    for at in range(0, len(tone), 48):
+        now = listener.hear(np.stack([tone, tone], 1)[at:at + 48])
+        rows.append((max(analyzer.bands(listener, release=.001)[0][:27]), now.bass))
+    for name, values in zip(("the bands", "Music.bass"), np.array(rows).T):
+        print(f"      a tone of 60 Hz is at 50, 80 and 95 % of its level after {', '.join(str(int(np.argmax(values[3000:] >= share * values[-100:].max()))) for share in (.5, .8, .95))} ms in {name}")
+
+
+PARTS = {"drums": drums, "tempo": tempos, "sure": certain, "notes": notes, "sides": sides, "loudness": loudness, "drop": drops, "any": anything, "memory": memory, "bands": bands, "windows": windows, "cost": cost}
 
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:

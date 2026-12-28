@@ -143,8 +143,8 @@ def headers():
     for source in sorted(native.glob("*.c")):
         rule = subprocess.run(["gcc", "-MM", str(source)], capture_output=True, text=True).stdout.replace("\\\n", " ")
         needs[source.name] = {Path(word).name for word in re.findall(r"native/[\w.]+", rule)}
-    found = json.loads(py("""import json; from v4.engine import native, room_light; from v4.system import setup
-print(json.dumps({"engine.c": [p.name for p in native.SOURCES], "room_light.c": [p.name for p in room_light.SOURCES]}))"""))
+    found = json.loads(py("""import json; from v4.engine import music, native, room_light; from v4.system import setup
+print(json.dumps({"engine.c": [p.name for p in native.SOURCES], "music.c": [p.name for p in music.SOURCES], "room_light.c": [p.name for p in room_light.SOURCES]}))"""))
     found["mouse_light.c"] = [*json.loads(py("import json; from v4.system import setup; print(json.dumps([Path(name).name for name in setup.MOUSE_SOURCES]))".replace("import json;", "import json; from pathlib import Path;")))]
     found["light_link.c"] = [Path(name).name for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.LINK_SOURCES))"))]
     found["key_light.c"] = [Path(name).name for name in json.loads(py("import json; from v4.system import setup; print(json.dumps(setup.KEY_SOURCES))"))]

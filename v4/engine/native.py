@@ -102,7 +102,7 @@ def _compile(compiler, flags, source, path, windows):
 
 def build(target=None, sources=None):
     """The engine's library: on Windows the one that is shipped, if it is of this source, else compiled on first use, next to the light
-    driver. The name holds a hash of the source. room_light.py gets its kernel here too.
+    driver. The name holds a hash of the source. music.py and room_light.py get theirs here too.
 
     `target` cross-compiles with zig, for example "x86_64-windows-gnu".
     """

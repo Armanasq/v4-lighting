@@ -374,10 +374,10 @@ def _loads(path):
 
 
 def drivers():
-    """The names of the C files that build_driver() builds: all but the engine's two, that of Windows, the programs for root and
+    """The names of the C files that build_driver() builds: all but the engine's three, that of Windows, the programs for root and
     the drivers that only one of these has."""
     return sorted(path.stem for path in (PACKAGE / "native").glob("*.c")
-                  if path.stem not in ("engine", "room_light", "hid_windows", *HELPED) and not re.search(rb"^int main\(", path.read_bytes(), re.M))
+                  if path.stem not in ("engine", "music", "room_light", "hid_windows", *HELPED) and not re.search(rb"^int main\(", path.read_bytes(), re.M))
 
 
 def build_driver(name="v4hid"):

@@ -322,9 +322,9 @@ def elf(path):
 
 def compile_drivers(app, work):
     """The engine and every driver, built from the staged sources by the app's own functions, under the names that it looks for."""
-    code = ("from v4.system import setup\nfrom v4.engine import native, room_light\n"
+    code = ("from v4.system import setup\nfrom v4.engine import music, native, room_light\n"
             "built = [setup.build_driver(name) for name in setup.drivers()]\n"
-            "built += [native.build(), native.build(sources=room_light.SOURCES)]\n"
+            "built += [native.build(), native.build(sources=music.SOURCES), native.build(sources=room_light.SOURCES)]\n"
             "print(*built, sep='\\n')\n")
     environment = {**os.environ, "XDG_CACHE_HOME": str(work / "cache"), "PYTHONDONTWRITEBYTECODE": "1"}
     said = run(SYSTEM_PYTHON, "-c", code, cwd=app, env=environment, capture_output=True, text=True).stdout

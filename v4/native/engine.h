@@ -135,18 +135,18 @@ struct v4e_look {
     int32_t from;                       /* the LED that the Follow pattern copies, or -1 */
 };
 
-/* What the sound is made of at one moment, see engine/music.py. Everything goes from 0 to 1 unless it says more. */
+/* What the sound is made of at one moment, see music.c. Everything goes from 0 to 1 unless it says more. */
 struct v4e_music {
-    double level, energy;               /* how loud it is against the last ten seconds: now, and over seconds */
-    double bass, middle, treble;        /* three ranges of notes: up to 150 Hz, up to 2 kHz, above */
+    double level, energy;               /* how loud it is: now, against the last ten seconds; and over three seconds, against the last minutes */
+    double bass, middle, treble;        /* three ranges of notes, each against its own last ten seconds: up to 150 Hz, up to 2 kHz, above */
     double kick, snare, hat;            /* jump to the strength of a drum when it is struck, and fall */
     double tempo;                       /* beats a minute, 0 if there is none to be heard */
-    double beat, bar;                   /* the place in this beat, and in four of them: 0 when the beat falls. The first of the four is a guess */
+    double beat, bar;                   /* the place in this beat, and in four of them: 0 when the beat falls. The first of the four is a guess. 0 without a tempo */
     double sure;                        /* how certain the tempo is */
     double bright, rough;               /* where the middle of the sound lies, low to high; noise (1) against notes (0) */
     double side, wide;                  /* -1 all left to 1 all right; how much the two sides differ */
-    double drop;                        /* jumps to 1 when a song comes back loud after a quiet or thin part, and falls */
-    double chroma[V4E_NOTES];           /* how strong each note is, whatever its octave: C, C sharp, D ... B. The strongest is 1 */
+    double drop;                        /* jumps to 1 when the bass of a song comes back after more than 3 s without, and falls */
+    double chroma[V4E_NOTES];           /* how strong each note is, whatever its octave: C, C sharp, D ... B. The strongest is near 1 while there are notes */
     double left[V4E_RANGES], right[V4E_RANGES];  /* levels of each side, low to high notes, as v4e_bands */
     double wave[V4E_WAVE];              /* -1 to 1: the form of the sound, starting where it rises through zero */
     uint32_t kicks, snares, hats;       /* how many were struck so far. It wraps around; compare with the last one seen */

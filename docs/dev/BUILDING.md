@@ -38,7 +38,7 @@ a C compiler, and takes several minutes.
 
 ## The libraries for Windows
 
-After a change of `v4/native/engine.c`, `engine.h`, `room_light.c` or a USB driver, build the libraries for Windows anew and commit them.
+After a change of `v4/native/engine.c`, `engine.h`, `music.c`, `room_light.c` or a USB driver, build the libraries for Windows anew and commit them.
 `tests/prebuilt_check.py` fails until you do.
 
 ```

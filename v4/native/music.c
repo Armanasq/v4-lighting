@@ -23,11 +23,11 @@
 #define PI 3.14159265358979323846
 #define QUIET 3.2e-6      /* power: what stays under -55 LKFS is not made any larger */
 #define MEMORY 8.0        /* seconds in which a recent peak falls to a third */
-#define LATE .009         /* seconds from a drum to the middle of its rise */
+#define LATE .016         /* seconds from a drum to the middle of its rise */
 enum { PIECE = 1024, HOP = 256, FOLD = 8, TAPS = 12 * FOLD, DEEP = 2048, KEPT = 4096, LONGEST = 2048,
        RANGES = 33, KINDS = 5, DRUMS = 3, SIZES = 4, FLATS = 11,
-       RISES = 640, TEMPOS = 140, LAGS = 400, PLACES = 32, EVERY = 24,   /* rises are kept for two pieces each, 6.8 s of them */
-       LEVELS = 110, DEEPER = 4, DEEPER_TAPS = 32, MANY = 8, CHANNELS = 32 };
+       RISES = 640, TEMPOS = 140, LAGS = 400, PLACES = 32, EVERY = 24, SNARES = 4,   /* rises are kept for two pieces each, 6.8 s of them */
+       LEVELS = 110, DEEPER = 4, DEEPER_TAPS = 32, MANY = 16, CHANNELS = 32 };
 enum { LOW, BODY, MIDDLE, NOISE, HIGH };
 
 static const double FALL[DRUMS] = {.15, .12, .06};    /* seconds in which the value of a drum falls to a third */
@@ -40,7 +40,7 @@ struct v4a {
     double share[CHANNELS][2];    /* how much of each channel is on the left and on the right */
     float turn[2][LONGEST], re[LONGEST], im[LONGEST], wide[2][LONGEST / 2 + 1];  /* for the transform: twice as fast as doubles */
 
-    double thin[24 * MANY], raw[2][24 * MANY];
+    double thin[24 * MANY], raw[2][48 * MANY];
     int raws, due;
     double sound[2][2 * KEPT];    /* the latest samples: KEPT of them up to `end`, and `fresh` of the next piece after it */
     int end, fresh;
@@ -57,13 +57,14 @@ struct v4a {
     double clock;
     double strong[KINDS], was[KINDS][3], hiss[2], hiss_then, then, high[2][3], state[2][2][2];  /* hiss: the power from 1.5 to 7 kHz and above that, in the last 5 ms alone */
     int maybe;                    /* in how many pieces it is known whether that was a hat */
-    double mean[DRUMS], usual[DRUMS], when[DRUMS], struck[DRUMS];
+    double mean[DRUMS], usual[DRUMS], limit[DRUMS], when[DRUMS], struck[DRUMS];
     uint32_t count[DRUMS];
     double best[10][SIZES], most[SIZES], fast[SIZES], power, steady, top;
     double pan[3], bright, rough, wave[V4E_WAVE], loud;
     double lacking, full, drop;   /* seconds without bass, how strong it was before */
 
-    double rises[RISES], other, fit[TEMPOS], lag, sure, beats, accent[4], chord[V4E_NOTES];
+    double rises[RISES], strikes[RISES], other[2],  /* strikes: the same, with more of kick and snare */
+         fit[TEMPOS], lag, sure, beats, snares[SNARES], accent[4], chord[V4E_NOTES];
     int found, doubts, astray;
 
     /* The 110 levels of the whole sound */
@@ -241,7 +242,7 @@ V4E_API struct v4a *v4a_create(double rate, int channels)
     low_pass(a->deeper_taps, DEEPER_TAPS, 750 * FOLD / a->rate, 8);
     a->slow_sum = uneven(a->slow_window, DEEP, DEEP / 4);
     const double slow = a->rate / FOLD / DEEP;
-    while (30 * pow(fmin(20000, a->rate * .48) / 30, a->low_ranges / (double)V4E_RANGES) < 500)
+    while (30 * pow(fmin(20000, a->rate * .48) / 30, a->low_ranges / (double)V4E_RANGES) < fmin(500, .35 * a->rate / FOLD))
         a->low_ranges++;
     for (int i = 0; i <= V4E_RANGES; i++) {
         const double ratio = fmin(20000, a->rate * .48) / 30, f = 30 * pow(ratio, i / (double)V4E_RANGES);
@@ -282,7 +283,7 @@ V4E_API struct v4a *v4a_create(double rate, int channels)
 static void compare(struct v4a *a);
 
 /* One more rise: the beat goes on, and each eighth of a second it is compared with what was heard. */
-static void beat(struct v4a *a, double rise)
+static void beat(struct v4a *a, double rise, double strike)
 {
     if (a->lag > 0) {
         const double before = a->beats;
@@ -301,20 +302,33 @@ static void beat(struct v4a *a, double rise)
         }
     }
     if (a->pieces % 2) {
-        a->other = rise;
+        a->other[0] = rise;
+        a->other[1] = strike;
         return;
     }
     memmove(a->rises, a->rises + 1, sizeof a->rises - sizeof *a->rises);
-    a->rises[RISES - 1] = a->other + rise;
+    a->rises[RISES - 1] = a->other[0] + rise;
+    memmove(a->strikes, a->strikes + 1, sizeof a->strikes - sizeof *a->strikes);
+    a->strikes[RISES - 1] = a->other[1] + strike;
     if (a->pieces % EVERY == 0)
         compare(a);
 }
 
 static double lag_of(const struct v4a *a, double tempo) { return 60 / (60 * pow(200 / 60., tempo / (TEMPOS - 1))) / (2 * a->step); }
 
+/* The seconds from snare to snare if the last ones came evenly, else 0. In most music with drums that is two beats. */
+static double backbeat(const struct v4a *a)
+{
+    const double *at = a->snares, now = (at[0] - at[SNARES - 1]) / (SNARES - 1);
+    for (int i = 0; i < SNARES - 1; i++)
+        if (at[SNARES - 1] <= 0 || fabs(at[i] - at[i + 1] - now) > .08 * now)
+            return 0;
+    return a->clock - at[0] < 1.5 * now ? now : 0;
+}
+
 static void compare(struct v4a *a)
 {
-    double mean = 0, again[LAGS + 1];
+    double mean = 0, much, again[LAGS + 1];
     for (int i = 0; i < RISES; i++)
         mean += a->rises[i] / RISES;
     for (int i = 0; i < PIECE; i++) {
@@ -327,9 +341,11 @@ static void compare(struct v4a *a)
         a->im[i] = 0;
     }
     transform(a, PIECE);
+    much = clamp((a->re[0] - .35) / .35, 0, 1);  /* the slow shimmer of a held chord repeats too, but hardly rises */
     for (int i = 0; i <= LAGS; i++)
         again[i] = a->re[0] > 1e-3 && i < RISES ? a->re[i] / a->re[0] / (1 - i / (double)RISES) : 0;
     int best = 0;
+    const double back = backbeat(a);
     double most = -1;
     for (int i = 0; i < TEMPOS; i++) {
         const double lag = lag_of(a, i), tempo = 30 / (lag * a->step);
@@ -340,13 +356,16 @@ static void compare(struct v4a *a)
             fit += whole < LAGS ? .25 * (again[whole] * (1 - u) + again[whole + 1] * u) : 0;
         }
         a->fit[i] += (fit - a->fit[i]) * .3;
-        const double off = log2(tempo / 125) / .7, likely = fmax(0, a->fit[i]) * exp(-.5 * off * off) * (a->lag > 0 && fabs(lag / a->lag - 1) < .04 ? 1.1 : 1);
+        /* What repeats after a beat does so after two as well, about as well: so the faster one wins unless the slower one fits clearly better */
+        double likely = pow(fmax(0, a->fit[i]), 8) * exp(-pow(log2(tempo / 170), 2) / 1.42);
+        likely *= a->lag > 0 && fabs(lag / a->lag - 1) < .04 ? 1.5 : 1;
+        likely *= fabs(back * tempo / 60 - 2) < .1 ? 10 : 1;
         if (likely > most) {
             most = likely;
             best = i;
         }
     }
-    a->sure += (clamp((a->fit[best] - .12) / .35, 0, 1) - a->sure) * .3;
+    a->sure += (much * clamp((a->fit[best] - .12) / .35, 0, 1) - a->sure) * .3;
     a->found = a->sure > (a->found ? .2 : .35);
     if (a->sure < .05) {
         a->lag = 0;
@@ -373,10 +392,10 @@ static void compare(struct v4a *a)
         fits[i] = 0;
         double weight = 1;
         for (int beat = 0; beat < 7; beat++, weight *= .85) {
-            const double at = RISES - 1 - LATE / (2 * a->step) - (i / (double)PLACES + beat) * a->lag;
+            const double at = RISES - 1 + LATE / (2 * a->step) - (i / (double)PLACES + beat) * a->lag;
             const int whole = (int)floor(at);
             if (whole >= 0 && whole < RISES - 1)
-                fits[i] += weight * (a->rises[whole] * (1 - at + whole) + a->rises[whole + 1] * (at - whole));
+                fits[i] += weight * (a->strikes[whole] * (1 - at + whole) + a->strikes[whole + 1] * (at - whole));
         }
         best = fits[i] > fits[best] ? i : best;
     }
@@ -404,8 +423,9 @@ static double rise(struct v4a *a)
 
 /* A drum is a sudden rise of the strength in its range, measured by the strongest there lately. A kick sweeps down through the range above
  * its own, which a bass note does not. A snare is noise and no overtones of a note. A hat has hardly anything but the
- * highest notes. Is there more, it may be a snare or the click of a kick: 11 ms later the snare is known and the click is over. */
-static void drums(struct v4a *a)
+ * highest notes. Is there more, it may be a snare or the click of a kick: 11 ms later the snare is known and the click is over.
+ * Returns how much kick and snare rose. */
+static double drums(struct v4a *a)
 {
     double up[KINDS], sum[KINDS] = {0};
     for (int k = 1; k < PIECE / 2; k++)
@@ -422,7 +442,7 @@ static void drums(struct v4a *a)
         const double since = a->clock - a->when[i];
         a->struck[i] *= falls(a->step, FALL[i]);
         a->usual[i] *= falls(a->step, MEMORY);
-        int is = value[i] > LEAST[i] && value[i] > (i < 2 ? .5 : .35) * a->usual[i] && value[i] > 2 * a->mean[i] && since > APART[i];
+        int is = value[i] > LEAST[i] && value[i] > (i < 2 ? .5 : .3) * a->usual[i] && value[i] > 2 * a->mean[i] && since > APART[i];
         if (is && i == 0)
             is = up[BODY] > .2 || up[LOW] > .5;
         if (is && i == 1) {
@@ -434,6 +454,7 @@ static void drums(struct v4a *a)
             is = exp(logs) > .2 * all;
         }
         if (i == 2) {
+            is = is && value[i] > .25 * (a->was[HIGH][0] / a->strong[HIGH] - value[i]);  /* more than noise wavers by itself */
             if (is && !a->maybe && a->hiss[0] > .2 * a->hiss[1]) {
                 a->maybe = 3;
                 a->then = value[i];
@@ -443,21 +464,27 @@ static void drums(struct v4a *a)
             a->then = is ? 0 : a->then;
             if (a->maybe && --a->maybe == 0)
                 is = a->hiss[1] > .06 * a->hiss_then;
-            is = is && a->clock - a->when[1] > .07;
+            is = is && a->clock - a->when[1] > .09;
         }
         if (is) {
             a->count[i]++;
+            if (i == 1) {
+                memmove(a->snares + 1, a->snares, sizeof a->snares - sizeof *a->snares);
+                a->snares[0] = a->clock;
+            }
             a->when[i] = a->clock;
             a->usual[i] = fmax(a->usual[i], LEAST[i]);
+            a->limit[i] = fmax(1.5 * a->usual[i], 3 * LEAST[i]);  /* one far stronger than all others is no measure for them */
             if (i == 2 && a->then > 0)  /* it was struck before, and the click is part of that */
                 a->struck[i] = clamp(a->then / a->usual[i], 0, 1);
         }
         if (a->clock - a->when[i] < .02 && (i < 2 || !(a->then > 0))) {  /* how strong it is shows only when all of it is in the piece */
-            a->usual[i] = fmax(a->usual[i], value[i]);
+            a->usual[i] = fmax(a->usual[i], fmin(value[i], a->limit[i]));
             a->struck[i] = fmax(a->struck[i], clamp(value[i] / a->usual[i], 0, 1));
         }
         a->mean[i] += (fmin(value[i], .5 * a->usual[i]) - a->mean[i]) * a->step / .1;
     }
+    return value[0] + value[1];
 }
 
 static void loudness(struct v4a *a)
@@ -586,8 +613,8 @@ static void piece(struct v4a *a, double high[2][V4E_RANGES])
         a->range[i] = sqrt(sum) * 2 / a->window_sum;
     }
     hiss(a);
-    drums(a);
-    beat(a, rise(a));
+    const double strike = drums(a), all = rise(a);
+    beat(a, all, strike + .3 * all);
     loudness(a);
     for (int side = 0; side < 2; side++) {
         memmove(a->deep[side], a->deep[side] + HOP / FOLD, sizeof a->deep[side] - HOP / FOLD * sizeof(double));
@@ -693,8 +720,9 @@ static void say(struct v4a *a, double passed, double high[2][V4E_RANGES], struct
         for (int i = 1; i < 4; i++)
             first = a->accent[i] > a->accent[first] ? i : first;
         m->tempo = 30 / (a->lag * a->step);
-        m->beat = wrap(a->beats);
-        m->bar = wrap((a->beats - first) / 4);
+        const double beats = a->beats + a->fresh / (a->rate * 2 * a->lag * a->step);  /* the samples that wait for the next piece have passed too */
+        m->beat = wrap(beats);
+        m->bar = wrap((beats - first) / 4);
     }
     color(a, passed);
     m->bright = a->bright, m->rough = a->rough;
@@ -742,16 +770,15 @@ V4E_API int v4a_hear(struct v4a *a, const float *samples, size_t count, struct v
             both[1] += value * a->share[channel][1];
         }
         if (a->raws) {
-            for (int side = 0; side < 2; side++)
-                a->raw[side][a->due] = both[side];  /* a ring */
+            for (int side = 0; side < 2; side++)  /* a ring, there twice, so that all of it lies in one piece from anywhere */
+                a->raw[side][a->due] = a->raw[side][a->due + a->raws] = both[side];
             a->due = (a->due + 1) % a->raws;
             if (a->due % a->many)
                 continue;
             both[0] = both[1] = 0;
             for (int k = 0; k < a->raws; k++) {
-                const int at = (a->due + k) % a->raws;
-                both[0] += a->raw[0][at] * a->thin[k];
-                both[1] += a->raw[1][at] * a->thin[k];
+                both[0] += a->raw[0][a->due + k] * a->thin[k];
+                both[1] += a->raw[1][a->due + k] * a->thin[k];
             }
         }
         if (a->end == 2 * KEPT) {

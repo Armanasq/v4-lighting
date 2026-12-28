@@ -83,7 +83,7 @@ def drivers():
     asked = {family["native"] for family in families().values() if "native" in family and not family.get("helper")}
     asked |= {name for path in (ROOT / "v4").rglob("*.py") for name in re.findall(r'build_driver\("(\w+)"\)', path.read_text(encoding="utf-8"))}
     roots = {PurePosixPath(name).stem for name in (*setup.MOUSE_SOURCES, *setup.LINK_SOURCES, *setup.KEY_SOURCES)}
-    check("drivers", asked <= built and len(built) > 30 and not built & {*roots, "engine", "room_light", "hid_windows"},
+    check("drivers", asked <= built and len(built) > 30 and not built & {*roots, "engine", "music", "room_light", "hid_windows"},
           f"{len(built)} drivers; asked for and not built: {sorted(asked - built)}")
 
 
