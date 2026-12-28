@@ -73,6 +73,8 @@ Click a card.
   device reports, when it sleeps, when it warns of a low battery, and how the wheel turns. A device shows only what it has. **Allow changes** first: the
   device may store them for good. Type a resolution as `800`, or `800 x 600` for across and along, and press Enter. At most 40 changes a day.
   Switched off or on, the lights change none of it. The battery is on the card of the device too, read every five minutes.
+  Some Razer mice have settings and no lights that the app can set. Such a mouse says **Settings only**: switch it on under **Add lights**,
+  then **Open** its card. It gets no colors and no place on the desk. Some older ones hold the resolution in coarse steps and show the nearest one.
 - **Effects**, on three shelves: those that run *by themselves*, *from sound*, and *from your typing*. Each has its colors and settings, a
   strength, and a way to blend with what is under it.
 

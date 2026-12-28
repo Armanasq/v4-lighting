@@ -10,7 +10,7 @@ Rectangle {
         scale: Math.min(1, window.width / 1100, window.height / 700)
         transformOrigin: Item.TopLeft; width: window.width / scale; height: window.height / scale
     Textures { id: textures; around: !!D.page.id || window.place !== "room" }
-    Loader { anchors.fill: parent; anchors.topMargin: bar.notice; sourceComponent: D.page.id ? E.on ? keytest : device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : place === "profiles" ? profiles : place === "studio" ? studio : place === "settings" ? settings : place === "adding" ? adding : place === "cooling" ? cooling : gear }
+    Loader { anchors.fill: parent; anchors.topMargin: bar.notice; sourceComponent: D.page.id ? D.page.unlit ? kept : E.on ? keytest : device : place === "room" ? room : place === "desk" ? desk : place === "calibration" ? calibration : place === "profiles" ? profiles : place === "studio" ? studio : place === "settings" ? settings : place === "adding" ? adding : place === "cooling" ? cooling : gear }
     Component { id: gear; GearPage {} }
     Component { id: desk; DeskPage {} }
     Component { id: calibration; CalibrationPage {} }
@@ -22,6 +22,7 @@ Rectangle {
     Component { id: room; Loader { source: "RoomPage.qml" } }   // by name, as Qt Quick 3D may not be there
     Component { id: device; DevicePage {} }
     Component { id: keytest; KeyTestPage {} }
+    Component { id: kept; KeptPage {} }
     TopBar { id: bar; width: parent.width }
     MouseArea {   // A click elsewhere finishes what is being typed, before it does anything else: it may choose another device or profile
         readonly property var typing: window.Window.activeFocusItem && window.Window.activeFocusItem.echoMode !== undefined ? window.Window.activeFocusItem : null

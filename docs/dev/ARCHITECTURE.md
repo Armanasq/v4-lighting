@@ -162,6 +162,8 @@ have a new version, then `catalog_check.py`.
    - the driver refuses what the model can't take, by a table that `tests/support/make_razer.py` writes from the source. A resolution is never below 100. What is left out
      stands with its reason under `settings` in `docs/research/coverage/razer.json`;
    - nothing is put back when the lights go off, as it belongs to the device and not to a profile. The battery is asked every five minutes, between two pictures.
+   A device with settings and no lights (`unlit` in the product list, `Light.unlit`) goes the same way. It has 0 rows in the driver's table, so nothing but its
+   version and these settings can be sent to it, and the hub draws it an empty frame so that its messages are still taken. It is not in `Hub.devices`.
 10. Chips on a memory bus or on a graphics card's own bus say nothing of who they are, and next to them hang chips that the computer needs to start. So no
    rule ever opens `/dev/i2c-*`, and only `native/bus_light.c` does, a small program that runs as root and is installed by its own job, `bus`, when the user
    has switched such a light on. Nobody can give it a bus, an address or a register. It takes only the cards in `native/bus_cards.h`, by all four PCI numbers,

@@ -4,7 +4,7 @@ Item {
     id: root
     Component.onCompleted: A.enter()
     readonly property var all: A.waiting
-    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: "", called: "", twins: 1})
+    readonly property var none: ({id: "", name: "", about: "", why: "", ways: [], outputs: [], told: "", warn: "", keeps: false, after: "", fix: "", called: "", twins: 1, unlit: false})
     readonly property var one: all.find(d => d.id === A.at) || none
     readonly property bool wide: width >= 1300
     readonly property var again: A.serial.strips.find(s => s.again)   // a strip that waits for its port
@@ -48,7 +48,7 @@ Item {
                     Item { width: parent.width; height: 26
                         Txt { width: parent.width - kind.width - 16; height: 26; text: root.one.name; size: 19; strong: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13 }
                         Txt { id: kind; anchors.right: parent.right; height: 26; size: 14; color: T.muted; text: root.one.about } }
-                    Txt { size: 13; color: T.muted; height: 20; text: root.one.line === "Unplugged" ? "Not connected" : root.one.ways.length ? "Who can light it" : root.one.line === "Stays off" ? "It stays as it is" : "Nothing can light it yet" }
+                    Txt { size: 13; color: T.muted; height: 20; text: root.one.line === "Unplugged" ? "Not connected" : root.one.ways.length ? (root.one.unlit ? "Who can reach it" : "Who can light it") : root.one.line === "Stays off" ? "It stays as it is" : "Nothing can light it yet" }
                     Repeater { model: root.one.ways
                         Item { required property var modelData; width: about.width; height: Math.max(24, line.height)
                             Icon { visible: parent.modelData.used; y: 4; name: "check"; size: 16; ink: T.lamp }
@@ -85,8 +85,10 @@ Item {
                         text: root.one.twins === 2 ? "Two of this model are connected. This switch is for both, as they can't be told apart after a restart." : root.one.twins + " of this model are connected. This switch is for all of them, as they can't be told apart after a restart." }
                     Txt { visible: root.one.try === true; width: parent.width; wrapMode: Text.WordWrap; size: 14; strong: true; color: T.warn; text: "Nobody has tried this on a real one yet." }
                     Txt { width: parent.width; wrapMode: Text.WordWrap; size: 14; color: T.muted; Accessible.role: Accessible.StaticText; Accessible.name: text
-                        text: [root.one.try ? "V4 Lighting sends it " + (root.one.keeps ? "one still picture, and the next only after your profile has stood still," : "colors,") + " with messages that others have published for it."
+                        text: [root.one.unlit ? "V4 Lighting asks it for its settings, and changes one only after you allowed that on its page. It sets no lights of it."
+                                            : root.one.try ? "V4 Lighting sends it " + (root.one.keeps ? "one still picture, and the next only after your profile has stood still," : "colors,") + " with messages that others have published for it."
                                             : "It gets the colors of the profile, like the others." + (root.one.tried ? " This was tried on a real one." : ""), root.one.after].join(" ").trim() }
+                    Btn { visible: root.one.unlit === true && root.one.try && root.one.trying; height: 34; text: "Open its page"; hint: "What " + root.one.called + " keeps itself"; onClicked: D.open(root.one.id) }
                 }
             }
             Item {

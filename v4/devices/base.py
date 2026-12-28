@@ -88,6 +88,7 @@ class Light(ABC):
     map = "assumed"  # who says where its LEDs are: "device" (it reported them), "published" (a source for the model) or "assumed"
     proof = WRITTEN  # TESTED, PROGRAM or WRITTEN: for this model, not for the family
     closing = 2  # seconds the hub waits for release() at the end, all lights at the same time
+    unlit = False  # True: this app sets no lights of it, only what it keeps itself. It takes no place on the desk and gets no colors
     one_color = False  # True if a change costs something, such as memory or battery: its frames and `look` then depend on nothing but the settings
     because = "it may store each color"  # why it is lit that way, if it is
     keeps = False  # whether it stores each color: True, False or "unknown", see wear.py

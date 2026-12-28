@@ -25,6 +25,8 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 - Linux: settings that a Razer mouse or keyboard keeps itself, on its page: resolution and its stages, polling rate, sleep, low battery warning and the wheel, for 74 models,
   with what each of them has. Off until you allow it for a device. Not yet tried on a real one.
 - Linux: the battery of wireless Razer devices, on their card and page.
+- Linux: the same settings, and the battery, of 56 Razer mice that the app doesn't light. Switch one on under Add lights and open its card. Not yet tried
+  on a real one.
 - 60 more Corsair keyboards and mice and 5 Roccat mice. They stay off until you switch them on, and the window says which special keys rest meanwhile.
   Nobody has tried them on a real one yet.
 - Linux: 18 HyperX and 15 Razer devices whose lights share a part with the keys, or have no device file in Linux. A small program that you install once with your password

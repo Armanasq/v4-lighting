@@ -253,7 +253,7 @@ class Bridge(QObject):
         self.colors, self.drawn = np.zeros((ROWS, max(at, 1), 3), np.float32), None
         self.previews.clear()
         self.version += 1
-        if self.device not in known:
+        if self.device not in known and not self._kept(self.device):
             self.device = ""
         self.gear.emit()
         self.changed.emit()
@@ -307,6 +307,12 @@ class Bridge(QObject):
             self.held = {id: light for id, light in self.frame["lights"].items() if id not in self._left()}
         return self.held if self.frame and (self.frame["lights"] or self.off) else {}
 
+    def _kept(self, id):
+        """The light of a device that this app sets no lights of, only what it keeps itself (see base.Light.unlit), or None. It is not in
+        `devices`: it has no place on the desk and gets no colors."""
+        light = self._lit().get(id)
+        return light if light and light.get("unlit") else None
+
     def _left(self):
         """The lights that the service gave up, so nothing reaches them any more. Their state says why."""
         return {id: light for id, light in ((self.frame or {}).get("lights") or {}).items() if light.get("stopped")}
@@ -357,14 +363,16 @@ class Bridge(QObject):
 
     def _described(self, id, found=None):
         """One device for the Gear page. `found` is what the system says about it, if it was found that way."""
-        device, lit = self.devices.get(id), self._lit().get(id)
+        device, lit, kept = self.devices.get(id), self._lit().get(id), self._kept(id)
+        lit = None if kept else lit  # it is not lit, though the service holds it
         listed = self._listed(id)
-        kind = found.kind if found else listed.kind.capitalize() if listed and listed.kind != catalog.UNKNOWN else self._left().get(id, {}).get("kind", "other").capitalize()
+        kind = found.kind if found else listed.kind.capitalize() if listed and listed.kind != catalog.UNKNOWN else (self._left().get(id) or kept or {}).get("kind", "other").capitalize()
         builtin = sys.platform == "win32" and listed and listed.family == "steelseries-laptop"
         if builtin:
             kind = listed.kind.capitalize()
-        if kind == "Other" and device:  # the device does not say what it is, but its driver knows
-            kind = "Light" if device.kind == "other" else device.kind.capitalize()
+        if kind == "Other" and (device or kept):  # the device does not say what it is, but its driver knows
+            said = device.kind if device else kept["kind"]
+            kind = "Light" if said == "other" else said.capitalize()
         if id in self.strips:
             kind = "Strip"
         showing, desk_ = self._shown().get(id), self.store.data["desk"]
@@ -375,11 +383,11 @@ class Bridge(QObject):
         note = (lit.get("beside") or "") if lit else self._why_not(id)
         controller = {"Playing the active SteelSeries GG profile": "SteelSeries GG",
                       "Controlled by Razer Synapse and Chroma Studio": "Razer Chroma"}.get(note, "")
-        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "controller": controller, "charge": self._charge(id) if lit else "",
+        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "unlit": bool(kept), "controller": controller, "charge": self._charge(id) if lit or kept else "",
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again", "kept": ", it gets back the effect it had before"}.get(self.after(id, listed), ""),
-                "note": note, "fix": self._fix() if not lit and id in self._fixable() else "",
+                "note": note, "fix": self._fix() if not lit and not kept and id in self._fixable() else "",
                 "look": showing[0]["name"] if showing and showing[0] else "Released", "mode": showing[1] if showing else self._entry(id)["mode"], "unchosen": id in self.unchosen and not lit,
                 "runs": (lit or {}).get("effect", ""),  # an effect of its own that comes near the profile, by its own clock
                 "leads": f"The others follow it, {follows['seconds']:.1f} s" if follows.get("device") == id else "",
@@ -579,6 +587,8 @@ class Bridge(QObject):
         return self._left().get(id, {}).get("state") or why[:1].upper() + why[1:]
 
     def _why_not(self, id):
+        if self._kept(id):
+            return "The lights are released." if self.off else "This app sets no lights of it, only what it keeps itself."
         if id in self.unchosen:
             return "Its board has no serial number, so its port has to be chosen again."
         if id in UNKNOWN:
@@ -627,7 +637,7 @@ class Bridge(QObject):
         there, numbers = {self.key(id) for id in shown}, {adding.number_of(key) for key in known}
         found = {id: d for id, d in found.items() if id in shown or id not in there and (id in known or id not in numbers)}  # one card for each, whatever its light is called
         strips = [id for id in self.strips if id in self.unchosen or self._told(id)]  # that are there and stay dark
-        all_ = [self._described(id, found.get(id)) for id in dict.fromkeys([*shown, *found, *strips]) if id in found or id in self.devices or id in self._left() or id in strips]
+        all_ = [self._described(id, found.get(id)) for id in dict.fromkeys([*shown, *found, *strips]) if id in found or id in self.devices or id in self._left() or id in strips or self._kept(id)]
         return sorted(all_, key=lambda d: (not d["lit"], d["kind"] != "Keyboard", d["kind"] not in ("Mouse", "Mousepad"), d["number"] < 0, d["name"]))
 
     @Property("QVariantList", notify=gear)
@@ -651,7 +661,7 @@ class Bridge(QObject):
                 why = ipc.last_error()
                 trouble = "The lights don't start" + (f": {why}" if why else ". See status.log beside your presets.")
             return {"text": trouble or "Starting the lights", "good": not trouble, "action": "", "about": "", "brief": "", "busy": not trouble}
-        lit, off = sum(light["state"] == "Lit" for light in f["lights"].values()), self.off and not f.get("rule") and not f.get("by")
+        lit, off = sum(light["state"] == "Lit" and not light.get("unlit") for light in f["lights"].values()), self.off and not f.get("rule") and not f.get("by")
         text = ("The lights are off" if off else f["status"] if not f["ready"] or job and job not in setup.OFFERS
                 else f"{lit} device{'s' * (lit != 1)} lit" if lit else "No device is lit")
         if f["asleep"]:
@@ -805,7 +815,7 @@ class Bridge(QObject):
         return result
 
     def _apply(self):
-        if self.device:
+        if self.device in self.devices:
             self._keep()
         self.changed.emit()
         self.gear.emit()
@@ -888,11 +898,11 @@ class Bridge(QObject):
     @Slot(str)
     def open(self, id):
         """Go to the page of a device, with all of its lights selected. An empty id leaves it."""
-        if id and id not in self.devices:
+        if id and id not in self.devices and not self._kept(id):
             return  # unplugged just now
         self.device, self.layer = id, None
         self.role = self._open_role
-        if id:
+        if id in self.devices:
             self.selected, self.anchor = frozenset(range(len(self.devices[id].leds))), None
             self.opened = copy.deepcopy(self._look())
             self.paged = self.opened["name"]
@@ -984,9 +994,9 @@ class Bridge(QObject):
     def page(self):
         """The device whose page is open."""
         device = self.devices.get(self.device)
-        if not device:
-            return {}
         found = next((d for d in self.found if d.id == self.device), None)
+        if not device:
+            return self._described(self.device, found) if self._kept(self.device) else {}  # "unlit": the window shows the page of what it keeps
         layers = self._layers(self.device)
         look = self._look()
         painted = self._painted(device)

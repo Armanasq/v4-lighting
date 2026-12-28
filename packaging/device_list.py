@@ -79,6 +79,7 @@ def page():
     every = [product for found in products.values() for product in found]
     tried = [product for product in every if product["proof"] == "tested"]
     inside = sum(families[product["family"]]["bus"] == "smbus" for product in every)
+    unlit = sum(bool(product.get("unlit")) for product in every)
 
     others = module_lights(families)
     used = {product["family"] for product in every}
@@ -100,6 +101,7 @@ def page():
         f"- {len(every)} products of {len(products)} makers have a driver: {len(every) - inside} on USB, and {inside} graphics cards and memory modules. "
         f"{len(tried)} of them were tried on a real one: "
         f"{', '.join(sorted((product['name'] for product in tried), key=str.casefold))}.",
+        f"- {unlit} of them are not lit by the app: it only reaches what they keep themselves, such as the resolution of a mouse.",
         f"- Of the other kinds of lights, tried on a real one: {', '.join(tried_others) or 'none'}.",
         "",
         "## How to read the tables",
@@ -108,7 +110,7 @@ def page():
         "|---|---|",
         "| Tried | **yes**: someone saw the right colors on a real one. **no**: only simulated. Such a device stays dark until you switch it on, unless a maker's program lights it |",
         "| Number | On USB: maker and product. Of a graphics card: the maker and model of the card on the PCI bus, and it has to be the listed chip too |",
-        "| Linux, Windows | **yes**: the app has a way to light it there. **-**: it has none. A program's name: that program has to run, and lights it for the app |",
+        "| Linux, Windows | **yes**: the app has a way to light it there. **-**: it has none. **settings only**: it is not lit, but its settings are reached. A program's name: that program has to run, and lights it for the app |",
         "",
         "Under Windows, the app's own USB drivers are new and none of them has been tried on a real device there. On Linux, a Razer device without a",
         "driver here is lit through [OpenRazer](https://openrazer.github.io), if that is installed. A device that the app doesn't know gets nothing.",
@@ -126,7 +128,7 @@ def page():
         rows = []
         for product in sorted(products[maker], key=lambda one: (one["name"].casefold(), one["id"])):
             family = families[product["family"]]
-            ways = ("-", "-") if product["id"] in NOT_LIT else (system(family, "linux"), windows(product, family))
+            ways = ("settings only", "-") if product.get("unlit") else ("-", "-") if product["id"] in NOT_LIT else (system(family, "linux"), windows(product, family))
             rows.append((product["name"], product["kind"], f"`{product['id']}`", "**yes**" if product["proof"] == "tested" else "no",
                          *ways))
         lines += ["", f"### {maker}", "", *table(("Product", "Kind", "Number", "Tried", "Linux", "Windows"), rows)]

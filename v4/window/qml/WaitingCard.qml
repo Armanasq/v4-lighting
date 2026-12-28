@@ -34,11 +34,13 @@ Item {
         Item { width: 1; height: 4 }
         Row {
             spacing: 8
-            Icon { name: root.device.controller ? "info" : "triangle-alert"; ink: root.device.controller ? T.muted : T.warn; size: 16; anchors.verticalCenter: parent.verticalCenter }
-            Txt { text: root.device.controller ? "Managed by " + root.device.controller : "Not lit"; strong: true; color: root.device.controller ? T.text : T.warn }
+            readonly property bool fine: !!root.device.controller || root.device.unlit === true   // nothing is wrong
+            Icon { name: parent.fine ? "info" : "triangle-alert"; ink: parent.fine ? T.muted : T.warn; size: 16; anchors.verticalCenter: parent.verticalCenter }
+            Txt { text: root.device.controller ? "Managed by " + root.device.controller : root.device.unlit ? "Settings only" : "Not lit"; strong: true; color: parent.fine ? T.text : T.warn }
         }
         Txt { visible: !root.device.controller; text: root.device.note; size: 14; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 9; verticalAlignment: Text.AlignTop }
         Btn { visible: root.device.switch && !root.device.on; height: 32; size: 14; sign: "power"; iconSize: 16; text: "Switch on"; hint: "What that means for " + root.device.name; onClicked: root.ask() }
+        Btn { visible: root.device.unlit === true; height: 32; size: 14; sign: "settings"; iconSize: 16; text: "Open"; hint: "What " + root.device.name + " keeps itself"; onClicked: D.open(root.device.id) }
         Btn { visible: root.device.fix !== ""; height: 32; size: 14; text: D.status.action; onClicked: D.fix() }
         Btn { visible: root.device.setup && root.device.fix === ""; height: 32; size: 14; text: "Try it"; hint: "What that means for " + root.device.name; onClicked: root.ask() }
         Btn { visible: root.device.unchosen; height: 32; size: 14; sign: "usb"; iconSize: 16; text: "Choose its port"; hint: "Choose the port of " + root.device.name + " again"; onClicked: { A.open("serial"); window.go("adding") } }

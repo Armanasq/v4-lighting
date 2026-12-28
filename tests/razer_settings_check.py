@@ -16,7 +16,7 @@ Pass criteria, written before the first run:
  every     every setting of every model of the driver, read and changed to its least, its most and one between (every rate): each report is OpenRazer's,
            byte for byte and in its order, and OpenRazer's own code reads the same value from the memory of the simulated device afterwards.
  noticed   the comparison of "every" finds each of these in the reports of one model: another storage byte, transaction, size, value and an extra report.
- refused   what no device can take (resolution 0, 99, more than the most, across but not along, no stage, six stages, an active one that is not there, 59 and
+ refused   what no device can take (resolution 0, 99, or below 106 where it is one byte, more than the most, across but not along, no stage, six stages, an active one that is not there, 59 and
            901 s, 26 %, rates of other models, text, true, half a number) is "invalid", and nothing is sent, neither by controls.py nor by the driver alone.
  told      a mouse that ignores a change, one that says no, one that sleeps and one that is always busy: the window is told so, with the value that
            the mouse has, if it can be read. Nothing is sent twice. The light goes on after that.
@@ -25,15 +25,22 @@ Pass criteria, written before the first run:
            when the light was opened anew. A change that can't be counted is not sent. 20 changes in a second lead to at most 3 writes, and the last one stays.
  battery   asked for at most once in 5 minutes, one question after a frame, and not while the mouse sleeps. A charge of 0 counts as not known.
            Nothing but that is asked before the window asks. A mouse whose settings were changed gets nothing but its light effect at the end.
+ unlit     a mouse that the app does not light, with a resolution of one byte each way: the Naga Epic (1532:001f). Before it is switched on nothing
+           is sent. Switched on, the hub has it, it is no device of the desk, and no frame or light effect goes to it. Every other report is, in all 90
+           bytes, what OpenRazer's driver sends for the bytes that its service makes of the values (the service's two functions, run as they are), and
+           what the window is told is what the service makes of the mouse's answer: 1650 dpi become 1641. Letting it go sends nothing, and unplugged
+           it is gone from the hub. Over every resolution from 100 to 6750 and every byte, v4hid.c converts as the service does.
  blackwidow the BlackWidow V4, which was tried: its polling rate goes the same way and stays after the hand-back, all else is as before.
 """
 import ctypes
 import json
+import logging
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -66,7 +73,7 @@ MOUSE = bytes.fromhex("05010902a1010901a1000509190129051500250175019505810295017
 untried.PROC = WORK / "nobody"  # no other program lights devices, whatever runs on this computer
 failed = []
 
-# {our name: (OpenRazer's file, class and command of the write)}
+# {our name: (OpenRazer's file, class and command of the write)}. The resolution of a mouse with one byte each way is 0401, see command()
 FILES = {"dpi": ("dpi", "0405"), "dpi_stages": ("dpi_stages", "0406"), "polling_rate": ("poll_rate", None), "sleep": ("device_idle_time", "0703"),
          "low_battery": ("charge_low_threshold", "0701"), "wheel_free": ("scroll_mode", "0214"), "wheel_faster": ("scroll_acceleration", "0216"),
          "wheel_smart": ("scroll_smart_reel", "0217"), "battery": ("charge_level", "0700"), "charging": ("charge_status", "0704")}
@@ -109,13 +116,42 @@ def sent(folder, start=0):
     return [r for r in (data[i:i + 90] for i in range(0, len(data), 90)) if r[6] not in (3, 0x0F) and r[6:8] != b"\0\x81"][start:]
 
 
+def one_byte(product):
+    """Whether this mouse takes and tells its resolution as one byte each way."""
+    return razer.load().v4_has_gear(product, controls.GEAR.index("dpi")) >> 16
+
+
+def command(product, name, has):
+    """The class and command of the write of a setting: the file of the simulated device that holds it."""
+    if name == "dpi" and one_byte(product):
+        return "0401"
+    return FILES[name][1] or ("0040" if "0040" in has else "0005")
+
+
+def service():
+    """The two functions of OpenRazer's service for a resolution of one byte each way, as they are. Returns (bytes it writes for two resolutions,
+    resolutions it makes of the text that the driver gives it)."""
+    text = (SOURCE / "daemon/openrazer_daemon/dbus_services/dbus_methods/nagahex.py").read_text()
+    code = {}
+    exec(text.replace("from openrazer_daemon.dbus_services import endpoint", "endpoint = lambda *a, **k: (lambda function: function)"), code)
+
+    def run(function, content, *values):
+        file = WORK / f"dpi-{os.getpid()}-{threading.get_ident()}"
+        file.write_bytes(content)
+        mouse = SimpleNamespace(DPI_MAX=50000, dpi=[0, 0], _testing=False, logger=logging.getLogger("razer"), get_driver_path=lambda name: file,
+                                set_persistence=lambda *a: None)
+        return code[function](mouse, *values), file.read_bytes()
+    return lambda x, y: run("set_dpi_xy_byte", b"", x, y)[1], lambda text: run("get_dpi_xy_byte", text)[0]
+
+
 def theirs(ask, product, name, value=None, answer=()):
     """(reports, what it says) of OpenRazer for writing this value, or for reading what the device answers."""
+    byte = name == "dpi" and one_byte(product)
     if value is None:
         got = ask(product, FILES[name][0], "read", bytes(answer).ljust(80, b"\0"))
-        return got and (got[0], understood(name, got[1]))
+        return got and (got[0], service()[1](got[1]) if byte else understood(name, got[1]))
     two = lambda *numbers: b"".join(number.to_bytes(2, "big") for number in numbers)  # noqa: E731
-    data = (two(*value) if name == "dpi" else bytes([value[0]]) + two(*value[1:]) if name == "dpi_stages" else
+    data = (service()[0](*value) if byte else two(*value) if name == "dpi" else bytes([value[0]]) + two(*value[1:]) if name == "dpi_stages" else
             str(int(value / 100 * 255)).encode() if name == "low_battery" else str(value).encode())  # as its service counts percent
     return ask(product, FILES[name][0], "write", data)
 
@@ -129,7 +165,7 @@ def understood(name, text):
     return round(int(text) / 255 * 100) if name in ("battery", "low_battery") else int(text)
 
 
-FULL = {"0405": [1, 3, 32, 3, 32], "0406": [1, 2, 3, 1, 1, 144, 1, 144, 0, 0, 2, 3, 32, 3, 32, 0, 0, 3, 6, 64, 6, 64], "0005": [1], "0703": [1, 44], "0701": [38],
+FULL = {"0405": [1, 3, 32, 3, 32], "0401": [30, 30], "0406": [1, 2, 3, 1, 1, 144, 1, 144, 0, 0, 2, 3, 32, 3, 32, 0, 0, 3, 6, 64, 6, 64], "0005": [1], "0703": [1, 44], "0701": [38],
         "0214": [1, 0], "0216": [1, 0], "0217": [1, 1], "0700": [0, 128], "0704": [0, 1]}  # as OpenRazer's comments show the answers
 CHANGES = {"dpi": [1650, 900], "dpi_stages": [3, 400, 400, 1650, 900, 30000, 100, 5000, 5000], "polling_rate": 500, "sleep": 600, "low_battery": 20, "wheel_free": 1,
            "wheel_faster": 1, "wheel_smart": 0}
@@ -141,7 +177,7 @@ class Desk:
         self.data = {"lights": {"untried": {"on": list(ids)}, "stores": {"on": list(ids) if agreed else []}}}
         self.hub = hub.Hub(self.data["lights"], {"razer": razer.find})
         self.ids = set(ids)
-        until(5, lambda: {device.id for device in self.hub.devices} == self.ids)
+        until(5, lambda: {device.id for device in self.hub.devices} | {id for id, light in self.hub.lights().items() if light.get("unlit")} == self.ids)
 
     def draw(self, step=1):
         self.hub.draw({device.id: bytes([step % 256]) * (3 * device.rows * device.columns) for device in self.hub.devices})
@@ -221,6 +257,13 @@ def lists():
 VALUES = {"sleep": (60, 300, 900), "low_battery": (5, 15, 25), "wheel_free": (1, 0), "wheel_faster": (1, 0), "wheel_smart": (0, 1)}
 
 
+def held(product, name, value):
+    """What the mouse holds after it was given this value, as OpenRazer's service tells it."""
+    if name == "dpi" and one_byte(product):
+        return service()[1](b"%d:%d" % tuple(service()[0](*value)))
+    return value
+
+
 def values(name, can):
     if name == "polling_rate":
         return can
@@ -236,7 +279,7 @@ def changed_everything(product, spoil=None):
     device = controls.Controls(driver, handle, product)
     try:
         for name, can in device.gear.items():
-            file = folder / ("has-" + (FILES[name][1] or ("0040" if driver.v4_has_gear(product, 2) & 0x100 else "0005")))
+            file = folder / ("has-" + command(product, name, {"0040"} if driver.v4_has_gear(product, 2) & 0x100 else set()))
             before = theirs(ask, product, name, answer=file.read_bytes())
             start = len(sent(folder))
             if device.get(name) != before[1] or spoil(sent(folder, start)) != before[0]:
@@ -252,7 +295,7 @@ def changed_everything(product, spoil=None):
                 writes, says = [r for r in sent(folder, start) if r[7] < 0x80], theirs(ask, product, name, answer=file.read_bytes())[1]
                 if spoil(writes) != theirs(ask, product, name, value)[0]:
                     wrong.append(f"{name} {value}: {[r[:14].hex(' ') for r in writes]}")
-                if says != value:
+                if says != held(product, name, value):
                     wrong.append(f"{name} {value}: OpenRazer reads {says}")
                 many += bool(writes)
     except (controls.ControlError, OSError) as failure:
@@ -274,9 +317,12 @@ def noticed():
     def other(at, value):
         return lambda reports: [report[:at] + bytes([report[at] ^ value]) + report[at + 1:] for report in reports]
     spoils = {"storage": other(8, 1), "transaction": other(1, 0x20), "size": other(5, 1), "value": other(10, 1), "extra": lambda reports: reports + reports[-1:]}
-    missed = [name for name, spoil in spoils.items() if not changed_everything(0x00B9, spoil)[1]]
-    check("noticed", not missed and not changed_everything(0x00B9)[1], f"{len(spoils)} mistakes, missed: {missed}")
-
+    def missed_by(product):
+        missed = [f"{product:04x} {name}" for name, spoil in spoils.items() if not changed_everything(product, spoil)[1]]
+        return missed + [f"{product:04x} as it is"] * bool(changed_everything(product)[1])
+    with ThreadPoolExecutor(2) as pool:  # each has its own simulated device; 001f: one byte each way
+        missed = sum(pool.map(missed_by, (0x00B9, 0x001F)), [])
+    check("noticed", not missed, f"{len(spoils)} mistakes in two models, missed: {missed}")
 
 def refused():
     product, folder = 0x0091, plug(0x0091, {**FULL, "0040": [0, 8]})
@@ -296,6 +342,15 @@ def refused():
                 codes.append(driver.v4_set_gear(device.device, controls.GEAR.index(name), (ctypes.c_int * max(1, len(numbers)))(*numbers), len(numbers)))
     codes += [driver.v4_set_gear(device.device, 0, None, 2), driver.v4_set_gear(device.device, 8, (ctypes.c_int * 1)(1), 1), driver.v4_set_gear(device.device, 10, (ctypes.c_int * 1)(500), 1)]
     driver.v4_close(handle)
+    other = plug(0x001F, FULL)  # one byte each way: 100 to 105 would set 79
+    handle = driver.v4_open(str(other / "node").encode(), ctypes.byref(error))
+    device, begin = controls.Controls(driver, handle, 0x001F), len(sent(other))
+    for value in ([0, 0], [100, 800], [800, 105], [5601, 800], [800], 800, [65536 + 800, 800]):
+        kinds[f"one byte {value}"] = [answer["error"] for answer in device.request({"id": 1, "set": "dpi", "value": value, "keep": True})]
+    wrong = [what for what, kind in kinds.items() if kind != ["invalid"]]
+    codes += [driver.v4_set_gear(device.device, 0, (ctypes.c_int * len(value))(*value), len(value)) for value in ([0, 0], [105, 800], [800, 6000], [800], [800, 800, 800])]
+    driver.v4_close(handle)
+    wrong += ["the mouse of one byte got a report"] * (len(sent(other)) != begin)
     check("refused", not wrong and all(code < 0 for code in codes) and sent(folder)[start:] == [], f"{len(kinds)} by controls.py, {len(codes)} by the driver, {len(sent(folder)) - start} reports; let through: {wrong}")
 
 
@@ -428,6 +483,54 @@ def battery():
     check("battery", not wrong and usual[1] >= 300, f"{len(asks())} questions in {took:.0f} s with 1 s between, usually {usual[1]} s; wrong: {wrong}")
 
 
+def unlit():
+    id, product, wrong = "1532:001f", 0x001F, []
+    shutil.rmtree(secrets.folder(), ignore_errors=True)
+    folder, desk = plug(product, FULL), Desk()
+    time.sleep(1.5)
+    wrong += ["something was sent before it was switched on"] * bool((folder / "sent").read_bytes() or desk.hub.lights())
+    desk.hub.close()
+    desk = Desk(id)
+    try:
+        wrong += ["not found, a device of the desk, or counted as lit"] * (not desk.hub.lights().get(id, {}).get("unlit") or bool(desk.hub.devices) or desk.hub.status()[0])
+        if not desk.ask(id, read=True):
+            wrong.append("was not read")
+        facts = desk.facts(id)
+        files = {name: command(product, name, set()) for name in facts.get("can", ())}
+        wrong += [f"it has {list(files)}"] * (list(files) != ["battery", "charging", "dpi", "polling_rate", "sleep", "low_battery"] and
+                                             set(files) != {"dpi", "polling_rate", "sleep", "low_battery", "battery", "charging"})
+        expected = {name: theirs(ask, product, name, answer=(folder / f"has-{file}").read_bytes()) for name, file in files.items()}
+        wrong += [f"{name} read as {facts['settings'].get(name)}, not {said}" for name, (_, said) in expected.items() if facts["settings"].get(name) != said]
+        wrong += ["other reports to read"] * (sent(folder) != [report for name in files for report in expected[name][0]])
+        for name in ("dpi", "polling_rate", "sleep", "low_battery"):
+            value, start = CHANGES.get(name), len(sent(folder))
+            answered, told = desk.ask(id, set=name, value=value), desk.facts(id)["told"]
+            write, says = theirs(ask, product, name, value)[0], held(product, name, value)
+            ours = [report for report in sent(folder, start) if report[7] < 0x80]
+            if not answered or told["error"] or desk.facts(id)["settings"][name] != says or ours != write:
+                wrong.append(f"{name}: {told}, {desk.facts(id)['settings'][name]}, not {says}; sent {[r[:14].hex(' ') for r in ours]}, not {[r[:14].hex(' ') for r in write]}")
+            print(f"       {name:<13}{str(value):<14}{str(says):<14}{ours[0][:14].hex(' ') if ours else 'nothing'}")
+        start, many = len(sent(folder)), len(wear.changes("settings-1532-001f.json"))
+        desk.ask(id, set="dpi", value=[1650, 900])  # it holds the step for that already
+        wrong += ["a value that is held was sent or counted"] * any(r[7] < 0x80 for r in sent(folder, start)) + ["counted"] * (len(wear.changes("settings-1532-001f.json")) != many)
+        every = (folder / "sent").read_bytes()
+        reports = [every[i:i + 90] for i in range(0, len(every), 90)]
+        wrong += ["a report about light"] * (len(reports) - len(sent(folder)) != sum(r[6:8] == b"\0\x81" for r in reports))
+        start = len(every)
+        desk.hub.close()
+        wrong += ["something was sent when it was let go"] * ((folder / "sent").stat().st_size != start)
+        desk = Desk(id)
+        shutil.rmtree(folder)
+        wrong += ["still there after it was pulled out"] * (not until(8, lambda: desk.draw() or id not in desk.hub.lights()))
+    finally:
+        desk.hub.close()
+    write, read = service()
+    driver = razer.load()
+    other = [dpi for dpi in range(100, 6751) if driver.v4_held(product, dpi) != read(b"%d:%d" % tuple(write(dpi, dpi)))[0]]
+    wrong += [f"{len(other)} resolutions are converted in another way, from {other[:5]}"] * bool(other)
+    check("unlit", not wrong, f"{counted if (counted := len(wear.changes('settings-1532-001f.json'))) else 0} changes counted; wrong: {wrong}")
+
+
 def blackwidow():
     id, folder, desk = "1532:0287", plug(0x0287, {}), Desk("1532:0287")
     try:
@@ -442,7 +545,7 @@ def blackwidow():
     check("blackwidow", answered and list(can) == ["polling_rate"] and facts["settings"] == {**before, "polling_rate": 500} and writes == right == after, f"{before} -> {facts['settings']}, {len(after)} write")
 
 
-PARTS = {"smoke": smoke, "lists": lists, "every": every, "noticed": noticed, "refused": refused, "told": told, "agreed": agreed, "wear": wears, "battery": battery, "blackwidow": blackwidow}
+PARTS = {"smoke": smoke, "unlit": unlit, "lists": lists, "every": every, "noticed": noticed, "refused": refused, "told": told, "agreed": agreed, "wear": wears, "battery": battery, "blackwidow": blackwidow}
 if __name__ == "__main__":
     if not SOURCE:
         sys.exit("Set OPENRAZER_SRC to a source checkout")

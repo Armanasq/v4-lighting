@@ -831,6 +831,62 @@ UNTRIED='
 1532 0f28 00 razer-0f28        Razer Raptor 27 (165Hz)
 1532 0f2b 00 razer-0f2b        Razer Laptop Stand Chroma V2
 1532 0f52 00 razer-0f52        Razer Thunderbolt 5 Dock Chroma
+1532 0015 00 razer-0015        Razer Naga
+1532 001f 00 razer-001f        Razer Naga Epic
+1532 0020 00 razer-0020        Razer Abyssus 1800
+1532 002e 00 razer-002e        Razer Naga 2012
+1532 002f 00 razer-002f        Razer Imperator 2012
+1532 0032 00 razer-0032        Razer Ouroboros 2012
+1532 0034 00 razer-0034        Razer Taipan
+1532 0036 00 razer-0036        Razer Naga Hex (Red)
+1532 0037 00 razer-0037        Razer DeathAdder 2013
+1532 0038 00 razer-0038        Razer DeathAdder 1800
+1532 0039 00 razer-0039        Razer Orochi 2013
+1532 003f 00 razer-003f        Razer Naga Epic Chroma (Wireless)
+1532 0040 00 razer-0040        Razer Naga 2014
+1532 0041 00 razer-0041        Razer Naga Hex
+1532 0042 00 razer-0042        Razer Abyssus 2014
+1532 0048 00 razer-0048        Razer Orochi (Wired)
+1532 004f 00 razer-004f        Razer DeathAdder 2000
+1532 0054 00 razer-0054        Razer DeathAdder 3500
+1532 005b 00 razer-005b        Razer Abyssus V2
+1532 005e 00 razer-005e        Razer Abyssus 2000
+1532 005f 00 razer-005f        Razer DeathAdder 2000
+1532 0077 00 razer-0077        Razer Pro Click (Receiver)
+1532 0080 00 razer-0080        Razer Pro Click (Wired)
+1532 0083 00 razer-0083        Razer Basilisk X HyperSpeed
+1532 009a 00 razer-009a        Razer Pro Click Mini (Receiver)
+1532 009c 00 razer-009c        Razer DeathAdder V2 X HyperSpeed
+1532 009e 00 razer-009e        Razer Viper Mini Signature Edition (Wired)
+1532 009f 00 razer-009f        Razer Viper Mini Signature Edition (Wireless)
+1532 00a5 00 razer-00a5        Razer Viper V2 Pro (Wired)
+1532 00a6 00 razer-00a6        Razer Viper V2 Pro (Wireless)
+1532 00b2 00 razer-00b2        Razer DeathAdder V3
+1532 00b3 00 razer-00b3        Razer HyperPolling Wireless Dongle
+1532 00b4 00 razer-00b4        Razer Naga V2 HyperSpeed (Receiver)
+1532 00b6 00 razer-00b6        Razer DeathAdder V3 Pro (Wired)
+1532 00b7 00 razer-00b7        Razer DeathAdder V3 Pro (Wireless)
+1532 00b8 00 razer-00b8        Razer Viper V3 HyperSpeed
+1532 00be 00 razer-00be        Razer DeathAdder V4 Pro (Wired)
+1532 00bf 00 razer-00bf        Razer DeathAdder V4 Pro (Wireless)
+1532 00c0 00 razer-00c0        Razer Viper V3 Pro (Wired)
+1532 00c1 00 razer-00c1        Razer Viper V3 Pro (Wireless)
+1532 00c2 00 razer-00c2        Razer DeathAdder V3 Pro (Wired)
+1532 00c3 00 razer-00c3        Razer DeathAdder V3 Pro (Wireless)
+1532 00c4 00 razer-00c4        Razer DeathAdder V3 HyperSpeed (Wired)
+1532 00c5 00 razer-00c5        Razer DeathAdder V3 HyperSpeed (Wireless)
+1532 00c7 00 razer-00c7        Razer Pro Click V2 Vertical Edition (Wired)
+1532 00c8 00 razer-00c8        Razer Pro Click V2 Vertical Edition (Wireless)
+1532 00d0 00 razer-00d0        Razer Pro Click V2 (Wired)
+1532 00d1 00 razer-00d1        Razer Pro Click V2 (Wireless)
+1532 00d3 00 razer-00d3        Razer Basilisk Mobile (Wired)
+1532 00d4 00 razer-00d4        Razer Basilisk Mobile (Receiver)
+1532 00da 00 razer-00da        Razer Cobra HyperSpeed (Wired)
+1532 00db 00 razer-00db        Razer Cobra HyperSpeed (Wireless)
+1532 00de 00 razer-00de        Razer Viper V3 Pro SE (Wired)
+1532 00df 00 razer-00df        Razer Viper V3 Pro SE (Wireless)
+1532 00e5 03 razer-00e5        Razer Viper V4 Pro (Wired)
+1532 00e6 03 razer-00e6        Razer Viper V4 Pro (Wireless)
 # to here
 '
 

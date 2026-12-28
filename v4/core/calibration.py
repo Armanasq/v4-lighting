@@ -457,6 +457,8 @@ def bright(candela):
 def listed(lights, now=None):
     data, now, found = load(), time.time() if now is None else now, []
     for id, light in lights.items():
+        if light.get("unlit"):  # this app sets no light of it, so there is nothing to measure
+            continue
         entry = data.get(id, {"constants": {}, "runs": []})
         if light.get("steady"):  # a light that every change wears out must not blink or turn white for this
             kinds = {"round": _rounds}

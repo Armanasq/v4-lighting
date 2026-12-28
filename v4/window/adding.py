@@ -83,7 +83,7 @@ class Adding(QObject):
     def _tick(self):
         """Ask only about what has been lit for a while."""
         now = time.monotonic()
-        lit = {id for id, light in self.bridge._lit().items() if light["state"] == "Lit" and self.bridge.trying(id)} if not self.bridge.off else set()
+        lit = {id for id, light in self.bridge._lit().items() if light["state"] == "Lit" and not light.get("unlit") and self.bridge.trying(id)} if not self.bridge.off else set()
         self.since = {id: self.since.get(id, now) for id in lit}
         asked = {self.bridge.key(id) for id, begin in self.since.items() if now - begin >= WAIT and not {*self.bridge._names(id)} & {*map(str, self._seen())}}
         if asked != self.asked:
@@ -111,7 +111,8 @@ class Adding(QObject):
             held = b.is_lit(id)
             if c.way == catalog.NOT_LIGHTING or held and not b.trying(id) and id != self.chosen:  # the one that is open stays
                 continue
-            lit, twins = held and not b.off, sum(one.id == c.id and one.name == c.name for one in b.known)
+            unlit = more(c, "unlit", False)  # no light of it is set by this app, see base.Light
+            lit, twins = held and not b.off and not unlit, sum(one.id == c.id and one.name == c.name for one in b.known)
             place = int(id.partition("#")[2] or 1)  # 2 for the second of one model
             own, (warn, keeps) = untried(c), catalog.risk(c.family)
             result[id] = {
@@ -120,16 +121,17 @@ class Adding(QObject):
                 "line": "Lit" + ". You are trying it" * b.trying(id) if lit else "You are trying it" if b.trying(id) else "Its driver was never tried" if own
                         else "Switched off" if b.switchable(id) and not b._switched_on(id) else "Stays off" if blocked(c) else "Not lit" if c.ways else "Can't be lit yet",
                 "why": "" if lit or own and not b.trying(id) else b._why_not(id), "lit": lit, "try": own, "trying": b.trying(id), "switch": b.switchable(id), "on": b._switched_on(id),
-                "tried": catalog.tried(c), "told": more(c, "about", ""), "warn": warn if own or b.switchable(id) else "", "keeps": keeps, "fix": b._fix() if not lit and (b.trying(id) or b.switchable(id) and b._switched_on(id)) and id in b._fixable() else "",
+                "tried": catalog.tried(c), "told": more(c, "about", ""), "warn": warn if own or b.switchable(id) else "", "keeps": keeps, "fix": b._fix() if not lit and not (unlit and held) and (b.trying(id) or b.switchable(id) and b._switched_on(id)) and id in b._fixable() else "",
+                "unlit": unlit,
                 "after": AFTER.get(b.after(id, c), ""), "ask": id in self.asked,
-                "ways": [{"name": "V4 Lighting" if way == catalog.OWN_DRIVER else way, "used": lit and way == catalog.OWN_DRIVER, "new": way == catalog.OWN_DRIVER and not catalog.tried(c),
-                          "line": WAYS.get(way) or ("Its own driver" + ("" if catalog.tried(c) else ". Nobody has tried it on a real one yet"))} for way in c.ways],
+                "ways": [{"name": "V4 Lighting" if way == catalog.OWN_DRIVER else way, "used": (held and not b.off if unlit else lit) and way == catalog.OWN_DRIVER, "new": way == catalog.OWN_DRIVER and not catalog.tried(c),
+                          "line": WAYS.get(way) or (("Its settings only" if unlit else "Its own driver") + ("" if catalog.tried(c) else ". Nobody has tried it on a real one yet"))} for way in c.ways],
                 "outputs": self._outputs(id, c), "most": (more(c, "outputs", None) or (0, 0))[1] if own else 0}
         if self.chosen in result:
             self.last = result[self.chosen]
         elif self.chosen and self.last["id"] == self.chosen and self.chosen not in b.entries:  # its place is not given to another one, which could be switched on by mistake
             result[self.chosen] = {**self.last, "line": "Unplugged", "why": "It was unplugged. Plug it in again and all goes on as before.", "lit": False, "try": False, "trying": False,
-                                   "switch": False, "warn": "", "told": "", "fix": "", "ask": False, "ways": [], "outputs": [], "twins": 1}
+                                   "switch": False, "warn": "", "told": "", "fix": "", "ask": False, "ways": [], "outputs": [], "twins": 1, "unlit": False}
         return list(result.values())
 
     def _outputs(self, id, found):

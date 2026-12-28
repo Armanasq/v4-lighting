@@ -79,11 +79,14 @@ def gear(driver, product):
     found = {}
     for i, name in enumerate(GEAR):
         most = driver.v4_has_gear(product, i)
-        if most and name == "polling_rate":
+        least = 106 if most >> 16 else 100  # one byte for each direction can't say 100 to 105: they would set 79
+        if most and name == "dpi":
+            found[name] = [least, most & 0xFFFF]
+        elif most and name == "polling_rate":
             top = 8000 if most & 0x100 else 1000
             found[name] = sorted(top >> i for i in range(8) if most & 0xFF & 1 << i)
         elif most:
-            found[name] = {"dpi": [100, most], "dpi_stages": [100, most], "sleep": [60, 900], "low_battery": [5, 25], "battery": [], "charging": []}.get(name, [0, 1])
+            found[name] = {"dpi_stages": [100, most], "sleep": [60, 900], "low_battery": [5, 25], "battery": [], "charging": []}.get(name, [0, 1])
     return found
 
 
@@ -121,7 +124,7 @@ class Controls:
     Use it from one thread, the one that draws on the device. `spend` is called before each change of what KEPT names
     and counts it, or raises a ControlError. Without it nothing is counted, as for the checks on real devices."""
     def __init__(self, driver, device, product, spend=None):
-        self.driver, self.device, self.abilities, self.spend = driver, device, abilities(driver, product), spend
+        self.driver, self.device, self.product, self.abilities, self.spend = driver, device, product, abilities(driver, product), spend
         self.gear = gear(driver, product)  # of the models that have it; the polling rate of the BlackWidow V4 is one of the settings above
         driver.v4_gear.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
         driver.v4_set_gear.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.c_int]
@@ -149,7 +152,8 @@ class Controls:
         if name in KEPT and self.spend:
             if time.monotonic() < self.next:
                 raise TooSoon
-            if self.get(name) == value:
+            now = self.get(name)  # and a model may hold another number than the one asked for, which it then has already
+            if value == now or name == "dpi" and [self.driver.v4_held(self.product, v) for v in value] == now:
                 return value
             self.spend()
             self.next = time.monotonic() + KEPT_PAUSE
