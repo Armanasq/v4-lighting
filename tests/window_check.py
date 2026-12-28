@@ -346,6 +346,7 @@ sizes
   whole     between two clicks no control is there without its name (tiles were, for some milliseconds, in 1 of 100 looks)
 In all sections: Qt and QML report no problem.
 """
+import contextlib
 import copy
 import faulthandler, itertools, json, os, re, resource, shutil, signal, subprocess, sys, time
 from pathlib import Path
@@ -467,12 +468,25 @@ class Window:
         return found[-1 if last else 0]
 
     def click(self, name, across=.5, last=False, seconds=.3, shift=False):
-        r = self.rect(name, last)
-        point = self.core.QPoint(round(r.x() + across * r.width()), r.center().y())
-        self.test.mouseMove(self.view, point)
-        self.spin(.05)
+        r, aimed = self.rect(name, last), None
+        while r != aimed:  # it may move meanwhile, as when a notice comes in under the top bar. A person sees that and aims again
+            aimed, point = r, self.core.QPoint(round(r.x() + across * r.width()), r.center().y())
+            self.test.mouseMove(self.view, point)
+            self.spin(.05)
+            with contextlib.suppress(LookupError):  # only its name changed, as of "Search again" when a search begins by itself: it is pressed where it is
+                r = self.rect(name, last)
         self.test.mouseClick(self.view, self.core.Qt.LeftButton, self.core.Qt.ShiftModifier if shift else self.core.Qt.NoModifier, point)
         self.spin(seconds)
+
+    def hanging(self, look):
+        """What look() gives while the window gets no pictures from the service, as when that hangs for 2 seconds."""
+        read, self.bridge.live.read = self.bridge.live.read, lambda: None
+        self.bridge.frame = {**self.bridge.frame, "stamp": 0}
+        self.spin(.3)
+        try:
+            return look()
+        finally:
+            self.bridge.live.read = read
 
     def drag(self, places, modifier=None):
         """Press at the first place, move over all of them and let go at the last."""
@@ -4284,6 +4298,9 @@ def surprises():
     w.key("Escape")
     w.spin(.4)
     card = focused()
+    without = w.hanging(focused)  # no lights are known then, so their cards go
+    w.spin(3, lambda: focused() == card)
+    again = focused()
     w.click("All profiles, and ready-made ones", seconds=.6)
     w.click("Change its effects", seconds=.6)
     S.add("plasma")
@@ -4298,7 +4315,7 @@ def surprises():
         w.key("Return")
         w.spin(.05)
     w.spin(.3)
-    check("focus", opened and card == "Open BlackWidow V4" and row.startswith("Plasma") and focused(), f"back from a device on {card!r}, after Delete on {row!r}, after the last Undo on {focused()!r}")
+    check("focus", opened and card == "Open BlackWidow V4" and without != card and again == card and row.startswith("Plasma") and focused(), f"back from a device on {card!r}, while the service hangs on {without!r} and then on {again!r}, after Delete on {row!r}, after the last Undo on {focused()!r}")
     w.quiet()
 
 

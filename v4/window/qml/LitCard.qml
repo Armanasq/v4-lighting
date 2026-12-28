@@ -38,6 +38,7 @@ Item {
         function go() { window.last = root.device.id; D.open(root.device.id) }
         Keys.onReturnPressed: go(); Keys.onEnterPressed: go(); Keys.onSpacePressed: go()
         Component.onCompleted: if (window.last && window.last === root.device.id) { window.last = ""; Qt.callLater(() => over.forceActiveFocus(Qt.TabFocusReason)) }
+        Component.onDestruction: if (activeFocus) window.last = root.device.id   // no lights are known while the service hangs: the next card takes over
         Accessible.role: Accessible.Button; Accessible.name: "Open " + root.device.name; Accessible.focusable: true; Accessible.onPressAction: D.open(root.device.id)
     }
     Item {

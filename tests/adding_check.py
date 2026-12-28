@@ -349,6 +349,7 @@ def pairs():
         desk.agreed["mat2"] = [[*desk.agreed["mat"][0]]]
     desk.unplug("mat"), desk.unplug("mat2")
     w.spin(1)
+    w.spin(20, lambda: "Search again" in p.words())  # it says "Searching" while the window looks by itself, as it does once something is unplugged
     w.click("Search again", seconds=2)
     switches = [text for text, *_ in w.controls() if text.startswith(("Try ", "Light "))]
     w.shot("pairs-gone")

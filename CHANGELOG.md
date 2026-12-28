@@ -88,6 +88,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 
 ### Fixed
 
+- The keyboard stays on a device's card on the Gear page when the lights hang for a moment.
 - In the room, the arrow keys move the chosen piece again after a number was typed beside it.
 - The pages with the effects and with the ready-made profiles open two to three times as fast.
 - With the keyboard, closing a list of choices could send you back to a button that you had left.
