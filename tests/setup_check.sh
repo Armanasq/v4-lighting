@@ -29,6 +29,7 @@
 #   python    numpy adds 0..9 to 45
 #   repeat    the same jobs again succeed and change no package
 #   link      light_link.c is built here, belongs to root, its .source is the file's hash, it refuses nonsense with 2, and removing leaves nothing
+#   keys      the same of key_light.c, whose .source is the hash of all files that it is made of
 # offline-*   Each distribution without a network: setup fails, and the message is about the connection.
 #   tools     A distribution with a name that nobody knows but the same tools gets the same packages.
 # qt-*        Each distribution, and Debian 13: Qt from the system's own package (fedora, arch, suse) or as the
@@ -589,6 +590,11 @@ $ROOT link >/tmp/log; code=$?; tail -n5 /tmp/log; helper=$(sed -n 's/^LINK=\([^ 
 out="exit code $code, $(stat -c '%u %a' $helper) $(cut -d' ' -f1 $helper.source) $(echo nonsense | $helper 2>&1; echo $?)"
 $ROOT remove-link >/dev/null; out="$out, left: $(ls $helper* /usr/share/polkit-1/actions/v4lighting.link* 2>/dev/null)"
 says link "^exit code 0, 0 755 $(sha256sum < /app/v4/native/light_link.c | cut -d' ' -f1) .* 2, left: *$"
+$ROOT keys >/tmp/log; code=$?; tail -n5 /tmp/log; helper=$(sed -n 's/^KEY_LIGHT=\([^ ]*\).*/\1/p' /app/v4/system/setup-root.sh)
+sources=$(python3 -c 'import sys; sys.path.insert(0, "/app"); from v4.system import setup; print(*(f"/app/v4/{name}" for name in setup.KEY_SOURCES))')
+out="exit code $code, $(stat -c '%u %a' $helper) $(cut -d' ' -f1 $helper.source) $($helper nonsense 2>&1; echo $?)"
+$ROOT remove-keys >/dev/null; out="$out, left: $(ls -d $helper* /usr/share/polkit-1/actions/v4lighting.keys* 2>/dev/null)"
+says keys "^exit code 0, 0 755 $(cat $sources | sha256sum | cut -d' ' -f1) .* 2, left: *$"
 SH
 }
 

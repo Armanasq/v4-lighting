@@ -20,17 +20,19 @@ from families_check import check, colors, results, told
 SOURCE = Path(os.environ.get("OPENRGB_SRC", "")).resolve()
 CM = "Controllers/CoolerMasterController/CMKeyboardController/"
 STEEL = "Controllers/SteelSeriesController/"
+HYPERX = "Controllers/HyperXKeyboardController/"
 ROCCAT = "Controllers/RoccatController/"
 CM_KEYS = [CM + "CMKeyboardAbstractController.cpp", CM + "CMKeyboardDevices.cpp", "KeyboardLayoutManager/KeyboardLayoutManager.cpp",
            "RGBController/RGBControllerKeyNames.cpp"]
 
 
 class Original(NamedTuple):
-    files: list         # its sources; the header of the first is included
+    files: list         # its sources; their headers are included
     code: str           # sends one picture, with `dev`, `info`, `leds` (value: the number of a light) and `colors`
     numbers: object = lambda f: range(f.LIGHTS)  # of the lights, by their place in the frame. -1: there is none
     as_ours: object = lambda f, reports: reports  # without those that are left out on purpose
     picture: object = lambda f: colors(f.LIGHTS)
+    device: object = None  # instead of `numbers`, if the frame has other places than the device: for each light of that, its place in the frame or None
 
 
 ORIGINALS = {
@@ -83,6 +85,24 @@ ORIGINALS = {
             c.SetLed(i, 100, 0, colors[i]);""", as_ours=lambda f, reports: [(way, r if way == "f" else bytes(65)) for way, r in reports]),  # what is in the buffer that an answer goes into
     "asus-sagaris": Original(["Controllers/AsusLegacyUSBController/AsusSagarisKeyboardController/AsusSagarisKeyboardController.cpp"], '''AsusSagarisKeyboardController c(dev, "x", 0, "x");
         c.SetColor(0, RGBGetRValue(colors[0]) >> 4, RGBGetGValue(colors[0]) >> 4, RGBGetBValue(colors[0]) >> 4); c.SetMode(1, 3, 0, 0);'''),
+    # each in its order of the keys, but for the places that two of them skip by themselves. What it calls unused is black here
+    "hyperx-alloy": Original([HYPERX + "HyperXAlloyOriginsController/HyperXAlloyOriginsController.cpp", HYPERX + "HyperXAlloyElite2Controller/HyperXAlloyElite2Controller.cpp",
+                              HYPERX + "HyperXAlloyOrigins60and65Controller/HyperXAlloyOrigins60and65Controller.cpp"], """
+        if(info.product_id == 0x16E5) HyperXAlloyOriginsController(dev, "x", "x").SetLEDsDirect(colors);
+        else if(info.product_id == 0x1711) HyperXAlloyElite2Controller(dev, "x", "x").SetLEDsDirect(colors);
+        else HyperXAlloyOrigins60and65Controller(dev, "x", "x").SetLEDsDirect(colors);""", device=lambda f: [place for place in f.DEVICE if place is not None or f.ID in ("0951:1734", "03f0:038f")]),
+    "hyperx-quadcast-s": Original(["Controllers/HyperXMicrophoneController/HyperXMicrophoneController.cpp"], """
+        hidapi_wrapper calls = {};
+        calls.hid_send_feature_report = hid_send_feature_report;
+        calls.hid_close = hid_close;
+        HyperXMicrophoneController(calls, dev, "x", "x").SendDirect(colors);"""),
+    # it reads 32 colors, however many the mat has
+    "hyperx-mat": Original(["Controllers/HyperXMousematController/HyperXMousematController.cpp"], """
+        hidapi_wrapper calls = {};
+        calls.hid_send_feature_report = hid_send_feature_report;
+        calls.hid_close = hid_close;
+        colors.resize(32);
+        HyperXMousematController(calls, dev, "x", "x").SendDirect(colors.data());"""),
     "roccat-sense": Original([ROCCAT + "RoccatSenseAimoController/RoccatSenseAimoController.cpp"], 'RoccatSenseAimoController c(dev, (char *)"x", "x"); c.SetMode(c.GetMode().profile, 0x0B, 0, 0, colors); c.SendDirect(colors);',
                              as_ours=lambda f, reports: [(way, r[:18] + f.BEFORE[18:] if len(r) == 19 else r) for way, r in reports if way == "f"]),  # it sets the last byte to 0
 }
@@ -168,7 +188,7 @@ int main(int, char **arg)
 def build(family, folder):
     """(the program, why it could not be built)"""
     own, main, program = ORIGINALS[family], folder / f"{family}.cpp", folder / family
-    main.write_text(MAIN.replace("HEADER", Path(own.files[0]).with_suffix(".h").name).replace("CODE", own.code), encoding="utf-8")
+    main.write_text(MAIN.replace("HEADER", '"\n#include "'.join(path.name for name in own.files if (path := (SOURCE / name).with_suffix(".h")).exists())).replace("CODE", own.code), encoding="utf-8")
     where = [folder, *{path for name in own.files for path in list((SOURCE / name).parents)[:2]}, *(SOURCE / name for name in (
         "", "RGBController", "KeyboardLayoutManager", "hidapi_wrapper", "dependencies/hidapi-win/include", "dependencies/json"))]
     run = subprocess.run(["g++", "-std=c++17", "-w", *(f"-I{path}" for path in where), "-o", program, main, *(SOURCE / name for name in own.files), SOURCE / "StringUtils.cpp", "-pthread"], capture_output=True, text=True)
@@ -187,7 +207,10 @@ def main(names):
             for variant in ("", *getattr(told(family), "VARIANTS", ())):
                 f = told(f"{family}@{variant}")
                 rgb = own.picture(f)
-                lights = [f"light {number} {rgb[i * 3]} {rgb[i * 3 + 1]} {rgb[i * 3 + 2]}" for i, number in enumerate(own.numbers(f)) if number >= 0]
+                if own.device:
+                    lights = [f"light {i} {' '.join(map(str, rgb[place * 3:place * 3 + 3] if place is not None else (0, 0, 0)))}" for i, place in enumerate(own.device(f))]
+                else:
+                    lights = [f"light {number} {rgb[i * 3]} {rgb[i * 3 + 1]} {rgb[i * 3 + 2]}" for i, number in enumerate(own.numbers(f)) if number >= 0]
                 run = subprocess.run([program, f.ID[5:]], input="\n".join(lights + f.ANSWERS) + "\n", capture_output=True, text=True)
                 theirs = [(line[0], bytes.fromhex(line[2:])) for line in run.stdout.splitlines()]
                 theirs, ours = own.as_ours(f, theirs), f.frame(rgb)

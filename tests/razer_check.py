@@ -30,6 +30,8 @@ Pass criteria, written before the first run:
            make_razer.py would write nothing new.
  ways      the product list names the own driver first for each of them, and OpenRazer for each model that make_razer.py leaves out,
            unless it is in makers/razer_more.json.
+ rooted    OpenRazer's C code sends each model of native/razer_keys.c the version query, the picture and the spectrum exactly as tests/families/razer-keys.py
+           says it, over interface 1 with 600 us. families_check.py compares the driver with that file.
  gate      tests/native/razer_check.c, with the address and undefined behaviour sanitizers: see there. Each of its broken drivers fails.
  shapes    every model has the same lights in the same places as backends/openrazer.py would give it, and says that they are
            assumed and that nobody tried it.
@@ -363,16 +365,17 @@ def lists():
     old = {(int(product, 16), int(interface)) for vendor, product, interface in re.findall(r'idVendor}=="(\w+)", ATTRS{idProduct}=="(\w+)", ENV{V4_LIGHTS_0(\w)}="1"$', text, re.M) if vendor == "1532"}
     tested = {(V4, 3), (0x0C02, 0)}
     more = json.loads((HERE / "v4/devices/products/makers/razer_more.json").read_text())["products"]  # native/peripherals.c and razer_leds.c light these
-    more = {(int(product["id"][5:], 16), product["interface"]) for product in more}
+    rooted_ = {(int(product["id"][5:], 16), product["interface"]) for product in more if product["family"] == "razer-keys"}  # only the root program opens these: no rule may name them
+    more = {(int(product["id"][5:], 16), product["interface"]) for product in more} - rooted_
     steps = set(re.findall(r'^ENV{V4_KEYS}=="none", ENV{V4_LIGHTS_0(\w)}=="1", ATTRS{bInterfaceNumber}=="0\1", TAG\+="uaccess"$', text, re.M))
     asked = set(re.findall(r'ENV{V4_LIGHTS_0(\w)}="1", ENV{V4_KEYS}="ask"$', text, re.M))  # interfaces of all makers whose description is read first
-    check("lists", table == listed | tested and ruled == listed and not listed & more and old == tested | {(V4, 4)} | more and steps == asked >= {str(i) for _, i in listed} and listed,
+    check("lists", table == listed | tested and ruled == listed and not listed & (more | rooted_) and rooted_ and old == tested | {(V4, 4)} | more and steps == asked >= {str(i) for _, i in listed} and listed,
           f"{len(listed)} models in the list, {len(table) - 2} in the driver, {len(ruled)} in the rule; {table ^ listed ^ tested or ''} {ruled ^ listed or ''}")
     if SOURCE and RGB:
         run = subprocess.run([sys.executable, "-B", HERE / "tests/support/make_razer.py", SOURCE, RGB, "--check"], capture_output=True, text=True)
         check("lists", run.returncode == 0, (run.stdout.strip().splitlines() or [run.stderr])[-1])
         left = re.findall(r"^left out (\S+)", run.stdout, re.M)
-        wrong = [id for id in left if catalog.describe(id).way != (catalog.OWN_DRIVER if int(id[5:], 16) in {number for number, _ in more} else catalog.OPENRAZER)]
+        wrong = [id for id in left if catalog.describe(id).way != (catalog.OWN_DRIVER if int(id[5:], 16) in {number for number, _ in more | rooted_} else catalog.OPENRAZER)]
         wrong += [number for number in MODELS if catalog.describe(f"1532:{number:04x}").way != catalog.OWN_DRIVER]
         check("ways", left and not wrong, f"{len(left)} left out, {len(wrong)} wrong {wrong or ''}")
     else:
@@ -935,6 +938,15 @@ def access():
     check("access", first == ["1532:0287"] and fix == "access" and not no and len(second) == 1 and setup.done("access"), f"{first}, then {fix}, then {[light.device.id for light in second]}")
 
 
+def rooted():
+    from families_check import told
+    models = {number: told(f"razer-keys@{form}" if form else "razer-keys") for number, form in told("razer-keys").ALL.items()}
+    right = theirs(SOURCE, WORK, {int(number[5:], 16): (6, f.LIGHTS // 6, colors(6, f.LIGHTS // 6), [""]) for number, f in models.items()})
+    wrong = [number for number, f in models.items() if [(1, 600, report[1:]) for _, report in [f.ASKS, *f.frame(colors(6, f.LIGHTS // 6)), *f.CLOSING]] != right[int(number[5:], 16)]]
+    listed = {product["id"] for found in products.products().values() for product in found if product["family"] == "razer-keys"}
+    check("rooted", not wrong and len(models) == 15 and listed == set(models), f"{len(models)} models, {sum(map(len, right.values()))} reports; wrong: {wrong}")
+
+
 def gate():
     """All reports of all models, for razer_check.c: product, interface, pause, rows, columns, how many, and the reports."""
     data = b"".join(product.to_bytes(2, "little") + bytes((entry["protocol"]["interface"], entry["protocol"]["rows"], entry["protocol"]["columns"], len(reports)))
@@ -952,7 +964,7 @@ def main():
         skipped.append("everything against OpenRazer: set OPENRAZER_SRC")
         parts = known, lists, shapes_, busy, slow, keys, held, running, programs, nameless, access
     else:
-        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, programs, lit, nameless, twins, beside, refuses, battery, still, pauses, access
+        parts = smoke, known, same, *([openrgb] if RGB else ()), lists, rooted, gate, shapes_, hub_, busy, slow, keys, held, untried_, broken, late, running, programs, lit, nameless, twins, beside, refuses, battery, still, pauses, access
         parts = [part for part in parts if part.__name__.strip("_") in sys.argv[1:]] or parts
         skipped.extend([] if RGB else ["openrgb: set OPENRGB_SRC"])
     for part in parts:

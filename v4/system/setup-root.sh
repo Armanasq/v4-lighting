@@ -9,7 +9,8 @@
 # whole file before it does anything. Updating the app meanwhile can't change what root runs.
 # The app hands this file over by content, together with the other files that it needs: see as_root() in setup.py. Whoever starts it
 # by hand from the app's folder has to trust that folder.
-# Only the jobs "mouse" and "link" take more: they compile native/mouse_light.c and native/light_link.c, and install the result for root.
+# Only the jobs "mouse", "link" and "keys" take more: they compile native/mouse_light.c, native/light_link.c, and native/key_light.c with its
+# drivers, and install the result for root.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 DEBIAN_FRONTEND=noninteractive
@@ -26,6 +27,8 @@ MOUSE_COUNT=/var/lib/v4-lighting
 LINK=/usr/local/libexec/v4-lighting/light-link              # this one too
 LINK_RULE=/usr/share/polkit-1/actions/v4lighting.link.policy
 LINK_COUNT=/run/v4-lighting-light-link
+KEY_LIGHT=/usr/local/libexec/v4-lighting/key-light          # and this one
+KEY_LIGHT_RULE=/usr/share/polkit-1/actions/v4lighting.keys.policy
 QMK_RULES=/etc/udev/rules.d/70-v4-qmk.rules
 OPENRGB_RULES=/etc/udev/rules.d/70-v4-openrgb.rules  # of earlier versions
 # What no rule here ever opens: an interface whose description has something about keys. That is usage page 7, in each way to write it, a
@@ -783,7 +786,7 @@ packages() {  # job -> package names here
         "pacman compiler") echo gcc ;;
         "dnf compiler"|"zypper compiler") echo gcc glibc-devel ;;
         *" compiler") echo gcc libc6-dev ;;
-        *" mouse"|*" link") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
+        *" mouse"|*" link"|*" keys") echo '#include <stdio.h>' | cc -E - >/dev/null 2>&1 || packages compiler ;;  # some have cc without the headers of C
         "pacman sound") echo libpulse ;;
         *" sound") echo pulseaudio-utils ;;
         "pacman numpy") echo python-numpy ;;
@@ -819,8 +822,8 @@ check() {
     names=
     for job; do
         case $job in
-            access|remove-access|remove-mouse|remove-link|remove-openrgb) ;;
-            mouse|link) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which this needs. Install it (polkit) and try again"
+            access|remove-access|remove-mouse|remove-link|remove-keys|remove-openrgb) ;;
+            mouse|link|keys) command -v pkexec >/dev/null || fail 4 "This system has no pkexec, which this needs. Install it (polkit) and try again"
                 names="$names $(echo $(packages "$job"))" ;;
             qmk-access) ;;  # without a number only this question can be asked, see main
             qmk-access:*) usb_number "${job#*:}" ;;
@@ -968,14 +971,46 @@ allow_link() {
         "$1/../native/light_link.c"
 }
 
-# Builds a program that the person at the computer can start as root without a password. Its source comes last, after the headers.
+# The lights of devices whose colors go to a part that also reports keys, or to one without a device file. A rule for the user would let every
+# program of his read what he types. This program takes colors only, and can't read keys (native/key_light.c). Its drivers all have the same names
+# for their functions, as each is a library of its own in the app, so here each gets its name in front.
+allow_keys() {
+    parts=$KEY_LIGHT.parts
+    rm -rf "$parts"
+    mkdir -p "$parts"
+    for driver in $(key_drivers "$1/../native/key_light.c"); do
+        names=
+        for call in open lights place version frame release close; do names="$names -Dhl_$call=${driver}_hl_$call"; done
+        # shellcheck disable=SC2086
+        cc -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -DHL_KEYS $names \
+            -c -o "$parts/$driver.o" "$1/../native/$driver.c" || fail 1 "$driver.c could not be built"
+    done
+    cc -r -nostdlib -o "$parts/all" "$parts"/*.o || fail 1 "The drivers could not be put together"
+    set -- "$1"
+    for name in $(key_sources "$1/../native/key_light.c"); do set -- "$@" "$1/../native/$name"; done
+    shift
+    allow_program "$KEY_LIGHT" "$KEY_LIGHT_RULE" v4lighting.keys "Set the colors of keyboards and other lights" "V4 Lighting wants to set the colors of a light" "$@"
+    rm -rf "$parts"
+    parts=
+}
+
+# The names of the drivers in key_light.c, and the files that it is made of, itself as the last one. setup.py reads them there too.
+key_drivers() { sed -n 's/^#define FAMILIES(X) //p' "$1" | sed 's/X(\([a-z0-9_]*\))/\1/g'; }
+key_sources() {
+    echo hid_light.h hid_keys.h hid_table.h
+    for driver in $(key_drivers "$1"); do echo "$driver.c"; done
+    echo key_light.c
+}
+
+# Builds a program that the person at the computer can start as root without a password. Its source comes last, after the headers. What allow_keys()
+# has built before is in $parts.
 allow_program() {
     program=$1 rule=$2 action=$3 about=$4 asks=$5
     shift 5
     for source; do :; done
     mkdir -p "${program%/*}" "${rule%/*}"
     cc -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now \
-        -o "$program.new" "$source" || fail 1 "${source##*/} could not be built"
+        -o "$program.new" "$source" ${parts:+"$parts/all"} || fail 1 "${source##*/} could not be built"
     chmod 755 "$program.new"
     cat > "$rule.new" <<POLICY
 <?xml version="1.0" encoding="UTF-8"?>
@@ -1009,6 +1044,11 @@ remove_mouse() {
 remove_link() {
     rm -f "$LINK_RULE" "$LINK" "$LINK.source" "$LINK_RULE.new" "$LINK.new" "$LINK_COUNT"
     rmdir "${LINK%/*}" 2>/dev/null || true
+}
+
+remove_keys() {
+    rm -rf "$KEY_LIGHT_RULE" "$KEY_LIGHT" "$KEY_LIGHT.source" "$KEY_LIGHT_RULE.new" "$KEY_LIGHT.new" "$KEY_LIGHT.parts"
+    rmdir "${KEY_LIGHT%/*}" 2>/dev/null || true
 }
 
 # The rule that earlier versions added for OpenRGB. Only if its first line says that it is ours.
@@ -1093,24 +1133,26 @@ main() {
     [ -z "$only_check" ] || { echo "$names"; exit 0; }
     case " $* " in *" qmk-access "*) fail 2 "qmk-access needs the number of the keyboard" ;; esac
     [ "$(id -u)" = 0 ] || fail 2 "setup needs administrator rights"
-    own=
-    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new" "$LINK.new" "$LINK_RULE.new"' EXIT
+    own='' parts=''
+    trap 'rm -rf "$own" "$RULES.new" "$QMK_RULES.new" "$MOUSE.new" "$MOUSE_RULE.new" "$LINK.new" "$LINK_RULE.new" "$KEY_LIGHT.new" "$KEY_LIGHT_RULE.new" "$KEY_LIGHT.parts"' EXIT
     trap 'exit 1' HUP INT TERM  # without this the line above would not count for them
-    case " $* " in *" mouse "*|*" link "*)  # now, and not after packages were installed: until then others could have changed it
+    case " $* " in *" mouse "*|*" link "*|*" keys "*)  # now, and not after packages were installed: until then others could have changed it
         own=$(mktemp -d /tmp/v4-lighting.XXXXXX)
         mkdir "$own/system" "$own/native"
-        cp "$(dirname "$0")/../native/holtek_mouse.h" "$(dirname "$0")/../native/mouse_light.c" "$(dirname "$0")/../native/light_link.c" "$own/native" ;;
+        cp "$(dirname "$0")/../native/holtek_mouse.h" "$(dirname "$0")/../native/mouse_light.c" "$(dirname "$0")/../native/light_link.c" "$own/native"
+        for name in $(key_sources "$(dirname "$0")/../native/key_light.c"); do cp "$(dirname "$0")/../native/$name" "$own/native"; done ;;
     esac
     cd /
     exec </dev/null  # nothing may stop and wait for an answer
     for job; do
         case $job in
             access) allow_access ;;
-            mouse|link)
+            mouse|link|keys)
                 names=$(packages "$job"); [ -z "$names" ] || install $names
                 "allow_$job" "$own/system" ;;
             remove-mouse) remove_mouse ;;
             remove-link) remove_link ;;
+            remove-keys) remove_keys ;;
             qmk-access:*) allow_qmk_access "${job#*:}" ;;
             remove-openrgb) remove_openrgb; reload_rules removed ;;
             remove-access) remove_access ;;

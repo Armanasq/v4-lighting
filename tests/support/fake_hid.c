@@ -11,6 +11,8 @@
  *     gone, mute   if there: every call fails; nothing is answered. "after N gone" in the file `then` does it after N reports.
  *     awake        if there: the file `later` has the answers, no longer `answers`. "after N awake" in `then` does it from report N on.
  *     board        what /sys/class/dmi/id/board_name says to the thread that opened this node last. Without it that file is missing for it
+ *     usb          if there, the node stands for the file of a whole USB device: these are its descriptors, "busy" makes a claim fail, and hidraw's calls do
+ *                  too. A feature report that comes as a control transfer is noted like one through hidraw, with its number in front
  *     noise        "COUNT HEX": after each output report so many foreign ones can be read before the answer; -1: without end
  */
 #define _GNU_SOURCE
@@ -18,6 +20,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/hidraw.h>
+#include <linux/usbdevice_fs.h>
 #include <poll.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -51,6 +54,15 @@ static size_t bytes(const char *hex, unsigned char *out)
     while (size < MOST && sscanf(hex + size * 2, "%2x", &value) == 1)
         out[size++] = (unsigned char)value;
     return size;
+}
+
+static size_t content(int fd, const char *name, void *out, size_t size)
+{
+    FILE *f = fopen(file(fd, name), "rb");
+    size_t got = f ? fread(out, 1, size, f) : 0;
+    if (f)
+        fclose(f);
+    return got;
 }
 
 /* The reply to a report, or 0. nth: 0 for the first line that fits */
@@ -113,6 +125,30 @@ int open(const char *path, int flags, ...)
     return real(path, flags, mode);
 }
 
+/* The calls to usbfs that native/hid_keys.h makes. Any other one, above all one that takes a driver away, fails and is noted. */
+static int usbfs(int fd, unsigned long request, void *argument)
+{
+    struct usbdevfs_ctrltransfer *t = argument;
+    unsigned char report[1 + 4096];
+    if (request == USBDEVFS_DROP_PRIVILEGES)
+        return 0;
+    if (request == USBDEVFS_CLAIMINTERFACE) {
+        errno = EBUSY;
+        return is(fd, "busy") ? -1 : 0;
+    }
+    if (request == USBDEVFS_CONTROL && t->bRequestType == 0x81 && t->bRequest == 6 && t->wValue == 0x2200)
+        return (int)content(fd, "descriptor", t->data, t->wLength);
+    if (request == USBDEVFS_CONTROL && t->bRequestType == 0x21 && t->bRequest == 9 && t->wValue >> 8 == 3 && t->wLength <= 4096) {
+        *report = (unsigned char)t->wValue;
+        memcpy(report + !*report, t->data, t->wLength);
+        keep(fd, 'f', report, t->wLength + !*report);
+        return t->wLength;
+    }
+    keep(fd, 'x', &request, sizeof request);
+    errno = EPERM;
+    return -1;
+}
+
 int ioctl(int fd, unsigned long request, ...)
 {
     va_list list;
@@ -127,6 +163,8 @@ int ioctl(int fd, unsigned long request, ...)
         errno = ENODEV;
         return -1;
     }
+    if (is(fd, "usb"))
+        return usbfs(fd, request, argument);
     unsigned vendor = 0, product = 0;
     char place[200] = "";
     size_t size = _IOC_SIZE(request);
@@ -225,6 +263,8 @@ ssize_t read(int fd, void *data, size_t size)
         ssize_t (*real)(int, void *, size_t) = (ssize_t (*)(int, void *, size_t))dlsym(RTLD_NEXT, "read");
         return real(fd, data, size);
     }
+    if (is(fd, "usb"))
+        return (ssize_t)content(fd, "usb", data, size);
     if (!is(fd, "gone") && said[fd] && said[fd]->noises) {
         said[fd]->noises -= said[fd]->noises > 0;
         size = said[fd]->noise_size < size ? said[fd]->noise_size : size;

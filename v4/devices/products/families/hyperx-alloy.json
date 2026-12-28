@@ -1,0 +1,29 @@
+{
+ "name": "HyperX Alloy Origins, Origins 60 and 65, Elite 2",
+ "driver": "backends.hid",
+ "native": "hyperx_alone",
+ "helper": true,
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  6,
+  22
+ ],
+ "fps": 25,
+ "power": "maker",
+ "danger": "Stored: no, without a steady stream it goes back to its own light (OpenRGB's source).",
+ "brands": [
+  "HyperX"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXKeyboardController/HyperXAlloyOriginsController/HyperXAlloyOriginsController.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXKeyboardController/HyperXAlloyElite2Controller/HyperXAlloyElite2Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXKeyboardController/HyperXAlloyOrigins60and65Controller/HyperXAlloyOrigins60and65Controller.cpp"
+ ],
+ "note": "The colors go to a part of the keyboard that has nothing to do with the keys. It needs a small program that runs as root."
+}

@@ -13,6 +13,7 @@ case "${1-}" in
         # The programs of a copy that ran from its own folder, in /usr/local. Those of the package went with its files.
         remove_mouse
         remove_link
+        remove_keys
         if [ -d /run/udev ] && command -v udevadm >/dev/null; then
             # The rules in /etc, and the devices that the rule of the package had opened, which is gone by now, are closed.
             (remove_access) || true

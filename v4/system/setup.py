@@ -28,12 +28,15 @@ PACKAGE = Path(__file__).resolve().parents[1]
 ROOT_SCRIPT = PACKAGE / "system/setup-root.sh"
 RULES = Path("/etc/udev/rules.d/70-v4-lighting.rules")
 PACKAGED_RULES = Path("/usr/lib/udev/rules.d/70-v4-lighting.rules")  # of the Linux package, see packaging/linux. One in /etc takes its place
-PACKAGED = Path("/usr/libexec/v4-lighting")  # where the package has the two programs that root_script's jobs "mouse" and "link" build
+PACKAGED = Path("/usr/libexec/v4-lighting")  # where the package has the programs that root_script's jobs "mouse", "link" and "keys" build
 QMK_RULES = Path("/etc/udev/rules.d/70-v4-qmk.rules")
 # What root runs and reads. Kept from the start of the app, so that nobody can exchange it between the user's "yes" and the end of setup.
 MOUSE_SOURCES = "native/holtek_mouse.h", "native/mouse_light.c"
 LINK_SOURCES = "native/light_link.c",
-FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", *MOUSE_SOURCES, *LINK_SOURCES)}
+# The drivers that only native/key_light.c has, as root: their devices take colors on a part that also reports keys, or on one without a device file
+HELPED = re.findall(r"X\((\w+)\)", re.search(r"^#define FAMILIES\(X\) (.+)$", (PACKAGE / "native/key_light.c").read_text(), re.M)[1])
+KEY_SOURCES = tuple(f"native/{name}" for name in ("hid_light.h", "hid_keys.h", "hid_table.h", *(f"{driver}.c" for driver in HELPED), "key_light.c"))
+FILES = {name: (PACKAGE / name).read_bytes() for name in ("system/setup-root.sh", *MOUSE_SOURCES, *LINK_SOURCES, *KEY_SOURCES)}
 _SCRIPT = FILES["system/setup-root.sh"].decode()
 HIDRAW = Path(os.environ.get("V4_HIDRAW", "/sys/class/hidraw"))  # changed only by the smoke test
 USB = HIDRAW / "usb" if "V4_HIDRAW" in os.environ else Path("/sys/bus/usb/devices")  # no check may ever find a real mouse
@@ -48,6 +51,7 @@ KERNEL_LIGHTS = re.findall(r"^([\w-]+) +(\S+:\S+) +(\w+)$", _SCRIPT, re.M)  # dr
 OWN_MOUSE = Path(re.search(r"^MOUSE=(\S+)", _SCRIPT, re.M)[1])  # what the job "mouse" installs
 MOUSE_ID = "04d9:a31c"
 OWN_LINK = Path(re.search(r"^LINK=(\S+)", _SCRIPT, re.M)[1])  # what "link" installs
+OWN_KEY_LIGHT = Path(re.search(r"^KEY_LIGHT=(\S+)", _SCRIPT, re.M)[1])  # what "keys" installs
 
 
 def _built_from(program, sources):
@@ -66,6 +70,14 @@ def _program(own, sources):
 
 MOUSE = _program(OWN_MOUSE, MOUSE_SOURCES)
 LINK = Path(os.environ.get("V4_LINK") or _program(OWN_LINK, LINK_SOURCES))  # the variable is only for tests
+KEY_LIGHT = _program(OWN_KEY_LIGHT, KEY_SOURCES)
+
+
+def _rooted():
+    """{job: (the program for root that it installs, what that is built from)}"""
+    return {"mouse": (MOUSE, MOUSE_SOURCES), "link": (LINK, LINK_SOURCES), "keys": (KEY_LIGHT, KEY_SOURCES)}
+
+
 QMK = "ff60:0061"  # what keyboards with QMK firmware declare for the channel that sets them up
 QT_COPY = "It is a download of about 85 MB: a copy from PyPI for this app only."
 QT_PACKAGE = "It is your system's own package. With all that belongs to it, that can be a download of 350 MB."  # so much on a new Fedora 45
@@ -91,6 +103,10 @@ JOBS = {
                                  "patterns then run in smaller steps. Linux lets no ordinary program do that. Every program that you run can then start it "
                                  "too. It leaves devices alone that are paired, such as keyboards, mice and headsets, and works at most 6 times in a minute. Your lights "
                                  "work without it too. If this system has no C compiler to build it, that is installed as well."),
+    "keys": ("Allow access", "This installs a small program for lights that share a part with the keys, and for some that Linux makes no device file for. It gives "
+                             "no program the right to read what you type, and can't read it itself: it takes colors, and sends them only to the devices that "
+                             "V4 Lighting knows. Every program that you run can then start it too and change these colors. If this system has no C compiler to build "
+                             "it, that is installed as well."),
     "compiler": ("Install", "This installs the C compiler from your system's own packages, to build the light driver."),
     "sound": ("Install", "This installs the PulseAudio tools from your system's own packages."),
     "numpy": ("Install", "This installs NumPy from your system's own packages."),
@@ -98,12 +114,13 @@ JOBS = {
 }
 JOBS["renew"] = "Renew access", ("This puts a newer system rule in the place of the one that you allowed before. Your lights work without it too, but the new one covers "
                                  "more devices or opens less of them. " + JOBS["access"][1] + " If you have also allowed a keyboard with QMK, VIA or Vial "
-                                 "firmware, or faster Bluetooth lights, that is renewed too, and what you read then still holds. A rule that an earlier version added for OpenRGB is taken away.")
+                                 "firmware, faster Bluetooth lights or lights beside the keys, that is renewed too, and what you read then still holds. A rule that an earlier version added for OpenRGB is taken away.")
 JOBS["renew-link"] = "Allow both", f"{JOBS['renew'][1]} The second part is for your Bluetooth lights. {JOBS['link'][1]}"
 BRIEF = {  # what comes first. The whole of it is one click away. Not for a keyboard with QMK: what that opens has to be read
     "access": "Lets the programs on this computer set the colors of these lights.",
     "mouse": "Installs a small program that sets the light of your MSI mouse, and nothing else.",
     "link": "Makes moving patterns smoother.",
+    "keys": "Installs a small program that sets the colors of these lights, and can't read what you type.",
     "renew": "Updates the access that you allowed before.",
     "renew-link": "Updates the access that you allowed before, and makes moving patterns smoother.",
 }
@@ -173,9 +190,10 @@ def free(node):
     return bool(description) and driver not in OPENRAZER
 
 
-def interfaces():
+def interfaces(keys=False):
     """[(vendor:product, number of the interface, release like "0003" or "", /dev node)] of the HID interfaces that are connected. Those with
-    keys are left out, as no rule in setup-root.sh opens them. On Windows the node is a text of its own, see windows_hid.py."""
+    keys are left out, as no rule in setup-root.sh opens them. On Windows the node is a text of its own, see windows_hid.py.
+    `keys`: only those with keys. They have no node, but what native/key_light.c takes for one: "hidraw7"."""
     if WINDOWS:
         from . import windows_hid  # only here: it is for the drivers' library
         return [(number, interface, release, node) for number, interface, release, node, *_ in windows_hid.interfaces()]
@@ -197,10 +215,26 @@ def interfaces():
             description = (entry / "device/report_descriptor").read_bytes().hex()
         except OSError:
             description = ""
-        if any(keys in description for keys in KEYS):
+        if any(part in description for part in KEYS) != keys:
             continue
-        found.append((f"{identity[1]}:{identity[2]}".lower(), int(place[1]), release,
+        found.append((f"{identity[1]}:{identity[2]}".lower(), int(place[1]), release, Path(entry.name) if keys else
                       HIDRAW / entry.name / "node" if "V4_HIDRAW" in os.environ else Path("/dev") / entry.name))
+    return found
+
+
+def alone():
+    """The same of the HID interfaces that can report nothing, so that Linux makes no device file for them and has no driver on them. In
+    place of the node there is what native/key_light.c takes for one: "3-2.1:1.3"."""
+    found = []
+    for entry in sorted(USB.glob("*:1.*")) if not WINDOWS else ():
+        try:
+            if (entry / "bInterfaceClass").read_text().strip() != "03" or (entry / "driver").exists() or any(entry.glob("ep_8*")):
+                continue
+            device = USB / entry.name.partition(":")[0]
+            vendor, product, release = ((device / name).read_text().strip().lower() for name in ("idVendor", "idProduct", "bcdDevice"))
+            found.append((f"{vendor}:{product}", int((entry / "bInterfaceNumber").read_text(), 16), release, Path(entry.name)))
+        except (OSError, ValueError):
+            continue  # unplugged just now
     return found
 
 
@@ -339,9 +373,10 @@ def _loads(path):
 
 
 def drivers():
-    """The names of the C files that build_driver() builds: all but the engine's two, that of Windows and the two programs for root."""
+    """The names of the C files that build_driver() builds: all but the engine's two, that of Windows, the programs for root and
+    the drivers that only one of these has."""
     return sorted(path.stem for path in (PACKAGE / "native").glob("*.c")
-                  if path.stem not in ("engine", "room_light", "hid_windows") and not re.search(rb"^int main\(", path.read_bytes(), re.M))
+                  if path.stem not in ("engine", "room_light", "hid_windows", *HELPED) and not re.search(rb"^int main\(", path.read_bytes(), re.M))
 
 
 def build_driver(name="v4hid"):
@@ -379,7 +414,7 @@ def installed():
             return path.stat().st_mtime_ns
         except OSError:
             return 0
-    return [changed(path) for path in (RULES, PACKAGED_RULES, QMK_RULES, former.RULE, LINK, Path(f"{LINK}.source"))]
+    return [changed(path) for path in (RULES, PACKAGED_RULES, QMK_RULES, former.RULE, LINK, Path(f"{LINK}.source"), KEY_LIGHT, Path(f"{KEY_LIGHT}.source"))]
 
 
 def outdated():
@@ -398,7 +433,7 @@ def outdated():
         # without the first line, which only says who put the rule there: the Linux package says something else
         if new and new.returncode == 0 and new.stdout.partition("\n")[2] != path.read_text().partition("\n")[2]:
             found.append(job)
-    return found + ["link"] * (LINK.exists() and not done("link"))
+    return found + [job for job in ("link", "keys") if _rooted()[job][0].exists() and not done(job)]
 
 
 def done(job, untried=True):
@@ -416,9 +451,8 @@ def done(job, untried=True):
         return not outdated()
     if job == "renew-link":
         return done("link") and not outdated()
-    if job in ("mouse", "link"):
-        program, sources = (MOUSE, MOUSE_SOURCES) if job == "mouse" else (LINK, LINK_SOURCES)
-        return job == "mouse" and not mice() or _built_from(program, sources)
+    if job in ("mouse", "link", "keys"):
+        return job == "mouse" and not mice() or _built_from(*_rooted()[job])
     if job == "compiler":
         try:  # what was built before is not enough: the next device may need another driver. A package brings all of them
             return build_driver().parent == PACKAGE / "native/prebuilt" or bool(_compiler())
@@ -434,8 +468,9 @@ def done(job, untried=True):
 
 def missing():
     """Everything that every user needs, except Qt: that is a large download, so only a button or question that says so
-    may start it. Access to QMK keyboards and faster Bluetooth lights are choices, never something that is missing, and so is a device that nobody tried."""
-    return [] if WINDOWS else [job for job in JOBS if job not in ("qt", "qmk-access", "link", "renew-link") and not done(job, untried=False)]
+    may start it. Access to QMK keyboards and faster Bluetooth lights are choices, never something that is missing, and so is a device that nobody tried,
+    as all are that need the job "keys"."""
+    return [] if WINDOWS else [job for job in JOBS if job not in ("qt", "qmk-access", "link", "keys", "renew-link") and not done(job, untried=False)]
 
 
 def _last_line(text):
@@ -614,7 +649,7 @@ def uninstall():
     shutil.rmtree(_driver_path("v4hid").parent, ignore_errors=True)
     # only what this app installed with a password: what a Linux package brought goes away with the package
     jobs = [job for job, there in (("remove-access", RULES.exists() or QMK_RULES.exists() or former.rule()),
-                                   ("remove-mouse", OWN_MOUSE.exists()), ("remove-link", OWN_LINK.exists())) if there]
+                                   ("remove-mouse", OWN_MOUSE.exists()), ("remove-link", OWN_LINK.exists()), ("remove-keys", OWN_KEY_LIGHT.exists())) if there]
     worked, message = as_root(jobs) if jobs else (True, "Done")
     return worked, message.replace(" Nothing was changed.", "")  # what needs no password is gone by now
 

@@ -1,0 +1,27 @@
+{
+ "name": "HyperX mouse mats",
+ "driver": "backends.hid",
+ "native": "hyperx_alone",
+ "helper": true,
+ "bus": "usb",
+ "systems": [
+  "linux"
+ ],
+ "control": "each light",
+ "keeps": false,
+ "shape": [
+  1,
+  20
+ ],
+ "fps": 25,
+ "power": "maker",
+ "danger": "Stored: no, without a steady stream it goes back to its own light (OpenRGB's source).",
+ "brands": [
+  "HyperX"
+ ],
+ "license": "facts only: OpenRGB is GPL-2.0-or-later",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/HyperXMousematController/HyperXMousematController.cpp"
+ ],
+ "note": "It needs a small program that runs as root, as Linux makes no device file for this part."
+}

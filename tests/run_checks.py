@@ -35,7 +35,7 @@ def each(reason, *names):
 
 # Why a check does not run on Windows. What is not here runs there.
 LINUX = {
-    **each("its made-up device is a library that Linux loads in front of the system's (cc, LD_PRELOAD)", "asus_mouse", "corsair", "lamparray",
+    **each("its made-up device is a library that Linux loads in front of the system's (cc, LD_PRELOAD)", "asus_mouse", "corsair", "key_light", "lamparray",
            "mouse", "mouse_storage", "native/controls", "native/logitech", "qmk", "razer", "start", "steelseries"),
     **each("drives the window on a virtual X display, with made-up devices on a private D-Bus (the resource module)", "adding", "tester", "window", "window_flows"),
     **each("runs in an empty network of its own (unshare, fcntl)", "network", "network_govee", "network_lamps", "network_lifx", "network_nanoleaf", "network_twinkly"),

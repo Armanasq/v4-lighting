@@ -281,10 +281,11 @@ check("shared: 7 mistakes, each found once", mistakes == [0] + [1] * 7, mistakes
 
 drivers = {device.id for device in razer.DEVICES.values()} | {steelseries.LaptopKeyboard.device.id, steelseries.RearLights.device.id, setup.MOUSE_ID}
 hids = {(*own["id"].split(":"), f"{own['interface']:x}") for found in products.products().values() for own in found
-        if products.families()[own["family"]]["driver"] == "backends.hid"}  # this backend takes what the list says, and the root script the interface
+        if products.families()[own["family"]]["driver"] == "backends.hid" and not products.families()[own["family"]].get("helper")}  # this backend takes what the list says, and the root script the interface
 drivers |= {f"{vendor}:{product}" for vendor, product, _ in hids}
+helped = {id for id, found in products.products().items() for own in found if products.families()[own["family"]].get("helper")}  # only native/key_light.c opens these: no rule names them
 linux = {"054c:05c4", "054c:09cc", "054c:0ba0", "054c:0ce6", "054c:0df2", "046d:c21c", "046d:c22d", "046d:c22e"}
-check("drivers", hids <= set(setup.LIGHTS) and drivers | linux == set(products.products()) and not drivers & linux
+check("drivers", hids <= set(setup.LIGHTS) and drivers | linux | helped == set(products.products()) and not drivers & linux and helped and not helped & (drivers | linux)
       and {id for id, found in products.products().items() for own in found if own["family"] == "kernel"} == linux and {f"{vendor}:{product}" for vendor, product, _ in setup.LIGHTS} | {setup.MOUSE_ID} == drivers
       and steelseries.BOARDS == {own["when"]["board"] for found in products.products().values() for own in found if own["family"] == "steelseries-laptop"}, drivers)
 

@@ -57,6 +57,7 @@ tests/
   strip_same_check.py  a BanlanX SP548E gets the same messages at the same moments as before
   strip_day_check.py   and stores at most 40 colors, effects and hand-backs a day
   light_link_check.py  the Bluetooth connection to a light that is made faster: once for each connection, and never again if it broke off
+  key_light_check.py   the program for root that lights what shares a part with the keys: what it opens, its rights, and that the light comes back
   start_check.py     from a fresh download to working lights: setup, building, first start, saving, in namespaces without network or devices
   network_*_check.py lights on the network, against pretended ones; searches/ holds every question that a search may send
   catalog_check.py   the catalog of lighting devices, counted again from the sources it was made from

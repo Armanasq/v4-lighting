@@ -50,6 +50,7 @@ It asks for no password later for what it already brings. For **every user of th
 | A rule in `/usr/lib/udev/rules.d` | The person at the computer can set the lights of the devices that the app knows |
 | `/usr/libexec/v4-lighting/mouse-light` | Read and set the light of the MSI M99 Pro mouse, at most 6 changes in a minute, 50 in a day and 1000 in a year |
 | `/usr/libexec/v4-lighting/light-link` | Ask for shorter pauses in the Bluetooth connection to a light, at most 6 times in a minute |
+| `/usr/libexec/v4-lighting/key-light` | Set the colors of the lights that share a part with the keys, and of some that Linux makes no device file for. It can't read what is typed |
 
 [Safety, permissions and privacy](SAFETY.md) says exactly what each of these opens. Keyboards with QMK, VIA or Vial firmware are not part
 of it: for one of those the app still asks, and says first what that allows.

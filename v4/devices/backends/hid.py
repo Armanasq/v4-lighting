@@ -9,11 +9,17 @@ An output that can't say its number itself gets no colors before the user has sa
 A product that nobody has tried on a real device yet stays dark until the user asks for it, see untried.py. The
 C driver checks the device again by itself, and every byte that it sends.
 
+A family with "helper" takes its colors on a part that also reports keys, or on one without a device file. Its driver is in native/key_light.c, which
+runs as root and gets nothing but the pictures, see Helper.
+
 The same drivers run on Windows, see system/windows_hid.py. Nobody has tried them there, so there every product waits for its user.
 """
 import ctypes
 import errno
 import os
+import select
+import struct
+import subprocess
 import sys
 import time
 from functools import partial
@@ -44,6 +50,61 @@ def load(name):
     for function in (driver.hl_lights, driver.hl_version, driver.hl_release, driver.hl_close):
         function.argtypes = [ctypes.c_void_p]
     return driver
+
+
+class Helper:
+    """The calls of a driver as load() gives them, made by native/key_light.c in a process of its own. What both say to each other stands there.
+    The handle is the process."""
+    COMMAND = "pkexec", "--disable-internal-agent"
+    OPENS, DRAWS, ENDS = 15, 3, 2  # seconds that it may take. It limits its own waiting, so more means that it hangs
+
+    def hl_open(self, node, release, error, outputs, count):
+        """`release` is not told: the program reads it itself."""
+        self.process = subprocess.Popen([*self.COMMAND, str(setup.KEY_LIGHT), node.decode()], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+        code, self.lights, self.version = self._hear(3, self.OPENS)
+        if not code:
+            return self.process
+        self.hl_close(self.process)
+        error._obj.value = -errno.EACCES if self.process.returncode in (126, 127) else code  # of pkexec: it may not, or could not, start it
+
+    def _hear(self, count, seconds):
+        """So many numbers, or an error and zeros."""
+        said, until = b"", time.monotonic() + seconds
+        while len(said) < 4 * count:
+            if not select.select([self.process.stdout], [], [], max(0, until - time.monotonic()))[0]:
+                return -errno.ETIMEDOUT, *[0] * (count - 1)
+            more = self.process.stdout.read(4 * count - len(said))
+            if not more:
+                return -errno.EIO, *[0] * (count - 1)
+            said += more
+        return struct.unpack(f"={count}i", said)
+
+    def hl_lights(self, process):
+        return self.lights
+
+    def hl_version(self, process):
+        return self.version
+
+    def hl_place(self, process, light, place):
+        return -errno.EOPNOTSUPP
+
+    def hl_frame(self, process, frame, length):
+        try:
+            process.stdin.write(frame)
+        except OSError as problem:
+            return -problem.errno
+        return self._hear(1, self.DRAWS)[0]
+
+    def hl_release(self, process):
+        """The end of the line, in hl_close(), is what gives the light back."""
+
+    def hl_close(self, process):
+        process.stdin.close()
+        try:
+            process.wait(self.ENDS)
+        except subprocess.TimeoutExpired:  # nobody but root may end it. It does itself once the device answers
+            pass
+        process.stdout.close()
 
 
 def placed(id, name, lamps):
@@ -78,7 +139,7 @@ class HidLight(Light):
 
     def __init__(self, id, product, node, release, outputs=()):
         family = families()[product["family"]]
-        self.driver, error = load(family["native"]), ctypes.c_int()
+        self.driver, error = Helper() if family.get("helper") else load(family["native"]), ctypes.c_int()
         self.handle = self.driver.hl_open(str(node).encode(), int(release or "0", 16), ctypes.byref(error), (ctypes.c_int * len(outputs))(*outputs), len(outputs))
         if not self.handle:
             raise _failure(-error.value)
@@ -133,9 +194,11 @@ def connected():
     """[(id, [product, ...], node, release)] of what is plugged in and has a driver here; of several products the first that opens is it. Two of
     one model get ids of their own."""
     found, itself, computer = [], {}, catalog.computer()
-    for number, interface, release, node in setup.interfaces():
+    helped = [] if setup.WINDOWS else [*setup.interfaces(keys=True), *setup.alone()]
+    for number, interface, release, node in [*setup.interfaces(), *helped]:
         fitting = [product for product in products().get(number, ()) if fits(product, {**computer, "release": release})]
         if len(fitting) == 1 and families()[fitting[0]["family"]]["driver"] == "backends.hid" and fitting[0]["interface"] == interface \
+                and bool(families()[fitting[0]["family"]].get("helper")) == ((number, interface, release, node) in helped) \
                 and sys.platform in families()[fitting[0]["family"]]["systems"] and (setup.WINDOWS or not number.startswith("1532:") or setup.free(node)):
             found.append((number, fitting, node, release))
     for family, match in matching():
@@ -172,7 +235,9 @@ def find(known, options):
         refused = refusal(product, options)
         if refused:
             why[id] = refused
-        elif not setup.WINDOWS and not os.access(node, os.R_OK | os.W_OK):
+        elif families()[product["family"]].get("helper") and not setup.KEY_LIGHT.exists():
+            why[id] = NotReady("V4 Lighting needs permission to control the lights", "keys")
+        elif not setup.WINDOWS and not families()[product["family"]].get("helper") and not os.access(node, os.R_OK | os.W_OK):
             why[id] = NotReady("V4 Lighting needs permission to control the lights", f"qmk-access:{product['id']}" if "match" in families()[product["family"]] else "access")
         else:
             for product in fitting:
@@ -185,6 +250,9 @@ def find(known, options):
                     why[id] = error
                     break
                 except OSError as error:
+                    if families()[product["family"]].get("helper") and error.errno == errno.ENODEV and not setup.done("keys"):
+                        why[id] = NotReady("V4 Lighting needs permission to control the lights", "keys")  # it is from a version that did not know this one
+                        break
                     why[id] = NotReady({errno.ENODATA: f"Enter how many lights are on each output of the {product['name']}. It does not say so itself",
                                         errno.E2BIG: f"There are too many lights on the outputs of the {product['name']}, more than it can feed or V4 Lighting can show",
                                         errno.EBUSY: f"Another copy of V4 Lighting has the {product['name']}",

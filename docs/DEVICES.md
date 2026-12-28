@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 706 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 739 USB products of 49 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -359,11 +359,20 @@ What the app sees on your computer: **Gear → Add lights**.
 
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
+| HyperX Alloy Elite 2 | keyboard | `0951:1711` | no | yes | - |
+| HyperX Alloy Elite 2 (HP) | keyboard | `03f0:058f` | no | yes | - |
 | HyperX Alloy Elite RGB | keyboard | `0951:16be` | no | yes | yes |
 | HyperX Alloy FPS RGB | keyboard | `0951:16dc` | no | yes | yes |
+| HyperX Alloy Origins | keyboard | `0951:16e5` | no | yes | - |
+| HyperX Alloy Origins (HP) | keyboard | `03f0:0591` | no | yes | - |
+| HyperX Alloy Origins 60 | keyboard | `0951:1734` | no | yes | - |
+| HyperX Alloy Origins 60 (HP) | keyboard | `03f0:0c8e` | no | yes | - |
+| HyperX Alloy Origins 65 (HP) | keyboard | `03f0:038f` | no | yes | - |
 | HyperX Alloy Origins Core | keyboard | `0951:16e6` | no | yes | yes |
 | HyperX Alloy Origins Core (HP) | keyboard | `03f0:098f` | no | yes | yes |
+| HyperX DuoCast | microphone | `03f0:098c` | no | yes | - |
 | HyperX Eve 1800 (HP) | keyboard | `03f0:08c2` | no | yes | yes |
+| HyperX Fury Ultra | mousepad | `0951:1705` | no | yes | - |
 | HyperX Origins 2 65 (HP) | keyboard | `03f0:0cc2` | no | yes | yes |
 | HyperX Pulsefire Core | mouse | `0951:16de` | no | yes | yes |
 | HyperX Pulsefire Core (HP) | mouse | `03f0:0d8f` | no | yes | yes |
@@ -372,10 +381,19 @@ What the app sees on your computer: **Gear → Add lights**.
 | HyperX Pulsefire Dart (Wireless) | mouse | `03f0:068e` | no | yes | yes |
 | HyperX Pulsefire Dart (Wireless) | mouse | `0951:16e1` | no | yes | yes |
 | HyperX Pulsefire FPS Pro | mouse | `0951:16d7` | no | yes | yes |
+| HyperX Pulsefire Mat | mousepad | `03f0:0f8d` | no | yes | - |
+| HyperX Pulsefire Mat RGB XL | mousepad | `0951:1741` | no | yes | - |
 | HyperX Pulsefire Raid | mouse | `0951:16e4` | no | yes | yes |
 | HyperX Pulsefire Surge | mouse | `0951:16d3` | no | yes | yes |
 | HyperX Pulsefire Surge (HP) | mouse | `03f0:0490` | no | yes | yes |
 | HyperX QuadCast 2 S | microphone | `03f0:02b5` | no | yes | yes |
+| HyperX QuadCast S | microphone | `0951:171f` | no | yes | - |
+| HyperX QuadCast S (HP) | microphone | `03f0:028c` | no | yes | - |
+| HyperX QuadCast S (HP) | microphone | `03f0:0294` | no | yes | - |
+| HyperX QuadCast S (HP) | microphone | `03f0:048c` | no | yes | - |
+| HyperX QuadCast S (HP) | microphone | `03f0:068c` | no | yes | - |
+| HyperX QuadCast S (HP) | microphone | `03f0:0d8b` | no | yes | - |
+| HyperX QuadCast S (HP) | microphone | `03f0:0f8b` | no | yes | - |
 
 ### HYTE
 
@@ -608,6 +626,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer BlackWidow Chroma (Overwatch) | keyboard | `1532:0211` | no | yes | Razer Synapse |
 | Razer BlackWidow Chroma V2 | keyboard | `1532:0221` | no | yes | Razer Synapse |
 | Razer BlackWidow Elite | keyboard | `1532:0228` | no | yes | Razer Synapse |
+| Razer BlackWidow Essential | keyboard | `1532:0237` | no | yes | Razer Synapse |
 | Razer BlackWidow Tournament Edition Chroma | keyboard | `1532:0209` | no | yes | Razer Synapse |
 | Razer BlackWidow V3 | keyboard | `1532:024e` | no | yes | Razer Synapse |
 | Razer BlackWidow V3 Mini HyperSpeed (Wired) | keyboard | `1532:0258` | no | yes | Razer Synapse |
@@ -633,8 +652,11 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Blade 14 (2021) | laptop | `1532:0270` | no | yes | - |
 | Razer Blade 14 (2022) | laptop | `1532:028c` | no | yes | - |
 | Razer Blade 14 (2023) | laptop | `1532:029d` | no | yes | - |
+| Razer Blade 14 (2024) | laptop | `1532:02b6` | no | yes | - |
+| Razer Blade 14 (2025) | laptop | `1532:02c5` | no | yes | - |
 | Razer Blade 15 (2018) | laptop | `1532:0233` | no | yes | - |
 | Razer Blade 15 (2021 Base) | laptop | `1532:027a` | no | yes | - |
+| Razer Blade 15 (2023) | laptop | `1532:029e` | no | yes | - |
 | Razer Blade 15 Advanced (2019) | laptop | `1532:023a` | no | yes | - |
 | Razer Blade 15 Advanced (2020) | laptop | `1532:0253` | no | yes | - |
 | Razer Blade 15 Advanced (Early 2021) | laptop | `1532:026d` | no | yes | - |
@@ -648,7 +670,17 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Blade 15 Mercury (2018) | laptop | `1532:0240` | no | yes | - |
 | Razer Blade 15 Mercury (Mid 2019) | laptop | `1532:0245` | no | yes | - |
 | Razer Blade 15 Studio Edition (2019) | laptop | `1532:024d` | no | yes | - |
+| Razer Blade 16 (2023) | laptop | `1532:029f` | no | yes | - |
+| Razer Blade 16 (2025) | laptop | `1532:02c6` | no | yes | - |
+| Razer Blade 16 (2026) | laptop | `1532:02e0` | no | yes | - |
+| Razer Blade 17 (2022) | laptop | `1532:028b` | no | yes | - |
+| Razer Blade 17 Pro (Early 2021) | laptop | `1532:026e` | no | yes | - |
 | Razer Blade 17 Pro (Mid 2021) | laptop | `1532:0279` | no | yes | - |
+| Razer Blade 18 (2023) | laptop | `1532:02a0` | no | yes | - |
+| Razer Blade 18 (2024) | laptop | `1532:02b8` | no | yes | - |
+| Razer Blade 18 (2025) | laptop | `1532:02c7` | no | yes | - |
+| Razer Blade 18 (2026) | laptop | `1532:02e1` | no | yes | - |
+| Razer Blade Advanced (Late 2019) | laptop | `1532:024b` | no | yes | - |
 | Razer Blade Pro (2017) | laptop | `1532:0225` | no | yes | - |
 | Razer Blade Pro (Late 2016) | laptop | `1532:0210` | no | yes | - |
 | Razer Blade Pro (Late 2019) | laptop | `1532:024c` | no | yes | - |
@@ -673,6 +705,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Core | gpu | `1532:0215` | no | yes | - |
 | Razer Core X Chroma | gpu | `1532:0f1a` | no | yes | - |
 | Razer Cynosa Chroma | keyboard | `1532:022a` | no | yes | Razer Synapse |
+| Razer Cynosa Chroma Pro | keyboard | `1532:022c` | no | yes | Razer Synapse |
 | Razer Cynosa Lite | keyboard | `1532:023f` | no | yes | Razer Synapse |
 | Razer Cynosa V2 | keyboard | `1532:025e` | no | yes | Razer Synapse |
 | Razer DeathAdder Chroma | mouse | `1532:0043` | no | yes | Razer Synapse |
