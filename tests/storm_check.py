@@ -11,10 +11,11 @@ Pass criteria, written before the first run of this file. Known answers are from
         between the main and the weaker branch of a downward leader is 63.6 degrees on average, other leaders 62.1 to 66.1, each +- about 20
     [S] Rakov, Fundamentals of Lightning (2016), chapter 1: 3 to 5 strokes are typical. Florida, osti.gov/biblio/5615638: 69 ms between them, geometric mean
 
-  growth    the model itself, outward from the middle of 201 x 201 cells. The way a cluster's radius grows with its number of cells gives a dimension within
-            .10 of [B] at eta 1, 2 and 3. Counting boxes gives less for clusters this small, so that is compared with clusters of as many cells that random
-            walkers build (diffusion-limited aggregation, the same thing at eta 1): within .05. The box counter gives 1, 1.585 and 2 for a line, a
-            Sierpinski triangle and a full square, within .05
+  growth    the model itself, outward from the middle of 201 x 201 cells, with as many sweeps as the app does. The way a cluster's radius grows with its number of
+            cells gives a dimension within .10 of [B] at eta 1, 2 and 3. Counting boxes gives less for clusters this small, so that is compared with
+            clusters of as many cells that random walkers build, the same thing at eta 1 without bonds aslant: within .05. The box counter gives 1, 1.585 and 2 for a
+            line, a Sierpinski triangle and a full square, within .05. (Two mistakes of this part were corrected after its first runs, no number: the box counter took the mean
+            over its offsets and not the least, and the walkers stopped beside the cluster and not where a step leads onto it, which is another shape)
   angles    main channel against branch over 6 cells after each fork, on a desk of 50 x 26 keys: mean within 10 degrees of 63.6 [A]
   branches  200 bolts: each branch is dimmer than what it comes from, without exception, and thinner than the main channel; the main channel is one
             unbroken way from end to end. More "branches" makes more light in branches
@@ -69,8 +70,9 @@ def inside(*flags):
     if not path.exists():
         subprocess.run(["gcc", "-std=c11", "-O3", "-shared", "-fPIC", *flags, f'-DENGINE="{NATIVE}"', "-o", str(path), str(ROOT / "tests/support/storm_bolts.c"), "-lm"], check=True)
     lib = ctypes.CDLL(str(path))
-    lib.grow_round.argtypes = [ctypes.c_int, ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p]
+    lib.grow_round.argtypes = [ctypes.c_int, ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p]
     lib.grow_bolt.argtypes = [ctypes.c_int, ctypes.c_double, ctypes.c_uint64, ctypes.c_double, ctypes.c_double]
+    lib.walkers.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p]
     lib.nodes.argtypes = [ctypes.c_void_p] * 8
     lib.picture.argtypes = [ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
     return lib
@@ -99,40 +101,8 @@ def film(look, seconds, devices=TWO, places=desk.PLACES, fps=60, presses=(), sta
 # ---- the shape ----
 
 def boxes(x, y, sizes=(2, 3, 4, 6, 8, 12, 16)):
-    counts = [np.mean([len(np.unique((x + a) // s * 100000 + (y + b) // s)) for a in range(0, s, max(1, s // 4)) for b in range(0, s, max(1, s // 4))]) for s in sizes]
+    counts = [np.min([len(np.unique((x + a) // s * 100000 + (y + b) // s)) for a in range(0, s, max(1, s // 4)) for b in range(0, s, max(1, s // 4))]) for s in sizes]
     return -np.polyfit(np.log(sizes), np.log(counts), 1)[0]
-
-
-def walkers(most, seed):
-    """Diffusion-limited aggregation with eight neighbors, as the bolts have."""
-    rng, side = np.random.default_rng(seed), 401
-    taken, x, y, far = np.zeros((side, side), bool), [200], [200], 1
-    taken[200, 200] = True
-    while len(x) < most:  # a crowd at once; those that touch in the same step join one after the other
-        turn = rng.random(400) * 2 * np.pi
-        i, j = (200 + (far + 4) * np.cos(turn)).astype(int), (200 + (far + 4) * np.sin(turn)).astype(int)
-        for _ in range(4000):
-            touching = taken[j - 1, i - 1] | taken[j - 1, i] | taken[j - 1, i + 1] | taken[j, i - 1] | taken[j, i + 1] | taken[j + 1, i - 1] | taken[j + 1, i] | taken[j + 1, i + 1]
-            hit = np.flatnonzero(touching & ~taken[j, i])
-            if len(hit):
-                n = hit[0]
-                taken[j[n], i[n]] = True
-                x.append(i[n])
-                y.append(j[n])
-                far = max(far, math.ceil(math.hypot(i[n] - 200, j[n] - 200)))
-                turn = rng.random(len(hit)) * 2 * np.pi  # the first joins, all others that touch start again: the cluster has changed
-                i[hit], j[hit] = (200 + (far + 4) * np.cos(turn)).astype(int), (200 + (far + 4) * np.sin(turn)).astype(int)
-                if len(x) >= most or far > 185:
-                    break
-            way = rng.integers(0, 4, len(i))
-            to_i, to_j = i + np.array([1, -1, 0, 0])[way], j + np.array([0, 0, 1, -1])[way]
-            free = ~taken[to_j, to_i]
-            i, j = np.where(free, to_i, i), np.where(free, to_j, j)
-            lost = np.hypot(i - 200, j - 200) > min(198, 2 * far + 12)
-            if lost.any():
-                turn = rng.random(lost.sum()) * 2 * np.pi
-                i[lost], j[lost] = (200 + (far + 4) * np.cos(turn)).astype(int), (200 + (far + 4) * np.sin(turn)).astype(int)
-    return np.array(x), np.array(y)
 
 
 def growth():
@@ -141,18 +111,23 @@ def growth():
     square = np.mgrid[:160, :160].reshape(2, -1)
     counted = boxes(line, line // 3), boxes(*triangle, (2, 4, 8, 16)), boxes(*square, (2, 4, 8, 16))
     yield all(abs(a - b) <= .05 for a, b in zip(counted, (1, math.log2(3), 2))), "the box counter gives {:.2f}, {:.3f} and {:.2f} for 1, 1.585 and 2".format(*counted)
-    lib, at, many = inside("-DSTORM_CELLS=40401", "-DSTORM_NODES=1504", "-DSTORM_SIDE=201"), np.zeros(1504, np.int32), 24
-    for eta, most, known in ((1, 1500, 1.71), (2, 600, 1.433), (3, 300, 1.263)):
+    lib, at, sweeps = inside("-DSTORM_CELLS=40401", "-DSTORM_NODES=2400", "-DSTORM_SIDE=201"), np.zeros(2400, np.int32), 0  # 0: as many as the app
+    for eta, most, known, many in ((1, 1500, 1.71, 24), (2, 600, 1.433, 48), (3, 300, 1.263, 96)):
         spans, counts, picks = [], [], np.unique(np.geomspace(40, most, 24).astype(int))
         for seed in range(1, many + 1):
-            lib.grow_round(201, eta, 2, most, seed, at.ctypes.data)
+            lib.grow_round(201, eta, 0, sweeps, most, seed, at.ctypes.data)
             x, y, n = at[:most] % 201, at[:most] // 201, np.arange(1, most + 1)
             spans.append(sum(np.cumsum(v ** 2.) / n - (np.cumsum(v) / n) ** 2 for v in (x - 100, y - 100))[picks - 1])
             counts.append(boxes(x, y))
         got = 1 / np.polyfit(np.log(picks), .5 * np.log(np.mean(spans, axis=0)), 1)[0]
         yield abs(got - known) <= .10, f"eta {eta}: dimension {got:.3f} of {many} clusters of {most} cells, published {known}"
         if eta == 1:
-            other = [boxes(*walkers(most, seed)) for seed in range(6)]
+            counts, other = [], []
+            for seed in range(1, many + 1):
+                lib.grow_round(201, 1, 1, sweeps, most, seed, at.ctypes.data)
+                counts.append(boxes(at[:most] % 201, at[:most] // 201))
+                assert lib.walkers(801, most, seed, at.ctypes.data) == most
+                other.append(boxes(at[:most] % 801, at[:most] // 801))
             yield abs(np.mean(counts) - np.mean(other)) <= .05, f"counted in boxes {np.mean(counts):.3f}, clusters of random walkers {np.mean(other):.3f}"
         else:
             yield None, f"eta {eta}: counted in boxes {np.mean(counts):.3f}"
@@ -441,7 +416,7 @@ def run_with(part, changes, **environment):
 
 
 BROKEN = (
-    ("the field does not matter", "growth", {"storm.h": ("(float)(b->nodes > STORM_NODES * 3 / 4 ? 12 : b->eta)", "0")}),
+    ("the field does not matter", "growth", {"storm.h": ("powf(fmaxf(0, b->field[cell] * b->ease[n]), eta)", "1")}),
     ("branches as bright as the channel", "branches", {"storm.h": (".16 + .3 * sqrt((double)mass[n] / most)", "1 + 0. * most")}),
     ("strokes flicker in full", "safe", {"storm.h": ("#define RIPPLE .075 ", "#define RIPPLE .75 ")}),
     ("bolts without a rest", "safe", {"storm.h": ("#define REST .7 ", "#define REST .05 ")}),

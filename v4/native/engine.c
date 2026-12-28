@@ -2032,7 +2032,6 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         const struct box *b = vast ? &room : &e->all;
         f.bolts = (struct storm_look){.every = v[V4E_EVERY], .branches = v[V4E_BRANCHES], .thick = v[V4E_BOLT] / KEY, .softness = f.softness, .decay = f.decay,
                                       .kind = (int)v[V4E_KIND], .from = (int)v[V4E_STRIKES], .seed = f.seed, .passed = passed, .faster = e->tempo,
-                                      
                                       .led = e->led, .leds = e->led_count, .zoom = f.zoom, .left = b->left, .right = b->right, .top = b->top, .bottom = b->bottom};
         for (uint32_t i = 0; i < e->look.count; i++)  /* as watch() below tells red */
             f.bolts.red |= pow(e->color[i].r, 2.2) >= .6 * (pow(e->color[i].r, 2.2) + pow(e->color[i].g, 2.2) + pow(e->color[i].b, 2.2));
