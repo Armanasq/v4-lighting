@@ -149,9 +149,11 @@ static void find_fields(struct v4e *e, struct games *g)
 {
     int most = 0;
     g->main = -1;
-    for (int d = 0, straight = 0; d <= e->device_count; d += !straight) {
-        struct field *q = &g->field[d == e->device_count ? V4E_DEVICES : d];
-        const double angle = d < e->device_count && !straight ? e->device[d].angle * PI / 180 : 0;
+    g->field[V4E_DEVICES] = (struct field){.c = 1, .left = e->all.left, .top = e->all.top, .wide = width_of(&e->all), .high = height_of(&e->all),
+                                           .whole = 1, .upright = height_of(&e->all) > width_of(&e->all)};  /* the whole desk */
+    for (int d = 0, straight = 0; d < e->device_count; d += !straight) {
+        struct field *q = &g->field[d];
+        const double angle = !straight ? e->device[d].angle * PI / 180 : 0;
         struct box b = empty_box();
         int lights = 0, there = 0;
         uint32_t seen = 0;
@@ -159,7 +161,7 @@ static void find_fields(struct v4e *e, struct games *g)
         for (int turn = 0; turn < 2; turn++)  /* first how large, then whether there are lights all over */
             for (int i = 0; i < e->led_count; i++) {
                 const struct led *k = &e->led[i];
-                if (k->zone < 0 || (d < e->device_count ? k->device != d : hypot(k->x - e->all.cx, k->y - e->all.cy) > hypot(width_of(&e->all), height_of(&e->all))))
+                if (k->zone < 0 || k->device != d)
                     continue;
                 const double x = k->x * q->c + k->y * q->s, y = k->y * q->c - k->x * q->s;
                 if (!turn) {
@@ -178,9 +180,9 @@ static void find_fields(struct v4e *e, struct games *g)
         q->left = lights ? b.left : 0;
         q->top = lights ? b.top : 0;
         q->upright = q->high > q->wide;
-        q->whole = d == e->device_count || (lights >= 40 && there >= 20 && fmin(q->wide, q->high) > 2.5);
+        q->whole = lights >= 40 && there >= 20 && fmin(q->wide, q->high) > 2.5;
         straight = !straight && !q->whole;  /* what is no field is measured once more, along the desk */
-        if (d < e->device_count && q->whole && lights > most) {
+        if (q->whole && lights > most) {
             most = lights;
             g->main = d;
         }
@@ -196,7 +198,7 @@ static int where(const struct games *g, const struct frame *f, const struct spot
     const double large = fmax(q->wide, q->high);
     *u = large < 1 ? .5 : clamp(q->upright ? y : x, 0, 1);
     *v = clamp(q->upright ? 1 - x : y, 0, 1);
-    return q->whole && k->led->zone >= 0 ? 0 : ASIDE;
+    return !own || (q->whole && k->led->zone >= 0) ? 0 : ASIDE;
 }
 static double shape_of(const struct v4e *e, const struct games *g, double usual)  /* how long the field is for its width, in lights: both ends count */
 {

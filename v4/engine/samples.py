@@ -43,8 +43,8 @@ def _sample(category, name, pattern, **look):
 
 
 def _game(name, pattern, about, **look):
-    """A game that plays itself. `about` says what one sees and how it ends."""
-    return {"name": name, "category": "Games", "about": about, "look": {"pattern": pattern, **look}}
+    """A game that plays itself, on each keyboard in full. `about` says what one sees and how it ends."""
+    return {"name": name, "category": "Games", "about": about, "look": {"pattern": pattern, "spread": 1, **look}}
 
 
 def _layered(category, name, *layers):

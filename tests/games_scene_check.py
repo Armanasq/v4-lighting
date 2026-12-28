@@ -66,7 +66,7 @@ def named(name, view):
 
 
 def looks(name, view, **more):
-    return {"pattern": name, **({} if view is None else {"view": view}), **more}
+    return {"pattern": name, "spread": 1, **({} if view is None else {"view": view}), **more}
 
 
 def film(look, seconds, fps=10., start=0., devices=(KEYBOARD,), places=DESK, show=KB, engine=None):
