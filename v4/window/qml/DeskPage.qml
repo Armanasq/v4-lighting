@@ -18,8 +18,9 @@ Item {
     property string held: ""               // the device that has the keyboard
     property string pointed: ""
     readonly property bool editing: G.tab === "regions" || G.tab === "mesh"    // instead of the devices
+    readonly property bool laying: G.tab === "pictures"    // these lie below the devices, which are half see-through then
     readonly property string tab: G.tab
-    onTabChanged: { held = ""; pointed = ""; fit(); (tab === "regions" ? over : tab === "mesh" ? nodes : view).forceActiveFocus() }
+    onTabChanged: { held = ""; pointed = ""; fit(); (tab === "regions" ? over : tab === "mesh" ? nodes : laying ? laid : view).forceActiveFocus() }
     readonly property string next: !layout ? "" : (K.things.find(t => !t.placed) || {id: ""}).id   // one new device after the other asks for its place
     function px(x) { return stage.x + stage.width / 2 + (x - mid.x) * s }
     function py(y) { return stage.y + stage.height / 2 + (y - mid.y) * s }
@@ -28,7 +29,7 @@ Item {
     function thing(id) { return K.things.find(t => t.id === id) || null }
     function seen(id) { return !editing || G.hidden.indexOf(id) < 0 }
     function beside(t) { return Math.abs(t.x) - t.across > K.space.width / 2 || Math.abs(t.y) - t.down > K.space.depth / 2 }
-    readonly property bool pulling: hand.pressed || over.pulling || nodes.pulling
+    readonly property bool pulling: hand.pressed || over.pulling || nodes.pulling || laid.pulling
     property bool late: false              // to be fitted once the mouse has let go: until then its way must keep its scale
     onPullingChanged: if (!pulling && late) Qt.callLater(fit)
     function fit() {
@@ -101,13 +102,23 @@ Item {
             border.width: 1; border.color: "#3a3e47"
             gradient: Gradient { GradientStop { position: 0; color: "#1c1e23" } GradientStop { position: 1; color: "#141519" } }
         }
+        Repeater {   // pictures, as large as their frames
+            model: root.laying ? W.list.length : 0
+            Item {
+                id: lies
+                required property int index
+                property var one: W.list[index] || one
+                visible: one.on; x: root.px(one.x) - width / 2; y: root.py(one.y) - height / 2; width: one.width * root.s; height: one.height * root.s; rotation: one.angle; clip: true
+                Image { anchors.fill: parent; source: lies.one.source; opacity: Math.min(1, .4 + .6 * lies.one.light); fillMode: lies.one.fit === "stretch" ? Image.Stretch : lies.one.fit === "cover" ? Image.PreserveAspectCrop : Image.PreserveAspectFit }
+            }
+        }
         Repeater {   // light on the desk and the floor, below all devices, and all of it while nodes show their own
             model: K.things.length
             Loader {
                 id: spill
                 required property int index
                 property var thing: K.things[index] || thing
-                active: thing.on && (!thing.onPad || L.on) && root.seen(thing.id); x: root.px(thing.x); y: root.py(thing.y); rotation: thing.angle; opacity: root.editing && !L.on ? G.strength : 1
+                active: thing.on && (!thing.onPad || L.on) && root.seen(thing.id); x: root.px(thing.x); y: root.py(thing.y); rotation: thing.angle; opacity: root.laying ? .6 * G.strength : root.editing && !L.on ? G.strength : 1
                 sourceComponent: thing.line.length ? tape : flat
                 Component { id: tape; Item { StripView { thing: spill.thing; mm: root.s; body: false } } }
                 Component { id: flat; Item { DeviceView { anchors.centerIn: parent; number: spill.thing.number; wide: shape ? spill.thing.width / shape.width : 1; high: shape ? spill.thing.height / shape.height : 1; glow: .8; body: false; mm: root.s; thin: 0 } } }
@@ -126,7 +137,7 @@ Item {
                 readonly property bool shown: thing.chosen || root.pointed === thing.id
                 x: root.px(thing.x) - width / 2; y: root.py(thing.y) - height / 2; z: thing.level
                 width: Math.max(thing.width * root.s, small ? 16 : 0); height: Math.max(thing.height * root.s, small ? 16 : 0); rotation: thing.angle
-                visible: root.seen(thing.id); opacity: root.editing && !L.on ? G.strength : 1; activeFocusOnTab: root.layout
+                visible: root.seen(thing.id); opacity: root.laying ? .6 * G.strength : root.editing && !L.on ? G.strength : 1; activeFocusOnTab: root.layout
                 onActiveFocusChanged: if (activeFocus) root.held = thing.id; else if (root.held === thing.id) root.held = ""
                 Accessible.role: Accessible.Button; Accessible.name: thing.says; Accessible.focusable: true; Accessible.selected: thing.chosen
                 Accessible.onPressAction: K.select([thing.id], "only")
@@ -265,6 +276,7 @@ Item {
         sourceComponent: EndMarks { thing: turner.thing; s: root.s; origin: Qt.point(root.px(0), root.py(0)); bounds: Qt.rect(root.stage.x + 6, root.stage.y + 6, root.stage.width - 12, root.stage.height - 60) }
     }
     DeskRegions { id: over; anchors.fill: parent; page: root; visible: root.editing }
+    DeskPictures { id: laid; anchors.fill: parent; page: root; visible: root.laying }
     DeskNodes { id: nodes; anchors.fill: parent; page: root; visible: root.tab === "mesh" }
     MouseArea { visible: root.preview; x: root.stage.x; y: root.stage.y; width: root.stage.width; height: root.stage.height; cursorShape: Qt.CrossCursor; onClicked: e => root.wave(root.mx(e.x + x), root.my(e.y + y)); onWheel: e => root.zoom(Math.pow(1.0018, e.angleDelta.y), e.x + x, e.y + y) }
     Rectangle {   // what is shown alone
@@ -280,7 +292,7 @@ Item {
     Row {
         id: bar
         x: root.stage.x + 8; y: 76; spacing: 8
-        Segment { height: 36; pad: 12; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "preview", label: "Preview"}]; onPicked: n => G.setTab(n) }
+        Segment { height: 36; pad: 12; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "pictures", label: "Pictures"}, {name: "preview", label: "Preview"}]; onPicked: n => G.setTab(n) }
         Btn { id: simulate; sign: "net"; text: root.stage.width > 640 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: L.toggle() }
         Item { visible: apart.visible && !root.low; width: 88; height: 36 }
         Row {
@@ -322,7 +334,7 @@ Item {
             id: said
             anchors.centerIn: parent; spacing: 10
             Txt { height: 34; size: 14; color: D.message && D.messageIsTrouble ? T.warn : T.muted
-                text: D.message || (parent.parent.calm ? "This profile does not answer clicks" : root.preview ? "Click anywhere to start a wave" : root.editing ? root.help() : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
+                text: D.message || (parent.parent.calm ? "This profile does not answer clicks" : root.preview ? "Click anywhere to start a wave" : root.editing ? root.help() : root.laying ? laid.help : K.ids.length ? "Arrow keys move it by 1 mm, with Shift by 10" : "Click anywhere to start a wave, drag a device to move it") }
             Btn { visible: parent.parent.calm; anchors.verticalCenter: parent.verticalCenter; height: 26; size: 14; primary: true; text: "Add waves"; hint: "Water over " + K.calm; onClicked: K.addWaves() }
         }
     }
@@ -331,7 +343,8 @@ Item {
     DeskLayers { id: layers; visible: root.tab === "regions"; x: root.stage.x + 4; width: root.stage.width - 8; height: Math.min(wanted, Math.max(108, root.height * .27)); y: root.height - height - 16 }
     Panel { id: side; visible: !root.preview; x: root.width - 300; y: 74; width: 284; height: root.height - 90 }
     DeskSide { visible: !root.preview && !region.active; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8 }
-    Loader { id: region; active: root.tab === "mesh" || root.tab === "regions" && G.one.name !== ""; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8; sourceComponent: root.tab === "mesh" ? net : zone
+    Loader { id: region; active: root.laying || root.tab === "mesh" || root.tab === "regions" && G.one.name !== ""; anchors.fill: side; anchors.margins: 16; anchors.rightMargin: 8; sourceComponent: root.laying ? lay : root.tab === "mesh" ? net : zone
         Component { id: zone; DeskRegion {} }
+        Component { id: lay; DeskPicture {} }
         Component { id: net; DeskMesh {} } }
 }

@@ -17,6 +17,7 @@ Column {
         }
         Btn { width: 30; height: 30; sign: "plus"; hint: "Add a color"; iconSize: 16; visible: root.colors.length < D.mostColors; onClicked: D.setColors(root.colors.concat([root.colors[root.colors.length - 1]]), "") }
     }
+    Btn { height: 32; size: 14; sign: "image"; iconSize: 15; enabled: !W.busy; text: W.busy ? "Reading" : "From a picture"; hint: "Take the 3 to 8 colors that make up a picture"; onClicked: window.choosePicture("colors") }
     Grid {
         columns: 3; spacing: 7
         Repeater {

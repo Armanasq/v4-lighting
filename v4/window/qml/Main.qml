@@ -5,6 +5,8 @@ Rectangle {
     focus: true
     property string place: "gear"      // where Escape leads from a device: gear, desk, room, calibration, cooling, profiles, studio, settings or adding
     function go(where) { D.open(""); place = where }
+    function choosePicture(what) { files.what = what; files.active = true; files.item.open() }   // see W.open()
+    function takeColor(then) { taker.x_ = width / 2; taker.y_ = height / 2; taker.then = then; taker.forceActiveFocus() }   // then(color) gets the one that is clicked anywhere in the window
     Item {   // Pages are laid out for 1100 x 700 and larger. In a smaller window, as on a small or enlarged screen, all of it is drawn smaller
         id: stage
         scale: Math.min(1, window.width / 1100, window.height / 700)
@@ -34,5 +36,24 @@ Rectangle {
     Shortcut { sequence: "Ctrl+Up"; onActivated: D.setBrightness(Math.min(100, D.brightness + 10), "keys") }
     Shortcut { sequence: "Ctrl+Down"; onActivated: D.setBrightness(Math.max(0, D.brightness - 10), "keys") }
     }
-    Shortcut { sequence: "Escape"; onActivated: if (K.cancel()); else if (E.on) E.close(); else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && (window.place === "profiles" || window.place === "settings" || window.place === "adding" || window.place === "cooling")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
+    Loader { id: files; property string what; active: false; sourceComponent: ChoosePicture { parentWindow: window.Window.window; onChosen: url => W.open(url, files.what) } }
+    MouseArea {   // picks a color from what the window shows
+        id: taker
+        property var then: null
+        property real x_
+        property real y_
+        function take(x, y) { const got = W.pixel(x, y), to = then; then = null; if (got) to(got) }
+        function step(dx, dy, e) { const by = e.modifiers & Qt.ShiftModifier ? 20 : 2; x_ = Math.min(width - 1, Math.max(0, x_ + dx * by)); y_ = Math.min(height - 1, Math.max(0, y_ + dy * by)); e.accepted = true }
+        visible: then !== null; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.CrossCursor
+        Accessible.role: Accessible.Graphic; Accessible.name: "Click the color to take. By keyboard: arrows, with Shift faster, then Enter"; Accessible.focusable: true
+        onPositionChanged: e => { x_ = e.x; y_ = e.y }
+        onClicked: e => take(e.x, e.y)
+        Keys.onLeftPressed: e => step(-1, 0, e); Keys.onRightPressed: e => step(1, 0, e); Keys.onUpPressed: e => step(0, -1, e); Keys.onDownPressed: e => step(0, 1, e)
+        Keys.onReturnPressed: take(x_, y_); Keys.onEnterPressed: take(x_, y_); Keys.onSpacePressed: take(x_, y_)
+        Rectangle { x: taker.x_ - 11; y: taker.y_ - 11; width: 22; height: 22; radius: 11; color: "transparent"; border.width: 3; border.color: "#101217"
+            Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 10; color: "transparent"; border.width: 1; border.color: "white" } }
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 66; width: words.implicitWidth + 28; height: 34; radius: 17; color: "#f0101217"; border.width: 1; border.color: T.lamp
+            Txt { id: words; anchors.centerIn: parent; size: 14; text: "Click the color to take. By keyboard: arrows, then Enter. Escape stops" } }
+    }
+    Shortcut { sequence: "Escape"; onActivated: if (taker.then) taker.then = null; else if (K.cancel() || W.cancel()); else if (E.on) E.close(); else if (!D.page.id && window.place === "room") { if (!V.cancel() && !R.cancel()) R.select("") } else if (!D.page.id && window.place === "desk" && (G.cancel() || K.ids.length)) K.select([], "only"); else if (!D.page.id && window.place === "calibration") { if (M.session.id) M.stop(); else window.go("gear") } else if (!D.page.id && (window.place === "profiles" || window.place === "settings" || window.place === "adding" || window.place === "cooling")) window.go("gear"); else if (!D.page.id && window.place === "studio") window.go("profiles"); else D.open("") }
 }

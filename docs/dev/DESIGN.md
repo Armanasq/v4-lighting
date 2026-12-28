@@ -21,8 +21,9 @@ The aim: the control that people know from a single keyboard, over everything in
 
 The profile, the brightness of all lights and undo are at the top of every page.
 
-Desk and Room have the same four tabs. **Layout** moves things. **Mesh** sets the net of nodes and chooses some of them. **Regions** draws
+Desk and Room have the same four tabs, and Desk one more. **Layout** moves things. **Mesh** sets the net of nodes and chooses some of them. **Regions** draws
 parts that get an effect of their own. **Preview** shows nothing but the lights; a click there starts a wave if the profile answers clicks.
+On the desk, **Pictures** lays pictures under the lights.
 
 ## Words
 
@@ -57,6 +58,15 @@ Its distance is typed, chosen from four usual ones, or follows from the number o
 - The order of the layers is their priority. There is no number beside it that could say something else.
 - Effect, strength and mixing belong to the layer, not to the region. So one region can have several, and one effect several regions.
 - A device with one light is in a region or not: at least half of its light has to lie there. The window names those that stay out.
+
+## Pictures
+
+- A picture is a layer like any effect: order, strength, mixing, regions and undo are the same. Only its place, size and movement have a tab of their own.
+- It lies under the devices, in mm on the desk, and each light shows the mean of the part that it covers. There is no choice of ways to sample: of
+  those that were compared, none was clearly better at telling pictures apart, and sharpened ones flicker more as they move.
+- The window says what a keyboard can show, large shapes and colors, before the user has chosen a file, not after.
+- A new picture layer shows an example, a sunset, so that no layer is ever empty. It says that it is one.
+- What the page shows is the reduced picture that the lights get, not the file.
 
 ## Signals
 
