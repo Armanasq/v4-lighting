@@ -34,7 +34,7 @@ ROWS = 160          # pictures that can be in view at once, the live one include
 AWAY = 10    # seconds until a device that is gone leaves the desk
 PREVIEWS = .008  # seconds that all previews together may take for a picture
 FRESH = 2.          # seconds after which a frame of the service is too old to show
-KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only"}  # of a layer, when it gets another effect
+KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only", "follow", "timeline"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
 BLENDS = {"normal": "Cover", "lighten": "Brighter wins", "add": "Add light", "screen": "Soft add", "multiply": "Tint"}
 SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows", ["↑", "←", "↓", "→"]),
@@ -1182,6 +1182,12 @@ class Bridge(QObject):
     def _role(layer):
         pattern = native.patterns().get(layer["pattern"])
         return "idle" if layer.get("when") == "idle" else "type" if pattern and pattern.reacts == "keys" or layer.get("when") == "typing" else "base"
+
+    @property
+    def open_layer(self):
+        """The layer whose settings are shown, or None."""
+        look = self._look()
+        return looks.layer(look, self.layer) if look and self.layer is not None else None
 
     @Property("QVariantMap", notify=changed)
     def chosen(self):

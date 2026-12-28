@@ -26,6 +26,7 @@ from .room import Room
 from .settings import Settings
 from .simulate import Simulation
 from .studio import Studio
+from .timing import Timing
 from .testing import Testing
 
 HERE = Path(__file__).parent
@@ -72,6 +73,7 @@ def window(store=None):
     context.setContextProperty("S", Studio(bridge))
     context.setContextProperty("O", Settings(bridge))
     context.setContextProperty("F", Following(bridge))
+    context.setContextProperty("H", Timing(bridge))
     context.setContextProperty("A", Adding(bridge))
     context.setContextProperty("N", nodes)
     context.setContextProperty("E", Testing(bridge, view))

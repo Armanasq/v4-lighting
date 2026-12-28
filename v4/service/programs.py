@@ -36,7 +36,6 @@ LONGEST = 3600   # seconds that a signal lasts at most, and USUAL if its program
 USUAL = 10
 LEASE = 5        # the same for a color: a program that ended or hangs must not hold the lights
 CHOICE = 1       # seconds between two choices of a profile, as each is a step to undo and written to the disk
-NAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,39}")
 COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 
 
@@ -133,7 +132,7 @@ class Programs:
     @staticmethod
     def _name(message):
         name = message.get("name")
-        if not isinstance(name, str) or not NAME.fullmatch(name):
+        if not isinstance(name, str) or not signals.NAME.fullmatch(name):
             raise Refused('"name" has to be 1 to 40 of a-z, 0-9, _, - and .')
         return name
 

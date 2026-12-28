@@ -13,6 +13,8 @@ A layer in looks.json can have, see looks.py:
              signal: "opacity", any parameter of the pattern, or a color, as core/timelines.py names them. Without a reading the layer keeps its own
 A layer whose signal gives no reading does not show: nobody knows what it should say. An "as" of a newer version changes nothing.
 """
+import re
+
 from . import timelines
 from .color import gradient
 
@@ -20,6 +22,7 @@ COMPUTER = {  # name: label, unit, and what an empty and a full bar mean if the 
     "cpu": ("Processor load", "%", 0, 100), "memory": ("Memory use", "%", 0, 100), "cpu_temperature": ("Processor temperature", "°C", 30, 100),
     "gpu": ("Graphics load", "%", 0, 100), "gpu_temperature": ("Graphics temperature", "°C", 30, 100),
     "network": ("Network rate", "Mbit/s", 0, 100), "battery": ("Battery level", "%", 0, 100)}
+NAME = re.compile(r"[a-z0-9][a-z0-9_.-]{0,39}")  # of a signal or an event of a program
 WAYS = "bar", "strength", "color"
 STEPS = {"bar": 200, "strength": 20, "color": 20, "value": 100}  # so many that a value that only trembles changes nothing
 

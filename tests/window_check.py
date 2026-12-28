@@ -331,7 +331,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "following", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes")
+SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "following", "timing", "timing_events", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "timing_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -3704,6 +3704,10 @@ def following_sizes():
     sizes("following")
 
 
+def timing_sizes():
+    sizes("timing")
+
+
 def desk_sizes():
     sizes("desk")
 
@@ -3971,6 +3975,128 @@ def following():
     w.quiet()
 
 
+def timing(events=False):
+    """An effect that changes by itself, from the lists of the window to the bytes. Known answers: "Over and over" is 2 s with the strength from 0 to 100 % and back, so within
+    two rounds the pad is all but dark (at most 2 of 179) and all but full (at least 177). A new moment lies in the middle of the first of two equal gaps, .5 s, and has what is there anyway: 50 %. A
+    time beyond the 2 s is refused and changes nothing. A color begins with the one it has. With `events`: by the event "done" of a program a middle of 60 s at 100 % shows from the message on and not before, and with 2 s by a
+    key the same, until that key again. An unknown key is refused. Without: "a value" of the processor load from 0 to 100 is a strength of 0 to 100 %, and typed 60 at both ends it is 60 %: 41 6B. As
+    many Undos as steps bring back the file as it was."""
+    lights = Bytes()
+    display()
+    subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
+    file = smoke.APP / "looks.json"
+    data = json.loads(file.read_text())
+    data["app"]["programs"] = True
+    file.write_text(json.dumps(data))
+    w = Window()
+    w.spin(8, lambda: lights.all("keyboard", ICE) and lights.all("pad", ICE))
+    from v4.core import ipc
+    saved = lambda: json.loads(file.read_text())  # noqa: E731
+    layer = lambda: next(l for l in saved()["looks"] if l["name"] == "Ice Blue")["layers"][0]  # noqa: E731
+    line = lambda: layer().get("timeline")  # noqa: E731
+    everything = lambda color, seconds=4: w.spin(seconds, lambda: lights.all("keyboard", color) and lights.all("pad", color))  # noqa: E731
+
+    def reach(name):
+        """As with the keyboard, which "following" does, but at once: all the way round are a hundred controls."""
+        next(face for text, _, _, face in w.controls() if text == name or text.startswith(name + ", ")).object().forceActiveFocus(w.core.Qt.TabFocusReason)
+        w.spin(.1)
+
+    def pick(name, option):
+        reach(next(text for text, *_ in w.controls() if text.startswith(name + ": ")))
+        w.key("Return")
+        w.spin(.3)
+        at = next(rect for text, _, rect, _ in reversed(w.controls()) if text == option).center()  # not what is called the same and more, as "Color 1, #006cb3"
+        w.test.mouseClick(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, at)
+        w.spin(.5)
+
+    def type_(field, text):
+        reach(field)
+        w.write(field, text)
+    began, steps = saved()["looks"], len(w.bridge.store.steps["done"])
+    w.click("All profiles, and ready-made ones", seconds=1)
+    w.click("Change its effects", seconds=1)
+    if events:
+        pick("When it changes by itself", "When a program says so")
+        type_("Event called", "done")
+        type_("Middle in s", "60")
+        pick("Value that changes", "Strength")
+        reach("Remove this moment")
+        w.key("Return")  # what is left is one moment
+        type_("Strength at that moment in %", "100")
+        dark = everything((0, 0, 0))
+        ipc.tell({"do": "event", "name": "other"})
+        w.spin(.5)
+        still = lights.all("pad", (0, 0, 0))
+        ipc.tell({"do": "event", "name": "done"})
+        lit = everything(ICE)
+        w.shot("timing-event")
+        check("event", dark and still and lit and line()["event"] == {"name": "done"}, f"dark before {dark}, by another name {still}, lit {lit}, {line()}")
+        type_("Middle in s", "2")
+        pick("When it changes by itself", "When a key is pressed")
+        type_("Key, empty for any", "hyper")
+        unknown = line()["event"] == {"key": ""}
+        type_("Key, empty for any", "w")
+        pick("What the next one does", "Switch it off")
+        def press():
+            for what in ("keydown", "keyup"):
+                subprocess.run(["xdotool", what, "w"], check=True)
+                w.spin(.1)
+        dark = everything((0, 0, 0))
+        press()
+        lit = everything(ICE)
+        press()
+        off = everything((0, 0, 0))
+        reach("End at once")
+        w.key("Space")
+        check("key", unknown and dark and lit and off and (line()["event"], line()["toggle"], line()["leave"]) == ({"key": "W"}, True, "end"), f"unknown refused {unknown}, dark {dark}, pressed {lit}, again {off}, {line()}")
+        return w.quiet()
+    pick("When it changes by itself", "Over and over")
+    seen = []
+    w.spin(4.2, lambda: seen.append(max(max(color) for color in lights.frame("pad").values())))
+    row = [text for text, role, *_ in w.controls() if role == w.gui.QAccessible.ListItem and "from the top" in text]
+    check("breath", min(seen) <= 2 and max(seen) >= 177 and "changes by itself" in row[0] and line()["middle"] == 2, f"blue from {min(seen)} to {max(seen)}, {row}")
+    reach("Remove this moment")
+    w.shot("timing-over")
+    reach("Add a moment")
+    w.key("Return")
+    w.spin(.3)
+    found = line()["frames"]["opacity"]
+    type_("Time of the moment in s", "9")
+    same = line()["frames"]["opacity"] == found
+    type_("Time of the moment in s", "0.25")
+    type_("Strength at that moment in %", "80")
+    moved = line()["frames"]["opacity"][1]
+    check("moments", [one["at"] for one in found] == [0, .5, 1, 2] and abs(found[1]["value"] - .5) < 1e-3 and same and (moved["at"], moved["value"]) == (.25, .8), f"{found}, too late refused {same}, then {moved}")
+    pick("Value that changes", "Color 1")
+    reach("Add a moment")
+    w.key("Return")
+    w.spin(.3)
+    reach("Color 1 at that moment, #006cb3")
+    w.shot("timing-color")
+    colored = line()["frames"].get("color 1")
+    pick("When it changes by itself", "No")
+    check("color", colored == [{"at": 0, "value": 0x6CB3}] and "timeline" not in layer(), f"{colored}, then none: {layer()}")
+    everything(ICE)
+    pick("Signal that it follows", "Processor load")
+    reach("A value")
+    w.key("Space")
+    follow = layer().get("follow")
+    type_("Strength at the first number in %", "60")
+    type_("Strength at the second number in %", "60")
+    part = everything((0, 0x41, 0x6B))
+    w.shot("timing-follow")
+    check("follow", follow == {"opacity": {"name": "cpu", "from": 0, "to": 1}} and part and "signal" not in layer(), f"{follow}, then {layer().get('follow')}, at 60 % {part}")
+    while len(w.bridge.store.steps["done"]) > steps:
+        w.bridge.undo()
+    w.spin(.3)
+    check("undo", saved()["looks"] == began and everything(ICE), f"as at first {saved()['looks'] == began}")
+    w.quiet()
+
+
+def timing_events():
+    timing(True)
+
+
 def settings():
     """The settings, and what is known about a device. Known answers: the values in looks.json, the file that starts the app at login, and
     what the simulated keyboard answers: serial number TESTKEYBOARD01 and firmware 1.4. The copied text has the firmware and
@@ -4100,6 +4226,21 @@ def sizes(page=""):
         for size in WIDE:
             w.view.resize(*size)
             look(f"studio following {size[0]}")
+        return fits("3 sizes")
+    if page == "timing":
+        from v4.core import looks as looks_
+        moments = [{"at": at / 4, "value": 0xFF0000 + 40 * at} for at in range(9)]
+        w.bridge._edit("test", lambda data: looks_.find(data, w.bridge.current)["layers"][-1].update({
+            "timeline": {"begin": .5, "middle": 1.5, "end": 1, "event": {"key": "RShift"}, "toggle": True, "frames": {"color 1": moments, "opacity": [{"at": 0, "value": 1}]}},
+            "follow": {"opacity": {"name": "network", "from": 0, "to": 1}}, "only": {"name": "cpu_temperature", "above": 80}}))
+        w.click("All profiles, and ready-made ones", seconds=.6)
+        w.click("Change its effects", seconds=.6)
+        for size in WIDE:
+            w.view.resize(*size)
+            w.reach("Second number in Mbit/s", back=True)
+            look(f"studio timing top {size[0]}")
+            w.reach("Remove this moment")
+            look(f"studio timing {size[0]}")
         return fits("3 sizes")
     if page == "profiles":
         w.click("All profiles, and ready-made ones", seconds=.6)
