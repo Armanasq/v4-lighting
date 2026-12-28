@@ -44,12 +44,12 @@ from ..core.layout import GROUPS, NAMES
 from ..core.waves import Front
 
 NATIVE = Path(__file__).resolve().parent.parent / "native"
-SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h"]
+SOURCES = [NATIVE / "engine.c", NATIVE / "engine.h", NATIVE / "pointer.h"]
 FLAGS = ["-std=c11", "-O3", "-Wall", "-Wextra", "-Werror", "-ffp-contract=off", "-fstack-protector-strong",
          "-fvisibility=hidden", "-shared"]
 PREBUILT = NATIVE / "prebuilt"  # for Windows, which seldom has a C compiler
 SHIPPED = "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v2", "-s"  # for 64-bit processors since 2009, and no path of who built it inside
-COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 33, 16, 32, 4096
+COLORS, PARAMETERS, LAYERS, DEVICES, POINTS = 64, 35, 16, 32, 4096
 FARTHEST = 30000  # mm from the middle of the desk. A light farther away counts as there
 BLENDS = "normal", "add", "lighten", "multiply", "screen"
 SHOWN, BELOW = -1, -2  # on a light: the pattern, or what is below
@@ -193,7 +193,7 @@ class Pattern:
     name: str
     label: str
     about: str
-    reacts: str     # "", "keys" or "sound"
+    reacts: str     # "", "keys", "sound" or "pointer"
     palette: str    # unused, loop (back to the first), ramp (first to last) or any
     colors: tuple
     parameters: dict
@@ -212,6 +212,7 @@ def library():
             ("layout", c_int, [c_void_p, POINTER(_Layout)]), ("press", None, [c_void_p, c_int32, c_double]),
             ("touch", None, [c_void_p, *[c_double] * 5]),
             ("bands", None, [c_void_p, POINTER(c_float), c_size_t]),
+            ("pointer", None, [c_void_p, *[c_double] * 3]),
             ("follow", c_int, [c_void_p, c_uint32, POINTER(c_double), c_size_t]),
             ("overlay", c_int, [c_void_p, c_uint32, POINTER(c_int32), c_size_t]),
             ("render", c_int, [c_void_p, POINTER(_Look), c_size_t, *[c_double] * 3, c_char_p, c_size_t])):
@@ -245,7 +246,7 @@ def patterns():
                 choices = tuple(unit.split("|")) if kind == "choice" else ()
                 parameters[name] = Parameter(name, label, "" if choices else unit, kind, choices, r.low, r.high, r.standard)
         name = p.name.decode()
-        found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), ("", "keys", "sound")[p.reacts],
+        found[name] = Pattern(len(found), name, p.label.decode(), p.about.decode(), ("", "keys", "sound", "pointer")[p.reacts],
                               ("unused", "loop", "ramp", "any")[p.palette], tuple(p.colors[:p.count]), parameters)
     return found
 
@@ -351,6 +352,10 @@ class Engine:
     def touch(self, x, y, now, strength=1., z=0.):
         """The same anywhere, in mm from the middle of the desk's top: a mouse click, or a test from the window."""
         self._lib.v4e_touch(self._engine, x, y, z, strength, now)
+
+    def point(self, place, now):
+        """The mouse pointer is at (x, y), 0 to 1 over all screens together, or None if nobody knows."""
+        self._lib.v4e_pointer(self._engine, *(place or (math.nan, math.nan)), now)
 
     def bands(self, levels):
         """The latest sound levels, 0 to 1, low to high notes. The last ones given stay until the next."""

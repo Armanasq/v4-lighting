@@ -5,6 +5,7 @@
  *     v4e_layout(e, &desk);                       where every LED is; call again when something moves
  *     v4e_press(e, led, time);                    for looks that react to keys
  *     v4e_bands(e, levels, count);                for looks that react to sound
+ *     v4e_pointer(e, x, y, time);                 for looks that follow the mouse pointer
  *     v4e_render(e, &look, 1, tempo, brightness, time, out, leds * 3);
  *
  * Several looks at once are layers, first at the bottom. A layer covers what is below only where
@@ -84,10 +85,10 @@ enum v4e_parameter_id {
     V4E_SPEED, V4E_THICKNESS, V4E_CRESTS, V4E_SHARPNESS, V4E_STRENGTH, V4E_DAMPING, V4E_DECAY,
     V4E_INTENSITY, V4E_EDGES, V4E_REFLECTION, V4E_COLOR_BY,
     V4E_GAIN, V4E_ATTACK, V4E_RELEASE, V4E_FLOOR, V4E_AUTO_GAIN, V4E_SENSITIVITY,
-    V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_PARAMETERS
+    V4E_BACKGROUND, V4E_SEED, V4E_ROOM, V4E_TRAIL, V4E_REST, V4E_PARAMETERS
 };
 enum v4e_kind { V4E_NUMBER, V4E_SWITCH, V4E_CHOICE, V4E_COLOR, V4E_WHOLE };
-enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND };
+enum v4e_reacts { V4E_TO_NOTHING, V4E_TO_KEYS, V4E_TO_SOUND, V4E_TO_POINTER };
 enum v4e_palette { V4E_UNUSED, V4E_LOOP, V4E_RAMP, V4E_ANY };
 enum v4e_edges { V4E_OPEN, V4E_DESK_EDGE, V4E_DEVICE_EDGES };
 enum v4e_blend { V4E_NORMAL, V4E_ADD, V4E_LIGHTEN, V4E_MULTIPLY, V4E_SCREEN, V4E_BLENDS };
@@ -160,6 +161,10 @@ V4E_API int v4e_layout(struct v4e *e, const struct v4e_layout *layout);
 /* `time` may lie between two frames. v4e_touch does the same anywhere on the desk, in any strength. */
 V4E_API void v4e_press(struct v4e *e, int32_t led, double time);
 V4E_API void v4e_touch(struct v4e *e, double x, double y, double z, double strength, double time);
+
+/* Where the mouse pointer is now, 0 to 1 from left to right and from top to bottom over all screens together. NaN: nobody knows, and what
+ * follows it shows nothing. It is laid over the lights on the desk, or over each device for a layer with `spread`. */
+V4E_API void v4e_pointer(struct v4e *e, double x, double y, double time);
 
 /* Levels from 0 to 1, low to high notes, evenly spaced by pitch. Any count. */
 V4E_API void v4e_bands(struct v4e *e, const float *levels, size_t count);

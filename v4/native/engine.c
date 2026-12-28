@@ -21,7 +21,7 @@
 #define PI 3.14159265358979323846
 #define KEY 19.05         /* mm between keys */
 enum { TOUCHES = 512, BARS = 22, BLOCK = 32, REVERSALS = 6, HISTORY = 2048, CELLS = 49152, SOURCES = 24, FOOT = 24,
-       DROPS = 512, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
+       DROPS = 512, STEPS = 512, FINE = 32, LEAD = 5 * FINE / 4, PROFILE = 10 * FINE, BLURS = 5 };
 #define BLUR .03
 #define FADE 0.4          /* seconds from one look to the next */
 #define LONGEST 3600.0    /* a longer gap between frames counts as this */
@@ -50,6 +50,7 @@ struct led {
 };
 struct box { double left, right, top, bottom, cx, cy; };  /* around lights, in keys */
 struct spot { double x, y; struct v4e_place at; int index; const struct led *led; uint64_t id; };
+struct step { double clock, x, y; };  /* the mouse pointer was here then: 0 to 1 across all screens together */
 struct touch { double clock; struct v4e_place at; double strength; uint64_t id; int landed; };
 
 /* Follows one LED from peak to dip and back, to count its flashes. The two channels are luminance and
@@ -112,6 +113,10 @@ struct v4e {
     int unique[V4E_COLORS], uniques;
     uint32_t offsets_seed;
     struct touch touch[TOUCHES];
+    struct step path[STEPS];                  /* of the pointer, newest before path_next; `steps` of them count */
+    struct step laid[STEPS];                  /* the same as this frame sees it, see lay_path() */
+    int path_next, steps;
+    double moved_at;                          /* the clock when it last moved */
     struct visible seen[TOUCHES];             /* those that still show in this frame */
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
@@ -142,6 +147,9 @@ struct frame {
     struct visible fly[64];         /* for the fireflies, and for which stage they were placed */
     const struct box *flown;
     int flies;
+    const struct step *path;        /* the pointer's path in keys, with ages in place of clocks, and for which stage it was laid out */
+    const struct box *laid;
+    int places;
 };
 
 /* ---- small math ---- */
@@ -807,6 +815,10 @@ static struct rgb heat(const struct frame *f, const struct spot *k)
     return ramp(f, 1 - exp(-.22 * sum));
 }
 
+/* ---- patterns: the mouse pointer ---- */
+
+#include "pointer.h"
+
 /* ---- water ----
  *
  * The damped 2D wave equation, h'' = c^2 lap(h) + v lap(h'), then faded evenly by exp(-t / decay),
@@ -1369,6 +1381,8 @@ static const struct v4e_parameter PARAMETERS[V4E_PARAMETERS] = {
     [V4E_SENSITIVITY] = {"sensitivity", "Beat sensitivity", "", V4E_NUMBER},
     [V4E_BACKGROUND] = {"background", "Background", "", V4E_COLOR},
     [V4E_SEED] = {"seed", "Variation", "", V4E_WHOLE},
+    [V4E_TRAIL] = {"trail", "Trail", "s", V4E_NUMBER},
+    [V4E_REST] = {"rest", "Brightness at rest", "", V4E_NUMBER},
     [V4E_ROOM] = {"room", "Go on through the room", "", V4E_SWITCH},  /* matters only with lights off the desk */
 };
 
@@ -1483,6 +1497,9 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       {SOUND(.01, .25), BACKGROUND(0), SEED}}, notes, ENDLESS},
     {{"splash", "Sound on Water", "Every beat drops into real water, low notes left and high notes right.", V4E_TO_SOUND, V4E_RAMP,
       COLORS(0x6400FF, 0xFF1E96, 0xFFE6B4), {WATER(300, 95, 2), SOUND(0, .12), PART(SENSITIVITY, .6), BACKGROUND(0x0A0023)}}, water, ENDLESS | MOVING | TOUCHED},
+
+    {{"cursor", "Cursor", "A soft light that moves over the desk as the pointer moves on the screen.", V4E_TO_POINTER, V4E_RAMP, COLORS(0xFFFFFF, 0x00B4FF, 0x5A1EFF),
+      {DESK, SCALE(30, 600, 70), PART(SOFTNESS, .6), R(TRAIL, 0, 3, .35), PART(REST, 1), PART(MIRROR, 0), BACKGROUND(0)}}, cursor, MOVING | TOUCHED},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
@@ -1811,6 +1828,32 @@ void v4e_press(struct v4e *e, int32_t led, double time)
     v4e_touch(e, e->led[led].at.x * KEY, e->led[led].at.y * KEY, e->led[led].at.z * KEY, 1, time);
 }
 
+void v4e_pointer(struct v4e *e, double x, double y, double time)
+{
+    for (struct v4e *one = e; e && one < e + e->slots; one++) {
+        if (!isfinite(x) || !isfinite(y)) {  /* nobody knows where it is */
+            one->steps = 0;
+            continue;
+        }
+        struct step now = {clock_at(one, time), clamp(x, 0, 1), clamp(y, 0, 1)};
+        struct step *last = &one->path[(one->path_next + STEPS - 1) % STEPS], *before = &one->path[(one->path_next + STEPS - 2) % STEPS];
+        if (one->steps && now.clock < last->clock)
+            now.clock = last->clock;
+        if (one->steps && now.clock - last->clock > .5)
+            one->steps = 0;  /* nobody looked for a while: how it got here is not known */
+        const int still = one->steps && now.x == last->x && now.y == last->y;
+        if (!still)
+            one->moved_at = now.clock;
+        if (still && one->steps > 1 && before->x == now.x && before->y == now.y) {
+            last->clock = now.clock;  /* it still lies there */
+            continue;
+        }
+        one->path[one->path_next] = now;
+        one->path_next = (one->path_next + 1) % STEPS;
+        one->steps = one->steps < STEPS ? one->steps + 1 : STEPS;
+    }
+}
+
 void v4e_bands(struct v4e *e, const float *levels, size_t count)
 {
     if (!e)
@@ -2035,6 +2078,8 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         f.t = e->follows ? e->turn[k->device] : way * (e->phase + clamp(e->device[k->device].early, -10, 10) * e->tempo / seconds);
         if (paint == fireflies && (f.flown != f.stage || (i && k[-1].device != k->device)))
             place_flies(&f);
+        if (info->reacts == V4E_TO_POINTER && (f.laid != f.stage || (i && k[-1].device != k->device)))
+            lay_path(e, &f, v[V4E_TRAIL]);
         struct rgb c = {0};
         struct lab sum = {0};
         const struct v4e_place place = e->place[k->first + k->place];

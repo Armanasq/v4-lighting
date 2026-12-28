@@ -82,6 +82,12 @@ def test_sound(now):
     return np.clip(level + .5 * math.exp(-9 * ((beat + .5) % 1)) * np.exp(-((x - .9) / .1) ** 2) + .05, 0, 1)
 
 
+def test_pointer(now):
+    """A hand that crosses the screen in curves, faster and slower, and rests now and then."""
+    way = now - .4 * math.sin(2 * now)
+    return .5 + .45 * math.sin(1.1 * way), .5 + .42 * math.sin(1.7 * way + 1)
+
+
 class Preview:
     """Layers playing in small on the user's devices, typed on and fed with sound where they react to that. `stage`: what else
     native.Engine should know of the desk."""
@@ -95,6 +101,8 @@ class Preview:
     def draw(self, now):
         """The color of every light, device after device."""
         key = int(now * 5)
+        if "pointer" in self.reacts:  # not the real one, which only the service reads
+            self.engine.point(test_pointer(now), now)
         if "sound" in self.reacts:
             self.engine.bands(test_sound(now))
         if "keys" in self.reacts and key != self.typed:

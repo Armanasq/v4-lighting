@@ -36,6 +36,7 @@ PREVIEWS = .008  # seconds that all previews together may take for a picture
 FRESH = 2.          # seconds after which a frame of the service is too old to show
 KEEP = {"id", "on", "blend", "opacity", "lights", "when", "after", "signal", "only"}  # of a layer, when it gets another effect
 STILL, STILL_ABOUT = "one", "One color that stays as it is."  # in the list of effects, see Bridge._still()
+POINTED = "Only the place of the pointer is read, and only while this shows. Keyboards and strips show it best: a mousepad of one light only says that it is there."
 BLENDS = {"normal": "Cover", "lighten": "Brighter wins", "add": "Add light", "screen": "Soft add", "multiply": "Tint"}
 SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows", ["↑", "←", "↓", "→"]),
               "Function": ("F keys", [f"F{i}" for i in range(1, 13)]),
@@ -311,7 +312,7 @@ class Bridge(QObject):
 
     def _status(self):
         f = self.frame
-        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
+        return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"), f.get("pointer"),
                       [(id, d["state"], d.get("effect"), d.get("steady"), d.get("beside"), d.get("power"), self._charge(id)) for id, d in f["lights"].items()])
 
     def _charge(self, id):
@@ -1204,7 +1205,9 @@ class Bridge(QObject):
         if not pattern:
             return {"id": -1, "label": "", "about": "", "colors": [], "parameters": [], "pattern": "", "usesColors": False, "opacity": 1., "blend": "normal", "after": 0}
         colors, still = layer.get("colors") or pattern.colors, self._still(layer)
+        trouble = (self.frame or {}).get("pointer") if pattern.reacts == "pointer" else ""
         return {"id": layer["id"], "label": self.labels(look)[layer["id"]], "about": STILL_ABOUT if still else pattern.about, "pattern": STILL if still else pattern.name, "reacts": pattern.reacts,
+                "note": trouble or (POINTED if pattern.reacts == "pointer" else ""), "trouble": bool(trouble),
                 "colors": [hexed(c) for c in colors], "usesColors": pattern.palette != "unused", "opacity": layer.get("opacity", 1.),
                 "blend": layer.get("blend", "normal"), "after": round(layer.get("after", looks.IDLE) / 60),
                 "parameters": [{"name": p.name, "label": "Speed" if self._pace(pattern, p) else p.label, "pace": self._pace(pattern, p), "unit": p.unit, "kind": p.kind, "low": p.low, "high": p.high, "usual": p.default,

@@ -85,6 +85,7 @@ class Player:
         self.inside = next((device.id for device in devices if device.inside and device.kind == "keyboard"), "")
         self.copies = {device.id: neighbors(device) for device in devices if device.kind == "keyboard"}
         self.drawn, self.meant = {}, {}
+        self.pointed = set()  # the engines in which an effect that shows follows the mouse pointer
         self.followed = signals.used([layer for look in self.looks.values() for layer in look["layers"]])
         self.listen({self.patterns[layer["pattern"]].reacts for look in self.looks.values() for layer in look["layers"]
                      if layer.get("on", True) and layer["pattern"] in self.patterns})
@@ -204,10 +205,11 @@ class Player:
                 found.setdefault(name, []).append(cell)
         return [{"device": name, "cells": cells} for name, cells in found.items()]
 
-    def frames(self, now, idle=0., readings=None, painted=None):
+    def frames(self, now, idle=0., readings=None, painted=None, pointer=None):
         """{device id: its colors, row by row}. A strip that is lit as one has its pieces there, and the one color under the id of scene.one(). `idle` is the time in seconds without a key or the mouse,
-        `readings` what the signals say, see core/signals.py, and `painted` {device id: {(row, column): color}} what other programs color."""
-        painted = painted or {}
+        `readings` what the signals say, see core/signals.py, and `painted` {device id: {(row, column): color}} what other programs color.
+        `pointer` gives where the mouse pointer is, see Engine.point(). It is called only if an effect that shows follows that."""
+        painted, seen = painted or {}, []
         pause = BUSY if self.touches and now - self.touches[-1][1] < 1 else PAUSE
         keys, sound = self.sources.get("keys"), self.sources.get("sound")
         while keys and keys.pressed:
@@ -229,8 +231,13 @@ class Player:
                 if painted:  # a look with as many layers as there can be does without its top one meanwhile
                     look["layers"] = look["layers"][:looks.LAYERS - 1] + [taken(painted)]
                 self.drawn[key] = said, look, now
+                follows = any(self.patterns[layer["pattern"]].reacts == "pointer" and engine.reached(layer) for layer in look["layers"] if layer["pattern"] in self.patterns)
+                (self.pointed.add if follows else self.pointed.discard)(key)
                 self.meant.update({name: self.meaning(name, engine, alone) for name in self.stage[key][1] if name in self.places})
                 self.meant.update({name: {**self.meant[name], "pattern": ""} for name in painted if name in self.meant})
+            if key in self.pointed:
+                seen = seen or [pointer() if pointer else None]  # once, for all engines and at the last moment
+                engine.point(seen[0], now)
             found.update(engine.render(self.drawn[key][1], now, leader=self.leader))
         self.touches.extend(((*point, 0.)[:3], now) for point in self.waiting)
         self.waiting = []
