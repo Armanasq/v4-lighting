@@ -40,6 +40,37 @@ Nothing is meant to stay in a device, but some store what they get, or nobody kn
   Switched off, the mouse gets back what it showed before, if it let the app read that.
 - The SP548E strip controller keeps the last steady color.
 
+### Lights on a part that also reports keys
+
+*Decided on 28 December 2026. Until then the app left all of these dark.*
+
+About 100 keyboards, laptops, mice and microphones take their colors on the same part (USB interface) that reports keys, or on one for which
+Linux makes no device file. Two things can go wrong there: a program that may **read** such a part sees what you type, and one that may
+**send** it anything can change or stop the keys. Other lighting programs open these parts for every program of yours, or take them away from
+Linux for a while. This app does neither. On Linux:
+
+- **Your account gets no right to such a part, not even to write.** Only a small program that runs as root opens it (`native/key_light.c`). You
+  install it with your password, once a device of yours needs it and you have switched that device on.
+- **What crosses the border is colors, never a message.** The app gives the program three numbers for each light. The driver that turns them
+  into messages is inside the program, with the same list of allowed messages as every other driver. Nobody can hand it a message.
+- **It can't hear keys.** It opens the part for writing only, and Linux then refuses every attempt to read what is typed. It may ask for a
+  setting (a feature report), such as the version. Those carry no keys.
+- **It only knows its list**: the maker's number, the product, the part, all read from the device itself. Not from its name, and not from the app.
+- **It never takes a part from Linux.** Where there is no device file it uses the part only if Linux has no driver on it and it has no way to
+  report anything. It first gives up all rights to the other parts of the device.
+- **It gives up root** as soon as the device is open, and can open nothing afterwards. Any program of yours can start it, as with the other two
+  programs of this kind: such a program can then change these colors, and nothing else.
+- **Moving pictures** are possible since the program stays open for as long as the light is on, and gets one picture after the other. The
+  shortest pause between two messages and two pictures is kept inside it, so nobody can go faster. When the app ends or crashes, the
+  program sees that its line is closed, gives the device its own light back and ends.
+- **What stores its colors is not lit this way**, until the count of changes is inside the program too, as it is for the MSI M99 Pro.
+  The program and the limits for that mouse stay exactly as they are.
+
+A family is left out if its owners reported harm that these rules don't prevent.
+
+On Windows no such program is needed. Windows splits such a part by what it is for, keeps the keyboard for itself, and lets an ordinary
+program send colors to the rest, or a feature report without the right to read. These drivers are for Linux first; Windows follows one by one.
+
 ### Power for light strips
 
 A light strip with a supply of its own stays dim until you say, on its page, what feeds it: the app then dims it to what that supply can
@@ -54,6 +85,7 @@ Only for these, and it says which one before:
 | Access to the lights | One system rule for the light controls of the devices the app knows, and of those that follow the open LampArray standard. In some of these the maker's own commands go the same way, so your programs could send them too. Every program on the computer may then also set the color of PlayStation controllers and of the Logitech G13 and G510. It gives no access to what you type. The lights of a Razer mouse share a part with its movement, so with such a mouse other programs of yours can read that too. |
 | A keyboard with QMK, VIA or Vial firmware | One rule for the keyboard you switched on, and every keyboard with the same USB number. The app only sets its light, but the same connection sets up the keyboard: **every program you run can then change what its keys do, for good and on every computer**, read and write its macros, which may hold passwords, and with most of these keyboards see which keys are pressed. With some firmware it can also erase all settings, or make the keyboard wait for new firmware. |
 | The light of the MSI M99 Pro mouse | A small program that can only read this light and set its color and effect. Every program you run can start it, so it makes at most 6 changes in a minute, 50 in a day and 1000 in a year: the mouse may keep them in a memory that wears out. |
+| Lights on a part that also reports keys | A small program that can only set the colors of the devices on its list. It can't read what you type, and it accepts colors and no messages. Every program you run can start it, and could then change these colors. |
 | Faster Bluetooth lights (optional) | A small program that asks for shorter pauses in the Bluetooth connection to a light, so that moving patterns run in smaller steps. Linux lets only the administrator do that. Every program you run can start it, but it leaves paired devices alone and works at most 6 times in a minute. Your lights work without it. |
 | Missing system packages | A C compiler, NumPy, Qt or the PulseAudio tools, from your distribution. |
 
