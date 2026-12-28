@@ -214,4 +214,6 @@ SAMPLES = [
     _sample("Music", "Boombox", "boombox", spread=1, about="The loudspeakers beat with the kick, more on the side where the sound is. The small ones follow the "
             "hi-hat, the reels turn with the beat and the meter shows the loudness."),
     _sample("Music", "Neon Boombox", "boombox", spread=1, colors=[0xFF46A0, 0x8C50FF, 0x3CF0FF, 0xFFE650]),
+    _sample("Music", "Tension", "jaws", about="Two jaws beat with the kick, and close slowly while a song builds up without it. When it comes back "
+            "loud, all bursts."),
 ]

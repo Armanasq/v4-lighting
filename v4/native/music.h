@@ -242,6 +242,27 @@ static struct rgb land(const struct frame *f, const struct spot *k)
     return blend(blend(sky, dim(ground, .35 + .5 * day), smooth((hill - up) / .8 + .5)), sun, clamp((height_of(f->stage) < .5 ? .3 : .8) * ridge, 0, 1));
 }
 
+/* Two jaws close while a song builds up, and what is between them glows. When the song comes back it bursts. */
+static struct rgb jaws(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    if (small(f))
+        return glow_along(f, ramp(f, .3 + .7 * smooth(m->tense)));
+    const double half = a.w / a.one / 2, x = fabs(a.x / a.one), y = a.y / a.one, since = m->clock - m->broke, kick = struck(m, KICK, .14), burst = since < 3 ? exp(-since / .5) : 0;
+    const double tight = smooth(m->tense), shiver = .3 * tight * sin(m->clock * 13 + 2 * y), teeth = 1.1 * (fabs(wrap(y / 2 + .25 * (a.x > 0)) - .5) * 4 - 1);
+    const double gap = half * (.8 - .62 * tight + .5 * burst) - 1.6 * kick * (1 - tight) + .06 * half * m->calm * sin(m->clock), wall = smooth(x - gap + teeth + shiver);
+    struct light sum = {0};
+    shine(&sum, ramp(f, clamp(.5 * tight + .3 * (x - gap) / half, 0, 1)), wall * (.35 + .25 * m->loud + .3 * tight + .15 * kick) * (1 - .7 * burst));
+    shine(&sum, ramp(f, .3 + .7 * tight), soft(x, gap) * soft(y, a.h / a.one * (.9 - .45 * tight)) * (.3 + .08 * m->calm * sin(m->clock * .8) + .7 * m->loud * (1 - tight) + .7 * tight));
+    if (since < 3)  /* the pieces fly apart, each at its own speed */
+        for (int i = 0; i < 14; i++) {
+            const double way = 2 * PI * (i + chance((uint64_t)i, whole(m->broke * 10), 270)) / 14, fast = (14 + 16 * chance((uint64_t)i, whole(m->broke * 10), 271)) * (1 - exp(-since / .5));
+            shine(&sum, any(f, (uint64_t)i), 1.4 * exp(-since / .7) * soft(hypot(a.x / a.one - fast * cos(way), y - .5 * fast * sin(way)), 1.7));
+        }
+    return lit(f, sum);
+}
+
 /* A portable stereo: a loudspeaker for each side, its cassette between them. */
 static struct rgb boombox(const struct frame *f, const struct spot *k)
 {
