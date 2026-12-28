@@ -27,7 +27,7 @@ looks
             lights without a driver say why they are not lit, and none gives the names of those that are as its reason; a light the system does not list never says USB
   off       the power button gives both devices back (spectrum effect), and a second click lights them again
   name      a click on a name and "Side pad" typed: it is called that everywhere, also on its button, and in looks.json;
-            the button in the field brings back the name that the device reports, and Escape leaves everything as it is
+            Ctrl+Z right after Enter takes the name back and Ctrl+Y gives it again; the button in the field brings back the name that the device reports, and Escape leaves everything as it is
   kept      looks.json holds what was clicked; closing the window leaves the lights on
 keys
   effect    "Movement" keys and the effect One color with FF0000: exactly the four lights above are red in the bytes
@@ -629,13 +629,18 @@ def looks():
     w.key("Return")
     w.spin(.2)
     named = called(), w.rect("Open Side pad").width() > 0, w.rect("Brightness of Side pad").width() > 0
+    undone = []
+    for key in (w.core.Qt.Key_Z, w.core.Qt.Key_Y):
+        w.test.keyClick(w.view, key, w.core.Qt.ControlModifier)
+        w.spin(.3)
+        undone.append(called())
     w.click("Rename Side pad", .2)
     w.click("Back to " + own)
     back = called(), w.rect("Open " + own).width() > 0
     w.click("Rename " + own, .2)
     w.test.keyClick(w.view, "X")
     w.key("Escape")
-    check("name", named == ("Side pad", True, True) and back == (None, True) and called() is None and w.rect("Open " + own) and not w.bridge.page, f"{named}, then {back}")
+    check("name", named == ("Side pad", True, True) and undone == [None, "Side pad"] and back == (None, True) and called() is None and w.rect("Open " + own) and not w.bridge.page, f"{named}, Ctrl+Z and Ctrl+Y {undone}, then {back}")
     from v4.core import scene
     known, left = w.bridge.live_devices, []
     for where in ("Gear", "Desk", "its page"):  # a mouse is unplugged while it is in view
