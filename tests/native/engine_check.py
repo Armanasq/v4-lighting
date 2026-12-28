@@ -1075,7 +1075,7 @@ def run(names):
     begin, bad = time.monotonic(), 0
     for group in ([n for n in names if n != "time"], [n for n in names if n == "time"]):
         jobs = [(name, work, arguments) for name in group for work, *arguments in PARTS[name]]
-        with concurrent.futures.ThreadPoolExecutor(1 if group == ["time"] else os.cpu_count()) as pool:
+        with concurrent.futures.ThreadPoolExecutor(1 if group == ["time"] else int(os.environ.get("V4_JOBS") or os.cpu_count())) as pool:
             for (name, *_), (lines, seconds) in zip(jobs, pool.map(lambda job: alone(*job[1:]), jobs)):
                 for ok, text in lines:
                     bad += ok is False

@@ -1510,6 +1510,9 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
     {{"blocks", "Falling Blocks", "A game that plays itself: blocks fall, full lines go, until the well is full.", 0, V4E_ANY,
       COLORS(0x00D2FF, 0xFFD000, 0xB43CFF, 0x28E650, 0xFF2832, 0x2850FF, 0xFF7800),
       {R(VIEW, 0, V4E_FROM_THE_SIDE, V4E_FROM_THE_SIDE), PART(SPREAD, 1), SECONDS(.5, 8, 1.6), PART(REVERSE, 0), BACKGROUND(0x02040C), SEED}}, blocks, PLAYED},
+    {{"football", "Football", "A match that plays itself: passes, tackles, shots, goals and a crowd. From behind it is penalties.", 0, V4E_ANY,
+      COLORS(0xFF2010, 0x1E5AFF, 0xFFC400, 0xC828FF, 0x00D2FF, 0xFF6400),
+      {R(VIEW, 0, V4E_FROM_BEHIND, V4E_FROM_ABOVE), PART(SPREAD, 1), SECONDS(40, 400, 120), SEED}}, football, PLAYED},
 };
 enum { PATTERN_COUNT = sizeof PATTERNS / sizeof *PATTERNS };
 
