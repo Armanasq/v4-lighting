@@ -1,7 +1,7 @@
 """Ready-made looks and palettes, as plain data.
 
 A look goes to native.Engine.render() as it is. Only what differs from the pattern's defaults is
-listed. Positions in "keys" are names from core/layout.py.
+listed. "about", where there is one, says what a look shows. Positions in "keys" are names from core/layout.py.
 """
 
 PALETTES = {
@@ -44,6 +44,10 @@ def _sample(category, name, pattern, **look):
 
 def _layered(category, name, *layers):
     return {"name": name, "category": category, "look": {"layers": list(layers)}}
+
+
+def _told(about, sample):
+    return {**sample, "about": about}
 
 
 SAMPLES = [
@@ -194,4 +198,12 @@ SAMPLES = [
              {"pattern": "rings", "colors": [0x1400A0, 0xB400FF, 0xFF3C96], "background": 0x04000C},
              {"pattern": "notes", "colors": [0x000000, 0x00C8FF, 0xFFFFFF], "blend": "add", "opacity": 0.7,
               "lights": [{"group": "function"}, {"group": "numpad"}]}),
+
+    _told("A soft light on every keyboard that moves as the mouse pointer moves on the screen. Its size, color and trail are yours to set.",
+          _sample("Pointer", "Cursor", "cursor", spread=1)),
+    _told("The screen is laid over the whole desk: one light goes from device to device as the pointer crosses the screen.",
+          _sample("Pointer", "Cursor over the Desk", "cursor", colors=[0xFFF0C8, 0xFF8C1E, 0xB4141E], scale=150, trail=0.9, softness=0.8)),
+    _told("The lights are dark, and the pointer is a torch that uncovers the colors under it.", _layered("Pointer", "Torch",
+          {"pattern": "plasma", "colors": [0x1400FF, 0x00D2FF, 0x00FF96, 0xFFC800, 0xFF3C00, 0xFF0096], "seconds": 24, "scale": 260},
+          {"pattern": "cursor", "colors": [0xFFFFFF, 0xFFFFFF], "spread": 1, "scale": 130, "softness": 0.9, "trail": 0.7, "background": 0, "blend": "multiply"})),
 ]
