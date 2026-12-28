@@ -36,6 +36,16 @@ keys
   drag      three sliders (all lights, one device, one effect) follow over 20 places, and each is one undo step
   speed     the seconds of the wave at its lowest and highest: the color at H turns about as often as the slider says
   keyboard  without a mouse: Tab reaches the effects, Return puts one on, Escape goes back to all gear
+inside    (a third light, a simulated Basilisk V3 Pro that is switched on. It has the values of FULL in razer_settings_check.py, and the bytes are by hand)
+  reads     opening its page asks for each value once, 80 to 88, and writes nothing. The page shows 800 DPI, three stages with the second in use, 1000 a
+            second, 5 minutes, 15 %, the wheel, and "Battery 50 %, charging", which is on its card too
+  asks      before the user allows it, no control there changes a value, and it says that the device may store it for good
+  change    1650 typed: one report 04 05 with 01 06 72 06 72, for 1650 = 0672, and the page shows 1650. Typed again it sends nothing
+  refuses   0, 50, 99999, "fast" and "800 x 0" send nothing, and it says what can be typed. The arrow Up sends nothing either
+  keyboard  Tab reaches stage 3 and Space uses it, 04 06 with 01 03; the list of the polling rate and a switch of the wheel work by keys as well
+  stages    one added is the same as the last one, and removed again it is as before
+  end       "Only show them" takes the controls away, and only this device was in looks.json before
+  fits      the page at 1100x700, 1440x900 and 1920x1080, with and without the controls, cuts off no text
 desk      (the desk is 1600 mm wide, the mousepad 920 x 294 mm, the keyboard 466 mm wide; numbers by hand from that)
   scale     the picture of the mousepad is 920 / 466 times as wide as the one of the keyboard, and the desk with what is on
             it fills the page in one direction. Both are new and say so until they are placed
@@ -331,7 +341,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "tester_sizes")
+SECTIONS = ("looks", "apart", "keys", "inside", "desk", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "tester_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -1336,6 +1346,113 @@ def keys():
     w.key("Escape")
     w.spin(.3)
     check("keyboard", put == "plasma" and not w.bridge.page, f"{len(set(names))} controls on the way, effect {put}")
+    w.quiet()
+
+
+def inside():
+    lights, id = Bytes(), "1532:00ab"
+    folder, place = smoke.TMP / "hid/hidraw11", "usb-0000:00:14.0-9/input0"
+    (folder / "device").mkdir(parents=True)
+    (folder / "device/uevent").write_text(f"HID_ID=0003:00001532:000000AB\nHID_PHYS={place}\n")
+    (folder / "identity").write_text(f"1532 00ab {place}")
+    (folder / "device/report_descriptor").write_bytes(bytes.fromhex("05010902a1010901a100050919012905150025017501950581029501750381010501093009311581257f750895028106093895018106c0c0"))
+    (folder / "device/driver").symlink_to("/sys/bus/hid/drivers/hid-generic")
+    (folder / "node").touch(), (folder / "sent").touch()
+    for name, data in {"0405": "0103200320", "0406": "01020301019001900000020320032000000306400640", "0005": "01", "0703": "012c", "0701": "26", "0214": "0100", "0216": "0100", "0217": "0101",
+                       "0700": "0080", "0704": "0001"}.items():
+        (folder / f"has-{name}").write_bytes(bytes.fromhex(data).ljust(80, b"\0"))
+    display()
+    w = Window()
+    w.spin(8, lambda: lights.frame("keyboard"))
+    w.bridge._edit("Try it", lambda data: data.setdefault("lights", {}).update(untried={"on": [id]}))
+    lit = w.spin(12, lambda: id in w.bridge._lit())
+    if not lit:
+        raise SystemExit(f"FAIL  the mouse is not lit: {w.bridge.frame.get('why')}")
+
+    def sent(writes=True):
+        """What was asked or written about anything but its light, as (class, command, arguments)."""
+        return [(r[6], r[7], r[8:]) for r in smoke.reports(folder) if r[6] not in (3, 0x0F) and r[6:8] != b"\0\x81" and (r[7] < 0x80) == writes]
+
+    def words():
+        return [text for text, *_ in w.controls() if text]
+
+    def heard(text):
+        return any(text in one for one in words())
+
+    def options():
+        return json.loads((smoke.APP / "looks.json").read_text()).get("lights", {})
+
+    def after(act, many=1):
+        """The writes that `act` brings, however many: it waits for as many as should come, and then as long as another one could need."""
+        old = len(sent())
+        act()
+        w.spin(4, lambda: len(sent()) >= old + many) if many else None
+        w.spin(1.6)
+        return [(kind, command, data[:7].hex()) for kind, command, data in sent()[old:]]
+    fresh = sent(False)
+    w.click("Open Razer Basilisk V3 Pro (Wireless)", seconds=.6)
+    shown = ["Resolution: 800 DPI", "Stage 1: 400 DPI", "Stage 2, in use: 800 DPI", "Stage 3: 1600 DPI", "Reports: 1000 a second", "Sleeps after: 5 minutes", "Battery low at: 15 %", "Wheel spins freely: off",
+             "Free by itself when spun fast: on", "Battery 50 %, charging"]
+    w.spin(8, lambda: all(heard(text) for text in shown))
+    w.spin(1)
+    asked = [(kind, command) for kind, command, _ in sent(False) if (kind, command) not in ((7, 0x80), (7, 0x84))]
+    missing = [text for text in shown if not heard(text)]
+    check("reads", lit and not missing and not sent() and len(asked) == len(set(asked)) == 8, f"lit {lit}, before {len(fresh)}, asked {[f'{a:02x}{b:02x}' for a, b in asked]}, not shown {missing}, writes {sent()}")
+    warns, controls_ = heard("may store each change for good"), [text for text in words() if "in DPI" in text or text.startswith(("Use stage", "Remove stage", "Add a stage", "Reports, "))]
+    wrong = []
+
+    def look(where):
+        for size in WIDE:
+            w.view.resize(*size)
+            w.spin(.4)
+            w.shot(f"inside-{where}-{size[0]}")
+            wrong.extend(f"{where} {size[0]}: {item.property('text')!r}" for item in texts(w.view.contentItem()) if item.property("truncated"))
+        w.view.resize(1440, 900)
+        w.spin(.4)
+    look("asks")
+    w.reach("Allow changes")
+    w.key("Space")
+    w.spin(.5)
+    check("asks", warns and not controls_ and options()["stores"] == {"on": [id]} and not sent(), f"says it {warns}, controls {controls_}, {options()}")
+
+    w.reach("Resolution in DPI")
+    came = after(lambda: w.write("Resolution in DPI", "1650"))
+    again, there = after(lambda: w.write("Resolution in DPI", "1650"), 0), w.spin(2, lambda: next(i for i in w.bridge.children() if type(i).__name__ == "Inside").now["dpi"] == "1650")
+    check("change", came == [(4, 5, "01067206720000")] and there and not again, f"{came}, shown {there}, again {again}")
+    said = []
+    for text in ("0", "50", "99999", "fast", "800 x 0"):
+        w.bridge.say("")
+        w.write("Resolution in DPI", text)
+        said.append("from 100 to 30000" in w.bridge.message)
+    none = after(lambda: (w.click("Resolution in DPI", .3), w.key("Up")), 0)
+    check("refuses", all(said) and not none and len(sent()) == 1, f"said why {said}, after Up {none}, {len(sent())} writes")
+
+    w.reach("Use stage 3")
+    used = after(lambda: w.key("Space"))
+    w.reach("Reports: 1000 a second")
+    rate = after(lambda: [w.key(key) for key in ("Return", "Up", "Return")])
+    w.reach("Wheel spins freely")
+    wheel = after(lambda: w.key("Space"))
+    check("keyboard", [one[:2] + (one[2][:4],) for one in used] == [(4, 6, "0103")] and [one[:2] + (one[2][:2],) for one in rate] == [(0, 5, "02")] and [one[:2] + (one[2][:4],) for one in wheel] == [(2, 0x14, "0101")], f"stage {used}, rate {rate}, wheel {wheel}")
+    look("may")
+
+    def stages():
+        return next(i for i in w.bridge.children() if type(i).__name__ == "Inside").now["stages"]
+    old = stages()
+    w.reach("Add a stage", True)
+    more = after(lambda: w.key("Space")), stages()
+    w.reach("Remove stage 4", True)
+    less = after(lambda: w.key("Space")), stages()
+    check("stages", len(old) == 3 and len(more[0]) == len(less[0]) == 1 and more[1] == [*old, old[-1]] and less[1] == old, f"{old}, {more}, {less}")
+    w.reach("Only show them")
+    w.key("Space")
+    w.spin(.5)
+    left = [text for text in words() if "in DPI" in text]
+    check("end", options()["stores"] == {"on": []} and not left, f"{options()}, left {left}")
+    w.click("All gear", seconds=.6)
+    w.shot("inside-gear")
+    card = next((i.property("text") for i in texts(w.view.contentItem()) if "Battery 50 %, charging" in str(i.property("text"))), None)
+    check("fits", not wrong and card, f"cut off: {wrong}; on the card {card!r}")
     w.quiet()
 
 

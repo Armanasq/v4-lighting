@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic as C
-// A number to type. Up and down change it by one, with Shift by ten.
+// A number to type. Up and down change it by one, with Shift by ten, unless only what is typed counts.
 Item {
     id: root
     property string label
@@ -8,6 +8,7 @@ Item {
     property string unit
     property string say: label
     property real labelWidth: 96
+    property bool typed: false   // no steps by the arrows, for what must not be sent at each step
     signal entered(string text)
     height: 34
     Txt { width: root.labelWidth; height: parent.height; text: root.label; size: 14; color: T.muted }
@@ -25,7 +26,7 @@ Item {
         Keys.onShortcutOverride: e => e.accepted = e.key === Qt.Key_Escape && text !== root.value   // else the page takes it
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Escape && text !== root.value) { text = Qt.binding(() => root.value); e.accepted = true }
-            else if (e.key === Qt.Key_Up || e.key === Qt.Key_Down) { step((e.key === Qt.Key_Up ? 1 : -1) * (e.modifiers & Qt.ShiftModifier ? 10 : 1)); e.accepted = true }
+            else if (!root.typed && (e.key === Qt.Key_Up || e.key === Qt.Key_Down)) { step((e.key === Qt.Key_Up ? 1 : -1) * (e.modifiers & Qt.ShiftModifier ? 10 : 1)); e.accepted = true }
         }
         Txt { id: tail; anchors.right: parent.right; anchors.rightMargin: 10; height: parent.height; text: root.unit; size: 13; color: T.muted }
     }

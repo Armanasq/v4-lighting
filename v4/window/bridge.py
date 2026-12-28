@@ -22,7 +22,7 @@ from ..core.store import Store
 from ..devices import catalog, detect, power
 from ..engine import native, samples
 from ..system import setup, steelseries_gg
-from . import adding, keycaps, light, testing
+from . import adding, inside, keycaps, light, testing
 from .lamps import Lamps
 
 OWN_JOBS = {  # what the window does itself, as (button, what will happen)
@@ -310,7 +310,10 @@ class Bridge(QObject):
     def _status(self):
         f = self.frame
         return f and (f.get("follows"), f["status"], f["ready"], f.get("fix"), f.get("rule"), f["asleep"], f.get("shown"), f.get("why"),
-                      [(id, d["state"], d.get("effect"), d.get("steady"), d.get("beside"), d.get("power")) for id, d in f["lights"].items()])
+                      [(id, d["state"], d.get("effect"), d.get("steady"), d.get("beside"), d.get("power"), self._charge(id)) for id, d in f["lights"].items()])
+
+    def _charge(self, id):
+        return inside.charge((((self.frame or {}).get("devices") or {}).get(id) or {}).get("settings") or {})
 
     def name(self, id):
         return self.named(id) or self.reported(id)
@@ -368,7 +371,7 @@ class Bridge(QObject):
         note = (lit.get("beside") or "") if lit else self._why_not(id)
         controller = {"Playing the active SteelSeries GG profile": "SteelSeries GG",
                       "Controlled by Razer Synapse and Chroma Studio": "Razer Chroma"}.get(note, "")
-        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "controller": controller,
+        return {"id": id, "name": self.name(id), "reported": self.reported(id), "kind": kind, "link": link, "lit": bool(lit), "controller": controller, "charge": self._charge(id) if lit else "",
                 "state": "" if not lit else self.state(id, dark), "own": own, "ownEffects": self.own_effects(id), "number": self._number(id), "slow": bool((lit or {}).get("steady")), "because": (lit or {}).get("because") or "it may store each color", "keeps": str((lit or {}).get("keeps", False)), "moves": id in self._moving(), "power": (lit or {}).get("power", ""), "feeds": self._feeds(id), "assumed": bool(device and device.assumed),
                 "switch": self.switchable(id), "on": self._switched_on(id), "trying": self.trying(id), "setup": not lit and not self.trying(id) and bool(listed and adding.untried(listed)),
                 "back": {"own": ", back to its own lighting", "start": ", soft white until the computer starts again", "kept": ", it gets back the effect it had before"}.get(self.after(id, listed), ""),

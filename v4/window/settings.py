@@ -19,10 +19,15 @@ from .. import __version__
 from ..core import ipc, looks, scene, settings
 from ..devices import detect
 from ..system import battery, chroma_connect, desktop, focus
+from .inside import WHEEL, minutes, resolution
 
 UNKNOWN = "not reported"
 PRIVATE = re.compile("serial|address|key$|token", re.IGNORECASE)
 SAID = {"brightness": ("Brightness inside it", lambda v: f"{round(v / 2.55)} %"), "polling_rate": ("Polling rate", lambda v: f"{v} per second"),
+        "dpi": ("Resolution", lambda v: f"{resolution(v)} DPI"), "sleep": ("Sleeps after", minutes), "low_battery": ("Battery low at", lambda v: f"{v} %"),
+        "battery": ("Battery", lambda v: f"{v} %"), "charging": ("Charging", lambda v: "yes" if v else "no"),
+        "dpi_stages": ("Stages of the resolution", lambda v: ", ".join(resolution(v[i:i + 2]) for i in range(1, len(v), 2)) + f". Number {v[0]} is in use"),
+        **{name: (label, lambda v: "on" if v else "off") for name, label in WHEEL.items()},
         "game_mode": ("Game Mode", lambda v: "on" if v else "off"), "macro_light": ("Macro light", lambda v: "on" if v else "off")}
 WHERE = {"device": "told by the device", "published": "published for this model", "assumed": "assumed"}
 PROJECT = "https://github.com/Armanasq/v4-lighting"
@@ -30,7 +35,7 @@ LINKS = {"project": PROJECT, "documentation": PROJECT + "#readme", "releases": P
          "problem": PROJECT + "/issues/new?template=bug_report.yml", "device": PROJECT + "/issues/new?template=device_report.yml"}
 LARGEST = 50_000_000  # bytes of a settings file that is read
 # What this computer's user has agreed to for its own hardware: a file from elsewhere, or an older one, does not change it
-AGREED = ("lights", "untried"), ("lights", "moving"), ("seen",)
+AGREED = ("lights", "untried"), ("lights", "moving"), ("lights", "stores"), ("seen",)
 
 
 def read_settings(path):
