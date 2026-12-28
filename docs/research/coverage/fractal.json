@@ -6,7 +6,7 @@
  "blocked": {},
  "not possible": {},
  "unknown": {
-  "36bc:0001": "Scape headset: OpenRGB, the only source, names only the usage FF00:01 and no interface, and not whether colors are stored. Missing: a list of its interfaces",
-  "36bc:2001": "Scape headset: OpenRGB, the only source, names only the usage FF00:01 and no interface, and not whether colors are stored. Missing: a list of its interfaces"
+  "36bc:0001": "Scape headset: OpenRGB, the only source, names only the usage FF00:01 and no interface, and not whether colors are stored. Missing: a list of its interfaces. Searched linuxhw/LsUSB: no computer with one",
+  "36bc:2001": "Scape headset: OpenRGB, the only source, names only the usage FF00:01 and no interface, and not whether colors are stored. Missing: a list of its interfaces. Searched linuxhw/LsUSB: no computer with one"
  }
 }

@@ -103,16 +103,15 @@
   "0b05:1867": "Missing: a descriptor, the name of its firmware and an owner who lit it. OpenRGB drives it like 0b05:1872, no more",
   "0b05:1887": "A cooler with a pump and a screen. Missing: whether its firmware stores the mode or colors (OpenRGB marks the controller as saving), and what the pump does meanwhile. OpenRGB guesses 12 lights ('manually adding device info for now')",
   "0b05:1889": "Missing: how many outputs it names, whether its logo is one of them, and an owner who says that colors arrive. It answers on interface 0 with FF72:A1 and OpenRGB finds it (https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4529), no more is written down",
-  "0b05:189e": "Missing: what tells the two mice with this number apart, Gladius II Wireless and Strix Impact II Gundam. They have different lights",
-  "0b05:18a5": "Missing: a descriptor, the name of its firmware and an owner who lit it. OpenRGB drives it like 0b05:18a3, no more",
+  "0b05:189e": "Missing: what tells the two mice with this number apart, Gladius II Wireless and Strix Impact II Gundam. They have different lights. The Gladius II Wireless calls itself \"ROG GLADIUS II WIRELESS\" (linuxhw/LsUSB); no log of the Gundam was found",
+  "0b05:18a5": "Missing: a descriptor, the name of its firmware and an owner who lit it. OpenRGB drives it like 0b05:18a3, no more. github.com/linuxhw/LsUSB (3b1ee387) has a Maximus XI Formula with it: interface 0, report descriptor 36 bytes, bcdDevice 2.00, \"ROG AURA MOTHERBOARD\". Firmware name and owner are still missing",
   "0b05:18ae": "A cooler with a pump and a screen. Missing: whether its firmware stores the mode or colors (OpenRGB marks the controller as saving), and what the pump does meanwhile. OpenRGB guesses 5 lights ('manually adding device info for now')",
   "0b05:18cd": "Missing: where its answer has the colors from before. g-helper contradicts itself",
-  "0b05:19bb": "Missing: the interface with its lights. No source and no Linux log names it",
+  "0b05:19bb": "Missing: the interface with its lights. No source and no Linux log names it. Searched linuxhw/LsUSB: no computer with one",
   "0b05:1aa6": "Missing: the name of a firmware that an owner lit without EC 52 53, which OpenRGB now sends to every mainboard and of which nobody says whether it is stored. The table of AULA3-AR60-0111 is known (https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4441), a lit one has no firmware name (https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/4383)",
-  "0b05:1abe": "Missing: whether report 5a can be sent next to hid-asus, which uses the same device, and whether it is stored",
   "0b05:1ace": "Missing: whether the message with which OpenRGB unlocks its HID LampArray is stored. A receiver that is unlocked already belongs to the driver for the standard",
   "0b05:1b29": "A cooler with a pump. Missing: the name of a firmware that an owner lit without EC 52 53, which OpenRGB sends to it and of which nobody says whether it is stored, and what the pump does meanwhile",
-  "0b05:1b4c": "Missing: whether report 5a can be sent next to hid-asus, which uses the same device, and whether it is stored",
+  "0b05:1b4c": "Missing: whether report 5a can be sent next to hid-asus, which uses the same device, and whether it is stored. The Ally (0b05:1abe) takes its colors on an interface that also reports keys; that the Ally X does too is an assumption, no log of it was found",
   "0b05:879e": "A cooler with a pump. Missing: what three bytes behind the colors do (OpenRGB: 'might be timing bytes'), whether anything is stored, and what the pump does meanwhile"
  },
  "not possible": {
@@ -123,6 +122,7 @@
   "0b05:1869": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. As 0b05:1866; no log of this one was found. Linux (hid-asus, asus-wmi) lights its keyboard through the kernel",
   "0b05:1962": "Bluetooth, not USB",
   "0b05:1981": "Bluetooth, not USB",
-  "0b05:19b6": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. Seen in Linux logs. Linux (hid-asus, asus-wmi) lights its keyboard through the kernel"
+  "0b05:19b6": "Its lights are on the interface that also reports keys, and our drivers refuse such an interface. Seen in Linux logs. Linux (hid-asus, asus-wmi) lights its keyboard through the kernel",
+  "0b05:1abe": "ROG Ally: its lights are on interface 2 (OpenRGB a4d6ce2 AsusROGAllyControllerDetect.cpp line 47, usage FF31), and that interface also reports keys (github.com/hhd-dev/hwinfo d950812, devices/rog_ally/peripherals/proc_bus_input.txt: input2, Handlers=kbd), and our drivers refuse such an interface"
  }
 }

@@ -6,6 +6,9 @@
   "17ef:619a",
   "17ef:c955"
  ],
+ "not yet": {
+  "17ef:60e4": "Can be built: Legion M300. Interfaces 0 boot mouse, 1 keyboard, 2 vendor (report descriptor 34 bytes, 64 bytes in and out), bcdDevice 0.16 (github.com/linuxhw/LsUSB (3b1ee387)); interface 2 has no keys (github.com/linuxhw/Dmesg (3fcac0f4)). That the usage FF01:01 is on interface 2 is deduced: the driver must ask for both. A new family: output of 65 bytes with report number 0: byte 1 = 25, 3 = 01, 4 = 01, 5 = 0C, 6 = 03 (static), 7 brightness 1 to 100, 9 to 11 red green blue, 64 the sum of the first 12 (OpenRGB a4d6ce2 LenovoM300Controller.cpp line 39, detector line 42). OpenRGB marks it as saved by the device: one still picture"
+ },
  "blocked": {},
  "impossible": {
   "048d:c197": "The interface that takes the colors also reports keys, so this app never opens it (keyRGB issue 7)",
@@ -20,16 +23,15 @@
   "048d:c975": "The interface that takes the colors also reports keys, so this app never opens it (interface 0 is a keyboard and interface 1 has 25 bytes of descriptor, too few for the colors, in the samples of linuxhw/LsUSB). No source says whether a change is stored",
   "048d:c977": "The interface that takes the colors also reports keys, so this app never opens it (its only interface is a keyboard, in the samples of linuxhw/LsUSB)",
   "048d:c978": "The interface that takes the colors also reports keys, so this app never opens it (its only interface is a keyboard, in the samples of linuxhw/LsUSB)",
-  "048d:c997": "The interface that takes the colors also reports keys, so this app never opens it (OpenRGB issue 4220)"
+  "048d:c997": "The interface that takes the colors also reports keys, so this app never opens it (OpenRGB issue 4220)",
+  "048d:c973": "The interface that takes the colors also reports keys, so this app never opens it (interface 0 is a keyboard and interface 1 has 25 bytes of descriptor, too few for the colors, in the samples of linuxhw/LsUSB). No source says whether a change is stored"
  },
  "unknown": {
-  "048d:c973": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
-  "048d:c984": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
-  "048d:c985": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
-  "048d:c987": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
-  "048d:c988": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
-  "048d:c998": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens",
-  "048d:c195": "OpenRGB only knows stored profiles for it. It also declares HID LampArray, but hid-rgb-ctl issue 10 reports that its firmware takes the lights back",
-  "17ef:60e4": "Lenovo Legion M300: OpenRGB finds it by its usage FF01:01 only, and a rule here needs the number of the interface. What is missing: a list of its interfaces"
+  "048d:c984": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens. A search of GitHub found it only in lists of devices, in no lsusb or dmesg log",
+  "048d:c985": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens. A search of GitHub found it only in lists of devices, in no lsusb or dmesg log",
+  "048d:c987": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens. A search of GitHub found it only in lists of devices, in no lsusb or dmesg log",
+  "048d:c988": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens. A search of GitHub found it only in lists of devices, in no lsusb or dmesg log",
+  "048d:c998": "No description of this one's interfaces was found. Every relative that was seen takes the colors on an interface that also reports keys, which this app never opens. A search of GitHub found it only in lists of devices, in no lsusb or dmesg log",
+  "048d:c195": "OpenRGB only knows stored profiles for it. It also declares HID LampArray, but hid-rgb-ctl issue 10 reports that its firmware takes the lights back"
  }
 }

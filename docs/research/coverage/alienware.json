@@ -11,8 +11,8 @@
  "impossible": {},
  "unknown": {
   "187c:100e": "AW3423DWF: it takes colors only after a login that is computed with a key of the maker, and its answer has to be asked for with a kind of request that hidraw gained late. What is missing: a source that says whether it stores colors",
-  "187c:1013": "AW3225QF: OpenRGB names neither an interface nor a usage, so it can't be told from its other parts. What is missing: its report descriptor",
-  "187c:1020": "AW3226Q: OpenRGB names only the usage page 00DA, not the interface. What is missing: the number of the interface"
+  "187c:1013": "AW3225QF: OpenRGB names neither an interface nor a usage, so it can't be told from its other parts. What is missing: its report descriptor. Searched linuxhw/LsUSB: no computer with one",
+  "187c:1020": "AW3226Q: OpenRGB names only the usage page 00DA, not the interface. What is missing: the number of the interface. Searched linuxhw/LsUSB: no computer with one"
  },
  "not yet": {}
 }

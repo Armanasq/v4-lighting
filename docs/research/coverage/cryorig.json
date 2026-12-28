@@ -2,10 +2,10 @@
  "brand": "Cryorig",
  "total": 1,
  "own": [],
- "not yet": {},
+ "not yet": {
+  "1e71:1712": "Can be built: H7 Quad Lumi. One interface 0 and no keys on it, report descriptor 91 bytes, bcdDevice 2.00, product \"NZXT USB Device\" (github.com/linuxhw/LsUSB (3b1ee387); github.com/linuxhw/Dmesg (3fcac0f4): hidraw only). Nearest family nzxt-kraken. Output of 65 bytes 02 4C channel+1 00 (fixed) speed, then green red blue from byte 5 + channel*15; channels Logo and Underglow, 5 lights each (OpenRGB a4d6ce2 CryorigH7QuadLumiController.cpp line 165 SendPacket, header line 38). Don't send the firmware request 02 5C. No source says whether it is stored: take it as stored, one still picture"
+ },
  "blocked": {},
  "not possible": {},
- "unknown": {
-  "1e71:1712": "H7 Quad Lumi: OpenRGB, the only source, names neither an interface nor a usage, so nothing safe tells which part of it takes colors. Missing: its descriptor"
- }
+ "unknown": {}
 }
