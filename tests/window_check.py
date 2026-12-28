@@ -4055,7 +4055,7 @@ def studio():
     """The Studio. Known answers are the bytes that the simulated devices get: with Ice Blue alone 006CB3, with one white color over it
     another color on each device that it is on, and 006CB3 wherever that layer is not on, is hidden, is below or only shows when idle.
     Its layers in looks.json are in the order in which the page lists them, from below, and as many Undos as steps bring back
-    the file as it was."""
+    the file as it was. A message stands in the panel at the right, beside what it is about."""
     lights = Bytes()
     display()
     subprocess.run([sys.executable, smoke.APP / "v4lighting.py", "--select", "Ice Blue"], check=True, stdout=subprocess.DEVNULL)
@@ -4133,6 +4133,11 @@ def studio():
     do("Wave")
     now = layers()[1]
     check("change", three == 3 and len(layers()) == 2 and now["pattern"] == "wave" and now["id"] == was["id"] and w.bridge.chosen["pattern"] == "wave", f"{three} with a copy; {was} became {now}")
+    w.bridge.say("A look has at most 16 layers.")
+    w.spin(.3)
+    line = next(item for item in texts(w.view.contentItem()) if item.property("text") == "A look has at most 16 layers.")
+    said = line.mapRectToScene(line.boundingRect())
+    check("says", said.x() > w.view.width() - 300 and said.bottom() < w.view.height() - 20, f"the message is at {said.x():.0f}, {said.y():.0f}, {said.width():.0f}x{said.height():.0f}")
     do(*[t for t, *_ in w.controls() if t.startswith("Remove ")])
     w.shot("studio-none")
     dark = w.spin(4, lambda: lights.all("keyboard", (0, 0, 0)))
