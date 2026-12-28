@@ -7,7 +7,8 @@ What must hold, written down before the first run:
   tempo     70, 95, 120, 128, 140 and 174 a minute within 2 % from the 8th second on, not the half or the double; also with swing and hats
             twice as fast. After a change of tempo within 2 % again in 8 s
   beat      the beat falls within 20 ms of the true one in the middle, and within 45 ms for 95 of 100
-  sure      over .6 with drums; under .3 for noise, sound with the rhythm of speech, a held chord and silence
+  sure      over .6 with drums; under .3 for noise, sound with the rhythm of speech, a held chord and silence;
+            no tempo any more 3 s after a song
   notes     the three strongest are those of the chord, for C, Am, F and G, in tune and 30 cents out of tune up and down
   sides     only left is -1, only right 1, both 0; the same sound on both is not wide, two sounds of their own are
   loudness  a sine of 997 Hz at full scale on one side is -3.01 LKFS, as ITU-R BS.1770 says, within .1
@@ -280,6 +281,10 @@ def certain():
             found, _ = listen(speech(30, seed) if samples is None else samples.astype(np.float32))
             most = max(most, *(now.sure for when, now in found if when > 3))
         check("sure", most < .3, f"{title}: {most:.2f} at most")
+    samples, _ = song(120, 12, 900)
+    found, _ = listen(np.concatenate((samples, np.zeros((3 * RATE, 2), np.float32))))
+    off_ = next((when - 12 for when, now in found if when > 12 and not now.tempo), 9)
+    check("sure", off_ <= 3, f"when a song stops, the beat goes on for {off_:.1f} s")
 
 
 # ---- notes, sides, loudness ----

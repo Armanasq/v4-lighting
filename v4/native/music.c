@@ -57,7 +57,7 @@ struct v4a {
     double clock;
     double strong[KINDS], was[KINDS][3], hiss[2], hiss_then, then, high[2][3], state[2][2][2];  /* hiss: the power from 1.5 to 7 kHz and above that, in the last 5 ms alone */
     int maybe;                    /* in how many pieces it is known whether that was a hat */
-    double mean[DRUMS], usual[DRUMS], limit[DRUMS], when[DRUMS], struck[DRUMS];
+    double mean[DRUMS], usual[DRUMS], limit[DRUMS], when[DRUMS], struck[DRUMS], waver;  /* waver: how much the low notes rise all the time, over a second */
     uint32_t count[DRUMS];
     double best[10][SIZES], most[SIZES], fast[SIZES], power, steady, top;
     double pan[3], bright, rough, wave[V4E_WAVE], loud;
@@ -341,7 +341,7 @@ static void compare(struct v4a *a)
         a->im[i] = 0;
     }
     transform(a, PIECE);
-    much = clamp((a->re[0] - .35) / .35, 0, 1);  /* the slow shimmer of a held chord repeats too, but hardly rises */
+    much = a->power < QUIET ? 0 : clamp((a->re[0] - .35) / .35, 0, 1);  /* nothing in silence. The slow shimmer of a held chord repeats too, but hardly rises */
     for (int i = 0; i <= LAGS; i++)
         again[i] = a->re[0] > 1e-3 && i < RISES ? a->re[i] / a->re[0] / (1 - i / (double)RISES) : 0;
     int best = 0;
@@ -442,7 +442,7 @@ static double drums(struct v4a *a)
         const double since = a->clock - a->when[i];
         a->struck[i] *= falls(a->step, FALL[i]);
         a->usual[i] *= falls(a->step, MEMORY);
-        int is = value[i] > LEAST[i] && value[i] > (i < 2 ? .5 : .3) * a->usual[i] && value[i] > 2 * a->mean[i] && since > APART[i];
+        int is = value[i] > LEAST[i] && value[i] > (i < 2 ? .5 : .3) * a->usual[i] && value[i] > 2 * a->mean[i] && (i || value[0] > 5 * a->waver) && since > APART[i];
         if (is && i == 0)
             is = up[BODY] > .2 || up[LOW] > .5;
         if (is && i == 1) {
@@ -484,6 +484,7 @@ static double drums(struct v4a *a)
         }
         a->mean[i] += (fmin(value[i], .5 * a->usual[i]) - a->mean[i]) * a->step / .1;
     }
+    a->waver += (value[0] - a->waver) * a->step;
     return value[0] + value[1];
 }
 
