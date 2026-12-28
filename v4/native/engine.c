@@ -122,7 +122,7 @@ struct v4e {
     struct led led[V4E_POINTS];
     int32_t overlay[V4E_POINTS];
     /* The finished picture */
-    int drawn, calming;                       /* layers in the last frame; whether it was smoothed */
+    int drawn, still, calming;                /* layers in the last frame, and those of them without a `play`; whether it was smoothed */
     double now, fade, calm[V4E_DEVICES];      /* now: seconds that went by, whatever the tempo */
     double moved[V4E_DEVICES];                /* when each device was last moved, 0 if it shows its place already */
     struct rgb canvas[V4E_POINTS], shown[V4E_POINTS], from[V4E_POINTS];  /* this frame, the last, and where a fade starts */
@@ -1707,6 +1707,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
 {
     struct v4e_look *look = &e->look;
     const uint32_t before = look->pattern;
+    const int32_t run = e->asked.play;
     e->asked = *asked;
     look->pattern = asked->pattern < PATTERN_COUNT ? asked->pattern : 0;
     const struct v4e_pattern *info = &PATTERNS[look->pattern].info;
@@ -1735,7 +1736,7 @@ static void take_look(struct v4e *e, const struct v4e_look *asked)
     const uint32_t seed = (uint32_t)look->value[V4E_SEED];
     if (seed != e->offsets_seed)
         place_nodes(e, seed);
-    if (look->pattern != before) {
+    if (look->pattern != before || (asked->play && asked->play != run)) {
         e->phase = 0;
         for (int i = 0; i < TOUCHES; i++)
             if (e->touch[i].landed)  /* a press that came with the new look counts for it */
@@ -1846,7 +1847,7 @@ int v4e_follow(struct v4e *e, uint32_t slot, const double *turns, size_t count)
     return 0;
 }
 
-int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t count)
+int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t count, int at_once)
 {
     if (!e || slot >= (uint32_t)e->slots || (colors && count != (size_t)e->led_count))
         return -1;
@@ -1857,7 +1858,7 @@ int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t coun
         changed |= c != overlay[i] && e->led[i].zone != V4E_NODE;
         overlay[i] = c;
     }
-    if (changed)
+    if (changed && !at_once)
         start_fade(e);
     return 0;
 }
@@ -2090,19 +2091,22 @@ int v4e_render(struct v4e *e, const struct v4e_look *looks, size_t count, double
     if (!e || !looks || !count || count > (size_t)e->slots || !out || !e->led_count || size != (size_t)e->led_count * 3)
         return -1;
     const int first = !e->drawn, layers = (int)count;
-    int changed = layers != e->drawn, used[V4E_LAYERS] = {0};
+    int changed = 0, still = 0, used[V4E_LAYERS] = {0};
     for (int i = 0; i < layers; i++) {
         const int slot = looks[i].slot;
         if (slot < 0 || slot >= e->slots || used[slot]++)
             return -1;
-        changed |= !e[slot].drawing || memcmp(looks + i, &e[slot].asked, sizeof *looks);
+        still += !looks[i].play;
+        changed |= !looks[i].play && (!e[slot].drawing || memcmp(looks + i, &e[slot].asked, sizeof *looks));
     }
+    changed |= still != e->still;
     const double passed = !first && isfinite(time) ? clamp(time - e->last, 0, LONGEST) : 0;
     e->now += passed;
     e->fade = fmax(0, e->fade - passed);
     if (changed)
         start_fade(e);
     e->drawn = layers;
+    e->still = still;
     for (struct v4e *one = e; one < e + e->slots; one++) {
         one->last = isfinite(time) ? time : one->last;
         one->tempo = isfinite(tempo) ? clamp(tempo, .05, 10) : 1;

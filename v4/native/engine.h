@@ -47,7 +47,7 @@
  * recent average instead of whatever the moment happens to show.
  *
  * Pictures depend on time, not on how often they are asked for. The water runs in fixed steps of
- * its own. Exceptions, all within about a frame: the 0.4 s fade after new looks starts from the last
+ * its own. Exceptions, all within about a frame: the 0.4 s fade after new looks (none for `play`) starts from the last
  * frame shown, and sound tracking and calming (below) work on the frames they see. If more than
  * 0.25 s passes between two frames, the water only fades for the rest of the gap.
  *
@@ -131,6 +131,9 @@ struct v4e_look {
     int32_t slot;                       /* 0 to V4E_LAYERS - 1, no two the same: its water, touches and place in the
                                          * cycle live here, so they stay with a layer that moves up or down */
     int32_t from;                       /* the LED that the Follow pattern copies, or -1 */
+    int32_t play;                       /* 0, or for a layer that a timeline moves the number of its run: whatever changes in it, and that it
+                                         * comes or goes, shows at once, without the fade for new looks. Another number starts its pattern anew */
+    int32_t reserved;                   /* 0 */
 };
 
 struct v4e_parameter {
@@ -164,8 +167,9 @@ V4E_API void v4e_touch(struct v4e *e, double x, double y, double z, double stren
 /* Levels from 0 to 1, low to high notes, evenly spaced by pitch. Any count. */
 V4E_API void v4e_bands(struct v4e *e, const float *levels, size_t count);
 
-/* For one slot, one value per LED: a fixed color, V4E_PATTERN, or V4E_BELOW where the layer is not. NULL clears. */
-V4E_API int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t count);
+/* For one slot, one value per LED: a fixed color, V4E_PATTERN, or V4E_BELOW where the layer is not. NULL clears. `at_once`: 1 for a layer
+ * with a `play`, else a change fades in like a new look. */
+V4E_API int v4e_overlay(struct v4e *e, uint32_t slot, const int32_t *colors, size_t count, int at_once);
 
 /* The place in the cycle, 0 to 1, that a slot shows from now on, one for each device, instead of going on by itself: for lights that
  * follow the clock of another one. Give it before every frame. NULL: it goes on by itself again, from where it is. */
