@@ -391,7 +391,7 @@ class Bridge(QObject):
             kind = "Light" if said == "other" else said.capitalize()
         if id in self.strips:
             kind = "Strip"
-        showing, desk_ = self._shown().get(id), self.store.data["desk"]
+        showing = self._shown().get(id)
         own = self.own(id)
         dark = id in self._dark()
         follows = (self.frame or {}).get("follows") or {}  # the light whose rainbow sets the pace of all others

@@ -55,7 +55,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests/native"), str(ROOT / "tests/support")]
 import engine_check as desk  # noqa: E402  its desk, its film and its detector of flashes
-from v4.core.scene import KEY, Device, Led, Place  # noqa: E402
+from v4.core.scene import KEY, Device, Led  # noqa: E402
 from v4.engine import native  # noqa: E402
 
 KINDS = "forked", "flickering", "thick", "crawler", "sheet", "upward"

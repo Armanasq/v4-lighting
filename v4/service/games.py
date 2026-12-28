@@ -8,7 +8,6 @@ looked at in a round, and each connection gets one answer. Anything else is hung
 The names of the fields are what two independent sources agree on: antonpup's CounterStrike2GSI (GPL-3.0) and Dota2GSI, rakijah/CSGSI (MIT),
 and recorded messages of lexogrine/csgogsi (MIT), k0valik/Gegenschlag (MIT) and MrBean355/dota2-gsi (Apache-2.0).
 """
-import contextlib
 import json
 import logging
 import re

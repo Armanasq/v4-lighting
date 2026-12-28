@@ -18,7 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..system import setup
-from . import detect, inside
+from . import detect
 from .products import PROOFS, dangers, families, fits, matching, others, products
 
 OWN_DRIVER, OPENRAZER, LAMPARRAY = "own driver", "OpenRazer", "HID LampArray"

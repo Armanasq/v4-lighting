@@ -462,8 +462,8 @@ int main(void)
 
 
 def memory():
-    if not shutil.which("gcc"):
-        print("      memory: left out, there is no gcc")
+    if sys.platform == "win32" or not shutil.which("gcc"):
+        print("SKIP  memory: compiles with GCC and its sanitizers, as Linux has them")
         return
     with tempfile.TemporaryDirectory() as folder:
         program = Path(folder) / "nasty"

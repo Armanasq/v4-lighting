@@ -383,6 +383,9 @@ def broken():
 PARTS = {f.__name__: f for f in (again, rate, gap, loop, flash, cost, fits, side, behind, above, town, skyline, jungle, pavement, broken)}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
+        if part == "broken" and sys.platform == "win32":
+            print("SKIP  broken: compiles with GCC")
+            continue
         PARTS[part]()
     print("Scenes check:", "FAIL in " + ", ".join(dict.fromkeys(failed)) if failed else "PASS")
     sys.exit(bool(failed))
