@@ -1,0 +1,82 @@
+import QtQuick
+// The effects to pick, in groups. It is one stop for Tab: in it the arrows go from one to the next, and a letter goes to the next one that begins with it.
+// Not a GridView: that builds what is out of sight bit by bit, and a screen reader met tiles without a name
+Scroll {
+    id: root
+    property string shelf: "moving"  // moving, sound or keys
+    property bool wide: false        // under "keys" also what moves by itself and answers presses too
+    property string chosen           // the name of the one that is marked
+    property int number: 0           // in D.shapes, the device that shows them
+    property real least: 150
+    property real tall: 96
+    property int current: 0          // the stop
+    signal picked(string name)
+    readonly property int columns: Math.max(1, Math.floor(width / least))
+    readonly property var entries: {
+        const own = D.effects.filter(p => shelf === (p.reacts || "moving"))
+        return shelf === "keys" && wide ? own.concat(D.effects.filter(p => p.keys && !p.reacts).map(p => Object.assign({}, p, {group: "Move by themselves, and answer your keys"}))) : own
+    }
+    readonly property var laid: {    // {spots: [{x, y}] of each entry, titles: [{text, y}], height}
+        const spots = [], titles = [], named = new Set(entries.map(e => e.group)).size > 1
+        let column = 0, y = 0, group = null
+        for (const e of entries) {
+            if (e.group !== group) {
+                if (column) { column = 0; y += tall + 8 }
+                if (named) { titles.push({text: e.group, y: y}); y += 26 }
+                group = e.group
+            }
+            spots.push({x: column * width / columns, y: y})
+            if (++column === columns) { column = 0; y += tall + 8 }
+        }
+        return {spots: spots, titles: titles, height: y + (column ? tall : 0)}
+    }
+    function stop() { current = Math.max(0, entries.findIndex(e => e.name === chosen)) }
+    onEntriesChanged: stop()
+    onChosenChanged: if (!inner.activeFocus) stop()   // while the keyboard is in here it stays where it is
+    function go(e) {
+        const spots = laid.spots, here = spots[current], last = spots.length - 1
+        const beside = way => {      // the nearest one in the next row
+            const rows = spots.map(s => (s.y - here.y) * way).filter(d => d > 0), near = Math.min(...rows)
+            let best = current
+            spots.forEach((s, i) => { if ((s.y - here.y) * way === near && (best === current || Math.abs(s.x - here.x) < Math.abs(spots[best].x - here.x))) best = i })
+            return best
+        }
+        let to = -1
+        if (!here) return
+        if (e.key === Qt.Key_Left) to = Math.max(0, current - 1)
+        else if (e.key === Qt.Key_Right) to = Math.min(last, current + 1)
+        else if (e.key === Qt.Key_Up) to = beside(-1)
+        else if (e.key === Qt.Key_Down) to = beside(1)
+        else if (e.key === Qt.Key_Home) to = 0
+        else if (e.key === Qt.Key_End) to = last
+        else if (e.text.trim() && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+            for (let i = 1; i <= entries.length && to < 0; i++)
+                if (entries[(current + i) % entries.length].label.toLowerCase().startsWith(e.text.toLowerCase())) to = (current + i) % entries.length
+        if (to < 0) return
+        e.accepted = true
+        tiles.itemAt(to).forceActiveFocus(Qt.TabFocusReason)
+    }
+    contentHeight: laid.height
+    FocusScope {
+        id: inner
+        width: root.width; height: root.laid.height
+        Keys.onPressed: e => root.go(e)
+        Repeater {
+            model: root.laid.titles.length
+            Txt { required property int index; property var title: root.laid.titles[index] || title; y: title.y; height: 20; size: 14; color: T.muted; text: title.text }
+        }
+        Repeater {
+            id: tiles
+            model: root.entries.length
+            Tile {
+                required property int index
+                property var entry: root.entries[index] || entry
+                readonly property var spot: root.laid.spots[index] || {x: 0, y: 0}
+                x: spot.x; y: spot.y; width: root.width / root.columns - 10; height: root.tall
+                near: y + height > root.contentY && y < root.contentY + root.height
+                stop: index === root.current; onActiveFocusChanged: if (activeFocus) root.current = index
+                what: entry.what; number: root.number; name: entry.label; note: entry.about; on: root.chosen === entry.name; onPicked: root.picked(entry.name)
+            }
+        }
+    }
+}

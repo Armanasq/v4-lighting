@@ -41,6 +41,13 @@ SELECTIONS = {"Movement": ("W A S D", ["W", "A", "S", "D"]), "Arrows": ("Arrows"
               "Function": ("F keys", [f"F{i}" for i in range(1, 13)]),
               "Number pad": ("Number pad", [name for (_, column), name in KEY_AT.items() if column >= 18])}
 WHITE, LAMP = [0xFFFFFF], 0xFFDF9E
+# How the effects are sorted where one is picked. What is in none of them comes last, see effects()
+GROUPS = {
+    "Colors": (STILL, "sync", "gradient", "picture", "drift", "cycle", "steps", "fixed", "zones", "map"),
+    "Movement": ("wave", "radial", "spiral", "plasma", "wipe", "checker", "breathe", "heartbeat", "scanner", "comets", "snake", "radar", "helix", "traffic", "matrix"),
+    "Nature": ("storm", "lightning", "fire", "lava", "ocean", "borealis", "rain", "pond", "stars", "fireflies"),
+    "Simulated": ("swell", "chemical", "marbles")}
+SHELVES = {"sound": "From sound", "keys": "Your keys start them"}
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"
 # Why a device that is found can't be lit, where docs/HARDWARE.md knows more than "no driver".
 # Lights that can be left alone: where in "lights" of looks.json, and what counts if it is not there
@@ -612,7 +619,7 @@ class Bridge(QObject):
             return "Needs your permission once."
         if self._told(id):
             return self._told(id)
-        return "It is connected, but V4 Lighting could not light it yet."  # not the status: that can be about another one
+        return "It is connected, but V4 Lighting could not light it yet. Try Search again, or unplug it and plug it in again."  # not the status: that can be about another one
 
     def _number(self, id):
         return list(self.devices).index(id) if id in self.devices else -1
@@ -1126,9 +1133,12 @@ class Bridge(QObject):
     @Property("QVariantList", constant=True)
     def effects(self):
         """Every effect to pick. Not "follow": it needs a light to follow, which can't be picked yet."""
-        return [{"name": STILL, "label": "One color", "about": STILL_ABOUT, "reacts": "", "what": "effect/" + STILL}] + [
-            {"name": p.name, "label": p.label, "about": p.about, "reacts": p.reacts, "what": "effect/" + p.name}
+        place = {name: (number, i, group) for number, (group, names) in enumerate(GROUPS.items()) for i, name in enumerate(names)}
+        found = [{"name": STILL, "label": "One color", "about": STILL_ABOUT, "reacts": "", "keys": False}] + [
+            {"name": p.name, "label": p.label, "about": p.about, "reacts": p.reacts, "keys": "keys" in p.hears}
             for p in native.patterns().values() if p.name != "follow"]
+        found.sort(key=lambda e: place.get(e["name"], (len(GROUPS),))[:2])  # which keeps the order of the others
+        return [{**e, "what": "effect/" + e["name"], "group": place[e["name"]][2] if e["name"] in place else SHELVES.get(e["reacts"], "More")} for e in found]
 
     @staticmethod
     def _still(layer):
@@ -1277,7 +1287,7 @@ class Bridge(QObject):
 
     @Property("QVariantList", constant=True)
     def palettes(self):
-        return [{"name": name, "colors": [hexed(c) for c in samples.PALETTES[name]]} for name in PALETTES]
+        return [{"name": name, "colors": [hexed(c) for c in samples.PALETTES[name]]} for name in dict.fromkeys([*PALETTES, *samples.PALETTES])]
 
     @Property("QVariantMap", constant=True)
     def blends(self):

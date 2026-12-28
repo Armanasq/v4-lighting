@@ -11,7 +11,7 @@ Item {
     readonly property var wanted: words.toLowerCase().split(" ").filter(w => w)
     readonly property var shown: matching(shelf === "mine" ? P.mine.filter(p => !filter || p.category === filter) : P.ready.filter(p => !shelf || p.category === shelf))
     readonly property int elsewhere: shown.length ? 0 : matching(shelf === "mine" ? P.ready : P.mine).length
-    function matching(list) { return list.filter(p => wanted.every(w => (p.name + " " + (p.category || "")).toLowerCase().indexOf(w) >= 0)) }
+    function matching(list) { return list.filter(p => wanted.every(w => (p.name + " " + (p.category || "") + " " + (p.about || "")).toLowerCase().indexOf(w) >= 0)) }
     readonly property var one: P.one
     FileDialog { id: saving; title: "Save the profile"; fileMode: FileDialog.SaveFile; defaultSuffix: "json"; nameFilters: ["Profiles (*.json)"]; onAccepted: P.save(selectedFile) }
     FileDialog { id: loading; title: "Load profiles"; nameFilters: ["Lighting profiles (*.json *.ChromaEffects)", "All files (*)"]; onAccepted: { root.source = ""; P.load(selectedFile) } }
@@ -56,18 +56,25 @@ Item {
         x: 24; y: kinds.visible ? kinds.y + kinds.height + 14 : 126; width: side.x - 48; height: root.height - y - 20
         clip: true; boundsBehavior: Flickable.StopAtBounds; cellWidth: Math.floor(width / across); cellHeight: cellWidth * .52 + 34
         model: root.shown.length; cacheBuffer: 0; topMargin: 4
+        // One stop for Tab, and the arrows go from one to the next
+        readonly property int lit: Math.max(0, root.shown.findIndex(p => p.on))
+        onCountChanged: currentIndex = lit
+        onLitChanged: if (!activeFocus) currentIndex = lit
+        onCurrentIndexChanged: if (activeFocus && currentItem) currentItem.tile.forceActiveFocus(Qt.TabFocusReason)
         C.ScrollBar.vertical: C.ScrollBar {}
         delegate: Item {
             id: cell
             required property int index
             property var profile: root.shown[index] || profile
+            property alias tile: tile
             width: grid.cellWidth; height: grid.cellHeight
             Tile {
                 id: tile
                 x: 4; y: 2; width: parent.width - 14; height: parent.height - 12; number: P.number; quiet: false
                 what: cell.profile.what; name: cell.profile.name; note: cell.profile.note; about: cell.profile.about || ""; on: cell.profile.on
                 onPicked: root.shelf === "mine" ? D.show(cell.profile.name) : P.take(cell.profile.name)
-                onActiveFocusChanged: if (activeFocus) grid.positionViewAtIndex(cell.index, GridView.Contain)
+                stop: cell.index === grid.currentIndex
+                onActiveFocusChanged: if (activeFocus) { grid.currentIndex = cell.index; grid.positionViewAtIndex(cell.index, GridView.Contain) }
                 Icon { visible: cell.profile.favorite === true; name: "star"; size: 14; ink: T.lamp; x: parent.width - 16; y: parent.height - 19 }
             }
         }

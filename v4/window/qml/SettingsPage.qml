@@ -32,7 +32,7 @@ Item {
 
     Row {
         x: 24; y: 74; spacing: 14; height: 40
-        Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: "All gear"; onClicked: window.go("gear") }
+        Btn { anchors.verticalCenter: parent.verticalCenter; sign: "chevron-left"; hint: window.before[0] === "gear" && !window.before[1] ? "All gear" : "Back"; onClicked: window.back() }
         Txt { height: parent.height; text: "Settings"; size: 25; strong: true }
         Txt { height: parent.height; width: Math.min(implicitWidth, root.width - 260); size: 14; color: D.messageIsTrouble ? T.warn : T.muted; text: D.message
             Accessible.role: Accessible.StaticText; Accessible.name: text; Accessible.ignored: !text }

@@ -11,11 +11,12 @@ Item {
     property bool on: false
     property bool near: true         // whether it can be seen; previews out of sight would only cost time
     property bool quiet: true        // subdued as said above
+    property bool stop: true         // for Tab
     signal picked()
     readonly property bool hot: over.hovered || activeFocus
     Accessible.role: Accessible.Button; Accessible.name: name; Accessible.description: about ? note + ". " + about : note; Accessible.checked: on; Accessible.focusable: true
     Accessible.onPressAction: picked()
-    activeFocusOnTab: true
+    activeFocusOnTab: stop
     Keys.onReturnPressed: picked(); Keys.onEnterPressed: picked(); Keys.onSpacePressed: picked()
     RectangularShadow { visible: root.on || root.hot; anchors.fill: glass; radius: 9; blur: root.on ? 20 : 12; color: root.on ? "#55ffcf7a" : "#33ffffff" }
     Rectangle {

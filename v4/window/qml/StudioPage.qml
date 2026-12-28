@@ -103,19 +103,8 @@ Item {
         anchors.fill: board; anchors.margins: 14
         Segment { id: kinds; value: root.shelf; onPicked: n => root.shelf = n; options: [{name: "moving", label: "By itself"}, {name: "sound", label: "From sound", icon: "music"}, {name: "keys", label: "From typing", icon: "zap"}] }
         Segment { x: parent.width - width; y: kinds.width + width + 12 > parent.width ? 42 : 0; id: does; value: root.adding ? "add" : "change"; onPicked: n => root.adding = n === "add"; options: [{name: "add", label: "Add on top", icon: "plus"}, {name: "change", label: "Change the chosen one"}] }
-        Scroll {
-            id: grid
-            y: does.y + 46; width: parent.width + 10; height: parent.height - y + 10; contentHeight: tiles.height
-            Grid {
-                id: tiles
-                columns: Math.max(1, Math.floor(grid.width / 150)); rowSpacing: 8; columnSpacing: 10
-                Repeater {
-                    model: D.effects.filter(p => root.shelf === (p.reacts || "moving"))
-                    Tile { required property var modelData; width: grid.width / tiles.columns - 10; height: 96; near: y + height > grid.contentY && y < grid.contentY + grid.height
-                        what: modelData.what; number: S.number; name: modelData.label; note: modelData.about; on: !root.adding && D.chosen.pattern === modelData.name; onPicked: root.adding ? S.add(modelData.name) : S.become(modelData.name) }
-                }
-            }
-        }
+        EffectShelf { y: does.y + 46; width: parent.width + 10; height: parent.height - y + 10; shelf: root.shelf; wide: true; number: S.number
+            chosen: root.adding ? "" : D.chosen.pattern || ""; onPicked: name => root.adding ? S.add(name) : S.become(name) }
     }
     Panel { id: side; x: root.width - 300; y: 74; width: 284; height: root.height - 74 - 20 }
     Column {

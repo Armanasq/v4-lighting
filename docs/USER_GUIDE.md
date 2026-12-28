@@ -44,7 +44,7 @@ It stays on every page:
 
 - **Gear**, **Desk** and **Room**, and a lamp that says whether the lights are on.
 - The profile that shows now, with the previous and next one beside it, and a button for [all profiles](#profiles).
-- Undo and redo, the brightness of all lights, and the switch for all lights.
+- Undo and redo, the brightness of all lights, [Settings](#settings), and the switch for all lights.
 
 ## Gear
 
@@ -57,7 +57,7 @@ A device that is connected and not lit has a card that says why, and offers what
 what to do in another program. The information button shows what is known about the device; **Copy without serial number** copies it for a
 report.
 
-The buttons above the cards lead to **Settings**, **Calibration** and **Add lights**, and **Search again** looks for devices once more.
+The buttons above the cards lead to **Cooling**, **Calibration** and **Add lights**, and **Search again** looks for devices once more.
 
 ## A device
 
@@ -338,6 +338,8 @@ In every app (on Windows, or on GNOME after `--install`):
 | Ctrl+Menu | The next profile |
 | Ctrl+Alt+Shift+0 | Lights off |
 
-In the window: Ctrl+Z and Ctrl+Y (or your system's keys) undo and redo, Ctrl+Up and Ctrl+Down change the brightness, and Esc goes back.
+In the window: Ctrl+Z and Ctrl+Y (or your system's keys) undo and redo, Ctrl+Up and Ctrl+Down change the brightness, Ctrl+comma opens the
+Settings, and Esc goes back. A list of effects or profiles is one stop for Tab: the arrow keys go from one to the next, and in the list of
+effects a letter goes to the next name that begins with it.
 
 On Linux, music and key effects and profiles for apps have limits under Wayland; see the [FAQ](FAQ.md#wayland).

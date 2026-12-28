@@ -245,7 +245,7 @@ class Settings(QObject):
         """[[what it does, keys]] of the shortcuts of this window, see Main.qml."""
         native = lambda key: QKeySequence(key).toString(QKeySequence.NativeText)  # noqa: E731
         return [["Undo", native(QKeySequence.Undo)], ["Do again", native(QKeySequence.Redo)], ["Search the profiles", native(QKeySequence.Find)],
-                ["Brightness of all lights", "Ctrl+Up, Ctrl+Down"], ["Back", "Esc"]]
+                ["Brightness of all lights", "Ctrl+Up, Ctrl+Down"], ["Settings", "Ctrl+,"], ["Back", "Esc"]]
 
     # Backup
 

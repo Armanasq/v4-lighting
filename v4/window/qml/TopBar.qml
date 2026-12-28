@@ -23,7 +23,7 @@ Item {
         Btn { flat: true; sign: "chevron-left"; hint: "Previous profile"; anchors.verticalCenter: parent.verticalCenter; onClicked: D.step(-1) }
         C.AbstractButton {
             id: profile
-            width: 300; height: 42; anchors.verticalCenter: parent.verticalCenter
+            width: root.width < 1200 ? 256 : 300; height: 42; anchors.verticalCenter: parent.verticalCenter
             Accessible.name: "Profile " + D.current; Accessible.description: "Opens the list of profiles"
             onClicked: list.visible ? list.close() : list.open()
             Keys.onReturnPressed: clicked()
@@ -31,8 +31,8 @@ Item {
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             background: Rectangle { radius: 10; color: T.well; border.width: profile.visualFocus ? 2 : 1; border.color: over.hovered || profile.visualFocus || list.visible ? T.lamp : "#3affffff" }
             contentItem: Item {
-                Txt { y: 3; anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, 230); text: D.current; size: 17; strong: true; height: 22 }
-                Strip { y: 28; x: 16; width: 268; height: 5; colors: D.currentColors }
+                Txt { y: 3; anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, profile.width - 70); text: D.current; size: 17; strong: true; height: 22 }
+                Strip { y: 28; x: 16; width: profile.width - 32; height: 5; colors: D.currentColors }
                 Icon { name: "chevron-down"; size: 16; ink: T.muted; x: parent.width - 28; y: 7 }
             }
             C.Popup {
@@ -98,6 +98,7 @@ Item {
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
             HoverHandler { cursorShape: Qt.PointingHandCursor }
+            Tip { text: said.truncated ? said.text : "" }   // a long one is cut off in a small window
             background: Rectangle { radius: 11; color: "#f0101217"; border.width: tab.visualFocus ? 2 : 1; border.color: tab.first.waits ? T.warn : "#8cffdf9e" }
             contentItem: Item {
                 Icon { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 13; name: tab.first.waits ? "triangle-alert" : "unlink"; ink: tab.first.waits ? T.warn : T.lamp }
@@ -118,6 +119,7 @@ Item {
         Fader { width: 150; from: 0; to: 100; stepSize: 1; value: D.brightness; say: "Brightness of all lights"; tip: say; keys: O.ownKeys[3][1]; anchors.verticalCenter: parent.verticalCenter; onChanged: (v, drag) => D.setBrightness(v, drag) }
         Txt { text: D.brightness + " %"; width: 42; strong: true; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter }
         Item { width: 8; height: 1 }
+        Btn { flat: true; sign: "settings"; hint: "Settings"; keys: O.ownKeys[4][1]; checked: window.place === "settings" && !D.page.id; onClicked: window.go("settings") }
         Btn { sign: "power"; hint: D.off ? "Turn the lights on" : "Turn the lights off"; checked: !D.off; onClicked: D.togglePower() }
     }
 }

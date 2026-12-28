@@ -36,7 +36,7 @@ TROUBLE = {errno.EBUSY: "Linux itself uses the address of the light", errno.ENOE
            errno.ENXIO: "The graphics driver does not show the way to the light. For NVIDIA that takes its own driver, for AMD Linux 6.15 or newer",
            errno.ENOTUNIQ: "There are two such cards, or two ways to its light", errno.ENODEV: "What answers there is not the light that belongs to this model",
            errno.EBADMSG: "It did not take the color",
-           errno.EOWNERDEAD: "The computer stopped the last time that the app talked to it. Nothing is sent to it any more"}
+           errno.EOWNERDEAD: "The computer stopped or was switched off while the app talked to it"}
 _alone = threading.Lock()  # one change at a time, so that giving back comes after the last color
 _failed = {}  # {id: NotReady}: left alone until the next start
 _lit = set()  # the ids that show a color of ours
@@ -55,6 +55,14 @@ def ask(*arguments):
     code = next((code for code in TROUBLE if os.strerror(code) == text), errno.EIO)
     raise OSError(errno.EACCES if done.returncode in (126, 127) else errno.ENODEV if done.returncode == GONE else code,
                   "It is not there" if done.returncode == GONE else TROUBLE.get(code) or text or "The program for it did not run")
+
+
+def _given_up(name, what, error):
+    """What the user reads about a light that this app stopped talking to. The program for it never forgets a run that did not end, see begin() in bus_light.c."""
+    if error.errno == errno.EOWNERDEAD:
+        return NotReady(f"The {name} is left alone for good: {error.strerror[0].lower()}{error.strerror[1:]}. If it was only switched off, "
+                        f"an administrator can delete /var/lib/v4-lighting/bus-{what}, and the light can be used again")
+    return NotReady(f"The {name} is left alone until V4 Lighting starts again: {error.strerror}")
 
 
 class BusLight(Light):
@@ -116,7 +124,7 @@ class BusLight(Light):
             try:
                 code, said = ask("set", self.what, *wanted.split())
             except OSError as error:
-                _failed[self.device.id] = NotReady(f"The {self.device.name} is left alone until V4 Lighting starts again: {error.strerror}")
+                _failed[self.device.id] = _given_up(self.device.name, self.what, error)
                 raise
             _lit.add(self.device.id)
         if code != FULL and self.what == "memory":
@@ -170,7 +178,7 @@ def find(known, options):
                 lights.append(BusLight(product, options))
                 lights[-1].refused = refusal
         except OSError as error:
-            why[id] = _failed[id] = NotReady(f"The {product['name']} is left alone until V4 Lighting starts again: {error.strerror}")
+            why[id] = _failed[id] = _given_up(product["name"], "memory" if id == MEMORY else "card", error)
     if why and not lights:
         raise first(why)
     return lights

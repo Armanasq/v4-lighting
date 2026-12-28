@@ -506,7 +506,7 @@ class Service:
         old, slow = self.renewal(), bluetooth.hurry()
         if (old or slow) and self.ready and not fix:  # last, as all works without it
             fix = "renew-link" if old and slow else "renew" if old else "link"
-            status = "All goes on as before, and " + " and ".join([
+            status = "Your lights work, and " + " and ".join([
                 *["there is a newer version of the rule that gives access to the lights"] * old, *["moving patterns could run smoother on your Bluetooth lights"] * slow])
         # "colors" has every device of the "scene" message, light by light.
         frame.update(ready=self.ready, status=status, why=self.hub.dark(), info=" ".join(filter(None, (s.info for s in self.engine.sources.values()))),

@@ -1449,8 +1449,11 @@ def keys():
     for _ in range(120):
         w.key("Tab")
         names += [text for text, _, _, face in w.controls() if face.state().focused][-1:]
-        if names and names[-1] == "Plasma":
-            break
+        if names and names[-1].split(", ")[0] == "Cycle":  # the effects are one stop, at the one that is on. A letter goes to the next that begins with it
+            w.key("P")
+            names += [text for text, _, _, face in w.controls() if face.state().focused][-1:]
+            if names[-1] == "Plasma":
+                break
     w.key("Return")
     w.spin(.3)
     put = w.bridge.chosen["pattern"]
@@ -4074,6 +4077,19 @@ def studio():
     w.click("All profiles, and ready-made ones", seconds=1)
     w.click("Change its effects", seconds=1)
     w.shot("studio")
+    lost = [e["label"] for e in w.bridge.property("effects") if e["group"] == "More"]
+    tile = [face for text, role, _, face in w.controls() if text == "One color" and role == w.gui.QAccessible.Button][-1]
+    tile.object().forceActiveFocus(w.core.Qt.TabFocusReason)
+    seen = []
+    for key in ("Right", "End", "Home", "Down", "Up", "S"):
+        w.key(key)
+        seen.append(next(text.split(", ")[0] for text, _, _, face in w.controls() if face.state().focused))
+    w.key("Home")
+    w.key("Tab")
+    beyond = next((text for text, _, _, face in w.controls() if face.state().focused), "")
+    labels = [e["label"] for e in w.bridge.property("effects") if not e["reacts"]]
+    check("arrows", not lost and seen[0] == labels[1] and seen[1] == labels[-1] and seen[2] == seen[4] == labels[0] and seen[3] not in labels[:2] and seen[5][0] == "S"
+          and beyond.split(", ")[0] not in labels, f"{seen}, then Tab leaves for {beyond!r}; in no group: {lost}")
     first = both(True, True)
     do("One color", last=True)  # the tile; Ice Blue itself is one color too, so the two get numbers
     order = [l["pattern"] for l in layers()]
@@ -4108,7 +4124,7 @@ def studio():
     do("Remove One color 3")
     w.click("Change the chosen one")
     was = layers()[1]
-    w.reach("Wave")  # which scrolls to it, as the tabs above went to the end of the list
+    w.focus("Wave")  # which scrolls to it, as the tabs above went to the end of the list
     do("Wave")
     now = layers()[1]
     check("change", three == 3 and len(layers()) == 2 and now["pattern"] == "wave" and now["id"] == was["id"] and w.bridge.chosen["pattern"] == "wave", f"{three} with a copy; {was} became {now}")

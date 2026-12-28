@@ -3,6 +3,7 @@ import QtQuick
 Column {
     id: root
     property var colors: []
+    property bool more: false        // all palettes, not only the first ones
     spacing: 9
     Flow {
         width: parent.width; spacing: 7
@@ -21,7 +22,7 @@ Column {
     Grid {
         columns: 3; spacing: 7
         Repeater {
-            model: D.palettes
+            model: root.more ? D.palettes : D.palettes.slice(0, 9)
             Item {
                 id: set_
                 required property var modelData
@@ -32,8 +33,10 @@ Column {
                 Strip { width: parent.width; height: 24; colors: set_.modelData.colors }
                 Rectangle { anchors.fill: parent; color: "transparent"; border.width: over.hovered || set_.activeFocus ? 2 : 1; border.color: over.hovered || set_.activeFocus ? T.text : "#4dffffff" }
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: D.setColors(set_.modelData.colors, "") }
+                TapHandler { id: tap; onTapped: D.setColors(set_.modelData.colors, "") }
+                Tip { text: set_.modelData.name; hovered: over.hovered; focused: set_.activeFocus; pressed: tap.pressed }
             }
         }
     }
+    Btn { height: 32; size: 14; sign: root.more ? "chevron-up" : "chevron-down"; iconSize: 15; text: root.more ? "Fewer palettes" : (D.palettes.length - 9) + " more palettes"; onClicked: root.more = !root.more }
 }

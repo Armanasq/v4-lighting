@@ -1088,7 +1088,7 @@ def offer():
     link = "moving patterns could run smoother on your Bluetooth lights"
     w.bridge.live.read = lambda: (frame := real()) and {**frame, **now, "ready": True}
     for job, what in {"renew": rule, "link": link, "renew-link": f"{rule} and {link}"}.items():
-        said = f"All goes on as before, and {what}"
+        said = f"Your lights work, and {what}"
         now.update(fix=job, status=said)
         w.spin(1)
         button, about = setup.about(job)

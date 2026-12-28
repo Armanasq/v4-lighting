@@ -28,6 +28,9 @@ def plain(layers):
     return result
 
 
+ORDER = "Scenes", "Simulated", "Games", "Nature", "Music", "Typing", "Gaming", "Vivid", "Calm", "Focus", "Seasonal", "Retro", "Classic"  # of the ready-made ones: what shows most comes first
+
+
 class Profiles(QObject):
     changed = Signal()
 
@@ -53,13 +56,13 @@ class Profiles(QObject):
     @Property("QVariantList", notify=changed)
     def ready(self):
         found, mine = [], [(look, plain(look["layers"])) for look in self.data["looks"]]
-        for sample in samples.SAMPLES:
+        for sample in sorted(samples.SAMPLES, key=lambda s: self.categories.index(s["category"])):
             look = self._taken(sample, mine)
             found.append({"name": sample["name"], "what": f"sample/{sample['name']}", "category": sample["category"], "on": bool(look) and look["name"] == self.bridge.current,
                           "note": sample["category"] + (", already one of yours" if look else ""), "about": sample.get("about", "")})
         return found
 
-    categories = Property("QVariantList", lambda self: list(dict.fromkeys(s["category"] for s in samples.SAMPLES)), constant=True)
+    categories = Property("QVariantList", lambda self: sorted(dict.fromkeys(s["category"] for s in samples.SAMPLES), key=lambda c: ORDER.index(c) if c in ORDER else len(ORDER)), constant=True)
 
     @Property(int, notify=changed)
     def number(self):
