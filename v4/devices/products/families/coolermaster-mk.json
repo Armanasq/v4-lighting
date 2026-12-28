@@ -1,0 +1,23 @@
+{
+ "name": "Cooler Master MK750, MK850, CK550 / CK552 and SK620",
+ "driver": "backends.hid",
+ "native": "coolermaster_mk",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "each light",
+ "keeps": true,
+ "power": "maker",
+ "fps": 2,
+ "danger": "51 00 chooses another profile, and with it other keys, and 50 55 stores. Neither is ever sent. Stored: maybe, OpenRGB marks all its keyboards of this maker as saving by themselves.",
+ "license": "adapted from OpenRGB (Tam D; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardV2Controller.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/CoolerMasterController/CMKeyboardController/CMKeyboardDevices.cpp",
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/6204"
+ ],
+ "note": "At the end the keyboard shows its own light again. If the app crashes, it keeps the last picture until the app starts again or it is plugged in again.",
+ "warn": "This keyboard may store each picture in a memory that wears out, so it gets one still picture and no moving effects."
+}

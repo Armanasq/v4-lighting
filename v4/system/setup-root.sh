@@ -452,6 +452,11 @@ LIGHTS='
 2516 01c3 03 cm-keys-01c3     Cooler Master MK721 (receiver)
 2516 01ee 03 cm-keys-01ee     Cooler Master CK721 LINE
 2516 01f2 03 cm-keys-01f2     Cooler Master CK721 LINE (receiver)
+2516 0067 01 cm-keys-0067     Cooler Master MK750
+2516 0069 01 cm-keys-0069     Cooler Master MK850
+2516 007f 01 cm-keys-007f     Cooler Master CK550 V1 / CK552
+2516 0157 01 cm-keys-0157     Cooler Master SK620 White
+2516 0159 01 cm-keys-0159     Cooler Master SK620 Black
 '
 # Razer devices that nobody here has tried, read the same way. The rule opens one of these interfaces only if it reports no
 # keys. A mouse has its lights on the interface that reports how it moves.

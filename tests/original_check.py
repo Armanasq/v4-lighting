@@ -6,7 +6,7 @@
 families_check.py compares a driver with a file in tests/families, and both were written by reading the same source. Here that source makes the
 bytes itself: its controller is compiled with stand-ins for the USB library and the log, and gets the colors that frame() gets.
 Pass criterion, written before the first run: for every family of ORIGINALS and each of its variants, the reports of a whole frame are the
-same, byte for byte and in the same order. `but` says which reports of the original are left out on purpose, and why.
+same, byte for byte and in the same order. `as_ours` leaves out what the original sends and we don't, on purpose.
 """
 import os
 import subprocess
@@ -27,17 +27,22 @@ class Original(NamedTuple):
     files: list         # its sources; the header of the first is included
     code: str           # sends one picture, with `dev`, `info`, `leds` (value: the number of a light) and `colors`
     numbers: object = lambda f: range(f.LIGHTS)  # of the lights, by their place in the frame. -1: there is none
-    but: object = lambda way, report: False
+    as_ours: object = lambda f, reports: reports  # without those that are left out on purpose
 
 
 ORIGINALS = {
-    # but: it reads the profile once more before each effect
+    # it reads the profile once more before each effect
     "coolermaster-ck": Original([CM + "CMKeyboardV3Controller.cpp", *CM_KEYS], """
         CMKeyboardV3Controller c(dev, &info, "x");
         std::vector<mode> modes;
         c.InitializeModes(modes);
         c.SetMode(modes[0]);
-        c.SetLeds(leds, colors);""", lambda f: sum(f.KEYS, []), lambda way, report: report[1] == 2),
+        c.SetLeds(leds, colors);""", lambda f: sum(f.KEYS, []), lambda f, reports: [one for one in reports if one[1][1] != 2]),
+    # it asks for the version first. Byte 9 of 56 81 and the tenth report for the SK620: see the top of that file
+    "coolermaster-mk": Original([CM + "CMKeyboardV2Controller.cpp", *CM_KEYS], """
+        CMKeyboardV2Controller c(dev, &info, "x");
+        c.SetLeds(leds, colors);""", lambda f: sum(f.KEYS, []), lambda f, reports: [
+        (way, r[:9] + bytes([10]) + r[10:] if f.DIRECT and r[1:3] == b"\x56\x81" else r) for way, r in reports[2:] if r[1:3] != b"\x56\x83" or r[3] < f.COUNT]),
 }
 MAIN = """
 #include <cstdio>
@@ -129,7 +134,7 @@ def build(family, folder):
 def main(names):
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
-        (folder / "LogManager.h").write_text("#pragma once\n" + "".join(f"#define LOG_{name}(...) (void)0\n" for name in ("ERROR", "WARNING", "INFO", "DEBUG", "TRACE")))
+        (folder / "LogManager.h").write_text("#pragma once\n" + "".join(f"#define LOG_{name}(...) (void)0\n" for name in ("ERROR", "WARNING", "INFO", "VERBOSE", "DEBUG", "TRACE")))
         for family in names or ORIGINALS:
             own, (program, failed) = ORIGINALS[family], build(family, folder)
             if failed:
@@ -141,7 +146,7 @@ def main(names):
                 lights = [f"light {number} {rgb[i * 3]} {rgb[i * 3 + 1]} {rgb[i * 3 + 2]}" for i, number in enumerate(own.numbers(f)) if number >= 0]
                 run = subprocess.run([program, f.ID[5:]], input="\n".join(lights + f.ANSWERS) + "\n", capture_output=True, text=True)
                 theirs = [(line[0], bytes.fromhex(line[2:])) for line in run.stdout.splitlines()]
-                theirs, ours = [one for one in theirs if not own.but(*one)], f.frame(rgb)
+                theirs, ours = own.as_ours(f, theirs), f.frame(rgb)
                 differ = next((i for i, (a, b) in enumerate(zip(ours, theirs)) if a != b), None)
                 check(f"{family} {variant}".strip(), not run.returncode and ours and ours == theirs, f"{len(ours)} reports, {len(theirs)} of the original"
                       + ("" if differ is None else f"; number {differ} differs: {ours[differ][1].hex(' ')} and {theirs[differ][1].hex(' ')}"))

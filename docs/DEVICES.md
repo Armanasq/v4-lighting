@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 681 USB products of 44 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 686 USB products of 44 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -170,6 +170,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Cooler Master CK351 | keyboard | `2516:014f` | no | yes | yes |
+| Cooler Master CK550 V1 / CK552 | keyboard | `2516:007f` | no | yes | yes |
 | Cooler Master CK721 | keyboard | `2516:016d` | no | yes | yes |
 | Cooler Master CK721 (receiver) | keyboard | `2516:0183` | no | yes | yes |
 | Cooler Master CK721 LINE | keyboard | `2516:01ee` | no | yes | yes |
@@ -181,9 +182,13 @@ What the app sees on your computer: **Gear → Add lights**.
 | Cooler Master MasterKeys Pro S | keyboard | `2516:003c` | no | yes | yes |
 | Cooler Master MK721 | keyboard | `2516:016f` | no | yes | yes |
 | Cooler Master MK721 (receiver) | keyboard | `2516:01c3` | no | yes | yes |
+| Cooler Master MK750 | keyboard | `2516:0067` | no | yes | yes |
+| Cooler Master MK850 | keyboard | `2516:0069` | no | yes | yes |
 | Cooler Master MM530 | mouse | `2516:0065` | no | yes | yes |
 | Cooler Master MM720 | mouse | `2516:0141` | no | yes | yes |
 | Cooler Master MM730 | mouse | `2516:0165` | no | yes | yes |
+| Cooler Master SK620 Black | keyboard | `2516:0159` | no | yes | yes |
+| Cooler Master SK620 White | keyboard | `2516:0157` | no | yes | yes |
 
 ### Corsair
 
