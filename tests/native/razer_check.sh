@@ -8,7 +8,9 @@ work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
 export UBSAN_OPTIONS=halt_on_error=1
 check() { # driver, program, more flags
-    "${CC:-gcc}" -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -pthread ${3:-} \
+    # A copy that the gate must catch does without the sanitizers: the comparison finds it, and that many times slower with them
+    [ -n "${3:-}" ] && [ -z "${SKIP_GATE:-}" ] && set -- "$1" "$2" "$3 -O2" || set -- "$1" "$2" "${3:-} -fsanitize=address,undefined -fno-sanitize-recover=all"
+    "${CC:-gcc}" -std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-unused-function -pthread $3 \
         -DDRIVER="\"$1\"" -o "$2" "$here/razer_check.c"
 }
 bad=0
