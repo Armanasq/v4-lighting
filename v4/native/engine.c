@@ -1500,6 +1500,8 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0xFF3CA0, 0x28C8FF, 0xFFD23C, 0x8C5AFF, 0xFFFFFF), {HEARD, DESK}}, drums, MUSICAL | TILED},
     {{"land", "Song Land", "Hills as high as the song was loud. Quiet is night, loud is day.", V4E_TO_SOUND, V4E_ANY,
       COLORS(0x04082A, 0xC83264, 0x2878DC, 0xFFC850, 0x0A3C28), {PART(SENSITIVITY, .6), SEED, DESK}}, land, MUSICAL | TILED},
+    {{"boombox", "Boombox", "Two loudspeakers, one for each side, and a cassette that turns with the beat.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0xFFAA28, 0x1EC8FF, 0xF0FFFA, 0xFF50B4), {HEARD, DESK}}, boombox, MUSICAL | TILED},
     {{"face", "Singing Face", "Sings, blinks and nods along. Falls asleep in silence.", V4E_TO_SOUND, V4E_ANY,
       COLORS(0x2814A0, 0xDCF5FF, 0xFF5082, 0xFF8C46), {HEARD, DESK}}, face, MUSICAL | TILED},
     {{"flames", "Flame Tube", "A row of gas flames shows the wave that stands in the pipe.", V4E_TO_SOUND, V4E_RAMP,

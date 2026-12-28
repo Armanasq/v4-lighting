@@ -32,6 +32,7 @@ struct played {
     double heard, was[PARTS];           /* clock of the frame before, and what it heard */
     float past[PAST][PARTS], far[FAR];
     union {
+        struct { double lean; } boombox;
         struct { double push[SIDES][JET], off[JET]; } fountain;  /* how hard each drop was thrown, and where to */
         struct { double voice, look, nod, awake, sway; } face;
     } own;
@@ -241,6 +242,28 @@ static struct rgb land(const struct frame *f, const struct spot *k)
     return blend(blend(sky, dim(ground, .35 + .5 * day), smooth((hill - up) / .8 + .5)), sun, clamp((height_of(f->stage) < .5 ? .3 : .8) * ridge, 0, 1));
 }
 
+/* A portable stereo: a loudspeaker for each side, its cassette between them. */
+static struct rgb boombox(const struct frame *f, const struct spot *k)
+{
+    const struct played *m = &f->e->played;
+    const struct view a = view(f, k);
+    if (small(f))
+        return glow_along(f, pick(f, 0));
+    const int right = a.x > 0;
+    const double *own = right ? m->now.right : m->now.left;
+    const double lean = 1 + (right ? 1 : -1) * .5 * m->own.boombox.lean, x = fabs(a.x / a.one) * 22 / fmax(22, a.w / a.one), y = a.y / a.one;
+    const double low = clamp(hit_on(f, KICK, .28) * lean, 0, 1), r = hypot(x - 7.4, y * 1.1), high = clamp(1.2 * own[20] - .7, 0, 1), rest = .48 + .12 * m->loud + .1 * m->calm * sin(2 * PI * m->clock / 6);
+    struct light sum = {0};
+    shine(&sum, pick(f, 0), soft(r - 2.8 - .4 * low, 1.1) * (rest + .2 * low));                 /* the surround */
+    shine(&sum, pick(f, 1), soft(r, 1.3 + 1.2 * low) * (rest + .4 * low));                      /* the cone comes out */
+    shine(&sum, pick(f, 2), soft(hypot(x - 3.9, y + 2.2), 1.2) * (rest + .4 * high));           /* the tweeter */
+    const double turn = m->beats * PI / 4, ax = fabs(x - 1.7), spoke = .5 + .5 * cos(3 * (atan2(y - .3, x - 1.7) - (right ? -1 : 1) * turn));
+    shine(&sum, pick(f, 3), soft(hypot(ax, y - .3), 1.7) * (.2 + (.35 + .45 * m->loud) * spoke) * (x < 3.3));  /* the reels turn with the beat */
+    if (y > 1.8 && x < 3.3)                                                                      /* its meter, from the middle outward */
+        shine(&sum, pick(f, x < 2.2 ? 2 : 0), .8 * smooth(3.6 * m->loud * lean - x + .5) + .12);
+    return lit(f, sum);
+}
+
 /* A face that sings: the mouth opens with the voice, the eyes look to where the sound is and blink, the head nods with the kick. In silence it sleeps. */
 static void feel(struct played *m, double step)
 {
@@ -326,6 +349,8 @@ static void music_run(struct v4e *e, draw *paints, double passed)
     listen(e, passed);
     if (paints == face)
         feel(m, passed);
+    if (paints == boombox)
+        m->own.boombox.lean = toward(m->own.boombox.lean, clamp(m->now.side / m->widest, -1, 1), passed, .25);
     if (paints == fountain)
         for (int i = 0; i < SIDES * JET; i++)
             m->own.fountain.push[i / JET][i % JET] = .14 + (.35 + .55 * past(m, LEVEL, i % JET * JET_STEP)) * past(m, RANGE + i / JET, i % JET * JET_STEP), m->own.fountain.off[i % JET] = 1.1 * sin(i % JET * 2.4);
