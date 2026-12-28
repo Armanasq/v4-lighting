@@ -4526,7 +4526,7 @@ def sizes(page=""):
             if item.property("truncated"):
                 wrong.append(f"{where}: {item.property('text')!r} is cut off")
         all_ = w.controls()
-        panel = min((rect.x() for name, _, rect, _ in all_ if name in ("Name of the region", "Spacing of the mesh in " + w.bridge.store.data["desk"]["unit"])), default=width)
+        panel = min((rect.x() for name, _, rect, _ in all_ if name in ("Name of the region", "Spacing of the mesh in " + w.bridge.store.data["desk"]["unit"]) or name.startswith("Arrangement: ")), default=width)
         for name, role, rect, face in all_:
             if rect.right() > panel and name.startswith(("Draw a", "Choose nodes", "Distance between nodes", "This is only an example", "Too many nodes")):
                 wrong.append(f"{where}: {name!r} lies below the panel at the right")
@@ -4702,6 +4702,8 @@ def sizes(page=""):
             w.click("In the list: BlackWidow V4")
             look(f"desk one {size[0]}")
             w.key("Escape")
+            w.click("Regions", seconds=.4)
+            look(f"desk regions {size[0]}")  # with none chosen, the desk's numbers stand at the right
             w.click("Add a region", seconds=.4)
             look(f"desk region {size[0]}")
             w.click("Simulate", seconds=.6)
@@ -4725,7 +4727,7 @@ def sizes(page=""):
             w.click("Preview")
             look(f"desk preview {size[0]}")
             w.click("Layout")
-        fits("3 sizes, 10 states")
+        fits("3 sizes, 11 states")
         return
     if page == "room":
         w.click("Room", seconds=1)

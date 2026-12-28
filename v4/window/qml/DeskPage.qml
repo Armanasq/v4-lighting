@@ -9,6 +9,7 @@ Item {
     readonly property real after: preview ? 0 : 316
     readonly property rect stage: Qt.rect(before, 60, width - before - after, foot - 60)
     readonly property real foot: tab === "regions" ? height - layers.height - 16 : height   // the lower end of the picture
+    readonly property bool tight: stage.width < 560   // the tools of the first line would reach under the panel
     readonly property real low: L.on && editing && stage.width <= 700 ? 42 : 0   // no space for the spacing in the first line
     property point mid: Qt.point(0, 0)     // the point of the desk in the middle of the stage, mm
     property real s: 1                     // pixels per millimetre
@@ -292,18 +293,18 @@ Item {
     Row {
         id: bar
         x: root.stage.x + 8; y: 76; spacing: 8
-        Segment { height: 36; pad: 12; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "pictures", label: "Pictures"}, {name: "preview", label: "Preview"}]; onPicked: n => G.setTab(n) }
+        Segment { height: 36; pad: root.tight ? 8 : 12; value: G.tab; options: [{name: "layout", label: "Layout"}, {name: "mesh", label: "Mesh"}, {name: "regions", label: "Regions"}, {name: "pictures", label: "Pictures"}, {name: "preview", label: "Preview"}]; onPicked: n => G.setTab(n) }
         Btn { id: simulate; sign: "net"; text: root.stage.width > 640 ? "Simulate" : ""; hint: text ? "Shows on the mesh what the lights show now" : "Simulate"; checkable: true; checked: L.on; onClicked: L.toggle() }
         Item { visible: apart.visible && !root.low; width: 88; height: 36 }
         Row {
-            visible: root.tab === "regions"; spacing: 4; leftPadding: 8
+            visible: root.tab === "regions"; spacing: 4; leftPadding: root.tight ? 0 : 8
             Repeater {
                 model: [["arrow", "mouse-pointer-2", "Choose, move and pull regions"], ["box", "draw-box", "Draw a rectangle"], ["ellipse", "draw-ellipse", "Draw an ellipse"], ["polygon", "draw-polygon", "Draw a polygon, corner by corner"]]
                 Btn { required property var modelData; sign: modelData[1]; hint: modelData[2]; checked: G.tool === modelData[0]; onClicked: G.setTool(modelData[0]) }
             }
         }
         Row {
-            visible: root.tab === "mesh"; spacing: 4; leftPadding: 8
+            visible: root.tab === "mesh"; spacing: 4; leftPadding: root.tight ? 0 : 8
             Btn { sign: "mouse-pointer-2"; hint: "Choose nodes one by one or with a frame"; checked: !nodes.painting; onClicked: nodes.painting = false }
             Btn { sign: "pencil"; hint: "Choose nodes with a brush"; checked: nodes.painting; onClicked: nodes.painting = true }
         }
