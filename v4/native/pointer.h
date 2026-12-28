@@ -234,7 +234,7 @@ static struct rgb paint_(const struct frame *f, const struct spot *k)
 /* Once per frame, and once per stage. */
 static void see_pointer(struct v4e *e, struct frame *f, draw *paint, double before)
 {
-    const uint64_t mark = e->layout_total << 8 | (e->look.pattern + 1);
+    const uint64_t mark = e->look.pattern + UINT64_C(1);
     f->since = f->clock - before;
     f->mark = e->mark;
     f->tone = e->tone;

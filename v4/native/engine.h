@@ -163,7 +163,7 @@ V4E_API void v4e_press(struct v4e *e, int32_t led, double time);
 V4E_API void v4e_touch(struct v4e *e, double x, double y, double z, double strength, double time);
 
 /* Where the mouse pointer is now, 0 to 1 from left to right and from top to bottom over all screens together. NaN: nobody knows, and what
- * follows it shows nothing. It is laid over the lights on the desk, or over each device for a layer with `spread`. */
+ * follows it shows nothing. It is laid over the desk, or over each device for a layer with `spread`. */
 V4E_API void v4e_pointer(struct v4e *e, double x, double y, double time);
 
 /* Levels from 0 to 1, low to high notes, evenly spaced by pitch. Any count. */

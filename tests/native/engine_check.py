@@ -148,9 +148,13 @@ def typing(rate, seconds, seed=1):
 
 
 def hand(t):
-    """Where a made-up mouse pointer is, 0 to 1: curves over the whole screen, now slow, now fast."""
-    way = t - .4 * math.sin(2 * t)
-    return .5 + .45 * math.sin(1.1 * way), .5 + .42 * math.sin(1.7 * way + 1)
+    """Where a made-up mouse pointer is, 0 to 1: curves over the whole screen, now slow, now fast, in 30 straight pieces a second, so that
+    it goes the same way however often it is asked."""
+    def at(t):
+        way = t - .4 * math.sin(2 * t)
+        return .5 + .45 * math.sin(1.1 * way), .5 + .42 * math.sin(1.7 * way + 1)
+    n = math.floor(30 * t + 1e-6)
+    return tuple(a + (b - a) * (30 * t - n) for a, b in zip(at(n / 30), at((n + 1) / 30)))
 
 
 def play(look, seconds, fps=60, rate=0., sound=0, devices=DEVICES, places=PLACES, engine=None, seed=1):
@@ -839,7 +843,7 @@ class FedGrid(native.Engine):
 
 
 def pointer():
-    engine, wrong = native.Engine([GRID]), []
+    engine, wrong = native.Engine([GRID], desk=(-11 * KEY, -3 * KEY, 10 * KEY, 2 * KEY)), []  # up to its outermost lights
     for i, (row, column) in enumerate(((0, 0), (0, 21), (5, 0), (5, 21), (2, 7))):
         engine.point((column / 21, row / 5), i)
         light = array(engine.render({"pattern": "cursor", "colors": [0xFFFFFF], "trail": 0, "scale": 30}, i)["grid"]).max(axis=1)
@@ -1049,7 +1053,7 @@ BROKEN = (  # name, part that must notice, text in engine.c, its replacement
     ("typing takes far rings away", "room", "enum { TOUCHES = 512,", "enum { TOUCHES = 64,"),
     ("height does not count", "height", "fabs(a.z - b.z) > 0 ?", "0 ?"),
     ("water above the desk shows what is below it", "height", " && fabs(p.z) <= .25 * e->water.length;", ";"),
-    ("left on the screen is right on the lights", "pointer", "clamp(x, 0, 1), clamp(y, 0, 1)}", "1 - clamp(x, 0, 1), clamp(y, 0, 1)}"),
+    ("left on the screen is right on the lights", "pointer", "clamp(x, 0, 1), clamp(y, 0, 1), 0}", "1 - clamp(x, 0, 1), clamp(y, 0, 1), 0}"),
     ("one light too many", "fuzz", "led < 0 || led >= e->led_count", "led < 0"),
 )
 

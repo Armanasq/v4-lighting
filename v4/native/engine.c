@@ -118,7 +118,7 @@ struct v4e {
     int path_next, steps;
     double moved_at;                          /* the clock when it last moved */
     float mark[V4E_POINTS], tone[V4E_POINTS]; /* what the pointer left at each point: warmth or paint, and its color. For the frost, its grain */
-    uint64_t marked;                          /* for which pattern and layout they count */
+    uint64_t marked;                          /* for which pattern they count, + 1, or 0 */
     struct visible seen[TOUCHES];             /* those that still show in this frame */
     int hot[V4E_POINTS], hots;                /* LEDs that were ever pressed, for the heat map */
     struct sound sound;
@@ -1700,6 +1700,7 @@ static void set_layout(struct v4e *e, const struct v4e_layout *l)
     if (kept < before || kept < e->led_count) {  /* other LEDs from here on: nothing remembered for those means anything now */
         const int warm = e->hots;
         e->hots = 0;
+        e->marked = 0;
         for (int i = 0; i < warm; i++)
             if (e->hot[i] < kept)
                 e->hot[e->hots++] = e->hot[i];
@@ -2048,10 +2049,9 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
     f.zoom = vast ? clamp(height_of(&e->room) / fmax(1, height_of(&e->all)), 1, 10) : 1;
     const struct box room = {e->room.left / f.zoom, e->room.right / f.zoom, e->room.top / f.zoom, e->room.bottom / f.zoom,
                              e->room.cx / f.zoom, e->room.cy / f.zoom};
-    /* The pointer goes as far as there are lights, also those just beyond the edge of the desk, which show what is at the edge. */
-    const struct v4e_point first = hold(e->desk, (struct v4e_point){e->room.left * KEY, e->room.top * KEY}), last = hold(e->desk, (struct v4e_point){e->room.right * KEY, e->room.bottom * KEY});
-    struct box reached = {first.x / KEY, last.x / KEY, first.y / KEY, last.y / KEY, 0, 0};
-    finish(&reached);
+    /* The screen is the desk, whatever stands on it, so nothing that is moved there or far away changes the way of the pointer. */
+    struct box screen = {e->desk[0] / KEY, e->desk[2] / KEY, e->desk[1] / KEY, e->desk[3] / KEY, 0, 0};
+    finish(&screen);
     const double beside = how & MOVING ? f.zoom * (v[V4E_THICKNESS] > 0 ? v[V4E_THICKNESS] : v[V4E_SCALE]) / 8 : 1e9;
     if (paint == water && e->water.stamp != e->layout_total) {
         set_water(e);
@@ -2087,7 +2087,7 @@ static void draw_layer(struct v4e *e, struct rgb *canvas, int bottom, double pas
         if (through && normal)
             e->background = below;
         e->followed = source >= 0 ? followed : e->background;
-        f.stage = own && k->zone != V4E_NODE ? &e->own[k->device] : info->reacts == V4E_TO_POINTER ? &reached : &e->all;
+        f.stage = own && k->zone != V4E_NODE ? &e->own[k->device] : info->reacts == V4E_TO_POINTER ? &screen : &e->all;
         f.ox = f.stage->left + width_of(f.stage) * v[V4E_ORIGIN_X];
         f.oy = f.stage->top + height_of(f.stage) * v[V4E_ORIGIN_Y];
         if (vast)

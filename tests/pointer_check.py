@@ -65,6 +65,7 @@ results = []
 KEYBOARD, PAD, TITAN = scene.BLACKWIDOW_V4, scene.GOLIATHUS, scene.TITAN_KEYBOARD
 WIDE, HIGH = 490, 200
 FINE = Device("fine", "Fine", "other", WIDE, HIGH, 41, 99, tuple(Led(r, c, ((5. * c, 5. * r),)) for r in range(41) for c in range(99)))
+EDGES = -WIDE / 2, -HIGH / 2, WIDE / 2, HIGH / 2  # the desk of FINE ends at its outermost lights, and so does the way of the pointer
 CURSOR = {"pattern": "cursor", "colors": [0xFFFFFF], "trail": 0.}
 
 
@@ -170,17 +171,17 @@ def windows():
 
 
 def place():
-    engine, wrong = native.Engine([FINE]), []
+    engine, wrong = native.Engine([FINE], desk=EDGES), []
     for x, y in ((.5, .5), (.25, .5), (.7, .3)):
         at, bright = lights(engine, FINE, CURSOR, (x, y))
         got, want = middle(at, bright), ((x - .5) * WIDE, (y - .5) * HIGH)
         wrong += [] if math.dist(got, want) <= 1 else [((x, y), want, got)]
     desk = {KEYBOARD.id: Place(-140, 230), TITAN.id: Place(0, -150)}
-    both = native.Engine([KEYBOARD, TITAN], desk)
     spots = np.array([points[0] for device in (KEYBOARD, TITAN) for _, points in scene.on_desk(device, desk[device.id])])
     left, top, right, bottom = *spots.min(axis=0), *spots.max(axis=0)
+    both = native.Engine([KEYBOARD, TITAN], desk, (left, top, right, bottom))
     fits = []
-    for engine, devices, box in ((native.Engine([FINE]), [FINE], (-WIDE / 2, -HIGH / 2, WIDE / 2, HIGH / 2)), (both, [KEYBOARD, TITAN], (left, top, right, bottom))):
+    for engine, devices, box in ((native.Engine([FINE], desk=EDGES), [FINE], EDGES), (both, [KEYBOARD, TITAN], (left, top, right, bottom))):
         for x, y in ((0, 0), (1, 0), (0, 1), (1, 1), (.5, .5), (.3, .9), (.6, .2)):
             want, seen = (box[0] + x * (box[2] - box[0]), box[1] + y * (box[3] - box[1])), []
             for device in devices:
@@ -205,12 +206,12 @@ def turned():
         for spread in (0, 1):
             engine = native.Engine([KEYBOARD, TITAN], {KEYBOARD.id: Place(-300, 0, angle), TITAN.id: Place(300, 0)})
             spots = [point[0] for id in (KEYBOARD.id, TITAN.id) for light in engine.points[id] for point in light]
-            over = .5 if spread else (-300 - min(spots)) / (max(spots) - min(spots))  # the middle of the keyboard
+            over = .5 if spread else (-300 - min(spots) + 20) / (max(spots) - min(spots) + 40)  # the middle of the keyboard. Without a desk it is 20 mm around all
             for axis in (0, 1):
                 path = []
-                for i in range(41):
+                for i in range(61):
                     share = [over, .5]
-                    share[axis] = i / 40
+                    share[axis] = i / 60
                     at, bright = lights(engine, KEYBOARD, {**CURSOR, "spread": spread, "scale": 200, "softness": 1.}, share, i / 60)
                     if spread and .1 < share[axis] < .9 or bright.max() > 250:  # well on the keyboard
                         path.append(middle(at, bright))
@@ -225,7 +226,7 @@ def size():
     wrong, seen = [], []
     for wide in (30, 70, 200):
         for softness in (0, .6, 1):
-            at, bright = lights(native.Engine([FINE]), FINE, {**CURSOR, "scale": wide, "softness": softness}, (.5, .5))
+            at, bright = lights(native.Engine([FINE], desk=EDGES), FINE, {**CURSOR, "scale": wide, "softness": softness}, (.5, .5))
             row = abs(at[:, 1]) < 1
             got = 5 * (bright[row] > 127).sum()
             seen.append(f"{got}")
@@ -254,7 +255,7 @@ def led_label(led):
 
 def trail():
     def run(seconds, fps):
-        engine, seen = native.Engine([FINE]), []
+        engine, seen = native.Engine([FINE], desk=EDGES), []
         for i in range(2 * fps + 1):
             now = i / fps
             at, bright = lights(engine, FINE, {**CURSOR, "trail": seconds}, (.5 + (.2 if now >= 1 else -.2), .5), now)
@@ -271,14 +272,14 @@ def trail():
     check("trail", first > later > 0 == last and none == [0, 0, 0] and first > 100, f"halfway: {first:.0f}, {later:.0f}, {last:.0f}; without: {none}; 30 against 60 pictures: {apart:.0f} apart")
     slow = [None, None]
     for n, fps in enumerate((30, 60)):
-        engine = native.Engine([FINE])
+        engine = native.Engine([FINE], desk=EDGES)
         for i in range(fps + 1):
             _, slow[n] = lights(engine, FINE, {**CURSOR, "trail": .5}, (.2 + .6 * i / fps, .5), i / fps)
     check("rate", abs(slow[0] - slow[1]).max() <= 1, f"a steady move at 30 and 60 pictures a second: {abs(slow[0] - slow[1]).max():.0f} apart")
 
 
 def rest():
-    engine, look = native.Engine([FINE]), {**CURSOR, "rest": .2}
+    engine, look = native.Engine([FINE], desk=EDGES), {**CURSOR, "rest": .2}
     seen = [lights(engine, FINE, look, (.5, .5), i / 60)[1].max() for i in range(241)]
     after = lights(engine, FINE, look, (.51, .5), 241 / 60)[1].max()
     check("rest", abs(seen[-1] - .2 * seen[0]) <= .02 * 255 and after >= .99 * seen[0] and seen[0] > 250, f"{seen[0]:.0f}, at rest {seen[-1]:.0f}, moved again {after:.0f}")
@@ -292,7 +293,7 @@ def drawn(engine, look, place, now):
 
 def embers():
     def beyond(seconds):
-        engine, far = native.Engine([FINE]), 0
+        engine, far = native.Engine([FINE], desk=EDGES), 0
         for i in range(260):
             now = i / 60
             at, bright = lights(engine, FINE, {"pattern": "embers"}, (.1 + .4 * min(1, now / seconds), .3), now)
@@ -300,12 +301,12 @@ def embers():
             far = max(far, seen if now > seconds else 0)
         return far, bright
     (fast, end), (slow, _) = beyond(.1), beyond(.6)
-    at, glow = lights(native.Engine([FINE]), FINE, {"pattern": "embers"}, (.5, .3), 0.)
+    at, glow = lights(native.Engine([FINE], desk=EDGES), FINE, {"pattern": "embers"}, (.5, .3), 0.)
     check("embers", fast >= 2 * slow and abs(end - glow).max() <= 1, f"{fast:.0f} mm beyond the end of a fast way, {slow:.0f} of a slow one; at rest {abs(end - glow).max():.0f} from the glow alone")
 
 
 def frost():
-    look, engine, calm = {"pattern": "frost", "background": 0}, native.Engine([FINE]), native.Engine([FINE])
+    look, engine, calm = {"pattern": "frost", "background": 0}, native.Engine([FINE], desk=EDGES), native.Engine([FINE], desk=EDGES)
     at, _ = lights(engine, FINE, look, (.25, .5), 0.)
     for i in range(31):
         warm, cold = drawn(engine, look, (.25, .5), i / 60), drawn(calm, look, None, i / 60)
@@ -318,7 +319,7 @@ def frost():
 
 
 def paint():
-    look, engine = {"pattern": "paint", "colors": [0xFFFFFF], "background": 0}, native.Engine([FINE])
+    look, engine = {"pattern": "paint", "colors": [0xFFFFFF], "background": 0}, native.Engine([FINE], desk=EDGES)
     for i in range(31):
         drawn(engine, look, (i / 30, .5), i / 60)
     at, fresh = lights(engine, FINE, look, None, .5)
@@ -326,7 +327,7 @@ def paint():
         dry = drawn(engine, look, None, .5 + i / 60)
     line = abs(at[:, 1] - at[:, 1].mean()) < 3
     want, last = 255 * math.exp(-1), dry[line & (at[:, 0] > at[:, 0].max() - 20)].max()
-    engine, frames = native.Engine([FINE]), []
+    engine, frames = native.Engine([FINE], desk=EDGES), []
     for i in range(361):  # three times to the right side and back
         place = abs((i / 60 + 1) % 2 - 1), .5
         engine.point(place, i / 60)
@@ -341,11 +342,9 @@ def steady():
     for name in FOLLOWERS:
         films = []
         for fps in (30, 60, 120):
-            engine, film = native.Engine([FINE]), []
+            engine, film = native.Engine([FINE], desk=EDGES), []
             for i in range(3 * fps + 1):
-                n, part = divmod(i / fps * 30 + 1e-9, 1)
-                a, b = engine_check.hand(n / 30), engine_check.hand((n + 1) / 30)
-                engine.point(tuple(p + (q - p) * part for p, q in zip(a, b)), i / fps)
+                engine.point(engine_check.hand(i / fps), i / fps)
                 frame = engine.render({"pattern": name}, i / fps)["fine"]
                 if i * 3 % fps == 0:
                     film.append(np.frombuffer(frame, np.uint8).astype(int))
