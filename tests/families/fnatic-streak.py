@@ -59,7 +59,7 @@ def choose(variant=""):
     globals()["COLORS"] = direct(COUNT, variant)
     globals().update(zip(("frame", "part", "valid"), family(COLORS, also=[ALIVE], whole=True)))
     globals()["NEVER"] = never(COUNT)
-    globals()["OTHERS"] = [(ID, "", 0), (ID, "", 2), ("2f0e:0105", "", 1), ("2f0e:0103", "", 1), ("1532:" + ID[5:], "", 1),  # 0105 is the Streak65, with other messages
+    globals()["OTHERS"] = [(ID, "", 0), (ID, "", 2), ("2f0e:0103", "", 1), ("1532:" + ID[5:], "", 1),
                            (ID, "", 1, {"descriptor": descriptor(0xFF00, 1, ("i", 64, 0), ("o", 32, 0))})]
 
 

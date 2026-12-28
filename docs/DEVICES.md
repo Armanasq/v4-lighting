@@ -6,7 +6,7 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 721 USB products of 50 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 722 USB products of 50 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -321,6 +321,7 @@ What the app sees on your computer: **Gear → Add lights**.
 |---|---|---|---|---|---|
 | Fnatic miniStreak | keyboard | `2f0e:0102` | no | yes | yes |
 | Fnatic Streak | keyboard | `2f0e:0101` | no | yes | yes |
+| Fnatic Streak65 | keyboard | `2f0e:0105` | no | yes | yes |
 
 ### GaiZhongGai
 

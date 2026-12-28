@@ -1,0 +1,20 @@
+{
+ "name": "Fnatic Streak65",
+ "driver": "backends.hid",
+ "native": "small_makers",
+ "bus": "usb",
+ "systems": [
+  "linux",
+  "win32"
+ ],
+ "control": "one color",
+ "power": "maker",
+ "keeps": false,
+ "fps": 20,
+ "danger": "05 changes a profile, 13 stores it and 04 chooses one. They are never sent. Stored: no, the source stores with a message of its own (13), and the Streak falls back to its profile as soon as no colors come.",
+ "license": "adapted from OpenRGB (based on leddy by Hanna Czenczek; GPL-2.0-or-later)",
+ "sources": [
+  "https://gitlab.com/CalcProgrammer1/OpenRGB/-/blob/a4d6ce27d8c031390cefa133e18d0257e3b898f2/Controllers/FnaticStreakController/FnaticStreakController.cpp"
+ ],
+ "note": "Written after the Streak, whose messages it shares. The Streak goes back to its own profile by itself when no colors come any more; whether this one does was not seen."
+}

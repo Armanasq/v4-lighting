@@ -74,6 +74,12 @@ ORIGINALS = {
             all.insert(all.end(), {(unsigned char)leds[i].value, (unsigned char)RGBGetRValue(colors[i]), (unsigned char)RGBGetGValue(colors[i]), (unsigned char)RGBGetBValue(colors[i])});
         c.SendDirect(4, all.data(), (unsigned)all.size());
         c.UpdateData();""", lambda f: sum(f.KEYS, []), lambda f, reports: reports[2:]),
+    # without the 0 in front, see the top of that file
+    "fnatic-streak65": Original(["Controllers/FnaticStreakController/FnaticStreakController.cpp"], """
+        leds[0].value = 0;
+        FnaticStreakController c(dev, &info, "x", FNATIC_STREAK_TYPE_65);
+        c.SetLEDsDirect(leds, colors, 100);
+        c.SendRGBToDevice();""", as_ours=lambda f, reports: [(way, b"\0" + r) for way, r in reports]),
     # it asks first which effect is shown
     "coolermaster-rgb": Original(["Controllers/CoolerMasterController/CMRGBController/CMRGBController.cpp"], 'CMRGBController(dev, (char *)"x").SetMode(0, 5, 0xFF, colors[0], 0);',
                                  as_ours=lambda f, reports: reports[2:]),
