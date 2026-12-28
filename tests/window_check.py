@@ -353,7 +353,7 @@ from pathlib import Path
 import smoke_test as smoke
 from smoke_test import check, wait
 
-SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "desk_choice", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
+SECTIONS = ("looks", "apart", "keys", "inside", "unlit", "desk", "desk_choice", "regions", "layers", "mesh", "resolution", "resolution_room", "simulate", "strip", "start", "way", "way_deep", "calibration", "room", "room_work", "room_again", "room_regions", "room_simulate", "room_strip", "pieces", "wish", "profiles", "studio", "surprises", "following", "timing", "timing_events", "itself", "settings", "adding", "network", "ports", "supply", "adding_sizes", "network_sizes", "program", "sizes", "desk_sizes", "room_sizes", "scene_sizes", "calibration_sizes", "profile_sizes", "following_sizes", "tester_sizes", "pad_sizes", "timing_sizes")
 WIDE = (1100, 700), (1440, 900), (1920, 1080)
 MOST = 240 if smoke.FEW else 80  # seconds for one section
 ICE, HALF = (0, 0x6C, 0xB3), (0, 0x36, 0x5A)
@@ -3269,7 +3269,8 @@ def eye(w, page):
     return seen
 
 
-def room():
+def room(work=False):
+    """`work`: its second half, in which the things of a room are turned, sized, copied and typed on."""
     import math
     import numpy as np
     lights = Bytes()
@@ -3300,118 +3301,129 @@ def room():
 
     def undo():
         w.click(f"Undo: {w.bridge.undoText}")
-    now = page.property("one")
-    check("opens", saved() is None and w.bridge.message == "" and [t for t, *_ in w.controls() if t.startswith("Drag to")] == [], f"in looks.json {saved()}, chosen {now}")
-
-    page.setProperty("work", 0.)
-    w.spin(2)
-
-    def part(x, y, z, size=12):
-        image, (a, b) = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888), seen(x, y, z)
-        data = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width() * 3].reshape(image.height(), -1, 3)
-        return data[round(b) - size:round(b) + size, round(a) - size:round(a) + size].reshape(-1, 3).astype(float) if size else data[top:, left:left + wide]
-    w.shot("room-light")
-    r, g, b = (part(0, -1749, 1100) ** 2.2).mean(0)
-    hue = (4 + (r - g) / (b - min(r, g))) * 60
-    want = (4 + (0 - (0x6C / 0xB3) ** 2.2)) * 60
-    w.click("Turn the lights off")
-    dark = w.spin(6, lambda: w.bridge.frame and not any(w.bridge.colors[0].ravel()))
-    w.spin(.6)
-    w.shot("room-dark")
-    # Below the buttons at the top and above those at the bottom with their glow there is only the picture.
-    black = part(0, 0, 0, 0)[70:-100].max()
-    w.click("Turn the lights on")
-    check("light", r < .03 * b and abs(hue - want) < 10 and dark and black <= 4, f"hue {hue:.0f} of light, {want:.0f} expected, red {r / b:.3f} of blue; brightest in the dark {black}")
-    page.setProperty("work", .3)
-
-    cut = []
-    for name in ("Front", "Side", "Perspective", "Top"):
-        w.click(name, seconds=1)
-        corners = [seen(x, y, z) for x in (-700, 700) for y in (-1700, -900) for z in (0, 760)]  # the desk of 1400 x 800, 5 cm from the wall
-        if not all(left <= x <= left + wide and top + 52 <= y <= top + high - 92 for x, y in corners):
-            cut.append((name, [(round(x - left), round(y - top)) for x, y in corners], (wide, high)))
-    check("views", not cut, f"the desk is whole and clear of the buttons, but for {cut}")
     start, top_ = (0, -1750 + 50 + 400), 740
-    pull((*np.add(start, (500, 250)), top_), (*np.add(start, (1200, 750)), top_))
-    first = saved("desk")
-    pull((*np.add(start, (700 + 500, 500 + 250)), top_), (*np.add(start, (-1200 + 500 + 30, 500 + 250)), top_))
-    at_wall = saved("desk")["x"]
-    undo(), undo()
-    back = saved()
-    w.key("Escape")  # with nothing chosen there are the numbers of the room
-    w.click("Snap")
-    pull((*np.add(start, (500, 250)), top_), (*np.add(start, (500 + 333, 250 + 222)), top_))
-    free = saved("desk")
-    undo()
-    w.key("Escape")
-    w.click("Snap")
-    ok = back is None and (first["x"], first["y"]) == (700, -800) and at_wall == -1200 and math.dist((free["x"], free["y"]), (333, start[1] + 222)) < 5
-    check("move", ok, f"to {first['x']}, {first['y']}; at the wall {at_wall}; without snap {free['x']}, {free['y']}; after undo {back and back['things']}")
-    w.key("Escape")
+    from v4.core import looks as store, room as core
 
     def bring(label, *place):
         tile, goal = w.rect("Add: " + label).center(), np.array(seen(*place))
         a = np.array([tile.x(), tile.y()], float)
         w.drag([a + (goal - a) * min(1, i / 10) for i in range(13)])
-    revision = w.bridge.undoText
-    bring("Chair", 600, 900, 0)
-    chair, step = saved("chair"), w.bridge.undoText
-    undo()
-    gone, before = saved("chair"), w.bridge.undoText == revision
-    tile, goal = w.rect("Add: Chair").center(), np.array(seen(600, 900, 0))
-    w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, tile)
-    for i in range(1, 9):
-        w.test.mouseMove(w.view, w.core.QPoint(*(round(v) for v in (np.array([tile.x(), tile.y()]) + (goal - (tile.x(), tile.y())) * i / 8))))
-        w.spin(.03)
-    held = saved("chair")
-    w.key("Escape")
-    w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in goal)))
-    w.spin(.2)
-    check("bring", chair and math.dist((chair["x"], chair["y"]), (600, 900)) <= 50 and step == "New chair" and gone is None and before and held and saved("chair") is None,
-          f"at {chair and (chair['x'], chair['y'])}, step {step!r}, undone {gone is None}, while dragging {held is not None}, after Escape {saved('chair')}")
 
-    bring("Monitor", 0, start[1] - 250, 740)
-    monitor = saved("monitor")
-    w.key("Escape")
-    from v4.core import looks as store, room as core
-    pull((*np.add(start, (500, 250)), top_), (*np.add(start, (500, 750)), top_))
-    moved = core.world(saved())["monitor"]
-    check("on", monitor["on"] == "desk" and abs(moved[2] - 740) < .01 and abs(moved[1] - (start[1] + 500 + monitor["y"])) < .01, f"on {monitor.get('on')}, in the room at {moved}")
-    w.key("Escape")
-    w.shot("room-above")
-    w.click("Perspective", seconds=1)
-    bring("TV", -2000, 300, 1300)
-    tv = saved("tv")
-    check("wall", tv["angle"] == 270 and tv["x"] == -1970 and abs(tv["y"] - 300) < 60 and abs(tv["z"] + 350 - 1300) < 60, f"at {tv['x']}, {tv['y']}, {tv['z']}, turned {tv['angle']}")
-    w.key("Escape")
-    R = next(c for c in w.bridge.children() if type(c).__name__ == "Room")
-    w.spin(10, lambda: not R.property("settling"))  # on a busy computer the light from wall to wall comes later, and is 8.5 on the desk
-    x, y, z, _ = core.world(saved())["desk"]
-    before, bare = part(x + 500, y + 200, z + 740), w.view.grabWindow()
-    assert w.reach("Add: Light strip")
-    w.key("Space")
-    w.key("Escape")
-    w.spin(1)
-    w.spin(10, lambda: not R.property("settling"))
-    strip = core.world(saved())["wall-strip"]
-    a, b = (round(v) for v in seen(*strip[:3]))
-    change = max(abs(getattr(w.view.grabWindow().pixelColor(a, b + i), c)() - getattr(bare.pixelColor(a, b + i), c)()) for i in range(-3, 4) for c in ("red", "green", "blue"))
-    after = part(x + 500, y + 200, z + 740)
-    check("band", change > 25 and abs(after - before).mean() < 6, f"a new strip changes its place by {change}, and the desk by {abs(after - before).mean():.1f} of 255")
-    w.shot("room-corner")
+    if work:  # the desk stands away from the wall, so there is room to turn it
+        w.spin(1)
+        w.click("Top", seconds=1)
+        pull((*np.add(start, (500, 250)), top_), (*np.add(start, (500, 750)), top_))
+        w.key("Escape")
+        w.write("Width of the room in cm", "500")
+    else:
+        now = page.property("one")
+        check("opens", saved() is None and w.bridge.message == "" and [t for t, *_ in w.controls() if t.startswith("Drag to")] == [], f"in looks.json {saved()}, chosen {now}")
 
-    bring("Sofa", 700, 1000, 0)
-    w.write("Width of it in cm", "180")
-    w.write("Height of the seat in cm", "50")
-    typed = saved("sofa")
-    w.reach("Standard size")
-    w.key("Space")
-    w.spin(.3)
-    usual = saved("sofa")
-    w.key("Escape")
-    w.write("Width of the room in cm", "500")
-    check("numbers", typed["size"][0] == 1800 and typed["details"]["seat"] == 500 and usual["size"][0] == 2000 and usual["details"]["seat"] == 440 and saved()["width"] == 5000,
-          f"{typed['size']}, seat {typed['details']['seat']}, then {usual['size'][0]}, {usual['details']['seat']}; room {saved()['width']}")
+        page.setProperty("work", 0.)
+        w.spin(2)
+
+        def part(x, y, z, size=12):
+            image, (a, b) = w.view.grabWindow().convertToFormat(w.gui.QImage.Format_RGB888), seen(x, y, z)
+            data = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width() * 3].reshape(image.height(), -1, 3)
+            return data[round(b) - size:round(b) + size, round(a) - size:round(a) + size].reshape(-1, 3).astype(float) if size else data[top:, left:left + wide]
+        w.shot("room-light")
+        r, g, b = (part(0, -1749, 1100) ** 2.2).mean(0)
+        hue = (4 + (r - g) / (b - min(r, g))) * 60
+        want = (4 + (0 - (0x6C / 0xB3) ** 2.2)) * 60
+        w.click("Turn the lights off")
+        dark = w.spin(6, lambda: w.bridge.frame and not any(w.bridge.colors[0].ravel()))
+        w.spin(.6)
+        w.shot("room-dark")
+        # Below the buttons at the top and above those at the bottom with their glow there is only the picture.
+        black = part(0, 0, 0, 0)[70:-100].max()
+        w.click("Turn the lights on")
+        check("light", r < .03 * b and abs(hue - want) < 10 and dark and black <= 4, f"hue {hue:.0f} of light, {want:.0f} expected, red {r / b:.3f} of blue; brightest in the dark {black}")
+        page.setProperty("work", .3)
+
+        cut = []
+        for name in ("Front", "Side", "Perspective", "Top"):
+            w.click(name, seconds=1)
+            corners = [seen(x, y, z) for x in (-700, 700) for y in (-1700, -900) for z in (0, 760)]  # the desk of 1400 x 800, 5 cm from the wall
+            if not all(left <= x <= left + wide and top + 52 <= y <= top + high - 92 for x, y in corners):
+                cut.append((name, [(round(x - left), round(y - top)) for x, y in corners], (wide, high)))
+        check("views", not cut, f"the desk is whole and clear of the buttons, but for {cut}")
+        pull((*np.add(start, (500, 250)), top_), (*np.add(start, (1200, 750)), top_))
+        first = saved("desk")
+        pull((*np.add(start, (700 + 500, 500 + 250)), top_), (*np.add(start, (-1200 + 500 + 30, 500 + 250)), top_))
+        at_wall = saved("desk")["x"]
+        undo(), undo()
+        back = saved()
+        w.key("Escape")  # with nothing chosen there are the numbers of the room
+        w.click("Snap")
+        pull((*np.add(start, (500, 250)), top_), (*np.add(start, (500 + 333, 250 + 222)), top_))
+        free = saved("desk")
+        undo()
+        w.key("Escape")
+        w.click("Snap")
+        ok = back is None and (first["x"], first["y"]) == (700, -800) and at_wall == -1200 and math.dist((free["x"], free["y"]), (333, start[1] + 222)) < 5
+        check("move", ok, f"to {first['x']}, {first['y']}; at the wall {at_wall}; without snap {free['x']}, {free['y']}; after undo {back and back['things']}")
+        w.key("Escape")
+
+        revision = w.bridge.undoText
+        bring("Chair", 600, 900, 0)
+        chair, step = saved("chair"), w.bridge.undoText
+        undo()
+        gone, before = saved("chair"), w.bridge.undoText == revision
+        tile, goal = w.rect("Add: Chair").center(), np.array(seen(600, 900, 0))
+        w.test.mousePress(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, tile)
+        for i in range(1, 9):
+            w.test.mouseMove(w.view, w.core.QPoint(*(round(v) for v in (np.array([tile.x(), tile.y()]) + (goal - (tile.x(), tile.y())) * i / 8))))
+            w.spin(.03)
+        held = saved("chair")
+        w.key("Escape")
+        w.test.mouseRelease(w.view, w.core.Qt.LeftButton, w.core.Qt.NoModifier, w.core.QPoint(*(round(v) for v in goal)))
+        w.spin(.2)
+        check("bring", chair and math.dist((chair["x"], chair["y"]), (600, 900)) <= 50 and step == "New chair" and gone is None and before and held and saved("chair") is None,
+              f"at {chair and (chair['x'], chair['y'])}, step {step!r}, undone {gone is None}, while dragging {held is not None}, after Escape {saved('chair')}")
+
+        bring("Monitor", 0, start[1] - 250, 740)
+        monitor = saved("monitor")
+        w.key("Escape")
+        pull((*np.add(start, (500, 250)), top_), (*np.add(start, (500, 750)), top_))
+        moved = core.world(saved())["monitor"]
+        check("on", monitor["on"] == "desk" and abs(moved[2] - 740) < .01 and abs(moved[1] - (start[1] + 500 + monitor["y"])) < .01, f"on {monitor.get('on')}, in the room at {moved}")
+        w.key("Escape")
+        w.shot("room-above")
+        w.click("Perspective", seconds=1)
+        bring("TV", -2000, 300, 1300)
+        tv = saved("tv")
+        check("wall", tv["angle"] == 270 and tv["x"] == -1970 and abs(tv["y"] - 300) < 60 and abs(tv["z"] + 350 - 1300) < 60, f"at {tv['x']}, {tv['y']}, {tv['z']}, turned {tv['angle']}")
+        w.key("Escape")
+        R = next(c for c in w.bridge.children() if type(c).__name__ == "Room")
+        w.spin(10, lambda: not R.property("settling"))  # on a busy computer the light from wall to wall comes later, and is 8.5 on the desk
+        x, y, z, _ = core.world(saved())["desk"]
+        before, bare = part(x + 500, y + 200, z + 740), w.view.grabWindow()
+        assert w.reach("Add: Light strip")
+        w.key("Space")
+        w.key("Escape")
+        w.spin(1)
+        w.spin(10, lambda: not R.property("settling"))
+        strip = core.world(saved())["wall-strip"]
+        a, b = (round(v) for v in seen(*strip[:3]))
+        change = max(abs(getattr(w.view.grabWindow().pixelColor(a, b + i), c)() - getattr(bare.pixelColor(a, b + i), c)()) for i in range(-3, 4) for c in ("red", "green", "blue"))
+        after = part(x + 500, y + 200, z + 740)
+        check("band", change > 25 and abs(after - before).mean() < 6, f"a new strip changes its place by {change}, and the desk by {abs(after - before).mean():.1f} of 255")
+        w.shot("room-corner")
+
+        bring("Sofa", 700, 1000, 0)
+        w.write("Width of it in cm", "180")
+        w.write("Height of the seat in cm", "50")
+        typed = saved("sofa")
+        w.reach("Standard size")
+        w.key("Space")
+        w.spin(.3)
+        usual = saved("sofa")
+        w.key("Escape")
+        w.write("Width of the room in cm", "500")
+        check("numbers", typed["size"][0] == 1800 and typed["details"]["seat"] == 500 and usual["size"][0] == 2000 and usual["details"]["seat"] == 440 and saved()["width"] == 5000,
+              f"{typed['size']}, seat {typed['details']['seat']}, then {usual['size'][0]}, {usual['details']['seat']}; room {saved()['width']}")
+        return w.quiet()
+
     w.click("Top", seconds=1)
     w.click("Remove") if page.property("one") else None
 
@@ -3465,6 +3477,10 @@ def room():
     data, problems = store.clean(json.loads(file.read_text()))[:2]
     check("kept", not problems and data["rooms"]["rooms"][data["rooms"]["current"]] == saved(), f"{len(saved()['things'])} things, problems {problems}")
     w.quiet()
+
+
+def room_work():
+    room(work=True)
 
 
 def room_again():

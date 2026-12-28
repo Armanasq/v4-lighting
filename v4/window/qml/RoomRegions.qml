@@ -36,7 +36,7 @@ Item {
                "Arrows, Page Up and Down move " + (one.grasped ? "this handle" : "it") + " by 1 mm, Shift by a mesh step"
     }
     function tool(name) { V.setTool(name); if (name !== "arrow" && page.tilt < 20) page.look("above") }   // the floor has to be seen
-    focus: true
+    focus: visible   // hidden, it would take the keys from the room whenever that gets them
     Keys.onPressed: e => { e.accepted = key(e) || page.viewKey(e) }
     // Lines and faces, cut off just in front of the eye
     function cut(places) {
