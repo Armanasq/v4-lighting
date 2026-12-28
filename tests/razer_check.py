@@ -94,6 +94,7 @@ if "V4_HIDRAW" not in os.environ:  # start again with the simulated devices
             "XDG_CACHE_HOME": folder + "/cache", "XDG_CONFIG_HOME": folder + "/config"}).returncode)
 
 sys.path[:0] = [str(HERE), str(HERE / "tests/support")]
+from openrazer_reports import owned  # noqa: E402
 from openrazer_reports import reports as theirs  # noqa: E402
 
 from v4.devices import catalog, hub, products, shapes, untried  # noqa: E402
@@ -936,9 +937,12 @@ def access():
 
 
 def gate():
-    """All reports of all models, for razer_check.c: product, interface, pause, rows, columns, how many, and the reports."""
+    """All reports of all models, for razer_check.c: product, interface, pause, rows, columns, how many, and the reports. Then its settings:
+    how many, and for each its number, how many reports write it, its limit, the report that reads it and those that write it."""
+    own = owned(SOURCE, WORK, json.loads((HERE / "docs/research/coverage/razer.json").read_text()))
     data = b"".join(product.to_bytes(2, "little") + bytes((entry["protocol"]["interface"], entry["protocol"]["rows"], entry["protocol"]["columns"], len(reports)))
-                    + entry["protocol"]["pause"].to_bytes(4, "little") + b"".join(reports)
+                    + entry["protocol"]["pause"].to_bytes(4, "little") + b"".join(reports) + bytes([len(own.get(product, ()))])
+                    + b"".join(bytes([number, len(each) - 1]) + most.to_bytes(2, "little") + b"".join(each) for number, most, each in own.get(product, ()))
                     for product, entry in MODELS.items() for reports in [without_twins([report for *_, report in asked[product]])])
     (WORK / "reports").write_bytes(data)
     run = subprocess.run(["sh", HERE / "tests/native/razer_check.sh", WORK / "reports"], capture_output=True, text=True, env={**os.environ, "LD_PRELOAD": ""})

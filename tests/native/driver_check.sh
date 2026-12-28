@@ -24,8 +24,8 @@ check() { # driver, program, more flags
 if "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fvisibility=default \
     -shared -fPIC -o "$work/driver.so" "$driver"; then
     names=$(nm -D --defined-only "$work/driver.so" | awk '{print $3}' | sort | tr '\n' ' ')
-    wanted="v4_abilities v4_brightness v4_close v4_effect v4_frame v4_game_mode v4_layout v4_macro_blink v4_macro_light v4_open v4_polling_rate \
-v4_release v4_serial v4_set_brightness v4_set_game_mode v4_set_macro_blink v4_set_macro_light v4_set_polling_rate v4_status v4_version "
+    wanted="v4_abilities v4_brightness v4_close v4_effect v4_frame v4_game_mode v4_gear v4_has_gear v4_layout v4_macro_blink v4_macro_light v4_open \
+v4_polling_rate v4_release v4_serial v4_set_brightness v4_set_game_mode v4_set_gear v4_set_macro_blink v4_set_macro_light v4_set_polling_rate v4_status v4_version "
     [ "$names" = "$wanted" ] && echo "PASS  build, exports $names" || fail "exports $names"
 else
     fail "build"

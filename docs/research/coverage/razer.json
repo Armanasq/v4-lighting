@@ -243,5 +243,834 @@
   "1532:0f17": "OpenRazer or OpenRGB switches it to \"driver mode\" before it takes colors. This app never changes the mode. Missing: whether it shows colors without, and what else the mode changes",
   "1532:0f1f": "Controller for bought strips. Colors go as reports of 320 bytes over a second interface, so it needs two device files at once. Missing: whether the command with the number of lights is stored, and what current its six plugs bear",
   "1532:0f26": "OpenRazer or OpenRGB switches it to \"driver mode\" before it takes colors. This app never changes the mode. Missing: whether it shows colors without, and what else the mode changes"
+ },
+ "settings": {
+  "with": {
+   "dpi": [
+    "1532:0044",
+    "1532:0045",
+    "1532:0046",
+    "1532:004c",
+    "1532:0050",
+    "1532:0053",
+    "1532:0059",
+    "1532:005a",
+    "1532:005c",
+    "1532:0060",
+    "1532:0064",
+    "1532:0065",
+    "1532:0067",
+    "1532:006a",
+    "1532:006b",
+    "1532:006c",
+    "1532:006e",
+    "1532:006f",
+    "1532:0070",
+    "1532:0071",
+    "1532:0072",
+    "1532:0073",
+    "1532:0078",
+    "1532:007a",
+    "1532:007b",
+    "1532:007c",
+    "1532:007d",
+    "1532:0084",
+    "1532:0085",
+    "1532:0086",
+    "1532:0088",
+    "1532:008a",
+    "1532:008c",
+    "1532:008d",
+    "1532:008f",
+    "1532:0090",
+    "1532:0091",
+    "1532:0096",
+    "1532:0098",
+    "1532:0099",
+    "1532:00a1",
+    "1532:00a3",
+    "1532:00a7",
+    "1532:00a8",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00af",
+    "1532:00b0",
+    "1532:00b9",
+    "1532:00cb",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7"
+   ],
+   "stages": [
+    "1532:0059",
+    "1532:005a",
+    "1532:0060",
+    "1532:0065",
+    "1532:006f",
+    "1532:0070",
+    "1532:0078",
+    "1532:007a",
+    "1532:007b",
+    "1532:007c",
+    "1532:007d",
+    "1532:008a",
+    "1532:008c",
+    "1532:008f",
+    "1532:0090",
+    "1532:0091",
+    "1532:0096",
+    "1532:0099",
+    "1532:00a1",
+    "1532:00a3",
+    "1532:00a7",
+    "1532:00a8",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00af",
+    "1532:00b0",
+    "1532:00b9",
+    "1532:00cb",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7"
+   ],
+   "rate": [
+    "1532:0044",
+    "1532:0045",
+    "1532:0050",
+    "1532:0053",
+    "1532:0059",
+    "1532:005a",
+    "1532:005c",
+    "1532:0060",
+    "1532:0064",
+    "1532:0065",
+    "1532:0067",
+    "1532:006a",
+    "1532:006b",
+    "1532:006c",
+    "1532:006e",
+    "1532:006f",
+    "1532:0070",
+    "1532:0071",
+    "1532:0072",
+    "1532:0073",
+    "1532:0078",
+    "1532:007a",
+    "1532:007b",
+    "1532:007c",
+    "1532:007d",
+    "1532:0084",
+    "1532:0085",
+    "1532:0086",
+    "1532:0088",
+    "1532:008a",
+    "1532:008c",
+    "1532:008d",
+    "1532:008f",
+    "1532:0090",
+    "1532:0091",
+    "1532:0096",
+    "1532:0098",
+    "1532:0099",
+    "1532:00a1",
+    "1532:00a3",
+    "1532:00a7",
+    "1532:00a8",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00af",
+    "1532:00b0",
+    "1532:00b9",
+    "1532:00cb",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7",
+    "1532:026b",
+    "1532:026c",
+    "1532:0287",
+    "1532:028d",
+    "1532:02a5",
+    "1532:02d2",
+    "1532:02d4",
+    "1532:02d5",
+    "1532:02d7"
+   ],
+   "sleep": [
+    "1532:0044",
+    "1532:0045",
+    "1532:0059",
+    "1532:005a",
+    "1532:006f",
+    "1532:0070",
+    "1532:0072",
+    "1532:0073",
+    "1532:007a",
+    "1532:007b",
+    "1532:007c",
+    "1532:007d",
+    "1532:0086",
+    "1532:0088",
+    "1532:008f",
+    "1532:0090",
+    "1532:00a7",
+    "1532:00a8",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00af",
+    "1532:00b0",
+    "1532:00b9",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7"
+   ],
+   "low battery": [
+    "1532:0044",
+    "1532:0045",
+    "1532:0059",
+    "1532:005a",
+    "1532:006f",
+    "1532:0070",
+    "1532:0072",
+    "1532:0073",
+    "1532:007a",
+    "1532:007b",
+    "1532:007c",
+    "1532:007d",
+    "1532:0086",
+    "1532:0088",
+    "1532:008f",
+    "1532:0090",
+    "1532:00a7",
+    "1532:00a8",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00af",
+    "1532:00b0",
+    "1532:00b9",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7",
+    "1532:025a",
+    "1532:025c"
+   ],
+   "wheel free": [
+    "1532:0099",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00cb",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7"
+   ],
+   "wheel faster": [
+    "1532:0099",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00cb",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7"
+   ],
+   "wheel smart": [
+    "1532:0099",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00cb",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7"
+   ],
+   "battery": [
+    "1532:0044",
+    "1532:0045",
+    "1532:0059",
+    "1532:005a",
+    "1532:006f",
+    "1532:0070",
+    "1532:0072",
+    "1532:0073",
+    "1532:007a",
+    "1532:007b",
+    "1532:007c",
+    "1532:007d",
+    "1532:0086",
+    "1532:0088",
+    "1532:008f",
+    "1532:0090",
+    "1532:00a7",
+    "1532:00a8",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00af",
+    "1532:00b0",
+    "1532:00b9",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7",
+    "1532:0258",
+    "1532:025a",
+    "1532:025c",
+    "1532:0271",
+    "1532:0290",
+    "1532:0292",
+    "1532:0296",
+    "1532:0298",
+    "1532:02b9",
+    "1532:02ba",
+    "1532:02cd",
+    "1532:02d2",
+    "1532:02d4",
+    "1532:02d5",
+    "1532:02d7"
+   ],
+   "charging": [
+    "1532:0044",
+    "1532:0045",
+    "1532:0059",
+    "1532:005a",
+    "1532:006f",
+    "1532:0070",
+    "1532:0072",
+    "1532:0073",
+    "1532:007a",
+    "1532:007b",
+    "1532:007c",
+    "1532:007d",
+    "1532:0086",
+    "1532:0088",
+    "1532:008f",
+    "1532:0090",
+    "1532:00a7",
+    "1532:00a8",
+    "1532:00aa",
+    "1532:00ab",
+    "1532:00af",
+    "1532:00b0",
+    "1532:00cc",
+    "1532:00cd",
+    "1532:00d6",
+    "1532:00d7",
+    "1532:0258",
+    "1532:025a",
+    "1532:025c",
+    "1532:0271",
+    "1532:0290",
+    "1532:0292",
+    "1532:0296",
+    "1532:0298",
+    "1532:02b9",
+    "1532:02ba",
+    "1532:02cd",
+    "1532:02d2",
+    "1532:02d4",
+    "1532:02d5",
+    "1532:02d7"
+   ]
+  },
+  "without": {
+   "another driver of this app lights it, over other messages": {
+    "1532:0043": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0025": [
+     "dpi",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:0024": [
+     "dpi",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:003e": [
+     "dpi",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ]
+   },
+   "it runs on batteries that are not charged in it": {
+    "1532:00b9": [
+     "charging"
+    ]
+   },
+   "this app does not light it: OpenRazer has no frame of colors for it": {
+    "1532:0042": [
+     "rate"
+    ],
+    "1532:002f": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0032": [
+     "dpi",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:0039": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0048": [
+     "dpi",
+     "rate",
+     "sleep",
+     "low battery"
+    ],
+    "1532:004f": [
+     "dpi",
+     "rate"
+    ],
+    "1532:005f": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0037": [
+     "rate",
+     "dpi"
+    ],
+    "1532:0015": [
+     "rate",
+     "dpi"
+    ],
+    "1532:002e": [
+     "rate",
+     "dpi"
+    ],
+    "1532:0041": [
+     "rate",
+     "dpi"
+    ],
+    "1532:0036": [
+     "rate",
+     "dpi"
+    ],
+    "1532:0034": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0016": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0029": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0040": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0013": [
+     "rate",
+     "dpi"
+    ],
+    "1532:005b": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0020": [
+     "rate",
+     "dpi"
+    ],
+    "1532:005e": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0054": [
+     "dpi",
+     "rate"
+    ],
+    "1532:0038": [
+     "rate",
+     "dpi"
+    ],
+    "1532:0062": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:0083": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:0094": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:0095": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00e0": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:009e": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:009f": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:003f": [
+     "dpi",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:0077": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:0080": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:009c": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:001f": [
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging",
+     "dpi"
+    ],
+    "1532:00a5": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00a6": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00da": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00db": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00b2": [
+     "dpi",
+     "stages",
+     "rate"
+    ],
+    "1532:00b6": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00b7": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00c2": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00c3": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00b3": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:009a": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00b4": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00b8": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00d3": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00d4": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00be": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00bf": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00c0": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00c1": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00de": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00df": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00c4": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00c5": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00c7": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00c8": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00d0": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00d1": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00e5": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ],
+    "1532:00e6": [
+     "dpi",
+     "stages",
+     "rate",
+     "sleep",
+     "low battery",
+     "battery",
+     "charging"
+    ]
+   }
+  }
  }
 }

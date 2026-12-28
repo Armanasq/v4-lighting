@@ -109,6 +109,8 @@ int main(int argc, char **argv)
     for (int i = 0; i < got && argv[2][0] == 'r'; i++) printf("%02x", (unsigned char)text[i]);
 }
 """
+SAMPLES = {"dpi": bytes([3, 32, 3, 32]), "dpi_stages": bytes([1, *[3, 32] * 10]), "poll_rate": b"500", "device_idle_time": b"900", "charge_low_threshold": b"38", "scroll_mode": b"1",
+           "scroll_acceleration": b"1", "scroll_smart_reel": b"1"}  # something to write to each
 PARSERS = """
 static int kstrtouint(const char *s, int base, unsigned *out) { *out = (unsigned)strtoul(s, NULL, 0); return 0; }
 static int kstrtou16(const char *s, int base, u16 *out) { *out = (u16)strtoul(s, NULL, 0); return 0; }
@@ -191,3 +193,25 @@ def settings(source, folder):
         *sent, said = run.stdout.split("\n") if run.returncode == 0 else [None]
         return said and ([bytes.fromhex(line.split()[2]) for line in sent], bytes.fromhex(said[2:]) if way == "read" else None)
     return ask
+
+
+def owned(source, folder, coverage):
+    """{product: [(number of the setting in v4hid.c, the largest resolution or the codes of the rates (0x100 more for the newer message), [report to read, *reports to write])]}
+    of all mice and keyboards of which OpenRazer's service lists a setting, but for those that `coverage`, docs/research/coverage/razer.json, leaves without."""
+    from make_catalog import hardware
+    from make_razer import RATES, SETTINGS
+    ask, found = settings(source, folder), {}
+    left = {(id, name) for models in coverage["settings"]["without"].values() for id, names in models.items() for name in names}
+    for *_, attribute in hardware(source):
+        product = attribute("USB_PID")
+        for number, (name, (file, get, _)) in enumerate(SETTINGS.items()):
+            if get not in attribute("METHODS") or (f"1532:{product:04x}", name) in left:
+                continue
+            read, write = ask(product, file, "read", bytes(80)), ask(product, file, "write", SAMPLES[file]) if file in SAMPLES else ((), None)
+            assert read and write and len(read[0]) == 1, f"{product:04x} {name}: OpenRazer's own code refuses it"
+            most = attribute("DPI_MAX") if name in ("dpi", "stages") else 0
+            if name == "rate":
+                newer = write[0][0][7] == 0x40
+                most = sum((8000 if newer else 1000) // rate for rate in attribute("POLL_RATES") or RATES) + 0x100 * newer
+            found.setdefault(product, []).append((number, most, [*read[0], *write[0]]))
+    return found
