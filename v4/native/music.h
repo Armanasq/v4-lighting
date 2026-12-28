@@ -355,39 +355,45 @@ static void press(struct played *m, double step, double least)
 
 static const int WHITE[12] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};  /* which white key of the octave it is, or which one is before a black key */
 
-/* The keys of a piano, seen from above: white ones at the front, black ones between them at the back. As many octaves as there is room for. */
+/* The keys of a piano, seen from above: white ones, and shorter black ones on them at the back. On a wide keyboard they go from C3 to E5. */
 static struct rgb piano(const struct frame *f, const struct spot *k)
 {
-    const struct keys *m = &f->e->played.own.keys;
-    const struct seen_at a = view(f, k);
-    const int octaves = (int)clamp(floor((a.w - 1) / 7), 1, 5), whites = 7 * octaves + 1, first = octaves > 3 ? 0 : octaves == 3 ? 12 : MIDDLE_C;
+    static const int KEY_OF[7] = {0, 2, 4, 5, 7, 9, 11};
     const struct played *p = &f->e->played;
+    const struct keys *m = &p->own.keys;
+    const struct seen_at a = view(f, k);
     if (small(f)) {
         int best = MIDDLE_C;
         for (int i = 0; i < V4E_KEYS; i++)
             best = m->glow[i] > m->glow[best] ? i : best;
-        return glow_along(f, blend(tint(f, 1), tint(f, 2), best / (V4E_KEYS - 1.)));
+        return glow_along(f, blend(tint(f, 0), tint(f, 1 + (best >= MIDDLE_C) + (best >= MIDDLE_C + 12)), clamp(1.5 * m->glow[best], 0, 1)));
     }
-    const int row = height_of(f->stage) < .5, back = !row && a.v < .5;  /* a single row of lights has all keys side by side */
-    const double place = row ? a.u * (12 * octaves + 1) : a.u * whites, nearest = floor(place + .5);
-    const int gap = (int)nearest - 1, dark = row ? (0x54A >> (int)clamp(place, 0, 12 * octaves) % 12) & 1
-                                                 : back && gap >= 0 && gap < whites - 1 && gap % 7 != 2 && gap % 7 != 6;  /* none after E and B */
-    struct rgb c = dim(tint(f, 0), dark ? .03 : .2 + .05 * p->calm * sin(2 * PI * p->clock / 6 - 5 * a.u));
+    /* a white key is so wide that a light fits between two black ones */
+    const int whites = (int)clamp(floor(a.w / 1.35), 8, 36), first = whites > 21 ? 0 : whites < 12 ? MIDDLE_C : 12;
+    const int count = (whites - 1) / 7 * 12 + KEY_OF[(whites - 1) % 7] + 1;
+    int key;
+    if (height_of(f->stage) < .5)  /* a single row of lights has them all side by side */
+        key = (int)clamp(floor(a.u * count), 0, count - 1);
+    else {
+        const double place = clamp(a.u * whites, 0, whites - 1e-6), edge = floor(place + .5);
+        const int before = (int)edge - 1, black = a.v < .5 && before >= 0 && before < whites - 1 && before % 7 != 2 && before % 7 != 6  /* none after E and B */
+                                                  && fabs(place - edge) * a.w / whites <= .5;
+        const int white = black ? before : (int)place;
+        key = white / 7 * 12 + KEY_OF[white % 7] + black;
+    }
+    double glow = 0;
     for (int i = 0; i < V4E_KEYS; i++) {
-        if (m->glow[i] < .01)
-            continue;
-        int key = i - first;  /* what is too low or too high for these octaves is played in the nearest one */
-        while (key < 0)
-            key += 12;
-        while (key > 12 * octaves)
-            key -= 12;
-        const int note = key % 12, black = (0x54A >> note) & 1, white = key / 12 * 7 + WHITE[note];
-        const double at = row ? key + .5 : black ? white + 1 : white + .5;
-        /* a black key is at the back only. A light just beside a key shows some of it, as the lights stand farther apart in places than the keys */
-        const double seen = !row && (black ? !back : dark) ? 0 : clamp((.85 - fabs(place - at)) / .35, 0, 1) * m->glow[i];
-        c = blend(c, blend(blend(tint(f, 1), tint(f, 2), key / (12. * octaves)), (struct rgb){1, 1, 1}, .55 * m->hit[i]), seen);
+        int shown = i - first;  /* what is too low or too high for these keys is played in the nearest octave they have */
+        while (shown < 0)
+            shown += 12;
+        while (shown >= count)
+            shown -= 12;
+        if (shown == key)
+            glow = fmax(glow, m->glow[i]);
     }
-    return over(f, c, 1);
+    const int black = (0x54A >> key % 12) & 1, octave = (key + first) / 12;
+    const struct rgb rest = dim(tint(f, 0), black ? 0 : .7 - .15 * p->calm * (1 + .4 * sin(2 * PI * p->clock / 6 - 5 * a.u)));
+    return over(f, blend(rest, tint(f, 1 + (octave + 2) % 3), clamp(1.5 * glow, 0, 1)), 1);
 }
 
 static double step_of(int key)  /* above the lowest line, G2 or E4. A sharp stands where its white key does */
