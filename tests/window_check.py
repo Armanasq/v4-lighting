@@ -4290,7 +4290,8 @@ def surprises():
     check("cursor", lit >= 4 and apart == 1, f"its preview has at least {lit} lights in every moment of 10 s, and it is laid on {'each device' if apart else 'the whole desk'}")
 
     def focused():
-        return next((text for text, _, _, face in w.controls() if face.state().focused), "")
+        """The innermost, as the page around it says so too, without a name, if a screen reader could be there."""
+        return next((text for text, _, _, face in reversed(w.controls()) if face.state().focused and text), "")
     trail = []  # said if it fails
 
     def note(step):
