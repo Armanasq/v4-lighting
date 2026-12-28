@@ -86,10 +86,10 @@ static double soft(double distance, double width)  /* like bump(), but nothing a
 }
 static struct rgb tint(const struct frame *f, int i) { const int n = (int)f->e->look.count; return f->e->color[(i % n + n) % n]; }
 static struct rgb add(struct rgb a, struct rgb b, double k) { return (struct rgb){fmin(1, a.r + b.r * k), fmin(1, a.g + b.g * k), fmin(1, a.b + b.b * k)}; }
-static double segment(double x, double y, double ax, double ay, double bx, double by)  /* how far a point is from a line */
+static double segment(double x, double y, double ax, double ay, double bx, double by)  /* how far a point is from a line, squared */
 {
-    const double dx = bx - ax, dy = by - ay, u = clamp(((x - ax) * dx + (y - ay) * dy) / fmax(1e-9, dx * dx + dy * dy), 0, 1);
-    return hypot(x - ax - u * dx, y - ay - u * dy);
+    const double dx = bx - ax, dy = by - ay, u = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1), h = x - ax - u * dx, v = y - ay - u * dy;
+    return h * h + v * v;
 }
 static const struct hit *last_hit(const struct played *m, int kind) { return &m->last[kind - KICK]; }  /* its strength is 0 if there was none */
 static double struck(const struct played *m, int kind, double fall)  /* 1 at a hit, then less */
@@ -696,7 +696,7 @@ static struct rgb dancer(struct rgb c, const double (*j)[2], double x, double y,
 {
     static const int BONES[][2] = {{NECK, L_SHOULDER}, {NECK, R_SHOULDER}, {L_SHOULDER, L_ELBOW}, {L_ELBOW, L_HAND}, {R_SHOULDER, R_ELBOW}, {R_ELBOW, R_HAND},
                                    {L_HIP, L_KNEE}, {L_KNEE, L_FOOT}, {R_HIP, R_KNEE}, {R_KNEE, R_FOOT}};
-    double d = 9, left = 9, right = -9, top = 9, bottom = -9;
+    double d = 81, left = 9, right = -9, top = 9, bottom = -9;
     if (fabs(x - j[NECK][0]) > 6)
         return c;
     for (int n = 0; n < JOINTS; n++) {
@@ -705,9 +705,12 @@ static struct rgb dancer(struct rgb c, const double (*j)[2], double x, double y,
     }
     if (x < left - 1.4 || x > right + 1.4 || y < top - 1.4 || y > bottom + 1.4)  /* nothing of them reaches so far */
         return c;
-    for (size_t n = 0; n < sizeof BONES / sizeof *BONES; n++)
-        d = fmin(d, segment(x, y, j[BONES[n][0]][0], j[BONES[n][0]][1], j[BONES[n][1]][0], j[BONES[n][1]][1]));
-    const double body = segment(x, y, j[NECK][0], j[NECK][1], (j[L_HIP][0] + j[R_HIP][0]) / 2, j[L_HIP][1]), head = fmax(0, hypot(x - j[HEAD][0], y - j[HEAD][1]) - .3);
+    for (size_t n = 0; n < sizeof BONES / sizeof *BONES; n++) {
+        const double here = segment(x, y, j[BONES[n][0]][0], j[BONES[n][0]][1], j[BONES[n][1]][0], j[BONES[n][1]][1]);
+        d = here < d ? here : d;
+    }
+    d = sqrt(d);
+    const double body = sqrt(segment(x, y, j[NECK][0], j[NECK][1], (j[L_HIP][0] + j[R_HIP][0]) / 2, j[L_HIP][1])), head = fmax(0, hypot(x - j[HEAD][0], y - j[HEAD][1]) - .3);
     const double hands = fmin(hypot(x - j[L_HAND][0], y - j[L_HAND][1]), hypot(x - j[R_HAND][0], y - j[R_HAND][1]));
     const double face = soft(head, 1) * light, hand = soft(hands, 1.05) * light * (.45 + .55 * sparkle);
     c = blend(c, color, soft(d, 1.05) * light);
