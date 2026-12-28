@@ -93,7 +93,7 @@ class Timing(QObject):
 
     def _open(self):
         """(layer, its timeline, Values, the name of the value that is shown) or None without a timeline."""
-        layer, of = self._layer(), (self.bridge.current, self.bridge.layer)
+        layer, of = self._layer(), ((self.bridge._look() or {}).get("name"), self.bridge.layer)
         if of != self.of:
             self.name, self.at, self.of = None, 0, of
         line = layer and layer.get("timeline")
