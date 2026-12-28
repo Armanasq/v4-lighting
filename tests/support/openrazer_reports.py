@@ -91,7 +91,7 @@ int main(int argc, char **argv)
     }
 }
 """
-FILES = ("dpi", "dpi_stages", "poll_rate", "device_idle_time", "charge_low_threshold", "charge_level", "charge_status", "scroll_mode", "scroll_acceleration", "scroll_smart_reel")
+FILES = ("dpi", "dpi_stages", "poll_rate", "device_idle_time", "charge_low_threshold", "charge_level", "charge_status", "scroll_mode", "scroll_acceleration", "scroll_smart_reel", "firmware_version")
 MAIN_SETTINGS = r"""
 void print_erroneous_report(struct hid_device *hdev, struct razer_report *report, const char *message) { die(message); }
 int main(int argc, char **argv)
@@ -196,7 +196,7 @@ def settings(source, folder):
 
 
 def owned(source, folder, coverage):
-    """{product: [(number of the setting in v4hid.c, the largest resolution or the codes of the rates (0x100 more for the newer message), [report to read, *reports to write])]}
+    """{product: [(number of the setting in v4hid.c, the largest resolution (0x10000 more if it is one byte each way) or the codes of the rates (0x100 more for the newer message), [report to read, *reports to write])]}
     of all mice and keyboards of which OpenRazer's service lists a setting, but for those that `coverage`, docs/research/coverage/razer.json, leaves without."""
     from make_catalog import hardware
     from make_razer import RATES, SETTINGS
@@ -205,11 +205,13 @@ def owned(source, folder, coverage):
     for *_, attribute in hardware(source):
         product = attribute("USB_PID")
         for number, (name, (file, get, _)) in enumerate(SETTINGS.items()):
-            if get not in attribute("METHODS") or (f"1532:{product:04x}", name) in left:
+            byte = name == "dpi" and "get_dpi_xy_byte" in attribute("METHODS")
+            if get + "_byte" * byte not in attribute("METHODS") or (f"1532:{product:04x}", name) in left:
                 continue
-            read, write = ask(product, file, "read", bytes(80)), ask(product, file, "write", SAMPLES[file]) if file in SAMPLES else ((), None)
+            sample = bytes([30, 30]) if byte else SAMPLES.get(file)
+            read, write = ask(product, file, "read", bytes(80)), ask(product, file, "write", sample) if file in SAMPLES else ((), None)
             assert read and write and len(read[0]) == 1, f"{product:04x} {name}: OpenRazer's own code refuses it"
-            most = attribute("DPI_MAX") if name in ("dpi", "stages") else 0
+            most = attribute("DPI_MAX") + 0x10000 * byte if name in ("dpi", "stages") else 0
             if name == "rate":
                 newer = write[0][0][7] == 0x40
                 most = sum((8000 if newer else 1000) // rate for rate in attribute("POLL_RATES") or RATES) + 0x100 * newer

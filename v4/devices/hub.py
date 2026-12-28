@@ -180,7 +180,7 @@ class Hub:
     @property
     def devices(self):
         with self.changed:
-            return [worker.light.device for worker in self.workers.values()]
+            return [worker.light.device for worker in self.workers.values() if not worker.light.unlit]
 
     @property
     def fps(self):
@@ -197,7 +197,8 @@ class Hub:
 
     def draw(self, frames, looks=None):
         with self.changed:
-            self.frames, self.looks, self.count = frames, looks or {}, self.count + 1
+            unlit = {id: b"" for id, worker in self.workers.items() if worker.light.unlit}  # they have things to do all the same
+            self.frames, self.looks, self.count = {**frames, **unlit}, looks or {}, self.count + 1
             self.changed.notify_all()
 
     def adopt(self, options):
@@ -242,7 +243,8 @@ class Hub:
         """How each light is doing, as plain data. "effect" is the name of its own effect that it shows instead of frames, or "".
         "clock": see Light. "steady": it gets one still picture, "because" of that, so nothing may blink there. "keeps", "effects": see Light.
         "battery": whether it runs on one. "fed": whether it lives on the power of this computer, see fed(). "beside": which other program
-        runs that could light it too, in words, or "". "power": what to tell the user if it is dimmed for what feeds it, see power.py."""
+        runs that could light it too, in words, or "". "power": what to tell the user if it is dimmed for what feeds it, see power.py.
+        "unlit": see Light."""
         with self.changed:
             workers = list(self.workers.values())
             stopped = dict(self.stopped)
@@ -253,7 +255,7 @@ class Hub:
         return {"name": w.light.device.name, "kind": w.light.device.kind, "by": w.by, "state": w.state(),
                 "fps": w.light.fps, "map": w.light.map, "proof": w.light.proof,
                 "effect": getattr(w.light, "effect", ""), "clock": w.light.clock, "steady": w.light.one_color, "because": w.light.because, "keeps": w.light.keeps,
-                "power": w.light.supply.says() if w.light.supply else "", "fed": w.fed, "battery": w.battery, "beside": w.beside, "effects": w.light.effects}
+                "power": w.light.supply.says() if w.light.supply else "", "fed": w.fed, "battery": w.battery, "beside": w.beside, "effects": w.light.effects, "unlit": w.light.unlit}
 
     def dark(self):
         """{id: one sentence} of what is connected and not lit, from the first backend that has something to say about it."""
@@ -269,7 +271,7 @@ class Hub:
     def status(self):
         """(whether something is lit, one line for the user, the setup job that solves the problem or None)"""
         with self.changed:
-            names = [worker.light.device.name for worker in self.workers.values()]
+            names = [worker.light.device.name for worker in self.workers.values() if not worker.light.unlit]
             problems = [self.problems[name] for name in self.finds if name in self.problems] + [f"{light['name']}: {light['state']}" for light in self.stopped.values()]
         problem = next((p for p in problems if getattr(p, "fix", None)), None) or (problems[0] if problems and not names else None)
         if self.resting:

@@ -6,7 +6,8 @@
 simulated devices only. If you have one, [telling us what it did](https://github.com/Armanasq/v4-lighting/issues/new/choose) is the most
 useful thing you can do.
 
-- 674 USB products of 44 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 730 USB products of 44 makers have a driver. 4 of them were tried on a real one: MSI M99 Pro, MSI Titan GT77HX keyboard, Razer BlackWidow V4, Razer Goliathus Extended Chroma.
+- 56 of them are not lit by the app: it only reaches what they keep themselves, such as the resolution of a mouse.
 - Of the other kinds of lights, tried on a real one: BanlanX SP548E.
 
 ## How to read the tables
@@ -14,7 +15,7 @@ useful thing you can do.
 | Column | Meaning |
 |---|---|
 | Tried | **yes**: someone saw the right colors on a real one. **no**: only simulated. Such a USB device stays dark until you switch it on, unless a maker's program lights it |
-| Linux, Windows | **yes**: the app has a way to light it there. **-**: it has none. A program's name: that program has to run, and lights it for the app |
+| Linux, Windows | **yes**: the app has a way to light it there. **-**: it has none. **settings only**: it is not lit, but its settings are reached. A program's name: that program has to run, and lights it for the app |
 
 Under Windows, the app's own USB drivers are new and none of them has been tried on a real device there. On Linux, a Razer device without a
 driver here is lit through [OpenRazer](https://openrazer.github.io), if that is installed. A device that the app doesn't know gets nothing.
@@ -549,12 +550,18 @@ What the app sees on your computer: **Gear → Add lights**.
 | Product | Kind | USB number | Tried | Linux | Windows |
 |---|---|---|---|---|---|
 | Lian Li O11 Dynamic - Razer Edition | strip | `1532:0f13` | no | yes | - |
+| Razer Abyssus 1800 | mouse | `1532:0020` | no | settings only | - |
+| Razer Abyssus 2000 | mouse | `1532:005e` | no | settings only | - |
+| Razer Abyssus 2014 | mouse | `1532:0042` | no | settings only | - |
 | Razer Abyssus Elite (D.Va Edition) | mouse | `1532:006a` | no | yes | Razer Synapse |
 | Razer Abyssus Essential | mouse | `1532:006b` | no | yes | Razer Synapse |
+| Razer Abyssus V2 | mouse | `1532:005b` | no | settings only | - |
 | Razer Base Station Chroma | headset stand | `1532:0f08` | no | yes | - |
 | Razer Base Station V2 Chroma | headset stand | `1532:0f20` | no | yes | - |
 | Razer Basilisk | mouse | `1532:0064` | no | yes | Razer Synapse |
 | Razer Basilisk Essential | mouse | `1532:0065` | no | yes | Razer Synapse |
+| Razer Basilisk Mobile (Receiver) | mouse | `1532:00d4` | no | settings only | - |
+| Razer Basilisk Mobile (Wired) | mouse | `1532:00d3` | no | settings only | - |
 | Razer Basilisk Ultimate (Receiver) | mouse | `1532:0088` | no | yes | Razer Synapse |
 | Razer Basilisk Ultimate (Wired) | mouse | `1532:0086` | no | yes | Razer Synapse |
 | Razer Basilisk V2 | mouse | `1532:0085` | no | yes | Razer Synapse |
@@ -569,6 +576,7 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Basilisk V3 X HyperSpeed | mouse | `1532:00b9` | no | yes | Razer Synapse |
 | Razer Basilisk V4 Pro (Wired) | mouse | `1532:00e2` | no | yes | Razer Synapse |
 | Razer Basilisk V4 Pro (Wireless) | mouse | `1532:00e3` | no | yes | Razer Synapse |
+| Razer Basilisk X HyperSpeed | mouse | `1532:0083` | no | settings only | - |
 | Razer BlackWidow (2019) | keyboard | `1532:0241` | no | yes | Razer Synapse |
 | Razer BlackWidow Chroma | keyboard | `1532:0203` | no | yes | Razer Synapse |
 | Razer BlackWidow Chroma (Overwatch) | keyboard | `1532:0211` | no | yes | Razer Synapse |
@@ -634,6 +642,8 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Chroma Hardware Development Kit (HDK) | strip | `1532:0f09` | no | yes | - |
 | Razer Chroma PC Case Lighting Kit | strip | `1532:0f0e` | no | yes | - |
 | Razer Cobra | mouse | `1532:00a3` | no | yes | Razer Synapse |
+| Razer Cobra HyperSpeed (Wired) | mouse | `1532:00da` | no | settings only | - |
+| Razer Cobra HyperSpeed (Wireless) | mouse | `1532:00db` | no | settings only | - |
 | Razer Cobra Pro (Wired) | mouse | `1532:00af` | no | yes | Razer Synapse |
 | Razer Cobra Pro (Wireless) | mouse | `1532:00b0` | no | yes | Razer Synapse |
 | Razer Core | gpu | `1532:0215` | no | yes | - |
@@ -641,6 +651,11 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Cynosa Chroma | keyboard | `1532:022a` | no | yes | Razer Synapse |
 | Razer Cynosa Lite | keyboard | `1532:023f` | no | yes | Razer Synapse |
 | Razer Cynosa V2 | keyboard | `1532:025e` | no | yes | Razer Synapse |
+| Razer DeathAdder 1800 | mouse | `1532:0038` | no | settings only | - |
+| Razer DeathAdder 2000 | mouse | `1532:004f` | no | settings only | - |
+| Razer DeathAdder 2000 | mouse | `1532:005f` | no | settings only | - |
+| Razer DeathAdder 2013 | mouse | `1532:0037` | no | settings only | - |
+| Razer DeathAdder 3500 | mouse | `1532:0054` | no | settings only | - |
 | Razer DeathAdder Chroma | mouse | `1532:0043` | no | yes | Razer Synapse |
 | Razer DeathAdder Elite | mouse | `1532:005c` | no | yes | Razer Synapse |
 | Razer DeathAdder Essential | mouse | `1532:006e` | no | yes | Razer Synapse |
@@ -651,6 +666,16 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer DeathAdder V2 Mini | mouse | `1532:008c` | no | yes | Razer Synapse |
 | Razer DeathAdder V2 Pro (Wired) | mouse | `1532:007c` | no | yes | Razer Synapse |
 | Razer DeathAdder V2 Pro (Wireless) | mouse | `1532:007d` | no | yes | Razer Synapse |
+| Razer DeathAdder V2 X HyperSpeed | mouse | `1532:009c` | no | settings only | - |
+| Razer DeathAdder V3 | mouse | `1532:00b2` | no | settings only | - |
+| Razer DeathAdder V3 HyperSpeed (Wired) | mouse | `1532:00c4` | no | settings only | - |
+| Razer DeathAdder V3 HyperSpeed (Wireless) | mouse | `1532:00c5` | no | settings only | - |
+| Razer DeathAdder V3 Pro (Wired) | mouse | `1532:00b6` | no | settings only | - |
+| Razer DeathAdder V3 Pro (Wired) | mouse | `1532:00c2` | no | settings only | - |
+| Razer DeathAdder V3 Pro (Wireless) | mouse | `1532:00b7` | no | settings only | - |
+| Razer DeathAdder V3 Pro (Wireless) | mouse | `1532:00c3` | no | settings only | - |
+| Razer DeathAdder V4 Pro (Wired) | mouse | `1532:00be` | no | settings only | - |
+| Razer DeathAdder V4 Pro (Wireless) | mouse | `1532:00bf` | no | settings only | - |
 | Razer DeathStalker Chroma | keyboard | `1532:0204` | no | yes | Razer Synapse |
 | Razer DeathStalker V2 | keyboard | `1532:0295` | no | yes | Razer Synapse |
 | Razer DeathStalker V2 Pro (Wired) | keyboard | `1532:0292` | no | yes | Razer Synapse |
@@ -679,6 +704,8 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Huntsman V3 Pro 8KHz | keyboard | `1532:02cf` | no | yes | Razer Synapse |
 | Razer Huntsman V3 Pro Mini | keyboard | `1532:02b0` | no | yes | Razer Synapse |
 | Razer Huntsman V3 Pro TKL | keyboard | `1532:02a7` | no | yes | Razer Synapse |
+| Razer HyperPolling Wireless Dongle | mouse | `1532:00b3` | no | settings only | - |
+| Razer Imperator 2012 | mouse | `1532:002f` | no | settings only | - |
 | Razer Joro | keyboard | `1532:02cd` | no | yes | Razer Synapse |
 | Razer Kraken 7.1 Chroma | headset | `1532:0504` | no | yes | Razer Synapse |
 | Razer Kraken 7.1 V2 | headset | `1532:0510` | no | yes | Razer Synapse |
@@ -714,14 +741,22 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Mouse Bungee V3 Chroma | accessory | `1532:0f1d` | no | yes | - |
 | Razer Mouse Dock | light | `1532:007e` | no | yes | - |
 | Razer Mouse Dock V2 Pro | light | `1532:00f1` | no | yes | - |
+| Razer Naga | mouse | `1532:0015` | no | settings only | - |
+| Razer Naga 2012 | mouse | `1532:002e` | no | settings only | - |
+| Razer Naga 2014 | mouse | `1532:0040` | no | settings only | - |
 | Razer Naga Chroma | mouse | `1532:0053` | no | yes | Razer Synapse |
 | Razer Naga Classic | mouse | `1532:0093` | no | yes | Razer Synapse |
+| Razer Naga Epic | mouse | `1532:001f` | no | settings only | - |
 | Razer Naga Epic Chroma | mouse | `1532:003e` | no | yes | Razer Synapse |
+| Razer Naga Epic Chroma (Wireless) | mouse | `1532:003f` | no | settings only | - |
+| Razer Naga Hex | mouse | `1532:0041` | no | settings only | - |
+| Razer Naga Hex (Red) | mouse | `1532:0036` | no | settings only | - |
 | Razer Naga Hex V2 | mouse | `1532:0050` | no | yes | Razer Synapse |
 | Razer Naga Left-Handed Edition | mouse | `1532:008d` | no | yes | Razer Synapse |
 | Razer Naga Pro (Wired) | mouse | `1532:008f` | no | yes | Razer Synapse |
 | Razer Naga Pro (Wireless) | mouse | `1532:0090` | no | yes | Razer Synapse |
 | Razer Naga Trinity | mouse | `1532:0067` | no | yes | Razer Synapse |
+| Razer Naga V2 HyperSpeed (Receiver) | mouse | `1532:00b4` | no | settings only | - |
 | Razer Naga V2 Pro (Wired) | mouse | `1532:00a7` | no | yes | Razer Synapse |
 | Razer Naga V2 Pro (Wireless) | mouse | `1532:00a8` | no | yes | Razer Synapse |
 | Razer Naga X | mouse | `1532:0096` | no | yes | Razer Synapse |
@@ -735,10 +770,21 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Ornata V3 Tenkeyless | keyboard | `1532:02a3` | no | yes | Razer Synapse |
 | Razer Ornata V3 X | keyboard | `1532:0294` | no | yes | Razer Synapse |
 | Razer Ornata V3 X | keyboard | `1532:02a2` | no | yes | Razer Synapse |
+| Razer Orochi (Wired) | mouse | `1532:0048` | no | settings only | - |
+| Razer Orochi 2013 | mouse | `1532:0039` | no | settings only | - |
+| Razer Ouroboros 2012 | mouse | `1532:0032` | no | settings only | - |
+| Razer Pro Click (Receiver) | mouse | `1532:0077` | no | settings only | - |
+| Razer Pro Click (Wired) | mouse | `1532:0080` | no | settings only | - |
+| Razer Pro Click Mini (Receiver) | mouse | `1532:009a` | no | settings only | - |
+| Razer Pro Click V2 (Wired) | mouse | `1532:00d0` | no | settings only | - |
+| Razer Pro Click V2 (Wireless) | mouse | `1532:00d1` | no | settings only | - |
+| Razer Pro Click V2 Vertical Edition (Wired) | mouse | `1532:00c7` | no | settings only | - |
+| Razer Pro Click V2 Vertical Edition (Wireless) | mouse | `1532:00c8` | no | settings only | - |
 | Razer Raptor 27 (165Hz) | monitor | `1532:0f28` | no | yes | - |
 | Razer Reclusa X Mini 65% | keyboard | `1532:02e3` | no | yes | Razer Synapse |
 | Razer Seiren Emote | microphone | `1532:0f1b` | no | yes | - |
 | Razer Strider Chroma | mousepad | `1532:0c05` | no | yes | Razer Synapse |
+| Razer Taipan | mouse | `1532:0034` | no | settings only | - |
 | Razer Tartarus Chroma | keypad | `1532:0208` | no | yes | Razer Synapse |
 | Razer Tartarus Pro | keypad | `1532:0244` | no | yes | Razer Synapse |
 | Razer Tartarus V2 | keypad | `1532:022b` | no | yes | Razer Synapse |
@@ -748,8 +794,19 @@ What the app sees on your computer: **Gear → Add lights**.
 | Razer Viper | mouse | `1532:0078` | no | yes | Razer Synapse |
 | Razer Viper 8KHz | mouse | `1532:0091` | no | yes | Razer Synapse |
 | Razer Viper Mini | mouse | `1532:008a` | no | yes | Razer Synapse |
+| Razer Viper Mini Signature Edition (Wired) | mouse | `1532:009e` | no | settings only | - |
+| Razer Viper Mini Signature Edition (Wireless) | mouse | `1532:009f` | no | settings only | - |
 | Razer Viper Ultimate (Wired) | mouse | `1532:007a` | no | yes | Razer Synapse |
 | Razer Viper Ultimate (Wireless) | mouse | `1532:007b` | no | yes | Razer Synapse |
+| Razer Viper V2 Pro (Wired) | mouse | `1532:00a5` | no | settings only | - |
+| Razer Viper V2 Pro (Wireless) | mouse | `1532:00a6` | no | settings only | - |
+| Razer Viper V3 HyperSpeed | mouse | `1532:00b8` | no | settings only | - |
+| Razer Viper V3 Pro (Wired) | mouse | `1532:00c0` | no | settings only | - |
+| Razer Viper V3 Pro (Wireless) | mouse | `1532:00c1` | no | settings only | - |
+| Razer Viper V3 Pro SE (Wired) | mouse | `1532:00de` | no | settings only | - |
+| Razer Viper V3 Pro SE (Wireless) | mouse | `1532:00df` | no | settings only | - |
+| Razer Viper V4 Pro (Wired) | mouse | `1532:00e5` | no | settings only | - |
+| Razer Viper V4 Pro (Wireless) | mouse | `1532:00e6` | no | settings only | - |
 
 ### Roccat
 

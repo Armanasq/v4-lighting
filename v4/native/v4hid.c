@@ -23,6 +23,7 @@
  *     writes are the only ones that a device may keep in its memory, as OpenRazer knows no other form
  *     of them. So they never repeat, go out only if the value is another one, and are never put back:
  *     that would be one more. v4/devices/controls.py asks the user first and counts them.
+ *     A model with 0 rows in MODELS has no lights that this driver sets: it gets the version and what GEAR has, and nothing else.
  *
  * Report: 90 bytes. status, transaction, remaining(2), protocol, size, class, command,
  * arguments(80), checksum (xor of bytes 2..87), reserved. The protocol was documented by the
@@ -30,7 +31,8 @@
  *
  * The numbers in MODELS come from OpenRazer 3.12.1 (GPL-2.0-or-later), driver/razerkbd_driver.c, razermouse_driver.c,
  * razeraccessory_driver.c and razerchromacommon.c, Copyright (c) 2015 Terri Cain, and razercommon.c, Copyright (c) 2015 Tim Theede,
- * 2015 Terri Cain. So do those in GEAR and the messages in ASKS, with daemon/openrazer_daemon/hardware (the largest resolution of each).
+ * 2015 Terri Cain. So do those in GEAR and the messages in ASKS, with daemon/openrazer_daemon/hardware (the largest resolution of each) and
+ * dbus_services/dbus_methods/nagahex.py (how a resolution becomes one byte).
  *
  * Models whose row in makers/razer.json names only OpenRGB come from OpenRGB (https://gitlab.com/CalcProgrammer1/OpenRGB, commit a4d6ce27,
  * GPL-2.0-or-later), Controllers/RazerController: RazerController/RazerController.cpp by Adam Honse (CalcProgrammer1), 22 Jan 2021 (lines
@@ -370,6 +372,62 @@ static const struct model MODELS[] = {
     {0x0F28, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x3F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 12, 0}, /* Raptor 27 (165Hz) */
     {0x0F2B, 0, EXTENDED_EXACT, 0x1F, 0x1F, 0x1F, 0x1F, BACK_EXTENDED, {0x00}, 1, 0, 600, 1, 15, 0}, /* Laptop Stand Chroma V2 */
     {0x0F52, 0, EXTENDED_EXACT, 0x3F, 0x3F, 0x3F, 0x3F, BACK_EXTENDED, {0x05}, 1, 0, 1000, 1, 12, 0}, /* Thunderbolt 5 Dock Chroma */
+    {0x0015, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Naga: no lights */
+    {0x001F, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Naga Epic: no lights */
+    {0x0020, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Abyssus 1800: no lights */
+    {0x002E, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Naga 2012: no lights */
+    {0x002F, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Imperator 2012: no lights */
+    {0x0032, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Ouroboros 2012: no lights */
+    {0x0034, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Taipan: no lights */
+    {0x0036, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Naga Hex (Red): no lights */
+    {0x0037, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* DeathAdder 2013: no lights */
+    {0x0038, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* DeathAdder 1800: no lights */
+    {0x0039, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Orochi 2013: no lights */
+    {0x003F, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Naga Epic Chroma (Wireless): no lights */
+    {0x0040, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Naga 2014: no lights */
+    {0x0041, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Naga Hex: no lights */
+    {0x0042, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Abyssus 2014: no lights */
+    {0x0048, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Orochi (Wired): no lights */
+    {0x004F, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* DeathAdder 2000: no lights */
+    {0x0054, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* DeathAdder 3500: no lights */
+    {0x005B, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Abyssus V2: no lights */
+    {0x005E, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* Abyssus 2000: no lights */
+    {0x005F, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* DeathAdder 2000: no lights */
+    {0x0077, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Pro Click (Receiver): no lights */
+    {0x0080, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Pro Click (Wired): no lights */
+    {0x0083, 0, EXTENDED, 0, 0, 0, 0xFF, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Basilisk X HyperSpeed: no lights */
+    {0x009A, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Pro Click Mini (Receiver): no lights */
+    {0x009C, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V2 X HyperSpeed: no lights */
+    {0x009E, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 59900, 0, 0, 0}, /* Viper Mini Signature Edition (Wired): no lights */
+    {0x009F, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 59900, 0, 0, 0}, /* Viper Mini Signature Edition (Wireless): no lights */
+    {0x00A5, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Viper V2 Pro (Wired): no lights */
+    {0x00A6, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Viper V2 Pro (Wireless): no lights */
+    {0x00B2, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 600, 0, 0, 0}, /* DeathAdder V3: no lights */
+    {0x00B3, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 59900, 0, 0, 0}, /* HyperPolling Wireless Dongle: no lights */
+    {0x00B4, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Naga V2 HyperSpeed (Receiver): no lights */
+    {0x00B6, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V3 Pro (Wired): no lights */
+    {0x00B7, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V3 Pro (Wireless): no lights */
+    {0x00B8, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 59900, 0, 0, 0}, /* Viper V3 HyperSpeed: no lights */
+    {0x00BE, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V4 Pro (Wired): no lights */
+    {0x00BF, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V4 Pro (Wireless): no lights */
+    {0x00C0, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Viper V3 Pro (Wired): no lights */
+    {0x00C1, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 59900, 0, 0, 0}, /* Viper V3 Pro (Wireless): no lights */
+    {0x00C2, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V3 Pro (Wired): no lights */
+    {0x00C3, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V3 Pro (Wireless): no lights */
+    {0x00C4, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V3 HyperSpeed (Wired): no lights */
+    {0x00C5, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* DeathAdder V3 HyperSpeed (Wireless): no lights */
+    {0x00C7, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Pro Click V2 Vertical Edition (Wired): no lights */
+    {0x00C8, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Pro Click V2 Vertical Edition (Wireless): no lights */
+    {0x00D0, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Pro Click V2 (Wired): no lights */
+    {0x00D1, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Pro Click V2 (Wireless): no lights */
+    {0x00D3, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Basilisk Mobile (Wired): no lights */
+    {0x00D4, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Basilisk Mobile (Receiver): no lights */
+    {0x00DA, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Cobra HyperSpeed (Wired): no lights */
+    {0x00DB, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Cobra HyperSpeed (Wireless): no lights */
+    {0x00DE, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 31000, 0, 0, 0}, /* Viper V3 Pro SE (Wired): no lights */
+    {0x00DF, 0, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 59900, 0, 0, 0}, /* Viper V3 Pro SE (Wireless): no lights */
+    {0x00E5, 3, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 59900, 0, 0, 0}, /* Viper V4 Pro (Wired): no lights */
+    {0x00E6, 3, EXTENDED, 0, 0, 0, 0x1F, BACK_EXTENDED, {0x00}, 0, 0, 59900, 0, 0, 0}, /* Viper V4 Pro (Wireless): no lights */
     // to here
 };
 
@@ -394,8 +452,11 @@ static const struct setting {
 enum { SETTINGS_ROWS = sizeof SETTINGS / sizeof *SETTINGS };
 
 /* What else mice and keyboards have. The order up to CHARGING is part of the interface. RATE_NEW is RATE in another message. */
-enum gear_name { DPI, STAGES, RATE, SLEEP, LOW_BATTERY, WHEEL_FREE, WHEEL_FASTER, WHEEL_SMART, BATTERY, CHARGING, GEAR_COUNT, RATE_NEW = GEAR_COUNT };
+/* DPI_BYTE and DPI_KEPT are DPI in other messages: one byte for each direction, and read from what is stored and not from what is in use. */
+enum gear_name { DPI, STAGES, RATE, SLEEP, LOW_BATTERY, WHEEL_FREE, WHEEL_FASTER, WHEEL_SMART, BATTERY, CHARGING, GEAR_COUNT, RATE_NEW = GEAR_COUNT,
+                 DPI_BYTE, DPI_KEPT };
 enum { DPI_LEAST = 100, STAGES_MOST = 5, SLEEP_LEAST = 60, SLEEP_MOST = 900, LOW_LEAST = 0x0C, LOW_MOST = 0x3F, STORE_KEEP = 0x01, GEAR_VALUES = 1 + 2 * STAGES_MOST };
+enum { BYTE_LEAST = 4 }; /* 3 would be 79 DPI */
 /* The messages. `store` and `asked` are the first argument of the write and of the read, as OpenRazer sends them: STORE_KEEP is its
  * VARSTORE. It has no other form of the writes with one, so nobody knows whether a device takes 0 there. RATE, SLEEP and
  * LOW_BATTERY have no such argument, so nobody knows whether they are kept, and they are treated as if they were. write == 0: only to read. */
@@ -411,11 +472,53 @@ static const struct { uint8_t class, write, read, size, read_size, store, asked;
     [BATTERY] = {0x07, 0, 0x80, 0, 0x02, 0, 0},
     [CHARGING] = {0x07, 0, 0x84, 0, 0x02, 0, 0},
     [RATE_NEW] = {0x00, 0x40, 0xC0, 0x02, 0x01, 0, 0},
+    [DPI_BYTE] = {0x04, 0x01, 0x81, 0x03, 0x03, 0, 0}, /* no byte says where it stays, so it counts as stored too */
+    [DPI_KEPT] = {0x04, 0x05, 0x85, 0x07, 0x07, STORE_KEEP, STORE_KEEP},
 };
 /* Which model has what, and the transaction of its write and its read. `again`: this one gets the new polling rate a second time, with 1 as its
  * first argument and this transaction. `most`: the largest resolution; for a polling rate the codes that it takes, one bit each. */
 static const struct gear { uint16_t product; uint8_t name, write, read, again; uint16_t most; } GEAR[] = {
     // make_razer.py writes gear from here: from OpenRazer's source. None of these was tried.
+    {0x0015, DPI_BYTE, 0xFF, 0xFF, 0, 5600}, /* Naga */
+    {0x0015, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x001F, DPI_BYTE, 0xFF, 0xFF, 0, 5600}, /* Naga Epic */
+    {0x001F, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x001F, SLEEP, 0xFF, 0xFF, 0, 0},
+    {0x001F, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x001F, BATTERY, 0, 0xFF, 0, 0},
+    {0x001F, CHARGING, 0, 0xFF, 0, 0},
+    {0x0020, DPI_BYTE, 0xFF, 0xFF, 0, 1800}, /* Abyssus 1800 */
+    {0x0020, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x002E, DPI_BYTE, 0xFF, 0xFF, 0, 5600}, /* Naga 2012 */
+    {0x002E, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x002F, DPI_KEPT, 0xFF, 0xFF, 0, 6400}, /* Imperator 2012 */
+    {0x002F, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0032, DPI, 0xFF, 0xFF, 0, 8200}, /* Ouroboros 2012 */
+    {0x0032, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0032, SLEEP, 0xFF, 0xFF, 0, 0},
+    {0x0032, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x0032, BATTERY, 0, 0xFF, 0, 0},
+    {0x0032, CHARGING, 0, 0xFF, 0, 0},
+    {0x0034, DPI, 0xFF, 0xFF, 0, 8200}, /* Taipan */
+    {0x0034, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0036, DPI_BYTE, 0xFF, 0xFF, 0, 5600}, /* Naga Hex (Red) */
+    {0x0036, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0037, DPI_BYTE, 0xFF, 0xFF, 0, 6400}, /* DeathAdder 2013 */
+    {0x0037, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0038, RATE, 0xFF, 0xFF, 0, 0x0B}, /* DeathAdder 1800 */
+    {0x0039, DPI_KEPT, 0xFF, 0xFF, 0, 6400}, /* Orochi 2013 */
+    {0x0039, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x003F, DPI, 0xFF, 0xFF, 0, 8200}, /* Naga Epic Chroma (Wireless) */
+    {0x003F, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x003F, SLEEP, 0xFF, 0xFF, 0, 0},
+    {0x003F, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x003F, BATTERY, 0, 0xFF, 0, 0},
+    {0x003F, CHARGING, 0, 0xFF, 0, 0},
+    {0x0040, DPI, 0xFF, 0xFF, 0, 8200}, /* Naga 2014 */
+    {0x0040, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0041, DPI_BYTE, 0xFF, 0xFF, 0, 5600}, /* Naga Hex */
+    {0x0041, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0042, RATE, 0xFF, 0xFF, 0, 0x0B}, /* Abyssus 2014 */
     {0x0044, DPI, 0xFF, 0xFF, 0, 16000}, /* Mamba (Wired) */
     {0x0044, RATE, 0x3F, 0xFF, 0, 0x0B},
     {0x0044, SLEEP, 0xFF, 0xFF, 0, 0},
@@ -429,11 +532,19 @@ static const struct gear { uint16_t product; uint8_t name, write, read, again; u
     {0x0045, BATTERY, 0, 0xFF, 0, 0},
     {0x0045, CHARGING, 0, 0xFF, 0, 0},
     {0x0046, DPI, 0xFF, 0xFF, 0, 16000}, /* Mamba Tournament Edition */
+    {0x0048, DPI, 0xFF, 0xFF, 0, 8200}, /* Orochi (Wired) */
+    {0x0048, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0048, SLEEP, 0xFF, 0xFF, 0, 0},
+    {0x0048, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
     {0x004C, DPI, 0xFF, 0xFF, 0, 16000}, /* Diamondback Chroma */
+    {0x004F, DPI, 0xFF, 0xFF, 0, 2000}, /* DeathAdder 2000 */
+    {0x004F, RATE, 0xFF, 0xFF, 0, 0x0B},
     {0x0050, DPI, 0x3F, 0x3F, 0, 16000}, /* Naga Hex V2 */
     {0x0050, RATE, 0x3F, 0x3F, 0, 0x0B},
     {0x0053, DPI, 0xFF, 0xFF, 0, 16000}, /* Naga Chroma */
     {0x0053, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0054, DPI, 0xFF, 0xFF, 0, 3500}, /* DeathAdder 3500 */
+    {0x0054, RATE, 0xFF, 0xFF, 0, 0x0B},
     {0x0059, DPI, 0x3F, 0x3F, 0, 16000}, /* Lancehead (Wired) */
     {0x0059, STAGES, 0xFF, 0xFF, 0, 16000},
     {0x0059, RATE, 0x3F, 0x3F, 0, 0x0B},
@@ -448,8 +559,14 @@ static const struct gear { uint16_t product; uint8_t name, write, read, again; u
     {0x005A, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
     {0x005A, BATTERY, 0, 0x3F, 0, 0},
     {0x005A, CHARGING, 0, 0x3F, 0, 0},
+    {0x005B, DPI, 0xFF, 0xFF, 0, 5000}, /* Abyssus V2 */
+    {0x005B, RATE, 0xFF, 0xFF, 0, 0x0B},
     {0x005C, DPI, 0x3F, 0x3F, 0, 16000}, /* DeathAdder Elite */
     {0x005C, RATE, 0x3F, 0x3F, 0, 0x0B},
+    {0x005E, DPI, 0xFF, 0xFF, 0, 2000}, /* Abyssus 2000 */
+    {0x005E, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x005F, DPI, 0xFF, 0xFF, 0, 2000}, /* DeathAdder 2000 */
+    {0x005F, RATE, 0xFF, 0xFF, 0, 0x0B},
     {0x0060, DPI, 0x3F, 0x3F, 0, 16000}, /* Lancehead Tournament Edition */
     {0x0060, STAGES, 0xFF, 0xFF, 0, 16000},
     {0x0060, RATE, 0x3F, 0x3F, 0, 0x0B},
@@ -496,6 +613,13 @@ static const struct gear { uint16_t product; uint8_t name, write, read, again; u
     {0x0073, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
     {0x0073, BATTERY, 0, 0x3F, 0, 0},
     {0x0073, CHARGING, 0, 0x3F, 0, 0},
+    {0x0077, DPI, 0x1F, 0x1F, 0, 16000}, /* Pro Click (Receiver) */
+    {0x0077, STAGES, 0x1F, 0x1F, 0, 16000},
+    {0x0077, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x0077, SLEEP, 0xFF, 0xFF, 0, 0},
+    {0x0077, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x0077, BATTERY, 0, 0x1F, 0, 0},
+    {0x0077, CHARGING, 0, 0x1F, 0, 0},
     {0x0078, DPI, 0xFF, 0xFF, 0, 16000}, /* Viper */
     {0x0078, STAGES, 0xFF, 0xFF, 0, 16000},
     {0x0078, RATE, 0xFF, 0xFF, 0, 0x0B},
@@ -527,6 +651,19 @@ static const struct gear { uint16_t product; uint8_t name, write, read, again; u
     {0x007D, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
     {0x007D, BATTERY, 0, 0x3F, 0, 0},
     {0x007D, CHARGING, 0, 0x3F, 0, 0},
+    {0x0080, DPI, 0x1F, 0x1F, 0, 16000}, /* Pro Click (Wired) */
+    {0x0080, STAGES, 0x1F, 0x1F, 0, 16000},
+    {0x0080, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x0080, SLEEP, 0xFF, 0xFF, 0, 0},
+    {0x0080, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x0080, BATTERY, 0, 0x1F, 0, 0},
+    {0x0080, CHARGING, 0, 0x1F, 0, 0},
+    {0x0083, DPI, 0xFF, 0xFF, 0, 16000}, /* Basilisk X HyperSpeed */
+    {0x0083, STAGES, 0xFF, 0xFF, 0, 16000},
+    {0x0083, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x0083, SLEEP, 0xFF, 0xFF, 0, 0},
+    {0x0083, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x0083, BATTERY, 0, 0xFF, 0, 0},
     {0x0084, DPI, 0x3F, 0x3F, 0, 20000}, /* DeathAdder V2 */
     {0x0084, RATE, 0x3F, 0x3F, 0, 0x0B},
     {0x0085, DPI, 0x1F, 0x1F, 0, 20000}, /* Basilisk V2 */
@@ -579,12 +716,53 @@ static const struct gear { uint16_t product; uint8_t name, write, read, again; u
     {0x0099, WHEEL_FREE, 0x1F, 0x1F, 0, 0},
     {0x0099, WHEEL_FASTER, 0x1F, 0x1F, 0, 0},
     {0x0099, WHEEL_SMART, 0x1F, 0x1F, 0, 0},
+    {0x009A, DPI, 0x1F, 0x1F, 0, 12000}, /* Pro Click Mini (Receiver) */
+    {0x009A, STAGES, 0x1F, 0x1F, 0, 12000},
+    {0x009A, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x009A, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x009A, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x009A, BATTERY, 0, 0x1F, 0, 0},
+    {0x009A, CHARGING, 0, 0x1F, 0, 0},
+    {0x009C, DPI, 0x1F, 0x1F, 0, 14000}, /* DeathAdder V2 X HyperSpeed */
+    {0x009C, STAGES, 0x1F, 0x1F, 0, 14000},
+    {0x009C, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x009C, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x009C, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x009C, BATTERY, 0, 0x1F, 0, 0},
+    {0x009E, DPI, 0x1F, 0x1F, 0, 30000}, /* Viper Mini Signature Edition (Wired) */
+    {0x009E, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x009E, RATE_NEW, 0x1F, 0x1F, 0x1F, 0x58},
+    {0x009E, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x009E, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x009E, BATTERY, 0, 0x1F, 0, 0},
+    {0x009E, CHARGING, 0, 0x1F, 0, 0},
+    {0x009F, DPI, 0x1F, 0x1F, 0, 30000}, /* Viper Mini Signature Edition (Wireless) */
+    {0x009F, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x009F, RATE_NEW, 0x1F, 0x1F, 0x1F, 0x5F},
+    {0x009F, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x009F, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x009F, BATTERY, 0, 0x1F, 0, 0},
+    {0x009F, CHARGING, 0, 0x1F, 0, 0},
     {0x00A1, DPI, 0x1F, 0x1F, 0, 8500}, /* DeathAdder V2 Lite */
     {0x00A1, STAGES, 0xFF, 0xFF, 0, 8500},
     {0x00A1, RATE, 0x1F, 0x1F, 0, 0x0B},
     {0x00A3, DPI, 0xFF, 0xFF, 0, 8500}, /* Cobra */
     {0x00A3, STAGES, 0xFF, 0xFF, 0, 8500},
     {0x00A3, RATE, 0xFF, 0xFF, 0, 0x0B},
+    {0x00A5, DPI, 0x1F, 0x1F, 0, 30000}, /* Viper V2 Pro (Wired) */
+    {0x00A5, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00A5, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00A5, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00A5, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x00A5, BATTERY, 0, 0x1F, 0, 0},
+    {0x00A5, CHARGING, 0, 0x1F, 0, 0},
+    {0x00A6, DPI, 0x1F, 0x1F, 0, 30000}, /* Viper V2 Pro (Wireless) */
+    {0x00A6, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00A6, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00A6, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00A6, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x00A6, BATTERY, 0, 0x1F, 0, 0},
+    {0x00A6, CHARGING, 0, 0x1F, 0, 0},
     {0x00A7, DPI, 0x1F, 0x1F, 0, 30000}, /* Naga V2 Pro (Wired) */
     {0x00A7, STAGES, 0x1F, 0x1F, 0, 30000},
     {0x00A7, RATE, 0x1F, 0x1F, 0, 0x0B},
@@ -633,12 +811,116 @@ static const struct gear { uint16_t product; uint8_t name, write, read, again; u
     {0x00B0, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
     {0x00B0, BATTERY, 0, 0x1F, 0, 0},
     {0x00B0, CHARGING, 0, 0x1F, 0, 0},
+    {0x00B2, DPI, 0x1F, 0x1F, 0, 30000}, /* DeathAdder V3 */
+    {0x00B2, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00B2, RATE_NEW, 0x1F, 0x1F, 0x1F, 0x5F},
+    {0x00B3, DPI, 0x1F, 0x1F, 0, 30000}, /* HyperPolling Wireless Dongle */
+    {0x00B3, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00B3, RATE_NEW, 0x1F, 0x1F, 0xFF, 0x5F},
+    {0x00B3, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00B3, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x00B3, BATTERY, 0, 0x1F, 0, 0},
+    {0x00B3, CHARGING, 0, 0x1F, 0, 0},
+    {0x00B4, DPI, 0x1F, 0x1F, 0, 30000}, /* Naga V2 HyperSpeed (Receiver) */
+    {0x00B4, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00B4, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00B4, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00B4, LOW_BATTERY, 0xFF, 0x1F, 0, 0},
+    {0x00B4, BATTERY, 0, 0x1F, 0, 0},
+    {0x00B6, DPI, 0x1F, 0x1F, 0, 35000}, /* DeathAdder V3 Pro (Wired) */
+    {0x00B6, STAGES, 0x1F, 0x1F, 0, 35000},
+    {0x00B6, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00B6, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00B6, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00B6, BATTERY, 0, 0x1F, 0, 0},
+    {0x00B6, CHARGING, 0, 0x1F, 0, 0},
+    {0x00B7, DPI, 0x1F, 0x1F, 0, 35000}, /* DeathAdder V3 Pro (Wireless) */
+    {0x00B7, STAGES, 0x1F, 0x1F, 0, 35000},
+    {0x00B7, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00B7, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00B7, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00B7, BATTERY, 0, 0x1F, 0, 0},
+    {0x00B7, CHARGING, 0, 0x1F, 0, 0},
+    {0x00B8, DPI, 0x1F, 0x1F, 0, 30000}, /* Viper V3 HyperSpeed */
+    {0x00B8, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00B8, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00B8, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00B8, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00B8, BATTERY, 0, 0x1F, 0, 0},
     {0x00B9, DPI, 0x1F, 0x1F, 0, 18000}, /* Basilisk V3 X HyperSpeed */
     {0x00B9, STAGES, 0x1F, 0x1F, 0, 18000},
     {0x00B9, RATE, 0x1F, 0x1F, 0, 0x0B},
     {0x00B9, SLEEP, 0x1F, 0x1F, 0, 0},
     {0x00B9, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
     {0x00B9, BATTERY, 0, 0x1F, 0, 0},
+    {0x00BE, DPI, 0x1F, 0x1F, 0, 45000}, /* DeathAdder V4 Pro (Wired) */
+    {0x00BE, STAGES, 0x1F, 0x1F, 0, 45000},
+    {0x00BE, RATE_NEW, 0x1F, 0x1F, 0x1F, 0x5F},
+    {0x00BE, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00BE, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00BE, BATTERY, 0, 0x1F, 0, 0},
+    {0x00BE, CHARGING, 0, 0x1F, 0, 0},
+    {0x00BF, DPI, 0x1F, 0x1F, 0, 45000}, /* DeathAdder V4 Pro (Wireless) */
+    {0x00BF, STAGES, 0x1F, 0x1F, 0, 45000},
+    {0x00BF, RATE_NEW, 0x1F, 0x1F, 0x1F, 0x5F},
+    {0x00BF, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00BF, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00BF, BATTERY, 0, 0x1F, 0, 0},
+    {0x00BF, CHARGING, 0, 0x1F, 0, 0},
+    {0x00C0, DPI, 0x1F, 0x1F, 0, 35000}, /* Viper V3 Pro (Wired) */
+    {0x00C0, STAGES, 0x1F, 0x1F, 0, 35000},
+    {0x00C0, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00C0, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00C0, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00C0, BATTERY, 0, 0x1F, 0, 0},
+    {0x00C0, CHARGING, 0, 0x1F, 0, 0},
+    {0x00C1, DPI, 0x1F, 0x1F, 0, 35000}, /* Viper V3 Pro (Wireless) */
+    {0x00C1, STAGES, 0x1F, 0x1F, 0, 35000},
+    {0x00C1, RATE_NEW, 0x1F, 0x1F, 0x1F, 0x5F},
+    {0x00C1, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00C1, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00C1, BATTERY, 0, 0x1F, 0, 0},
+    {0x00C1, CHARGING, 0, 0x1F, 0, 0},
+    {0x00C2, DPI, 0x1F, 0x1F, 0, 35000}, /* DeathAdder V3 Pro (Wired) */
+    {0x00C2, STAGES, 0x1F, 0x1F, 0, 35000},
+    {0x00C2, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00C2, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00C2, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00C2, BATTERY, 0, 0x1F, 0, 0},
+    {0x00C2, CHARGING, 0, 0x1F, 0, 0},
+    {0x00C3, DPI, 0x1F, 0x1F, 0, 35000}, /* DeathAdder V3 Pro (Wireless) */
+    {0x00C3, STAGES, 0x1F, 0x1F, 0, 35000},
+    {0x00C3, RATE_NEW, 0x1F, 0x1F, 0xFF, 0x5F},
+    {0x00C3, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00C3, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00C3, BATTERY, 0, 0x1F, 0, 0},
+    {0x00C3, CHARGING, 0, 0x1F, 0, 0},
+    {0x00C4, DPI, 0x1F, 0x1F, 0, 26000}, /* DeathAdder V3 HyperSpeed (Wired) */
+    {0x00C4, STAGES, 0x1F, 0x1F, 0, 26000},
+    {0x00C4, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00C4, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00C4, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00C4, BATTERY, 0, 0x1F, 0, 0},
+    {0x00C4, CHARGING, 0, 0x1F, 0, 0},
+    {0x00C5, DPI, 0x1F, 0x1F, 0, 26000}, /* DeathAdder V3 HyperSpeed (Wireless) */
+    {0x00C5, STAGES, 0x1F, 0x1F, 0, 26000},
+    {0x00C5, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00C5, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00C5, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00C5, BATTERY, 0, 0x1F, 0, 0},
+    {0x00C5, CHARGING, 0, 0x1F, 0, 0},
+    {0x00C7, DPI, 0x1F, 0x1F, 0, 30000}, /* Pro Click V2 Vertical Edition (Wired) */
+    {0x00C7, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00C7, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00C7, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00C7, BATTERY, 0, 0x1F, 0, 0},
+    {0x00C7, CHARGING, 0, 0x1F, 0, 0},
+    {0x00C8, DPI, 0x1F, 0x1F, 0, 30000}, /* Pro Click V2 Vertical Edition (Wireless) */
+    {0x00C8, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00C8, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00C8, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00C8, BATTERY, 0, 0x1F, 0, 0},
+    {0x00C8, CHARGING, 0, 0x1F, 0, 0},
     {0x00CB, DPI, 0x1F, 0x1F, 0, 35000}, /* Basilisk V3 35K */
     {0x00CB, STAGES, 0x1F, 0x1F, 0, 35000},
     {0x00CB, RATE, 0x1F, 0x1F, 0, 0x0B},
@@ -665,6 +947,30 @@ static const struct gear { uint16_t product; uint8_t name, write, read, again; u
     {0x00CD, WHEEL_SMART, 0x1F, 0x1F, 0, 0},
     {0x00CD, BATTERY, 0, 0x1F, 0, 0},
     {0x00CD, CHARGING, 0, 0x1F, 0, 0},
+    {0x00D0, DPI, 0x1F, 0x1F, 0, 30000}, /* Pro Click V2 (Wired) */
+    {0x00D0, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00D0, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00D0, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00D0, BATTERY, 0, 0x1F, 0, 0},
+    {0x00D0, CHARGING, 0, 0x1F, 0, 0},
+    {0x00D1, DPI, 0x1F, 0x1F, 0, 30000}, /* Pro Click V2 (Wireless) */
+    {0x00D1, STAGES, 0x1F, 0x1F, 0, 30000},
+    {0x00D1, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00D1, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00D1, BATTERY, 0, 0x1F, 0, 0},
+    {0x00D1, CHARGING, 0, 0x1F, 0, 0},
+    {0x00D3, DPI, 0x1F, 0x1F, 0, 18000}, /* Basilisk Mobile (Wired) */
+    {0x00D3, STAGES, 0x1F, 0x1F, 0, 18000},
+    {0x00D3, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00D3, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00D3, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00D3, BATTERY, 0, 0x1F, 0, 0},
+    {0x00D4, DPI, 0x1F, 0x1F, 0, 18000}, /* Basilisk Mobile (Receiver) */
+    {0x00D4, STAGES, 0x1F, 0x1F, 0, 18000},
+    {0x00D4, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00D4, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00D4, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00D4, BATTERY, 0, 0x1F, 0, 0},
     {0x00D6, DPI, 0x1F, 0x1F, 0, 35000}, /* Basilisk V3 Pro 35K Phantom Green Edition (Wired) */
     {0x00D6, STAGES, 0x1F, 0x1F, 0, 35000},
     {0x00D6, RATE, 0x1F, 0x1F, 0, 0x0B},
@@ -685,6 +991,48 @@ static const struct gear { uint16_t product; uint8_t name, write, read, again; u
     {0x00D7, WHEEL_SMART, 0x1F, 0x1F, 0, 0},
     {0x00D7, BATTERY, 0, 0x1F, 0, 0},
     {0x00D7, CHARGING, 0, 0x1F, 0, 0},
+    {0x00DA, DPI, 0x1F, 0x1F, 0, 26000}, /* Cobra HyperSpeed (Wired) */
+    {0x00DA, STAGES, 0x1F, 0x1F, 0, 26000},
+    {0x00DA, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00DA, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00DA, LOW_BATTERY, 0xFF, 0xFF, 0, 0},
+    {0x00DA, BATTERY, 0, 0x1F, 0, 0},
+    {0x00DA, CHARGING, 0, 0x1F, 0, 0},
+    {0x00DB, DPI, 0x1F, 0x1F, 0, 26000}, /* Cobra HyperSpeed (Wireless) */
+    {0x00DB, STAGES, 0x1F, 0x1F, 0, 26000},
+    {0x00DB, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00DB, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00DB, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00DB, BATTERY, 0, 0x1F, 0, 0},
+    {0x00DB, CHARGING, 0, 0x1F, 0, 0},
+    {0x00DE, DPI, 0x1F, 0x1F, 0, 35000}, /* Viper V3 Pro SE (Wired) */
+    {0x00DE, STAGES, 0x1F, 0x1F, 0, 35000},
+    {0x00DE, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00DE, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00DE, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00DE, BATTERY, 0, 0x1F, 0, 0},
+    {0x00DE, CHARGING, 0, 0x1F, 0, 0},
+    {0x00DF, DPI, 0x1F, 0x1F, 0, 35000}, /* Viper V3 Pro SE (Wireless) */
+    {0x00DF, STAGES, 0x1F, 0x1F, 0, 35000},
+    {0x00DF, RATE, 0x1F, 0x1F, 0, 0x0B},
+    {0x00DF, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00DF, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00DF, BATTERY, 0, 0x1F, 0, 0},
+    {0x00DF, CHARGING, 0, 0x1F, 0, 0},
+    {0x00E5, DPI, 0x1F, 0x1F, 0, 50000}, /* Viper V4 Pro (Wired) */
+    {0x00E5, STAGES, 0x1F, 0x1F, 0, 50000},
+    {0x00E5, RATE_NEW, 0x1F, 0x1F, 0x1F, 0x5F},
+    {0x00E5, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00E5, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00E5, BATTERY, 0, 0x1F, 0, 0},
+    {0x00E5, CHARGING, 0, 0x1F, 0, 0},
+    {0x00E6, DPI, 0x1F, 0x1F, 0, 50000}, /* Viper V4 Pro (Wireless) */
+    {0x00E6, STAGES, 0x1F, 0x1F, 0, 50000},
+    {0x00E6, RATE_NEW, 0x1F, 0x1F, 0x1F, 0x5F},
+    {0x00E6, SLEEP, 0x1F, 0x1F, 0, 0},
+    {0x00E6, LOW_BATTERY, 0x1F, 0x1F, 0, 0},
+    {0x00E6, BATTERY, 0, 0x1F, 0, 0},
+    {0x00E6, CHARGING, 0, 0x1F, 0, 0},
     {0x0258, BATTERY, 0, 0x1F, 0, 0}, /* BlackWidow V3 Mini HyperSpeed (Wired) */
     {0x0258, CHARGING, 0, 0x1F, 0, 0},
     {0x025A, LOW_BATTERY, 0xFF, 0xFF, 0, 0}, /* BlackWidow V3 Pro (Wired) */
@@ -809,6 +1157,8 @@ static int listed(const struct model *model, const uint8_t *report)
  * effect that hands it back. Class, command, size and all arguments, in the numbers of the protocol. */
 static int only_colors(const struct model *model, const uint8_t *report)
 {
+    if (!model->rows && (report[6] || report[7] != GET_VERSION)) /* no light of it is ever touched */
+        return 0;
     const uint8_t transaction = report[1], size = report[5], last = model->columns - 1;
     const uint8_t *a = report + ARGUMENTS;
     const int bytes = model->columns * 3, extended = model->frames == EXTENDED || model->frames == EXTENDED_EXACT;
@@ -867,12 +1217,18 @@ static int pair(const uint8_t *a) { return a[0] << 8 | a[1]; }
 /* A resolution, across and along: never one with which the pointer stands still or can't be held. */
 static int usable(const uint8_t *a, int most) { return pair(a) >= DPI_LEAST && pair(a) <= most && pair(a + 2) >= DPI_LEAST && pair(a + 2) <= most; }
 
+/* OpenRazer's service for a resolution of one byte: int(round(dpi / 6750 * 255, 2)), and int(round(byte / 255 * 6750, 2)) back. */
+static int to_byte(int dpi) { return (dpi * 17 + 2) / 450; }
+static int from_byte(int byte) { return byte * 450 / 17; }
+
 /* How many arguments a write to GEAR uses, or -1 if one of them is not possible. */
 static int fits(const struct gear *g, const uint8_t *a)
 {
     switch (g->name) {
-    case DPI:
+    case DPI: case DPI_KEPT:
         return a[0] == STORE_KEEP && usable(a + 1, g->most) ? 5 : -1;
+    case DPI_BYTE:
+        return a[0] >= BYTE_LEAST && a[0] <= to_byte(g->most) && a[1] >= BYTE_LEAST && a[1] <= to_byte(g->most) ? 2 : -1;
     case STAGES:
         if (a[0] != STORE_KEEP || a[2] < 1 || a[2] > STAGES_MOST || a[1] < 1 || a[1] > a[2])
             return -1;
@@ -1301,7 +1657,8 @@ int v4_set_polling_rate(struct v4_device *d, int hz, int keep)
 static const struct gear *gear_of(int product, int name)
 {
     for (int i = 0; i < GEAR_ROWS; i++)
-        if (GEAR[i].product == product && name >= 0 && name < GEAR_COUNT && (GEAR[i].name == name || (name == RATE && GEAR[i].name == RATE_NEW)))
+        if (GEAR[i].product == product && name >= 0 && name < GEAR_COUNT && (GEAR[i].name == name || (name == RATE && GEAR[i].name == RATE_NEW) ||
+                                                                            (name == DPI && (GEAR[i].name == DPI_BYTE || GEAR[i].name == DPI_KEPT))))
             return &GEAR[i];
     return NULL;
 }
@@ -1310,7 +1667,8 @@ static const struct gear *gear_of(int product, int name)
 static int packed(const struct gear *g, const int *values, int count, uint8_t *a)
 {
     int n = 0;
-    if (g->name == STAGES ? count < 3 || count > GEAR_VALUES || count % 2 == 0 : count != 1 + (g->name == DPI))
+    const int dpi = g->name == DPI || g->name == DPI_BYTE || g->name == DPI_KEPT;
+    if (g->name == STAGES ? count < 3 || count > GEAR_VALUES || count % 2 == 0 : count != 1 + dpi)
         return -1;
     for (int i = 0; i < count; i++)
         if (values[i] < 0 || values[i] > 0xFFFF)
@@ -1329,7 +1687,14 @@ static int packed(const struct gear *g, const int *values, int count, uint8_t *a
             n += 7;
         }
         return n;
-    case DPI: case SLEEP:
+    case DPI_BYTE:
+        for (int i = 0; i < count; i++) {
+            if (values[i] > g->most)
+                return -1;
+            a[n++] = (uint8_t)to_byte(values[i]);
+        }
+        return n;
+    case DPI: case DPI_KEPT: case SLEEP:
         for (int i = 0; i < count; i++)
             a[n++] = (uint8_t)(values[i] >> 8), a[n++] = (uint8_t)values[i];
         return n;
@@ -1360,8 +1725,11 @@ static int read_gear(struct v4_device *d, const struct gear *g, int *values)
     if (error)
         return error;
     switch (g->name) {
-    case DPI:
+    case DPI: case DPI_KEPT:
         values[n++] = pair(a + 1), values[n++] = pair(a + 3);
+        return values[0] && values[1] ? n : ODD_ANSWER;
+    case DPI_BYTE:
+        values[n++] = from_byte(a[0]), values[n++] = from_byte(a[1]);
         return values[0] && values[1] ? n : ODD_ANSWER;
     case STAGES:
         if (a[2] < 1 || a[2] > STAGES_MOST || a[1] < 1 || a[1] > a[2])
@@ -1406,7 +1774,10 @@ static int write_gear(struct v4_device *d, const struct gear *g, const int *valu
     int got = read_gear(d, g, now);
     if (got < 0)
         return got;
-    if (got == count && !memcmp(now, values, (size_t)count * sizeof *now))
+    int kept[GEAR_VALUES]; /* what it will say that it holds: of one byte for each direction not every number */
+    for (int i = 0; i < count; i++)
+        kept[i] = g->name == DPI_BYTE ? from_byte(to_byte(values[i])) : values[i];
+    if (got == count && (!memcmp(now, values, (size_t)count * sizeof *now) || !memcmp(now, kept, (size_t)count * sizeof *now)))
         return 0;
     int error = query(d, g->write, ASKS[g->name].class, ASKS[g->name].write, ASKS[g->name].size, arguments, (size_t)n, in);
     if (!error && g->again) {
@@ -1416,7 +1787,7 @@ static int write_gear(struct v4_device *d, const struct gear *g, const int *valu
     if (error && error != NO_ANSWER) /* one that is slow to answer may have done it */
         return error;
     got = read_gear(d, g, now);
-    return got < 0 ? got : got == count && !memcmp(now, values, (size_t)count * sizeof *now) ? 0 : NO_EFFECT;
+    return got < 0 ? got : got == count && !memcmp(now, kept, (size_t)count * sizeof *now) ? 0 : NO_EFFECT;
 }
 
 static int gear(struct v4_device *d, int name, int *values, const int *set, int count)
@@ -1439,12 +1810,19 @@ int v4_set_gear(struct v4_device *d, int name, const int *values, int count)
     RETURN_LOCKED(d, gear(d, name, NULL, values, count));
 }
 
-/* Whether a model has it, without an open device: 0, or for DPI and STAGES the largest resolution, for RATE one bit for each
- * eighth of 1000 Hz (new: of 8000 Hz, and 0x100 more), and 1 for all others. */
+/* The resolution that a model will say that it holds after this one was asked for. */
+int v4_held(int product, int dpi)
+{
+    const struct gear *g = gear_of(product, DPI);
+    return g && g->name == DPI_BYTE && dpi >= 0 && dpi <= 0xFFFF ? from_byte(to_byte(dpi)) : dpi;
+}
+
+/* Whether a model has it, without an open device: 0, or for DPI and STAGES the largest resolution (one byte for each direction: 0x10000
+ * more), for RATE one bit for each eighth of 1000 Hz (new: of 8000 Hz, and 0x100 more), and 1 for all others. */
 int v4_has_gear(int product, int name)
 {
     const struct gear *g = gear_of(product, name);
-    return !g ? 0 : g->name == RATE_NEW ? g->most | 0x100 : g->most ? g->most : 1;
+    return !g ? 0 : g->name == RATE_NEW ? g->most | 0x100 : g->name == DPI_BYTE ? g->most | 0x10000 : g->most ? g->most : 1;
 }
 
 /* What a model has, for the window to show. Needs no open device. Returns 0 or -ENODEV. */

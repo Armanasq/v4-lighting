@@ -30,7 +30,8 @@ Pass criteria, written before the first run:
            make_razer.py would write nothing new.
  ways      the product list names the own driver first for each of them, and OpenRazer for each model that make_razer.py leaves out,
            unless it is in makers/razer_more.json.
- gate      tests/native/razer_check.c, with the address and undefined behaviour sanitizers: see there. Each of its broken drivers fails.
+ gate      tests/native/razer_check.c, with the address and undefined behaviour sanitizers: see there. Each of its broken drivers fails. It
+           includes the mice without lights, which "lists" and "ways" also count; the other parts are about light.
  shapes    every model has the same lights in the same places as backends/openrazer.py would give it, and says that they are
            assumed and that nobody tried it.
  hub       one model for each kind of frame in a real Hub, together with the BlackWidow V4: all are lit with their own colors,
@@ -95,6 +96,7 @@ if "V4_HIDRAW" not in os.environ:  # start again with the simulated devices
 
 sys.path[:0] = [str(HERE), str(HERE / "tests/support")]
 from openrazer_reports import owned  # noqa: E402
+from openrazer_reports import settings as their_settings  # noqa: E402
 from openrazer_reports import reports as theirs  # noqa: E402
 
 from v4.devices import catalog, hub, products, shapes, untried  # noqa: E402
@@ -103,7 +105,9 @@ from v4.devices.base import WRITTEN, NotReady  # noqa: E402
 from v4.system import setup  # noqa: E402
 
 ROOT, WORK = Path(os.environ["V4_HIDRAW"]), Path(os.environ["V4_HIDRAW"]).parent / "work"
-MODELS = {int(product["id"][5:], 16): product for product in razer.UNTRIED.values()}
+EVERY = {int(product["id"][5:], 16): product for product in razer.UNTRIED.values()}
+MODELS = {number: product for number, product in EVERY.items() if not product.get("unlit")}  # those that are lit; the others only have settings,
+# see tests/razer_settings_check.py, and are here in "lists", "ways" and "gate"
 ALONE = {number for number, product in MODELS.items() if not any("OpenRazer" in source for source in product["sources"])}  # only OpenRGB has them
 MOUSE = bytes.fromhex("05010902a1010901a100050919012905150025017501950581029501750381010501093009311581257f7508950281060938950181 06c0c0")  # wheel, buttons
 V4 = 0x0287
@@ -354,7 +358,7 @@ def rule():
 
 
 def lists():
-    listed = {(number, product["protocol"]["interface"]) for number, product in MODELS.items()}
+    listed = {(number, product["protocol"]["interface"]) for number, product in EVERY.items()}
     source = (HERE / "v4/native/v4hid.c").read_text()
     table = source[source.index("MODELS[] = {"):]
     table = {(int(number, 16), int(interface)) for number, interface in re.findall(r"^    \{0x(\w{4}), (\d), ", table[:table.index("\n};")], re.M)}
@@ -373,8 +377,8 @@ def lists():
         run = subprocess.run([sys.executable, "-B", HERE / "tests/support/make_razer.py", SOURCE, RGB, "--check"], capture_output=True, text=True)
         check("lists", run.returncode == 0, (run.stdout.strip().splitlines() or [run.stderr])[-1])
         left = re.findall(r"^left out (\S+)", run.stdout, re.M)
-        wrong = [id for id in left if catalog.describe(id).way != (catalog.OWN_DRIVER if int(id[5:], 16) in {number for number, _ in more} else catalog.OPENRAZER)]
-        wrong += [number for number in MODELS if catalog.describe(f"1532:{number:04x}").way != catalog.OWN_DRIVER]
+        wrong = [id for id in left if catalog.describe(id).way != (catalog.OWN_DRIVER if int(id[5:], 16) in {number for number, _ in more} | set(EVERY) else catalog.OPENRAZER)]
+        wrong += [number for number in EVERY if catalog.describe(f"1532:{number:04x}").way != catalog.OWN_DRIVER]
         check("ways", left and not wrong, f"{len(left)} left out, {len(wrong)} wrong {wrong or ''}")
     else:
         skipped.append("make_razer.py --check")
@@ -940,14 +944,16 @@ def gate():
     """All reports of all models, for razer_check.c: product, interface, pause, rows, columns, how many, and the reports. Then its settings:
     how many, and for each its number, how many reports write it, its limit, the report that reads it and those that write it."""
     own = owned(SOURCE, WORK, json.loads((HERE / "docs/research/coverage/razer.json").read_text()))
+    version = their_settings(SOURCE, WORK)  # the one report about no setting that a mouse without lights gets
+    every = {product: without_twins([report for *_, report in asked[product]]) if product in MODELS else version(product, "firmware_version", "read", bytes(80))[0] for product in EVERY}
     data = b"".join(product.to_bytes(2, "little") + bytes((entry["protocol"]["interface"], entry["protocol"]["rows"], entry["protocol"]["columns"], len(reports)))
                     + entry["protocol"]["pause"].to_bytes(4, "little") + b"".join(reports) + bytes([len(own.get(product, ()))])
-                    + b"".join(bytes([number, len(each) - 1]) + most.to_bytes(2, "little") + b"".join(each) for number, most, each in own.get(product, ()))
-                    for product, entry in MODELS.items() for reports in [without_twins([report for *_, report in asked[product]])])
+                    + b"".join(bytes([number, len(each) - 1]) + (most & 0xFFFF).to_bytes(2, "little") + b"".join(each) for number, most, each in own.get(product, ()))
+                    for product, entry in EVERY.items() for reports in [every[product]])
     (WORK / "reports").write_bytes(data)
     run = subprocess.run(["sh", HERE / "tests/native/razer_check.sh", WORK / "reports"], capture_output=True, text=True, env={**os.environ, "LD_PRELOAD": ""})
     print(run.stdout + run.stderr, end="")
-    check("gate", run.returncode == 0 and "PASS" in run.stdout, f"{len(MODELS)} models")
+    check("gate", run.returncode == 0 and "PASS" in run.stdout, f"{len(EVERY)} models")
 
 
 def main():

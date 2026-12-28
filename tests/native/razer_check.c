@@ -1,5 +1,5 @@
 /*
- * Attacks v4/native/v4hid.c (included below) with every model that gets only colors. razer_check.sh runs it, and
+ * Attacks v4/native/v4hid.c (included below) with every model that gets only colors, and every one with no lights and only settings (0 rows). razer_check.sh runs it, and
  * tests/razer_check.py makes its input: all reports that OpenRazer's own code sends to each model, and for each of its settings
  * one that reads it and one that writes a value.
  * It opens no device: open, close, ioctl and the clock calls of the driver are replaced, and time is simulated.
@@ -15,6 +15,7 @@
  *  D1  random calls of every function of the driver on devices of all models, with failed, short, busy, odd and
  *      missing answers: each report that leaves is legal for that model, goes to the interface that OpenRazer uses, comes after a
  *      good version answer (or is that query), and the pause that OpenRazer leaves after a report has passed since the last one
+ *      A model with 0 rows gets the version and its settings, and nothing about light: its one "light" report is the version.
  *  D2  a frame that reports success was sent with the right colors for every row, and shown after it
  *  D4  a setting that was changed without an error is what was asked for, in the memory of the simulated device. One that was refused, or
  *      that the device had already, was not written. No call writes twice, but the one model whose polling rate OpenRazer sends in two
@@ -61,11 +62,18 @@ static int colors_at(const uint8_t *r)
 /* Names in the order of the driver's interface, written here again from the messages in OpenRazer's razerchromacommon.c. */
 enum { ITS_DPI, ITS_STAGES, ITS_RATE, ITS_SLEEP, ITS_LOW, ITS_WHEEL, ITS_BATTERY = 8 };
 
+/* A resolution of one byte each way, in steps of 450/17 dpi, as OpenRazer's service converts it: 4 (105 dpi) to the byte of the most. */
+static int one_byte(const struct own *o) { return o->name == ITS_DPI && o->writes && o->reports[1][7] == 0x01; }
+static int stepped(int dpi) { return (dpi * 17 + 2) / 450 * 450 / 17; }
+
 /* Whether these are arguments of a write with values that make sense: a pointer that can be used, 60 to 900 seconds, and so on. */
 static int possible(const struct own *o, const uint8_t *a)
 {
     int used, good = 1;
-    if (o->name == ITS_DPI || o->name == ITS_STAGES) {
+    if (one_byte(o)) {
+        const int most = (o->most * 17 + 2) / 450;
+        good = a[0] >= 4 && a[0] <= most && a[1] >= 4 && a[1] <= most, used = 2;
+    } else if (o->name == ITS_DPI || o->name == ITS_STAGES) {
         const int first = o->name == ITS_DPI ? 1 : 4, step = 7, count = o->name == ITS_DPI ? 1 : a[2];
         good = a[0] == 1 && count >= 1 && count <= 5 && (o->name == ITS_DPI || (a[1] >= 1 && a[1] <= count));
         for (int i = 0; i < count && good; i++) {
@@ -148,7 +156,7 @@ static int fake_ioctl(int fd, unsigned long request, void *data)
         CHECK(legal(f->k, bytes + 1), "D1 %04x got a report that OpenRazer never sends: %02x size %02x class %02x command %02x arguments %02x %02x %02x %02x %02x", f->k->product,
               bytes[2], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13]);
         CHECK(next_interface == f->k->interface || !f->trusted, "D1 %04x on interface %d", f->k->product, next_interface);
-        CHECK(f->trusted || bytes[8] == 0x81, "D1 %04x got a report before its version answer", f->k->product);
+        CHECK(f->trusted || (!bytes[7] && bytes[8] == 0x81), "D1 %04x got a report before its version answer", f->k->product);
         CHECK(now - f->last >= f->k->pause * 1000ll, "D1 %04x got a report after %lld ns", f->k->product, (long long)(now - f->last));
         reports++, call_reports++;
         if (f->gone || failing())
@@ -277,8 +285,13 @@ static void gate(void)
         for (int j = 0; j < all_of(k); j++) {
             const uint8_t *theirs = report_of(k, j);
             CHECK(allowed(m, theirs), "G1 report %d of %04x is refused: class %02x command %02x", j, k->product, theirs[6], theirs[7]);
-            for (int other = 0; other < models; other++)
+            for (int other = 0; other < models; other++) {
                 judge(&known[other], model_of(&known[other]), theirs, "G1");
+                if (!known[other].rows) { /* its transactions for light are 0 in the driver: only the driver's own refusal keeps light from it */
+                    memcpy(r, theirs, 90), r[1] = 0;
+                    judge(&known[other], model_of(&known[other]), r, "G1");
+                }
+            }
             for (int byte = 0; byte < 90; byte++)
                 for (int value = 0; value < 256; value++) {
                     memcpy(r, theirs, 90);
@@ -306,6 +319,8 @@ static void gate(void)
 static int kept(const struct own *o, const uint8_t *a, int *out)
 {
     int n = 0;
+    if (one_byte(o))
+        return out[0] = a[0] * 450 / 17, out[1] = a[1] * 450 / 17, 2;
     if (o->name == ITS_DPI)
         return out[0] = a[1] * 256 + a[2], out[1] = a[3] * 256 + a[4], 2;
     if (o->name == ITS_STAGES) {
@@ -403,9 +418,14 @@ static void drive(long count)
             }
             int n = some_value(o, value);
             error = v4_set_gear(d, name, value, n);
-            const int have = kept(o, f->kept[name], after), same = n == had && !memcmp(value, before, (size_t)had * sizeof *before);
+            int want[14];
+            memcpy(want, value, sizeof want);
+            for (int i = 0; one_byte(o) && i < 2; i++)
+                if (want[i] >= 0 && want[i] <= 0xFFFF)
+                    want[i] = stepped(want[i]);
+            const int have = kept(o, f->kept[name], after), same = n == had && (!memcmp(value, before, (size_t)had * sizeof *before) || !memcmp(want, before, (size_t)had * sizeof *before));
             if (!error)
-                CHECK(percent || (have == n && !memcmp(value, after, (size_t)n * sizeof *after)), "D4 %04x: setting %d is %d, not %d", f->k->product, name, after[0], value[0]);
+                CHECK(percent || (have == n && (!memcmp(want, after, (size_t)n * sizeof *after) || !memcmp(value, after, (size_t)n * sizeof *after))), "D4 %04x: setting %d is %d, not %d", f->k->product, name, after[0], value[0]);
             CHECK(percent || known_before || !error || error == TOO_SOON || error == -EINVAL || (!o->writes && error == UNSUPPORTED), "D4 %04x: setting %d gave %d", f->k->product, name, error);
             CHECK(!writes || (error != TOO_SOON && error != -EINVAL && error != UNSUPPORTED) || percent, "D4 written though it was refused");
             CHECK(!writes || percent || !same, "D4 %04x: setting %d was written, and had that value", f->k->product, name);
@@ -417,8 +437,8 @@ static void drive(long count)
         case 0:
             error = v4_release(d);
             /* the DeathAdder V2 (0084) stops when it gets an effect (OpenRGB issue 2890): a soft white stays */
-            CHECK(percent || f->gone || (!error && f->shown[0][0] == (f->k->product == 0x0084 ? 32 : 0xEE)), "release gave %d", error);
             CHECK(!writes, "D4 a setting was written at the end");
+            CHECK(percent || f->gone || (!error && (!f->k->rows ? !call_reports : f->shown[0][0] == (f->k->product == 0x0084 ? 32 : 0xEE))), "release gave %d", error);
             end("release");
             break;
         case 1:

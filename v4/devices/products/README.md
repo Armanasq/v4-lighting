@@ -39,6 +39,8 @@ Is it sold under another name but known to work like one that is here? Then one 
   One that gets a single still picture stays lit, as each change may wear it out. Sources: OpenRazer's `get_battery_level` (Razer), the names
   "Wireless", "2.4GHz" and "Receiver" in OpenRGB's detectors and the "(Wired)" or "USB" number of the same model (ASUS, HyperX, Logitech,
   Roccat, SteelSeries), HeadsetControl's table (Logitech G733 and G933) and Linux' `hid-playstation.c` (Sony).
+- `unlit`: `true` for a device that the app sets no lights of, only what it keeps itself (a Razer mouse with settings and no lights that the
+  app can set). It is off until the user switches it on, has no place on the desk and gets no colors. `make_razer.py` writes these too.
 - `protocol`: only in what `tests/support/make_razer.py` writes: how each of those Razer models gets its colors, and where
   that stands in OpenRazer's source. The script writes the driver's own table and the system rule at the same time, so
   don't change these lines by hand. It also says which models it leaves out, and why.

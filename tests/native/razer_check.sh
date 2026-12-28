@@ -48,7 +48,10 @@ broken own-rates        'G[23] '  's/a\[1\] \&\& !(a\[1\] \& (a\[1\] - 1)) \&\& 
 broken own-transaction  'G[123] ' 's/{0x0045, RATE, 0x3F, 0xFF/{0x0045, RATE, 0xFF, 0xFF/' &
 broken own-model        'G[123] ' 's/if (g->product != model->product || ASKS/if (ASKS/' &
 wait
-SKIP_GATE=1 broken own-repeats   'D4 .*had that value'  's/if (got == count \&\& !memcmp(now, values, .*$/if (0)/' &
+broken own-one-byte     'G[23] '  's/a\[0\] >= BYTE_LEAST \&\& //' &
+broken own-no-lights    'G[123] ' 's/if (!model->rows \&\& /if (0 \&\& /' &
+wait
+SKIP_GATE=1 broken own-repeats   'D4 .*had that value'  's/if (got == count \&\& (!memcmp(now, values, .*$/if (0)/' &
 SKIP_GATE=1 broken own-unproven  'D4 .* is .* not'      's/return got < 0 ? got : got == count .*/return 0;/; s/a\[n++\] = (uint8_t)(all \/ values\[0\]);/a[n++] = (uint8_t)(all \/ values[0] == 8 ? 1 : all \/ values[0]);/' &
 SKIP_GATE=1 broken own-bounds    'overflow\|D4 \|bounds' 's/a\[2\] < 1 || a\[2\] > STAGES_MOST || //; s/count > GEAR_VALUES || //' &
 SKIP_GATE=1 broken own-put-back  'D4 .*at the end'      's/^    int error = 0;$/&\n    for (int i = 0; i < GEAR_ROWS; i++)\n        if (GEAR[i].product == d->model->product \&\& GEAR[i].name == SLEEP) {\n            const uint8_t s[2] = {1, 44};\n            send_report(d, GEAR[i].write, 7, 3, 2, s, 2);\n        }/' &

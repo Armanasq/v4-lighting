@@ -131,3 +131,5 @@ have a new version, then `catalog_check.py`.
    - the driver refuses what the model can't take, by a table that `tests/support/make_razer.py` writes from the source. A resolution is never below 100. What is left out
      stands with its reason under `settings` in `docs/research/coverage/razer.json`;
    - nothing is put back when the lights go off, as it belongs to the device and not to a profile. The battery is asked every five minutes, between two pictures.
+   A device with settings and no lights (`unlit` in the product list, `Light.unlit`) goes the same way. It has 0 rows in the driver's table, so nothing but its
+   version and these settings can be sent to it, and the hub draws it an empty frame so that its messages are still taken. It is not in `Hub.devices`.

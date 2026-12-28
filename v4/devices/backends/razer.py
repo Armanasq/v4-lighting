@@ -1,10 +1,12 @@
 """The app's own driver (native/v4hid.c), straight to Razer devices. Needs no other software.
 
 The BlackWidow V4 and Goliathus were tried on real ones. The others come from OpenRazer's source (see
-tests/support/make_razer.py), get only colors and what controls.KEPT names, and stay dark until the user asks for them (untried.py). Where OpenRazer has such a device, it keeps it: see setup.light_nodes().
+tests/support/make_razer.py), get only colors and what controls.KEPT names, and stay dark until the user asks for them (untried.py). Those that
+are "unlit" get no colors: only what KEPT names. Where OpenRazer has such a device, it keeps it: see setup.light_nodes().
 The driver checks each device and every byte it sends, with a list of its own.
 """
 import ctypes
+import errno
 import itertools
 import os
 import time
@@ -139,8 +141,11 @@ class RazerColors(Light):
         self.state = ANSWERS.get(self.driver.v4_status(self.handle), "Asleep or busy")
         self.pause = min(max(2 * self.pause, PAUSE[0]), PAUSE[1]) if self.state else 0.
         self.shown = None if self.state else frame
-        if self.state:
-            return
+        if not self.state:
+            self._ask_battery(now)
+
+    def _ask_battery(self, now):
+        """One question at most, and one after the other."""
         if now >= self.charge:
             self.asks, self.charge = ["battery", "charging"], now + BATTERY[1]
         if self.asks:
@@ -155,6 +160,24 @@ class RazerColors(Light):
         self.driver.v4_release(self.handle)
         self.driver.v4_close(self.handle)
         self.handle = None
+
+
+class RazerSettings(RazerColors):
+    """A model that gets no colors: it has no lights, or this app has no messages for them. Only what it keeps itself, such as the resolution,
+    and its battery. So nothing goes to it until the window asks, but the question for the battery."""
+    unlit = True
+
+    def __init__(self, driver, node, device, product, options):
+        super().__init__(driver, node, device, product, options)
+        self.fps = 4  # nothing moves: often enough that what the window asks is done at once
+        self.node, self.inode = node, os.stat(node).st_ino
+
+    def draw(self, frame):
+        if os.stat(self.node).st_ino != self.inode:  # pulled out: no frame would say so
+            raise OSError(errno.ENODEV, os.strerror(errno.ENODEV))
+        if self.controls.waiting:
+            self._answer(self.controls.step())
+        self._ask_battery(time.monotonic())
 
 
 class RazerLight(RazerColors):
@@ -208,7 +231,11 @@ def find(known, options):
         device = DEVICES[name] if _ids[node] == DEVICES[name].id else replace(DEVICES[name], id=_ids[node])
         try:
             driver = load()
-            lights.append(RazerColors(driver, node, device, UNTRIED[name], options) if name in UNTRIED else RazerLight(driver, node, device))
+            if name in UNTRIED:
+                made = RazerSettings if UNTRIED[name].get("unlit") else RazerColors
+                lights.append(made(driver, node, device, UNTRIED[name], options))
+            else:
+                lights.append(RazerLight(driver, node, device))
         except NotReady as error:
             why[_ids[node]] = error  # the other devices still work without it
     if why and not lights:

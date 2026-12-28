@@ -158,7 +158,7 @@ with tempfile.TemporaryDirectory() as folder:
     found = computer(Path(folder) / "a", [
         ("fff0:0001", "Lamp\x1b[31m thing", {0: MOUSE, 1: LAMPS}), ("fff0:0002", "Plain mouse", {0: MOUSE}), ("fff0:0003", "", {}),
         ("04d9:a09f", "USB Gaming Mouse", {0: MOUSE}), ("1a86:7523", "USB Serial", {}), ("046d:ffff", "Some receiver", {0: MOUSE}),
-        ("1532:00c1", "Razer Viper V3 Pro", {}), ("258a:0036", "Mouse A", {}), ("258a:0036", "Mouse A", {}), ("1038:1161", "SteelSeries ALC", {})],
+        ("1532:0029", "Razer DeathAdder 3.5G", {}), ("258a:0036", "Mouse A", {}), ("258a:0036", "Mouse A", {}), ("1038:1161", "SteelSeries ALC", {})],
         bluetooth=[("1532:00ff", "Some Pad", MOUSE), ("fff0:0004", "Lamp", LAMPS)])
     got = {device.id: device for device in found}
     lamp, plain, empty = (got[f"fff0:000{i}"] for i in (1, 2, 3))
@@ -170,7 +170,7 @@ with tempfile.TemporaryDirectory() as folder:
     check("made up: a chip in many products is no lamp", got["1a86:7523"].way == catalog.NOT_LIGHTING and "CH340" in got["1a86:7523"].note
           and got["1a86:7523"].name == "USB Serial", got["1a86:7523"])
     check("made up: unlisted Logitech", got["046d:ffff"].way == catalog.NOT_LIGHTING and "asks every Logitech" in got["046d:ffff"].note, got["046d:ffff"])
-    check("made up: listed without lights", (got["1532:00c1"].way, got["1532:00c1"].kind) == (catalog.NOT_LIGHTING, "mouse"), got["1532:00c1"])
+    check("made up: listed without lights", (got["1532:0029"].way, got["1532:0029"].kind) == (catalog.NOT_LIGHTING, "mouse"), got["1532:0029"])
     check("made up: two of one model", len({d.port for d in found if d.id == "258a:0036"}) == 2)
     check("made up: OpenRGB asks for the laptop's model", (got["1038:1161"].name, got["1038:1161"].way) == ("SteelSeries ALC", catalog.NO_WAY), got["1038:1161"])
     check("made up: Bluetooth", got["1532:00ff"].port == "Bluetooth" and got["1532:00ff"].name == "Some Pad", got["1532:00ff"])
