@@ -381,44 +381,49 @@ def delay():
         x.XWarpPointer(shown, 0, root, 0, 0, 0, 0, *place)
         x.XSync(shown, 0)
 
-    def picture(data):
-        """The rows of the last whole picture, or None."""
-        rows, whole = {}, None
+    rows, done, pictures = {}, 0, 0
+
+    def look_on():
+        """Read what was sent since the last time. The driver sends only rows that changed, and then the order to show them: `pictures` counts those
+        that brought another color."""
+        nonlocal done, pictures, other
+        with open(sent, "rb") as file:
+            file.seek(done)
+            data = file.read()
         for i in range(0, len(data) - 89, 90):
             r = data[i:i + 90]
             if r[6:8] == b"\x0f\3":
+                other |= rows.get(r[10]) != r[13:82]
                 rows[r[10]] = r[13:82]
-            elif r[6:8] == b"\x0f\2" and len(rows) == 8:
-                whole, rows = tuple(sorted(rows.items())), {}
-        return whole
+            elif r[6:8] == b"\x0f\2":
+                pictures, other = pictures + other, False
+            done += 90
+    other = False
     threading.Thread(target=serve, daemon=True).start()
     put((960, 540))
     end = time.monotonic() + 40
-    while time.monotonic() < end and not picture(sent.read_bytes()):
+    while time.monotonic() < end and not pictures:
         time.sleep(.05)
+        look_on()
     time.sleep(1.5)  # past the engine's own fade into the look
-    rng, took, before = random.Random(4), [], picture(sent.read_bytes())
+    rng, took = random.Random(4), []
     places = [(480, 300), (1400, 800)]
     for n in range(150):
-        time.sleep(rng.uniform(.06, .12))
-        sent.write_bytes(b"")
-        time.sleep(rng.uniform(.0, .034))
-        os.truncate(sent, 0)
-        begin = time.monotonic()
+        time.sleep(rng.uniform(.06, .16))
+        look_on()
+        before, begin = pictures, time.monotonic()
         put(places[n % 2])
-        while time.monotonic() < begin + 1:
-            now = picture(sent.read_bytes())
-            if now and now != before:
-                break
+        while pictures == before and time.monotonic() < begin + 1:
             time.sleep(.0003)
+            look_on()
         took.append(1000 * (time.monotonic() - begin))
-        before = now or before
     over.set()
     time.sleep(.1)
+    fps = made.hub.fps
     made.release()
     took.sort()
     check("delay", took[75] < 33 and took[-1] < 100, f"ms from the move to the last byte of the picture: median {took[75]:.1f}, 9 of 10 under {took[134]:.1f}, worst {took[-1]:.1f}; "
-          f"the keyboard takes {made.hub.fps if made.hub else 30} pictures a second at most")
+          f"the service draws {fps:.0f} pictures a second")
 
 
 def flash():
