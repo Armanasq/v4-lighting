@@ -141,6 +141,9 @@ class Song:
         self.loudest = np.maximum(*sides)
         self.left, self.right = (np.clip(1 + 20 * np.log10(side + 1e-4) / 68, 0, 1) * (loud > 0)[:, None] for side in sides)  # decibels, as the bands
         self.key, self.pitch = key, 130.8
+        # what is played on the keys from C2 on: (from, to, key): the chords below middle C, the tune an octave above it
+        self.played = sorted([(when, when + self.bar, 12 + note) for when, chord in self.chords for note in chord]
+                             + [(when, when + long, 36 + note) for when, note, long in self.tune])
 
     def at(self, second):
         """What is heard at this moment. After the end there is silence."""
@@ -151,6 +154,11 @@ class Song:
         now["energy"] = float(self.values["energy"][i]) * gone
         tone = self.tone[i]
         now["chroma"] = [0.] * 12 if over or tone.max() < .05 else np.maximum(tone / tone.max(), .12 + .1 * np.sin(np.arange(12) * 2.1 + second)).tolist()
+        now["key"], now["presses"] = [0.] * 61, [0] * 61
+        for start, end, key in self.played:
+            now["presses"][key] += start <= second
+            if start <= second < end and not over:
+                now["key"][key] = max(now["key"][key], math.exp(start - second) * now["level"])
         now["left"], now["right"] = ([0.] * 24, [0.] * 24) if over else (self.left[i].tolist(), self.right[i].tolist())
         s = np.arange(128) / 128 * .03
         wave = .8 * now["bass"] * np.sin(2 * np.pi * 66 * s)
@@ -168,7 +176,7 @@ class Song:
     @staticmethod
     def _music(now):
         heard = native.Music(**{name: int(value) if name in ("kicks", "snares", "hats") else value for name, value in now.items() if isinstance(value, float)})
-        for name in ("chroma", "left", "right", "wave"):
+        for name in ("chroma", "key", "presses", "left", "right", "wave"):
             getattr(heard, name)[:] = now[name]
         return heard
 

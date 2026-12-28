@@ -93,11 +93,17 @@ def test_music(now):
     notes, levels = [0.] * 12, np.interp(np.linspace(0, 1, 24), np.linspace(0, 1, 32), test_sound(now))
     for i, note in enumerate(chords[int(beat / 4) % 4]):
         notes[note] = 1 - .15 * i
+    # on the keys: the chord from C3 on, and a tune of two notes a beat above it
+    keys, presses, eighth = [0.] * 61, [0] * 61, int(beat * 2)
+    for i, note in enumerate(chords[int(beat / 4) % 4]):
+        keys[12 + note], presses[12 + note] = 1 - .2 * (beat / 4 % 1), int(beat / 4) + 1
+    high = 36 + (0, 4, 7, 9, 7, 6, 4, 2)[eighth % 8]
+    keys[high], presses[high] = 1 - .4 * (beat * 2 % 1), eighth + 1
     side, x = .6 * math.sin(beat / 3), np.linspace(0, 2 * math.pi, 128)
     wave = .55 * np.sin(3 * x) + .3 * np.sin(7 * x + beat) + .15 * np.sin(12 * x)
     return native.Music(level=min(1, .5 + .4 * max(kick, snare)), energy=.55 + .02 * place, bass=max(kick, .3), middle=max(tune, .5 * snare), treble=max(hat, .05 * place),
                         kick=kick, snare=snare, hat=hat, tempo=112, beat=since, bar=beat / 4 % 1, sure=1, bright=.5, rough=.3, side=side, wide=.5,
-                        drop=math.exp(-place) if beat > 16 else 0, chroma=tuple(notes), left=tuple(levels * min(1, 1 - side)), right=tuple(levels * min(1, 1 + side)),
+                        drop=math.exp(-place) if beat > 16 else 0, chroma=tuple(notes), key=tuple(keys), presses=tuple(presses), left=tuple(levels * min(1, 1 - side)), right=tuple(levels * min(1, 1 + side)),
                         wave=tuple(wave), kicks=int(beat / 16) * 12 + min(12, int(place) + 1), snares=int(beat), hats=int(beat + .5))
 
 

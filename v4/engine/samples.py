@@ -190,6 +190,10 @@ SAMPLES = [
     _sample("Music", "Neon Boombox", "boombox", spread=1, colors=[0xFF46A0, 0x8C50FF, 0x3CF0FF, 0xFFE650]),
     _sample("Music", "Tension", "jaws", about="Two jaws beat with the kick, and close slowly while a song builds up without it. When it comes back "
             "loud, all bursts."),
+    _sample("Music", "Piano", "piano", spread=1, about="The keys become those of a piano: white ones in the lower rows, black ones in the upper rows. The notes that are heard "
+            "light up their keys, from violet for low ones to blue for high ones. The tune is found best, quiet notes behind it are often missed."),
+    _sample("Music", "Sheet Music", "sheet", spread=1, about="Five rows are the five lines. A note on a line lights one row, one between two lines lights both. Blue notes are read as with the "
+            "treble clef, orange ones as with the bass clef, and a pink mark before a note is a sharp."),
     _sample("Music", "Piano Roll", "roll", spread=1, about="Each of the 12 notes has its color and its place, C at the front and B at the back. They come in on "
             "the right and move away to the left, over a line that marks the kicks."),
     _told("A soft light on every keyboard that moves as the mouse pointer moves on the screen. Its size, color and trail are yours to set.",

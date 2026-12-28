@@ -9,7 +9,7 @@
 #ifndef MUSICAL_PATTERNS
 
 enum { HITS = 64, PAST = 512, SIDES = 5, NOTES = V4E_NOTES, LEVEL = NOTES, KICK, SNARE, HAT, RANGE, PARTS = RANGE + SIDES,
-       GRAINS = 56, JET = 30, FAR = 128 };
+       GRAINS = 56, JET = 30, FAR = 128, SHEET = 64, BAR_LINES = 16, MIDDLE_C = 24 };  /* MIDDLE_C: in v4e_music.key */
 #define PAST_RATE 32.0   /* moments kept per second */
 #define FAR_RATE 2.0     /* and for the landscape */
 #define JET_STEP .032     /* seconds from one drop of a fountain to the next */
@@ -27,6 +27,14 @@ struct crew {
     struct { int move, form; } phrase[4];
     struct pose was[CREW], from[CREW], to[CREW];
     double joint[CREW][JOINTS][2], trail[CREW][JOINTS][2], turned[CREW], steps, kicked;  /* trail: where the joints were a moment ago. steps: beats to go, when only drums are heard */
+};
+struct keys {  /* what was played on the keys of a piano, for both patterns that show them */
+    double glow[V4E_KEYS], hit[V4E_KEYS];    /* how bright each key is, and 1 as it is pressed, then less */
+    uint32_t counted[V4E_KEYS];
+    struct { double from, light; int key; } note[SHEET];  /* light: bright while it sounds */
+    uint64_t notes, bars, last[V4E_KEYS];    /* last: the number of each key's last note */
+    double bar[BAR_LINES], beat;                  /* when the last bars began */
+    int listening;
 };
 struct played {
     struct v4e_music now;               /* what this frame hears */
@@ -49,6 +57,7 @@ struct played {
         struct { double push[SIDES][JET], off[JET]; } fountain;  /* how hard each drop was thrown, and where to */
         struct { double voice, look, nod, awake, sway; } face;
         struct crew dancers;
+        struct keys keys;
     } own;
 };
 
@@ -314,6 +323,117 @@ static struct rgb piano_roll(const struct frame *f, const struct spot *k)
     const double head = soft((1 - a.u) * a.w / a.one, 1.6), kick = past(m, KICK, ago);
     const struct rgb c = over(f, loop(f, (double)note / NOTES), clamp(1.3 * level * (.75 + .25 * head) + .05 + .16 * m->calm * wave01(m->clock / 7 + a.u), 0, 1));
     return add(add(c, (struct rgb){1, 1, 1}, .45 * head * level), loop(f, 0), .3 * kick * soft(a.v - 1, .22));
+}
+
+static void press(struct played *m, double step, double least)
+{
+    struct keys *k = &m->own.keys;
+    for (int i = 0; i < V4E_KEYS; i++) {
+        const double strong = m->now.level < .03 ? 0 : m->now.key[i], to = strong > 0 ? .5 + .5 * strong : 0;
+        k->glow[i] = nearing(k->glow[i], to, step, to > k->glow[i] ? .03 : .22);
+        k->hit[i] *= exp(-step / .14);
+        if (k->listening && m->now.presses[i] != k->counted[i] && strong > least) {
+            k->hit[i] = 1;
+            k->last[i] = k->notes;
+            k->note[k->notes % SHEET].from = m->clock;
+            k->note[k->notes % SHEET].light = 0;
+            k->note[k->notes++ % SHEET].key = i;
+        }
+        k->counted[i] = m->now.presses[i];
+    }
+    for (uint64_t n = k->notes > SHEET ? k->notes - SHEET : 0; n < k->notes; n++) {
+        const int key = k->note[n % SHEET].key;
+        const double to = fmax(.12 + .38 * exp(-(m->clock - k->note[n % SHEET].from) / 1.8), k->last[key] == n ? k->glow[key] : 0);
+        k->note[n % SHEET].light = nearing(k->note[n % SHEET].light, to, step, .06);
+    }
+    k->listening = 1;
+    const double beat = floor(m->beats / 4);
+    if (beat != k->beat && m->now.sure > .3 && m->now.level >= .03 && (!k->bars || m->clock - k->bar[(k->bars - 1) % BAR_LINES] > .8))
+        k->bar[k->bars++ % BAR_LINES] = m->clock;
+    k->beat = beat;
+}
+
+static const int WHITE[12] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};  /* which white key of the octave it is, or which one is before a black key */
+
+/* The keys of a piano, seen from above: white ones at the front, black ones between them at the back. As many octaves as there is room for. */
+static struct rgb piano(const struct frame *f, const struct spot *k)
+{
+    const struct keys *m = &f->e->played.own.keys;
+    const struct seen_at a = view(f, k);
+    const int octaves = (int)clamp(floor((a.w - 1) / 7), 1, 5), whites = 7 * octaves + 1, first = octaves > 3 ? 0 : octaves == 3 ? 12 : MIDDLE_C;
+    const struct played *p = &f->e->played;
+    if (small(f)) {
+        int best = MIDDLE_C;
+        for (int i = 0; i < V4E_KEYS; i++)
+            best = m->glow[i] > m->glow[best] ? i : best;
+        return glow_along(f, blend(tint(f, 1), tint(f, 2), best / (V4E_KEYS - 1.)));
+    }
+    const int row = height_of(f->stage) < .5, back = !row && a.v < .5;  /* a single row of lights has all keys side by side */
+    const double place = row ? a.u * (12 * octaves + 1) : a.u * whites, nearest = floor(place + .5);
+    const int gap = (int)nearest - 1, dark = row ? (0x54A >> (int)clamp(place, 0, 12 * octaves) % 12) & 1
+                                                 : back && gap >= 0 && gap < whites - 1 && gap % 7 != 2 && gap % 7 != 6;  /* none after E and B */
+    struct rgb c = dim(tint(f, 0), dark ? .03 : .2 + .05 * p->calm * sin(2 * PI * p->clock / 6 - 5 * a.u));
+    for (int i = 0; i < V4E_KEYS; i++) {
+        if (m->glow[i] < .01)
+            continue;
+        int key = i - first;  /* what is too low or too high for these octaves is played in the nearest one */
+        while (key < 0)
+            key += 12;
+        while (key > 12 * octaves)
+            key -= 12;
+        const int note = key % 12, black = (0x54A >> note) & 1, white = key / 12 * 7 + WHITE[note];
+        const double at = row ? key + .5 : black ? white + 1 : white + .5;
+        /* a black key is at the back only. A light just beside a key shows some of it, as the lights stand farther apart in places than the keys */
+        const double seen = !row && (black ? !back : dark) ? 0 : clamp((.85 - fabs(place - at)) / .35, 0, 1) * m->glow[i];
+        c = blend(c, blend(blend(tint(f, 1), tint(f, 2), key / (12. * octaves)), (struct rgb){1, 1, 1}, .55 * m->hit[i]), seen);
+    }
+    return over(f, c, 1);
+}
+
+static double step_of(int key)  /* above the lowest line, G2 or E4. A sharp stands where its white key does */
+{
+    int at = 7 * (key / 12) + WHITE[key % 12] - (key < MIDDLE_C ? 4 : 16);
+    while (at > 9)  /* as "8va" does: an octave lower than it sounds */
+        at -= 7;
+    while (at < -1)
+        at += 7;
+    return at;
+}
+
+/* Sheet music: five lines, and notes at their height on them, which come in on the right. A note between two lines lights both.
+ * From middle C on they are read as with the treble clef, whose lines are E G B D F, and lower ones, in another color, as with the bass clef: G B D F A.
+ * While a note sounds, all of its line glows. */
+static struct rgb sheet(const struct frame *f, const struct spot *k)
+{
+    const struct played *p = &f->e->played;
+    const struct keys *m = &p->own.keys;
+    const struct seen_at a = view(f, k);
+    if (small(f)) {
+        const int key = m->notes ? m->note[(m->notes - 1) % SHEET].key : MIDDLE_C;
+        return glow_along(f, tint(f, key < MIDDLE_C));
+    }
+    const int row = height_of(f->stage) < .5;
+    const double up = row ? 0 : (.44 - a.v) / .16 * 2 + 4;  /* 0: the lowest line, 8: the highest. On a keyboard they are the five upper rows */
+    const double pace = a.w / f->seconds, back = (1 - a.u) * a.w;                      /* keys a second; keys behind the edge where they come in */
+    const double near = fabs(up - 2 * clamp(floor(up / 2 + .5), 0, 4)) / 2;
+    double lines = (.06 + .12 * p->loud + p->calm * (.13 + .04 * sin(2 * PI * p->clock / 6 + 6 * a.u))) * (row ? 1 : soft(near, .7));
+    for (uint64_t n = m->bars > BAR_LINES ? m->bars - BAR_LINES : 0; n < m->bars; n++)
+        lines = fmax(lines, .32 * soft((p->clock - m->bar[n % BAR_LINES]) * pace - back, a.one) * (up > -1 && up < 9));
+    struct rgb c = dim(last_color(f), lines);
+    for (int i = 0; i < V4E_KEYS; i++)
+        if (m->glow[i] > .01)
+            c = blend(c, tint(f, i < MIDDLE_C), (.12 + .3 * m->hit[i]) * m->glow[i] * (row ? 1 : soft((up - step_of(i)) / 2, 1)));
+    for (uint64_t n = m->notes > SHEET ? m->notes - SHEET : 0; n < m->notes; n++) {
+        const double from = (p->clock - m->note[n % SHEET].from) * pace - back;
+        if (fabs(from) > 3 * a.one)
+            continue;
+        const int key = m->note[n % SHEET].key, bass = key < MIDDLE_C, sharp = (0x54A >> key % 12) & 1;
+        const double high = (row ? 1 : soft((up - step_of(key)) / 2, 1)) * m->note[n % SHEET].light * (1 - .9 * p->calm);
+        c = blend(c, tint(f, bass), high * soft(from, 1.4 * a.one));
+        if (sharp)
+            c = blend(c, tint(f, 2), high * soft(from + 1.8 * a.one, .9 * a.one));
+    }
+    return over(f, c, 1);
 }
 
 /* A land whose hills are the loudness of the song so far. It is night while the song is quiet, and day while it is loud.
@@ -616,6 +736,8 @@ static void music_run(struct v4e *e, draw *paints, double passed)
     listen(e, passed);
     if (paints == face)
         feel(m, passed);
+    if (paints == piano || paints == sheet)
+        press(m, passed, .35 * (1 - e->look.value[V4E_SENSITIVITY]));
     if (paints == dancers)
         dance(m, passed);
     if (paints == boombox)

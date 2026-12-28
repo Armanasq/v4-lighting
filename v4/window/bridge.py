@@ -50,7 +50,7 @@ GROUPS = {
     "Simulated": ("swell", "chemical", "marbles"),
     "Scenes": ("car", "city", "street", "jungle"),
     "Games that play themselves": ("blocks", "football", "hungry_snake", "wall", "rally"),
-    "Pictures of music": ("flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "roll")}
+    "Pictures of music": ("flames", "fountain", "land", "face", "drums", "dancers", "boombox", "jaws", "grains", "piano", "sheet", "roll")}
 APART = {*GROUPS["Games that play themselves"], *GROUPS["Pictures of music"], "cursor", "embers", "paint"} - {"jaws"}  # figures: over the whole desk they would fall between the devices
 SHELVES = {"sound": "From sound", "pointer": "From the mouse", "keys": "Your keys start them"}
 PALETTES = "Rainbow", "Neon", "Sunset", "Lagoon", "Ice", "Fire", "Synth City", "Lavender Field", "Warm White"

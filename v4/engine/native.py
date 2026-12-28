@@ -184,12 +184,15 @@ class _Look(Structure):
                 ("value", c_double * PARAMETERS), ("opacity", c_double), *((n, c_int32) for n in ("blend", "solid", "slot", "from_", "play", "reserved"))]
 
 
+KEYS, LOWEST = 61, 36  # of a piano, and the MIDI number of the first, C2
+
+
 class Music(Structure):
     """What the sound is made of at one moment, as struct v4e_music in native/engine.h explains. Without arguments it is silence."""
     _fields_ = [*((n, c_double) for n in ("level", "energy", "bass", "middle", "treble", "kick", "snare", "hat", "tempo", "beat", "bar", "sure",
                                           "bright", "rough", "side", "wide", "drop")),
-                ("chroma", c_double * 12), ("left", c_double * 24), ("right", c_double * 24), ("wave", c_double * 128),
-                *((n, c_uint32) for n in ("kicks", "snares", "hats", "reserved"))]
+                ("chroma", c_double * 12), ("key", c_double * KEYS), ("left", c_double * 24), ("right", c_double * 24), ("wave", c_double * 128),
+                *((n, c_uint32) for n in ("kicks", "snares", "hats")), ("presses", c_uint32 * KEYS)]
 
 
 class _Parameter(Structure):

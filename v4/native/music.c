@@ -11,6 +11,8 @@
  *             audio", ISMIR 2004. Tempos near 120 are likelier: D. Ellis, "Beat tracking by dynamic programming", J. New Music Research
  *             36, 2007
  *   beat      the place at which the last beats fit best. It goes on by itself between, so a beat is known before it is heard
+ *   keys      a note is as strong as its overtones together, which are taken away before the next one is looked for: A. Klapuri, "Multiple fundamental
+ *             frequency estimation by summing harmonic amplitudes", ISMIR 2006
  *   loudness  the weights of ITU-R BS.1770
  * Numbers that were tried out were tried on other made-up songs than those of tests/music_check.py.
  */
@@ -34,6 +36,22 @@ static const double FALL[DRUMS] = {.15, .12, .06};    /* seconds in which the va
 static const double APART[DRUMS] = {.1, .1, .06};     /* seconds between two of the same */
 static const double LEAST[DRUMS] = {.24, .45, .02};     /* how much its range must rise, where 1 is from nothing to the recent peak */
 
+#define KEY_QUICK 1024    /* samples of the thinned sound for the keys from KEY_SPLIT on, 170 ms */
+#define KEY_SPLIT 7      /* G2 */
+#define KEY_LEAST 2e-4    /* the smallest tone that counts, where 1 is a sine at full scale */
+#define KEY_OUT 1.3       /* so many times as strong as what is around it */
+#define KEY_PICTURES 2    /* of the sound in a row until a key counts as pressed */
+#define KEY_CLEAR 3.4     /* and one of the first four overtones of a note this much: noise has peaks too, but none like that */
+#define KEY_NEXT .12      /* the weakest of several notes, against the strongest */
+#define KEY_ON .24         /* against the strongest of the last seconds */
+#define KEY_OFF .06
+#define KEY_BACK 8        /* pictures of the sound, 32 ms each, over which a tone is compared with itself */
+#define KEY_NEW 3       /* pressed: its tone is so many times as strong as the least of those */
+#define KEY_AGAIN 2     /* the same for a key that is held already */
+#define KEY_REST 7        /* so many pictures from one press to the next */
+#define KEY_FORGET .99
+#define KEY_QUIET .02
+
 struct v4a {
     double rate, step;            /* of the samples after thinning, and seconds from piece to piece */
     int many, channels;           /* one of `many` samples is kept, so that all else works at 32 to 68 kHz */
@@ -48,8 +66,10 @@ struct v4a {
     int from[RANGES], to[RANGES], part[KINDS], cut[2], flat[FLATS + 1];
     double window_sum, scale, both[PIECE / 2 + 1], counts[RANGES], range[RANGES], peak[RANGES], before[2][RANGES];
 
-    double taps[TAPS], deep[2][DEEP], slow_window[DEEP], slow_sum;
+    double taps[TAPS], deep[2][DEEP], slow_window[DEEP], slow_sum, quick_window[KEY_QUICK], quick_sum;
     double chroma[V4E_NOTES], tuned[2], strongest;
+    struct { double strong, tone[KEY_BACK], top, dip; int on, off, held, wait; uint32_t presses; } key[V4E_KEYS];  /* on, off: for how many pictures of the sound in a row */
+    double key_top;
     double edge[V4E_RANGES + 1], tilt[V4E_RANGES], level[2][V4E_RANGES], deepest[2][V4E_RANGES];
     int low_ranges;
 
@@ -241,6 +261,7 @@ V4E_API struct v4a *v4a_create(double rate, int channels)
     low_pass(a->taps, TAPS, .5 / FOLD, 8);
     low_pass(a->deeper_taps, DEEPER_TAPS, 750 * FOLD / a->rate, 8);
     a->slow_sum = uneven(a->slow_window, DEEP, DEEP / 4);
+    a->quick_sum = uneven(a->quick_window, KEY_QUICK, KEY_QUICK / 4);
     const double slow = a->rate / FOLD / DEEP;
     while (30 * pow(fmin(20000, a->rate * .48) / 30, a->low_ranges / (double)V4E_RANGES) < fmin(500, .35 * a->rate / FOLD))
         a->low_ranges++;
@@ -522,6 +543,128 @@ static void loudness(struct v4a *a)
     }
 }
 
+/* Which keys of a piano would sound like this. `size`: of each frequency; `off`: how far the music is out of tune, in semitones. Returns the most of `found`. */
+static double pick(struct v4a *a, double off, const double *size, double *found)
+{
+    enum { PEAKS = 160, OVERTONES = 16, HANDS = 8 };
+    const double wide = a->rate / FOLD / DEEP;
+    const int from = (int)ceil(55 / wide), to = (int)fmin(DEEP / 2 - 2, .42 * a->rate / FOLD / wide);
+    double sums[DEEP / 2 + 1], where[PEAKS], left[PEAKS], out[PEAKS], first = 0, most = 0;
+    int near[DEEP / 2], count = 0;
+    sums[0] = 0;
+    memset(found, 0, V4E_KEYS * sizeof *found);
+    for (int k = 0; k < DEEP / 2; k++) {
+        sums[k + 1] = sums[k] + size[k];
+        near[k] = -1;
+    }
+    for (int k = from; k < to; k++)
+        most = fmax(most, size[k]);
+    for (int k = from; k < to && count < PEAKS; k++) {
+        if (size[k] <= size[k - 1] || size[k] < size[k + 1] || size[k] < KEY_LEAST || size[k] < .003 * most)
+            continue;
+        const int low = (int)fmax(0, fmin(k - 8, k / 1.25)), high = (int)fmin(DEEP / 2 - 1, fmax(k + 8, k * 1.25));
+        const double mean = (sums[high + 1] - sums[low]) / (high + 1 - low);
+        if (size[k] < KEY_OUT * mean)  /* drums are everywhere, notes stand out */
+            continue;
+        const double l = log(size[k - 1] + 1e-12), m = log(size[k]), r = log(size[k + 1] + 1e-12);
+        where[count] = (k + .5 * (l - r) / (l - 2 * m + r)) * wide;
+        left[count] = size[k];
+        out[count] = size[k] / mean;
+        near[k] = count++;
+    }
+    /* the overtones each key would have, and how much each counts */
+    int at[V4E_KEYS][OVERTONES], may[V4E_KEYS];
+    double counts[V4E_KEYS][OVERTONES], f = 440 * pow(2, (36 - 69 + off) / 12);
+    for (int i = 0; i < V4E_KEYS; i++, f *= 1.0594630943592953) {
+        int lowest = 0;
+        double clear = 0;
+        for (int h = 0; h < OVERTONES; h++) {
+            const double want = f * (h + 1), side = fmax(.028 * want, .8 * wide);
+            at[i][h] = -1;
+            for (int k = (int)((want - side) / wide); k <= (want + side) / wide + 1 && k < to; k++)
+                if (near[k] >= 0 && fabs(where[near[k]] - want) < side && (at[i][h] < 0 || left[near[k]] > left[at[i][h]]))
+                    at[i][h] = near[k];
+            counts[i][h] = (f + 52) / (want + 320);
+            if (h < 4 && at[i][h] >= 0)
+                lowest++, clear = fmax(clear, out[at[i][h]]);
+        }
+        may[i] = clear > KEY_CLEAR && (at[i][0] >= 0 || (i <= 16 && lowest >= 3));  /* only the lowest notes may lack their first tone */
+    }
+    for (int hand = 0; hand < HANDS && count; hand++) {
+        int best = -1;
+        double top = 0;
+        for (int i = 0; i < V4E_KEYS; i++) {
+            double sum = 0;
+            for (int h = 0; h < OVERTONES && may[i]; h++)
+                sum += at[i][h] < 0 ? 0 : counts[i][h] * left[at[i][h]];
+            if (sum > top)
+                top = sum, best = i;
+        }
+        if (best < 0 || top < KEY_NEXT * first)
+            break;
+        first = fmax(first, top);
+        may[best] = 0;
+        found[best] = top;
+        for (int h = 0; h < OVERTONES; h++)
+            if (at[best][h] >= 0)
+                left[at[best][h]] = 0;
+    }
+    return first;
+}
+
+static void keys(struct v4a *a, double off)
+{
+    const double wide = a->rate / FOLD / DEEP;
+    double sizes[2][DEEP / 2], found[V4E_KEYS], quick[V4E_KEYS], first;
+    for (int k = 0; k < DEEP / 2; k++)
+        sizes[0][k] = sqrt(a->wide[0][k] + a->wide[1][k]) * 2 / a->slow_sum;
+    first = pick(a, off, sizes[0], found);
+    /* the higher keys are far enough apart for less of the sound, which tells sooner */
+    memset(a->re, 0, DEEP * sizeof *a->re);
+    memset(a->im, 0, DEEP * sizeof *a->im);
+    for (int i = 0; i < KEY_QUICK; i++) {
+        a->re[i] = a->deep[0][DEEP - KEY_QUICK + i] * a->quick_window[i];
+        a->im[i] = a->deep[1][DEEP - KEY_QUICK + i] * a->quick_window[i];
+    }
+    powers(a, DEEP, DEEP / 2);
+    for (int k = 0; k < DEEP / 2; k++)
+        sizes[1][k] = sqrt(a->wide[0][k] + a->wide[1][k]) * 2 / a->quick_sum;
+    first = fmax(first, pick(a, off, sizes[1], quick));
+    memcpy(found + KEY_SPLIT, quick + KEY_SPLIT, (V4E_KEYS - KEY_SPLIT) * sizeof *found);
+    a->key_top = fmax(fmax(a->key_top * KEY_FORGET, first), KEY_QUIET);
+    for (int i = 0; i < V4E_KEYS; i++) {
+        const double now = found[i] / a->key_top;
+        a->key[i].on = now > KEY_ON ? a->key[i].on + 1 : 0;
+        a->key[i].off = now < KEY_OFF ? a->key[i].off + 1 : 0;
+        /* a tone that only comes back into sight was not pressed */
+        const double at = 440 * pow(2, (i + 36 - 69 + off) / 12) / wide;
+        const double *size = sizes[i >= KEY_SPLIT];
+        double tone = 0, least = 1e9;
+        for (int h = 1; h <= 3; h++)
+            for (int k = (int)(at * h); k <= (int)(at * h) + 1 && k < DEEP / 2; k++)
+                tone += size[k] * size[k];
+        tone = sqrt(tone);
+        for (int j = 0; j < KEY_BACK; j++)
+            least = fmin(least, a->key[i].tone[j]);
+        memmove(a->key[i].tone + 1, a->key[i].tone, (KEY_BACK - 1) * sizeof tone);
+        a->key[i].tone[0] = tone;
+        a->key[i].wait -= a->key[i].wait > 0;
+        if (a->key[i].on >= KEY_PICTURES) {
+            if (!a->key[i].wait && tone > (a->key[i].held ? KEY_AGAIN * a->key[i].dip : KEY_NEW * least)) {
+                a->key[i].presses++;
+                a->key[i].wait = KEY_REST;
+                a->key[i].top = 0;
+            }
+            a->key[i].held = 1;
+        }
+        a->key[i].dip = tone > a->key[i].top ? tone : fmin(a->key[i].dip, tone);  /* since it was strongest: one that swells is not pressed again */
+        a->key[i].top = fmax(a->key[i].top, tone);
+        if (a->key[i].off >= 3)
+            a->key[i].held = 0;
+        a->key[i].strong = a->key[i].held ? fmax(now, .3 * a->key[i].strong) : 0;
+    }
+}
+
 /* The notes, and the low levels of the two sides. */
 static void notes(struct v4a *a)
 {
@@ -566,6 +709,7 @@ static void notes(struct v4a *a)
     const double off = atan2(a->tuned[1], a->tuned[0]) / (2 * PI);
     for (int i = 0; i < count; i++)
         found[(((int)lrint(pitch[i] - off)) % 12 + 12) % 12] += loud[i];
+    keys(a, off);
     a->strongest = fmax(.02, a->strongest * .98);
     for (int i = 0; i < V4E_NOTES; i++) {
         a->chroma[i] += .2 * (found[i] - a->chroma[i]);
@@ -754,6 +898,10 @@ static void say(struct v4a *a, double passed, double high[2][V4E_RANGES], struct
         }
     for (int i = 0; i < V4E_NOTES; i++)
         m->chroma[i] = clamp(a->chroma[i] / a->strongest, 0, 1);
+    for (int i = 0; i < V4E_KEYS; i++) {
+        m->key[i] = clamp(a->key[i].strong, 0, 1);
+        m->presses[i] = a->key[i].presses;
+    }
     form(a, passed);
     for (int i = 0; i < V4E_WAVE; i++)
         m->wave[i] = clamp(a->wave[i], -1, 1);

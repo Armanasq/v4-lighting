@@ -24,6 +24,10 @@ dance     the dancers arrive on the beat and don't jerk. Songs without drums and
           Known answer: the dancers of before, sin(pi * beat), were stillest between two beats, .5 away
 build     while a song builds up for 8 bars without its kick, Tension closes within 5 s and stays closed: from then on the picture changes by less
           than .1 on average, and it is at least .1 away from what it was before (added when a review found that it opened after 64 other hits)
+keys      one note after the other, on a keyboard. Piano: the 22 white keys from C3 to C6 light 22 places from left to right, each within .8 of a key of where it is on a piano as wide as the keyboard, only in the lower three rows or where
+          no black key is, and the 15 black ones only the upper three rows. C2 lights the key of C3. Sheet Music: what a book on music says, E4 G4 B4 D5 F5 are
+          the five lines from the lowest, which is the row of Z, to the row of F1, and with the bass clef G2 B2 D3 F3 A3 are. F4, between two, lights both
+          about as much. Only sharps have a mark
 gap       after an hour without a frame the next one takes under 50 ms, and it is a picture
 hostile   NaN, infinite and huge values, and counters that run over: every frame is a picture, and 20 s later it is one that moves again
 samples   each pattern has a ready-made profile that says in "about" what in the music it follows
@@ -198,6 +202,47 @@ def build():
     return f"closed it changes by {stays:.2f}, and it was {moved:.2f} away before"
 
 
+def keys():
+    leds = scene.BLACKWIDOW_V4.leds
+    x, y = np.array([led.points[0] for led in leds]).T / 19.05
+    rows = [np.flatnonzero((abs(y - at) < .05) & (x > .5) & (x < 24)) for at in (1.36, 2.61, 3.61, 4.61, 5.61, 6.61)]
+    assert [len(row) for row in rows] == [21, 22, 22, 17, 18, 14], "the keyboard is another one"
+
+    def lit(pattern, midi, wait=.12):
+        """What a note adds to the light, for each key."""
+        engine, pictures = native.Engine([scene.BLACKWIDOW_V4], scene.DESK), []
+        for i in range(41 + round(wait * 60)):
+            on, heard = i >= 40, native.Music(level=.6, energy=.5)
+            heard.key[midi - 36], heard.presses[midi - 36] = float(on), int(on)
+            engine.music(heard)
+            frame = engine.render({"pattern": pattern}, i / 60)
+            if i in (39, 40 + round(wait * 60)):
+                pictures.append(np.frombuffer(frame[scene.BLACKWIDOW_V4.id], np.uint8).reshape(-1, 3)[[led.row * scene.BLACKWIDOW_V4.columns + led.column for led in leds]] / 255.)
+        return pictures[1] - pictures[0]
+    strong = lambda picture: np.abs(picture).max(axis=1)  # noqa: E731
+    middle, places = {True: [], False: []}, {True: [], False: []}
+    for midi in range(48, 85):
+        now, black = strong(lit("piano", midi)), midi % 12 in (1, 3, 6, 8, 10)
+        front, back = now[np.concatenate(rows[3:])].max(), now[np.concatenate(rows[:3])].max()
+        assert back > .4 and front < .02 if black else front > .4, f"key {midi}: {front:.2f} in front, {back:.2f} behind"
+        middle[black].append(np.average(x, weights=now * (now > .1) * np.isin(np.arange(len(x)), np.concatenate(rows))))  # the others only breathe
+        places[black].append((midi - 48) // 12 * 7 + (.5, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5, 5.5, 6, 6.5)[midi % 12])
+    for black in (True, False):  # the 22 white keys share the 23.75 key widths from a half before the first light to a half behind the last one
+        off = np.abs(np.array(middle[black]) - (.36 + np.array(places[black]) * 23.75 / 22))
+        assert (np.diff(middle[black]) > 0).all() and off.max() < .8, f"not from left to right, or {off.max():.2f} off: {np.round(middle[black], 1)}"
+    assert np.allclose(lit("piano", 36), lit("piano", 48), atol=.25) and strong(lit("piano", 36)).argmax() == strong(lit("piano", 48)).argmax(), "C2 is not at C3"
+    for lines in ((64, 67, 71, 74, 77), (43, 47, 50, 53, 57)):
+        for row, midi in zip((4, 3, 2, 1, 0), lines):
+            each = [strong(lit("sheet", midi))[at].max() for at in rows]
+            assert int(np.argmax(each)) == row and sorted(each)[-2] < .4 * max(each), f"note {midi} is on row {row}: {np.round(each, 2)}"
+    each = [strong(lit("sheet", 65, .9))[at].max() for at in rows]  # by then it is on the number pad, where both rows have keys
+    assert set(np.argsort(each)[-2:]) == {3, 4} and min(each[3:5]) > .6 * max(each) and max(each[:3]) < .1, f"F4 is between the two lowest lines: {np.round(each, 2)}"
+    pink = [lit("sheet", midi, .6) @ [1, -1, 0] for midi in (77, 78)]  # F and F sharp, which stand at one height
+    head = x[(lit("sheet", 78, .6) @ [-1, 1, 1]).argmax()]
+    assert pink[1].max() > 2 * max(.05, pink[0].max()) and .5 < head - x[pink[1].argmax()] < 3.5, f"only the sharp has a mark, before it: {pink[0].max():.2f}, {pink[1].max():.2f} at {x[pink[1].argmax()]:.1f}, the note at {head:.1f}"
+    return "37 keys of the piano and 11 notes on the lines are where they belong"
+
+
 def gap():
     slowest = 0.
     for name in PICTURES:
@@ -225,7 +270,7 @@ def hostile():
                 elif kind is native.c_uint32:
                     setattr(music, field, 2 ** 32 - 3 + turn[0])
                 else:
-                    getattr(music, field)[:] = [bad] * len(getattr(music, field))
+                    getattr(music, field)[:] = [bad if kind._type_ is native.c_double else 2 ** 32 - 3 + turn[0]] * len(getattr(music, field))
         film(name, SONGS[0], 3, engine=engine, change=spoil)
         after = film(name, SONGS[0], 12, begin=10., engine=engine)[0]
         assert after.std(axis=0).max() > .05, f"{name}: stands still after bad values"
@@ -251,7 +296,7 @@ def preview():
     return f"{len(PICTURES)} previews move"
 
 
-PARTS = {"drums": drums, "tied": tied, "flashes": flashes, "whole desk": whole_desk, "silence": silence, "no beat": no_beat, "dance": dance, "build": build, "gap": gap, "hostile": hostile, "samples": samples_, "preview": preview}
+PARTS = {"drums": drums, "tied": tied, "flashes": flashes, "whole desk": whole_desk, "silence": silence, "no beat": no_beat, "dance": dance, "build": build, "keys": keys, "gap": gap, "hostile": hostile, "samples": samples_, "preview": preview}
 
 if __name__ == "__main__":
     failed = 0

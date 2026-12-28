@@ -10,6 +10,11 @@ What must hold, written down before the first run:
   sure      over .6 with drums; under .3 for noise, sound with the rhythm of speech, a held chord and silence;
             no tempo any more 3 s after a song
   notes     the three strongest are those of the chord, for C, Am, F and G, in tune and 30 cents out of tune up and down
+  keys      tones with six overtones, each key from C2 to C7 by itself: at least 95 % are pressed once and nothing else is. Chords of three between C3 and C6: at least
+            85 % of what is pressed is right, and 85 % of the notes are pressed, within .2 s. Noise and drums alone press less than one key a second.
+            Measured once with recorded instruments, on 24 made songs with tune, chords, bass and drums that were new to it: 97 % of the time a key was lit its note
+            sounded, the key of the tune was lit for 87 % of its notes, of the bass for 85 %, of the quiet chords for 25 %. Presses alone: F = .55, less than the .65
+            hoped for, as most of the quiet chords are missed. A church organ, whose pipes sound octaves too, is right for half of its notes
   sides     only left is -1, only right 1, both 0; the same sound on both is not wide, two sounds of their own are
   loudness  a sine of 997 Hz at full scale on one side is -3.01 LKFS, as ITU-R BS.1770 says, within .1
   drop      once, within .3 s, when bass and drums come back after 8 s without; never in a song that goes on, nor when one starts
@@ -312,6 +317,36 @@ def notes():
     print(f"      in whole songs, the second half of each bar: all three right {right / total:.0%} of the time")
 
 
+def keys():
+    dice, t = np.random.default_rng(51), np.arange(int(1.1 * RATE)) / RATE
+
+    def tone(midi):
+        f = 440 * 2 ** ((midi - 69) / 12)
+        return sum(np.sin(2 * np.pi * f * h * t + dice.uniform(0, 6)) * .6 ** h for h in range(1, 7) if f * h < RATE * .45) * np.minimum(1, t / .005) * np.minimum(1, (t[-1] - t) / .05) * np.exp(-t)
+
+    def pressed(sound):
+        listener, was, found = music.Listener(RATE, 2), np.zeros(61, int), []
+        for at in range(0, len(sound), PART):
+            now = np.array(listener.hear(np.stack([sound[at:at + PART]] * 2, 1).astype(np.float32)).presses[:])
+            found += [((at + PART) / RATE, 36 + int(key)) for key in np.flatnonzero(now != was) for _ in range(now[key] - was[key])]
+            was = now
+        return found
+    rest = np.zeros(RATE // 5)
+    alone = [[key for _, key in pressed(np.concatenate([rest, .3 * tone(midi), rest]))] == [midi] for midi in range(36, 97)]
+    check("keys, one by one", np.mean(alone) >= .95, f"{np.mean(alone):.1%} right and nothing else, not {[midi for midi, good in zip(range(36, 97), alone) if not good]}")
+    shapes, hits, true, found = ((0, 4, 7), (0, 3, 7), (0, 5, 9), (0, 3, 8), (0, 4, 9)), 0, 0, 0
+    for _ in range(40):
+        root, shape = int(dice.integers(48, 76)), shapes[dice.integers(len(shapes))]
+        chord = [root + step for step in shape]
+        got = pressed(np.concatenate([rest, .15 * sum(tone(midi) for midi in chord), rest]))
+        hits, true, found = hits + len({key for when, key in got if when < .4} & set(chord)), true + 3, found + len(got)
+    check("keys, chords", hits >= .85 * true and hits >= .85 * found, f"{hits / true:.1%} of the notes are pressed, {hits / max(1, found):.1%} of what is pressed is right")
+    noise = .2 * dice.standard_normal(10 * RATE)
+    beats = noise * np.exp(-(np.arange(len(noise)) / RATE % .5) / .05)
+    many = [len(pressed(sound)) / 10 for sound in (noise, beats)]
+    check("keys, noise and drums", max(many) < 1, f"{many[0]:.1f} and {many[1]:.1f} keys a second")
+
+
 def sides():
     t = np.arange(3 * RATE) / RATE
     dice = np.random.default_rng(9)
@@ -509,7 +544,7 @@ def windows():
         print(f"      a tone of 60 Hz is at 50, 80 and 95 % of its level after {', '.join(str(int(np.argmax(values[3000:] >= share * values[-100:].max()))) for share in (.5, .8, .95))} ms in {name}")
 
 
-PARTS = {"drums": drums, "straight": lambda: tempos("straight", 2, .5), "swing": lambda: tempos("swing", 2, .64), "fast": lambda: tempos("fast hats", 4, .5), "changes": changes, "sure": certain, "notes": notes, "sides": sides, "loudness": loudness, "drop": drops, "any": anything, "memory": memory, "bands": bands, "windows": windows, "cost": cost}
+PARTS = {"drums": drums, "straight": lambda: tempos("straight", 2, .5), "swing": lambda: tempos("swing", 2, .64), "fast": lambda: tempos("fast hats", 4, .5), "changes": changes, "sure": certain, "notes": notes, "keys": keys, "sides": sides, "loudness": loudness, "drop": drops, "any": anything, "memory": memory, "bands": bands, "windows": windows, "cost": cost}
 
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:

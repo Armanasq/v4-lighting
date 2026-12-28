@@ -2056,6 +2056,10 @@ static const struct entry { struct v4e_pattern info; draw *draw; int how; } PATT
       COLORS(0xFF3CA0, 0x28C8FF, 0xFFD23C, 0x8C5AFF, 0xFFFFFF), {HEARD, DESK}}, drums, MUSICAL | TILED},
     {{"roll", "Piano Roll", "Notes come in on the right and move away to the left, high ones at the back.", V4E_TO_SOUND, V4E_LOOP,
       COLORS(0xFF285A, 0xFF9628, 0xE6E63C, 0x28DC8C, 0x28B4FF, 0x8250FF), {HEARD, DESK, SECONDS(1, 12, 4)}}, piano_roll, MUSICAL | TILED},
+    {{"piano", "Piano", "Keys of a piano that play what is heard: white ones in front, black ones behind.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0xEBF0FF, 0xB428FF, 0x00D2FF), {HEARD, DESK}}, piano, MUSICAL | TILED},
+    {{"sheet", "Sheet Music", "Notes on five lines, high or low as they sound, that come in on the right.", V4E_TO_SOUND, V4E_ANY,
+      COLORS(0x00DCFF, 0xFFA01E, 0xFF3C8C, 0xEBF0FF), {HEARD, DESK, SECONDS(3, 16, 8)}}, sheet, MUSICAL | TILED},
     {{"land", "Song Land", "Hills as high as the song was loud. Quiet is night, loud is day.", V4E_TO_SOUND, V4E_ANY,
       COLORS(0x04082A, 0xC83264, 0x2878DC, 0xFFC850, 0x0A3C28), {PART(SENSITIVITY, .6), SEED, DESK}}, land, MUSICAL | TILED},
     {{"jaws", "Tension", "Two jaws close while a song builds up. When it comes back, all bursts.", V4E_TO_SOUND, V4E_RAMP,
@@ -2484,6 +2488,8 @@ void v4e_music(struct v4e *e, const struct v4e_music *now)
         *plain[i] = clamp(*plain[i], 0, 1);
     for (int i = 0; i < V4E_NOTES; i++)
         m.chroma[i] = clamp(m.chroma[i], 0, 1);
+    for (int i = 0; i < V4E_KEYS; i++)
+        m.key[i] = clamp(m.key[i], 0, 1);
     for (int i = 0; i < V4E_RANGES; i++) {
         m.left[i] = clamp(m.left[i], 0, 1);
         m.right[i] = clamp(m.right[i], 0, 1);

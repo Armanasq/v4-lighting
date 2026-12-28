@@ -85,7 +85,7 @@
 
 #define V4E_NODE INT32_MIN  /* zone of a place without a light: it shows the picture there and changes nothing for any light */
 enum { V4E_COLORS = 64, V4E_SAMPLE_COLORS = 8, V4E_DEVICES = 32, V4E_POINTS = 4096, V4E_LAYERS = 16,
-       V4E_NOTES = 12, V4E_RANGES = 24, V4E_WAVE = 128 };
+       V4E_NOTES = 12, V4E_KEYS = 61, V4E_RANGES = 24, V4E_WAVE = 128 };
 
 enum v4e_parameter_id {
     V4E_SECONDS, V4E_DIRECTION, V4E_SCALE, V4E_DENSITY, V4E_SOFTNESS, V4E_RANDOMNESS, V4E_ECHO,
@@ -162,10 +162,11 @@ struct v4e_music {
     double side, wide;                  /* -1 all left to 1 all right; how much the two sides differ */
     double drop;                        /* jumps to 1 when the bass of a song comes back after more than 3 s without, and falls */
     double chroma[V4E_NOTES];           /* how strong each note is, whatever its octave: C, C sharp, D ... B. The strongest is near 1 while there are notes */
+    double key[V4E_KEYS];               /* the keys of a piano from C2 to C7: how strongly each sounds, 0 while it is not held. Worked out, so some are wrong */
     double left[V4E_RANGES], right[V4E_RANGES];  /* levels of each side, low to high notes, as v4e_bands */
     double wave[V4E_WAVE];              /* -1 to 1: the form of the sound, starting where it rises through zero */
     uint32_t kicks, snares, hats;       /* how many were struck so far. It wraps around; compare with the last one seen */
-    uint32_t reserved;
+    uint32_t presses[V4E_KEYS];         /* and how often each key was pressed so far, the same way */
 };
 
 struct v4e_parameter {
