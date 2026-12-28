@@ -5,7 +5,7 @@ Item {
     readonly property real before: 356
     readonly property real after: 316
     readonly property real room: width - before - after
-    readonly property var lit: D.devicesFound.filter(d => d.lit && d.number >= 0)
+    readonly property var lit: { const all = D.devicesFound; return all.filter(d => d.lit && d.number >= 0) }
     function remove(id, at) { S.remove(id); Qt.callLater(() => { const row = rows.itemAt(Math.min(at, rows.count - 1)); if (row) row.forceActiveFocus(Qt.TabFocusReason) }) }   // the next one gets the keyboard
     property bool adding: true          // what a click on an effect does: a new layer, or another effect for the chosen one
     property string shelf: "moving"

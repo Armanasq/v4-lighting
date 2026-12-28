@@ -5,7 +5,7 @@ Item {
     id: root
     height: 60; z: 10
     readonly property real notice: D.apart.length || D.instead ? 30 : 0    // the room that the notice needs below the bar
-    readonly property string among: D.profiles.filter(p => p.favorite).length > 1 ? ", among your favorites" : ""
+    readonly property string among: { const all = D.profiles; return all.filter(p => p.favorite).length > 1 ? ", among your favorites" : "" }
     function pick(name) { list.close(); D.show(name) }      // not in the entry itself, which is gone once the list is closed
     Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0; color: "#f01a1d23" } GradientStop { position: 1; color: "#e60d0f13" } } }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#2effffff" }

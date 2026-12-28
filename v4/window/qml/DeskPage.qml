@@ -36,9 +36,9 @@ Item {
     function fit() {
         late = pulling
         if (pulling || !fitted || !(stage.width > 100 && stage.height > 200)) return
-        const d = K.space, w = d.box
+        const d = K.space, w = d.box, all = K.things
         let box = fitted === "room" ? w.slice() : [-d.width / 2, -d.depth / 2, d.width / 2, d.depth / 2]
-        if (fitted === "desk") for (const t of K.things) if (!beside(t))
+        if (fitted === "desk") for (const t of all) if (!beside(t))
             box = [Math.min(box[0], t.x - t.across), Math.min(box[1], t.y - t.down), Math.max(box[2], t.x + t.across), Math.max(box[3], t.y + t.down)]
         s = Math.min((stage.width - (editing ? 110 : 40)) / (box[2] - box[0]), (stage.height - 190) / (box[3] - box[1]))
         mid = Qt.point((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
@@ -77,7 +77,7 @@ Item {
         anchors.fill: parent; focus: true
         Keys.onPressed: e => {
             const far = e.modifiers & Qt.ShiftModifier ? 10 : 1, way = {[Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1]}[e.key]
-            if (e.modifiers & Qt.ControlModifier) { if (e.key !== Qt.Key_A) return; K.select(K.things.map(t => t.id), "only"); e.accepted = true; return }
+            if (e.modifiers & Qt.ControlModifier) { if (e.key !== Qt.Key_A) return; const all = K.things; K.select(all.map(t => t.id), "only"); e.accepted = true; return }
             if (root.held && K.ids.indexOf(root.held) < 0 && (way || "[]Rr".indexOf(e.text) >= 0 && e.text)) K.select([root.held], "only")
             const some = K.ids.length > 0
             if (way && some) K.nudge(way[0] * far, way[1] * far)

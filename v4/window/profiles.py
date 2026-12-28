@@ -56,7 +56,8 @@ class Profiles(QObject):
     @Property("QVariantList", notify=changed)
     def ready(self):
         found, mine = [], [(look, plain(look["layers"])) for look in self.data["looks"]]
-        for sample in sorted(samples.SAMPLES, key=lambda s: self.categories.index(s["category"])):
+        order = self.categories
+        for sample in sorted(samples.SAMPLES, key=lambda s: order.index(s["category"])):
             look = self._taken(sample, mine)
             found.append({"name": sample["name"], "what": f"sample/{sample['name']}", "category": sample["category"], "on": bool(look) and look["name"] == self.bridge.current,
                           "note": sample["category"] + (", already one of yours" if look else ""), "about": sample.get("about", "")})

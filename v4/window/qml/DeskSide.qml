@@ -42,7 +42,7 @@ Item {
             }
             Segment { size: 13; pad: 7; value: root.one.mode || ""; onPicked: n => K.setMode(n)
                 options: [{name: "flow", label: "With the desk"}].concat(root.one.main && root.single ? [] : [{name: "mirror", label: "Mirrors"}], [{name: "own", label: "On its own"}]) }
-            Choice { width: parent.width; say: "Profile of the choice"; value: root.one.profile || ""; options: D.profiles.map(p => p.name); onPicked: n => K.setProfile(n) }
+            Choice { width: parent.width; say: "Profile of the choice"; value: root.one.profile || ""; options: { const all = D.profiles; return all.map(p => p.name) } onPicked: n => K.setProfile(n) }
             Row { spacing: 10
                 Swatch { color: root.one.color || "white"; say: "One color for the choice"; onPicked: (c, drag) => K.setColor(c, drag) }
                 Txt { height: 30; size: 14; color: T.muted; text: "One color over it" } }

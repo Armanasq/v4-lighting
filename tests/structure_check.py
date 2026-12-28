@@ -59,10 +59,17 @@ for path in modules:
             wrong.append(f"{path.relative_to(ROOT)}: {parts[0]} must not use {part}")
         if parts[0] == "window" and module not in WINDOWS.get(part, {module}):
             wrong.append(f"{path.relative_to(ROOT)}: {parts[0]} must not use {part}.{module}")
+window = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "v4/window").glob("*.py"))
+fixed = "|".join(re.findall(r'(\w+) = Property\("QVariantList", .*constant=True\)', window) + re.findall(r'@Property\("QVariantList", constant=True\)\s+def (\w+)', window))
+# Qt asks the app for all of a list again for each entry that is taken out of it, unless the page holds the list: in a const of a statement before,
+# or in a property, and one that is declared constant only in a property. The list of 150 profiles took a second to open.
+AGAIN = re.compile(r"^.*(?:\b[A-Z]\.\w+\.(?:filter|map|flatMap|slice|concat)\(|(?:\bof |\.\.\.)[A-Z]\.\w+\b(?!\()|\b(\w+) = [A-Z]\.\w+, [^;\n]*\b\1\.(?:filter|map|flatMap|slice|concat)\("
+                   r"|(?:const |let |, )\w+ = [A-Z]\.(?:" + fixed + r")\b).*$", re.M)
 for path in sorted((ROOT / "v4/window/qml").rglob("*.qml")):
     text = path.read_text(encoding="utf-8")
     if path.name == "Txt.qml" and "textFormat: Text.PlainText" not in text or path.name != "Txt.qml" and re.search(r"textFormat|\b(Text|Label|TextEdit|TextArea)\s*\{", text):
         wrong.append(f"{path.relative_to(ROOT)}: only Txt.qml shows text, and as Text.PlainText")
+    wrong += [f"{path.relative_to(ROOT)}: hold the list first, see AGAIN, in {line[0].strip()[:120]}" for line in AGAIN.finditer(re.sub(r"//.*", "", text))]
 for path in sorted((ROOT / "v4/devices/products/families").glob("*.json")):  # "keeps" does nothing if the driver does not hand it on
     driver = json.loads(path.read_text(encoding="utf-8"))["driver"]
     if driver not in OWN and "belongs(" not in (ROOT / f"v4/devices/{driver.replace('.', '/')}.py").read_text(encoding="utf-8") and not driver.startswith("network."):

@@ -11,7 +11,7 @@ Item {
     Panel { anchors.fill: parent }
     Txt { id: title; x: 16; y: 9; height: 34; text: "Effect layers"; size: 17; strong: true }
     Txt { visible: root.wide; x: title.x + title.width + 14; y: 10; height: 34; width: add.x - x - 10; size: 14; color: T.muted; text: "The upper ones lie over the lower ones, in " + D.current }
-    Choice { id: add; anchors.right: parent.right; anchors.rightMargin: 14; y: 10; width: 190; height: 34; say: "Effect to add"; value: "Add an effect"; options: D.effects.map(e => e.label); onPicked: n => S.add(D.effects.find(e => e.label === n).name) }
+    Choice { id: add; anchors.right: parent.right; anchors.rightMargin: 14; y: 10; width: 190; height: 34; say: "Effect to add"; value: "Add an effect"; readonly property var all: D.effects; options: all.map(e => e.label); onPicked: n => S.add(D.effects.find(e => e.label === n).name) }
     Txt { visible: !root.layers.length; x: 16; y: 56; height: 34; width: parent.width - 32; size: 14; color: T.muted; text: "This profile has no effects, so the lights are dark." }
     Scroll {
         id: scroll

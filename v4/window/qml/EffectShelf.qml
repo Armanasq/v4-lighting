@@ -12,9 +12,10 @@ Scroll {
     property int current: 0          // the stop
     signal picked(string name)
     readonly property int columns: Math.max(1, Math.floor(width / least))
+    readonly property var all: D.effects    // held here: Qt reads a list of the app anew for every entry that is taken out of it
     readonly property var entries: {
-        const own = D.effects.filter(p => shelf === (p.reacts || "moving"))
-        return shelf === "keys" && wide ? own.concat(D.effects.filter(p => p.keys && !p.reacts).map(p => Object.assign({}, p, {group: "Move by themselves, and answer your keys"}))) : own
+        const own = all.filter(p => shelf === (p.reacts || "moving"))
+        return shelf === "keys" && wide ? own.concat(all.filter(p => p.keys && !p.reacts).map(p => Object.assign({}, p, {group: "Move by themselves, and answer your keys"}))) : own
     }
     readonly property var laid: {    // {spots: [{x, y}] of each entry, titles: [{text, y}], height}
         const spots = [], titles = [], named = new Set(entries.map(e => e.group)).size > 1

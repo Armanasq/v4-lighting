@@ -87,6 +87,7 @@ version numbers [Semantic Versioning](https://semver.org). Before 1.0, a new mid
 ### Fixed
 
 - In the room, the arrow keys move the chosen piece again after a number was typed beside it.
+- The pages with the effects and with the ready-made profiles open two to three times as fast.
 - With the keyboard, closing a list of choices could send you back to a button that you had left.
 - With the keyboard, you come back to where you were after a device page, after deleting an effect and after the last *Undo*.
 - Ctrl+Z in a number field undoes what Enter changed, and works right after a device was renamed. Ctrl+Y does again, as the user guide says.

@@ -105,7 +105,7 @@ Item {
         visible: V.points.length > 0; anchors.fill: parent; preferredRendererType: Shape.CurveRenderer; z: 2
         ShapePath {
             strokeWidth: 2; strokeColor: T.lamp; fillColor: "#1affdf9e"
-            PathPolyline { path: V.points.map(p => root.page.seen(Qt.vector3d(p[0], p[1], 0))).concat(V.points.length ? [Qt.point(hand.mouseX, hand.mouseY)] : []) }
+            PathPolyline { path: { const all = V.points; return all.map(p => root.page.seen(Qt.vector3d(p[0], p[1], 0))).concat(all.length ? [Qt.point(hand.mouseX, hand.mouseY)] : []) } }
         }
     }
     Repeater {

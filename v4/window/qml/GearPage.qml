@@ -3,8 +3,8 @@ import QtQuick.Controls.Basic as C
 // Every device found, with its light as it is now. Point at one and open it.
 C.ScrollView {
     id: root
-    readonly property var lit: D.devicesFound.filter(d => d.lit)
-    readonly property var waiting: D.devicesFound.filter(d => !d.lit)
+    readonly property var lit: { const all = D.devicesFound; return all.filter(d => d.lit) }
+    readonly property var waiting: { const all = D.devicesFound; return all.filter(d => !d.lit) }
     // Few devices get larger pictures instead of an empty lower half, and four fit without scrolling.
     readonly property real rest: height - 60 - 58 - 24 - (help.visible ? help.height + 16 : 0) - (waiting.length ? Math.ceil(waiting.length / 3) * 212 : 0)
     readonly property real tall: Math.max(330, Math.min(620, rest / Math.ceil(lit.length / 2) - 16))

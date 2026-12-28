@@ -9,8 +9,10 @@ Item {
     readonly property string filter: P.sources.indexOf(source) >= 0 ? source : ""  // the last profile of a source may be deleted
     property string words
     readonly property var wanted: words.toLowerCase().split(" ").filter(w => w)
-    readonly property var shown: matching(shelf === "mine" ? P.mine.filter(p => !filter || p.category === filter) : P.ready.filter(p => !shelf || p.category === shelf))
-    readonly property int elsewhere: shown.length ? 0 : matching(shelf === "mine" ? P.ready : P.mine).length
+    readonly property var mine: P.mine     // held here: Qt reads a list of the app anew for every entry that is taken out of it
+    readonly property var ready: P.ready
+    readonly property var shown: matching(shelf === "mine" ? mine.filter(p => !filter || p.category === filter) : ready.filter(p => !shelf || p.category === shelf))
+    readonly property int elsewhere: shown.length ? 0 : matching(shelf === "mine" ? ready : mine).length
     function matching(list) { return list.filter(p => wanted.every(w => (p.name + " " + (p.category || "") + " " + (p.about || "")).toLowerCase().indexOf(w) >= 0)) }
     readonly property var one: P.one
     FileDialog { id: saving; title: "Save the profile"; fileMode: FileDialog.SaveFile; defaultSuffix: "json"; nameFilters: ["Profiles (*.json)"]; onAccepted: P.save(selectedFile) }
@@ -19,7 +21,7 @@ Item {
         x: 24; y: 74; spacing: 14; height: 40
         Txt { height: parent.height; text: "Profiles"; size: 25; strong: true }
         Segment { anchors.verticalCenter: parent.verticalCenter; value: root.shelf === "mine" ? "mine" : "ready"; onPicked: n => { root.source = ""; root.shelf = n === "mine" ? "mine" : "" }
-            options: [{name: "mine", label: "Yours, " + P.mine.length}, {name: "ready", label: "Ready-made, " + P.ready.length}] }
+            options: [{name: "mine", label: "Yours, " + root.mine.length}, {name: "ready", label: "Ready-made, " + root.ready.length}] }
     }
     Rectangle {
         id: search

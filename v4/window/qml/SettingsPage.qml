@@ -6,7 +6,7 @@ Item {
     id: root
     readonly property var all: O.all
     readonly property var apps: O.apps
-    readonly property var names: D.profiles.map(p => p.name)
+    readonly property var names: { const all = D.profiles; return all.map(p => p.name) }
     readonly property string section: O.section
     readonly property var sections: [{name: "general", label: "General"}, {name: "lights", label: "Lights"}, {name: "apps", label: "Apps"},
         {name: "shortcuts", label: "Shortcuts"}, {name: "backup", label: "Backup"}, {name: "about", label: "About"}]

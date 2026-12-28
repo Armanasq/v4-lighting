@@ -60,11 +60,12 @@ Item {
         // The corners of the room, but not the upper end of two walls that are not drawn, unless nodes are there, and those of everything in it.
         const ends = [[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]]
         const points = ends.filter(c => L.shown || root.editing || !(c[2] && c[0] * back[0] > -.01 && c[1] * back[1] > -.01)).map(c => [c[0] * s.width / 2, c[1] * s.depth / 2, c[2] * s.height])
-        for (const o of R.things) for (const c of ends) {
+        const things = R.things, around = N.around
+        for (const o of things) for (const c of ends) {
             const b = o.angle * Math.PI / 180, u = c[0] * o.size[0] / 2, v = c[1] * o.size[1] / 2
             points.push([o.x + u * Math.cos(b) - v * Math.sin(b), o.y + u * Math.sin(b) + v * Math.cos(b), o.z + c[2] * o.size[2]])
         }
-        if (N.on && N.around.length) points.splice(0, points.length, ...N.around)
+        if (N.on && around.length) points.splice(0, points.length, ...around)
         let far = 2 * Math.max(s.width, s.depth, s.height)
         for (let n = 0; n < 6 && view.width > 200; n++) {   // as near as all corners allow, and in the middle of the picture
             const x = [], y = []
@@ -86,7 +87,7 @@ Item {
     function orbit(dx, dy) { fly.stop(); seenFrom = ""; yaw -= dx * .3; tilt = Math.max(1, Math.min(89.9, tilt + dy * .3)) }
     function pan(dx, dy) { fly.stop(); seenFrom = ""; middle = middle.minus(axes.right.times(dx * away / k)).plus(axes.up.times(dy * away / k)) }
     function zoom(by) { fly.stop(); seenFrom = ""; away = Math.max(400, Math.min(60000, away / by)) }
-    readonly property var placed: { const all = {}; for (const t of R.things) all[t.id] = t; return all }
+    readonly property var placed: { const things = R.things, all = {}; for (const t of things) all[t.id] = t; return all }
     function hold() { stage.forceActiveFocus(Qt.MouseFocusReason) }   // the keys are for what the mouse has taken
     function inside(x, y) { return x >= 0 && y >= 0 && x <= view.width && y <= view.height }
     ParallelAnimation {              // by time, however many pictures there are

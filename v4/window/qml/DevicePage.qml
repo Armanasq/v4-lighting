@@ -58,7 +58,8 @@ Item {
             if (framing) {
                 framing = false
                 const a = mapToItem(view, frame.x, frame.y), w = frame.width, h = frame.height   // whatever the frame touches
-                const hit = D.spotsOfPage.filter(k => (k.x + k.w) * mm > a.x && k.x * mm < a.x + w && (k.y + k.h) * mm > a.y && k.y * mm < a.y + h)
+                const spots = D.spotsOfPage
+                const hit = spots.filter(k => (k.x + k.w) * mm > a.x && k.x * mm < a.x + w && (k.y + k.h) * mm > a.y && k.y * mm < a.y + h)
                 if (hit.length || !ctrl && !shift) D.select(hit.map(k => k.light), ctrl ? "toggle" : shift ? "add" : "only")
                 return
             }
@@ -171,7 +172,7 @@ Item {
             Icon { x: 14; y: 89; name: "sun"; ink: T.muted }
             Fader { x: 38; y: 84; width: 160; from: 0; to: 100; stepSize: 1; value: root.page.brightness || 0; say: "Brightness of " + root.page.name; onChanged: (v, drag) => D.setDeviceBrightness(root.page.id, v, drag) }
             Txt { anchors.right: parent.right; anchors.rightMargin: 14; y: 84; height: 28; text: (root.page.brightness || 0) + " %"; strong: true }
-            Choice { visible: root.page.mode === "own"; x: 10; y: 126; width: 240; say: "Profile of " + root.page.name; value: root.page.look || ""; options: D.profiles.map(p => p.name); onPicked: n => D.setProfileOf(root.page.id, n) }
+            Choice { visible: root.page.mode === "own"; x: 10; y: 126; width: 240; say: "Profile of " + root.page.name; value: root.page.look || ""; options: { const all = D.profiles; return all.map(p => p.name) } onPicked: n => D.setProfileOf(root.page.id, n) }
         }
         Btn { visible: root.page.testable === true; width: 260; sign: "keyboard"; text: "Test the keys"; hint: "Which keys arrive, and whether every light works"; onClicked: E.open(root.page.id) }
         Item {   // last, as it has nothing to do with light

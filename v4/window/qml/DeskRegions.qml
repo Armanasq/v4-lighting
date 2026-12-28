@@ -68,7 +68,7 @@ Item {
                 visible: G.points.length > 0; anchors.fill: parent; preferredRendererType: Shape.CurveRenderer; z: 2
                 ShapePath {
                     strokeWidth: 2; strokeColor: T.lamp; fillColor: "#1affdf9e"
-                    PathPolyline { path: G.points.map(p => Qt.point(root.px(p[0]), root.py(p[1]))).concat(G.points.length ? [Qt.point(hand.mouseX + stage.x, hand.mouseY + stage.y)] : []) }
+                    PathPolyline { path: { const all = G.points; return all.map(p => Qt.point(root.px(p[0]), root.py(p[1]))).concat(all.length ? [Qt.point(hand.mouseX + stage.x, hand.mouseY + stage.y)] : []) } }
                 }
             }
             Repeater {

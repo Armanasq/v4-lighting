@@ -57,7 +57,8 @@ Item {
     // One below the other where they would cover each other.
     readonly property bool roomy: width > 760
     readonly property var spots: {
-        const wide = 178, all = N.labels.map((l, i) => {
+        const wide = 178, labels = N.labels
+        const all = labels.map((l, i) => {
             const p = seen(l.at), left = p.x < width / 2
             return {i: i, x: !roomy ? Math.max(6, Math.min(p.x + 12, width - wide - 6)) : left ? 12 : width - wide - 12, y: roomy ? Math.max(64, p.y - 20) : p.y + 6, h: l.text && l.more ? 62 : 44}
         })

@@ -13,7 +13,7 @@ Item {
             width: root.width - 8; spacing: 9
             Txt { visible: !root.some; text: "No picture yet"; size: 21; strong: true }
             Note { visible: !root.some; text: "Each light shows the part of a picture that lies under it. A keyboard shows large shapes and colors well: a heart, a flag, a sunset. Fine lines and writing are lost." }
-            Choice { visible: J.list.length > 1; width: parent.width; height: 34; say: "Picture"; value: root.one.name || ""; options: J.list.slice().reverse().map(p => p.name); onPicked: n => J.choose(J.list.find(p => p.name === n).id) }
+            Choice { visible: J.list.length > 1; width: parent.width; height: 34; say: "Picture"; value: root.one.name || ""; options: { const all = J.list; return all.slice().reverse().map(p => p.name) } onPicked: n => J.choose(J.list.find(p => p.name === n).id) }
             Txt { visible: J.list.length === 1; text: root.one.name || ""; size: 21; strong: true }
             Note { visible: text !== ""; text: root.one.note || ""; color: root.one.missing ? T.warn : T.muted }
             Btn { width: parent.width; height: 36; size: 14; sign: "image"; primary: !root.some || root.one.sample || root.one.missing; enabled: !J.busy; text: J.busy ? "Reading the picture" : root.some ? "Another picture" : "Choose a picture"
