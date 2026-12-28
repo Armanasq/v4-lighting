@@ -37,6 +37,7 @@ core does not know the patterns, so names and types are checked here and ranges 
 version does not know is kept as it is. Tempo is .25 to 4 and names are unique, ignoring case.
 """
 import copy
+import re
 import sys
 
 from . import desk, regions, room, scene, switching, timelines
@@ -325,8 +326,12 @@ def layer(look, number):
 
 
 def free_name(names, name):
-    """The name itself, or with a number if one of `names` is the same."""
+    """The name itself, or with a number if one of `names` is the same. A copy of "Fire 2" is "Fire 3" while "Fire" is there;
+    a number that is no count of copies, as in "Zone 51", stays."""
     taken, base, number = {n.casefold() for n in names} | RESERVED, name, 2
+    counted = re.sub(r" \d+$", "", name)
+    if counted.casefold() in taken:
+        base = counted
     while name.casefold() in taken:
         end = f" {number}"
         name, number = base[:NAME_LENGTH - len(end)].rstrip() + end, number + 1
