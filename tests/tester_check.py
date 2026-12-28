@@ -14,10 +14,10 @@ keys
             name on the page, and stays marked. The count ends at "103 of 103"; code 134, no key of this keyboard, changes nothing
 faults
   rollover  6 keys held: 6 down now; 3 let go: 3 down now, still 6 at most
-  chatter   back 8 ms after release: chatter, with the gap the test itself measured (+-2 ms); after 60 ms: none
+  chatter   back 8 ms after release: chatter, with a gap between the least and the most it can have been; after 60 ms: none
   repeats   the repeats of a held key, up and down at the same time, are neither presses nor chatter, and Esc counts as held through them
   stuck     a key held past the limit is named as stuck, not before, and no longer once it is up
-  repeat    a key held for 1 s (the server repeats it) is 1 press, held for as long as it really was (1 s) +-50 ms
+  repeat    a key held for 1 s (the server repeats it) is 1 press, held for between the least and the most it can have been (1 s)
   words     a screen reader hears "H key, chatters" for the one with chatter and "L key, arrived" for the one without
 ways
   controls  Tab, Space, Enter, Alt, arrows, F10, Ctrl+Z, Ctrl+Up and a short Esc change no page, focus or setting; the page says how to stop
@@ -75,8 +75,11 @@ class Hands:
         self.test.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
 
     def key(self, code, down):
+        """Returns the milliseconds before and after it. The X server gave the event its time between them."""
+        before = time.monotonic() * 1000
         self.test.XTestFakeKeyEvent(self.display, code, down, 0)
         self.x.XSync(self.display, 0)
+        return before, time.monotonic() * 1000
 
     def tap(self, code, seconds=.015):
         for down in (True, False):
@@ -84,23 +87,21 @@ class Hands:
             time.sleep(seconds)
 
     def held(self, code, w):
-        """Hold a key for a second. Returns the milliseconds as measured here, longer where the computer is slow."""
-        self.key(code, True)
-        start = time.monotonic()
-        w.spin(1)
-        real = (time.monotonic() - start) * 1000
-        self.key(code, False), w.spin(.2)
-        return real
+        """Hold a key for a second. Returns the least and the most milliseconds that it can have been."""
+        down, _, up = self.key(code, True), w.spin(1), self.key(code, False)
+        w.spin(.2)
+        return between(down, up)
 
     def twice(self, code, gap):
-        """Two presses. Returns the milliseconds between them as measured here."""
-        self.key(code, True), time.sleep(.05), self.key(code, False)
-        start = time.monotonic()
-        time.sleep(gap)
-        self.key(code, True)
-        real = (time.monotonic() - start) * 1000
+        """Two presses. Returns the least and the most milliseconds that can have been between them."""
+        self.key(code, True), time.sleep(.05)
+        up, _, down = self.key(code, False), time.sleep(gap), self.key(code, True)
         time.sleep(.05), self.key(code, False)
-        return real
+        return between(up, down)
+
+
+def between(one, other):
+    return other[0] - one[1] - 1, other[1] - one[0] + 1  # the X server counts whole milliseconds
 
 
 def begin(page=True, *more):
@@ -203,16 +204,19 @@ def faults():
     w.spin(.2)
     check("rollover", down == "Down now: 6. Most at once: 6" and after == "Down now: 3. Most at once: 6" and says(w, "Down now: 0. Most at once: 6"), f"{down} | {after}")
 
-    w.click("Start again")
-    real = hands.twice(43, .008)
-    w.spin(.2)
+    for _ in range(5):  # on a busy computer it can become too long for chatter
+        w.click("Start again")
+        least, most = hands.twice(43, .008)
+        if most < testing.CHATTER:
+            break
+    w.spin(2, lambda: E.now["chatters"])
     first, said = E.monitor.keys[3, 7], E.now["chatter"]
-    inside = first.chatter == 1 and first.presses == 2 and abs(first.gap - real) <= 2
+    inside = first.chatter == 1 and first.presses == 2 and least <= first.gap <= most
     hands.twice(46, .060)
-    w.spin(.2)
+    w.spin(2, lambda: (3, 10) in E.monitor.keys and E.monitor.keys[3, 10].presses == 2)
     other = E.monitor.keys[3, 10]
     check("chatter", inside and said == f"Chatter: H (once, {first.gap} ms)" and says(w, said) and other.presses == 2 and not other.chatter,
-          f"{said}; the test measured {real:.1f} ms; L: {other.chatter}")
+          f"{said}; the test measured {least:.1f} to {most:.1f} ms; L: {other.chatter}")
     check("words", w.spin(2, lambda: says(w, "H key, chatters") and says(w, "L key, arrived")), [name for name, *_ in w.controls() if name.startswith(("H key", "L key"))])
     w.shot("tester-chatter")
 
@@ -239,9 +243,9 @@ def faults():
     check("repeats", (held["presses"], held["chatter"], held["hold"], held["since"]) == (1, 0, 2000, 1.) and one.key((4, 6)).chatter == 1 and since == 10. and E.esc is None,
           f"held once: {held}; Esc down since {since}, then {E.esc}")
 
-    real = hands.held(56, w)
+    least, most = hands.held(56, w)
     key = E.monitor.keys[4, 7]
-    check("repeat", key.presses == 1 and abs(key.hold - real) <= 50 and says(w, f"Pressed once, held {key.hold:,} ms"), f"{key.presses} press, {key.hold} ms, measured {real:.0f}")
+    check("repeat", key.presses == 1 and least <= key.hold <= most and says(w, f"Pressed once, held {key.hold:,} ms"), f"{key.presses} press, {key.hold} ms, measured {least:.0f} to {most:.0f}")
     w.quiet()
 
 
@@ -372,14 +376,18 @@ def boards():
 
     os.environ["XDG_SESSION_TYPE"], found = "wayland", reader.raw_events
     reader.raw_events = lambda: None
-    w.click("Start again"), w.spin(.2)
-    held = hands.held(43, w)
-    hands.tap(23), w.spin(.2)
-    real = hands.twice(44, .008)
-    w.spin(.2)
+    from v4.window.testing import CHATTER
+    for _ in range(5):  # as in "chatter"
+        w.click("Start again"), w.spin(.2)
+        held = hands.held(43, w)
+        hands.tap(23), w.spin(.2)
+        least, most = hands.twice(44, .008)
+        if most < CHATTER:
+            break
+    w.spin(2, lambda: E.now["chatters"])
     h, j = E.monitor.keys.get((3, 7)), E.monitor.keys.get((3, 8))
-    check("wayland", h and h.presses == 1 and abs(h.hold - held) <= 50 and (2, 1) in E.monitor.keys and j and j.chatter == 1 and abs(j.gap - real) <= 2
-          and "every keyboard count" in E.now["source"], f"H {h and h.presses} press of {h and h.hold} ms, measured {held:.0f}, J chatter {j and j.gap} ms, measured {real:.1f}")
+    check("wayland", h and h.presses == 1 and held[0] <= h.hold <= held[1] and (2, 1) in E.monitor.keys and j and j.chatter == 1 and least <= j.gap <= most
+          and "every keyboard count" in E.now["source"], f"H {h and h.presses} press of {h and h.hold} ms, measured {held[0]:.0f} to {held[1]:.0f}, J chatter {j and j.gap} ms, measured {least:.1f} to {most:.1f}")
     os.environ["XDG_SESSION_TYPE"], reader.raw_events = "x11", found
 
     nobody = scene.Device("feed:1", "Test keyboard", "keyboard", 300, 100, 1, 10, tuple(scene.Led(0, i, ((30. * i + 15, 50.),)) for i in range(10)))
