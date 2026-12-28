@@ -77,6 +77,9 @@ broken any-maker     B10 's/ \&\& (uint8_t)chip_data\[321\] == 0x9E//' &
 broken any-part      B10 's/^            !memcmp(chip_data + 329, "CMR", 3) \&\&/            /' &
 wait
 broken any-driver    B10 's/ || strcmp(driver, "ee1004\\n")//' &
+broken unnoted       'B[1-9]' 's/^    ledger.asking = 1;$//' &
+broken asks-again    B12 's/^    if (ledger.asking)$/    if (0)/' &
+broken no-end        'B[1-9]' 's/^        ledger.asking = 0;$//' &
 broken one-by-one    'B[14]' 's/for (int round = 0; round/for (int round = 1; round/; s/ ? 2 : 1); round++/ ? 2 : 2); round++/' &
 broken more-modes    B8 's/ \&\& (!memory || MODES\[i\].family == CORSAIR)//' &
 wait

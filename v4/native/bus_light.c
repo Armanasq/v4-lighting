@@ -12,6 +12,7 @@
  *    "quick write", no blocks, no look around. Messages that store something aren't in the list (0E on ASUS cards) and nowhere in this file
  *  - nothing is written before the chip has shown its sign, which is only read, in this same run
  *  - what was written is read back. If it differs, that is an error, and the app doesn't try again
+ *  - if the computer stops while it asks a light, it never asks again: see begin()
  *  - at most 6 changes in any minute, 50 in any day, 1000 in any 365 days, counted in a file that only root can change, before they are sent. Nobody
  *    has measured whether these chips keep a color in memory that wears out
  *
@@ -104,7 +105,7 @@ static struct ledger {
     char magic[8];
     uint16_t card[4];                            /* whose the next two are */
     struct look first, last;                     /* before our first change, and as we left it */
-    uint8_t state, spare[7];
+    uint8_t state, asking, spare[6];             /* asking: a run has begun to talk to the light and has not come to its end */
     int64_t writes[PER_YEAR];                    /* when, by the clock of this file; 0 = never */
     char boot[40];                               /* which start of the computer it was at the last save, */
     int64_t up, now, date, seen;                 /* the seconds since then, this file's clock, the latest date ever, and this clock at that date */
@@ -221,6 +222,16 @@ static int open_ledger(const char *kind)
     if (file.st_size != sizeof ledger || pread(ledger_file, &ledger, sizeof ledger, 0) != sizeof ledger || memcmp(ledger.magic, MAGIC, sizeof MAGIC))
         return -EUCLEAN;
     return set_clock();
+}
+
+/* Some computers stopped when another program looked for lights on a card, and did so again at each start. So a run that did not come to its
+ * end was the last one: until an administrator deletes the file, nothing is sent any more. */
+static int begin(void)
+{
+    if (ledger.asking)
+        return -EOWNERDEAD;
+    ledger.asking = 1;
+    return save() ? 0 : -EIO;
 }
 
 /* ---- The bus. One chip at a time: this family, chosen on this file, and whether it has shown its sign. */
@@ -516,7 +527,7 @@ int main(int count, char **arguments)
     const struct card *card = NULL, *again = NULL;
     if (!memory && (error = find_card(&card, &bus)))
         result = error == -ENODEV ? 4 : 1;
-    else if (!(error = open_ledger(arguments[2]))) {
+    else if (!(error = open_ledger(arguments[2])) && !(error = begin())) {
         if (memory)
             error = memory_work(set ? color : NULL, &result);
         else if (!(error = open_bus(bus))) { /* the number may have gone to another bus since we looked */
@@ -530,6 +541,9 @@ int main(int count, char **arguments)
         }
         if (memory && error == -ENODEV)
             result = 4;
+        ledger.asking = 0;
+        if (!save() && !error)
+            error = -EIO;
     }
     close_bus();
     if (ledger_file >= 0)

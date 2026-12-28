@@ -25,12 +25,15 @@
  *      isn't on the list of modes is never "first"
  *  B10 modules: only ordinary DDR4 modules with maker 029E, a part number that begins with CMR, and the kernel's driver ee1004. If the second of two
  *      doesn't show its sign, the first gets nothing either. None: exit code 4
+ *  B12 (written on 28 December 2026, before it was built) at each transfer the saved count says that a run is on its way, and after each run that none
+ *      is, however it ended. If one says so at the start, as after a computer that stopped: 1 for `read` and `set`, no bus opened, now and later
  *  B11 the serial number of a module is never in what the program says */
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/i2c-dev.h>
 #include <linux/i2c.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,10 +56,11 @@ static struct {
     int open, address, signs;        /* now: signs = how much of the sign was read since the address was chosen */
     int transfers, writes, fail_at, lost, broken_from; /* fail_at: this transfer fails; lost: writes change nothing */
     int opened, wrote_after_error, failed;
-    int deny_save;
+    int deny_save, saves;            /* from this save of a run on, none works; 0: all do */
     char log[4000];
     int64_t now, up;                 /* the date, and the seconds since the start */
 } bus;
+static int stopped;                  /* the last run did not end */
 static int here;                     /* which card or module the check has put there: the family 0 to 3 */
 
 /* What may reach a chip, from liquidctl and, for Galax and Palit, from the tables in docs/research/memory-bus.md. */
@@ -73,6 +77,8 @@ static int allowed_here(int address, int write, int place, int value)
         return write ? (place >= 0xB0 && place <= 0xB2) || (place == 0xA4 && !value) || (place == 0xA6 && !value) || (place == 0xA7 && value == 1) : place == 0xA6;
     return 0;
 }
+
+static int noted(void); /* whether the saved count says that a run is on its way */
 
 static int fake_open(const char *path, int flags, ...)
 {
@@ -125,6 +131,7 @@ static int fake_ioctl(int fd, unsigned long request, ...)
     const int needed = here == 0 ? 2 : here == 2 ? 5 : 1;
     CHECK(!write || bus.signs >= needed, "a write before the sign was read");
     CHECK(!bus.failed, "a transfer after an error");
+    CHECK(noted(), "a transfer that is not noted before");
     bus.transfers++;
     if (bus.transfers == bus.fail_at || (!bus.there[address] && !bus.zeros) || (bus.broken_from && !write && place == bus.broken_from))
         return bus.failed = here != 1, errno = EIO, -1; /* Galax may have either of two signs, and is asked again */
@@ -144,7 +151,7 @@ static int fake_ioctl(int fd, unsigned long request, ...)
 }
 static ssize_t fake_pwrite(int fd, const void *data, size_t size, off_t at)
 {
-    return bus.deny_save ? (errno = ENOSPC, -1) : pwrite(fd, data, size, at);
+    return ++bus.saves >= bus.deny_save && bus.deny_save ? (errno = ENOSPC, -1) : pwrite(fd, data, size, at);
 }
 static int fake_clock(clockid_t which, struct timespec *t)
 {
@@ -177,10 +184,19 @@ static time_t fake_time(time_t *t) { (void)t; return bus.now; }
 #undef fstat
 #undef time
 
+static int noted(void)
+{
+    uint8_t is = 0;
+    const int file = open(here == 3 ? LEDGER "memory" : LEDGER "card", O_RDONLY);
+    if (file >= 0)
+        pread(file, &is, 1, offsetof(__typeof__(ledger), asking)), close(file);
+    return is;
+}
+
 static int go(const char *what, const char *kind, const char *mode, const char *color)
 {
     char *arguments[] = {"bus-light", (char *)what, (char *)kind, (char *)mode, (char *)color, NULL};
-    bus.transfers = bus.writes = bus.opened = bus.failed = 0, bus.log[0] = 0;
+    bus.transfers = bus.writes = bus.opened = bus.failed = bus.saves = 0, bus.log[0] = 0;
     freopen("out", "w+", stdout);
     freopen("err", "w+", stderr);
     const int result = program(1 + !!what + !!kind + !!mode + !!color, arguments);
@@ -188,6 +204,7 @@ static int go(const char *what, const char *kind, const char *mode, const char *
     rewind(stdout);
     said[fread(said, 1, sizeof said - 1, stdout)] = 0;
     CHECK(!bus.open && ledger_file < 0, "something is still open");
+    CHECK(bus.deny_save || stopped || !noted(), "the end is not noted");
     CHECK(result ? !said[0] || result == 3 || result == 1 : said[0] == '{', "exit code %d", result);
     return result;
 }
@@ -462,7 +479,7 @@ static void b6(void)
 static void b7(void)
 {
     part = "B7";
-    for (int kind = 0; kind < 5; kind++) {
+    for (int kind = 0; kind < 6; kind++) {
         with(asus_card(0x29));
         if (kind == 0)
             put("count-card", "rubbish", 7);
@@ -474,7 +491,7 @@ static void b7(void)
             bus.deny_save = 1;
         else {
             CHECK(!go("read", "card", NULL, NULL), "prepare");
-            bus.deny_save = 1;
+            bus.deny_save = kind - 3; /* the note that a run begins can't be saved, or only the count of the change after it */
         }
         nothing_written("the count can't be used");
     }
@@ -550,9 +567,78 @@ static void b10(void)
     CHECK(go("set", "memory", "steady", "ff0000") == 1 && !bus.writes, "the second belongs to a driver");
 }
 
-int main(void)
+static void b12(void)
 {
-    static void (*const PARTS[])(void) = {b1, b2, b3, b4, b5, b6, b7, b8, b9, b10};
+    part = "B12";
+    for (int kind = 0; kind < 2; kind++) {
+        const char *const what = kind ? "memory" : "card";
+        with(asus_card(0x29)), stopped = 0;
+        if (kind)
+            put_module(7, 0x50, "ee1004", 0x0C, 2, 0x029E, "CMR16GX4M2C3000C15", 512), chip_at(0x58, 3);
+        CHECK(!go("set", what, "steady", "ff0000") && bus.transfers, "before");
+        ledger.asking = 1, put(kind ? "count-memory" : "count-card", &ledger, sizeof ledger), stopped = 1;
+        for (int i = 0; i < 3; i++) {
+            CHECK(go(i ? "set" : "read", what, i ? "steady" : NULL, i ? "00ff00" : NULL) == 1 && !bus.opened, "it asks again");
+            bus.now += 400 * 86400, bus.up = 100, put("boot", "22222222-2222-3333-4444-555555555555\n", 37);
+        }
+    }
+    stopped = 0;
+}
+
+static int put_state(void)
+{
+    FILE *f = fopen("bus", "w");
+    return !(fwrite(&bus, sizeof bus, 1, f) == 1 && fwrite(&here, sizeof here, 1, f) == 1 && !fclose(f));
+}
+/* For tests/bus_check.py, which lets the app start this in place of the helper. `FOLDER make CARD|memory [lost|busy|zeros|other|stopped]` makes a computer there,
+ * `FOLDER read card` and the like run the program on it. The state of its bus is in the file "bus"; "runs" and "sent" say what was asked of the program
+ * and what it wrote, "wrong" what must not happen. */
+static int serve(int count, char **arguments)
+{
+    if (chdir(arguments[1]))
+        return 9;
+    dup2(open("wrong", O_WRONLY | O_CREAT | O_APPEND, 0600), 9);
+    part = "bus_check.py";
+    if (!strcmp(arguments[2], "make")) {
+        const int index = atoi(arguments[3]);
+        const char *fault = count > 4 ? arguments[4] : "";
+        if (!strcmp(arguments[3], "memory")) {
+            fresh();
+            put_module(7, 0x50, "ee1004", 0x0C, 2, 0x029E, "CMR16GX4M2C3000C15", 512), chip_at(0x58, 3);
+            put_module(7, 0x52, "ee1004", 0x0C, 2, 0x029E, "CMR16GX4M2C3000C15", 512), chip_at(0x5A, 3);
+        } else
+            with(&CARDS[index]);
+        const int address = here == 3 ? 0x5A : CARDS[index].address;
+        bus.lost = !strcmp(fault, "lost"), bus.busy[address] = !strcmp(fault, "busy");
+        if (!strcmp(fault, "zeros") || !strcmp(fault, "other"))
+            memset(bus.reg[address], *fault == 'z' ? 0 : 0x15, 256);
+        if (!strcmp(fault, "stopped"))
+            go("read", "card", NULL, NULL), ledger.asking = 1, put("count-card", &ledger, sizeof ledger);
+    } else {
+        FILE *f = fopen("bus", "r");
+        CHECK(f && fread(&bus, sizeof bus, 1, f) == 1 && fread(&here, sizeof here, 1, f) == 1 && !fclose(f), "no bus");
+        struct timespec up;
+        clock_gettime(CLOCK_BOOTTIME, &up);
+        bus.up = up.tv_sec, bus.now = time(NULL), bus.failed = bus.open = 0, bus.log[0] = 0;
+        f = fopen("runs", "a");
+        for (int i = 2; i < count; i++)
+            fprintf(f, "%s%c", arguments[i], i + 1 < count ? ' ' : '\n');
+        fclose(f);
+        const int result = program(count - 1, arguments + 1);
+        fflush(stdout);
+        f = fopen("sent", "a");
+        fputs(bus.log, f), fclose(f);
+        put_state();
+        return result;
+    }
+    return put_state();
+}
+
+int main(int count, char **arguments)
+{
+    if (count > 3)
+        return serve(count, arguments);
+    static void (*const PARTS[])(void) = {b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b12};
     dup2(2, 9);
     for (size_t i = 0; i < sizeof PARTS / sizeof *PARTS; i++) {
         PARTS[i]();
