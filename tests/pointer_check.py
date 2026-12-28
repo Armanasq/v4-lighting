@@ -34,7 +34,7 @@ nobody    no place known: black, or what lies below for a layer over another one
 reads     in the service: another effect, an idle layer that waits, all lights off and lights gone dark for idleness bring 0 reads of the pointer; the cursor
           one for each picture. Nothing about where it is goes to the window
 delay     the real service, hub and driver with a simulated BlackWidow V4: from just before the pointer is put somewhere to the last byte of the first
-          picture with another place, 150 times at random moments. The median is under 33 ms, two pictures at 60 a second, and the worst under 100 ms
+          picture with another place, 150 times at random moments, both places on the keyboard ("Each device"). The median is under 33 ms, two pictures at 60 a second, and the worst under 100 ms
 flash     a pointer that jumps between two corners 10 times a second, shakes, or circles 6 times a second, with cursors of 70 to 600 mm: at most 3
           flashes in any second on more than a quarter of the keyboard, counted by engine_check.py's own detector
 time      a picture costs no more processor time than `water` on the same desk with an open pointer trail of 3 s, median of 5 runs
@@ -448,7 +448,7 @@ def delay():
     made, edit, run = c.serving()
     c.hub._load = lambda: {"razer": razer.find}
     made.release()
-    edit(lambda saved: (looks.add(saved, "Cursor", [{**CURSOR, "scale": 60}]), looks.show(saved, "Cursor")))
+    edit(lambda saved: (looks.add(saved, "Cursor", [{**CURSOR, "scale": 60, "spread": 1}]), looks.show(saved, "Cursor")))
     sent, over = folder / "sent", threading.Event()
 
     def serve():  # as Service.loop() does
